@@ -47,6 +47,8 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
 > `joinContract()`. The `?raw` imports now load `.sol` source.
 
 - **No test framework** — verify via `npm run dev` and browser DevTools
+- **Content-encryption prototype** (`src/services/crypto/`, README there): standalone, nothing in the app
+  imports it yet. It has the repo's only automated tests: `npm run test:crypto` (Node's built-in runner).
 - **Design system**: `DESIGN_SYSTEM.md` — component patterns, spacing, typography, mobile standards. Reference when building UI.
 
 ## Key Patterns
