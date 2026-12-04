@@ -51,7 +51,7 @@ class FakeKeyRingContract {
  * What a member's app does on start: unwrap the newest epoch, proving it
  * continues from the saved anchor, then follow the links back for history.
  */
-async function openRing(contract: FakeKeyRingContract, device: DeviceKeyPair, saved?: Anchor): Promise<KeyRing> {
+async function openRing(contract: FakeKeyRingContract, device: DeviceKeyPair, saved: Anchor | null = null): Promise<KeyRing> {
   const ring = new KeyRing(community, saved);
   const wrap = contract.wrapFor(contract.epoch, device);
   if (!wrap) return ring;
@@ -157,7 +157,7 @@ test('what the servers hold contains no secret and no plaintext', async () => {
 async function ringAtEpochOne(): Promise<{ device: DeviceKeyPair; first: Rotation; ring: KeyRing }> {
   const device = await generateDeviceKey();
   const first = await planRotation({ ring: community, recipients: [device.publicKey] });
-  const ring = new KeyRing(community);
+  const ring = new KeyRing(community, null);
   await ring.acceptWrap(first.wraps[0].wrap, device.secretKey, first.keyCheck);
   return { device, first, ring };
 }
@@ -192,7 +192,7 @@ test('a server cannot move a device to an epoch it invented', async () => {
 
 /** A reader holding one secret, to show what an attacker who chose that secret could read. */
 class KeyRingProbe {
-  readonly #ring = new KeyRing(community);
+  readonly #ring = new KeyRing(community, null);
   constructor(secret: Uint8Array, epoch: number) {
     this.#ring.add(epoch, secret);
   }
@@ -201,7 +201,7 @@ class KeyRingProbe {
   }
 }
 
-test('a server cannot jump a device far ahead, replace a key it holds, or roll it back', async () => {
+test('a server cannot jump a device far ahead, hand it another key for its epoch, or roll it back', async () => {
   const { device, first, ring } = await ringAtEpochOne();
   const fails = failsWith('not-continuous');
 
@@ -241,10 +241,10 @@ test('the saved anchor protects a fresh session', async () => {
   await assert.rejects(new KeyRing(community, saved).acceptWrap(third.wraps[0].wrap, device.secretKey, third.keyCheck, [third.link!]), fails);
 
   // With an anchor at epoch 3, the old epoch 1 state is refused.
-  await assert.rejects(new KeyRing(community, fresh.anchor).acceptWrap(first.wraps[0].wrap, device.secretKey, first.keyCheck), fails);
+  await assert.rejects(new KeyRing(community, fresh.anchor!).acceptWrap(first.wraps[0].wrap, device.secretKey, first.keyCheck), fails);
 
   // The same epoch as the anchor is fine: it is how every session starts when nothing changed.
-  const again = new KeyRing(community, fresh.anchor);
+  const again = new KeyRing(community, fresh.anchor!);
   assert.equal(await again.acceptWrap(third.wraps[0].wrap, device.secretKey, third.keyCheck), 3);
 });
 
@@ -280,7 +280,7 @@ test('a link cannot be accepted without the secret of its own epoch', async () =
   const device = await generateDeviceKey();
   const first = await planRotation({ ring: community, recipients: [device.publicKey] });
   const second = await planRotation({ ring: community, previous: first, recipients: [device.publicKey] });
-  const ring = new KeyRing(community);
+  const ring = new KeyRing(community, null);
   ring.add(1, first.secret);
   assert.throws(() => ring.acceptLink(second.link!, first.keyCheck), failsWith('unknown-epoch'));
 });
@@ -289,8 +289,42 @@ test('a history link with the wrong key check is refused', async () => {
   const device = await generateDeviceKey();
   const first = await planRotation({ ring: community, recipients: [device.publicKey] });
   const second = await planRotation({ ring: community, previous: first, recipients: [device.publicKey] });
-  const ring = new KeyRing(community);
+  const ring = new KeyRing(community, null);
   await ring.acceptWrap(second.wraps[0].wrap, device.secretKey, second.keyCheck);
   assert.throws(() => ring.acceptLink(second.link!, second.keyCheck), failsWith('key-check-failed'));
   assert.equal(ring.acceptLink(second.link!, first.keyCheck), 1);
+});
+
+test('a held secret is never replaced, even by a link a member made', async () => {
+  // A member knows the epoch 2 secret, so they can seal a link under it that
+  // holds some other "epoch 1" secret, with a key check to match. A device
+  // that already holds the real epoch 1 must keep it.
+  const { device, first, ring } = await ringAtEpochOne();
+  const second = await planRotation({ ring: community, previous: first, recipients: [device.publicKey] });
+  await ring.acceptWrap(second.wraps[0].wrap, device.secretKey, second.keyCheck, [second.link!]);
+  const other = newEpochSecret();
+  const badLink = sealEpochLink({ ring: community, epoch: 2, secret: second.secret, previousSecret: other });
+  const badCheck = epochKeyCheck({ ring: community, epoch: 1, secret: other });
+  assert.throws(() => ring.acceptLink(badLink, badCheck), failsWith('not-continuous'));
+  assert.equal(hex(ring.secretOf(1)), hex(first.secret));
+});
+
+test('a first key taken on trust can be wrong, and starting again is the only way out', async () => {
+  // The limit, stated as a test. A server lies to a brand-new device...
+  const device = await generateDeviceKey();
+  const real = await planRotation({ ring: community, recipients: [device.publicKey] });
+  const fake = await forgedEpoch(device, 1);
+  const ring = new KeyRing(community, null);
+  await ring.acceptWrap(fake.wrap, device.secretKey, fake.keyCheck);
+  // ...and from then on the real ring is what gets refused.
+  await assert.rejects(ring.acceptWrap(real.wraps[0].wrap, device.secretKey, real.keyCheck), failsWith('not-continuous'));
+  // The visible symptom: nothing anyone else wrote can be read.
+  const others = new KeyRing(community, null);
+  others.add(1, real.secret);
+  const envelope = others.encryptText(post(address('b2')), 'hello from a real member');
+  assert.throws(() => ring.decryptText(post(address('b2')), envelope), failsWith('decrypt-failed'));
+  // Starting again without an anchor accepts the real ring.
+  const restarted = new KeyRing(community, null);
+  await restarted.acceptWrap(real.wraps[0].wrap, device.secretKey, real.keyCheck);
+  assert.equal(restarted.decryptText(post(address('b2')), envelope), 'hello from a real member');
 });

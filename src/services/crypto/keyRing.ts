@@ -12,8 +12,12 @@
 //
 // The anchor is two public values, so the app can keep it in ordinary storage
 // between sessions and hand it to the next `KeyRing`. A device with no anchor
-// (its very first key) has nothing to compare with and trusts what it is
-// given, once.
+// has nothing to compare with and trusts the first key it is given. That is
+// the weakest moment: a server that lies at that point puts the device on a
+// ring of the server's own making, and the device stays there until someone
+// notices that it cannot read anyone else and starts again with `null`. So
+// `null` must mean "this device has never held a key for this ring", and
+// never "the saved anchor went missing".
 //
 // Nothing here stores anything. A device rebuilds a ring from the contract
 // and its own secret key: unwrap the newest epoch, then follow the links back.
@@ -39,9 +43,12 @@ export class KeyRing {
 
   /**
    * @param ring The ring's id: the id of the contract that holds it.
-   * @param anchor What this device saved from its last session (`ring.anchor`), if anything.
+   * @param anchor What this device saved from its last session (`ring.anchor`), or `null` to trust the
+   *   first key it is given. Pass `null` only for a device that has never held a key for this ring,
+   *   or to start again on purpose. If a saved anchor has gone missing, tell the person; don't fall
+   *   back to `null` quietly.
    */
-  constructor(ring: Uint8Array | string, anchor?: Anchor) {
+  constructor(ring: Uint8Array | string, anchor: Anchor | null) {
     this.ring = toBytes(ring, 'the key ring id').slice();
     assertRing(this.ring);
     if (anchor) {

@@ -29,7 +29,7 @@ npm ci
 npm run test:crypto
 ```
 
-79 tests, about a second, on Node's built-in test runner. A recent Node runs the TypeScript directly
+81 tests, about a second, on Node's built-in test runner. A recent Node runs the TypeScript directly
 (tested on 22.23; the deploy workflow uses 24), so there is no new dev dependency. `npm run build` type-checks the module with everything else.
 
 To repeat the Go check (Go 1.26 or later, standard library only):
@@ -72,10 +72,11 @@ can encrypt any 32 bytes to a public key. So a device must not take a new epoch 
 2. **No going back.** A wrap for an older epoch than the anchor is refused.
 3. **No replacing.** A secret already held is never swapped for a different one.
 
-The anchor is two public values, so the app can keep it in ordinary storage between sessions. A
-device's very first key has nothing to continue from and is trusted once. A former member, who knew
-an old secret, could build a valid chain; what stops them is that the contract no longer accepts
-their transactions. The module cannot do that part.
+The anchor is two public values, so the app can keep it in ordinary storage between sessions and
+must pass it (or an explicit `null`) to the next `KeyRing`. A device's very first key has nothing to
+continue from and is taken on trust; limit 6 says what that costs. A former member, who knew an old
+secret, could build a valid chain; what stops them is that the contract no longer accepts their
+transactions. The module cannot do that part.
 
 ### What the contract has to enforce
 
@@ -185,7 +186,7 @@ const rotation = await planRotation({ ring: communityId, recipients: [device.pub
 // rotation.epoch, rotation.keyCheck, rotation.link, rotation.wraps[i].deviceKeyId and .wrap go to the contract.
 
 // On app start: unwrap the newest epoch, with the links that lead back to the saved anchor.
-const ring = new KeyRing(communityId, savedAnchor);
+const ring = new KeyRing(communityId, savedAnchor); // or null, only if this device never held a key here
 let epoch = await ring.acceptWrap(wrapFromContract, device.secretKey, keyCheckFromContract, linksDownToTheAnchor);
 saveSomewhere(ring.anchor); // two public values: the epoch and its key check
 // History: while the contract has a link for `epoch`: epoch = ring.acceptLink(link, keyCheckOfPreviousEpoch);
@@ -234,17 +235,20 @@ Nothing here is built. It is the shape the code assumes, for Ouri to correct.
 | `vectors/gk1.json`: fixed inputs, every intermediate value, final bytes | Any other implementation can check itself; any accidental format change fails a test |
 | A bit flipped at every position of an envelope; wrong key, ring, epoch, author, contract, scope, reference; truncation; relabelled kind | Each is refused |
 | A forged envelope whose tag is valid under a second key | Refused by the commitment before the cipher runs |
-| A lying server: an invented epoch, a jump far ahead, another secret for an epoch already held, a rollback, with and without a saved anchor | Each is refused; the device keeps writing under the real secret |
+| A lying server against a device that holds a key or a saved anchor: an invented epoch, a jump far ahead, another secret for the same epoch, a rollback | Each is refused; the device keeps writing under the real secret |
+| A lying server against a device with no key and no anchor | Not refused. The test shows the limit and the way out (limit 6) |
 | Padmé against the paper's definition for every length to 100,000 | The padding is the published scheme |
 
 ## Limits to be honest about
 
 1. **No outside review.** The primitives come from libraries, but the way they are joined here (the
    context encoding, the commitment, the epoch chain, the continuity rule) is ours and needs a
-   cryptographer's eye. An independent AI review found the primitives and encodings sound and raised
-   six points about the protocol around them. Four are fixed in the code (forged wraps, rollback and
-   replacement, an error type, the key check's salt), and two are the contract's job and are listed
-   under "What the contract has to enforce". That is not the same as a human review.
+   cryptographer's eye. An independent AI review, in two passes, found the primitives and encodings
+   sound and raised six points about the protocol around them. Three are fixed in the code (forged
+   key wraps, an error type, the key check's salt). One is partly fixed (replay: `ref` is now
+   required, refusing repeats is the contract's job). Two are the contract's job (who may register
+   keys and rotate, and stale epochs), listed under "What the contract has to enforce". The first-key
+   limit below came out of the second pass. That is not the same as a human review.
 2. **The post-quantum library is not independently audited.** `@noble/post-quantum` says so in its
    README (self-audited, April 2026). `@noble/ciphers` (Cure53, 2024), `@noble/hashes` (Cure53, 2022) and
    `@noble/curves` (Trail of Bits, 2026) are audited. The hybrid limits the damage: if the ML-KEM code
@@ -258,11 +262,16 @@ Nothing here is built. It is the shape the code assumes, for Ouri to correct.
    app could copy it. Where and how it is stored is not decided and not built here.
 5. **No forward secrecy, and removal is not retroactive.** A removed member keeps what they could
    read. A leaked newest secret opens the archive.
-6. **A device's first key is taken on trust.** A wrap does not say who made it, and the continuity
-   rule needs something to continue from. A server that lies to a brand-new device, before it has
-   ever held a key, could hand it a ring of the server's own making. The device would then be unable
-   to read anyone else, which is visible, but what it wrote first would be exposed. Closing this
-   needs the rotation to be checkable against the member's root key, which is a node question.
+6. **A device's first key is taken on trust, and a wrong one sticks.** A wrap does not say who made
+   it, and the continuity rule needs something to continue from. A server that lies to a device with
+   no key and no saved anchor can put it on a ring of the server's own making, and can keep extending
+   that ring. Everything the device writes is then readable by that server until someone notices and
+   the device starts again. The symptom is plain: the device can't read anyone else's posts. The app
+   should treat that as an alarm, not as a post that failed to load, and should never drop to "no
+   anchor" quietly when a saved one goes missing (cleared storage, a second tab). A lying server
+   can also name an absurdly high first epoch, which strands the device until it starts again.
+   Closing this properly needs the rotation to be checkable against a member's root key, which is a
+   node question.
 7. **A node with a grant can repeat its own user's post,** or put back an older version of a field,
    unless the contract refuses repeats and `ref` carries a version. The context stops a ciphertext
    moving to another author, contract, scope or `ref`, and nothing more.
