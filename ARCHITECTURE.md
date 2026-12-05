@@ -13,7 +13,8 @@ The app runs on two data layers, chosen **per page** by the URL ([docs/DEMO_MODE
   connection (the `@ouripoupko/ibc` client's `IbcApp`): the app has its own browser key. At sign-in
   the user trusts the app with every contract source it uses (`contractSources.ts`), in one approval
   on their node's page; from then on the node signs silently, and only the functions a source
-  excludes (the ballot, a stake, a stage change, a vouch, a registration) ask for the passkey. `api.ts`'s
+  excludes (the ballot, a stake, a stage change, a vouch, a registration, and the calls that undo one of
+  those) ask for the passkey. `api.ts`'s
   `contractRead`/`contractWrite` go through it, and through an adapter for initiative and forum
   contracts (`contractHosts.ts`). Real contracts are Solidity, in `src/assets/contracts/sol/`:
   `GlokiEngageCommunity.sol` (details, its own member list — members join as partners or guests and

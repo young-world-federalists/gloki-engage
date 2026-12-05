@@ -293,6 +293,20 @@ replaces per-action approvals with one act of trust. This branch moves the app o
   initiative, `vouch` and `register` in verification. They ask each time, through the approval dialog
   when not started straight from a click. To change the list, edit `contractSources.ts`; a user who
   trusted the app already keeps the permissions they approved.
+- **2026-12-05, proposed from Eston's side for Ouri's review:** the list also names `update_stake` and
+  `withdraw_stake` in the initiative and `reset_candidate` in verification: the calls that undo an
+  excluded act. Each is one call from one click, so one prompt. **Open, for Ouri and Eston:**
+  `add_co_author` and `mark_merged_into` stay silent. A co-author may call `set_stage`, so a silent
+  `add_co_author` gets around the stage prompt. They are not excluded here because accepting a merge
+  (`MergeProposalsList.tsx`) calls `mark_merged_into` and then `add_co_author` once per person, and
+  accepting a suggestion (`ModificationSuggestions.tsx`) calls `add_co_author` after another write;
+  both swallow errors, so each call would open its own prompt and a closed prompt would be skipped
+  without a word. Closing the gap needs those two flows reworked first, or a rule in the contract.
+  Looked at and left silent: `set_property` (mandate ratification shares it with frequent writes, the
+  Write Together entries and the fund records, so making ratification ask needs a function of its
+  own), `approve`, `request_vouch`, `enroll`, `set_profile`, `register_verification`. The list guards
+  against a slip in this app only: it is kept per app site and the person can change it on the node's
+  page. Not yet checked on a node.
 - Integers: the initiative adapter turns `get_tally`, `get_config` and a stake's `amount` into
   numbers (ids, timestamps, weights and ballots were converted already). `tools/ibc-check` expects
   strings now.

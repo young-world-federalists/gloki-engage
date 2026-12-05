@@ -10,7 +10,7 @@ const fr: Dictionary = {
   // ── Common actions / status ────────────────────────────────────────────
   'common.close': 'Fermer',
   'approval.prompt.title': 'Votre approbation est nécessaire',
-  'approval.prompt.body': 'Il nous faut votre approbation avant de continuer.',
+  'approval.prompt.body': 'Votre nœud va s’ouvrir et demander votre clé d’accès (passkey). Gloki ne le fait jamais sans vous.',
   'approval.prompt.againTitle': 'Encore une approbation',
   'approval.prompt.againBody': 'Merci de votre patience. Il nous faut votre approbation une fois de plus.',
   'approval.prompt.go': 'Allons-y',
@@ -241,7 +241,8 @@ const fr: Dictionary = {
   'login.error.connection': 'Erreur de connexion',
   'login.error.generic': 'Erreur d’identification',
   'login.error.invalidServer': 'Serveur invalide',
-  'login.help.node': 'Gloki n’a pas de mots de passe. Votre nœud — votre propre agent numérique sur le réseau — garde votre identité, et vous approuvez ce que Gloki fait en votre nom avec une clé d’accès (passkey) sur votre appareil. Nouveau ici ? Votre nœud crée votre identité.',
+  'login.help.node': 'Gloki n’a pas de mots de passe. Votre nœud, votre propre agent numérique sur le réseau, garde votre identité. Quand vous vous connectez, votre nœud vous demande une seule fois de faire confiance à Gloki. Ensuite, Gloki peut publier, commenter et rejoindre des communautés en votre nom sans redemander. Votre vote final, le soutien à un mandat, le passage d’une initiative à l’étape suivante, le fait de vous porter garant·e de quelqu’un et quelques autres actes demandent à chaque fois votre clé d’accès (passkey). Nouveau ici ? Votre nœud crée votre identité.',
+  'login.trust.note': 'Votre nœud vous demandera une seule fois de faire confiance à Gloki. Ensuite, Gloki agit en votre nom sans redemander. Votre vote final, le soutien à un mandat, se porter garant·e de quelqu’un et quelques autres actes demandent toujours votre clé d’accès (passkey).',
   'login.node.label': 'Votre nœud',
   'login.node.hint': 'Le nœud par défaut est déjà sélectionné. La plupart des gens n’ont jamais besoin de le changer.',
   'login.connect': 'Me connecter avec mon nœud',

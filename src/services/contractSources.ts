@@ -7,8 +7,16 @@
 // the source, and join and leave its contracts, all without asking. `exclude`
 // lists the functions the node still asks the user about each time, with their
 // passkey: the acts that commit them (a ballot, a stake, a stage change, a
-// vouch, a registration). `public` lets the app make the user's copies public,
-// which others need to read them: profiles, communities, issues, verification.
+// vouch, a registration), and the calls that would undo one of those (changing
+// or withdrawing a stake, resetting a candidate). Still silent, on purpose for
+// now: `add_co_author` and `mark_merged_into`. A co-author may change the
+// stage, so the stage prompt can be got around; but the merge and suggestion
+// flows call them in a chain and would open one prompt per call. The list
+// guards against a slip in this app, not against another app or the node: a
+// person can change it on their node's page. Someone who trusted the app
+// before a change here keeps the permissions they approved. `public` lets the
+// app make the user's copies public, which others need to read them: profiles,
+// communities, issues, verification.
 import type { ContractSource } from './ibc';
 import digitalAgentSol from '../assets/contracts/sol/DigitalAgent.sol?raw';
 import settingsSol from '../assets/contracts/sol/ApplicationSettings.sol?raw';
@@ -32,7 +40,7 @@ export const VERIFICATION: ContractSource = {
   source: { 'GlokiVerification.sol': verificationSol },
   contractName: 'GlokiVerification',
   isPublic: true,
-  exclude: ['vouch', 'register'],
+  exclude: ['vouch', 'register', 'reset_candidate'],
 };
 
 export const COMMUNITY: ContractSource = {
@@ -45,7 +53,7 @@ export const INITIATIVE: ContractSource = {
   source: { 'GlokiEngageInitiative.sol': initiativeSol },
   contractName: 'GlokiEngageInitiative',
   isPublic: true,
-  exclude: ['allocate', 'stake', 'set_stage'],
+  exclude: ['allocate', 'stake', 'update_stake', 'withdraw_stake', 'set_stage'],
 };
 
 export const FORUM: ContractSource = {
