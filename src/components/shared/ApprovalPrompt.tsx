@@ -50,7 +50,7 @@ const ApprovalPrompt: React.FC = () => {
       <p>
         {ask.again
           ? t('approval.prompt.againBody', 'Thanks for your patience. We need you to approve one more time.')
-          : t('approval.prompt.body', 'This needs your approval before we can continue.')}
+          : t('approval.prompt.body', 'Your node will open and ask for your passkey. Gloki never does this without you.')}
       </p>
     </Modal>
   );

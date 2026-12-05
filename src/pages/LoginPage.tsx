@@ -160,7 +160,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
               label={t('login.help.title', 'How Gloki works')}
             >
               <div className={styles.helpBody}>
-                <p>{t('login.help.node', 'Gloki has no passwords. Your node — your own digital agent on the network — keeps your identity, and you approve what Gloki does in your name with a passkey on your device. New here? Your node creates your identity.')}</p>
+                <p>{t('login.help.node', 'Gloki has no passwords. Your node, your own digital agent on the network, keeps your identity. When you sign in, your node asks you once to trust Gloki. After that, Gloki can post, join and comment in your name without asking again. Your final vote, backing a mandate, moving an initiative to its next stage, vouching for someone and a few other acts still ask for your passkey each time. New here? Your node creates your identity.')}</p>
                 <p>{t('login.help.server', 'The default node is already set for you. Use another one if you run your own.')}</p>
               </div>
             </InfoDisclosure>
@@ -258,6 +258,12 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
               </div>
             </div>
           )}
+
+          {/* One-click trust (ibc 0.2.0): this click is also the one approval that
+              lets the node sign for the person, so say it before the click. */}
+          <p className={styles.trustNote}>
+            {t('login.trust.note', 'Your node will ask you once to trust Gloki. After that, Gloki acts in your name without asking. Your final vote, backing a mandate, a vouch and a few other acts still ask for your passkey.')}
+          </p>
 
           <Button
             type="button"
