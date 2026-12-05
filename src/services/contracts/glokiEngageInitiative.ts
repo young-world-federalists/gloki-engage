@@ -11,13 +11,8 @@ import { addInitiative } from './glokiEngageCommunity';
 import { registerHostedContract } from '../contractHosts';
 import { isDemoContract } from '../demo/demoRegistry';
 import { currentAgent, deploy, read, write, type ContractHost, type ContractSource } from '../ibc';
+import { INITIATIVE } from '../contractSources';
 import type { IMethod } from '../interfaces';
-import initiativeSol from '../../assets/contracts/sol/GlokiEngageInitiative.sol?raw';
-
-const INITIATIVE: ContractSource = {
-  source: { 'GlokiEngageInitiative.sol': initiativeSol },
-  contractName: 'GlokiEngageInitiative',
-};
 
 export interface InitiativeDetails {
   description: string;
@@ -41,6 +36,9 @@ const DECISION = new Set([
 const partOf = (method: string): Part => (SOLUTIONS.has(method) ? 'solutions' : DECISION.has(method) ? 'decision' : 'root');
 
 type Row = Record<string, unknown>;
+
+// The node returns every integer as a decimal string: the adapter turns the
+// ones the flows count with back into numbers, and ids into strings.
 
 const ms = (seconds: unknown): number => Number(seconds ?? 0) * 1000;
 const idOf = (value: unknown): number => (value === '' || value === null || value === undefined ? 0 : Number(value));
@@ -73,7 +71,7 @@ function proposalView(p: Row): Row {
 }
 
 function stakeView(s: Row): Row {
-  return { ...s, timestamp: ms(s.timestamp), weight: Number(s.weight) / 1000 };
+  return { ...s, amount: Number(s.amount), timestamp: ms(s.timestamp), weight: Number(s.weight) / 1000 };
 }
 
 /** The flows' values for a method, as its Solidity function takes them. */
@@ -173,7 +171,7 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
     get_votes: async () => Object.fromEntries(rows(await call('get_votes')).map((v) => [v.agent, v.vote])),
     get_my_vote: async () => (await call('get_my_vote', { agent: me() })) || null,
     get_tally: async () => {
-      const [up, down, total] = (await call('get_tally')) as number[];
+      const [up, down, total] = ((await call('get_tally')) as string[]).map(Number);
       return { up, down, total };
     },
     get_comments: async () =>
@@ -207,8 +205,8 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
         timestamp: ms(a.timestamp),
       }])),
     get_config: async () => {
-      const [credits, status] = (await call('get_config')) as [number, string];
-      return { credits_per_voter: credits, status };
+      const [credits, status] = (await call('get_config')) as [string, string];
+      return { credits_per_voter: Number(credits), status };
     },
     get_allocations: async () => {
       const out: Record<string, Record<string, number>> = {};
@@ -259,8 +257,8 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
 }
 
 function ballot(b: Row | undefined): Record<string, number> {
-  const ids = (b?.proposalIds as number[]) ?? [];
-  const credits = (b?.credits as number[]) ?? [];
+  const ids = (b?.proposalIds as string[]) ?? [];
+  const credits = (b?.credits as string[]) ?? [];
   return Object.fromEntries(ids.map((id, i) => [String(id), Number(credits[i])]));
 }
 
@@ -285,8 +283,8 @@ export function registerDiscussionHost(
 }
 
 /**
- * Deploys a fresh initiative on the creator's own node (they approve it there,
- * and it is proposed public), then records a reference to it on the
+ * Deploys a fresh initiative on the creator's own node (silently under their
+ * trust, and made public), then records a reference to it on the
  * community. The creator becomes its author.
  */
 export async function createInitiativeOnChain({
@@ -304,7 +302,6 @@ export async function createInitiativeOnChain({
     ...INITIATIVE,
     name: details.description,
     args: { ...details },
-    isPublic: true,
   });
   registerInitiativeHost(contractId, serverUrl, publicKey);
   await addInitiative(communityId, serverUrl, contractId);

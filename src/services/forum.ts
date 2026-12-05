@@ -11,9 +11,7 @@ import { APPLICATION, getForumContract } from './applicationSettings';
 import { registerDiscussionHost } from './contracts/glokiEngageInitiative';
 import { store } from '../store';
 import { betaForumParticipants, ensureBetaForum } from './demo/betaForum';
-import forumSol from '../assets/contracts/sol/Forum.sol?raw';
-
-const FORUM = { source: { 'Forum.sol': forumSol }, contractName: 'Forum' };
+import { FORUM } from './contractSources';
 
 export interface ForumCtx {
   serverUrl: string;

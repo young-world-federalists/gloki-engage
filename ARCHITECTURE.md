@@ -10,8 +10,10 @@ limitations. (CLAUDE.md holds the stack, branch model, key patterns, routing, an
 The app runs on two data layers, chosen **per page** by the URL ([docs/DEMO_MODE.md](docs/DEMO_MODE.md)):
 
 - **Real** (the default): the user's own **ibc-go** node, through `src/services/`. `ibc.ts` is the one
-  connection (the `@ouripoupko/ibc` client's `IbcApp`): the app has its own browser key, and the user
-  approves on their node's page, with a passkey, whatever the app may not do silently. `api.ts`'s
+  connection (the `@ouripoupko/ibc` client's `IbcApp`): the app has its own browser key. At sign-in
+  the user trusts the app with every contract source it uses (`contractSources.ts`), in one approval
+  on their node's page; from then on the node signs silently, and only the functions a source
+  excludes (the ballot, a stake, a stage change, a vouch, a registration) ask for the passkey. `api.ts`'s
   `contractRead`/`contractWrite` go through it, and through an adapter for initiative and forum
   contracts (`contractHosts.ts`). Real contracts are Solidity, in `src/assets/contracts/sol/`:
   `GlokiEngageCommunity.sol` (details, its own member list — members join as partners or guests and

@@ -3,6 +3,12 @@
 // its own, and the user approves on their node's page (a popup) whatever the
 // app may not do silently. THE ONLY module that talks to IbcApp.
 //
+// One click of trust: at sign-in the user trusts the app with every contract
+// source it uses (contractSources.ts). From then on the user's node signs
+// silently what the app asks: reads, calls, deploys, joins and leaves; only
+// the functions a source excludes, and anything the user left out, open the
+// node's page for the passkey.
+//
 // A contract is read from the user's own copy when they hold it (as a partner
 // or a guest); otherwise from its host's public copy. A write needs a copy, so
 // writing to a contract the user doesn't hold joins it as a guest first.
@@ -12,12 +18,16 @@ import {
   approve,
   checksum,
   needsApproval,
+  sourceHashOf,
   toHex,
+  type ApprovalRequest,
+  type ApprovalResult,
   type CallOptions,
   type ContractSummary,
   type IbcEvent,
   type Sources,
 } from '@ouripoupko/ibc';
+import { TRUSTED_SOURCES } from './contractSources';
 
 /** Where a contract lives: a node, and the agent there whose copy is read. */
 export interface ContractHost {
@@ -25,11 +35,20 @@ export interface ContractHost {
   agent: string;
 }
 
-/** What it takes to join a contract: its Solidity source, and its root contract's name in it. */
+/**
+ * A contract source as the app uses it: its Solidity files, its root
+ * contract's name in them, whether the user's copies are proposed public,
+ * and the functions the node asks the user about each time (contractSources.ts).
+ */
 export interface ContractSource {
   source: Sources;
   contractName: string;
+  isPublic?: boolean;
+  exclude?: string[];
 }
+
+/** The name the node's page shows the user, next to the app's site. */
+const APP_NAME = 'Gloki';
 
 let app: IbcApp | null = null;
 let held: Map<string, ContractSummary> | null = null;
@@ -114,6 +133,13 @@ function connected(): IbcApp {
   return app;
 }
 
+const appKeyOf = (a: IbcApp): string => toHex(a.ibc!.appKey!.publicKey);
+
+/** Opens the node's approval page for `request`, from a click (see Approvals). */
+function askNode(a: IbcApp, request: ApprovalRequest): Promise<ApprovalResult> {
+  return approval(() => approve(a.node, { ...request, appKey: appKeyOf(a), appName: APP_NAME }));
+}
+
 function attachStream(a: IbcApp): void {
   detach?.();
   detach = a.onEvent((event) => {
@@ -136,17 +162,31 @@ export async function openNode(node: string): Promise<void> {
   detach = null;
   app?.ibc?.close();
   held = null;
-  app = await IbcApp.open(origin);
+  app = await IbcApp.open(origin, { name: APP_NAME });
 }
 
-/** From a click: the user signs in (or creates an identity) on their node. Resolves with their agent id. */
+/**
+ * From a click: the user signs in (or creates an identity) on their node, and
+ * trusts the app with its contract sources, in one approval. Resolves with
+ * their agent id. The user may leave sources out there: the app then asks
+ * for each action on them.
+ */
 export async function signIn(node: string): Promise<string> {
   await openNode(node);
-  const agent = checksum(await approval(() => app!.connect()).catch((err) => {
+  const a = app!;
+  await approval(() =>
+    a.trust(TRUSTED_SOURCES.map(({ source, contractName, isPublic, exclude }) => ({
+      source,
+      contract: contractName,
+      ...(isPublic ? { public: true } : {}),
+      ...(exclude ? { exclude } : {}),
+    }))),
+  ).catch((err) => {
     throw contractError(err);
-  }));
-  attachStream(app!);
-  return agent;
+  });
+  if (!a.agent) throw new Error('Your node did not sign you in');
+  attachStream(a);
+  return checksum(a.agent);
 }
 
 /** Restores a session without asking: true if this browser's app still acts for `agent` on `node`. */
@@ -227,14 +267,12 @@ async function ownRead(contract: string, method: string, values: Record<string, 
   } catch (err) {
     if (!needsApproval(err)) throw err;
   }
-  const { value } = await approval(() => approve(a.node, { type: 'read', contract, method, values, ...(at ? { at } : {}), appKey: appKeyOf(a) }));
+  const { value } = await askNode(a, { type: 'read', contract, method, values, ...(at ? { at } : {}) });
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 1 && 'error' in value) {
     throw new Error(String(value.error));
   }
   return value;
 }
-
-const appKeyOf = (a: IbcApp): string => toHex(a.ibc!.appKey!.publicKey);
 
 // A node limits public reads per client (a burst of 20, then 10 a second).
 // Pages read the same things from several components at once, so identical
@@ -311,7 +349,7 @@ export async function write(
     } catch (err) {
       if (!needsApproval(err)) throw err;
     }
-    const { reply, error } = await approval(() => approve(a.node, { type: 'call', contract, method, values, ...(at ? { at } : {}), appKey: appKeyOf(a) }));
+    const { reply, error } = await askNode(a, { type: 'call', contract, method, values, ...(at ? { at } : {}) });
     if (typeof error === 'string' && error) throw new Error(error);
     return reply;
   } catch (err) {
@@ -322,9 +360,10 @@ export async function write(
 }
 
 /**
- * Deploys a contract from its source: the user's node compiles it and the
- * user approves. `isPublic` proposes letting anyone read the user's copy.
- * Resolves with the new contract's id once it is live.
+ * Deploys a contract from its source; the user's node compiles it. Silent if
+ * the user trusts the app with the source, otherwise approved on their node's
+ * page. `isPublic` makes the user's copy readable by anyone. Resolves with the
+ * new contract's id once it is live.
  */
 export async function deploy({
   source,
@@ -332,10 +371,19 @@ export async function deploy({
   name,
   args,
   isPublic = false,
-}: ContractSource & { name: string; args: Record<string, unknown>; isPublic?: boolean }): Promise<string> {
+  exclude,
+}: ContractSource & { name: string; args: Record<string, unknown> }): Promise<string> {
   try {
     const a = connected();
-    return await approval(() => a.deploy({ source, contract: contractName, name, constructor: args, public: isPublic }));
+    const request = { source, contract: contractName, name, constructor: args };
+    try {
+      return await a.ibc!.deploySilently({ ...request, ...(isPublic ? { public: true } : {}) });
+    } catch (err) {
+      if (!needsApproval(err)) throw err;
+    }
+    const { contract } = await askNode(a, { type: 'deploy', ...request, public: isPublic, ...(exclude ? { exclude } : {}) });
+    if (!contract) throw new Error('Your node did not deploy the contract');
+    return contract;
   } catch (err) {
     throw contractError(err);
   } finally {
@@ -343,14 +391,39 @@ export async function deploy({
   }
 }
 
+/** Sends a join, silently or approved on the node's page. Resolves with its id; null if the user holds the contract. */
+async function sendJoin(
+  a: IbcApp,
+  contract: string,
+  host: ContractHost,
+  { source, contractName, exclude }: ContractSource,
+  guest: boolean,
+): Promise<string | null> {
+  try {
+    return await a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest });
+  } catch (err) {
+    if (!needsApproval(err)) throw contractError(err);
+  }
+  const { request } = await askNode(a, {
+    type: 'join', contract, source, contractName, memberNode: host.server, memberAgent: host.agent, guest,
+    ...(exclude ? { exclude } : {}),
+  }).catch((err) => {
+    throw contractError(err);
+  });
+  if (!request) throw new Error('Your node did not send the join');
+  return request;
+}
+
 /**
- * Joins a contract through a member's node, as a partner or as a guest; the
- * user approves on their node's page. Resolves once the user's node holds it.
+ * Joins a contract through a member's node, as a partner or as a guest:
+ * silently if the user trusts the app with its source (the members refuse
+ * the join if the contract is of another source), otherwise approved on their
+ * node's page. Resolves once the user's node holds it.
  */
 export async function join(
   contract: string,
   host: ContractHost,
-  { source, contractName }: ContractSource,
+  { source, contractName, exclude }: ContractSource,
   { guest = false }: { guest?: boolean } = {},
 ): Promise<void> {
   const a = connected();
@@ -362,9 +435,8 @@ export async function join(
     else outcomes.set(event.request, event);
   });
   try {
-    const id = await approval(() => a.join(contract, host.server, host.agent, { source, contractName, guest })).catch((err) => {
-      throw contractError(err);
-    });
+    const id = await sendJoin(a, contract, host, { source, contractName, exclude }, guest);
+    if (id === null) return; // the user's node holds it already
     const outcome = outcomes.get(id) ?? (await new Promise<IbcEvent>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('The join did not complete in time')), 120_000);
       waiting = { id, resolve: (event) => { clearTimeout(timer); resolve(event); } };

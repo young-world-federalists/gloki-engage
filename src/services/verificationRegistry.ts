@@ -14,13 +14,9 @@
 //   V >= 4       open        four vouches from verified people
 import { deploy, myContracts, read, write, type ContractHost } from './ibc';
 import { getVerificationLocation, registerVerificationHost } from './applicationSettings';
+import { VERIFICATION } from './contractSources';
 import { readDigitalAgentProfile } from '../components/identity/agent/digitalAgentContract';
-import verificationSol from '../assets/contracts/sol/GlokiVerification.sol?raw';
 
-const VERIFICATION = {
-  source: { 'GlokiVerification.sol': verificationSol },
-  contractName: 'GlokiVerification',
-};
 const VERIFICATION_CONTRACT_NAME = 'gloki-verification';
 /** V at which the open phase starts (and the vouches it needs). Mirrors the contract. */
 const OPEN_THRESHOLD = 4;
@@ -183,23 +179,22 @@ async function act(method: string, values: Record<string, unknown>): Promise<voi
 
 /**
  * Founder phase: deploys the verification contract on `me`'s own agent and
- * node (they approve it there), which makes `me` its steward and first
+ * node, which makes `me` its steward and first
  * verified person, then publishes where it lives in the application
  * settings. Throws 'Verification has already started' if someone got there
  * first (their contract wins; ours is left unused).
  */
 export async function becomeFounder(me: RegistryIdentity): Promise<void> {
   known = null;
-  // Nothing is asked of a node before the deploy, so the click opens its
-  // approval (the page showed the founder phase, and the settings refuse a
-  // second contract). The contracts the user holds are known already; a
-  // contract deployed by an earlier try, stopped before registering, is reused.
+  // The deploy is silent under the user's trust; without it, the node's page
+  // asks (from this click, or the approval dialog's). The settings refuse a
+  // second contract. A contract deployed by an earlier try, stopped before
+  // registering, is reused.
   const deployed = (await myContracts()).find((c) => c.name === VERIFICATION_CONTRACT_NAME && c.role === 'partner');
   const contractId = deployed?.id ?? (await deploy({
     ...VERIFICATION,
     name: VERIFICATION_CONTRACT_NAME,
     args: { node: me.address, profile: me.profile },
-    isPublic: true,
   }));
   await registerVerificationHost(me.address, contractId);
   known = { contractId, host: { server: me.address, agent: me.publicKey } };
