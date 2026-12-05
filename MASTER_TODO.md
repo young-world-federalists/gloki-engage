@@ -269,6 +269,15 @@ and the H0 threat-model spec. H1–H4 wait for G2 so key UX isn't built twice.
 
 ## 8. Changelog
 
+- **2026-12-04 — Content-encryption prototype (Eston's session; for Ouri to accept or reject).**
+  `src/services/crypto/`: a standalone module that encrypts content on the device so servers store it
+  without reading it. Hybrid post-quantum key wrap (X-Wing through HPKE, RFC 9180), ChaCha20-Poly1305
+  content with a key commitment, length padding, and a version and suite id at the front of every stored
+  value. Nothing in the app imports it; no change to ibc-go, a node, a contract or the live site. Tests:
+  `npm run test:crypto` (official HPKE vector, Go standard-library interop in `tools/crypto-interop/`).
+  Design, byte layouts, limits and questions for Ouri: `src/services/crypto/README.md`. Not reviewed by
+  an outside cryptographer; not for real data yet.
+
 - **2026-10-29 — Every page gets its two states; the flag decides the data layer (branch `unified`,
   Ouri).** Every route is now wrapped as `TwoStatePage`, `RealOnlyPage` (ignores `?demo=true` and says
   so) or `DemoOnlyPage` ("not yet implemented" without the flag) — `src/components/shared/PageModes.tsx`.

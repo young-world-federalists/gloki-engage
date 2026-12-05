@@ -11,10 +11,14 @@
     "build:beta": "tsc -b && VITE_APP_MODE=beta vite build --mode production",
     "lint": "eslint .",
     "knip": "knip",
+    "test:crypto": "node --test \"src/services/crypto/**/*.test.ts\"",
     "preview": "vite preview",
     "preview:prod": "vite preview --mode production"
   },
   "dependencies": {
+    "@noble/ciphers": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "@noble/post-quantum": "0.7.1",
     "@ouripoupko/ibc": "^0.2.0",
     "@reduxjs/toolkit": "^2.13.0",
     "@yudiel/react-qr-scanner": "^2.6.0",
