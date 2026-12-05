@@ -269,6 +269,17 @@ and the H0 threat-model spec. H1–H4 wait for G2 so key UX isn't built twice.
 
 ## 8. Changelog
 
+- **2026-12-05: one-click trust, a longer `exclude` list and sign-in text that says what trusting
+  means (Eston's session; for Ouri's review).** `services/contractSources.ts` now also asks for the
+  passkey on `update_stake`, `withdraw_stake` and `reset_candidate`: the calls that undo an excluded
+  act. `add_co_author` and `mark_merged_into` stay silent for now (a co-author may change the stage, but
+  the merge and suggestion flows call them in a chain; see `docs/IBC_GO_MIGRATION.md`).
+  `login.trust.note` (new, above the sign-in button), `login.help.node` and
+  `approval.prompt.body` say that signing in trusts Gloki once and which acts still ask. fr and sw at
+  parity, machine drafts in the native-review packet. `tsc -b`, lint and the build are clean, and the
+  login page was looked at in 360px in all three languages. Not checked on a node: nobody has yet
+  seen the three added functions ask. People who trusted the app before keep the old list.
+
 - **2026-12-04 — Content-encryption prototype (Eston's session; for Ouri to accept or reject).**
   `src/services/crypto/`: a standalone module that encrypts content on the device so servers store it
   without reading it. Hybrid post-quantum key wrap (X-Wing through HPKE, RFC 9180), ChaCha20-Poly1305

@@ -1922,3 +1922,26 @@ Meaning questions first:
 | `beta.keys.hint` | A 64-character code that's yours alone. New here? Tap generate. | Un code de 64 caractères qui n’appartient qu’à vous. Nouveau ici ? Touchez générer. | Msimbo wa herufi 64 ulio wako pekee. Wewe ni mgeni? Gusa tengeneza. |
 | `profile.kind.label` | Account kind | Type de compte | Aina ya akaunti |
 | `profile.kind.unset` | Not stated | Non précisé | Haijatajwa |
+
+## Session of 2026-12-05: one-click trust, what signing in means
+
+**1 new key, 2 changed.** Parity checker: `fr = sw = 1439`, `RESULT: PARITY OK`. English stays the
+inline fallback. Machine draft; native review required. The English is Eston's to edit first.
+
+Since ibc 0.2.0, signing in is also the one approval that lets a person's node sign for them without
+asking again. Only a few acts still ask for the passkey. These strings say so before the click.
+
+Meaning questions first:
+
+1. "Trust Gloki" / "faire confiance à Gloki" / "uiamini Gloki": does it read as a permission the
+   person gives, and not as a claim that Gloki is trustworthy?
+2. "Acts in your name" / "agit en votre nom" / "inatenda kwa niaba yako": is the register plain
+   enough for someone reading in their third language?
+3. The list of acts that still ask (final vote, backing a mandate, a vouch): the French mixes nouns
+   and an infinitive ("se porter garant·e de quelqu’un"). A smoother list is welcome.
+
+| Key | English | French | Swahili |
+|---|---|---|---|
+| `login.trust.note` (new) | Your node will ask you once to trust Gloki. After that, Gloki acts in your name without asking. Your final vote, backing a mandate, a vouch and a few other acts still ask for your passkey. | Votre nœud vous demandera une seule fois de faire confiance à Gloki. Ensuite, Gloki agit en votre nom sans redemander. Votre vote final, le soutien à un mandat, se porter garant·e de quelqu’un et quelques autres actes demandent toujours votre clé d’accès (passkey). | Nodi yako itakuomba mara moja tu uiamini Gloki. Baada ya hapo, Gloki inatenda kwa niaba yako bila kuuliza. Kura yako ya mwisho, kuunga mkono agizo, kumdhamini mtu na vitendo vingine vichache bado vinahitaji ufunguo wako wa kuingia (passkey). |
+| `login.help.node` (changed) | Gloki has no passwords. Your node, your own digital agent on the network, keeps your identity. When you sign in, your node asks you once to trust Gloki. After that, Gloki can post, join and comment in your name without asking again. Your final vote, backing a mandate, moving an initiative to its next stage, vouching for someone and a few other acts still ask for your passkey each time. New here? Your node creates your identity. | Gloki n’a pas de mots de passe. Votre nœud, votre propre agent numérique sur le réseau, garde votre identité. Quand vous vous connectez, votre nœud vous demande une seule fois de faire confiance à Gloki. Ensuite, Gloki peut publier, commenter et rejoindre des communautés en votre nom sans redemander. Votre vote final, le soutien à un mandat, le passage d’une initiative à l’étape suivante, le fait de vous porter garant·e de quelqu’un et quelques autres actes demandent à chaque fois votre clé d’accès (passkey). Nouveau ici ? Votre nœud crée votre identité. | Gloki haina nywila. Nodi yako, wakala wako wa kidijitali kwenye mtandao, inahifadhi utambulisho wako. Unapoingia, nodi yako inakuomba mara moja tu uiamini Gloki. Baada ya hapo, Gloki inaweza kuchapisha, kujiunga na kutoa maoni kwa niaba yako bila kuuliza tena. Kura yako ya mwisho, kuunga mkono agizo, kusogeza mpango hadi hatua inayofuata, kumdhamini mtu na vitendo vingine vichache bado vinahitaji ufunguo wako wa kuingia (passkey) kila mara. Mgeni hapa? Nodi yako inaunda utambulisho wako. |
+| `approval.prompt.body` (changed) | Your node will open and ask for your passkey. Gloki never does this without you. | Votre nœud va s’ouvrir et demander votre clé d’accès (passkey). Gloki ne le fait jamais sans vous. | Nodi yako itafunguka na kuomba ufunguo wako wa kuingia (passkey). Gloki haifanyi hivi kamwe bila wewe. |

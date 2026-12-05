@@ -9,7 +9,7 @@ const sw: Dictionary = {
   // ── Common actions / status ────────────────────────────────────────────
   'common.close': 'Funga',
   'approval.prompt.title': 'Idhini yako inahitajika',
-  'approval.prompt.body': 'Tunahitaji idhini yako kabla ya kuendelea.',
+  'approval.prompt.body': 'Nodi yako itafunguka na kuomba ufunguo wako wa kuingia (passkey). Gloki haifanyi hivi kamwe bila wewe.',
   'approval.prompt.againTitle': 'Idhini moja zaidi',
   'approval.prompt.againBody': 'Asante kwa uvumilivu wako. Tunahitaji uidhinishe mara moja zaidi.',
   'approval.prompt.go': 'Endelea',
@@ -240,7 +240,8 @@ const sw: Dictionary = {
   'login.error.connection': 'Hitilafu ya muunganisho',
   'login.error.generic': 'Hitilafu ya kuingia',
   'login.error.invalidServer': 'Seva si halali',
-  'login.help.node': 'Gloki haina nywila. Nodi yako — wakala wako wa kidijitali kwenye mtandao — inahifadhi utambulisho wako, na unaidhinisha kile Gloki inachofanya kwa niaba yako kwa ufunguo wa kuingia (passkey) kwenye kifaa chako. Mgeni hapa? Nodi yako inaunda utambulisho wako.',
+  'login.help.node': 'Gloki haina nywila. Nodi yako, wakala wako wa kidijitali kwenye mtandao, inahifadhi utambulisho wako. Unapoingia, nodi yako inakuomba mara moja tu uiamini Gloki. Baada ya hapo, Gloki inaweza kuchapisha, kujiunga na kutoa maoni kwa niaba yako bila kuuliza tena. Kura yako ya mwisho, kuunga mkono agizo, kusogeza mpango hadi hatua inayofuata, kumdhamini mtu na vitendo vingine vichache bado vinahitaji ufunguo wako wa kuingia (passkey) kila mara. Mgeni hapa? Nodi yako inaunda utambulisho wako.',
+  'login.trust.note': 'Nodi yako itakuomba mara moja tu uiamini Gloki. Baada ya hapo, Gloki inatenda kwa niaba yako bila kuuliza. Kura yako ya mwisho, kuunga mkono agizo, kumdhamini mtu na vitendo vingine vichache bado vinahitaji ufunguo wako wa kuingia (passkey).',
   'login.node.label': 'Nodi yako',
   'login.node.hint': 'Nodi ya msingi tayari imechaguliwa. Watu wengi hawahitaji kuibadilisha kamwe.',
   'login.connect': 'Ingia kwa nodi yangu',

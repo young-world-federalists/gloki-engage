@@ -220,6 +220,12 @@
         }
       }
 
+      .trustNote {
+        margin: $spacing-lg 0 0;
+        font-size: $text-sm;
+        color: $gray-600;
+      }
+
       .loginButton {
         margin-top: $spacing-lg;
         width: 100%;
@@ -329,6 +335,10 @@
               }
             }
           }
+        }
+
+        .trustNote {
+          color: $dark-text-secondary;
         }
       }
     }
