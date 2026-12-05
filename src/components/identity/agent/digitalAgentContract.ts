@@ -1,15 +1,10 @@
 // The Digital Agent's own profile contract (DigitalAgent.sol): each person
-// deploys one on their own node, approving it there, and it is proposed
-// public, so that others can show their name and country.
-import { deploy, read, write, type ContractSource } from '../../../services/ibc';
+// deploys one on their own node (silently, under the trust given at sign-in),
+// and it is made public, so that others can show their name and country.
+import { deploy, read, write } from '../../../services/ibc';
+import { DIGITAL_AGENT } from '../../../services/contractSources';
 import type { AccountKind, IContract } from '../../../services/interfaces';
 import { ACCOUNT_KINDS } from '../../onboarding/accountKinds';
-import digitalAgentSol from '../../../assets/contracts/sol/DigitalAgent.sol?raw';
-
-const DIGITAL_AGENT: ContractSource = {
-  source: { 'DigitalAgent.sol': digitalAgentSol },
-  contractName: 'DigitalAgent',
-};
 
 // The deploy's label: how this app tells its profile from other apps' contracts of the same source.
 const DIGITAL_AGENT_CONTRACT_NAME = 'unique-gloki-engage-digital-agent-contract';
@@ -51,7 +46,6 @@ export async function saveDigitalAgentProfile({
       ...DIGITAL_AGENT,
       name: DIGITAL_AGENT_CONTRACT_NAME,
       args: { ...profile, account_kind: fields.accountKind ?? '' },
-      isPublic: true,
     });
   }
   await write(existingContractId, 'set_profile', profile);

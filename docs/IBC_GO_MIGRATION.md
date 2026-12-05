@@ -259,3 +259,57 @@ have model-made fr/sw translations (native review still to do; not yet in
   `user` in localStorage no longer works, because session restore asks the node. Eston's design work
   needs a node, either local or the live one after the merge.
 
+
+## One-click trust (branch `evm-ibc`, 2026-12-03)
+
+ibc-go's one-click trust (API version 2; released 2026-12-05 with the client `@ouripoupko/ibc` 0.2.0)
+replaces per-action approvals with one act of trust. This branch moves the app onto it.
+
+**What changed in ibc-go** (its `docs/keys.md` §4 and §8, `js/README.md`):
+- `IbcApp.trust(sources)`: the user trusts the app with a list of contract sources in one approval.
+  For each source the app may then read, call every function, deploy it, and join and leave its
+  contracts, all signed silently by the user's node. `exclude` names functions that still ask each
+  time; `public` lets the app make the user's copies public.
+- Deploys, joins and leaves can be silent now (only calls could before). `IbcApp.deploy/join/leave`
+  try silently first, and open the node's page only when the node says it needs the user.
+- `IbcApp.open(node, { name })`: the page shows the app's name with its site.
+- Every integer a contract returns is a decimal string (`"12"`), whatever its size.
+- `leave` takes no member (no one removes another); transactions carry DAG pointers (`get_frontier`),
+  which the client and node fill in; `update_address`; source paths may be any Solidity name. None of
+  these needed a change here.
+
+**What changed in the app:**
+- `package.json` takes `@ouripoupko/ibc@^0.2.0` from npm (its `dist/` is identical to the checkout
+  the checks below first ran against).
+- `services/contractSources.ts` (new) holds the six sources, with their `exclude` and `public`, and
+  `TRUSTED_SOURCES`; the contract modules import their source from it.
+- Sign-in (`ibc.ts` `signIn`) asks for `trust(TRUSTED_SOURCES)` instead of `connect()`: one approval
+  creates or signs in the identity and trusts the app. The page counts 51 actions over 6 contracts.
+- `ibc.ts` `deploy` and `join` try silently first (`deploySilently`, `joinSilently` with the source's
+  hash) and fall back to the node's page through the approval gate (`askNode`, which also sends the
+  app's name). Under trust, creating a profile, a community or an issue, joining a community and a
+  member's first action on an issue (a guest join) open no window.
+- Excluded functions (my reading of §1's passkey list): `allocate`, `stake`, `set_stage` in the
+  initiative, `vouch` and `register` in verification. They ask each time, through the approval dialog
+  when not started straight from a click. To change the list, edit `contractSources.ts`; a user who
+  trusted the app already keeps the permissions they approved.
+- Integers: the initiative adapter turns `get_tally`, `get_config` and a stake's `amount` into
+  numbers (ids, timestamps, weights and ballots were converted already). `tools/ibc-check` expects
+  strings now.
+
+**Checked** on a node built from ibc-go's released `main`, with the npm client 0.2.0 (and before on
+the `one-click-trust` branch): the 117 contract checks pass;
+`tsc -b`, lint, knip and `npm run build` are clean; in headless Chrome with virtual passkeys, against
+the dev server (10 checks): sign-in is one popup asking for trust; profile (public), community and
+issue deploys, a comment and an upvote are silent; `set_stage` asks once, through the dialog; a
+second person signs in, joins the community as a partner and enrolls, and guest-joins the issue and
+comments, all silently. Not yet walked through the pages by clicking.
+
+**Open:**
+- `ouri.gloki.contact` answers API 2 (2026-12-05), with an almost empty database. If its data was
+  reset, the live application account and its settings contract are gone: run
+  `tools/setup-application.mjs` there again and update the `github-pages` variables before a deploy.
+- People who connected before keep their old consent: their deploys and joins of a source they
+  didn't trust ask on the node's page, as before. Nothing offers them the trust question again.
+- Eston (UI): the sign-in copy can now say what trusting means; the approval moments are mostly
+  gone, except the excluded functions.

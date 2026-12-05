@@ -46,7 +46,7 @@ await ok('expert reviews twice: one review kept', async () => { await x.write(id
 await ok('request review is idempotent', async () => { await a.write(id, 'request_expert_review', { proposal_id: p2 }, sol); await a.write(id, 'request_expert_review', { proposal_id: p2 }, sol); eq((await pub('get_proposals', {}, sol))[1].expertReviewRequests, [a.agent]); });
 await ok('merge suggestion idempotent', async () => { await a.write(id, 'suggest_proposal_merge', { source_id: p2, target_id: p1 }, sol); await a.write(id, 'suggest_proposal_merge', { source_id: p2, target_id: p1 }, sol); eq((await pub('get_proposals', {}, sol))[1].mergeSuggestions.length, 1); });
 await refused('only the source author decides', 'Only the solution\'s author', () => b.write(id, 'decide_merge_suggestion', { source_id: p2, target_id: p1, decision: 'accepted' }, sol));
-await ok('author accepts', async () => { await c.write(id, 'decide_merge_suggestion', { source_id: p2, target_id: p1, decision: 'accepted' }, sol); eq((await pub('get_proposals', {}, sol))[1].mergedInto, Number(p1)); });
+await ok('author accepts', async () => { await c.write(id, 'decide_merge_suggestion', { source_id: p2, target_id: p1, decision: 'accepted' }, sol); eq((await pub('get_proposals', {}, sol))[1].mergedInto, String(p1)); });
 const assess = (who, field = 'x') => who.write(id, 'add_impact_assessment', { proposal_id: p1, target: field, targets_cause: 'cause', mechanism: 'm', broader_effects: 'b', risks: 'r', opportunity_costs: 'o', time_horizon: 't' }, sol);
 await refused('assessment with an empty field', 'Every field is required', () => assess(a, ''));
 await ok('three assessments', async () => { await assess(a); await assess(b); await assess(c); return (await pub('get_impact_assessments', {}, sol)).length; });
@@ -57,14 +57,14 @@ console.log('-- vote');
 await refused('allocate before the vote', 'Voting is not open', () => b.write(id, 'allocate', { proposal_ids: [p1], credits: [9] }, dec));
 await a.write(id, 'set_stage', { next: 'proposals' }); await a.write(id, 'set_stage', { next: 'vote' });
 await refused('solutions close at the vote', 'Solutions are closed', () => b.write(id, 'add_proposal', { text: 'late', co_authors: [], commitments: [], sources: '', metrics: [], cause_id: '' }, sol));
-await ok('config is open', async () => eq(await pub('get_config', {}, dec), [100, 'open']));
+await ok('config is open', async () => eq(await pub('get_config', {}, dec), ['100', 'open']));
 await refused('over budget', 'Exceeds credit budget', () => b.write(id, 'allocate', { proposal_ids: [p1, p2], credits: [64, 49] }, dec));
 await refused('unknown proposal', 'Unknown proposal', () => b.write(id, 'allocate', { proposal_ids: [5], credits: [4] }, dec));
 await refused('empty ballot', 'Ballot is empty', () => b.write(id, 'allocate', { proposal_ids: [p1], credits: [0] }, dec));
 await refused('duplicate', 'listed once', () => b.write(id, 'allocate', { proposal_ids: [p1, p1], credits: [1, 1] }, dec));
 await ok('b votes 64 + 36', () => b.write(id, 'allocate', { proposal_ids: [p1, p2], credits: [64, 36] }, dec));
 await refused('second ballot', 'already voted', () => b.write(id, 'allocate', { proposal_ids: [p1], credits: [1] }, dec));
-await ok('c votes 100 on p2 (zeros dropped)', async () => { await c.write(id, 'allocate', { proposal_ids: [p1, p2], credits: [0, 100] }, dec); const mine = await pub('get_my_allocation', { agent: c.agent }, dec); eq(mine.proposalIds, [Number(p2)]); });
+await ok('c votes 100 on p2 (zeros dropped)', async () => { await c.write(id, 'allocate', { proposal_ids: [p1, p2], credits: [0, 100] }, dec); const mine = await pub('get_my_allocation', { agent: c.agent }, dec); eq(mine.proposalIds, [String(p2)]); });
 await ok('allocations', () => pub('get_allocations', {}, dec));
 
 console.log('-- mandate');
@@ -73,7 +73,7 @@ await refused('amount must be 1', 'exactly 1', () => b.write(id, 'stake', { amou
 await refused('invalid duration', 'Invalid duration', () => b.write(id, 'stake', { amount: 1, duration: '2y', country: 'KE' }, dec));
 await ok('b stakes', () => b.write(id, 'stake', { amount: 1, duration: '1y', country: 'KE' }, dec));
 await refused('second stake', 'Already backing', () => b.write(id, 'stake', { amount: 1, duration: '1m', country: 'KE' }, dec));
-await ok('update keeps one stake', async () => { await b.write(id, 'update_stake', { duration: '1m', country: '' }, dec); const [found, s] = await pub('get_my_stake', { agent: b.agent }, dec); eq(found, true); eq(s.duration, '1m'); eq(s.country, 'KE'); eq(s.weight, 1000); });
+await ok('update keeps one stake', async () => { await b.write(id, 'update_stake', { duration: '1m', country: '' }, dec); const [found, s] = await pub('get_my_stake', { agent: b.agent }, dec); eq(found, true); eq(s.duration, '1m'); eq(s.country, 'KE'); eq(s.weight, '1000'); });
 await ok('c stakes; stakes list', async () => { await c.write(id, 'stake', { amount: 1, duration: '1w', country: '' }, dec); return (await pub('get_stakes', {}, dec)).map((s) => [s.country, s.weight]); });
 await ok('withdraw', async () => { await c.write(id, 'withdraw_stake', {}, dec); eq((await pub('get_stakes', {}, dec)).length, 1); eq((await pub('get_my_stake', { agent: c.agent }, dec))[0], false); });
 await refused('withdraw twice', 'No commitment to withdraw', () => c.write(id, 'withdraw_stake', {}, dec));

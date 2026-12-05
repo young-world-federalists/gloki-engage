@@ -3,14 +3,9 @@
 // list; the list, not the contract's partners, is the community's membership.
 // It also keeps a reference to each initiative, which lives on its creator's
 // node (glokiEngageInitiative.ts).
-import { deploy, join, myContracts, read, write, type ContractHost, type ContractSource } from '../ibc';
+import { deploy, join, myContracts, read, write, type ContractHost } from '../ibc';
+import { COMMUNITY } from '../contractSources';
 import type { IContract, IPartner } from '../interfaces';
-import communitySol from '../../assets/contracts/sol/GlokiEngageCommunity.sol?raw';
-
-const COMMUNITY: ContractSource = {
-  source: { 'GlokiEngageCommunity.sol': communitySol },
-  contractName: 'GlokiEngageCommunity',
-};
 
 // How a node lists a contract of this source (its root contract, "path:Name").
 const COMMUNITY_CONTRACT = 'GlokiEngageCommunity.sol:GlokiEngageCommunity';
@@ -25,7 +20,7 @@ export function isGlokiEngageCommunityContract(contract: Pick<IContract, 'contra
   return contract.contract === COMMUNITY_CONTRACT;
 }
 
-/** Deploys a community (the founder approves on their node) with the founder as its first member. */
+/** Deploys a community on the founder's node (silently under their trust), with the founder as its first member. */
 export async function createCommunityOnChain({
   serverUrl,
   name,
@@ -41,7 +36,6 @@ export async function createCommunityOnChain({
     ...COMMUNITY,
     name,
     args: { name, description, node: serverUrl, profile: profile ?? '' },
-    isPublic: true,
   });
 }
 

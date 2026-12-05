@@ -8,14 +8,9 @@
 // account's own.
 import { publicRead, write, type ContractHost } from './ibc';
 import { APPLICATION_AGENT, APPLICATION_SERVER_URL, APPLICATION_SETTINGS_CONTRACT } from './applicationServer';
-import settingsSol from '../assets/contracts/sol/ApplicationSettings.sol?raw';
+import { SETTINGS } from './contractSources';
 
 export const APPLICATION: ContractHost = { server: APPLICATION_SERVER_URL, agent: APPLICATION_AGENT };
-
-const SETTINGS = {
-  source: { 'ApplicationSettings.sol': settingsSol },
-  contractName: 'ApplicationSettings',
-};
 
 export interface VerificationLocation {
   contract: string;
