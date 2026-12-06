@@ -1,0 +1,8 @@
+@use '../styles/variables' as *;
+
+// The forum sits straight under the AppHeader (Container's .content has no top
+// padding, since most pages bring their own). Give it the same top space as the
+// other beta screens (VerificationPages .page).
+.body {
+  padding-top: $spacing-lg;
+}
