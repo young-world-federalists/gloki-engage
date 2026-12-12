@@ -3,6 +3,7 @@
 // the `fetch` to use, so a caller decides the route (plain HTTPS, a proxy).
 import { checkRoundSignature, roundTime } from './beacon.ts';
 import { BallotError } from './errors.ts';
+import type { PassedBallot } from './handin.ts';
 import type { Timelock } from './timelock.ts';
 
 /** How long a beacon endpoint may take to answer. */
@@ -15,9 +16,37 @@ type Fetch = typeof fetch;
 export interface BoxAnswer {
   url: string;
   ok: boolean;
-  /** What the box said: "recorded", "already recorded", or why it refused. */
+  /** What the box said: "held", "recorded", "already recorded", or why it refused. */
   message: string;
+  /** For a ballot the box holds: the latest it will be on the ledger, in seconds. */
+  by?: number;
 }
+
+async function post(url: string, path: string, sent: unknown, fetcher: Fetch): Promise<BoxAnswer> {
+  try {
+    const res = await fetcher(new URL(path, withSlash(url)), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(sent),
+      // Nothing that could tell a box who is asking.
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(SUBMIT_TIMEOUT_MS),
+    });
+    const body = (await res.json()) as { ok?: boolean; message?: string; by?: unknown };
+    const by = typeof body.by === 'number' && Number.isFinite(body.by) && body.by > 0 ? body.by : undefined;
+    return { url, ok: res.ok && body.ok === true, message: body.message ?? `status ${res.status}`, ...(by ? { by } : {}) };
+  } catch (err) {
+    return { url, ok: false, message: err instanceof Error ? err.message : 'no answer' };
+  }
+}
+
+/**
+ * Gives a ballot sealed to one box to another, the carrier, which passes it
+ * on. The carrier sees where it came from and cannot read it.
+ */
+export const passBallot = (carrierUrl: string, passed: PassedBallot, fetcher: Fetch = fetch): Promise<BoxAnswer> =>
+  post(carrierUrl, 'pass', passed, fetcher);
 
 /**
  * Hands one ballot code to several boxes. One box is enough for the ballot to
@@ -25,25 +54,7 @@ export interface BoxAnswer {
  * contract keeps one ballot per voter, so the copies can't count twice.
  */
 export async function submitBallotCode(boxUrls: readonly string[], code: string, fetcher: Fetch = fetch): Promise<BoxAnswer[]> {
-  return Promise.all(
-    boxUrls.map(async (url) => {
-      try {
-        const res = await fetcher(new URL('ballot', withSlash(url)), {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ code }),
-          // Nothing that could tell a box who is asking.
-          credentials: 'omit',
-          referrerPolicy: 'no-referrer',
-          signal: AbortSignal.timeout(SUBMIT_TIMEOUT_MS),
-        });
-        const body = (await res.json()) as { ok?: boolean; message?: string };
-        return { url, ok: res.ok && body.ok === true, message: body.message ?? `status ${res.status}` };
-      } catch (err) {
-        return { url, ok: false, message: err instanceof Error ? err.message : 'no answer' };
-      }
-    }),
-  );
+  return Promise.all(boxUrls.map((url) => post(url, 'ballot', { code }, fetcher)));
 }
 
 /**

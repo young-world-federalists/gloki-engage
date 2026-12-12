@@ -16,6 +16,17 @@ exactly** — `add_proposal`/`proposal_id`/`get_results`/`get_proposals` etc. Th
 words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
+## 2026-12-12 — Secret ballot: sealed hand-in through two boxes (no contract change)
+
+`SecretBallot.sol` and every wire name are unchanged. What changed is how a ballot travels from a
+device to `cast`: with two boxes that have hand-in keys, the device seals the ballot code to one box
+and posts it to the other (`POST /pass` on the box, not on a node); the boxes pass ballots on and
+call `cast` in shuffled groups of three or more, at collection times counted back from the poll's
+`closes_at`. So `cast` calls for one poll now arrive in bursts from the boxes' agents, and each
+ballot may be offered by both boxes (the second `cast` reverts with "This voter has already voted",
+as it did before). Nothing new is read from or written to the organizer's node. Details and
+limits: `src/services/ballot/README.md`, "Hand-in".
+
 ## 2026-12-12 — Fewer reads per page (`GlokiEngageInitiative.sol`, `services/readGate.ts`)
 
 A node allows each client address 10 public reads a second (bursts of 20). A community page with three

@@ -17,12 +17,20 @@
 //
 // The box can't read a ballot before the close (no box can alone), can't
 // change one (the proof covers the sealed text) and can't vote. It can refuse
-// to pass one on, which is why a device sends to more than one box. It sees the
-// sender's network address unless the voter comes through Tor. It keeps no log
-// of requests.
+// to pass one on, which is why a device sends to more than one box. It keeps
+// no log of requests.
+//
+// A ballot comes sealed to one box and through another (src/services/ballot/
+// handin.ts). The box it comes through, the carrier, sees the sender's network
+// address and cannot read the ballot; it holds it until the next collection
+// and passes it on with the others, shuffled. The box it is sealed to, the
+// opener, reads it and sees only the carrier; it hands ballots in together, a
+// few at a time. So no box alone can tie a ballot to an address, and a
+// ballot's time on the ledger does not show when its voter was online.
 //
 //   node tools/ballot-box/box.mjs init   <dir> <node url> <drand url> [chain hash]
 //   node tools/ballot-box/box.mjs allow  <dir> <organizer agent> <organizer's node url>
+//   node tools/ballot-box/box.mjs peer   <dir> <another box's url>
 //   node tools/ballot-box/box.mjs join   <dir> <host node url> <host agent> <contract id>
 //   node tools/ballot-box/box.mjs serve  <dir> [port]
 //   node tools/ballot-box/box.mjs count  <dir> <contract id> <poll id>
@@ -45,6 +53,10 @@ const TICK_MS = 15_000; // how often a running box looks for polls to count
 
 const P256 = { name: 'ECDSA', namedCurve: 'P-256' };
 const MAX_BODY = 16 * 1024;
+const MAX_BATCH_BODY = 2 * 1024 * 1024; // sealed ballots one box passes to another at a collection
+const MAX_BATCH = 200; // sealed ballots in one such request
+const MAX_HELD = 5000; // sealed ballots a box holds for other boxes, over all polls
+const PASS_TIMEOUT_MS = 30_000;
 const now = () => Date.now() / 1000;
 const sameAgent = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
 
@@ -129,7 +141,8 @@ export async function init(dir, node, drandUrl, hash) {
   const pair = await crypto.subtle.generateKey(P256, true, ['sign', 'verify']);
   const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
   await writeFile(join(dir, 'agent.key'), JSON.stringify(jwk) + '\n', { flag: 'wx', mode: 0o600 });
-  const settings = { node: trimSlash(node), drand: { url: trimSlash(drandUrl), hash: chain.hash }, organizers: [], contracts: [] };
+  await loadHandinKey(dir);
+  const settings = { node: trimSlash(node), drand: { url: trimSlash(drandUrl), hash: chain.hash }, organizers: [], contracts: [], peers: [] };
   await writeFile(join(dir, 'box.json'), JSON.stringify(settings, null, 2) + '\n', { flag: 'wx' });
   const { ibc } = await connect(dir);
   try {
@@ -138,6 +151,42 @@ export async function init(dir, node, drandUrl, hash) {
   } finally {
     ibc.close();
   }
+}
+
+/** The box's hand-in key: ballots sealed to this box open with it. Made on first use, readable by the box's user only. */
+async function loadHandinKey(dir) {
+  const path = join(dir, 'handin.key');
+  try {
+    return (await readFile(path, 'utf8')).trim();
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  const { secretKey } = B.newHandinKey();
+  await writeFile(path, secretKey + '\n', { flag: 'wx', mode: 0o600 });
+  return secretKey;
+}
+
+/** Names another box this one passes sealed ballots on to. */
+export async function peer(dir, url) {
+  if (!isNodeUrl(url)) throw new Error('name the other box by its address: peer <dir> <box url>');
+  const settings = await readJson(join(dir, 'box.json'));
+  settings.peers = [...new Set([...(settings.peers ?? []), trimSlash(url)])];
+  await writeSettings(dir, settings);
+}
+
+async function readJsonOr(path, otherwise) {
+  try {
+    return await readJson(path);
+  } catch (err) {
+    if (err.code === 'ENOENT') return otherwise;
+    throw err;
+  }
+}
+
+/** Replaces a file in one step, so a box stopped half-way keeps the old one whole. */
+async function writeJson(path, value) {
+  await writeFile(`${path}.new`, JSON.stringify(value) + '\n', { mode: 0o600 });
+  await rename(`${path}.new`, path);
 }
 
 const isNodeUrl = (url) => typeof url === 'string' && url.length <= 256 && /^https?:\/\/[^\s]+$/.test(url);
@@ -247,20 +296,23 @@ ${message ? `<p class="m" role="status">${message}</p>` : ''}
 
 const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-async function body(req) {
+async function body(req, most = MAX_BODY) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY) throw Object.assign(new Error('too large'), { status: 413 });
+    if (size > most) throw Object.assign(new Error('too large'), { status: 413 });
     chunks.push(chunk);
   }
   return Buffer.concat(chunks).toString('utf8');
 }
 
 /** Runs a box. Returns its server and a function that stops it. */
-export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TICK_MS } = {}) {
+export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TICK_MS, handin = {} } = {}) {
   const { settings, ibc } = await connect(dir);
+  const handinKey = await loadHandinKey(dir);
+  // Every box of a network keeps the same rules; box.json may set them ("handin") for a network that agreed on others.
+  const rules = { ...B.HANDIN_RULES, ...(settings.handin ?? {}), ...handin };
   const chain = await drandChain(settings.drand.url, settings.drand.hash);
   if (settings.organizers.some((o) => o !== '*' && !o?.node)) console.warn('box.json lists organizers without their node; they are not served until allowed again: allow <dir> <organizer agent> <node url>');
   if (settings.organizers.includes('*')) console.warn('this box serves anyone\'s ballots ("*"): for trying it out only');
@@ -269,9 +321,10 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     const onDisk = await readJson(join(dir, 'box.json'));
     settings.organizers = onDisk.organizers;
     settings.contracts = onDisk.contracts;
+    settings.peers = onDisk.peers ?? [];
   }
   // Budgets a minute, over all senders: the box keeps no per-sender state.
-  const LIMITS = { checks: 600, writes: 120, joins: 6 };
+  const LIMITS = { checks: 600, writes: 120, joins: 6, passes: 600 };
   let budget = { ...LIMITS };
   const refill = setInterval(() => (budget = { ...LIMITS }), 60_000);
   refill.unref();
@@ -353,9 +406,9 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     return turn;
   }
 
-  // ── Handing a ballot in ──
-  /** Hands one ballot code in. Returns { status, ok, message }. */
-  async function handIn(code) {
+  // ── Taking a ballot ──
+  /** Checks one ballot code as the contract will. Returns { status, ok, message } and, when ok, the ballot. */
+  async function check(code) {
     const no = (status, message) => ({ status, ok: false, message });
     let decoded;
     try {
@@ -388,15 +441,203 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     const before = await recorded(contract, ballot);
     if (before === true) return { status: 200, ok: true, message: 'already recorded' };
     if (before === false) return no(409, 'This voter has already voted');
+    return { status: 200, ok: true, message: '', contract, ballot, poll };
+  }
 
-    if (budget.writes-- <= 0) return no(429, 'this box is busy; try again in a minute, or use another box');
+  // ── The opener's side: ballots this box will hand in ──
+  // Checked ballots wait here until the box hands them in together
+  // (openerTurn). Kept on disk, so a restart loses none.
+  const poolFile = join(dir, 'pool.json');
+  const pool = await readJsonOr(poolFile, { ballots: [], considered: {} });
+  const savePool = () => writeJson(poolFile, pool);
+  const pollKey = (contract, id) => `${contract}/${id}`;
+
+  /**
+   * Takes one ballot code: checks it and keeps it for the next time this box
+   * hands ballots in. Returns { status, ok, message, by }: "held" with the
+   * latest time it will be on the ledger, or "recorded" when it went in at once.
+   */
+  async function handIn(code, { turnNow = true } = {}) {
+    const checked = await check(code);
+    if (!checked.ballot) return checked;
+    const { contract, ballot, poll } = checked;
+    const key = pollKey(contract, ballot.poll_id);
+    const nullifier = ballot.nullifier.toString();
+    const held = pool.ballots.find((b) => b.key === key && b.nullifier === nullifier);
+    if (held && held.code !== code) return { status: 409, ok: false, message: 'This voter has already voted' };
+    if (!held) {
+      pool.ballots.push({ key, nullifier, code });
+      await savePool();
+    }
+    if (turnNow) await turn(contract, ballot.poll_id);
+    if (!pool.ballots.some((b) => b.key === key && b.nullifier === nullifier)) {
+      const there = await recorded(contract, ballot);
+      return there === true ? { status: 200, ok: true, message: 'recorded' } : { status: 409, ok: false, message: 'The ledger did not take this ballot' };
+    }
+    return { status: 200, ok: true, message: 'held', by: Math.ceil(B.onLedgerBy(poll.closes_at, now(), rules)) };
+  }
+
+  /** Hands in what this box holds for one poll, if it is time (openerTurn). One poll at a time. */
+  let turning = Promise.resolve();
+  function turn(contract, id) {
+    const run = turning.then(async () => {
+      const key = pollKey(contract, id);
+      const mine = () => pool.ballots.filter((b) => b.key === key);
+      if (mine().length === 0) return;
+      const poll = await pollOf(contract, id);
+      const t = now();
+      if (t >= poll.closes_at) {
+        // Too late for the ledger: nothing more can be done with them.
+        pool.ballots = pool.ballots.filter((b) => b.key !== key);
+        delete pool.considered[key];
+        return savePool();
+      }
+      const due = B.openerTurn(poll.closes_at, t, pool.considered[key] ?? 0, rules);
+      if (due === 'wait') return;
+      pool.considered[key] = t;
+      // Another box may have handed some in already.
+      const waiting = [];
+      for (const b of mine()) {
+        const there = await recorded(contract, B.decodeBallotCode(b.code).ballot);
+        if (there === null) waiting.push(b);
+        else pool.ballots = pool.ballots.filter((x) => x !== b);
+      }
+      if (due === 'all' || waiting.length >= rules.least) {
+        // In an order of the box's own making: the order they came in must not show.
+        for (const b of B.shuffled(waiting)) {
+          if (budget.writes-- <= 0) break;
+          const { ballot } = B.decodeBallotCode(b.code);
+          try {
+            await ibc.write(contract, 'cast', B.castValues(ballot));
+          } catch (err) {
+            // Taken by the ledger from another box in the meantime, or refused for good: either way it leaves the pool.
+            if ((await recorded(contract, ballot)) === null && !/execution reverted/.test(String(err?.message ?? err))) continue;
+          }
+          pool.ballots = pool.ballots.filter((x) => x !== b);
+        }
+      }
+      await savePool();
+    });
+    turning = run.catch(() => {});
+    return run;
+  }
+
+  // ── The carrier's side: sealed ballots on their way to another box ──
+  const heldFile = join(dir, 'held.json');
+  let held = await readJsonOr(heldFile, []);
+  const saveHeld = () => writeJson(heldFile, held);
+
+  /**
+   * Takes a sealed ballot. One sealed to this box is opened and kept like any
+   * ballot. One sealed to a box this one passes on to is held, unread, until
+   * the next collection. Nothing about its sender or its time is kept.
+   */
+  async function pass(passed) {
+    const no = (status, message) => ({ status, ok: false, message });
+    if (!B.isPassedBallot(passed)) return no(400, 'this is not a sealed ballot');
+    const mine = B.openPassed(handinKey, passed);
+    if (mine !== null) return handIn(mine);
+    await refresh();
+    const to = trimSlash(passed.to);
+    if (!settings.peers.includes(to)) return no(400, 'this box does not pass ballots on to that box');
+    if (!serves(settings, passed.contract)) return no(404, 'this box does not serve that ballot');
+    if (passed.poll_id > MAX_POLLS) return no(404, 'this box does not know that poll');
+    if (budget.passes-- <= 0 || held.length >= MAX_HELD) return no(429, 'this box is busy; try again in a minute, or use another box');
+    let poll;
     try {
-      await ibc.write(contract, 'cast', B.castValues(ballot));
-      return { status: 200, ok: true, message: 'recorded' };
-    } catch (err) {
-      // Another box may have handed in this same ballot in the meantime.
-      if ((await recorded(contract, ballot)) === true) return { status: 200, ok: true, message: 'already recorded' };
-      return no(409, String(err.message ?? err).replace(/^execution reverted: /, ''));
+      poll = await pollOf(passed.contract, passed.poll_id);
+    } catch {
+      return no(404, 'this box does not know that poll');
+    }
+    const t = now();
+    if (t >= poll.closes_at) return no(409, 'The poll is closed');
+    if (!held.some((h) => h.sealed === passed.sealed)) {
+      held.push({ contract: passed.contract, poll_id: passed.poll_id, to, sealed: passed.sealed, due: Math.floor(B.collectionFor(poll.closes_at, t, rules)), closes_at: poll.closes_at });
+      await saveHeld();
+    }
+    // After the last collection nothing waits.
+    if (t >= B.lastCollection(poll.closes_at, rules)) void forward();
+    return { status: 200, ok: true, message: 'held', by: Math.ceil(B.onLedgerBy(poll.closes_at, t, rules)) };
+  }
+
+  /**
+   * Passes on the sealed ballots whose collection has come, shuffled, to the
+   * box they are sealed to. This box will later open the same voters' ballots,
+   * sent the other way round. So it passes a poll's ballots on only in groups
+   * of `least` or more, as the other box does: each then knows a group of
+   * ballots and the group of addresses they came from, never which is whose.
+   * After a poll's last collection whatever is left goes, however few.
+   */
+  let forwarding = Promise.resolve();
+  let pairError = ''; // why the last try to pass ballots on failed, or ''
+  function forward() {
+    const run = forwarding.then(async () => {
+      const t = now();
+      // A ballot whose poll has closed can no longer be handed in: it is dropped.
+      const stale = held.filter((h) => t >= h.closes_at);
+      const come = held.filter((h) => h.due <= t && t < h.closes_at);
+      const group = (h) => `${h.to} ${h.contract} ${h.poll_id}`;
+      const size = new Map();
+      for (const h of come) size.set(group(h), (size.get(group(h)) ?? 0) + 1);
+      const due = come.filter((h) => size.get(group(h)) >= rules.least || t >= B.lastCollection(h.closes_at, rules));
+      for (const to of new Set(due.map((h) => h.to))) {
+        const batch = B.shuffled(due.filter((h) => h.to === to));
+        for (let i = 0; i < batch.length; i += MAX_BATCH) {
+          const part = batch.slice(i, i + MAX_BATCH);
+          try {
+            const res = await fetch(`${to}/sealed`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ sealed: part.map(({ contract, poll_id, sealed }) => ({ contract, poll_id, to, sealed })) }),
+              signal: AbortSignal.timeout(PASS_TIMEOUT_MS),
+            });
+            if (!res.ok) throw new Error(`the box at ${to} answered ${res.status}`);
+            held = held.filter((h) => !part.includes(h));
+            pairError = '';
+          } catch (err) {
+            // That box is away: the ballots stay here and go with the next tick.
+            pairError = String(err?.message ?? err).slice(0, 200);
+            break;
+          }
+        }
+      }
+      if (stale.length > 0) held = held.filter((h) => !stale.includes(h));
+      if (stale.length > 0 || due.length > 0) await saveHeld();
+    });
+    forwarding = run.catch(() => {});
+    return run;
+  }
+
+  /** Takes a collection's sealed ballots from another box. Says only how many it kept. */
+  async function takeBatch(list) {
+    if (!Array.isArray(list) || list.length > MAX_BATCH) return { status: 400, ok: false, message: 'not a batch of sealed ballots' };
+    let taken = 0;
+    const polls = new Set();
+    for (const passed of list) {
+      if (!B.isPassedBallot(passed)) continue;
+      const code = B.openPassed(handinKey, passed);
+      if (code === null) continue;
+      const out = await handIn(code, { turnNow: false });
+      if (out.ok) {
+        taken += 1;
+        polls.add(pollKey(passed.contract, passed.poll_id));
+      }
+    }
+    // After the last collection nothing waits; before it, the box's own tick hands in after the grace.
+    for (const key of polls) {
+      const [contract, id] = key.split('/');
+      const poll = await pollOf(contract, Number(id));
+      if (now() >= B.lastCollection(poll.closes_at, rules) + rules.grace) await turn(contract, Number(id));
+    }
+    return { status: 200, ok: true, message: 'taken', taken };
+  }
+
+  /** The carrier's and the opener's regular work: pass on what is due, hand in what is due. */
+  async function collect() {
+    await forward();
+    for (const key of new Set(pool.ballots.map((b) => b.key))) {
+      const [contract, id] = key.split('/');
+      await turn(contract, Number(id));
     }
   }
 
@@ -416,6 +657,11 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     const failed = (err) => { failure ||= String(err?.message ?? err).slice(0, 200); };
     try {
       await refresh();
+      try {
+        await collect();
+      } catch (err) {
+        failed(err);
+      }
       for (const { id: contract } of [...settings.contracts]) {
         let total = 0;
         try {
@@ -477,6 +723,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
 
   async function health() {
     const out = { ok: true, agent: ibc.agent, chain: chain.hash, serving: settings.contracts.length, node: 'ok', beacon: 'ok', count: state.last_error ? 'failing' : 'ok' };
+    // "waiting": this box holds sealed ballots it could not pass on to its partner when it last tried.
+    if (settings.peers.length > 0) out.pair = pairError ? 'waiting' : 'ok';
     try {
       await ibc.exists();
     } catch {
@@ -506,9 +754,17 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
       if (req.method === 'OPTIONS') return send(204, 'text/plain', '', { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET, POST', 'access-control-max-age': '86400' });
       if (req.method === 'GET' && path === '/') return send(200, 'text/html; charset=utf-8', PAGE(), HTML_CSP);
       if (req.method === 'POST' && path === '/') {
-        const code = new URLSearchParams(await body(req)).get('code') ?? '';
-        const out = await handIn(code);
-        const text = out.ok ? `Your ballot is in the box (${out.message}).` : `Not accepted: ${escapeHtml(out.message)}`;
+        const code = (new URLSearchParams(await body(req)).get('code') ?? '').trim();
+        let out;
+        try {
+          out = B.isPassCode(code) ? await pass(B.decodePassCode(code)) : await handIn(code);
+        } catch (err) {
+          if (!(err instanceof B.BallotError)) throw err;
+          out = { status: 400, ok: false, message: err.message };
+        }
+        const text = !out.ok ? `Not accepted: ${escapeHtml(out.message)}`
+          : out.message === 'held' ? `The box has your ballot. It goes onto the record together with others, by ${new Date(out.by * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC at the latest.`
+            : `Your ballot is in the box (${out.message}).`;
         return send(out.status, 'text/html; charset=utf-8', PAGE(text), HTML_CSP);
       }
       if (req.method === 'POST' && (path === '/ballot' || path === '/serve')) {
@@ -519,8 +775,19 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
           if (err.status) throw err;
         }
         const out = path === '/serve' ? await startServing(sent.contract, sent.server, sent.agent) : await handIn(String(sent.code ?? ''));
-        return json(out.status, { ok: out.ok, message: out.message });
+        return json(out.status, { ok: out.ok, message: out.message, ...(out.by ? { by: out.by } : {}) });
       }
+      if (req.method === 'POST' && (path === '/pass' || path === '/sealed')) {
+        let sent = {};
+        try {
+          sent = JSON.parse(await body(req, path === '/sealed' ? MAX_BATCH_BODY : MAX_BODY)) ?? {};
+        } catch (err) {
+          if (err.status) throw err;
+        }
+        const out = path === '/pass' ? await pass(sent) : await takeBatch(sent.sealed);
+        return json(out.status, { ok: out.ok, message: out.message, ...(out.by ? { by: out.by } : {}), ...(out.taken !== undefined ? { taken: out.taken } : {}) });
+      }
+      if (req.method === 'GET' && path === '/handin') return json(200, { key: B.handinPublicKey(handinKey), rules });
       if (req.method === 'GET' && path === '/health') {
         const out = await health();
         return json(out.ok ? 200 : 503, out);
@@ -578,6 +845,9 @@ if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
   } else if (command === 'allow' && (rest.length === 2 || rest[0] === '*')) {
     await allow(dir, rest[0], rest[1]);
     console.log(rest[0] === '*' ? 'this box now serves anyone\'s ballots (for trying it out only)' : `this box now serves ballots organized by ${rest[0]} on ${rest[1]}`);
+  } else if (command === 'peer' && rest.length === 1) {
+    await peer(dir, rest[0]);
+    console.log(`this box now passes sealed ballots on to ${trimSlash(rest[0])}`);
   } else if (command === 'join' && rest.length === 3) {
     await joinContract(dir, ...rest);
     console.log(`serving ${rest[2]}`);
@@ -590,9 +860,9 @@ if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
   } else if (command === 'status' && dir) {
     const settings = await readJson(join(dir, 'box.json'));
     const key = await loadAgentKey(dir);
-    console.log(JSON.stringify({ agent: addressOf(key.publicKey), node: settings.node, drand: settings.drand, organizers: settings.organizers, contracts: settings.contracts }, null, 2));
+    console.log(JSON.stringify({ agent: addressOf(key.publicKey), node: settings.node, drand: settings.drand, handin_key: B.handinPublicKey(await loadHandinKey(dir)), peers: settings.peers ?? [], organizers: settings.organizers, contracts: settings.contracts }, null, 2));
   } else {
-    console.error('usage: box.mjs init <dir> <node url> <drand url> [chain hash] | allow <dir> <organizer agent> <organizer node url> | join <dir> <host url> <host agent> <contract id> | serve <dir> [port] | count <dir> <contract id> <poll id> | status <dir>');
+    console.error('usage: box.mjs init <dir> <node url> <drand url> [chain hash] | allow <dir> <organizer agent> <organizer node url> | peer <dir> <box url> | join <dir> <host url> <host agent> <contract id> | serve <dir> [port] | count <dir> <contract id> <poll id> | status <dir>');
     process.exit(2);
   }
 }

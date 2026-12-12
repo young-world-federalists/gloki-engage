@@ -47,4 +47,24 @@ export {
 } from './ballot.ts';
 export { countOpenings, openBallots, openingArguments, type CastBallot, type Opening } from './tally.ts';
 export { castBallotsOf, castValues, enrolValues, openValues, pollOf, type PollRecord } from './contractValues.ts';
-export { fetchRoundSignature, submitBallotCode, type BoxAnswer } from './network.ts';
+export { fetchRoundSignature, passBallot, submitBallotCode, type BoxAnswer } from './network.ts';
+export {
+  HANDIN_RULES,
+  collectionFor,
+  decodePassCode,
+  encodePassCode,
+  handinPublicKey,
+  isHandinKey,
+  isPassCode,
+  isPassedBallot,
+  lastCollection,
+  newHandinKey,
+  onLedgerBy,
+  openPassed,
+  openerTurn,
+  sealForBox,
+  shuffled,
+  trimBoxUrl,
+  type HandinRules,
+  type PassedBallot,
+} from './handin.ts';

@@ -11,9 +11,9 @@ never how they voted, and no one sees totals before the close.
 
 An issue's authors can make its vote secret on the Vote stage, as long as nobody has voted. Each
 member then takes a ballot paper (one passkey approval), fills in the same hearts ballot as before
-and casts it. The page says when the ballot is in the box, and after the close shows the totals.
-A member can also make the ballot without sending it and paste its code into a box's own page, for
-instance in Tor Browser.
+and casts it. The page says that the ballot boxes hold the ballot and by when it will be in the
+box, then that it is in, and after the close shows the totals. A member can also make the ballot
+without sending it and paste its code into a box's own page, for instance in Tor Browser.
 
 ## How it works
 
@@ -27,7 +27,14 @@ instance in Tor Browser.
 3. **Box.** A ballot box is a small program beside an ordinary node and a drand daemon, with its
    own agent, a guest of the contract. It hands ballots in under its own name. The contract checks
    the proof and ignores the sender.
-4. **Close.** The drand daemons sign the closing round together, when its time has come and not
+4. **Hand-in.** Where the build gives two boxes with hand-in keys, the device seals the ballot to
+   one box (HPKE, X-Wing) and gives it to the other, once each way round. The box that receives it
+   cannot read it and keeps no address or time. At a collection (hourly by default, the last one
+   ten minutes before the close) it passes a poll's ballots on, shuffled, in groups of three or
+   more. The box they are sealed to opens them, checks them and hands them in together, shuffled.
+   After the last collection nothing waits. `handin.ts` holds the rules; both boxes and the device
+   read them from there.
+5. **Close.** The drand daemons sign the closing round together, when its time has come and not
    before. Then the boxes (or any member) decrypt the ballots and hand the openings to the contract,
    which checks each against its commitment and counts.
 
@@ -38,17 +45,23 @@ instance in Tor Browser.
 - **The organizer's node:** the same, plus the network address of every reader. The app asks it one
   question (`get_vote`), the same for every member, every 15 seconds; nothing in it names the member
   or their ballot. It asks nothing at the moment a ballot is handed in.
-- **A ballot box:** the address a ballot came from, unless the member pasted it in through Tor. Not
-  the choices before the close, and not which member.
+- **A ballot box, with sealed hand-in:** the addresses that gave it sealed ballots it cannot read,
+  and, from the other box, the same people's ballots in a shuffled group of three or more (fewer
+  after the last collection). Not which ballot is whose, and no choices before the close. The two
+  boxes' stewards together could work it out.
+- **A ballot box, without it** (one box, no keys, or the fallback below): the address a ballot came
+  from together with the ballot, unless the member pasted it in through Tor.
+- **Someone reading the ledger:** ballots arriving in groups at collection times, in an order the
+  box made up.
 - **The member's own node:** that they took a ballot paper. The ballot never passes through it.
 
 ## Run it
 
 ```sh
 npm ci
-npm run test:ballot                  # 33 tests, no node needed (fetches 5 MB of Semaphore files once)
+npm run test:ballot                  # 40 tests, no node needed (fetches 5 MB of Semaphore files once)
 node tools/ibc-check/ballot.mjs      # the contract on a local node: 61 checks
-node tools/ibc-check/ballot-box.mjs  # a whole vote through two boxes: 33 checks
+node tools/ibc-check/ballot-box.mjs  # two whole votes through two pairs of boxes: 46 checks
 ```
 
 `tools/ballot-box/README.md` is the stewards' guide (drand ceremony, box, reverse proxy). The app's
@@ -65,6 +78,17 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
 - **In the app, at 360 px, in English, French and Swahili:** set-up by an author, three members
   enrolling, a ballot cast from the app (1.7 s on a desktop), one pasted into a box's page from
   another browser, a ballot key carried to a second browser, the count, the totals.
+- **Sealed hand-in, in the app** (two boxes with keys, collections every 90 s for the test): three
+  members cast in English, French and Swahili, about 1.7 s each. The device made two requests to
+  the boxes and none to the organizer's node. Each page showed "The ballot boxes are holding your
+  ballot" with a time. The boxes held two ballots over a collection, and put all three on the
+  ledger together after the third came. Then the pages showed "Your ballot is in the box".
+- **One box down, in the app:** a second vote. The first member cast with both boxes up, then one
+  box was stopped. The next two devices found it away and handed their ballots to the other box
+  unsealed as well, by themselves; that box put them in after the last collection. The first
+  member's ballot stayed stuck between the boxes. Once the promised time had passed the page said
+  "Your ballot has not arrived yet"; "Send it again" put it in within seconds. The stopped box
+  was started again, both emptied what they held, and the count was 3 of 3 with the right totals.
 - **Phone:** about 2.5 s per ballot in Chromium slowed 6 times, 5 s slowed 20 times, plus a
   one-time 5 MB download. Emulated only; `tools/ballot-box/bench/` is the page for a real phone.
 - **Review:** two independent model reviews. The first found that the page told the organizer's
@@ -77,6 +101,11 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
 
 - Tree depth 16 (65,536 voters). The organizer's voter list is the community's members who may vote.
 - A vote needs at least 3 ballot papers before the app makes a ballot; the organizer can ask for more.
+- Hand-in rules (`HANDIN_RULES`): a collection every hour, the last one 10 minutes before the
+  close, groups of 3 or more. A steward can set others in the box's settings, the same on each box
+  of a pair.
+- When a box of the pair does not take its part, the device also hands the ballot to every box
+  unsealed, and so does "Send it again". The vote is put before hiding the address from one box.
 - Ballots can be opened for 24 hours after the close. A result is shown once every ballot is
   counted, or when that time is over.
 - The app's build names the boxes and their chain. Where a community keeps that list is open.
@@ -89,14 +118,26 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
 - A voter can prove how they voted, so this does not stop vote buying or coercion.
 - The organizer's node keeps the time. It can let a ballot in after the close or keep one out; the
   boxes note how many ballots were in at the close, so a late one shows.
-- A box sees the address a ballot comes from, and a member's home node sees who connects from
-  which address. Whoever runs both can match a ballot to a member and, after the close, read how
-  they voted. In the pilot Eston and Ouri run both. Handing the ballot in through Tor prevents it;
-  so would boxes run by people who run no member nodes.
+- Sealed hand-in assumes boxes that run this code and stewards who do not pool their records. The
+  two stewards of a pair together see address and ballot, as one box did before; a box running
+  changed code can let one ballot through alone; someone watching a member's own connection sees
+  when they voted. A member's home node sees who connects from which address, so whoever has both
+  boxes' records and that node's can match a ballot to a member and, after the close, read how
+  they voted. In the pilot Eston and Ouri run the boxes and the nodes. Tor for the hand-in prevents
+  it; boxes run by people who run no member nodes make it harder.
+- The group a single box can narrow a ballot down to is three or more, not the whole roll, and
+  smaller for ballots cast in the last ten minutes. On a vote with few voters per hour the groups
+  form slowly: a ballot can wait until the last collection.
+- With two boxes a sealed ballot needs both of them to be up at some time between its hand-in and
+  the close. If one stays down, the ballots the other holds for it do not reach the ledger. The
+  member's page says so once the promised time has passed and sends again, unsealed. A member who
+  does not come back loses that vote. A box's `/health` shows `"pair":"waiting"` meanwhile. With
+  three boxes or more each ballot has a way that avoids any one box: the code already sends
+  through every box with a key, sealed to the next. We ran it with two only.
 - If the drand daemons lose their shares, the round never comes and no ballot can be opened.
 - Soundness rests on BN254 and Semaphore's trusted setup. Neither is post-quantum.
 
-Open questions for Ouri, with suggested answers, are in GDI-Private:
+What was built, checked and decided, written for Ouri, is in GDI-Private:
 `notes/2026-12-12-secret-ballot-questions.md` (branch `claude/project-thread-xq3aa7`).
 
 Files: `src/assets/contracts/sol/ballot/` (contract; `vendor/` is Semaphore and poseidon-solidity,

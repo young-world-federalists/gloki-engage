@@ -31,6 +31,8 @@ export interface BallotNetwork {
   sources: string[];
   /** The boxes that hand ballots in. */
   boxes: string[];
+  /** Each box's public hand-in key, by its address: a ballot is sealed to one box and sent through another. */
+  keys: Record<string, string>;
 }
 
 const NETWORK_SETTING: string = import.meta.env.VITE_BALLOT_NETWORK ?? '';
@@ -40,17 +42,31 @@ export const secretVoteAvailable = (): boolean => NETWORK_SETTING.trim() !== '';
 
 let network: Promise<BallotNetwork> | null = null;
 
-const urlList = (v: unknown): string[] | null =>
-  Array.isArray(v) && v.length > 0 && v.every((u) => typeof u === 'string' && /^https?:\/\/[^\s]+$/.test(u)) ? (v as string[]) : null;
+const isUrl = (u: unknown): u is string => typeof u === 'string' && /^https?:\/\/[^\s]+$/.test(u);
+const urlList = (v: unknown): string[] | null => (Array.isArray(v) && v.length > 0 && v.every(isUrl) ? (v as string[]) : null);
+/** Boxes are named by address, or as {url, key} with the box's public hand-in key. */
+function boxList(v: unknown): { url: string; key?: string }[] | null {
+  if (!Array.isArray(v) || v.length === 0) return null;
+  const out = v.map((b: unknown) => (isUrl(b) ? { url: b } : b && typeof b === 'object' && isUrl((b as { url?: unknown }).url) ? (b as { url: string; key?: string }) : null));
+  return out.every((b) => b !== null) ? out : null;
+}
 
 /** The setting, checked: the chain's hash is worked out here, never taken from the setting. */
 function ballotNetwork(): Promise<BallotNetwork> {
   network ??= (async () => {
     if (!secretVoteAvailable()) throw new Error('This app was built without ballot boxes');
-    const { beaconChainOf } = await lib();
+    const { beaconChainOf, isHandinKey, trimBoxUrl } = await lib();
     const raw = JSON.parse(NETWORK_SETTING) as { chain?: Record<string, unknown>; sources?: unknown; boxes?: unknown };
-    const boxes = urlList(raw.boxes);
-    if (!raw.chain || !boxes) throw new Error('VITE_BALLOT_NETWORK needs a chain and at least one box');
+    const named = boxList(raw.boxes);
+    if (!raw.chain || !named) throw new Error('VITE_BALLOT_NETWORK needs a chain and at least one box');
+    const boxes = named.map((b) => trimBoxUrl(b.url));
+    const keys: Record<string, string> = {};
+    for (const b of named) {
+      if (b.key === undefined) continue;
+      // A key that is there and wrong is a mistake in the build, not a box without one.
+      if (!isHandinKey(b.key)) throw new Error(`VITE_BALLOT_NETWORK: the hand-in key of ${b.url} is not a key`);
+      keys[trimBoxUrl(b.url)] = b.key;
+    }
     const c = raw.chain;
     const chain = beaconChainOf({
       public_key: String(c.public_key ?? ''),
@@ -59,7 +75,7 @@ function ballotNetwork(): Promise<BallotNetwork> {
       group_hash: String(c.group_hash ?? c.groupHash ?? ''),
       beacon_id: String(c.beacon_id ?? ''),
     });
-    return { chain, boxes, sources: urlList(raw.sources) ?? boxes };
+    return { chain, boxes, keys, sources: urlList(raw.sources) ?? boxes };
   })();
   return network;
 }
@@ -392,8 +408,12 @@ interface StoredReceipt {
   salt: string;
   /** The ballot code, for handing in by hand (the boxes' paste-in pages). */
   code: string;
-  /** When a box said it recorded the ballot, in seconds; 0 before that. */
+  /** When a box said it took the ballot, in seconds; 0 before that. */
   sentAt: number;
+  /** The latest the boxes said it will be on the ledger, in seconds: they hand ballots in together. */
+  by?: number;
+  /** The same ballot sealed to one box, as text: for handing in by hand at any box's page. */
+  pass?: string;
   /** A box said this ballot paper had already been used: by a ballot from another device. */
   used?: boolean;
 }
@@ -414,10 +434,12 @@ function saveReceipt(agent: string, link: BallotLink, receipt: StoredReceipt): v
 
 export interface MyBallot {
   choices: number[];
-  /** The ballot code, to paste into a box's page if no box could be reached. */
+  /** The ballot as text, to paste into a box's page: sealed to one box where the boxes have hand-in keys. */
   code: string;
-  /** When a box said it recorded the ballot, in seconds; 0 before that. */
+  /** When a box said it took the ballot, in seconds; 0 before that. */
   sentAt: number;
+  /** The latest the boxes said it will be on the ledger, in seconds; 0 when they named no time. */
+  by: number;
   /** Whether the ballot is on the ledger, unchanged. */
   recorded: boolean;
   /** A box refused it because this ballot paper had already been used from another device. */
@@ -432,7 +454,7 @@ export interface MyBallot {
 export function myBallot(state: SecretBallotState, agent: string): MyBallot | null {
   const r = receipts(agent)[receiptKey(state.link)];
   if (!r) return null;
-  return { choices: r.choices.map(Number), code: r.code, sentAt: r.sentAt ?? 0, recorded: state.ballots.includes(r.commitment), used: r.used === true };
+  return { choices: r.choices.map(Number), code: r.pass ?? r.code, sentAt: r.sentAt ?? 0, by: r.by ?? 0, recorded: state.ballots.includes(r.commitment), used: r.used === true };
 }
 
 /** What this device chose in the link's poll, if it made a ballot there (one number of votes per label). */
@@ -470,7 +492,7 @@ async function askBoxesToServe(link: BallotLink, boxes: readonly string[], timeo
 export type VoteStep = 'preparing' | 'sending';
 
 /**
- * How handing a ballot in went: `sent` (a box said it recorded it), `kept`
+ * How handing a ballot in went: `sent` (a box said it took it), `kept`
  * (made and kept, not sent, as asked), `failed` (no box took it; it is kept)
  * or `used` (the ballot paper had already been used from another device).
  */
@@ -487,6 +509,18 @@ export type CastOutcome = 'sent' | 'kept' | 'failed' | 'used';
  * The ballot is made from `state`, the roll as the page last read it: nothing
  * is read from the organizer's node here, before or after, so that node sees
  * no request of this member's next to the ballot's arrival.
+ *
+ * Where the boxes have hand-in keys, the ballot goes sealed to one box and
+ * through another, once for each box as the one it goes through: the box that
+ * sees this device's address cannot read the ballot, and the box that reads
+ * it sees only the other box. The boxes hand ballots in together, so `sent`
+ * means a box holds it, not that it is on the ledger yet (myBallot's `by`).
+ *
+ * A sealed ballot needs both boxes of its way to reach the ledger. So when a
+ * box does not take its part, and when a ballot sent before is sent again
+ * (the page offers that once the promised time has passed without it), the
+ * ballot also goes to every box unsealed, as it would without hand-in keys:
+ * the vote counts for more than hiding this device's address from one box.
  */
 export async function castSecretVote(
   state: SecretBallotState,
@@ -499,8 +533,14 @@ export async function castSecretVote(
   const { link, poll } = state;
   if (!poll) throw new Error('This ballot has no poll this app can read');
   const kept = receipts(agent)[receiptKey(link)];
-  const { makeBallot, encodeBallotCode, rollOf, voterIdentityFor, submitBallotCode, toHex } = await lib();
-  const { boxes } = await ballotNetwork();
+  const { makeBallot, encodeBallotCode, encodePassCode, passBallot, rollOf, sealForBox, voterIdentityFor, submitBallotCode, toHex } = await lib();
+  const { boxes, keys } = await ballotNetwork();
+  const openers = boxes.filter((url) => keys[url]);
+  /** The ballot sealed to the box after `carrier` among those with a key. */
+  const sealedPast = (carrier: string, text: string) => {
+    const to = openers[(openers.indexOf(carrier) + 1) % openers.length];
+    return sealForBox(link.contract, link.poll, to, keys[to], text);
+  };
   let code = kept?.code;
   if (!kept) {
     onStep?.('preparing');
@@ -515,16 +555,31 @@ export async function castSecretVote(
       rules: await sealRules(),
     });
     code = encodeBallotCode(link.contract, ballot);
+    // For handing in by hand: sealed to a box picked by chance, so the page it is pasted into need not be able to read it.
+    const pass = openers.length > 0 ? encodePassCode(sealedPast(openers[Math.floor(Math.random() * openers.length)], code)) : undefined;
     // Kept before it is sent: one person has one ballot per poll, so a second try must send this same one.
-    saveReceipt(agent, link, storedReceipt(receipt, toHex(ballot.commitment), code));
+    saveReceipt(agent, link, { ...storedReceipt(receipt, toHex(ballot.commitment), code), ...(pass ? { pass } : {}) });
   }
   if (!send) return 'kept';
   onStep?.('sending');
   await askBoxesToServe(link, boxes, SERVE_TIMEOUT_MS);
-  const answers = await submitBallotCode(boxes, code!);
+  // Two boxes with keys or more: through each, sealed to the next. Otherwise straight to every box, as a box without a key expects.
+  const sealedWay = openers.length >= 2 && !(kept && (kept.sentAt ?? 0) > 0);
+  const answers = sealedWay
+    ? await Promise.all(openers.map((carrier) => passBallot(carrier, sealedPast(carrier, code!))))
+    : await submitBallotCode(boxes, code!);
+  // A box that did not take its part leaves the others holding what they cannot finish alone.
+  if (sealedWay && answers.some((a) => !a.ok) && !answers.some((a) => /already voted|closed/i.test(a.message))) {
+    answers.push(...(await submitBallotCode(boxes, code!)));
+  }
   const now = receipts(agent)[receiptKey(link)];
   if (answers.some((a) => a.ok)) {
-    saveReceipt(agent, link, { ...now, sentAt: Math.floor(Date.now() / 1000), used: false });
+    const sentAt = Math.floor(Date.now() / 1000);
+    // The boxes hand ballots in together: each says by when. To the full minute above, as the page
+    // shows minutes, and never later than the close.
+    const latest = Math.max(0, ...answers.filter((a) => a.ok).map((a) => a.by ?? 0));
+    const by = Math.min(poll.closesAt, Math.ceil(latest / 60) * 60);
+    saveReceipt(agent, link, { ...now, sentAt, by, used: false });
     return 'sent';
   }
   if (answers.some((a) => /already voted/i.test(a.message))) {

@@ -182,7 +182,15 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
       );
     }
     // A box said it took the ballot. It is "in the box" once this page finds it among the ballots cast, at its next look.
-    if (mine.sentAt > 0 && view.readAt - mine.sentAt < LEDGER_GRACE_SECONDS) {
+    if (mine.sentAt > 0 && view.readAt - Math.max(mine.sentAt, mine.by) < LEDGER_GRACE_SECONDS) {
+      // The boxes hand ballots in together, at set times: the wait can be long, and it is the protection.
+      if (mine.by - mine.sentAt > LEDGER_GRACE_SECONDS) {
+        return (
+          <Banner tone="info" title={t('mechanisms.secret.heldTitle', 'The ballot boxes are holding your ballot')}>
+            {t('mechanisms.secret.heldBody', 'It goes into the box together with other ballots, so that the time it arrives says nothing about you. That will be by {date} at the latest, and this page will show it.', { date: when(mine.by) })}
+          </Banner>
+        );
+      }
       return (
         <Banner tone="info" title={t('mechanisms.secret.sentTitle', 'A ballot box took your ballot')}>
           {t('mechanisms.secret.sentBody', 'This page checks within a minute that it has arrived.')}

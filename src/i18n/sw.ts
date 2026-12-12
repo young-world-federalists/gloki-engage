@@ -1165,6 +1165,8 @@ const sw: Dictionary = {
   'mechanisms.secret.sendAgain': 'Itume tena',
   'mechanisms.secret.sendNow': 'Itume sasa',
   'mechanisms.secret.sentBody': 'Ukurasa huu utahakikisha ndani ya dakika moja kwamba imefika.',
+  'mechanisms.secret.heldTitle': 'Masanduku ya kura yanashikilia kura yako',
+  'mechanisms.secret.heldBody': 'Inaingia sandukuni pamoja na kura nyingine, ili muda wa kufika kwake usifichue chochote kukuhusu. Hilo litafanyika kufikia {date}, na ukurasa huu utaonyesha.',
   'mechanisms.secret.sentTitle': 'Sanduku la kura limepokea kura yako',
   'mechanisms.secret.setup': 'Andaa kura ya siri',
   'mechanisms.secret.setupBody': 'Wanachama wanapiga kura kwa karatasi isiyomtaja mtu yeyote. Jumla zinabaki zimefungwa hadi wakati wa kufunga, kisha yeyote anaweza kukagua hesabu. Wakati wa kufunga na suluhisho zilizo kwenye kura haviwezi kubadilishwa baadaye.',

@@ -55,7 +55,9 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   `flows/voting/SecretVote*.tsx`). Real layer only, and only in a build that names ballot boxes
   (`VITE_BALLOT_NETWORK`). Not audited. `npm run test:ballot`; on a node,
   `tools/ibc-check/ballot.mjs` and `ballot-box.mjs`. Privacy rule for this code: no request to the
-  organizer's node may carry anything that tells one member's reading from another's.
+  organizer's node may carry anything that tells one member's reading from another's. With two boxes
+  that have hand-in keys a ballot goes sealed to one box through the other, and the boxes put ballots
+  on the ledger in groups (`services/ballot/handin.ts` holds the rules for device and box alike).
 - **Design system**: `DESIGN_SYSTEM.md` — component patterns, spacing, typography, mobile standards. Reference when building UI.
 
 ## Key Patterns

@@ -6,6 +6,10 @@ boxes carry a community's secret votes:
 
 - a box hands members' ballots to the ballot contract in its own name, so the
   ledger never shows who cast which ballot;
+- a member's device seals each ballot to one box and gives it to another. The
+  box that receives it cannot read it, the box that reads it never sees where
+  it came from, and both hold ballots back so that they go onto the ledger in
+  groups (section 2, "Two boxes that work as a pair");
 - the stewards' drand daemons hold one share each of a key that seals every
   ballot until its vote closes. No steward can open a ballot alone, and nobody
   can before the closing time unless enough stewards break the rules together;
@@ -16,7 +20,7 @@ Not audited. What a box can and cannot do to a vote is in
 
 What was run and what was not: everything below up to "TLS between the daemons"
 was run here against drand 2.1.9 and ibc-go 0.2.0 on one machine
-(`tools/ibc-check/ballot-box.mjs`, 33 checks, on two real daemons with "both
+(`tools/ibc-check/ballot-box.mjs`, 46 checks, on two real daemons with "both
 needed"). The daemons in that run talked to each other without TLS, in a build
 made for tests. **TLS between the daemons, the reverse proxy and the systemd
 units below follow drand's own guide and have not been run by us.** Do a
@@ -135,6 +139,84 @@ contacts anything.
 submit transactions in its name. That is for trying a box out on your own
 machine. Do not run a box that way.
 
+### Two boxes that work as a pair
+
+A box that takes a ballot straight from a member sees two things at once: the
+network address it came from and the ballot. Anyone who also knows which
+member uses that address can then tell, after the close, how that member
+voted. And on a small vote the moment a ballot appears on the ledger is often
+enough to tell whose it is, even through Tor.
+
+So the boxes work in pairs, and a device hands a ballot in like this:
+
+1. It seals the ballot to box B's hand-in key and gives it to box A, and the
+   other way round (sealed to A, given to B), so that one box being down loses
+   nothing.
+2. Box A cannot read what it holds. It keeps no address and no time, only the
+   collection the ballot belongs to. At each **collection** (once an hour by
+   default) it passes a vote's ballots on to B, shuffled, and only when it has
+   three or more of them.
+3. Box B opens them, checks each as the contract will, and hands them in
+   together, shuffled again. A ballot that reaches a box directly (the plain
+   paste-in code, or an app built with one box) waits in the same way until
+   the box has three.
+4. The last collection is ten minutes before the close. After it nothing
+   waits: whatever a box holds goes on and in, however few.
+
+Each steward names the box theirs passes ballots on to, and gives the other
+steward their box's public hand-in key for the app's setting (section 3):
+
+```sh
+node tools/ballot-box/box.mjs peer /var/lib/ballot-box https://box.example.net
+node tools/ballot-box/box.mjs status /var/lib/ballot-box    # prints "handin_key"
+```
+
+The key pair is made by `init` and kept in `/var/lib/ballot-box/handin.key`
+(X-Wing: X25519 with ML-KEM-768, so a recording of today's traffic stays shut
+to a later quantum computer). `curl https://box.example.org/handin` shows the
+public key and the box's hand-in rules.
+
+The rules are `period` (seconds between collections, 3600), `margin` (the last
+collection comes this long before the close, 600), `grace` (the opening box
+waits this long after a collection for the other box's ballots, 60) and
+`least` (the smallest group, 3). To change them put `"handin": {"period": …}`
+in `/var/lib/ballot-box/box.json` on **every** box of the pair, the same
+values on each. A member's page shows the latest time their ballot will be on
+the ledger, as the box told it.
+
+What this does and does not give:
+
+- One steward alone, looking at everything their box and its proxy can see,
+  learns a group of addresses and, later, the same group's ballots. Not which
+  ballot is whose. The group is three or more, except after the last
+  collection.
+- Someone who watches only the ledger sees ballots arrive in groups at
+  collection times.
+- It does **not** hold against the two stewards of a pair putting their
+  records together, against a box that runs changed code (it could let one
+  ballot through alone), or against someone who watches a member's own
+  connection. Three or more boxes run by people who run no members' nodes
+  make each of these harder; Tor for the hand-in remains the member's own
+  protection.
+- A ballot cast in the last ten minutes before the close goes in at once, with
+  whatever else is waiting. The organizer should tell members to vote before
+  then if the time of voting must not show.
+- **With two boxes, a sealed ballot needs both.** If a box is away at a
+  collection, the other keeps its ballots and tries again every few seconds
+  (`/health` then says `"pair":"waiting"`). If it stays away until the close,
+  those ballots are not handed in. A device that finds a box away when it
+  votes hands the ballot to the other box unsealed as well, so that vote is
+  safe. A ballot both boxes took before one went away is the one at risk: the
+  member's page says so once the promised time has passed and sends it again,
+  unsealed, but only if the member comes back. So: watch both boxes while a
+  vote runs, above all in its last hours. With three boxes or more each
+  ballot has a way that avoids any one box (the code sends through every box
+  with a key, sealed to the next; we ran two).
+
+Files a box keeps for this: `held.json` (sealed ballots waiting to be passed
+on) and `pool.json` (checked ballots waiting to be handed in). Both empty
+themselves; neither holds an address or a time of arrival.
+
 Run it (systemd unit, not run by us):
 
 ```ini
@@ -185,8 +267,15 @@ curl -s http://127.0.0.1:8081/<chain hash>/info
 ```
 
 ```
-VITE_BALLOT_NETWORK={"chain":{"public_key":"…","period":30,"genesis_time":…,"group_hash":"…","beacon_id":"gloki-ballot"},"boxes":["https://box.example.org","https://box.example.net"]}
+VITE_BALLOT_NETWORK={"chain":{"public_key":"…","period":30,"genesis_time":…,"group_hash":"…","beacon_id":"gloki-ballot"},"boxes":[{"url":"https://box.example.org","key":"…"},{"url":"https://box.example.net","key":"…"}]}
 ```
+
+Each box is its address and its public hand-in key (`status` prints it). With
+two or more boxes that have keys the app hands every ballot in sealed, through
+the pair. A box given as a plain address (`"https://box.example.org"`) gets
+ballots directly, as before; an app built with fewer than two keys sends every
+ballot directly. A box's `peer` address must be the other box's `url` here,
+letter for letter.
 
 `group_hash` is `groupHash` in drand's answer and `beacon_id` is
 `metadata.beaconID`. The app works the chain hash out from these values itself.
@@ -204,6 +293,10 @@ Back up, and keep off the server:
   the loss of either steward's folder.
 - `/var/lib/ballot-box/agent.key`. Losing it only means a new box agent
   (`init` again); it holds no vote.
+- `/var/lib/ballot-box/handin.key`. Whoever has it can read the sealed ballots
+  on their way to this box (the anonymous ballots, not the choices in them).
+  If it is lost, ballots still on their way to this box cannot be opened and
+  the app's build needs the new public key.
 
 Each share is as secret as the votes: whoever gathers the threshold of shares
 can open ballots before the close. Do not put shares in a shared drive.
@@ -231,4 +324,8 @@ DRAND_URLS=http://127.0.0.1:8081,http://127.0.0.1:8082 node tools/ibc-check/ball
 
 It runs two boxes through a whole vote: joining on request, refusing an
 organizer who is not allowed, ballots through both boxes and the paste-in
-page, a late enrolment, the automatic count, and one box down.
+page, a late enrolment, the automatic count, and one box down. Then a second
+vote through a second pair with short hand-in rules: ballots sealed to one box
+and given to the other, two ballots held back at a collection, three passed on
+and handed in together at the next, a sealed code pasted in by hand, and the
+last collection.
