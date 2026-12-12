@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "knip": "knip",
     "test:crypto": "node --test \"src/services/crypto/**/*.test.ts\"",
+    "test:reads": "node --test src/services/readGate.test.ts",
     "test:ballot": "node tools/ballot-box/fetch-artifacts.mjs && node --test \"src/services/ballot/**/*.test.ts\"",
     "preview": "vite preview",
     "preview:prod": "vite preview --mode production"

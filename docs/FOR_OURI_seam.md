@@ -16,6 +16,30 @@ exactly** — `add_proposal`/`proposal_id`/`get_results`/`get_proposals` etc. Th
 words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
+## 2026-12-12 — Fewer reads per page (`GlokiEngageInitiative.sol`, `services/readGate.ts`)
+
+A node allows each client address 10 public reads a second (bursts of 20). A community page with three
+issues sent 30 and had 4 refused; an open issue at the Vote stage sent 47 and had 13 refused.
+
+- **Two new views on the issue's root contract**, nothing else changed in it (+2 KB, 9.5 KB left):
+  `get_overview()` returns `{details, stage, roles, up, down, properties}` and `get_discussion()`
+  returns `{comments, votes}`, each field exactly what `get_details`, `get_stage`, `get_roles`,
+  `get_tally`, `get_properties`, `get_comments` and `get_comment_votes` return (checked in
+  `tools/ibc-check/initiative.mjs`). Those four views became `public` so the new ones can call them.
+- **The adapter answers the old names from the new views.** No flow or component changed. Readers that
+  mount together share one answer (300 ms). An issue deployed before this has no such views: the first
+  try fails with "unknown method", the issue is remembered in localStorage (`gloki.issues.plainReads`)
+  and read function by function as before.
+- **`get_initiative` is answered without asking.** The Solidity contract never had it; the card's
+  loader still asked, failed and fell back. Same result now, no request.
+- **Public reads wait their turn** (`services/readGate.ts`, `npm run test:reads`): per node at most 14
+  at once in a burst, then 8 a second, 6 in flight. When the node refuses one, every waiting read of
+  that node holds back together, then the refused one is asked again (7 tries).
+- **Measured after:** the same pages send 8 and 15 public reads for new issues, 21 and 29 for older
+  ones, none refused.
+- A new source hash for the issue contract: people who trusted the app before are asked once more at
+  their next sign-in, as for any contract change.
+
 ## 2026-12-12 — An issue's secret vote (`ballot/SecretBallot.sol`)
 
 **Built on Eston's side with Claude; for Ouri to review.** The node is unchanged, and so is

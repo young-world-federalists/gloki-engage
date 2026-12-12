@@ -141,6 +141,28 @@ function toValues(method: string, v: Row, commentExtras: () => Row): Row {
   }
 }
 
+type Combined = 'get_overview' | 'get_discussion';
+/** Readers of one page mount within a moment of each other; a later look asks again. */
+const COMBINED_SHARE_MS = 300;
+const NO_COMBINED_READS = 'gloki.issues.plainReads';
+
+function plainReadIssues(): string[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(NO_COMBINED_READS) ?? '[]');
+    return Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+const lacksCombinedReads = (contractId: string): boolean => plainReadIssues().includes(contractId);
+function rememberNoCombinedReads(contractId: string): void {
+  try {
+    localStorage.setItem(NO_COMBINED_READS, JSON.stringify([...new Set([...plainReadIssues(), contractId])].slice(-500)));
+  } catch {
+    // A browser that keeps nothing asks again next time.
+  }
+}
+
 function initiativeAdapter(contractId: string, host: ContractHost, source: ContractSource, commentExtras: () => Row) {
   let parts: Promise<Record<Part, string | undefined>> | null = null;
   const at = async (part: Part): Promise<string | undefined> => {
@@ -156,6 +178,24 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
   const call = async (method: string, values: Row = {}): Promise<unknown> =>
     read(contractId, method, values, { host, at: await at(partOf(method)) });
   const me = () => currentAgent() ?? '';
+
+  // What a list shows of an issue (details, stage, roles, tally, properties)
+  // comes in one read, and its discussion in another, from issues deployed
+  // with those two views. A contract never changes, so one that lacks them is
+  // remembered and read function by function, as before. Readers that mount
+  // together share the answer.
+  const together = new Map<Combined, { at: number; value: Promise<Row | null> }>();
+  function combined(method: Combined): Promise<Row | null> {
+    if (source !== INITIATIVE || lacksCombinedReads(contractId)) return Promise.resolve(null);
+    const recent = together.get(method);
+    if (recent && Date.now() - recent.at < COMBINED_SHARE_MS) return recent.value;
+    const value = (call(method) as Promise<Row>).catch((err) => {
+      if (/unknown method/i.test(err instanceof Error ? err.message : '')) rememberNoCombinedReads(contractId);
+      return null;
+    });
+    together.set(method, { at: Date.now(), value });
+    return value;
+  }
 
   async function approvals(): Promise<Row[]> {
     return rows(await call('get_approvals'));
@@ -194,11 +234,16 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
 
   const readers: Record<string, () => Promise<unknown>> = {
     get_details: async () => {
-      const d = (await call('get_details')) as Row;
+      const d = ((await combined('get_overview'))?.details ?? (await call('get_details'))) as Row;
       return { ...d, createdAt: ms(d.createdAt) };
     },
+    get_stage: async () => (await combined('get_overview'))?.stage ?? call('get_stage'),
+    // The Python contract's reader. This one has no such function: asking the node only spends a read.
+    get_initiative: async () => {
+      throw new Error('unknown method "get_initiative"');
+    },
     get_roles: async () => {
-      const r = (await call('get_roles')) as Row;
+      const r = ((await combined('get_overview'))?.roles ?? (await call('get_roles'))) as Row;
       const endorsements: Record<string, string[]> = {};
       const endorsementCounts: Record<string, number> = {};
       for (const e of rows(r.endorsements)) {
@@ -211,11 +256,13 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
     get_votes: async () => Object.fromEntries(rows(await call('get_votes')).map((v) => [v.agent, v.vote])),
     get_my_vote: async () => (await call('get_my_vote', { agent: me() })) || null,
     get_tally: async () => {
+      const o = await combined('get_overview');
+      if (o) return { up: Number(o.up), down: Number(o.down), total: Number(o.up) + Number(o.down) };
       const [up, down, total] = ((await call('get_tally')) as string[]).map(Number);
       return { up, down, total };
     },
     get_comments: async () =>
-      Object.fromEntries(rows(await call('get_comments')).map((c) => [String(c.id), {
+      Object.fromEntries(rows((await combined('get_discussion'))?.comments ?? (await call('get_comments'))).map((c) => [String(c.id), {
         ...c,
         id: String(c.id),
         parentId: Number(c.parentId) ? String(c.parentId) : '',
@@ -223,8 +270,9 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
         sources: json(c.sources),
       }])),
     get_comment_votes: async () =>
-      Object.fromEntries(rows(await call('get_comment_votes')).map((v) => [`${v.voter}:${v.commentId}`, { ...v, commentId: String(v.commentId) }])),
-    get_properties: async () => Object.fromEntries(rows(await call('get_properties')).map((p) => [p.key, p.value])),
+      Object.fromEntries(rows((await combined('get_discussion'))?.votes ?? (await call('get_comment_votes'))).map((v) => [`${v.voter}:${v.commentId}`, { ...v, commentId: String(v.commentId) }])),
+    get_properties: async () =>
+      Object.fromEntries(rows((await combined('get_overview'))?.properties ?? (await call('get_properties'))).map((p) => [p.key, p.value])),
     get_proposals: async () => Object.fromEntries(rows(await call('get_proposals')).map((p) => [String(p.id), proposalView(p)])),
     get_approvals: async () => {
       const out: Record<string, Record<string, boolean>> = {};
@@ -310,10 +358,15 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
       if (method.name === 'set_property' && method.values?.key === SECRET_BALLOT_PROPERTY && (await ballotLink()) !== 'open') {
         throw new Error('This issue\'s secret vote cannot be replaced');
       }
-      const result = await write(contractId, method.name, toValues(method.name, method.values ?? {}, commentExtras), {
-        at: await at(partOf(method.name)),
-        guest: { host, ...source },
-      });
+      let result: unknown;
+      try {
+        result = await write(contractId, method.name, toValues(method.name, method.values ?? {}, commentExtras), {
+          at: await at(partOf(method.name)),
+          guest: { host, ...source },
+        });
+      } finally {
+        together.clear();
+      }
       // New comments and proposals are known to the flows by string ids.
       return method.name === 'add_comment' || method.name === 'add_proposal' ? String(result) : result;
     },

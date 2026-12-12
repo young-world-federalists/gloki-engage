@@ -28,6 +28,7 @@ import {
   type Sources,
 } from '@ouripoupko/ibc';
 import { TRUSTED_SOURCES } from './contractSources';
+import { readGates } from './readGate';
 
 /** Where a contract lives: a node, and the agent there whose copy is read. */
 export interface ContractHost {
@@ -276,10 +277,12 @@ async function ownRead(contract: string, method: string, values: Record<string, 
 
 // A node limits public reads per client (a burst of 20, then 10 a second).
 // Pages read the same things from several components at once, so identical
-// public reads within a moment share one request; and a refused one waits
-// and tries again.
+// public reads within a moment share one request; and every public read
+// waits its turn at the node's gate (readGate.ts), which also holds them all
+// back together when the node refuses one.
 const PUBLIC_READ_SHARE_MS = 2000;
 const recentPublicReads = new Map<string, { at: number; value: Promise<unknown> }>();
+const gated = readGates();
 
 function politePublicRead(
   host: ContractHost,
@@ -291,28 +294,10 @@ function politePublicRead(
   const key = JSON.stringify([host.server, host.agent, contract, at ?? '', method, values]);
   const recent = recentPublicReads.get(key);
   if (recent && Date.now() - recent.at < PUBLIC_READ_SHARE_MS) return recent.value;
-  const value = retriedPublicRead(host, contract, method, values, { at });
+  const value = gated(host.server, () => Ibc.publicRead(host.server, host.agent, contract, method, values, { at }));
   recentPublicReads.set(key, { at: Date.now(), value });
   value.catch(() => recentPublicReads.delete(key));
   return value;
-}
-
-async function retriedPublicRead(
-  host: ContractHost,
-  contract: string,
-  method: string,
-  values: Record<string, unknown>,
-  { at }: CallOptions,
-): Promise<unknown> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await Ibc.publicRead(host.server, host.agent, contract, method, values, { at });
-    } catch (err) {
-      const busy = /too many public reads|busy with public reads/.test(err instanceof Error ? err.message : '');
-      if (!busy || attempt >= 6) throw err;
-      await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
-    }
-  }
 }
 
 /** A public read of `host`'s copy: no signature, no session needed. */

@@ -76,6 +76,22 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         string direction; // up | down
     }
 
+    // What a list of issues shows for one of them, and its discussion: each in
+    // one read. A node limits unsigned reads per client, and a page that lists
+    // ten issues would otherwise ask seven times for each.
+    struct Overview {
+        Details details;
+        string stage;
+        Roles roles;
+        uint256 up;
+        uint256 down;
+        Property[] properties;
+    }
+    struct Discussion {
+        Comment[] comments;
+        CommentVote[] votes;
+    }
+
     struct Property {
         string key;
         string value;
@@ -158,9 +174,22 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         stage = next;
     }
 
+    function get_overview() external view returns (Overview memory o) {
+        o.details = details;
+        o.stage = stage;
+        o.roles = get_roles();
+        (o.up, o.down, ) = get_tally();
+        o.properties = get_properties();
+    }
+
+    function get_discussion() external view returns (Discussion memory d) {
+        d.comments = comments;
+        d.votes = get_comment_votes();
+    }
+
     // ─── Roles ──────────────────────────────────────────────────────────────
 
-    function get_roles() external view returns (Roles memory roles) {
+    function get_roles() public view returns (Roles memory roles) {
         roles.author = details.author;
         roles.coAuthors = coAuthors;
         roles.experts = experts;
@@ -233,7 +262,7 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         return v == 1 ? "up" : v == 2 ? "down" : "";
     }
 
-    function get_tally() external view returns (uint256 up, uint256 down, uint256 total) {
+    function get_tally() public view returns (uint256 up, uint256 down, uint256 total) {
         for (uint256 i = 0; i < voters.length; i++) {
             uint8 v = problemVote[voters[i]];
             if (v == 1) up++;
@@ -294,7 +323,7 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         }
     }
 
-    function get_comment_votes() external view returns (CommentVote[] memory out) {
+    function get_comment_votes() public view returns (CommentVote[] memory out) {
         uint256 n = 0;
         for (uint256 i = 0; i < commentVotes.length; i++) if (bytes(commentVotes[i].direction).length > 0) n++;
         out = new CommentVote[](n);
@@ -306,7 +335,7 @@ contract GlokiEngageInitiative is IInitiativeRoot {
 
     // ─── Property bag (mandate ratification) ────────────────────────────────
 
-    function get_properties() external view returns (Property[] memory out) {
+    function get_properties() public view returns (Property[] memory out) {
         out = new Property[](propertyKeys.length);
         for (uint256 i = 0; i < propertyKeys.length; i++) out[i] = Property(propertyKeys[i], properties[propertyKeys[i]]);
     }

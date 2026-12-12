@@ -33,6 +33,10 @@ await ok('cause votes on roots', async () => { await a.write(id, 'vote_comment',
 await refused('cause vote on a reply', 'Only a root comment', () => a.write(id, 'vote_comment', { comment_id: 2, direction: 'up' }));
 await refused('delete someone else\'s comment', 'Only the author can delete', () => a.write(id, 'delete_comment', { comment_id: root }));
 await ok('delete own comment', async () => { await c.write(id, 'delete_comment', { comment_id: 2 }); const cm = (await pub('get_comments'))[1]; eq(cm.deleted, true); eq(cm.text, ''); });
+console.log('-- one read for a card, one for a discussion');
+await ok('get_overview agrees with the single reads', async () => { const o = await pub('get_overview'); eq(o.details, await pub('get_details')); eq(o.stage, await pub('get_stage')); eq(o.roles, await pub('get_roles')); const [up, down] = await pub('get_tally'); eq([o.up, o.down], [up, down]); eq(o.properties, await pub('get_properties')); });
+await ok('get_discussion agrees with the single reads', async () => { const d = await pub('get_discussion'); eq(d.comments, await pub('get_comments')); eq(d.votes, await pub('get_comment_votes')); eq(d.comments.length, 2); eq(d.votes.length, 1); });
+
 await refused('problem vote closes after problem', 'Problem voting is closed', async () => { await a.write(id, 'set_stage', { next: 'discussion' }); await b.write(id, 'upvote'); });
 await refused('text frozen after problem', 'frozen after the Problem stage', () => a.write(id, 'set_details', { description: 'x', explanation: '', links: [], countries: [] }));
 
