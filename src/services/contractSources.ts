@@ -7,8 +7,8 @@
 // the source, and join and leave its contracts, all without asking. `exclude`
 // lists the functions the node still asks the user about each time, with their
 // passkey: the acts that commit them (a ballot, a stake, a stage change, a
-// vouch, a registration), and the calls that would undo one of those (changing
-// or withdrawing a stake, resetting a candidate). Still silent, on purpose for
+// vouch, a registration, enrolling for a secret vote), and the calls that would
+// undo one of those (changing or withdrawing a stake, resetting a candidate). Still silent, on purpose for
 // now: `add_co_author` and `mark_merged_into`. A co-author may change the
 // stage, so the stage prompt can be got around; but the merge and suggestion
 // flows call them in a chain and would open one prompt per call. The list
@@ -24,6 +24,11 @@ import verificationSol from '../assets/contracts/sol/GlokiVerification.sol?raw';
 import communitySol from '../assets/contracts/sol/GlokiEngageCommunity.sol?raw';
 import initiativeSol from '../assets/contracts/sol/GlokiEngageInitiative.sol?raw';
 import forumSol from '../assets/contracts/sol/Forum.sol?raw';
+import ballotSol from '../assets/contracts/sol/ballot/SecretBallot.sol?raw';
+import ballotVerifierSol from '../assets/contracts/sol/ballot/vendor/SemaphoreVerifier.sol?raw';
+import ballotVerifierKeysSol from '../assets/contracts/sol/ballot/vendor/SemaphoreVerifierKeyPts.sol?raw';
+import ballotConstantsSol from '../assets/contracts/sol/ballot/vendor/Constants.sol?raw';
+import ballotPoseidonSol from '../assets/contracts/sol/ballot/vendor/PoseidonT3.sol?raw';
 
 export const DIGITAL_AGENT: ContractSource = {
   source: { 'DigitalAgent.sol': digitalAgentSol },
@@ -61,5 +66,35 @@ export const FORUM: ContractSource = {
   contractName: 'Forum',
 };
 
+// An issue's secret vote (services/contracts/secretBallot.ts). `enroll` puts a
+// member's one ballot paper on the roll, so the node asks about it each time:
+// it is the act that commits them, as `allocate` is for an open vote. The
+// ballot itself is never signed by the member's node at all: a ballot box
+// hands it in. The files are named as the contract's imports name them, the
+// same as tools/ballot-box/source.mjs sends them: a node only lets someone
+// join a contract with the very source it was deployed from.
+export const SECRET_BALLOT: ContractSource = {
+  source: {
+    'SecretBallot.sol': ballotSol,
+    'vendor/SemaphoreVerifier.sol': ballotVerifierSol,
+    'vendor/SemaphoreVerifierKeyPts.sol': ballotVerifierKeysSol,
+    'vendor/Constants.sol': ballotConstantsSol,
+    'vendor/PoseidonT3.sol': ballotPoseidonSol,
+  },
+  contractName: 'SecretBallot',
+  isPublic: true,
+  exclude: ['enroll'],
+};
+
 /** What sign-in asks the user to trust the app with. */
-export const TRUSTED_SOURCES: readonly ContractSource[] = [DIGITAL_AGENT, SETTINGS, VERIFICATION, COMMUNITY, INITIATIVE, FORUM];
+// The secret ballot is asked for only in a build that knows ballot boxes
+// (VITE_BALLOT_NETWORK): elsewhere the app never uses it.
+export const TRUSTED_SOURCES: readonly ContractSource[] = [
+  DIGITAL_AGENT,
+  SETTINGS,
+  VERIFICATION,
+  COMMUNITY,
+  INITIATIVE,
+  FORUM,
+  ...(import.meta.env.VITE_BALLOT_NETWORK ? [SECRET_BALLOT] : []),
+];

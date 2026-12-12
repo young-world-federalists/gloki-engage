@@ -109,6 +109,12 @@
 .regbar { display: flex; height: 20px; border-radius: $radius-sm; overflow: hidden; background: $gray-100; margin-bottom: $spacing-xs; }
 .regbar > span { height: 100%; display: block; }
 .rescount { font-size: $text-xs; color: $gray-500; }
+// A secret vote has no regions to show: one bar, relative to the leading solution.
+.plainBar { background: $primary; }
+
+// ─── Secret vote: progress and the make-without-sending choice ─────────
+.secretCast { display: flex; flex-direction: column; align-items: center; gap: $spacing-xs; }
+.castStep { margin: 0; font-size: $text-sm; color: $gray-700; }
 
 // ─── Region key (inside its fold) ──────────────────────────────────────
 .keygrid {

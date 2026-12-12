@@ -13,6 +13,17 @@ import { isDemoContract } from '../demo/demoRegistry';
 import { currentAgent, deploy, read, write, type ContractHost, type ContractSource } from '../ibc';
 import { INITIATIVE } from '../contractSources';
 import type { IMethod } from '../interfaces';
+import {
+  SECRET_BALLOT_PROPERTY,
+  latestPoll,
+  myBallot,
+  parseBallotLink,
+  readSecretBallot,
+  resultsAreOut,
+  secretVoteAvailable,
+  type BallotLink,
+  type SecretPoll,
+} from './secretBallot';
 
 export interface InitiativeDetails {
   description: string;
@@ -152,6 +163,22 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
     return rows(await call('get_stakes')).map(stakeView);
   }
 
+  // An issue whose organizer set up a secret vote (secretBallot.ts) points to
+  // its ballot with one property. The vote's readers then answer from the
+  // ballot, in the shapes the flows always read, so the vote's screens, the
+  // mandate and the stage metrics all show the secret vote's outcome. Ballots
+  // cast openly on this contract are then left out of every count.
+  async function secretVote(): Promise<{ link: BallotLink; poll: SecretPoll } | null> {
+    if (!secretVoteAvailable()) return null;
+    const link = parseBallotLink(((await readers.get_properties()) as Record<string, string>)[SECRET_BALLOT_PROPERTY]);
+    if (!link) return null;
+    const state = await readSecretBallot(link);
+    // A ballot that says it is about something else is not this issue's vote.
+    if (state.subject !== contractId) return null;
+    const poll = latestPoll(state, 'quadratic');
+    return poll ? { link, poll } : null;
+  }
+
   const readers: Record<string, () => Promise<unknown>> = {
     get_details: async () => {
       const d = (await call('get_details')) as Row;
@@ -205,16 +232,31 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
         timestamp: ms(a.timestamp),
       }])),
     get_config: async () => {
+      const secret = await secretVote();
+      if (secret) return { credits_per_voter: secret.poll.credits, status: Date.now() / 1000 < secret.poll.closesAt ? 'open' : 'closed' };
       const [credits, status] = (await call('get_config')) as [string, string];
       return { credits_per_voter: Number(credits), status };
     },
     get_allocations: async () => {
+      const secret = await secretVote();
+      // A secret ballot names no voter and shows no choices: one empty entry per ballot cast, for the turnout.
+      if (secret) return Object.fromEntries(Array.from({ length: secret.poll.cast }, (_, i) => [`ballot-${i + 1}`, {}]));
       const out: Record<string, Record<string, number>> = {};
       for (const b of rows(await call('get_allocations'))) out[String(b.voter)] = ballot(b);
       return out;
     },
-    get_my_allocation: async () => ballot((await call('get_my_allocation', { agent: me() })) as Row),
+    get_my_allocation: async () => {
+      const secret = await secretVote();
+      if (secret) {
+        // Known to this device only: the ballot it made, as credits (votes squared), like an open ballot.
+        const mine = myBallot(secret.link, secret.poll.id, me());
+        return Object.fromEntries((mine?.choices ?? []).map((votes, i) => [secret.poll.labels[i], votes * votes]).filter(([, credits]) => Number(credits) > 0));
+      }
+      return ballot((await call('get_my_allocation', { agent: me() })) as Row);
+    },
     get_results: async () => {
+      const secret = await secretVote();
+      if (secret) return resultsAreOut(secret.poll) ? Object.fromEntries(secret.poll.labels.map((label, i) => [label, secret.poll.totals[i]])) : {};
       const totals: Record<string, number> = {};
       for (const b of rows(await call('get_allocations'))) {
         for (const [id, credits] of Object.entries(ballot(b))) totals[id] = (totals[id] ?? 0) + Math.sqrt(credits);
@@ -246,6 +288,8 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
       return reader ? reader() : call(method.name, method.values ?? {});
     },
     async write(method: IMethod): Promise<unknown> {
+      // An open ballot on an issue that votes in secret would show how its voter voted, and count for nothing.
+      if (method.name === 'allocate' && (await secretVote())) throw new Error('This issue votes by secret ballot');
       const result = await write(contractId, method.name, toValues(method.name, method.values ?? {}, commentExtras), {
         at: await at(partOf(method.name)),
         guest: { host, ...source },

@@ -34,7 +34,7 @@ const VoteEngage: React.FC<VoteEngageProps> = ({ initiativeId, communityId, comm
   return (
     <div className={styles.engage}>
       <StageGate communityId={communityId} stage="vote">
-        <VoteStage initiativeId={initiativeId} communityMemberCount={communityMemberCount} />
+        <VoteStage initiativeId={initiativeId} communityMemberCount={communityMemberCount} communityId={communityId} />
       </StageGate>
       {!canVote && (
         <>

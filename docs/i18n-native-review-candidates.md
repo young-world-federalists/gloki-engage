@@ -1945,3 +1945,102 @@ Meaning questions first:
 | `login.trust.note` (new) | Your node will ask you once to trust Gloki. After that, Gloki acts in your name without asking. Your final vote, backing a mandate, a vouch and a few other acts still ask for your passkey. | Votre nœud vous demandera une seule fois de faire confiance à Gloki. Ensuite, Gloki agit en votre nom sans redemander. Votre vote final, le soutien à un mandat, se porter garant·e de quelqu’un et quelques autres actes demandent toujours votre clé d’accès (passkey). | Nodi yako itakuomba mara moja tu uiamini Gloki. Baada ya hapo, Gloki inatenda kwa niaba yako bila kuuliza. Kura yako ya mwisho, kuunga mkono agizo, kumdhamini mtu na vitendo vingine vichache bado vinahitaji ufunguo wako wa kuingia (passkey). |
 | `login.help.node` (changed) | Gloki has no passwords. Your node, your own digital agent on the network, keeps your identity. When you sign in, your node asks you once to trust Gloki. After that, Gloki can post, join and comment in your name without asking again. Your final vote, backing a mandate, moving an initiative to its next stage, vouching for someone and a few other acts still ask for your passkey each time. New here? Your node creates your identity. | Gloki n’a pas de mots de passe. Votre nœud, votre propre agent numérique sur le réseau, garde votre identité. Quand vous vous connectez, votre nœud vous demande une seule fois de faire confiance à Gloki. Ensuite, Gloki peut publier, commenter et rejoindre des communautés en votre nom sans redemander. Votre vote final, le soutien à un mandat, le passage d’une initiative à l’étape suivante, le fait de vous porter garant·e de quelqu’un et quelques autres actes demandent à chaque fois votre clé d’accès (passkey). Nouveau ici ? Votre nœud crée votre identité. | Gloki haina nywila. Nodi yako, wakala wako wa kidijitali kwenye mtandao, inahifadhi utambulisho wako. Unapoingia, nodi yako inakuomba mara moja tu uiamini Gloki. Baada ya hapo, Gloki inaweza kuchapisha, kujiunga na kutoa maoni kwa niaba yako bila kuuliza tena. Kura yako ya mwisho, kuunga mkono agizo, kusogeza mpango hadi hatua inayofuata, kumdhamini mtu na vitendo vingine vichache bado vinahitaji ufunguo wako wa kuingia (passkey) kila mara. Mgeni hapa? Nodi yako inaunda utambulisho wako. |
 | `approval.prompt.body` (changed) | Your node will open and ask for your passkey. Gloki never does this without you. | Votre nœud va s’ouvrir et demander votre clé d’accès (passkey). Gloki ne le fait jamais sans vous. | Nodi yako itafunguka na kuomba ufunguo wako wa kuingia (passkey). Gloki haifanyi hivi kamwe bila wewe. |
+
+## Session of 2026-12-12: secret vote
+
+**67 new keys** (`mechanisms.secret.*`). Parity checker: `fr = sw = 1506`, `RESULT: PARITY OK`. English
+stays the inline fallback. Machine draft; native review required. The English is Eston's to edit first.
+
+These strings show in the Vote stage of an issue that votes by secret ballot, and only in a build
+that knows ballot boxes (`VITE_BALLOT_NETWORK`). A member first takes a "ballot paper" (a signed,
+public act), then fills in and hands in a ballot that names nobody. The totals stay sealed until the
+closing time. The words lean on a polling station on purpose: ballot paper, ballot box, voter list,
+count.
+
+Meaning questions first:
+
+1. "Ballot paper" / "bulletin" / "karatasi ya kura" is what a member takes before voting. "Ballot" is
+   the filled-in vote. French uses "bulletin" for both. Is that clear, or should the first be
+   "bulletin vierge"? In Swahili "kura" is both the vote and the ballot: do `inBoxTitle` and
+   `notSentTitle` read as "your ballot", not "your choice"?
+2. "Ballot box" / "urne" / "sanduku la kura" names a server that carries ballots. Does the plural
+   ("urnes", "masanduku ya kura") read naturally for something a member never sees?
+3. "Voter list" / "liste électorale" / "orodha ya wapiga kura": too official for a community vote?
+4. "Count the ballots" / "Dépouiller les bulletins" / "Hesabu kura": "dépouiller" is the exact word
+   in French elections but may be hard for a third-language reader. "Compter les bulletins"?
+5. `enrolBody` compares taking a ballot paper to a polling station ("bureau de vote", "kituo cha
+   kupigia kura"). Does the comparison land where voting is by show of hands or by queueing?
+6. `disclosure`, `offerTitle`: "who voted for what" became "nani alichagua nini" (who chose what) in
+   Swahili. Is that the plain way to say it?
+7. `setupSummary` puts two numbers in one sentence. Check the Swahili noun classes
+   ("Wanachama {voters} wanaweza kupigia kura suluhisho {solutions}").
+
+| Key | English | French | Swahili |
+|---|---|---|---|
+| `mechanisms.secret.admit` | Add them | Les ajouter | Waongeze |
+| `mechanisms.secret.admitBody` | They joined, or became eligible, after the vote was set up. | Ces membres ont rejoint la communauté, ou sont devenus éligibles, après la mise en place du vote. | Walijiunga, au walistahili, baada ya kura kuandaliwa. |
+| `mechanisms.secret.admitFailed` | The voter list could not be changed. Try again. | La liste électorale n’a pas pu être modifiée. Réessayez. | Orodha ya wapiga kura haikuweza kubadilishwa. Jaribu tena. |
+| `mechanisms.secret.admitTitle` | {n} members are not on the voter list | {n} membres ne sont pas sur la liste électorale | Wanachama {n} hawamo kwenye orodha ya wapiga kura |
+| `mechanisms.secret.boxN` | Ballot box {n} | Urne {n} | Sanduku la kura {n} |
+| `mechanisms.secret.byHandBody` | Copy this ballot code and paste it into the page of any ballot box. Open that page in Tor Browser if you do not want the box to see where you connect from. | Copiez ce code de bulletin et collez-le dans la page de n’importe quelle urne. Ouvrez cette page dans Tor Browser si vous ne voulez pas que l’urne voie d’où vous vous connectez. | Nakili msimbo huu wa kura na uubandike kwenye ukurasa wa sanduku lolote la kura. Fungua ukurasa huo kwa Tor Browser ikiwa hutaki sanduku lione unakounganishia. |
+| `mechanisms.secret.byHandToggle` | Hand it in yourself | Le déposer vous-même | Iwasilishe mwenyewe |
+| `mechanisms.secret.castFailed` | Your ballot could not be made. Check your connection and try again. | Votre bulletin n’a pas pu être préparé. Vérifiez votre connexion et réessayez. | Kura yako haikuweza kuandaliwa. Angalia muunganisho wako kisha ujaribu tena. |
+| `mechanisms.secret.closedBody` | The ballots can be opened from {date}. The ballot boxes then count them. | Les bulletins pourront être ouverts à partir du {date}. Les urnes les compteront alors. | Kura zitaweza kufunguliwa kuanzia {date}. Kisha masanduku ya kura yatazihesabu. |
+| `mechanisms.secret.closedLate` | The ballot boxes have not counted yet. Any member can start the count. | Les urnes n’ont pas encore compté. Tout membre peut lancer le dépouillement. | Masanduku ya kura bado hayajahesabu. Mwanachama yeyote anaweza kuanzisha hesabu. |
+| `mechanisms.secret.closedTitle` | Voting has closed | Le vote est clos | Upigaji kura umefungwa |
+| `mechanisms.secret.closesLabel` | Voting closes | Clôture du vote | Upigaji kura unafungwa |
+| `mechanisms.secret.closesNote` | Voting closes {date}. | Le vote se clôt le {date}. | Upigaji kura unafungwa {date}. |
+| `mechanisms.secret.codeLabel` | Your ballot code | Votre code de bulletin | Msimbo wa kura yako |
+| `mechanisms.secret.copied` | Copied | Copié | Imenakiliwa |
+| `mechanisms.secret.copy` | Copy the code | Copier le code | Nakili msimbo |
+| `mechanisms.secret.count` | Count the ballots | Dépouiller les bulletins | Hesabu kura |
+| `mechanisms.secret.countFailed` | The ballots could not be counted from here. Try again in a minute. | Le dépouillement n’a pas pu se faire d’ici. Réessayez dans une minute. | Kura hazikuweza kuhesabiwa kutoka hapa. Jaribu tena baada ya dakika moja. |
+| `mechanisms.secret.disclosure` | This vote is secret. Your ballot carries no name and stays sealed until the vote closes. Everyone can see who took a ballot paper. Nobody can see who voted for what. | Ce vote est secret. Votre bulletin ne porte aucun nom et reste scellé jusqu’à la clôture. Tout le monde peut voir qui a pris un bulletin. Personne ne peut voir qui a voté pour quoi. | Kura hii ni ya siri. Kura yako haina jina na inabaki imefungwa hadi upigaji kura ufungwe. Kila mtu anaweza kuona nani alichukua karatasi ya kura. Hakuna anayeweza kuona nani alichagua nini. |
+| `mechanisms.secret.elsewhereBody` | Vote from the device and browser where you took it, or bring its ballot key here. | Votez depuis l’appareil et le navigateur où vous l’avez pris, ou apportez ici sa clé de bulletin. | Piga kura kutoka kwenye kifaa na kivinjari ulipoichukulia, au leta ufunguo wake wa kura hapa. |
+| `mechanisms.secret.elsewhereTitle` | Your ballot paper is in another browser | Votre bulletin est dans un autre navigateur | Karatasi yako ya kura iko kwenye kivinjari kingine |
+| `mechanisms.secret.enrol` | Get my ballot paper | Prendre mon bulletin | Chukua karatasi yangu ya kura |
+| `mechanisms.secret.enrolBody` | First get your ballot paper. Everyone can see that you took one, as at a polling station. Nobody can see what you then do with it. | Prenez d’abord votre bulletin. Tout le monde peut voir que vous en avez pris un, comme dans un bureau de vote. Personne ne peut voir ce que vous en faites ensuite. | Kwanza chukua karatasi yako ya kura. Kila mtu anaweza kuona kwamba umeichukua, kama kwenye kituo cha kupigia kura. Hakuna anayeweza kuona unachoifanyia baadaye. |
+| `mechanisms.secret.enrolDevice` | It is kept in this browser on this device, so vote from here. | Il est conservé dans ce navigateur, sur cet appareil : votez donc d’ici. | Inahifadhiwa kwenye kivinjari hiki katika kifaa hiki, kwa hivyo piga kura kutoka hapa. |
+| `mechanisms.secret.enrolFailed` | Your ballot paper could not be issued. Try again. | Votre bulletin n’a pas pu être délivré. Réessayez. | Karatasi yako ya kura haikuweza kutolewa. Jaribu tena. |
+| `mechanisms.secret.enrolTitle` | This vote is secret | Ce vote est secret | Kura hii ni ya siri |
+| `mechanisms.secret.inBoxBody` | Nobody can read it before the vote closes, and nothing on it says it is yours. Results appear after {date}. | Personne ne peut le lire avant la clôture, et rien n’indique qu’il est le vôtre. Les résultats paraîtront après le {date}. | Hakuna anayeweza kuisoma kabla upigaji kura haujafungwa, na hakuna kinachoonyesha kuwa ni yako. Matokeo yataonekana baada ya {date}. |
+| `mechanisms.secret.inBoxTitle` | Your ballot is in the box | Votre bulletin est dans l’urne | Kura yako imo sandukuni |
+| `mechanisms.secret.keyLabel` | Ballot key from your other device | Clé de bulletin de votre autre appareil | Ufunguo wa kura kutoka kifaa chako kingine |
+| `mechanisms.secret.keyRefused` | That is not a ballot key. | Ce n’est pas une clé de bulletin. | Huo si ufunguo wa kura. |
+| `mechanisms.secret.keyToggle` | Bring my ballot key here | Apporter ma clé de bulletin ici | Leta ufunguo wangu wa kura hapa |
+| `mechanisms.secret.keyUse` | Use this key | Utiliser cette clé | Tumia ufunguo huu |
+| `mechanisms.secret.makeOnly` | Make my ballot without sending it | Préparer mon bulletin sans l’envoyer | Andaa kura yangu bila kuituma |
+| `mechanisms.secret.makeOnlyHint` | For handing it in yourself, for example through Tor Browser. | Pour le déposer vous-même, par exemple avec Tor Browser. | Ili uiwasilishe mwenyewe, kwa mfano kupitia Tor Browser. |
+| `mechanisms.secret.minRollHint` | Voting opens once this many members have taken a ballot paper. More protects the first voters better. Too many can keep the vote from opening. | Le vote s’ouvre quand ce nombre de membres ont pris un bulletin. Un nombre plus élevé protège mieux les premiers votants. Trop élevé, il peut empêcher le vote de s’ouvrir. | Upigaji kura unafunguliwa wanachama wengi hivi wakishachukua karatasi ya kura. Idadi kubwa zaidi inawalinda vizuri wapiga kura wa kwanza. Idadi kubwa mno inaweza kuzuia upigaji kura kufunguliwa. |
+| `mechanisms.secret.minRollLabel` | Members needed before voting opens | Membres requis avant l’ouverture du vote | Wanachama wanaohitajika kabla upigaji kura haujafunguliwa |
+| `mechanisms.secret.missedBody` | The vote has closed, so it cannot be counted. | Le vote est clos, il ne peut donc plus être compté. | Upigaji kura umefungwa, kwa hivyo haiwezi kuhesabiwa. |
+| `mechanisms.secret.missedTitle` | Your ballot did not reach a ballot box in time | Votre bulletin n’est pas arrivé à temps dans une urne | Kura yako haikufika kwenye sanduku la kura kwa wakati |
+| `mechanisms.secret.notListedBody` | The organizer of this vote adds members to it. Ask them to add you. | La personne qui organise ce vote y ajoute les membres. Demandez-lui de vous ajouter. | Mwandaaji wa kura hii ndiye anayeongeza wanachama. Mwombe akuongeze. |
+| `mechanisms.secret.notListedTitle` | You are not on the voter list yet | Vous n’êtes pas encore sur la liste électorale | Bado humo kwenye orodha ya wapiga kura |
+| `mechanisms.secret.notSentBody` | It is kept on this device. Send it from here, or hand it in yourself before {date}. | Il est conservé sur cet appareil. Envoyez-le d’ici, ou déposez-le vous-même avant le {date}. | Imehifadhiwa kwenye kifaa hiki. Itume kutoka hapa, au iwasilishe mwenyewe kabla ya {date}. |
+| `mechanisms.secret.notSentTitle` | Your ballot is made but not handed in yet | Votre bulletin est prêt mais pas encore déposé | Kura yako imeandaliwa lakini bado haijawasilishwa |
+| `mechanisms.secret.offer` | Make it secret | Le rendre secret | Ifanye ya siri |
+| `mechanisms.secret.offerBody` | As an author you can make it a secret ballot, as long as nobody has voted. | En tant qu’auteur, vous pouvez en faire un vote à bulletin secret tant que personne n’a voté. | Ukiwa mwandishi unaweza kuifanya kura ya siri, mradi hakuna aliyepiga kura bado. |
+| `mechanisms.secret.offerTitle` | This vote is open: everyone can see who voted for what | Ce vote est public : tout le monde peut voir qui a voté pour quoi | Kura hii ni ya wazi: kila mtu anaweza kuona nani alichagua nini |
+| `mechanisms.secret.resultsBody` | {counted} of {cast} ballots counted. | {counted} bulletins comptés sur {cast}. | Kura {counted} kati ya {cast} zimehesabiwa. |
+| `mechanisms.secret.resultsTitle` | The vote is counted | Le vote est dépouillé | Kura zimehesabiwa |
+| `mechanisms.secret.sendNow` | Send it now | L’envoyer maintenant | Itume sasa |
+| `mechanisms.secret.setup` | Set up the secret vote | Mettre en place le vote secret | Andaa kura ya siri |
+| `mechanisms.secret.setupBody` | Members vote with a ballot that names nobody. The totals stay sealed until the closing time, then anyone can check the count. The closing time and the solutions on the ballot cannot be changed afterwards. | Les membres votent avec un bulletin qui ne nomme personne. Les totaux restent scellés jusqu’à l’heure de clôture, puis chacun peut vérifier le décompte. L’heure de clôture et les solutions soumises au vote ne peuvent plus être modifiées ensuite. | Wanachama wanapiga kura kwa karatasi isiyomtaja mtu yeyote. Jumla zinabaki zimefungwa hadi wakati wa kufunga, kisha yeyote anaweza kukagua hesabu. Wakati wa kufunga na suluhisho zilizo kwenye kura haviwezi kubadilishwa baadaye. |
+| `mechanisms.secret.setupFailed` | The secret vote could not be set up. Nothing about this issue has changed. Try again. | Le vote secret n’a pas pu être mis en place. Rien n’a changé pour cette initiative. Réessayez. | Kura ya siri haikuweza kuandaliwa. Hakuna kilichobadilika kwenye mpango huu. Jaribu tena. |
+| `mechanisms.secret.setupSummary` | {voters} members can vote on {solutions} solutions. | {voters} membres peuvent voter sur {solutions} solutions. | Wanachama {voters} wanaweza kupigia kura suluhisho {solutions}. |
+| `mechanisms.secret.setupTitle` | Set up a secret vote | Mettre en place un vote secret | Andaa kura ya siri |
+| `mechanisms.secret.spoiled` | {n} could not be opened and count for nothing. | {n} n’ont pas pu être ouverts et ne comptent pas. | {n} hazikuweza kufunguliwa na hazihesabiwi. |
+| `mechanisms.secret.statusOpen` | Secret vote open · {n} solutions | Vote secret ouvert · {n} solutions | Kura ya siri iko wazi · suluhu {n} |
+| `mechanisms.secret.stepAdmitting` | Writing the voter list… | Écriture de la liste électorale… | Inaandika orodha ya wapiga kura… |
+| `mechanisms.secret.stepBoxes` | Asking the ballot boxes to carry it… | Demande aux urnes de le prendre en charge… | Inaomba masanduku ya kura yaibebe… |
+| `mechanisms.secret.stepCreating` | Creating the ballot on your node… | Création du scrutin sur votre nœud… | Inaunda kura kwenye nodi yako… |
+| `mechanisms.secret.stepLinking` | Linking it to this issue… | Rattachement à cette initiative… | Inaiunganisha na mpango huu… |
+| `mechanisms.secret.stepOpening` | Opening the vote… | Ouverture du vote… | Inafungua upigaji kura… |
+| `mechanisms.secret.stepPreparing` | Making your ballot. This can take a few seconds… | Préparation de votre bulletin. Cela peut prendre quelques secondes… | Inaandaa kura yako. Hii inaweza kuchukua sekunde chache… |
+| `mechanisms.secret.stepSending` | Handing it to the ballot boxes… | Dépôt dans les urnes… | Inaiwasilisha kwenye masanduku ya kura… |
+| `mechanisms.secret.unreachable` | This issue votes by secret ballot, and the ballot cannot be reached right now. | Cette initiative vote à bulletin secret, et le scrutin est injoignable pour le moment. | Mpango huu unapiga kura ya siri, na kura haipatikani kwa sasa. |
+| `mechanisms.secret.unsafeBody` | It names ballot boxes or closing times this app does not accept, so the app will not make a ballot for it. Tell the organizer. | Il désigne des urnes ou des heures de clôture que cette application n’accepte pas : elle ne préparera donc pas de bulletin. Prévenez la personne qui organise le vote. | Inataja masanduku ya kura au nyakati za kufunga ambazo programu hii haizikubali, kwa hivyo programu haitaandaa kura. Mjulishe mwandaaji. |
+| `mechanisms.secret.unsafeTitle` | This vote cannot be trusted from here | Ce vote n’est pas fiable depuis cette application | Kura hii haiwezi kuaminiwa kutoka hapa |
+| `mechanisms.secret.waitingBody` | Voting opens once {min} members have theirs, so that no ballot can be traced to the first few. {n} have so far. | Le vote s’ouvre quand {min} membres ont le leur, afin qu’aucun bulletin ne puisse être rattaché aux premiers. {n} l’ont pour l’instant. | Upigaji kura unafunguliwa wanachama {min} wakishapata zao, ili kura yoyote isiweze kuhusishwa na wachache wa kwanza. {n} wamepata hadi sasa. |
+| `mechanisms.secret.waitingTitle` | You have your ballot paper | Vous avez votre bulletin | Una karatasi yako ya kura |

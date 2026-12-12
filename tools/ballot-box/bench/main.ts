@@ -1,12 +1,13 @@
 // Times the two expensive steps of making a ballot, on a roll of 25 voters and
-// a two-box beacon made in the page: sealing the choices (timelock encryption)
+// a stand-in beacon made in the page: sealing the choices (timelock encryption)
 // and the membership proof. The first run also downloads and compiles the
 // circuit (1.8 MB) and reads the proving key (3.4 MB).
 import * as B from '../../../src/services/ballot/index.ts';
 import { ballotMessage, openingCommitment } from '../../../src/services/ballot/index.ts';
+import { newTestBeacon } from '../../../src/services/ballot/testBeacon.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
-const artifacts = { wasm: new URL('/semaphore-16.wasm', location.href).href, zkey: new URL('/semaphore-16.zkey', location.href).href };
+const artifacts = { wasm: new URL('/ballot/semaphore-16.wasm', location.href).href, zkey: new URL('/ballot/semaphore-16.zkey', location.href).href };
 
 export interface Timing {
   run: number;
@@ -29,18 +30,17 @@ async function once(run: number, identity: B.VoterIdentity, roll: B.Roll, poll: 
 
 async function main(): Promise<Timing[]> {
   const status = $('status');
-  status.textContent = 'Preparing a roll of 25 voters and a two-box beacon…';
+  status.textContent = 'Preparing a roll of 25 voters and a beacon…';
   const secret = B.newVoterSecret();
   const identity = B.voterIdentityFor(secret, 'timing');
   const others = Array.from({ length: 24 }, () => B.commitmentOf(B.voterIdentityFor(B.newVoterSecret(), 'timing')));
   const roll = B.rollOf([...others.slice(0, 11), B.commitmentOf(identity), ...others.slice(11)]);
   const now = Math.floor(Date.now() / 1000);
-  const schedule = { genesis_time: now - 600, period: 30 };
-  const shares = [B.boxShareOf(B.newBoxSecret(), schedule), B.boxShareOf(B.newBoxSecret(), schedule)];
-  const chain = B.beaconOf(shares, schedule);
+  const { chain } = newTestBeacon({ genesis_time: now - 600, period: 30 });
   const closes_at = now + 3600;
-  const timelock: B.Timelock = { kind: 'boxes', chain, round: B.firstRoundFrom(chain, closes_at + B.SEAL_MARGIN_SECONDS), sources: shares.map((share, i) => ({ url: `https://box-${i + 1}.example`, share })) };
-  const poll: B.Poll = { id: 1, kind: 'quadratic', options: 3, credits: 100, closes_at, opening_ends_at: closes_at + 86_400, scope: 1n, timelock };
+  const boxes = ['https://box-1.example', 'https://box-2.example'];
+  const timelock: B.Timelock = { chain, round: B.firstRoundFrom(chain, closes_at + B.SEAL_MARGIN_SECONDS), sources: boxes, boxes };
+  const poll: B.Poll = { id: 1, kind: 'quadratic', labels: ['1', '2', '3'], options: 3, credits: 100, min_roll: 5, closes_at, opening_ends_at: closes_at + 86_400, scope: 1n, timelock };
 
   const body = $('results').querySelector('tbody')!;
   body.textContent = '';

@@ -142,6 +142,12 @@ contract SecretBallot {
         return roll.open_to_all || admitted[agent];
     }
 
+    /// The same for a list of agents, in one read.
+    function are_admitted(address[] memory agents) external view returns (bool[] memory out) {
+        out = new bool[](agents.length);
+        for (uint256 i = 0; i < agents.length; i++) out[i] = roll.open_to_all || admitted[agents[i]];
+    }
+
     /// How many voters the roll held when it had this root; 0 for a root it never had.
     function root_size(uint256 root) external view returns (uint256) {
         return sizeAtRoot[root];

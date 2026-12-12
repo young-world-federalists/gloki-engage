@@ -7,13 +7,15 @@ interface VoteStageProps {
   initiativeId: string;
   /** Active community member count — denominator for the turnout footer. */
   communityMemberCount?: number;
+  /** Hosting community: lets the issue's authors set up a secret vote for its members. */
+  communityId?: string;
 }
 
 /**
  * Stage 4 — Vote. Owned by Lane E (`src/components/stages/VoteStage.*`).
  * Renders the quadratic-voting credit-allocation flow (shared by feed + dashboard).
  */
-const VoteStage: React.FC<VoteStageProps> = ({ initiativeId, communityMemberCount }) => (
+const VoteStage: React.FC<VoteStageProps> = ({ initiativeId, communityMemberCount, communityId }) => (
   <ErrorBoundary fallbackMessage="Voting encountered an error.">
     <QVFlow
       instanceId={`${initiativeId}_vote`}
@@ -22,6 +24,7 @@ const VoteStage: React.FC<VoteStageProps> = ({ initiativeId, communityMemberCoun
       parentContractId={initiativeId}
       stageKey="voteContractId"
       communityMemberCount={communityMemberCount}
+      communityId={communityId}
     />
   </ErrorBoundary>
 );
