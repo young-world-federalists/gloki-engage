@@ -42,4 +42,3 @@ ds-bundle/
 .design-sync/node_modules
 
 # Semaphore circuit and proving key, fetched by tools/ballot-box/fetch-artifacts.mjs
-tools/ballot-box/artifacts/

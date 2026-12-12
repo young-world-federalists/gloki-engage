@@ -17,8 +17,12 @@ export interface Poll {
   kind: PollKind;
   /** Choices are numbered 0 .. options-1. */
   options: number;
+  /** What each choice stands for: for an issue's vote, the solutions' ids. */
+  labels: string[];
   /** Quadratic polls: the sum of squared votes one ballot may spend. */
   credits: number;
+  /** The smallest roll a ballot may prove membership in. */
+  min_roll: number;
   /** Seconds. */
   closes_at: number;
   /** Seconds. */
@@ -30,6 +34,8 @@ export interface Poll {
 /** A ballot as handed to the contract's `cast`. Nothing in it names the voter. */
 export interface Ballot {
   poll_id: number;
+  /** The roll's root the proof was made for. */
+  root: bigint;
   nullifier: bigint;
   commitment: Uint8Array;
   sealed_choices: Uint8Array;
@@ -83,6 +89,10 @@ export async function makeBallot(input: MakeBallotInput): Promise<{ ballot: Ball
   const problem = choicesProblem(poll, choices);
   if (problem) throw new BallotError('invalid-choices', problem);
   if ((input.now ?? Date.now() / 1000) >= poll.closes_at) throw new BallotError('poll-closed', 'this poll is closed');
+  // With few voters on the roll, a ballot says too much about who cast it.
+  if (input.roll.size < poll.min_roll) {
+    throw new BallotError('roll-too-small', `voting starts once ${poll.min_roll} voters are on the roll; there are ${input.roll.size}`);
+  }
   assertSafeToSeal(poll.timelock, poll.closes_at, poll.opening_ends_at, input.rules);
 
   const salt = randomBytes(32);
@@ -97,7 +107,7 @@ export async function makeBallot(input: MakeBallotInput): Promise<{ ballot: Ball
     singleThread: input.singleThread,
   });
   return {
-    ballot: { poll_id: poll.id, nullifier: proof.nullifier, commitment, sealed_choices, points: proof.points },
+    ballot: { poll_id: poll.id, root: proof.root, nullifier: proof.nullifier, commitment, sealed_choices, points: proof.points },
     receipt: { poll_id: poll.id, nullifier: proof.nullifier, choices: [...choices], salt },
   };
 }
@@ -107,13 +117,14 @@ export const opensAt = (poll: Pick<Poll, 'timelock'>): number => roundTime(poll.
 
 // ─── Ballot code ────────────────────────────────────────────────────────────
 
-const CODE_PREFIX = 'gloki-ballot-1.';
+const CODE_PREFIX = 'gloki-ballot-2.';
 
 /** A ballot and the contract it is for, as one line of text a person can copy and paste. */
 export function encodeBallotCode(contract: string, ballot: Ballot): string {
   const body = {
     contract,
     poll: ballot.poll_id,
+    root: ballot.root.toString(),
     nullifier: ballot.nullifier.toString(),
     commitment: toHex(ballot.commitment),
     sealed: fromUtf8(ballot.sealed_choices),
@@ -131,7 +142,7 @@ export function decodeBallotCode(text: string): { contract: string; ballot: Ball
   const fail = (why: string) => new BallotError('malformed', `this is not a ballot code: ${why}`);
   const code = text.replace(/\s+/g, '');
   if (code.length > MAX_CODE_LENGTH) throw fail('it is too long');
-  if (!code.startsWith(CODE_PREFIX)) throw fail('it does not start with gloki-ballot-1.');
+  if (!code.startsWith(CODE_PREFIX)) throw fail('it does not start with gloki-ballot-2.');
   let body: Record<string, unknown>;
   try {
     body = JSON.parse(fromUtf8(fromBase64Url(code.slice(CODE_PREFIX.length)))) as Record<string, unknown>;
@@ -140,9 +151,10 @@ export function decodeBallotCode(text: string): { contract: string; ballot: Ball
   }
   if (typeof body !== 'object' || body === null) throw fail('it is damaged');
   const decimal = (v: unknown): v is string => typeof v === 'string' && /^(0|[1-9][0-9]{0,77})$/.test(v);
-  const { contract, poll, nullifier, commitment, sealed, points } = body;
+  const { contract, poll, root, nullifier, commitment, sealed, points } = body;
   if (typeof contract !== 'string' || !/^0x[0-9a-f]{64}$/.test(contract)) throw fail('no contract');
   if (typeof poll !== 'number' || !Number.isSafeInteger(poll) || poll < 1) throw fail('no poll');
+  if (!decimal(root) || BigInt(root) >= SNARK_FIELD) throw fail('no roll');
   if (!decimal(nullifier) || BigInt(nullifier) >= SNARK_FIELD) throw fail('no nullifier');
   if (typeof commitment !== 'string' || !/^0x[0-9a-f]{64}$/.test(commitment)) throw fail('no commitment');
   if (typeof sealed !== 'string' || sealed.length === 0 || utf8(sealed).length > MAX_SEALED_BYTES) throw fail('no sealed choices');
@@ -151,6 +163,7 @@ export function decodeBallotCode(text: string): { contract: string; ballot: Ball
     contract,
     ballot: {
       poll_id: poll,
+      root: BigInt(root),
       nullifier: BigInt(nullifier),
       commitment: fromHex(commitment),
       sealed_choices: utf8(sealed),

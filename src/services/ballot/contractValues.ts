@@ -10,8 +10,10 @@ import { parseTimelock } from './timelock.ts';
 export interface PollRecord {
   question: string;
   kind: string;
+  labels: string[];
   options: string;
   credits: string;
+  min_roll: string;
   closes_at: string;
   opening_ends_at: string;
   scope: string;
@@ -27,8 +29,10 @@ export function pollOf(id: number, record: PollRecord): Poll {
   return {
     id,
     kind: record.kind as PollKind,
+    labels: [...record.labels],
     options: Number(record.options),
     credits: Number(record.credits),
+    min_roll: Number(record.min_roll),
     closes_at: Number(record.closes_at),
     opening_ends_at: Number(record.opening_ends_at),
     scope: BigInt(record.scope),
@@ -39,6 +43,7 @@ export function pollOf(id: number, record: PollRecord): Poll {
 /** The arguments of `cast`. */
 export const castValues = (ballot: Ballot) => ({
   poll_id: ballot.poll_id,
+  root: ballot.root.toString(),
   nullifier: ballot.nullifier.toString(),
   commitment: toHex(ballot.commitment),
   sealed_choices: toHex(ballot.sealed_choices),

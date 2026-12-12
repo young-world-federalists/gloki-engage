@@ -1,9 +1,9 @@
 // SecretBallot.sol on a real node: a roll, two polls, ballots handed in by an
 // agent that is not a voter, the count, and everything the contract must refuse.
-// Needs the Semaphore files: node tools/ballot-box/fetch-artifacts.mjs
 import { agent, ok, refused, eq, finish } from './lib.mjs';
 import { ARTIFACTS, CONTRACT, ballotSource } from '../ballot-box/source.mjs';
 import * as B from '../../src/services/ballot/index.ts';
+import { newTestBeacon } from '../../src/services/ballot/testBeacon.ts';
 
 console.log('SecretBallot');
 const source = await ballotSource();
@@ -16,7 +16,7 @@ async function guestJoin(ibc, host, contract) {
 const org = await agent();
 const compiled = await org.compile(source, CONTRACT);
 await ok('compiles on the node', async () => ({ init_code_bytes: compiled.code.length / 2 - 1 }));
-const id = await ok('deploys (root, verifier and Poseidon in one agreement)', () => org.deploy({ name: CONTRACT, ...compiled, constructor: { title_: 'Pilot ballot', open_to_all: false }, source }));
+const id = await ok('deploys (root, verifier and Poseidon in one agreement)', () => org.deploy({ name: CONTRACT, ...compiled, constructor: { title_: 'Pilot ballot', subject_: '0x' + 'ab'.repeat(32), open_to_all: false }, source }));
 
 const voters = [await agent(), await agent(), await agent(), await agent()];
 const outsider = await agent();
@@ -30,7 +30,6 @@ console.log('-- the roll');
 await refused('only the organizer admits', 'Only the organizer', () => voters[0].write(id, 'admit', { agents: [voters[0].agent] }));
 await ok('organizer admits four voters', () => org.write(id, 'admit', { agents: voters.map((v) => v.agent) }));
 await refused('an outsider cannot enrol', 'not admitted', () => outsider.write(id, 'enroll', { commitment: '5' }));
-await refused('a poll before the roll is closed', 'Close the roll', () => org.write(id, 'open_poll', { question: 'q', kind: 'approval', options: 2, credits: 0, closes_at: 9999999999, opening_ends_at: 99999999999, timelock: '{}', salt: 1 }));
 await ok('the contract\'s Merkle root matches the device\'s after every enrolment', async () => {
   for (let i = 0; i < 3; i++) {
     const root = await voters[i].write(id, 'enroll', { commitment: B.commitmentOf(identities[i]).toString() });
@@ -40,36 +39,39 @@ await ok('the contract\'s Merkle root matches the device\'s after every enrolmen
 await refused('enrolling twice', 'already on the roll', () => voters[0].write(id, 'enroll', { commitment: '7' }));
 await refused('a commitment outside the field', 'Invalid commitment', () => voters[3].write(id, 'enroll', { commitment: '21888242871839275222246405745257275088548364400416034343698204186575808495617' }));
 await refused('someone else\'s commitment', 'already on the roll', () => voters[3].write(id, 'enroll', { commitment: B.commitmentOf(identities[0]).toString() }));
-await refused('only the organizer closes the roll', 'Only the organizer', () => voters[0].write(id, 'close_roll'));
-await ok('organizer closes the roll', () => org.write(id, 'close_roll'));
-await refused('enrolling after the close (voter 4 stays off)', 'The roll is closed', () => voters[3].write(id, 'enroll', { commitment: B.commitmentOf(identities[3]).toString() }));
 const [members, commitments] = await box.read(id, 'get_roll_members');
 const roll = B.rollOf(commitments.map(BigInt));
-await ok('the roll reads back', async () => { eq(members, voters.slice(0, 3).map((v) => v.agent)); const r = await box.read(id, 'get_roll'); eq(r.root, roll.root.toString()); eq(r.closed, true); return { size: r.size, depth: r.depth }; });
+await ok('the roll reads back', async () => { eq(members, voters.slice(0, 3).map((v) => v.agent)); const r = await box.read(id, 'get_roll'); eq(r.root, roll.root.toString()); eq(await box.read(id, 'root_size', { root: r.root }), '3'); eq(await box.read(id, 'subject'), '0x' + 'ab'.repeat(32)); return { size: r.size, depth: r.depth }; });
 
-// Two boxes, both needed: the beacon ballots are sealed to.
+// The beacon ballots are sealed to: here a stand-in with one key, in drand's
+// format. (ballot-box.mjs runs the same vote on real drand daemons.)
 const now = () => Math.floor(Date.now() / 1000);
-const schedule = { genesis_time: now() - 60, period: 3 };
-const secrets = [B.newBoxSecret(), B.newBoxSecret()];
-const shares = secrets.map((s) => B.boxShareOf(s, schedule));
-const chain = B.beaconOf(shares, schedule);
+const beacon = newTestBeacon({ genesis_time: now() - 60, period: 3 });
+const { chain } = beacon;
 const OPEN_FOR = Number(process.env.BALLOT_OPEN_SECONDS ?? 45);
 const MARGIN = 5; // a real poll keeps the device's default, 60 s
 const closes = now() + OPEN_FOR;
-const timelock = { kind: 'boxes', chain, round: B.firstRoundFrom(chain, closes + MARGIN), sources: shares.map((share, i) => ({ url: `http://box-${i + 1}.invalid`, share })) };
+const boxes = ['http://box-1.invalid', 'http://box-2.invalid'];
+const timelock = { chain, round: B.firstRoundFrom(chain, closes + MARGIN), sources: boxes, boxes };
 // What the voters' devices were told to accept: this beacon and no other.
 const rules = { trustedBeacons: [chain.hash], margin: MARGIN };
 
 console.log('-- polls');
-const openPoll = (who, over = {}) => who.write(id, 'open_poll', { question: 'Which proposals?', kind: 'approval', options: 3, credits: 0, closes_at: closes, opening_ends_at: closes + 7200, timelock: JSON.stringify(timelock), salt: '0x' + Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex'), ...over });
+const openPoll = (who, over = {}) => who.write(id, 'open_poll', { question: 'Which proposals?', kind: 'approval', labels: ['4', '7', '9'], credits: 0, min_roll: 3, closes_at: closes, opening_ends_at: closes + 7200, timelock: JSON.stringify(timelock), salt: '0x' + Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex'), ...over });
 await refused('only the organizer opens a poll', 'Only the organizer', () => openPoll(voters[0]));
 await refused('unknown kind', 'Unknown kind', () => openPoll(org, { kind: 'ranked' }));
 await refused('a close in the past', 'in the future', () => openPoll(org, { closes_at: 1 }));
 await refused('quadratic without credits', 'needs 1 to 1,000,000 credits', () => openPoll(org, { kind: 'quadratic' }));
+await refused('a poll that would let a lone voter be picked out', 'at least two voters', () => openPoll(org, { min_roll: 1 }));
+await refused('no options', 'Invalid number of options', () => openPoll(org, { labels: [] }));
+await refused('a label of 65 bytes', 'label is too long', () => openPoll(org, { labels: ['x'.repeat(65), 'b'] }));
 const approvalId = Number(await ok('approval poll opens', () => openPoll(org)));
 const quadraticId = Number(await ok('quadratic poll opens (100 credits)', () => openPoll(org, { kind: 'quadratic', credits: 100, question: 'How strongly?' })));
+const wideId = Number(await ok('a poll that asks for a roll of four opens while the roll holds three', () => openPoll(org, { min_roll: 4, question: 'Later?' })));
 const approval = B.pollOf(approvalId, await box.read(id, 'get_poll', { poll_id: approvalId }));
 const quadratic = B.pollOf(quadraticId, await box.read(id, 'get_poll', { poll_id: quadraticId }));
+const wide = B.pollOf(wideId, await box.read(id, 'get_poll', { poll_id: wideId }));
+await ok('a poll reads back with its labels and its smallest roll', async () => { eq(approval.labels, ['4', '7', '9']); eq([approval.options, approval.min_roll, wide.min_roll], [3, 3, 4]); });
 await ok('two polls have different scopes', async () => { if (approval.scope === quadratic.scope) throw new Error('same scope'); });
 
 console.log('-- ballots (handed in by the box, never by the voter)');
@@ -87,12 +89,19 @@ await refused('a box swaps the sealed choices', 'Invalid proof', () => cast(box,
 await refused('a box swaps the commitment', 'Invalid proof', () => cast(box, { ...a1.ballot, commitment: a0.ballot.commitment }));
 await refused('a ballot moved to the other poll', 'Invalid proof', () => cast(box, { ...a1.ballot, poll_id: quadraticId }));
 await refused('a nullifier outside the field (the same one again, shifted)', 'Invalid nullifier', () => cast(box, { ...a0.ballot, nullifier: a0.ballot.nullifier + 21888242871839275222246405745257275088548364400416034343698204186575808495617n }));
-await refused('someone who is not on the roll', 'Invalid proof', async () => {
-  const stranger = B.voterIdentityFor(B.newVoterSecret(), id);
-  const fake = B.rollOf([...commitments.map(BigInt), B.commitmentOf(stranger)]);
-  return cast(box, (await B.makeBallot({ identity: stranger, roll: fake, poll: approval, choices: [1n, 1n, 1n], artifacts: ARTIFACTS, rules, singleThread: true })).ballot);
-});
-await ok('voter 2\'s ballot goes in, sent by another voter\'s agent', () => cast(voters[2], a1.ballot));
+const stranger = B.voterIdentityFor(B.newVoterSecret(), id);
+const fakeRoll = B.rollOf([...commitments.map(BigInt), B.commitmentOf(stranger)]);
+const strangers = await B.makeBallot({ identity: stranger, roll: fakeRoll, poll: approval, choices: [1n, 1n, 1n], artifacts: ARTIFACTS, rules, singleThread: true });
+await refused('someone who is not on the roll, with a roll of their own making', 'Unknown roll', () => cast(box, strangers.ballot));
+await refused('the same, naming the real roll', 'Invalid proof', () => cast(box, { ...strangers.ballot, root: roll.root }));
+await refused('a ballot for a poll that asks for a larger roll', 'Too few voters', async () => cast(box, (await make(0, { ...wide, min_roll: 2 }, [1, 0, 0])).ballot));
+await ok('the device refuses to make that ballot in the first place', async () => { try { await make(0, wide, [1, 0, 0]); } catch (e) { return eq(e.code, 'roll-too-small'); } throw new Error('made it'); });
+console.log('-- a voter enrols while the polls run');
+await ok('voter 4 enrols; the roll has a new root', async () => eq(await voters[3].write(id, 'enroll', { commitment: B.commitmentOf(identities[3]).toString() }), B.rollOf(identities.map(B.commitmentOf)).root.toString()));
+const roll4 = B.rollOf((await box.read(id, 'get_roll_members'))[1].map(BigInt));
+await ok('voter 2\'s ballot, made for the earlier roll, still goes in (sent by another voter\'s agent)', () => cast(voters[2], a1.ballot));
+await ok('voter 4 votes in the poll that waited for a roll of four', async () => cast(box, (await B.makeBallot({ identity: identities[3], roll: roll4, poll: wide, choices: [1n, 0n, 0n], artifacts: ARTIFACTS, rules, singleThread: true })).ballot));
+await ok('voter 1 votes there too, now that the roll is large enough', async () => cast(box, (await B.makeBallot({ identity: identities[0], roll: roll4, poll: wide, choices: [1n, 1n, 0n], artifacts: ARTIFACTS, rules, singleThread: true })).ballot));
 await ok('voter 1 votes in the quadratic poll with the same identity', async () => cast(box, (await make(0, quadratic, [6, 8, 0])).ballot));
 await ok('voter 2: 10 votes on one option', async () => cast(box, (await make(1, quadratic, [0, 0, 10])).ballot));
 // A voter who breaks the rules on purpose: the device refuses, so build the ballot by hand.
@@ -101,17 +110,15 @@ const cheat = await B.makeBallot({ identity: identities[2], roll, poll: { ...qua
 await ok('voter 3 hands in an over-budget ballot anyway (sealed, so nobody can tell yet)', () => cast(box, cheat.ballot));
 await refused('opening before the close', 'still open', () => box.write(id, 'open_ballots', B.openValues(approvalId, [{ number: 1, choices: a0.receipt.choices, salt: a0.receipt.salt }])));
 await ok('before the close the contract shows no totals', async () => { const p = await box.read(id, 'get_poll', { poll_id: approvalId }); eq(p.totals, ['0', '0', '0']); eq(p.cast, '2'); });
-await ok('one box alone cannot produce the round', async () => eq(B.checkRoundSignature(chain, timelock.round, B.signRoundShare(secrets[0], timelock.round)), false));
 
 console.log(`-- the close (waiting ${Math.max(0, B.opensAt(approval) - now())} s for the round)`);
 await new Promise((r) => setTimeout(r, Math.max(0, B.opensAt(approval) - now() + 2) * 1000));
 const late = await B.makeBallot({ identity: identities[2], roll, poll: approval, choices: [1n, 1n, 1n], artifacts: ARTIFACTS, rules, singleThread: true, now: 0 });
 await refused('a ballot after the close', 'The poll is closed', () => cast(box, late.ballot));
-const parts = secrets.map((s) => B.signRoundShare(s, timelock.round));
-const signature = await ok('both boxes sign the round; the parts add up to the beacon\'s signature', async () => { const s = B.combineRoundShares(parts); eq(B.checkRoundSignature(chain, timelock.round, s), true); return s; });
+const signature = await ok('the round is out, and checks against the chain', async () => { const s = beacon.sign(timelock.round); eq(B.checkRoundSignature(chain, timelock.round, s), true); return s; });
 
 console.log('-- the count (by an agent that is neither organizer nor voter)');
-for (const [poll, expect] of [[approval, { totals: ['2', '1', '1'], counted: '2', spoiled: '0' }], [quadratic, { totals: ['6', '8', '10'], counted: '2', spoiled: '1' }]]) {
+for (const [poll, expect] of [[approval, { totals: ['2', '1', '1'], counted: '2', spoiled: '0' }], [quadratic, { totals: ['6', '8', '10'], counted: '2', spoiled: '1' }], [wide, { totals: ['2', '1', '0'], counted: '2', spoiled: '0' }]]) {
   const sealed = [...B.castBallotsOf(await outsider.read(id, 'get_ballots', { poll_id: poll.id, first: 1, limit: 2 })), ...B.castBallotsOf(await outsider.read(id, 'get_ballots', { poll_id: poll.id, first: 3, limit: 100 }), 3)];
   const { openings, unreadable } = await B.openBallots(poll, sealed, signature);
   await ok(`${poll.kind}: every ballot decrypts`, async () => { eq(unreadable, []); return openings.length; });

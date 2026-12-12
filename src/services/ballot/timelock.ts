@@ -1,25 +1,28 @@
-// Sealing a ballot's choices to a future beacon round with drand's tlock
-// (identity-based encryption to the round number; tlock-js, unchanged). Nobody
-// can read a sealed ballot before the beacon signs that round, and anyone can
-// once it has: with the standard tlock tools too, not only this code.
+// Sealing a ballot's choices to a future round of a drand chain with drand's
+// tlock (identity-based encryption to the round number; tlock-js, unchanged).
+// Nobody can read a sealed ballot before the chain signs that round, and
+// anyone can once it has: with the standard tlock tools too, not only this code.
 import { timelockDecrypt, timelockEncrypt, type ChainClient } from 'tlock-js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
-import { beaconOf, checkRoundSignature, DRAND_QUICKNET, roundTime, type BeaconChain, type BoxShare } from './beacon.ts';
+import { checkRoundSignature, isConsistentChain, roundTime, type BeaconChain } from './beacon.ts';
 import { fromUtf8, utf8 } from './encoding.ts';
 import { BallotError } from './errors.ts';
 
-/** Where a poll's ballots are sealed to. Stored in the poll as JSON. */
+/** Where a poll's ballots are sealed to, and how they travel. Stored in the poll as JSON. */
 export interface Timelock {
-  /** "boxes": the ballot boxes' own beacon. "drand": a public drand network. */
-  kind: 'boxes' | 'drand';
+  /** The drand chain: the ballot boxes' own network, or a public one. */
   chain: BeaconChain;
   round: number;
-  /** boxes: one entry per box, each with its share. drand: HTTP endpoints of the network. */
-  sources: { url: string; share?: BoxShare }[];
+  /** Where the round's signature can be fetched: base URLs that answer drand's `/<hash>/public/<round>`. */
+  sources: string[];
+  /** The ballot boxes that hand ballots in: base URLs. */
+  boxes: string[];
 }
 
 const isHex = (v: unknown, bytes: number): v is string => typeof v === 'string' && new RegExp(`^[0-9a-f]{${bytes * 2}}$`).test(v);
+const isUrlList = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.length > 0 && v.length <= 16 && v.every((u) => typeof u === 'string' && u.length <= 256 && /^https?:\/\/[^\s]+$/.test(u));
 
 export function parseTimelock(json: string): Timelock {
   const fail = (cause?: unknown) => new BallotError('malformed', 'the poll has no readable timelock', { cause });
@@ -33,17 +36,11 @@ export function parseTimelock(json: string): Timelock {
   const c = t.chain;
   const chainOk =
     typeof c === 'object' && c !== null &&
-    isHex(c.hash, 32) && isHex(c.public_key, 96) && typeof c.schemeID === 'string' &&
+    isHex(c.hash, 32) && isHex(c.public_key, 96) && isHex(c.group_hash, 32) &&
+    typeof c.schemeID === 'string' && typeof c.beacon_id === 'string' &&
     Number.isSafeInteger(c.genesis_time) && c.genesis_time >= 0 && Number.isSafeInteger(c.period) && c.period >= 1;
-  const sourcesOk =
-    Array.isArray(t.sources) && t.sources.length > 0 && t.sources.length <= 64 &&
-    t.sources.every((s) => {
-      if (typeof s !== 'object' || s === null || typeof s.url !== 'string' || !/^https?:\/\//.test(s.url)) return false;
-      if (t.kind === 'drand') return s.share === undefined;
-      return typeof s.share === 'object' && s.share !== null && isHex(s.share.public_key, 96) && isHex(s.share.possession, 48);
-    });
-  if (!(t.kind === 'boxes' || t.kind === 'drand') || !Number.isSafeInteger(t.round) || t.round < 1 || !chainOk || !sourcesOk) throw fail();
-  return t;
+  if (!Number.isSafeInteger(t.round) || t.round < 1 || !chainOk || !isUrlList(t.sources) || !isUrlList(t.boxes)) throw fail();
+  return { chain: { ...c }, round: t.round, sources: [...t.sources], boxes: [...t.boxes] };
 }
 
 /** How long before a poll's round the poll must close. Clocks differ, and a ballot takes time to reach the ledger. */
@@ -52,7 +49,7 @@ export const SEAL_MARGIN_SECONDS = 60;
 export const MIN_OPENING_SECONDS = 3600;
 
 export interface SealRules {
-  /** Hashes of the beacons this device accepts: the community's own boxes, and drand quicknet if it allows that. */
+  /** Hashes of the drand chains this device accepts: the community's own boxes, and quicknet if it allows that. */
   trustedBeacons: readonly string[];
   /** Seconds; SEAL_MARGIN_SECONDS unless a test shortens it. */
   margin?: number;
@@ -64,32 +61,35 @@ export interface SealRules {
  * Refuses a poll whose timelock a voter should not seal to. The timelock is
  * written by the poll's organizer, so nothing in it is taken on trust:
  *
- * - the beacon must be one this device was told to accept, by its hash;
- * - for boxes, the key, schedule and hash must be exactly what the listed
- *   shares produce (each share proves its box holds its key on that schedule);
- *   for drand, the chain must be quicknet, value for value;
+ * - the chain's hash must be the one its key, schedule, seed and id make, as
+ *   drand works it out, and its scheme the one tlock needs;
+ * - that hash must be one this device was told to accept;
  * - the round must be due at least `margin` after the close, or someone could
  *   read ballots while late ones are still accepted;
  * - opening must stay possible for at least `openingWindow` after the round.
+ *
+ * The sources and boxes are not checked: a wrong address can lose a ballot or
+ * delay a count, which the voter's receipt shows, but can't open or change one.
  */
 export function assertSafeToSeal(timelock: Timelock, closesAt: number, openingEndsAt: number, rules: SealRules): void {
   const unsafe = (why: string) => new BallotError('unsafe-timelock', `this poll's timelock is not safe to vote with: ${why}`);
   const { chain } = timelock;
-  let expected: BeaconChain;
-  try {
-    expected = timelock.kind === 'drand' ? DRAND_QUICKNET : beaconOf(timelock.sources.map((s) => s.share!), chain);
-  } catch (err) {
-    throw new BallotError('unsafe-timelock', 'this poll\'s timelock is not safe to vote with: its boxes do not vouch for this beacon', { cause: err });
-  }
-  const same = (Object.keys(expected) as (keyof BeaconChain)[]).every((k) => expected[k] === chain[k]);
-  if (!same) throw unsafe('its beacon is not the one its sources make');
+  if (!isConsistentChain(chain)) throw unsafe('its beacon does not match its own hash');
   if (!rules.trustedBeacons.includes(chain.hash)) throw unsafe('its beacon is not one this device trusts');
   const due = roundTime(chain, timelock.round);
   if (due < closesAt + (rules.margin ?? SEAL_MARGIN_SECONDS)) throw unsafe('ballots could be read too soon after the close');
   if (openingEndsAt - due < (rules.openingWindow ?? MIN_OPENING_SECONDS)) throw unsafe('there is too little time to open the ballots');
 }
 
-const info = (chain: BeaconChain) => ({ ...chain, groupHash: chain.hash, metadata: { beaconID: 'gloki-ballot' } });
+const info = (chain: BeaconChain) => ({
+  public_key: chain.public_key,
+  period: chain.period,
+  genesis_time: chain.genesis_time,
+  hash: chain.hash,
+  groupHash: chain.group_hash,
+  schemeID: chain.schemeID,
+  metadata: { beaconID: chain.beacon_id },
+});
 
 function clientFor(chain: BeaconChain, beacon?: { round: number; signature: string }): ChainClient {
   const get = async (round: number) => {

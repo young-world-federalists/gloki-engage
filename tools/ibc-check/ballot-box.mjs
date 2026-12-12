@@ -1,7 +1,15 @@
 // The whole secret ballot through two ballot boxes, on a real node: voters
 // enrol in their own name, send ballot codes to the boxes over HTTP (one by the
-// paste-in page), and after the close a box collects both signature parts and
-// the contract counts. Needs: node tools/ballot-box/fetch-artifacts.mjs
+// paste-in page), and after the close the boxes count on their own.
+//
+// The boxes need a drand daemon each. Two ways to run this:
+//
+//   node tools/ibc-check/ballot-box.mjs
+//       with a stand-in for the daemons, made here: one key, drand's HTTP form.
+//   DRAND_URLS=http://127.0.0.1:8081,http://127.0.0.1:8082 node tools/ibc-check/ballot-box.mjs
+//       with two real drand daemons that have finished their key ceremony
+//       (tools/ballot-box/README.md says how to start them).
+import { createServer } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,60 +17,99 @@ import { agent, ok, refused, eq, finish, NODE } from './lib.mjs';
 import { ARTIFACTS, CONTRACT, ballotSource } from '../ballot-box/source.mjs';
 import * as box from '../ballot-box/box.mjs';
 import * as B from '../../src/services/ballot/index.ts';
+import { newTestBeacon } from '../../src/services/ballot/testBeacon.ts';
 
-console.log('Ballot boxes');
-const source = await ballotSource();
 const now = () => Math.floor(Date.now() / 1000);
 const tmp = await mkdtemp(join(tmpdir(), 'ballot-box-'));
-const GENESIS = now() - 60, PERIOD = 3, MARGIN = 5; // a real poll keeps the device's default margin, 60 s
-const schedule = { genesis_time: GENESIS, period: PERIOD };
+const MARGIN = 5; // a real poll keeps the device's default margin, 60 s
 
+// ─── The drand daemons, or their stand-in ────────────────────────────────────
+let drandUrls = (process.env.DRAND_URLS ?? '').split(',').map((u) => u.trim()).filter(Boolean);
+const real = drandUrls.length > 0;
+let standIn = null;
+if (!real) {
+  const beacon = newTestBeacon({ genesis_time: now() - 60, period: 3 });
+  const { chain } = beacon;
+  const info = { public_key: chain.public_key, period: chain.period, genesis_time: chain.genesis_time, hash: chain.hash, groupHash: chain.group_hash, schemeID: chain.schemeID, metadata: { beaconID: chain.beacon_id } };
+  standIn = createServer((req, res) => {
+    const send = (status, value) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(value)); };
+    const latest = Math.floor((Date.now() / 1000 - chain.genesis_time) / chain.period) + 1;
+    if (req.url === '/chains') return send(200, [chain.hash]);
+    if (req.url === `/${chain.hash}/info`) return send(200, info);
+    if (req.url === `/${chain.hash}/public/latest`) return send(200, beacon.roundReply(latest));
+    const round = req.url.match(new RegExp(`^/${chain.hash}/public/([1-9][0-9]*)$`));
+    // Like drand: a round that is not out yet is not found.
+    if (round) return Number(round[1]) <= latest ? send(200, beacon.roundReply(Number(round[1]))) : send(404, {});
+    return send(404, {});
+  });
+  await new Promise((resolve) => standIn.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${standIn.address().port}`;
+  drandUrls = [url, url];
+}
+console.log(`Ballot boxes (${real ? 'two real drand daemons' : 'a stand-in for the drand daemons'})`);
+if (drandUrls.length < 2) throw new Error('DRAND_URLS needs two addresses, one per box');
+
+const source = await ballotSource();
+const deploy = (who, title) => who.compile(source, CONTRACT).then((compiled) => who.deploy({ name: CONTRACT, ...compiled, constructor: { title_: title, subject_: 'check', open_to_all: false }, source }));
 const org = await agent();
-const id = await org.deploy({ name: CONTRACT, ...(await org.compile(source, CONTRACT)), constructor: { title_: 'Boxes', open_to_all: true }, source });
-const voters = [await agent(), await agent(), await agent()];
+const id = await deploy(org, 'Boxes');
+const voters = [await agent(), await agent(), await agent(), await agent()];
 for (const v of voters) {
   const done = new Promise((resolve) => { const off = v.onEvent((e) => { if (e.action === 'join_contract') { off(); resolve(); } }); });
   await v.join(id, org.url, org.agent, { source, guest: true });
   await done;
 }
+await org.write(id, 'admit', { agents: voters.map((v) => v.agent) });
 
-console.log('-- two boxes, each with its own agent and its own beacon share');
+console.log('-- two boxes, each with its own agent, next to its own drand daemon');
 const dirs = [join(tmp, 'eston'), join(tmp, 'ouri')];
 const made = [];
-for (const dir of dirs) made.push(await ok(`init ${dir.split('/').pop()}`, async () => { const m = await box.init(dir, NODE, GENESIS, PERIOD); await box.joinContract(dir, org.url, org.agent, id); return m.agent; }));
-const running = [await box.serve(dirs[0], 0), await box.serve(dirs[1], 0)];
+for (const [i, dir] of dirs.entries()) made.push(await ok(`init ${dir.split('/').pop()}`, async () => (await box.init(dir, NODE, drandUrls[i])).agent));
+await ok('the first steward joins the ballot by hand', () => box.joinContract(dirs[0], org.url, org.agent, id));
+await ok('the second lets this organizer\'s ballots be served on request', () => box.allow(dirs[1], org.agent));
+// tickMs 0: the boxes count when this script tells them to, so the steps below stay in order.
+const running = [await box.serve(dirs[0], 0, '127.0.0.1', { tickMs: 0 }), await box.serve(dirs[1], 0, '127.0.0.1', { tickMs: 0 })];
 const urls = running.map((r) => `http://127.0.0.1:${r.port}`);
-const infos = await Promise.all(urls.map(async (u) => (await fetch(`${u}/beacon/info`)).json()));
-const chain = await ok('the organizer builds the beacon from the boxes\' published shares', async () => B.beaconOf(infos.map((i) => i.share), schedule));
-await ok('a box that copies the other\'s key, or makes one up, is refused', async () => {
-  for (const bad of [[infos[0].share, infos[0].share], [infos[0].share, { ...infos[1].share, possession: infos[0].share.possession }]]) {
-    try { B.beaconOf(bad, schedule); } catch (e) { eq(e.code, 'bad-beacon'); continue; }
-    throw new Error('accepted');
+const post = async (url, path, value) => { const res = await fetch(`${url}/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) }); return { status: res.status, ...(await res.json()) }; };
+await ok('the organizer\'s app asks the second box to serve the ballot; it joins', async () => eq(await post(urls[1], 'serve', { contract: id, server: org.url, agent: org.agent }), { status: 200, ok: true, message: 'serving' }));
+await ok('asking again changes nothing', async () => eq((await post(urls[1], 'serve', { contract: id, server: org.url, agent: org.agent })).message, 'already serving'));
+const mallory = await agent();
+const hers = await deploy(mallory, 'Not allowed');
+await ok('a box does not serve an organizer its steward did not allow', async () => eq((await post(urls[1], 'serve', { contract: hers, server: mallory.url, agent: mallory.agent })).status, 403));
+await ok('nor a ballot passed off under an allowed organizer\'s name', async () => { const r = await post(urls[1], 'serve', { contract: hers, server: org.url, agent: org.agent }); eq(r.ok, false); return r; });
+await ok('both boxes report they are healthy, and say nothing secret', async () => {
+  for (const [i, url] of urls.entries()) {
+    const h = await (await fetch(`${url}/health`)).json();
+    eq([h.ok, h.node, h.beacon, h.count, h.serving, h.agent], [true, 'ok', 'ok', 'ok', 1, made[i]]);
+    eq(Object.keys(h).sort(), ['agent', 'beacon', 'chain', 'count', 'node', 'ok', 'serving']);
   }
 });
-await ok('a box\'s share is no use on another schedule', async () => {
-  try { B.beaconOf(infos.map((i) => i.share), { genesis_time: GENESIS + 3600, period: PERIOD }); } catch (e) { return eq(e.code, 'bad-beacon'); }
-  throw new Error('accepted');
+const chain = await ok('a box describes its chain as drand does, and the hash is the one the values make', async () => {
+  const info = await (await fetch(`${urls[0]}/${running[0].chain.hash}/info`)).json();
+  const c = B.beaconChainOf({ public_key: info.public_key, period: info.period, genesis_time: info.genesis_time, group_hash: info.groupHash, beacon_id: info.metadata.beaconID, schemeID: info.schemeID });
+  eq(c.hash, running[0].chain.hash);
+  eq(c.hash, running[1].chain.hash, 'both boxes are on one chain');
+  return c;
 });
 
 console.log('-- roll and poll');
 const identities = voters.map(() => B.voterIdentityFor(B.newVoterSecret(), id));
-for (let i = 0; i < voters.length; i++) await voters[i].write(id, 'enroll', { commitment: B.commitmentOf(identities[i]).toString() });
-await org.write(id, 'close_roll');
-const closes = now() + Number(process.env.BALLOT_OPEN_SECONDS ?? 40);
-const timelock = { kind: 'boxes', chain, round: B.firstRoundFrom(chain, closes + MARGIN), sources: urls.map((url, i) => ({ url, share: infos[i].share })) };
-// What the voters' devices were told to accept: this beacon and no other.
+for (let i = 0; i < 3; i++) await voters[i].write(id, 'enroll', { commitment: B.commitmentOf(identities[i]).toString() });
+const closes = now() + Number(process.env.BALLOT_OPEN_SECONDS ?? 50);
+const timelock = { chain, round: B.firstRoundFrom(chain, closes + MARGIN), sources: urls, boxes: urls };
+// What the voters' devices were told to accept: this chain and no other.
 const rules = { trustedBeacons: [chain.hash], margin: MARGIN };
-const pollId = Number(await ok('poll opens, sealed to the first round after its close', () => org.write(id, 'open_poll', { question: 'Adopt?', kind: 'approval', options: 2, credits: 0, closes_at: closes, opening_ends_at: closes + 7200, timelock: JSON.stringify(timelock), salt: 42 })));
+const pollId = Number(await ok('poll opens, sealed to the first round after its close', () => org.write(id, 'open_poll', { question: 'Adopt?', kind: 'approval', labels: ['yes', 'no'], credits: 0, min_roll: 3, closes_at: closes, opening_ends_at: closes + 7200, timelock: JSON.stringify(timelock), salt: 42 })));
 const poll = B.pollOf(pollId, await voters[0].read(id, 'get_poll', { poll_id: pollId }));
-const roll = B.rollOf((await voters[0].read(id, 'get_roll_members'))[1].map(BigInt));
+const rollNow = async () => B.rollOf((await voters[0].read(id, 'get_roll_members'))[1].map(BigInt));
+const roll = await rollNow();
 await ok('a device refuses a poll that an organizer made unsafe', async () => {
-  const mine = B.boxShareOf(B.newBoxSecret(), schedule);
+  const mine = newTestBeacon({ genesis_time: chain.genesis_time, period: chain.period }).chain;
   const unsafe = {
     'a round before the close': { ...timelock, round: timelock.round - 5 },
-    'the organizer\'s own key under the boxes\' names': { ...timelock, chain: { ...chain, public_key: mine.public_key } },
-    'a later schedule, so the round is already signed': { ...timelock, chain: { ...chain, genesis_time: GENESIS + 3600 } },
-    'a beacon of the organizer\'s own box': { ...timelock, chain: B.beaconOf([mine], schedule), sources: [{ url: urls[0], share: mine }] },
+    'the organizer\'s own key under the boxes\' hash': { ...timelock, chain: { ...chain, public_key: mine.public_key } },
+    'a later schedule, so the round is already signed': { ...timelock, chain: { ...chain, genesis_time: chain.genesis_time + 3600 } },
+    'a chain of the organizer\'s own': { ...timelock, chain: mine },
   };
   for (const [what, bad] of Object.entries(unsafe)) {
     try { B.assertSafeToSeal(bad, poll.closes_at, poll.opening_ends_at, rules); } catch (e) { eq(e.code, 'unsafe-timelock', what); continue; }
@@ -72,8 +119,9 @@ await ok('a device refuses a poll that an organizer made unsafe', async () => {
 });
 
 console.log('-- voting');
+const makeFor = (i, choices, r = roll) => B.makeBallot({ identity: identities[i], roll: r, poll, choices, artifacts: ARTIFACTS, rules, singleThread: true });
 const ballots = [];
-for (const [i, choices] of [[1n, 0n], [1n, 1n], [0n, 1n]].entries()) ballots.push(await B.makeBallot({ identity: identities[i], roll, poll, choices, artifacts: ARTIFACTS, rules, singleThread: true }));
+for (const [i, choices] of [[1n, 0n], [1n, 1n], [0n, 1n]].entries()) ballots.push(await makeFor(i, choices));
 const codes = ballots.map((b) => B.encodeBallotCode(id, b.ballot));
 await ok('voter 1 sends the code to both boxes: one records it, the other finds it recorded', async () => {
   const answers = await B.submitBallotCode(urls, codes[0]);
@@ -88,8 +136,14 @@ await ok('voter 2 pastes the code into a box\'s page (no script, works in Tor Br
   if (!text.includes('Your ballot is in the box')) throw new Error(text.slice(0, 200));
 });
 await ok('voter 3 uses one box only', async () => eq((await B.submitBallotCode([urls[0]], codes[2]))[0].ok, true));
+await ok('voter 4 enrols while the poll runs, and votes through a box at once', async () => {
+  await voters[3].write(id, 'enroll', { commitment: B.commitmentOf(identities[3]).toString() });
+  const b = await makeFor(3, [1n, 0n], await rollNow());
+  ballots.push(b);
+  eq((await B.submitBallotCode([urls[1]], B.encodeBallotCode(id, b.ballot)))[0], { url: urls[1], ok: true, message: 'recorded' });
+});
 await ok('a second, different ballot from voter 1 is refused by the box', async () => {
-  const again = await B.makeBallot({ identity: identities[0], roll, poll, choices: [0n, 0n], artifacts: ARTIFACTS, rules, singleThread: true });
+  const again = await makeFor(0, [0n, 0n]);
   const [a] = await B.submitBallotCode([urls[1]], B.encodeBallotCode(id, again.ballot));
   eq(a.ok, false);
   return a.message;
@@ -98,6 +152,8 @@ await ok('a box checks the proof itself: a changed ballot never reaches the node
   const forged = { ...ballots[2].ballot, sealed_choices: ballots[1].ballot.sealed_choices };
   const [a] = await B.submitBallotCode([urls[0]], B.encodeBallotCode(id, forged));
   eq([a.ok, a.message], [false, 'Invalid proof']);
+  const [b] = await B.submitBallotCode([urls[0]], B.encodeBallotCode(id, { ...ballots[2].ballot, root: 12345n }));
+  eq([b.ok, b.message], [false, 'Unknown roll']);
 });
 await ok('a damaged code and a code for another contract are refused', async () => {
   eq((await B.submitBallotCode([urls[0]], codes[0].slice(0, -9)))[0].ok, false);
@@ -106,27 +162,43 @@ await ok('a damaged code and a code for another contract are refused', async () 
 });
 await ok('the ledger names the boxes, not the voters: every voter finds a receipt', async () => {
   for (const [i, b] of ballots.entries()) eq((await voters[i].read(id, 'ballot_of', { poll_id: pollId, nullifier: b.receipt.nullifier.toString() }))[1], B.toHex(b.ballot.commitment));
-  eq((await voters[0].read(id, 'get_poll', { poll_id: pollId })).cast, '3');
+  eq((await voters[0].read(id, 'get_poll', { poll_id: pollId })).cast, '4');
 });
-await ok('before the close a box refuses to sign the round', async () => eq((await fetch(`${urls[0]}/beacon/rounds/${timelock.round}`)).status, 425));
+await ok('before the close a box does not give out the round', async () => eq((await fetch(`${urls[0]}/${chain.hash}/public/${timelock.round}`)).status, 425));
 await refused('so nobody can collect the round early', 'not due yet', () => B.fetchRoundSignature(timelock));
+await ok('a box counting before the close opens nothing', async () => { await running[0].tick(); eq((await voters[0].read(id, 'get_poll', { poll_id: pollId })).counted, '0'); });
+await ok('a box serves no chain but its own', async () => eq((await fetch(`${urls[0]}/${B.DRAND_QUICKNET.hash}/public/1000`)).status, 404));
 
-const wait = Math.max(0, B.opensAt(poll) - now() + 2);
+const wait = Math.max(0, B.opensAt(poll) - now() + 3);
 console.log(`-- the close (waiting ${wait} s)`);
 await new Promise((r) => setTimeout(r, wait * 1000));
-await ok('one box collects both parts, decrypts and hands the openings to the contract', async () => {
-  const result = await box.count(dirs[1], id, pollId);
-  eq(result.totals, ['2', '2']);
-  eq([result.cast, result.counted, result.spoiled, result.unreadable.length], ['3', '3', '0', 0]);
-  return result;
+await ok('a box refuses a ballot after the close', async () => eq((await B.submitBallotCode([urls[0]], codes[0]))[0].message, 'The poll is closed'));
+await ok('the round is out: a box passes it on, checked', async () => {
+  const { round, signature } = await (await fetch(`${urls[1]}/${chain.hash}/public/${timelock.round}`)).json();
+  eq([round, B.checkRoundSignature(chain, timelock.round, signature)], [timelock.round, true]);
 });
-await ok('with one box down the poll cannot be opened (both are needed)', async () => {
+await ok('a box counts on its own: decrypts, and hands the openings to the contract', async () => {
+  await running[0].tick();
+  const p = await voters[0].read(id, 'get_poll', { poll_id: pollId });
+  eq([p.totals, p.cast, p.counted, p.spoiled], [['3', '2'], '4', '4', '0']);
+  return p.totals;
+});
+await ok('the other box finds nothing left to open', async () => {
+  await running[1].tick();
+  eq((await (await fetch(`${urls[1]}/health`)).json()).count, 'ok');
+  const result = await box.count(dirs[1], id, pollId);
+  eq([result.opened, result.totals, result.counted], [0, ['3', '2'], '4']);
+});
+await ok('each box noted how many ballots the ledger held at the close', async () => {
+  for (const url of urls) eq((await (await fetch(`${url}/closings/${id}/${pollId}`)).json()).cast_at_close, 4);
+});
+await ok('with one box down the round still comes from the other', async () => {
   await running[0].stop();
-  try { await B.fetchRoundSignature(timelock); } catch (e) { return eq(e.code, 'network'); }
-  throw new Error('opened');
+  eq(B.checkRoundSignature(chain, timelock.round, await B.fetchRoundSignature(timelock)), true);
 });
 
 await running[1].stop();
+standIn?.close();
 await rm(tmp, { recursive: true, force: true });
 await B.shutdownProver();
-finish(org, ...voters);
+finish(org, mallory, ...voters);

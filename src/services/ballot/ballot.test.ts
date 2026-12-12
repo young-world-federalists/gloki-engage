@@ -7,14 +7,14 @@ import { commitmentOf, newVoterSecret, voterIdentityFor } from './identity.ts';
 import { shutdownProver, verifyMembership } from './proof.ts';
 import { rollOf } from './roll.ts';
 import { countOpenings, openBallots } from './tally.ts';
-import { artifacts, failsWith, pollWith, twoBoxes, verificationKey, WHILE_OPEN } from './testSupport.ts';
+import { artifacts, failsWith, pollWith, testNetwork, verificationKey, WHILE_OPEN } from './testSupport.ts';
 
 after(shutdownProver);
 
 const CONTRACT = '0x' + 'c0'.repeat(32);
 const voters = Array.from({ length: 5 }, () => voterIdentityFor(newVoterSecret(), CONTRACT));
 const roll = rollOf(voters.map(commitmentOf));
-const boxes = twoBoxes();
+const boxes = testNetwork();
 const poll = pollWith(boxes.timelock);
 const make = (voter: number, choices: bigint[], over = poll) =>
   makeBallot({ identity: voters[voter], roll, poll: over, choices, artifacts, rules: boxes.rules, now: WHILE_OPEN, singleThread: true });
@@ -81,7 +81,10 @@ test('a device refuses to make a ballot it knows is no good', async () => {
   await failsWith('poll-closed', () => makeBallot({ identity: voters[0], roll, poll, choices: [1n, 0n, 0n], artifacts, rules: boxes.rules, singleThread: true }));
   await failsWith('unsafe-timelock', () => make(0, [1n, 0n, 0n], pollWith(boxes.timelock, { closes_at: opensAt(poll) - 59 })));
   await failsWith('unsafe-timelock', () => make(0, [1n, 0n, 0n], pollWith(boxes.timelock, { opening_ends_at: opensAt(poll) + 60 })));
-  await failsWith('unsafe-timelock', () => make(0, [1n, 0n, 0n], pollWith(twoBoxes().timelock)));
+  await failsWith('unsafe-timelock', () => make(0, [1n, 0n, 0n], pollWith(testNetwork().timelock)));
+  // Too few voters on the roll yet: a ballot would say too much about who cast it.
+  await failsWith('roll-too-small', () => make(0, [1n, 0n, 0n], pollWith(boxes.timelock, { min_roll: 6 })));
+  await make(0, [1n, 0n, 0n], pollWith(boxes.timelock, { min_roll: 5 }));
   const stranger = voterIdentityFor(newVoterSecret(), CONTRACT);
   await failsWith('not-on-roll', () => makeBallot({ identity: stranger, roll, poll, choices: [1n, 0n, 0n], artifacts, rules: boxes.rules, now: WHILE_OPEN, singleThread: true }));
 });
@@ -89,7 +92,7 @@ test('a device refuses to make a ballot it knows is no good', async () => {
 test('a ballot code carries the whole ballot and nothing else, and survives a wrapped paste', async () => {
   const { ballot } = await make(3, [0n, 1n, 0n]);
   const code = encodeBallotCode(CONTRACT, ballot);
-  assert.match(code, /^gloki-ballot-1\.[A-Za-z0-9_-]+$/);
+  assert.match(code, /^gloki-ballot-2\.[A-Za-z0-9_-]+$/);
   assert.ok(code.length < 2500, `code is ${code.length} characters`);
   assert.deepEqual(decodeBallotCode(code), { contract: CONTRACT, ballot });
   assert.deepEqual(decodeBallotCode(`  ${code.replace(/(.{64})/g, '$1\r\n')}  `), { contract: CONTRACT, ballot });
@@ -100,17 +103,20 @@ test('a ballot code is read strictly', async () => {
   const { ballot } = await make(4, [0n, 1n, 0n]);
   const code = encodeBallotCode(CONTRACT, ballot);
   const body = JSON.parse(fromUtf8(Uint8Array.from(atob(code.slice(15).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))) as Record<string, unknown>;
-  const withBody = (change: Record<string, unknown>) => 'gloki-ballot-1.' + toBase64Url(utf8(JSON.stringify({ ...body, ...change })));
+  const withBody = (change: Record<string, unknown>) => 'gloki-ballot-2.' + toBase64Url(utf8(JSON.stringify({ ...body, ...change })));
   assert.deepEqual(decodeBallotCode(withBody({})).ballot, ballot);
   const bad = [
     '',
     'hello',
     code.slice(0, -7),
-    code.replace('gloki-ballot-1.', 'gloki-ballot-2.'),
-    'gloki-ballot-1.' + 'A'.repeat(9000),
+    code.replace('gloki-ballot-2.', 'gloki-ballot-1.'),
+    'gloki-ballot-2.' + 'A'.repeat(9000),
     withBody({ contract: '0x12' }),
     withBody({ poll: 0 }),
     withBody({ poll: '1' }),
+    withBody({ root: '-1' }),
+    withBody({ root: undefined }),
+    withBody({ root: '21888242871839275222246405745257275088548364400416034343698204186575808495617' }),
     withBody({ nullifier: '-1' }),
     withBody({ nullifier: '0x10' }),
     withBody({ nullifier: '21888242871839275222246405745257275088548364400416034343698204186575808495617' }),
@@ -118,8 +124,8 @@ test('a ballot code is read strictly', async () => {
     withBody({ sealed: '' }),
     withBody({ sealed: 'x'.repeat(2049) }),
     withBody({ sealed: 'é'.repeat(1025) }),
-    'gloki-ballot-1.' + toBase64Url(utf8('null')),
-    'gloki-ballot-1.' + toBase64Url(utf8('[]')),
+    'gloki-ballot-2.' + toBase64Url(utf8('null')),
+    'gloki-ballot-2.' + toBase64Url(utf8('[]')),
     withBody({ points: (body.points as string[]).slice(0, 7) }),
     withBody({ points: [...(body.points as string[]).slice(0, 7), 'abc'] }),
   ];
@@ -158,10 +164,10 @@ test('after the close anyone with the round\'s signature opens and counts; a bal
 
 test('a poll is read from the contract\'s reply', async () => {
   const record = {
-    question: 'q', kind: 'quadratic', options: '3', credits: '100', closes_at: '1800000000', opening_ends_at: '1800003600',
+    question: 'q', kind: 'quadratic', labels: ['4', '7', '9'], options: '3', credits: '100', min_roll: '5', closes_at: '1800000000', opening_ends_at: '1800003600',
     scope: '555', timelock: JSON.stringify(boxes.timelock), cast: '0', counted: '0', spoiled: '0', totals: ['0', '0', '0'],
   };
-  assert.deepEqual(pollOf(7, record), { id: 7, kind: 'quadratic', options: 3, credits: 100, closes_at: 1800000000, opening_ends_at: 1800003600, scope: 555n, timelock: boxes.timelock });
+  assert.deepEqual(pollOf(7, record), { id: 7, kind: 'quadratic', labels: ['4', '7', '9'], options: 3, credits: 100, min_roll: 5, closes_at: 1800000000, opening_ends_at: 1800003600, scope: 555n, timelock: boxes.timelock });
   await failsWith('malformed', () => pollOf(7, { ...record, kind: 'ranked' }));
   await failsWith('malformed', () => pollOf(7, { ...record, timelock: '{}' }));
 });

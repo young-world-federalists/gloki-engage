@@ -1,8 +1,8 @@
 // Secret ballots for Gloki: what a voter's device, a ballot box and whoever
 // counts do, around the SecretBallot contract.
 //
-// PROTOTYPE. Not audited, not for real votes. Nothing in the app imports this
-// yet. See README.md in this folder.
+// Not audited. See README.md in this folder. The app reaches it through
+// services/contracts/secretBallot.ts.
 export { BallotError, type BallotErrorCode } from './errors.ts';
 export { fromHex, toHex } from './encoding.ts';
 export { commitmentOf, newVoterSecret, voterIdentityFor, type VoterIdentity } from './identity.ts';
@@ -11,19 +11,15 @@ export { proveMembership, shutdownProver, verifyMembership, type MembershipProof
 export {
   BEACON_SCHEME,
   DRAND_QUICKNET,
-  beaconOf,
-  boxShareOf,
-  checkBoxShare,
-  checkRoundShare,
+  beaconChainOf,
+  chainHashOf,
   checkRoundSignature,
-  combineRoundShares,
   firstRoundFrom,
-  newBoxSecret,
+  isConsistentChain,
   roundTime,
-  signRoundShare,
   type BeaconChain,
+  type BeaconChainInfo,
   type BeaconSchedule,
-  type BoxShare,
 } from './beacon.ts';
 export {
   MIN_OPENING_SECONDS,

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-// PROTOTYPE. Not audited. Not for real votes.
+// Not audited.
 //
 // A secret ballot for one group of voters, as standard Solidity on an
 // unchanged ibc-go node. Three ideas:
 //
 //   1. The roll. Each voter enrols a Semaphore identity commitment in their own
-//      name, before any poll opens. The contract keeps the commitments in a
-//      Merkle tree and freezes it.
+//      name. The contract keeps the commitments in a Merkle tree and remembers
+//      every root the tree has had, so people can still enrol while a poll runs.
 //   2. The ballot. Anyone may hand in a ballot: the contract checks a
 //      zero-knowledge proof that it comes from someone on the roll who has not
 //      voted in this poll, and never looks at msg.sender. A ballot box (an
@@ -20,7 +20,7 @@ pragma solidity ^0.8.24;
 //
 // The contract never decrypts and never checks the beacon: a ballot whose
 // sealed text does not match its commitment can't be opened by others, and
-// stays uncounted (README, "Known limits").
+// stays uncounted unless its voter opens it (README, "Known limits").
 import {SemaphoreVerifier} from "./vendor/SemaphoreVerifier.sol";
 import {PoseidonT3} from "./vendor/PoseidonT3.sol";
 
@@ -33,6 +33,7 @@ contract SecretBallot {
     uint256 private constant MAX_OPTIONS = 64;
     uint256 private constant MAX_SEALED_BYTES = 2048;
     uint256 private constant MAX_CREDITS = 1_000_000;
+    uint256 private constant MAX_LABEL_BYTES = 64;
 
     uint8 private constant SEALED = 0;
     uint8 private constant COUNTED = 1;
@@ -40,7 +41,6 @@ contract SecretBallot {
 
     struct Roll {
         bool open_to_all; // any agent at all may enrol (approve_guest lets everyone in); otherwise only admitted agents
-        bool closed;
         uint256 size;
         uint256 depth;
         uint256 root;
@@ -49,8 +49,10 @@ contract SecretBallot {
     struct Poll {
         string question;
         string kind; // "approval" | "quadratic"
+        string[] labels; // what each choice stands for, in the organizer's words or ids
         uint256 options; // choices are numbered 0 .. options-1
         uint256 credits; // quadratic: the sum of squared votes a ballot may spend
+        uint256 min_roll; // a ballot must prove membership in a roll of at least this many voters
         uint256 closes_at; // seconds; no ballot is accepted from this time on
         uint256 opening_ends_at; // seconds; no ballot is opened after this time
         uint256 scope; // what a voter's nullifier is bound to
@@ -70,6 +72,8 @@ contract SecretBallot {
 
     address public immutable organizer;
     string public title;
+    /// What the ballot is about: for an issue's vote, the issue's contract id.
+    string public subject;
     SemaphoreVerifier private immutable verifier;
     PoseidonT3 private immutable poseidon;
 
@@ -78,6 +82,7 @@ contract SecretBallot {
     mapping(address => uint256) private commitmentOf;
     mapping(uint256 => bool) private enrolled;
     mapping(uint256 => uint256) private sideNodes;
+    mapping(uint256 => uint256) private sizeAtRoot; // every root the roll has had, and how many voters it held
     address[] private voters;
     uint256[] private commitments;
 
@@ -85,9 +90,10 @@ contract SecretBallot {
     mapping(uint256 => Ballot[]) private ballots;
     mapping(uint256 => mapping(uint256 => uint256)) private ballotOfNullifier; // ballot number, from 1; 0: none
 
-    constructor(string memory title_, bool open_to_all) {
+    constructor(string memory title_, string memory subject_, bool open_to_all) {
         organizer = msg.sender;
         title = title_;
+        subject = subject_;
         roll.open_to_all = open_to_all;
         verifier = new SemaphoreVerifier();
         poseidon = new PoseidonT3();
@@ -106,13 +112,11 @@ contract SecretBallot {
     // ─── The roll ───────────────────────────────────────────────────────────
 
     function admit(address[] memory agents) external onlyOrganizer {
-        require(!roll.closed, "The roll is closed");
         for (uint256 i = 0; i < agents.length; i++) admitted[agents[i]] = true;
     }
 
     /// A voter puts their identity commitment on the roll, once, in their own name.
     function enroll(uint256 commitment) external returns (uint256 root) {
-        require(!roll.closed, "The roll is closed");
         require(roll.open_to_all || admitted[msg.sender], "You are not admitted to this roll");
         require(commitmentOf[msg.sender] == 0, "You are already on the roll");
         require(commitment != 0 && commitment < SNARK_SCALAR_FIELD, "Invalid commitment");
@@ -123,12 +127,6 @@ contract SecretBallot {
         voters.push(msg.sender);
         commitments.push(commitment);
         return _insert(commitment);
-    }
-
-    function close_roll() external onlyOrganizer {
-        require(!roll.closed, "The roll is closed");
-        require(roll.size >= 2, "A secret ballot needs at least two voters");
-        roll.closed = true;
     }
 
     function get_roll() external view returns (Roll memory) {
@@ -144,38 +142,66 @@ contract SecretBallot {
         return roll.open_to_all || admitted[agent];
     }
 
+    /// How many voters the roll held when it had this root; 0 for a root it never had.
+    function root_size(uint256 root) external view returns (uint256) {
+        return sizeAtRoot[root];
+    }
+
     // ─── Polls ──────────────────────────────────────────────────────────────
 
-    /// `salt` is any number the organizer's device picks at random: it keeps a
-    /// poll's scope, and so its voters' nullifiers, different from every other poll's.
+    /// `labels` name the choices, in order. `min_roll` is the smallest roll a
+    /// ballot may prove membership in: with too few voters on the roll, a ballot
+    /// says too much about who cast it. `salt` is any number the organizer's
+    /// device picks at random: it keeps a poll's scope, and so its voters'
+    /// nullifiers, different from every other poll's.
     function open_poll(
         string memory question,
         string memory kind,
-        uint256 options,
+        string[] memory labels,
         uint256 credits,
+        uint256 min_roll,
         uint256 closes_at,
         uint256 opening_ends_at,
         string memory timelock,
         uint256 salt
     ) external onlyOrganizer returns (uint256 poll_id) {
-        require(roll.closed, "Close the roll before opening a poll");
-        bool quadratic = _eq(kind, "quadratic");
-        require(quadratic || _eq(kind, "approval"), "Unknown kind of poll");
-        require(options >= 1 && options <= MAX_OPTIONS, "Invalid number of options");
-        require(!quadratic || (credits >= 1 && credits <= MAX_CREDITS), "A quadratic poll needs 1 to 1,000,000 credits");
-        require(closes_at > block.timestamp, "The close must be in the future");
-        require(opening_ends_at > closes_at, "Opening must end after the close");
+        bool quadratic = _checkPoll(kind, labels, credits, min_roll, closes_at, opening_ends_at);
         Poll storage p = polls.push();
         p.question = question;
         p.kind = kind;
-        p.options = options;
+        p.labels = labels;
+        p.options = labels.length;
         p.credits = quadratic ? credits : 0;
+        p.min_roll = min_roll;
         p.closes_at = closes_at;
         p.opening_ends_at = opening_ends_at;
         p.timelock = timelock;
-        p.scope = uint256(keccak256(abi.encode(address(this), organizer, block.timestamp, polls.length, question, salt))) >> 8;
-        p.totals = new uint256[](options);
+        p.scope = _scope(question, salt);
+        p.totals = new uint256[](labels.length);
         return polls.length;
+    }
+
+    function _checkPoll(
+        string memory kind,
+        string[] memory labels,
+        uint256 credits,
+        uint256 min_roll,
+        uint256 closes_at,
+        uint256 opening_ends_at
+    ) private view returns (bool quadratic) {
+        quadratic = _eq(kind, "quadratic");
+        require(quadratic || _eq(kind, "approval"), "Unknown kind of poll");
+        require(labels.length >= 1 && labels.length <= MAX_OPTIONS, "Invalid number of options");
+        for (uint256 i = 0; i < labels.length; i++) require(bytes(labels[i]).length <= MAX_LABEL_BYTES, "A label is too long");
+        require(!quadratic || (credits >= 1 && credits <= MAX_CREDITS), "A quadratic poll needs 1 to 1,000,000 credits");
+        require(min_roll >= 2, "A secret ballot needs at least two voters");
+        require(closes_at > block.timestamp, "The close must be in the future");
+        require(opening_ends_at > closes_at, "Opening must end after the close");
+    }
+
+    /// What a poll's nullifiers are bound to: this contract, its organizer, the moment and the poll's place and question.
+    function _scope(string memory question, uint256 salt) private view returns (uint256) {
+        return uint256(keccak256(abi.encode(address(this), organizer, block.timestamp, polls.length, question, salt))) >> 8;
     }
 
     function poll_count() external view returns (uint256) {
@@ -189,9 +215,12 @@ contract SecretBallot {
     // ─── Ballots ────────────────────────────────────────────────────────────
 
     /// Hands in one ballot. The sender is not checked and not recorded.
-    /// `points` is the Groth16 proof as Semaphore packs it.
+    /// `root` is the roll's root the proof was made for: the current one, or an
+    /// earlier one from before later voters enrolled. `points` is the Groth16
+    /// proof as Semaphore packs it.
     function cast(
         uint256 poll_id,
+        uint256 root,
         uint256 nullifier,
         bytes32 commitment,
         bytes memory sealed_choices,
@@ -200,6 +229,8 @@ contract SecretBallot {
         Poll storage p = _poll(poll_id);
         require(block.timestamp < p.closes_at, "The poll is closed");
         require(p.counted + p.spoiled == 0, "The poll is being counted");
+        require(sizeAtRoot[root] != 0, "Unknown roll");
+        require(sizeAtRoot[root] >= p.min_roll, "Too few voters are on the roll yet");
         require(sealed_choices.length > 0 && sealed_choices.length <= MAX_SEALED_BYTES, "Invalid sealed choices");
         require(nullifier < SNARK_SCALAR_FIELD, "Invalid nullifier");
         require(ballotOfNullifier[poll_id][nullifier] == 0, "This voter has already voted");
@@ -209,7 +240,7 @@ contract SecretBallot {
                 [points[0], points[1]],
                 [[points[2], points[3]], [points[4], points[5]]],
                 [points[6], points[7]],
-                [roll.root, nullifier, _signal(message), _signal(p.scope)],
+                [root, nullifier, _signal(message), _signal(p.scope)],
                 TREE_DEPTH
             ),
             "Invalid proof"
@@ -321,5 +352,6 @@ contract SecretBallot {
         roll.size = index + 1;
         roll.depth = depth;
         roll.root = node;
+        sizeAtRoot[node] = index + 1;
     }
 }

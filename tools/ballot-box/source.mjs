@@ -19,6 +19,6 @@ export async function ballotSource() {
 }
 
 export const ARTIFACTS = {
-  wasm: new URL('./artifacts/semaphore-16.wasm', import.meta.url).pathname,
-  zkey: new URL('./artifacts/semaphore-16.zkey', import.meta.url).pathname,
+  wasm: new URL('../../public/ballot/semaphore-16.wasm', import.meta.url).pathname,
+  zkey: new URL('../../public/ballot/semaphore-16.zkey', import.meta.url).pathname,
 };

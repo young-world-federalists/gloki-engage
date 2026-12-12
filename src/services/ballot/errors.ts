@@ -5,6 +5,7 @@ export type BallotErrorCode =
   | 'not-on-roll'
   | 'invalid-choices'
   | 'poll-closed'
+  | 'roll-too-small'
   | 'unsafe-timelock'
   | 'bad-beacon'
   | 'too-early'

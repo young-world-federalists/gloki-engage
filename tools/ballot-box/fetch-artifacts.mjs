@@ -1,19 +1,21 @@
-// Fetches the two Semaphore v4 files a device needs to make a ballot's proof at
+// Checks the two Semaphore v4 files a device needs to make a ballot's proof at
 // tree depth 16: the circuit (wasm) and the proving key (zkey). They are the
-// published output of Semaphore's trusted setup, 5.3 MB together, so they are
-// downloaded, checked against the hashes below and kept out of git. (The small
-// verification key is in the repo: src/services/ballot/semaphore-16.json.)
+// published output of Semaphore's trusted setup, 5.3 MB together. The app
+// serves them from public/ballot/, so they are kept in the repo; this script
+// checks them against the hashes below, and fetches them again if one is
+// missing or wrong. (The small verification key is
+// src/services/ballot/semaphore-16.json.)
 //
 //   node tools/ballot-box/fetch-artifacts.mjs
 //
-// Tries the publisher's own host first, then the npm package that carries the
-// same files (a 109 MB download, of which only these two files are kept).
+// Fetching tries the publisher's own host first, then the npm package that
+// carries the same files (a 109 MB download, of which only these two are kept).
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { createGunzip } from 'node:zlib';
 
-export const ARTIFACTS = new URL('./artifacts/', import.meta.url);
+export const ARTIFACTS = new URL('../../public/ballot/', import.meta.url);
 const VERSION = '4.13.0';
 const FILES = {
   'semaphore-16.wasm': '06df31461d17db86897fc234f0e6e5f5e2f6add1b8c821b5c6ae75030b3e0d7c',
@@ -107,5 +109,5 @@ export async function fetchArtifacts(log = console.log) {
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop())) {
   await fetchArtifacts();
-  console.log('Semaphore artifacts are in tools/ballot-box/artifacts/');
+  console.log('The Semaphore files in public/ballot/ match their published hashes.');
 }
