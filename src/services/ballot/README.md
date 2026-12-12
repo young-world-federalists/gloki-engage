@@ -29,10 +29,11 @@ without sending it and paste its code into a box's own page, for instance in Tor
    the proof and ignores the sender.
 4. **Hand-in.** Where the build gives two boxes with hand-in keys, the device seals the ballot to
    one box (HPKE, X-Wing) and gives it to the other, once each way round. The box that receives it
-   cannot read it and keeps no address or time. At a collection (hourly by default, the last one
+   cannot read it and keeps no address or time of arrival. At a collection (hourly by default, the last one
    ten minutes before the close) it passes a poll's ballots on, shuffled, in groups of three or
    more. The box they are sealed to opens them, checks them and hands them in together, shuffled.
-   After the last collection nothing waits. `handin.ts` holds the rules; both boxes and the device
+   After the last collection nothing waits: a ballot is passed on and handed in by itself, at
+   once. `handin.ts` holds the rules; both boxes and the device
    read them from there.
 5. **Close.** The drand daemons sign the closing round together, when its time has come and not
    before. Then the boxes (or any member) decrypt the ballots and hand the openings to the contract,
@@ -46,9 +47,10 @@ without sending it and paste its code into a box's own page, for instance in Tor
   question (`get_vote`), the same for every member, every 15 seconds; nothing in it names the member
   or their ballot. It asks nothing at the moment a ballot is handed in.
 - **A ballot box, with sealed hand-in:** the addresses that gave it sealed ballots it cannot read,
-  and, from the other box, the same people's ballots in a shuffled group of three or more (fewer
-  after the last collection). Not which ballot is whose, and no choices before the close. The two
-  boxes' stewards together could work it out.
+  and, from the other box, the same people's ballots in a shuffled group of three or more. Not
+  which ballot is whose, and no choices before the close. After the last collection, ten minutes
+  before the close, there is no group: a box sees an address and then that one ballot. The two
+  boxes' stewards together could work it out at any time.
 - **A ballot box, without it** (one box, no keys, or the fallback below): the address a ballot came
   from together with the ballot, unless the member pasted it in through Tor.
 - **Someone reading the ledger:** ballots arriving in groups at collection times, in an order the
@@ -59,9 +61,9 @@ without sending it and paste its code into a box's own page, for instance in Tor
 
 ```sh
 npm ci
-npm run test:ballot                  # 40 tests, no node needed (fetches 5 MB of Semaphore files once)
+npm run test:ballot                  # 41 tests, no node needed (fetches 5 MB of Semaphore files once)
 node tools/ibc-check/ballot.mjs      # the contract on a local node: 61 checks
-node tools/ibc-check/ballot-box.mjs  # two whole votes through two pairs of boxes: 46 checks
+node tools/ibc-check/ballot-box.mjs  # two whole votes through two pairs of boxes: 48 checks
 ```
 
 `tools/ballot-box/README.md` is the stewards' guide (drand ceremony, box, reverse proxy). The app's
@@ -91,11 +93,20 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
   was started again, both emptied what they held, and the count was 3 of 3 with the right totals.
 - **Phone:** about 2.5 s per ballot in Chromium slowed 6 times, 5 s slowed 20 times, plus a
   one-time 5 MB download. Emulated only; `tools/ballot-box/bench/` is the page for a real phone.
-- **Review:** two independent model reviews. The first found that the page told the organizer's
+- **Review of the sealed hand-in:** one independent model review of commit d95554a. It found the
+  encryption used correctly (base mode, fresh each time, bound to contract, poll and box). It
+  found that anyone could make devices fall back to a direct hand-in by keeping a box busy, that
+  a box could drop ballots its partner passed on when busy or when its node did not answer, that
+  oversized junk could block a box's requests to its partner, that a second try was counted as
+  another ballot in a group, and that a pasted sealed code could land on the one box able to
+  read it. All of these are fixed and checked. Not fixed, and stated under Known limits: no cover
+  in the last ten minutes, and the need for both boxes.
+- **Review of the ballot itself:** two independent model reviews. The first found that the page
+  told the organizer's
   node which ballot was whose, that an unusable link fell back to an open vote, and that an
   enrolled "commitment" could hide several identities. All three are fixed and tested. The second
   confirmed those fixes and found that an author could remove the link in mid-vote; the app now
-  refuses that (the issue contract itself does not, see the questions).
+  refuses that (the issue contract itself does not; the note for Ouri says so).
 
 ## Decided for now, easy to change
 
@@ -125,13 +136,19 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
   boxes' records and that node's can match a ballot to a member and, after the close, read how
   they voted. In the pilot Eston and Ouri run the boxes and the nodes. Tor for the hand-in prevents
   it; boxes run by people who run no member nodes make it harder.
-- The group a single box can narrow a ballot down to is three or more, not the whole roll, and
-  smaller for ballots cast in the last ten minutes. On a vote with few voters per hour the groups
-  form slowly: a ballot can wait until the last collection.
+- The group a single box can narrow a ballot down to is three or more, not the whole roll. A
+  ballot cast in the last ten minutes has no group at all: each box can match it to an address.
+  On a vote with few voters per hour the groups form slowly: a ballot can wait until the last
+  collection.
+- The boxes take a bounded number of ballots a minute and hold a bounded number (the stewards'
+  guide lists them). Someone who floods both boxes can keep ballots from being handed in while
+  it lasts, as they could before, and a flood kept up until the close loses the ballots still
+  waiting. They cannot make devices give up the sealed way, and they cannot read a ballot.
 - With two boxes a sealed ballot needs both of them to be up at some time between its hand-in and
   the close. If one stays down, the ballots the other holds for it do not reach the ledger. The
-  member's page says so once the promised time has passed and sends again, unsealed. A member who
-  does not come back loses that vote. A box's `/health` shows `"pair":"waiting"` meanwhile. With
+  member's page says so once the promised time has passed, says that sending again gives the
+  ballot to each box directly, and sends it that way if the member chooses. A member who does not
+  come back loses that vote. A box's `/health` shows `"pair":"waiting"` meanwhile. With
   three boxes or more each ballot has a way that avoids any one box: the code already sends
   through every box with a key, sealed to the next. We ran it with two only.
 - If the drand daemons lose their shares, the round never comes and no ballot can be opened.

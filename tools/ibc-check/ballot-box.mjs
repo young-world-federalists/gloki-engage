@@ -151,7 +151,7 @@ await ok('voter 4 enrols while the poll runs, and votes through a box at once', 
   await voters[3].write(id, 'enroll', B.enrolValues(identities[3]));
   const b = await makeFor(3, [1n, 0n], await rollNow());
   ballots.push(b);
-  eq((await B.submitBallotCode([urls[1]], B.encodeBallotCode(id, b.ballot)))[0], { url: urls[1], ok: true, message: 'recorded' });
+  eq((await B.submitBallotCode([urls[1]], B.encodeBallotCode(id, b.ballot)))[0], { url: urls[1], ok: true, message: 'recorded', status: 200 });
 });
 await ok('a second, different ballot from voter 1 is refused by the box', async () => {
   const again = await makeFor(0, [0n, 0n]);
@@ -169,7 +169,7 @@ await ok('a box checks the proof itself: a changed ballot never reaches the node
 await ok('a damaged code and a code for another contract are refused', async () => {
   eq((await B.submitBallotCode([urls[0]], codes[0].slice(0, -9)))[0].ok, false);
   const [a] = await B.submitBallotCode([urls[0]], B.encodeBallotCode('0x' + '11'.repeat(32), ballots[0].ballot));
-  eq(a, { url: urls[0], ok: false, message: 'this box does not serve that ballot' });
+  eq(a, { url: urls[0], ok: false, message: 'this box does not serve that ballot', status: 404 });
 });
 await ok('the ledger names the boxes, not the voters: every voter finds a receipt', async () => {
   for (const [i, b] of ballots.entries()) eq((await voters[i].read(id, 'ballot_of', { poll_id: pollId, nullifier: b.receipt.nullifier.toString() }))[1], B.toHex(b.ballot.commitment));
@@ -238,7 +238,9 @@ const cast2 = async () => Number((await voters[0].read(id2, 'get_poll', { poll_i
 const until = (t) => new Promise((r) => setTimeout(r, Math.max(0, t - Date.now() / 1000) * 1000));
 const work = async () => { for (let i = 0; i < 2; i++) for (const r of pair) await r.tick(); };
 const sealedFor = (i, opener) => B.sealForBox(id2, poll2Id, at[opener], keys[opener], codes2[i]);
-const through = (i) => Promise.all([B.passBallot(at[0], sealedFor(i, 1)), B.passBallot(at[1], sealedFor(i, 0))]);
+// Sealed once per ballot and box, as a device does: a second try sends the same texts.
+const envelopes = codes2.map((_, i) => [sealedFor(i, 1), sealedFor(i, 0)]);
+const through = (i) => Promise.all([B.passBallot(at[0], envelopes[i][0]), B.passBallot(at[1], envelopes[i][1])]);
 const fileOf = async (dir, name) => JSON.parse(await readFile(join(dir, name), 'utf8'));
 const last2 = B.lastCollection(closes2, HANDIN);
 // Room before the next collection for the two steps that must fall between collections.
@@ -248,6 +250,10 @@ await roomy();
 await ok('two devices give their ballots to each box, sealed to the other: the boxes hold them', async () => {
   for (const i of [0, 1]) for (const a of await through(i)) eq([a.ok, a.message, a.by], [true, 'held', last2 + HANDIN.grace]);
   eq(await cast2(), 0);
+});
+await ok('a device that sends the same sealed ballot again adds nothing: a group of three is three voters', async () => {
+  for (const a of await through(0)) eq(a.message, 'held');
+  for (const dir of dirs2) eq((await fileOf(dir, 'held.json')).length, 2);
 });
 await ok('the box a ballot goes through keeps it unread, with no time and no address', async () => {
   const held = await fileOf(dirs2[0], 'held.json');
@@ -287,9 +293,15 @@ await ok('a box passes on only to a box its steward named', async () => {
   const out = await post(at[0], 'pass', { ...sealedFor(3, 1), to: 'http://127.0.0.1:9' });
   eq([out.status, out.message], [400, 'this box does not pass ballots on to that box']);
 });
+await ok('a ballot a box cannot look at just now is named, so the box that passed it on keeps it', async () => {
+  // Sealed to this box, for a ballot contract it does not serve (yet).
+  const elsewhere = '0x' + '22'.repeat(32);
+  const out = await post(at[1], 'sealed', { sealed: [B.sealForBox(elsewhere, 1, at[1], keys[1], B.encodeBallotCode(elsewhere, B.decodeBallotCode(codes2[3]).ballot))] });
+  eq([out.ok, out.taken, out.again], [true, 0, [0]]);
+});
 await ok('a seal moved to another poll opens nowhere', async () => eq((await post(at[1], 'sealed', { sealed: [{ ...sealedFor(3, 1), poll_id: poll2Id + 1 }] })).taken, 0));
 await ok('the last voter pastes a sealed ballot into a box\'s page by hand', async () => {
-  const res = await fetch(`${at[0]}/`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: B.encodePassCode(sealedFor(3, 1)) }) });
+  const res = await fetch(`${at[0]}/`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: B.encodePassCode(envelopes[3][0]) }) });
   const text = await res.text();
   eq([res.status, /The box has your ballot|Your ballot is in the box/.test(text)], [200, true]);
 });

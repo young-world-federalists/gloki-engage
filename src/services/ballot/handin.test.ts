@@ -43,6 +43,13 @@ test('sealed ballots of different length look the same size, and two seals of on
   assert.notEqual(one.sealed, again.sealed);
 });
 
+test('the longest ballot code still seals to something a box takes', () => {
+  const a = newHandinKey();
+  const longest = sealForBox(CONTRACT, 1, 'https://a.example', a.publicKey, `gloki-ballot-2.${'x'.repeat(8192 - 15)}`);
+  assert.equal(isPassedBallot(longest), true);
+  assert.equal(isPassedBallot({ ...longest, sealed: `${longest.sealed}${'A'.repeat(200)}` }), false);
+});
+
 test('a sealed ballot travels as one line of text', () => {
   const a = newHandinKey();
   const passed = sealForBox(CONTRACT, 3, 'https://a.example', a.publicKey, CODE);

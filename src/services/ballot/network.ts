@@ -20,6 +20,8 @@ export interface BoxAnswer {
   message: string;
   /** For a ballot the box holds: the latest it will be on the ledger, in seconds. */
   by?: number;
+  /** The box's HTTP status; absent when it gave no answer at all. */
+  status?: number;
 }
 
 async function post(url: string, path: string, sent: unknown, fetcher: Fetch): Promise<BoxAnswer> {
@@ -35,7 +37,7 @@ async function post(url: string, path: string, sent: unknown, fetcher: Fetch): P
     });
     const body = (await res.json()) as { ok?: boolean; message?: string; by?: unknown };
     const by = typeof body.by === 'number' && Number.isFinite(body.by) && body.by > 0 ? body.by : undefined;
-    return { url, ok: res.ok && body.ok === true, message: body.message ?? `status ${res.status}`, ...(by ? { by } : {}) };
+    return { url, ok: res.ok && body.ok === true, message: body.message ?? `status ${res.status}`, status: res.status, ...(by ? { by } : {}) };
   } catch (err) {
     return { url, ok: false, message: err instanceof Error ? err.message : 'no answer' };
   }

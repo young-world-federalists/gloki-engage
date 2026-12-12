@@ -121,12 +121,12 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
           {copied ? t('mechanisms.secret.copied', 'Copied') : t('mechanisms.secret.copy', 'Copy the code')}
         </Button>
         <ul className={styles.pages}>
-          {pages.map((url, i) => (
+          {pages.map((url, i) => (mine.page && url !== mine.page ? null : (
             <li key={url}>
               <span className={styles.small}>{t('mechanisms.secret.boxN', 'Ballot box {n}', { n: i + 1 })}</span>
               <code className={styles.url}>{url}</code>
             </li>
-          ))}
+          )))}
         </ul>
       </div>
     </details>
@@ -209,6 +209,11 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
           {lost
             ? t('mechanisms.secret.lostBody', 'A ballot box took it, but it does not show among the ballots cast. Send it again, or hand it in yourself before {date}.', { date: when(poll.closesAt) })
             : t('mechanisms.secret.notSentBody', 'It is kept on this device. Send it from here, or hand it in yourself before {date}.', { date: when(poll.closesAt) })}
+          {lost && mine.page && (
+            <p className={styles.small}>
+              {t('mechanisms.secret.againDirect', 'Sending again gives your ballot to each ballot box directly. A box can then see where you connect from together with the ballot.')}
+            </p>
+          )}
           <div className={styles.below}>
             <Button size="sm" onClick={() => void onSendAgain()} loading={sending}>
               {lost ? t('mechanisms.secret.sendAgain', 'Send it again') : t('mechanisms.secret.sendNow', 'Send it now')}

@@ -16,8 +16,8 @@ test('a ballot code goes to every box, and each box\'s answer comes back', async
   });
   const answers = await submitBallotCode(['https://a.example', 'https://b.example/box/', 'https://down.example'], 'gloki-ballot-2.abc', fetcher);
   assert.deepEqual(answers, [
-    { url: 'https://a.example', ok: true, message: 'recorded' },
-    { url: 'https://b.example/box/', ok: false, message: 'this box is busy' },
+    { url: 'https://a.example', ok: true, message: 'recorded', status: 200 },
+    { url: 'https://b.example/box/', ok: false, message: 'this box is busy', status: 429 },
     { url: 'https://down.example', ok: false, message: 'fetch failed' },
   ]);
   assert.deepEqual(seen.map((s) => s.url), ['https://a.example/ballot', 'https://b.example/box/ballot', 'https://down.example/ballot']);

@@ -1948,7 +1948,7 @@ Meaning questions first:
 
 ## Session of 2026-12-12: secret vote
 
-**86 new keys** (`mechanisms.secret.*`). Parity checker: `fr = sw = 1525`, `RESULT: PARITY OK`. English
+**87 new keys** (`mechanisms.secret.*`). Parity checker: `fr = sw = 1526`, `RESULT: PARITY OK`. English
 stays the inline fallback. Machine draft; native review required. The English is Eston's to edit first.
 
 These strings show in the Vote stage of an issue that votes by secret ballot, and only in a build
@@ -2014,6 +2014,7 @@ Meaning questions first:
 | `mechanisms.secret.enrolFailed` | Your ballot paper could not be issued. Try again. | Votre bulletin n’a pas pu être délivré. Réessayez. | Karatasi yako ya kura haikuweza kutolewa. Jaribu tena. |
 | `mechanisms.secret.enrolTitle` | This vote is secret | Ce vote est secret | Kura hii ni ya siri |
 | `mechanisms.secret.heldBody` | It goes into the box together with other ballots, so that the time it arrives says nothing about you. That will be by {date} at the latest, and this page will show it. | Il entre dans l’urne en même temps que d’autres bulletins, pour que son heure d’arrivée ne dise rien de vous. Ce sera fait au plus tard le {date}, et cette page l’indiquera. | Inaingia sandukuni pamoja na kura nyingine, ili muda wa kufika kwake usifichue chochote kukuhusu. Hilo litafanyika kufikia {date}, na ukurasa huu utaonyesha. |
+| `mechanisms.secret.againDirect` | Sending again gives your ballot to each ballot box directly. A box can then see where you connect from together with the ballot. | Le renvoi remet votre bulletin directement à chaque urne. Une urne peut alors voir d’où vous vous connectez en même temps que le bulletin. | Kutuma tena kunapeleka kura yako moja kwa moja kwa kila sanduku la kura. Sanduku linaweza hapo kuona unakounganishia pamoja na kura yenyewe. |
 | `mechanisms.secret.heldTitle` | The ballot boxes are holding your ballot | Les urnes gardent votre bulletin | Masanduku ya kura yanashikilia kura yako |
 | `mechanisms.secret.inBoxBody` | Nobody can read it before the vote closes, and nothing on it says it is yours. Results appear after {date}. | Personne ne peut le lire avant la clôture, et rien n’indique qu’il est le vôtre. Les résultats paraîtront après le {date}. | Hakuna anayeweza kuisoma kabla upigaji kura haujafungwa, na hakuna kinachoonyesha kuwa ni yako. Matokeo yataonekana baada ya {date}. |
 | `mechanisms.secret.inBoxTitle` | Your ballot is in the box | Votre bulletin est dans l’urne | Kura yako imo sandukuni |

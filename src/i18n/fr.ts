@@ -1168,6 +1168,7 @@ const fr: Dictionary = {
   'mechanisms.secret.sentBody': 'Cette page vérifie d’ici une minute qu’il est bien arrivé.',
   'mechanisms.secret.heldTitle': 'Les urnes gardent votre bulletin',
   'mechanisms.secret.heldBody': 'Il entre dans l’urne en même temps que d’autres bulletins, pour que son heure d’arrivée ne dise rien de vous. Ce sera fait au plus tard le {date}, et cette page l’indiquera.',
+  'mechanisms.secret.againDirect': 'Le renvoi remet votre bulletin directement à chaque urne. Une urne peut alors voir d’où vous vous connectez en même temps que le bulletin.',
   'mechanisms.secret.sentTitle': 'Une urne a pris votre bulletin',
   'mechanisms.secret.setup': 'Mettre en place le vote secret',
   'mechanisms.secret.setupBody': 'Les membres votent avec un bulletin qui ne nomme personne. Les totaux restent scellés jusqu’à l’heure de clôture, puis chacun peut vérifier le décompte. L’heure de clôture et les solutions soumises au vote ne peuvent plus être modifiées ensuite.',

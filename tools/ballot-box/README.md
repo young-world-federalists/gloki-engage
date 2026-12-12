@@ -20,7 +20,7 @@ Not audited. What a box can and cannot do to a vote is in
 
 What was run and what was not: everything below up to "TLS between the daemons"
 was run here against drand 2.1.9 and ibc-go 0.2.0 on one machine
-(`tools/ibc-check/ballot-box.mjs`, 46 checks, on two real daemons with "both
+(`tools/ibc-check/ballot-box.mjs`, 48 checks, on two real daemons with "both
 needed"). The daemons in that run talked to each other without TLS, in a build
 made for tests. **TLS between the daemons, the reverse proxy and the systemd
 units below follow drand's own guide and have not been run by us.** Do a
@@ -150,10 +150,12 @@ enough to tell whose it is, even through Tor.
 So the boxes work in pairs, and a device hands a ballot in like this:
 
 1. It seals the ballot to box B's hand-in key and gives it to box A, and the
-   other way round (sealed to A, given to B), so that one box being down loses
-   nothing.
-2. Box A cannot read what it holds. It keeps no address and no time, only the
-   collection the ballot belongs to. At each **collection** (once an hour by
+   other way round (sealed to A, given to B), so that a request that fails on
+   one side does not lose the ballot. Both boxes must still be up at some time
+   before the close (see below).
+2. Box A cannot read what it holds. It keeps no address and no time of
+   arrival, only which collection the ballot belongs to, in an order made by
+   chance. At each **collection** (once an hour by
    default) it passes a vote's ballots on to B, shuffled, and only when it has
    three or more of them.
 3. Box B opens them, checks each as the contract will, and hands them in
@@ -161,7 +163,8 @@ So the boxes work in pairs, and a device hands a ballot in like this:
    paste-in code, or an app built with one box) waits in the same way until
    the box has three.
 4. The last collection is ten minutes before the close. After it nothing
-   waits: whatever a box holds goes on and in, however few.
+   waits: whatever a box holds goes on and in, and a ballot that comes then is
+   passed on and handed in by itself, at once.
 
 Each steward names the box theirs passes ballots on to, and gives the other
 steward their box's public hand-in key for the app's setting (section 3):
@@ -198,9 +201,23 @@ What this does and does not give:
   connection. Three or more boxes run by people who run no members' nodes
   make each of these harder; Tor for the hand-in remains the member's own
   protection.
-- A ballot cast in the last ten minutes before the close goes in at once, with
-  whatever else is waiting. The organizer should tell members to vote before
-  then if the time of voting must not show.
+- **The last ten minutes have no cover.** A ballot cast after the last
+  collection goes through alone and at once. Each box then sees an address and,
+  seconds later, one ballot: it can tell whose it is, and after the close how
+  that member voted. The ledger shows the moment too. Tell members to vote
+  before then, or to hand in through Tor.
+- "Three or more" counts sealed texts, which a box cannot read. A device that
+  sends twice sends the same text, which counts once. Someone who sends a box
+  made-up sealed texts can make it pass a group on sooner; the box that opens
+  the group still hands in only three real ballots or more, so the ledger
+  shows nothing more, and the sender learns nothing. It would matter only to
+  a steward doing it to the other box, which is outside what this protects
+  against.
+- The two boxes' clocks must agree to within a few seconds (run NTP, as the
+  drand daemon needs anyway). A ballot that arrives right at a collection can
+  otherwise fall into different collections on the two boxes.
+- All of one poll's sealed ballots have the same size, unless that poll's
+  ballot codes happen to lie at a multiple of 4096 characters.
 - **With two boxes, a sealed ballot needs both.** If a box is away at a
   collection, the other keeps its ballots and tries again every few seconds
   (`/health` then says `"pair":"waiting"`). If it stays away until the close,
@@ -215,7 +232,18 @@ What this does and does not give:
 
 Files a box keeps for this: `held.json` (sealed ballots waiting to be passed
 on) and `pool.json` (checked ballots waiting to be handed in). Both empty
-themselves; neither holds an address or a time of arrival.
+themselves; neither holds an address or a time of arrival. (`pool.json` is in
+the order ballots were opened; a box hands them in shuffled.)
+
+Limits, a minute and over all senders (the box keeps nothing per sender): 600
+sealed ballots taken, 600 direct ballots checked, 120 requests from the other
+box with 25 ballots each, 120 ballots handed in. A box holds at most 2,000
+sealed ballots, 500 for one poll. A box that is full or busy says so and the
+device keeps the sealed way: it does not fall back to a direct hand-in because
+a box is busy, since anyone can make a box busy. A vote with more than about a
+hundred ballots waiting at the last collection takes more than a minute to
+hand in; the pilot's votes are far below that, a larger one needs these
+numbers raised (`LIMITS` in `box.mjs`).
 
 Run it (systemd unit, not run by us):
 

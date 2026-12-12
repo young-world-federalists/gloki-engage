@@ -36,10 +36,14 @@ export const HANDIN_RULES: HandinRules = { period: 3600, margin: 600, grace: 60,
 
 const INFO = utf8('gloki-ballot-handin-1');
 const PASS_PREFIX = 'gloki-ballot-pass-1.';
-/** Sealed ballots are padded to a multiple of this, so their length says nothing about the choices. */
-const PAD = 1024;
-/** Largest sealed text a box takes. */
-const MAX_SEALED_LENGTH = 12 * 1024;
+/**
+ * Sealed ballots are padded to a multiple of this. One poll's ballot codes differ in length by a few
+ * characters (numbers written without leading zeros), so they all pad to the same size unless a
+ * poll's codes happen to lie at a multiple of it.
+ */
+const PAD = 4096;
+/** Largest sealed text a box takes: the longest ballot code (8192 characters), padded, with X-Wing's 1120 bytes and the tag, in base64. */
+const MAX_SEALED_LENGTH = 18_000;
 
 /** A ballot on its way: readable by the box at `to` only. */
 export interface PassedBallot {
