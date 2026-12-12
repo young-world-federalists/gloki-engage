@@ -1,0 +1,325 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+// PROTOTYPE. Not audited. Not for real votes.
+//
+// A secret ballot for one group of voters, as standard Solidity on an
+// unchanged ibc-go node. Three ideas:
+//
+//   1. The roll. Each voter enrols a Semaphore identity commitment in their own
+//      name, before any poll opens. The contract keeps the commitments in a
+//      Merkle tree and freezes it.
+//   2. The ballot. Anyone may hand in a ballot: the contract checks a
+//      zero-knowledge proof that it comes from someone on the roll who has not
+//      voted in this poll, and never looks at msg.sender. A ballot box (an
+//      ordinary agent that joined as a guest) hands ballots in for voters.
+//   3. The seal. A ballot holds a commitment to the choices, and the choices
+//      themselves encrypted to a future round of a drand-style beacon. After the
+//      close anyone decrypts the ballots and opens them here; the contract
+//      checks each opening against its commitment and counts it.
+//
+// The contract never decrypts and never checks the beacon: a ballot whose
+// sealed text does not match its commitment can't be opened by others, and
+// stays uncounted (README, "Known limits").
+import {SemaphoreVerifier} from "./vendor/SemaphoreVerifier.sol";
+import {PoseidonT3} from "./vendor/PoseidonT3.sol";
+
+contract SecretBallot {
+    /// Depth of the Semaphore circuit the voters' devices prove with. The roll
+    /// holds at most 2^TREE_DEPTH voters.
+    uint256 public constant TREE_DEPTH = 16;
+    uint256 private constant SNARK_SCALAR_FIELD =
+        21888242871839275222246405745257275088548364400416034343698204186575808495617;
+    uint256 private constant MAX_OPTIONS = 64;
+    uint256 private constant MAX_SEALED_BYTES = 2048;
+    uint256 private constant MAX_CREDITS = 1_000_000;
+
+    uint8 private constant SEALED = 0;
+    uint8 private constant COUNTED = 1;
+    uint8 private constant SPOILED = 2;
+
+    struct Roll {
+        bool open_to_all; // any agent at all may enrol (approve_guest lets everyone in); otherwise only admitted agents
+        bool closed;
+        uint256 size;
+        uint256 depth;
+        uint256 root;
+    }
+
+    struct Poll {
+        string question;
+        string kind; // "approval" | "quadratic"
+        uint256 options; // choices are numbered 0 .. options-1
+        uint256 credits; // quadratic: the sum of squared votes a ballot may spend
+        uint256 closes_at; // seconds; no ballot is accepted from this time on
+        uint256 opening_ends_at; // seconds; no ballot is opened after this time
+        uint256 scope; // what a voter's nullifier is bound to
+        string timelock; // JSON: the beacon and round ballots are sealed to
+        uint256 cast;
+        uint256 counted;
+        uint256 spoiled;
+        uint256[] totals;
+    }
+
+    struct Ballot {
+        uint256 nullifier;
+        bytes32 commitment;
+        bytes sealed_choices;
+        uint8 state; // 0 sealed, 1 counted, 2 spoiled
+    }
+
+    address public immutable organizer;
+    string public title;
+    SemaphoreVerifier private immutable verifier;
+    PoseidonT3 private immutable poseidon;
+
+    Roll private roll;
+    mapping(address => bool) private admitted;
+    mapping(address => uint256) private commitmentOf;
+    mapping(uint256 => bool) private enrolled;
+    mapping(uint256 => uint256) private sideNodes;
+    address[] private voters;
+    uint256[] private commitments;
+
+    Poll[] private polls;
+    mapping(uint256 => Ballot[]) private ballots;
+    mapping(uint256 => mapping(uint256 => uint256)) private ballotOfNullifier; // ballot number, from 1; 0: none
+
+    constructor(string memory title_, bool open_to_all) {
+        organizer = msg.sender;
+        title = title_;
+        roll.open_to_all = open_to_all;
+        verifier = new SemaphoreVerifier();
+        poseidon = new PoseidonT3();
+    }
+
+    /// Voters and ballot boxes use the contract as guests of the organizer's node.
+    function approve_guest(address) external pure returns (bool) {
+        return true;
+    }
+
+    modifier onlyOrganizer() {
+        require(msg.sender == organizer, "Only the organizer can do this");
+        _;
+    }
+
+    // ─── The roll ───────────────────────────────────────────────────────────
+
+    function admit(address[] memory agents) external onlyOrganizer {
+        require(!roll.closed, "The roll is closed");
+        for (uint256 i = 0; i < agents.length; i++) admitted[agents[i]] = true;
+    }
+
+    /// A voter puts their identity commitment on the roll, once, in their own name.
+    function enroll(uint256 commitment) external returns (uint256 root) {
+        require(!roll.closed, "The roll is closed");
+        require(roll.open_to_all || admitted[msg.sender], "You are not admitted to this roll");
+        require(commitmentOf[msg.sender] == 0, "You are already on the roll");
+        require(commitment != 0 && commitment < SNARK_SCALAR_FIELD, "Invalid commitment");
+        require(!enrolled[commitment], "This commitment is already on the roll");
+        require(roll.size < 2 ** TREE_DEPTH, "The roll is full");
+        commitmentOf[msg.sender] = commitment;
+        enrolled[commitment] = true;
+        voters.push(msg.sender);
+        commitments.push(commitment);
+        return _insert(commitment);
+    }
+
+    function close_roll() external onlyOrganizer {
+        require(!roll.closed, "The roll is closed");
+        require(roll.size >= 2, "A secret ballot needs at least two voters");
+        roll.closed = true;
+    }
+
+    function get_roll() external view returns (Roll memory) {
+        return roll;
+    }
+
+    /// Who is on the roll, and each one's commitment, in the order they enrolled.
+    function get_roll_members() external view returns (address[] memory agents, uint256[] memory identity_commitments) {
+        return (voters, commitments);
+    }
+
+    function is_admitted(address agent) external view returns (bool) {
+        return roll.open_to_all || admitted[agent];
+    }
+
+    // ─── Polls ──────────────────────────────────────────────────────────────
+
+    /// `salt` is any number the organizer's device picks at random: it keeps a
+    /// poll's scope, and so its voters' nullifiers, different from every other poll's.
+    function open_poll(
+        string memory question,
+        string memory kind,
+        uint256 options,
+        uint256 credits,
+        uint256 closes_at,
+        uint256 opening_ends_at,
+        string memory timelock,
+        uint256 salt
+    ) external onlyOrganizer returns (uint256 poll_id) {
+        require(roll.closed, "Close the roll before opening a poll");
+        bool quadratic = _eq(kind, "quadratic");
+        require(quadratic || _eq(kind, "approval"), "Unknown kind of poll");
+        require(options >= 1 && options <= MAX_OPTIONS, "Invalid number of options");
+        require(!quadratic || (credits >= 1 && credits <= MAX_CREDITS), "A quadratic poll needs 1 to 1,000,000 credits");
+        require(closes_at > block.timestamp, "The close must be in the future");
+        require(opening_ends_at > closes_at, "Opening must end after the close");
+        Poll storage p = polls.push();
+        p.question = question;
+        p.kind = kind;
+        p.options = options;
+        p.credits = quadratic ? credits : 0;
+        p.closes_at = closes_at;
+        p.opening_ends_at = opening_ends_at;
+        p.timelock = timelock;
+        p.scope = uint256(keccak256(abi.encode(address(this), organizer, block.timestamp, polls.length, question, salt))) >> 8;
+        p.totals = new uint256[](options);
+        return polls.length;
+    }
+
+    function poll_count() external view returns (uint256) {
+        return polls.length;
+    }
+
+    function get_poll(uint256 poll_id) external view returns (Poll memory) {
+        return _poll(poll_id);
+    }
+
+    // ─── Ballots ────────────────────────────────────────────────────────────
+
+    /// Hands in one ballot. The sender is not checked and not recorded.
+    /// `points` is the Groth16 proof as Semaphore packs it.
+    function cast(
+        uint256 poll_id,
+        uint256 nullifier,
+        bytes32 commitment,
+        bytes memory sealed_choices,
+        uint256[8] memory points
+    ) external returns (uint256 ballot_number) {
+        Poll storage p = _poll(poll_id);
+        require(block.timestamp < p.closes_at, "The poll is closed");
+        require(p.counted + p.spoiled == 0, "The poll is being counted");
+        require(sealed_choices.length > 0 && sealed_choices.length <= MAX_SEALED_BYTES, "Invalid sealed choices");
+        require(nullifier < SNARK_SCALAR_FIELD, "Invalid nullifier");
+        require(ballotOfNullifier[poll_id][nullifier] == 0, "This voter has already voted");
+        uint256 message = uint256(keccak256(abi.encode(commitment, keccak256(sealed_choices))));
+        require(
+            verifier.verifyProof(
+                [points[0], points[1]],
+                [[points[2], points[3]], [points[4], points[5]]],
+                [points[6], points[7]],
+                [roll.root, nullifier, _signal(message), _signal(p.scope)],
+                TREE_DEPTH
+            ),
+            "Invalid proof"
+        );
+        Ballot storage b = ballots[poll_id].push();
+        b.nullifier = nullifier;
+        b.commitment = commitment;
+        b.sealed_choices = sealed_choices;
+        p.cast++;
+        ballotOfNullifier[poll_id][nullifier] = ballots[poll_id].length;
+        return ballots[poll_id].length;
+    }
+
+    /// The receipt: the ballot a nullifier cast in this poll (number 0: none).
+    function ballot_of(uint256 poll_id, uint256 nullifier) external view returns (uint256 ballot_number, bytes32 commitment) {
+        ballot_number = ballotOfNullifier[poll_id][nullifier];
+        if (ballot_number != 0) commitment = ballots[poll_id][ballot_number - 1].commitment;
+    }
+
+    /// Up to `limit` ballots, starting at ballot number `first` (from 1).
+    function get_ballots(uint256 poll_id, uint256 first, uint256 limit) external view returns (Ballot[] memory page) {
+        _poll(poll_id);
+        Ballot[] storage all = ballots[poll_id];
+        require(first >= 1, "Ballots are numbered from 1");
+        if (first > all.length) return new Ballot[](0);
+        uint256 n = all.length - first + 1;
+        if (n > limit) n = limit;
+        page = new Ballot[](n);
+        for (uint256 i = 0; i < n; i++) page[i] = all[first - 1 + i];
+    }
+
+    /// Opens ballots after the close, by anyone who decrypted them. `choices` holds
+    /// every ballot's choices one after another, `options` numbers per ballot. An
+    /// opening that does not match its ballot's commitment refuses the whole call.
+    /// A ballot that matches but breaks the poll's rules is spoiled, not counted.
+    /// A ballot someone else already opened is skipped, so two counters can't trip each other.
+    function open_ballots(
+        uint256 poll_id,
+        uint256[] memory ballot_numbers,
+        uint256[] memory choices,
+        bytes32[] memory salts
+    ) external returns (uint256 counted, uint256 spoiled) {
+        Poll storage p = _poll(poll_id);
+        require(block.timestamp >= p.closes_at, "The poll is still open");
+        require(block.timestamp < p.opening_ends_at, "Opening has ended");
+        uint256 n = p.options;
+        require(salts.length == ballot_numbers.length && choices.length == n * ballot_numbers.length, "Mismatched openings");
+        bool quadratic = p.credits > 0;
+        for (uint256 i = 0; i < ballot_numbers.length; i++) {
+            require(ballot_numbers[i] >= 1 && ballot_numbers[i] <= ballots[poll_id].length, "Unknown ballot");
+            Ballot storage b = ballots[poll_id][ballot_numbers[i] - 1];
+            if (b.state != SEALED) continue;
+            uint256[] memory mine = new uint256[](n);
+            uint256 cost = 0;
+            bool valid = true;
+            for (uint256 j = 0; j < n; j++) {
+                uint256 v = choices[i * n + j];
+                mine[j] = v;
+                if (quadratic) {
+                    if (v > p.credits) valid = false;
+                    else cost += v * v;
+                } else if (v > 1) {
+                    valid = false;
+                }
+            }
+            require(keccak256(abi.encode(p.scope, mine, salts[i])) == b.commitment, "Opening does not match the ballot");
+            if (quadratic && cost > p.credits) valid = false;
+            if (valid) {
+                for (uint256 j = 0; j < n; j++) p.totals[j] += mine[j];
+                b.state = COUNTED;
+                counted++;
+            } else {
+                b.state = SPOILED;
+                spoiled++;
+            }
+        }
+        p.counted += counted;
+        p.spoiled += spoiled;
+    }
+
+    // ─── Internals ──────────────────────────────────────────────────────────
+
+    function _poll(uint256 poll_id) private view returns (Poll storage) {
+        require(poll_id >= 1 && poll_id <= polls.length, "Unknown poll");
+        return polls[poll_id - 1];
+    }
+
+    /// How Semaphore turns a 256-bit value into a circuit signal.
+    function _signal(uint256 value) private pure returns (uint256) {
+        return uint256(keccak256(abi.encodePacked(value))) >> 8;
+    }
+
+    function _eq(string memory a, string memory b) private pure returns (bool) {
+        return keccak256(bytes(a)) == keccak256(bytes(b));
+    }
+
+    /// Adds a leaf to the lean incremental Merkle tree (zk-kit's LeanIMT, as
+    /// Semaphore v4 uses it): a node without a right sibling is passed up unchanged.
+    function _insert(uint256 leaf) private returns (uint256 node) {
+        uint256 index = roll.size;
+        uint256 depth = roll.depth;
+        if (2 ** depth < index + 1) depth++;
+        node = leaf;
+        for (uint256 level = 0; level < depth; level++) {
+            if ((index >> level) & 1 == 1) node = poseidon.hash([sideNodes[level], node]);
+            else sideNodes[level] = node;
+        }
+        sideNodes[depth] = node;
+        roll.size = index + 1;
+        roll.depth = depth;
+        roll.root = node;
+    }
+}

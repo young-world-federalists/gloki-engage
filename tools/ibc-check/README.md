@@ -11,12 +11,14 @@ users would — including the calls it must refuse — and prints `ok` or `FAIL`
 | `community.mjs` | `GlokiEngageCommunity.sol` |
 | `initiative.mjs` | `GlokiEngageInitiative.sol` (every stage and its guards) |
 | `forum.mjs` | `Forum.sol` |
+| `ballot.mjs` | `ballot/SecretBallot.sol` (prototype): roll, polls, ballots, the count |
+| `ballot-box.mjs` | The same contract through two ballot boxes (`tools/ballot-box/box.mjs`) over HTTP |
 
 Run a node (ibc-go's README), then from the repo root:
 
 ```sh
 node tools/ibc-check/initiative.mjs              # one contract
-for f in tools/ibc-check/[!l]*.mjs; do node "$f" || break; done   # all
+for f in tools/ibc-check/[!l]*.mjs; do node "$f" || break; done   # all (the ballot ones first need: node tools/ballot-box/fetch-artifacts.mjs)
 IBC_URL=http://localhost:2612 node tools/ibc-check/forum.mjs     # another node
 ```
 

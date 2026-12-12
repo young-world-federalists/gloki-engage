@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ballot timing</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 1.5rem auto; padding: 0 1rem; }
+      button { font: inherit; padding: 0.6rem 1.2rem; }
+      table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+      td, th { border-bottom: 1px solid #ccc; padding: 0.35rem 0.5rem; text-align: right; }
+      th:first-child, td:first-child { text-align: left; }
+      pre { white-space: pre-wrap; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <h1>Ballot timing</h1>
+    <p>Prototype. Makes a secret ballot on this device, three times, and shows how long each step took. Nothing is sent anywhere.</p>
+    <button id="run">Run</button>
+    <p id="status" role="status"></p>
+    <table id="results" hidden>
+      <thead><tr><th>Run</th><th>Seal (ms)</th><th>Proof (ms)</th><th>Whole ballot (ms)</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <pre id="device"></pre>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -49,6 +49,10 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
 - **No test framework** — verify via `npm run dev` and browser DevTools
 - **Content-encryption prototype** (`src/services/crypto/`, README there): standalone, nothing in the app
   imports it yet. It has the repo's only automated tests: `npm run test:crypto` (Node's built-in runner).
+- **Secret-ballot prototype** (`src/services/ballot/`, README there; contract in
+  `src/assets/contracts/sol/ballot/`, box app in `tools/ballot-box/`): standalone, nothing in the app
+  imports it. Not audited, not for real votes. `npm run test:ballot`; on a node,
+  `tools/ibc-check/ballot.mjs` and `ballot-box.mjs`.
 - **Design system**: `DESIGN_SYSTEM.md` — component patterns, spacing, typography, mobile standards. Reference when building UI.
 
 ## Key Patterns
