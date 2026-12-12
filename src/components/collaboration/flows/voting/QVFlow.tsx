@@ -91,7 +91,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   const [causes, setCauses] = useState<CauseRank[]>([]);
   const [config, setConfig] = useState<Config>({ credits_per_voter: 100, status: 'open' });
   const [allAllocations, setAllAllocations] = useState<Record<string, Record<string, number>>>({});
-  const [results, setResults] = useState<Record<string, number>>({});
+  const [openResults, setResults] = useState<Record<string, number>>({});
   const [myAllocation, setMyAllocation] = useState<Record<string, number>>({});
   const [draft, setDraft] = useState<Record<string, number>>({});
   const draftInitialized = useRef(false);
@@ -208,6 +208,14 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     ? sv.poll.labels.flatMap((id) => merged.filter((m) => m.id === id))
     : openBallot;
 
+  // A secret vote's totals and turnout come from the ballot itself, which this
+  // screen reads again every few seconds: the issue's own events say nothing of it.
+  const results: Record<string, number> = !sv
+    ? openResults
+    : sv.phase === 'results'
+      ? Object.fromEntries(sv.poll.labels.map((id, i) => [id, sv.poll.totals[i]]))
+      : {};
+
   // ── Hearts / quadratic pool ──
   const pool = config.credits_per_voter;
   const spent = Object.values(draft).reduce((sum, h) => sum + heartCost(h), 0);
@@ -257,7 +265,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   };
 
   // ── Turnout (distinct allocators ÷ active members) ──
-  const allocators = Object.keys(allAllocations).length;
+  const allocators = sv ? sv.poll.cast : Object.keys(allAllocations).length;
   const turnoutPct = communityMemberCount > 0 ? Math.round((allocators / communityMemberCount) * 100) : 0;
   const turnoutFillPct = Math.min((turnoutPct / TURNOUT_TARGET) * 100, 100);
 
@@ -301,7 +309,9 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       />
       <div className={styles.turnoutNote}>
         {sv
-          ? t('mechanisms.secret.closesNote', 'Voting closes {date}.', { date: secretDate(sv.poll.closesAt) })
+          ? sv.phase === 'open'
+            ? t('mechanisms.secret.closesNote', 'Voting closes {date}.', { date: secretDate(sv.poll.closesAt) })
+            : t('mechanisms.secret.closedNote', 'Voting closed {date}.', { date: secretDate(sv.poll.closesAt) })
           : t('mechanisms.qv.turnoutNote', 'The vote completes when {target}% of members have taken part.', { target: TURNOUT_TARGET })}
       </div>
     </div>

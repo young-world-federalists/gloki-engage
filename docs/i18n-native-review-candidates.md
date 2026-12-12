@@ -1948,7 +1948,7 @@ Meaning questions first:
 
 ## Session of 2026-12-12: secret vote
 
-**67 new keys** (`mechanisms.secret.*`). Parity checker: `fr = sw = 1506`, `RESULT: PARITY OK`. English
+**68 new keys** (`mechanisms.secret.*`). Parity checker: `fr = sw = 1507`, `RESULT: PARITY OK`. English
 stays the inline fallback. Machine draft; native review required. The English is Eston's to edit first.
 
 These strings show in the Vote stage of an issue that votes by secret ballot, and only in a build
@@ -1987,6 +1987,7 @@ Meaning questions first:
 | `mechanisms.secret.castFailed` | Your ballot could not be made. Check your connection and try again. | Votre bulletin n’a pas pu être préparé. Vérifiez votre connexion et réessayez. | Kura yako haikuweza kuandaliwa. Angalia muunganisho wako kisha ujaribu tena. |
 | `mechanisms.secret.closedBody` | The ballots can be opened from {date}. The ballot boxes then count them. | Les bulletins pourront être ouverts à partir du {date}. Les urnes les compteront alors. | Kura zitaweza kufunguliwa kuanzia {date}. Kisha masanduku ya kura yatazihesabu. |
 | `mechanisms.secret.closedLate` | The ballot boxes have not counted yet. Any member can start the count. | Les urnes n’ont pas encore compté. Tout membre peut lancer le dépouillement. | Masanduku ya kura bado hayajahesabu. Mwanachama yeyote anaweza kuanzisha hesabu. |
+| `mechanisms.secret.closedNote` | Voting closed {date}. | Le vote s’est clos le {date}. | Upigaji kura ulifungwa {date}. |
 | `mechanisms.secret.closedTitle` | Voting has closed | Le vote est clos | Upigaji kura umefungwa |
 | `mechanisms.secret.closesLabel` | Voting closes | Clôture du vote | Upigaji kura unafungwa |
 | `mechanisms.secret.closesNote` | Voting closes {date}. | Le vote se clôt le {date}. | Upigaji kura unafungwa {date}. |
@@ -2042,5 +2043,5 @@ Meaning questions first:
 | `mechanisms.secret.unreachable` | This issue votes by secret ballot, and the ballot cannot be reached right now. | Cette initiative vote à bulletin secret, et le scrutin est injoignable pour le moment. | Mpango huu unapiga kura ya siri, na kura haipatikani kwa sasa. |
 | `mechanisms.secret.unsafeBody` | It names ballot boxes or closing times this app does not accept, so the app will not make a ballot for it. Tell the organizer. | Il désigne des urnes ou des heures de clôture que cette application n’accepte pas : elle ne préparera donc pas de bulletin. Prévenez la personne qui organise le vote. | Inataja masanduku ya kura au nyakati za kufunga ambazo programu hii haizikubali, kwa hivyo programu haitaandaa kura. Mjulishe mwandaaji. |
 | `mechanisms.secret.unsafeTitle` | This vote cannot be trusted from here | Ce vote n’est pas fiable depuis cette application | Kura hii haiwezi kuaminiwa kutoka hapa |
-| `mechanisms.secret.waitingBody` | Voting opens once {min} members have theirs, so that no ballot can be traced to the first few. {n} have so far. | Le vote s’ouvre quand {min} membres ont le leur, afin qu’aucun bulletin ne puisse être rattaché aux premiers. {n} l’ont pour l’instant. | Upigaji kura unafunguliwa wanachama {min} wakishapata zao, ili kura yoyote isiweze kuhusishwa na wachache wa kwanza. {n} wamepata hadi sasa. |
+| `mechanisms.secret.waitingBody` | Voting opens once {min} members have theirs, so that no ballot can be traced to the first few. So far: {n}. | Le vote s’ouvre quand {min} membres ont le leur, afin qu’aucun bulletin ne puisse être rattaché aux premiers. Pour l’instant : {n}. | Upigaji kura unafunguliwa wanachama {min} wakishapata zao, ili kura yoyote isiweze kuhusishwa na wachache wa kwanza. Hadi sasa: {n}. |
 | `mechanisms.secret.waitingTitle` | You have your ballot paper | Vous avez votre bulletin | Una karatasi yako ya kura |

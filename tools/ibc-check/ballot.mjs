@@ -30,6 +30,7 @@ console.log('-- the roll');
 await refused('only the organizer admits', 'Only the organizer', () => voters[0].write(id, 'admit', { agents: [voters[0].agent] }));
 await ok('organizer admits four voters', () => org.write(id, 'admit', { agents: voters.map((v) => v.agent) }));
 await refused('an outsider cannot enrol', 'not admitted', () => outsider.write(id, 'enroll', { commitment: '5' }));
+await ok('are_admitted answers for a list, in its order', async () => eq(await org.read(id, 'are_admitted', { agents: [voters[1].agent, outsider.agent, voters[0].agent] }), [true, false, true]));
 await ok('the contract\'s Merkle root matches the device\'s after every enrolment', async () => {
   for (let i = 0; i < 3; i++) {
     const root = await voters[i].write(id, 'enroll', { commitment: B.commitmentOf(identities[i]).toString() });

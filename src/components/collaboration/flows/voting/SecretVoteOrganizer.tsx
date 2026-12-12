@@ -103,12 +103,11 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
     };
     return (
       <div className={styles.stack}>
-        <Banner
-          tone="info"
-          title={t('mechanisms.secret.admitTitle', '{n} members are not on the voter list', { n: missing.length })}
-          action={<Button size="sm" loading={admitting} onClick={() => void admit()}>{t('mechanisms.secret.admit', 'Add them')}</Button>}
-        >
+        <Banner tone="info" title={t('mechanisms.secret.admitTitle', '{n} members are not on the voter list', { n: missing.length })}>
           {t('mechanisms.secret.admitBody', 'They joined, or became eligible, after the vote was set up.')}
+          <div className={styles.below}>
+            <Button size="sm" loading={admitting} onClick={() => void admit()}>{t('mechanisms.secret.admit', 'Add them')}</Button>
+          </div>
         </Banner>
         {failed && <Banner tone="error">{failed}</Banner>}
       </div>
@@ -153,12 +152,11 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
 
   if (!open) {
     return (
-      <Banner
-        tone="info"
-        title={t('mechanisms.secret.offerTitle', 'This vote is open: everyone can see who voted for what')}
-        action={<Button size="sm" variant="secondary" onClick={() => setOpen(true)}>{t('mechanisms.secret.offer', 'Make it secret')}</Button>}
-      >
+      <Banner tone="info" title={t('mechanisms.secret.offerTitle', 'This vote is open: everyone can see who voted for what')}>
         {t('mechanisms.secret.offerBody', 'As an author you can make it a secret ballot, as long as nobody has voted.')}
+        <div className={styles.below}>
+          <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>{t('mechanisms.secret.offer', 'Make it secret')}</Button>
+        </div>
       </Banner>
     );
   }
@@ -188,7 +186,7 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
           inputMode="numeric"
           min={2}
           max={Math.max(2, voters.length)}
-          value={minRoll}
+          value={voters.length >= 2 ? Math.min(minRoll, voters.length) : minRoll}
           onChange={(e) => setMinRoll(Number(e.target.value))}
           disabled={step !== null}
         />

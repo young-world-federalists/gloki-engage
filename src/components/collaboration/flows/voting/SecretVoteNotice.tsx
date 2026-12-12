@@ -98,16 +98,13 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
     }
     return (
       <div className={styles.stack}>
-        <Banner
-          tone="warning"
-          title={t('mechanisms.secret.notSentTitle', 'Your ballot is made but not handed in yet')}
-          action={
+        <Banner tone="warning" title={t('mechanisms.secret.notSentTitle', 'Your ballot is made but not handed in yet')}>
+          {t('mechanisms.secret.notSentBody', 'It is kept on this device. Send it from here, or hand it in yourself before {date}.', { date: when(poll.closesAt) })}
+          <div className={styles.below}>
             <Button size="sm" onClick={() => void onSendAgain()} loading={sending}>
               {t('mechanisms.secret.sendNow', 'Send it now')}
             </Button>
-          }
-        >
-          {t('mechanisms.secret.notSentBody', 'It is kept on this device. Send it from here, or hand it in yourself before {date}.', { date: when(poll.closesAt) })}
+          </div>
         </Banner>
         <details className={styles.fold}>
           <summary className={styles.foldSummary}>
@@ -149,6 +146,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
     const now = view.readAt;
     const canCount = left > 0 && now >= poll.opensAt + COUNT_GRACE_SECONDS && now < poll.openingEndsAt;
     const countButton = canCount && (
+      <div className={styles.below}>
       <Button
         size="sm"
         variant="secondary"
@@ -157,14 +155,16 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
       >
         {t('mechanisms.secret.count', 'Count the ballots')}
       </Button>
+      </div>
     );
     if (phase === 'closed') {
       return (
         <div className={styles.stack}>
-          <Banner tone="info" title={t('mechanisms.secret.closedTitle', 'Voting has closed')} action={countButton || undefined}>
+          <Banner tone="info" title={t('mechanisms.secret.closedTitle', 'Voting has closed')}>
             {canCount
               ? t('mechanisms.secret.closedLate', 'The ballot boxes have not counted yet. Any member can start the count.')
               : t('mechanisms.secret.closedBody', 'The ballots can be opened from {date}. The ballot boxes then count them.', { date: when(poll.opensAt) })}
+            {countButton}
           </Banner>
           {error}
         </div>
@@ -172,9 +172,10 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
     }
     return (
       <div className={styles.stack}>
-        <Banner tone="success" title={t('mechanisms.secret.resultsTitle', 'The vote is counted')} action={countButton || undefined}>
+        <Banner tone="success" title={t('mechanisms.secret.resultsTitle', 'The vote is counted')}>
           {t('mechanisms.secret.resultsBody', '{counted} of {cast} ballots counted.', { counted: poll.counted, cast: poll.cast })}
           {poll.spoiled > 0 && ` ${t('mechanisms.secret.spoiled', '{n} could not be opened and count for nothing.', { n: poll.spoiled })}`}
+          {countButton}
         </Banner>
         {error}
       </div>
@@ -251,7 +252,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
   if (state.members.length < poll.minRoll) {
     return (
       <Banner tone="info" title={t('mechanisms.secret.waitingTitle', 'You have your ballot paper')}>
-        {t('mechanisms.secret.waitingBody', 'Voting opens once {min} members have theirs, so that no ballot can be traced to the first few. {n} have so far.', { min: poll.minRoll, n: state.members.length })}
+        {t('mechanisms.secret.waitingBody', 'Voting opens once {min} members have theirs, so that no ballot can be traced to the first few. So far: {n}.', { min: poll.minRoll, n: state.members.length })}
       </Banner>
     );
   }

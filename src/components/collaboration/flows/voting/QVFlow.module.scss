@@ -113,7 +113,7 @@
 .plainBar { background: $primary; }
 
 // ─── Secret vote: progress and the make-without-sending choice ─────────
-.secretCast { display: flex; flex-direction: column; align-items: center; gap: $spacing-xs; }
+.secretCast { display: flex; flex-direction: column; align-items: center; gap: $spacing-xs; text-align: center; }
 .castStep { margin: 0; font-size: $text-sm; color: $gray-700; }
 
 // ─── Region key (inside its fold) ──────────────────────────────────────
