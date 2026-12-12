@@ -2,6 +2,7 @@
 // (integers as decimal strings, bytes as 0x hex), to and from this module's types.
 import type { Ballot, Poll, PollKind } from './ballot.ts';
 import { fromHex, toHex } from './encoding.ts';
+import type { VoterIdentity } from './identity.ts';
 import { BallotError } from './errors.ts';
 import { openingArguments, type CastBallot, type Opening } from './tally.ts';
 import { parseTimelock } from './timelock.ts';
@@ -39,6 +40,15 @@ export function pollOf(id: number, record: PollRecord): Poll {
     timelock: parseTimelock(record.timelock),
   };
 }
+
+/**
+ * The arguments of `enroll`: the identity's public key. The contract hashes
+ * it into the commitment itself, after checking it is a point on the curve.
+ */
+export const enrolValues = (identity: VoterIdentity) => ({
+  key_x: identity.publicKey[0].toString(),
+  key_y: identity.publicKey[1].toString(),
+});
 
 /** The arguments of `cast`. */
 export const castValues = (ballot: Ballot) => ({

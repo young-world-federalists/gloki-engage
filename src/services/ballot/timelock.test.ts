@@ -43,6 +43,9 @@ test('a device seals only when the round comes a margin after the close, and lea
   await failsWith('unsafe-timelock', () => assertSafeToSeal(timelock, due - 60, due + 3599, rules));
   await failsWith('unsafe-timelock', () => assertSafeToSeal(timelock, due - 60, due - 1, rules));
   assertSafeToSeal(timelock, due - 5, due + 10, { ...rules, margin: 5, openingWindow: 10 });
+  // A round far after the close would put the count off for as long as the organizer liked.
+  assertSafeToSeal(timelock, due - 3600, due + 3600, rules);
+  await failsWith('unsafe-timelock', () => assertSafeToSeal(timelock, due - 3601, due + 3600, rules));
 });
 
 test('a device trusts nothing an organizer wrote into the timelock', async () => {

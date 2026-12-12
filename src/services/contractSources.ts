@@ -70,7 +70,9 @@ export const FORUM: ContractSource = {
 // member's one ballot paper on the roll, so the node asks about it each time:
 // it is the act that commits them, as `allocate` is for an open vote. The
 // ballot itself is never signed by the member's node at all: a ballot box
-// hands it in. The files are named as the contract's imports name them, the
+// hands it in. `cast` is on the list for that reason: the app never calls it,
+// and a ballot handed in under the member's own name would show whose it is,
+// so the node must not sign one without asking. The files are named as the contract's imports name them, the
 // same as tools/ballot-box/source.mjs sends them: a node only lets someone
 // join a contract with the very source it was deployed from.
 export const SECRET_BALLOT: ContractSource = {
@@ -83,7 +85,7 @@ export const SECRET_BALLOT: ContractSource = {
   },
   contractName: 'SecretBallot',
   isPublic: true,
-  exclude: ['enroll'],
+  exclude: ['enroll', 'cast'],
 };
 
 /** What sign-in asks the user to trust the app with. */

@@ -3,7 +3,9 @@
 // (`secret_ballot`), so nothing about the issue contract changes.
 //
 // What happens where:
-//   - The roll and the polls are read from the organizer's public copy.
+//   - The roll and the poll are read from the organizer's public copy. Every
+//     reader asks the same questions: no request names the member who asks,
+//     or anything of theirs (README, "What the organizer's node sees").
 //   - A member enrols in their own name (a signed action, with their passkey):
 //     that puts one "ballot paper" on the roll for the device they enrol on.
 //   - A ballot is made on the device and handed to the ballot boxes over plain
@@ -42,7 +44,7 @@ const urlList = (v: unknown): string[] | null =>
   Array.isArray(v) && v.length > 0 && v.every((u) => typeof u === 'string' && /^https?:\/\/[^\s]+$/.test(u)) ? (v as string[]) : null;
 
 /** The setting, checked: the chain's hash is worked out here, never taken from the setting. */
-export function ballotNetwork(): Promise<BallotNetwork> {
+function ballotNetwork(): Promise<BallotNetwork> {
   network ??= (async () => {
     if (!secretVoteAvailable()) throw new Error('This app was built without ballot boxes');
     const { beaconChainOf } = await lib();
@@ -78,31 +80,78 @@ const artifacts = () => ({
 /** The issue property that holds the link. */
 export const SECRET_BALLOT_PROPERTY = 'secret_ballot';
 
-/** Where an issue's ballot lives: the contract, and the organizer's node and agent. */
+/** Where an issue's ballot lives: the contract, the organizer's node and agent, and the one poll that is the issue's vote. */
 export interface BallotLink {
   contract: string;
   server: string;
   agent: string;
+  poll: number;
 }
 
-export function parseBallotLink(value: unknown): BallotLink | null {
+/**
+ * Whether an issue says it votes in secret. Any value at all counts: an issue
+ * with a link this app cannot use must not fall back to an open vote.
+ */
+const hasBallotLink = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '';
+
+function parseBallotLink(value: unknown): BallotLink | null {
   if (typeof value !== 'string' || !value) return null;
   try {
     const v = JSON.parse(value) as Partial<BallotLink>;
     const ok =
       typeof v.contract === 'string' && /^0x[0-9a-f]{64}$/.test(v.contract) &&
       typeof v.server === 'string' && /^https?:\/\/[^\s]+$/.test(v.server) &&
-      typeof v.agent === 'string' && /^0x[0-9a-fA-F]{40}$/.test(v.agent);
-    return ok ? { contract: v.contract!, server: v.server!, agent: v.agent! } : null;
+      typeof v.agent === 'string' && /^0x[0-9a-fA-F]{40}$/.test(v.agent) &&
+      typeof v.poll === 'number' && Number.isSafeInteger(v.poll) && v.poll >= 1;
+    return ok ? { contract: v.contract!, server: v.server!, agent: v.agent!, poll: v.poll! } : null;
   } catch {
     return null;
   }
+}
+
+// An issue's authors can rewrite the property that holds the link. What this
+// device once saw as an issue's secret ballot therefore stays its ballot here:
+// an issue whose link later disappears, or points elsewhere, is not offered as
+// an open vote (or as another secret one) to someone who may have voted already.
+const SEEN_NAME = 'gloki.ballot.issues';
+const sameBallot = (a: BallotLink, b: BallotLink): boolean => a.contract === b.contract && a.poll === b.poll;
+
+function seenLinks(): Record<string, BallotLink> {
+  try {
+    return (JSON.parse(localStorage.getItem(SEEN_NAME) ?? '{}') ?? {}) as Record<string, BallotLink>;
+  } catch {
+    return {};
+  }
+}
+
+/** Notes, on this device, the ballot an issue votes by. */
+export function rememberIssueBallot(initiativeId: string, link: BallotLink): void {
+  const seen = seenLinks();
+  if (seen[initiativeId]) return;
+  localStorage.setItem(SEEN_NAME, JSON.stringify({ ...seen, [initiativeId]: link }));
+}
+
+/**
+ * How an issue votes, from the value of its link property: `open`, its ballot's
+ * link, or `unusable`: the issue says it votes in secret (or said so to this
+ * device before) and what it now points to cannot be used here. `usable` is
+ * whether this build knows ballot boxes at all.
+ */
+export function issueBallotLink(initiativeId: string, value: unknown, usable: boolean): BallotLink | 'open' | 'unusable' {
+  const before = seenLinks()[initiativeId];
+  if (!hasBallotLink(value)) return before ? 'unusable' : 'open';
+  const link = usable ? parseBallotLink(value) : null;
+  if (!link || (before && !sameBallot(before, link))) return 'unusable';
+  return link;
 }
 
 const hostOf = (link: BallotLink): ContractHost => ({ server: link.server, agent: link.agent });
 const sameAgent = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
 // ─── Reading a ballot ───────────────────────────────────────────────────────
+
+/** The fewest voters this app makes a ballot among, whatever the poll itself asks for. */
+export const MIN_VOTERS = 3;
 
 export interface SecretPoll {
   id: number;
@@ -135,120 +184,182 @@ export interface SecretBallotState {
   members: string[];
   /** Each one's identity commitment, in the same order. */
   commitments: bigint[];
-  polls: SecretPoll[];
+  /** Everyone the organizer put on the voter list. */
+  admitted: string[];
+  /** The link's poll; null when this app cannot read it. */
+  poll: SecretPoll | null;
+  /** The commitment of every ballot on the ledger for that poll. */
+  ballots: string[];
 }
 
 const SHARE_MS = 3000;
-const recent = new Map<string, { at: number; value: Promise<SecretBallotState> }>();
 
-/** Forgets what was read of a ballot, after this device changed it. */
+/** `get_vote`'s reply. */
+interface VoteRecord {
+  subject: string;
+  voters: string[];
+  commitments: string[];
+  admitted: string[];
+  poll: PollRecord;
+  ballots: string[];
+}
+const recent = new Map<string, { at: number; value: Promise<SecretBallotState> }>();
+const shareKey = (link: BallotLink) => `${link.contract}/${link.poll}`;
+
+/** Forgets what was read of a ballot, after this device changed it in its owner's name. */
 function forget(link: BallotLink): void {
-  recent.delete(link.contract);
+  recent.delete(shareKey(link));
 }
 
-/** The roll and the polls, from the organizer's public copy. Several screens ask at once; they share one reading. */
+/**
+ * The roll and the poll, from the organizer's public copy. Several screens ask
+ * at once; they share one reading. Every device sends these same requests, so
+ * the node that answers learns nothing about the member behind one.
+ */
 export function readSecretBallot(link: BallotLink, fresh = false): Promise<SecretBallotState> {
-  const cached = recent.get(link.contract);
+  const cached = recent.get(shareKey(link));
   if (!fresh && cached && Date.now() - cached.at < SHARE_MS) return cached.value;
   const value = (async (): Promise<SecretBallotState> => {
     const { pollOf, opensAt, assertSafeToSeal } = await lib();
-    const host = hostOf(link);
-    const [subject, roll, count] = await Promise.all([
-      publicRead(host, link.contract, 'subject') as Promise<string>,
-      publicRead(host, link.contract, 'get_roll_members') as Promise<[string[], string[]]>,
-      publicRead(host, link.contract, 'poll_count') as Promise<string>,
-    ]);
-    const rules = await sealRules();
-    const polls: SecretPoll[] = [];
-    for (let id = 1; id <= Number(count); id++) {
-      const record = (await publicRead(host, link.contract, 'get_poll', { poll_id: id })) as PollRecord;
-      let poll: Poll;
-      try {
-        poll = pollOf(id, record);
-      } catch {
-        continue; // a poll this app cannot read is not offered
-      }
+    // One read holds it all: the node limits public reads per network address, and members may share one.
+    const vote = (await (publicRead(hostOf(link), link.contract, 'get_vote', { poll_id: link.poll }) as Promise<VoteRecord>).catch((err: unknown) => {
+      // A link to a poll the ballot does not hold is a link this app cannot use, not a failed reading.
+      if (/Unknown poll/.test(String(err instanceof Error ? err.message : err))) return null;
+      throw err;
+    }));
+    if (!vote) return { link, subject: '', members: [], commitments: [], admitted: [], poll: null, ballots: [] };
+    const record = vote.poll;
+    let poll: SecretPoll | null;
+    try {
+      const parsed = pollOf(link.poll, record);
       let safe = true;
       try {
-        assertSafeToSeal(poll.timelock, poll.closes_at, poll.opening_ends_at, rules);
+        assertSafeToSeal(parsed.timelock, parsed.closes_at, parsed.opening_ends_at, await sealRules());
       } catch {
         safe = false;
       }
-      polls.push({
-        id,
-        kind: poll.kind,
+      poll = {
+        id: link.poll,
+        kind: parsed.kind,
         question: record.question,
-        labels: poll.labels,
-        credits: poll.credits,
-        minRoll: poll.min_roll,
-        closesAt: poll.closes_at,
-        opensAt: opensAt(poll),
-        openingEndsAt: poll.opening_ends_at,
+        labels: parsed.labels,
+        credits: parsed.credits,
+        minRoll: parsed.min_roll,
+        closesAt: parsed.closes_at,
+        opensAt: opensAt(parsed),
+        openingEndsAt: parsed.opening_ends_at,
         cast: Number(record.cast),
         counted: Number(record.counted),
         spoiled: Number(record.spoiled),
         totals: record.totals.map(Number),
         safe,
-        poll,
-      });
+        poll: parsed,
+      };
+    } catch {
+      poll = null; // a poll this app cannot read is not offered
     }
-    return { link, subject, members: roll[0], commitments: roll[1].map(BigInt), polls };
+    return { link, subject: vote.subject, members: vote.voters, commitments: vote.commitments.map(BigInt), admitted: vote.admitted, poll, ballots: vote.ballots };
   })();
-  recent.set(link.contract, { at: Date.now(), value });
-  value.catch(() => recent.delete(link.contract));
+  recent.set(shareKey(link), { at: Date.now(), value });
+  value.catch(() => recent.delete(shareKey(link)));
   return value;
 }
 
-/** The poll a screen shows for a kind: the latest one. */
-export const latestPoll = (state: SecretBallotState, kind: SecretPoll['kind']): SecretPoll | null =>
-  [...state.polls].reverse().find((p) => p.kind === kind) ?? null;
+/** An issue's vote, from its ballot: the link's poll, when the ballot says it is about this issue and the poll is one the Vote stage can show. */
+export const issuePoll = (state: SecretBallotState, initiativeId: string): SecretPoll | null =>
+  state.subject === initiativeId && state.poll?.kind === 'quadratic' ? state.poll : null;
 
-/** Whether a poll's totals may be shown: its round is out and the count has started (or there was nothing to count). */
+/**
+ * Whether a poll's totals are its result: its round is out, and every ballot
+ * is counted or the time for opening ballots is over. Until then the ledger
+ * holds a count in progress, which the app does not show as the outcome.
+ */
 export const resultsAreOut = (poll: SecretPoll, now = Date.now() / 1000): boolean =>
-  now >= poll.opensAt && (poll.counted + poll.spoiled > 0 || poll.cast === 0);
+  now >= poll.opensAt && (poll.counted + poll.spoiled >= poll.cast || (now >= poll.openingEndsAt && poll.counted + poll.spoiled > 0));
+
+/** Whether a poll ended without a result: ballots were cast, and none was opened in the time for it. */
+export const wentUncounted = (poll: SecretPoll, now = Date.now() / 1000): boolean =>
+  now >= poll.openingEndsAt && poll.cast > 0 && poll.counted + poll.spoiled === 0;
 
 // ─── This device's ballot paper ─────────────────────────────────────────────
 // One secret per person and browser, kept in localStorage. Every roll's
 // identity is derived from it, so one secret covers every vote. It never
-// leaves the device unless its owner copies it out (exportBallotKey).
+// leaves the device unless its owner copies it out (exportBallotKey). Keys
+// brought from the owner's other devices are kept beside it, never over it.
 
 const keyName = (agent: string) => `gloki.ballot.key.${agent.toLowerCase()}`;
+const broughtName = (agent: string) => `gloki.ballot.keys.${agent.toLowerCase()}`;
 const receiptsName = (agent: string) => `gloki.ballot.receipts.${agent.toLowerCase()}`;
 const hex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 const unhex = (text: string): Uint8Array => Uint8Array.from(text.match(/../g) ?? [], (h) => parseInt(h, 16));
+const isSecret = (text: unknown): text is string => typeof text === 'string' && /^[0-9a-f]{64}$/.test(text);
 
-function storedSecret(agent: string): Uint8Array | null {
+function ownSecret(agent: string): string | null {
   const text = localStorage.getItem(keyName(agent));
-  return text && /^[0-9a-f]{64}$/.test(text) ? unhex(text) : null;
+  return isSecret(text) ? text : null;
+}
+
+function broughtSecrets(agent: string): string[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(broughtName(agent)) ?? '[]') as unknown;
+    return Array.isArray(list) ? list.filter(isSecret) : [];
+  } catch {
+    return [];
+  }
 }
 
 async function deviceSecret(agent: string): Promise<Uint8Array> {
-  const stored = storedSecret(agent);
-  if (stored) return stored;
+  const stored = ownSecret(agent);
+  if (stored) return unhex(stored);
   const { newVoterSecret } = await lib();
   const secret = newVoterSecret();
   localStorage.setItem(keyName(agent), hex(secret));
   return secret;
 }
 
-const KEY_PREFIX = 'gloki-ballot-key-1.';
-
-/** This device's ballot key as text, to carry to another device. Whoever holds it can vote as its owner. */
-export async function exportBallotKey(agent: string): Promise<string> {
-  return KEY_PREFIX + hex(await deviceSecret(agent));
+/** The secret, of those this device holds, behind the member's ballot paper on this roll. */
+async function secretOnRoll(state: SecretBallotState, agent: string): Promise<Uint8Array | null> {
+  const index = state.members.findIndex((m) => sameAgent(m, agent));
+  if (index < 0) return null;
+  const own = ownSecret(agent);
+  const held = [...(own ? [own] : []), ...broughtSecrets(agent)];
+  if (held.length === 0) return null;
+  const { voterIdentityFor, commitmentOf } = await lib();
+  for (const text of held) {
+    const secret = unhex(text);
+    if (commitmentOf(voterIdentityFor(secret, state.link.contract)) === state.commitments[index]) return secret;
+  }
+  return null;
 }
 
-/** Takes a ballot key from another device. Returns false for text that is not one. */
-export function importBallotKey(agent: string, text: string): boolean {
+const KEY_PREFIX = 'gloki-ballot-key-1.';
+
+/** The key behind this member's ballot paper on a roll, as text to carry to another device. Whoever holds it can vote as its owner. */
+export async function exportBallotKey(state: SecretBallotState, agent: string): Promise<string | null> {
+  const secret = await secretOnRoll(state, agent);
+  return secret ? KEY_PREFIX + hex(secret) : null;
+}
+
+/**
+ * Takes a ballot key from another device, beside the ones already here: only
+ * when it is the key behind this member's ballot paper on this roll. Says
+ * `not-a-key` for text that is not a ballot key, `wrong` for one that is not theirs here.
+ */
+export async function importBallotKey(state: SecretBallotState, agent: string, text: string): Promise<'ok' | 'not-a-key' | 'wrong'> {
   const body = text.replace(/\s+/g, '');
-  if (!body.startsWith(KEY_PREFIX) || !/^[0-9a-f]{64}$/.test(body.slice(KEY_PREFIX.length))) return false;
-  localStorage.setItem(keyName(agent), body.slice(KEY_PREFIX.length));
-  return true;
+  const secret = body.slice(KEY_PREFIX.length);
+  if (!body.startsWith(KEY_PREFIX) || !isSecret(secret)) return 'not-a-key';
+  const index = state.members.findIndex((m) => sameAgent(m, agent));
+  const { voterIdentityFor, commitmentOf } = await lib();
+  if (index < 0 || commitmentOf(voterIdentityFor(unhex(secret), state.link.contract)) !== state.commitments[index]) return 'wrong';
+  const brought = broughtSecrets(agent);
+  if (secret !== ownSecret(agent) && !brought.includes(secret)) localStorage.setItem(broughtName(agent), JSON.stringify([...brought, secret]));
+  return 'ok';
 }
 
 /**
  * Where a member stands on a roll:
- * - `here`: on the roll, with this device's ballot paper;
+ * - `here`: on the roll, with a ballot paper this device holds;
  * - `elsewhere`: on the roll, with a ballot paper this device does not hold;
  * - `admitted`: may enrol;
  * - `not-admitted`: the organizer has not put them on the voter list.
@@ -256,24 +367,17 @@ export function importBallotKey(agent: string, text: string): boolean {
 export type Enrolment = 'here' | 'elsewhere' | 'admitted' | 'not-admitted';
 
 export async function enrolmentOf(state: SecretBallotState, agent: string): Promise<Enrolment> {
-  const index = state.members.findIndex((m) => sameAgent(m, agent));
-  if (index >= 0) {
-    const secret = storedSecret(agent);
-    if (!secret) return 'elsewhere';
-    const { voterIdentityFor, commitmentOf } = await lib();
-    return commitmentOf(voterIdentityFor(secret, state.link.contract)) === state.commitments[index] ? 'here' : 'elsewhere';
-  }
-  const admitted = (await publicRead(hostOf(state.link), state.link.contract, 'is_admitted', { agent })) as boolean;
-  return admitted ? 'admitted' : 'not-admitted';
+  if (state.members.some((m) => sameAgent(m, agent))) return (await secretOnRoll(state, agent)) ? 'here' : 'elsewhere';
+  return state.admitted.some((a) => sameAgent(a, agent)) ? 'admitted' : 'not-admitted';
 }
 
 /** Puts this device's ballot paper on the roll, in the member's own name (their node asks for their passkey). */
 export async function enrol(link: BallotLink): Promise<void> {
   const agent = currentAgent();
   if (!agent) throw new Error('Not signed in to a node');
-  const { voterIdentityFor, commitmentOf } = await lib();
+  const { voterIdentityFor, enrolValues } = await lib();
   const identity = voterIdentityFor(await deviceSecret(agent), link.contract);
-  await write(link.contract, 'enroll', { commitment: commitmentOf(identity).toString() }, { guest: { host: hostOf(link), ...SECRET_BALLOT } });
+  await write(link.contract, 'enroll', enrolValues(identity), { guest: { host: hostOf(link), ...SECRET_BALLOT } });
   forget(link);
 }
 
@@ -282,13 +386,16 @@ export async function enrol(link: BallotLink): Promise<void> {
 // to show its owner what they chose, and to hand it in again by another route.
 
 interface StoredReceipt {
-  nullifier: string;
+  /** The ballot's commitment, as the ledger lists it. */
+  commitment: string;
   choices: string[];
   salt: string;
   /** The ballot code, for handing in by hand (the boxes' paste-in pages). */
   code: string;
-  /** Whether a box said it recorded the ballot. */
-  sent: boolean;
+  /** When a box said it recorded the ballot, in seconds; 0 before that. */
+  sentAt: number;
+  /** A box said this ballot paper had already been used: by a ballot from another device. */
+  used?: boolean;
 }
 
 function receipts(agent: string): Record<string, StoredReceipt> {
@@ -299,51 +406,58 @@ function receipts(agent: string): Record<string, StoredReceipt> {
   }
 }
 
-const receiptKey = (link: BallotLink, pollId: number) => `${link.contract}/${pollId}`;
+const receiptKey = (link: BallotLink) => `${link.contract}/${link.poll}`;
 
-function saveReceipt(agent: string, link: BallotLink, pollId: number, receipt: StoredReceipt): void {
-  localStorage.setItem(receiptsName(agent), JSON.stringify({ ...receipts(agent), [receiptKey(link, pollId)]: receipt }));
+function saveReceipt(agent: string, link: BallotLink, receipt: StoredReceipt): void {
+  localStorage.setItem(receiptsName(agent), JSON.stringify({ ...receipts(agent), [receiptKey(link)]: receipt }));
 }
 
 export interface MyBallot {
   choices: number[];
   /** The ballot code, to paste into a box's page if no box could be reached. */
   code: string;
-  /** Whether a box said it recorded the ballot. */
-  sent: boolean;
+  /** When a box said it recorded the ballot, in seconds; 0 before that. */
+  sentAt: number;
+  /** Whether the ballot is on the ledger, unchanged. */
+  recorded: boolean;
+  /** A box refused it because this ballot paper had already been used from another device. */
+  used: boolean;
 }
 
-/** The ballot this device made for a poll, or null. */
-export function myBallot(link: BallotLink, pollId: number, agent: string): MyBallot | null {
-  const r = receipts(agent)[receiptKey(link, pollId)];
-  return r ? { choices: r.choices.map(Number), code: r.code, sent: r.sent } : null;
+/**
+ * The ballot this device made for the link's poll, or null. Whether it is on
+ * the ledger is read off the list every device fetches: the node is never
+ * asked about this ballot in particular.
+ */
+export function myBallot(state: SecretBallotState, agent: string): MyBallot | null {
+  const r = receipts(agent)[receiptKey(state.link)];
+  if (!r) return null;
+  return { choices: r.choices.map(Number), code: r.code, sentAt: r.sentAt ?? 0, recorded: state.ballots.includes(r.commitment), used: r.used === true };
 }
 
-/** Whether this device's ballot for a poll is on the ledger, unchanged. */
-export async function ballotIsRecorded(link: BallotLink, poll: SecretPoll, agent: string): Promise<boolean> {
-  const r = receipts(agent)[receiptKey(link, poll.id)];
-  if (!r) return false;
-  const { openingCommitment, toHex } = await lib();
-  const [number, commitment] = (await publicRead(hostOf(link), link.contract, 'ballot_of', { poll_id: poll.id, nullifier: r.nullifier })) as [string, string];
-  const mine = toHex(openingCommitment(poll.poll.scope, r.choices.map(BigInt), unhex(r.salt)));
-  const recorded = number !== '0' && commitment === mine;
-  if (recorded && !r.sent) saveReceipt(agent, link, poll.id, { ...r, sent: true });
-  return recorded;
+/** What this device chose in the link's poll, if it made a ballot there (one number of votes per label). */
+export function myChoices(link: BallotLink, agent: string): number[] | null {
+  return receipts(agent)[receiptKey(link)]?.choices.map(Number) ?? null;
 }
 
 // ─── Voting ─────────────────────────────────────────────────────────────────
 
+const SERVE_TIMEOUT_MS = 30_000;
+/** A box joins the ballot before it answers, which takes a node a while the first time. */
+const FIRST_SERVE_TIMEOUT_MS = 180_000;
+
 /** Asks each box to serve a ballot. A box that already does, or whose steward allowed the organizer, answers ok. */
-async function askBoxesToServe(link: BallotLink, boxes: readonly string[]): Promise<boolean[]> {
+async function askBoxesToServe(link: BallotLink, boxes: readonly string[], timeoutMs: number): Promise<boolean[]> {
   return Promise.all(
     boxes.map(async (url) => {
       try {
         const res = await fetch(new URL('serve', url.endsWith('/') ? url : `${url}/`), {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(link),
+          body: JSON.stringify({ contract: link.contract, server: link.server, agent: link.agent }),
           credentials: 'omit',
           referrerPolicy: 'no-referrer',
+          signal: AbortSignal.timeout(timeoutMs),
         });
         return res.ok;
       } catch {
@@ -356,32 +470,42 @@ async function askBoxesToServe(link: BallotLink, boxes: readonly string[]): Prom
 export type VoteStep = 'preparing' | 'sending';
 
 /**
- * Makes this member's ballot for a poll and hands it to the ballot boxes.
- * `choices` holds one number per label. Resolves with whether a box recorded
- * it; when none did, the ballot is kept and can be handed in by hand
- * (myBallot gives its code). Making the ballot takes a few seconds on a phone.
- * With `send` false the ballot is only made and kept: for a member who hands
- * it in themselves, for instance through Tor, so that no box sees their address.
+ * How handing a ballot in went: `sent` (a box said it recorded it), `kept`
+ * (made and kept, not sent, as asked), `failed` (no box took it; it is kept)
+ * or `used` (the ballot paper had already been used from another device).
+ */
+export type CastOutcome = 'sent' | 'kept' | 'failed' | 'used';
+
+/**
+ * Makes this member's ballot for the issue's poll and hands it to the ballot
+ * boxes. `choices` holds one number per label. When no box takes it, the
+ * ballot is kept and can be handed in by hand (myBallot gives its code).
+ * Making the ballot takes a few seconds on a phone. With `send` false the
+ * ballot is only made and kept: for a member who hands it in themselves, for
+ * instance through Tor, so that no box sees their address.
+ *
+ * The ballot is made from `state`, the roll as the page last read it: nothing
+ * is read from the organizer's node here, before or after, so that node sees
+ * no request of this member's next to the ballot's arrival.
  */
 export async function castSecretVote(
-  link: BallotLink,
-  poll: SecretPoll,
+  state: SecretBallotState,
   choices: readonly number[],
   onStep?: (step: VoteStep) => void,
   send = true,
-): Promise<boolean> {
+): Promise<CastOutcome> {
   const agent = currentAgent();
   if (!agent) throw new Error('Not signed in to a node');
-  const kept = receipts(agent)[receiptKey(link, poll.id)];
-  const { makeBallot, encodeBallotCode, rollOf, voterIdentityFor, submitBallotCode } = await lib();
+  const { link, poll } = state;
+  if (!poll) throw new Error('This ballot has no poll this app can read');
+  const kept = receipts(agent)[receiptKey(link)];
+  const { makeBallot, encodeBallotCode, rollOf, voterIdentityFor, submitBallotCode, toHex } = await lib();
   const { boxes } = await ballotNetwork();
   let code = kept?.code;
   if (!kept) {
     onStep?.('preparing');
-    const secret = storedSecret(agent);
-    if (!secret) throw new Error('This device holds no ballot paper');
-    // The roll as it is now: a ballot proves membership in the latest one this device saw.
-    const state = await readSecretBallot(link, true);
+    const secret = await secretOnRoll(state, agent);
+    if (!secret) throw new Error('This device holds no ballot paper for this vote');
     const { ballot, receipt } = await makeBallot({
       identity: voterIdentityFor(secret, link.contract),
       roll: rollOf(state.commitments),
@@ -392,24 +516,30 @@ export async function castSecretVote(
     });
     code = encodeBallotCode(link.contract, ballot);
     // Kept before it is sent: one person has one ballot per poll, so a second try must send this same one.
-    saveReceipt(agent, link, poll.id, storedReceipt(receipt, code, false));
+    saveReceipt(agent, link, storedReceipt(receipt, toHex(ballot.commitment), code));
   }
-  if (!send) return false;
+  if (!send) return 'kept';
   onStep?.('sending');
-  await askBoxesToServe(link, boxes);
+  await askBoxesToServe(link, boxes, SERVE_TIMEOUT_MS);
   const answers = await submitBallotCode(boxes, code!);
-  const sent = answers.some((a) => a.ok);
-  if (sent) saveReceipt(agent, link, poll.id, { ...receipts(agent)[receiptKey(link, poll.id)], sent: true });
-  forget(link);
-  return sent;
+  const now = receipts(agent)[receiptKey(link)];
+  if (answers.some((a) => a.ok)) {
+    saveReceipt(agent, link, { ...now, sentAt: Math.floor(Date.now() / 1000), used: false });
+    return 'sent';
+  }
+  if (answers.some((a) => /already voted/i.test(a.message))) {
+    saveReceipt(agent, link, { ...now, used: true });
+    return 'used';
+  }
+  return 'failed';
 }
 
-const storedReceipt = (receipt: BallotReceipt, code: string, sent: boolean): StoredReceipt => ({
-  nullifier: receipt.nullifier.toString(),
+const storedReceipt = (receipt: BallotReceipt, commitment: string, code: string): StoredReceipt => ({
+  commitment,
   choices: receipt.choices.map(String),
   salt: hex(receipt.salt),
   code,
-  sent,
+  sentAt: 0,
 });
 
 // ─── Counting ───────────────────────────────────────────────────────────────
@@ -442,8 +572,8 @@ export async function countPoll(link: BallotLink, poll: SecretPoll): Promise<num
 
 // ─── Organizing ─────────────────────────────────────────────────────────────
 
-/** How long after a poll's round its ballots can still be opened. */
-const OPENING_SECONDS = 48 * 3600;
+/** How long after a poll's round its ballots can still be opened. Until every ballot is counted, the result waits for this. */
+const OPENING_SECONDS = 24 * 3600;
 
 export type SetupStep = 'creating' | 'admitting' | 'opening' | 'boxes' | 'linking';
 
@@ -474,17 +604,17 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
   const { firstRoundFrom, roundTime, SEAL_MARGIN_SECONDS } = await lib();
   const { chain, sources, boxes } = await ballotNetwork();
   if (setup.labels.length === 0) throw new Error('There is nothing to vote on yet');
+  if (!Number.isSafeInteger(setup.minRoll) || setup.minRoll < MIN_VOTERS) throw new Error(`A secret vote needs at least ${MIN_VOTERS} voters`);
 
   setup.onStep?.('creating');
   const contract = await deploy({ ...SECRET_BALLOT, name: setup.title, args: { title_: setup.title, subject_: setup.initiativeId, open_to_all: false } });
-  const link: BallotLink = { contract, server: serverUrl, agent };
 
   setup.onStep?.('admitting');
   await write(contract, 'admit', { agents: [...setup.voters] });
 
   setup.onStep?.('opening');
   const round = firstRoundFrom(chain, setup.closesAt + SEAL_MARGIN_SECONDS);
-  await write(contract, 'open_poll', {
+  const poll = Number(await write(contract, 'open_poll', {
     question: setup.title,
     kind: 'quadratic',
     labels: [...setup.labels],
@@ -494,10 +624,12 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
     opening_ends_at: roundTime(chain, round) + OPENING_SECONDS,
     timelock: JSON.stringify({ chain, round, sources, boxes }),
     salt: `0x${hex(crypto.getRandomValues(new Uint8Array(32)))}`,
-  });
+  }));
+  if (!Number.isSafeInteger(poll) || poll < 1) throw new Error('The node did not say which poll it opened');
+  const link: BallotLink = { contract, server: serverUrl, agent, poll };
 
   setup.onStep?.('boxes');
-  const serving = await askBoxesToServe(link, boxes);
+  const serving = await askBoxesToServe(link, boxes, FIRST_SERVE_TIMEOUT_MS);
   if (!serving.some(Boolean)) throw new Error('No ballot box agreed to carry this vote. Ask a box steward to allow you as an organizer, then try again.');
   return link;
 }
@@ -509,8 +641,5 @@ export async function admitVoters(link: BallotLink, agents: readonly string[]): 
 }
 
 /** The members of `agents` the ballot's voter list does not hold yet. */
-export async function notYetAdmitted(link: BallotLink, agents: readonly string[]): Promise<string[]> {
-  if (agents.length === 0) return [];
-  const admitted = (await publicRead(hostOf(link), link.contract, 'are_admitted', { agents: [...agents] })) as boolean[];
-  return agents.filter((_, i) => !admitted[i]);
-}
+export const notYetAdmitted = (state: SecretBallotState, agents: readonly string[]): string[] =>
+  agents.filter((agent) => !state.admitted.some((a) => sameAgent(a, agent)));

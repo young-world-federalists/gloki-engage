@@ -7,7 +7,8 @@ import { isDemoDataMode } from './dataMode';
 import type { IMethod } from './interfaces';
 import {
   SECRET_BALLOT_PROPERTY,
-  parseBallotLink,
+  issueBallotLink,
+  rememberIssueBallot,
   secretVoteAvailable,
   setUpSecretVote,
   type BallotLink,
@@ -16,17 +17,22 @@ import {
 
 const TITLE_LENGTH = 200;
 
-/** Whether a secret vote can be offered on this page: the build knows ballot boxes, and the page shows real data. */
+/** Whether a secret vote can be set up on this page: the build knows ballot boxes, and the page shows real data. */
 export const secretVoteOffered = (): boolean => secretVoteAvailable() && !isDemoDataMode();
 
-/** The issue's link to its secret ballot, or null when it votes in the open. */
-export async function secretVoteLinkOf(serverUrl: string, publicKey: string, initiativeId: string): Promise<BallotLink | null> {
-  if (!secretVoteOffered()) return null;
+/**
+ * How an issue votes: `open` (no secret ballot), its ballot's link, or
+ * `unusable`: the issue says it votes in secret, and this app cannot use what
+ * it points to (a build without ballot boxes, or a link it cannot read). An
+ * unusable link never means an open vote.
+ */
+export async function secretVoteLinkOf(serverUrl: string, publicKey: string, initiativeId: string): Promise<BallotLink | 'open' | 'unusable'> {
+  if (isDemoDataMode()) return 'open';
   const properties = (await contractRead({
     serverUrl, publicKey, contractId: initiativeId,
     method: { name: 'get_properties', values: {} } as IMethod,
   })) as Record<string, string> | null;
-  return parseBallotLink(properties?.[SECRET_BALLOT_PROPERTY]);
+  return issueBallotLink(initiativeId, properties?.[SECRET_BALLOT_PROPERTY], secretVoteAvailable());
 }
 
 /**
@@ -36,17 +42,19 @@ export async function secretVoteLinkOf(serverUrl: string, publicKey: string, ini
  * it was.
  */
 export async function startSecretVote(serverUrl: string, publicKey: string, setup: Omit<SecretVoteSetup, 'title'>): Promise<BallotLink> {
-  const details = (await contractRead({
-    serverUrl, publicKey, contractId: setup.initiativeId,
-    method: { name: 'get_details', values: {} } as IMethod,
-  })) as { description?: string } | null;
+  const read = (name: string) => contractRead({ serverUrl, publicKey, contractId: setup.initiativeId, method: { name, values: {} } as IMethod });
+  const details = (await read('get_details')) as { description?: string } | null;
   // The ballot carries the issue's own line as its question, as the issue's contract does.
   const title = (details?.description ?? '').slice(0, TITLE_LENGTH) || setup.initiativeId;
   const link = await setUpSecretVote({ ...setup, title }, serverUrl);
   setup.onStep?.('linking');
+  // Setting up took a while: someone may have voted in the open meanwhile, and their ballot must not be set aside.
+  const open = (await read('get_allocations')) as Record<string, unknown> | null;
+  if (open && Object.keys(open).length > 0) throw new Error('Someone voted in the open while the secret vote was being set up');
   await contractWrite({
     serverUrl, publicKey, contractId: setup.initiativeId,
     method: { name: 'set_property', values: { key: SECRET_BALLOT_PROPERTY, value: JSON.stringify(link) } } as IMethod,
   });
+  rememberIssueBallot(setup.initiativeId, link);
   return link;
 }

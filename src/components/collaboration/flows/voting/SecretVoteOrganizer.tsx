@@ -1,5 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useAppSelector } from '../../../../store/hooks';
 import { useT } from '../../../../i18n';
 import { Banner, Button } from '../../../shared';
@@ -7,14 +6,14 @@ import { useCommunityTrust } from '../../../../hooks/useCommunityTrust';
 import { canParticipate } from '../../../../services/trustModel';
 import { getInitiativeRoles, isAuthorOrCoAuthor } from '../../../../services/initiativeRoles';
 import { startSecretVote } from '../../../../services/secretVote';
-import { admitVoters, notYetAdmitted, type BallotLink, type SetupStep } from '../../../../services/contracts/secretBallot';
+import { MIN_VOTERS, admitVoters, notYetAdmitted, type SecretBallotState, type SetupStep } from '../../../../services/contracts/secretBallot';
 import styles from './SecretVote.module.scss';
 
 interface SecretVoteOrganizerProps {
   initiativeId: string;
   communityId: string;
-  /** The issue's secret ballot, once it has one. */
-  link: BallotLink | null;
+  /** The issue's secret ballot as last read, once it has one. */
+  ballot: SecretBallotState | null;
   /** Whether a secret vote can still be set up: nobody has voted in the open. */
   canSetUp: boolean;
   /** The solutions on the ballot, by id, in ballot order. */
@@ -40,7 +39,7 @@ const localInput = (date: Date): string => {
  * (before anyone has voted), and afterwards the members who still have to be
  * put on its voter list. Renders nothing for anyone else.
  */
-const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId, communityId, link, canSetUp, solutionIds, credits, onChanged }) => {
+const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId, communityId, ballot, canSetUp, solutionIds, credits, onChanged }) => {
   const t = useT();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
@@ -53,7 +52,6 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
   const [minRoll, setMinRoll] = useState(DEFAULT_MIN_ROLL);
   const [step, setStep] = useState<SetupStep | null>(null);
   const [failed, setFailed] = useState('');
-  const [missing, setMissing] = useState<string[]>([]);
   const [admitting, setAdmitting] = useState(false);
 
   useEffect(() => {
@@ -71,16 +69,12 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
     [isReady, members, ruleFor, trustOf],
   );
 
-  const findMissing = useCallback(async () => {
-    // Only the member whose node holds the ballot can change its voter list.
-    if (!link || !publicKey || link.agent.toLowerCase() !== publicKey.toLowerCase() || voters.length === 0) return;
-    try {
-      setMissing(await notYetAdmitted(link, voters));
-    } catch (err) {
-      console.error('Failed to read the voter list:', err);
-    }
-  }, [link, publicKey, voters]);
-  useLoadWhenReady(findMissing);
+  // Only the member whose node holds the ballot can change its voter list.
+  const link = ballot?.link ?? null;
+  const missing = useMemo(
+    () => (ballot && publicKey && ballot.link.agent.toLowerCase() === publicKey.toLowerCase() ? notYetAdmitted(ballot, voters) : []),
+    [ballot, publicKey, voters],
+  );
 
   if (!isAuthor || !serverUrl || !publicKey) return null;
 
@@ -92,7 +86,6 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
       setFailed('');
       try {
         await admitVoters(link, missing);
-        setMissing([]);
         await onChanged();
       } catch (err) {
         console.error('Failed to add voters:', err);
@@ -117,8 +110,10 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
   if (!canSetUp) return null;
 
   const closesAt = Math.floor(new Date(closes).getTime() / 1000);
-  const floor = Math.max(2, Math.min(minRoll, voters.length));
-  const valid = Number.isFinite(closesAt) && closesAt > shownAt / 1000 + MIN_OPEN_SECONDS && voters.length >= 2 && solutionIds.length > 0;
+  // What the field shows and what is sent: a whole number from the least the app accepts to everyone who can vote.
+  const floor = Math.max(MIN_VOTERS, Math.min(Number.isFinite(minRoll) ? Math.floor(minRoll) : DEFAULT_MIN_ROLL, voters.length));
+  const enough = voters.length >= MIN_VOTERS;
+  const valid = Number.isFinite(closesAt) && closesAt > shownAt / 1000 + MIN_OPEN_SECONDS && enough && solutionIds.length > 0;
 
   const stepText: Record<SetupStep, string> = {
     creating: t('mechanisms.secret.stepCreating', 'Creating the ballot on your node…'),
@@ -184,10 +179,10 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
           className={styles.input}
           type="number"
           inputMode="numeric"
-          min={2}
-          max={Math.max(2, voters.length)}
-          value={voters.length >= 2 ? Math.min(minRoll, voters.length) : minRoll}
-          onChange={(e) => setMinRoll(Number(e.target.value))}
+          min={MIN_VOTERS}
+          max={Math.max(MIN_VOTERS, voters.length)}
+          value={Number.isFinite(minRoll) ? (enough ? Math.min(minRoll, voters.length) : minRoll) : ''}
+          onChange={(e) => setMinRoll(e.target.value === '' ? NaN : Number(e.target.value))}
           disabled={step !== null}
         />
         <span className={styles.small}>
@@ -197,6 +192,11 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
       <p className={styles.small}>
         {t('mechanisms.secret.setupSummary', '{voters} members can vote on {solutions} solutions.', { voters: voters.length, solutions: solutionIds.length })}
       </p>
+      {!enough && (
+        <p className={styles.refused}>
+          {t('mechanisms.secret.tooFew', 'A secret vote needs at least {n} members who can vote.', { n: MIN_VOTERS })}
+        </p>
+      )}
       {step && <p className={styles.progress} role="status">{stepText[step]}</p>}
       {failed && <Banner tone="error">{failed}</Banner>}
       <Button fullWidth loading={step !== null} disabled={!valid} onClick={() => void setUp()}>

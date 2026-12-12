@@ -22,7 +22,7 @@
 // of requests.
 //
 //   node tools/ballot-box/box.mjs init   <dir> <node url> <drand url> [chain hash]
-//   node tools/ballot-box/box.mjs allow  <dir> <organizer agent>
+//   node tools/ballot-box/box.mjs allow  <dir> <organizer agent> <organizer's node url>
 //   node tools/ballot-box/box.mjs join   <dir> <host node url> <host agent> <contract id>
 //   node tools/ballot-box/box.mjs serve  <dir> [port]
 //   node tools/ballot-box/box.mjs count  <dir> <contract id> <poll id>
@@ -40,6 +40,7 @@ const VERIFICATION_KEY = JSON.parse(await readFile(new URL('../../src/services/b
 const PAGE_SIZE = 200; // ballots per read
 const BATCH_SIZE = 50; // openings per write
 const MAX_CONTRACTS = 200; // ballots one box agrees to serve
+const MAX_POLLS = 50; // polls of one ballot the box counts
 const TICK_MS = 15_000; // how often a running box looks for polls to count
 
 const P256 = { name: 'ECDSA', namedCurve: 'P-256' };
@@ -77,6 +78,17 @@ async function connect(dir) {
 }
 
 const trimSlash = (url) => String(url).replace(/\/+$/, '');
+/** A node's address in one spelling, so the same node written two ways compares equal. "" for what is not an address. */
+const nodeAddress = (url) => {
+  try {
+    const u = new URL(String(url));
+    return /^https?:$/.test(u.protocol) ? u.origin + u.pathname.replace(/\/+$/, '') : '';
+  } catch {
+    return '';
+  }
+};
+const withTimeout = (promise, ms, what) =>
+  Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`${what} did not answer in time`)), ms).unref())]);
 
 // ─── The drand daemon next to the box ────────────────────────────────────────
 
@@ -128,13 +140,31 @@ export async function init(dir, node, drandUrl, hash) {
   }
 }
 
-/** Lets an organizer's ballots be served on request, without the steward joining each one by hand. "*" allows anyone. */
-export async function allow(dir, organizer) {
-  if (organizer !== '*' && !/^0x[0-9a-fA-F]{40}$/.test(organizer)) throw new Error('an organizer is an agent id (0x and 40 hex characters), or * for anyone');
+const isNodeUrl = (url) => typeof url === 'string' && url.length <= 256 && /^https?:\/\/[^\s]+$/.test(url);
+
+/**
+ * Lets an organizer's ballots be served on request, without the steward
+ * joining each one by hand. The organizer is named with their node: the box
+ * then talks to that node only, whatever a request says. "*" allows anyone on
+ * any node, which is for trying a box out, not for running one.
+ */
+export async function allow(dir, organizer, node) {
   const settings = await readJson(join(dir, 'box.json'));
-  if (!settings.organizers.some((o) => sameAgent(o, organizer))) settings.organizers.push(organizer);
+  if (organizer === '*') {
+    if (!settings.organizers.includes('*')) settings.organizers.push('*');
+  } else {
+    if (!/^0x[0-9a-fA-F]{40}$/.test(organizer)) throw new Error('an organizer is an agent id (0x and 40 hex characters), or * for anyone');
+    if (!isNodeUrl(node)) throw new Error('name the organizer\'s node too: allow <dir> <organizer agent> <node url>');
+    // An entry without a node is from before organizers were named with theirs: it no longer allows anyone, so it goes.
+    settings.organizers = settings.organizers.filter((o) => o === '*' || (o?.agent && !sameAgent(o.agent, organizer)));
+    settings.organizers.push({ agent: organizer, node: nodeAddress(node) });
+  }
   await writeSettings(dir, settings);
 }
+
+/** Whether the steward allowed this organizer on this node. */
+const allowed = (settings, agent, node) =>
+  settings.organizers.some((o) => o === '*' || (sameAgent(o?.agent, agent) && !!o.node && nodeAddress(o.node) === nodeAddress(node)));
 
 async function joinAsGuest(ibc, hostUrl, hostAgent, contract) {
   const joined = new Promise((resolve, reject) => {
@@ -232,6 +262,8 @@ async function body(req) {
 export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TICK_MS } = {}) {
   const { settings, ibc } = await connect(dir);
   const chain = await drandChain(settings.drand.url, settings.drand.hash);
+  if (settings.organizers.some((o) => o !== '*' && !o?.node)) console.warn('box.json lists organizers without their node; they are not served until allowed again: allow <dir> <organizer agent> <node url>');
+  if (settings.organizers.includes('*')) console.warn('this box serves anyone\'s ballots ("*"): for trying it out only');
   // The steward may run `allow` or `join` while the box serves: the lists are read again before each use.
   async function refresh() {
     const onDisk = await readJson(join(dir, 'box.json'));
@@ -255,9 +287,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     rounds.set(n, signature);
     return signature;
   }
-  /** The signature of a poll's round: from this box's own daemon when the poll is on its chain, otherwise from the poll's sources. */
-  const signatureOf = async (timelock) =>
-    timelock.chain.hash === chain.hash && B.isConsistentChain(timelock.chain) ? roundOf(timelock.round) : B.fetchRoundSignature(timelock);
+  /** Whether a poll is sealed to this box's own chain. A running box counts no other: it fetches nothing from addresses an organizer chose. */
+  const onOwnChain = (timelock) => timelock.chain.hash === chain.hash && B.isConsistentChain(timelock.chain);
 
   // ── What the contract holds ──
   // A poll never changes, and a root the roll once had stays known, so each is read once.
@@ -293,8 +324,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     if (typeof contract !== 'string' || !/^0x[0-9a-f]{64}$/.test(contract)) return no(400, 'no contract');
     await refresh();
     if (serves(settings, contract)) return { status: 200, ok: true, message: 'already serving' };
-    if (typeof server !== 'string' || server.length > 256 || !/^https?:\/\/[^\s]+$/.test(server) || typeof agent !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(agent)) return no(400, 'no host');
-    if (!settings.organizers.some((o) => o === '*' || sameAgent(o, agent))) return no(403, 'this box does not serve that organizer\'s ballots');
+    if (!isNodeUrl(server) || typeof agent !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(agent)) return no(400, 'no host');
+    if (!allowed(settings, agent, server)) return no(403, 'this box does not serve that organizer\'s ballots');
     if (settings.contracts.length >= MAX_CONTRACTS) return no(409, 'this box serves as many ballots as it can');
     if (budget.joins-- <= 0) return no(429, 'this box is busy; try again in a minute');
     // One join at a time: two requests for the same ballot must not both join.
@@ -302,8 +333,14 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
       await refresh();
       if (serves(settings, contract)) return { status: 200, ok: true, message: 'already serving' };
       try {
+        // Before the box joins anything: the ballot, on its organizer's node, must name that organizer as its own.
+        if (!sameAgent(await withTimeout(Ibc.publicRead(trimSlash(server), agent, contract, 'organizer'), 15_000, 'the organizer\'s node'), agent)) return no(403, 'that ballot belongs to another organizer');
+      } catch {
+        return no(502, 'this box could not read that ballot on its organizer\'s node');
+      }
+      try {
         await joinAsGuest(ibc, trimSlash(server), agent, contract);
-        // The host named is not taken on trust: the contract says who its organizer is.
+        // And again from the copy the box now holds, which is the one it will write to.
         if (!sameAgent(await ibc.read(contract, 'organizer'), agent)) return no(403, 'that ballot belongs to another organizer');
       } catch {
         return no(502, 'this box could not join that ballot');
@@ -329,6 +366,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     const { contract, ballot } = decoded;
     await refresh();
     if (!serves(settings, contract)) return no(404, 'this box does not serve that ballot');
+    // The box counts a ballot's first polls only: it takes no ballot it would not count.
+    if (ballot.poll_id > MAX_POLLS) return no(404, 'this box does not know that poll');
     if (budget.checks-- <= 0) return no(429, 'this box is busy; try again in a minute, or use another box');
 
     // Everything the contract will check, checked here first, so junk never reaches the node.
@@ -372,39 +411,63 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   async function tick() {
     if (state.counting) return;
     state.counting = true;
+    // One ballot or poll that fails must not keep the box from the others: note it and go on.
+    let failure = '';
+    const failed = (err) => { failure ||= String(err?.message ?? err).slice(0, 200); };
     try {
       await refresh();
       for (const { id: contract } of [...settings.contracts]) {
-        const total = Number(await ibc.read(contract, 'poll_count'));
+        let total = 0;
+        try {
+          total = Math.min(MAX_POLLS, Number(await ibc.read(contract, 'poll_count')));
+        } catch (err) {
+          failed(err);
+        }
         for (let id = 1; id <= total; id++) {
           const key = `${contract}/${id}`;
           if (finished.has(key)) continue;
-          const poll = await pollOf(contract, id);
-          const t = now();
-          if (t < B.opensAt(poll)) continue;
-          const record = await ibc.read(contract, 'get_poll', { poll_id: id });
-          if (!closings.has(key)) closings.set(key, { cast_at_close: Number(record.cast), noted_at: Math.floor(t) });
-          const sealed = Number(record.cast) - Number(record.counted) - Number(record.spoiled);
-          if (t >= poll.opening_ends_at) {
-            finished.add(key);
-            continue;
-          }
-          if (sealed === 0) continue; // nothing to open now; a late ballot may still arrive before opening ends
-          let signature;
           try {
-            signature = await signatureOf(poll.timelock);
-          } catch {
-            // The round is due and not out: the daemons are a moment behind, or
-            // one of them is down. /health says which; the next tick tries again.
-            continue;
+            let poll;
+            try {
+              poll = await pollOf(contract, id);
+            } catch (err) {
+              // A poll the box cannot make sense of never changes: it is left alone for good.
+              if (err instanceof B.BallotError) finished.add(key);
+              else failed(err);
+              continue;
+            }
+            if (!onOwnChain(poll.timelock)) {
+              finished.add(key);
+              continue;
+            }
+            const t = now();
+            if (t < B.opensAt(poll)) continue;
+            const record = await ibc.read(contract, 'get_poll', { poll_id: id });
+            if (!closings.has(key)) closings.set(key, { cast_at_close: Number(record.cast), noted_at: Math.floor(t) });
+            const sealed = Number(record.cast) - Number(record.counted) - Number(record.spoiled);
+            if (t >= poll.opening_ends_at) {
+              finished.add(key);
+              continue;
+            }
+            if (sealed === 0) continue; // nothing to open now; a late ballot may still arrive before opening ends
+            let signature;
+            try {
+              signature = await roundOf(poll.timelock.round);
+            } catch {
+              // The round is due and not out: the daemons are a moment behind, or
+              // one of them is down. /health says which; the next tick tries again.
+              continue;
+            }
+            await countWith(ibc, contract, poll, signature);
+          } catch (err) {
+            failed(err);
           }
-          await countWith(ibc, contract, poll, signature);
         }
       }
-      state.last_error = '';
     } catch (err) {
-      state.last_error = String(err?.message ?? err).slice(0, 200);
+      failed(err);
     } finally {
+      state.last_error = failure;
       state.last_tick = Math.floor(now());
       state.counting = false;
     }
@@ -512,9 +575,9 @@ if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
     const made = await init(dir, ...rest);
     console.log(`box agent:  ${made.agent}`);
     console.log(`drand chain: ${made.chain.hash} (one round every ${made.chain.period} s)`);
-  } else if (command === 'allow' && rest.length === 1) {
-    await allow(dir, rest[0]);
-    console.log(`this box now serves ballots organized by ${rest[0]}`);
+  } else if (command === 'allow' && (rest.length === 2 || rest[0] === '*')) {
+    await allow(dir, rest[0], rest[1]);
+    console.log(rest[0] === '*' ? 'this box now serves anyone\'s ballots (for trying it out only)' : `this box now serves ballots organized by ${rest[0]} on ${rest[1]}`);
   } else if (command === 'join' && rest.length === 3) {
     await joinContract(dir, ...rest);
     console.log(`serving ${rest[2]}`);
@@ -529,7 +592,7 @@ if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
     const key = await loadAgentKey(dir);
     console.log(JSON.stringify({ agent: addressOf(key.publicKey), node: settings.node, drand: settings.drand, organizers: settings.organizers, contracts: settings.contracts }, null, 2));
   } else {
-    console.error('usage: box.mjs init <dir> <node url> <drand url> [chain hash] | allow <dir> <organizer agent> | join <dir> <host url> <host agent> <contract id> | serve <dir> [port] | count <dir> <contract id> <poll id> | status <dir>');
+    console.error('usage: box.mjs init <dir> <node url> <drand url> [chain hash] | allow <dir> <organizer agent> <organizer node url> | join <dir> <host url> <host agent> <contract id> | serve <dir> [port] | count <dir> <contract id> <poll id> | status <dir>');
     process.exit(2);
   }
 }

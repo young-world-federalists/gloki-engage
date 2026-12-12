@@ -47,6 +47,8 @@ export function parseTimelock(json: string): Timelock {
 export const SEAL_MARGIN_SECONDS = 60;
 /** How long after a poll's round ballots must stay openable. */
 export const MIN_OPENING_SECONDS = 3600;
+/** The latest a poll's round may come after its close: later, and the count could be put off without end. */
+const MAX_SEAL_DELAY_SECONDS = 3600;
 
 export interface SealRules {
   /** Hashes of the drand chains this device accepts: the community's own boxes, and quicknet if it allows that. */
@@ -55,6 +57,8 @@ export interface SealRules {
   margin?: number;
   /** Seconds; MIN_OPENING_SECONDS unless a test shortens it. */
   openingWindow?: number;
+  /** Seconds; MAX_SEAL_DELAY_SECONDS unless a test changes it. */
+  latest?: number;
 }
 
 /**
@@ -78,6 +82,7 @@ export function assertSafeToSeal(timelock: Timelock, closesAt: number, openingEn
   if (!rules.trustedBeacons.includes(chain.hash)) throw unsafe('its beacon is not one this device trusts');
   const due = roundTime(chain, timelock.round);
   if (due < closesAt + (rules.margin ?? SEAL_MARGIN_SECONDS)) throw unsafe('ballots could be read too soon after the close');
+  if (due > closesAt + (rules.latest ?? MAX_SEAL_DELAY_SECONDS)) throw unsafe('ballots would stay sealed too long after the close');
   if (openingEndsAt - due < (rules.openingWindow ?? MIN_OPENING_SECONDS)) throw unsafe('there is too little time to open the ballots');
 }
 

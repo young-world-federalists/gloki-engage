@@ -71,7 +71,8 @@ test('every value of a chain is under its hash', () => {
 });
 
 test('a chain description is read strictly', async () => {
-  const { hash: _hash, schemeID: _scheme, ...info } = testNetwork().chain;
+  const { public_key, period, genesis_time, group_hash, beacon_id } = testNetwork().chain;
+  const info = { public_key, period, genesis_time, group_hash, beacon_id };
   beaconChainOf(info);
   beaconChainOf({ ...info, schemeID: BEACON_SCHEME });
   await failsWith('bad-beacon', () => beaconChainOf({ ...info, schemeID: 'pedersen-bls-chained' }));

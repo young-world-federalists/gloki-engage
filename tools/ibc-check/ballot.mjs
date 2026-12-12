@@ -29,17 +29,20 @@ const identities = voters.map(() => B.voterIdentityFor(B.newVoterSecret(), id));
 console.log('-- the roll');
 await refused('only the organizer admits', 'Only the organizer', () => voters[0].write(id, 'admit', { agents: [voters[0].agent] }));
 await ok('organizer admits four voters', () => org.write(id, 'admit', { agents: voters.map((v) => v.agent) }));
-await refused('an outsider cannot enrol', 'not admitted', () => outsider.write(id, 'enroll', { commitment: '5' }));
-await ok('are_admitted answers for a list, in its order', async () => eq(await org.read(id, 'are_admitted', { agents: [voters[1].agent, outsider.agent, voters[0].agent] }), [true, false, true]));
+await refused('an outsider cannot enrol', 'not admitted', () => outsider.write(id, 'enroll', B.enrolValues(B.voterIdentityFor(B.newVoterSecret(), id))));
+await ok('get_admitted lists the four, once each', async () => { await org.write(id, 'admit', { agents: [voters[0].agent] }); eq(await org.read(id, 'get_admitted'), voters.map((v) => v.agent)); });
 await ok('the contract\'s Merkle root matches the device\'s after every enrolment', async () => {
   for (let i = 0; i < 3; i++) {
-    const root = await voters[i].write(id, 'enroll', { commitment: B.commitmentOf(identities[i]).toString() });
+    const root = await voters[i].write(id, 'enroll', B.enrolValues(identities[i]));
     eq(root, B.rollOf(identities.slice(0, i + 1).map(B.commitmentOf)).root.toString(), `root after ${i + 1}`);
   }
 });
-await refused('enrolling twice', 'already on the roll', () => voters[0].write(id, 'enroll', { commitment: '7' }));
-await refused('a commitment outside the field', 'Invalid commitment', () => voters[3].write(id, 'enroll', { commitment: '21888242871839275222246405745257275088548364400416034343698204186575808495617' }));
-await refused('someone else\'s commitment', 'already on the roll', () => voters[3].write(id, 'enroll', { commitment: B.commitmentOf(identities[0]).toString() }));
+await refused('enrolling twice', 'already on the roll', () => voters[0].write(id, 'enroll', B.enrolValues(B.voterIdentityFor(B.newVoterSecret(), id))));
+await refused('a key outside the field', 'Not an identity key', () => voters[3].write(id, 'enroll', { key_x: '21888242871839275222246405745257275088548364400416034343698204186575808495617', key_y: '1' }));
+// One enrolment must be one identity. The circuit hashes leaves and inner nodes alike, so two
+// commitments offered as a "key" would hash to the root of a small tree of identities.
+await refused('two commitments passed off as a key', 'Not an identity key', () => voters[3].write(id, 'enroll', { key_x: B.commitmentOf(identities[0]).toString(), key_y: B.commitmentOf(identities[1]).toString() }));
+await refused('someone else\'s key', 'already on the roll', () => voters[3].write(id, 'enroll', B.enrolValues(identities[0])));
 const [members, commitments] = await box.read(id, 'get_roll_members');
 const roll = B.rollOf(commitments.map(BigInt));
 await ok('the roll reads back', async () => { eq(members, voters.slice(0, 3).map((v) => v.agent)); const r = await box.read(id, 'get_roll'); eq(r.root, roll.root.toString()); eq(await box.read(id, 'root_size', { root: r.root }), '3'); eq(await box.read(id, 'subject'), '0x' + 'ab'.repeat(32)); return { size: r.size, depth: r.depth }; });
@@ -63,7 +66,7 @@ await refused('only the organizer opens a poll', 'Only the organizer', () => ope
 await refused('unknown kind', 'Unknown kind', () => openPoll(org, { kind: 'ranked' }));
 await refused('a close in the past', 'in the future', () => openPoll(org, { closes_at: 1 }));
 await refused('quadratic without credits', 'needs 1 to 1,000,000 credits', () => openPoll(org, { kind: 'quadratic' }));
-await refused('a poll that would let a lone voter be picked out', 'at least two voters', () => openPoll(org, { min_roll: 1 }));
+await refused('a poll that would let a lone voter be picked out', 'at least three voters', () => openPoll(org, { min_roll: 2 }));
 await refused('no options', 'Invalid number of options', () => openPoll(org, { labels: [] }));
 await refused('a label of 65 bytes', 'label is too long', () => openPoll(org, { labels: ['x'.repeat(65), 'b'] }));
 const approvalId = Number(await ok('approval poll opens', () => openPoll(org)));
@@ -84,6 +87,15 @@ await ok('the box hands in voter 1\'s approval ballot', async () => { const n = 
 await refused('the same ballot again', 'already voted', () => cast(box, a0.ballot));
 await refused('a second ballot from the same voter', 'already voted', async () => cast(box, (await make(0, approval, [0, 1, 0])).ballot));
 await ok('the receipt: the voter finds their ballot by its nullifier', async () => eq(await voters[0].read(id, 'ballot_of', { poll_id: approvalId, nullifier: a0.receipt.nullifier.toString() }), ['1', B.toHex(a0.ballot.commitment)]));
+await ok('get_vote gives a voter\'s page everything in one read, and the ballot by its commitment alone', async () => {
+  const v = await outsider.read(id, 'get_vote', { poll_id: approvalId });
+  eq(v.subject, await outsider.read(id, 'subject'));
+  eq([v.voters, v.commitments], await outsider.read(id, 'get_roll_members'));
+  eq(v.admitted, voters.map((x) => x.agent));
+  eq([v.poll.question, v.poll.cast, v.poll.labels], ['Which proposals?', '1', ['4', '7', '9']]);
+  eq(v.ballots, [B.toHex(a0.ballot.commitment)]);
+});
+await refused('get_vote for a poll the ballot does not hold', 'Unknown poll', () => outsider.read(id, 'get_vote', { poll_id: 99 }));
 await ok('no receipt for a nullifier that did not vote', async () => eq((await voters[0].read(id, 'ballot_of', { poll_id: approvalId, nullifier: '12345' }))[0], '0'));
 const a1 = await make(1, approval, [1, 1, 0]);
 await refused('a box swaps the sealed choices', 'Invalid proof', () => cast(box, { ...a1.ballot, sealed_choices: a0.ballot.sealed_choices }));
@@ -98,7 +110,7 @@ await refused('the same, naming the real roll', 'Invalid proof', () => cast(box,
 await refused('a ballot for a poll that asks for a larger roll', 'Too few voters', async () => cast(box, (await make(0, { ...wide, min_roll: 2 }, [1, 0, 0])).ballot));
 await ok('the device refuses to make that ballot in the first place', async () => { try { await make(0, wide, [1, 0, 0]); } catch (e) { return eq(e.code, 'roll-too-small'); } throw new Error('made it'); });
 console.log('-- a voter enrols while the polls run');
-await ok('voter 4 enrols; the roll has a new root', async () => eq(await voters[3].write(id, 'enroll', { commitment: B.commitmentOf(identities[3]).toString() }), B.rollOf(identities.map(B.commitmentOf)).root.toString()));
+await ok('voter 4 enrols; the roll has a new root', async () => eq(await voters[3].write(id, 'enroll', B.enrolValues(identities[3])), B.rollOf(identities.map(B.commitmentOf)).root.toString()));
 const roll4 = B.rollOf((await box.read(id, 'get_roll_members'))[1].map(BigInt));
 await ok('voter 2\'s ballot, made for the earlier roll, still goes in (sent by another voter\'s agent)', () => cast(voters[2], a1.ballot));
 await ok('voter 4 votes in the poll that waited for a roll of four', async () => cast(box, (await B.makeBallot({ identity: identities[3], roll: roll4, poll: wide, choices: [1n, 0n, 0n], artifacts: ARTIFACTS, rules, singleThread: true })).ballot));

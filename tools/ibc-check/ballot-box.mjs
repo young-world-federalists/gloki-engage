@@ -50,7 +50,13 @@ console.log(`Ballot boxes (${real ? 'two real drand daemons' : 'a stand-in for t
 if (drandUrls.length < 2) throw new Error('DRAND_URLS needs two addresses, one per box');
 
 const source = await ballotSource();
-const deploy = (who, title) => who.compile(source, CONTRACT).then((compiled) => who.deploy({ name: CONTRACT, ...compiled, constructor: { title_: title, subject_: 'check', open_to_all: false }, source }));
+// A ballot is public on its organizer's node, as the app deploys it: a box reads it there before it joins.
+const deploy = async (who, title) => {
+  const compiled = await who.compile(source, CONTRACT);
+  const made = await who.deploy({ name: CONTRACT, ...compiled, constructor: { title_: title, subject_: 'check', open_to_all: false }, source });
+  await who.setPublic(made, true);
+  return made;
+};
 const org = await agent();
 const id = await deploy(org, 'Boxes');
 const voters = [await agent(), await agent(), await agent(), await agent()];
@@ -66,7 +72,8 @@ const dirs = [join(tmp, 'eston'), join(tmp, 'ouri')];
 const made = [];
 for (const [i, dir] of dirs.entries()) made.push(await ok(`init ${dir.split('/').pop()}`, async () => (await box.init(dir, NODE, drandUrls[i])).agent));
 await ok('the first steward joins the ballot by hand', () => box.joinContract(dirs[0], org.url, org.agent, id));
-await ok('the second lets this organizer\'s ballots be served on request', () => box.allow(dirs[1], org.agent));
+await ok('the second lets this organizer\'s ballots be served on request', () => box.allow(dirs[1], org.agent, org.url));
+await refused('an organizer is allowed only together with their node', 'name the organizer', () => box.allow(dirs[1], org.agent));
 // tickMs 0: the boxes count when this script tells them to, so the steps below stay in order.
 const running = [await box.serve(dirs[0], 0, '127.0.0.1', { tickMs: 0 }), await box.serve(dirs[1], 0, '127.0.0.1', { tickMs: 0 })];
 const urls = running.map((r) => `http://127.0.0.1:${r.port}`);
@@ -77,6 +84,8 @@ const mallory = await agent();
 const hers = await deploy(mallory, 'Not allowed');
 await ok('a box does not serve an organizer its steward did not allow', async () => eq((await post(urls[1], 'serve', { contract: hers, server: mallory.url, agent: mallory.agent })).status, 403));
 await ok('nor a ballot passed off under an allowed organizer\'s name', async () => { const r = await post(urls[1], 'serve', { contract: hers, server: org.url, agent: org.agent }); eq(r.ok, false); return r; });
+await ok('nor an allowed organizer said to be on another node: the box does not even go there', async () => eq((await post(urls[1], 'serve', { contract: hers, server: 'http://127.0.0.1:9', agent: org.agent })).status, 403));
+await ok('after all that the box still holds one ballot and no more', async () => eq((await (await fetch(`${urls[1]}/health`)).json()).serving, 1));
 await ok('both boxes report they are healthy, and say nothing secret', async () => {
   for (const [i, url] of urls.entries()) {
     const h = await (await fetch(`${url}/health`)).json();
@@ -94,7 +103,7 @@ const chain = await ok('a box describes its chain as drand does, and the hash is
 
 console.log('-- roll and poll');
 const identities = voters.map(() => B.voterIdentityFor(B.newVoterSecret(), id));
-for (let i = 0; i < 3; i++) await voters[i].write(id, 'enroll', { commitment: B.commitmentOf(identities[i]).toString() });
+for (let i = 0; i < 3; i++) await voters[i].write(id, 'enroll', B.enrolValues(identities[i]));
 const closes = now() + Number(process.env.BALLOT_OPEN_SECONDS ?? 50);
 const timelock = { chain, round: B.firstRoundFrom(chain, closes + MARGIN), sources: urls, boxes: urls };
 // What the voters' devices were told to accept: this chain and no other.
@@ -137,7 +146,7 @@ await ok('voter 2 pastes the code into a box\'s page (no script, works in Tor Br
 });
 await ok('voter 3 uses one box only', async () => eq((await B.submitBallotCode([urls[0]], codes[2]))[0].ok, true));
 await ok('voter 4 enrols while the poll runs, and votes through a box at once', async () => {
-  await voters[3].write(id, 'enroll', { commitment: B.commitmentOf(identities[3]).toString() });
+  await voters[3].write(id, 'enroll', B.enrolValues(identities[3]));
   const b = await makeFor(3, [1n, 0n], await rollNow());
   ballots.push(b);
   eq((await B.submitBallotCode([urls[1]], B.encodeBallotCode(id, b.ballot)))[0], { url: urls[1], ok: true, message: 'recorded' });

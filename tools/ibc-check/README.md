@@ -11,7 +11,7 @@ users would — including the calls it must refuse — and prints `ok` or `FAIL`
 | `community.mjs` | `GlokiEngageCommunity.sol` |
 | `initiative.mjs` | `GlokiEngageInitiative.sol` (every stage and its guards) |
 | `forum.mjs` | `Forum.sol` |
-| `ballot.mjs` | `ballot/SecretBallot.sol` (prototype): roll, polls, ballots, the count |
+| `ballot.mjs` | `ballot/SecretBallot.sol`: roll, polls, ballots, the count |
 | `ballot-box.mjs` | The same contract through two ballot boxes (`tools/ballot-box/box.mjs`) over HTTP |
 
 Run a node (ibc-go's README), then from the repo root:

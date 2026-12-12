@@ -1,77 +1,103 @@
-# Secret ballot (prototype)
+# Secret ballot
 
-**Status, 12 December 2026:** a first working ballot for Ouri to review, change or reject. Not audited,
-not for real votes. Nothing in the app imports it, nothing is deployed, ibc-go is unchanged.
+**Status, 12 December 2026:** built for the pilot and walked through in the app with three members
+and two ballot boxes on a local node. Not audited by anyone outside, not deployed, ibc-go unchanged.
+Off unless a build names ballot boxes (`VITE_BALLOT_NETWORK`); the demo layer is untouched.
 
-It is the ballot box from the 8 December call (GDI-Private issue 1): the ledger shows that a member
-voted once, never who or how, and no one sees totals before the close.
+It is the ballot box from the 8 December call: the ledger shows that a member took a ballot paper,
+never how they voted, and no one sees totals before the close.
+
+## What a member sees
+
+An issue's authors can make its vote secret on the Vote stage, as long as nobody has voted. Each
+member then takes a ballot paper (one passkey approval), fills in the same hearts ballot as before
+and casts it. The page says when the ballot is in the box, and after the close shows the totals.
+A member can also make the ballot without sending it and paste its code into a box's own page, for
+instance in Tor Browser.
 
 ## How it works
 
-1. **Roll.** Each voter enrols a Semaphore identity commitment in their own name. The organizer
-   closes the roll before a poll opens.
-2. **Ballot.** The device commits to its choices, seals them to a future beacon round (drand's tlock)
-   and proves in zero knowledge: "I am on the roll, and this is my one ballot". It seals only to a
-   beacon it was told to trust, checked against the boxes' own proofs, with the round at least a
-   minute after the close.
-3. **Box.** A ballot box is a small program beside an ordinary node, with its own agent, a guest of
-   the contract. It hands ballots in under its own name. `SecretBallot.sol` checks the proof and
-   ignores the sender. A voter can also paste a ballot code into a box's script-free page (Tor Browser).
-4. **Close.** Each box holds one share of the beacon key and signs the closing round only when its
-   time has come. All shares are needed. Then anyone decrypts the ballots and hands the openings to
-   the contract, which checks each against its commitment and counts.
+1. **Roll.** The organizer's node holds `SecretBallot.sol`, one per issue, linked from the issue by
+   one property. A member enrols a Semaphore identity in their own name; people can still enrol
+   while the poll runs.
+2. **Ballot.** The device commits to its choices, seals them to a future round of the boxes' drand
+   chain (tlock) and proves in zero knowledge: "I hold a ballot paper on this roll, and this is my
+   one ballot." It seals only to the chain the app was built with, and only if the round comes at
+   least a minute and at most an hour after the close.
+3. **Box.** A ballot box is a small program beside an ordinary node and a drand daemon, with its
+   own agent, a guest of the contract. It hands ballots in under its own name. The contract checks
+   the proof and ignores the sender.
+4. **Close.** The drand daemons sign the closing round together, when its time has come and not
+   before. Then the boxes (or any member) decrypt the ballots and hand the openings to the contract,
+   which checks each against its commitment and counts.
+
+## Who can see what
+
+- **Everyone:** who is on the voter list, who took a ballot paper, how many ballots are in, and
+  after the close every opened ballot's choices, with no name on it.
+- **The organizer's node:** the same, plus the network address of every reader. The app asks it one
+  question (`get_vote`), the same for every member, every 15 seconds; nothing in it names the member
+  or their ballot. It asks nothing at the moment a ballot is handed in.
+- **A ballot box:** the address a ballot came from, unless the member pasted it in through Tor. Not
+  the choices before the close, and not which member.
+- **The member's own node:** that they took a ballot paper. The ballot never passes through it.
 
 ## Run it
 
 ```sh
 npm ci
-npm run test:ballot                  # 34 tests, no node needed (fetches 5 MB of Semaphore files once)
-node tools/ibc-check/ballot.mjs      # the contract on a local node: 48 checks
-node tools/ibc-check/ballot-box.mjs  # a whole vote through two boxes: 18 checks
+npm run test:ballot                  # 33 tests, no node needed (fetches 5 MB of Semaphore files once)
+node tools/ibc-check/ballot.mjs      # the contract on a local node: 61 checks
+node tools/ibc-check/ballot-box.mjs  # a whole vote through two boxes: 33 checks
 ```
 
-## Checked on ibc-go v0.2.0 (51a1f8f), built from source
+`tools/ballot-box/README.md` is the stewards' guide (drand ceremony, box, reverse proxy). The app's
+side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` and the
+`SecretVote*` components of the voting flow.
 
-- **Groth16 on the EVM:** Semaphore's own verifier, unchanged, accepts and refuses as it should.
-  `cast` answers in about 0.1 s. The contract's Merkle root matches the device's after every enrolment.
-- **Timelock:** works in a browser. The same code opens a text sealed to drand quicknet round 1000
-  with that round's real signature, so public drand is a drop-in fallback.
-- **Phone:** a ballot takes about 2.5 s in Chromium slowed 6 times and 5 s slowed 20 times, plus a
-  one-time 5 MB download. That is emulated; `tools/ballot-box/bench/` is the page for a real phone.
-- **Vocdoni:** not reusable here. Its current protocol settles on Ethereum with its own sequencers.
+## Checked
 
-## Questions for Ouri
-
-1. **How a box signs.** Its agent signs with a P-256 root key in a file, as `tools/ibc-check` does.
-   Right for a service, or should a box be an app under a grant?
-2. **Whose clock.** `cast` refuses a ballot once `block.timestamp` reaches the close. With one
-   partner, is that the host node's clock alone? Should boxes be partners, so one node can neither
-   bend the close nor drop ballots?
-3. **Deploy size.** The root's init code is 58 KB (it creates the verifier and Poseidon). The node
-   took it; Ethereum caps init code at 49 KB. Will ibc keep accepting it?
-4. **Poseidon.** The node's compiler does not link libraries ("code must be hex bytecode"), so
-   Poseidon is a contract the root creates. Fine, or do you plan linking?
-5. **Where it lives.** A separate agreement per issue, as here, or a fourth part of
-   `GlokiEngageInitiative`?
+- **On ibc-go v0.2.0 (51a1f8f):** Semaphore's own Groth16 verifier, unchanged, runs on the node's
+  EVM; `cast` answers in about 0.1 s. The contract's Merkle root matches the device's after every
+  enrolment.
+- **With two real drand daemons (v2.1.9):** key ceremony, rounds, a vote sealed to a round and
+  counted by the boxes on their own within about 80 s of the close.
+- **In the app, at 360 px, in English, French and Swahili:** set-up by an author, three members
+  enrolling, a ballot cast from the app (1.7 s on a desktop), one pasted into a box's page from
+  another browser, a ballot key carried to a second browser, the count, the totals.
+- **Phone:** about 2.5 s per ballot in Chromium slowed 6 times, 5 s slowed 20 times, plus a
+  one-time 5 MB download. Emulated only; `tools/ballot-box/bench/` is the page for a real phone.
+- **Review:** two independent model reviews. The first found that the page told the organizer's
+  node which ballot was whose, that an unusable link fell back to an open vote, and that an
+  enrolled "commitment" could hide several identities. All three are fixed and tested. The second
+  confirmed those fixes and found that an author could remove the link in mid-vote; the app now
+  refuses that (the issue contract itself does not, see the questions).
 
 ## Decided for now, easy to change
 
-- The boxes' beacon is 150 lines on noble-curves in drand's quicknet format, not the drand daemon.
-  For "all boxes needed" that is enough, with no key ceremony. "3 of 5" would need real drand;
-  ballots and contract would not change.
-- Tree depth 16 (65,536 voters). The organizer admits who may enrol.
-- The app tells the device which beacons to trust, as a list of hashes. Where a community keeps
-  that list is open.
+- Tree depth 16 (65,536 voters). The organizer's voter list is the community's members who may vote.
+- A vote needs at least 3 ballot papers before the app makes a ballot; the organizer can ask for more.
+- Ballots can be opened for 24 hours after the close. A result is shown once every ballot is
+  counted, or when that time is over.
+- The app's build names the boxes and their chain. Where a community keeps that list is open.
 
 ## Known limits
 
-- A voter can seal text that does not match their commitment. Only they can open that ballot, so
-  they can decide after the close whether it counts. Closing this needs a larger circuit.
-- If a box loses its key, the round never comes; voters can then open their own ballots by hand.
+- A voter with a changed app can seal text that does not match their commitment. Only they can open
+  that ballot, so they can decide after the close whether it counts, and the result waits up to 24
+  hours for it. Closing this needs a larger circuit.
 - A voter can prove how they voted, so this does not stop vote buying or coercion.
-- A box sees the sender's network address, and timing can link a member's signed action to a
-  ballot. Tor and several boxes reduce this; they do not remove it.
+- The organizer's node keeps the time. It can let a ballot in after the close or keep one out; the
+  boxes note how many ballots were in at the close, so a late one shows.
+- A box sees the address a ballot comes from, and a member's home node sees who connects from
+  which address. Whoever runs both can match a ballot to a member and, after the close, read how
+  they voted. In the pilot Eston and Ouri run both. Handing the ballot in through Tor prevents it;
+  so would boxes run by people who run no member nodes.
+- If the drand daemons lose their shares, the round never comes and no ballot can be opened.
 - Soundness rests on BN254 and Semaphore's trusted setup. Neither is post-quantum.
+
+Open questions for Ouri, with suggested answers, are in GDI-Private:
+`notes/2026-12-12-secret-ballot-questions.md` (branch `claude/project-thread-xq3aa7`).
 
 Files: `src/assets/contracts/sol/ballot/` (contract; `vendor/` is Semaphore and poseidon-solidity,
 MIT), this folder (device, box and counting code), `tools/ballot-box/`, `tools/ibc-check/ballot*.mjs`.

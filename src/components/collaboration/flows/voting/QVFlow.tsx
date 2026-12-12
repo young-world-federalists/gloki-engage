@@ -64,7 +64,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // An issue can vote by secret ballot instead (services/secretVote.ts). The
   // readers below then answer from that ballot, and this screen swaps its
   // cast step, its privacy line and its results for the secret vote's.
-  const secret = useSecretVote(parentContractId);
+  const secret = useSecretVote(parentContractId, communityId);
   const sv = secret.status === 'on' ? secret.view : null;
   const [castStep, setCastStep] = useState<VoteStep | null>(null);
   const [castFailed, setCastFailed] = useState(false);
@@ -253,8 +253,9 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     setCastFailed(false);
     try {
       const choices = sv.poll.labels.map((id) => draft[id] || 0);
-      await castSecretVote(sv.link, sv.poll, choices, setCastStep, send);
-      await Promise.all([fetchData(), secret.refresh()]);
+      await castSecretVote(sv.state, choices, setCastStep, send);
+      // Only what this device holds is looked at again: the ballot's node is not asked anything now (useSecretVote, `reread`).
+      await secret.reread();
     } catch (err) {
       console.error('Failed to cast the secret ballot:', err);
       setCastFailed(true);
@@ -351,6 +352,11 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       <Button variant="secondary" size="sm" onClick={() => void secret.refresh()}>{t('common.retry', 'Try again')}</Button>
     </div>
   );
+  if (secret.status === 'unusable') return (
+    <div className={styles.loading}>
+      <p>{t('mechanisms.secret.unusable', 'This issue votes by secret ballot, and this app cannot open its ballot. No vote can be cast here.')}</p>
+    </div>
+  );
   if (secret.status === 'loading' || (loading && qvList.length === 0)) return <div className={styles.loading}>{t('common.loading', 'Loading…')}</div>;
 
   return (
@@ -359,7 +365,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
         <SecretVoteOrganizer
           initiativeId={parentContractId}
           communityId={communityId}
-          link={sv?.link ?? null}
+          ballot={sv?.state ?? null}
           canSetUp={secret.status === 'off' && allocators === 0}
           solutionIds={openBallot.map((s) => s.id)}
           credits={pool}
@@ -367,7 +373,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
         />
       )}
       {sv && (
-        <SecretVoteNotice view={sv} onChanged={refreshAll} onSendAgain={() => handleSecretCast(true)} sending={submitting} />
+        <SecretVoteNotice view={sv} onChanged={refreshAll} onLocalChange={secret.reread} onSendAgain={() => handleSecretCast(true)} sending={submitting} />
       )}
       {showBallot ? (
         <>

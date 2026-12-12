@@ -16,7 +16,7 @@ Not audited. What a box can and cannot do to a vote is in
 
 What was run and what was not: everything below up to "TLS between the daemons"
 was run here against drand 2.1.9 and ibc-go 0.2.0 on one machine
-(`tools/ibc-check/ballot-box.mjs`, 30 checks, on two real daemons with "both
+(`tools/ibc-check/ballot-box.mjs`, 33 checks, on two real daemons with "both
 needed"). The daemons in that run talked to each other without TLS, in a build
 made for tests. **TLS between the daemons, the reverse proxy and the systemd
 units below follow drand's own guide and have not been run by us.** Do a
@@ -118,16 +118,22 @@ This makes the box's own agent on the node (its key is
 `/var/lib/ballot-box/agent.key`), reads the one chain the daemon serves, and
 prints both. The box refuses to start if the daemon later serves another chain.
 
-Say whose votes this box carries. A box joins a ballot only when its organizer
-is on this list:
+Say whose votes this box carries: each organizer by agent id, with the node
+they organize from.
 
 ```sh
-node tools/ballot-box/box.mjs allow /var/lib/ballot-box 0xOrganizerAgent
-node tools/ballot-box/box.mjs allow /var/lib/ballot-box '*'     # anyone: a box open to the world
+node tools/ballot-box/box.mjs allow /var/lib/ballot-box 0xOrganizerAgent https://their-node.example
 ```
 
-`*` lets anyone make this box join contracts and submit transactions in its
-name, on your node. For the pilot, list the organizers.
+When an organizer's app then asks the box to carry a new ballot, the box
+first reads that ballot on the organizer's node and checks that it names the
+organizer as its own. Only then does it join. A request that names another
+node, or a ballot that belongs to someone else, is refused before the box
+contacts anything.
+
+`allow <dir> '*'` lets anyone, on any node, make this box join contracts and
+submit transactions in its name. That is for trying a box out on your own
+machine. Do not run a box that way.
 
 Run it (systemd unit, not run by us):
 

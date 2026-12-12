@@ -70,6 +70,15 @@ contract SecretBallot {
         uint8 state; // 0 sealed, 1 counted, 2 spoiled
     }
 
+    struct Vote {
+        string subject;
+        address[] voters; // on the roll, in the order they enrolled
+        uint256[] commitments; // each one's identity commitment, in the same order
+        address[] admitted; // everyone the organizer put on the voter list
+        Poll poll;
+        bytes32[] ballots; // the commitment of every ballot cast in the poll
+    }
+
     address public immutable organizer;
     string public title;
     /// What the ballot is about: for an issue's vote, the issue's contract id.
@@ -79,6 +88,7 @@ contract SecretBallot {
 
     Roll private roll;
     mapping(address => bool) private admitted;
+    address[] private admittedList;
     mapping(address => uint256) private commitmentOf;
     mapping(uint256 => bool) private enrolled;
     mapping(uint256 => uint256) private sideNodes;
@@ -112,14 +122,26 @@ contract SecretBallot {
     // ─── The roll ───────────────────────────────────────────────────────────
 
     function admit(address[] memory agents) external onlyOrganizer {
-        for (uint256 i = 0; i < agents.length; i++) admitted[agents[i]] = true;
+        for (uint256 i = 0; i < agents.length; i++) {
+            if (admitted[agents[i]]) continue;
+            admitted[agents[i]] = true;
+            admittedList.push(agents[i]);
+        }
     }
 
-    /// A voter puts their identity commitment on the roll, once, in their own name.
-    function enroll(uint256 commitment) external returns (uint256 root) {
+    /// A voter puts their identity on the roll, once, in their own name. They
+    /// give the identity's public key, a point on Baby Jubjub, and the roll
+    /// takes its hash (the Semaphore commitment). Taking the hash here, of a
+    /// point checked to be on the curve, is what makes a leaf of the roll one
+    /// identity: the circuit hashes leaves and inner nodes the same way, so a
+    /// free-form "commitment" could be the root of a tree of identities, each
+    /// good for a ballot.
+    function enroll(uint256 key_x, uint256 key_y) external returns (uint256 root) {
         require(roll.open_to_all || admitted[msg.sender], "You are not admitted to this roll");
         require(commitmentOf[msg.sender] == 0, "You are already on the roll");
-        require(commitment != 0 && commitment < SNARK_SCALAR_FIELD, "Invalid commitment");
+        require(_onCurve(key_x, key_y), "Not an identity key");
+        uint256 commitment = poseidon.hash([key_x, key_y]);
+        require(commitment != 0, "Invalid commitment");
         require(!enrolled[commitment], "This commitment is already on the roll");
         require(roll.size < 2 ** TREE_DEPTH, "The roll is full");
         commitmentOf[msg.sender] = commitment;
@@ -138,14 +160,11 @@ contract SecretBallot {
         return (voters, commitments);
     }
 
-    function is_admitted(address agent) external view returns (bool) {
-        return roll.open_to_all || admitted[agent];
-    }
-
-    /// The same for a list of agents, in one read.
-    function are_admitted(address[] memory agents) external view returns (bool[] memory out) {
-        out = new bool[](agents.length);
-        for (uint256 i = 0; i < agents.length; i++) out[i] = roll.open_to_all || admitted[agents[i]];
+    /// Everyone the organizer admitted, in the order they were. One read, the
+    /// same for every reader: a device learns where its owner stands without
+    /// naming them to the node it asks.
+    function get_admitted() external view returns (address[] memory) {
+        return admittedList;
     }
 
     /// How many voters the roll held when it had this root; 0 for a root it never had.
@@ -200,7 +219,7 @@ contract SecretBallot {
         require(labels.length >= 1 && labels.length <= MAX_OPTIONS, "Invalid number of options");
         for (uint256 i = 0; i < labels.length; i++) require(bytes(labels[i]).length <= MAX_LABEL_BYTES, "A label is too long");
         require(!quadratic || (credits >= 1 && credits <= MAX_CREDITS), "A quadratic poll needs 1 to 1,000,000 credits");
-        require(min_roll >= 2, "A secret ballot needs at least two voters");
+        require(min_roll >= 3, "A secret ballot needs at least three voters");
         require(closes_at > block.timestamp, "The close must be in the future");
         require(opening_ends_at > closes_at, "Opening must end after the close");
     }
@@ -278,6 +297,22 @@ contract SecretBallot {
         for (uint256 i = 0; i < n; i++) page[i] = all[first - 1 + i];
     }
 
+    /// Everything a voter's page shows of one poll, in one read: what the
+    /// ballot is about, the roll, the voter list, the poll, and the commitment
+    /// of every ballot cast in it. The same read for every reader: a device
+    /// finds its owner's place and its own ballot in the answer without
+    /// telling the node it asks who it is or which ballot is its own.
+    function get_vote(uint256 poll_id) external view returns (Vote memory v) {
+        v.poll = _poll(poll_id);
+        v.subject = subject;
+        v.voters = voters;
+        v.commitments = commitments;
+        v.admitted = admittedList;
+        Ballot[] storage all = ballots[poll_id];
+        v.ballots = new bytes32[](all.length);
+        for (uint256 i = 0; i < all.length; i++) v.ballots[i] = all[i].commitment;
+    }
+
     /// Opens ballots after the close, by anyone who decrypted them. `choices` holds
     /// every ballot's choices one after another, `options` numbers per ballot. An
     /// opening that does not match its ballot's commitment refuses the whole call.
@@ -341,6 +376,15 @@ contract SecretBallot {
 
     function _eq(string memory a, string memory b) private pure returns (bool) {
         return keccak256(bytes(a)) == keccak256(bytes(b));
+    }
+
+    /// Whether (x, y) is a point of Baby Jubjub: a·x² + y² = 1 + d·x²·y² in the proof system's field.
+    function _onCurve(uint256 x, uint256 y) private pure returns (bool) {
+        uint256 p = SNARK_SCALAR_FIELD;
+        if (x >= p || y >= p) return false;
+        uint256 xx = mulmod(x, x, p);
+        uint256 yy = mulmod(y, y, p);
+        return addmod(mulmod(168700, xx, p), yy, p) == addmod(1, mulmod(168696, mulmod(xx, yy, p), p), p);
     }
 
     /// Adds a leaf to the lean incremental Merkle tree (zk-kit's LeanIMT, as

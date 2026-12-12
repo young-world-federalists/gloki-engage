@@ -5,6 +5,11 @@ import { checkRoundSignature, roundTime } from './beacon.ts';
 import { BallotError } from './errors.ts';
 import type { Timelock } from './timelock.ts';
 
+/** How long a beacon endpoint may take to answer. */
+const TIMEOUT_MS = 15_000;
+/** How long a box may take with a ballot: it checks the proof and writes to the ledger before it answers. */
+const SUBMIT_TIMEOUT_MS = 60_000;
+
 type Fetch = typeof fetch;
 
 export interface BoxAnswer {
@@ -30,6 +35,7 @@ export async function submitBallotCode(boxUrls: readonly string[], code: string,
           // Nothing that could tell a box who is asking.
           credentials: 'omit',
           referrerPolicy: 'no-referrer',
+          signal: AbortSignal.timeout(SUBMIT_TIMEOUT_MS),
         });
         const body = (await res.json()) as { ok?: boolean; message?: string };
         return { url, ok: res.ok && body.ok === true, message: body.message ?? `status ${res.status}` };
@@ -65,7 +71,7 @@ const withSlash = (url: string) => (url.endsWith('/') ? url : `${url}/`);
 async function getJson<T>(url: URL, fetcher: Fetch): Promise<T> {
   let res: Response;
   try {
-    res = await fetcher(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+    res = await fetcher(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (err) {
     throw new BallotError('network', `${url.origin} did not answer`, { cause: err });
   }

@@ -16,6 +16,43 @@ exactly** — `add_proposal`/`proposal_id`/`get_results`/`get_proposals` etc. Th
 words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
+## 2026-12-12 — An issue's secret vote (`ballot/SecretBallot.sol`)
+
+**Built on Eston's side with Claude; for Ouri to review.** The node is unchanged, and so is
+`GlokiEngageInitiative.sol`. Design, limits and how to run it: `src/services/ballot/README.md`.
+
+- **One new agreement per issue**, deployed by one of the issue's authors on their own node and made
+  public: `SecretBallot` (it creates its own Groth16 verifier and Poseidon contracts; init code about
+  60 KB). The issue points to it with one property, set through the existing `set_property`:
+  key `secret_ballot`, value JSON `{ contract, server, agent, poll }`.
+- **Any value in that property means the issue votes in secret.** The initiative adapter then answers
+  `get_config`, `get_allocations`, `get_my_allocation` and `get_results` from the ballot, in the
+  shapes the flows already read, and refuses `allocate`. When the app cannot use the link (a build
+  without ballot boxes, a poll it cannot read, a ballot whose `subject` is another issue) those
+  readers answer closed and empty. It never falls back to the open vote.
+- **Organizer** (signed by their node): `admit(address[] agents)`, `open_poll(question, kind, labels,
+  credits, min_roll, closes_at, opening_ends_at, timelock, salt) → poll_id`.
+- **Member** (signed, passkey every time: `enroll` and `cast` are on the source's `exclude` list):
+  `enroll(uint256 key_x, uint256 key_y) → root`. The contract checks the point is on Baby Jubjub and
+  takes its Poseidon hash as the roll's leaf.
+- **Anyone** (a ballot box's agent in practice; `msg.sender` is not checked or stored):
+  `cast(poll_id, root, nullifier, commitment, sealed_choices, points[8])`, and after the close
+  `open_ballots(poll_id, ballot_numbers, choices, salts)`.
+- **Public reads the app makes** (the same for every member, none names the reader):
+  `get_vote(poll_id)` every 15 seconds while the Vote stage is open (the subject, the roll, the
+  voter list, the poll and every ballot's commitment in one answer), and for a count
+  `get_ballots(poll_id, first, limit)`.
+  Others: `organizer()`, `title()`, `subject()`, `get_roll()`, `get_roll_members()`,
+  `get_admitted()`, `get_poll(poll_id)`, `root_size(root)`, `poll_count()`,
+  `ballot_of(poll_id, nullifier)` (used by the boxes, never by a member's page).
+- **The link is kept.** The adapter refuses `set_property` for `secret_ballot` once it holds a value,
+  and a device that saw an issue's ballot treats a missing or different link as unusable. The issue
+  contract itself still lets an author overwrite the property: making it write-once there is a
+  question for Ouri (GDI-Private, `notes/2026-12-12-secret-ballot-questions.md`).
+- **Not through the member's node:** the ballot itself goes from the browser to the ballot boxes
+  over HTTPS (`POST <box>/ballot`), or by hand into a box's page.
+- The demo layer has no secret vote: `?demo=true` pages are untouched.
+
 ## 2026-11-19 — The real network is now ibc-go (branch `ibc-go-migration`)
 
 **Built by Ouri; read this before the older addenda below**, which describe the Python ibc. The plan
