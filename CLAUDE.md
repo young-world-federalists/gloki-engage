@@ -58,6 +58,13 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   organizer's node may carry anything that tells one member's reading from another's. With two boxes
   that have hand-in keys a ballot goes sealed to one box through the other, and the boxes put ballots
   on the ledger in groups (`services/ballot/handin.ts` holds the rules for device and box alike).
+- **Members-only communities** (2026-12-13; `docs/FOR_OURI_seam.md` has the contract changes and the
+  limits): a community is created "Members only" or "Anyone", for good. A members-only community is
+  not public and joins only people a member has let in (`let_in`); its issues take the community's
+  reader pass on every read, and a member enters once before acting. The pass goes only to an issue
+  the community lists (`issuePass` in `services/contracts/glokiEngageCommunity.ts`): never send it on
+  a link's word, and never create an issue when the community's answer is unknown. It keeps strangers
+  out; it hides nothing from the nodes. Not audited. On a node: `tools/ibc-check/members-only.mjs`.
 - **Design system**: `DESIGN_SYSTEM.md` — component patterns, spacing, typography, mobile standards. Reference when building UI.
 
 ## Key Patterns

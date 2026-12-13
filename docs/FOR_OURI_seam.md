@@ -16,6 +16,81 @@ exactly** — `add_proposal`/`proposal_id`/`get_results`/`get_proposals` etc. Th
 words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
+## 2026-12-13 — Members-only communities (`GlokiEngageCommunity.sol`, `GlokiEngageInitiative.sol`)
+
+**Built on Eston's side with Claude; for Ouri to review. Not audited.** The node is unchanged: it
+rests on what ibc-go already gives a contract (`approve_partner`, `approve_guest`, a public read
+running with `msg.sender` zero, a private copy answering no unsigned read). A community's founder
+chooses "Members only" or "Anyone" when creating it, for good. Checked on a node by
+`tools/ibc-check/members-only.mjs` (121 checks).
+
+**Community contract.** Constructor gains `bool members_only, bytes32 reader_pass` (a random 32
+bytes from the founder's browser; zero for an open community). In a members-only community:
+
+- `approve_partner(address)` and `approve_guest(address)` answer true only for a member or a person
+  a member has let in: `let_in(address[] who)` (members only; the node asks for the passkey each
+  time, `exclude: ['let_in']`), `keep_out(address who)`, `is_let_in(address who)`.
+- Every read (`get_details`, `get_members`, `is_member`, `get_initiatives`, `get_access`,
+  `is_let_in`) and `enroll` answer members and let-in people only. `get_access()` returns
+  `(members_only, reader_pass)`.
+- It is deployed **not public**. Its name and description are in the deploy, which only nodes that
+  were let in receive.
+- An open community behaves as before (`get_access` answers `(false, 0)`).
+
+**Issue contract.** Constructor gains `bool members_only`. A members-only issue is deployed with no
+text and under the name `Issue`, then its author calls `set_up(reader_pass, description,
+explanation, links, countries)` once. Reason: a node sends a contract's deploy record to every guest
+(`consensus/guest.go`), and an issue cannot know its community's members, so it cannot choose its
+guests; a transaction's arguments are not sent to guests.
+
+- Every read the app makes now takes `bytes32 pass` as its last argument, in the root, `Solutions`
+  and `Decision` (`get_my_vote(agent, pass)` and so on). A members-only issue refuses a wrong pass
+  ("This issue is for its community's members only"); an open issue takes any value.
+- `enter(pass)` once before acting; `has_entered(agent, pass)`. Every acting function refuses a
+  person who has not entered ("Enter this issue with your community's pass first"). The author and
+  co-authors need not enter. The app enters silently before a member's first act.
+- `get_stage()`, `is_expert`, `may_act`, `proposal_count` answer only the issue's own parts in a
+  members-only issue. `is_members_only()` and `get_parts()` answer anyone.
+- **`approve_partner(address)` now answers false, in every issue, and in `SecretBallot.sol` too.**
+  ibc-go approves a partner's join when a contract has no such function, so before this anyone with
+  an issue's id could join it as a partner from their own node, be sent its whole ledger (every
+  text, argument and sender), and, as one of two partners, stop it by going offline. Tested with two
+  local nodes on `Forum.sol`: the join is approved, and once the joiner's node is stopped the
+  creator's next write gets no answer. `ApplicationSettings.sol`, `GlokiVerification.sol` and
+  `Forum.sol` have no `approve_partner` either and are **not changed here**, because they are live
+  on node1 and a new source means setting the application up again. Eston's decision.
+
+**In the app.** The pass is read from the community (`communityAccess`) and sent only to an issue
+the community itself lists at that node under that agent (`issuePass`), never on a link's word. An
+issue is not created when the community does not answer whether it is members-only. Issues deployed
+before this take no pass: the adapter sees "unexpected argument" once, remembers it per issue and
+node in localStorage (`gloki.issues.passlessReads`) and reads as before. A secret vote set up in a
+members-only issue gets the neutral title `Vote`.
+
+**Joining.** A person the community refuses sees a link to send to a member
+(`/community/<id>/members?letIn=<their agent id>`); the member opens it, presses "Let them in", and
+the person presses Join again.
+
+**What it does not do** (say these as they are):
+
+- It hides nothing from the nodes: every member's node holds the community, the author's node holds
+  the issue and sees every read.
+- One pass per community, for all its issues, for good. A person who was let in and joined holds it
+  (it is in the deploy their node received) whether or not they enroll. No one is removed and the
+  pass cannot be changed. `keep_out` helps only before the person joins.
+- The pass travels in the query of each unsigned read (`public_read&values={"pass":…}`). ibc-go's
+  journal leaves values out; a reverse proxy's access log in front of an issue's node would not.
+- A stranger who has an issue's link can still become its guest. Their node is sent the bare deploy
+  and, for each transaction, which function ran, what it returned and when (so how many comments and
+  proposals, and the rhythm of activity); never a text, an argument or who acted.
+- A secret ballot of a members-only issue is still a public contract: whoever has its address (the
+  members and the ballot boxes) can read the voter roll as agent ids, and the count.
+- `GlokiVerification.sol` and `DigitalAgent.sol` profiles stay public for the whole app: names,
+  photos and countries of verified people, and who vouched for whom.
+- The community source changed, so a community or issue deployed before this cannot be joined by
+  new people with this app (the node refuses a join made with another source hash); their present
+  members carry on. The join page says so. People who trusted the app earlier are asked once more.
+
 ## 2026-12-12 — Secret ballot: sealed hand-in through two boxes (no contract change)
 
 `SecretBallot.sol` and every wire name are unchanged. What changed is how a ballot travels from a
