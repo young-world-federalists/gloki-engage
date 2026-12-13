@@ -16,6 +16,65 @@ exactly** — `add_proposal`/`proposal_id`/`get_results`/`get_proposals` etc. Th
 words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
+## 2026-12-13 — Review before the handover: ballot papers first, then voting (`ballot/SecretBallot.sol`)
+
+Two independent reviews of the whole branch. Their findings, and what was done. Not audited.
+
+**The roll closes when voting opens (contract change).** `cast` takes the roll's root as an
+argument, and the device proved against the roll as it stood, which changed with every enrolment.
+The ledger does not store the root, but the organizer's node holds the arguments and the boxes
+hand the ballot in: both could date a ballot to the gap between two enrolments, and where people
+took a paper and voted at once, to a person. Now:
+
+- `Poll` has `voting_opens_at`. `open_poll(question, kind, labels, credits, min_roll, times,
+  timelock, salt)` takes `times = [voting_opens_at, closes_at, opening_ends_at]` (one array: a
+  tenth separate argument does not compile without the IR pipeline).
+- `enroll` is refused ("Voting has opened: the roll is closed") while any poll has
+  `voting_opens_at <= now < closes_at` and the roll holds its `min_roll`. A poll whose time comes
+  with too few voters opens when the last of them enrols.
+- `cast` requires `now >= voting_opens_at`, `roll.size >= min_roll` and `root == roll.root`. So
+  every ballot of a poll names the same root. `root_size` and the list of earlier roots are gone.
+- App: the organizer's form asks for both times; a member's page shows "take it before", "voting
+  opens", and to someone who comes late "ballot papers are no longer given out". A device makes a
+  ballot only for a roll read 30 seconds or more after `voting_opens_at`
+  (`votingIsOpen` in `services/contracts/secretBallot.ts`); a ballot made too early by a fast clock
+  is dropped by the device once the roll it was made for has grown (`outdated`).
+- A ballot made from the source before this change has no `voting_opens_at`: the app reads its poll
+  as one it cannot use, and offers no vote (never the open one).
+- Cost: whoever takes no ballot paper before voting opens cannot vote in that poll.
+
+**The box asks nothing when a ballot arrives.** On the unsealed way a box read `root_size` and
+`ballot_of(nullifier)` on the organizer's node as each ballot came in, which told that node when a
+voter was at the box. It now reads `get_roll` and `get_ballots` on its own rounds and checks
+arrivals against that; `ballot_of` is asked only when a group is handed in.
+
+**App-side fixes.** The adapter refuses `set_stage` to `mandate` while an issue's secret vote is
+neither counted nor past its time for counting (the contract does not: an author with another
+client still can). A secret poll with no counted ballot names no winner. Sign-out reloads the
+page, so reader passes and what the last person read do not stay in memory. A refused join whose
+community cannot be reached says so instead of guessing. `VotePreview` shows the secret vote's
+privacy line. The deploy workflow passes `VITE_BALLOT_NETWORK` from the `github-pages` variables.
+
+**Found and not changed (limits; the ballot README lists them):**
+
+- Nothing ties the roll to the community: the organizer admits whom they like until voting opens.
+  Devices count ballot papers among members they know, and the lists are readable.
+- `get_admitted` and `get_vote` give the voter list of a members-only community's vote, as agent
+  ids, to anyone who has the ballot's address. Ids can then be tried on `get_trust` by a signed-in
+  person.
+- The open vote is in force at the Vote stage until an author sets up the secret one.
+- A device keeps its ballot's choices in the browser after sign-out.
+- `get_vote` every 15 seconds from every open page, and `get_discussion` with all comments in one
+  answer, grow with the community; about fifty people behind one address come near a node's limit
+  on unsigned reads.
+- A contract source change strands what was made before: a community or an issue of an earlier
+  source refuses new people (the node answers "the members refused the join"). The join page says
+  so for a community; an action on such an issue fails with the page's general message. Worth
+  avoiding once the pilot has started.
+
+Checked on a local node: `tools/ibc-check/ballot.mjs` (70), `ballot-box.mjs` (51), and a browser
+vote with four people in a members-only community at 360 px, in English, French and Swahili.
+
 ## 2026-12-13 — The list of verified people is closed (`GlokiVerification.sol`)
 
 **Why.** The list names people: each record points to a node and a profile contract, and it said who
@@ -223,7 +282,8 @@ issues sent 30 and had 4 refused; an open issue at the Vote stage sent 47 and ha
   without ballot boxes, a poll it cannot read, a ballot whose `subject` is another issue) those
   readers answer closed and empty. It never falls back to the open vote.
 - **Organizer** (signed by their node): `admit(address[] agents)`, `open_poll(question, kind, labels,
-  credits, min_roll, closes_at, opening_ends_at, timelock, salt) → poll_id`.
+  credits, min_roll, times, timelock, salt) → poll_id`, where `times` is
+  `[voting_opens_at, closes_at, opening_ends_at]` (changed 2026-12-13, see the section of that day).
 - **Member** (signed, passkey every time: `enroll` and `cast` are on the source's `exclude` list):
   `enroll(uint256 key_x, uint256 key_y) → root`. The contract checks the point is on Baby Jubjub and
   takes its Poseidon hash as the roll's leaf.
@@ -235,7 +295,7 @@ issues sent 30 and had 4 refused; an open issue at the Vote stage sent 47 and ha
   voter list, the poll and every ballot's commitment in one answer), and for a count
   `get_ballots(poll_id, first, limit)`.
   Others: `organizer()`, `title()`, `subject()`, `get_roll()`, `get_roll_members()`,
-  `get_admitted()`, `get_poll(poll_id)`, `root_size(root)`, `poll_count()`,
+  `get_admitted()`, `get_poll(poll_id)`, `poll_count()` (`root_size(root)` is gone since 2026-12-13),
   `ballot_of(poll_id, nullifier)` (used by the boxes, never by a member's page).
 - **The link is kept.** The adapter refuses `set_property` for `secret_ballot` once it holds a value,
   and a device that saw an issue's ballot treats a missing or different link as unusable. The issue

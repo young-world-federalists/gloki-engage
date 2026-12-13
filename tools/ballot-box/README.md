@@ -20,7 +20,7 @@ Not audited. What a box can and cannot do to a vote is in
 
 What was run and what was not: everything below up to "TLS between the daemons"
 was run here against drand 2.1.9 and ibc-go 0.2.0 on one machine
-(`tools/ibc-check/ballot-box.mjs`, 48 checks, on two real daemons with "both
+(`tools/ibc-check/ballot-box.mjs`, 51 checks, on two real daemons with "both
 needed"). The daemons in that run talked to each other without TLS, in a build
 made for tests. **TLS between the daemons, the reverse proxy and the systemd
 units below follow drand's own guide and have not been run by us.** Do a
@@ -352,7 +352,7 @@ DRAND_URLS=http://127.0.0.1:8081,http://127.0.0.1:8082 node tools/ibc-check/ball
 
 It runs two boxes through a whole vote: joining on request, refusing an
 organizer who is not allowed, ballots through both boxes and the paste-in
-page, a late enrolment, the automatic count, and one box down. Then a second
+page, a ballot refused before voting has opened, the automatic count, and one box down. Then a second
 vote through a second pair with short hand-in rules: ballots sealed to one box
 and given to the other, two ballots held back at a collection, three passed on
 and handed in together at the next, a sealed code pasted in by hand, and the

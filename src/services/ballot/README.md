@@ -9,17 +9,24 @@ never how they voted, and no one sees totals before the close.
 
 ## What a member sees
 
-An issue's authors can make its vote secret on the Vote stage, as long as nobody has voted. Each
-member then takes a ballot paper (one passkey approval), fills in the same hearts ballot as before
-and casts it. The page says that the ballot boxes hold the ballot and by when it will be in the
+An issue's authors can make its vote secret on the Vote stage, as long as nobody has voted. They
+set when voting opens and when it closes. Until voting opens each member takes a ballot paper (one
+passkey approval). From then on no more papers are given out, and the members who hold one fill in
+the same hearts ballot as before and cast it. Someone who comes after voting has opened is told so
+and cannot vote in that poll. The page says that the ballot boxes hold the ballot and by when it will be in the
 box, then that it is in, and after the close shows the totals. A member can also make the ballot
 without sending it and paste its code into a box's own page, for instance in Tor Browser.
 
 ## How it works
 
 1. **Roll.** The organizer's node holds `SecretBallot.sol`, one per issue, linked from the issue by
-   one property. A member enrols a Semaphore identity in their own name; people can still enrol
-   while the poll runs.
+   one property. A member enrols a Semaphore identity in their own name, until voting opens. From
+   then to the close the roll takes no one new (the contract refuses), so every ballot of a poll
+   proves membership in the same roll. A ballot names the roll's root, and the organizer's node
+   and the boxes see it: with a roll that still grew, the root would date a ballot to the gap
+   between two enrolments, and where people took a paper and voted at once, to a person. If
+   voting's time comes with fewer papers than the poll asks for, the roll stays open until the
+   last of them is taken, and closes then.
 2. **Ballot.** The device commits to its choices, seals them to a future round of the boxes' drand
    chain (tlock) and proves in zero knowledge: "I hold a ballot paper on this roll, and this is my
    one ballot." It seals only to the chain the app was built with, and only if the round comes at
@@ -53,6 +60,11 @@ without sending it and paste its code into a box's own page, for instance in Tor
   boxes' stewards together could work it out at any time.
 - **A ballot box, without it** (one box, no keys, or the fallback below): the address a ballot came
   from together with the ballot, unless the member pasted it in through Tor.
+- **What a box asks the organizer's node:** nothing at the moment a ballot arrives. It reads the
+  roll and the ballots on the ledger on its own rounds (every 15 seconds) and checks an arriving
+  ballot against that. It asks about single ballots only when it hands a group in. One exception:
+  a ballot that arrives before the box's first round after voting opened makes it read the roll
+  then (one read, not about that ballot).
 - **Someone reading the ledger:** ballots arriving in groups at collection times, in an order the
   box made up.
 - **The member's own node:** that they took a ballot paper. The ballot never passes through it.
@@ -62,8 +74,8 @@ without sending it and paste its code into a box's own page, for instance in Tor
 ```sh
 npm ci
 npm run test:ballot                  # 41 tests, no node needed (fetches 5 MB of Semaphore files once)
-node tools/ibc-check/ballot.mjs      # the contract on a local node: 62 checks
-node tools/ibc-check/ballot-box.mjs  # two whole votes through two pairs of boxes: 48 checks
+node tools/ibc-check/ballot.mjs      # the contract on a local node: 70 checks
+node tools/ibc-check/ballot-box.mjs  # two whole votes through two pairs of boxes: 51 checks
 ```
 
 `tools/ballot-box/README.md` is the stewards' guide (drand ceremony, box, reverse proxy). The app's
@@ -101,6 +113,22 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
   another ballot in a group, and that a pasted sealed code could land on the one box able to
   read it. All of these are fixed and checked. Not fixed, and stated under Known limits: no cover
   in the last ten minutes, and the need for both boxes.
+- **Ballot papers first, then voting (2026-12-13), in the app:** a vote inside a members-only
+  community with four verified members, two boxes and two real drand daemons. Three took a ballot
+  paper in English, French and Swahili and saw when voting opens. "Move to Mandate" before the
+  count was refused with a plain message. Thirty seconds after the opening the three cast; the
+  fourth, who had waited, was told that ballot papers are no longer given out, and the contract
+  refused the enrolment. The boxes put the three ballots on the ledger together at the next
+  collection and counted them after the close: 6 and 3 votes, 3 of 3. The issue then moved to
+  Mandate.
+- **Review of the whole branch before the handover (2026-12-13):** two independent model reviews.
+  The main finding: the list of voters grew while ballots were cast, each ballot named the list
+  as it stood, and whoever saw a ballot arrive (a box, or the organizer's node on the unsealed
+  path) could narrow down who cast it by the size of the list it named. Papers first closes that:
+  every ballot of a poll names the same list. Also fixed: an empty count named a winner, an issue
+  could move to Mandate before the count, a box asked the organizer's node about a ballot the
+  moment it arrived, what the app had read for one person stayed in memory after sign-out, and
+  the deploy workflow did not pass on the ballot setting.
 - **Review of the ballot itself:** two independent model reviews. The first found that the page
   told the organizer's
   node which ballot was whose, that an unusable link fell back to an open vote, and that an
@@ -112,6 +140,11 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
 
 - Tree depth 16 (65,536 voters). The organizer's voter list is the community's members who may vote.
 - A vote needs at least 3 ballot papers before the app makes a ballot; the organizer can ask for more.
+- Ballot papers first, then voting: the form asks for both times (at least 5 minutes for papers,
+  at least 10 for voting; it suggests 3 days and 4). A device takes the roll as final 30 seconds
+  after voting's time (`VOTING_MARGIN_SECONDS`), for clocks that differ; a box takes no ballot
+  before that. A ballot a device made too early by a fast clock is refused by the contract; the
+  device then drops it and its owner votes again.
 - Hand-in rules (`HANDIN_RULES`): a collection every hour, the last one 10 minutes before the
   close, groups of 3 or more. A steward can set others in the box's settings, the same on each box
   of a pair.
@@ -133,6 +166,24 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
   the issue's id. No one can join it as a partner.
 - The organizer's node keeps the time. It can let a ballot in after the close or keep one out; the
   boxes note how many ballots were in at the close, so a late one shows.
+- Who is late cannot vote. A member who takes no ballot paper before voting opens has no vote in
+  that poll, and a member who joins the community after that has none either. This is the price
+  of every ballot naming the same roll. The organizer chooses how long papers are given out, and
+  cannot change it afterwards.
+- Nothing in the contract ties the roll to the community. The organizer writes the voter list and
+  can put anyone on it, also agents of their own, until voting opens. Each member's device counts
+  the ballot papers held by members it knows and refuses to make a ballot among fewer than the
+  minimum, and the voter list and the roll are readable, so padding shows to anyone who compares
+  them with the member list. Nothing stops it.
+- The open vote stays in force at the Vote stage until an author sets up the secret one, and one
+  open ballot is enough to rule the secret one out. An issue meant to vote in secret should have
+  it set up as soon as it reaches the stage.
+- A device keeps what it voted (choices and the ballot's opening) in the browser's storage, also
+  after sign-out, to show "your vote" and to hand the ballot in again. Whoever uses that browser
+  profile afterwards can read it. A shared phone is not a safe place to vote from.
+- Every open page asks the organizer's node for the whole vote every 15 seconds, and the answer
+  grows with the number of members. A node limits unsigned reads per address: about fifty people
+  behind one address (a workshop on one Wi-Fi) come near it. The app waits and asks again.
 - Sealed hand-in assumes boxes that run this code and stewards who do not pool their records. The
   two stewards of a pair together see address and ballot, as one box did before; a box running
   changed code can let one ballot through alone; someone watching a member's own connection sees

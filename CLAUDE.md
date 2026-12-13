@@ -58,6 +58,11 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   organizer's node may carry anything that tells one member's reading from another's. With two boxes
   that have hand-in keys a ballot goes sealed to one box through the other, and the boxes put ballots
   on the ledger in groups (`services/ballot/handin.ts` holds the rules for device and box alike).
+  Ballot papers first, then voting (2026-12-13): members enrol until `voting_opens_at`, and from
+  then to the close the contract takes no one new, so every ballot of a poll names the same roll.
+  Never make a ballot for a roll that can still change (`votingIsOpen` in
+  `services/contracts/secretBallot.ts`), and never have a box ask the organizer's node about a
+  ballot at the moment it arrives.
 - **Members-only communities** (2026-12-13; `docs/FOR_OURI_seam.md` has the contract changes and the
   limits): a community is created "Members only" or "Anyone", for good. A members-only community is
   not public and joins only people a member has let in (`let_in`); its issues take the community's
@@ -130,6 +135,10 @@ docs/DEMO_MODE.md).
   joins). Run `tools/setup-application.mjs` again on the live node with the same key file: it makes
   new contracts from the new source and prints a new `VITE_APPLICATION_SETTINGS_CONTRACT`. The
   verification list then starts again, from the source that keeps it from strangers. Steps: `docs/FOR_OURI_seam.md`, section 2026-12-13.
+  The community and issue sources changed too: communities and issues made before that update take
+  no new people (the node refuses a join made for another source). For secret votes the build needs
+  `VITE_BALLOT_NETWORK` among the `github-pages` variables (the workflow passes it on when set);
+  without it the app offers none.
 - The beta trim is a build mode (`VITE_APP_MODE=beta`, `npm run dev:beta` / `build:beta`), separate
   from `?demo=true`. On a beta build, localStorage `gloki.fullApp` = `'true'` turns the whole app into the
   full app in that browser (the beta writes the key as `'false'` on first load; reload after changing
