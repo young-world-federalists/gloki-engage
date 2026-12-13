@@ -196,12 +196,17 @@ export async function joinCommunity({
 /**
  * Whether a community the user has not joined answers visitors: an open one
  * does, a members-only one answers no one but its members. A refused join of
- * an open community is then not a matter of being let in.
+ * an open community is then not a matter of being let in. Throws when the
+ * node gave neither answer (it is away, or busy): that says nothing of the
+ * community.
  */
 export async function answersVisitors(contractId: string, host: ContractHost): Promise<boolean> {
   return read(contractId, 'get_details', {}, { host }).then(
     () => true,
-    () => false,
+    (err) => {
+      if (/no public contract/i.test(err instanceof Error ? err.message : String(err))) return false;
+      throw err;
+    },
   );
 }
 

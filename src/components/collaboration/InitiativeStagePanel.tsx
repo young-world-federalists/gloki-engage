@@ -8,6 +8,7 @@ import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { fetchCommunityMembers, fetchCommunityActiveMembers, setInitiativeStage } from '../../store/slices/communitiesSlice';
 import { contractRead, contractWrite } from '../../services/api';
 import { resolveInitiativeStageContract } from '../../services/contracts/initiative';
+import { SECRET_VOTE_NOT_COUNTED } from '../../services/contracts/secretBallot';
 import type { IMethod } from '../../services/interfaces';
 import type { PipelineStage } from '../../types/initiative';
 import ProblemEngage from '../initiative/stages/ProblemEngage';
@@ -193,7 +194,9 @@ const InitiativeStagePanel: React.FC<InitiativeStagePanelProps> = ({
     } catch (err) {
       // Surface the failure (was silently swallowed — review §2 / Gate B minimum).
       console.error('[StagePanel] set_stage failed:', err);
-      setAdvanceError(t('dashboard.advance.failed', "Couldn't advance the stage. Please try again."));
+      setAdvanceError(err instanceof Error && err.name === SECRET_VOTE_NOT_COUNTED
+        ? t('dashboard.advance.secretVoteOpen', 'This issue votes by secret ballot, and the result is not out yet. It can move on once the votes are counted.')
+        : t('dashboard.advance.failed', "Couldn't advance the stage. Please try again."));
     }
     finally { setAdvancing(false); }
   };

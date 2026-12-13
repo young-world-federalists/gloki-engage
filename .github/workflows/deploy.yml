@@ -39,10 +39,13 @@ jobs:
           APPLICATION_SERVER_URL: ${{ vars.VITE_APPLICATION_SERVER_URL }}
           APPLICATION_AGENT: ${{ vars.VITE_APPLICATION_AGENT }}
           APPLICATION_SETTINGS_CONTRACT: ${{ vars.VITE_APPLICATION_SETTINGS_CONTRACT }}
+          # Optional: the ballot boxes and their beacon (JSON). Without it the build has no secret vote.
+          BALLOT_NETWORK: ${{ vars.VITE_BALLOT_NETWORK }}
         run: |
           if [ -n "$APPLICATION_SERVER_URL" ]; then export VITE_APPLICATION_SERVER_URL="$APPLICATION_SERVER_URL"; fi
           if [ -n "$APPLICATION_AGENT" ]; then export VITE_APPLICATION_AGENT="$APPLICATION_AGENT"; fi
           if [ -n "$APPLICATION_SETTINGS_CONTRACT" ]; then export VITE_APPLICATION_SETTINGS_CONTRACT="$APPLICATION_SETTINGS_CONTRACT"; fi
+          if [ -n "$BALLOT_NETWORK" ]; then export VITE_BALLOT_NETWORK="$BALLOT_NETWORK"; fi
           npm ci
           npm run build:beta
 

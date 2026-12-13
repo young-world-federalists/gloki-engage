@@ -7,6 +7,7 @@ import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { setInitiativeStage } from '../../store/slices/communitiesSlice';
 import { contractWrite } from '../../services/api';
 import { getInitiativeRoles, isAuthorOrCoAuthor, type InitiativeRoles } from '../../services/initiativeRoles';
+import { SECRET_VOTE_NOT_COUNTED } from '../../services/contracts/secretBallot';
 import type { IMethod } from '../../services/interfaces';
 import type { PipelineStage } from '../../types/initiative';
 import styles from './StageAdvanceBar.module.scss';
@@ -104,7 +105,9 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
       onAdvanced?.(nextStage);
     } catch (err) {
       console.error('[StageAdvanceBar] set_stage failed:', err);
-      setAdvanceError(t('dashboard.advance.failed', "Couldn't advance the stage. Please try again."));
+      setAdvanceError(err instanceof Error && err.name === SECRET_VOTE_NOT_COUNTED
+        ? t('dashboard.advance.secretVoteOpen', 'This issue votes by secret ballot, and the result is not out yet. It can move on once the votes are counted.')
+        : t('dashboard.advance.failed', "Couldn't advance the stage. Please try again."));
     } finally {
       setAdvancing(false);
     }

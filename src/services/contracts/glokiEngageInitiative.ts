@@ -21,6 +21,7 @@ import { INITIATIVE } from '../contractSources';
 import type { IMethod } from '../interfaces';
 import {
   SECRET_BALLOT_PROPERTY,
+  SECRET_VOTE_NOT_COUNTED,
   issueBallotLink,
   issuePoll,
   myChoices,
@@ -28,6 +29,7 @@ import {
   readSecretBallot,
   resultsAreOut,
   secretVoteAvailable,
+  wentUncounted,
   type BallotLink,
   type SecretPoll,
 } from './secretBallot';
@@ -413,7 +415,8 @@ function initiativeAdapter(
     get_results: async () => {
       const secret = await secretVote();
       if (secret === 'unusable') return {};
-      if (secret) return resultsAreOut(secret.poll) ? Object.fromEntries(secret.poll.labels.map((label, i) => [label, secret.poll.totals[i]])) : {};
+      // No ballot counted is no result: every choice at zero would name the first one the winner.
+      if (secret) return resultsAreOut(secret.poll) && secret.poll.counted > 0 ? Object.fromEntries(secret.poll.labels.map((label, i) => [label, secret.poll.totals[i]])) : {};
       const totals: Record<string, number> = {};
       for (const b of rows(await call('get_allocations'))) {
         for (const [id, credits] of Object.entries(ballot(b))) totals[id] = (totals[id] ?? 0) + Math.sqrt(credits);
@@ -450,6 +453,16 @@ function initiativeAdapter(
       // Once an issue points to its ballot, this app does not move or remove that link: ballots cast there would be set aside.
       if (method.name === 'set_property' && method.values?.key === SECRET_BALLOT_PROPERTY && (await ballotLink()) !== 'open') {
         throw new Error('This issue\'s secret vote cannot be replaced');
+      }
+      // Past the Vote stage the ballot is no longer shown, so people who have not voted yet would lose their vote,
+      // and the next stage would open with no result.
+      if (method.name === 'set_stage' && method.values?.stage === 'mandate') {
+        const secret = await secretVote();
+        if (secret && secret !== 'unusable' && !resultsAreOut(secret.poll) && !wentUncounted(secret.poll)) {
+          const err = new Error('This issue\'s secret vote has not been counted yet');
+          err.name = SECRET_VOTE_NOT_COUNTED;
+          throw err;
+        }
       }
       let result: unknown;
       try {

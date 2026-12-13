@@ -108,9 +108,13 @@ const JoinCommunity: React.FC = () => {
       await finishJoin();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      // Whether the community is open says what a refusal means; a node that cannot say leaves it unknown.
+      const open = /refused/i.test(message) ? await answersVisitors(contract, { server, agent }).catch(() => null) : null;
       if (!/refused/i.test(message)) {
         failJoin(message);
-      } else if (await answersVisitors(contract, { server, agent })) {
+      } else if (open === null) {
+        failJoin(t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.'));
+      } else if (open) {
         // An open community refuses only a join made for another version of it.
         failJoin(t('join.olderVersion', 'This community was created with an earlier version of the app, and can no longer take new members. Ask its founder to create it again.'));
       } else {
