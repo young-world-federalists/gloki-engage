@@ -82,6 +82,9 @@ test('a device refuses to make a ballot it knows is no good', async () => {
   await failsWith('unsafe-timelock', () => make(0, [1n, 0n, 0n], pollWith(boxes.timelock, { closes_at: opensAt(poll) - 59 })));
   await failsWith('unsafe-timelock', () => make(0, [1n, 0n, 0n], pollWith(boxes.timelock, { opening_ends_at: opensAt(poll) + 60 })));
   await failsWith('unsafe-timelock', () => make(0, [1n, 0n, 0n], pollWith(testNetwork().timelock)));
+  // Before voting opens the roll can still change: a ballot made for it would be dated by the roll it names.
+  await failsWith('poll-not-open', () => make(0, [1n, 0n, 0n], pollWith(boxes.timelock, { voting_opens_at: WHILE_OPEN + 1 })));
+  await make(0, [1n, 0n, 0n], pollWith(boxes.timelock, { voting_opens_at: WHILE_OPEN }));
   // Too few voters on the roll yet: a ballot would say too much about who cast it.
   await failsWith('roll-too-small', () => make(0, [1n, 0n, 0n], pollWith(boxes.timelock, { min_roll: 6 })));
   await make(0, [1n, 0n, 0n], pollWith(boxes.timelock, { min_roll: 5 }));
@@ -164,10 +167,12 @@ test('after the close anyone with the round\'s signature opens and counts; a bal
 
 test('a poll is read from the contract\'s reply', async () => {
   const record = {
-    question: 'q', kind: 'quadratic', labels: ['4', '7', '9'], options: '3', credits: '100', min_roll: '5', closes_at: '1800000000', opening_ends_at: '1800003600',
+    question: 'q', kind: 'quadratic', labels: ['4', '7', '9'], options: '3', credits: '100', min_roll: '5', voting_opens_at: '1799990000', closes_at: '1800000000', opening_ends_at: '1800003600',
     scope: '555', timelock: JSON.stringify(boxes.timelock), cast: '0', counted: '0', spoiled: '0', totals: ['0', '0', '0'],
   };
-  assert.deepEqual(pollOf(7, record), { id: 7, kind: 'quadratic', labels: ['4', '7', '9'], options: 3, credits: 100, min_roll: 5, closes_at: 1800000000, opening_ends_at: 1800003600, scope: 555n, timelock: boxes.timelock });
+  assert.deepEqual(pollOf(7, record), { id: 7, kind: 'quadratic', labels: ['4', '7', '9'], options: 3, credits: 100, min_roll: 5, voting_opens_at: 1799990000, closes_at: 1800000000, opening_ends_at: 1800003600, scope: 555n, timelock: boxes.timelock });
   await failsWith('malformed', () => pollOf(7, { ...record, kind: 'ranked' }));
+  // A poll of a ballot from before the roll closed at the start of voting is not one this app votes in.
+  await failsWith('malformed', () => pollOf(7, { ...record, voting_opens_at: undefined as unknown as string }));
   await failsWith('malformed', () => pollOf(7, { ...record, timelock: '{}' }));
 });

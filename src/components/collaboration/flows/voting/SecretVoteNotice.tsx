@@ -4,7 +4,7 @@ import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT } from '../../../../i18n';
 import { Banner, Button } from '../../../shared';
 import type { SecretVoteView } from '../../../../hooks/useSecretVote';
-import { ballotBoxPages, countPoll, enrol, exportBallotKey, importBallotKey, wentUncounted } from '../../../../services/contracts/secretBallot';
+import { PAPERS_CLOSED, ballotBoxPages, countPoll, enrol, exportBallotKey, importBallotKey, wentUncounted } from '../../../../services/contracts/secretBallot';
 import styles from './SecretVote.module.scss';
 
 interface SecretVoteNoticeProps {
@@ -34,6 +34,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
+  const [tooLate, setTooLate] = useState(false);
   const [keyText, setKeyText] = useState('');
   const [keyRefused, setKeyRefused] = useState<'' | 'not-a-key' | 'wrong'>('');
   const [copied, setCopied] = useState(false);
@@ -61,7 +62,9 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
       await onChanged();
     } catch (err) {
       console.error(failure, err);
-      setFailed(failure);
+      // The vote's own clock decides when ballot papers stop: it may have got there before this device's.
+      if (err instanceof Error && err.name === PAPERS_CLOSED) setTooLate(true);
+      else setFailed(failure);
     } finally {
       setBusy(false);
     }
@@ -279,6 +282,14 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
   }
 
   // ── Before voting: the ballot paper ──
+  // Ballot papers are given out until voting opens, and not after: everyone then votes with the same list of papers.
+  if ((enrolment === 'not-admitted' || enrolment === 'admitted') && (tooLate || !view.papersOut)) {
+    return (
+      <Banner tone="warning" title={t('mechanisms.secret.papersClosedTitle', 'Ballot papers are no longer given out')}>
+        {t('mechanisms.secret.papersClosedBody', 'Voting has opened. The members who took a ballot paper before that are voting now, and nobody can be added. This keeps every ballot secret.')}
+      </Banner>
+    );
+  }
   if (enrolment === 'not-admitted') {
     return (
       <Banner tone="warning" title={t('mechanisms.secret.notListedTitle', 'You are not on the voter list yet')}>
@@ -293,6 +304,11 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
           <p className={styles.cardTitle}>{t('mechanisms.secret.enrolTitle', 'This vote is secret')}</p>
           <p className={styles.cardText}>
             {t('mechanisms.secret.enrolBody', 'First get your ballot paper. Everyone can see that you took one, as at a polling station. Nobody can see what you then do with it.')}
+          </p>
+          <p className={styles.cardText}>
+            {view.readAt < poll.votingOpensAt
+              ? t('mechanisms.secret.enrolBy', 'Take it before {date}. Voting opens then, and no more ballot papers are given out.', { date: when(poll.votingOpensAt) })
+              : t('mechanisms.secret.enrolSoon', 'Take it now. Voting opens as soon as {min} members have theirs, and no more are given out after that.', { min: poll.minRoll })}
           </p>
           <p className={styles.small}>
             {t('mechanisms.secret.enrolDevice', 'It is kept in this browser on this device, so vote from here.')}
@@ -346,16 +362,28 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
       </Banner>
     );
   }
-  // Voting waits for a crowd to hide in: the poll's own minimum, counted among the community's members this device knows.
-  const crowd = view.peers ?? state.members.length;
-  if (state.members.length < poll.minRoll || (view.peers !== null && view.peers < view.peersNeeded)) {
+  // Voting waits for its time and for a crowd to hide in: the poll's own minimum, counted among the community's members this device knows.
+  const crowd = Math.min(view.peers ?? state.members.length, state.members.length);
+  if (!view.votingOpen) {
     return (
       <div className={styles.stack}>
         <Banner tone="info" title={t('mechanisms.secret.waitingTitle', 'You have your ballot paper')}>
-          {t('mechanisms.secret.waitingBody', 'Voting opens once {min} members have theirs, so that no ballot can be traced to the first few. So far: {n}.', { min: view.peersNeeded, n: Math.min(crowd, state.members.length) })}
+          {view.readAt < poll.votingOpensAt
+            ? t('mechanisms.secret.waitingUntil', 'Voting opens {date}. Come back then, on this device, to vote. {n} members have a ballot paper so far, and it takes {min}.', { date: when(poll.votingOpensAt), n: crowd, min: view.peersNeeded })
+            : state.members.length < poll.minRoll
+              ? t('mechanisms.secret.waitingBody', 'Voting opens once {min} members have theirs, so that no ballot can be traced to the first few. So far: {n}.', { min: view.peersNeeded, n: crowd })
+              : t('mechanisms.secret.openingBody', 'Voting is opening. This takes a moment.')}
         </Banner>
         {keyOut}
       </div>
+    );
+  }
+  // The list of ballot papers is final. If too few of them belong to members this device knows, no later paper can change that.
+  if (view.peers !== null && view.peers < view.peersNeeded) {
+    return (
+      <Banner tone="error" title={t('mechanisms.secret.thinTitle', 'Too few members hold a ballot paper')}>
+        {t('mechanisms.secret.thinBody', 'Only {n} of the ballot papers belong to members of this community who may vote, and it takes {min} to keep a ballot secret. No more are given out, so this app will not make a ballot here. Tell the organizer.', { n: crowd, min: view.peersNeeded })}
+      </Banner>
     );
   }
   return keyOut;

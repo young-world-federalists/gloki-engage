@@ -40,6 +40,8 @@ export {
   makeBallot,
   openingCommitment,
   opensAt,
+  votingIsOpen,
+  VOTING_MARGIN_SECONDS,
   type Ballot,
   type BallotReceipt,
   type Poll,

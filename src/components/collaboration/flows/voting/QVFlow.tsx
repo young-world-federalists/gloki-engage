@@ -311,7 +311,9 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       <div className={styles.turnoutNote}>
         {sv
           ? sv.phase === 'open'
-            ? t('mechanisms.secret.closesNote', 'Voting closes {date}.', { date: secretDate(sv.poll.closesAt) })
+            ? sv.votingOpen || sv.readAt >= sv.poll.votingOpensAt
+              ? t('mechanisms.secret.closesNote', 'Voting closes {date}.', { date: secretDate(sv.poll.closesAt) })
+              : t('mechanisms.secret.opensNote', 'Voting opens {from} and closes {date}.', { from: secretDate(sv.poll.votingOpensAt), date: secretDate(sv.poll.closesAt) })
             : t('mechanisms.secret.closedNote', 'Voting closed {date}.', { date: secretDate(sv.poll.closesAt) })
           : t('mechanisms.qv.turnoutNote', 'The vote completes when {target}% of members have taken part.', { target: TURNOUT_TARGET })}
       </div>
@@ -383,7 +385,9 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             <div className={styles.status} role="status">
               <span className={styles.dot} aria-hidden="true" />
               {sv
-                ? t('mechanisms.secret.statusOpen', 'Secret vote open · {n} solutions', { n: ballot.length })
+                ? sv.votingOpen
+                  ? t('mechanisms.secret.statusOpen', 'Secret vote open · {n} solutions', { n: ballot.length })
+                  : t('mechanisms.secret.statusSoon', 'Secret vote · not open yet · {n} solutions', { n: ballot.length })
                 : t('mechanisms.qv.statusOpen', 'Voting open · {n} solutions', { n: ballot.length })}
             </div>
             <ProgressBar

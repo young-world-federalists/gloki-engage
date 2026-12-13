@@ -21,8 +21,10 @@ export interface Poll {
   labels: string[];
   /** Quadratic polls: the sum of squared votes one ballot may spend. */
   credits: number;
-  /** The smallest roll a ballot may prove membership in. */
+  /** The smallest roll voting opens with. */
   min_roll: number;
+  /** Seconds: voters enrol until then; from then on ballots are taken and the roll is closed. */
+  voting_opens_at: number;
   /** Seconds. */
   closes_at: number;
   /** Seconds. */
@@ -88,7 +90,11 @@ export async function makeBallot(input: MakeBallotInput): Promise<{ ballot: Ball
   const { poll, choices } = input;
   const problem = choicesProblem(poll, choices);
   if (problem) throw new BallotError('invalid-choices', problem);
-  if ((input.now ?? Date.now() / 1000) >= poll.closes_at) throw new BallotError('poll-closed', 'this poll is closed');
+  const now = input.now ?? Date.now() / 1000;
+  if (now >= poll.closes_at) throw new BallotError('poll-closed', 'this poll is closed');
+  // A ballot is made for the roll as it stands once voting has opened: that roll no longer changes, so
+  // every ballot of the poll names the same root. One made earlier would name a roll that dates it.
+  if (now < poll.voting_opens_at) throw new BallotError('poll-not-open', 'voting has not opened yet');
   // With few voters on the roll, a ballot says too much about who cast it.
   if (input.roll.size < poll.min_roll) {
     throw new BallotError('roll-too-small', `voting starts once ${poll.min_roll} voters are on the roll; there are ${input.roll.size}`);
@@ -111,6 +117,21 @@ export async function makeBallot(input: MakeBallotInput): Promise<{ ballot: Ball
     receipt: { poll_id: poll.id, nullifier: proof.nullifier, choices: [...choices], salt },
   };
 }
+
+/**
+ * Whether voting is open in a poll, as the contract decides it: its time has
+ * come, it has not closed, and the roll holds the voters it asks for. From
+ * that moment to the close the roll takes no one new.
+ */
+export const votingIsOpen = (poll: Pick<Poll, 'voting_opens_at' | 'closes_at' | 'min_roll'>, rollSize: number, at: number): boolean =>
+  at >= poll.voting_opens_at && at < poll.closes_at && rollSize >= poll.min_roll;
+
+/**
+ * How long after a poll's time for voting a device or a box waits before it
+ * takes the roll it reads as the final one. The contract goes by its host's
+ * clock: a voter who enrolled in the last second by that clock must be on it.
+ */
+export const VOTING_MARGIN_SECONDS = 30;
 
 /** When the poll's ballots become readable, in seconds. */
 export const opensAt = (poll: Pick<Poll, 'timelock'>): number => roundTime(poll.timelock.chain, poll.timelock.round);

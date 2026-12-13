@@ -11,9 +11,11 @@ import {
   enrolmentOf,
   issuePoll,
   myBallot,
+  papersAreOut,
   readSecretBallot,
   rememberIssueBallot,
   resultsAreOut,
+  votingIsOpen,
   wentUncounted,
   type BallotLink,
   type Enrolment,
@@ -42,14 +44,18 @@ export interface SecretVoteView {
   peers: number | null;
   /** How many of them it takes before this device makes a ballot. */
   peersNeeded: number;
+  /** Whether ballot papers are still given out: until voting opens. */
+  papersOut: boolean;
+  /** Whether voting has opened: the list of ballot papers is final, and ballots are made for it. */
+  votingOpen: boolean;
   /** When this was read, in seconds. */
   readAt: number;
 }
 
 /** Whether the member can make a ballot now. */
 export const canCastSecretVote = (view: SecretVoteView): boolean =>
-  view.phase === 'open' && !view.mine && view.enrolment === 'here' && view.poll.safe &&
-  view.state.members.length >= view.poll.minRoll && view.peers !== null && view.peers >= view.peersNeeded;
+  view.phase === 'open' && view.votingOpen && !view.mine && view.enrolment === 'here' && view.poll.safe &&
+  view.peers !== null && view.peers >= view.peersNeeded;
 
 export interface SecretVote {
   /**
@@ -169,10 +175,14 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
 
   // The crowd is counted against the community's own member list.
   const voting = active && status === 'on';
+  // Asked again while the list is missing: without it the page cannot count
+  // the crowd, and a member could not vote until they reloaded.
   useEffect(() => {
-    if (voting && communityId && serverUrl && publicKey && members === undefined) {
-      dispatch(fetchCommunityMembers({ serverUrl, publicKey, contractId: communityId }));
-    }
+    if (!(voting && communityId && serverUrl && publicKey && members === undefined)) return undefined;
+    const ask = () => { dispatch(fetchCommunityMembers({ serverUrl, publicKey, contractId: communityId })); };
+    ask();
+    const again = window.setInterval(ask, REFRESH_MS);
+    return () => window.clearInterval(again);
   }, [voting, communityId, serverUrl, publicKey, members, dispatch]);
 
   const view = useMemo((): SecretVoteView | null => {
@@ -182,7 +192,13 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
       const eligible = new Set(members.filter((m) => canParticipate(ruleFor('vote'), trustOf(m), true)).map((m) => m.toLowerCase()));
       peers = reading.state.members.filter((m) => eligible.has(m.toLowerCase())).length;
     }
-    return { ...reading, peers, peersNeeded: Math.max(reading.poll.minRoll, MIN_VOTERS) };
+    return {
+      ...reading,
+      peers,
+      peersNeeded: Math.max(reading.poll.minRoll, MIN_VOTERS),
+      papersOut: reading.phase === 'open' && papersAreOut(reading.state, reading.readAt),
+      votingOpen: reading.phase === 'open' && votingIsOpen(reading.state),
+    };
   }, [active, reading, members, isReady, ruleFor, trustOf]);
 
   return { status: active ? status : 'off', offered, view, refresh, reread };

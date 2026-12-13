@@ -40,7 +40,7 @@ async function main(): Promise<Timing[]> {
   const closes_at = now + 3600;
   const boxes = ['https://box-1.example', 'https://box-2.example'];
   const timelock: B.Timelock = { chain, round: B.firstRoundFrom(chain, closes_at + B.SEAL_MARGIN_SECONDS), sources: boxes, boxes };
-  const poll: B.Poll = { id: 1, kind: 'quadratic', labels: ['1', '2', '3'], options: 3, credits: 100, min_roll: 5, closes_at, opening_ends_at: closes_at + 86_400, scope: 1n, timelock };
+  const poll: B.Poll = { id: 1, kind: 'quadratic', labels: ['1', '2', '3'], options: 3, credits: 100, min_roll: 5, voting_opens_at: 0, closes_at, opening_ends_at: closes_at + 86_400, scope: 1n, timelock };
 
   const body = $('results').querySelector('tbody')!;
   body.textContent = '';

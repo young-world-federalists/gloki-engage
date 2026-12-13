@@ -15,6 +15,7 @@ export interface PollRecord {
   options: string;
   credits: string;
   min_roll: string;
+  voting_opens_at: string;
   closes_at: string;
   opening_ends_at: string;
   scope: string;
@@ -27,6 +28,8 @@ export interface PollRecord {
 
 export function pollOf(id: number, record: PollRecord): Poll {
   if (record.kind !== 'approval' && record.kind !== 'quadratic') throw new BallotError('malformed', 'unknown kind of poll');
+  // A ballot from before the roll closed at the start of voting: its ballots could be dated by the roll they name.
+  if (record.voting_opens_at === undefined) throw new BallotError('malformed', 'a poll without a time for voting to open');
   return {
     id,
     kind: record.kind as PollKind,
@@ -34,6 +37,7 @@ export function pollOf(id: number, record: PollRecord): Poll {
     options: Number(record.options),
     credits: Number(record.credits),
     min_roll: Number(record.min_roll),
+    voting_opens_at: Number(record.voting_opens_at),
     closes_at: Number(record.closes_at),
     opening_ends_at: Number(record.opening_ends_at),
     scope: BigInt(record.scope),

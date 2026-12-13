@@ -104,12 +104,15 @@ const chain = await ok('a box describes its chain as drand does, and the hash is
 
 console.log('-- roll and poll');
 const identities = voters.map(() => B.voterIdentityFor(B.newVoterSecret(), id));
-for (let i = 0; i < 3; i++) await voters[i].write(id, 'enroll', B.enrolValues(identities[i]));
-const closes = now() + Number(process.env.BALLOT_OPEN_SECONDS ?? 50);
+// Ballot papers first: all four voters are on the roll before voting opens, and the roll is closed from then on.
+for (let i = 0; i < 4; i++) await voters[i].write(id, 'enroll', B.enrolValues(identities[i]));
+const until = (t) => new Promise((r) => setTimeout(r, Math.max(0, t - Date.now() / 1000) * 1000));
+const opens = now() + 3;
+const closes = now() + Number(process.env.BALLOT_OPEN_SECONDS ?? 110);
 const timelock = { chain, round: B.firstRoundFrom(chain, closes + MARGIN), sources: urls, boxes: urls };
 // What the voters' devices were told to accept: this chain and no other.
 const rules = { trustedBeacons: [chain.hash], margin: MARGIN };
-const pollId = Number(await ok('poll opens, sealed to the first round after its close', () => org.write(id, 'open_poll', { question: 'Adopt?', kind: 'approval', labels: ['yes', 'no'], credits: 0, min_roll: 3, closes_at: closes, opening_ends_at: closes + 7200, timelock: JSON.stringify(timelock), salt: 42 })));
+const pollId = Number(await ok('poll opens, sealed to the first round after its close', () => org.write(id, 'open_poll', { question: 'Adopt?', kind: 'approval', labels: ['yes', 'no'], credits: 0, min_roll: 3, times: [opens, closes, closes + 7200], timelock: JSON.stringify(timelock), salt: 42 })));
 const poll = B.pollOf(pollId, await voters[0].read(id, 'get_poll', { poll_id: pollId }));
 const rollNow = async () => B.rollOf((await voters[0].read(id, 'get_roll_members'))[1].map(BigInt));
 const roll = await rollNow();
@@ -129,10 +132,13 @@ await ok('a device refuses a poll that an organizer made unsafe', async () => {
 });
 
 console.log('-- voting');
-const makeFor = (i, choices, r = roll) => B.makeBallot({ identity: identities[i], roll: r, poll, choices, artifacts: ARTIFACTS, rules, singleThread: true });
+// Made as a device does once voting has opened (`now`): the roll no longer changes then.
+const makeFor = (i, choices, r = roll) => B.makeBallot({ identity: identities[i], roll: r, poll, choices, artifacts: ARTIFACTS, rules, singleThread: true, now: poll.voting_opens_at });
 const ballots = [];
-for (const [i, choices] of [[1n, 0n], [1n, 1n], [0n, 1n]].entries()) ballots.push(await makeFor(i, choices));
+for (const [i, choices] of [[1n, 0n], [1n, 1n], [0n, 1n], [1n, 0n]].entries()) ballots.push(await makeFor(i, choices));
 const codes = ballots.map((b) => B.encodeBallotCode(id, b.ballot));
+if (now() < opens + B.VOTING_MARGIN_SECONDS - 2) await ok('a box takes no ballot before voting has opened: the roll could still change', async () => eq((await B.submitBallotCode([urls[0]], codes[0]))[0], { url: urls[0], ok: false, message: 'Voting has not opened yet', status: 409 }));
+await until(opens + B.VOTING_MARGIN_SECONDS + 1);
 await ok('voter 1 sends the code to both boxes: it is recorded once, and both say so', async () => {
   const answers = await B.submitBallotCode(urls, codes[0]);
   eq(answers.map((a) => a.ok), [true, true]);
@@ -147,12 +153,8 @@ await ok('voter 2 pastes the code into a box\'s page (no script, works in Tor Br
   if (!text.includes('Your ballot is in the box')) throw new Error(text.slice(0, 200));
 });
 await ok('voter 3 uses one box only', async () => eq((await B.submitBallotCode([urls[0]], codes[2]))[0].ok, true));
-await ok('voter 4 enrols while the poll runs, and votes through a box at once', async () => {
-  await voters[3].write(id, 'enroll', B.enrolValues(identities[3]));
-  const b = await makeFor(3, [1n, 0n], await rollNow());
-  ballots.push(b);
-  eq((await B.submitBallotCode([urls[1]], B.encodeBallotCode(id, b.ballot)))[0], { url: urls[1], ok: true, message: 'recorded', status: 200 });
-});
+await ok('voter 4 votes through the other box', async () => eq((await B.submitBallotCode([urls[1]], codes[3]))[0], { url: urls[1], ok: true, message: 'recorded', status: 200 }));
+await ok('a box answers for a ballot it has seen on the ledger without asking the node again', async () => eq((await B.submitBallotCode([urls[1]], codes[3]))[0].message, 'already recorded'));
 await ok('a second, different ballot from voter 1 is refused by the box', async () => {
   const again = await makeFor(0, [0n, 0n]);
   const [a] = await B.submitBallotCode([urls[1]], B.encodeBallotCode(id, again.ballot));
@@ -227,15 +229,15 @@ const at = pair.map((r) => `http://127.0.0.1:${r.port}`);
 await ok('each steward names the other box as the one to pass ballots on to', async () => { await box.peer(dirs2[0], at[1]); await box.peer(dirs2[1], at[0]); });
 for (const url of at) await post(url, 'serve', { contract: id2, server: org.url, agent: org.agent });
 const keys = await ok('each box shows its public hand-in key', async () => Promise.all(at.map(async (url) => { const { key } = await (await fetch(`${url}/handin`)).json(); eq(B.isHandinKey(key), true); return key; })));
-const closes2 = now() + 110;
+const opens2 = now() + 3;
+const closes2 = now() + 150;
 const timelock2 = { chain, round: B.firstRoundFrom(chain, closes2 + MARGIN), sources: at, boxes: at };
-const poll2Id = Number(await org.write(id2, 'open_poll', { question: 'Adopt?', kind: 'approval', labels: ['yes', 'no'], credits: 0, min_roll: 3, closes_at: closes2, opening_ends_at: closes2 + 7200, timelock: JSON.stringify(timelock2), salt: 43 }));
+const poll2Id = Number(await org.write(id2, 'open_poll', { question: 'Adopt?', kind: 'approval', labels: ['yes', 'no'], credits: 0, min_roll: 3, times: [opens2, closes2, closes2 + 7200], timelock: JSON.stringify(timelock2), salt: 43 }));
 const poll2 = B.pollOf(poll2Id, await voters[0].read(id2, 'get_poll', { poll_id: poll2Id }));
 const roll2 = B.rollOf((await voters[0].read(id2, 'get_roll_members'))[1].map(BigInt));
 const codes2 = [];
-for (const [i, choices] of [[1n, 0n], [0n, 1n], [1n, 1n], [1n, 0n]].entries()) codes2.push(B.encodeBallotCode(id2, (await B.makeBallot({ identity: ids2[i], roll: roll2, poll: poll2, choices, artifacts: ARTIFACTS, rules, singleThread: true })).ballot));
+for (const [i, choices] of [[1n, 0n], [0n, 1n], [1n, 1n], [1n, 0n]].entries()) codes2.push(B.encodeBallotCode(id2, (await B.makeBallot({ identity: ids2[i], roll: roll2, poll: poll2, choices, artifacts: ARTIFACTS, rules, singleThread: true, now: poll2.voting_opens_at })).ballot));
 const cast2 = async () => Number((await voters[0].read(id2, 'get_poll', { poll_id: poll2Id })).cast);
-const until = (t) => new Promise((r) => setTimeout(r, Math.max(0, t - Date.now() / 1000) * 1000));
 const work = async () => { for (let i = 0; i < 2; i++) for (const r of pair) await r.tick(); };
 const sealedFor = (i, opener) => B.sealForBox(id2, poll2Id, at[opener], keys[opener], codes2[i]);
 // Sealed once per ballot and box, as a device does: a second try sends the same texts.
@@ -246,6 +248,8 @@ const last2 = B.lastCollection(closes2, HANDIN);
 // Room before the next collection for the two steps that must fall between collections.
 const roomy = async () => { if (B.collectionFor(closes2, now(), HANDIN) - now() < 6) await until(B.collectionFor(closes2, now(), HANDIN) + HANDIN.grace + 1); };
 
+if (now() < opens2 + B.VOTING_MARGIN_SECONDS - 2) await ok('a box takes no sealed ballot to pass on before voting has opened', async () => eq((await through(0)).map((a) => a.message), ['Voting has not opened yet', 'Voting has not opened yet']));
+await until(opens2 + B.VOTING_MARGIN_SECONDS + 1);
 await roomy();
 await ok('two devices give their ballots to each box, sealed to the other: the boxes hold them', async () => {
   for (const i of [0, 1]) for (const a of await through(i)) eq([a.ok, a.message, a.by], [true, 'held', last2 + HANDIN.grace]);

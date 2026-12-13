@@ -6,7 +6,7 @@ import { useCommunityTrust } from '../../../../hooks/useCommunityTrust';
 import { canParticipate } from '../../../../services/trustModel';
 import { getInitiativeRoles, isAuthorOrCoAuthor } from '../../../../services/initiativeRoles';
 import { startSecretVote } from '../../../../services/secretVote';
-import { MIN_VOTERS, admitVoters, notYetAdmitted, type SecretBallotState, type SetupStep } from '../../../../services/contracts/secretBallot';
+import { MIN_VOTERS, admitVoters, notYetAdmitted, papersAreOut, type SecretBallotState, type SetupStep } from '../../../../services/contracts/secretBallot';
 import styles from './SecretVote.module.scss';
 
 interface SecretVoteOrganizerProps {
@@ -25,8 +25,10 @@ interface SecretVoteOrganizerProps {
 
 const DAY_MS = 24 * 3600 * 1000;
 const DEFAULT_MIN_ROLL = 5;
-/** The shortest vote the card offers. */
+/** The shortest time for voting the card offers. */
 const MIN_OPEN_SECONDS = 600;
+/** The shortest time for taking ballot papers the card offers. */
+const MIN_PAPER_SECONDS = 300;
 
 /** A local date and time in the form an `<input type="datetime-local">` takes. */
 const localInput = (date: Date): string => {
@@ -48,6 +50,7 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
   const [isAuthor, setIsAuthor] = useState(false);
   const [open, setOpen] = useState(false);
   const [shownAt] = useState(() => Date.now());
+  const [opens, setOpens] = useState(() => localInput(new Date(Date.now() + 3 * DAY_MS)));
   const [closes, setCloses] = useState(() => localInput(new Date(Date.now() + 7 * DAY_MS)));
   const [minRoll, setMinRoll] = useState(DEFAULT_MIN_ROLL);
   const [step, setStep] = useState<SetupStep | null>(null);
@@ -80,7 +83,8 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
 
   // ── The vote is set up: keep its voter list in step with the community ──
   if (link) {
-    if (missing.length === 0) return null;
+    // Once voting has opened no more ballot papers are given out: a longer voter list would help nobody.
+    if (missing.length === 0 || !ballot || !papersAreOut(ballot)) return null;
     const admit = async () => {
       setAdmitting(true);
       setFailed('');
@@ -109,11 +113,14 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
 
   if (!canSetUp) return null;
 
+  const votingOpensAt = Math.floor(new Date(opens).getTime() / 1000);
   const closesAt = Math.floor(new Date(closes).getTime() / 1000);
   // What the field shows and what is sent: a whole number from the least the app accepts to everyone who can vote.
   const floor = Math.max(MIN_VOTERS, Math.min(Number.isFinite(minRoll) ? Math.floor(minRoll) : DEFAULT_MIN_ROLL, voters.length));
   const enough = voters.length >= MIN_VOTERS;
-  const valid = Number.isFinite(closesAt) && closesAt > shownAt / 1000 + MIN_OPEN_SECONDS && enough && solutionIds.length > 0;
+  const timesGiven = Number.isFinite(votingOpensAt) && Number.isFinite(closesAt);
+  const timesFit = timesGiven && votingOpensAt >= shownAt / 1000 + MIN_PAPER_SECONDS && closesAt >= votingOpensAt + MIN_OPEN_SECONDS;
+  const valid = timesFit && enough && solutionIds.length > 0;
 
   const stepText: Record<SetupStep, string> = {
     creating: t('mechanisms.secret.stepCreating', 'Creating the ballot on your node…'),
@@ -132,6 +139,7 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
         voters,
         labels: solutionIds,
         credits,
+        votingOpensAt,
         closesAt,
         minRoll: floor,
         onStep: setStep,
@@ -160,19 +168,38 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
     <div className={styles.card}>
       <p className={styles.cardTitle}>{t('mechanisms.secret.setupTitle', 'Set up a secret vote')}</p>
       <p className={styles.cardText}>
-        {t('mechanisms.secret.setupBody', 'Members vote with a ballot that names nobody. The totals stay sealed until the closing time, then anyone can check the count. The closing time and the solutions on the ballot cannot be changed afterwards.')}
+        {t('mechanisms.secret.setupBody', 'Members first take a ballot paper. When voting opens, no more are given out, and members vote with a ballot that names nobody. The totals stay sealed until the closing time, then anyone can check the count. The times and the solutions on the ballot cannot be changed afterwards.')}
       </p>
+      <label className={styles.field}>
+        <span className={styles.label}>{t('mechanisms.secret.opensLabel', 'Voting opens')}</span>
+        <input
+          className={styles.input}
+          type="datetime-local"
+          value={opens}
+          min={localInput(new Date(shownAt + MIN_PAPER_SECONDS * 1000))}
+          onChange={(e) => setOpens(e.target.value)}
+          disabled={step !== null}
+        />
+        <span className={styles.small}>
+          {t('mechanisms.secret.opensHint', 'Until then members take their ballot paper. Whoever has none by then cannot vote in this vote, so leave people enough time.')}
+        </span>
+      </label>
       <label className={styles.field}>
         <span className={styles.label}>{t('mechanisms.secret.closesLabel', 'Voting closes')}</span>
         <input
           className={styles.input}
           type="datetime-local"
           value={closes}
-          min={localInput(new Date(shownAt + MIN_OPEN_SECONDS * 1000))}
+          min={localInput(new Date(shownAt + (MIN_PAPER_SECONDS + MIN_OPEN_SECONDS) * 1000))}
           onChange={(e) => setCloses(e.target.value)}
           disabled={step !== null}
         />
       </label>
+      {timesGiven && !timesFit && (
+        <p className={styles.refused}>
+          {t('mechanisms.secret.timesRefused', 'Leave at least 5 minutes for ballot papers before voting opens, and at least 10 minutes for voting.')}
+        </p>
+      )}
       <label className={styles.field}>
         <span className={styles.label}>{t('mechanisms.secret.minRollLabel', 'Members needed before voting opens')}</span>
         <input
@@ -186,7 +213,7 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
           disabled={step !== null}
         />
         <span className={styles.small}>
-          {t('mechanisms.secret.minRollHint', 'Voting opens once this many members have taken a ballot paper. More protects the first voters better. Too many can keep the vote from opening.')}
+          {t('mechanisms.secret.minRollHint', 'Voting does not open before this many members have a ballot paper. More protects every voter better. Too many can keep the vote from opening.')}
         </span>
       </label>
       <p className={styles.small}>

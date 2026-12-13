@@ -53,6 +53,7 @@ const TICK_MS = 15_000; // how often a running box looks for polls to count
 
 const P256 = { name: 'ECDSA', namedCurve: 'P-256' };
 const MAX_BODY = 16 * 1024;
+const LEDGER_PAGE = 100; // ballots the box reads from the ledger in one request
 const MAX_BATCH = 25; // sealed ballots one box passes to another in one request
 const MAX_BATCH_BODY = 1024 * 1024; // room for MAX_BATCH sealed ballots of the largest size (B.MAX_SEALED_LENGTH), twice over
 const MAX_HELD = 2000; // sealed ballots a box holds for other boxes, over all polls
@@ -347,25 +348,57 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   const onOwnChain = (timelock) => timelock.chain.hash === chain.hash && B.isConsistentChain(timelock.chain);
 
   // ── What the contract holds ──
-  // A poll never changes, and a root the roll once had stays known, so each is read once.
+  // A poll never changes, so each is read once. So is the roll a poll's ballots are made for: it is
+  // closed from the moment voting opens to the close.
   const polls = new Map();
-  const rootSizes = new Map();
+  const rolls = new Map(); // "contract/poll" -> { root, readAt }
   async function pollOf(contract, id) {
     const key = `${contract}/${id}`;
     if (!polls.has(key)) polls.set(key, B.pollOf(id, await ibc.read(contract, 'get_poll', { poll_id: id })));
     return polls.get(key);
   }
-  async function rootSize(contract, root) {
-    const key = `${contract}/${root}`;
-    if (rootSizes.has(key)) return rootSizes.get(key);
-    const size = Number(await ibc.read(contract, 'root_size', { root: root.toString() }));
-    if (size > 0) {
-      if (rootSizes.size >= 4096) rootSizes.delete(rootSizes.keys().next().value);
-      rootSizes.set(key, size);
-    }
-    return size;
+  /**
+   * The root of the roll a poll's ballots are made for, once voting has opened
+   * and the roll holds the voters the poll asks for; null before that. Read on
+   * the box's own rounds (tick), so that a ballot's arrival sets off no
+   * request to the organizer's node. `again`: read it once more if the last
+   * reading is a minute old (a ballot named another root).
+   */
+  async function votingRoll(contract, poll, again = false) {
+    const key = `${contract}/${poll.id}`;
+    const known = rolls.get(key);
+    if (known && !(again && now() - known.readAt >= 60)) return known.root;
+    if (now() < poll.voting_opens_at + B.VOTING_MARGIN_SECONDS) return null;
+    const roll = await ibc.read(contract, 'get_roll');
+    if (Number(roll.size) < poll.min_roll) return null;
+    if (rolls.size >= 4096) rolls.delete(rolls.keys().next().value);
+    rolls.set(key, { root: BigInt(roll.root), readAt: now() });
+    return rolls.get(key).root;
   }
-  /** Whether this very ballot is on the ledger already (another box may have handed it in). */
+  // What the ledger holds of a poll's ballots, as the box saw it on its own rounds and from its own
+  // hand-ins: nullifier -> commitment. A ballot's arrival is checked against this, not against the
+  // organizer's node: a request there, next to the arrival, would tell that node when a voter was here.
+  const ledgers = new Map(); // "contract/poll" -> { next, seen }
+  const ledgerOf = (contract, id) => {
+    const key = `${contract}/${id}`;
+    if (!ledgers.has(key)) ledgers.set(key, { next: 1, seen: new Map() });
+    return ledgers.get(key);
+  };
+  async function lookAtLedger(contract, id) {
+    const ledger = ledgerOf(contract, id);
+    for (;;) {
+      const page = await ibc.read(contract, 'get_ballots', { poll_id: id, first: ledger.next, limit: LEDGER_PAGE });
+      for (const b of page) ledger.seen.set(String(b.nullifier), b.commitment);
+      ledger.next += page.length;
+      if (page.length < LEDGER_PAGE) return;
+    }
+  }
+  /** Whether this very ballot was on the ledger when the box last looked: true, false (another ballot of this voter's is), or null. */
+  function seen(contract, ballot) {
+    const commitment = ledgerOf(contract, ballot.poll_id).seen.get(ballot.nullifier.toString());
+    return commitment === undefined ? null : commitment === B.toHex(ballot.commitment);
+  }
+  /** Whether this very ballot is on the ledger now (another box may have handed it in). Asked when the box hands ballots in, never when one arrives. */
   async function recorded(contract, ballot) {
     const [number, commitment] = await ibc.read(contract, 'ballot_of', { poll_id: ballot.poll_id, nullifier: ballot.nullifier.toString() });
     if (number === '0') return null;
@@ -427,21 +460,24 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     if (budget[from]-- <= 0) return no(429, 'this box is busy; try again in a minute, or use another box');
 
     // Everything the contract will check, checked here first, so junk never reaches the node.
-    let poll, size;
+    let poll, root;
     try {
       poll = await pollOf(contract, ballot.poll_id);
-      size = await rootSize(contract, ballot.root);
+      if (now() >= poll.closes_at) return no(409, 'The poll is closed');
+      if (now() < poll.voting_opens_at + B.VOTING_MARGIN_SECONDS) return no(409, 'Voting has not opened yet');
+      root = await votingRoll(contract, poll);
+      if (root !== null && root !== ballot.root) root = await votingRoll(contract, poll, true);
     } catch {
       return no(404, 'this box does not know that poll');
     }
-    if (now() >= poll.closes_at) return no(409, 'The poll is closed');
-    if (size === 0) return no(400, 'Unknown roll');
-    if (size < poll.min_roll) return no(409, 'Too few voters are on the roll yet');
+    if (root === null) return no(409, 'Too few voters are on the roll yet');
+    // Every ballot of a poll names the same roll: the one that stood when voting opened.
+    if (root !== ballot.root) return no(400, 'Unknown roll');
     const to = B.sealedTo(ballot.sealed_choices);
     if (!to || to.round !== poll.timelock.round || to.hash !== poll.timelock.chain.hash) return no(400, 'this ballot is not sealed to the poll\'s round');
     const message = B.ballotMessage(ballot.commitment, ballot.sealed_choices);
     if (!(await B.verifyMembership(VERIFICATION_KEY, { root: ballot.root, nullifier: ballot.nullifier, points: ballot.points, message, scope: poll.scope }))) return no(400, 'Invalid proof');
-    const before = await recorded(contract, ballot);
+    const before = seen(contract, ballot);
     if (before === true) return { status: 200, ok: true, message: 'already recorded' };
     if (before === false) return no(409, 'This voter has already voted');
     return { status: 200, ok: true, message: '', contract, ballot, poll };
@@ -504,9 +540,15 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
       // Another box may have handed some in already.
       const waiting = [];
       for (const b of mine()) {
-        const there = await recorded(contract, B.decodeBallotCode(b.code).ballot);
-        if (there === null) waiting.push(b);
-        else pool.ballots = pool.ballots.filter((x) => x !== b);
+        const { ballot } = B.decodeBallotCode(b.code);
+        const there = await recorded(contract, ballot);
+        if (there === null) {
+          waiting.push(b);
+          continue;
+        }
+        // Remembered, so the same ballot arriving again is answered without asking the node.
+        ledgerOf(contract, id).seen.set(b.nullifier, there ? B.toHex(ballot.commitment) : 'another ballot');
+        pool.ballots = pool.ballots.filter((x) => x !== b);
       }
       // A group goes in whole or not now: with too little of this minute's writes left, it waits for the next tick.
       const group = Math.min(waiting.length, LIMITS.writes);
@@ -519,6 +561,7 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
           const { ballot } = B.decodeBallotCode(b.code);
           try {
             await ibc.write(contract, 'cast', B.castValues(ballot));
+            ledgerOf(contract, id).seen.set(ballot.nullifier.toString(), B.toHex(ballot.commitment));
           } catch (err) {
             // Taken by the ledger from another box in the meantime, or refused for good: either way it leaves the pool.
             if ((await recorded(contract, ballot)) === null && !/execution reverted/.test(String(err?.message ?? err))) continue;
@@ -568,6 +611,7 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     }
     const t = now();
     if (t >= poll.closes_at) return no(409, 'The poll is closed');
+    if (t < poll.voting_opens_at + B.VOTING_MARGIN_SECONDS) return no(409, 'Voting has not opened yet');
     const last = B.lastCollection(poll.closes_at, rules);
     if (!held.some((h) => h.sealed === passed.sealed)) {
       // What is kept says which collection, never when it came: after the last collection that is the last
@@ -730,6 +774,13 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
               continue;
             }
             const t = now();
+            // While voting is open: the roll the ballots are made for, and the ballots the ledger holds.
+            if (t >= poll.voting_opens_at + B.VOTING_MARGIN_SECONDS && t < poll.closes_at) {
+              if ((await votingRoll(contract, poll)) !== null) await lookAtLedger(contract, id);
+            } else if (t >= poll.closes_at) {
+              ledgers.delete(key);
+              rolls.delete(key);
+            }
             if (t < B.opensAt(poll)) continue;
             const record = await ibc.read(contract, 'get_poll', { poll_id: id });
             if (!closings.has(key)) closings.set(key, { cast_at_close: Number(record.cast), noted_at: Math.floor(t) });
