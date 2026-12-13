@@ -7,7 +7,8 @@
 // the source, and join and leave its contracts, all without asking. `exclude`
 // lists the functions the node still asks the user about each time, with their
 // passkey: the acts that commit them (a ballot, a stake, a stage change, a
-// vouch, a registration, enrolling for a secret vote), and the calls that would
+// vouch, a registration, enrolling for a secret vote, letting a person into a
+// members-only community), and the calls that would
 // undo one of those (changing or withdrawing a stake, resetting a candidate). Still silent, on purpose for
 // now: `add_co_author` and `mark_merged_into`. A co-author may change the
 // stage, so the stage prompt can be got around; but the merge and suggestion
@@ -48,10 +49,14 @@ export const VERIFICATION: ContractSource = {
   exclude: ['vouch', 'register', 'reset_candidate'],
 };
 
+// `let_in` opens a members-only community to a person, so the node asks its
+// member about it each time. A members-only community is deployed without
+// making it public (glokiEngageCommunity.ts), whatever `isPublic` proposes.
 export const COMMUNITY: ContractSource = {
   source: { 'GlokiEngageCommunity.sol': communitySol },
   contractName: 'GlokiEngageCommunity',
   isPublic: true,
+  exclude: ['let_in'],
 };
 
 export const INITIATIVE: ContractSource = {

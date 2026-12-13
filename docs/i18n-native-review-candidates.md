@@ -2072,3 +2072,44 @@ Meaning questions first:
 | `mechanisms.secret.usedTitle` | This ballot paper was already used | Ce bulletin a déjà été utilisé | Karatasi hii ya kura tayari imetumika |
 | `mechanisms.secret.waitingBody` | Voting opens once {min} members have theirs, so that no ballot can be traced to the first few. So far: {n}. | Le vote s’ouvre quand {min} membres ont le leur, afin qu’aucun bulletin ne puisse être rattaché aux premiers. Pour l’instant : {n}. | Upigaji kura unafunguliwa wanachama {min} wakishapata zao, ili kura yoyote isiweze kuhusishwa na wachache wa kwanza. Hadi sasa: {n}. |
 | `mechanisms.secret.waitingTitle` | You have your ballot paper | Vous avez votre bulletin | Una karatasi yako ya kura |
+
+## Session of 2026-12-13: members-only communities
+
+**20 new keys, 1 changed.** Parity checker: `fr = sw = 1546`, `RESULT: PARITY OK`. English stays the
+inline fallback. Machine draft; native review required. The English is Eston's to edit first.
+
+Where they show: the "Who can read it" choice on the Create Community form; the "Let someone in" box
+on a members-only community's member page; the panel a person sees when such a community refuses
+their join; and the message for a community made with an earlier version of the app.
+
+For the reviewer:
+
+1. "Let in" is the everyday act of opening a door to a named person, not "invite" (the invite is the
+   credential a person already holds). French uses "laisser entrer", Swahili "kuruhusu kuingia".
+2. "A link or a code": the code is the person's id, a long string starting with `0x`.
+3. `members.letIn.help` carries a warning that must stay plain: from the moment a person is let in
+   they can read everything, for good.
+
+| Key | English | French | Swahili |
+|---|---|---|---|
+| `createCommunity.form.accessLabel` | Who can read it | Qui peut la lire | Nani anaweza kuisoma |
+| `createCommunity.form.access.members` | Members only | Membres seulement | Wanachama pekee |
+| `createCommunity.form.access.open` | Anyone | Tout le monde | Mtu yeyote |
+| `createCommunity.form.accessHint.members` | Only members can read its problems, solutions and comments, and see who its members are. A person can join once a member has let them in. | Seuls les membres peuvent lire ses problèmes, solutions et commentaires, et voir qui en fait partie. Une personne peut la rejoindre une fois qu’un membre l’a laissée entrer. | Wanachama pekee ndio wanaoweza kusoma matatizo, suluhisho na maoni yake, na kuona wanachama wake ni nani. Mtu anaweza kujiunga baada ya mwanachama kumruhusu kuingia. |
+| `createCommunity.form.accessHint.open` | Anyone who has a link can read its problems, solutions and comments, and see who its members are. Anyone who is given an invite can join. | Toute personne qui a un lien peut lire ses problèmes, solutions et commentaires, et voir qui en fait partie. Toute personne qui reçoit une invitation peut la rejoindre. | Mtu yeyote mwenye kiungo anaweza kusoma matatizo, suluhisho na maoni yake, na kuona wanachama wake ni nani. Mtu yeyote anayepewa mwaliko anaweza kujiunga. |
+| `createCommunity.form.accessHint.forGood` | You cannot change this later. | Ce choix ne peut plus être modifié ensuite. | Huwezi kubadilisha chaguo hili baadaye. |
+| `members.membersOnlyNote` | Only members can read this community: its problems, solutions and comments, and this list. | Seuls les membres peuvent lire cette communauté : ses problèmes, solutions et commentaires, et cette liste. | Wanachama pekee ndio wanaoweza kusoma jumuiya hii: matatizo, suluhisho na maoni yake, na orodha hii. |
+| `members.letIn.title` | Let someone in | Laisser entrer quelqu’un | Mruhusu mtu aingie |
+| `members.letIn.help` | A person who wants to join sends you a link or a code. Paste it here. Let in only someone you know, who sent it to you themselves. Once you let them in they can read everything in this community, and this cannot be undone. | Une personne qui veut rejoindre la communauté vous envoie un lien ou un code. Collez-le ici. Ne laissez entrer qu’une personne que vous connaissez et qui vous l’a envoyé elle-même. Dès que vous la laissez entrer, elle peut tout lire dans cette communauté, et c’est définitif. | Mtu anayetaka kujiunga anakutumia kiungo au msimbo. Ubandike hapa. Mruhusu tu mtu unayemjua, aliyekutumia yeye mwenyewe. Ukishamruhusu, anaweza kusoma kila kitu katika jumuiya hii, na hilo haliwezi kutenduliwa. |
+| `members.letIn.label` | Their link or code | Son lien ou son code | Kiungo au msimbo wake |
+| `members.letIn.cta` | Let them in | Laisser entrer | Mruhusu aingie |
+| `members.letIn.invalid` | This is not a request to join this community. | Ce n’est pas une demande pour rejoindre cette communauté. | Hili si ombi la kujiunga na jumuiya hii. |
+| `members.letIn.already` | This person is already a member. | Cette personne est déjà membre. | Mtu huyu tayari ni mwanachama. |
+| `members.letIn.done` | They can join now. Ask them to press Join Community again. | Cette personne peut maintenant rejoindre la communauté. Demandez-lui d’appuyer de nouveau sur Rejoindre la communauté. | Sasa anaweza kujiunga. Mwambie abonyeze tena Jiunge na jumuiya. |
+| `members.letIn.failed` | Couldn't let them in: {error} | Impossible de laisser entrer cette personne : {error} | Imeshindwa kumruhusu aingie: {error} |
+| `join.askIn.title` | A member has to let you in first | Un membre doit d’abord vous laisser entrer | Mwanachama lazima akuruhusu kuingia kwanza |
+| `join.askIn.body` | This community lets in only people a member has named. Send this link to the member who invited you. When they tell you it is done, press Join Community again. | Cette communauté ne laisse entrer que les personnes qu’un membre a désignées. Envoyez ce lien au membre qui vous a invité. Quand cette personne vous dit que c’est fait, appuyez de nouveau sur Rejoindre la communauté. | Jumuiya hii inaruhusu tu watu ambao mwanachama amewataja. Mtumie kiungo hiki mwanachama aliyekualika. Akikuambia amemaliza, bonyeza tena Jiunge na jumuiya. |
+| `join.askIn.copy` | Copy link | Copier le lien | Nakili kiungo |
+| `join.askIn.copied` | Copied | Copié | Imenakiliwa |
+| `join.olderVersion` | This community was created with an earlier version of the app, and can no longer take new members. Ask its founder to create it again. | Cette communauté a été créée avec une version antérieure de l’application et ne peut plus accueillir de nouveaux membres. Demandez à la personne qui l’a fondée de la créer à nouveau. | Jumuiya hii iliundwa kwa toleo la awali la programu, na haiwezi tena kupokea wanachama wapya. Mwombe mwanzilishi wake aiunde upya. |
+| `createCommunity.formIntro` (changed) | To create a community, we need three things: | Pour créer une communauté, il nous faut trois choses : | Kuanzisha jumuiya, tunahitaji vitu vitatu: |

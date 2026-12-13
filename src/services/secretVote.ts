@@ -16,6 +16,8 @@ import {
 } from './contracts/secretBallot';
 
 const TITLE_LENGTH = 200;
+/** What a members-only issue's ballot is called: its own line stays with its members. */
+const MEMBERS_ONLY_TITLE = 'Vote';
 
 /** Whether a secret vote can be set up on this page: the build knows ballot boxes, and the page shows real data. */
 export const secretVoteOffered = (): boolean => secretVoteAvailable() && !isDemoDataMode();
@@ -43,9 +45,19 @@ export async function secretVoteLinkOf(serverUrl: string, publicKey: string, ini
  */
 export async function startSecretVote(serverUrl: string, publicKey: string, setup: Omit<SecretVoteSetup, 'title'>): Promise<BallotLink> {
   const read = (name: string) => contractRead({ serverUrl, publicKey, contractId: setup.initiativeId, method: { name, values: {} } as IMethod });
-  const details = (await read('get_details')) as { description?: string } | null;
-  // The ballot carries the issue's own line as its question, as the issue's contract does.
-  const title = (details?.description ?? '').slice(0, TITLE_LENGTH) || setup.initiativeId;
+  // The ballot carries the issue's own line as its question, as the issue's
+  // contract does. Not for a members-only issue: a ballot is public, for the
+  // ballot boxes and the count, and would show the line to anyone who has its
+  // address. If the issue cannot say which it is, nothing is set up.
+  const membersOnly = await read('is_members_only').then(
+    (answer) => answer === true,
+    (err) => {
+      if (/unknown method/i.test(err instanceof Error ? err.message : '')) return false; // an issue from before the choice
+      throw err;
+    },
+  );
+  const details = membersOnly ? null : ((await read('get_details')) as { description?: string } | null);
+  const title = membersOnly ? MEMBERS_ONLY_TITLE : (details?.description ?? '').slice(0, TITLE_LENGTH) || setup.initiativeId;
   const link = await setUpSecretVote({ ...setup, title }, serverUrl);
   setup.onStep?.('linking');
   // Setting up took a while: someone may have voted in the open meanwhile, and their ballot must not be set aside.

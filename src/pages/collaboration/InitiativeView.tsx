@@ -30,7 +30,7 @@ const InitiativeView: React.FC = () => {
   // Before any child reads the initiative: route every call to it through its
   // creator's node and agent (members don't join it). Idempotent, so safe in render.
   if (initiativeId && initiativeHostServer && initiativeHostAgent) {
-    registerInitiativeHost(initiativeId, initiativeHostServer, initiativeHostAgent);
+    registerInitiativeHost(initiativeId, initiativeHostServer, initiativeHostAgent, communityId);
   }
   const location = useLocation();
   const initiative = (location.state as { initiative?: InitiativeData })?.initiative;

@@ -7,7 +7,13 @@
 // (contractRead / contractWrite); the adapter below maps them onto the
 // Solidity functions, which live in three contracts of one world: the root,
 // Solutions and Decision.
-import { addInitiative } from './glokiEngageCommunity';
+//
+// Every read of an issue takes a reader pass. An open issue takes any; an
+// issue of a members-only community takes that community's, which the adapter
+// asks the community for (issuePass: only for an issue the community lists).
+// There a member also enters once, with the pass, before their first act.
+// Issues deployed before reads took a pass are remembered and read without.
+import { NO_PASS, addInitiative, communityAccess, expectIssue, issuePass } from './glokiEngageCommunity';
 import { registerHostedContract } from '../contractHosts';
 import { isDemoContract } from '../demo/demoRegistry';
 import { currentAgent, deploy, read, write, type ContractHost, type ContractSource } from '../ibc';
@@ -163,7 +169,44 @@ function rememberNoCombinedReads(contractId: string): void {
   }
 }
 
-function initiativeAdapter(contractId: string, host: ContractHost, source: ContractSource, commentExtras: () => Row) {
+const NO_PASS_READS = 'gloki.issues.passlessReads';
+const ENTERED = 'gloki.issues.entered';
+
+function kept(key: string): string[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function keep(key: string, entry: string): void {
+  try {
+    localStorage.setItem(key, JSON.stringify([...new Set([...kept(key), entry])].slice(-500)));
+  } catch {
+    // A browser that keeps nothing asks again next time.
+  }
+}
+
+const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+const nodeOf = (address: string): string => {
+  try {
+    return new URL(address).origin;
+  } catch {
+    return address;
+  }
+};
+const takesNoPass = (err: unknown): boolean => /unexpected argument "?pass/i.test(errorText(err));
+// The reads that take no pass in any issue: what its parts ask each other, and whether it is members-only.
+const PASSLESS = new Set(['get_stage', 'is_members_only']);
+
+function initiativeAdapter(
+  contractId: string,
+  host: ContractHost,
+  source: ContractSource,
+  commentExtras: () => Row,
+  communityId?: string,
+) {
   let parts: Promise<Record<Part, string | undefined>> | null = null;
   const at = async (part: Part): Promise<string | undefined> => {
     if (part === 'root') return undefined;
@@ -175,9 +218,56 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
       });
     return (await parts)[part];
   };
-  const call = async (method: string, values: Row = {}): Promise<unknown> =>
-    read(contractId, method, values, { host, at: await at(partOf(method)) });
   const me = () => currentAgent() ?? '';
+
+  // The pass this issue's reads take. Once the community has given one it is
+  // kept: a pass never changes. Until then (a community that does not list the
+  // issue yet, or that the user is not a member of) it is asked for again.
+  let known = '';
+  const pass = async (): Promise<string> => {
+    if (known || !communityId) return known || NO_PASS;
+    const given = await issuePass(communityId, contractId, host).catch(() => NO_PASS);
+    if (given !== NO_PASS) known = given;
+    return given;
+  };
+
+  // An issue deployed before reads took a pass refuses the argument. It is
+  // then read without, and remembered once such a read has worked: a refusal
+  // alone could also be a function that takes no pass in any issue.
+  // What this browser remembers of an issue is kept per node and agent it
+  // was learnt from: a link can name any node, and another node's answers
+  // must not decide how the true one is read.
+  const here = `${contractId} ${nodeOf(host.server)} ${host.agent}`.toLowerCase();
+  let passless = source !== INITIATIVE || kept(NO_PASS_READS).includes(here);
+  const call = async (method: string, values: Row = {}): Promise<unknown> => {
+    const where = { host, at: await at(partOf(method)) };
+    if (passless || PASSLESS.has(method)) return read(contractId, method, values, where);
+    try {
+      return await read(contractId, method, { ...values, pass: await pass() }, where);
+    } catch (err) {
+      if (!takesNoPass(err)) throw err;
+    }
+    const answer = await read(contractId, method, values, where);
+    passless = true;
+    keep(NO_PASS_READS, here);
+    return answer;
+  };
+
+  // In a members-only issue a member enters once, with the pass, before they
+  // act; the issue's author and co-authors need not. Remembered per person.
+  const guest = { host, ...source };
+  let entered = false;
+  async function enterFirst(): Promise<void> {
+    if (passless || entered) return;
+    const mine = await pass();
+    if (mine === NO_PASS) return;
+    const entry = `${me()} ${here}`.toLowerCase();
+    if (!kept(ENTERED).includes(entry)) {
+      if ((await call('has_entered', { agent: me() })) !== true) await write(contractId, 'enter', { pass: mine }, { guest });
+      keep(ENTERED, entry);
+    }
+    entered = true;
+  }
 
   // What a list shows of an issue (details, stage, roles, tally, properties)
   // comes in one read, and its discussion in another, from issues deployed
@@ -189,8 +279,11 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
     if (source !== INITIATIVE || lacksCombinedReads(contractId)) return Promise.resolve(null);
     const recent = together.get(method);
     if (recent && Date.now() - recent.at < COMBINED_SHARE_MS) return recent.value;
+    // Only an issue without the view is read function by function. Any other
+    // failure is the read's own, and is reported as it is.
     const value = (call(method) as Promise<Row>).catch((err) => {
-      if (/unknown method/i.test(err instanceof Error ? err.message : '')) rememberNoCombinedReads(contractId);
+      if (!/unknown method/i.test(errorText(err))) throw err;
+      rememberNoCombinedReads(contractId);
       return null;
     });
     together.set(method, { at: Date.now(), value });
@@ -360,9 +453,10 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
       }
       let result: unknown;
       try {
+        await enterFirst();
         result = await write(contractId, method.name, toValues(method.name, method.values ?? {}, commentExtras), {
           at: await at(partOf(method.name)),
-          guest: { host, ...source },
+          guest,
         });
       } finally {
         together.clear();
@@ -379,10 +473,21 @@ function ballot(b: Row | undefined): Record<string, number> {
   return Object.fromEntries(ids.map((id, i) => [String(id), Number(credits[i])]));
 }
 
-/** Records where an initiative lives, so the flows' calls reach it. */
-export function registerInitiativeHost(contractId: string, address: string, agent: string): void {
+// One adapter per issue, node, agent and community: it keeps what it learned
+// (the issue's parts, its pass), and pages register an issue on every render.
+const registered = new Map<string, string>();
+
+/**
+ * Records where an initiative lives, so the flows' calls reach it, and which
+ * community it is said to belong to: the community its reader pass would come
+ * from, if that community lists it.
+ */
+export function registerInitiativeHost(contractId: string, address: string, agent: string, communityId?: string): void {
   if (isDemoContract(contractId) || !/^https?:\/\//.test(address) || !agent) return;
-  registerHostedContract(contractId, initiativeAdapter(contractId, { server: address, agent }, INITIATIVE, () => ({})));
+  const as = [address, agent, communityId ?? ''].join(' ');
+  if (registered.get(contractId) === as) return;
+  registered.set(contractId, as);
+  registerHostedContract(contractId, initiativeAdapter(contractId, { server: address, agent }, INITIATIVE, () => ({}), communityId));
 }
 
 /**
@@ -398,6 +503,9 @@ export function registerDiscussionHost(
 ): void {
   registerHostedContract(contractId, initiativeAdapter(contractId, host, source, commentExtras));
 }
+
+/** What a members-only issue is deployed as: its title is in its text, which strangers cannot read. */
+const MEMBERS_ONLY_ISSUE_NAME = 'Issue';
 
 /**
  * Deploys a fresh initiative on the creator's own node (silently under their
@@ -415,12 +523,23 @@ export async function createInitiativeOnChain({
   communityId: string;
   details: InitiativeDetails;
 }): Promise<string> {
-  const contractId = await deploy({
-    ...INITIATIVE,
-    name: details.description,
-    args: { ...details },
-  });
-  registerInitiativeHost(contractId, serverUrl, publicKey);
+  // A community that does not answer gets no issue: created open by mistake,
+  // a members-only community's issue would be readable by anyone.
+  const { membersOnly, pass } = await communityAccess(communityId);
+  // A node sends an issue's deploy (its name and what it was created with) to
+  // every guest, and an issue cannot choose its guests. So a members-only
+  // issue is deployed with no title and no text, and gets its text and the
+  // community's pass in its first transaction, which guests are not sent.
+  const contractId = membersOnly
+    ? await deploy({
+      ...INITIATIVE,
+      name: MEMBERS_ONLY_ISSUE_NAME,
+      args: { description: '', explanation: '', links: [], countries: [], members_only: true },
+    })
+    : await deploy({ ...INITIATIVE, name: details.description, args: { ...details, members_only: false } });
+  if (membersOnly) await write(contractId, 'set_up', { reader_pass: pass, ...details });
+  expectIssue(communityId, contractId, { server: serverUrl, agent: publicKey });
+  registerInitiativeHost(contractId, serverUrl, publicKey, communityId);
   await addInitiative(communityId, serverUrl, contractId);
   return contractId;
 }

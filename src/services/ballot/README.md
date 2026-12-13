@@ -62,7 +62,7 @@ without sending it and paste its code into a box's own page, for instance in Tor
 ```sh
 npm ci
 npm run test:ballot                  # 41 tests, no node needed (fetches 5 MB of Semaphore files once)
-node tools/ibc-check/ballot.mjs      # the contract on a local node: 61 checks
+node tools/ibc-check/ballot.mjs      # the contract on a local node: 62 checks
 node tools/ibc-check/ballot-box.mjs  # two whole votes through two pairs of boxes: 48 checks
 ```
 
@@ -127,6 +127,10 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
   that ballot, so they can decide after the close whether it counts, and the result waits up to 24
   hours for it. Closing this needs a larger circuit.
 - A voter can prove how they voted, so this does not stop vote buying or coercion.
+- The ballot is a public contract, also for an issue of a members-only community: whoever has its
+  address (the members, and the ballot boxes they send it to) can read the voter roll as agent ids,
+  who took a ballot paper, and the count. Its title is then the neutral "Vote", and its subject is
+  the issue's id. No one can join it as a partner.
 - The organizer's node keeps the time. It can let a ballot in after the close or keep one out; the
   boxes note how many ballots were in at the close, so a late one shows.
 - Sealed hand-in assumes boxes that run this code and stewards who do not pool their records. The

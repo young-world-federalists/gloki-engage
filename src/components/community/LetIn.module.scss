@@ -1,0 +1,55 @@
+@use '../../styles/variables' as *;
+
+.letIn {
+  margin-bottom: $spacing-2xl;
+  padding: $spacing-lg;
+  background: white;
+  border: 1px solid $gray-200;
+  border-radius: $radius-lg;
+}
+
+.note {
+  font-size: $text-sm;
+  color: $gray-700;
+  margin: 0 0 $spacing-lg 0;
+}
+
+.title {
+  font-size: $text-base;
+  font-weight: $font-semibold;
+  color: $gray-800;
+  margin: 0 0 $spacing-xs 0;
+}
+
+.help {
+  font-size: $text-sm;
+  color: $gray-600;
+  margin: 0 0 $spacing-md 0;
+}
+
+.label {
+  display: block;
+  font-size: $text-sm;
+  font-weight: $font-semibold;
+  color: $gray-800;
+  margin-bottom: $spacing-xs;
+}
+
+.input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.problem {
+  font-size: $text-sm;
+  color: $error;
+  margin: $spacing-xs 0 0 0;
+}
+
+.cta {
+  margin-top: $spacing-md;
+}
+
+.outcome {
+  margin-top: $spacing-md;
+}

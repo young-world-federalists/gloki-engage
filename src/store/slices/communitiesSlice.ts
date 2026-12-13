@@ -132,7 +132,7 @@ async function fetchGlokiEngageCollaborations(contractId: string): Promise<Colla
   const refs = await getInitiativeRefs(contractId);
   // An initiative lives on its creator's node: reads go to the creator's
   // public copy, and a member's first write joins it as a guest.
-  refs.forEach((ref) => registerInitiativeHost(ref.contract, ref.address, ref.agent));
+  refs.forEach((ref) => registerInitiativeHost(ref.contract, ref.address, ref.agent, contractId));
 
   const items = await Promise.all(
     refs.map(async (ref): Promise<Collaboration | null> => {

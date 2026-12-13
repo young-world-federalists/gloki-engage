@@ -3,6 +3,13 @@
 // list; the list, not the contract's partners, is the community's membership.
 // It also keeps a reference to each initiative, which lives on its creator's
 // node (glokiEngageInitiative.ts).
+//
+// A community is open, or for its members only, as its founder chose when
+// creating it. A members-only community is not made public and answers its
+// members alone; a person joins it once a member has let them in by their
+// agent id; and its members get a reader pass, which opens its issues on
+// their creators' nodes. The pass goes only to an issue the community itself
+// lists, at the node it lists it on (issuePass): a link can name any node.
 import { deploy, join, myContracts, read, write, type ContractHost } from '../ibc';
 import { COMMUNITY } from '../contractSources';
 import type { IContract, IPartner } from '../interfaces';
@@ -16,6 +23,22 @@ export interface CommunityDetails {
   createdAt?: number;
 }
 
+/** What an open community's issues take as their reader pass: none. */
+export const NO_PASS = `0x${'00'.repeat(32)}`;
+
+export interface CommunityAccess {
+  membersOnly: boolean;
+  /** The reader pass of a members-only community; NO_PASS for an open one. */
+  pass: string;
+}
+
+const OPEN: CommunityAccess = { membersOnly: false, pass: NO_PASS };
+
+function newPass(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
+
 export function isGlokiEngageCommunityContract(contract: Pick<IContract, 'contract'>): boolean {
   return contract.contract === COMMUNITY_CONTRACT;
 }
@@ -26,18 +49,110 @@ export async function createCommunityOnChain({
   name,
   description,
   profile,
+  membersOnly,
 }: {
   serverUrl: string;
   name: string;
   description: string;
   profile?: string;
+  membersOnly: boolean;
 }): Promise<string> {
   return deploy({
     ...COMMUNITY,
+    isPublic: !membersOnly,
     name,
-    args: { name, description, node: serverUrl, profile: profile ?? '' },
+    args: {
+      name,
+      description,
+      node: serverUrl,
+      profile: profile ?? '',
+      members_only: membersOnly,
+      reader_pass: membersOnly ? newPass() : NO_PASS,
+    },
   });
 }
+
+// A community's access never changes, so it is asked once. Only its members
+// can ask a members-only community. A community deployed before the choice
+// existed has no such function, and is open. Any other failure (a node that
+// does not answer, a person who is not a member) is not an answer: nothing is
+// kept, and the caller decides. An issue is never created on a guess.
+const access = new Map<string, Promise<CommunityAccess>>();
+
+/** Whether a community the user holds is for its members only, and its reader pass. Fails when the community does not say. */
+export function communityAccess(contractId: string): Promise<CommunityAccess> {
+  let known = access.get(contractId);
+  if (!known) {
+    known = (read(contractId, 'get_access') as Promise<[boolean, string]>)
+      .then(([membersOnly, pass]): CommunityAccess => (membersOnly ? { membersOnly: true, pass } : OPEN))
+      .catch((err) => {
+        if (/unknown method/i.test(err instanceof Error ? err.message : '')) return OPEN;
+        access.delete(contractId);
+        throw err;
+      });
+    access.set(contractId, known);
+  }
+  return known;
+}
+
+const sameText = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+const sameNode = (a: string, b: string): boolean => {
+  try {
+    return new URL(a).origin === new URL(b).origin;
+  } catch {
+    return false;
+  }
+};
+
+// Issues this browser created in a community, before the community lists them.
+const created = new Set<string>();
+const issueKey = (communityId: string, contract: string, host: ContractHost): string =>
+  [communityId, contract, host.server, host.agent].join(' ').toLowerCase();
+
+/** Notes an issue the user is creating in a community, so its pass reaches it before the community lists it. */
+export function expectIssue(communityId: string, contract: string, host: ContractHost): void {
+  created.add(issueKey(communityId, contract, host));
+}
+
+/**
+ * The reader pass to show an issue: the community's, if the community lists
+ * that issue on that node under that agent; otherwise none. The pass opens
+ * every issue of the community, and an issue's address in a link can name any
+ * node, so it is never sent on a link's word alone.
+ */
+export async function issuePass(communityId: string, contract: string, host: ContractHost): Promise<string> {
+  // A person the community does not answer holds no pass.
+  const { membersOnly, pass } = await communityAccess(communityId).catch(() => OPEN);
+  if (!membersOnly) return NO_PASS;
+  if (created.has(issueKey(communityId, contract, host))) return pass;
+  const listed = (refs: IssueRef[]): boolean =>
+    refs.some((r) => sameText(r.contract, contract) && sameText(r.agent, host.agent) && sameNode(r.address, host.server));
+  if (listed(await listedIssues(communityId, false))) return pass;
+  // The list this browser holds may be older than the issue.
+  return listed(await listedIssues(communityId, true)) ? pass : NO_PASS;
+}
+
+type IssueRef = { address: string; agent: string; contract: string };
+const LISTED_FRESH_MS = 5000;
+const listedByCommunity = new Map<string, { at: number; refs: Promise<IssueRef[]> }>();
+
+/** A community's issue list, as asked a moment ago; `again` asks anew unless it was just asked. */
+function listedIssues(communityId: string, again: boolean): Promise<IssueRef[]> {
+  const known = listedByCommunity.get(communityId);
+  if (known && (!again || Date.now() - known.at < LISTED_FRESH_MS)) return known.refs;
+  const refs = getInitiativeRefs(communityId).catch(() => {
+    listedByCommunity.delete(communityId);
+    return [] as IssueRef[];
+  });
+  listedByCommunity.set(communityId, { at: Date.now(), refs });
+  return refs;
+}
+
+/** Lets a person join a members-only community, by their agent id. */
+export async function letIn(communityId: string, agent: string): Promise<void> {
+  await write(communityId, 'let_in', { who: [agent] });
+}
+
 
 /** The community's details: from the user's copy, or from `host`'s public copy for a community the user hasn't joined. */
 export async function getCommunityDetails({
@@ -78,10 +193,24 @@ export async function joinCommunity({
   await write(contractId, 'enroll', { node: serverUrl, profile });
 }
 
+/**
+ * Whether a community the user has not joined answers visitors: an open one
+ * does, a members-only one answers no one but its members. A refused join of
+ * an open community is then not a matter of being let in.
+ */
+export async function answersVisitors(contractId: string, host: ContractHost): Promise<boolean> {
+  return read(contractId, 'get_details', {}, { host }).then(
+    () => true,
+    () => false,
+  );
+}
+
 /** The community's references to its initiatives. */
 export async function getInitiativeRefs(contractId: string): Promise<{ address: string; agent: string; contract: string }[]> {
-  const refs = (await read(contractId, 'get_initiatives')) as { node: string; agent: string; contract_id: string }[];
-  return (refs ?? []).map((r) => ({ address: r.node, agent: r.agent, contract: r.contract_id }));
+  const list = (await read(contractId, 'get_initiatives')) as { node: string; agent: string; contract_id: string }[];
+  const refs = (list ?? []).map((r) => ({ address: r.node, agent: r.agent, contract: r.contract_id }));
+  listedByCommunity.set(contractId, { at: Date.now(), refs: Promise.resolve(refs) });
+  return refs;
 }
 
 /** Records an initiative the signed-in member created, on their own node. */
