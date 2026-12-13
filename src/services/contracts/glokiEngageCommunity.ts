@@ -210,6 +210,56 @@ export async function answersVisitors(contractId: string, host: ContractHost): P
   );
 }
 
+/** A member's ballot paper: the public key of their identity for the community's secret votes. */
+export interface BallotPaper {
+  agent: string;
+  x: bigint;
+  y: bigint;
+}
+
+/** The name of the error a community from before ballot papers gives: it holds no secret votes. */
+export const NO_BALLOT_PAPERS = 'NoBallotPapers';
+
+const PAPERS_FRESH_MS = 3000;
+const papersByCommunity = new Map<string, { at: number; papers: Promise<BallotPaper[]> }>();
+
+/**
+ * Every ballot paper the community's members registered, in order: a member's
+ * last one is theirs, and the earlier ones stay because votes set up before go
+ * by them. Read from the user's own copy of the community, so no other node
+ * learns who looks. Several screens ask at once and share one reading.
+ */
+export function getBallotPapers(communityId: string, fresh = false): Promise<BallotPaper[]> {
+  const known = papersByCommunity.get(communityId);
+  if (known && !fresh && Date.now() - known.at < PAPERS_FRESH_MS) return known.papers;
+  const papers = (read(communityId, 'get_ballot_papers') as Promise<{ agent: string; key_x: string; key_y: string }[]>)
+    .then((list) => (list ?? []).map((p) => ({ agent: p.agent, x: BigInt(p.key_x), y: BigInt(p.key_y) })))
+    .catch((err: unknown) => {
+      papersByCommunity.delete(communityId);
+      if (/unknown method/i.test(err instanceof Error ? err.message : '')) {
+        const none = new Error('This community was created before ballot papers', { cause: err });
+        none.name = NO_BALLOT_PAPERS;
+        throw none;
+      }
+      throw err;
+    });
+  papersByCommunity.set(communityId, { at: Date.now(), papers });
+  return papers;
+}
+
+/**
+ * Registers the signed-in member's ballot paper. The first one is theirs for
+ * the taking (the node signs it silently, like joining). A later one replaces
+ * it for votes set up from then on, and their node asks them about it.
+ */
+export async function registerBallotPaper(communityId: string, key: { key_x: string; key_y: string }, replace: boolean): Promise<void> {
+  try {
+    await write(communityId, replace ? 'replace_ballot_paper' : 'take_ballot_paper', key);
+  } finally {
+    papersByCommunity.delete(communityId);
+  }
+}
+
 /** The community's references to its initiatives. */
 export async function getInitiativeRefs(contractId: string): Promise<{ address: string; agent: string; contract: string }[]> {
   const list = (await read(contractId, 'get_initiatives')) as { node: string; agent: string; contract_id: string }[];

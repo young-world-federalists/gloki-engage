@@ -44,7 +44,7 @@ await ok('a member gets the pass', async () => eq(await member.read(com, 'get_ac
 console.log('-- its public copy tells a stranger nothing');
 await founder.setPublic(com, true);
 const pubCom = (m, v = {}) => Ibc.publicRead(NODE, founder.agent, com, m, v);
-for (const [m, v] of [['get_details', {}], ['get_access', {}], ['get_members', {}], ['get_initiatives', {}], ['is_member', { agent: member.agent }], ['is_let_in', { who: member.agent }]]) {
+for (const [m, v] of [['get_details', {}], ['get_access', {}], ['get_members', {}], ['get_ballot_papers', {}], ['get_initiatives', {}], ['is_member', { agent: member.agent }], ['is_let_in', { who: member.agent }]]) {
   await refused(`${m}, unsigned`, ONLY, () => pubCom(m, v));
 }
 

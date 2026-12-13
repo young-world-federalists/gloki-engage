@@ -253,7 +253,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     setCastFailed(false);
     try {
       const choices = sv.poll.labels.map((id) => draft[id] || 0);
-      await castSecretVote(sv.state, choices, setCastStep, send);
+      await castSecretVote(sv.state, sv.papers.communityId, choices, setCastStep, send);
       // Only what this device holds is looked at again: the ballot's node is not asked anything now (useSecretVote, `reread`).
       await secret.reread();
     } catch (err) {
@@ -311,9 +311,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       <div className={styles.turnoutNote}>
         {sv
           ? sv.phase === 'open'
-            ? sv.votingOpen || sv.readAt >= sv.poll.votingOpensAt
-              ? t('mechanisms.secret.closesNote', 'Voting closes {date}.', { date: secretDate(sv.poll.closesAt) })
-              : t('mechanisms.secret.opensNote', 'Voting opens {from} and closes {date}.', { from: secretDate(sv.poll.votingOpensAt), date: secretDate(sv.poll.closesAt) })
+            ? t('mechanisms.secret.closesNote', 'Voting closes {date}.', { date: secretDate(sv.poll.closesAt) })
             : t('mechanisms.secret.closedNote', 'Voting closed {date}.', { date: secretDate(sv.poll.closesAt) })
           : t('mechanisms.qv.turnoutNote', 'The vote completes when {target}% of members have taken part.', { target: TURNOUT_TARGET })}
       </div>
@@ -367,7 +365,6 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
         <SecretVoteOrganizer
           initiativeId={parentContractId}
           communityId={communityId}
-          ballot={sv?.state ?? null}
           canSetUp={secret.status === 'off' && allocators === 0}
           solutionIds={openBallot.map((s) => s.id)}
           credits={pool}
@@ -385,9 +382,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             <div className={styles.status} role="status">
               <span className={styles.dot} aria-hidden="true" />
               {sv
-                ? sv.votingOpen
-                  ? t('mechanisms.secret.statusOpen', 'Secret vote open · {n} solutions', { n: ballot.length })
-                  : t('mechanisms.secret.statusSoon', 'Secret vote · not open yet · {n} solutions', { n: ballot.length })
+                ? t('mechanisms.secret.statusOpen', 'Secret vote open · {n} solutions', { n: ballot.length })
                 : t('mechanisms.qv.statusOpen', 'Voting open · {n} solutions', { n: ballot.length })}
             </div>
             <ProgressBar

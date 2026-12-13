@@ -15,7 +15,6 @@ export interface PollRecord {
   options: string;
   credits: string;
   min_roll: string;
-  voting_opens_at: string;
   closes_at: string;
   opening_ends_at: string;
   scope: string;
@@ -28,8 +27,6 @@ export interface PollRecord {
 
 export function pollOf(id: number, record: PollRecord): Poll {
   if (record.kind !== 'approval' && record.kind !== 'quadratic') throw new BallotError('malformed', 'unknown kind of poll');
-  // A ballot from before the roll closed at the start of voting: its ballots could be dated by the roll they name.
-  if (record.voting_opens_at === undefined) throw new BallotError('malformed', 'a poll without a time for voting to open');
   return {
     id,
     kind: record.kind as PollKind,
@@ -37,7 +34,6 @@ export function pollOf(id: number, record: PollRecord): Poll {
     options: Number(record.options),
     credits: Number(record.credits),
     min_roll: Number(record.min_roll),
-    voting_opens_at: Number(record.voting_opens_at),
     closes_at: Number(record.closes_at),
     opening_ends_at: Number(record.opening_ends_at),
     scope: BigInt(record.scope),
@@ -46,10 +42,11 @@ export function pollOf(id: number, record: PollRecord): Poll {
 }
 
 /**
- * The arguments of `enroll`: the identity's public key. The contract hashes
- * it into the commitment itself, after checking it is a point on the curve.
+ * An identity's public key, as a contract takes it: a community as a member's
+ * ballot paper, a ballot's roll as a voter. The roll hashes it into the
+ * commitment itself, after checking it is a point on the curve.
  */
-export const enrolValues = (identity: VoterIdentity) => ({
+export const keyValues = (identity: VoterIdentity) => ({
   key_x: identity.publicKey[0].toString(),
   key_y: identity.publicKey[1].toString(),
 });

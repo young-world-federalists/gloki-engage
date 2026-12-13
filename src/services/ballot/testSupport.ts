@@ -33,7 +33,7 @@ export function testNetwork(round = 10) {
 
 /** A poll that closed before the timelock's round, as a device sees it while it is still open (`now` is passed to makeBallot). */
 export function pollWith(timelock: Timelock, over: Partial<Poll> = {}): Poll {
-  return { id: 1, kind: 'approval', labels: ['a', 'b', 'c'], options: 3, credits: 0, min_roll: 2, voting_opens_at: 0, closes_at: NOW - 99_900, opening_ends_at: NOW + 86_400, scope: 123456789n, timelock, ...over };
+  return { id: 1, kind: 'approval', labels: ['a', 'b', 'c'], options: 3, credits: 0, min_roll: 2, closes_at: NOW - 99_900, opening_ends_at: NOW + 86_400, scope: 123456789n, timelock, ...over };
 }
 
 /** The time to hand makeBallot so that `pollWith` polls are still open. */

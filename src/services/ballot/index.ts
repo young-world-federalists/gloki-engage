@@ -5,7 +5,7 @@
 // services/contracts/secretBallot.ts.
 export { BallotError, type BallotErrorCode } from './errors.ts';
 export { fromHex, toHex } from './encoding.ts';
-export { commitmentOf, newVoterSecret, voterIdentityFor, type VoterIdentity } from './identity.ts';
+export { commitmentOf, commitmentOfKey, newVoterSecret, voterIdentityFor, type VoterIdentity } from './identity.ts';
 export { TREE_DEPTH, rollOf, type Roll } from './roll.ts';
 export { proveMembership, shutdownProver, verifyMembership, type MembershipProof, type ProofArtifacts } from './proof.ts';
 export {
@@ -40,15 +40,13 @@ export {
   makeBallot,
   openingCommitment,
   opensAt,
-  votingIsOpen,
-  VOTING_MARGIN_SECONDS,
   type Ballot,
   type BallotReceipt,
   type Poll,
   type PollKind,
 } from './ballot.ts';
 export { countOpenings, openBallots, openingArguments, type CastBallot, type Opening } from './tally.ts';
-export { castBallotsOf, castValues, enrolValues, openValues, pollOf, type PollRecord } from './contractValues.ts';
+export { castBallotsOf, castValues, keyValues, openValues, pollOf, type PollRecord } from './contractValues.ts';
 export { fetchRoundSignature, passBallot, submitBallotCode, type BoxAnswer } from './network.ts';
 export {
   HANDIN_RULES,

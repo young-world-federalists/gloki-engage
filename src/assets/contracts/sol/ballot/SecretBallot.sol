@@ -6,11 +6,16 @@ pragma solidity ^0.8.24;
 // A secret ballot for one group of voters, as standard Solidity on an
 // unchanged ibc-go node. Three ideas:
 //
-//   1. The roll. Each voter enrols a Semaphore identity commitment in their own
-//      name. The contract keeps the commitments in a Merkle tree. The roll
-//      closes when voting opens in a poll and stays closed until that poll
-//      closes: every ballot of a poll is made for the same roll, so the root a
-//      ballot names says nothing about when it was made or by whom.
+//   1. The roll. The organizer writes the voters' Semaphore identity keys on
+//      it before the first poll: the keys the voters themselves registered
+//      where the group keeps its members (for an issue's vote, the ballot
+//      papers in GlokiEngageCommunity.sol). The contract hashes each key into
+//      its commitment and keeps the commitments in a Merkle tree. It names no
+//      voter. Once a poll is opened the roll is closed for good: every ballot
+//      is made for the same roll, so the root a ballot names says nothing
+//      about when it was made or by whom. Whether the roll is the group's is
+//      for each voter's device to check against the group's own list; this
+//      contract cannot see that list.
 //   2. The ballot. Anyone may hand in a ballot: the contract checks a
 //      zero-knowledge proof that it comes from someone on the roll who has not
 //      voted in this poll, and never looks at msg.sender. A ballot box (an
@@ -42,7 +47,6 @@ contract SecretBallot {
     uint8 private constant SPOILED = 2;
 
     struct Roll {
-        bool open_to_all; // any agent at all may enrol (approve_guest lets everyone in); otherwise only admitted agents
         uint256 size;
         uint256 depth;
         uint256 root;
@@ -54,8 +58,7 @@ contract SecretBallot {
         string[] labels; // what each choice stands for, in the organizer's words or ids
         uint256 options; // choices are numbered 0 .. options-1
         uint256 credits; // quadratic: the sum of squared votes a ballot may spend
-        uint256 min_roll; // voting opens only once the roll holds this many voters
-        uint256 voting_opens_at; // seconds; no ballot is accepted before this time, and from then on the roll takes no one new
+        uint256 min_roll; // the poll could only be opened with this many voters on the roll
         uint256 closes_at; // seconds; no ballot is accepted from this time on
         uint256 opening_ends_at; // seconds; no ballot is opened after this time
         uint256 scope; // what a voter's nullifier is bound to
@@ -75,9 +78,7 @@ contract SecretBallot {
 
     struct Vote {
         string subject;
-        address[] voters; // on the roll, in the order they enrolled
-        uint256[] commitments; // each one's identity commitment, in the same order
-        address[] admitted; // everyone the organizer put on the voter list
+        uint256[] commitments; // the roll: one identity commitment per voter, in the order they were written
         Poll poll;
         bytes32[] ballots; // the commitment of every ballot cast in the poll
     }
@@ -90,28 +91,23 @@ contract SecretBallot {
     PoseidonT3 private immutable poseidon;
 
     Roll private roll;
-    mapping(address => bool) private admitted;
-    address[] private admittedList;
-    mapping(address => uint256) private commitmentOf;
     mapping(uint256 => bool) private enrolled;
     mapping(uint256 => uint256) private sideNodes;
-    address[] private voters;
     uint256[] private commitments;
 
     Poll[] private polls;
     mapping(uint256 => Ballot[]) private ballots;
     mapping(uint256 => mapping(uint256 => uint256)) private ballotOfNullifier; // ballot number, from 1; 0: none
 
-    constructor(string memory title_, string memory subject_, bool open_to_all) {
+    constructor(string memory title_, string memory subject_) {
         organizer = msg.sender;
         title = title_;
         subject = subject_;
-        roll.open_to_all = open_to_all;
         verifier = new SemaphoreVerifier();
         poseidon = new PoseidonT3();
     }
 
-    /// Voters and ballot boxes use the contract as guests of the organizer's node.
+    /// Ballot boxes, and whoever counts, use the contract as guests of the organizer's node.
     function approve_guest(address) external pure returns (bool) {
         return true;
     }
@@ -128,72 +124,45 @@ contract SecretBallot {
 
     // ─── The roll ───────────────────────────────────────────────────────────
 
-    function admit(address[] memory agents) external onlyOrganizer {
-        for (uint256 i = 0; i < agents.length; i++) {
-            if (admitted[agents[i]]) continue;
-            admitted[agents[i]] = true;
-            admittedList.push(agents[i]);
+    /// Writes voters on the roll, by the public keys of their Semaphore
+    /// identities (points on Baby Jubjub), before the first poll is opened.
+    /// The roll takes each key's hash (the Semaphore commitment). Taking the
+    /// hash here, of a point checked to be on the curve, is what makes a leaf
+    /// of the roll one identity: the circuit hashes leaves and inner nodes the
+    /// same way, so a free-form "commitment" could be the root of a tree of
+    /// identities, each good for a ballot.
+    function add_voters(uint256[] memory key_xs, uint256[] memory key_ys) external onlyOrganizer returns (uint256 root) {
+        require(polls.length == 0, "The roll is closed: a poll has been opened");
+        require(key_xs.length == key_ys.length, "Mismatched keys");
+        require(roll.size + key_xs.length <= 2 ** TREE_DEPTH, "The roll is full");
+        for (uint256 i = 0; i < key_xs.length; i++) {
+            require(_onCurve(key_xs[i], key_ys[i]), "Not an identity key");
+            uint256 commitment = poseidon.hash([key_xs[i], key_ys[i]]);
+            require(commitment != 0, "Invalid commitment");
+            require(!enrolled[commitment], "This key is already on the roll");
+            enrolled[commitment] = true;
+            commitments.push(commitment);
+            _insert(commitment);
         }
-    }
-
-    /// A voter puts their identity on the roll, once, in their own name. They
-    /// give the identity's public key, a point on Baby Jubjub, and the roll
-    /// takes its hash (the Semaphore commitment). Taking the hash here, of a
-    /// point checked to be on the curve, is what makes a leaf of the roll one
-    /// identity: the circuit hashes leaves and inner nodes the same way, so a
-    /// free-form "commitment" could be the root of a tree of identities, each
-    /// good for a ballot.
-    function enroll(uint256 key_x, uint256 key_y) external returns (uint256 root) {
-        require(roll.open_to_all || admitted[msg.sender], "You are not admitted to this roll");
-        require(!_votingIsOpen(), "Voting has opened: the roll is closed");
-        require(commitmentOf[msg.sender] == 0, "You are already on the roll");
-        require(_onCurve(key_x, key_y), "Not an identity key");
-        uint256 commitment = poseidon.hash([key_x, key_y]);
-        require(commitment != 0, "Invalid commitment");
-        require(!enrolled[commitment], "This commitment is already on the roll");
-        require(roll.size < 2 ** TREE_DEPTH, "The roll is full");
-        commitmentOf[msg.sender] = commitment;
-        enrolled[commitment] = true;
-        voters.push(msg.sender);
-        commitments.push(commitment);
-        return _insert(commitment);
+        return roll.root;
     }
 
     function get_roll() external view returns (Roll memory) {
         return roll;
     }
 
-    /// Who is on the roll, and each one's commitment, in the order they enrolled.
-    function get_roll_members() external view returns (address[] memory agents, uint256[] memory identity_commitments) {
-        return (voters, commitments);
-    }
-
-    /// Everyone the organizer admitted, in the order they were. One read, the
-    /// same for every reader: a device learns where its owner stands without
-    /// naming them to the node it asks.
-    function get_admitted() external view returns (address[] memory) {
-        return admittedList;
-    }
-
-    /// Whether voting is open in some poll: its time has come, it has not
-    /// closed, and the roll holds the voters it asks for. While that is so the
-    /// roll takes no one new. A poll whose time comes with too few voters on
-    /// the roll opens when the last of them enrols, and closes the roll then.
-    function _votingIsOpen() private view returns (bool) {
-        for (uint256 i = 0; i < polls.length; i++) {
-            Poll storage p = polls[i];
-            if (block.timestamp >= p.voting_opens_at && block.timestamp < p.closes_at && roll.size >= p.min_roll) return true;
-        }
-        return false;
+    /// The roll: each voter's commitment, in the order they were written.
+    function get_roll_commitments() external view returns (uint256[] memory) {
+        return commitments;
     }
 
     // ─── Polls ──────────────────────────────────────────────────────────────
 
-    /// `labels` name the choices, in order. `min_roll` is the smallest roll
-    /// voting opens with: with too few voters on the roll, a ballot says too
-    /// much about who cast it. `times` holds, in seconds: when voting opens
-    /// (until then voters enrol, from then on the roll is closed), when it
-    /// closes, and when opening ballots ends. `salt` is any number the organizer's
+    /// Opens a poll, and with the first one closes the roll. `labels` name the
+    /// choices, in order. `min_roll` is the smallest roll the poll can be
+    /// opened with: with too few voters on the roll, a ballot says too much
+    /// about who cast it. `times` holds, in seconds: when voting closes, and
+    /// when opening ballots ends. `salt` is any number the organizer's
     /// device picks at random: it keeps a poll's scope, and so its voters'
     /// nullifiers, different from every other poll's.
     function open_poll(
@@ -202,7 +171,7 @@ contract SecretBallot {
         string[] memory labels,
         uint256 credits,
         uint256 min_roll,
-        uint256[3] memory times,
+        uint256[2] memory times,
         string memory timelock,
         uint256 salt
     ) external onlyOrganizer returns (uint256 poll_id) {
@@ -214,9 +183,8 @@ contract SecretBallot {
         p.options = labels.length;
         p.credits = quadratic ? credits : 0;
         p.min_roll = min_roll;
-        p.voting_opens_at = times[0];
-        p.closes_at = times[1];
-        p.opening_ends_at = times[2];
+        p.closes_at = times[0];
+        p.opening_ends_at = times[1];
         p.timelock = timelock;
         p.scope = _scope(question, salt);
         p.totals = new uint256[](labels.length);
@@ -228,7 +196,7 @@ contract SecretBallot {
         string[] memory labels,
         uint256 credits,
         uint256 min_roll,
-        uint256[3] memory times
+        uint256[2] memory times
     ) private view returns (bool quadratic) {
         quadratic = _eq(kind, "quadratic");
         require(quadratic || _eq(kind, "approval"), "Unknown kind of poll");
@@ -236,9 +204,9 @@ contract SecretBallot {
         for (uint256 i = 0; i < labels.length; i++) require(bytes(labels[i]).length <= MAX_LABEL_BYTES, "A label is too long");
         require(!quadratic || (credits >= 1 && credits <= MAX_CREDITS), "A quadratic poll needs 1 to 1,000,000 credits");
         require(min_roll >= 3, "A secret ballot needs at least three voters");
-        require(times[1] > block.timestamp, "The close must be in the future");
-        require(times[0] < times[1], "Voting must open before the close");
-        require(times[2] > times[1], "Opening must end after the close");
+        require(roll.size >= min_roll, "Too few voters are on the roll");
+        require(times[0] > block.timestamp, "The close must be in the future");
+        require(times[1] > times[0], "Opening must end after the close");
     }
 
     /// What a poll's nullifiers are bound to: this contract, its organizer, the moment and the poll's place and question.
@@ -257,9 +225,9 @@ contract SecretBallot {
     // ─── Ballots ────────────────────────────────────────────────────────────
 
     /// Hands in one ballot. The sender is not checked and not recorded.
-    /// `root` is the roll's root the proof was made for. It must be the roll as
-    /// it stands, which is the same for every ballot of the poll: the roll has
-    /// been closed since voting opened. `points` is the Groth16 proof as
+    /// `root` is the roll's root the proof was made for. It must be the roll's,
+    /// which is the same for every ballot: the roll was closed when the first
+    /// poll was opened. `points` is the Groth16 proof as
     /// Semaphore packs it.
     function cast(
         uint256 poll_id,
@@ -270,10 +238,8 @@ contract SecretBallot {
         uint256[8] memory points
     ) external returns (uint256 ballot_number) {
         Poll storage p = _poll(poll_id);
-        require(block.timestamp >= p.voting_opens_at, "Voting has not opened yet");
         require(block.timestamp < p.closes_at, "The poll is closed");
         require(p.counted + p.spoiled == 0, "The poll is being counted");
-        require(roll.size >= p.min_roll, "Too few voters are on the roll yet");
         require(root == roll.root, "Unknown roll");
         require(sealed_choices.length > 0 && sealed_choices.length <= MAX_SEALED_BYTES, "Invalid sealed choices");
         require(nullifier < SNARK_SCALAR_FIELD, "Invalid nullifier");
@@ -317,16 +283,14 @@ contract SecretBallot {
     }
 
     /// Everything a voter's page shows of one poll, in one read: what the
-    /// ballot is about, the roll, the voter list, the poll, and the commitment
-    /// of every ballot cast in it. The same read for every reader: a device
-    /// finds its owner's place and its own ballot in the answer without
-    /// telling the node it asks who it is or which ballot is its own.
+    /// ballot is about, the roll, the poll, and the commitment of every ballot
+    /// cast in it. The same read for every reader: a device finds its owner's
+    /// ballot paper and its own ballot in the answer without telling the node
+    /// it asks who it is or which ballot is its own.
     function get_vote(uint256 poll_id) external view returns (Vote memory v) {
         v.poll = _poll(poll_id);
         v.subject = subject;
-        v.voters = voters;
         v.commitments = commitments;
-        v.admitted = admittedList;
         Ballot[] storage all = ballots[poll_id];
         v.ballots = new bytes32[](all.length);
         for (uint256 i = 0; i < all.length; i++) v.ballots[i] = all[i].commitment;

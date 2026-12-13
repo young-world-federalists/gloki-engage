@@ -12,6 +12,7 @@ import { formatTimeAgo } from '../../utils/formatTimeAgo';
 import { Card, Badge, Banner, EmptyState } from '../shared';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
 import CommunityCard from './CommunityCard';
+import BallotPaperNotice from './BallotPaperNotice';
 import { STAGE_META } from './stageMeta';
 import ActivityCard from './ActivityCard';
 import styles from './CommunityHome.module.scss';
@@ -138,6 +139,7 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   const fixture = DEMO_COMMUNITIES.find((c) => c.name === props.name);
   const members = Array.isArray(communityMembers[communityId]) ? communityMembers[communityId] : NO_MEMBERS;
   const memberCount = members.length;
+  const isMember = !!publicKey && members.some((m) => m.toLowerCase() === publicKey.toLowerCase());
 
   // Presence: tally member countries from profiles; fall back to fixture
   // countries (flagship only) so the demo always shows the strip.
@@ -181,6 +183,7 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
       />
 
       <div className={styles.feed}>
+        {!isDemo && <BallotPaperNotice communityId={communityId} isMember={isMember} />}
         {showCreated && (
           <Banner
             tone="success"

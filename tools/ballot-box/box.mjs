@@ -348,32 +348,29 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   const onOwnChain = (timelock) => timelock.chain.hash === chain.hash && B.isConsistentChain(timelock.chain);
 
   // ── What the contract holds ──
-  // A poll never changes, so each is read once. So is the roll a poll's ballots are made for: it is
-  // closed from the moment voting opens to the close.
+  // A poll never changes, so each is read once. So is the roll: it is closed from the moment a
+  // ballot's first poll is opened.
   const polls = new Map();
-  const rolls = new Map(); // "contract/poll" -> { root, readAt }
+  const rolls = new Map(); // "contract/poll" -> root
   async function pollOf(contract, id) {
     const key = `${contract}/${id}`;
     if (!polls.has(key)) polls.set(key, B.pollOf(id, await ibc.read(contract, 'get_poll', { poll_id: id })));
     return polls.get(key);
   }
   /**
-   * The root of the roll a poll's ballots are made for, once voting has opened
-   * and the roll holds the voters the poll asks for; null before that. Read on
-   * the box's own rounds (tick), so that a ballot's arrival sets off no
-   * request to the organizer's node. `again`: read it once more if the last
-   * reading is a minute old (a ballot named another root).
+   * The root of the roll a poll's ballots are made for, or null while the box
+   * has not read it. It is read (`read`) on the box's own rounds only, and
+   * right after the box starts serving a ballot: a ballot's arrival sets off
+   * no request to the organizer's node.
    */
-  async function votingRoll(contract, poll, again = false) {
+  async function votingRoll(contract, poll, read = false) {
     const key = `${contract}/${poll.id}`;
-    const known = rolls.get(key);
-    if (known && !(again && now() - known.readAt >= 60)) return known.root;
-    if (now() < poll.voting_opens_at + B.VOTING_MARGIN_SECONDS) return null;
+    if (rolls.has(key) || !read) return rolls.get(key) ?? null;
     const roll = await ibc.read(contract, 'get_roll');
     if (Number(roll.size) < poll.min_roll) return null;
     if (rolls.size >= 4096) rolls.delete(rolls.keys().next().value);
-    rolls.set(key, { root: BigInt(roll.root), readAt: now() });
-    return rolls.get(key).root;
+    rolls.set(key, BigInt(roll.root));
+    return rolls.get(key);
   }
   // What the ledger holds of a poll's ballots, as the box saw it on its own rounds and from its own
   // hand-ins: nullifier -> commitment. A ballot's arrival is checked against this, not against the
@@ -436,6 +433,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
       }
       settings.contracts.push({ id: contract, host: trimSlash(server), agent });
       await writeSettings(dir, settings);
+      // Its poll and roll are read now, at the organizer's request, and not when the first ballot comes.
+      setTimeout(() => void tick(), 0);
       return { status: 200, ok: true, message: 'serving' };
     });
     joining = turn.catch(() => {});
@@ -464,14 +463,13 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     try {
       poll = await pollOf(contract, ballot.poll_id);
       if (now() >= poll.closes_at) return no(409, 'The poll is closed');
-      if (now() < poll.voting_opens_at + B.VOTING_MARGIN_SECONDS) return no(409, 'Voting has not opened yet');
       root = await votingRoll(contract, poll);
-      if (root !== null && root !== ballot.root) root = await votingRoll(contract, poll, true);
     } catch {
       return no(404, 'this box does not know that poll');
     }
-    if (root === null) return no(409, 'Too few voters are on the roll yet');
-    // Every ballot of a poll names the same roll: the one that stood when voting opened.
+    // The box reads a vote's roll on its own rounds, never when a ballot comes: until it has, it takes none.
+    if (root === null) return no(429, 'this box is not ready for that vote yet; try again in a minute');
+    // Every ballot names the same roll: it was closed when the poll was opened.
     if (root !== ballot.root) return no(400, 'Unknown roll');
     const to = B.sealedTo(ballot.sealed_choices);
     if (!to || to.round !== poll.timelock.round || to.hash !== poll.timelock.chain.hash) return no(400, 'this ballot is not sealed to the poll\'s round');
@@ -611,7 +609,6 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     }
     const t = now();
     if (t >= poll.closes_at) return no(409, 'The poll is closed');
-    if (t < poll.voting_opens_at + B.VOTING_MARGIN_SECONDS) return no(409, 'Voting has not opened yet');
     const last = B.lastCollection(poll.closes_at, rules);
     if (!held.some((h) => h.sealed === passed.sealed)) {
       // What is kept says which collection, never when it came: after the last collection that is the last
@@ -775,9 +772,9 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
             }
             const t = now();
             // While voting is open: the roll the ballots are made for, and the ballots the ledger holds.
-            if (t >= poll.voting_opens_at + B.VOTING_MARGIN_SECONDS && t < poll.closes_at) {
-              if ((await votingRoll(contract, poll)) !== null) await lookAtLedger(contract, id);
-            } else if (t >= poll.closes_at) {
+            if (t < poll.closes_at) {
+              if ((await votingRoll(contract, poll, true)) !== null) await lookAtLedger(contract, id);
+            } else {
               ledgers.delete(key);
               rolls.delete(key);
             }

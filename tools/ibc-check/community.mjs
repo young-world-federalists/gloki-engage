@@ -25,4 +25,25 @@ await ok('a partner sees it', async () => {
   }
   eq(name, 'Climate 2');
 });
-finish(a, b, c);
+
+console.log('-- ballot papers (one per member, for every secret vote of the community)');
+const B = await import('../../src/services/ballot/index.ts');
+const idOf = () => B.voterIdentityFor(B.newVoterSecret(), id);
+const [ia, ib, ib2, ic] = [idOf(), idOf(), idOf(), idOf()];
+const d = await agent();
+await guestJoin(d, a, id, C);
+await refused('someone who has not enrolled takes none', 'Only members', () => d.write(id, 'take_ballot_paper', B.keyValues(idOf())));
+await ok('a member takes a ballot paper', () => a.write(id, 'take_ballot_paper', B.keyValues(ia)));
+await refused('and no second one that way', 'already have a ballot paper', () => a.write(id, 'take_ballot_paper', B.keyValues(idOf())));
+await refused('a number that is not an identity key', 'Not an identity key', () => b.write(id, 'take_ballot_paper', { key_x: '21888242871839275222246405745257275088548364400416034343698204186575808495617', key_y: '1' }));
+await refused('two commitments passed off as a key', 'Not an identity key', () => b.write(id, 'take_ballot_paper', { key_x: B.commitmentOf(ia).toString(), key_y: B.commitmentOf(ib).toString() }));
+await refused('another member\'s key', 'already a ballot paper', () => b.write(id, 'take_ballot_paper', B.keyValues(ia)));
+await refused('nothing to replace before the first', 'no ballot paper to replace', () => b.write(id, 'replace_ballot_paper', B.keyValues(ib)));
+await ok('a partner and a guest member take theirs', async () => { await b.write(id, 'take_ballot_paper', B.keyValues(ib)); await c.write(id, 'take_ballot_paper', B.keyValues(ic)); });
+await ok('a member replaces theirs: the earlier one stays listed, the last one is theirs', () => b.write(id, 'replace_ballot_paper', B.keyValues(ib2)));
+await ok('the papers read back in order, and each key hashes to its identity\'s commitment', async () => {
+  const papers = await c.read(id, 'get_ballot_papers');
+  eq(papers.map((p) => p.agent), [a.agent, b.agent, c.agent, b.agent]);
+  eq(papers.map((p) => B.commitmentOfKey(BigInt(p.key_x), BigInt(p.key_y)).toString()), [ia, ib, ic, ib2].map((i) => B.commitmentOf(i).toString()));
+});
+finish(a, b, c, d);

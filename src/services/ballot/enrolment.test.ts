@@ -3,21 +3,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { groth16 } from 'snarkjs';
-import { commitmentOf, enrolValues, newVoterSecret, rollOf, voterIdentityFor } from './index.ts';
+import { commitmentOf, commitmentOfKey, keyValues, newVoterSecret, rollOf, voterIdentityFor } from './index.ts';
 import { artifacts } from './testSupport.ts';
 
 const identity = () => voterIdentityFor(newVoterSecret(), '0x' + '11'.repeat(32));
 
-test('the key a device enrols hashes to its commitment (a two-leaf tree hashes the same way)', () => {
+test('the key on a ballot paper hashes to its identity\'s commitment (a two-leaf tree hashes the same way)', () => {
   const id = identity();
-  const { key_x, key_y } = enrolValues(id);
+  const { key_x, key_y } = keyValues(id);
+  assert.equal(commitmentOfKey(BigInt(key_x), BigInt(key_y)), commitmentOf(id));
   assert.equal(rollOf([BigInt(key_x), BigInt(key_y)]).root, commitmentOf(id));
 });
 
 test('a leaf that is the hash of two commitments would let both identities vote', async () => {
   // The circuit hashes a leaf's key and a tree's inner nodes with the same
   // function and takes the path's length from the prover. So if a roll took
-  // any number as a leaf, a member could enrol the root of a tree of their
+  // any number as a leaf, someone could put in the root of a tree of their
   // own identities and cast one ballot for each. This shows the circuit
   // accepts it; the contract's check (tools/ibc-check/ballot.mjs) refuses it.
   const [a, b] = [identity(), identity()];

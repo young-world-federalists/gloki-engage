@@ -3,11 +3,15 @@
 // (`secret_ballot`), so nothing about the issue contract changes.
 //
 // What happens where:
+//   - A member has one ballot paper per community: the public key of an
+//     identity this device keeps, registered in the community when they join
+//     (glokiEngageCommunity.ts). It serves every secret vote of the community.
+//   - Whoever sets a vote up copies the papers of the members who may vote
+//     onto the ballot's roll, and the roll closes. Each device checks the
+//     roll against the community's own list of papers.
 //   - The roll and the poll are read from the organizer's public copy. Every
 //     reader asks the same questions: no request names the member who asks,
 //     or anything of theirs (README, "What the organizer's node sees").
-//   - A member enrols in their own name (a signed action, with their passkey):
-//     that puts one "ballot paper" on the roll for the device they enrol on.
 //   - A ballot is made on the device and handed to the ballot boxes over plain
 //     HTTPS. It never goes through the member's own node or agent: the ledger
 //     must not show who cast it.
@@ -18,9 +22,12 @@
 // Not audited (services/ballot/README.md).
 import { currentAgent, deploy, publicRead, write, type ContractHost } from '../ibc';
 import { SECRET_BALLOT } from '../contractSources';
+import { getBallotPapers, registerBallotPaper, type BallotPaper } from './glokiEngageCommunity';
 import type { BallotReceipt, BeaconChain, BoxAnswer, PassedBallot, Poll, PollRecord, SealRules } from '../ballot/index.ts';
 
 const lib = () => import('../ballot/index.ts');
+// A member's ballot paper is looked at on every visit to their community: that takes the identity alone, not the proof system.
+const ids = () => import('../ballot/identity.ts');
 
 // ─── The ballot boxes this build of the app trusts ──────────────────────────
 
@@ -177,10 +184,6 @@ export interface SecretPoll {
   labels: string[];
   credits: number;
   minRoll: number;
-  /** Seconds: members take ballot papers until then; from then on they vote, and no more papers are given out. */
-  votingOpensAt: number;
-  /** Seconds: a list of ballot papers read from then on, with enough papers on it, is the final one. */
-  listFinalAt: number;
   /** Seconds. */
   closesAt: number;
   /** Seconds: when the ballots become readable. */
@@ -200,12 +203,8 @@ export interface SecretPoll {
 export interface SecretBallotState {
   link: BallotLink;
   subject: string;
-  /** Agents on the roll, in the order they enrolled. */
-  members: string[];
-  /** Each one's identity commitment, in the same order. */
+  /** The roll: one identity commitment per voter. It names nobody, and has not changed since the poll was opened. */
   commitments: bigint[];
-  /** Everyone the organizer put on the voter list. */
-  admitted: string[];
   /** The link's poll; null when this app cannot read it. */
   poll: SecretPoll | null;
   /** The commitment of every ballot on the ledger for that poll. */
@@ -214,28 +213,12 @@ export interface SecretBallotState {
   readAt: number;
 }
 
-/** Whether ballot papers are still given out, as far as this device can tell: the contract decides. */
-export const papersAreOut = (state: SecretBallotState, now = Date.now() / 1000): boolean =>
-  !!state.poll && !(now >= state.poll.votingOpensAt && state.members.length >= state.poll.minRoll);
-
-/**
- * Whether voting is open and the list of ballot papers is final: the list was
- * read after the poll's time for voting, with the voters it asks for on it.
- * From then to the close the contract takes no one new, so every ballot of the
- * poll is made for the same list, and the list a ballot names says nothing
- * about when it was made.
- */
-export const votingIsOpen = (state: SecretBallotState): boolean =>
-  !!state.poll && state.readAt >= state.poll.listFinalAt && state.members.length >= state.poll.minRoll;
-
 const SHARE_MS = 3000;
 
 /** `get_vote`'s reply. */
 interface VoteRecord {
   subject: string;
-  voters: string[];
   commitments: string[];
-  admitted: string[];
   poll: PollRecord;
   ballots: string[];
 }
@@ -256,7 +239,7 @@ export function readSecretBallot(link: BallotLink, fresh = false): Promise<Secre
   const cached = recent.get(shareKey(link));
   if (!fresh && cached && Date.now() - cached.at < SHARE_MS) return cached.value;
   const value = (async (): Promise<SecretBallotState> => {
-    const { pollOf, opensAt, assertSafeToSeal, VOTING_MARGIN_SECONDS } = await lib();
+    const { pollOf, opensAt, assertSafeToSeal } = await lib();
     const readAt = Date.now() / 1000;
     // One read holds it all: the node limits public reads per network address, and members may share one.
     const vote = (await (publicRead(hostOf(link), link.contract, 'get_vote', { poll_id: link.poll }) as Promise<VoteRecord>).catch((err: unknown) => {
@@ -264,7 +247,7 @@ export function readSecretBallot(link: BallotLink, fresh = false): Promise<Secre
       if (/Unknown poll/.test(String(err instanceof Error ? err.message : err))) return null;
       throw err;
     }));
-    if (!vote) return { link, subject: '', members: [], commitments: [], admitted: [], poll: null, ballots: [], readAt };
+    if (!vote || !Array.isArray(vote.commitments)) return { link, subject: '', commitments: [], poll: null, ballots: [], readAt };
     const record = vote.poll;
     let poll: SecretPoll | null;
     try {
@@ -282,9 +265,6 @@ export function readSecretBallot(link: BallotLink, fresh = false): Promise<Secre
         labels: parsed.labels,
         credits: parsed.credits,
         minRoll: parsed.min_roll,
-        votingOpensAt: parsed.voting_opens_at,
-        // The contract goes by its host's clock: someone who took a paper in the last second by that clock must be on the list read.
-        listFinalAt: parsed.voting_opens_at + VOTING_MARGIN_SECONDS,
         closesAt: parsed.closes_at,
         opensAt: opensAt(parsed),
         openingEndsAt: parsed.opening_ends_at,
@@ -298,7 +278,7 @@ export function readSecretBallot(link: BallotLink, fresh = false): Promise<Secre
     } catch {
       poll = null; // a poll this app cannot read is not offered
     }
-    return { link, subject: vote.subject, members: vote.voters, commitments: vote.commitments.map(BigInt), admitted: vote.admitted, poll, ballots: vote.ballots, readAt };
+    return { link, subject: vote.subject, commitments: vote.commitments.map(BigInt), poll, ballots: vote.ballots, readAt };
   })();
   recent.set(shareKey(link), { at: Date.now(), value });
   value.catch(() => recent.delete(shareKey(link)));
@@ -325,10 +305,11 @@ export const wentUncounted = (poll: SecretPoll, now = Date.now() / 1000): boolea
   now >= poll.openingEndsAt && poll.cast > 0 && poll.counted + poll.spoiled === 0;
 
 // ─── This device's ballot paper ─────────────────────────────────────────────
-// One secret per person and browser, kept in localStorage. Every roll's
-// identity is derived from it, so one secret covers every vote. It never
-// leaves the device unless its owner copies it out (exportBallotKey). Keys
-// brought from the owner's other devices are kept beside it, never over it.
+// One secret per person and browser, kept in localStorage. The identity for
+// each community is derived from it, so one secret covers every community
+// and every vote. It never leaves the device unless its owner copies it out
+// (exportBallotKey). Keys brought from the owner's other devices are kept
+// beside it, never over it.
 
 const keyName = (agent: string) => `gloki.ballot.key.${agent.toLowerCase()}`;
 const broughtName = (agent: string) => `gloki.ballot.keys.${agent.toLowerCase()}`;
@@ -354,91 +335,160 @@ function broughtSecrets(agent: string): string[] {
 async function deviceSecret(agent: string): Promise<Uint8Array> {
   const stored = ownSecret(agent);
   if (stored) return unhex(stored);
-  const { newVoterSecret } = await lib();
+  const { newVoterSecret } = await ids();
   const secret = newVoterSecret();
   localStorage.setItem(keyName(agent), hex(secret));
   return secret;
 }
 
-/** The secret, of those this device holds, behind the member's ballot paper on this roll. */
-async function secretOnRoll(state: SecretBallotState, agent: string): Promise<Uint8Array | null> {
-  const index = state.members.findIndex((m) => sameAgent(m, agent));
-  if (index < 0) return null;
+/** A community's ballot papers, each with the commitment a roll holds for it. */
+export interface CommunityPapers {
+  communityId: string;
+  papers: (BallotPaper & { commitment: bigint })[];
+}
+
+/** The community's ballot papers, from the member's own copy of the community. Fails with NO_BALLOT_PAPERS for a community from before them. */
+export async function readPapers(communityId: string, fresh = false): Promise<CommunityPapers> {
+  const [papers, { commitmentOfKey }] = await Promise.all([getBallotPapers(communityId, fresh), ids()]);
+  return { communityId, papers: papers.map((p) => ({ ...p, commitment: commitmentOfKey(p.x, p.y) })) };
+}
+
+/** Every secret this device holds for a member, each with the commitment of its identity in the community. */
+async function heldIn(communityId: string, agent: string): Promise<{ secret: Uint8Array; commitment: bigint }[]> {
   const own = ownSecret(agent);
   const held = [...(own ? [own] : []), ...broughtSecrets(agent)];
-  if (held.length === 0) return null;
-  const { voterIdentityFor, commitmentOf } = await lib();
-  for (const text of held) {
+  if (held.length === 0) return [];
+  const { voterIdentityFor, commitmentOf } = await ids();
+  return held.map((text) => {
     const secret = unhex(text);
-    if (commitmentOf(voterIdentityFor(secret, state.link.contract)) === state.commitments[index]) return secret;
+    return { secret, commitment: commitmentOf(voterIdentityFor(secret, communityId)) };
+  });
+}
+
+/**
+ * Where a member's ballot paper for a community is:
+ * - `here`: their paper (the last one they registered) is one this device holds;
+ * - `elsewhere`: they have one, and this device does not hold it;
+ * - `none`: they have not registered one yet.
+ */
+export type PaperPlace = 'here' | 'elsewhere' | 'none';
+
+export async function paperPlace(papers: CommunityPapers, agent: string): Promise<PaperPlace> {
+  const mine = papers.papers.filter((p) => sameAgent(p.agent, agent));
+  if (mine.length === 0) return 'none';
+  const last = mine[mine.length - 1].commitment;
+  return (await heldIn(papers.communityId, agent)).some((h) => h.commitment === last) ? 'here' : 'elsewhere';
+}
+
+/**
+ * Registers this device's ballot paper for a community: the member's first
+ * (silently, as part of joining), or with `replace` a new one in place of a
+ * paper another device holds (their node asks for their passkey). A new paper
+ * counts for votes set up from then on.
+ */
+export async function takeBallotPaper(communityId: string, replace = false): Promise<void> {
+  const agent = currentAgent();
+  if (!agent) throw new Error('Not signed in to a node');
+  const { voterIdentityFor } = await ids();
+  const [x, y] = voterIdentityFor(await deviceSecret(agent), communityId).publicKey;
+  await registerBallotPaper(communityId, { key_x: x.toString(), key_y: y.toString() }, replace);
+}
+
+// A member's first paper is taken once per community and visit, whatever number of screens ask.
+const taking = new Map<string, Promise<PaperPlace>>();
+
+/**
+ * Makes sure the signed-in member has a ballot paper in a community they are
+ * a member of: takes one for this device when they have none. Resolves with
+ * where their paper is afterwards. A paper another device holds is left alone.
+ */
+export function ensureBallotPaper(communityId: string): Promise<PaperPlace> {
+  const agent = currentAgent();
+  if (!agent) return Promise.reject(new Error('Not signed in to a node'));
+  const key = `${communityId}/${agent}`.toLowerCase();
+  let going = taking.get(key);
+  if (!going) {
+    going = (async () => {
+      const place = await paperPlace(await readPapers(communityId, true), agent);
+      if (place !== 'none') return place;
+      await takeBallotPaper(communityId);
+      return paperPlace(await readPapers(communityId, true), agent);
+    })();
+    taking.set(key, going);
+    going.catch(() => taking.delete(key));
   }
-  return null;
+  return going;
+}
+
+/** The secret, of those this device holds, behind a ballot paper of the member's that is on this vote's roll. */
+async function secretOnRoll(state: SecretBallotState, communityId: string, agent: string): Promise<Uint8Array | null> {
+  const held = await heldIn(communityId, agent);
+  return held.find((h) => state.commitments.includes(h.commitment))?.secret ?? null;
 }
 
 const KEY_PREFIX = 'gloki-ballot-key-1.';
 
-/** The key behind this member's ballot paper on a roll, as text to carry to another device. Whoever holds it can vote as its owner. */
-export async function exportBallotKey(state: SecretBallotState, agent: string): Promise<string | null> {
-  const secret = await secretOnRoll(state, agent);
-  return secret ? KEY_PREFIX + hex(secret) : null;
+/** The key behind this member's ballot paper in a community, as text to carry to another device. Whoever holds it can vote as its owner. */
+export async function exportBallotKey(papers: CommunityPapers, agent: string): Promise<string | null> {
+  const mine = papers.papers.filter((p) => sameAgent(p.agent, agent)).map((p) => p.commitment);
+  const held = await heldIn(papers.communityId, agent);
+  // The latest of the member's papers this device holds.
+  for (let i = mine.length - 1; i >= 0; i--) {
+    const found = held.find((h) => h.commitment === mine[i]);
+    if (found) return KEY_PREFIX + hex(found.secret);
+  }
+  return null;
 }
 
 /**
  * Takes a ballot key from another device, beside the ones already here: only
- * when it is the key behind this member's ballot paper on this roll. Says
- * `not-a-key` for text that is not a ballot key, `wrong` for one that is not theirs here.
+ * when it is the key behind one of this member's ballot papers in the
+ * community. Says `not-a-key` for text that is not a ballot key, `wrong` for
+ * one that is not theirs here.
  */
-export async function importBallotKey(state: SecretBallotState, agent: string, text: string): Promise<'ok' | 'not-a-key' | 'wrong'> {
+export async function importBallotKey(papers: CommunityPapers, agent: string, text: string): Promise<'ok' | 'not-a-key' | 'wrong'> {
   const body = text.replace(/\s+/g, '');
   const secret = body.slice(KEY_PREFIX.length);
   if (!body.startsWith(KEY_PREFIX) || !isSecret(secret)) return 'not-a-key';
-  const index = state.members.findIndex((m) => sameAgent(m, agent));
-  const { voterIdentityFor, commitmentOf } = await lib();
-  if (index < 0 || commitmentOf(voterIdentityFor(unhex(secret), state.link.contract)) !== state.commitments[index]) return 'wrong';
+  const { voterIdentityFor, commitmentOf } = await ids();
+  const commitment = commitmentOf(voterIdentityFor(unhex(secret), papers.communityId));
+  if (!papers.papers.some((p) => sameAgent(p.agent, agent) && p.commitment === commitment)) return 'wrong';
   const brought = broughtSecrets(agent);
   if (secret !== ownSecret(agent) && !brought.includes(secret)) localStorage.setItem(broughtName(agent), JSON.stringify([...brought, secret]));
   return 'ok';
 }
 
 /**
- * Where a member stands on a roll:
- * - `here`: on the roll, with a ballot paper this device holds;
- * - `elsewhere`: on the roll, with a ballot paper this device does not hold;
- * - `admitted`: may enrol;
- * - `not-admitted`: the organizer has not put them on the voter list.
+ * Where a member stands in a vote:
+ * - `here`: a ballot paper of theirs is on the roll, and this device holds it;
+ * - `elsewhere`: one is on the roll, and this device does not hold it;
+ * - `left-out`: none is. The roll was written when the vote was set up, from
+ *   the papers the members who could vote had then.
  */
-export type Enrolment = 'here' | 'elsewhere' | 'admitted' | 'not-admitted';
+export type Enrolment = 'here' | 'elsewhere' | 'left-out';
 
-export async function enrolmentOf(state: SecretBallotState, agent: string): Promise<Enrolment> {
-  if (state.members.some((m) => sameAgent(m, agent))) return (await secretOnRoll(state, agent)) ? 'here' : 'elsewhere';
-  return state.admitted.some((a) => sameAgent(a, agent)) ? 'admitted' : 'not-admitted';
+export async function enrolmentOf(state: SecretBallotState, papers: CommunityPapers, agent: string): Promise<Enrolment> {
+  if (await secretOnRoll(state, papers.communityId, agent)) return 'here';
+  const mine = papers.papers.filter((p) => sameAgent(p.agent, agent));
+  return mine.some((p) => state.commitments.includes(p.commitment)) ? 'elsewhere' : 'left-out';
 }
 
-/** The name of the error a member gets who asks for a ballot paper after voting has opened. */
-export const PAPERS_CLOSED = 'BallotPapersClosed';
-
 /**
- * Puts this device's ballot paper on the roll, in the member's own name (their
- * node asks for their passkey). Once voting has opened the contract gives out
- * no more: the error is then named PAPERS_CLOSED.
+ * The roll held against the community's own list of ballot papers: how many
+ * of its voters are among `members` (the members this device counts as able
+ * to vote), one paper each, and how many are not: papers of other people, of
+ * nobody the community lists, or a second paper of one member. The ballot's
+ * contract takes its organizer's word for the roll; this is the check on it.
  */
-export async function enrol(link: BallotLink): Promise<void> {
-  const agent = currentAgent();
-  if (!agent) throw new Error('Not signed in to a node');
-  const { voterIdentityFor, enrolValues } = await lib();
-  const identity = voterIdentityFor(await deviceSecret(agent), link.contract);
-  try {
-    await write(link.contract, 'enroll', enrolValues(identity), { guest: { host: hostOf(link), ...SECRET_BALLOT } });
-  } catch (err) {
-    if (/the roll is closed/i.test(err instanceof Error ? err.message : String(err))) {
-      const closed = new Error('Voting has opened: no more ballot papers are given out', { cause: err });
-      closed.name = PAPERS_CLOSED;
-      throw closed;
-    }
-    throw err;
-  } finally {
-    forget(link);
+export function crowdOf(state: SecretBallotState, papers: CommunityPapers, members: readonly string[]): { peers: number; strangers: number } {
+  const owner = new Map(papers.papers.map((p) => [p.commitment, p.agent.toLowerCase()]));
+  const eligible = new Set(members.map((m) => m.toLowerCase()));
+  const counted = new Set<string>();
+  for (const c of state.commitments) {
+    const who = owner.get(c);
+    if (who !== undefined && eligible.has(who)) counted.add(who);
   }
+  return { peers: counted.size, strangers: state.commitments.length - counted.size };
 }
 
 // ─── Receipts ───────────────────────────────────────────────────────────────
@@ -464,19 +514,7 @@ interface StoredReceipt {
   sealed?: Record<string, PassedBallot>;
   /** A box said this ballot paper had already been used: by a ballot from another device. */
   used?: boolean;
-  /** How many ballot papers the list held that the ballot was made for. */
-  rollSize?: number;
 }
-
-/**
- * Whether a kept ballot can no longer go in: it was made for a list of ballot
- * papers that grew afterwards (this device's clock ran ahead of the vote's),
- * and the contract takes ballots for the final list only. Such a ballot never
- * reached the ledger, so its owner's ballot paper is unused: they vote again.
- */
-const outdated = (state: SecretBallotState, r: StoredReceipt): boolean =>
-  r.rollSize !== undefined && r.rollSize !== state.members.length && !state.ballots.includes(r.commitment) &&
-  !!state.poll && Date.now() / 1000 < state.poll.closesAt;
 
 function receipts(agent: string): Record<string, StoredReceipt> {
   try {
@@ -515,7 +553,7 @@ export interface MyBallot {
  */
 export function myBallot(state: SecretBallotState, agent: string): MyBallot | null {
   const r = receipts(agent)[receiptKey(state.link)];
-  if (!r || outdated(state, r)) return null;
+  if (!r) return null;
   return { choices: r.choices.map(Number), code: r.pass ?? r.code, page: (r.pass && r.passAt) || null, sentAt: r.sentAt ?? 0, by: r.by ?? 0, recorded: state.ballots.includes(r.commitment), used: r.used === true };
 }
 
@@ -570,7 +608,9 @@ export type CastOutcome = 'sent' | 'kept' | 'failed' | 'used';
  *
  * The ballot is made from `state`, the roll as the page last read it: nothing
  * is read from the organizer's node here, before or after, so that node sees
- * no request of this member's next to the ballot's arrival.
+ * no request of this member's next to the ballot's arrival. `communityId` is
+ * the community the issue belongs to, as the page knows it: the member's
+ * identity is the one for that community.
  *
  * Where the boxes have hand-in keys, the ballot goes sealed to one box and
  * through another, once for each box as the one it goes through: the box that
@@ -586,6 +626,7 @@ export type CastOutcome = 'sent' | 'kept' | 'failed' | 'used';
  */
 export async function castSecretVote(
   state: SecretBallotState,
+  communityId: string,
   choices: readonly number[],
   onStep?: (step: VoteStep) => void,
   send = true,
@@ -594,8 +635,7 @@ export async function castSecretVote(
   if (!agent) throw new Error('Not signed in to a node');
   const { link, poll } = state;
   if (!poll) throw new Error('This ballot has no poll this app can read');
-  const before = receipts(agent)[receiptKey(link)];
-  const kept = before && !outdated(state, before) ? before : undefined;
+  const kept = receipts(agent)[receiptKey(link)];
   const { makeBallot, encodeBallotCode, encodePassCode, passBallot, rollOf, sealForBox, voterIdentityFor, submitBallotCode, toHex } = await lib();
   const { boxes, keys } = await ballotNetwork();
   const openers = boxes.filter((url) => keys[url]);
@@ -606,13 +646,11 @@ export async function castSecretVote(
   };
   let code = kept?.code;
   if (!kept) {
-    // Only for the final list of ballot papers: a ballot made for an earlier one would be dated by it.
-    if (!votingIsOpen(state)) throw new Error('Voting has not opened yet');
     onStep?.('preparing');
-    const secret = await secretOnRoll(state, agent);
+    const secret = await secretOnRoll(state, communityId, agent);
     if (!secret) throw new Error('This device holds no ballot paper for this vote');
     const { ballot, receipt } = await makeBallot({
-      identity: voterIdentityFor(secret, link.contract),
+      identity: voterIdentityFor(secret, communityId),
       roll: rollOf(state.commitments),
       poll: poll.poll,
       choices: choices.map(BigInt),
@@ -628,7 +666,6 @@ export async function castSecretVote(
     // Kept before it is sent: one person has one ballot per poll, so a second try must send this same one.
     saveReceipt(agent, link, {
       ...storedReceipt(receipt, toHex(ballot.commitment), code),
-      rollSize: state.members.length,
       ...(sealed && passAt ? { sealed, passAt, pass: encodePassCode(sealed[passAt]) } : {}),
     });
   }
@@ -644,7 +681,7 @@ export async function castSecretVote(
   // A box that is away, or refuses its part, leaves the others holding what they cannot finish alone:
   // then the ballot goes to every box unsealed as well. Not when a box is only busy (429): anyone can
   // make a box busy, and must not be able to make devices give up the sealed way by that.
-  const away = (a: BoxAnswer) => !a.ok && a.status !== 429 && !/already voted|closed|not opened/i.test(a.message);
+  const away = (a: BoxAnswer) => !a.ok && a.status !== 429 && !/already voted|closed/i.test(a.message);
   if (sealedWay && answers.some(away)) {
     answers.push(...(await submitBallotCode(boxes, code!)));
   }
@@ -711,24 +748,37 @@ export type SetupStep = 'creating' | 'admitting' | 'opening' | 'boxes' | 'linkin
 export interface SecretVoteSetup {
   /** The issue's contract id: the ballot records it as its subject. */
   initiativeId: string;
+  /** The community the issue belongs to: its members' ballot papers make the roll. */
+  communityId: string;
   title: string;
-  /** Who may enrol: the community's members. */
+  /** Who may vote: the community's members the Vote stage lets take part. */
   voters: readonly string[];
   /** The solutions on the ballot, by id. */
   labels: readonly string[];
   credits: number;
-  /** Seconds: members take ballot papers until then, and vote from then on. */
-  votingOpensAt: number;
   /** Seconds. */
   closesAt: number;
-  minRoll: number;
   onStep?: (step: SetupStep) => void;
+}
+
+/** How many voters one transaction writes on the roll: each takes the node a moment to hash. */
+const ROLL_BATCH = 40;
+
+/**
+ * The ballot papers a vote set up now would go by: of the members who may
+ * vote, each one's last paper. Members without one are left out.
+ */
+export function papersFor(papers: CommunityPapers, voters: readonly string[]): BallotPaper[] {
+  const last = new Map<string, BallotPaper>();
+  for (const p of papers.papers) last.set(p.agent.toLowerCase(), p);
+  return voters.map((v) => last.get(v.toLowerCase())).filter((p): p is BallotPaper => p !== undefined);
 }
 
 /**
  * Sets up an issue's secret vote on the organizer's own node: the ballot
- * contract, its voter list and one quadratic poll in which voting opens at
- * `votingOpensAt` and closes at `closesAt`.
+ * contract, its roll (the ballot papers of the members who may vote, as the
+ * community lists them now) and one quadratic poll that closes at `closesAt`.
+ * Voting is open from the moment the poll is; the roll is closed with it.
  * Resolves with the link to store on the issue (the caller does that, last,
  * so a setup that failed half-way is never linked).
  */
@@ -738,14 +788,17 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
   const { firstRoundFrom, roundTime, SEAL_MARGIN_SECONDS } = await lib();
   const { chain, sources, boxes } = await ballotNetwork();
   if (setup.labels.length === 0) throw new Error('There is nothing to vote on yet');
-  if (!Number.isSafeInteger(setup.minRoll) || setup.minRoll < MIN_VOTERS) throw new Error(`A secret vote needs at least ${MIN_VOTERS} voters`);
-  if (!(setup.votingOpensAt < setup.closesAt)) throw new Error('Voting must open before it closes');
+  const roll = papersFor(await readPapers(setup.communityId, true), setup.voters);
+  if (roll.length < MIN_VOTERS) throw new Error(`A secret vote needs at least ${MIN_VOTERS} voters with a ballot paper`);
 
   setup.onStep?.('creating');
-  const contract = await deploy({ ...SECRET_BALLOT, name: setup.title, args: { title_: setup.title, subject_: setup.initiativeId, open_to_all: false } });
+  const contract = await deploy({ ...SECRET_BALLOT, name: setup.title, args: { title_: setup.title, subject_: setup.initiativeId } });
 
   setup.onStep?.('admitting');
-  await write(contract, 'admit', { agents: [...setup.voters] });
+  for (let i = 0; i < roll.length; i += ROLL_BATCH) {
+    const batch = roll.slice(i, i + ROLL_BATCH);
+    await write(contract, 'add_voters', { key_xs: batch.map((p) => p.x.toString()), key_ys: batch.map((p) => p.y.toString()) });
+  }
 
   setup.onStep?.('opening');
   const round = firstRoundFrom(chain, setup.closesAt + SEAL_MARGIN_SECONDS);
@@ -754,8 +807,8 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
     kind: 'quadratic',
     labels: [...setup.labels],
     credits: setup.credits,
-    min_roll: setup.minRoll,
-    times: [setup.votingOpensAt, setup.closesAt, roundTime(chain, round) + OPENING_SECONDS],
+    min_roll: MIN_VOTERS,
+    times: [setup.closesAt, roundTime(chain, round) + OPENING_SECONDS],
     timelock: JSON.stringify({ chain, round, sources, boxes }),
     salt: `0x${hex(crypto.getRandomValues(new Uint8Array(32)))}`,
   }));
@@ -767,13 +820,3 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
   if (!serving.some(Boolean)) throw new Error('No ballot box agreed to carry this vote. Ask a box steward to allow you as an organizer, then try again.');
   return link;
 }
-
-/** Adds members to a ballot's voter list (people who joined the community after the vote was set up). */
-export async function admitVoters(link: BallotLink, agents: readonly string[]): Promise<void> {
-  await write(link.contract, 'admit', { agents: [...agents] });
-  forget(link);
-}
-
-/** The members of `agents` the ballot's voter list does not hold yet. */
-export const notYetAdmitted = (state: SecretBallotState, agents: readonly string[]): string[] =>
-  agents.filter((agent) => !state.admitted.some((a) => sameAgent(a, agent)));

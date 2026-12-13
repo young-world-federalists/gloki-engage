@@ -8,18 +8,21 @@ import { isDemoDataMode } from '../services/dataMode';
 import { secretVoteLinkOf, secretVoteOffered } from '../services/secretVote';
 import {
   MIN_VOTERS,
+  crowdOf,
   enrolmentOf,
+  paperPlace,
   issuePoll,
   myBallot,
-  papersAreOut,
+  readPapers,
   readSecretBallot,
   rememberIssueBallot,
   resultsAreOut,
-  votingIsOpen,
   wentUncounted,
   type BallotLink,
+  type CommunityPapers,
   type Enrolment,
   type MyBallot,
+  type PaperPlace,
   type SecretBallotState,
   type SecretPoll,
 } from '../services/contracts/secretBallot';
@@ -32,29 +35,32 @@ export interface SecretVoteView {
   state: SecretBallotState;
   poll: SecretPoll;
   phase: SecretVotePhase;
-  /** Where the signed-in member stands on the roll. */
+  /** The community the issue belongs to, and its members' ballot papers as last read. */
+  papers: CommunityPapers;
+  /** Where the signed-in member stands on the vote's roll. */
   enrolment: Enrolment;
+  /** Where their ballot paper for the community is now: a vote goes by the one they had when it was set up. */
+  paper: PaperPlace;
   /** The ballot this device made for the poll, if any. */
   mine: MyBallot | null;
   /**
-   * How many holders of a ballot paper this device knows as members of the
-   * community who may vote: the crowd a ballot hides in, counted here and not
-   * taken from the organizer. Null until the community's members are known.
+   * How many voters on the roll this device knows as members of the community
+   * who may vote: the crowd a ballot hides in, counted here against the
+   * community's own ballot papers and not taken from the organizer. Null
+   * until the community's members are known.
    */
   peers: number | null;
   /** How many of them it takes before this device makes a ballot. */
   peersNeeded: number;
-  /** Whether ballot papers are still given out: until voting opens. */
-  papersOut: boolean;
-  /** Whether voting has opened: the list of ballot papers is final, and ballots are made for it. */
-  votingOpen: boolean;
+  /** How many voters on the roll are not such members. Null until the community's members are known. */
+  strangers: number | null;
   /** When this was read, in seconds. */
   readAt: number;
 }
 
 /** Whether the member can make a ballot now. */
 export const canCastSecretVote = (view: SecretVoteView): boolean =>
-  view.phase === 'open' && view.votingOpen && !view.mine && view.enrolment === 'here' && view.poll.safe &&
+  view.phase === 'open' && !view.mine && view.enrolment === 'here' && view.poll.safe &&
   view.peers !== null && view.peers >= view.peersNeeded;
 
 export interface SecretVote {
@@ -91,7 +97,9 @@ interface Reading {
   state: SecretBallotState;
   poll: SecretPoll;
   phase: SecretVotePhase;
+  papers: CommunityPapers;
   enrolment: Enrolment;
+  paper: PaperPlace;
   mine: MyBallot | null;
   readAt: number;
 }
@@ -101,7 +109,8 @@ interface Reading {
  * Reads again every few seconds while the vote runs or is being counted: the
  * ballot lives on its organizer's node, which sends this page no events.
  * Those readings are the same for every member and keep their own rhythm,
- * whatever the member does (README, "What the organizer's node sees").
+ * whatever the member does (README, "What the organizer's node sees"). The
+ * community's ballot papers come from the member's own copy of the community.
  */
 export function useSecretVote(initiativeId: string | undefined, communityId?: string): SecretVote {
   const dispatch = useAppDispatch();
@@ -138,30 +147,40 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
         if (mine === turn.current) show(initiativeId, null, link === 'open' ? 'off' : 'unusable');
         return;
       }
+      // A vote's roll is checked against its community's ballot papers: without the community there is no vote to show.
+      if (!communityId) {
+        if (mine === turn.current) show(initiativeId, null, 'unusable');
+        return;
+      }
       const state = await readSecretBallot(link, true);
       const poll = issuePoll(state, initiativeId);
-      const enrolment = poll ? await enrolmentOf(state, publicKey) : null;
+      const papers = poll ? await readPapers(communityId) : null;
+      const enrolment = papers ? await enrolmentOf(state, papers, publicKey) : null;
+      const paper = papers ? await paperPlace(papers, publicKey) : null;
       // A slower, earlier reading must not replace a later one.
       if (mine !== turn.current) return;
-      if (!poll || !enrolment) {
+      if (!poll || !papers || !enrolment || !paper) {
         show(initiativeId, null, 'unusable');
         return;
       }
       rememberIssueBallot(initiativeId, link);
-      show(initiativeId, { issue: initiativeId, link, state, poll, phase: phaseOf(poll), enrolment, mine: myBallot(state, publicKey), readAt: Date.now() / 1000 }, 'on');
+      show(initiativeId, { issue: initiativeId, link, state, poll, phase: phaseOf(poll), papers, enrolment, paper, mine: myBallot(state, publicKey), readAt: Date.now() / 1000 }, 'on');
     } catch (err) {
       console.error('Failed to read the secret vote:', err);
       // A reading that fails once the vote is on screen keeps what is shown.
       if (mine === turn.current) setShown((s) => (s && s.issue === initiativeId && s.status === 'on' ? s : { issue: initiativeId, status: 'error', reading: null }));
     }
-  }, [active, serverUrl, publicKey, initiativeId, show]);
+  }, [active, serverUrl, publicKey, initiativeId, communityId, show]);
 
   const reread = useCallback(async () => {
     const last = latest.current;
     if (!last || !publicKey) return;
-    const enrolment = await enrolmentOf(last.state, publicKey);
+    // The papers are the member's own copy of their community: reading them again asks the ballot's node nothing.
+    const papers = await readPapers(last.papers.communityId, true).catch(() => last.papers);
+    const enrolment = await enrolmentOf(last.state, papers, publicKey);
+    const paper = await paperPlace(papers, publicKey);
     if (latest.current !== last) return;
-    show(last.issue, { ...last, phase: phaseOf(last.poll), enrolment, mine: myBallot(last.state, publicKey) }, 'on');
+    show(last.issue, { ...last, phase: phaseOf(last.poll), papers, enrolment, paper, mine: myBallot(last.state, publicKey) }, 'on');
   }, [publicKey, show]);
 
   // Nothing left to wait for: the issue votes in the open (its own events
@@ -187,17 +206,14 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
 
   const view = useMemo((): SecretVoteView | null => {
     if (!active || !reading) return null;
-    let peers: number | null = null;
-    if (isReady && Array.isArray(members)) {
-      const eligible = new Set(members.filter((m) => canParticipate(ruleFor('vote'), trustOf(m), true)).map((m) => m.toLowerCase()));
-      peers = reading.state.members.filter((m) => eligible.has(m.toLowerCase())).length;
-    }
+    const crowd = isReady && Array.isArray(members)
+      ? crowdOf(reading.state, reading.papers, members.filter((m) => canParticipate(ruleFor('vote'), trustOf(m), true)))
+      : null;
     return {
       ...reading,
-      peers,
+      peers: crowd?.peers ?? null,
+      strangers: crowd?.strangers ?? null,
       peersNeeded: Math.max(reading.poll.minRoll, MIN_VOTERS),
-      papersOut: reading.phase === 'open' && papersAreOut(reading.state, reading.readAt),
-      votingOpen: reading.phase === 'open' && votingIsOpen(reading.state),
     };
   }, [active, reading, members, isReady, ruleFor, trustOf]);
 

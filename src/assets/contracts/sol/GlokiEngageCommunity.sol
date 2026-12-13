@@ -21,6 +21,14 @@ pragma solidity ^0.8.24;
 // good, enrolled or not. There is one pass for all the community's issues, it
 // never changes, and no one is removed. keep_out helps only before the person
 // joins.
+//
+// Ballot papers. A member registers the public key of a Semaphore identity
+// here, once, when they join: their ballot paper for every secret vote of the
+// community (ballot/SecretBallot.sol). Whoever sets a vote up copies the keys
+// of the members who may vote onto that vote's roll, and every member's
+// device checks the roll against this list. A member who lost the device that
+// held their identity registers a new key; the earlier ones stay listed,
+// because votes set up before still go by them.
 contract GlokiEngageCommunity {
     struct Details {
         string name;
@@ -47,6 +55,17 @@ contract GlokiEngageCommunity {
     Member[] private members;
     mapping(address => uint256) private memberIndex; // 1-based
     InitiativeRef[] private initiatives;
+
+    struct BallotPaper {
+        address agent;
+        uint256 key_x; // the public key of the member's Semaphore identity, a point on Baby Jubjub
+        uint256 key_y;
+        uint256 at;
+    }
+
+    BallotPaper[] private ballotPapers; // every key registered, in order: a member's last one is theirs
+    mapping(address => bool) private hasPaper;
+    mapping(bytes32 => bool) private keyTaken;
 
     bool private membersOnly;
     bytes32 private readerPass; // what a member shows to read the community's issues
@@ -136,6 +155,44 @@ contract GlokiEngageCommunity {
 
     function is_member(address agent) external view insiders returns (bool) {
         return memberIndex[agent] != 0;
+    }
+
+    // ─── Ballot papers ──────────────────────────────────────────────────────
+
+    // A member's first ballot paper. The app takes it for them when they join.
+    function take_ballot_paper(uint256 key_x, uint256 key_y) external onlyMembers("Only members take a ballot paper") {
+        require(!hasPaper[msg.sender], "You already have a ballot paper");
+        _addPaper(key_x, key_y);
+    }
+
+    // A new ballot paper in place of the member's last one, for votes set up
+    // from now on. A vote set up before goes by the paper they had then.
+    function replace_ballot_paper(uint256 key_x, uint256 key_y) external onlyMembers("Only members take a ballot paper") {
+        require(hasPaper[msg.sender], "You have no ballot paper to replace");
+        _addPaper(key_x, key_y);
+    }
+
+    function get_ballot_papers() external view insiders returns (BallotPaper[] memory) {
+        return ballotPapers;
+    }
+
+    function _addPaper(uint256 key_x, uint256 key_y) private {
+        require(_onCurve(key_x, key_y), "Not an identity key");
+        bytes32 key = keccak256(abi.encode(key_x, key_y));
+        require(!keyTaken[key], "This key is already a ballot paper");
+        keyTaken[key] = true;
+        hasPaper[msg.sender] = true;
+        ballotPapers.push(BallotPaper(msg.sender, key_x, key_y, block.timestamp));
+    }
+
+    // Whether (x, y) is a point of Baby Jubjub: a·x² + y² = 1 + d·x²·y² in the
+    // field of the proof system the ballots use.
+    function _onCurve(uint256 x, uint256 y) private pure returns (bool) {
+        uint256 p = 21888242871839275222246405745257275088548364400416034343698204186575808495617;
+        if (x >= p || y >= p) return false;
+        uint256 xx = mulmod(x, x, p);
+        uint256 yy = mulmod(y, y, p);
+        return addmod(mulmod(168700, xx, p), yy, p) == addmod(1, mulmod(168696, mulmod(xx, yy, p), p), p);
     }
 
     // ─── Initiatives ────────────────────────────────────────────────────────

@@ -7,7 +7,7 @@
 // the source, and join and leave its contracts, all without asking. `exclude`
 // lists the functions the node still asks the user about each time, with their
 // passkey: the acts that commit them (a ballot, a stake, a stage change, a
-// vouch, a registration, enrolling for a secret vote, letting a person into a
+// vouch, a registration, replacing a ballot paper, letting a person into a
 // members-only community), and the calls that would
 // undo one of those (changing or withdrawing a stake, resetting a candidate). Still silent, on purpose for
 // now: `add_co_author` and `mark_merged_into`. A co-author may change the
@@ -50,13 +50,15 @@ export const VERIFICATION: ContractSource = {
 };
 
 // `let_in` opens a members-only community to a person, so the node asks its
-// member about it each time. A members-only community is deployed without
+// member about it each time. So it does for `replace_ballot_paper`: a new
+// ballot paper takes the place of the one the member votes with. Their first
+// one (`take_ballot_paper`) comes with joining, silently. A members-only community is deployed without
 // making it public (glokiEngageCommunity.ts), whatever `isPublic` proposes.
 export const COMMUNITY: ContractSource = {
   source: { 'GlokiEngageCommunity.sol': communitySol },
   contractName: 'GlokiEngageCommunity',
   isPublic: true,
-  exclude: ['let_in'],
+  exclude: ['let_in', 'replace_ballot_paper'],
 };
 
 export const INITIATIVE: ContractSource = {
@@ -71,13 +73,12 @@ export const FORUM: ContractSource = {
   contractName: 'Forum',
 };
 
-// An issue's secret vote (services/contracts/secretBallot.ts). `enroll` puts a
-// member's one ballot paper on the roll, so the node asks about it each time:
-// it is the act that commits them, as `allocate` is for an open vote. The
-// ballot itself is never signed by the member's node at all: a ballot box
-// hands it in. `cast` is on the list for that reason: the app never calls it,
-// and a ballot handed in under the member's own name would show whose it is,
-// so the node must not sign one without asking. The files are named as the contract's imports name them, the
+// An issue's secret vote (services/contracts/secretBallot.ts). Its organizer
+// writes the roll and opens the poll. A voter writes nothing here: the ballot
+// is never signed by the member's node at all, a ballot box hands it in.
+// `cast` is excluded for that reason: the app never calls it, and a ballot
+// handed in under the member's own name would show whose it is, so the node
+// must not sign one without asking. The files are named as the contract's imports name them, the
 // same as tools/ballot-box/source.mjs sends them: a node only lets someone
 // join a contract with the very source it was deployed from.
 export const SECRET_BALLOT: ContractSource = {
@@ -90,7 +91,7 @@ export const SECRET_BALLOT: ContractSource = {
   },
   contractName: 'SecretBallot',
   isPublic: true,
-  exclude: ['enroll', 'cast'],
+  exclude: ['cast'],
 };
 
 /** What sign-in asks the user to trust the app with. */
