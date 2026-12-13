@@ -51,14 +51,29 @@ guests; a transaction's arguments are not sent to guests.
   co-authors need not enter. The app enters silently before a member's first act.
 - `get_stage()`, `is_expert`, `may_act`, `proposal_count` answer only the issue's own parts in a
   members-only issue. `is_members_only()` and `get_parts()` answer anyone.
-- **`approve_partner(address)` now answers false, in every issue, and in `SecretBallot.sol` too.**
-  ibc-go approves a partner's join when a contract has no such function, so before this anyone with
-  an issue's id could join it as a partner from their own node, be sent its whole ledger (every
+- **`approve_partner(address)` now answers false in every contract the app uses through guests
+  alone:** issues, `SecretBallot.sol`, `ApplicationSettings.sol`, `GlokiVerification.sol`,
+  `Forum.sol` and `DigitalAgent.sol` (Eston's decision of 13 December for the last four). ibc-go
+  approves a partner's join when a contract has no such function, so before this anyone with a
+  contract's id could join it as a partner from their own node, be sent its whole ledger (every
   text, argument and sender), and, as one of two partners, stop it by going offline. Tested with two
-  local nodes on `Forum.sol`: the join is approved, and once the joiner's node is stopped the
-  creator's next write gets no answer. `ApplicationSettings.sol`, `GlokiVerification.sol` and
-  `Forum.sol` have no `approve_partner` either and are **not changed here**, because they are live
-  on node1 and a new source means setting the application up again. Eston's decision.
+  local nodes on the earlier `Forum.sol`: the join was approved, and once the joiner's node was
+  stopped the creator's next write got no answer. Each check in `tools/ibc-check/` now has a
+  stranger's partner join refused. Only a community has partners (its members).
+
+**What the next deploy to the live site needs, because the settings and forum sources changed:**
+
+1. On node1, `node tools/setup-application.mjs <node url> <key file>` with the same key file. The
+   script now leaves a contract of an earlier source where it is, deploys `ApplicationSettings` and
+   `Forum` from this source, and prints the settings. The account and its agent id stay the same.
+2. Set the `github-pages` variable `VITE_APPLICATION_SETTINGS_CONTRACT` to the new id (the other
+   two do not change), then run the deploy workflow.
+3. The verification list starts again: the first person signs in, approves the app's contracts
+   once more on their node, and presses "Get verified". Today that is one person.
+
+Walked through on a local node: second run of the script changes nothing, sign-in, "Get verified",
+a forum post by a second person. Profiles made before this keep the earlier source: they still
+answer readers, and still accept a partner, who could stop their owner from editing them.
 
 **In the app.** The pass is read from the community (`communityAccess`) and sent only to an issue
 the community itself lists at that node under that agent (`issuePass`), never on a link's word. An

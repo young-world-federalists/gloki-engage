@@ -69,6 +69,12 @@ contract GlokiVerification {
         return true;
     }
 
+    // Everyone but the founder is a guest. No one joins as a partner: the
+    // list would wait for that node whenever it is away.
+    function approve_partner(address) external pure returns (bool) {
+        return false;
+    }
+
     // ─── Reads ──────────────────────────────────────────────────────────────
 
     function get_status() external view returns (Status memory status) {

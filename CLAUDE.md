@@ -65,6 +65,9 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   the community lists (`issuePass` in `services/contracts/glokiEngageCommunity.ts`): never send it on
   a link's word, and never create an issue when the community's answer is unknown. It keeps strangers
   out; it hides nothing from the nodes. Not audited. On a node: `tools/ibc-check/members-only.mjs`.
+- **A contract used through guests alone defines `approve_partner` and answers false.** ibc-go lets
+  anyone join as a partner otherwise, and a partner is sent the whole ledger and can stop the
+  contract by going offline. Only communities have partners.
 - **Design system**: `DESIGN_SYSTEM.md` — component patterns, spacing, typography, mobile standards. Reference when building UI.
 
 ## Key Patterns
@@ -118,6 +121,10 @@ docs/DEMO_MODE.md).
   > account and prints all three settings, once per network. `.env` leaves the agent and settings
   > contract empty until the live node (ouri.gloki.contact) is set up, the next step now that the
   > migration is merged; use `.env.local` for a local node at `http://localhost:2611`.
+- **Next deploy after 2026-12-13:** `ApplicationSettings.sol` and `Forum.sol` changed (no partner
+  joins). Run `tools/setup-application.mjs` again on the live node with the same key file: it makes
+  new contracts from the new source and prints a new `VITE_APPLICATION_SETTINGS_CONTRACT`. The
+  verification list then starts again. Steps: `docs/FOR_OURI_seam.md`, section 2026-12-13.
 - The beta trim is a build mode (`VITE_APP_MODE=beta`, `npm run dev:beta` / `build:beta`), separate
   from `?demo=true`. On a beta build, localStorage `gloki.fullApp` = `'true'` turns the whole app into the
   full app in that browser (the beta writes the key as `'false'` on first load; reload after changing

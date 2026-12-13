@@ -1,4 +1,4 @@
-import { agent, deploy, guestJoin, ok, refused, eq, finish, Ibc, NODE } from './lib.mjs';
+import { agent, deploy, guestJoin, partnerJoin, ok, refused, eq, finish, Ibc, NODE } from './lib.mjs';
 const V = 'GlokiVerification';
 console.log('ApplicationSettings + GlokiVerification');
 const app = await agent();
@@ -12,6 +12,8 @@ await ok('founder joins settings as guest', async () => eq((await guestJoin(foun
 await ok('register_verification', () => founder.write(settings, 'register_verification', { server: NODE, contract_id: verification }));
 await ok('public read of settings', async () => { const [c, hosts] = await Ibc.publicRead(NODE, app.agent, settings, 'get_verification'); eq(c, verification); eq(hosts.length, 1); eq(hosts[0].agent, founder.agent); });
 const rogue = await agent();
+await ok('no one joins the settings as a partner', async () => eq((await partnerJoin(rogue, app, settings, 'ApplicationSettings')).reply, false));
+await ok('nor the verification list', async () => eq((await partnerJoin(rogue, founder, verification, V)).reply, false));
 await guestJoin(rogue, app, settings, 'ApplicationSettings');
 await refused('another id is refused', 'Verification has already started', () => rogue.write(settings, 'register_verification', { server: 'http://evil', contract_id: '0xbad' }));
 await ok('a second host adds its own entry, cannot repoint the founder', async () => {
