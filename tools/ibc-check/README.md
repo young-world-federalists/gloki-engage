@@ -11,6 +11,7 @@ users would — including the calls it must refuse — and prints `ok` or `FAIL`
 | `community.mjs` | `GlokiEngageCommunity.sol` |
 | `initiative.mjs` | `GlokiEngageInitiative.sol` (every stage and its guards) |
 | `forum.mjs` | `Forum.sol` |
+| `members-only.mjs` | A members-only community and one of its issues: who gets in, who reads, who acts, what a stranger is left with |
 | `ballot.mjs` | `ballot/SecretBallot.sol`: roll, polls, ballots, the count |
 | `ballot-box.mjs` | The same contract through two ballot boxes (`tools/ballot-box/box.mjs`) over HTTP |
 

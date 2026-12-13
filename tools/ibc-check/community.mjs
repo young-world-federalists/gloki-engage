@@ -2,7 +2,7 @@ import { agent, deploy, guestJoin, partnerJoin, ok, refused, eq, finish, NODE } 
 const C = 'GlokiEngageCommunity';
 console.log('GlokiEngageCommunity');
 const a = await agent();
-const id = await deploy(a, C, { name: 'Climate', description: 'd', node: NODE, profile: 'pa' });
+const id = await deploy(a, C, { name: 'Climate', description: 'd', node: NODE, profile: 'pa', members_only: false, reader_pass: `0x${'00'.repeat(32)}` });
 await ok('details', async () => { const d = await a.read(id, 'get_details'); eq(d.name, 'Climate'); eq(d.createdBy, a.agent); });
 await ok('founder is a member', async () => eq((await a.read(id, 'get_members')).map((m) => m.agent), [a.agent]));
 const b = await agent();
@@ -16,5 +16,13 @@ await ok('members', async () => eq((await a.read(id, 'get_members')).map((m) => 
 await ok('c adds an initiative, as itself', async () => { await c.write(id, 'add_initiative', { node: NODE, contract_id: '0xabc' }); const list = await b.read(id, 'get_initiatives'); eq(list[0].agent, c.agent); eq(list[0].contract_id, '0xabc'); });
 await refused('only the founder edits', 'Only the founder', () => b.write(id, 'set_details', { name: 'x', description: 'y' }));
 await ok('founder edits', () => a.write(id, 'set_details', { name: 'Climate 2', description: 'y' }));
-await ok('a partner sees it', async () => eq((await b.read(id, 'get_details')).name, 'Climate 2'));
+// A partner reads its own copy, which takes a moment to receive the founder's change.
+await ok('a partner sees it', async () => {
+  let name;
+  for (let i = 0; i < 20 && name !== 'Climate 2'; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 150));
+    name = (await b.read(id, 'get_details')).name;
+  }
+  eq(name, 'Climate 2');
+});
 finish(a, b, c);

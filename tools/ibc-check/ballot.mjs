@@ -7,11 +7,12 @@ import { newTestBeacon } from '../../src/services/ballot/testBeacon.ts';
 
 console.log('SecretBallot');
 const source = await ballotSource();
-async function guestJoin(ibc, host, contract) {
+async function join(ibc, host, contract, guest) {
   const done = new Promise((resolve) => { const off = ibc.onEvent((e) => { if (e.action === 'join_contract') { off(); resolve(e); } }); });
-  await ibc.join(contract, host.url, host.agent, { source, guest: true });
+  await ibc.join(contract, host.url, host.agent, { source, guest });
   return done;
 }
+const guestJoin = (ibc, host, contract) => join(ibc, host, contract, true);
 
 const org = await agent();
 const compiled = await org.compile(source, CONTRACT);
@@ -22,6 +23,7 @@ const voters = [await agent(), await agent(), await agent(), await agent()];
 const outsider = await agent();
 const box = await agent(); // the ballot box: joins as a guest, is on no roll
 for (const p of [...voters, outsider, box]) await guestJoin(p, org, id);
+await ok('no one joins a ballot as a partner', async () => eq((await join(await agent(), org, id, false)).reply, false));
 
 // Each voter's device: one secret, one identity for this contract.
 const identities = voters.map(() => B.voterIdentityFor(B.newVoterSecret(), id));

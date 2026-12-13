@@ -6,6 +6,21 @@ pragma solidity ^0.8.24;
 // contract's partners: a member joins (as a partner or as a guest) and then
 // enrolls. An initiative lives on its creator's node; the community keeps
 // only where to find it.
+//
+// A community is open, or for its members only: its founder chooses when
+// creating it, for good. In a members-only community
+//   - a person joins only once a member has let them in by their agent id
+//     (let_in): the contract refuses every other join, as a partner or a guest;
+//   - every read answers members alone, so a public copy tells a stranger
+//     nothing;
+//   - members get the reader pass (get_access), which opens the community's
+//     issues (GlokiEngageInitiative.sol), each on its creator's node.
+// This keeps strangers out. It hides nothing from the nodes of the members,
+// who all hold the contract. The pass is part of the deploy, which a node
+// receives on joining: so a person who was let in and has joined holds it for
+// good, enrolled or not. There is one pass for all the community's issues, it
+// never changes, and no one is removed. keep_out helps only before the person
+// joins.
 contract GlokiEngageCommunity {
     struct Details {
         string name;
@@ -33,16 +48,73 @@ contract GlokiEngageCommunity {
     mapping(address => uint256) private memberIndex; // 1-based
     InitiativeRef[] private initiatives;
 
-    constructor(string memory name, string memory description, string memory node, string memory profile) {
+    bool private membersOnly;
+    bytes32 private readerPass; // what a member shows to read the community's issues
+    mapping(address => bool) private letIn;
+
+    constructor(
+        string memory name,
+        string memory description,
+        string memory node,
+        string memory profile,
+        bool members_only,
+        bytes32 reader_pass
+    ) {
+        require(members_only == (reader_pass != bytes32(0)), "A members-only community needs a reader pass, an open one has none");
         details = Details(name, description, msg.sender, block.timestamp);
+        membersOnly = members_only;
+        readerPass = reader_pass;
         _enroll(msg.sender, node, profile);
     }
 
-    function approve_guest(address) external pure returns (bool) {
-        return true;
+    // ─── Who may come in, and who may read ──────────────────────────────────
+
+    function approve_partner(address who) external view returns (bool) {
+        return _welcome(who);
     }
 
-    function get_details() external view returns (Details memory) {
+    function approve_guest(address who) external view returns (bool) {
+        return _welcome(who);
+    }
+
+    modifier insiders() {
+        require(_welcome(msg.sender), "This community is for its members only");
+        _;
+    }
+
+    modifier onlyMembers(string memory refusal) {
+        require(memberIndex[msg.sender] != 0, refusal);
+        _;
+    }
+
+    // Whether the community is for members only, and its reader pass. An open
+    // community answers anyone (false, zero); a members-only one, its own.
+    function get_access() external view insiders returns (bool members_only, bytes32 reader_pass) {
+        return (membersOnly, readerPass);
+    }
+
+    function let_in(address[] memory who) external onlyMembers("Only members can let someone in") {
+        for (uint256 i = 0; i < who.length; i++) {
+            // An unsigned read comes from the zero address: letting it in would open the community.
+            require(who[i] != address(0), "This is not a person's agent id");
+            letIn[who[i]] = true;
+        }
+    }
+
+    // Takes back a let_in the person has not used yet. No one removes a member.
+    function keep_out(address who) external onlyMembers("Only members can take this back") {
+        letIn[who] = false;
+    }
+
+    function is_let_in(address who) external view insiders returns (bool) {
+        return letIn[who] || memberIndex[who] != 0;
+    }
+
+    function _welcome(address who) private view returns (bool) {
+        return !membersOnly || letIn[who] || memberIndex[who] != 0;
+    }
+
+    function get_details() external view insiders returns (Details memory) {
         return details;
     }
 
@@ -54,26 +126,28 @@ contract GlokiEngageCommunity {
 
     // ─── Members ────────────────────────────────────────────────────────────
 
-    function enroll(string memory node, string memory profile) external {
+    function enroll(string memory node, string memory profile) external insiders {
         _enroll(msg.sender, node, profile);
     }
 
-    function get_members() external view returns (Member[] memory) {
+    function get_members() external view insiders returns (Member[] memory) {
         return members;
     }
 
-    function is_member(address agent) external view returns (bool) {
+    function is_member(address agent) external view insiders returns (bool) {
         return memberIndex[agent] != 0;
     }
 
     // ─── Initiatives ────────────────────────────────────────────────────────
 
-    function add_initiative(string memory node, string memory contract_id) external {
-        require(memberIndex[msg.sender] != 0, "Only members can add an initiative");
+    function add_initiative(string memory node, string memory contract_id)
+        external
+        onlyMembers("Only members can add an initiative")
+    {
         initiatives.push(InitiativeRef(node, msg.sender, contract_id, block.timestamp));
     }
 
-    function get_initiatives() external view returns (InitiativeRef[] memory) {
+    function get_initiatives() external view insiders returns (InitiativeRef[] memory) {
         return initiatives;
     }
 

@@ -114,6 +114,11 @@ contract SecretBallot {
         return true;
     }
 
+    /// No one joins as a partner: the vote would wait for that node whenever it is away.
+    function approve_partner(address) external pure returns (bool) {
+        return false;
+    }
+
     modifier onlyOrganizer() {
         require(msg.sender == organizer, "Only the organizer can do this");
         _;
