@@ -35,8 +35,8 @@ const PathwayCards: React.FC = () => {
       icon: <UserCheck size={24} aria-hidden />,
       title: isBeta ? t('beta.verification.request.title', 'Ask someone who knows you') : t('verification.pathway.request.title', 'Ask a member'),
       body: isBeta
-        ? t('beta.verification.request.body', 'Pick people who know you and ask them to vouch. Four approvals make you verified; the first is the hard one.')
-        : t('verification.pathway.request.body', 'Choose verified members who know you and ask them to vouch.'),
+        ? t('beta.verification.request.body', 'Ask people who know you for their link, then ask them to vouch. Four approvals make you verified; the first is the hard one.')
+        : t('verification.pathway.request.body', 'Ask verified members who know you for their link, then ask them to vouch.'),
       cta: isBeta ? t('beta.verification.request.cta', 'Ask someone') : t('verification.pathway.request.cta', 'Ask a member'),
       to: '/identity/verification/request',
     },

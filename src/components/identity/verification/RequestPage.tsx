@@ -1,23 +1,29 @@
 import React, { useState } from 'react';
-import { Search, Users } from 'lucide-react';
+import { Users } from 'lucide-react';
 import { Button, Badge, EmptyState, useToast } from '../../shared';
 import { useT } from '../../../i18n';
 import { useVerification, useVerifiedMembers } from '../../../hooks/useVerification';
+import { useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
 import { requestVouch, type MemberSummary } from '../../../services/verification';
 import MemberList from './MemberList';
+import AskByLink from './AskByLink';
+import SequentialVerification from './SequentialVerification';
 import pages from './VerificationPages.module.scss';
 
 /**
- * /identity/verification/request — pick verified people and ask them to
- * vouch. The request is recorded on the verification contract and stays
- * "Requested ✓" until the person answers; their vouch then shows here and in
- * the hub (both re-read the contract).
+ * /identity/verification/request — ask verified people to vouch. The list of
+ * verified people is not public, so a person names who they ask with the
+ * link or code that person gave them (AskByLink); the people they asked show
+ * below, each "Requested ✓" until they answer. Their vouch then shows here
+ * and in the hub (both re-read the contract). While fewer than four people
+ * are verified the sequential phase's page stands here instead.
  */
 const RequestPage: React.FC = () => {
   const t = useT();
   const toast = useToast();
   const { ctx, state, refetch } = useVerification();
-  const { members, query, setQuery, loading } = useVerifiedMembers();
+  const { members, loading } = useVerifiedMembers();
+  const { phase, isVerified, me } = useVerificationRegistry();
   const [inFlight, setInFlight] = useState<Set<string>>(() => new Set());
 
   const vouchedBy = new Set((state?.approvals ?? []).map((a) => a.approver));
@@ -59,32 +65,40 @@ const RequestPage: React.FC = () => {
     return <Button size="sm" onClick={() => void handleRequest(member)}>{t('verification.request.cta', 'Request')}</Button>;
   };
 
+  if (me && isVerified(me.publicKey)) {
+    return (
+      <div className={pages.page}>
+        <p className={pages.intro}>{t('verification.ask.verified', 'You are already verified. Nothing to ask for.')}</p>
+      </div>
+    );
+  }
+
+  if (phase === 'sequential') {
+    return (
+      <div className={pages.page}>
+        <SequentialVerification />
+      </div>
+    );
+  }
+
   return (
     <div className={pages.page}>
       <p className={pages.intro}>
         {t('verification.request.intro', 'Members you know can confirm you\'re a real person. Each approval counts toward your four.')}
       </p>
-      <div className={pages.field}>
-        <label htmlFor="verification-search" className={pages.fieldLabel}>
-          {t('verification.request.search', 'Search by name')}
-        </label>
-        <input
-          id="verification-search"
-          type="search"
-          className={pages.input}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t('verification.request.searchPlaceholder', 'Name')}
-          autoComplete="off"
+      <AskByLink ctx={ctx} asked={[...vouchedBy, ...sentTo.keys()]} onAsked={refetch} />
+      <section aria-labelledby="verification-asked-title">
+        <h2 id="verification-asked-title" className={pages.sectionTitle}>
+          {t('verification.ask.listTitle', 'People you asked')}
+        </h2>
+        <MemberList
+          members={members}
+          loading={loading}
+          action={actionFor}
+          showPresence={false}
+          empty={<EmptyState compact icon={<Users size={48} aria-hidden />} title={t('verification.ask.none', 'You have not asked anyone yet.')} />}
         />
-      </div>
-      <MemberList
-        members={members}
-        loading={loading}
-        action={actionFor}
-        showPresence={false}
-        empty={<EmptyState compact icon={query ? <Search size={48} aria-hidden /> : <Users size={48} aria-hidden />} title={t('verification.request.empty', 'No members match.')} />}
-      />
+      </section>
     </div>
   );
 };

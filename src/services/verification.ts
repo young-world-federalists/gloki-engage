@@ -84,10 +84,14 @@ export async function getVerificationState(ctx: VerificationCtx): Promise<Verifi
     at: toMs(r.at),
     status: r.status,
   });
+  // The contract drops a person's vouches when it registers them and keeps
+  // who vouched in their record.
+  const mine = status.verified.find((v) => v.key === me);
+  const held = mine
+    ? mine.vouchers.map((voucher) => ({ voucher, at: mine.at }))
+    : status.vouches.filter((v) => v.requester === me);
   return {
-    approvals: status.vouches
-      .filter((v) => v.requester === me)
-      .map((v) => ({ id: `ap-${v.voucher}`, approver: v.voucher, method: 'direct', at: toMs(v.at) })),
+    approvals: held.map((v) => ({ id: `ap-${v.voucher}`, approver: v.voucher, method: 'direct', at: toMs(v.at) })),
     pending: isVerified
       ? status.requests.filter((r) => r.approver === me && r.status === 'pending').map(toRequest)
       : [],

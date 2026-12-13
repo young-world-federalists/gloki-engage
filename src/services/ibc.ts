@@ -383,11 +383,13 @@ async function sendJoin(
   host: ContractHost,
   { source, contractName, exclude }: ContractSource,
   guest: boolean,
+  quiet = false,
 ): Promise<string | null> {
   try {
     return await a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest });
   } catch (err) {
     if (!needsApproval(err)) throw contractError(err);
+    if (quiet) throw new Error('The join needs the user', { cause: err });
   }
   const { request } = await askNode(a, {
     type: 'join', contract, source, contractName, memberNode: host.server, memberAgent: host.agent, guest,
@@ -399,6 +401,10 @@ async function sendJoin(
   return request;
 }
 
+const JOIN_LOOK_MS = 2500;
+// A join nobody clicked for holds up the reads behind it, so it gives up sooner.
+const QUIET_JOIN_WAIT_MS = 20_000;
+
 /**
  * Joins a contract through a member's node, as a partner or as a guest:
  * silently if the user trusts the app with its source (the members refuse
@@ -409,7 +415,7 @@ export async function join(
   contract: string,
   host: ContractHost,
   { source, contractName, exclude }: ContractSource,
-  { guest = false }: { guest?: boolean } = {},
+  { guest = false, quiet = false }: { guest?: boolean; quiet?: boolean } = {},
 ): Promise<void> {
   const a = connected();
   const outcomes = new Map<string, IbcEvent>();
@@ -420,16 +426,54 @@ export async function join(
     else outcomes.set(event.request, event);
   });
   try {
-    const id = await sendJoin(a, contract, host, { source, contractName, exclude }, guest);
+    const id = await sendJoin(a, contract, host, { source, contractName, exclude }, guest, quiet);
     if (id === null) return; // the user's node holds it already
-    const outcome = outcomes.get(id) ?? (await new Promise<IbcEvent>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('The join did not complete in time')), 120_000);
-      waiting = { id, resolve: (event) => { clearTimeout(timer); resolve(event); } };
+    const outcome = outcomes.get(id) ?? (await new Promise<IbcEvent | null>((resolve, reject) => {
+      const done = (event: IbcEvent | null) => { clearTimeout(timer); clearInterval(looking); resolve(event); };
+      const timer = setTimeout(() => { clearInterval(looking); reject(new Error('The join did not complete in time')); }, quiet ? QUIET_JOIN_WAIT_MS : 120_000);
+      // The outcome's event can be missed: a page that reloads while its
+      // node is joining asks again, and the answer then names the first
+      // request. A guest holds the contract only once the host let them in,
+      // so the node's own list settles it.
+      const looking = setInterval(() => {
+        if (!guest) return;
+        void a.ibc!.contracts().then((list) => { if (list.some((c) => c.id === contract)) done(null); }, () => {});
+      }, JOIN_LOOK_MS);
+      waiting = { id, resolve: done };
     }));
-    if (outcome.reply !== true) throw new Error(outcome.reason || 'The join was refused');
+    if (outcome && outcome.reply !== true) throw new Error(outcome.reason || 'The join was refused');
   } finally {
     off();
     held = null;
+  }
+}
+
+/**
+ * Whether the user holds a contract, joining it as a guest first if their
+ * node does that without asking them (they trust the app with its source).
+ * Never opens the node's page: for reads that need a signature and happen
+ * with no click behind them.
+ */
+export async function holdsOrJoinsQuietly(contract: string, host: ContractHost, source: ContractSource): Promise<boolean> {
+  // A node that cannot be asked what it holds is an error, not a "no".
+  if (await holds(contract)) return true;
+  try {
+    await join(contract, host, source, { guest: true, quiet: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Stops the user's copy of a contract from answering unsigned reads, if their
+ * node does that without asking them. Never opens the node's page.
+ */
+export async function closeToVisitorsQuietly(contract: string): Promise<boolean> {
+  try {
+    return (await connected().ibc!.setPublicSilently(contract, false)) === false;
+  } catch {
+    return false;
   }
 }
 

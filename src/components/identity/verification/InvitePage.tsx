@@ -99,7 +99,7 @@ const InvitePage: React.FC = () => {
         members={members}
         loading={loading}
         action={actionFor}
-        empty={<EmptyState compact icon={<Users size={48} aria-hidden />} title={t('verification.invite.empty', 'No verified members yet.')} />}
+        empty={<EmptyState compact icon={<Users size={48} aria-hidden />} title={t('verification.invite.emptyAsked', 'People you have asked for a vouch show here. The list of verified people is not public.')} />}
       />
     </div>
   );

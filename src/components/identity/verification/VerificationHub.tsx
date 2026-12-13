@@ -11,6 +11,7 @@ import { becomeFounder, resetCandidate } from '../../../services/verificationReg
 import PathwayCards from './PathwayCards';
 import SequentialVerification from './SequentialVerification';
 import ApprovalHistory from './ApprovalHistory';
+import { vouchLink } from '../../../utils/vouchRequest';
 import pages from './VerificationPages.module.scss';
 import styles from './VerificationHub.module.scss';
 
@@ -159,6 +160,28 @@ const VerificationHub: React.FC = () => {
         </Card>
       )}
 
+      {verified && registry.me && (
+        <Card className={styles.statusCard}>
+          <h2 className={styles.statusTitle}>{t('verification.ownLink.title', 'Help someone get verified')}</h2>
+          <p className={styles.statusBody}>
+            {t('verification.ownLink.body', 'The list of verified people is not public. Send this link to a person you know: they use it to ask you, and you confirm under Requests to vouch that they are a real person.')}
+          </p>
+          <p className={pages.ownLink}>{vouchLink(registry.me.publicKey)}</p>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              // Where the browser will not copy, the link stays on the page to copy by hand.
+              navigator.clipboard.writeText(vouchLink(registry.me!.publicKey)).then(
+                () => toast.show({ tone: 'success', message: t('join.askIn.copied', 'Copied') }),
+                () => undefined,
+              );
+            }}
+          >
+            {t('join.askIn.copy', 'Copy link')}
+          </Button>
+        </Card>
+      )}
+
       {verified && (
         <button type="button" className={styles.requestsRow} onClick={() => navigate('/identity/verification/daily')}>
           <CalendarClock size={20} aria-hidden />
@@ -189,7 +212,10 @@ const VerificationHub: React.FC = () => {
         <ChevronRight size={18} aria-hidden />
       </button>
 
-      <ApprovalHistory approvals={state?.approvals ?? []} byKey={byKey} loading={loading || state === null} />
+      {/* The first verified person has no approvals to show, and nobody to ask. */}
+      {!(verified && state?.approvals.length === 0) && (
+        <ApprovalHistory approvals={state?.approvals ?? []} byKey={byKey} loading={loading || state === null} />
+      )}
     </div>
   );
 };

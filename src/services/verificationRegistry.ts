@@ -2,17 +2,22 @@
 // source of truth for who is verified. THE ONLY module that talks to it.
 //
 // Deployed by the first person to get verified (the founder and steward) on
-// their own agent and node, and made public. Where it lives is published in
-// the application settings contract (applicationSettings.ts): every client
-// reads that first, then reads the verification contract's public copy on one
-// of its hosts. Everyone else uses it as a guest, joining on their first
-// action; every action is the signer's own.
+// their own agent and node. Where it lives is published in the application
+// settings contract (applicationSettings.ts). Everyone else uses it as a
+// guest; every action is the signer's own.
+//
+// The list is not public. A verified person reads all of it. Anyone else
+// reads what concerns them: their own requests and vouches, the verified
+// people they asked (everyone, for the sequential phase's candidate), and
+// whether agents they already know are verified. Those reads are signed, so
+// a signed-in person joins the contract as a guest when their node does that
+// without asking. A visitor, or a person whose node would ask, gets a count.
 //
 // Phases, by how many people are verified (V):
 //   not started  founder     the first person deploys it and becomes steward
 //   V 1..3       sequential  one candidate at a time, vouched by everyone verified
 //   V >= 4       open        four vouches from verified people
-import { deploy, myContracts, read, write, type ContractHost } from './ibc';
+import { closeToVisitorsQuietly, currentAgent, deploy, holdsOrJoinsQuietly, myContracts, publicRead, read, write, type ContractHost } from './ibc';
 import { getVerificationLocation, registerVerificationHost } from './applicationSettings';
 import { VERIFICATION } from './contractSources';
 import { readDigitalAgentProfile } from '../components/identity/agent/digitalAgentContract';
@@ -59,12 +64,20 @@ export interface RegistryStatus {
   /** null = no verification contract yet (founder phase). */
   contractId: string | null;
   steward: string;
+  /** The verified people the reader may see: all of them only when `whole`. */
   verified: VerifiedRecord[];
-  /** The sequential phase's one candidate, '' when the slot is free. */
+  /** How many people are verified, whoever reads. */
+  verifiedCount: number;
+  /** The reader is verified: `verified`, `requests` and `vouches` are everyone's. Otherwise they are the reader's own. */
+  whole: boolean;
+  /** The sequential phase's one candidate, '' when the slot is free; SOMEONE_ELSE when it is taken and the reader may not know by whom. */
   candidate: string;
   requests: RegistryRequest[];
   vouches: RegistryVouch[];
 }
+
+/** `candidate` for a reader who is not verified, when another person holds the slot. */
+const SOMEONE_ELSE = 'someone else';
 
 export interface PersonSummary {
   publicKey: string;
@@ -76,6 +89,8 @@ const EMPTY_STATUS: RegistryStatus = {
   contractId: null,
   steward: '',
   verified: [],
+  verifiedCount: 0,
+  whole: false,
   candidate: '',
   requests: [],
   vouches: [],
@@ -83,7 +98,7 @@ const EMPTY_STATUS: RegistryStatus = {
 
 export function phaseOf(status: RegistryStatus): VerificationPhase {
   if (!status.contractId) return 'founder';
-  return status.verified.length < OPEN_THRESHOLD ? 'sequential' : 'open';
+  return status.verifiedCount < OPEN_THRESHOLD ? 'sequential' : 'open';
 }
 
 /** Vouches `publicKey` holds from people who are verified. */
@@ -94,7 +109,7 @@ export function vouchersFor(status: RegistryStatus, publicKey: string): string[]
 
 /** How many vouches `publicKey` needs right now: everyone verified (sequential) or four (open). */
 export function requiredVouches(status: RegistryStatus): number {
-  return phaseOf(status) === 'sequential' ? status.verified.length : OPEN_THRESHOLD;
+  return phaseOf(status) === 'sequential' ? status.verifiedCount : OPEN_THRESHOLD;
 }
 
 /** Mirrors the contract's register() rules, so the app only offers it when it will pass. */
@@ -102,7 +117,10 @@ export function canRegister(status: RegistryStatus, publicKey: string): boolean 
   if (!status.contractId || status.verified.some((v) => v.key === publicKey)) return false;
   const vouchers = new Set(vouchersFor(status, publicKey));
   if (phaseOf(status) === 'sequential') {
-    return status.candidate === publicKey && status.verified.every((v) => vouchers.has(v.key));
+    // The candidate reads every verified person, so the two counts agree once that read is in.
+    return status.candidate === publicKey
+      && status.verified.length === status.verifiedCount
+      && status.verified.every((v) => vouchers.has(v.key));
   }
   return vouchers.size >= OPEN_THRESHOLD;
 }
@@ -129,44 +147,143 @@ const iso = (seconds: unknown): string => new Date(Number(seconds ?? 0) * 1000).
 
 type Row = Record<string, unknown>;
 
-let statusInFlight: Promise<RegistryStatus> | null = null;
+let statusInFlight: { agent: string; read: Promise<RegistryStatus> } | null = null;
 
-/** The contract's state. Concurrent callers share one read. */
+/** The contract's state, as the signed-in person may read it. Concurrent callers share one read. */
 export function getRegistryStatus(): Promise<RegistryStatus> {
-  statusInFlight ??= readStatus().finally(() => {
-    statusInFlight = null;
+  const agent = currentAgent() ?? '';
+  if (statusInFlight?.agent === agent) return statusInFlight.read;
+  const mine = { agent, read: readStatus() };
+  statusInFlight = mine;
+  void mine.read.catch(() => {}).finally(() => {
+    if (statusInFlight === mine) statusInFlight = null;
   });
-  return statusInFlight;
+  return mine.read;
+}
+
+// A node that would ask its person about the join is tried again later,
+// twice as late each time.
+const QUIET_JOIN_RETRY_MS = 60_000;
+const QUIET_JOIN_RETRY_MAX_MS = 16 * 60_000;
+let unsigned: { agent: string; until: number; wait: number } | null = null;
+let joining: { agent: string; attempt: Promise<boolean> } | null = null;
+
+type Reader = { agent: string; verified: boolean };
+// What the last read learnt about the signed-in person. A verified person
+// stays verified, so their next read goes straight to the whole list.
+let reader: Reader | null = null;
+
+const rows = (value: unknown): Row[] => (Array.isArray(value) ? (value as Row[]) : []);
+const toVerified = (v: Row): VerifiedRecord => ({
+  key: String(v.key),
+  at: iso(v.at),
+  method: v.method as VerifiedRecord['method'],
+  vouchers: (v.vouchers as string[]) ?? [],
+  address: String(v.node ?? ''),
+  profile: String(v.profile ?? ''),
+});
+const toRequest = (r: Row): RegistryRequest => ({
+  requester: String(r.requester),
+  approver: String(r.approver),
+  address: String(r.node ?? ''),
+  profile: String(r.profile ?? ''),
+  at: iso(r.at),
+  status: r.status as RegistryRequest['status'],
+});
+const toVouch = (v: Row): RegistryVouch => ({ voucher: String(v.voucher), requester: String(v.requester), at: iso(v.at) });
+
+/** Whether the signed-in person's reads of the contract are signed (they hold it, or their node joined it without asking). */
+async function signsReads(target: VerificationTarget): Promise<boolean> {
+  const me = currentAgent();
+  if (!me) return false;
+  // A node that would ask its person is not tried again at every look.
+  if (unsigned?.agent === me && Date.now() < unsigned.until) return false;
+  // One try at a time, whoever asks (the status and the trust reads both do).
+  if (joining?.agent !== me) {
+    const mine = { agent: me, attempt: holdsOrJoinsQuietly(target.contractId, target.host, VERIFICATION) };
+    joining = mine;
+    void mine.attempt.catch(() => {}).finally(() => {
+      if (joining === mine) joining = null;
+    });
+  }
+  const signs = await joining.attempt;
+  if (signs) {
+    if (unsigned?.agent === me) unsigned = null;
+  } else if (currentAgent() === me) {
+    const wait = unsigned?.agent === me ? Math.min(unsigned.wait * 2, QUIET_JOIN_RETRY_MAX_MS) : QUIET_JOIN_RETRY_MS;
+    unsigned = { agent: me, until: Date.now() + wait, wait };
+  }
+  return signs;
+}
+
+/** Forgets what was read for the person who was signed in: the next reads are another person's. */
+export function forgetReader(): void {
+  reader = null;
+  unsigned = null;
+  joining = null;
+  statusInFlight = null;
+  summaryCache.clear();
 }
 
 async function readStatus(): Promise<RegistryStatus> {
   const target = await findVerification();
   if (!target) return EMPTY_STATUS;
-  // The user's own copy (or, as a guest, their host's) once they hold it; the public copy before.
-  const s = (await read(target.contractId, 'get_status', {}, { host: target.host })) as Row;
-  const rows = (value: unknown): Row[] => (Array.isArray(value) ? (value as Row[]) : []);
+  const { contractId } = target;
+  const me = currentAgent();
+
+  if (!me || !(await signsReads(target))) {
+    const [steward, count, taken] = (await publicRead(target.host, contractId, 'get_summary')) as [string, unknown, boolean];
+    return { ...EMPTY_STATUS, contractId, steward: String(steward ?? ''), verifiedCount: Number(count ?? 0), candidate: taken ? SOMEONE_ELSE : '' };
+  }
+
+  if (reader?.agent !== me || !reader.verified) {
+    const mine = (await read(contractId, 'get_mine')) as Row;
+    reader = { agent: me, verified: mine.verified === true };
+    if (!reader.verified) {
+      return {
+        contractId,
+        steward: String(mine.steward ?? ''),
+        verified: rows(mine.people).map(toVerified),
+        verifiedCount: Number(mine.verifiedCount ?? 0),
+        whole: false,
+        candidate: mine.candidate === true ? me : mine.candidateTaken === true ? SOMEONE_ELSE : '',
+        requests: rows(mine.requests).map(toRequest),
+        vouches: rows(mine.vouches).map(toVouch),
+      };
+    }
+  }
+
+  const s = (await read(contractId, 'get_status')) as Row;
+  const verified = rows(s.verified).map(toVerified);
   return {
-    contractId: target.contractId,
+    contractId,
     steward: String(s.steward ?? ''),
-    verified: rows(s.verified).map((v) => ({
-      key: String(v.key),
-      at: iso(v.at),
-      method: v.method as VerifiedRecord['method'],
-      vouchers: (v.vouchers as string[]) ?? [],
-      address: String(v.node ?? ''),
-      profile: String(v.profile ?? ''),
-    })),
+    verified,
+    verifiedCount: verified.length,
+    whole: true,
     candidate: s.candidate === NOBODY ? '' : String(s.candidate ?? ''),
-    requests: rows(s.requests).map((r) => ({
-      requester: String(r.requester),
-      approver: String(r.approver),
-      address: String(r.node ?? ''),
-      profile: String(r.profile ?? ''),
-      at: iso(r.at),
-      status: r.status as RegistryRequest['status'],
-    })),
-    vouches: rows(s.vouches).map((v) => ({ voucher: String(v.voucher), requester: String(v.requester), at: iso(v.at) })),
+    requests: rows(s.requests).map(toRequest),
+    vouches: rows(s.vouches).map(toVouch),
   };
+}
+
+const TRUST_BATCH = 50;
+
+/**
+ * For a reader who is not verified: whether each of these agents is verified.
+ * Answers only for ids the reader passes, so the list itself stays closed.
+ * Empty when the reader's reads are not signed.
+ */
+export async function trustOfAgents(agents: string[]): Promise<Map<string, boolean>> {
+  const known = new Map<string, boolean>();
+  const target = await findVerification();
+  if (!target || agents.length === 0 || !(await signsReads(target))) return known;
+  for (let i = 0; i < agents.length; i += TRUST_BATCH) {
+    const some = agents.slice(i, i + TRUST_BATCH);
+    const verified = (await read(target.contractId, 'get_trust', { who: some })) as boolean[];
+    some.forEach((agent, k) => known.set(agent.toLowerCase(), verified[k] === true));
+  }
+  return known;
 }
 
 // ── Writes ──────────────────────────────────────────────────────────────────
@@ -175,6 +292,7 @@ async function act(method: string, values: Record<string, unknown>): Promise<voi
   const target = await findVerification();
   if (!target) throw new Error('Verification has not started');
   await write(target.contractId, method, values, { guest: { host: target.host, ...VERIFICATION } });
+  unsigned = null;
 }
 
 /**
@@ -189,8 +307,14 @@ export async function becomeFounder(me: RegistryIdentity): Promise<void> {
   // The deploy is silent under the user's trust; without it, the node's page
   // asks (from this click, or the approval dialog's). The settings refuse a
   // second contract. A contract deployed by an earlier try, stopped before
-  // registering, is reused.
-  const deployed = (await myContracts()).find((c) => c.name === VERIFICATION_CONTRACT_NAME && c.role === 'partner');
+  // registering, is reused, but only one of today's source: a list this
+  // person founded under earlier settings has other reads and rules.
+  const file = Object.keys(VERIFICATION.source)[0];
+  const lists = (await myContracts(true)).filter((c) => c.name === VERIFICATION_CONTRACT_NAME && c.role === 'partner');
+  const deployed = lists.find((c) => c.source?.[file] === VERIFICATION.source[file]);
+  // An earlier list answered anyone. It cannot be changed, but this person's
+  // node can stop showing it to visitors, where it does that without asking.
+  for (const earlier of lists) if (earlier !== deployed) void closeToVisitorsQuietly(earlier.id);
   const contractId = deployed?.id ?? (await deploy({
     ...VERIFICATION,
     name: VERIFICATION_CONTRACT_NAME,
@@ -198,6 +322,7 @@ export async function becomeFounder(me: RegistryIdentity): Promise<void> {
   }));
   await registerVerificationHost(me.address, contractId);
   known = { contractId, host: { server: me.address, agent: me.publicKey } };
+  reader = null;
 }
 
 export function requestVouch(me: RegistryIdentity, approver: string): Promise<void> {
