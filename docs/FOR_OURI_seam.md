@@ -16,6 +16,73 @@ exactly** — `add_proposal`/`proposal_id`/`get_results`/`get_proposals` etc. Th
 words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
+## 2026-12-13 — The list of verified people is closed (`GlokiVerification.sol`)
+
+**Why.** The list names people: each record points to a node and a profile contract, and it said who
+vouched for whom. Any visitor could read all of it with one unsigned read. Some pilot members are at
+risk if it is known that they take part. Eston left the choice to this work ("do what you think is
+best for the GDI values"); nothing here needs a node change. Not audited.
+
+**Who reads what now** (the write rules and the three phases are unchanged):
+
+| Function | Who | Answers |
+|---|---|---|
+| `get_summary()` | anyone, unsigned too | `(steward, verified_count, candidate_taken)` |
+| `get_status()` | a verified sender only ("Only verified people can read the list") | the whole list, as before |
+| `get_mine()` | any signed sender ("Sign in to read this") | `{steward, verifiedCount, verified, candidateTaken, candidate, people, requests, vouches}`: the reader's own requests and vouches, and `people` = the verified people they asked, each with `vouchers` emptied |
+| `get_trust(address[] who)` | any signed sender | `bool[]`: whether each id is verified. Nothing about people on their way |
+
+In the sequential phase the candidate must ask every verified person, so `get_mine` gives the
+candidate all of them, but only once one verified person has vouched for them. Asking alone opens
+nothing: anyone can ask, and so anyone can make themself the candidate (the steward's
+`reset_candidate` frees the slot, as before).
+
+**How a person finds someone to ask.** There is no directory any more. A verified person's hub shows
+their own link, `/identity/verification/request?ask=<agent id>` (`utils/vouchRequest.ts`), which they
+send to someone they know. That person opens it (it survives the sign-in page) or pastes it, and
+`request_vouch` goes to that id (`components/identity/verification/AskByLink.tsx`). In the sequential
+phase the others show once the first has vouched.
+
+**App side (`services/verificationRegistry.ts`, `hooks/useVerificationRegistry.ts`).**
+- Reads must be signed, so the app joins the list as a guest with no click behind it
+  (`holdsOrJoinsQuietly` in `services/ibc.ts`: `joinSilently` only, never the node's page). Where the
+  node would ask its person, the app shows the count and tries again later (1 minute, doubling to 16).
+  The first act (`request_vouch`) joins with the node's page as before.
+- `RegistryStatus` gained `verifiedCount` and `whole`. Only a verified reader has the whole list;
+  `phaseOf` and `requiredVouches` use the count.
+- A page that needs to know whether another person is verified (badges, a community's rules) asks
+  through `isVerified(agent)`; for a reader who is not verified the hook collects the ids of one
+  moment into one `get_trust` read (50 ids a read) and asks again when the contract changes.
+  `vouchCountOf` answers for other people only to a verified reader.
+- Everything read is one person's: the hook and the service drop it when another person signs in.
+- `becomeFounder` reuses a list the person deployed earlier only if it is of today's source, and asks
+  the node (silently, where allowed) to stop showing an earlier list to visitors.
+- A guest join also settles from the node's own contract list: a page that reloads while its node is
+  joining asks again, the answer names the first request, and the second wait ran its full two minutes.
+
+**Limits.**
+- Nothing is hidden from the steward's node, which holds the contract, or from a verified person.
+  Every verified person can read every other one and who vouched for whom.
+- The steward is known to everyone: the settings name their node and agent so the list can be
+  reached, and the list's deploy record, sent to every guest node, holds their node and profile.
+- A signed-in person can test ids they already hold (`get_trust`; `request_vouch` answers "Only
+  verified people can vouch" for an id that is not verified). The list cannot be walked.
+- A profile (`DigitalAgent.sol`) still answers anyone who holds its id. The id no longer comes from
+  the list; a community's member list still gives it to that community's readers.
+- A guest's node is sent, per transaction, the function and its result, never who asked whom.
+- A list deployed before this stays as it was, readable by anyone, on whoever holds it. On node1
+  that list has one record, the founder's, and the next deploy starts a new list in any case (below).
+
+**Deploy.** No extra step: the steps under "What a deploy of this branch needs" already start a new
+list, and the first person to press "Get verified" deploys it from this source.
+
+**Checked.** `tools/ibc-check/verification.mjs` (42, with the unsigned refusals, each reader's view in
+each phase, and the candidate before and after a first vouch). Browser at 360 px, en/fr/sw: founder,
+four more people through the sequential and open phases by link, a new person arriving signed out
+from a link, a person who is not verified seeing a verified badge in a community, an id that is not
+verified. Not tested in a browser: two different people signing in one after the other in one tab
+(the node resumed the first person's session); the code drops the first person's reads.
+
 ## 2026-12-13 — Members-only communities (`GlokiEngageCommunity.sol`, `GlokiEngageInitiative.sol`)
 
 **Built on Eston's side with Claude; for Ouri to review. Not audited.** The node is unchanged: it
@@ -100,8 +167,8 @@ the person presses Join again.
   proposals, and the rhythm of activity); never a text, an argument or who acted.
 - A secret ballot of a members-only issue is still a public contract: whoever has its address (the
   members and the ballot boxes) can read the voter roll as agent ids, and the count.
-- `GlokiVerification.sol` and `DigitalAgent.sol` profiles stay public for the whole app: names,
-  photos and countries of verified people, and who vouched for whom.
+- `DigitalAgent.sol` profiles answer anyone who holds a profile's id (name, photo, country). The
+  list of verified people no longer gives those ids to strangers (section above).
 - The community source changed, so a community or issue deployed before this cannot be joined by
   new people with this app (the node refuses a join made with another source hash); their present
   members carry on. The join page says so. People who trusted the app earlier are asked once more.
@@ -794,6 +861,9 @@ guards. The demo stubs are unchanged and stay permissive.
   item 41 in §B of `docs/superpowers/specs/2026-09-06-s35-panel-verdict.md`.
 
 ### 2026-10-28 addendum — App-wide verification contract, three phases (`src/services/verificationRegistry.ts`)
+
+> **2026-12-13:** `get_status` now answers verified people only; see "The list of verified people is
+> closed" near the top for the reads that replaced the public one.
 
 **Built on `server-side` by Ouri.** The verified list in `src/assets/contracts/gloki_verification_contract.py`
 is now the **only** source of truth for "verified", across the whole app and independent of communities.

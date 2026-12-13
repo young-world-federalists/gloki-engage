@@ -65,6 +65,11 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   the community lists (`issuePass` in `services/contracts/glokiEngageCommunity.ts`): never send it on
   a link's word, and never create an issue when the community's answer is unknown. It keeps strangers
   out; it hides nothing from the nodes. Not audited. On a node: `tools/ibc-check/members-only.mjs`.
+- **The list of verified people is not public** (2026-12-13; same doc): `GlokiVerification.sol`
+  answers the whole list to verified people only (`get_status`), a signed-in person what concerns
+  them (`get_mine`) and yes or no for ids they hold (`get_trust`), a visitor a count (`get_summary`).
+  A newcomer asks through a verified person's link (`utils/vouchRequest.ts`). Do not add a read that
+  lists people to anyone else, and keep what the hook read to the person who was signed in.
 - **A contract used through guests alone defines `approve_partner` and answers false.** ibc-go lets
   anyone join as a partner otherwise, and a partner is sent the whole ledger and can stop the
   contract by going offline. Only communities have partners.
@@ -124,7 +129,7 @@ docs/DEMO_MODE.md).
 - **Next deploy after 2026-12-13:** `ApplicationSettings.sol` and `Forum.sol` changed (no partner
   joins). Run `tools/setup-application.mjs` again on the live node with the same key file: it makes
   new contracts from the new source and prints a new `VITE_APPLICATION_SETTINGS_CONTRACT`. The
-  verification list then starts again. Steps: `docs/FOR_OURI_seam.md`, section 2026-12-13.
+  verification list then starts again, from the source that keeps it from strangers. Steps: `docs/FOR_OURI_seam.md`, section 2026-12-13.
 - The beta trim is a build mode (`VITE_APP_MODE=beta`, `npm run dev:beta` / `build:beta`), separate
   from `?demo=true`. On a beta build, localStorage `gloki.fullApp` = `'true'` turns the whole app into the
   full app in that browser (the beta writes the key as `'false'` on first load; reload after changing

@@ -1516,15 +1516,15 @@ scenario switcher. All new keys live under `verification.*` and `demo.verificati
 | Key | English | fr | sw | Note |
 | --- | --- | --- | --- | --- |
 | `verification.request.intro` | Members you know can confirm you’re a real person. Each approval counts toward your four. | Les membres qui vous connaissent peuvent confirmer que vous êtes une vraie personne. Chaque approbation compte parmi vos quatre. | Wanachama wanaokujua wanaweza kuthibitisha kuwa wewe ni mtu halisi. Kila idhini inahesabiwa kati ya nne zako. | |
-| `verification.request.search` | Search by name | Rechercher par nom | Tafuta kwa jina | `<label>` of the search field. |
-| `verification.request.searchPlaceholder` | Name | Nom | Jina | Placeholder. |
+| `verification.request.search` **[removed 2026-12-13]** | Search by name | Rechercher par nom | Tafuta kwa jina | `<label>` of the search field. |
+| `verification.request.searchPlaceholder` **[removed 2026-12-13]** | Name | Nom | Jina | Placeholder. |
 | `verification.request.cta` | Request | Demander | Omba | 32px-tall row button — keep it one short word. |
 | `verification.request.sent` | Requested ✓ | Demandé ✓ | Imeombwa ✓ | Disabled state; see the ✓ question above. |
 | `verification.request.vouched` | Vouched | Garant·e | Amekudhamini | Badge on members who already vouched. |
 | `verification.request.noResponse` | No response | Sans réponse | Hakuna jibu | Disabled state after a decline (E2). |
 | `verification.request.approvedToast` | {name} vouched for you | {name} s’est porté·e garant·e de vous | {name} amekudhamini | Toast; `{name}` is a person. |
 | `verification.request.declinedToast` | {name} didn’t respond this time | {name} n’a pas répondu cette fois | {name} hakujibu wakati huu | Toast. |
-| `verification.request.empty` | No members match. | Aucun membre ne correspond. | Hakuna mwanachama anayelingana. | Empty search; also reused by the invite page's list. |
+| `verification.request.empty` **[removed 2026-12-13]** | No members match. | Aucun membre ne correspond. | Hakuna mwanachama anayelingana. | Empty search; also reused by the invite page's list. |
 
 ### Task 7 — Approve page (`verification.approve.*`, 7 keys)
 
@@ -1575,7 +1575,7 @@ Only reachable in development builds (`import.meta.env.DEV`); low priority for t
 | --- | --- | --- | --- | --- |
 | `verification.demoNote` | Demo: these members reply automatically. No real person is contacted. | Démo : ces membres répondent automatiquement. Aucune personne réelle n’est contactée. | Demo: wanachama hawa hujibu kiotomatiki. Hakuna mtu halisi anayewasiliana naye. | Claims-honesty line under the intro of the request AND approve pages (review I1). |
 | `verification.approve.approved` | Approved | Approuvé·e | Imeidhinishwa | The 300 ms check state after Approve (was reusing the imperative `approve`). |
-| `verification.invite.empty` | No verified members yet. | Aucun membre vérifié pour l’instant. | Bado hakuna mwanachama aliyethibitishwa. | Empty list on the unverified invite page (was reusing the search-empty string). |
+| `verification.invite.empty` **[removed 2026-12-13]** | No verified members yet. | Aucun membre vérifié pour l’instant. | Bado hakuna mwanachama aliyethibitishwa. | Empty list on the unverified invite page (was reusing the search-empty string). |
 
 **3 values changed in place** (existing keys; English defaults live inline in the components):
 
@@ -2113,3 +2113,34 @@ For the reviewer:
 | `join.askIn.copied` | Copied | Copié | Imenakiliwa |
 | `join.olderVersion` | This community was created with an earlier version of the app, and can no longer take new members. Ask its founder to create it again. | Cette communauté a été créée avec une version antérieure de l’application et ne peut plus accueillir de nouveaux membres. Demandez à la personne qui l’a fondée de la créer à nouveau. | Jumuiya hii iliundwa kwa toleo la awali la programu, na haiwezi tena kupokea wanachama wapya. Mwombe mwanzilishi wake aiunde upya. |
 | `createCommunity.formIntro` (changed) | To create a community, we need three things: | Pour créer une communauté, il nous faut trois choses : | Kuanzisha jumuiya, tunahitaji vitu vitatu: |
+
+## Session of 2026-12-13 (later): the list of verified people is closed
+
+**15 new keys, 1 changed, 4 removed.** Parity checker: `fr = sw = 1557`, `RESULT: PARITY OK`. English
+stays the inline fallback. Machine draft; native review required. The English is Eston's to edit first.
+
+Where they show: the "Link or code from a verified person" box on the request page and in the
+sequential phase; the "Help someone get verified" card on a verified person's hub; the invitations
+page of a person who is not verified. "Requests to vouch" inside two of the strings is the existing
+label `verification.hub.requestsLink` (fr "Demandes de caution", sw "Maombi ya udhamini"): keep them
+the same. Removed with the directory: `verification.request.search`, `.searchPlaceholder`, `.empty`,
+and `verification.invite.empty`. **[removed]**
+
+| Key | English | French | Swahili |
+|---|---|---|---|
+| `verification.ask.label` | Link or code from a verified person | Lien ou code d’une personne vérifiée | Kiungo au msimbo kutoka kwa mtu aliyethibitishwa |
+| `verification.ask.help` | The list of verified people is not public. Ask a verified person you know for their link, then open it or paste it here. | La liste des personnes vérifiées n’est pas publique. Demandez son lien à une personne vérifiée que vous connaissez, puis ouvrez-le ou collez-le ici. | Orodha ya watu waliothibitishwa si ya wazi kwa wote. Mwombe mtu aliyethibitishwa unayemjua kiungo chake, kisha kifungue au kibandike hapa. |
+| `verification.ask.invalid` | This is not a link or code from a verified person. | Ce n’est pas le lien ou le code d’une personne vérifiée. | Hiki si kiungo wala msimbo wa mtu aliyethibitishwa. |
+| `verification.ask.self` | This is your own link. Ask another person. | C’est votre propre lien. Demandez à une autre personne. | Hiki ni kiungo chako mwenyewe. Mwombe mtu mwingine. |
+| `verification.ask.notVerified` | This person is not verified, so they cannot vouch for you. | Cette personne n’est pas vérifiée : elle ne peut pas se porter garante pour vous. | Mtu huyu hajathibitishwa, kwa hiyo hawezi kukudhamini. |
+| `verification.ask.already` | You have already asked this person. | Vous avez déjà demandé à cette personne. | Tayari umemwomba mtu huyu. |
+| `verification.ask.cta` | Ask them to vouch for you | Lui demander de se porter garant·e | Mwombe akudhamini |
+| `verification.ask.sent` | Your request is sent. They will see it under Requests to vouch. | Votre demande est envoyée. Cette personne la verra dans Demandes de caution. | Ombi lako limetumwa. Ataliona chini ya Maombi ya udhamini. |
+| `verification.ask.verified` | You are already verified. Nothing to ask for. | Vous êtes déjà vérifié·e. Vous n’avez rien à demander. | Tayari umethibitishwa. Huna cha kuomba. |
+| `verification.ask.listTitle` | People you asked | Personnes à qui vous avez demandé | Watu uliowaomba |
+| `verification.ask.none` | You have not asked anyone yet. | Vous n’avez encore demandé à personne. | Bado hujamwomba mtu yeyote. |
+| `verification.sequential.start` | Gloki has fewer than four verified people, so everyone already verified must vouch for you. Start with one of them: the others show here once that person has vouched for you. | Gloki compte moins de quatre personnes vérifiées : chacune d’elles doit se porter garante pour vous. Commencez par l’une d’elles : les autres s’affichent ici dès que cette personne s’est portée garante pour vous. | Gloki ina watu waliothibitishwa wasiozidi watatu, kwa hiyo kila mmoja wao lazima akudhamini. Anza na mmoja wao: wengine wataonekana hapa mara mtu huyo atakapokudhamini. |
+| `verification.ownLink.title` | Help someone get verified | Aider quelqu’un à être vérifié | Msaidie mtu athibitishwe |
+| `verification.ownLink.body` | The list of verified people is not public. Send this link to a person you know: they use it to ask you, and you confirm under Requests to vouch that they are a real person. | La liste des personnes vérifiées n’est pas publique. Envoyez ce lien à une personne que vous connaissez : elle s’en sert pour vous demander, et vous confirmez dans Demandes de caution qu’il s’agit d’une vraie personne. | Orodha ya watu waliothibitishwa si ya wazi kwa wote. Mtumie kiungo hiki mtu unayemjua: atakitumia kukuomba, nawe utathibitisha chini ya Maombi ya udhamini kwamba ni mtu halisi. |
+| `verification.invite.emptyAsked` | People you have asked for a vouch show here. The list of verified people is not public. | Les personnes à qui vous avez demandé une caution s’affichent ici. La liste des personnes vérifiées n’est pas publique. | Watu uliowaomba udhamini huonekana hapa. Orodha ya watu waliothibitishwa si ya wazi kwa wote. |
+| `verification.pathway.request.body` (changed) | Ask verified members who know you for their link, then ask them to vouch. | Demandez leur lien à des membres vérifiés qui vous connaissent, puis demandez-leur de se porter garants. | Waombe wanachama waliothibitishwa wanaokujua kiungo chao, kisha uwaombe wakudhamini. |
