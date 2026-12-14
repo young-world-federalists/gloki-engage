@@ -171,7 +171,7 @@ const VerificationHub: React.FC = () => {
             variant="secondary"
             onClick={() => {
               // Where the browser will not copy, the link stays on the page to copy by hand.
-              navigator.clipboard.writeText(vouchLink(registry.me!.publicKey)).then(
+              void navigator.clipboard?.writeText(vouchLink(registry.me!.publicKey)).then(
                 () => toast.show({ tone: 'success', message: t('join.askIn.copied', 'Copied') }),
                 () => undefined,
               );

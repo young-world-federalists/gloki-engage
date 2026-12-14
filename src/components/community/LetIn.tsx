@@ -67,7 +67,7 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
         {t('members.membersOnlyNote', 'Only members can read this community: its problems, solutions and comments, and this list.')}
       </p>
       <h2 id="letInTitle" className={styles.title}>{t('members.letIn.title', 'Let someone in')}</h2>
-      <p className={styles.help}>
+      <p id="letInHelp" className={styles.help}>
         {t('members.letIn.help', 'A person who wants to join sends you a link or a code. Paste it here. Let in only someone you know, who sent it to you themselves. Once you let them in they can read everything in this community, and this cannot be undone.')}
       </p>
       <label htmlFor="letInRequest" className={styles.label}>{t('members.letIn.label', 'Their link or code')}</label>
@@ -84,12 +84,14 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
         autoCapitalize="off"
         spellCheck={false}
         disabled={busy}
+        aria-invalid={(!!request.trim() && !agent) || already}
+        aria-describedby={request.trim() && (!agent || already) ? 'letInHelp letInProblem' : 'letInHelp'}
       />
       {request.trim() && !agent && (
-        <p className={styles.problem} role="alert">{t('members.letIn.invalid', 'This is not a request to join this community.')}</p>
+        <p id="letInProblem" className={styles.problem} role="alert">{t('members.letIn.invalid', 'This is not a request to join this community.')}</p>
       )}
       {already && (
-        <p className={styles.problem} role="alert">{t('members.letIn.already', 'This person is already a member.')}</p>
+        <p id="letInProblem" className={styles.problem} role="alert">{t('members.letIn.already', 'This person is already a member.')}</p>
       )}
       <Button variant="primary" loading={busy} disabled={!agent || already} onClick={handleLetIn} className={styles.cta}>
         {t('members.letIn.cta', 'Let them in')}

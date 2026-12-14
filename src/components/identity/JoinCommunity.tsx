@@ -205,7 +205,7 @@ const JoinCommunity: React.FC = () => {
               size="sm"
               onClick={() => {
                 // Where the browser will not copy, the link stays on the page to copy by hand.
-                navigator.clipboard.writeText(askIn.link).then(
+                void navigator.clipboard?.writeText(askIn.link).then(
                   () => setAskIn({ ...askIn, copied: true }),
                   () => undefined,
                 );

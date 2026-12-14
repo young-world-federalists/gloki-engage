@@ -42,7 +42,7 @@ const CauseLine: React.FC<CauseLineProps> = ({ causeId, causeText, causeRank, ca
   if (!causeId) {
     return (
       <div className={clsx(styles.causeLine, className)}>
-        <Badge tone="neutral" size="sm">{t('causes.beforeRank', 'Proposed before any cause was ranked')}</Badge>
+        <Badge tone="neutral" size="sm" className={styles.wrap}>{t('causes.beforeRank', 'Proposed before any cause was ranked')}</Badge>
       </div>
     );
   }

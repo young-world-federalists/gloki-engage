@@ -215,7 +215,7 @@ const knownListed = new Set<string>();
 
 /**
  * Whether the community lists this issue, by the user's own copy of the
- * community. A page learns an issue's community from its address, and an
+ * community; rejects when that copy cannot be read. A page learns an issue's community from its address, and an
  * address can pair an issue with any community: what depends on the pairing
  * (whose ballot papers a vote goes by) asks here first.
  */
@@ -223,7 +223,8 @@ export async function listsIssue(communityId: string, contract: string): Promise
   const key = `${communityId} ${contract}`.toLowerCase();
   if (knownListed.has(key)) return true;
   const listed = (refs: IssueRef[]): boolean => refs.some((r) => sameText(r.contract, contract));
-  const found = listed(await listedIssues(communityId, false)) || listed(await listedIssues(communityId, true));
+  // A read that fails is not "not listed": it rejects, and the caller tries again later.
+  const found = listed(await listedIssues(communityId, false)) || listed(await getInitiativeRefs(communityId));
   if (found) knownListed.add(key);
   return found;
 }

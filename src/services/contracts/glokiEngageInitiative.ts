@@ -456,12 +456,16 @@ function initiativeAdapter(
       }
       // Past the Vote stage the ballot is no longer shown, so people who have not voted yet would lose their vote,
       // and the next stage would open with no result.
+      // It fails closed: a secret vote this app cannot read, or cannot read just now, does not let the issue move on.
       if (method.name === 'set_stage' && method.values?.stage === 'mandate') {
-        const secret = await secretVote();
-        if (secret && secret !== 'unusable' && !resultsAreOut(secret.poll) && !wentUncounted(secret.poll)) {
-          const err = new Error('This issue\'s secret vote has not been counted yet');
-          err.name = SECRET_VOTE_NOT_COUNTED;
-          throw err;
+        const link = await ballotLink();
+        if (link !== 'open') {
+          const poll = link === 'unusable' ? null : issuePoll(await readSecretBallot(link, true), contractId);
+          if (!poll || (!resultsAreOut(poll) && !wentUncounted(poll))) {
+            const err = new Error('This issue\'s secret vote has not been counted yet');
+            err.name = SECRET_VOTE_NOT_COUNTED;
+            throw err;
+          }
         }
       }
       let result: unknown;

@@ -228,6 +228,19 @@ export function forgetReader(): void {
 async function readStatus(): Promise<RegistryStatus> {
   const target = await findVerification();
   if (!target) return EMPTY_STATUS;
+  try {
+    return await readClosedStatus(target);
+  } catch (err) {
+    // A list from before it was closed (2026-12-13) has none of the newer reads, and answers its
+    // whole status to anyone: read it that way rather than locking everyone out. A closed list
+    // refuses this read to anyone it would not show the list to, so nothing more is shown.
+    const open = await publicRead(target.host, target.contractId, 'get_status').catch(() => null);
+    if (open) return statusFrom(target.contractId, open as Row);
+    throw err;
+  }
+}
+
+async function readClosedStatus(target: NonNullable<Awaited<ReturnType<typeof findVerification>>>): Promise<RegistryStatus> {
   const { contractId } = target;
   const me = currentAgent();
 
@@ -253,7 +266,11 @@ async function readStatus(): Promise<RegistryStatus> {
     }
   }
 
-  const s = (await read(contractId, 'get_status')) as Row;
+  return statusFrom(contractId, (await read(contractId, 'get_status')) as Row);
+}
+
+/** The whole list, as `get_status` gives it. */
+function statusFrom(contractId: string, s: Row): RegistryStatus {
   const verified = rows(s.verified).map(toVerified);
   return {
     contractId,

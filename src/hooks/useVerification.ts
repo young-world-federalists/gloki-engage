@@ -63,16 +63,13 @@ export function useVerification(): UseVerification {
 export interface UseVerifiedMembers {
   members: MemberSummary[];
   byKey: Map<string, MemberSummary>;
-  query: string;
-  setQuery: (q: string) => void;
   loading: boolean;
 }
 
-/** Everyone verified app-wide (except the user), filtered by a name query; `byKey` always holds all of them. */
+/** The verified people this reader may see (except the user), as a list and by key. */
 export function useVerifiedMembers(): UseVerifiedMembers {
   const { serverUrl, publicKey } = useAppSelector((s) => s.user);
-  const [all, setAll] = useState<MemberSummary[]>([]);
-  const [query, setQuery] = useState('');
+  const [members, setMembers] = useState<MemberSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
   const { status } = useVerificationRegistry();
@@ -82,10 +79,10 @@ export function useVerifiedMembers(): UseVerifiedMembers {
     let cancelled = false;
     listVerifiedMembers({ serverUrl, publicKey })
       .then((list) => {
-        if (!cancelled) setAll(list);
+        if (!cancelled) setMembers(list);
       })
       .catch(() => {
-        if (!cancelled) setAll([]);
+        if (!cancelled) setMembers([]);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -95,11 +92,7 @@ export function useVerifiedMembers(): UseVerifiedMembers {
     };
   }, [serverUrl, publicKey, status]);
 
-  const byKey = useMemo(() => new Map(all.map((m) => [m.publicKey, m])), [all]);
-  const members = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? all.filter((m) => m.name.toLowerCase().includes(q)) : all;
-  }, [all, query]);
+  const byKey = useMemo(() => new Map(members.map((m) => [m.publicKey, m])), [members]);
 
-  return { members, byKey, query, setQuery, loading };
+  return { members, byKey, loading };
 }

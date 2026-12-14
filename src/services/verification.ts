@@ -100,15 +100,13 @@ export async function getVerificationState(ctx: VerificationCtx): Promise<Verifi
   };
 }
 
-/** Everyone verified app-wide except the caller, with names from their profiles; `query` filters by name. */
-export async function listVerifiedMembers(ctx: VerificationCtx, query?: string): Promise<MemberSummary[]> {
+/** The verified people the caller may see, except the caller, with names from their profiles. */
+export async function listVerifiedMembers(ctx: VerificationCtx): Promise<MemberSummary[]> {
   const status = await getRegistryStatus();
   const people = await Promise.all(
     status.verified.filter((v) => v.key !== ctx.publicKey).map((v) => personSummary(v)),
   );
-  const all = people.map((p) => ({ ...p, online: false }));
-  const q = query?.trim().toLowerCase();
-  return q ? all.filter((m) => m.name.toLowerCase().includes(q)) : all;
+  return people.map((p) => ({ ...p, online: false }));
 }
 
 /** Records the request on the contract; it stays pending until the approver answers. */

@@ -54,7 +54,9 @@ export function readGates(clock: GateClock = wallClock) {
   }
 
   /**
-   * Runs `read` against `node` when its turn comes. A read the node refuses
+   * Runs `read` against `node` when its turn comes. A read that has had no
+   * answer after READ_MS gives up its place, so a node that hangs a few
+   * requests does not hold up every other read of it. A read the node refuses
    * as busy goes back in line, after a pause that holds every read of that
    * node; any other failure is the caller's.
    */
@@ -71,7 +73,7 @@ export function readGates(clock: GateClock = wallClock) {
         pump(gate);
       });
       try {
-        return await read();
+        return await withinTime(read(), READ_MS);
       } catch (err) {
         if (!isBusy(err) || attempt >= GATE.tries) throw err;
         // The address's allowance is spent: spend none of ours until the node has refilled some.
@@ -84,4 +86,15 @@ export function readGates(clock: GateClock = wallClock) {
       }
     }
   };
+}
+
+/** How long one read may hold its place in line. */
+const READ_MS = 20_000;
+
+function withinTime<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('The node did not answer in time')), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
