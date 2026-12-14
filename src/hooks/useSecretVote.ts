@@ -16,6 +16,7 @@ import {
   myBallot,
   readPapers,
   readSecretBallot,
+  recountPoll,
   rememberIssueBallot,
   resultsAreOut,
   wentUncounted,
@@ -27,11 +28,15 @@ import {
   type SecretBallotState,
   type SecretPoll,
 } from '../services/contracts/secretBallot';
+import type { Crowd } from '../services/ballot/crowd';
 
 /** `open`: ballots are taken. `closed`: no more ballots, the result not out yet. `results`: the result is out. */
 type SecretVotePhase = 'open' | 'closed' | 'results';
 
-export interface SecretVoteView {
+/** What was read of an issue's secret vote, for the signed-in member. */
+interface Reading {
+  /** The issue this was read for: a reading never stands in for another issue's. */
+  issue: string;
   link: BallotLink;
   state: SecretBallotState;
   poll: SecretPoll;
@@ -44,29 +49,26 @@ export interface SecretVoteView {
   paper: PaperPlace;
   /** The ballot this device made for the poll, if any. */
   mine: MyBallot | null;
-  /**
-   * How many voters on the roll this device knows as members of the community
-   * who may vote: the crowd a ballot hides in, counted here against the
-   * community's own ballot papers and not taken from the organizer. Null
-   * until the community's members are known.
-   */
-  peers: number | null;
-  /** How many of them it takes before this device makes a ballot. */
-  peersNeeded: number;
-  /** How many entries on the roll should not be there: not such members, or a second paper of one. Null until the community's members are known. */
-  strangers: number | null;
-  /** How many members who may vote and have a ballot paper are not on the roll. Null until the community's members are known. */
-  absent: number | null;
-  /** How many members may vote and have a ballot paper now: what the roll is measured against. Null until the community's members are known. */
-  electorate: number | null;
   /** When this was read, in seconds. */
   readAt: number;
 }
 
+export type SecretVoteView = Reading & {
+  /**
+   * The roll held against the community's own ballot papers and its members
+   * who may vote (services/ballot/crowd.ts): the crowd a ballot hides in,
+   * counted here, not taken from the organizer. Null until the community's
+   * members are known.
+   */
+  crowd: Crowd | null;
+  /** How many fellow voters it takes before this device makes a ballot. */
+  peersNeeded: number;
+};
+
 /** Whether the member can make a ballot now. */
 export const canCastSecretVote = (view: SecretVoteView): boolean =>
   view.phase === 'open' && !view.mine && view.enrolment === 'here' && view.poll.safe &&
-  view.peers !== null && view.peers >= view.peersNeeded;
+  !!view.crowd && view.crowd.peers >= view.peersNeeded;
 
 export interface SecretVote {
   /**
@@ -95,20 +97,6 @@ const REFRESH_MS = 15_000;
 const phaseOf = (poll: SecretPoll): SecretVotePhase =>
   Date.now() / 1000 < poll.closesAt ? 'open' : resultsAreOut(poll) ? 'results' : 'closed';
 
-interface Reading {
-  /** The issue this was read for: a reading never stands in for another issue's. */
-  issue: string;
-  link: BallotLink;
-  state: SecretBallotState;
-  poll: SecretPoll;
-  phase: SecretVotePhase;
-  papers: CommunityPapers;
-  enrolment: Enrolment;
-  paper: PaperPlace;
-  mine: MyBallot | null;
-  readAt: number;
-}
-
 /**
  * An issue's secret vote, as the Vote stage shows it to the signed-in member.
  * Reads again every few seconds while the vote runs or is being counted: the
@@ -122,7 +110,7 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const members = useAppSelector((s) => (communityId ? s.communities.communityMembers[communityId] : undefined));
-  const { ruleFor, trustOf, isReady } = useCommunityTrust(communityId);
+  const { ruleFor, trustOf, trustKnown, isReady } = useCommunityTrust(communityId);
   const offered = secretVoteOffered();
   // Any real page looks for the link, in a build without ballot boxes too: an issue that votes in secret must say so everywhere.
   // Without a signed-in member or an issue there is nothing to read.
@@ -221,18 +209,36 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
 
   const view = useMemo((): SecretVoteView | null => {
     if (!active || !reading) return null;
-    const crowd = isReady && Array.isArray(members)
+    // Counted once every member's trust is known: a figure from half the answers would warn, or refuse, for nothing.
+    const crowd = isReady && Array.isArray(members) && members.every(trustKnown)
       ? crowdOf(reading.state, reading.papers, members.filter((m) => canParticipate(ruleFor('vote'), trustOf(m), true)))
       : null;
-    return {
-      ...reading,
-      peers: crowd?.peers ?? null,
-      strangers: crowd?.strangers ?? null,
-      absent: crowd?.absent ?? null,
-      electorate: crowd?.electorate ?? null,
-      peersNeeded: Math.max(reading.poll.minRoll, MIN_VOTERS),
-    };
-  }, [active, reading, members, isReady, ruleFor, trustOf]);
+    return { ...reading, crowd, peersNeeded: Math.max(reading.poll.minRoll, MIN_VOTERS) };
+  }, [active, reading, members, isReady, ruleFor, trustOf, trustKnown]);
 
   return { status: active ? status : 'off', offered, view, refresh, reread };
+}
+
+/**
+ * A finished secret vote counted again on this device (services/contracts/
+ * secretBallot.ts, recountPoll): `agrees`, `differs`, or null while it runs,
+ * before the result is out, or when it could not be done (the result then
+ * stands as the ledger shows it, without this device's word for it).
+ */
+export function useRecount(view: SecretVoteView | null): 'agrees' | 'differs' | null {
+  const [found, setFound] = useState<{ key: string; agrees: boolean } | null>(null);
+  const state = view?.phase === 'results' ? view.state : null;
+  const key = state?.poll ? `${state.link.contract}/${state.link.poll}/${state.poll.counted}/${state.poll.spoiled}` : '';
+  useEffect(() => {
+    if (!state || !key) return undefined;
+    let cancelled = false;
+    recountPoll(state).then(
+      (r) => { if (!cancelled) setFound({ key, agrees: r.agrees }); },
+      (err: unknown) => console.error('Failed to count the vote again:', err),
+    );
+    return () => { cancelled = true; };
+    // A new reading of the same result asks nothing new.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return found && found.key === key ? (found.agrees ? 'agrees' : 'differs') : null;
 }

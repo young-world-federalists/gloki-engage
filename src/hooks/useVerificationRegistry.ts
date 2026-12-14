@@ -164,6 +164,8 @@ export interface VerificationRegistry {
   /** The signed-in person, as the contract needs them. null before the profile loads. */
   me: RegistryIdentity | null;
   isVerified: (publicKey: string) => boolean;
+  /** Whether isVerified's answer for `publicKey` is final: false while the list, or the answer about that person, is still on its way. */
+  trustKnown: (publicKey: string) => boolean;
   /** Vouches from verified people that `publicKey` holds. */
   vouchCountOf: (publicKey: string) => number;
   /** Vouches needed now: everyone verified (sequential) or four (open). */
@@ -205,6 +207,16 @@ export function useVerificationRegistry({ live = false }: { live?: boolean } = {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [verifiedKeys, whole, status, publicKey, answers],
   );
+  const trustKnown = useCallback(
+    (pk: string) => {
+      if (!status) return false;
+      if (whole || !status.contractId || !pk || pk === publicKey || verifiedKeys.has(pk)) return true;
+      want(pk);
+      return others.has(pk.toLowerCase());
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [verifiedKeys, whole, status, publicKey, answers],
+  );
   // Of people who are not verified yet, only a verified reader learns how far they are.
   const vouchCountOf = useCallback(
     (pk: string) => {
@@ -221,6 +233,7 @@ export function useVerificationRegistry({ live = false }: { live?: boolean } = {
     phase: status ? phaseOf(status) : null,
     me,
     isVerified,
+    trustKnown,
     vouchCountOf,
     required: status ? requiredVouches(status) : 0,
     isSteward: !!status && !!publicKey && status.steward === publicKey,

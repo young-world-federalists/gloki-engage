@@ -42,7 +42,7 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
-  const { ruleFor, trustOf, isReady } = useCommunityTrust(communityId);
+  const { ruleFor, trustOf, trustKnown, isReady } = useCommunityTrust(communityId);
   const [isAuthor, setIsAuthor] = useState(false);
   const [open, setOpen] = useState(false);
   const [shownAt] = useState(() => Date.now());
@@ -58,21 +58,24 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
   useEffect(() => {
     if (!serverUrl || !publicKey) return;
     let cancelled = false;
-    getInitiativeRoles(serverUrl, publicKey, initiativeId).then((roles) => {
-      if (!cancelled) setIsAuthor(isAuthorOrCoAuthor(roles, publicKey));
-    });
+    getInitiativeRoles(serverUrl, publicKey, initiativeId).then(
+      (roles) => { if (!cancelled) setIsAuthor(isAuthorOrCoAuthor(roles, publicKey)); },
+      (err: unknown) => console.error('Failed to read the issue\'s authors:', err),
+    );
     return () => { cancelled = true; };
   }, [serverUrl, publicKey, initiativeId]);
 
-  // Who may vote: the members the community's rule for the Vote stage lets take part.
+  // Who may vote: the members the community's rule for the Vote stage lets take part. Known only once every
+  // member's trust is: a list written while answers were missing would leave people out for good.
+  const settled = isReady && Array.isArray(members) && members.every(trustKnown);
   const voters = useMemo(
-    () => (isReady && Array.isArray(members) ? members.filter((m) => canParticipate(ruleFor('vote'), trustOf(m), true)) : []),
-    [isReady, members, ruleFor, trustOf],
+    () => (settled && Array.isArray(members) ? members.filter((m) => canParticipate(ruleFor('vote'), trustOf(m), true)) : []),
+    [settled, members, ruleFor, trustOf],
   );
 
   // Counted when the card is opened, from the author's own copy of the community.
   useEffect(() => {
-    if (!open || !isAuthor) return undefined;
+    if (!open || !isAuthor || !settled) return undefined;
     let cancelled = false;
     readPapers(communityId, true).then(
       (papers) => {
@@ -89,7 +92,7 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
       },
     );
     return () => { cancelled = true; };
-  }, [open, isAuthor, communityId, voters, papersAsked]);
+  }, [open, isAuthor, settled, communityId, voters, papersAsked]);
 
   if (!isAuthor || !serverUrl || !publicKey) return null;
 

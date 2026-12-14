@@ -32,7 +32,10 @@ const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, pla
   const takeKey = async () => {
     if (!publicKey) return;
     // A key is only of use here, and only kept, when it is the one behind a ballot paper of this member's in this community.
-    const taken = await importBallotKey(papers, publicKey, keyText);
+    const taken = await importBallotKey(papers, publicKey, keyText).catch((err: unknown) => {
+      console.error('Failed to take the ballot key:', err);
+      return 'not-a-key' as const;
+    });
     if (taken !== 'ok') {
       setKeyRefused(taken);
       return;
