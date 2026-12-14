@@ -1144,7 +1144,7 @@ const fr: Dictionary = {
   'mechanisms.secret.count': 'Dépouiller les bulletins',
   'mechanisms.secret.countFailed': 'Le dépouillement n’a pas pu se faire d’ici. Réessayez dans une minute.',
   'mechanisms.secret.countingBody': '{done} bulletins comptés sur {cast}. Les autres n’ont pas encore pu être ouverts. Si cela ne change pas, le résultat sera acquis le {date}.',
-  'mechanisms.secret.disclosure': 'Ce vote est secret. Votre bulletin ne porte aucun nom et reste scellé jusqu’à la clôture. Tout le monde peut voir qui a pris un bulletin. Personne ne peut voir qui a voté pour quoi.',
+  'mechanisms.secret.disclosure': 'Ce vote est secret. Votre bulletin ne porte aucun nom et reste scellé jusqu’à la clôture. On peut voir qui est sur la liste électorale. Personne ne peut voir qui a voté pour quoi.',
   'mechanisms.secret.elsewhereBody': 'Votez depuis l’appareil et le navigateur où vous l’avez pris, ou apportez ici sa clé de bulletin.',
   'mechanisms.secret.elsewhereCommunity': 'Les votes secrets de cette communauté s’appuient sur lui. Votez depuis l’appareil et le navigateur où vous l’avez pris, ou apportez ici sa clé de bulletin.',
   'mechanisms.secret.leftOutTitle': 'Vous n’êtes pas sur la liste électorale de ce vote',

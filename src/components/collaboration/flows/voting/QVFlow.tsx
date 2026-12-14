@@ -267,7 +267,9 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
 
   // ── Turnout (distinct allocators ÷ active members) ──
   const allocators = sv ? sv.poll.cast : Object.keys(allAllocations).length;
-  const turnoutPct = communityMemberCount > 0 ? Math.round((allocators / communityMemberCount) * 100) : 0;
+  // A secret vote's voters are the people on its list, fixed when it was set up; an open vote's are the members.
+  const voterCount = sv ? sv.state.commitments.length : communityMemberCount;
+  const turnoutPct = voterCount > 0 ? Math.round((allocators / voterCount) * 100) : 0;
   const turnoutFillPct = Math.min((turnoutPct / TURNOUT_TARGET) * 100, 100);
 
   // ── Region breakdown of a solution's votes (sqrt(credits) = whole votes) ──
@@ -411,7 +413,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                 </p>
                 <p className={styles.guidePrivacy}>
                   {sv
-                    ? t('mechanisms.secret.disclosure', 'This vote is secret. Your ballot carries no name and stays sealed until the vote closes. Everyone can see who took a ballot paper. Nobody can see who voted for what.')
+                    ? t('mechanisms.secret.disclosure', 'This vote is secret. Your ballot carries no name and stays sealed until the vote closes. Who is on the voter list can be seen. Nobody can see who voted for what.')
                     : t('mechanisms.qv.disclosure', 'Your hearts are visible to the community and counted in the public tally — your vote is attributable, not secret.')}
                 </p>
               </div>

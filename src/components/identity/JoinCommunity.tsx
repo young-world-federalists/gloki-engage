@@ -12,6 +12,8 @@ import { useT } from '../../i18n';
 import { useAlert } from '../shared/useAlert';
 import { Banner, Button } from '../shared';
 import { joinRequestLink } from '../../utils/joinRequest';
+import { secretVoteOffered } from '../../services/secretVote';
+import { ensureBallotPaper } from '../../services/contracts/secretBallot';
 
 // No longer using CommunityInvite type; use plain object with server, agent, contract
 const JoinCommunity: React.FC = () => {
@@ -105,6 +107,8 @@ const JoinCommunity: React.FC = () => {
         serverUrl,
         profile: digitalAgentContractId || '',
       });
+      // A ballot paper comes with joining, so the next secret vote finds them on its list. The community's page tries again if this did not get through.
+      if (secretVoteOffered()) void ensureBallotPaper(contract).catch((err) => console.warn('No ballot paper yet:', err));
       await finishJoin();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

@@ -1143,7 +1143,7 @@ const sw: Dictionary = {
   'mechanisms.secret.count': 'Hesabu kura',
   'mechanisms.secret.countFailed': 'Kura hazikuweza kuhesabiwa kutoka hapa. Jaribu tena baada ya dakika moja.',
   'mechanisms.secret.countingBody': 'Kura {done} kati ya {cast} zimehesabiwa. Nyingine bado hazijaweza kufunguliwa. Hali hiyo ikiendelea, matokeo yatakuwa ya mwisho kuanzia {date}.',
-  'mechanisms.secret.disclosure': 'Kura hii ni ya siri. Kura yako haina jina na inabaki imefungwa hadi upigaji kura ufungwe. Kila mtu anaweza kuona nani alichukua karatasi ya kura. Hakuna anayeweza kuona nani alichagua nini.',
+  'mechanisms.secret.disclosure': 'Kura hii ni ya siri. Kura yako haina jina na inabaki imefungwa hadi upigaji kura ufungwe. Inaweza kuonekana nani yumo kwenye orodha ya wapiga kura. Hakuna anayeweza kuona nani alichagua nini.',
   'mechanisms.secret.elsewhereBody': 'Piga kura kutoka kwenye kifaa na kivinjari ulipoichukulia, au leta ufunguo wake wa kura hapa.',
   'mechanisms.secret.elsewhereCommunity': 'Kura za siri katika jumuiya hii zinaitegemea. Piga kura kutoka kwenye kifaa na kivinjari ulipoichukulia, au leta ufunguo wake wa kura hapa.',
   'mechanisms.secret.leftOutTitle': 'Humo kwenye orodha ya wapiga kura ya kura hii',
