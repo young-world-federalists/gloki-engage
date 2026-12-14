@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   HANDIN_RULES, collectionFor, decodePassCode, encodePassCode, handinPublicKey, isHandinKey, isPassCode, isPassedBallot,
-  lastCollection, newHandinKey, onLedgerBy, openPassed, openerTurn, sealForBox, shuffled,
+  agreement, envelopeHash, lastCollection, newHandinKey, onLedgerBy, openPassed, openerTurn, sealForBox, shuffled, ticketMessage, ticketScope, voteDigest,
 } from './handin.ts';
-import { fromBase64Url, toBase64Url } from './encoding.ts';
+import { fromBase64Url, pollScope, toBase64Url } from './encoding.ts';
+import type { Poll } from './ballot.ts';
 
 const CONTRACT = `0x${'ab'.repeat(32)}`;
 const CODE = `gloki-ballot-2.${'x'.repeat(2171)}`;
@@ -101,4 +102,53 @@ test('a shuffle keeps every item, and reaches every order', () => {
     seen.add(out.join(''));
   }
   assert.equal(seen.size, 6);
+});
+
+const POLL: Poll = {
+  id: 1, kind: 'quadratic', options: 2, labels: ['a', 'b'], credits: 9, min_roll: 3, closes_at: 2_000_000_000, opening_ends_at: 2_000_090_000,
+  scope: pollScope('0xissue', 1), timelock: { chain: { hash: 'h' }, round: 7, sources: [], boxes: [] } as unknown as Poll['timelock'],
+};
+
+test('a poll\'s scope comes from its subject and number alone, and differs between them', () => {
+  assert.equal(pollScope('0xissue', 1), pollScope('0xissue', 1));
+  assert.notEqual(pollScope('0xissue', 1), pollScope('0xissue', 2));
+  assert.notEqual(pollScope('0xissue', 1), pollScope('0xother', 1));
+  assert.ok(pollScope('x'.repeat(100), 1) < 1n << 248n);
+});
+
+test('the vote digest changes with anything a ballot is made for', () => {
+  const d = voteDigest(CONTRACT, POLL, 5n, '0xissue');
+  assert.equal(d, voteDigest(CONTRACT.toUpperCase().replace('0X', '0x'), POLL, 5n, '0xissue'));
+  for (const other of [
+    voteDigest(CONTRACT, POLL, 6n, '0xissue'),
+    voteDigest(CONTRACT, { ...POLL, scope: POLL.scope + 1n }, 5n, '0xissue'),
+    voteDigest(CONTRACT, { ...POLL, labels: ['b', 'a'] }, 5n, '0xissue'),
+    voteDigest(CONTRACT, { ...POLL, closes_at: POLL.closes_at + 1 }, 5n, '0xissue'),
+    voteDigest(CONTRACT, POLL, 5n, '0xother'),
+  ]) assert.notEqual(other, d);
+});
+
+test('a device votes only when every box that answers read the vote as it did', () => {
+  assert.equal(agreement(['0x1', '0x1'], '0x1'), 'agree');
+  assert.equal(agreement(['0x1', null], '0x1'), 'agree');
+  assert.equal(agreement(['0x1', '0x2'], '0x1'), 'differ');
+  assert.equal(agreement([null, '0x2'], '0x1'), 'differ');
+  assert.equal(agreement([null, null], '0x1'), 'unknown');
+});
+
+test('a ticket has a scope of its own and covers exactly the sealed texts it names', () => {
+  assert.notEqual(ticketScope(POLL.scope), POLL.scope);
+  const h1 = envelopeHash('aaa');
+  const h2 = envelopeHash('bbb');
+  assert.notEqual(ticketMessage([h1, h2]), ticketMessage([h2, h1]));
+  assert.notEqual(ticketMessage([h1]), ticketMessage([h1, h2]));
+});
+
+test('a sealed ballot carries its ticket through a pass code; a malformed ticket is refused', () => {
+  const a = newHandinKey();
+  const passed = sealForBox(CONTRACT, 1, 'https://a.example', a.publicKey, CODE);
+  const ticket = { root: '1', nullifier: '2', points: Array(8).fill('3'), envelopes: [envelopeHash(passed.sealed)] };
+  assert.deepEqual(decodePassCode(encodePassCode({ ...passed, ticket })).ticket, ticket);
+  assert.ok(!isPassedBallot({ ...passed, ticket: { ...ticket, points: ['1'] } }));
+  assert.ok(!isPassedBallot({ ...passed, ticket: { ...ticket, envelopes: ['nothex'] } }));
 });

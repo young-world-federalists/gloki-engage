@@ -23,10 +23,20 @@
 import { currentAgent, deploy, publicRead, write, type ContractHost } from '../ibc';
 import { SECRET_BALLOT } from '../contractSources';
 import { getBallotPapers, registerBallotPaper, type BallotPaper } from './glokiEngageCommunity';
-import type { BallotReceipt, BeaconChain, BoxAnswer, PassedBallot, Poll, PollRecord, SealRules } from '../ballot/index.ts';
+import type { BallotReceipt, BeaconChain, BoxAnswer, PassedBallot, Poll, PollRecord, Recount, SealRules } from '../ballot/index.ts';
 import { crowd, rollFrom, type Crowd } from '../ballot/crowd.ts';
 
 const lib = () => import('../ballot/index.ts');
+
+/** A JSON value kept in localStorage, or `fallback` when there is none or it is not of the expected form. */
+function readStored<T>(name: string, fallback: T, fits: (value: unknown) => boolean = (v) => !!v && typeof v === 'object'): T {
+  try {
+    const value = JSON.parse(localStorage.getItem(name) ?? 'null') as unknown;
+    return fits(value) ? (value as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
 // A member's ballot paper is looked at on every visit to their community: that takes the identity alone, not the proof system.
 const ids = () => import('../ballot/identity.ts');
 
@@ -140,13 +150,7 @@ function parseBallotLink(value: unknown): BallotLink | null {
 const SEEN_NAME = 'gloki.ballot.issues';
 const sameBallot = (a: BallotLink, b: BallotLink): boolean => a.contract === b.contract && a.poll === b.poll;
 
-function seenLinks(): Record<string, BallotLink> {
-  try {
-    return (JSON.parse(localStorage.getItem(SEEN_NAME) ?? '{}') ?? {}) as Record<string, BallotLink>;
-  } catch {
-    return {};
-  }
-}
+const seenLinks = (): Record<string, BallotLink> => readStored(SEEN_NAME, {});
 
 /** Notes, on this device, the ballot an issue votes by. */
 export function rememberIssueBallot(initiativeId: string, link: BallotLink): void {
@@ -240,7 +244,7 @@ export function readSecretBallot(link: BallotLink, fresh = false): Promise<Secre
   const cached = recent.get(shareKey(link));
   if (!fresh && cached && Date.now() - cached.at < SHARE_MS) return cached.value;
   const value = (async (): Promise<SecretBallotState> => {
-    const { pollOf, opensAt, assertSafeToSeal } = await lib();
+    const { pollOf, pollScope, opensAt, assertSafeToSeal } = await lib();
     const readAt = Date.now() / 1000;
     // One read holds it all: the node limits public reads per network address, and members may share one.
     const vote = (await (publicRead(hostOf(link), link.contract, 'get_vote', { poll_id: link.poll }) as Promise<VoteRecord>).catch((err: unknown) => {
@@ -253,6 +257,8 @@ export function readSecretBallot(link: BallotLink, fresh = false): Promise<Secre
     let poll: SecretPoll | null;
     try {
       const parsed = pollOf(link.poll, record);
+      // The scope comes from what the ballot is about and the poll's number: one that differs was not made by the contract.
+      if (parsed.scope !== pollScope(vote.subject, link.poll)) throw new Error('This poll\'s scope is not its own');
       let safe = true;
       try {
         assertSafeToSeal(parsed.timelock, parsed.closes_at, parsed.opening_ends_at, await sealRules());
@@ -332,15 +338,10 @@ interface BroughtKey {
   key: string;
 }
 
-function broughtKeys(agent: string): BroughtKey[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(broughtName(agent)) ?? '[]') as unknown;
-    if (!Array.isArray(list)) return [];
-    return list.filter((e): e is BroughtKey => !!e && typeof e === 'object' && typeof (e as BroughtKey).community === 'string' && isSecret((e as BroughtKey).key));
-  } catch {
-    return [];
-  }
-}
+const broughtKeys = (agent: string): BroughtKey[] =>
+  readStored<unknown[]>(broughtName(agent), [], Array.isArray).filter(
+    (e): e is BroughtKey => !!e && typeof e === 'object' && typeof (e as BroughtKey).community === 'string' && isSecret((e as BroughtKey).key),
+  );
 
 async function deviceSecret(agent: string): Promise<Uint8Array> {
   // The library first: from the look into storage to the write nothing waits, so two screens asking at once get one secret.
@@ -549,22 +550,16 @@ export function crowdOf(state: SecretBallotState, papers: CommunityPapers, membe
 // A member's key is the same in every vote of a community, and a ballot's
 // serial number comes from that key and the poll's scope. Two polls with the
 // same scope would give two ballots with the same serial number: whoever saw
-// both would know one person made them. A contract never gives two polls one
-// scope, but the scope reaches this device through the organizer's node. So
-// the device remembers every scope it made a ballot for, and makes no ballot
-// for a scope it has already used elsewhere.
+// both would know one person made them. The scope comes from the issue and the
+// poll's number, and the device works it out itself (readSecretBallot), so two
+// votes on different issues never share one. Two ballots of the same issue
+// would: so the device also remembers every scope it made a ballot for, and
+// makes no ballot for a scope it has already used elsewhere.
 
 /** The name of the error when a poll's scope is one this device already made a ballot for in another poll. */
 export const SCOPE_REPEATED = 'BallotScopeRepeated';
 
-function usedScopes(agent: string): Record<string, string> {
-  try {
-    const kept = JSON.parse(localStorage.getItem(scopesName(agent)) ?? '{}') as unknown;
-    return kept && typeof kept === 'object' ? (kept as Record<string, string>) : {};
-  } catch {
-    return {};
-  }
-}
+const usedScopes = (agent: string): Record<string, string> => readStored(scopesName(agent), {});
 
 /** Notes that this device makes a ballot for `scope` in the link's poll; refuses when it made one for that scope in another poll. */
 function claimScope(agent: string, link: BallotLink, scope: bigint): void {
@@ -604,13 +599,7 @@ interface StoredReceipt {
   used?: boolean;
 }
 
-function receipts(agent: string): Record<string, StoredReceipt> {
-  try {
-    return (JSON.parse(localStorage.getItem(receiptsName(agent)) ?? '{}') ?? {}) as Record<string, StoredReceipt>;
-  } catch {
-    return {};
-  }
-}
+const receipts = (agent: string): Record<string, StoredReceipt> => readStored(receiptsName(agent), {});
 
 const receiptKey = (link: BallotLink) => `${link.contract}/${link.poll}`;
 
@@ -679,6 +668,9 @@ async function askBoxesToServe(link: BallotLink, boxes: readonly string[], timeo
 
 export type VoteStep = 'preparing' | 'sending';
 
+/** The name of the error when the ballot boxes read a vote differently from this device: no ballot is made. */
+export const BOXES_DIFFER = 'BallotBoxesDiffer';
+
 /**
  * How handing a ballot in went: `sent` (a box said it took it), `kept`
  * (made and kept, not sent, as asked), `failed` (no box took it; it is kept)
@@ -696,7 +688,9 @@ export type CastOutcome = 'sent' | 'kept' | 'failed' | 'used';
  *
  * The ballot is made from `state`, the roll as the page last read it: nothing
  * is read from the organizer's node here, before or after, so that node sees
- * no request of this member's next to the ballot's arrival. `communityId` is
+ * no request of this member's next to the ballot's arrival. Before it is made
+ * the boxes are asked how they read the vote: when one differs, it fails with
+ * BOXES_DIFFER; when none answers, the outcome is `failed` and nothing is made. `communityId` is
  * the community the issue belongs to, as the page knows it: the member's
  * identity is the one for that community.
  *
@@ -724,7 +718,8 @@ export async function castSecretVote(
   const { link, poll } = state;
   if (!poll) throw new Error('This ballot has no poll this app can read');
   const kept = receipts(agent)[receiptKey(link)];
-  const { makeBallot, encodeBallotCode, encodePassCode, passBallot, rollOf, sealForBox, voterIdentityFromKey, submitBallotCode, toHex } = await lib();
+  const B = await lib();
+  const { makeBallot, encodeBallotCode, encodePassCode, passBallot, rollOf, sealForBox, voterIdentityFromKey, submitBallotCode, toHex } = B;
   const { boxes, keys } = await ballotNetwork();
   const openers = boxes.filter((url) => keys[url]);
   /** The ballot sealed to the box after `carrier` among those with a key. */
@@ -737,19 +732,31 @@ export async function castSecretVote(
     onStep?.('preparing');
     const key = await keyOnRoll(state, communityId, agent);
     if (!key) throw new Error('This device holds no ballot paper for this vote');
+    const roll = rollOf(state.commitments);
+    // The boxes read the vote from the organizer's node too. A node that told this device something else than
+    // the boxes could pick its ballot out where it lands: so no ballot unless every box that answers agrees.
+    const agreed = B.agreement(await B.boxDigests(boxes, link.contract, link.poll), B.voteDigest(link.contract, poll.poll, roll.root, state.subject));
+    if (agreed === 'differ') {
+      const err = new Error('The ballot boxes read this vote differently from this page');
+      err.name = BOXES_DIFFER;
+      throw err;
+    }
+    if (agreed === 'unknown') return 'failed';
     claimScope(agent, link, poll.poll.scope);
-    const { ballot, receipt } = await makeBallot({
-      identity: voterIdentityFromKey(key),
-      roll: rollOf(state.commitments),
-      poll: poll.poll,
-      choices: choices.map(BigInt),
-      artifacts: artifacts(),
-      rules: await sealRules(),
-    });
+    const identity = voterIdentityFromKey(key);
+    const { ballot, receipt } = await makeBallot({ identity, roll, poll: poll.poll, choices: choices.map(BigInt), artifacts: artifacts(), rules: await sealRules() });
     code = encodeBallotCode(link.contract, ballot);
     // Sealed once for each box it goes through, and kept: a second try sends the same texts, so a box that
-    // has one already does not count it as another ballot.
-    const sealed = openers.length >= 2 ? Object.fromEntries(openers.map((carrier) => [carrier, sealedPast(carrier, code!)])) : undefined;
+    // has one already does not count it as another ballot. With a ticket (handin.ts): a carrier takes no
+    // sealed text that does not show it comes from someone on the roll, one per voter.
+    let sealed: Record<string, PassedBallot> | undefined;
+    if (openers.length >= 2) {
+      sealed = Object.fromEntries(openers.map((carrier) => [carrier, sealedPast(carrier, code!)]));
+      const envelopes = openers.map((carrier) => B.envelopeHash(sealed![carrier].sealed));
+      const proof = await B.proveMembership({ identity, roll, message: B.ticketMessage(envelopes), scope: B.ticketScope(poll.poll.scope), artifacts: artifacts() });
+      const ticket = { root: proof.root.toString(), nullifier: proof.nullifier.toString(), points: proof.points.map(String), envelopes };
+      for (const carrier of openers) sealed[carrier] = { ...sealed[carrier], ticket };
+    }
     // For handing in by hand: one of them, for the page of the box that passes it on and cannot read it.
     const passAt = sealed ? openers[Math.floor(Math.random() * openers.length)] : undefined;
     // Kept before it is sent: one person has one ballot per poll, so a second try must send this same one.
@@ -809,22 +816,53 @@ const BATCH_SIZE = 50;
  * own, so this is for when they have not. Resolves with how many were opened.
  */
 export async function countPoll(link: BallotLink, poll: SecretPoll): Promise<number> {
-  const { fetchRoundSignature, castBallotsOf, openBallots, openValues } = await lib();
+  const { fetchRoundSignature, openBallots, openValues } = await lib();
   const { sources } = await ballotNetwork();
   const signature = await fetchRoundSignature({ ...poll.poll.timelock, sources });
   const host = hostOf(link);
-  const sealed = [];
-  for (let first = 1; ; first += PAGE_SIZE) {
-    const page = (await publicRead(host, link.contract, 'get_ballots', { poll_id: poll.id, first, limit: PAGE_SIZE })) as Parameters<typeof castBallotsOf>[0];
-    sealed.push(...castBallotsOf(page, first));
-    if (page.length < PAGE_SIZE) break;
-  }
-  const { openings } = await openBallots(poll.poll, sealed, signature);
+  const { openings } = await openBallots(poll.poll, await ledgerBallots(link, poll.id), signature);
   for (let i = 0; i < openings.length; i += BATCH_SIZE) {
     await write(link.contract, 'open_ballots', openValues(poll.id, openings.slice(i, i + BATCH_SIZE)), { guest: { host, ...SECRET_BALLOT } });
   }
   forget(link);
   return openings.length;
+}
+
+/** Ballots of a poll as the ledger lists them, page by page. Every reader makes these same reads. */
+async function ledgerBallots(link: BallotLink, pollId: number) {
+  const { castBallotsOf } = await lib();
+  const out = [];
+  for (let first = 1; ; first += PAGE_SIZE) {
+    const page = (await publicRead(hostOf(link), link.contract, 'get_ballots', { poll_id: pollId, first, limit: PAGE_SIZE })) as Parameters<typeof castBallotsOf>[0];
+    out.push(...castBallotsOf(page, first));
+    if (page.length < PAGE_SIZE) return out;
+  }
+}
+
+const recounts = new Map<string, Promise<Recount>>();
+
+/**
+ * Counts a finished poll again on this device, from the ledger's ballots and
+ * the round's signature: every ballot's proof, one per serial number, and the
+ * totals (tally.ts, recount). Once per poll and visit. The organizer's node is
+ * asked what it shows everyone; it is not trusted for the result.
+ */
+export function recountPoll(state: SecretBallotState): Promise<Recount> {
+  const { link, poll } = state;
+  if (!poll) return Promise.reject(new Error('This ballot has no poll this app can read'));
+  const key = `${shareKey(link)}/${poll.counted}/${poll.spoiled}`;
+  let going = recounts.get(key);
+  if (!going) {
+    going = (async () => {
+      const [{ recount, rollOf, fetchRoundSignature }, { sources }, verificationKey] = await Promise.all([lib(), ballotNetwork(), import('../ballot/semaphore-16.json').then((m) => m.default)]);
+      const signature = await fetchRoundSignature({ ...poll.poll.timelock, sources });
+      const reported = { totals: poll.totals.map(BigInt), counted: poll.counted, spoiled: poll.spoiled };
+      return recount(poll.poll, await ledgerBallots(link, poll.id), signature, reported, { root: rollOf(state.commitments).root, verificationKey });
+    })();
+    recounts.set(key, going);
+    going.catch(() => recounts.delete(key));
+  }
+  return going;
 }
 
 // ─── Organizing ─────────────────────────────────────────────────────────────
@@ -897,7 +935,6 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
     min_roll: MIN_VOTERS,
     times: [setup.closesAt, roundTime(chain, round) + OPENING_SECONDS],
     timelock: JSON.stringify({ chain, round, sources, boxes }),
-    salt: `0x${hex(crypto.getRandomValues(new Uint8Array(32)))}`,
   }));
   if (!Number.isSafeInteger(poll) || poll < 1) throw new Error('The node did not say which poll it opened');
   const link: BallotLink = { contract, server: serverUrl, agent, poll };

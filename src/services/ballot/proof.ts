@@ -63,7 +63,11 @@ export interface VerifyInput extends MembershipProof {
 export async function verifyMembership(verificationKey: unknown, input: VerifyInput): Promise<boolean> {
   if (input.points.length !== 8 || input.nullifier >= SNARK_FIELD || input.root >= SNARK_FIELD) return false;
   const signals = [input.root, input.nullifier, signal(input.message), signal(input.scope)].map(String);
-  return groth16.verify(verificationKey, signals, unpack(input.points));
+  try {
+    return await groth16.verify(verificationKey, signals, unpack(input.points));
+  } catch {
+    return false; // points that are not on the curve are no proof
+  }
 }
 
 // Semaphore's order (zk-kit packGroth16Proof): the two coordinates of each G2 limb are swapped.

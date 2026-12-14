@@ -113,7 +113,7 @@ const closes = now() + Number(process.env.BALLOT_OPEN_SECONDS ?? 110);
 const timelock = { chain, round: B.firstRoundFrom(chain, closes + MARGIN), sources: urls, boxes: urls };
 // What the voters' devices were told to accept: this chain and no other.
 const rules = { trustedBeacons: [chain.hash], margin: MARGIN };
-const pollId = Number(await ok('poll opens, sealed to the first round after its close', () => org.write(id, 'open_poll', { question: 'Adopt?', kind: 'approval', labels: ['yes', 'no'], credits: 0, min_roll: 3, times: [closes, closes + 7200], timelock: JSON.stringify(timelock), salt: 42 })));
+const pollId = Number(await ok('poll opens, sealed to the first round after its close', () => org.write(id, 'open_poll', { question: 'Adopt?', kind: 'approval', labels: ['yes', 'no'], credits: 0, min_roll: 3, times: [closes, closes + 7200], timelock: JSON.stringify(timelock) })));
 const poll = B.pollOf(pollId, await voters[0].read(id, 'get_poll', { poll_id: pollId }));
 const rollNow = async () => B.rollOf((await voters[0].read(id, 'get_roll_commitments')).map(BigInt));
 const roll = await rollNow();
@@ -235,7 +235,7 @@ for (const url of at) await post(url, 'serve', { contract: id2, server: org.url,
 const keys = await ok('each box shows its public hand-in key', async () => Promise.all(at.map(async (url) => { const { key } = await (await fetch(`${url}/handin`)).json(); eq(B.isHandinKey(key), true); return key; })));
 const closes2 = now() + 150;
 const timelock2 = { chain, round: B.firstRoundFrom(chain, closes2 + MARGIN), sources: at, boxes: at };
-const poll2Id = Number(await org.write(id2, 'open_poll', { question: 'Adopt?', kind: 'approval', labels: ['yes', 'no'], credits: 0, min_roll: 3, times: [closes2, closes2 + 7200], timelock: JSON.stringify(timelock2), salt: 43 }));
+const poll2Id = Number(await org.write(id2, 'open_poll', { question: 'Adopt?', kind: 'approval', labels: ['yes', 'no'], credits: 0, min_roll: 3, times: [closes2, closes2 + 7200], timelock: JSON.stringify(timelock2) }));
 const poll2 = B.pollOf(poll2Id, await voters[0].read(id2, 'get_poll', { poll_id: poll2Id }));
 const roll2 = B.rollOf((await voters[0].read(id2, 'get_roll_commitments')).map(BigInt));
 const codes2 = [];
@@ -243,8 +243,19 @@ for (const [i, choices] of [[1n, 0n], [0n, 1n], [1n, 1n], [1n, 0n]].entries()) c
 const cast2 = async () => Number((await voters[0].read(id2, 'get_poll', { poll_id: poll2Id })).cast);
 const work = async () => { for (let i = 0; i < 2; i++) for (const r of pair) await r.tick(); };
 const sealedFor = (i, opener) => B.sealForBox(id2, poll2Id, at[opener], keys[opener], codes2[i]);
-// Sealed once per ballot and box, as a device does: a second try sends the same texts.
-const envelopes = codes2.map((_, i) => [sealedFor(i, 1), sealedFor(i, 0)]);
+/** A voter's ticket for the sealed texts `list`, as a device makes it (handin.ts). */
+const ticketFor = async (i, list) => {
+  const envelopesHashed = list.map((e) => B.envelopeHash(e.sealed));
+  const proof = await B.proveMembership({ identity: ids2[i], roll: roll2, message: B.ticketMessage(envelopesHashed), scope: B.ticketScope(poll2.scope), artifacts: ARTIFACTS, singleThread: true });
+  return { root: proof.root.toString(), nullifier: proof.nullifier.toString(), points: proof.points.map(String), envelopes: envelopesHashed };
+};
+// Sealed once per ballot and box, as a device does, with one ticket for both: a second try sends the same texts.
+const envelopes = [];
+for (const i of codes2.keys()) {
+  const pairOf = [sealedFor(i, 1), sealedFor(i, 0)];
+  const ticket = await ticketFor(i, pairOf);
+  envelopes.push(pairOf.map((e) => ({ ...e, ticket })));
+}
 const through = (i) => Promise.all([B.passBallot(at[0], envelopes[i][0]), B.passBallot(at[1], envelopes[i][1])]);
 const fileOf = async (dir, name) => JSON.parse(await readFile(join(dir, name), 'utf8'));
 const last2 = B.lastCollection(closes2, HANDIN);
@@ -253,6 +264,20 @@ const roomy = async () => { if (B.collectionFor(closes2, now(), HANDIN) - now() 
 
 // The boxes look at the vote on their own rounds: that is when they read its poll and its roll.
 await work();
+await ok('each box gives its digest of the vote, from what it holds, and it is the one a device works out', async () => {
+  const before = pair.map((r) => r.reads());
+  const mine = B.voteDigest(id2, poll2, roll2.root, 'check');
+  eq(await B.boxDigests(at, id2, poll2Id), [mine, mine]);
+  eq(B.agreement(await B.boxDigests(at, id2, poll2Id), mine), 'agree');
+  eq(pair.map((r) => r.reads()), before);
+});
+await ok('a device that was told another roll or another scope sees that the boxes differ', async () => {
+  const digests = await B.boxDigests(at, id2, poll2Id);
+  eq(B.agreement(digests, B.voteDigest(id2, poll2, B.rollOf([...roll2.members].reverse()).root, 'check')), 'differ');
+  eq(B.agreement(digests, B.voteDigest(id2, { ...poll2, scope: poll2.scope + 1n }, roll2.root, 'check')), 'differ');
+  eq(B.agreement([null, null], B.voteDigest(id2, poll2, roll2.root, 'check')), 'unknown');
+});
+await ok('the contract made the scope from the subject and the poll\'s number, as a device works it out', async () => eq(String(poll2.scope), String(B.pollScope('check', poll2Id))));
 await roomy();
 await ok('two devices give their ballots to each box, sealed to the other: the boxes hold them, and ask their node nothing as the ballots come', async () => {
   const before = pair.map((r) => r.reads());
@@ -260,15 +285,39 @@ await ok('two devices give their ballots to each box, sealed to the other: the b
   eq(pair.map((r) => r.reads()), before);
   eq(await cast2(), 0);
 });
+await ok('a ballot handed in straight before the last collection waits for the box\'s own round: the box asks its node nothing when it comes', async () => {
+  const before = pair[1].reads();
+  const [a] = await B.submitBallotCode([at[1]], codes2[3]);
+  eq([a.ok, a.message], [true, 'held']);
+  eq(pair[1].reads(), before);
+});
 await ok('a device that sends the same sealed ballot again adds nothing: a group of three is three voters', async () => {
   for (const a of await through(0)) eq(a.message, 'held');
   for (const dir of dirs2) eq((await fileOf(dir, 'held.json')).length, 2);
+});
+await ok('a carrier takes no sealed text without a ticket, so no one can fill it with junk', async () => {
+  const { ticket: _, ...bare } = envelopes[2][0];
+  const out = await post(at[0], 'pass', bare);
+  eq([out.status, out.message], [400, 'a sealed ballot needs its ticket']);
+});
+await ok('nor junk under another voter\'s ticket', async () => {
+  const junk = B.sealForBox(id2, poll2Id, at[1], keys[1], 'junk');
+  const out = await post(at[0], 'pass', { ...junk, ticket: envelopes[2][0].ticket });
+  eq([out.status, out.message], [400, 'the ticket is not for this sealed ballot']);
+  const listed = await post(at[0], 'pass', { ...junk, ticket: { ...envelopes[2][0].ticket, envelopes: [...envelopes[2][0].ticket.envelopes, B.envelopeHash(junk.sealed)] } });
+  eq([listed.status, listed.message], [400, 'Invalid ticket']);
+});
+await ok('a voter with a valid ticket gets one sealed text carried, not two: the other box cannot pad a group with its own', async () => {
+  const other = B.sealForBox(id2, poll2Id, at[1], keys[1], codes2[0]);
+  const out = await post(at[0], 'pass', { ...other, ticket: await ticketFor(0, [other]) });
+  eq([out.status, out.message], [409, 'This voter has already voted']);
+  eq((await fileOf(dirs2[0], 'held.json')).length, 2);
 });
 await ok('the box a ballot goes through keeps it unread, with no time and no address', async () => {
   const held = await fileOf(dirs2[0], 'held.json');
   eq(held.length, 2);
   for (const h of held) {
-    eq(Object.keys(h).sort(), ['closes_at', 'contract', 'due', 'poll_id', 'sealed', 'to']);
+    eq(Object.keys(h).sort(), ['closes_at', 'contract', 'due', 'poll_id', 'sealed', 'ticket', 'to']);
     eq(h.to, at[1]);
     eq(B.openPassed((await readFile(join(dirs2[0], 'handin.key'), 'utf8')).trim(), h), null, 'the carrier opens it');
   }
@@ -290,9 +339,9 @@ await ok('a third ballot comes; nothing moves between collections', async () => 
   eq(await cast2(), 0);
 });
 await until(B.collectionFor(closes2, now(), HANDIN) + HANDIN.grace + 1);
-await ok('at the next collection there are three: each box passes them on, and they go in together', async () => {
+await ok('at the next collection there are three: each box passes them on, and they go in together with the one handed in straight', async () => {
   await work();
-  eq(await cast2(), 3);
+  eq(await cast2(), 4);
   for (const dir of dirs2) {
     eq((await fileOf(dir, 'held.json')).length, 0);
     eq((await fileOf(dir, 'pool.json')).ballots.length, 0);

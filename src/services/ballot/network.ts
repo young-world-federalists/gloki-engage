@@ -51,6 +51,23 @@ export const passBallot = (carrierUrl: string, passed: PassedBallot, fetcher: Fe
   post(carrierUrl, 'pass', passed, fetcher);
 
 /**
+ * Each box's digest of a vote as it read it (handin.ts, voteDigest), or null
+ * for a box that did not say: away, or not ready for that vote yet.
+ */
+export function boxDigests(boxUrls: readonly string[], contract: string, pollId: number, fetcher: Fetch = fetch): Promise<(string | null)[]> {
+  return Promise.all(
+    boxUrls.map(async (url) => {
+      try {
+        const { digest } = await getJson<{ digest?: unknown }>(new URL(`vote/${contract}/${pollId}`, withSlash(url)), fetcher);
+        return typeof digest === 'string' && /^0x[0-9a-f]{64}$/.test(digest) ? digest : null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+}
+
+/**
  * Hands one ballot code to several boxes. One box is enough for the ballot to
  * count; sending to more means no single box can drop it unnoticed. The
  * contract keeps one ballot per voter, so the copies can't count twice.

@@ -73,6 +73,7 @@ contract SecretBallot {
         uint256 nullifier;
         bytes32 commitment;
         bytes sealed_choices;
+        uint256[8] points; // the proof, kept so that anyone can check every ballot again
         uint8 state; // 0 sealed, 1 counted, 2 spoiled
     }
 
@@ -162,9 +163,9 @@ contract SecretBallot {
     /// choices, in order. `min_roll` is the smallest roll the poll can be
     /// opened with: with too few voters on the roll, a ballot says too much
     /// about who cast it. `times` holds, in seconds: when voting closes, and
-    /// when opening ballots ends. `salt` is any number the organizer's
-    /// device picks at random: it keeps a poll's scope, and so its voters'
-    /// nullifiers, different from every other poll's.
+    /// when opening ballots ends. A poll's scope, and so its voters'
+    /// nullifiers, comes from the subject and the poll's number alone (`_scope`):
+    /// a voter's device works it out itself and votes in no poll whose scope differs.
     function open_poll(
         string memory question,
         string memory kind,
@@ -172,8 +173,7 @@ contract SecretBallot {
         uint256 credits,
         uint256 min_roll,
         uint256[2] memory times,
-        string memory timelock,
-        uint256 salt
+        string memory timelock
     ) external onlyOrganizer returns (uint256 poll_id) {
         bool quadratic = _checkPoll(kind, labels, credits, min_roll, times);
         Poll storage p = polls.push();
@@ -186,7 +186,7 @@ contract SecretBallot {
         p.closes_at = times[0];
         p.opening_ends_at = times[1];
         p.timelock = timelock;
-        p.scope = _scope(question, salt);
+        p.scope = _scope(polls.length);
         p.totals = new uint256[](labels.length);
         return polls.length;
     }
@@ -209,9 +209,11 @@ contract SecretBallot {
         require(times[1] > times[0], "Opening must end after the close");
     }
 
-    /// What a poll's nullifiers are bound to: this contract, its organizer, the moment and the poll's place and question.
-    function _scope(string memory question, uint256 salt) private view returns (uint256) {
-        return uint256(keccak256(abi.encode(address(this), organizer, block.timestamp, polls.length, question, salt))) >> 8;
+    /// What a poll's nullifiers are bound to: what the ballot is about and the poll's number. Not this
+    /// contract's address: on ibc-go every contract one agent deploys has the same one. A voter's key
+    /// serves every vote of its community, so two votes on different subjects never share a scope.
+    function _scope(uint256 poll_id) private view returns (uint256) {
+        return uint256(keccak256(abi.encode(subject, poll_id))) >> 8;
     }
 
     function poll_count() external view returns (uint256) {
@@ -259,6 +261,7 @@ contract SecretBallot {
         b.nullifier = nullifier;
         b.commitment = commitment;
         b.sealed_choices = sealed_choices;
+        b.points = points;
         p.cast++;
         ballotOfNullifier[poll_id][nullifier] = ballots[poll_id].length;
         return ballots[poll_id].length;

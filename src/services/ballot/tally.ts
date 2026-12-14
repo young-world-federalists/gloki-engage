@@ -1,7 +1,8 @@
 // Opening ballots after the close. Anyone can do this: it needs the round's
 // signature and what the contract already shows, nothing secret.
-import { choicesProblem, openingCommitment, type Poll } from './ballot.ts';
+import { ballotMessage, choicesProblem, openingCommitment, type Poll } from './ballot.ts';
 import { decodeSealedChoices } from './encoding.ts';
+import { verifyMembership } from './proof.ts';
 import { unseal } from './timelock.ts';
 
 /** A ballot as the contract's `get_ballots` lists it; `number` is its place in that list, from 1. */
@@ -11,6 +12,9 @@ export interface CastBallot {
   sealed_choices: Uint8Array;
   /** 0 sealed, 1 counted, 2 spoiled. */
   state: number;
+  /** The ballot's serial number and proof, as the ledger keeps them: anyone can check the ballot again. */
+  nullifier?: bigint;
+  points?: bigint[];
 }
 
 export interface Opening {
@@ -48,6 +52,50 @@ async function readOpening(poll: Poll, ballot: CastBallot, signature: string): P
   } catch {
     return null;
   }
+}
+
+/** What a recount found, against what the ledger reports (`agrees`). */
+export interface Recount {
+  /** Every ballot's proof holds, no serial number is used twice, and the counted and spoiled ballots open to the totals the ledger shows. */
+  agrees: boolean;
+  /** Ballots checked. */
+  ballots: number;
+}
+
+/**
+ * Checks a poll's result as any reader can, from what the ledger lists and the
+ * round's signature: every ballot's proof against the roll's root, one ballot
+ * per serial number, and each ballot the ledger says it counted or spoiled
+ * opened again here and counted. The ledger's word is not needed for any of it.
+ */
+export async function recount(
+  poll: Poll,
+  ballots: readonly CastBallot[],
+  signature: string,
+  reported: { totals: readonly bigint[]; counted: number; spoiled: number },
+  check: { root: bigint; verificationKey: unknown },
+): Promise<Recount> {
+  const serials = new Set<bigint>();
+  const opened: Opening[] = [];
+  let agrees = true;
+  for (const ballot of ballots) {
+    const { nullifier, points } = ballot;
+    if (nullifier === undefined || !points || serials.has(nullifier)) {
+      agrees = false;
+      continue;
+    }
+    serials.add(nullifier);
+    const message = ballotMessage(ballot.commitment, ballot.sealed_choices);
+    if (!(await verifyMembership(check.verificationKey, { root: check.root, nullifier, points, message, scope: poll.scope }))) agrees = false;
+    if (ballot.state === 0) continue;
+    const opening = await readOpening(poll, ballot, signature);
+    // The ledger opened it: so must this reader, and to the same verdict.
+    if (!opening || (choicesProblem(poll, opening.choices) === null) !== (ballot.state === 1)) agrees = false;
+    else opened.push(opening);
+  }
+  const mine = countOpenings(poll, opened);
+  if (mine.counted !== reported.counted || mine.spoiled !== reported.spoiled || mine.totals.some((v, i) => v !== reported.totals[i])) agrees = false;
+  return { agrees, ballots: ballots.length };
 }
 
 /** The arguments of the contract's `open_ballots` for a set of openings. */

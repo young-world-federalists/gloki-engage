@@ -45,6 +45,19 @@ export function encodeOpening(scope: bigint, choices: readonly bigint[], salt: U
   return concat(word(scope), word(BigInt(3 * WORD)), salt, word(BigInt(choices.length)), ...choices.map(word));
 }
 
+/**
+ * A poll's scope: what its voters' nullifiers are bound to. keccak256 of
+ * `abi.encode(string subject, uint256 poll_id)`, shifted right by 8 bits, as
+ * the contract works it out (`_scope`). A device works it out too, from the
+ * issue it votes on, so no node can hand it another.
+ */
+export function pollScope(subject: string, pollId: number): bigint {
+  const text = utf8(subject);
+  const padded = new Uint8Array(Math.ceil(text.length / WORD) * WORD);
+  padded.set(text);
+  return fromWord(keccak(concat(word(BigInt(2 * WORD)), word(BigInt(pollId)), word(BigInt(text.length)), padded))) >> 8n;
+}
+
 const MAX_CHOICE = 0xffffffffn;
 
 /**

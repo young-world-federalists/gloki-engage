@@ -62,12 +62,14 @@ export const castValues = (ballot: Ballot) => ({
 });
 
 /** A page of `get_ballots`, numbered as the contract numbers ballots: `first` is the page's first ballot number. */
-export function castBallotsOf(records: { commitment: string; sealed_choices: string; state: string }[], first = 1): CastBallot[] {
+export function castBallotsOf(records: { commitment: string; sealed_choices: string; state: string; nullifier?: string; points?: string[] }[], first = 1): CastBallot[] {
   return records.map((r, i) => ({
     number: first + i,
     commitment: fromHex(r.commitment),
     sealed_choices: fromHex(r.sealed_choices),
     state: Number(r.state),
+    ...(r.nullifier !== undefined ? { nullifier: BigInt(r.nullifier) } : {}),
+    ...(Array.isArray(r.points) ? { points: r.points.map(BigInt) } : {}),
   }));
 }
 

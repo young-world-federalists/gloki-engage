@@ -13,11 +13,25 @@
 // ChaCha20-Poly1305, as in ../crypto/hpke.ts. Hybrid, because a sealed ballot
 // recorded today and opened by a later machine would tie an address to a vote.
 //
-// What this does not stop: the two boxes comparing notes; a box that departs
-// from these rules (one that passes a ballot on alone); anyone who watches
+// A carrier cannot read what it carries, so it could be handed junk: by a
+// stranger filling its room, or by the other box, to make a group of one real
+// ballot and two of its own. So each sealed ballot comes with a ticket: a
+// second proof from the same roll, for a scope of its own, bound to the
+// sealed texts. A carrier keeps one sealed ballot per ticket, and a ticket's
+// serial number cannot be tied to the ballot's.
+//
+// And the boxes and the device must be talking about the same vote. The
+// device reads the vote from the organizer's node, and so do the boxes; a
+// node that told one voter something else (another roll, another scope)
+// could pick that voter's ballot out at the box that believed it. So before
+// it makes a ballot the device asks every box for the digest of the vote as
+// the box read it (voteDigest), and makes none unless they all match its own.
+//
+// What this does not stop: the two boxes comparing notes; anyone who watches
 // the voter's own network.
 import { ENCAPSULATION_LENGTH, PUBLIC_KEY_LENGTH, generateKeyPair, openBase, publicKeyOf, sealBase } from '../crypto/hpke.ts';
-import { concat, fromBase64Url, fromUtf8, toBase64Url, utf8 } from './encoding.ts';
+import type { Poll } from './ballot.ts';
+import { concat, fromBase64Url, fromHex, fromUtf8, fromWord, keccak, SNARK_FIELD, toBase64Url, toHex, utf8, word } from './encoding.ts';
 import { BallotError } from './errors.ts';
 
 /** When boxes act on what they hold. Every box of a network keeps the same rules. */
@@ -53,9 +67,72 @@ export interface PassedBallot {
   to: string;
   /** base64url: the encapsulated key, then the ciphertext. */
   sealed: string;
+  /** From the device to a carrier: the voter's ticket. A carrier never passes it on. */
+  ticket?: HandinTicket;
+}
+
+/**
+ * Proof that a sealed ballot comes from someone on the roll, one per voter and
+ * poll: a membership proof for the poll's ticket scope (ticketScope), bound to
+ * the hashes of every sealed text the voter made for this ballot (one per
+ * carrier). It says nothing the ballot's own proof says.
+ */
+export interface HandinTicket {
+  root: string;
+  nullifier: string;
+  points: string[];
+  /** keccak256 of each sealed text (envelopeHash), in the order the device made them. */
+  envelopes: string[];
 }
 
 export const trimBoxUrl = (url: string): string => url.replace(/\/+$/, '');
+
+// ─── Tickets ────────────────────────────────────────────────────────────────
+
+/** The scope of a poll's tickets: not the poll's own, so a ticket's serial number and the ballot's cannot be matched. */
+export const ticketScope = (pollScope: bigint): bigint => fromWord(keccak(concat(word(pollScope), utf8('gloki-handin-ticket-1')))) >> 8n;
+
+/** What a carrier knows a sealed text by. */
+export const envelopeHash = (sealed: string): string => toHex(keccak(utf8(sealed)));
+
+/** The value a ticket's proof is bound to: the sealed texts it covers. */
+export const ticketMessage = (envelopes: readonly string[]): bigint => fromWord(keccak(concat(...envelopes.map((h) => fromHex(h)))));
+
+const decimal = (v: unknown): v is string => typeof v === 'string' && /^(0|[1-9][0-9]{0,77})$/.test(v) && BigInt(v) < SNARK_FIELD;
+
+function isTicket(value: unknown): value is HandinTicket {
+  const t = value as Partial<HandinTicket> | null;
+  return !!t && typeof t === 'object'
+    && decimal(t.root) && decimal(t.nullifier)
+    && Array.isArray(t.points) && t.points.length === 8 && t.points.every((p) => typeof p === 'string' && /^(0|[1-9][0-9]{0,77})$/.test(p))
+    && Array.isArray(t.envelopes) && t.envelopes.length >= 1 && t.envelopes.length <= 8 && t.envelopes.every((h) => typeof h === 'string' && /^0x[0-9a-f]{64}$/.test(h));
+}
+
+// ─── The vote everyone must agree on ────────────────────────────────────────
+
+/**
+ * The digest of a vote as one reader read it: everything a ballot is made
+ * for and checked against. A device and every box compare theirs before the
+ * device makes a ballot.
+ */
+export function voteDigest(contract: string, poll: Poll, root: bigint, subject: string): string {
+  const what = [
+    contract.toLowerCase(), poll.id, subject, root.toString(), poll.scope.toString(), poll.kind, poll.labels, poll.credits,
+    poll.min_roll, poll.closes_at, poll.opening_ends_at, poll.timelock.chain.hash, poll.timelock.round,
+  ];
+  return toHex(keccak(utf8(JSON.stringify(what))));
+}
+
+/**
+ * Whether the boxes read the vote as the device did: `agree` when every box
+ * that answered has the device's digest and at least one answered, `differ`
+ * when any has another, `unknown` when none answered.
+ */
+export function agreement(digests: readonly (string | null)[], mine: string): 'agree' | 'differ' | 'unknown' {
+  const said = digests.filter((d): d is string => d !== null);
+  if (said.some((d) => d !== mine)) return 'differ';
+  return said.length > 0 ? 'agree' : 'unknown';
+}
 
 /** A box's hand-in key pair; the secret stays in the box's folder. */
 export function newHandinKey(): { secretKey: string; publicKey: string } {
@@ -98,7 +175,8 @@ export function isPassedBallot(value: unknown): value is PassedBallot {
     && typeof v.contract === 'string' && /^0x[0-9a-f]{64}$/.test(v.contract)
     && Number.isSafeInteger(v.poll_id) && (v.poll_id as number) > 0
     && typeof v.to === 'string' && v.to.length <= 256 && /^https?:\/\/[^\s]+$/.test(v.to)
-    && typeof v.sealed === 'string' && v.sealed.length <= MAX_SEALED_LENGTH && /^[A-Za-z0-9_-]+$/.test(v.sealed);
+    && typeof v.sealed === 'string' && v.sealed.length <= MAX_SEALED_LENGTH && /^[A-Za-z0-9_-]+$/.test(v.sealed)
+    && (v.ticket === undefined || isTicket(v.ticket));
 }
 
 /** Opens a ballot sealed to this box. Null when it was not: sealed to another box, moved, or damaged. */
@@ -132,7 +210,7 @@ export function decodePassCode(text: string): PassedBallot {
     throw fail();
   }
   if (!isPassedBallot(value)) throw fail();
-  return { contract: value.contract, poll_id: value.poll_id, to: trimBoxUrl(value.to), sealed: value.sealed };
+  return { contract: value.contract, poll_id: value.poll_id, to: trimBoxUrl(value.to), sealed: value.sealed, ...(value.ticket ? { ticket: value.ticket } : {}) };
 }
 
 // ─── When ───────────────────────────────────────────────────────────────────

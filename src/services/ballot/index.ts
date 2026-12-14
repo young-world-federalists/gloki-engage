@@ -4,7 +4,7 @@
 // Not audited. See README.md in this folder. The app reaches it through
 // services/contracts/secretBallot.ts.
 export { BallotError, type BallotErrorCode } from './errors.ts';
-export { fromHex, toHex } from './encoding.ts';
+export { fromHex, pollScope, toHex } from './encoding.ts';
 export { commitmentOf, commitmentOfKey, newVoterSecret, voterIdentityFor, voterIdentityFromKey, type VoterIdentity } from './identity.ts';
 export { TREE_DEPTH, rollOf, type Roll } from './roll.ts';
 export { proveMembership, shutdownProver, verifyMembership, type MembershipProof, type ProofArtifacts } from './proof.ts';
@@ -45,14 +45,16 @@ export {
   type Poll,
   type PollKind,
 } from './ballot.ts';
-export { countOpenings, openBallots, openingArguments, type CastBallot, type Opening } from './tally.ts';
+export { countOpenings, openBallots, openingArguments, recount, type CastBallot, type Opening, type Recount } from './tally.ts';
 export { castBallotsOf, castValues, keyValues, openValues, pollOf, type PollRecord } from './contractValues.ts';
-export { fetchRoundSignature, passBallot, submitBallotCode, type BoxAnswer } from './network.ts';
+export { boxDigests, fetchRoundSignature, passBallot, submitBallotCode, type BoxAnswer } from './network.ts';
 export {
   HANDIN_RULES,
+  agreement,
   collectionFor,
   decodePassCode,
   encodePassCode,
+  envelopeHash,
   handinPublicKey,
   isHandinKey,
   isPassCode,
@@ -64,7 +66,11 @@ export {
   openerTurn,
   sealForBox,
   shuffled,
+  ticketMessage,
+  ticketScope,
   trimBoxUrl,
+  voteDigest,
   type HandinRules,
+  type HandinTicket,
   type PassedBallot,
 } from './handin.ts';

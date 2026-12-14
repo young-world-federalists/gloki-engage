@@ -5,6 +5,9 @@ import { agent, ok, refused, eq, finish } from './lib.mjs';
 import { ARTIFACTS, CONTRACT, ballotSource } from '../ballot-box/source.mjs';
 import * as B from '../../src/services/ballot/index.ts';
 import { newTestBeacon } from '../../src/services/ballot/testBeacon.ts';
+import { readFileSync } from 'node:fs';
+
+const VERIFICATION_KEY = JSON.parse(readFileSync(new URL('../../src/services/ballot/semaphore-16.json', import.meta.url), 'utf8'));
 
 console.log('SecretBallot');
 const source = await ballotSource();
@@ -60,7 +63,7 @@ const timelock = { chain, round: B.firstRoundFrom(chain, closes + MARGIN), sourc
 const rules = { trustedBeacons: [chain.hash], margin: MARGIN };
 
 console.log('-- polls');
-const openPoll = (who, over = {}) => who.write(id, 'open_poll', { question: 'Which proposals?', kind: 'approval', labels: ['4', '7', '9'], credits: 0, min_roll: 3, times: [closes, closes + 7200], timelock: JSON.stringify(timelock), salt: '0x' + Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex'), ...over });
+const openPoll = (who, over = {}) => who.write(id, 'open_poll', { question: 'Which proposals?', kind: 'approval', labels: ['4', '7', '9'], credits: 0, min_roll: 3, times: [closes, closes + 7200], timelock: JSON.stringify(timelock), ...over });
 await refused('only the organizer opens a poll', 'Only the organizer', () => openPoll(outsider));
 await refused('unknown kind', 'Unknown kind', () => openPoll(org, { kind: 'ranked' }));
 await refused('a close in the past', 'in the future', () => openPoll(org, { times: [1, 2] }));
@@ -80,6 +83,10 @@ const quadratic = B.pollOf(quadraticId, await box.read(id, 'get_poll', { poll_id
 const wide = B.pollOf(wideId, await box.read(id, 'get_poll', { poll_id: wideId }));
 await ok('a poll reads back with its labels and its smallest roll', async () => { eq(approval.labels, ['4', '7', '9']); eq([approval.options, approval.min_roll, wide.min_roll, approval.closes_at], [3, 3, 4, closes]); });
 await ok('two polls have different scopes', async () => { if (approval.scope === quadratic.scope) throw new Error('same scope'); });
+await ok('each poll\'s scope is the one a device works out from what the ballot is about and the poll\'s number', async () => {
+  const subject = await box.read(id, 'subject');
+  eq([approval.scope, quadratic.scope, wide.scope].map(String), [approvalId, quadraticId, wideId].map((n) => String(B.pollScope(subject, n))));
+});
 
 console.log('-- ballots (handed in by the box, never by the voter)');
 const roll = B.rollOf((await box.read(id, 'get_roll_commitments')).map(BigInt));
@@ -149,6 +156,16 @@ for (const [poll, expect] of [[approval, { totals: ['2', '1', '1'], counted: '2'
     return { reply, totals: p.totals, spoiled: p.spoiled };
   });
   await ok(`${poll.kind}: opening a ballot again changes nothing`, async () => { eq(await outsider.write(id, 'open_ballots', B.openValues(poll.id, [openings[0]])), ['0', '0']); eq((await outsider.read(id, 'get_poll', { poll_id: poll.id })).totals, expect.totals); });
+  await ok(`${poll.kind}: any reader counts again from the ledger, proofs included, and agrees; a changed total or proof does not`, async () => {
+    const all = B.castBallotsOf(await outsider.read(id, 'get_ballots', { poll_id: poll.id, first: 1, limit: 100 }));
+    const reported = { totals: expect.totals.map(BigInt), counted: Number(expect.counted), spoiled: Number(expect.spoiled) };
+    const check = { root: roll.root, verificationKey: VERIFICATION_KEY };
+    eq(await B.recount(poll, all, signature, reported, check), { agrees: true, ballots: all.length });
+    eq((await B.recount(poll, all, signature, { ...reported, totals: reported.totals.map((v, i) => (i === 0 ? v + 1n : v)) }, check)).agrees, false);
+    const bent = all.map((b, i) => (i === 0 ? { ...b, points: [b.points[1], b.points[0], ...b.points.slice(2)] } : b));
+    eq((await B.recount(poll, bent, signature, reported, check)).agrees, false);
+    eq((await B.recount(poll, [...all, all[0]], signature, reported, check)).agrees, false);
+  });
 }
 
 console.log('-- a large roll, written as the app writes it');

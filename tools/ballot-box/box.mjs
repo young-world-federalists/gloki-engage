@@ -335,7 +335,7 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   // Budgets a minute, over all senders: the box keeps no per-sender state.
   // `batches` and `batchChecks` are for what another box passes on: kept apart, so that junk sent
   // straight to this box cannot use up the room its partner's ballots need.
-  const LIMITS = { checks: 600, writes: 120, joins: 6, passes: 600, batches: 120, batchChecks: 1200 };
+  const LIMITS = { checks: 600, writes: 120, joins: 6, lookups: 60, passes: 600, batches: 120, batchChecks: 1200 };
   let budget = { ...LIMITS };
   const refill = setInterval(() => (budget = { ...LIMITS }), 60_000);
   refill.unref();
@@ -370,6 +370,20 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
    * node must see no request of this box's next to a voter's visit.
    */
   const knownPoll = (contract, id) => polls.get(`${contract}/${id}`) ?? null;
+  // What each ballot is about, read once with its first poll: part of the vote's digest.
+  const subjects = new Map(); // contract -> subject
+  /**
+   * The digest of a vote as this box read it (handin.ts, voteDigest), or null
+   * while it has not read all of it. A device makes no ballot unless every box
+   * that answers has its own digest: a node that told one voter something else
+   * than the boxes could otherwise pick that voter's ballot out at a box.
+   */
+  function digestOf(contract, id) {
+    const poll = knownPoll(contract, id);
+    const root = poll && rolls.get(`${contract}/${id}`);
+    const subject = subjects.get(contract);
+    return poll && root !== undefined && root !== null && subject !== undefined ? B.voteDigest(contract, poll, root, subject) : null;
+  }
   const NOT_READY = 'this box is not ready for that vote yet; try again in a minute';
   /**
    * The root of the roll a poll's ballots are made for, or null while the box
@@ -427,7 +441,7 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     if (!isNodeUrl(server) || typeof agent !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(agent)) return no(400, 'no host');
     if (!allowed(settings, agent, server)) return no(403, 'this box does not serve that organizer\'s ballots');
     if (settings.contracts.length >= MAX_CONTRACTS) return no(409, 'this box serves as many ballots as it can');
-    if (budget.joins-- <= 0) return no(429, 'this box is busy; try again in a minute');
+    if (budget.lookups-- <= 0) return no(429, 'this box is busy; try again in a minute');
     // One join at a time: two requests for the same ballot must not both join.
     const turn = joining.then(async () => {
       await refresh();
@@ -438,6 +452,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
       } catch {
         return no(502, 'this box could not read that ballot on its organizer\'s node');
       }
+      // Only a real ballot of an allowed organizer uses up a join: made-up contract ids must not keep the box from new votes.
+      if (budget.joins-- <= 0) return no(429, 'this box is busy; try again in a minute');
       try {
         await joinAsGuest(ibc, trimSlash(server), agent, contract);
         // And again from the copy the box now holds, which is the one it will write to.
@@ -521,7 +537,9 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
       pool.ballots.push({ key, nullifier, code });
       await savePool();
     }
-    if (turnNow) await turn(contract, ballot.poll_id);
+    // Before the last collection a ballot waits for the box's own tick: handing in now, or asking the
+    // node whether it is in, would put a request next to its voter's visit.
+    if (turnNow && now() >= B.lastCollection(poll.closes_at, rules) + rules.grace) await turn(contract, ballot.poll_id);
     if (!pool.ballots.some((b) => b.key === key && b.nullifier === nullifier)) {
       const there = await recorded(contract, ballot);
       return there === true ? { status: 200, ok: true, message: 'recorded' } : { status: 409, ok: false, message: 'The ledger did not take this ballot' };
@@ -546,6 +564,11 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
       }
       const due = B.openerTurn(poll.closes_at, t, pool.considered[key] ?? 0, rules);
       if (due === 'wait') return;
+      // Too few to hand in: noted as looked at, and nothing is asked of the node.
+      if (due === 'enough' && mine().length < rules.least) {
+        pool.considered[key] = t;
+        return savePool();
+      }
       // Another box may have handed some in already.
       const waiting = [];
       for (const b of mine()) {
@@ -617,11 +640,25 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     if (!poll) return no(429, NOT_READY);
     const t = now();
     if (t >= poll.closes_at) return no(409, 'The poll is closed');
+    // This box cannot read what it carries. The ticket shows it comes from someone on the roll, once per
+    // voter: no one fills the box with junk, and the other box cannot make a group of one real ballot.
+    const ticket = passed.ticket;
+    if (!ticket) return no(400, 'a sealed ballot needs its ticket');
+    if (!ticket.envelopes.includes(B.envelopeHash(passed.sealed))) return no(400, 'the ticket is not for this sealed ballot');
+    const root = await votingRoll(passed.contract, poll);
+    if (root === null) return no(429, NOT_READY);
+    if (BigInt(ticket.root) !== root) return no(400, 'Unknown roll');
+    const valid = await B.verifyMembership(VERIFICATION_KEY, {
+      root, nullifier: BigInt(ticket.nullifier), points: ticket.points.map(BigInt), message: B.ticketMessage(ticket.envelopes), scope: B.ticketScope(poll.scope),
+    });
+    if (!valid) return no(400, 'Invalid ticket');
+    const sameTicket = held.find((h) => h.contract === passed.contract && h.poll_id === passed.poll_id && h.ticket === ticket.nullifier);
+    if (sameTicket && sameTicket.sealed !== passed.sealed) return no(409, 'This voter has already voted');
     const last = B.lastCollection(poll.closes_at, rules);
-    if (!held.some((h) => h.sealed === passed.sealed)) {
+    if (!sameTicket) {
       // What is kept says which collection, never when it came: after the last collection that is the last
       // collection's time. And it goes to a place picked by chance, so the file's order is not the order of arrival.
-      const entry = { contract: passed.contract, poll_id: passed.poll_id, to, sealed: passed.sealed, due: Math.floor(t >= last ? last : B.collectionFor(poll.closes_at, t, rules)), closes_at: poll.closes_at };
+      const entry = { contract: passed.contract, poll_id: passed.poll_id, to, sealed: passed.sealed, ticket: ticket.nullifier, due: Math.floor(t >= last ? last : B.collectionFor(poll.closes_at, t, rules)), closes_at: poll.closes_at };
       held.splice(B.shuffled([...held.keys(), held.length])[0], 0, entry);
       await saveHeld();
     }
@@ -779,8 +816,9 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
               continue;
             }
             const t = now();
-            // While voting is open: the roll the ballots are made for, and the ballots the ledger holds.
+            // While voting is open: what the ballot is about, the roll the ballots are made for, and the ballots the ledger holds.
             if (t < poll.closes_at) {
+              if (!subjects.has(contract)) subjects.set(contract, String(await ibc.read(contract, 'subject')));
               if ((await votingRoll(contract, poll, true)) !== null) await lookAtLedger(contract, id);
             } else {
               ledgers.delete(key);
@@ -889,6 +927,12 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
         return json(out.status, { ok: out.ok, message: out.message, ...(out.by ? { by: out.by } : {}), ...(out.taken !== undefined ? { taken: out.taken, again: out.again } : {}) });
       }
       if (req.method === 'GET' && path === '/handin') return json(200, { key: B.handinPublicKey(handinKey), rules });
+      // How this box read a vote: answered from what it holds, never by asking the organizer's node.
+      const vote = path.match(/^\/vote\/(0x[0-9a-f]{64})\/([1-9][0-9]{0,8})$/);
+      if (req.method === 'GET' && vote) {
+        const digest = digestOf(vote[1], Number(vote[2]));
+        return digest ? json(200, { digest }) : json(429, { message: NOT_READY });
+      }
       if (req.method === 'GET' && path === '/health') {
         const out = await health();
         return json(out.ok ? 200 : 503, out);
