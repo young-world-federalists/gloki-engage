@@ -227,7 +227,8 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
   treat a member as unverified when a read failed; votes set up before the derived scope could
   no longer be read or move on. Checked again: `ballot.mjs`, `ballot-box.mjs` (58), and a second
   browser vote in three languages, where each page asked the boxes about the vote when it
-  opened and asked them nothing more than to take the ballot when its member voted.
+  opened and asked them nothing more than to take the ballot when its member voted; counted 3
+  and 5, 3 of 3, and each page's recount agreed.
 - **The same day, in the app, at 360 px:** five members took new papers (English, French,
   Swahili), the author set a vote up through the one-field form, four voted in three languages in
   about 2.5 s each (two proofs and the boxes' digests now), the boxes put the four in together at
