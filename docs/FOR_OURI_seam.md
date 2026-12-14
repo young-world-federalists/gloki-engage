@@ -16,6 +16,72 @@ exactly** — `add_proposal`/`proposal_id`/`get_results`/`get_proposals` etc. Th
 words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
+## 2026-12-14 — One ballot paper per community (`GlokiEngageCommunity.sol`, `ballot/SecretBallot.sol`)
+
+Replaces "ballot papers first, then voting" of 13 December (next section, kept as the record). That
+design cost every voter two visits: one to take a paper before a deadline, one to vote. Now a
+member has one ballot paper per community, taken when they join, and a vote is one visit with no
+approval window. Not audited.
+
+**`GlokiEngageCommunity.sol` (source changed: communities made before take no new people).**
+
+- `take_ballot_paper(uint256 key_x, uint256 key_y)`: members only, first paper only. Not in the
+  source's `exclude` list, so the node signs it without asking (the app calls it right after
+  `enroll`, and on the community's page for a member who has none).
+- `replace_ballot_paper(key_x, key_y)`: members only, needs a paper, at most ten papers per member
+  in all. In `exclude`: the node asks for the passkey.
+- `get_ballot_papers()` returns `BallotPaper { agent, key_x, key_y, at }[]` in order, to the
+  community's readers (`insiders`). A member's last entry is their paper; earlier ones stay,
+  because votes set up before go by them.
+- A key must be a point of Baby Jubjub with no zero coordinate, and no key is taken twice.
+
+**`SecretBallot.sol` (source changed).**
+
+- Gone: `enroll`, `admit`, `get_admitted`, `get_roll_members`, `open_to_all`, `voting_opens_at`.
+  Voters never write to the ballot, so it holds no agent ids at all.
+- `add_voters(uint256[] key_xs, uint256[] key_ys)`: organizer only, only while no poll exists
+  ("The roll is closed: a poll has been opened"). The contract hashes each key itself (Poseidon),
+  so a leaf is always one identity.
+- `open_poll(question, kind, labels, credits, min_roll, times, timelock, salt)` with
+  `times = [closes_at, opening_ends_at]`; it needs `roll.size >= min_roll >= 3`. Voting is open
+  from that moment.
+- `cast` requires `now < closes_at` and `root == roll.root`. `get_vote` returns
+  `{ subject, commitments, poll, ballots }`; `get_roll_commitments()` the roll alone.
+- Constructor `(title_, subject_)`. `approve_partner` answers false, as before.
+
+**What the app does with it.**
+
+- The device derives each community's key from one secret in the browser and the community's
+  contract id (`identityKeyFor` in `services/ballot/identity.ts`); each replacement has its own
+  key. What a member can copy to another device is that one community's key.
+- Set-up (`setUpSecretVote`): reads the papers from the author's own copy of the community, takes
+  the current paper of each member who may vote, writes them forty at a time, opens the poll.
+- Before a ballot is made, the device holds the roll against the community's papers, read from
+  the member's own copy (`crowd` in `services/ballot/crowd.ts`): fellow voters are members who may
+  vote whose current paper is on the roll; fewer than three, no ballot; entries it cannot place,
+  a warning; and the page shows how many of the members who may vote are on the list. The issue
+  must be one the community lists (`listsIssue`).
+- A device remembers every poll scope it made a ballot for and refuses to use one twice: with one
+  key per community, a repeated scope would give two ballots the same nullifier.
+- Box: a ballot for a poll or roll the box has not read on its own rounds gets 429 "not ready";
+  nothing is asked of the organizer's node when a ballot arrives, sealed or not. The box looks
+  when it starts and when it begins to serve a ballot.
+
+**Times are not compared across contracts.** Block time is the creator's clock, so `at` on a
+ballot paper and a poll's times come from different nodes. The device's check of a roll uses the
+order of the papers only.
+
+**Limits (the ballot README has the full list):** a member who comes after a set-up is not in
+that vote; the organizer writes the roll and devices can only detect a bad one; a member who
+replaces their paper during a vote no longer counts as a fellow voter in it; an organizer's node
+that lies about a poll's scope could link the two ballots of a member who votes from two devices;
+a cleared browser means a new paper, which counts from the next vote.
+
+Checked on a local node: `tools/ibc-check/community.mjs` (27), `members-only.mjs` (122),
+`ballot.mjs` (64, with a roll of 45 written in batches), `ballot-box.mjs` (50, also against two
+real drand daemons), `npm run test:ballot` (52), and two browser votes at 360 px in English,
+French and Swahili. One independent model review; its findings are fixed or listed above.
+
 ## 2026-12-13 — Review before the handover: ballot papers first, then voting (`ballot/SecretBallot.sol`)
 
 Two independent reviews of the whole branch. Their findings, and what was done. Not audited.

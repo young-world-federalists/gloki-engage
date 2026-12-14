@@ -58,11 +58,14 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   organizer's node may carry anything that tells one member's reading from another's. With two boxes
   that have hand-in keys a ballot goes sealed to one box through the other, and the boxes put ballots
   on the ledger in groups (`services/ballot/handin.ts` holds the rules for device and box alike).
-  Ballot papers first, then voting (2026-12-13): members enrol until `voting_opens_at`, and from
-  then to the close the contract takes no one new, so every ballot of a poll names the same roll.
-  Never make a ballot for a roll that can still change (`votingIsOpen` in
-  `services/contracts/secretBallot.ts`), and never have a box ask the organizer's node about a
-  ballot at the moment it arrives.
+  One ballot paper per community (2026-12-14): a member registers one identity key in the community
+  when they join (`take_ballot_paper`; `services/contracts/secretBallot.ts` `ensureBallotPaper`),
+  and a vote's set-up copies the current papers of the members who may vote onto its roll, which
+  closes with the first poll. The roll is the organizer's word: a device checks it against the
+  community's papers from its own copy before it makes a ballot (`services/ballot/crowd.ts`), and
+  never trusts a count the organizer's node gives. Never make a ballot for a poll scope the device
+  has used before (`claimScope`), never export the device secret (only a community's key), and
+  never have a box ask the organizer's node anything at the moment a ballot arrives.
 - **Members-only communities** (2026-12-13; `docs/FOR_OURI_seam.md` has the contract changes and the
   limits): a community is created "Members only" or "Anyone", for good. A members-only community is
   not public and joins only people a member has let in (`let_in`); its issues take the community's
@@ -135,8 +138,11 @@ docs/DEMO_MODE.md).
   joins). Run `tools/setup-application.mjs` again on the live node with the same key file: it makes
   new contracts from the new source and prints a new `VITE_APPLICATION_SETTINGS_CONTRACT`. The
   verification list then starts again, from the source that keeps it from strangers. Steps: `docs/FOR_OURI_seam.md`, section 2026-12-13.
-  The community and issue sources changed too: communities and issues made before that update take
-  no new people (the node refuses a join made for another source). For secret votes the build needs
+  The community and issue sources changed too (the community's again on 2026-12-14, for ballot
+  papers): communities and issues made before that update take no new people (the node refuses a
+  join made for another source), and such a community can hold no secret vote. A person who trusted
+  the app before an update gets one window from their node the first time they use a changed
+  contract. For secret votes the build needs
   `VITE_BALLOT_NETWORK` among the `github-pages` variables (the workflow passes it on when set);
   without it the app offers none.
 - The beta trim is a build mode (`VITE_APP_MODE=beta`, `npm run dev:beta` / `build:beta`), separate
