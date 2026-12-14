@@ -24,6 +24,7 @@ import { currentAgent, deploy, publicRead, write, type ContractHost } from '../i
 import { SECRET_BALLOT } from '../contractSources';
 import { getBallotPapers, registerBallotPaper, type BallotPaper } from './glokiEngageCommunity';
 import type { BallotReceipt, BeaconChain, BoxAnswer, PassedBallot, Poll, PollRecord, SealRules } from '../ballot/index.ts';
+import { crowd, rollFrom, type Crowd } from '../ballot/crowd.ts';
 
 const lib = () => import('../ballot/index.ts');
 // A member's ballot paper is looked at on every visit to their community: that takes the identity alone, not the proof system.
@@ -305,14 +306,16 @@ export const wentUncounted = (poll: SecretPoll, now = Date.now() / 1000): boolea
   now >= poll.openingEndsAt && poll.cast > 0 && poll.counted + poll.spoiled === 0;
 
 // ─── This device's ballot paper ─────────────────────────────────────────────
-// One secret per person and browser, kept in localStorage. The identity for
-// each community is derived from it, so one secret covers every community
-// and every vote. It never leaves the device unless its owner copies it out
-// (exportBallotKey). Keys brought from the owner's other devices are kept
-// beside it, never over it.
+// One secret per person and browser, kept in localStorage. The key for each
+// community is derived from it, so one secret covers every community and
+// every vote, and it never leaves the device. What its owner can copy out
+// (exportBallotKey) is the key for one community: it votes there and nowhere
+// else. Keys brought from the owner's other devices are kept beside the
+// secret, each for its community.
 
 const keyName = (agent: string) => `gloki.ballot.key.${agent.toLowerCase()}`;
 const broughtName = (agent: string) => `gloki.ballot.keys.${agent.toLowerCase()}`;
+const scopesName = (agent: string) => `gloki.ballot.scopes.${agent.toLowerCase()}`;
 const receiptsName = (agent: string) => `gloki.ballot.receipts.${agent.toLowerCase()}`;
 const hex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 const unhex = (text: string): Uint8Array => Uint8Array.from(text.match(/../g) ?? [], (h) => parseInt(h, 16));
@@ -323,22 +326,30 @@ function ownSecret(agent: string): string | null {
   return isSecret(text) ? text : null;
 }
 
-function broughtSecrets(agent: string): string[] {
+/** A key brought from another device: the community it votes in, and the key. */
+interface BroughtKey {
+  community: string;
+  key: string;
+}
+
+function broughtKeys(agent: string): BroughtKey[] {
   try {
     const list = JSON.parse(localStorage.getItem(broughtName(agent)) ?? '[]') as unknown;
-    return Array.isArray(list) ? list.filter(isSecret) : [];
+    if (!Array.isArray(list)) return [];
+    return list.filter((e): e is BroughtKey => !!e && typeof e === 'object' && typeof (e as BroughtKey).community === 'string' && isSecret((e as BroughtKey).key));
   } catch {
     return [];
   }
 }
 
 async function deviceSecret(agent: string): Promise<Uint8Array> {
+  // The library first: from the look into storage to the write nothing waits, so two screens asking at once get one secret.
+  const { newVoterSecret } = await ids();
   const stored = ownSecret(agent);
   if (stored) return unhex(stored);
-  const { newVoterSecret } = await ids();
-  const secret = newVoterSecret();
-  localStorage.setItem(keyName(agent), hex(secret));
-  return secret;
+  localStorage.setItem(keyName(agent), hex(newVoterSecret()));
+  // Another tab may have written its own in the same instant: go by what storage holds now.
+  return unhex(ownSecret(agent)!);
 }
 
 /** A community's ballot papers, each with the commitment a roll holds for it. */
@@ -353,16 +364,40 @@ export async function readPapers(communityId: string, fresh = false): Promise<Co
   return { communityId, papers: papers.map((p) => ({ ...p, commitment: commitmentOfKey(p.x, p.y) })) };
 }
 
-/** Every secret this device holds for a member, each with the commitment of its identity in the community. */
-async function heldIn(communityId: string, agent: string): Promise<{ secret: Uint8Array; commitment: bigint }[]> {
+/** A key this device holds for a community, with the commitment of its identity. */
+interface HeldKey {
+  key: Uint8Array;
+  commitment: bigint;
+  /** For a key of this device's own secret: which of its papers there it is (0 the first). */
+  turn?: number;
+}
+
+// Working a key's commitment out takes a few milliseconds each; a page asks many times.
+const heldCache = new Map<string, HeldKey>();
+
+/**
+ * The keys this device holds for a member in a community: the ones its own
+ * secret makes there, and the ones brought from other devices. `turns` is how
+ * many of its own to work out: a secret has made no more papers in a
+ * community than the member has there, so a caller who knows that number
+ * passes it, and a first paper costs one key.
+ */
+async function heldIn(communityId: string, agent: string, turns = Infinity): Promise<HeldKey[]> {
   const own = ownSecret(agent);
-  const held = [...(own ? [own] : []), ...broughtSecrets(agent)];
-  if (held.length === 0) return [];
-  const { voterIdentityFor, commitmentOf } = await ids();
-  return held.map((text) => {
-    const secret = unhex(text);
-    return { secret, commitment: commitmentOf(voterIdentityFor(secret, communityId)) };
-  });
+  const brought = broughtKeys(agent).filter((b) => b.community === communityId.toLowerCase());
+  if (!own && brought.length === 0) return [];
+  const { identityKeyFor, voterIdentityFromKey, commitmentOf, IDENTITIES_PER_GROUP } = await ids();
+  const known = (key: Uint8Array, turn?: number): HeldKey => {
+    const name = hex(key);
+    let held = heldCache.get(name);
+    if (!held) {
+      held = { key, commitment: commitmentOf(voterIdentityFromKey(key)), ...(turn === undefined ? {} : { turn }) };
+      heldCache.set(name, held);
+    }
+    return held;
+  };
+  const mine = own ? Array.from({ length: Math.min(turns, IDENTITIES_PER_GROUP) }, (_, turn) => known(identityKeyFor(unhex(own), communityId, turn), turn)) : [];
+  return [...mine, ...brought.map((b) => known(unhex(b.key)))];
 }
 
 /**
@@ -377,20 +412,35 @@ export async function paperPlace(papers: CommunityPapers, agent: string): Promis
   const mine = papers.papers.filter((p) => sameAgent(p.agent, agent));
   if (mine.length === 0) return 'none';
   const last = mine[mine.length - 1].commitment;
-  return (await heldIn(papers.communityId, agent)).some((h) => h.commitment === last) ? 'here' : 'elsewhere';
+  return (await heldIn(papers.communityId, agent, mine.length)).some((h) => h.commitment === last) ? 'here' : 'elsewhere';
 }
+
+/** The name of the error when a member has replaced their ballot paper as often as the community allows. */
+export const NO_MORE_PAPERS = 'NoMoreBallotPapers';
 
 /**
  * Registers this device's ballot paper for a community: the member's first
  * (silently, as part of joining), or with `replace` a new one in place of a
  * paper another device holds (their node asks for their passkey). A new paper
- * counts for votes set up from then on.
+ * counts for votes set up from then on. The key is the next one this device's
+ * secret has not yet given the community: a device that had a paper there
+ * before, and takes one again, offers a new key.
  */
 export async function takeBallotPaper(communityId: string, replace = false): Promise<void> {
   const agent = currentAgent();
   if (!agent) throw new Error('Not signed in to a node');
-  const { voterIdentityFor } = await ids();
-  const [x, y] = voterIdentityFor(await deviceSecret(agent), communityId).publicKey;
+  await deviceSecret(agent);
+  const { voterIdentityFromKey } = await ids();
+  const papers = (await readPapers(communityId, true)).papers;
+  const taken = new Set(papers.map((p) => p.commitment));
+  const mine = papers.filter((p) => sameAgent(p.agent, agent)).length;
+  const next = (await heldIn(communityId, agent, mine + 1)).find((h) => h.turn !== undefined && !taken.has(h.commitment));
+  if (!next) {
+    const err = new Error('This device has taken as many ballot papers in this community as it can');
+    err.name = NO_MORE_PAPERS;
+    throw err;
+  }
+  const [x, y] = voterIdentityFromKey(next.key).publicKey;
   await registerBallotPaper(communityId, { key_x: x.toString(), key_y: y.toString() }, replace);
 }
 
@@ -411,7 +461,10 @@ export function ensureBallotPaper(communityId: string): Promise<PaperPlace> {
     going = (async () => {
       const place = await paperPlace(await readPapers(communityId, true), agent);
       if (place !== 'none') return place;
-      await takeBallotPaper(communityId);
+      // Another tab, or the join page, may take it in the same moment: the community then refuses this one, and theirs stands.
+      await takeBallotPaper(communityId).catch(async (err: unknown) => {
+        if ((await paperPlace(await readPapers(communityId, true), agent)) === 'none') throw err;
+      });
       return paperPlace(await readPapers(communityId, true), agent);
     })();
     taking.set(key, going);
@@ -420,22 +473,26 @@ export function ensureBallotPaper(communityId: string): Promise<PaperPlace> {
   return going;
 }
 
-/** The secret, of those this device holds, behind a ballot paper of the member's that is on this vote's roll. */
-async function secretOnRoll(state: SecretBallotState, communityId: string, agent: string): Promise<Uint8Array | null> {
-  const held = await heldIn(communityId, agent);
-  return held.find((h) => state.commitments.includes(h.commitment))?.secret ?? null;
+/** The key, of those this device holds, behind a ballot paper of the member's that is on this vote's roll. */
+async function keyOnRoll(state: SecretBallotState, communityId: string, agent: string, turns?: number): Promise<Uint8Array | null> {
+  const held = await heldIn(communityId, agent, turns);
+  return held.find((h) => state.commitments.includes(h.commitment))?.key ?? null;
 }
 
 const KEY_PREFIX = 'gloki-ballot-key-1.';
 
-/** The key behind this member's ballot paper in a community, as text to carry to another device. Whoever holds it can vote as its owner. */
+/**
+ * The key behind this member's ballot paper in a community, as text to carry
+ * to another device. Whoever holds it can vote as its owner in this
+ * community, and nowhere else: it is not the device's secret.
+ */
 export async function exportBallotKey(papers: CommunityPapers, agent: string): Promise<string | null> {
   const mine = papers.papers.filter((p) => sameAgent(p.agent, agent)).map((p) => p.commitment);
-  const held = await heldIn(papers.communityId, agent);
+  const held = await heldIn(papers.communityId, agent, mine.length);
   // The latest of the member's papers this device holds.
   for (let i = mine.length - 1; i >= 0; i--) {
     const found = held.find((h) => h.commitment === mine[i]);
-    if (found) return KEY_PREFIX + hex(found.secret);
+    if (found) return KEY_PREFIX + hex(found.key);
   }
   return null;
 }
@@ -448,13 +505,16 @@ export async function exportBallotKey(papers: CommunityPapers, agent: string): P
  */
 export async function importBallotKey(papers: CommunityPapers, agent: string, text: string): Promise<'ok' | 'not-a-key' | 'wrong'> {
   const body = text.replace(/\s+/g, '');
-  const secret = body.slice(KEY_PREFIX.length);
-  if (!body.startsWith(KEY_PREFIX) || !isSecret(secret)) return 'not-a-key';
-  const { voterIdentityFor, commitmentOf } = await ids();
-  const commitment = commitmentOf(voterIdentityFor(unhex(secret), papers.communityId));
+  const key = body.slice(KEY_PREFIX.length);
+  if (!body.startsWith(KEY_PREFIX) || !isSecret(key)) return 'not-a-key';
+  const { voterIdentityFromKey, commitmentOf } = await ids();
+  const commitment = commitmentOf(voterIdentityFromKey(unhex(key)));
   if (!papers.papers.some((p) => sameAgent(p.agent, agent) && p.commitment === commitment)) return 'wrong';
-  const brought = broughtSecrets(agent);
-  if (secret !== ownSecret(agent) && !brought.includes(secret)) localStorage.setItem(broughtName(agent), JSON.stringify([...brought, secret]));
+  const community = papers.communityId.toLowerCase();
+  const held = await heldIn(papers.communityId, agent, papers.papers.filter((p) => sameAgent(p.agent, agent)).length);
+  if (!held.some((h) => h.commitment === commitment)) {
+    localStorage.setItem(broughtName(agent), JSON.stringify([...broughtKeys(agent), { community, key }]));
+  }
   return 'ok';
 }
 
@@ -468,27 +528,55 @@ export async function importBallotKey(papers: CommunityPapers, agent: string, te
 export type Enrolment = 'here' | 'elsewhere' | 'left-out';
 
 export async function enrolmentOf(state: SecretBallotState, papers: CommunityPapers, agent: string): Promise<Enrolment> {
-  if (await secretOnRoll(state, papers.communityId, agent)) return 'here';
   const mine = papers.papers.filter((p) => sameAgent(p.agent, agent));
+  if (await keyOnRoll(state, papers.communityId, agent, mine.length)) return 'here';
   return mine.some((p) => state.commitments.includes(p.commitment)) ? 'elsewhere' : 'left-out';
 }
 
 /**
- * The roll held against the community's own list of ballot papers: how many
- * of its voters are among `members` (the members this device counts as able
- * to vote), one paper each, and how many are not: papers of other people, of
- * nobody the community lists, or a second paper of one member. The ballot's
- * contract takes its organizer's word for the roll; this is the check on it.
+ * The roll held against the community's own list of ballot papers, for
+ * `members` (the members this device counts as able to vote): how many of
+ * them are on it with the paper they hold now, how many entries should not
+ * be there, and how many of them are missing from it (`crowd` in
+ * `services/ballot/crowd.ts`). The ballot's contract takes its organizer's
+ * word for the roll; this is the check on it.
  */
-export function crowdOf(state: SecretBallotState, papers: CommunityPapers, members: readonly string[]): { peers: number; strangers: number } {
-  const owner = new Map(papers.papers.map((p) => [p.commitment, p.agent.toLowerCase()]));
-  const eligible = new Set(members.map((m) => m.toLowerCase()));
-  const counted = new Set<string>();
-  for (const c of state.commitments) {
-    const who = owner.get(c);
-    if (who !== undefined && eligible.has(who)) counted.add(who);
+export function crowdOf(state: SecretBallotState, papers: CommunityPapers, members: readonly string[]): Crowd {
+  return crowd(state.commitments, papers.papers, members);
+}
+
+// ─── One ballot per poll ────────────────────────────────────────────────────
+// A member's key is the same in every vote of a community, and a ballot's
+// serial number comes from that key and the poll's scope. Two polls with the
+// same scope would give two ballots with the same serial number: whoever saw
+// both would know one person made them. A contract never gives two polls one
+// scope, but the scope reaches this device through the organizer's node. So
+// the device remembers every scope it made a ballot for, and makes no ballot
+// for a scope it has already used elsewhere.
+
+/** The name of the error when a poll's scope is one this device already made a ballot for in another poll. */
+export const SCOPE_REPEATED = 'BallotScopeRepeated';
+
+function usedScopes(agent: string): Record<string, string> {
+  try {
+    const kept = JSON.parse(localStorage.getItem(scopesName(agent)) ?? '{}') as unknown;
+    return kept && typeof kept === 'object' ? (kept as Record<string, string>) : {};
+  } catch {
+    return {};
   }
-  return { peers: counted.size, strangers: state.commitments.length - counted.size };
+}
+
+/** Notes that this device makes a ballot for `scope` in the link's poll; refuses when it made one for that scope in another poll. */
+function claimScope(agent: string, link: BallotLink, scope: bigint): void {
+  const used = usedScopes(agent);
+  const here = receiptKey(link);
+  const before = used[scope.toString()];
+  if (before !== undefined && before !== here) {
+    const err = new Error('This vote repeats the scope of an earlier vote');
+    err.name = SCOPE_REPEATED;
+    throw err;
+  }
+  if (before === undefined) localStorage.setItem(scopesName(agent), JSON.stringify({ ...used, [scope.toString()]: here }));
 }
 
 // ─── Receipts ───────────────────────────────────────────────────────────────
@@ -636,7 +724,7 @@ export async function castSecretVote(
   const { link, poll } = state;
   if (!poll) throw new Error('This ballot has no poll this app can read');
   const kept = receipts(agent)[receiptKey(link)];
-  const { makeBallot, encodeBallotCode, encodePassCode, passBallot, rollOf, sealForBox, voterIdentityFor, submitBallotCode, toHex } = await lib();
+  const { makeBallot, encodeBallotCode, encodePassCode, passBallot, rollOf, sealForBox, voterIdentityFromKey, submitBallotCode, toHex } = await lib();
   const { boxes, keys } = await ballotNetwork();
   const openers = boxes.filter((url) => keys[url]);
   /** The ballot sealed to the box after `carrier` among those with a key. */
@@ -647,10 +735,11 @@ export async function castSecretVote(
   let code = kept?.code;
   if (!kept) {
     onStep?.('preparing');
-    const secret = await secretOnRoll(state, communityId, agent);
-    if (!secret) throw new Error('This device holds no ballot paper for this vote');
+    const key = await keyOnRoll(state, communityId, agent);
+    if (!key) throw new Error('This device holds no ballot paper for this vote');
+    claimScope(agent, link, poll.poll.scope);
     const { ballot, receipt } = await makeBallot({
-      identity: voterIdentityFor(secret, communityId),
+      identity: voterIdentityFromKey(key),
       roll: rollOf(state.commitments),
       poll: poll.poll,
       choices: choices.map(BigInt),
@@ -766,12 +855,10 @@ const ROLL_BATCH = 40;
 
 /**
  * The ballot papers a vote set up now would go by: of the members who may
- * vote, each one's last paper. Members without one are left out.
+ * vote, each one's current paper. Members without one are left out.
  */
 export function papersFor(papers: CommunityPapers, voters: readonly string[]): BallotPaper[] {
-  const last = new Map<string, BallotPaper>();
-  for (const p of papers.papers) last.set(p.agent.toLowerCase(), p);
-  return voters.map((v) => last.get(v.toLowerCase())).filter((p): p is BallotPaper => p !== undefined);
+  return rollFrom(papers.papers, voters);
 }
 
 /**

@@ -46,4 +46,15 @@ await ok('the papers read back in order, and each key hashes to its identity\'s 
   eq(papers.map((p) => p.agent), [a.agent, b.agent, c.agent, b.agent]);
   eq(papers.map((p) => B.commitmentOfKey(BigInt(p.key_x), BigInt(p.key_y)).toString()), [ia, ib, ic, ib2].map((i) => B.commitmentOf(i).toString()));
 });
+await refused('the key of the secret everyone knows (the point 0, 1)', 'Not an identity key', () => c.write(id, 'replace_ballot_paper', { key_x: '0', key_y: '1' }));
+await refused('and its mirror (0, -1)', 'Not an identity key', () => c.write(id, 'replace_ballot_paper', { key_x: '0', key_y: '21888242871839275222246405745257275088548364400416034343698204186575808495616' }));
+// A device takes a new paper with the next key its secret makes for the community, never one the community holds already.
+await ok('one secret makes a different key for each paper it takes in a community', async () => {
+  const secret = B.newVoterSecret();
+  const turns = [0, 1, 2].map((turn) => B.keyValues(B.voterIdentityFor(secret, id, turn)).key_x);
+  eq(new Set(turns).size, 3);
+  eq(turns[0], B.keyValues(B.voterIdentityFor(secret, id)).key_x);
+});
+await ok('a member replaces their paper up to ten papers in all', async () => { for (let i = 0; i < 8; i++) await b.write(id, 'replace_ballot_paper', B.keyValues(idOf())); eq((await c.read(id, 'get_ballot_papers')).filter((p) => p.agent === b.agent).length, 10); });
+await refused('and no more: the list every device reads stays small', 'as often as you can', () => b.write(id, 'replace_ballot_paper', B.keyValues(idOf())));
 finish(a, b, c, d);

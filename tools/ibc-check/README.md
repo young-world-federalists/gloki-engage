@@ -8,7 +8,7 @@ users would — including the calls it must refuse — and prints `ok` or `FAIL`
 |---|---|
 | `profile.mjs` | `DigitalAgent.sol` |
 | `verification.mjs` | `ApplicationSettings.sol` and `GlokiVerification.sol` (all three phases) |
-| `community.mjs` | `GlokiEngageCommunity.sol` |
+| `community.mjs` | `GlokiEngageCommunity.sol`, with its members' ballot papers |
 | `initiative.mjs` | `GlokiEngageInitiative.sol` (every stage and its guards) |
 | `forum.mjs` | `Forum.sol` |
 | `members-only.mjs` | A members-only community and one of its issues: who gets in, who reads, who acts, what a stranger is left with |

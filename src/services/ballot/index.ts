@@ -5,7 +5,7 @@
 // services/contracts/secretBallot.ts.
 export { BallotError, type BallotErrorCode } from './errors.ts';
 export { fromHex, toHex } from './encoding.ts';
-export { commitmentOf, commitmentOfKey, newVoterSecret, voterIdentityFor, type VoterIdentity } from './identity.ts';
+export { commitmentOf, commitmentOfKey, newVoterSecret, voterIdentityFor, voterIdentityFromKey, type VoterIdentity } from './identity.ts';
 export { TREE_DEPTH, rollOf, type Roll } from './roll.ts';
 export { proveMembership, shutdownProver, verifyMembership, type MembershipProof, type ProofArtifacts } from './proof.ts';
 export {

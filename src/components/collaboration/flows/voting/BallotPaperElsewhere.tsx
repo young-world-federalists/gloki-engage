@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { useAppSelector } from '../../../../store/hooks';
 import { useT } from '../../../../i18n';
 import { Banner, Button } from '../../../shared';
-import { importBallotKey, takeBallotPaper, type CommunityPapers, type PaperPlace } from '../../../../services/contracts/secretBallot';
+import { importBallotKey, NO_MORE_PAPERS, takeBallotPaper, type CommunityPapers, type PaperPlace } from '../../../../services/contracts/secretBallot';
 import styles from './SecretVote.module.scss';
 
 interface BallotPaperElsewhereProps {
@@ -27,7 +27,7 @@ const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, pla
   const [keyText, setKeyText] = useState('');
   const [keyRefused, setKeyRefused] = useState<'' | 'not-a-key' | 'wrong'>('');
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<false | 'failed' | 'no-more'>(false);
 
   const takeKey = async () => {
     if (!publicKey) return;
@@ -50,7 +50,7 @@ const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, pla
       await onChanged();
     } catch (err) {
       console.error('Failed to take a new ballot paper:', err);
-      setFailed(true);
+      setFailed(err instanceof Error && err.name === NO_MORE_PAPERS ? 'no-more' : 'failed');
     } finally {
       setBusy(false);
     }
@@ -99,7 +99,8 @@ const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, pla
             <p className={styles.small}>
               {t('mechanisms.secret.newPaperBody', 'Take a new ballot paper in this browser. Your node asks you to confirm. It counts for every vote set up from now on. A vote that is already running still goes by the old one.')}
             </p>
-            {failed && <p className={styles.refused}>{t('mechanisms.secret.newPaperFailed', 'The new ballot paper could not be taken. Try again.')}</p>}
+            {failed === 'failed' && <p className={styles.refused}>{t('mechanisms.secret.newPaperFailed', 'The new ballot paper could not be taken. Try again.')}</p>}
+            {failed === 'no-more' && <p className={styles.refused}>{t('mechanisms.secret.newPaperNoMore', 'You have taken a new ballot paper as often as a community allows. Bring the key of your last one here instead.')}</p>}
             <Button variant="secondary" size="sm" loading={busy} onClick={() => void takeNew()}>
               {t('mechanisms.secret.newPaper', 'Take a new ballot paper here')}
             </Button>

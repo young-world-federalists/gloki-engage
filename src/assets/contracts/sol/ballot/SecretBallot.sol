@@ -362,9 +362,10 @@ contract SecretBallot {
     }
 
     /// Whether (x, y) is a point of Baby Jubjub: a·x² + y² = 1 + d·x²·y² in the proof system's field.
+    /// The four points with a zero coordinate are refused: the keys of no secret, or of the secret everyone knows.
     function _onCurve(uint256 x, uint256 y) private pure returns (bool) {
         uint256 p = SNARK_SCALAR_FIELD;
-        if (x >= p || y >= p) return false;
+        if (x == 0 || y == 0 || x >= p || y >= p) return false;
         uint256 xx = mulmod(x, x, p);
         uint256 yy = mulmod(y, y, p);
         return addmod(mulmod(168700, xx, p), yy, p) == addmod(1, mulmod(168696, mulmod(xx, yy, p), p), p);

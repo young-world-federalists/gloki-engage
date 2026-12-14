@@ -151,5 +151,16 @@ for (const [poll, expect] of [[approval, { totals: ['2', '1', '1'], counted: '2'
   await ok(`${poll.kind}: opening a ballot again changes nothing`, async () => { eq(await outsider.write(id, 'open_ballots', B.openValues(poll.id, [openings[0]])), ['0', '0']); eq((await outsider.read(id, 'get_poll', { poll_id: poll.id })).totals, expect.totals); });
 }
 
+console.log('-- a large roll, written as the app writes it');
+// The app writes a roll forty keys at a time (ROLL_BATCH in services/contracts/secretBallot.ts).
+const big = await org.deploy({ name: CONTRACT, ...compiled, constructor: { title_: 'Large ballot', subject_: '0x' + 'cd'.repeat(32) }, source });
+const many = Array.from({ length: 45 }, () => B.voterIdentityFor(B.newVoterSecret(), GROUP));
+await ok('forty keys go on the roll in one write, then five more, and the root matches the device\'s', async () => {
+  await org.write(big, 'add_voters', keysOf(many.slice(0, 40)));
+  eq(await org.write(big, 'add_voters', keysOf(many.slice(40))), B.rollOf(many.map(B.commitmentOf)).root.toString());
+  eq((await org.read(big, 'get_roll_commitments')).length, 45);
+});
+await refused('the key of the secret everyone knows (the point 0, 1) goes on no roll', 'Not an identity key', () => org.write(big, 'add_voters', { key_xs: ['0'], key_ys: ['1'] }));
+
 await B.shutdownProver();
 finish(org, outsider, helper, box);

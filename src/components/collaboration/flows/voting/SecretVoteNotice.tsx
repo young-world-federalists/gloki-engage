@@ -287,16 +287,26 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
   if (view.peers !== null && view.peers < view.peersNeeded) {
     return (
       <Banner tone="error" title={t('mechanisms.secret.thinTitle', 'Too few members are on the voter list')}>
-        {t('mechanisms.secret.thinBody', 'Only {n} of the voters on the list are members of this community who may vote, as far as this device can tell, and it takes {min} to keep a ballot secret. The list cannot change, so this app will not make a ballot here. Tell the organizer.', { n: view.peers, min: view.peersNeeded })}
+        {t('mechanisms.secret.thinBody', 'Only {n} of the voters on the list are members who may vote here with the ballot paper they hold now, as far as this device can tell, and it takes {min} to keep a ballot secret. The list cannot change, so this app will not make a ballot here. Tell the organizer.', { n: view.peers, min: view.peersNeeded })}
       </Banner>
     );
   }
-  if (view.strangers !== null && view.strangers > 0) {
+  const strangers = view.strangers !== null && view.strangers > 0;
+  // A list that leaves most members out hides each voter among few: said before they vote, not refused, because members who came after the set-up are left out by design.
+  const short = view.peers !== null && view.absent !== null && view.electorate !== null && view.absent > view.peers;
+  if (strangers || short) {
     return (
       <div className={styles.stack}>
-        <Banner tone="warning" title={t('mechanisms.secret.strangersTitle', '{n} voters on the list are not members this device knows', { n: view.strangers })}>
-          {t('mechanisms.secret.strangersBody', 'The organizer wrote the voter list. This device compared it with the ballot papers of the members who may vote here, and these do not match. Your ballot stays secret either way, but they can vote too. Ask the organizer before you rely on the result.')}
-        </Banner>
+        {strangers && (
+          <Banner tone="warning" title={t('mechanisms.secret.strangersTitle', '{n} voters on the list are not members this device knows', { n: view.strangers ?? 0 })}>
+            {t('mechanisms.secret.strangersBody', 'The organizer wrote the voter list. This device compared it with the ballot papers of the members who may vote here, and these do not match. Your ballot stays secret either way, but they can vote too. Ask the organizer before you rely on the result.')}
+          </Banner>
+        )}
+        {short && (
+          <Banner tone="warning" title={t('mechanisms.secret.shortTitle', 'Most members who may vote are not on the voter list')}>
+            {t('mechanisms.secret.shortBody', 'Only {n} of the {m} members who may vote here are on it. The fewer the voters, the easier it is to guess who voted for what. Members who joined or were verified after the vote was set up are left out, and that is as it should be. If that does not explain it, ask the organizer before you vote.', { n: view.peers ?? 0, m: view.electorate ?? 0 })}
+          </Banner>
+        )}
         {keyOut}
       </div>
     );

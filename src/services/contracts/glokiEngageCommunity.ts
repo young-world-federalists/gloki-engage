@@ -210,6 +210,24 @@ export async function answersVisitors(contractId: string, host: ContractHost): P
   );
 }
 
+// An issue a community once listed stays listed.
+const knownListed = new Set<string>();
+
+/**
+ * Whether the community lists this issue, by the user's own copy of the
+ * community. A page learns an issue's community from its address, and an
+ * address can pair an issue with any community: what depends on the pairing
+ * (whose ballot papers a vote goes by) asks here first.
+ */
+export async function listsIssue(communityId: string, contract: string): Promise<boolean> {
+  const key = `${communityId} ${contract}`.toLowerCase();
+  if (knownListed.has(key)) return true;
+  const listed = (refs: IssueRef[]): boolean => refs.some((r) => sameText(r.contract, contract));
+  const found = listed(await listedIssues(communityId, false)) || listed(await listedIssues(communityId, true));
+  if (found) knownListed.add(key);
+  return found;
+}
+
 /** A member's ballot paper: the public key of their identity for the community's secret votes. */
 export interface BallotPaper {
   agent: string;

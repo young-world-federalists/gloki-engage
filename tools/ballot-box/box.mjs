@@ -312,6 +312,13 @@ async function body(req, most = MAX_BODY) {
 /** Runs a box. Returns its server and a function that stops it. */
 export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TICK_MS, handin = {} } = {}) {
   const { settings, ibc } = await connect(dir);
+  // How often this box has asked its node for something a contract holds: a check can then show that a ballot's arrival sets off no such request.
+  let nodeReads = 0;
+  const readNode = ibc.read.bind(ibc);
+  ibc.read = (...args) => {
+    nodeReads += 1;
+    return readNode(...args);
+  };
   const handinKey = await loadHandinKey(dir);
   // Every box of a network keeps the same rules; box.json may set them ("handin") for a network that agreed on others.
   const rules = { ...B.HANDIN_RULES, ...(settings.handin ?? {}), ...handin };
@@ -357,6 +364,13 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     if (!polls.has(key)) polls.set(key, B.pollOf(id, await ibc.read(contract, 'get_poll', { poll_id: id })));
     return polls.get(key);
   }
+  /**
+   * A poll as the box read it on its own rounds, or null while it has not.
+   * For everything that happens because a ballot arrived: the organizer's
+   * node must see no request of this box's next to a voter's visit.
+   */
+  const knownPoll = (contract, id) => polls.get(`${contract}/${id}`) ?? null;
+  const NOT_READY = 'this box is not ready for that vote yet; try again in a minute';
   /**
    * The root of the roll a poll's ballots are made for, or null while the box
    * has not read it. It is read (`read`) on the box's own rounds only, and
@@ -459,16 +473,12 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     if (budget[from]-- <= 0) return no(429, 'this box is busy; try again in a minute, or use another box');
 
     // Everything the contract will check, checked here first, so junk never reaches the node.
-    let poll, root;
-    try {
-      poll = await pollOf(contract, ballot.poll_id);
-      if (now() >= poll.closes_at) return no(409, 'The poll is closed');
-      root = await votingRoll(contract, poll);
-    } catch {
-      return no(404, 'this box does not know that poll');
-    }
-    // The box reads a vote's roll on its own rounds, never when a ballot comes: until it has, it takes none.
-    if (root === null) return no(429, 'this box is not ready for that vote yet; try again in a minute');
+    // The box reads a vote's poll and roll on its own rounds, never when a ballot comes: until it has, it takes none.
+    const poll = knownPoll(contract, ballot.poll_id);
+    if (!poll) return no(429, NOT_READY);
+    if (now() >= poll.closes_at) return no(409, 'The poll is closed');
+    const root = await votingRoll(contract, poll);
+    if (root === null) return no(429, NOT_READY);
     // Every ballot names the same roll: it was closed when the poll was opened.
     if (root !== ballot.root) return no(400, 'Unknown roll');
     const to = B.sealedTo(ballot.sealed_choices);
@@ -500,7 +510,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     const checked = same ? null : await check(code, from);
     if (checked && !checked.ballot) return checked;
     const { contract, ballot } = checked ?? B.decodeBallotCode(code);
-    const poll = checked?.poll ?? (await pollOf(contract, ballot.poll_id));
+    const poll = checked?.poll ?? knownPoll(contract, ballot.poll_id);
+    if (!poll) return { status: 429, ok: false, message: NOT_READY };
     if (now() >= poll.closes_at) return { status: 409, ok: false, message: 'The poll is closed' };
     const key = pollKey(contract, ballot.poll_id);
     const nullifier = ballot.nullifier.toString();
@@ -601,12 +612,9 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     const busy = () => no(429, 'this box is busy; try again in a minute, or use another box');
     if (budget.passes-- <= 0 || held.length >= MAX_HELD) return busy();
     if (held.filter((h) => h.contract === passed.contract && h.poll_id === passed.poll_id).length >= MAX_HELD_PER_POLL) return busy();
-    let poll;
-    try {
-      poll = await pollOf(passed.contract, passed.poll_id);
-    } catch {
-      return no(404, 'this box does not know that poll');
-    }
+    // A sealed ballot comes from its voter's own address: nothing is asked of the organizer's node now.
+    const poll = knownPoll(passed.contract, passed.poll_id);
+    if (!poll) return no(429, NOT_READY);
     const t = now();
     if (t >= poll.closes_at) return no(409, 'The poll is closed');
     const last = B.lastCollection(poll.closes_at, rules);
@@ -811,6 +819,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   }
   const ticker = tickMs > 0 ? setInterval(tick, tickMs) : null;
   ticker?.unref();
+  // A box that starts again knows no poll until it has looked: it looks at once, not when the first ballot comes.
+  if (tickMs > 0) setTimeout(() => void tick(), 0);
 
   async function health() {
     const out = { ok: true, agent: ibc.agent, chain: chain.hash, serving: settings.contracts.length, node: 'ok', beacon: 'ok', count: state.last_error ? 'failing' : 'ok' };
@@ -916,6 +926,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     chain,
     port: server.address().port,
     tick,
+    /** How many reads this box has asked of its node (for checks). */
+    reads: () => nodeReads,
     stop: async () => {
       clearInterval(refill);
       if (ticker) clearInterval(ticker);

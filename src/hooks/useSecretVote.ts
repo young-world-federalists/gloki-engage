@@ -6,6 +6,7 @@ import { fetchCommunityMembers } from '../store/slices/communitiesSlice';
 import { canParticipate } from '../services/trustModel';
 import { isDemoDataMode } from '../services/dataMode';
 import { secretVoteLinkOf, secretVoteOffered } from '../services/secretVote';
+import { NO_BALLOT_PAPERS, listsIssue } from '../services/contracts/glokiEngageCommunity';
 import {
   MIN_VOTERS,
   crowdOf,
@@ -52,8 +53,12 @@ export interface SecretVoteView {
   peers: number | null;
   /** How many of them it takes before this device makes a ballot. */
   peersNeeded: number;
-  /** How many voters on the roll are not such members. Null until the community's members are known. */
+  /** How many entries on the roll should not be there: not such members, or a second paper of one. Null until the community's members are known. */
   strangers: number | null;
+  /** How many members who may vote and have a ballot paper are not on the roll. Null until the community's members are known. */
+  absent: number | null;
+  /** How many members may vote and have a ballot paper now: what the roll is measured against. Null until the community's members are known. */
+  electorate: number | null;
   /** When this was read, in seconds. */
   readAt: number;
 }
@@ -152,6 +157,11 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
         if (mine === turn.current) show(initiativeId, null, 'unusable');
         return;
       }
+      // The papers must be those of the issue's own community, not of whichever community a link names.
+      if (!(await listsIssue(communityId, initiativeId))) {
+        if (mine === turn.current) show(initiativeId, null, 'unusable');
+        return;
+      }
       const state = await readSecretBallot(link, true);
       const poll = issuePoll(state, initiativeId);
       const papers = poll ? await readPapers(communityId) : null;
@@ -167,6 +177,11 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
       show(initiativeId, { issue: initiativeId, link, state, poll, phase: phaseOf(poll), papers, enrolment, paper, mine: myBallot(state, publicKey), readAt: Date.now() / 1000 }, 'on');
     } catch (err) {
       console.error('Failed to read the secret vote:', err);
+      // A community from before ballot papers has no secret vote to show, however often it is asked.
+      if (err instanceof Error && err.name === NO_BALLOT_PAPERS) {
+        if (mine === turn.current) show(initiativeId, null, 'unusable');
+        return;
+      }
       // A reading that fails once the vote is on screen keeps what is shown.
       if (mine === turn.current) setShown((s) => (s && s.issue === initiativeId && s.status === 'on' ? s : { issue: initiativeId, status: 'error', reading: null }));
     }
@@ -213,6 +228,8 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
       ...reading,
       peers: crowd?.peers ?? null,
       strangers: crowd?.strangers ?? null,
+      absent: crowd?.absent ?? null,
+      electorate: crowd?.electorate ?? null,
       peersNeeded: Math.max(reading.poll.minRoll, MIN_VOTERS),
     };
   }, [active, reading, members, isReady, ruleFor, trustOf]);

@@ -342,6 +342,13 @@ it to members two minutes after the ballots open), and the contract accepts an
 opening only if it matches the ballot, so a count cannot be falsified by
 whoever runs it.
 
+A box takes ballots for a vote only once it has read that vote's poll and
+voter list from the organizer's node, which it does on its own rounds, when it
+starts, and when it is asked to serve a ballot. Until then it answers "this
+box is not ready for that vote yet" and asks the node nothing: a request at
+the moment a ballot arrives would tell that node when a voter was at the box.
+After a restart that lasts a few seconds.
+
 ## Checking a setup
 
 Against a local node and two daemons:

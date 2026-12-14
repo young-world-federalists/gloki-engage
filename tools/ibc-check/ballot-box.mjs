@@ -138,7 +138,11 @@ const ballots = [];
 for (const [i, choices] of [[1n, 0n], [1n, 1n], [0n, 1n], [1n, 0n]].entries()) ballots.push(await makeFor(i, choices));
 const codes = ballots.map((b) => B.encodeBallotCode(id, b.ballot));
 // The first box joined by hand before the poll existed, and has not looked since.
-await ok('a box that has not read a vote\'s roll yet takes no ballot, and does not go and ask when one comes', async () => eq((await B.submitBallotCode([urls[0]], codes[0]))[0], { url: urls[0], ok: false, message: 'this box is not ready for that vote yet; try again in a minute', status: 429 }));
+await ok('a box that has not read a vote\'s poll and roll yet takes no ballot, and asks its node nothing when one comes', async () => {
+  const before = running[0].reads();
+  eq((await B.submitBallotCode([urls[0]], codes[0]))[0], { url: urls[0], ok: false, message: 'this box is not ready for that vote yet; try again in a minute', status: 429 });
+  eq(running[0].reads(), before);
+});
 for (const r of running) await r.tick();
 await ok('voter 1 sends the code to both boxes: it is recorded once, and both say so', async () => {
   const answers = await B.submitBallotCode(urls, codes[0]);
@@ -250,8 +254,10 @@ const roomy = async () => { if (B.collectionFor(closes2, now(), HANDIN) - now() 
 // The boxes look at the vote on their own rounds: that is when they read its poll and its roll.
 await work();
 await roomy();
-await ok('two devices give their ballots to each box, sealed to the other: the boxes hold them', async () => {
+await ok('two devices give their ballots to each box, sealed to the other: the boxes hold them, and ask their node nothing as the ballots come', async () => {
+  const before = pair.map((r) => r.reads());
   for (const i of [0, 1]) for (const a of await through(i)) eq([a.ok, a.message, a.by], [true, 'held', last2 + HANDIN.grace]);
+  eq(pair.map((r) => r.reads()), before);
   eq(await cast2(), 0);
 });
 await ok('a device that sends the same sealed ballot again adds nothing: a group of three is three voters', async () => {

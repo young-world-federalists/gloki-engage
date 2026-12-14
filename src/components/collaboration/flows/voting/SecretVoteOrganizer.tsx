@@ -52,6 +52,8 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
   // How many of the members who may vote have a ballot paper: they make the voter list. Null until read.
   const [withPaper, setWithPaper] = useState<number | null>(null);
   const [noPapers, setNoPapers] = useState(false);
+  const [papersFailed, setPapersFailed] = useState(false);
+  const [papersAsked, setPapersAsked] = useState(0);
 
   useEffect(() => {
     if (!serverUrl || !publicKey) return;
@@ -73,15 +75,21 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
     if (!open || !isAuthor) return undefined;
     let cancelled = false;
     readPapers(communityId, true).then(
-      (papers) => { if (!cancelled) setWithPaper(papersFor(papers, voters).length); },
+      (papers) => {
+        if (cancelled) return;
+        setPapersFailed(false);
+        setWithPaper(papersFor(papers, voters).length);
+      },
       (err: unknown) => {
         console.error('Failed to read the ballot papers:', err);
-        // Only a community from before ballot papers has none; a reading that failed says nothing.
-        if (!cancelled && err instanceof Error && err.name === NO_BALLOT_PAPERS) setNoPapers(true);
+        if (cancelled) return;
+        // Only a community from before ballot papers has none; a reading that failed says nothing, and is asked again.
+        if (err instanceof Error && err.name === NO_BALLOT_PAPERS) setNoPapers(true);
+        else setPapersFailed(true);
       },
     );
     return () => { cancelled = true; };
-  }, [open, isAuthor, communityId, voters]);
+  }, [open, isAuthor, communityId, voters, papersAsked]);
 
   if (!isAuthor || !serverUrl || !publicKey) return null;
 
@@ -164,6 +172,12 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
       {without > 0 && (
         <p className={styles.small}>
           {t('mechanisms.secret.withoutPaper', '{n} more could vote but have no ballot paper yet, and would be left out of this vote. They get one the next time they open this community.', { n: without })}
+        </p>
+      )}
+      {papersFailed && (
+        <p className={styles.refused}>
+          {t('mechanisms.secret.papersFailed', 'The ballot papers of this community could not be read.')}{' '}
+          <Button size="sm" variant="secondary" onClick={() => { setPapersFailed(false); setPapersAsked((n) => n + 1); }}>{t('common.retry', 'Try again')}</Button>
         </p>
       )}
       {noPapers && (

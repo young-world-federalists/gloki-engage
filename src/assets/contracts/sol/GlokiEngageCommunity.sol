@@ -64,7 +64,10 @@ contract GlokiEngageCommunity {
     }
 
     BallotPaper[] private ballotPapers; // every key registered, in order: a member's last one is theirs
-    mapping(address => bool) private hasPaper;
+    // How many ballot papers each member has taken. A member can replace theirs
+    // a few times and no more, so the list every device reads stays small.
+    uint256 private constant MAX_PAPERS = 10;
+    mapping(address => uint256) private paperCount;
     mapping(bytes32 => bool) private keyTaken;
 
     bool private membersOnly;
@@ -161,14 +164,15 @@ contract GlokiEngageCommunity {
 
     // A member's first ballot paper. The app takes it for them when they join.
     function take_ballot_paper(uint256 key_x, uint256 key_y) external onlyMembers("Only members take a ballot paper") {
-        require(!hasPaper[msg.sender], "You already have a ballot paper");
+        require(paperCount[msg.sender] == 0, "You already have a ballot paper");
         _addPaper(key_x, key_y);
     }
 
     // A new ballot paper in place of the member's last one, for votes set up
     // from now on. A vote set up before goes by the paper they had then.
     function replace_ballot_paper(uint256 key_x, uint256 key_y) external onlyMembers("Only members take a ballot paper") {
-        require(hasPaper[msg.sender], "You have no ballot paper to replace");
+        require(paperCount[msg.sender] > 0, "You have no ballot paper to replace");
+        require(paperCount[msg.sender] < MAX_PAPERS, "You have replaced your ballot paper as often as you can");
         _addPaper(key_x, key_y);
     }
 
@@ -181,15 +185,17 @@ contract GlokiEngageCommunity {
         bytes32 key = keccak256(abi.encode(key_x, key_y));
         require(!keyTaken[key], "This key is already a ballot paper");
         keyTaken[key] = true;
-        hasPaper[msg.sender] = true;
+        paperCount[msg.sender] += 1;
         ballotPapers.push(BallotPaper(msg.sender, key_x, key_y, block.timestamp));
     }
 
     // Whether (x, y) is a point of Baby Jubjub: a·x² + y² = 1 + d·x²·y² in the
-    // field of the proof system the ballots use.
+    // field of the proof system the ballots use. The four points with a zero
+    // coordinate are refused: they are the keys of no secret, or of the secret
+    // everyone knows.
     function _onCurve(uint256 x, uint256 y) private pure returns (bool) {
         uint256 p = 21888242871839275222246405745257275088548364400416034343698204186575808495617;
-        if (x >= p || y >= p) return false;
+        if (x == 0 || y == 0 || x >= p || y >= p) return false;
         uint256 xx = mulmod(x, x, p);
         uint256 yy = mulmod(y, y, p);
         return addmod(mulmod(168700, xx, p), yy, p) == addmod(1, mulmod(168696, mulmod(xx, yy, p), p), p);
