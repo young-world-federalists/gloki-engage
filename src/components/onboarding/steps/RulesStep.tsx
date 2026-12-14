@@ -12,9 +12,9 @@ interface Props {
 
 /**
  * Consent step (S11 P2). No longer skippable — core consent is required. Beyond
- * the four community promises it names what we collect and links placeholder
- * privacy/data terms, honest that this is a pilot stub where nothing leaves the
- * browser. The single primary action records consent.
+ * the four community promises it names what we collect (also who runs the
+ * ballot boxes, since 2026-12-14) and links placeholder privacy/data terms. The
+ * single primary action records consent. The beta build does not show it.
  */
 const RulesStep: React.FC<Props> = ({ onAgree, onBack, headingRef }) => {
   const t = useT();
@@ -27,7 +27,8 @@ const RulesStep: React.FC<Props> = ({ onAgree, onBack, headingRef }) => {
   const collected = [
     t('onboarding.consent.collect.key', 'Your public key — the identifier for your account'),
     t('onboarding.consent.collect.profile', 'Your profile: display name, photo, country, language'),
-    t('onboarding.consent.collect.votes', 'What you post and how you vote (visible to your community)'),
+    t('onboarding.consent.collect.votes', "What you post, and how you vote: your community sees it in an open vote, no one sees it in a secret vote"),
+    t('onboarding.consent.collect.boxes', "Secret votes pass through two ballot boxes, one run by Eston McKeague and one by Ouri Poupko. Neither can tell alone who cast which ballot; the two together could"),
     t('onboarding.consent.collect.server', 'The server address your community runs on'),
   ];
   return (
@@ -50,7 +51,7 @@ const RulesStep: React.FC<Props> = ({ onAgree, onBack, headingRef }) => {
         {collected.map((c, i) => <li key={i}>{c}</li>)}
       </ul>
       <p className={styles.consentNote}>
-        {t('onboarding.consent.pilotNote', 'This is an early pilot — nothing here leaves your browser yet.')}{' '}
+        {t('onboarding.consent.pilotNote', 'This is an early pilot. What you share is kept on the servers your community runs on.')}{' '}
         <a href="#privacy" className={styles.consentLink}>{t('onboarding.consent.privacyLink', 'Privacy notice')}</a>
         {' · '}
         <a href="#data" className={styles.consentLink}>{t('onboarding.consent.dataLink', 'How your data is used')}</a>
