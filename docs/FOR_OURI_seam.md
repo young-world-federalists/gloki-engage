@@ -16,6 +16,47 @@ exactly** — `add_proposal`/`proposal_id`/`get_results`/`get_proposals` etc. Th
 words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
+## 2026-12-14 (later) — Last review before the handover (`ballot/SecretBallot.sol`, ballot boxes)
+
+Three independent model reviews and a browser walk. What changed at the seam; the reasons are in
+`src/services/ballot/README.md`, "Checked". Not audited.
+
+**`SecretBallot.sol` (source changed again).**
+
+- `open_poll(question, kind, labels, credits, min_roll, times, timelock)`: the `salt` argument is
+  gone. A poll's scope is `uint256(keccak256(abi.encode(subject, poll_id))) >> 8`, so an
+  organizer cannot choose it, and a device works it out itself (`pollScope` in
+  `services/ballot/encoding.ts`) and treats a poll whose scope differs as unreadable.
+  `address(this)` is not in it: every agreement an agent deploys has the same address on ibc-go.
+- `Ballot` keeps the proof (`uint256[8] points`). `get_ballots` and `get_vote` return it, so any
+  member can check every ballot again.
+
+**Ballot boxes.**
+
+- `GET /vote/<contract>/<poll>` answers `{ digest }`, a keccak hash of what the box read about the
+  vote on its own rounds (contract, poll, subject, roll root, scope, kind, labels, credits, minimum,
+  closing times, chain and round; `voteDigest` in `services/ballot/handin.ts`), or 429 "not ready".
+  It asks the organizer's node nothing. A device asks both boxes before it makes a ballot and
+  makes none if they differ from its own reading or cannot answer.
+- A sealed ballot passed between boxes carries a ticket `{ root, nullifier, points, envelopes }`:
+  a Semaphore proof on the same roll under `ticketScope(pollScope)`, whose message commits to the
+  sealed envelopes (`ticketMessage`). The carrying box checks it, keeps one envelope per ticket
+  nullifier and poll ("This voter has already voted" otherwise) and does not pass the ticket on.
+- A direct ballot that arrives before the last collection is held like a passed one; no node read
+  at arrival on either way. A separate allowance (`lookups`, 60) bounds how often a box looks up a
+  vote it has not read; the joins allowance is spent only on votes the organizer really runs.
+
+**What the app does with it.** After the count each device fetches the closing round's signature
+from the boxes' chain, checks every ballot's proof against the roll, refuses a repeated nullifier,
+opens every ballot itself and compares totals, counted and spoiled with the ledger (`recount` in
+`services/ballot/tally.ts`); the page shows the outcome under the turnout. "Move to Mandate" now
+fails closed: any secret-ballot link must give a readable poll whose result is out.
+
+Checked on a local node: `ballot.mjs` 68 (scope, stored proofs, recount; a changed total, a bent
+proof and a duplicate each fail it), `ballot-box.mjs` 57 (digest, tickets, junk and flood refused,
+no node read at arrival; with the stand-in and with two real drand daemons), all other contract
+checks, `npm run test:ballot` 57, and a browser vote at 360 px in three languages.
+
 ## 2026-12-14 — One ballot paper per community (`GlokiEngageCommunity.sol`, `ballot/SecretBallot.sol`)
 
 Replaces "ballot papers first, then voting" of 13 December (next section, kept as the record). That

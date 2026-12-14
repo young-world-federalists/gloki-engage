@@ -66,6 +66,11 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   never trusts a count the organizer's node gives. Never make a ballot for a poll scope the device
   has used before (`claimScope`), never export the device secret (only a community's key), and
   never have a box ask the organizer's node anything at the moment a ballot arrives.
+  Last review (2026-12-14): a device makes no ballot until both boxes' digest of the vote
+  (`voteDigest`, box route `GET /vote/<contract>/<poll>`) matches its own reading; a poll's scope
+  is derived by the contract from subject and poll number (`pollScope`); a sealed ballot between
+  boxes travels with a ticket proof (`ticketScope`, one envelope per ticket and poll); ballots keep
+  their proofs and each device counts a finished vote again (`recount`). Keep all four.
 - **Members-only communities** (2026-12-13; `docs/FOR_OURI_seam.md` has the contract changes and the
   limits): a community is created "Members only" or "Anyone", for good. A members-only community is
   not public and joins only people a member has let in (`let_in`); its issues take the community's

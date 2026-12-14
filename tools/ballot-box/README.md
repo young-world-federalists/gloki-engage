@@ -206,16 +206,23 @@ What this does and does not give:
   seconds later, one ballot: it can tell whose it is, and after the close how
   that member voted. The ledger shows the moment too. Tell members to vote
   before then, or to hand in through Tor.
-- "Three or more" counts sealed texts, which a box cannot read. A device that
-  sends twice sends the same text, which counts once. Someone who sends a box
-  made-up sealed texts can make it pass a group on sooner; the box that opens
-  the group still hands in only three real ballots or more, so the ledger
-  shows nothing more, and the sender learns nothing. It would matter only to
-  a steward doing it to the other box, which is outside what this protects
-  against.
+- "Three or more" counts sealed texts, which a box cannot read, so each
+  sealed text comes with a **ticket**: a second membership proof on the vote's
+  roll, under a scope of its own, that names the sealed texts it covers. The
+  carrying box checks the ticket, keeps one sealed text per ticket and poll,
+  and does not pass the ticket on. Made-up texts need a real voter's ticket,
+  and each voter has one. So neither box can pad the other's group with junk,
+  and nobody can fill a box with junk to crowd real ballots out. A device
+  that sends twice sends the same text, which counts once.
 - The two boxes' clocks must agree to within a few seconds (run NTP, as the
   drand daemon needs anyway). A ballot that arrives right at a collection can
   otherwise fall into different collections on the two boxes.
+- **The box tells devices what it sees of a vote.** `GET /vote/<contract>/<poll>`
+  answers a digest of what the box read on its own rounds (roll, scope,
+  choices, times, chain), or "not ready". A device asks both boxes before it
+  votes and makes no ballot if they disagree with what it read. That stops an
+  organizer's node from showing one member a vote of their own to recognise
+  their ballot. The question asks the organizer's node nothing.
 - All of one poll's sealed ballots have the same size, unless that poll's
   ballot codes happen to lie at a multiple of 4096 characters.
 - **With two boxes, a sealed ballot needs both.** If a box is away at a
@@ -237,7 +244,9 @@ the order ballots were opened; a box hands them in shuffled.)
 
 Limits, a minute and over all senders (the box keeps nothing per sender): 600
 sealed ballots taken, 600 direct ballots checked, 120 requests from the other
-box with 25 ballots each, 120 ballots handed in. A box holds at most 2,000
+box with 25 ballots each, 120 ballots handed in, 60 look-ups of a vote the box
+has not read yet (a new vote is joined only once the organizer's node shows it
+is real). A box holds at most 2,000
 sealed ballots, 500 for one poll. A box that is full or busy says so and the
 device keeps the sealed way: it does not fall back to a direct hand-in because
 a box is busy, since anyone can make a box busy. A vote with more than about a
