@@ -57,6 +57,7 @@ const LEDGER_PAGE = 100; // ballots the box reads from the ledger in one request
 const MAX_BATCH = 25; // sealed ballots one box passes to another in one request
 const MAX_BATCH_BODY = 1024 * 1024; // room for MAX_BATCH sealed ballots of the largest size (B.MAX_SEALED_LENGTH), twice over
 const MAX_HELD = 2000; // sealed ballots a box holds for other boxes, over all polls
+const MAX_TICKETS = 20000; // tickets a box remembers until their polls close, over all polls
 const MAX_HELD_PER_POLL = 500; // and for one poll, so that one poll cannot fill the box
 const PASS_TIMEOUT_MS = 120_000; // the other box checks every proof in a request before it answers
 const now = () => Date.now() / 1000;
@@ -610,10 +611,18 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   // ── The carrier's side: sealed ballots on their way to another box ──
   const heldFile = join(dir, 'held.json');
   let held = await readJsonOr(heldFile, []);
-  // Many ballots at once share one write of the file: a sender is answered once its ballot is on disk.
+  // Every ticket this box took, until its poll closes: `${contract} ${poll} ${nullifier}` -> [envelope hash, closes_at].
+  // Kept after the ballot has gone on, so a ballot the other box received from this one cannot be sent back
+  // to be carried again in a later group. Written with sorted keys: the file says nothing of arrival order.
+  const ticketsFile = join(dir, 'tickets.json');
+  const tickets = new Map(Object.entries(await readJsonOr(ticketsFile, {})));
+  // Many ballots at once share one write of the files: a sender is answered once its ballot is on disk.
   let saving = null;
-  const saveHeld = () => (saving ??= new Promise((resolve) => setTimeout(resolve, 200)).then(() => {
+  const saveHeld = () => (saving ??= new Promise((resolve) => setTimeout(resolve, 200)).then(async () => {
     saving = null;
+    const t = now();
+    for (const [k, [, closes]] of tickets) if (t >= closes) tickets.delete(k);
+    await writeJson(ticketsFile, Object.fromEntries([...tickets].sort(([a], [b]) => (a < b ? -1 : 1))));
     return writeJson(heldFile, held);
   }));
 
@@ -652,13 +661,18 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
       root, nullifier: BigInt(ticket.nullifier), points: ticket.points.map(BigInt), message: B.ticketMessage(ticket.envelopes), scope: B.ticketScope(poll.scope),
     });
     if (!valid) return no(400, 'Invalid ticket');
-    const sameTicket = held.find((h) => h.contract === passed.contract && h.poll_id === passed.poll_id && h.ticket === ticket.nullifier);
-    if (sameTicket && sameTicket.sealed !== passed.sealed) return no(409, 'This voter has already voted');
+    // One sealed ballot per voter and poll, also after it has gone on: the same one again is already taken care of.
+    const ticketKey = `${passed.contract} ${passed.poll_id} ${ticket.nullifier}`.toLowerCase();
+    const envelope = B.envelopeHash(passed.sealed);
+    const taken = tickets.get(ticketKey);
+    if (taken && taken[0] !== envelope) return no(409, 'This voter has already voted');
+    if (!taken && tickets.size >= MAX_TICKETS) return busy();
     const last = B.lastCollection(poll.closes_at, rules);
-    if (!sameTicket) {
+    if (!taken) {
+      tickets.set(ticketKey, [envelope, poll.closes_at]);
       // What is kept says which collection, never when it came: after the last collection that is the last
       // collection's time. And it goes to a place picked by chance, so the file's order is not the order of arrival.
-      const entry = { contract: passed.contract, poll_id: passed.poll_id, to, sealed: passed.sealed, ticket: ticket.nullifier, due: Math.floor(t >= last ? last : B.collectionFor(poll.closes_at, t, rules)), closes_at: poll.closes_at };
+      const entry = { contract: passed.contract, poll_id: passed.poll_id, to, sealed: passed.sealed, due: Math.floor(t >= last ? last : B.collectionFor(poll.closes_at, t, rules)), closes_at: poll.closes_at };
       held.splice(B.shuffled([...held.keys(), held.length])[0], 0, entry);
       await saveHeld();
     }

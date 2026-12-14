@@ -66,7 +66,8 @@ export interface Recount {
  * Checks a poll's result as any reader can, from what the ledger lists and the
  * round's signature: every ballot's proof against the roll's root, one ballot
  * per serial number, and each ballot the ledger says it counted or spoiled
- * opened again here and counted. The ledger's word is not needed for any of it.
+ * opened again here and counted, and no ballot left sealed that opens. The
+ * ledger's word is not needed for any of it.
  */
 export async function recount(
   poll: Poll,
@@ -87,8 +88,13 @@ export async function recount(
     serials.add(nullifier);
     const message = ballotMessage(ballot.commitment, ballot.sealed_choices);
     if (!(await verifyMembership(check.verificationKey, { root: check.root, nullifier, points, message, scope: poll.scope }))) agrees = false;
-    if (ballot.state === 0) continue;
     const opening = await readOpening(poll, ballot, signature);
+    // Still sealed on the ledger: fine only if it does not open (a voter who sealed something else).
+    // One that opens here was left out of the count, by whoever kept it from being opened.
+    if (ballot.state === 0) {
+      if (opening) agrees = false;
+      continue;
+    }
     // The ledger opened it: so must this reader, and to the same verdict.
     if (!opening || (choicesProblem(poll, opening.choices) === null) !== (ballot.state === 1)) agrees = false;
     else opened.push(opening);

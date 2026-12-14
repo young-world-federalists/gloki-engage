@@ -244,7 +244,7 @@ export function readSecretBallot(link: BallotLink, fresh = false): Promise<Secre
   const cached = recent.get(shareKey(link));
   if (!fresh && cached && Date.now() - cached.at < SHARE_MS) return cached.value;
   const value = (async (): Promise<SecretBallotState> => {
-    const { pollOf, pollScope, opensAt, assertSafeToSeal } = await lib();
+    const { pollOf, opensAt, assertSafeToSeal } = await lib();
     const readAt = Date.now() / 1000;
     // One read holds it all: the node limits public reads per network address, and members may share one.
     const vote = (await (publicRead(hostOf(link), link.contract, 'get_vote', { poll_id: link.poll }) as Promise<VoteRecord>).catch((err: unknown) => {
@@ -257,8 +257,6 @@ export function readSecretBallot(link: BallotLink, fresh = false): Promise<Secre
     let poll: SecretPoll | null;
     try {
       const parsed = pollOf(link.poll, record);
-      // The scope comes from what the ballot is about and the poll's number: one that differs was not made by the contract.
-      if (parsed.scope !== pollScope(vote.subject, link.poll)) throw new Error('This poll\'s scope is not its own');
       let safe = true;
       try {
         assertSafeToSeal(parsed.timelock, parsed.closes_at, parsed.opening_ends_at, await sealRules());
@@ -670,6 +668,37 @@ export type VoteStep = 'preparing' | 'sending';
 
 /** The name of the error when the ballot boxes read a vote differently from this device: no ballot is made. */
 export const BOXES_DIFFER = 'BallotBoxesDiffer';
+/** The name of the error when the boxes could not say how they read the vote: no ballot is made yet. */
+export const BOXES_UNCHECKED = 'BallotBoxesUnchecked';
+
+const checked = new Map<string, Promise<'agree' | 'differ' | 'unknown'>>();
+
+/**
+ * How the ballot boxes read this vote, against this device's reading
+ * (handin.ts, voteDigest): `agree`, `differ` (one box or more read something
+ * else) or `unknown` (a box did not answer). The vote page asks this when it
+ * shows an open vote, for every member who opens it, whether or not they vote:
+ * so the question tells a box nothing about who is about to vote, and a ballot
+ * made later uses the answer already given. An `unknown` is asked again.
+ */
+export function checkWithBoxes(state: SecretBallotState): Promise<'agree' | 'differ' | 'unknown'> {
+  const { link, poll } = state;
+  if (!poll) return Promise.resolve('unknown');
+  const key = `${link.contract} ${link.poll} ${state.commitments.length} ${poll.poll.scope}`.toLowerCase();
+  const known = checked.get(key);
+  if (known) return known;
+  const answer = (async () => {
+    const B = await lib();
+    const { boxes } = await ballotNetwork();
+    // A box that has not been told about this ballot yet has nothing to compare: asked first.
+    await askBoxesToServe(link, boxes, SERVE_TIMEOUT_MS);
+    const mine = B.voteDigest(link.contract, poll.poll, B.rollOf(state.commitments).root, state.subject);
+    return B.agreement(await B.boxDigests(boxes, link.contract, link.poll), mine);
+  })().catch(() => 'unknown' as const);
+  checked.set(key, answer);
+  void answer.then((a) => { if (a === 'unknown') checked.delete(key); });
+  return answer;
+}
 
 /**
  * How handing a ballot in went: `sent` (a box said it took it), `kept`
@@ -690,7 +719,7 @@ export type CastOutcome = 'sent' | 'kept' | 'failed' | 'used';
  * is read from the organizer's node here, before or after, so that node sees
  * no request of this member's next to the ballot's arrival. Before it is made
  * the boxes are asked how they read the vote: when one differs, it fails with
- * BOXES_DIFFER; when none answers, the outcome is `failed` and nothing is made. `communityId` is
+ * BOXES_DIFFER; when a box cannot say, with BOXES_UNCHECKED; nothing is made either way. `communityId` is
  * the community the issue belongs to, as the page knows it: the member's
  * identity is the one for that community.
  *
@@ -733,15 +762,15 @@ export async function castSecretVote(
     const key = await keyOnRoll(state, communityId, agent);
     if (!key) throw new Error('This device holds no ballot paper for this vote');
     const roll = rollOf(state.commitments);
+    // The scope comes from what the ballot is about and the poll's number: one that differs was not made by the contract.
+    const refuse = (name: string, message: string) => Object.assign(new Error(message), { name });
+    if (poll.poll.scope !== B.pollScope(state.subject, link.poll)) throw refuse(BOXES_DIFFER, 'This poll\'s scope is not its own');
     // The boxes read the vote from the organizer's node too. A node that told this device something else than
-    // the boxes could pick its ballot out where it lands: so no ballot unless every box that answers agrees.
-    const agreed = B.agreement(await B.boxDigests(boxes, link.contract, link.poll), B.voteDigest(link.contract, poll.poll, roll.root, state.subject));
-    if (agreed === 'differ') {
-      const err = new Error('The ballot boxes read this vote differently from this page');
-      err.name = BOXES_DIFFER;
-      throw err;
-    }
-    if (agreed === 'unknown') return 'failed';
+    // the boxes could pick its ballot out where it lands: so no ballot unless both boxes agree. A box that
+    // differs can block votes this way; it cannot get a ballot made for a vote shown to one member alone.
+    const agreed = await checkWithBoxes(state);
+    if (agreed === 'differ') throw refuse(BOXES_DIFFER, 'The ballot boxes read this vote differently from this page');
+    if (agreed === 'unknown') throw refuse(BOXES_UNCHECKED, 'The ballot boxes could not say how they read this vote');
     claimScope(agent, link, poll.poll.scope);
     const identity = voterIdentityFromKey(key);
     const { ballot, receipt } = await makeBallot({ identity, roll, poll: poll.poll, choices: choices.map(BigInt), artifacts: artifacts(), rules: await sealRules() });
@@ -841,23 +870,34 @@ async function ledgerBallots(link: BallotLink, pollId: number) {
 
 const recounts = new Map<string, Promise<Recount>>();
 
+const RECOUNTS_NAME = 'gloki.ballot.recounts';
+
 /**
  * Counts a finished poll again on this device, from the ledger's ballots and
  * the round's signature: every ballot's proof, one per serial number, and the
- * totals (tally.ts, recount). Once per poll and visit. The organizer's node is
+ * totals (tally.ts, recount). Once per poll and device. The organizer's node is
  * asked what it shows everyone; it is not trusted for the result.
  */
 export function recountPoll(state: SecretBallotState): Promise<Recount> {
   const { link, poll } = state;
   if (!poll) return Promise.reject(new Error('This ballot has no poll this app can read'));
-  const key = `${shareKey(link)}/${poll.counted}/${poll.spoiled}`;
+  const key = `${shareKey(link)}/${poll.cast}/${poll.counted}/${poll.spoiled}`;
   let going = recounts.get(key);
+  // A finished count does not change: the verdict is kept, so a phone does the work once, not at every visit.
+  const done = readStored<Record<string, Recount>>(RECOUNTS_NAME, {})[key];
+  if (!going && done) going = Promise.resolve(done);
   if (!going) {
     going = (async () => {
       const [{ recount, rollOf, fetchRoundSignature }, { sources }, verificationKey] = await Promise.all([lib(), ballotNetwork(), import('../ballot/semaphore-16.json').then((m) => m.default)]);
       const signature = await fetchRoundSignature({ ...poll.poll.timelock, sources });
       const reported = { totals: poll.totals.map(BigInt), counted: poll.counted, spoiled: poll.spoiled };
-      return recount(poll.poll, await ledgerBallots(link, poll.id), signature, reported, { root: rollOf(state.commitments).root, verificationKey });
+      const found = await recount(poll.poll, await ledgerBallots(link, poll.id), signature, reported, { root: rollOf(state.commitments).root, verificationKey });
+      try {
+        localStorage.setItem(RECOUNTS_NAME, JSON.stringify({ ...readStored<Record<string, Recount>>(RECOUNTS_NAME, {}), [key]: found }));
+      } catch {
+        // Not kept: the next visit counts again.
+      }
+      return found;
     })();
     recounts.set(key, going);
     going.catch(() => recounts.delete(key));

@@ -89,7 +89,7 @@ export function readGates(clock: GateClock = wallClock) {
 }
 
 /** How long one read may hold its place in line. */
-const READ_MS = 20_000;
+const READ_MS = 60_000;
 
 function withinTime<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;

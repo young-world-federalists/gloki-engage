@@ -210,7 +210,8 @@ What this does and does not give:
   sealed text comes with a **ticket**: a second membership proof on the vote's
   roll, under a scope of its own, that names the sealed texts it covers. The
   carrying box checks the ticket, keeps one sealed text per ticket and poll,
-  and does not pass the ticket on. Made-up texts need a real voter's ticket,
+  remembers the ticket until the poll closes (`tickets.json`: ticket
+  numbers only, in sorted order), and does not pass the ticket on. Made-up texts need a real voter's ticket,
   and each voter has one. So neither box can pad the other's group with junk,
   and nobody can fill a box with junk to crowd real ballots out. A device
   that sends twice sends the same text, which counts once.

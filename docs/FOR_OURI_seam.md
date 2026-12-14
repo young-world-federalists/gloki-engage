@@ -41,19 +41,24 @@ Three independent model reviews and a browser walk. What changed at the seam; th
 - A sealed ballot passed between boxes carries a ticket `{ root, nullifier, points, envelopes }`:
   a Semaphore proof on the same roll under `ticketScope(pollScope)`, whose message commits to the
   sealed envelopes (`ticketMessage`). The carrying box checks it, keeps one envelope per ticket
-  nullifier and poll ("This voter has already voted" otherwise) and does not pass the ticket on.
+  nullifier and poll ("This voter has already voted" otherwise), remembers it until the close
+  (`tickets.json`), and does not pass the ticket on.
 - A direct ballot that arrives before the last collection is held like a passed one; no node read
   at arrival on either way. A separate allowance (`lookups`, 60) bounds how often a box looks up a
   vote it has not read; the joins allowance is spent only on votes the organizer really runs.
 
-**What the app does with it.** After the count each device fetches the closing round's signature
+**What the app does with it.** The vote page asks both boxes for their digest when it shows an
+open vote, for every member who opens it; a ballot uses that answer (`checkWithBoxes`), so the
+moment of voting sends the boxes nothing but the ballot. A poll whose scope is not the derived one
+can be read but not voted in. After the count each device fetches the closing round's signature
 from the boxes' chain, checks every ballot's proof against the roll, refuses a repeated nullifier,
-opens every ballot itself and compares totals, counted and spoiled with the ledger (`recount` in
-`services/ballot/tally.ts`); the page shows the outcome under the turnout. "Move to Mandate" now
+opens every ballot itself (also those the ledger shows still sealed) and compares totals, counted
+and spoiled with the ledger (`recount` in `services/ballot/tally.ts`); the page shows the outcome
+under the turnout, and the device keeps the verdict. "Move to Mandate" now
 fails closed: any secret-ballot link must give a readable poll whose result is out.
 
 Checked on a local node: `ballot.mjs` 68 (scope, stored proofs, recount; a changed total, a bent
-proof and a duplicate each fail it), `ballot-box.mjs` 57 (digest, tickets, junk and flood refused,
+proof and a duplicate each fail it), `ballot-box.mjs` 58 (digest, tickets, junk, flood and replay refused,
 no node read at arrival; with the stand-in and with two real drand daemons), all other contract
 checks, `npm run test:ballot` 57, and a browser vote at 360 px in three languages.
 

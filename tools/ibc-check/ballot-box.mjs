@@ -317,7 +317,7 @@ await ok('the box a ballot goes through keeps it unread, with no time and no add
   const held = await fileOf(dirs2[0], 'held.json');
   eq(held.length, 2);
   for (const h of held) {
-    eq(Object.keys(h).sort(), ['closes_at', 'contract', 'due', 'poll_id', 'sealed', 'ticket', 'to']);
+    eq(Object.keys(h).sort(), ['closes_at', 'contract', 'due', 'poll_id', 'sealed', 'to']);
     eq(h.to, at[1]);
     eq(B.openPassed((await readFile(join(dirs2[0], 'handin.key'), 'utf8')).trim(), h), null, 'the carrier opens it');
   }
@@ -346,6 +346,13 @@ await ok('at the next collection there are three: each box passes them on, and t
     eq((await fileOf(dir, 'held.json')).length, 0);
     eq((await fileOf(dir, 'pool.json')).ballots.length, 0);
   }
+});
+await ok('a sealed ballot that has gone on cannot be sent back to be carried in a later group', async () => {
+  const out = await post(at[0], 'pass', envelopes[0][0]);
+  eq([out.status, out.message], [200, 'held']);
+  eq((await fileOf(dirs2[0], 'held.json')).length, 0);
+  const remembered = Object.keys(await fileOf(dirs2[0], 'tickets.json'));
+  eq([remembered.length, [...remembered].sort()], [3, remembered]);
 });
 await ok('a box passes on only to a box its steward named', async () => {
   const out = await post(at[0], 'pass', { ...sealedFor(3, 1), to: 'http://127.0.0.1:9' });

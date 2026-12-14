@@ -46,12 +46,14 @@ vote goes by the paper they had.
 2. **Ballot.** The device commits to its choices, seals them to a future round of the boxes' drand
    chain (tlock) and proves in zero knowledge: "I hold a ballot paper on this roll, and this is my
    one ballot." It seals only to the chain the app was built with, and only if the round comes at
-   least a minute and at most an hour after the close. **Before it makes a ballot it asks both
+   least a minute and at most an hour after the close. **Before it makes a ballot it has asked both
    boxes for a digest of the vote** (`voteDigest`: contract, poll, subject, roll root, scope,
    choices, credits, closing time, chain and round) and compares it with its own reading. A box
    works the digest out from what it reads on its own rounds, so the question asks the
-   organizer's node nothing. If the boxes' digests differ from the device's, it makes no ballot
-   and says the boxes see a different vote; if a box cannot answer, it makes no ballot yet. An
+   organizer's node nothing. The page asks when it shows an open vote, for every member who opens
+   it, voter or not, so the question says nothing about who is about to vote; the ballot uses that
+   answer. If the boxes' digests differ from the device's, it makes no ballot and says something
+   about the vote does not add up; if a box cannot answer, it makes no ballot yet. An
    organizer's node that showed one member a vote of their own (another roll, another scope) to
    recognise their ballot is caught here. The poll's scope is no longer chosen at set-up: the
    contract derives it from the issue and the poll's number, and the device works it out too.
@@ -63,7 +65,8 @@ vote goes by the paper they had.
    cannot read it and keeps no address or time of arrival. **Each sealed ballot carries a ticket:**
    a second Semaphore proof, on the same roll, under a scope of its own (`ticketScope`), whose
    message names the sealed envelopes it covers. The carrying box checks the ticket, keeps one
-   envelope per ticket and poll, and never passes the ticket on. So a box cannot pad its
+   envelope per ticket and poll (and remembers the ticket until the close, so an envelope it has
+   passed on cannot come back to be carried again), and never passes the ticket on. So a box cannot pad its
    partner's group with junk of its own making, and nobody can fill a box with junk to crowd real
    ballots out: every envelope takes a real voter's ticket, and one voter's tickets all have the
    same nullifier. At a collection (hourly by default, the last one
@@ -78,7 +81,10 @@ vote goes by the paper they had.
 6. **Counted again on each phone.** The contract keeps every ballot's proof. Once the result is
    out, each member's device fetches the round's signature, checks every ballot's proof against
    the roll, refuses a repeated nullifier, opens each ballot itself and compares its totals, the
-   counted and the spoiled with what the ledger says (`recount` in `tally.ts`). The page then
+   counted and the spoiled with what the ledger says (`recount` in `tally.ts`). A ballot the ledger
+   still shows sealed but that opens on the device also makes it disagree: a result cannot leave
+   valid ballots out by never opening them. Each device does this once per finished vote and keeps
+   the verdict. The page then
    says "Counted again on this device: the result agrees", or warns in red that it does not. The
    result is no longer only the organizer's node's word.
 
@@ -116,7 +122,7 @@ npm ci
 npm run test:ballot                  # 57 tests, no node needed (fetches 5 MB of Semaphore files once)
 node tools/ibc-check/ballot.mjs      # the contract on a local node: 68 checks, recount included
 node tools/ibc-check/community.mjs   # the community's ballot papers among its checks: 27
-node tools/ibc-check/ballot-box.mjs  # two whole votes through two pairs of boxes: 57 checks
+node tools/ibc-check/ballot-box.mjs  # two whole votes through two pairs of boxes: 58 checks
 ```
 
 `tools/ballot-box/README.md` is the stewards' guide (drand ceremony, box, reverse proxy). The app's
@@ -213,7 +219,15 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
   voters before everyone's standing was known, and smaller things; all fixed. The browser walk
   after them found that the home page asked the nodes for every community again at every change
   of state: for a person in a dozen communities, over 2,000 reads in 4 seconds, without end. Fixed
-  (each read once per page and person; changes come through the contracts' events).
+  (each read once per page and person; changes come through the contracts' events). A fourth
+  review, of these fixes, found gaps in them, now closed: a ticket could be sent back to a box
+  after its envelope had gone on, so a box could still pad its partner's groups; a result could
+  leave valid ballots out by never opening them and still pass the recount; the boxes were asked
+  about the vote at the moment of voting, also on the Tor path; the organizer's voter count could
+  treat a member as unverified when a read failed; votes set up before the derived scope could
+  no longer be read or move on. Checked again: `ballot.mjs`, `ballot-box.mjs` (58), and a second
+  browser vote in three languages, where each page asked the boxes about the vote when it
+  opened and asked them nothing more than to take the ballot when its member voted.
 - **The same day, in the app, at 360 px:** five members took new papers (English, French,
   Swahili), the author set a vote up through the one-field form, four voted in three languages in
   about 2.5 s each (two proofs and the boxes' digests now), the boxes put the four in together at
@@ -312,6 +326,15 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
   come back loses that vote. A box's `/health` shows `"pair":"waiting"` meanwhile. With
   three boxes or more each ballot has a way that avoids any one box: the code already sends
   through every box with a key, sealed to the next. We ran it with two only.
+- A box that answers with another digest stops members from voting, and it can do so for chosen
+  addresses. That is the price of the check: going ahead through the box that agrees would let an
+  organizer who also runs a box (Eston in the pilot) single out a voter. The page says plainly
+  that something about the vote does not add up and to tell the stewards.
+- A poll's scope comes from the issue and the poll's number, not from the ballot contract (on
+  ibc-go every agreement one agent deploys has the same address). Two ballot contracts for one
+  issue therefore share poll 1's scope. The app follows the issue's one link and a device refuses
+  a scope it used before; a member who votes in both from two devices could have the two ballots
+  linked (not named), as under the two-device limit above.
 - A box reads the organizer's node on its own rounds. A node that answers slowly slows the box's
   rounds with it, for every vote that box serves. Not fixed for the pilot (one organizer's node
   per vote, few votes).

@@ -67,7 +67,8 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   has used before (`claimScope`), never export the device secret (only a community's key), and
   never have a box ask the organizer's node anything at the moment a ballot arrives.
   Last review (2026-12-14): a device makes no ballot until both boxes' digest of the vote
-  (`voteDigest`, box route `GET /vote/<contract>/<poll>`) matches its own reading; a poll's scope
+  (`voteDigest`, box route `GET /vote/<contract>/<poll>`) matches its own reading, asked when the
+  page shows the open vote (`checkWithBoxes`), never at the moment of voting; a poll's scope
   is derived by the contract from subject and poll number (`pollScope`); a sealed ballot between
   boxes travels with a ticket proof (`ticketScope`, one envelope per ticket and poll); ballots keep
   their proofs and each device counts a finished vote again (`recount`). Keep all four.

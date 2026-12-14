@@ -15,6 +15,7 @@ import {
   issuePoll,
   myBallot,
   readPapers,
+  checkWithBoxes,
   readSecretBallot,
   recountPoll,
   rememberIssueBallot,
@@ -194,6 +195,13 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
   ));
   const tick = useCallback(() => (idle ? undefined : refresh()), [idle, refresh]);
   useLoadWhenReady(tick, active, REFRESH_MS);
+
+  // Every page that shows an open vote asks the boxes how they read it, once, whether or not its member
+  // votes: the question then says nothing about who is about to vote, and a ballot uses the answer.
+  const openState = reading?.phase === 'open' ? reading.state : null;
+  useEffect(() => {
+    if (openState && offered) void checkWithBoxes(openState);
+  }, [openState, offered]);
 
   // The crowd is counted against the community's own member list.
   const voting = active && status === 'on';

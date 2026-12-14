@@ -165,6 +165,10 @@ for (const [poll, expect] of [[approval, { totals: ['2', '1', '1'], counted: '2'
     const bent = all.map((b, i) => (i === 0 ? { ...b, points: [b.points[1], b.points[0], ...b.points.slice(2)] } : b));
     eq((await B.recount(poll, bent, signature, reported, check)).agrees, false);
     eq((await B.recount(poll, [...all, all[0]], signature, reported, check)).agrees, false);
+    // A ballot that could be opened, left sealed and out of the count: the totals without it do not pass either.
+    const kept = all.map((b, i) => (i === 0 ? { ...b, state: 0 } : b));
+    const without = B.countOpenings(poll, openings.filter((o) => o.number !== all[0].number));
+    eq((await B.recount(poll, kept, signature, without, check)).agrees, false);
   });
 }
 

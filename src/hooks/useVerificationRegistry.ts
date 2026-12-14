@@ -47,6 +47,8 @@ const listeners = new Set<() => void>();
 
 const others = new Map<string, boolean>();
 const wanted = new Set<string>();
+// Asked and not answered yet: not known, and not asked again meanwhile.
+const pending = new Set<string>();
 let asking: ReturnType<typeof setTimeout> | null = null;
 const ASK_TOGETHER_MS = 50;
 
@@ -61,19 +63,22 @@ async function askAbout(agents: string[]): Promise<void> {
     emit({ ...snapshot, answers: snapshot.answers + 1 });
   } catch (err) {
     console.error('[Verification] trust read failed:', err);
+  } finally {
+    // What got no answer is asked again the next time a page wants it.
+    for (const a of agents) pending.delete(a.toLowerCase());
   }
 }
 
 /** Notes an agent a page wants to know about; the questions of one moment go out together. */
 function want(agent: string): void {
   const key = agent.toLowerCase();
-  if (!agent || others.has(key) || wanted.has(key)) return;
+  if (!agent || others.has(key) || wanted.has(key) || pending.has(key)) return;
   wanted.add(key);
   asking ??= setTimeout(() => {
     asking = null;
     const agents = [...wanted];
     // Kept as asked, so a page that renders again meanwhile does not ask twice.
-    for (const a of agents) if (!others.has(a)) others.set(a, false);
+    for (const a of agents) pending.add(a);
     wanted.clear();
     void askAbout(agents);
   }, ASK_TOGETHER_MS);
@@ -82,6 +87,7 @@ function want(agent: string): void {
 function forgetOthers(): void {
   others.clear();
   wanted.clear();
+  pending.clear();
 }
 
 function emit(next: Snapshot): void {
