@@ -64,15 +64,15 @@
   display: flex;
   flex-direction: column;
   gap: $spacing-xs;
-  background: white;
+  background: $paper;
   border: 1.5px solid $hairline;
   border-radius: $radius-lg;
   padding: $spacing-md $spacing-lg;
   box-shadow: $shadow-sm;
 
   &.mine {
-    background: $field;
-    border-color: $hairline;
+    background: $field-wash;
+    border-color: $hairline-wash;
     align-self: flex-end;
     max-width: 85%;
   }
@@ -130,7 +130,7 @@
   outline: none;
   line-height: 1.5;
   transition: border-color $transition-base;
-  background: white;
+  background: $paper;
   min-height: 44px; // touch-target floor (W5)
   max-height: 120px;
   overflow-y: auto;

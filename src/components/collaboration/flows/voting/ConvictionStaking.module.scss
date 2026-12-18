@@ -131,7 +131,7 @@
   padding: $spacing-sm $spacing-md;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
-  background: white;
+  background: $paper;
   font-size: $text-sm;
   font-weight: $font-medium;
   color: $gray-700;
@@ -152,7 +152,7 @@
 
 .durationActive {
   border-color: $primary;
-  background: $field;
+  background: $field-wash;
   color: $word-blue;
   font-weight: $font-semibold;
 
@@ -183,7 +183,7 @@
 
 .strengthFill {
   height: 100%;
-  background: linear-gradient(90deg, $primary, $success);
+  background: $primary; // flat (18 Dec 2026): your own stake, in brand blue
   border-radius: $radius-full;
   transition: width $transition-slow ease;
   min-width: 6px;
@@ -284,7 +284,7 @@
   padding: $spacing-sm $spacing-md;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
-  background: white;
+  background: $paper;
   font-size: $text-sm;
   font-weight: $font-medium;
   color: $gray-700;
@@ -345,7 +345,7 @@
   padding: $spacing-sm $spacing-lg;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
-  background: white;
+  background: $paper;
   font-size: $text-sm;
   font-weight: $font-medium;
   color: $gray-700;

@@ -8,7 +8,7 @@
   flex-direction: column;
   gap: $spacing-lg;
   padding: $spacing-lg;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -324,7 +324,7 @@
   font: inherit;
   font-size: $text-sm;
   color: $gray-900;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-sizing: border-box;
@@ -398,7 +398,7 @@
 
 .chipSelected {
   color: $primary-dark;
-  background: $field;
+  background: $field-wash;
   border-color: $primary;
 
   &:hover {
@@ -448,7 +448,7 @@
 }
 
 .levelSelected {
-  background: $field;
+  background: $field-wash;
   border-color: $primary;
 
   &:hover {

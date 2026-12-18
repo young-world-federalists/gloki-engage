@@ -52,7 +52,7 @@
   // is a static status indicator with no hover/active state, so there's no
   // $success-dark step here.
   background: $success-on-surface;
-  color: white;
+  color: $paper;
 }
 
 .sm .verifiedBadge {

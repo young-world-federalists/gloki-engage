@@ -16,6 +16,10 @@ $field: #f1f5fb; // tinted ground: info panels, selected and hover grounds
 // Blue WORDS: links, text buttons, the focus ring (6.7:1 on paper, 6.1:1 on
 // $field). Brand blue $primary is a graphics colour only and never sets text.
 $word-blue: #1d4ed8;
+// The same field as a translucent wash, for grounds that must also work on the
+// dark theme without their own dark rule (on white it lands within a shade of
+// $field; on dark it is a faint cool tint).
+$field-wash: rgba($word-blue, 0.06);
 $focus-ring-width: 3px; // the shared focus outline, always in $word-blue
 // Focus ring colour: a custom property so it follows the theme from one place
 // ($word-blue on light, $primary-on-dark on dark; set in index.scss :root).
@@ -108,6 +112,11 @@ $dark-surface: $ink; // app ground
 $dark-border: #4a525e; // hairline on dark, visible on both dark grounds
 $dark-text: #f1f5f9;
 $dark-text-secondary: #a9b3c1; // 8.3:1 on $dark-bg
+
+// The hairline as a translucent rule, for grounds that also show on the dark
+// theme without their own dark rule (beside $field-wash): on white it lands on
+// $hairline, on dark it reads as a quiet border.
+$hairline-wash: rgba($dark-text-secondary, 0.5);
 
 // Spacing
 $spacing-xs: 0.25rem;

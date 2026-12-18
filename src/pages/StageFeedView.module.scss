@@ -15,7 +15,7 @@
   flex-direction: column;
   padding: 0;        // S30 A-5.2: sections own their padding so the chin can bleed
   overflow: hidden;  // clips the full-width tinted chin to the card radius
-  background: white;
+  background: $paper;
   border: 1px solid $hairline;
   border-radius: $radius-lg;
   cursor: pointer;
@@ -48,7 +48,7 @@
 .communityBadge {
   position: relative;
   z-index: 1; // stay clickable above the title's stretched-link overlay
-  background: $field;
+  background: $field-wash;
   color: $info-on-surface; // $primary on the tint measured 3.28:1 (S18 campaign M5)
   font-size: $text-xs;
   font-weight: $font-semibold;
@@ -59,7 +59,7 @@
   transition: background $transition-base;
 
   &:hover {
-    background: $field;
+    background: $field-wash;
   }
 }
 

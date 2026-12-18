@@ -29,7 +29,7 @@
   font-size: $text-xs;
   font-weight: $font-medium;
   color: $word-blue;
-  background: $field;
+  background: $field-wash;
   border: none;
   border-radius: $radius-md;
   cursor: pointer;
@@ -37,7 +37,7 @@
   transition: background $transition-base;
 
   &:hover {
-    background: $field;
+    background: $field-wash;
   }
 }
 
@@ -112,7 +112,7 @@
 // ─── Suggestion cards ─────────────────────────
 .suggestion {
   padding: $spacing-md;
-  background: white;
+  background: $paper;
   border: 1px solid $hairline;
   border-radius: $radius-md;
   display: flex;
@@ -193,7 +193,7 @@
   font-weight: $font-medium;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
-  background: white;
+  background: $paper;
   cursor: pointer;
   min-height: 32px;
   transition: all $transition-base;
@@ -258,7 +258,7 @@
 }
 
 .acceptBtn {
-  color: white;
+  color: $paper;
   background: $success;
 
   &:hover:not(:disabled) {
@@ -267,7 +267,7 @@
 }
 
 .rejectDecideBtn {
-  color: white;
+  color: $paper;
   background: $error;
 
   &:hover:not(:disabled) {

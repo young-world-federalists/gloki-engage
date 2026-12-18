@@ -19,7 +19,7 @@
     .nav {
       display: flex;
       justify-content: center;
-      background: white;
+      background: $paper;
       border-radius: $radius-lg;
       box-shadow: $shadow-sm;
       padding: $spacing-md $spacing-sm;
@@ -92,7 +92,7 @@
             transform: translateX(-50%);
             width: 60%;
             height: 3px;
-            background-color: white;
+            background-color: $paper;
             border-radius: $radius-full;
           }
 
@@ -204,7 +204,7 @@
         color: $on-action;
 
         &::after {
-          background-color: white;
+          background-color: $paper;
         }
       }
     }

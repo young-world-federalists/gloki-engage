@@ -17,7 +17,7 @@
   bottom: 0;
   width: 280px;
   max-width: 85vw;
-  background-color: white;
+  background-color: $paper;
   box-shadow: $shadow-lg;
   display: flex;
   flex-direction: column;
@@ -45,6 +45,7 @@
 }
 
 .panelTitle {
+  font-family: $font-display;
   font-size: $text-lg;
   font-weight: $font-semibold;
   color: $gray-800;
@@ -99,6 +100,7 @@
   background: transparent;
   border: none;
   color: $gray-700;
+  font-family: $font-display; // nav labels speak in Jost
   font-size: $text-base;
   font-weight: $font-medium;
   text-align: left;

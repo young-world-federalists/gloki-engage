@@ -24,7 +24,7 @@
   color: $gray-800;
   outline: none;
   transition: border-color $transition-base;
-  background: white;
+  background: $paper;
 
   &:focus {
     border-color: $ink;
@@ -73,7 +73,7 @@
   gap: $spacing-xs;
   width: 100%;
   text-align: left;
-  background: white;
+  background: $paper;
   border: 1.5px solid $gray-200;
   border-radius: $radius-lg;
   padding: $spacing-lg;

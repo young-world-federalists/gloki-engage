@@ -64,7 +64,10 @@
     color: $dark-text;
   }
 
-  .circle {
+  .stage_problem .circle,
+  .stage_proposals .circle,
+  .stage_vote .circle,
+  .stage_mandate .circle {
     color: $stage-on-dark;
   }
 }

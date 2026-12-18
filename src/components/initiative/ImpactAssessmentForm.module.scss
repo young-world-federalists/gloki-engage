@@ -6,7 +6,7 @@
 .form { display: flex; flex-direction: column; gap: $spacing-md; }
 .solutionText {
   margin: 0; padding: $spacing-sm $spacing-md;
-  background: $field; border: 1px solid $hairline; border-radius: $radius-md;
+  background: $field-wash; border: 1px solid $hairline-wash; border-radius: $radius-md;
   font-size: $text-sm; font-weight: $font-medium; color: $gray-800;
 }
 .intro { margin: 0; font-size: $text-sm; color: $gray-600; }

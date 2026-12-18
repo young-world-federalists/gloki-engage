@@ -25,14 +25,14 @@
   font-size: $text-sm;
   font-weight: $font-medium;
   color: $primary-dark;
-  background: $field;
+  background: $field-wash;
   border: 1px solid $primary;
   border-radius: $radius-full;
   cursor: pointer;
   transition: background $transition-base;
 
   &:hover {
-    background: $field;
+    background: $field-wash;
   }
 
   &:focus-visible {

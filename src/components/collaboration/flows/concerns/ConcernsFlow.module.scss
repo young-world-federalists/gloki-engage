@@ -49,7 +49,7 @@
   flex-direction: column;
   gap: $spacing-xs;
   padding: $spacing-sm;
-  background: white;
+  background: $paper;
   border: 1.5px solid $error;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -91,7 +91,7 @@
 .btnConfirm {
   padding: $spacing-xs $spacing-md;
   background: $error;
-  color: white;
+  color: $paper;
   border: none;
   border-radius: $radius-sm;
   font-size: $text-xs;
@@ -134,7 +134,7 @@
   align-items: flex-start;
   gap: $spacing-sm;
   padding: $spacing-md;
-  background: white;
+  background: $paper;
   border: 1.5px solid $gray-200;
   border-left-width: 4px;
   border-left-color: $gray-200;

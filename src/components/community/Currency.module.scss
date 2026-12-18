@@ -5,7 +5,7 @@
 // Shared card surface used by both the balance card and action cards —
 // keep visual weight identical so the page reads as one stack.
 @mixin card-surface {
-  background: white;
+  background: $paper;
   border: 1px solid $hairline;
   border-radius: $radius-lg;
   padding: $spacing-lg;

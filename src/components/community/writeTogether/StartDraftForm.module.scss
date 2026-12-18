@@ -80,7 +80,7 @@
   font-size: $text-sm;
   font-family: inherit;
   color: $gray-800;
-  background: white;
+  background: $paper;
   box-sizing: border-box;
   transition: border-color $transition-base, box-shadow $transition-base;
 
@@ -126,7 +126,7 @@
   font-size: $text-sm;
   font-family: inherit;
   color: $gray-800;
-  background: white;
+  background: $paper;
   box-sizing: border-box;
   resize: vertical;
   transition: border-color $transition-base, box-shadow $transition-base;

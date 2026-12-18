@@ -41,7 +41,7 @@
   align-items: center;
   gap: $spacing-md;
   padding: $spacing-md;
-  background: white;
+  background: $paper;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -86,7 +86,7 @@
   &:hover:not(:disabled) {
     border-color: $ink;
     color: $word-blue;
-    background: $field;
+    background: $field-wash;
   }
 
   &:focus-visible {
@@ -98,7 +98,7 @@
 }
 
 .approveBtnActive {
-  background: $field;
+  background: $field-wash;
   border-color: $primary;
   color: $word-blue;
 }
@@ -116,7 +116,7 @@
   font-weight: $font-bold;
 
   .approveBtnActive & {
-    background: $field;
+    background: $field-wash;
   }
 }
 

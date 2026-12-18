@@ -28,7 +28,7 @@
   font-size: $text-sm;
   transition: border-color $transition-base, box-shadow $transition-base;
   box-sizing: border-box;
-  background: white;
+  background: $paper;
   color: $gray-800;
 
   @include dark {
@@ -72,7 +72,7 @@
   padding: $spacing-md;
   border: 2px solid $gray-200;
   border-radius: $radius-md;
-  background: white;
+  background: $paper;
   cursor: pointer;
   text-align: left;
   transition: border-color $transition-base, background-color $transition-base;
@@ -93,7 +93,7 @@
 
   &.selected {
     border-color: $primary;
-    background-color: $field;
+    background-color: $field-wash;
 
     @include dark {
       background-color: $dark-tint-raised;

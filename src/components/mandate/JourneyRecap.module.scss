@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: $spacing-md;
   padding: $spacing-lg;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -57,7 +57,7 @@
   display: grid;
   place-items: center;
   border-radius: $radius-full;
-  background: $field;
+  background: $field-wash;
   color: $primary-dark;
 
   @include dark {
@@ -133,7 +133,7 @@
   display: grid;
   place-items: center;
   border-radius: $radius-full;
-  background: $field;
+  background: $field-wash;
   color: $primary-dark;
   position: relative;
   z-index: 1;

@@ -44,7 +44,7 @@
     gap: $spacing-sm;
 
     .card {
-      background: white;
+      background: $paper;
       border-radius: $radius-lg;
       padding: $spacing-lg;
       box-shadow: $shadow-sm;
@@ -148,15 +148,17 @@
         }
       }
 
+      // Your own choice is marked in brand blue (18 Dec 2026, "blue means
+      // in"): a blue star and ring on the field tint, no white on blue.
       .starBtnActive {
-        background: $warning;
-        border-color: $warning;
-        color: white;
+        background: $field;
+        border-color: $primary;
+        color: $primary;
 
         &:hover {
-          background: $warning-dark;
-          border-color: $warning-dark;
-          color: white;
+          background: $field;
+          border-color: $word-blue;
+          color: $word-blue;
         }
       }
 
@@ -358,8 +360,11 @@
           }
         }
 
-        .starBtnActive {
-          color: $warning;
+        .starBtnActive,
+        .starBtnActive:hover {
+          background: $dark-tint-raised;
+          border-color: $primary-on-dark;
+          color: $primary-on-dark;
         }
       }
     }

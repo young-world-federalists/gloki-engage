@@ -114,7 +114,7 @@
 
 .descriptionCard {
   padding: $spacing-lg $spacing-xl;
-  background: $field;
+  background: $field-wash;
   border-left: 4px solid $ink;
   border-radius: $radius-md;
 }
@@ -141,7 +141,7 @@
   align-items: center;
   gap: $spacing-xs;
   padding: $spacing-lg $spacing-md;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -149,8 +149,8 @@
 }
 
 .statCardMe {
-  border-color: $hairline;
-  background: $field;
+  border-color: $hairline-wash;
+  background: $field-wash;
 }
 
 .statIcon {
@@ -232,7 +232,7 @@
   flex-direction: column;
   gap: $spacing-md;
   padding: $spacing-xl;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -284,7 +284,7 @@
   align-items: center;
   justify-content: space-between;
   padding: $spacing-md $spacing-lg;
-  background: white;
+  background: $paper;
   border: 1px solid $hairline;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -311,7 +311,7 @@
 }
 
 .avatarMe {
-  background: $field;
+  background: $field-wash;
   color: $word-blue;
 }
 
@@ -491,7 +491,7 @@
   align-items: center;
   gap: $spacing-lg;
   padding: $spacing-md $spacing-lg;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -580,7 +580,7 @@
   align-items: center;
   gap: $spacing-md;
   padding: $spacing-md $spacing-lg;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;

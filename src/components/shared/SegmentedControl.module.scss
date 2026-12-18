@@ -26,7 +26,7 @@
   background: transparent;
   border: none;
   border-radius: $radius-sm;
-  font-family: inherit;
+  font-family: $font-display; // tab labels speak in Jost
   font-size: $text-sm;
   font-weight: $font-medium;
   color: $gray-700; // $gray-600 on the $gray-100 track was 4.34:1 (S16 C4)

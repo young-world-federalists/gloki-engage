@@ -27,7 +27,7 @@
   border-radius: $radius-md;
   font-size: $text-sm;
   font-family: inherit;
-  background: white;
+  background: $paper;
   color: $gray-800;
   box-sizing: border-box;
   transition: border-color $transition-base, box-shadow $transition-base;

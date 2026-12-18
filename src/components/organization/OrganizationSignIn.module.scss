@@ -47,7 +47,7 @@
   padding: $spacing-sm $spacing-md;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
-  background: white;
+  background: $paper;
   font-size: $text-base;
   color: $gray-900;
 
@@ -71,7 +71,7 @@
   padding: $spacing-sm $spacing-md;
   border: 1.5px solid $gray-200;
   border-radius: $radius-full;
-  background: white;
+  background: $paper;
   font-size: $text-sm;
   color: $gray-700;
   cursor: pointer;
@@ -89,7 +89,7 @@
 
 .chipSelected {
   border-color: $primary;
-  background: $field;
+  background: $field-wash;
   color: $primary-dark;
   font-weight: $font-semibold;
 

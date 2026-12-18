@@ -105,7 +105,7 @@
 .targetQuote {
   margin: 0;
   padding: $spacing-sm $spacing-md;
-  background: white;
+  background: $paper;
   border-radius: $radius-sm;
   font-size: $text-sm;
   line-height: 1.5;
@@ -151,7 +151,7 @@
 
 .declineBtn {
   border: 1.5px solid $gray-200;
-  background: white;
+  background: $paper;
   color: $gray-700;
 
   @include dark {

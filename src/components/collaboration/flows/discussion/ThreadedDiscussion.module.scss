@@ -30,7 +30,7 @@
   font-size: $text-sm;
   line-height: 1.5;
   color: $gray-900;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   resize: vertical;
@@ -244,7 +244,7 @@
   &:disabled { opacity: 0.5; cursor: not-allowed; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
-  &.voteOn { border-color: $primary; color: $word-blue; background: $field; }
+  &.voteOn { border-color: $primary; color: $word-blue; background: $field-wash; }
 
   @include dark {
     border-color: $dark-border;

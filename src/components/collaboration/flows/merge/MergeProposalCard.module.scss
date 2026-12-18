@@ -1,7 +1,7 @@
 @use '../../../../styles/variables' as *;
 
 .card {
-  background: white;
+  background: $paper;
   border-radius: 10px;
   padding: 14px;
   margin-bottom: 8px;

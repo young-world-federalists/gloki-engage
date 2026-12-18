@@ -169,7 +169,7 @@
   flex-direction: column;
   gap: $spacing-sm;
   padding: $spacing-md;
-  background: white;
+  background: $paper;
   border: 1px solid $hairline;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -343,7 +343,7 @@
 .supportBtnActive {
   color: $word-blue;
   border-color: $primary;
-  background: $field;
+  background: $field-wash;
 }
 
 .viewOnly {
@@ -398,7 +398,7 @@
 .fieldOptionActive {
   color: $word-blue;
   border-color: $primary;
-  background: $field;
+  background: $field-wash;
 }
 
 .formLabel {
@@ -418,7 +418,7 @@
   font-size: $text-sm;
   font-family: inherit;
   color: $gray-800;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-sizing: border-box;

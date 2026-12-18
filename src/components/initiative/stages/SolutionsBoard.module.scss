@@ -32,7 +32,7 @@
   border: 1px dashed $gray-200; border-radius: $radius-md;
   background: none; color: $gray-600; cursor: pointer;
   padding: 0 $spacing-md; font-size: $text-base;
-  &:hover { background: $field; color: $gray-800; }
+  &:hover { background: $field-wash; color: $gray-800; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 .addForm { display: flex; flex-direction: column; gap: $spacing-sm; }
@@ -113,18 +113,18 @@
   border: 1.5px solid $gray-200; border-radius: $radius-sm;
   background: none; color: $gray-600; cursor: pointer;
   transition: all $transition-base;
-  &:hover:not(:disabled) { border-color: $ink; color: $word-blue; background: $field; }
+  &:hover:not(:disabled) { border-color: $ink; color: $word-blue; background: $field-wash; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .actionTop { display: inline-flex; align-items: center; gap: $spacing-xs; font-size: $text-sm; @include tabular-nums; } // icon + count
 .actionCaption { font-size: $text-xs; font-weight: $font-medium; line-height: 1.15; } // colour inherits from .actionBtn (themed)
-.actionBtnActive { border-color: $primary; color: $word-blue; background: $field; }
+.actionBtnActive { border-color: $primary; color: $word-blue; background: $field-wash; }
 .expertAddBtn {
   margin-top: $spacing-xs; min-height: 44px; width: 100%;
   background: none; border: 1.5px solid $primary; color: $word-blue;
   border-radius: $radius-sm; cursor: pointer; font-size: $text-sm;
-  &:hover { background: $field; }
+  &:hover { background: $field-wash; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 
@@ -134,7 +134,7 @@
 .mergeBanner {
   display: flex; align-items: center; gap: 8px;
   padding: $spacing-sm $spacing-md; border-radius: $radius-sm;
-  background: $field; color: $word-blue; font-size: $text-sm;
+  background: $field-wash; color: $word-blue; font-size: $text-sm;
 }
 .mergeCancel {
   margin-left: auto; background: none; border: none; cursor: pointer;
@@ -178,7 +178,7 @@
   display: inline-flex; align-items: center; justify-content: center;
   background: none; border: 1.5px solid $primary; border-radius: $radius-full;
   color: $word-blue; font-size: $text-xs; font-weight: $font-semibold; cursor: pointer;
-  &:hover { background: $field; }
+  &:hover { background: $field-wash; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 .impactRungNote { flex-basis: 100%; margin: 0; font-size: $text-xs; color: $gray-600; font-style: italic; }

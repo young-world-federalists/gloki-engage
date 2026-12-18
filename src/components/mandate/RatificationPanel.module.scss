@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: $spacing-sm;
   padding: $spacing-lg;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -104,7 +104,7 @@
   padding: $spacing-sm;
   font-size: $text-sm;
   color: $gray-900;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
 

@@ -72,5 +72,8 @@
   .pill,
   .upcoming .pill { color: $dark-text-secondary; }
   .current .pill { color: $dark-text; }
-  .dot { background: $stage-on-dark; }
+  .stage_problem .dot,
+  .stage_proposals .dot,
+  .stage_vote .dot,
+  .stage_mandate .dot { background: $stage-on-dark; }
 }

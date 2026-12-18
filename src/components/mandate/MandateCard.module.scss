@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: $spacing-lg;
   padding: $spacing-lg; // unified card inset across the four mandate sections (W4 4.5)
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-xl;
   box-shadow: $shadow-md;
@@ -123,8 +123,8 @@
 .solBox {
   display: block;
   padding: $spacing-sm $spacing-md;
-  background: $field;
-  border: 1px solid $hairline;
+  background: $field-wash;
+  border: 1px solid $hairline-wash;
   border-radius: $radius-md;
   font-size: $text-base;
   font-weight: $font-semibold;

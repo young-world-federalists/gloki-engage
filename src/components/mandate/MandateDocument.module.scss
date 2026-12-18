@@ -6,7 +6,7 @@
   flex-direction: column;
   gap: $spacing-xl;
   padding: $spacing-lg; // unified card inset across the four mandate sections (W4 4.5)
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -139,7 +139,7 @@
     display: grid;
     place-items: center;
     border-radius: $radius-full;
-    background: $field;
+    background: $field-wash;
     color: $primary-dark;
     font-size: $text-sm;
     font-weight: $font-bold;
@@ -374,7 +374,7 @@
   padding: $spacing-xs $spacing-sm;
   border: 1px solid transparent;
   border-radius: $radius-md;
-  background: $field;
+  background: $field-wash;
   font-size: $text-xs;
   font-weight: $font-semibold;
   color: $primary-dark;
@@ -382,7 +382,7 @@
   transition: background $transition-base;
 
   &:hover {
-    background: $field;
+    background: $field-wash;
   }
 
   &:focus-visible {

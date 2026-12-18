@@ -32,8 +32,8 @@
 // Empty (no photo): an obvious "add a photo" target — tinted blue tile with a
 // centred camera + label, instead of a faint person glyph.
 .empty {
-  border: 2px dashed $hairline;
-  background: $field;
+  border: 2px dashed $hairline-wash;
+  background: $field-wash;
 }
 
 .md .avatar {
@@ -74,7 +74,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid white;
+  border: 2px solid $paper;
   pointer-events: none;
 }
 

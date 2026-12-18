@@ -67,7 +67,7 @@
   width: 18px;
   height: 18px;
   border-radius: $radius-full;
-  background: white;
+  background: $paper;
   box-shadow: $shadow-sm;
   transition: transform $transition-base;
 }

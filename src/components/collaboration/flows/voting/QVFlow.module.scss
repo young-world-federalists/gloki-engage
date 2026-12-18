@@ -13,7 +13,7 @@
 .guide {
   display: flex; flex-direction: column; gap: $spacing-sm;
   padding: $spacing-md; border-radius: $radius-md;
-  background: $field; border: 1px solid $hairline;
+  background: $field-wash; border: 1px solid $hairline-wash;
 }
 .status {
   display: flex; align-items: center; gap: $spacing-sm;
@@ -51,7 +51,7 @@
   display: flex; flex-direction: column; gap: $spacing-md;
   margin: 0; padding: 0; list-style: none;
 }
-.sol { border: 1.5px solid $gray-200; border-radius: $radius-md; padding: $spacing-md; background: white; }
+.sol { border: 1.5px solid $gray-200; border-radius: $radius-md; padding: $spacing-md; background: $paper; }
 .solHead { display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm; margin-bottom: $spacing-sm; }
 .solNum { font-size: $text-xs; font-weight: $font-bold; color: $gray-500; }
 .reviewed { font-size: $text-xs; font-weight: $font-medium; color: $success-on-surface; } // AA on the white sol card (S16: $success was 2.54:1)
@@ -133,7 +133,7 @@
 @include dark {
   .loading, .statusSub, .hint, .guidePrivacy, .turnoutHead, .turnoutNote, .rescount, .keyitem, .dinner li { color: $dark-text-secondary; }
   .guideText, .solText { color: $dark-text; }
-  .status { color: $primary-on-dark; }
+  .status { color: $dark-text; }
   .votedHead .status { color: $dark-text; }
   .guideToggle { color: $primary-on-dark; }
   .solNum { color: $dark-text-secondary; }
