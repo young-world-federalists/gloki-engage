@@ -34,7 +34,7 @@
   width: 24px;
   height: 24px;
   border: 2px solid $gray-200;
-  border-top-color: $primary;
+  border-top-color: currentColor;
   border-radius: $radius-full;
   animation: spin 0.7s linear infinite;
   flex-shrink: 0;
@@ -43,8 +43,8 @@
 .retryBtn {
   min-height: 44px;
   padding: $spacing-sm $spacing-lg;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   border: none;
   border-radius: $radius-md;
   font-size: $text-sm;
@@ -55,7 +55,7 @@
   &:hover { opacity: 0.85; }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -70,7 +70,7 @@
   color: $gray-700;
   margin: 0 0 $spacing-md 0;
 
-  svg { flex-shrink: 0; color: $primary; }
+  svg { flex-shrink: 0; color: inherit; }
 
   @include dark {
     color: $dark-text;
@@ -139,9 +139,9 @@
   transition: all $transition-base;
   text-align: center;
 
-  &:hover:not(:disabled) { border-color: $primary; }
+  &:hover:not(:disabled) { border-color: $ink; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
   @include dark {
     background: $dark-surface;
@@ -152,12 +152,12 @@
 
 .durationActive {
   border-color: $primary;
-  background: rgba($primary, 0.08);
-  color: $primary;
+  background: $field;
+  color: $word-blue;
   font-weight: $font-semibold;
 
   @include dark {
-    background: rgba($primary, 0.18);
+    background: $dark-tint-raised;
     color: $dark-text;
   }
 }
@@ -203,8 +203,8 @@
   width: 100%;
   min-height: 44px;
   padding: $spacing-sm $spacing-lg;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   border: none;
   border-radius: $radius-md;
   font-size: $text-sm;
@@ -216,7 +216,7 @@
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -293,9 +293,9 @@
 
   svg { flex-shrink: 0; }
 
-  &:hover:not(:disabled) { border-color: $primary; }
+  &:hover:not(:disabled) { border-color: $ink; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
   @include dark {
     background: $dark-surface;
@@ -319,7 +319,7 @@
 
   &:hover:not(:disabled) { color: $error-dark; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
   @include dark {
     color: $dark-text-secondary;
@@ -352,9 +352,9 @@
   cursor: pointer;
   white-space: nowrap;
 
-  &:hover:not(:disabled) { border-color: $primary; }
+  &:hover:not(:disabled) { border-color: $ink; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
   @include dark {
     background: $dark-surface;
@@ -385,7 +385,7 @@
   @include tabular-nums;
   font-size: $text-2xl;
   font-weight: $font-bold;
-  color: $primary;
+  color: $word-blue;
   line-height: 1.2;
 }
 
@@ -393,8 +393,6 @@
   font-size: $text-xs;
   color: $gray-500;
   font-weight: $font-medium;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 
   @include dark {
     color: $dark-text-secondary;

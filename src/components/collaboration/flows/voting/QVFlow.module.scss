@@ -13,7 +13,7 @@
 .guide {
   display: flex; flex-direction: column; gap: $spacing-sm;
   padding: $spacing-md; border-radius: $radius-md;
-  background: rgba($primary, 0.06); border: 1px solid rgba($primary, 0.2);
+  background: $field; border: 1px solid $hairline;
 }
 .status {
   display: flex; align-items: center; gap: $spacing-sm;
@@ -33,7 +33,7 @@
   min-height: 44px; padding: 0 $spacing-xs; margin: -$spacing-sm 0; // full tap height without growing the row
   background: none; border: none; cursor: pointer;
   font-size: $text-xs; font-weight: $font-medium; color: $info-on-surface;
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; border-radius: $radius-sm; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; border-radius: $radius-sm; }
   .chev { transition: transform $transition-base; }
   &[aria-expanded='true'] .chev { transform: rotate(180deg); }
 }
@@ -53,7 +53,7 @@
 }
 .sol { border: 1.5px solid $gray-200; border-radius: $radius-md; padding: $spacing-md; background: white; }
 .solHead { display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm; margin-bottom: $spacing-sm; }
-.solNum { font-size: $text-xs; font-weight: $font-bold; text-transform: uppercase; letter-spacing: 0.04em; color: $gray-500; }
+.solNum { font-size: $text-xs; font-weight: $font-bold; color: $gray-500; }
 .reviewed { font-size: $text-xs; font-weight: $font-medium; color: $success-on-surface; } // AA on the white sol card (S16: $success was 2.54:1)
 
 .solText { margin: 0 0 $spacing-sm; font-size: $text-sm; line-height: 1.5; color: $gray-800; }
@@ -76,7 +76,7 @@
   background: $gray-100; border: 1px solid $gray-200; border-radius: $radius-md; color: $gray-700; cursor: pointer;
   transition: background-color $transition-base, color $transition-base, transform $transition-fast;
   &:hover:not(:disabled) { background: $gray-200; color: $gray-900; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
   &:active:not(:disabled) { transform: translateY(1px); }
   &:disabled { opacity: 0.4; cursor: not-allowed; }
 }
@@ -92,7 +92,7 @@
   display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm;
   font-size: $text-sm; font-weight: $font-medium; color: $gray-700;
   &::-webkit-details-marker { display: none; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: -2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: -2px; }
 }
 .chev { flex: 0 0 auto; transition: transform $transition-base; }
 .dcard[open] > .dsummary .chev { transform: rotate(180deg); }

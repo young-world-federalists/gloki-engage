@@ -30,7 +30,7 @@
   box-sizing: border-box;
   transition: border-color $transition-base;
 
-  &:focus { border-color: $primary; }
+  &:focus { border-color: $ink; }
   &::placeholder { color: $gray-500; }
 }
 
@@ -44,8 +44,8 @@
   align-items: center;
   gap: $spacing-xs;
   padding: $spacing-sm $spacing-lg;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   border: none;
   border-radius: $radius-md;
   font-size: $text-sm;
@@ -53,7 +53,7 @@
   cursor: pointer;
   transition: background $transition-base;
 
-  &:hover:not(:disabled) { background: $primary-dark; }
+  &:hover:not(:disabled) { background: $action-hover; }
   &:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 
@@ -117,7 +117,7 @@
   flex-direction: column;
   gap: $spacing-xs;
   background: white;
-  border: 1.5px solid $gray-100;
+  border: 1.5px solid $hairline;
   border-radius: $radius-lg;
   padding: $spacing-md $spacing-lg;
   box-shadow: $shadow-sm;
@@ -150,7 +150,7 @@
   cursor: pointer;
   transition: all $transition-base;
 
-  &:hover { border-color: $primary; color: $primary; }
+  &:hover { border-color: $ink; color: $word-blue; }
 }
 
 // ─── Comment text ─────────────────────────────────────────────────────────────
@@ -184,7 +184,7 @@
   border-radius: $radius-sm;
   transition: all $transition-base;
 
-  &:hover { color: $primary; background: rgba($primary, 0.06); }
+  &:hover { color: $word-blue; background: $field; }
 }
 
 .actionBtnDelete {
@@ -229,13 +229,13 @@
 
   .actionBtn {
     color: $dark-text-secondary;
-    &:hover { color: $primary; background: rgba($primary, 0.1); }
+    &:hover { color: $primary-on-dark; background: $dark-tint-raised; }
   }
 
   .collapseBtn {
     border-color: $dark-border;
     color: $dark-text-secondary;
-    &:hover { border-color: $primary; color: $primary; }
+    &:hover { border-color: $dark-text; color: $primary-on-dark; }
   }
 
 }

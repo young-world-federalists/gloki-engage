@@ -24,8 +24,6 @@
 .statusBadge {
   font-size: 10px;
   font-weight: $font-bold;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   padding: 2px 6px;
   border-radius: 4px;
   background: $warning-surface;
@@ -103,11 +101,11 @@
   cursor: pointer;
   font-size: 12px;
 
-  &.voted { background: $primary; color: white; }
+  &.voted { background: $action; color: $on-action; }
   &:disabled { opacity: 0.5; cursor: default; }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -125,7 +123,7 @@
   &:disabled { opacity: 0.5; cursor: default; }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -166,7 +164,7 @@
     background: $dark-border;
     color: $dark-text;
 
-    &.voted { background: $primary; color: white; }
+    &.voted { background: $action; color: $on-action; }
   }
 
   .acceptBtn { background: $success-surface-dark; color: $dark-text; }

@@ -28,8 +28,6 @@
   margin: 0;
   font-size: $text-xs;
   font-weight: $font-semibold;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: $primary-dark;
 
   @include dark {
@@ -89,7 +87,7 @@
 .preamble {
   margin: 0;
   padding-left: $spacing-md;
-  border-left: 3px solid $primary;
+  border-left: 3px solid $ink;
   font-size: $text-base;
   line-height: 1.6;
   color: $gray-700;
@@ -141,13 +139,13 @@
     display: grid;
     place-items: center;
     border-radius: $radius-full;
-    background: rgba($primary, 0.1);
+    background: $field;
     color: $primary-dark;
     font-size: $text-sm;
     font-weight: $font-bold;
 
     @include dark {
-      background: rgba($primary, 0.25);
+      background: $dark-tint-raised;
       color: $dark-text;
     }
   }
@@ -190,7 +188,7 @@
   gap: $spacing-xs $spacing-md;
   padding: $spacing-sm $spacing-md;
   background: $gray-50;
-  border: 1px solid $gray-100;
+  border: 1px solid $hairline;
   border-radius: $radius-md;
 
   @include dark {
@@ -278,7 +276,7 @@
 
 .turnoutIcon {
   flex: none;
-  color: $primary;
+  color: inherit;
 }
 
 .turnoutText {
@@ -316,7 +314,7 @@
   text-align: left;
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
     border-radius: $radius-sm;
   }
@@ -376,7 +374,7 @@
   padding: $spacing-xs $spacing-sm;
   border: 1px solid transparent;
   border-radius: $radius-md;
-  background: rgba($primary, 0.08);
+  background: $field;
   font-size: $text-xs;
   font-weight: $font-semibold;
   color: $primary-dark;
@@ -384,17 +382,17 @@
   transition: background $transition-base;
 
   &:hover {
-    background: rgba($primary, 0.16);
+    background: $field;
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
   @include dark {
     color: $dark-text;
-    background: rgba($primary, 0.25);
+    background: $dark-tint-raised;
   }
 }
 
@@ -414,7 +412,7 @@
   white-space: pre;
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 

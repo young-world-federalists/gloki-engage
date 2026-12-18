@@ -57,11 +57,11 @@
   display: grid;
   place-items: center;
   border-radius: $radius-full;
-  background: rgba($primary, 0.1);
+  background: $field;
   color: $primary-dark;
 
   @include dark {
-    background: rgba($primary, 0.25);
+    background: $dark-tint-raised;
     color: $dark-text;
   }
 }
@@ -133,13 +133,13 @@
   display: grid;
   place-items: center;
   border-radius: $radius-full;
-  background: rgba($primary, 0.1);
+  background: $field;
   color: $primary-dark;
   position: relative;
   z-index: 1;
 
   @include dark {
-    background: rgba($primary, 0.25);
+    background: $dark-tint-raised;
     color: $dark-text;
   }
 }

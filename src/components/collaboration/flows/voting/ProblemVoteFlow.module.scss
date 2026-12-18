@@ -12,14 +12,14 @@
   .retryBtn {
     margin-top: $spacing-sm;
     padding: $spacing-sm $spacing-lg;
-    background: $primary;
-    color: white;
+    background: $action;
+    color: $on-action;
     border: none;
     border-radius: $radius-md;
     cursor: pointer;
 
     &:hover {
-      background: $primary-dark;
+      background: $action-hover;
     }
   }
 }
@@ -28,7 +28,7 @@
   width: 24px;
   height: 24px;
   border: 3px solid $gray-200;
-  border-top-color: $primary;
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
   margin: 0 auto $spacing-sm;
@@ -52,8 +52,6 @@
     font-size: $text-sm;
     font-weight: $font-semibold;
     color: $gray-600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
     margin-bottom: $spacing-sm;
   }
 
@@ -67,7 +65,7 @@
   }
 
   li a {
-    color: $primary;
+    color: $word-blue;
     font-size: $text-sm;
     text-decoration: none;
     word-break: break-all;
@@ -144,7 +142,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 

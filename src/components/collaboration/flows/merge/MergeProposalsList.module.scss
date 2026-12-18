@@ -17,17 +17,17 @@
   gap: 4px;
   padding: 6px 10px;
   border-radius: 6px;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   border: none;
   cursor: pointer;
   font-size: 12px;
   font-weight: $font-semibold;
 
-  &:hover { background: $primary-dark; }
+  &:hover { background: $action-hover; }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -46,8 +46,8 @@
 }
 
 .retryBtn {
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   border: none;
   padding: 4px 10px;
   border-radius: 4px;
@@ -55,10 +55,10 @@
   font-size: 11px;
   margin-top: 6px;
 
-  &:hover { background: $primary-dark; }
+  &:hover { background: $action-hover; }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }

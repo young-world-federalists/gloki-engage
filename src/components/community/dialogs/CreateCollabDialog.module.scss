@@ -38,9 +38,9 @@
   }
 
   &:focus {
-    outline: none;
-    border-color: $primary;
-    box-shadow: 0 0 0 3px rgba($primary, 0.1);
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 1px;
+    border-color: $ink;
   }
 
   &:disabled {
@@ -83,7 +83,7 @@
   }
 
   &:hover:not(:disabled) {
-    border-color: $primary;
+    border-color: $ink;
     background-color: $gray-50;
 
     @include dark {
@@ -93,10 +93,10 @@
 
   &.selected {
     border-color: $primary;
-    background-color: rgba($primary, 0.05);
+    background-color: $field;
 
     @include dark {
-      background-color: rgba($primary, 0.1);
+      background-color: $dark-tint-raised;
     }
   }
 

@@ -126,11 +126,11 @@
   transition: color $transition-base;
 
   &:hover {
-    color: $primary;
+    color: $word-blue;
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -155,8 +155,6 @@
   font-size: $text-xs;
   font-weight: $font-medium;
   color: $gray-500;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .list,
@@ -172,7 +170,7 @@
   gap: $spacing-sm;
   padding: $spacing-md;
   background: white;
-  border: 1px solid $gray-100;
+  border: 1px solid $hairline;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
 
@@ -319,12 +317,12 @@
   transition: color $transition-base, border-color $transition-base, background $transition-base, transform $transition-fast;
 
   &:hover {
-    color: $primary;
-    border-color: $primary;
+    color: $word-blue;
+    border-color: $ink;
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -337,15 +335,15 @@
     border-color: $dark-border;
 
     &:hover {
-      color: $primary;
+      color: $primary-on-dark;
     }
   }
 }
 
 .supportBtnActive {
-  color: $primary;
+  color: $word-blue;
   border-color: $primary;
-  background: rgba($primary, 0.08);
+  background: $field;
 }
 
 .viewOnly {
@@ -387,7 +385,7 @@
   transition: border-color $transition-base, color $transition-base, background $transition-base;
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -398,9 +396,9 @@
 }
 
 .fieldOptionActive {
-  color: $primary;
+  color: $word-blue;
   border-color: $primary;
-  background: rgba($primary, 0.08);
+  background: $field;
 }
 
 .formLabel {
@@ -426,9 +424,9 @@
   box-sizing: border-box;
 
   &:focus {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $primary;
+    border-color: $ink;
   }
 
   @include dark {
@@ -455,6 +453,4 @@
   font-size: $text-xs;
   font-weight: $font-semibold;
   color: $gray-500;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }

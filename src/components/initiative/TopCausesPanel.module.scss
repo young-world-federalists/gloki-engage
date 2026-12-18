@@ -20,7 +20,7 @@
   text-align: left;
   color: $gray-800;
 
-  &:focus-visible { outline: 2px solid $primary; outline-offset: -2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: -2px; }
 }
 
 .toggleTitle {
@@ -51,7 +51,7 @@
   gap: $spacing-sm;
 }
 
-.row + .row { border-top: 1px solid $gray-100; padding-top: $spacing-md; }
+.row + .row { border-top: 1px solid $hairline; padding-top: $spacing-md; }
 
 .rank {
   flex-shrink: 0;

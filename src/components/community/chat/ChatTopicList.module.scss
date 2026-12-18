@@ -27,11 +27,11 @@
   background: white;
 
   &:focus {
-    border-color: $primary;
+    border-color: $ink;
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -82,7 +82,7 @@
 
   &:hover {
     box-shadow: $shadow-md;
-    border-color: $primary;
+    border-color: $ink;
   }
 }
 
@@ -134,7 +134,7 @@
     }
 
     &:focus {
-      border-color: $primary;
+      border-color: $dark-text;
     }
   }
 
@@ -143,7 +143,7 @@
     border-color: $dark-border;
 
     &:hover {
-      border-color: $primary;
+      border-color: $dark-text;
     }
   }
 

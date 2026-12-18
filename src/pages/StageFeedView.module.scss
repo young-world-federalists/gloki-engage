@@ -16,7 +16,7 @@
   padding: 0;        // S30 A-5.2: sections own their padding so the chin can bleed
   overflow: hidden;  // clips the full-width tinted chin to the card radius
   background: white;
-  border: 1px solid $gray-100;
+  border: 1px solid $hairline;
   border-radius: $radius-lg;
   cursor: pointer;
   transition: box-shadow $transition-base;
@@ -48,7 +48,7 @@
 .communityBadge {
   position: relative;
   z-index: 1; // stay clickable above the title's stretched-link overlay
-  background: rgba($primary, 0.1);
+  background: $field;
   color: $info-on-surface; // $primary on the tint measured 3.28:1 (S18 campaign M5)
   font-size: $text-xs;
   font-weight: $font-semibold;
@@ -59,7 +59,7 @@
   transition: background $transition-base;
 
   &:hover {
-    background: rgba($primary, 0.2);
+    background: $field;
   }
 }
 
@@ -114,7 +114,7 @@
     outline: none;
 
     &::after {
-      outline: 2px solid $primary;
+      outline: $focus-ring-width solid $focus-ring;
       outline-offset: -2px;
       border-radius: $radius-lg;
     }
@@ -198,7 +198,7 @@
 
   .communityBadge {
     // 0.2 tint left $primary-on-dark at 4.43:1 for the 12px label; 0.12 clears AA (S18 campaign M5)
-    background: rgba($primary, 0.12);
+    background: $dark-tint-raised;
     color: $primary-on-dark;
   }
 

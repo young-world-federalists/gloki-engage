@@ -4,7 +4,7 @@
 // timestamp) over a labelled dl of the seven fields. Flush, no card-in-a-card
 // (mirrors SolutionsBoard's .review inside .evidencePanel).
 .card { display: flex; flex-direction: column; gap: $spacing-xs; }
-.card + .card { border-top: 1px solid $gray-100; padding-top: $spacing-sm; margin-top: $spacing-xs; }
+.card + .card { border-top: 1px solid $hairline; padding-top: $spacing-sm; margin-top: $spacing-xs; }
 
 .header { display: flex; align-items: center; gap: $spacing-sm; flex-wrap: wrap; }
 .badge { font-size: $text-xs; font-weight: $font-semibold; color: $gray-700; }

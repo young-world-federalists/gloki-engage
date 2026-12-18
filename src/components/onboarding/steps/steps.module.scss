@@ -10,7 +10,7 @@
 .hero {
   display: flex;
   justify-content: center;
-  color: $primary;
+  color: inherit;
   margin-top: $spacing-lg;
 }
 
@@ -23,7 +23,7 @@
   outline: none;
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -67,8 +67,8 @@
   height: 48px;
   flex-shrink: 0;
   border-radius: $radius-full;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -126,9 +126,9 @@
   width: 100%;
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
-    border-color: $primary;
+    border-color: $ink;
   }
 }
 
@@ -148,13 +148,13 @@
   padding: $spacing-md;
   border-radius: $radius-lg;
   background: white;
-  border: 1px solid $gray-100;
+  border: 1px solid $hairline;
   font-size: $text-base;
   color: $gray-800;
 }
 .ruleIcon {
   display: flex;
-  color: $primary;
+  color: inherit;
   flex-shrink: 0;
 }
 
@@ -203,8 +203,8 @@
   flex-shrink: 0;
   border-radius: $radius-full;
   overflow: hidden;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -251,7 +251,7 @@
     color: $dark-text;
   }
   .consentLink {
-    color: $primary; // lighter blue reads AA on the dark surface
+    color: $primary-on-dark; // lighter blue reads AA on the dark surface
   }
   .input,
   .rule {
@@ -298,12 +298,12 @@
   flex-direction: column;
   gap: $spacing-md;
   padding: $spacing-md 0 $spacing-sm;
-  background: $gray-50;
-  box-shadow: 0 -12px 12px -12px rgba(15, 23, 42, 0.18);
+  background: $paper;
+  border-top: 1px solid $hairline; // flat: a hairline, not a shadow
 
   @include dark {
     background: $dark-bg;
-    box-shadow: 0 -12px 12px -12px rgba(0, 0, 0, 0.6);
+    border-top-color: $dark-border;
   }
 }
 .checkRow {
@@ -345,10 +345,10 @@
   transition: border-color $transition-fast, background-color $transition-fast;
 
   &:hover {
-    border-color: $primary;
+    border-color: $ink;
   }
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -358,7 +358,7 @@
 }
 .kindIcon {
   flex-shrink: 0;
-  color: $primary;
+  color: inherit;
 }
 .kindText {
   display: flex;

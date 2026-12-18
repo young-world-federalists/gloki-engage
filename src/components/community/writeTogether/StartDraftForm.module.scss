@@ -89,13 +89,13 @@
   }
 
   &:focus {
-    outline: none;
-    border-color: $primary;
-    box-shadow: 0 0 0 3px rgba($primary, 0.1);
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 1px;
+    border-color: $ink;
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -109,7 +109,7 @@
     }
 
     &:focus {
-      border-color: $primary;
+      border-color: $dark-text;
     }
   }
 }
@@ -136,13 +136,13 @@
   }
 
   &:focus {
-    outline: none;
-    border-color: $primary;
-    box-shadow: 0 0 0 3px rgba($primary, 0.1);
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 1px;
+    border-color: $ink;
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -156,7 +156,7 @@
     }
 
     &:focus {
-      border-color: $primary;
+      border-color: $dark-text;
     }
   }
 }

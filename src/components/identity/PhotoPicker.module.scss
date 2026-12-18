@@ -24,7 +24,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -32,8 +32,8 @@
 // Empty (no photo): an obvious "add a photo" target — tinted blue tile with a
 // centred camera + label, instead of a faint person glyph.
 .empty {
-  border: 2px dashed rgba($primary, 0.5);
-  background: rgba($primary, 0.08);
+  border: 2px dashed $hairline;
+  background: $field;
 }
 
 .md .avatar {
@@ -69,8 +69,8 @@
   width: 30px;
   height: 30px;
   border-radius: $radius-full;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -88,8 +88,8 @@
 
 @include dark {
   .empty {
-    border-color: rgba($primary, 0.6);
-    background: rgba($primary, 0.16);
+    border-color: $dark-border;
+    background: $dark-tint-raised;
   }
   .prompt {
     color: $primary-on-dark; // S43: $primary measured 3.97:1 on the dark tint

@@ -65,11 +65,11 @@
   white-space: nowrap;
 
   &:hover {
-    border-color: $primary;
+    border-color: $ink;
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
     border-radius: $radius-full;
   }
@@ -88,7 +88,7 @@
     color: $primary-on-dark;
 
     &:hover {
-      border-color: $primary;
+      border-color: $dark-text;
     }
   }
 }
