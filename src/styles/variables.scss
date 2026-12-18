@@ -8,7 +8,7 @@
 // grays and surfaces below are built from.
 // ---------------------------------------------------------------------------
 $paper: #ffffff; // page ground, card ground, control ground
-$ink: #111418; // headings, body text, primary buttons (18.6:1 on paper)
+$ink: #111418; // headings, body text, primary buttons (18.5:1 on paper)
 $ink-soft: #3b424b; // secondary text: captions, meta, helper lines (10.2:1 on paper)
 $ink-hover: #2a3038; // hover ground of ink buttons
 $hairline: #d5dae1; // 1px borders of cards, inputs, list separators
@@ -111,7 +111,7 @@ $dark-bg: #1b2027; // raised surface (cards, sheets)
 $dark-surface: $ink; // app ground
 $dark-border: #4a525e; // hairline on dark, visible on both dark grounds
 $dark-text: #f1f5f9;
-$dark-text-secondary: #a9b3c1; // 8.3:1 on $dark-bg
+$dark-text-secondary: #a9b3c1; // 7.7:1 on $dark-bg, 8.7:1 on $dark-surface
 
 // The hairline as a translucent rule, for grounds that also show on the dark
 // theme without their own dark rule (beside $field-wash): on white it lands on
