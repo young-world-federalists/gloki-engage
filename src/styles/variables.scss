@@ -16,6 +16,11 @@ $field: #f1f5fb; // tinted ground: info panels, selected and hover grounds
 // Blue WORDS: links, text buttons, the focus ring (6.7:1 on paper, 6.1:1 on
 // $field). Brand blue $primary is a graphics colour only and never sets text.
 $word-blue: #1d4ed8;
+// The same blue as a colour that follows the theme: #1d4ed8 on light, $primary-on-dark
+// (#60a5fa) on dark, where #1d4ed8 falls to about 2.6:1. Use it for every blue WORD
+// (`color`, `border-color`); keep $word-blue for Sass colour functions, which cannot
+// take a CSS custom property.
+$link: var(--gloki-word-blue, #{$word-blue});
 // The same field as a translucent wash, for grounds that must also work on the
 // dark theme without their own dark rule (on white it lands within a shade of
 // $field; on dark it is a faint cool tint).

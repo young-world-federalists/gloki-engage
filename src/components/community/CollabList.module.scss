@@ -85,7 +85,7 @@
   min-height: 44px; // touch-target floor (W5)
   padding: $spacing-md;
   background: $field-wash;
-  color: $primary-dark; // was $primary (3.68:1 on the tint, AA fail) → $primary-dark
+  color: $link; // was $primary (3.68:1 on the tint, AA fail) → $primary-dark
   border: none;
   border-radius: $radius-md;
   font-size: $text-sm;

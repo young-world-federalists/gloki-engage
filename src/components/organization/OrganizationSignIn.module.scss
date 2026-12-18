@@ -90,7 +90,7 @@
 .chipSelected {
   border-color: $primary;
   background: $field-wash;
-  color: $primary-dark;
+  color: $link;
   font-weight: $font-semibold;
 
   @include dark {

@@ -24,7 +24,7 @@
   gap: $spacing-xs;
   font-size: $text-xs;
   font-weight: $font-semibold;
-  color: $primary-dark;
+  color: $link;
 
   @include dark {
     color: $primary-on-dark; // $primary-dark falls below AA on the dark card (S16)

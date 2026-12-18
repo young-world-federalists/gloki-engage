@@ -16,7 +16,7 @@
   transition: color $transition-base, background $transition-base;
 
   &:hover {
-    color: $word-blue;
+    color: $link;
     background: $gray-100;
   }
 }
