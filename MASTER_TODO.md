@@ -269,6 +269,13 @@ and the H0 threat-model spec. H1–H4 wait for G2 so key UX isn't built twice.
 
 ## 8. Changelog
 
+- **2026-12-06: space above the forum's text box (Eston's session).** Eston's first sign-in on node1
+  after the v0.2.0 upgrade: the forum's composer sat flush under the header, because Container's
+  `.content` has no top padding and the forum, unlike the other beta screens, brings none of its own.
+  `ForumPage.module.scss` adds `$spacing-lg` above it, as `VerificationPages .page` does. `tsc -b`, lint
+  and `build:beta` are clean. Not looked at in a browser: the forum needs a node session, which the
+  build machine can't reach.
+
 - **2026-12-05: one-click trust, a longer `exclude` list and sign-in text that says what trusting
   means (Eston's session; for Ouri's review).** `services/contractSources.ts` now also asks for the
   passkey on `update_stake`, `withdraw_stake` and `reset_candidate`: the calls that undo an excluded

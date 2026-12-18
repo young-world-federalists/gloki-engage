@@ -6,6 +6,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { fetchMemberProfile } from '../store/slices/communitiesSlice';
 import { getForumContractId, getForumParticipants } from '../services/forum';
 import styles from './Container.module.scss';
+import forum from './ForumPage.module.scss';
 
 /**
  * S42 — `/forum`, the beta's second screen: one shared threaded conversation
@@ -70,7 +71,7 @@ const ForumPage: React.FC = () => {
         subtitle={t('beta.forum.subtitle', 'One conversation, shared by everyone in this test.')}
       />
       <main id="main" tabIndex={-1} className={styles.content}>
-        <div className={styles.main}>
+        <div className={`${styles.main} ${forum.body}`}>
           {contractId ? (
             <ThreadedDiscussion
               contractId={contractId}
