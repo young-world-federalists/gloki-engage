@@ -3,8 +3,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: $overlay-bg;
-  backdrop-filter: blur(4px);
+  background: $overlay-bg; // flat dimmer, no blur (18 Dec 2026)
   display: flex;
   align-items: center;
   justify-content: center;
@@ -14,9 +13,9 @@
 }
 
 .modal {
-  background: white;
+  background: $paper;
   border-radius: $radius-xl;
-  box-shadow: $shadow-lg;
+  border: 1px solid $hairline;
   width: 100%;
   max-height: calc(100vh - #{$spacing-2xl});
   display: flex;
@@ -108,6 +107,7 @@
 @include dark {
   .modal {
     background: $dark-surface;
+    border-color: $dark-border;
   }
 
   .title {

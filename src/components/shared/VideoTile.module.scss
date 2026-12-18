@@ -18,7 +18,6 @@
 
 .initials {
   font-weight: $font-semibold;
-  letter-spacing: 0.05em;
   color: $gray-500;
 
   @include dark {
@@ -53,7 +52,7 @@
   // is a static status indicator with no hover/active state, so there's no
   // $success-dark step here.
   background: $success-on-surface;
-  color: white;
+  color: $paper;
 }
 
 .sm .verifiedBadge {

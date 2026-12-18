@@ -46,8 +46,8 @@
 .badge {
   padding: 2px $spacing-sm;
   border-radius: $radius-full;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   font-size: $text-xs;
   font-weight: $font-semibold;
 }
@@ -105,7 +105,7 @@
 .targetQuote {
   margin: 0;
   padding: $spacing-sm $spacing-md;
-  background: white;
+  background: $paper;
   border-radius: $radius-sm;
   font-size: $text-sm;
   line-height: 1.5;
@@ -140,18 +140,18 @@
 
   &:hover:not(:disabled) { opacity: 0.88; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 
 .acceptBtn {
   border: none;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
 }
 
 .declineBtn {
   border: 1.5px solid $gray-200;
-  background: white;
+  background: $paper;
   color: $gray-700;
 
   @include dark {

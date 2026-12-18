@@ -60,12 +60,12 @@
 // CallFlow.module.scss's `.link`, kept local so this file doesn't need to
 // import a sibling flow's stylesheet for one class.
 .link {
-  color: $primary;
+  color: $word-blue;
   font-weight: $font-medium;
   text-decoration: underline;
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 

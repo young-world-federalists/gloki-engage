@@ -11,10 +11,10 @@
 
 .link {
   display: inline-flex; align-items: center; gap: 6px;
-  font-size: $text-xs; color: $primary; text-decoration: none;
+  font-size: $text-xs; color: $word-blue; text-decoration: none;
   word-break: break-word;
   &:hover .linkText { text-decoration: underline; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; border-radius: $radius-sm; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; border-radius: $radius-sm; }
 }
 
 .icon { flex-shrink: 0; }

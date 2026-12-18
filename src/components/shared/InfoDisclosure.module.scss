@@ -16,7 +16,7 @@
   transition: color $transition-base, background $transition-base;
 
   &:hover {
-    color: $primary;
+    color: $word-blue;
     background: $gray-100;
   }
 }
@@ -26,7 +26,7 @@
     color: $dark-text-secondary;
 
     &:hover {
-      color: $primary;
+      color: $primary-on-dark;
       background: $dark-bg;
     }
   }

@@ -7,7 +7,7 @@
   flex-direction: column;
   gap: $spacing-lg;
   padding: $spacing-lg;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -32,7 +32,7 @@
 }
 
 .headingIcon {
-  color: $primary;
+  color: inherit;
   flex-shrink: 0;
 }
 
@@ -92,7 +92,7 @@
 
   &:hover { text-decoration: underline; }
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
     border-radius: $radius-sm;
   }

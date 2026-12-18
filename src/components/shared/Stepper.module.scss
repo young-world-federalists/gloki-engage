@@ -48,15 +48,16 @@ button.marker {
 
 /* States */
 .complete .marker {
-  background: $primary;
-  border-color: $primary;
-  color: white;
+  background: $action;
+  border-color: $action;
+  color: $on-action;
 }
 
 .active .marker {
-  background: white;
-  border-color: $primary;
-  color: $primary;
+  background: $paper;
+  border-color: $ink;
+  border-width: 2px;
+  color: $ink;
 }
 
 .active .label {
@@ -72,7 +73,7 @@ button.marker {
 }
 
 .complete .connector {
-  background: $primary;
+  background: $ink;
 }
 
 /* Horizontal */
@@ -144,8 +145,12 @@ button.marker {
 
   .active .marker {
     background: $dark-surface;
-    border-color: $primary;
-    color: $primary;
+    border-color: $dark-text;
+    color: $dark-text;
+  }
+
+  .complete .connector {
+    background: $dark-text;
   }
 
   .label {

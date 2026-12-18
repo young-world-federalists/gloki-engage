@@ -64,15 +64,15 @@
   display: flex;
   flex-direction: column;
   gap: $spacing-xs;
-  background: white;
-  border: 1.5px solid $gray-100;
+  background: $paper;
+  border: 1.5px solid $hairline;
   border-radius: $radius-lg;
   padding: $spacing-md $spacing-lg;
   box-shadow: $shadow-sm;
 
   &.mine {
-    background: rgba($primary, 0.06);
-    border-color: rgba($primary, 0.2);
+    background: $field-wash;
+    border-color: $hairline-wash;
     align-self: flex-end;
     max-width: 85%;
   }
@@ -130,17 +130,17 @@
   outline: none;
   line-height: 1.5;
   transition: border-color $transition-base;
-  background: white;
+  background: $paper;
   min-height: 44px; // touch-target floor (W5)
   max-height: 120px;
   overflow-y: auto;
 
   &:focus {
-    border-color: $primary;
+    border-color: $ink;
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -156,8 +156,8 @@
   justify-content: center;
   width: 44px; // touch-target floor (W5); stays a bespoke icon-only square (DS §244)
   height: 44px;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   border: none;
   border-radius: $radius-md;
   cursor: pointer;
@@ -165,7 +165,7 @@
   transition: background $transition-base;
 
   &:hover:not(:disabled) {
-    background: $primary-dark;
+    background: $action-hover;
   }
 
   &:disabled {
@@ -189,8 +189,8 @@
     border-color: $dark-border;
 
     &.mine {
-      background: rgba($primary, 0.12);
-      border-color: rgba($primary, 0.3);
+      background: $dark-tint-raised;
+      border-color: $dark-border;
     }
   }
 
@@ -220,7 +220,7 @@
     }
 
     &:focus {
-      border-color: $primary;
+      border-color: $dark-text;
     }
   }
 }

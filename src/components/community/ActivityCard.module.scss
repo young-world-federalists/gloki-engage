@@ -82,7 +82,7 @@
   padding: $spacing-xs 0;
   cursor: pointer;
   font-size: $text-sm;
-  color: $primary;
+  color: $word-blue;
   font-weight: $font-medium;
   text-decoration: none;
   min-height: 44px;
@@ -93,7 +93,7 @@
 
   &:focus-visible {
     text-decoration: underline;
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
     border-radius: $radius-sm;
   }
@@ -110,4 +110,19 @@
 
   // $primary text on $dark-bg is 3.97:1 — below AA; the on-dark token clears it.
   .deepLink { color: $primary-on-dark; }
+}
+
+// Stage badge (18 Dec 2026): stages are ink, not colour. The Badge tone comes
+// from stageMeta.ts; this neutralises it here so the icon and label carry the
+// stage. The first child of this row is always the stage Badge.
+.summaryMain > :first-child {
+  background: $field;
+  color: $ink;
+  border: 1px solid $hairline;
+
+  @include dark {
+    background: $dark-tint-raised;
+    color: $dark-text;
+    border-color: $dark-border;
+  }
 }

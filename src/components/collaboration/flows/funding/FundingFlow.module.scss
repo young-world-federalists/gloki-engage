@@ -56,7 +56,7 @@
   box-sizing: border-box;
   transition: border-color $transition-base;
 
-  &:focus { border-color: $primary; }
+  &:focus { border-color: $ink; }
   &::placeholder { color: $gray-400; }
 }
 
@@ -72,7 +72,7 @@
   box-sizing: border-box;
   transition: border-color $transition-base;
 
-  &:focus { border-color: $primary; }
+  &:focus { border-color: $ink; }
   &::placeholder { color: $gray-400; }
 
   &::-webkit-outer-spin-button,
@@ -108,14 +108,14 @@
 .fundName {
   font-size: $text-xl;
   font-weight: $font-bold;
-  color: $primary;
+  color: $word-blue;
   margin: 0 0 $spacing-xs;
 }
 
 .descriptionCard {
   padding: $spacing-lg $spacing-xl;
-  background: rgba($primary, 0.05);
-  border-left: 4px solid $primary;
+  background: $field-wash;
+  border-left: 4px solid $ink;
   border-radius: $radius-md;
 }
 
@@ -141,7 +141,7 @@
   align-items: center;
   gap: $spacing-xs;
   padding: $spacing-lg $spacing-md;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -149,12 +149,12 @@
 }
 
 .statCardMe {
-  border-color: rgba($primary, 0.35);
-  background: rgba($primary, 0.04);
+  border-color: $hairline-wash;
+  background: $field-wash;
 }
 
 .statIcon {
-  color: $primary;
+  color: inherit;
 }
 
 .statValue {
@@ -232,7 +232,7 @@
   flex-direction: column;
   gap: $spacing-md;
   padding: $spacing-xl;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -284,8 +284,8 @@
   align-items: center;
   justify-content: space-between;
   padding: $spacing-md $spacing-lg;
-  background: white;
-  border: 1px solid $gray-100;
+  background: $paper;
+  border: 1px solid $hairline;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
 }
@@ -311,8 +311,8 @@
 }
 
 .avatarMe {
-  background: rgba($primary, 0.15);
-  color: $primary;
+  background: $field-wash;
+  color: $word-blue;
 }
 
 .contributorName {
@@ -355,8 +355,6 @@
   font-weight: $font-semibold;
   color: $gray-500;
   white-space: nowrap;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 // ─── Budget allocation section ────────────────────────────────────────────────
@@ -389,12 +387,12 @@
   cursor: pointer;
   transition: color $transition-base, border-color $transition-base;
 
-  &:hover { color: $primary; }
+  &:hover { color: $word-blue; }
 }
 
 .activeTab {
-  color: $primary;
-  border-bottom-color: $primary;
+  color: $word-blue;
+  border-bottom-color: $ink;
   font-weight: $font-semibold;
 }
 
@@ -471,7 +469,7 @@
   outline: none;
   transition: border-color $transition-base;
 
-  &:focus { border-color: $primary; }
+  &:focus { border-color: $ink; }
   &::placeholder { color: $gray-400; }
 }
 
@@ -493,7 +491,7 @@
   align-items: center;
   gap: $spacing-lg;
   padding: $spacing-md $spacing-lg;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -546,7 +544,7 @@
   border-radius: $radius-sm;
   font-size: $text-sm;
   font-weight: $font-semibold;
-  color: $primary;
+  color: $word-blue;
   text-align: right;
   outline: none;
   transition: border-color $transition-base;
@@ -555,7 +553,7 @@
   &::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
   appearance: textfield;
 
-  &:focus { border-color: $primary; }
+  &:focus { border-color: $ink; }
 }
 
 .ptsLabel {
@@ -582,7 +580,7 @@
   align-items: center;
   gap: $spacing-md;
   padding: $spacing-md $spacing-lg;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -623,7 +621,7 @@
 .resultPct {
   font-size: $text-sm;
   font-weight: $font-semibold;
-  color: $primary;
+  color: $word-blue;
   white-space: nowrap;
   flex-shrink: 0;
 }

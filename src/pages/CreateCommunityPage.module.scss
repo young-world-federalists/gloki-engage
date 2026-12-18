@@ -61,7 +61,7 @@
 }
 
 .card {
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   padding: $spacing-xl;
@@ -110,8 +110,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba($primary, 0.1);
-  color: $primary;
+  background: $field-wash;
+  color: $word-blue;
   flex-shrink: 0;
 }
 
@@ -159,14 +159,14 @@
   border-radius: $radius-md;
   font-size: $text-sm;
   color: $gray-800;
-  background: white;
+  background: $paper;
   transition: border-color $transition-base;
   box-sizing: border-box;
 
   &:focus {
-    outline: none;
-    border-color: $primary;
-    box-shadow: 0 0 0 3px rgba($primary, 0.1);
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 1px;
+    border-color: $ink;
   }
 
   &::placeholder {
@@ -246,7 +246,7 @@
   }
 
   .featureIcon {
-    background: rgba($primary, 0.2);
+    background: $dark-tint-raised;
   }
 
   .featureContent {
@@ -268,7 +268,7 @@
     color: $dark-text;
 
     &:focus {
-      border-color: $primary;
+      border-color: $dark-text;
     }
 
     &::placeholder {

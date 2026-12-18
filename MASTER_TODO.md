@@ -269,6 +269,24 @@ and the H0 threat-model spec. H1–H4 wait for G2 so key UX isn't built twice.
 
 ## 8. Changelog
 
+- **2026-12-18: the app wears the parent site's look, "One figure, one person" (Eston's decision;
+  styles only; merged and deployed 18 Dec).** White paper, ink text, a hairline rule and one field tint; flat (no
+  shadows, gradients or blur); one 6px corner; Jost for headings, buttons and nav, Atkinson
+  Hyperlegible for reading, both self-hosted in `public/fonts/` with their OFL licences. **Primary
+  buttons are ink** with a white label (dark mode: a light slab with an ink label), replacing the old
+  white-on-brand-blue exception; `$primary` keeps its value and now means "you and people who are
+  in" (hearts, your choice, verified marks, the logo). Blue words use `$word-blue` (#1d4ed8); the
+  focus ring is 3px of it. The five stage colours are ink; the current stage shows by weight and an
+  underline. No uppercase or letter-spaced labels. The sign-in page loses its gradient and card
+  shadow. Tokens first (`variables.scss`: `$paper`, `$ink`, `$ink-soft`, `$hairline`, `$field`,
+  `$action`, `$word-blue`, `$focus-ring`, the grays remapped onto them), then the shared components,
+  then a sweep of every module. No TypeScript, string, route or data change; **no `DEMO_VERSION`
+  bump**. DESIGN_SYSTEM.md and the locked-decisions row in `gloki-change-control` updated.
+  `tsc -b` and the build are clean; checked by screenshots at 390 and 360px, light and dark.
+  ★ Learning: `$action` and `$focus-ring` are CSS custom properties that flip with the theme, so
+  never pass them to Sass colour functions; grounds that had a translucent blue wash use
+  `$field-wash` / `$hairline-wash` so they still read on dark without a dark rule.
+
 - **2026-12-06: space above the forum's text box (Eston's session).** Eston's first sign-in on node1
   after the v0.2.0 upgrade: the forum's composer sat flush under the header, because Container's
   `.content` has no top padding and the forum, unlike the other beta screens, brings none of its own.

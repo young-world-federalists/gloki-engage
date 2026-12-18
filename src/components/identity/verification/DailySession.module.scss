@@ -49,7 +49,7 @@
 
 .schedule svg {
   flex: 0 0 auto;
-  color: $primary;
+  color: inherit;
 }
 
 .checkboxRow {
@@ -81,12 +81,12 @@
 }
 
 .textLink {
-  color: $primary;
+  color: $word-blue;
   font-size: $text-sm;
   font-weight: $font-medium;
   text-decoration: underline;
 
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
   @include dark { color: $primary-on-dark; }
 }
 

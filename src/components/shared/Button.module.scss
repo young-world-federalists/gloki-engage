@@ -7,8 +7,8 @@
   gap: $spacing-sm;
   border: 1px solid transparent;
   border-radius: $radius-md;
-  font-weight: $font-medium;
-  font-family: inherit;
+  font-weight: $font-semibold;
+  font-family: $font-display;
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
@@ -17,7 +17,7 @@
   -webkit-tap-highlight-color: transparent;
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -51,32 +51,34 @@
   font-size: $text-base;
 }
 
-/* Variants */
+/* Variants. Primary is an ink slab with a white label (18 Dec 2026, Eston;
+   replaces white on brand blue). Secondary is a paper button with an ink
+   border and ink label. */
 .primary {
-  background-color: $primary;
-  color: white;
+  background-color: $action;
+  color: $on-action;
 
   &:hover:not(:disabled) {
-    background-color: $primary-dark;
+    background-color: $action-hover;
   }
 }
 
 .secondary {
-  background-color: transparent;
-  color: $primary;
-  border-color: $primary;
+  background-color: $paper;
+  color: $ink;
+  border-color: $ink;
 
   &:hover:not(:disabled) {
-    background-color: rgba($primary, 0.08);
+    background-color: $field-wash;
   }
 }
 
 .destructive {
-  background-color: $error;
-  color: white;
+  background-color: $error-dark;
+  color: $paper;
 
   &:hover:not(:disabled) {
-    background-color: $error-dark;
+    background-color: $error-on-surface;
   }
 }
 
@@ -111,15 +113,32 @@
 }
 
 @include dark {
-  // Resting secondary: $primary text/border is only ≈3.98:1 on the dark surface —
-  // lift to the on-dark brand tint (≈5.75:1). NOT the locked white-on-$primary fill.
+  // Ink buttons invert on the dark ground: a light slab with an ink label.
+  .primary {
+    background-color: $action-dark;
+    color: $on-action-dark;
+
+    &:hover:not(:disabled) {
+      background-color: $action-hover-dark;
+      color: $on-action-dark;
+    }
+  }
+
   .secondary {
-    color: $primary-on-dark;
-    border-color: $primary-on-dark;
+    background-color: transparent;
+    color: $dark-text;
+    border-color: $dark-text;
   }
 
   .secondary:hover:not(:disabled) {
-    background-color: rgba($primary, 0.16);
+    background-color: $dark-tint-subtle;
+    color: $dark-text;
+  }
+
+  .destructive,
+  .destructive:hover:not(:disabled) {
+    background-color: $error-surface-dark;
+    color: $dark-text;
   }
 
   .ghost {

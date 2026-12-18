@@ -28,8 +28,8 @@
   padding: $spacing-xs $spacing-md;
   font-size: $text-xs;
   font-weight: $font-medium;
-  color: $primary;
-  background: rgba($primary, 0.1);
+  color: $word-blue;
+  background: $field-wash;
   border: none;
   border-radius: $radius-md;
   cursor: pointer;
@@ -37,7 +37,7 @@
   transition: background $transition-base;
 
   &:hover {
-    background: rgba($primary, 0.2);
+    background: $field-wash;
   }
 }
 
@@ -49,7 +49,7 @@
   padding: $spacing-md;
   background: $gray-50;
   border-radius: $radius-md;
-  border: 1px solid $gray-100;
+  border: 1px solid $hairline;
 }
 
 .fieldSelect {
@@ -80,9 +80,9 @@
   font-family: inherit;
 
   &:focus {
-    outline: none;
-    border-color: $primary;
-    box-shadow: 0 0 0 2px rgba($primary, 0.15);
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 1px;
+    border-color: $ink;
   }
 }
 
@@ -91,8 +91,8 @@
   padding: $spacing-sm $spacing-lg;
   font-size: $text-sm;
   font-weight: $font-medium;
-  color: white;
-  background: $primary;
+  color: $on-action;
+  background: $action;
   border: none;
   border-radius: $radius-md;
   cursor: pointer;
@@ -100,7 +100,7 @@
   transition: background $transition-base;
 
   &:hover:not(:disabled) {
-    background: $primary-dark;
+    background: $action-hover;
   }
 
   &:disabled {
@@ -112,8 +112,8 @@
 // ─── Suggestion cards ─────────────────────────
 .suggestion {
   padding: $spacing-md;
-  background: white;
-  border: 1px solid $gray-100;
+  background: $paper;
+  border: 1px solid $hairline;
   border-radius: $radius-md;
   display: flex;
   flex-direction: column;
@@ -193,7 +193,7 @@
   font-weight: $font-medium;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
-  background: white;
+  background: $paper;
   cursor: pointer;
   min-height: 32px;
   transition: all $transition-base;
@@ -258,7 +258,7 @@
 }
 
 .acceptBtn {
-  color: white;
+  color: $paper;
   background: $success;
 
   &:hover:not(:disabled) {
@@ -267,7 +267,7 @@
 }
 
 .rejectDecideBtn {
-  color: white;
+  color: $paper;
   background: $error;
 
   &:hover:not(:disabled) {
@@ -284,8 +284,6 @@
   font-size: $text-xs;
   font-weight: $font-semibold;
   color: $gray-500;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   margin: 0 0 $spacing-sm;
 }
 
@@ -318,7 +316,7 @@
   margin-top: $spacing-sm;
   padding: $spacing-xs $spacing-md;
   font-size: $text-sm;
-  color: $primary;
+  color: $word-blue;
   background: transparent;
   border: 1px solid $primary;
   border-radius: $radius-md;

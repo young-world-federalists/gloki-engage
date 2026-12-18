@@ -27,7 +27,7 @@
 
     .qrSection,
     .communityInfoSection {
-      background: white;
+      background: $paper;
       border-radius: $radius-lg;
       padding: $spacing-2xl;
       box-shadow: $shadow-base;
@@ -52,7 +52,7 @@
           border: 1px solid $gray-200;
           border-radius: $radius-md;
           padding: $spacing-sm;
-          background: white;
+          background: $paper;
         }
       }
 
@@ -202,7 +202,7 @@
 
       .qrSection {
         .qrCodeContainer .qrCode {
-          background-color: white;
+          background-color: $paper;
           border-color: $dark-border;
         }
 

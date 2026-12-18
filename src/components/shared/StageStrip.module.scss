@@ -9,8 +9,8 @@
   margin: 0 0 $spacing-lg;
   padding: $spacing-md $spacing-xs;
   list-style: none;
-  background: $gray-50;
-  border: 1px solid $gray-200;
+  background: $paper;
+  border: 1px solid $hairline;
   border-radius: $radius-lg;
 }
 
@@ -31,25 +31,28 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  border: 2px solid currentColor; // an ink object icon in a ring, no fill
+  background: transparent;
   flex-shrink: 0;
 }
 
 .label {
+  font-family: $font-display;
   font-size: $text-xs;
   font-weight: $font-medium;
   line-height: 1.3;
-  color: $gray-700;
+  color: $ink;
   white-space: normal;
   word-break: break-word;
 }
 
-// Four distinct stage colours from the canonical $stage-* set (variables.scss),
-// the single source shared with the create-initiative stepper.
-.stage_problem .circle    { background: $stage-problem; }
-.stage_proposals .circle  { background: $stage-solutions; }
-.stage_vote .circle       { background: $stage-vote; }
-.stage_mandate .circle    { background: $stage-mandate; }
+// Stage colours from the canonical $stage-* set (variables.scss), the single
+// source shared with the create-initiative stepper. Since 18 Dec 2026 all are
+// ink: the icon and the label carry the stage.
+.stage_problem .circle    { color: $stage-problem; }
+.stage_proposals .circle  { color: $stage-solutions; }
+.stage_vote .circle       { color: $stage-vote; }
+.stage_mandate .circle    { color: $stage-mandate; }
 
 @include dark {
   .strip {
@@ -58,6 +61,13 @@
   }
 
   .label {
-    color: $dark-text-secondary;
+    color: $dark-text;
+  }
+
+  .stage_problem .circle,
+  .stage_proposals .circle,
+  .stage_vote .circle,
+  .stage_mandate .circle {
+    color: $stage-on-dark;
   }
 }

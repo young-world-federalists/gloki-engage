@@ -2,8 +2,9 @@
 // Global utility classes and reusable components
 @use './variables' as *;
 
-/* Keep every heading on the shared system sans stack. Sizes and weights stay
-   with their existing component styles. */
+/* Headings speak in Jost; everything read in sentences stays in Atkinson
+   Hyperlegible (the body font). Sizes and weights stay with their component
+   styles; Jost has 500 and 600 only, so a 700 heading renders at 600. */
 h1, h2, h3, h4, h5, h6 {
   font-family: $font-display;
 }
@@ -22,7 +23,7 @@ h1, h2, h3, h4, h5, h6 {
   width: 40px;
   height: 40px;
   border: 3px solid $gray-200;
-  border-top: 3px solid $primary;
+  border-top: 3px solid currentColor;
   border-radius: $radius-full;
   animation: spin 1s linear infinite;
 }
@@ -31,7 +32,7 @@ h1, h2, h3, h4, h5, h6 {
   width: 20px;
   height: 20px;
   border: 2px solid $gray-200;
-  border-top: 2px solid $primary;
+  border-top: 2px solid currentColor;
   border-radius: $radius-full;
   animation: spin 1s linear infinite;
 }
@@ -50,13 +51,13 @@ h1, h2, h3, h4, h5, h6 {
   font-family: inherit;
   font-size: $text-base;
   transition: border-color $transition-base, box-shadow $transition-base;
-  background-color: white;
-  color: $gray-800;
+  background-color: $paper;
+  color: $ink;
 
   &:focus {
-    outline: none;
-    border-color: $primary;
-    box-shadow: 0 0 0 3px rgba($primary, 0.1);
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 1px;
+    border-color: $ink;
   }
 
   &:disabled {
@@ -90,7 +91,6 @@ h1, h2, h3, h4, h5, h6 {
   border-radius: $radius-full;
   font-size: $text-xs;
   font-weight: $font-medium;
-  text-transform: uppercase;
 
   &.open {
     background-color: $warning-surface;
@@ -110,15 +110,10 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Cards */
 .card {
-  background-color: white;
+  background-color: $paper;
+  border: 1px solid $hairline;
   border-radius: $radius-lg;
-  box-shadow: $shadow-base;
   padding: $spacing-xl;
-  transition: box-shadow $transition-base;
-
-  &:hover {
-    box-shadow: $shadow-md;
-  }
 }
 
 /* Empty States */
@@ -228,12 +223,12 @@ h1, h2, h3, h4, h5, h6 {
 @include dark {
   .loading-spinner {
     border: 3px solid $dark-border;
-    border-top: 3px solid $primary;
+    border-top: 3px solid currentColor;
   }
 
   .loading-spinner-small {
     border: 2px solid $dark-border;
-    border-top: 2px solid $primary;
+    border-top: 2px solid currentColor;
   }
 
   .input-field {
@@ -242,13 +237,12 @@ h1, h2, h3, h4, h5, h6 {
     border-color: $dark-border;
 
     &:focus {
-      border-color: $primary;
-      box-shadow: 0 0 0 3px rgba($primary, 0.2);
+      border-color: $dark-text;
     }
 
     &:disabled {
       background-color: $dark-surface;
-      color: $gray-600;
+      color: $dark-text-secondary;
     }
   }
 
@@ -258,6 +252,8 @@ h1, h2, h3, h4, h5, h6 {
 
   .card {
     background-color: $dark-bg;
+    border-color: $dark-border;
+    color: $dark-text;
   }
 
   .empty-state {

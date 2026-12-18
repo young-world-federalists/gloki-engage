@@ -14,7 +14,7 @@
 }
 
 .select, .textarea {
-  background: white;
+  background: $paper;
   color: $gray-800;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
@@ -24,7 +24,7 @@
   font-family: inherit;
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }

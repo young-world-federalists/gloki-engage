@@ -34,8 +34,8 @@
 .advanceButton {
   padding: $spacing-sm $spacing-xl;
   min-height: 44px;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   border: none;
   border-radius: $radius-md;
   font-size: $text-sm;
@@ -44,7 +44,7 @@
   transition: background $transition-base, opacity $transition-base;
 
   &:hover:not(:disabled) {
-    background: $primary-dark;
+    background: $action-hover;
   }
 
   &:disabled {
@@ -80,8 +80,8 @@
 .confirmYes {
   padding: $spacing-sm $spacing-lg;
   min-height: 44px;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   border: none;
   border-radius: $radius-md;
   font-size: $text-sm;

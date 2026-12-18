@@ -18,7 +18,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -67,7 +67,7 @@
   width: 18px;
   height: 18px;
   border-radius: $radius-full;
-  background: white;
+  background: $paper;
   box-shadow: $shadow-sm;
   transition: transform $transition-base;
 }
@@ -82,7 +82,7 @@
   }
 
   .icon {
-    color: $primary;
+    color: inherit;
   }
 }
 
