@@ -28,7 +28,7 @@
   margin: 0;
   font-size: $text-xs;
   font-weight: $font-semibold;
-  color: $primary-dark;
+  color: $link;
 
   @include dark {
     color: $primary-on-dark; // $primary-dark was 2.83:1 on the dark card (S16)
@@ -140,7 +140,7 @@
     place-items: center;
     border-radius: $radius-full;
     background: $field-wash;
-    color: $primary-dark;
+    color: $link;
     font-size: $text-sm;
     font-weight: $font-bold;
 
@@ -377,7 +377,7 @@
   background: $field-wash;
   font-size: $text-xs;
   font-weight: $font-semibold;
-  color: $primary-dark;
+  color: $link;
   cursor: pointer;
   transition: background $transition-base;
 

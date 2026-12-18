@@ -150,7 +150,7 @@
   cursor: pointer;
   transition: all $transition-base;
 
-  &:hover { border-color: $ink; color: $word-blue; }
+  &:hover { border-color: $ink; color: $link; }
 }
 
 // ─── Comment text ─────────────────────────────────────────────────────────────
@@ -184,7 +184,7 @@
   border-radius: $radius-sm;
   transition: all $transition-base;
 
-  &:hover { color: $word-blue; background: $field-wash; }
+  &:hover { color: $link; background: $field-wash; }
 }
 
 .actionBtnDelete {

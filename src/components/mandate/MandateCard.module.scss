@@ -20,7 +20,7 @@
   display: flex;
   align-items: center;
   gap: $spacing-xs;
-  color: $primary-dark;
+  color: $link;
 
   @include dark {
     color: $primary-on-dark; // the dark-scheme text blue (S16 token)
@@ -153,7 +153,7 @@
   cursor: pointer;
   font-size: $text-xs;
   font-weight: $font-semibold;
-  color: $word-blue;
+  color: $link;
   text-transform: none;
   letter-spacing: 0;
 

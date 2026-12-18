@@ -110,7 +110,7 @@
   padding: $spacing-sm $spacing-md;
   background: none;
   border: none;
-  color: $word-blue;
+  color: $link;
   font-size: $text-sm;
   font-weight: $font-medium;
   cursor: pointer;
@@ -136,6 +136,10 @@
 }
 
 @include dark {
+  // The page ground too, or the dark card sits on a white page.
+  .page {
+    background: $dark-surface;
+  }
   .card {
     background: $dark-surface;
   }

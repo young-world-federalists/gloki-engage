@@ -85,7 +85,7 @@
 
   &:hover:not(:disabled) {
     border-color: $ink;
-    color: $word-blue;
+    color: $link;
     background: $field-wash;
   }
 
@@ -100,7 +100,7 @@
 .approveBtnActive {
   background: $field-wash;
   border-color: $primary;
-  color: $word-blue;
+  color: $link;
 }
 
 .approvalCount {

@@ -108,7 +108,7 @@
 .fundName {
   font-size: $text-xl;
   font-weight: $font-bold;
-  color: $word-blue;
+  color: $link;
   margin: 0 0 $spacing-xs;
 }
 
@@ -312,7 +312,7 @@
 
 .avatarMe {
   background: $field-wash;
-  color: $word-blue;
+  color: $link;
 }
 
 .contributorName {
@@ -387,11 +387,11 @@
   cursor: pointer;
   transition: color $transition-base, border-color $transition-base;
 
-  &:hover { color: $word-blue; }
+  &:hover { color: $link; }
 }
 
 .activeTab {
-  color: $word-blue;
+  color: $link;
   border-bottom-color: $ink;
   font-weight: $font-semibold;
 }
@@ -544,7 +544,7 @@
   border-radius: $radius-sm;
   font-size: $text-sm;
   font-weight: $font-semibold;
-  color: $word-blue;
+  color: $link;
   text-align: right;
   outline: none;
   transition: border-color $transition-base;
@@ -621,7 +621,7 @@
 .resultPct {
   font-size: $text-sm;
   font-weight: $font-semibold;
-  color: $word-blue;
+  color: $link;
   white-space: nowrap;
   flex-shrink: 0;
 }

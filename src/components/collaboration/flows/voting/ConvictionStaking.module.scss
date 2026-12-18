@@ -153,7 +153,7 @@
 .durationActive {
   border-color: $primary;
   background: $field-wash;
-  color: $word-blue;
+  color: $link;
   font-weight: $font-semibold;
 
   @include dark {
@@ -385,7 +385,7 @@
   @include tabular-nums;
   font-size: $text-2xl;
   font-weight: $font-bold;
-  color: $word-blue;
+  color: $link;
   line-height: 1.2;
 }
 

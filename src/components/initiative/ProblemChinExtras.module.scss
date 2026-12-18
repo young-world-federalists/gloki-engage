@@ -23,7 +23,7 @@
   &:hover {
     // $primary on white is 3.68:1 (AA fail); $primary-dark clears it for the label.
     border-color: $ink;
-    color: $primary-dark;
+    color: $link;
   }
 }
 

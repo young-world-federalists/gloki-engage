@@ -269,6 +269,14 @@ and the H0 threat-model spec. H1–H4 wait for G2 so key UX isn't built twice.
 
 ## 8. Changelog
 
+- **2026-12-18: blue words follow the theme (dark-mode fix after the reskin went live).** The live
+  check of the reskin found the beta doors page white around its dark card, and blue text buttons at
+  about 2.6:1 on the dark ground: the reskin moved text from `$primary` to `$word-blue` (#1d4ed8),
+  which only ordinary links (`a`) brightened on dark. New token `$link`
+  (`var(--gloki-word-blue)`: #1d4ed8 on light, `$primary-on-dark` on dark) now sets every
+  `color`/`border-color` that used `$word-blue` or `$primary-dark` (77 declarations); `$word-blue`
+  stays for Sass colour functions. The doors page ground gets its dark rule. Light mode is unchanged.
+
 - **2026-12-18: the app wears the parent site's look, "One figure, one person" (Eston's decision;
   styles only; merged and deployed 18 Dec).** White paper, ink text, a hairline rule and one field tint; flat (no
   shadows, gradients or blur); one 6px corner; Jost for headings, buttons and nav, Atkinson

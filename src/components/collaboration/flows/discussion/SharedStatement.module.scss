@@ -126,7 +126,7 @@
   transition: color $transition-base;
 
   &:hover {
-    color: $word-blue;
+    color: $link;
   }
 
   &:focus-visible {
@@ -317,7 +317,7 @@
   transition: color $transition-base, border-color $transition-base, background $transition-base, transform $transition-fast;
 
   &:hover {
-    color: $word-blue;
+    color: $link;
     border-color: $ink;
   }
 
@@ -341,7 +341,7 @@
 }
 
 .supportBtnActive {
-  color: $word-blue;
+  color: $link;
   border-color: $primary;
   background: $field-wash;
 }
@@ -396,7 +396,7 @@
 }
 
 .fieldOptionActive {
-  color: $word-blue;
+  color: $link;
   border-color: $primary;
   background: $field-wash;
 }

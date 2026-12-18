@@ -47,7 +47,7 @@
 }
 .addSourcesBtn {
   align-self: flex-start; min-height: 44px;
-  background: none; border: none; color: $word-blue; cursor: pointer;
+  background: none; border: none; color: $link; cursor: pointer;
   font-size: $text-sm; padding: 0 $spacing-xs;
   &:hover { text-decoration: underline; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; border-radius: $radius-sm; }
@@ -111,7 +111,7 @@
   background: none;
   border: none;
   border-radius: $radius-md;
-  color: $word-blue;
+  color: $link;
   font-size: $text-sm;
   font-weight: $font-semibold;
   cursor: pointer;
@@ -188,7 +188,7 @@
   font-weight: $font-medium;
   cursor: pointer;
 
-  &:hover { color: $word-blue; }
+  &:hover { color: $link; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
   @include dark { color: $dark-text-secondary; }
 }
@@ -216,7 +216,7 @@
   padding: $spacing-xs $spacing-sm;
   background: none;
   border: none;
-  color: $word-blue;
+  color: $link;
   font-size: $text-sm;
   font-weight: $font-semibold;
   cursor: pointer;
@@ -240,11 +240,11 @@
   color: $gray-600;
   cursor: pointer;
 
-  &:hover:not(:disabled) { color: $word-blue; }
+  &:hover:not(:disabled) { color: $link; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
-  &.voteOn { border-color: $primary; color: $word-blue; background: $field-wash; }
+  &.voteOn { border-color: $primary; color: $link; background: $field-wash; }
 
   @include dark {
     border-color: $dark-border;

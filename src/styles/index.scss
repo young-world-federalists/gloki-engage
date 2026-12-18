@@ -60,6 +60,7 @@
   }
 
   --gloki-focus-ring: #{$word-blue};
+  --gloki-word-blue: #{$word-blue};
   --gloki-action: #{$ink};
   --gloki-action-hover: #{$ink-hover};
   --gloki-on-action: #{$paper};
@@ -120,12 +121,12 @@ main:focus {
 // Links are blue WORDS: $word-blue (6.7:1), never brand $primary as text.
 a {
   font-weight: $font-medium;
-  color: $word-blue;
+  color: $link;
   text-decoration: inherit;
   text-underline-offset: 0.18em;
 
   &:hover {
-    color: $word-blue;
+    color: $link;
     text-decoration: underline;
   }
 }
@@ -210,6 +211,7 @@ p {
 :root {
   @include dark-self {
     --gloki-focus-ring: #{$primary-on-dark};
+    --gloki-word-blue: #{$primary-on-dark};
     --gloki-action: #{$action-dark};
     --gloki-action-hover: #{$action-hover-dark};
     --gloki-on-action: #{$on-action-dark};

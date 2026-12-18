@@ -29,7 +29,7 @@
 .add {
   align-self: flex-start; min-height: 44px;
   display: inline-flex; align-items: center; gap: 6px;
-  background: none; border: none; color: $word-blue; cursor: pointer;
+  background: none; border: none; color: $link; cursor: pointer;
   font-size: $text-sm; padding: 0 $spacing-xs;
   &:hover { text-decoration: underline; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; border-radius: $radius-sm; }

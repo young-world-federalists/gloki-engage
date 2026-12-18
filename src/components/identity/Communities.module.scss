@@ -34,7 +34,7 @@
 
     &:hover {
       border-color: $ink;
-      color: $word-blue;
+      color: $link;
     }
   }
 
@@ -157,8 +157,8 @@
 
         &:hover {
           background: $field;
-          border-color: $word-blue;
-          color: $word-blue;
+          border-color: $link;
+          color: $link;
         }
       }
 
@@ -194,7 +194,7 @@
 
         &:hover {
           background-color: $gray-100;
-          color: $word-blue;
+          color: $link;
         }
       }
     }

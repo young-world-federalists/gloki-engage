@@ -117,7 +117,7 @@
   cursor: pointer;
   font-size: $text-sm;
   font-weight: $font-semibold;
-  color: $primary-dark;
+  color: $link;
   text-align: left;
 
   &:hover { text-decoration: underline; }
@@ -397,7 +397,7 @@
 }
 
 .chipSelected {
-  color: $primary-dark;
+  color: $link;
   background: $field-wash;
   border-color: $primary;
 

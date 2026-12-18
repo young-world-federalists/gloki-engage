@@ -182,7 +182,7 @@
   color: $gray-600;
 }
 .consentLink {
-  color: $primary-dark; // AA on white (~4.77:1); dark-mode override below uses lighter $primary
+  color: $link; // AA on white (~4.77:1); dark-mode override below uses lighter $primary
   text-decoration: underline;
 }
 

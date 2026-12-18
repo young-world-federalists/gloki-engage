@@ -58,7 +58,7 @@
   place-items: center;
   border-radius: $radius-full;
   background: $field-wash;
-  color: $primary-dark;
+  color: $link;
 
   @include dark {
     background: $dark-tint-raised;
@@ -134,7 +134,7 @@
   place-items: center;
   border-radius: $radius-full;
   background: $field-wash;
-  color: $primary-dark;
+  color: $link;
   position: relative;
   z-index: 1;
 

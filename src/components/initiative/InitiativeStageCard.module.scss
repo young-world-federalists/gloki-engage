@@ -111,7 +111,7 @@
   text-decoration: none;
 
   &:hover {
-    color: $word-blue;
+    color: $link;
   }
 }
 
@@ -160,7 +160,7 @@
 
 // CTA teasers ("Cast your vote") read as an affordance, not muted info.
 .teaserAction {
-  color: $primary-dark;
+  color: $link;
   font-weight: $font-semibold;
 }
 
