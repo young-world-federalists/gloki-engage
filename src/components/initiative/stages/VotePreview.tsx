@@ -13,6 +13,7 @@ import CauseLine from '../CauseLine';
 import ImpactAssessmentCard from '../ImpactAssessmentCard';
 import styles from './VotePreview.module.scss';
 import { useLoadWhenReady } from '../../../hooks/useLoadWhenReady';
+import { secretVoteLinkOf } from '../../../services/secretVote';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
 interface ApprovalProposal {
@@ -46,6 +47,8 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
   // Impact assessments (Task 14) — same approval contract as `approval`,
   // isolated so a failed read never blanks the read-only preview.
   const [assessments, setAssessments] = useState<ImpactAssessment[]>([]);
+  // An issue that votes by secret ballot must not be described as an open vote.
+  const [secret, setSecret] = useState(false);
 
   const fetchData = useCallback(async () => {
     if (!serverUrl || !publicKey || !initiativeId) return;
@@ -57,6 +60,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
         resolveInitiativeStageContract(serverUrl, publicKey, initiativeId, 'discussionContractId'),
       ]);
       if (!voteRef?.contractId) return; // nothing initialized yet → nothing to preview
+      void secretVoteLinkOf(serverUrl, publicKey, initiativeId).then((link) => setSecret(link !== 'open'), () => undefined);
       const [p, r, ap, discussion, ia] = await Promise.all([
         getProposals(serverUrl, publicKey, voteRef.contractId),
         getResults(serverUrl, publicKey, voteRef.contractId),
@@ -112,7 +116,11 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
   return (
     <div className={styles.preview}>
       <p className={styles.previewHead}>{t('mechanisms.qv.preview.header', 'Preview — sign in and get verified to take part.')}</p>
-      <p className={styles.disclosure}>{t('mechanisms.qv.disclosure', 'Your hearts are visible to the community and counted in the public tally — your vote is attributable, not secret.')}</p>
+      <p className={styles.disclosure}>
+        {secret
+          ? t('mechanisms.secret.disclosure', 'This vote is secret. Your ballot carries no name and stays sealed until the vote closes. Who is on the voter list can be seen. Nobody can see who voted for what.')
+          : t('mechanisms.qv.disclosure', 'Your hearts are visible to the community and counted in the public tally — your vote is attributable, not secret.')}
+      </p>
       {ballot.map((s, i) => (
         <div key={s.id} className={styles.sol}>
           <span className={styles.count}>{t('mechanisms.qv.solutionN', 'Solution {i} of {n}', { i: i + 1, n: ballot.length })}</span>

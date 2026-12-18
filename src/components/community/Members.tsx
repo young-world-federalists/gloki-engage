@@ -14,6 +14,7 @@ import type { TrustState } from '../../services/trustModel';
 import { eventStreamService } from '../../services/eventStream';
 import type { BlockchainEvent } from '../../services/eventStream';
 import { useT } from '../../i18n';
+import LetIn from './LetIn';
 
 interface MemberItemProps {
   publicKey: string;
@@ -224,6 +225,8 @@ const Members: React.FC<MembersProps> = ({ communityId }) => {
         <p className={styles.memberCount}>{allMembers.length === 1
           ? t('members.count.one', '1 community member')
           : t('members.count.many', '{n} community members', { n: allMembers.length })}</p>
+
+        {currentUserInList && <LetIn communityId={communityId} members={allMembers} />}
 
         {!currentUserInList && publicKey && (
           <div className={styles.joinSection}>

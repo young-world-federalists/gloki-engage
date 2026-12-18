@@ -5,7 +5,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { createCommunityOnChain } from '../services/contracts/glokiEngageCommunity';
 import { fetchContracts } from '../store/slices/userSlice';
 import { useT } from '../i18n';
-import { Button, InfoDisclosure, StageStrip } from '../components/shared';
+import { Button, InfoDisclosure, SegmentedControl, StageStrip } from '../components/shared';
 import AppHeader from '../components/AppHeader';
 import styles from './CreateCommunityPage.module.scss';
 
@@ -52,6 +52,11 @@ const CreateCommunityPage: React.FC = () => {
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  // Who can read the community: chosen here, for good (the contract keeps it).
+  // Members only comes first and is the choice made if the founder makes none:
+  // content that was open by mistake has been read; the other mistake costs a
+  // new community.
+  const [access, setAccess] = useState<'members' | 'open'>('members');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,6 +79,7 @@ const CreateCommunityPage: React.FC = () => {
         name: name.trim(),
         description: description.trim(),
         profile: digitalAgentContractId ?? undefined,
+        membersOnly: access === 'members',
       });
 
       // Refresh the contracts list so the new community shows up.
@@ -168,7 +174,7 @@ const CreateCommunityPage: React.FC = () => {
       {/* Form */}
       <div className={styles.card}>
         <h2>{t('createCommunity.formTitle', 'What We Need From You')}</h2>
-        <p>{t('createCommunity.formIntro', 'To create a community, we just need two things:')}</p>
+        <p>{t('createCommunity.formIntro', 'To create a community, we need three things:')}</p>
 
         <div className={styles.formGroup}>
           <label htmlFor="communityName" className={styles.label}>{t('createCommunity.form.nameLabel', 'Community name')}</label>
@@ -196,6 +202,27 @@ const CreateCommunityPage: React.FC = () => {
             disabled={isSubmitting}
           />
           <p className={styles.hint}>{t('createCommunity.form.descHint', 'A good description helps attract the right members.')}</p>
+        </div>
+
+        <div className={styles.formGroup}>
+          <span className={styles.label} aria-hidden="true">{t('createCommunity.form.accessLabel', 'Who can read it')}</span>
+          <SegmentedControl
+            fullWidth
+            ariaLabel={t('createCommunity.form.accessLabel', 'Who can read it')}
+            value={access}
+            onChange={setAccess}
+            options={[
+              { value: 'members', label: t('createCommunity.form.access.members', 'Members only') },
+              { value: 'open', label: t('createCommunity.form.access.open', 'Anyone') },
+            ]}
+          />
+          <p className={styles.hint} aria-live="polite">
+            {access === 'members'
+              ? t('createCommunity.form.accessHint.members', 'Only members can read its problems, solutions and comments, and see who its members are. A person can join once a member has let them in.')
+              : t('createCommunity.form.accessHint.open', 'Anyone who has a link can read its problems, solutions and comments, and see who its members are. Anyone who is given an invite can join.')}
+            {' '}
+            {t('createCommunity.form.accessHint.forGood', 'You cannot change this later.')}
+          </p>
         </div>
 
         {error && (

@@ -1,4 +1,4 @@
-import { agent, deploy, ok, refused, eq, finish, Ibc, NODE } from './lib.mjs';
+import { agent, deploy, partnerJoin, ok, refused, eq, finish, Ibc, NODE } from './lib.mjs';
 console.log('DigitalAgent');
 const a = await agent();
 const id = await deploy(a, 'DigitalAgent', { display_name: 'Ada', photo: '', country: 'KE', languages: ['en', 'sw'], account_kind: 'person' });
@@ -12,4 +12,5 @@ await ok('set_public', () => a.setPublic(id, true));
 await ok('public read by anyone', async () => eq((await Ibc.publicRead(NODE, a.agent, id, 'get_profile')).displayName, 'Ada L'));
 const b = await agent();
 await refused('another agent cannot write (no copy)', 'no contract', () => b.write(id, 'set_profile', { display_name: 'x', photo: '', country: '', languages: [] }));
+await ok('no one joins a profile as a partner', async () => eq((await partnerJoin(b, a, id, 'DigitalAgent')).reply, false));
 finish(a, b);

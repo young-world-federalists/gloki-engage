@@ -28,6 +28,13 @@ contract DigitalAgent {
         if (bytes(account_kind).length > 0) _setAccountKind(account_kind);
     }
 
+    // A profile lives on its owner's node alone; others read its public copy.
+    // No one joins as a partner: the owner could not change their profile
+    // whenever that node is away.
+    function approve_partner(address) external pure returns (bool) {
+        return false;
+    }
+
     modifier onlyOwner() {
         require(msg.sender == owner, "Only the owner can change this profile");
         _;

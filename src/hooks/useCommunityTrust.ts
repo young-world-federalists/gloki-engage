@@ -13,6 +13,8 @@ import {
 
 export interface CommunityTrust {
   trustOf: (publicKey: string) => TrustState;
+  /** Whether trustOf's answer for this person is final (the verification list may still be answering). */
+  trustKnown: (publicKey: string) => boolean;
   vouchCountOf: (publicKey: string) => number;
   isMember: (publicKey: string) => boolean;
   ruleFor: (stage: PipelineStage) => StageRule;
@@ -48,7 +50,7 @@ export function useCommunityTrust(communityId: string | undefined): CommunityTru
   }, [serverUrl, publicKey, communityId]);
 
   const memberSet = useMemo(() => new Set(Array.isArray(members) ? members : []), [members]);
-  const { isVerified, vouchCountOf } = registry;
+  const { isVerified, vouchCountOf, trustKnown } = registry;
   const currentUserVouchCount = publicKey ? vouchCountOf(publicKey) : 0;
   const trustOf = useCallback(
     (pk: string): TrustState => (isVerified(pk) ? 'verified' : vouchCountOf(pk) > 0 ? 'vouched' : 'unverified'),
@@ -74,6 +76,7 @@ export function useCommunityTrust(communityId: string | undefined): CommunityTru
 
   return {
     trustOf,
+    trustKnown,
     vouchCountOf,
     isMember,
     ruleFor,

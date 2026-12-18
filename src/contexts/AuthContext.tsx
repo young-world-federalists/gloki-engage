@@ -116,7 +116,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     notifyOrganizationChanged();
 
     dispatch(clearUser());
-    void signOut();
+    // The services keep what they read for this person in memory (reader
+    // passes of members-only communities, issues entered, the verification
+    // list): a fresh page is the one place that drops all of it, so the next
+    // person to sign in on this device starts with none of it.
+    void signOut().finally(() => window.location.reload());
   };
 
   const value: AuthContextType = {

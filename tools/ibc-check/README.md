@@ -8,15 +8,18 @@ users would — including the calls it must refuse — and prints `ok` or `FAIL`
 |---|---|
 | `profile.mjs` | `DigitalAgent.sol` |
 | `verification.mjs` | `ApplicationSettings.sol` and `GlokiVerification.sol` (all three phases) |
-| `community.mjs` | `GlokiEngageCommunity.sol` |
+| `community.mjs` | `GlokiEngageCommunity.sol`, with its members' ballot papers |
 | `initiative.mjs` | `GlokiEngageInitiative.sol` (every stage and its guards) |
 | `forum.mjs` | `Forum.sol` |
+| `members-only.mjs` | A members-only community and one of its issues: who gets in, who reads, who acts, what a stranger is left with |
+| `ballot.mjs` | `ballot/SecretBallot.sol`: roll, polls, ballots, the count |
+| `ballot-box.mjs` | The same contract through two ballot boxes (`tools/ballot-box/box.mjs`) over HTTP |
 
 Run a node (ibc-go's README), then from the repo root:
 
 ```sh
 node tools/ibc-check/initiative.mjs              # one contract
-for f in tools/ibc-check/[!l]*.mjs; do node "$f" || break; done   # all
+for f in tools/ibc-check/[!l]*.mjs; do node "$f" || break; done   # all (the ballot ones first need: node tools/ballot-box/fetch-artifacts.mjs)
 IBC_URL=http://localhost:2612 node tools/ibc-check/forum.mjs     # another node
 ```
 

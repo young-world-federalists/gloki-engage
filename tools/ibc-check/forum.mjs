@@ -1,4 +1,4 @@
-import { agent, deploy, guestJoin, ok, refused, eq, finish, Ibc, NODE } from './lib.mjs';
+import { agent, deploy, guestJoin, partnerJoin, ok, refused, eq, finish, Ibc, NODE } from './lib.mjs';
 const F = 'Forum';
 console.log('Forum');
 const app = await agent();
@@ -6,6 +6,7 @@ const id = await deploy(app, F);
 await app.setPublic(id, true);
 const a = await agent(), b = await agent();
 for (const p of [a, b]) await guestJoin(p, app, id, F);
+await ok('no one joins the forum as a partner', async () => eq((await partnerJoin(await agent(), app, id, F)).reply, false));
 const pub = (m) => Ibc.publicRead(NODE, app.agent, id, m);
 const post = (who, text, parent, profile) => who.write(id, 'add_comment', { text, parent_id: parent, category: '', sources: '[]', node: NODE, profile });
 const root = await ok('a posts (returns its id)', () => post(a, 'hello', 0, 'pa'));

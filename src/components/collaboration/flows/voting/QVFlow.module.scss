@@ -109,6 +109,12 @@
 .regbar { display: flex; height: 20px; border-radius: $radius-sm; overflow: hidden; background: $gray-100; margin-bottom: $spacing-xs; }
 .regbar > span { height: 100%; display: block; }
 .rescount { font-size: $text-xs; color: $gray-500; }
+// A secret vote has no regions to show: one bar, relative to the leading solution.
+.plainBar { background: $primary; }
+
+// ─── Secret vote: progress and the make-without-sending choice ─────────
+.secretCast { display: flex; flex-direction: column; align-items: center; gap: $spacing-xs; text-align: center; }
+.castStep { margin: 0; font-size: $text-sm; color: $gray-700; }
 
 // ─── Region key (inside its fold) ──────────────────────────────────────
 .keygrid {
@@ -120,7 +126,7 @@
 
 // ─── Turnout footer ────────────────────────────────────────────────────
 .turnout { display: flex; flex-direction: column; gap: 4px; padding-top: $spacing-md; border-top: 1px solid $gray-200; }
-.turnoutHead { display: flex; justify-content: space-between; font-size: $text-sm; color: $gray-600; }
+.turnoutHead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 $spacing-sm; font-size: $text-sm; color: $gray-600; }
 .turnoutNote { font-size: $text-xs; color: $gray-500; margin-top: 2px; }
 
 // ─── Dark mode ─────────────────────────────────────────────────────────

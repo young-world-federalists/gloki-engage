@@ -9,6 +9,12 @@ interface ImportMetaEnv {
   readonly VITE_APPLICATION_AGENT?: string;
   /** The application settings contract on that account. */
   readonly VITE_APPLICATION_SETTINGS_CONTRACT?: string;
+  /**
+   * The ballot boxes this build trusts for secret votes, as JSON: their drand
+   * chain and their addresses (src/services/contracts/secretBallot.ts). Unset:
+   * the app offers no secret vote.
+   */
+  readonly VITE_BALLOT_NETWORK?: string;
 }
 
 interface ImportMeta {

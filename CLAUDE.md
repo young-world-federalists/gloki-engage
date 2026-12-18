@@ -49,6 +49,44 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
 - **No test framework** — verify via `npm run dev` and browser DevTools
 - **Content-encryption prototype** (`src/services/crypto/`, README there): standalone, nothing in the app
   imports it yet. It has the repo's only automated tests: `npm run test:crypto` (Node's built-in runner).
+- **Secret ballot** (`src/services/ballot/`, README there; contract in
+  `src/assets/contracts/sol/ballot/`, box app in `tools/ballot-box/`): an issue's authors can make its
+  vote secret on the Vote stage (`services/contracts/secretBallot.ts`, `hooks/useSecretVote.ts`,
+  `flows/voting/SecretVote*.tsx`). Real layer only, and only in a build that names ballot boxes
+  (`VITE_BALLOT_NETWORK`). Not audited. `npm run test:ballot`; on a node,
+  `tools/ibc-check/ballot.mjs` and `ballot-box.mjs`. Privacy rule for this code: no request to the
+  organizer's node may carry anything that tells one member's reading from another's. With two boxes
+  that have hand-in keys a ballot goes sealed to one box through the other, and the boxes put ballots
+  on the ledger in groups (`services/ballot/handin.ts` holds the rules for device and box alike).
+  One ballot paper per community (2026-12-14): a member registers one identity key in the community
+  when they join (`take_ballot_paper`; `services/contracts/secretBallot.ts` `ensureBallotPaper`),
+  and a vote's set-up copies the current papers of the members who may vote onto its roll, which
+  closes with the first poll. The roll is the organizer's word: a device checks it against the
+  community's papers from its own copy before it makes a ballot (`services/ballot/crowd.ts`), and
+  never trusts a count the organizer's node gives. Never make a ballot for a poll scope the device
+  has used before (`claimScope`), never export the device secret (only a community's key), and
+  never have a box ask the organizer's node anything at the moment a ballot arrives.
+  Last review (2026-12-14): a device makes no ballot until both boxes' digest of the vote
+  (`voteDigest`, box route `GET /vote/<contract>/<poll>`) matches its own reading, asked when the
+  page shows the open vote (`checkWithBoxes`), never at the moment of voting; a poll's scope
+  is derived by the contract from subject and poll number (`pollScope`); a sealed ballot between
+  boxes travels with a ticket proof (`ticketScope`, one envelope per ticket and poll); ballots keep
+  their proofs and each device counts a finished vote again (`recount`). Keep all four.
+- **Members-only communities** (2026-12-13; `docs/FOR_OURI_seam.md` has the contract changes and the
+  limits): a community is created "Members only" or "Anyone", for good. A members-only community is
+  not public and joins only people a member has let in (`let_in`); its issues take the community's
+  reader pass on every read, and a member enters once before acting. The pass goes only to an issue
+  the community lists (`issuePass` in `services/contracts/glokiEngageCommunity.ts`): never send it on
+  a link's word, and never create an issue when the community's answer is unknown. It keeps strangers
+  out; it hides nothing from the nodes. Not audited. On a node: `tools/ibc-check/members-only.mjs`.
+- **The list of verified people is not public** (2026-12-13; same doc): `GlokiVerification.sol`
+  answers the whole list to verified people only (`get_status`), a signed-in person what concerns
+  them (`get_mine`) and yes or no for ids they hold (`get_trust`), a visitor a count (`get_summary`).
+  A newcomer asks through a verified person's link (`utils/vouchRequest.ts`). Do not add a read that
+  lists people to anyone else, and keep what the hook read to the person who was signed in.
+- **A contract used through guests alone defines `approve_partner` and answers false.** ibc-go lets
+  anyone join as a partner otherwise, and a partner is sent the whole ledger and can stop the
+  contract by going offline. Only communities have partners.
 - **Design system**: `DESIGN_SYSTEM.md` — component patterns, spacing, typography, mobile standards. Reference when building UI.
 
 ## Key Patterns
@@ -102,6 +140,17 @@ docs/DEMO_MODE.md).
   > account and prints all three settings, once per network. `.env` leaves the agent and settings
   > contract empty until the live node (ouri.gloki.contact) is set up, the next step now that the
   > migration is merged; use `.env.local` for a local node at `http://localhost:2611`.
+- **Next deploy after 2026-12-13:** `ApplicationSettings.sol` and `Forum.sol` changed (no partner
+  joins). Run `tools/setup-application.mjs` again on the live node with the same key file: it makes
+  new contracts from the new source and prints a new `VITE_APPLICATION_SETTINGS_CONTRACT`. The
+  verification list then starts again, from the source that keeps it from strangers. Steps: `docs/FOR_OURI_seam.md`, section 2026-12-13.
+  The community and issue sources changed too (the community's again on 2026-12-14, for ballot
+  papers): communities and issues made before that update take no new people (the node refuses a
+  join made for another source), and such a community can hold no secret vote. A person who trusted
+  the app before an update gets one window from their node the first time they use a changed
+  contract. For secret votes the build needs
+  `VITE_BALLOT_NETWORK` among the `github-pages` variables (the workflow passes it on when set);
+  without it the app offers none.
 - The beta trim is a build mode (`VITE_APP_MODE=beta`, `npm run dev:beta` / `build:beta`), separate
   from `?demo=true`. On a beta build, localStorage `gloki.fullApp` = `'true'` turns the whole app into the
   full app in that browser (the beta writes the key as `'false'` on first load; reload after changing

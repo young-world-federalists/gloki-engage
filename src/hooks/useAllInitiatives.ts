@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import {
   fetchCollaborations,
@@ -53,23 +53,33 @@ export function useAllInitiatives(): UseAllInitiativesResult {
     [contracts, hidden, demo],
   );
 
+  // What this page has asked for, once each per signed-in person. The effects
+  // below run again at every change to the communities state, a read's own
+  // "pending" included, so a slot that is still empty (asked and not yet
+  // answered, or refused, as an old community refuses the active-member count)
+  // must not be asked again: that fed itself, thousands of reads a minute.
+  // Later changes come in through each contract's events (useContractSyncMany).
+  const asked = useRef({ who: '', keys: new Set<string>() });
+  const askOnce = (key: string): boolean => {
+    const who = `${serverUrl} ${publicKey}`;
+    if (asked.current.who !== who) asked.current = { who, keys: new Set() };
+    if (asked.current.keys.has(key)) return false;
+    asked.current.keys.add(key);
+    return true;
+  };
+
   // Fetch collaborations, properties, and members for all visible communities.
   useEffect(() => {
     if (!serverUrl || !publicKey) return;
+    const args = (contractId: string) => ({ serverUrl, publicKey, contractId });
     communityContracts.forEach((c) => {
-      if (!communityCollaborations[c.id]) {
-        dispatch(fetchCollaborations({ serverUrl, publicKey, contractId: c.id }));
-      }
-      if (!communityProperties[c.id]) {
-        dispatch(fetchGlokiEngageCommunityDetails({ serverUrl, publicKey, contractId: c.id }));
-      }
-      if (!communityMembers[c.id]) {
-        dispatch(fetchCommunityMembers({ serverUrl, publicKey, contractId: c.id }));
-      }
-      if (communityActiveMembers[c.id] === undefined) {
-        dispatch(fetchCommunityActiveMembers({ serverUrl, publicKey, contractId: c.id }));
-      }
+      if (!communityCollaborations[c.id] && askOnce(`collaborations ${c.id}`)) dispatch(fetchCollaborations(args(c.id)));
+      if (!communityProperties[c.id] && askOnce(`details ${c.id}`)) dispatch(fetchGlokiEngageCommunityDetails(args(c.id)));
+      if (!communityMembers[c.id] && askOnce(`members ${c.id}`)) dispatch(fetchCommunityMembers(args(c.id)));
+      if (communityActiveMembers[c.id] === undefined && askOnce(`active ${c.id}`)) dispatch(fetchCommunityActiveMembers(args(c.id)));
     });
+    // askOnce reads only the ref and the two ids already listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     serverUrl,
     publicKey,
@@ -112,9 +122,10 @@ export function useAllInitiatives(): UseAllInitiativesResult {
   useEffect(() => {
     if (!serverUrl || !publicKey || baseInitiatives.length === 0) return;
     baseInitiatives.forEach((item) => {
-      if (reduxStages[item.id]) return;
+      if (reduxStages[item.id] || !askOnce(`stage ${item.id}`)) return;
       dispatch(fetchInitiativeStage({ serverUrl, publicKey, initiativeId: item.id }));
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverUrl, publicKey, baseInitiatives, reduxStages, dispatch]);
 
   // Re-read an initiative's stage whenever ANY write lands on it — including
@@ -140,7 +151,11 @@ export function useAllInitiatives(): UseAllInitiativesResult {
   // earlier for CommunityHome.tsx). Both `.every()` checks are vacuously
   // true on an empty list, so zero real communities correctly resolves to
   // "done loading" immediately rather than spinning forever.
-  const collaborationsLoaded = communityContracts.every((c) => communityCollaborations[c.id] !== undefined);
+  // A community whose list was refused is settled too (it is not asked again).
+  const collaborationsLoading = useAppSelector((s) => s.communities.collaborationsLoading);
+  const collaborationsLoaded = communityContracts.every(
+    (c) => communityCollaborations[c.id] !== undefined || collaborationsLoading[c.id] === false,
+  );
   const stagesLoaded = baseInitiatives.every((i) => reduxStages[i.id] !== undefined);
   const isLoading = !collaborationsLoaded || !stagesLoaded;
 

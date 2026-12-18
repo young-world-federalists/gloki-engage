@@ -116,3 +116,23 @@
   white-space: nowrap;
   border: 0;
 }
+
+.problem {
+  margin: 0;
+  font-size: $text-sm;
+  color: $error;
+}
+
+// A verified person's own link, to send to someone who wants their vouch.
+.ownLink {
+  display: block;
+  margin: 0;
+  font-family: monospace;
+  font-size: $text-xs;
+  overflow-wrap: anywhere;
+  color: $gray-700;
+
+  @include dark {
+    color: $dark-text;
+  }
+}

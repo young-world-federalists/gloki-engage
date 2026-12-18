@@ -28,6 +28,7 @@ import {
   type Sources,
 } from '@ouripoupko/ibc';
 import { TRUSTED_SOURCES } from './contractSources';
+import { readGates } from './readGate';
 
 /** Where a contract lives: a node, and the agent there whose copy is read. */
 export interface ContractHost {
@@ -276,10 +277,12 @@ async function ownRead(contract: string, method: string, values: Record<string, 
 
 // A node limits public reads per client (a burst of 20, then 10 a second).
 // Pages read the same things from several components at once, so identical
-// public reads within a moment share one request; and a refused one waits
-// and tries again.
+// public reads within a moment share one request; and every public read
+// waits its turn at the node's gate (readGate.ts), which also holds them all
+// back together when the node refuses one.
 const PUBLIC_READ_SHARE_MS = 2000;
 const recentPublicReads = new Map<string, { at: number; value: Promise<unknown> }>();
+const gated = readGates();
 
 function politePublicRead(
   host: ContractHost,
@@ -291,28 +294,10 @@ function politePublicRead(
   const key = JSON.stringify([host.server, host.agent, contract, at ?? '', method, values]);
   const recent = recentPublicReads.get(key);
   if (recent && Date.now() - recent.at < PUBLIC_READ_SHARE_MS) return recent.value;
-  const value = retriedPublicRead(host, contract, method, values, { at });
+  const value = gated(host.server, () => Ibc.publicRead(host.server, host.agent, contract, method, values, { at }));
   recentPublicReads.set(key, { at: Date.now(), value });
   value.catch(() => recentPublicReads.delete(key));
   return value;
-}
-
-async function retriedPublicRead(
-  host: ContractHost,
-  contract: string,
-  method: string,
-  values: Record<string, unknown>,
-  { at }: CallOptions,
-): Promise<unknown> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await Ibc.publicRead(host.server, host.agent, contract, method, values, { at });
-    } catch (err) {
-      const busy = /too many public reads|busy with public reads/.test(err instanceof Error ? err.message : '');
-      if (!busy || attempt >= 6) throw err;
-      await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
-    }
-  }
 }
 
 /** A public read of `host`'s copy: no signature, no session needed. */
@@ -398,11 +383,13 @@ async function sendJoin(
   host: ContractHost,
   { source, contractName, exclude }: ContractSource,
   guest: boolean,
+  quiet = false,
 ): Promise<string | null> {
   try {
     return await a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest });
   } catch (err) {
     if (!needsApproval(err)) throw contractError(err);
+    if (quiet) throw new Error('The join needs the user', { cause: err });
   }
   const { request } = await askNode(a, {
     type: 'join', contract, source, contractName, memberNode: host.server, memberAgent: host.agent, guest,
@@ -414,6 +401,10 @@ async function sendJoin(
   return request;
 }
 
+const JOIN_LOOK_MS = 2500;
+// A join nobody clicked for holds up the reads behind it, so it gives up sooner.
+const QUIET_JOIN_WAIT_MS = 20_000;
+
 /**
  * Joins a contract through a member's node, as a partner or as a guest:
  * silently if the user trusts the app with its source (the members refuse
@@ -424,7 +415,7 @@ export async function join(
   contract: string,
   host: ContractHost,
   { source, contractName, exclude }: ContractSource,
-  { guest = false }: { guest?: boolean } = {},
+  { guest = false, quiet = false }: { guest?: boolean; quiet?: boolean } = {},
 ): Promise<void> {
   const a = connected();
   const outcomes = new Map<string, IbcEvent>();
@@ -435,16 +426,54 @@ export async function join(
     else outcomes.set(event.request, event);
   });
   try {
-    const id = await sendJoin(a, contract, host, { source, contractName, exclude }, guest);
+    const id = await sendJoin(a, contract, host, { source, contractName, exclude }, guest, quiet);
     if (id === null) return; // the user's node holds it already
-    const outcome = outcomes.get(id) ?? (await new Promise<IbcEvent>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('The join did not complete in time')), 120_000);
-      waiting = { id, resolve: (event) => { clearTimeout(timer); resolve(event); } };
+    const outcome = outcomes.get(id) ?? (await new Promise<IbcEvent | null>((resolve, reject) => {
+      const done = (event: IbcEvent | null) => { clearTimeout(timer); clearInterval(looking); resolve(event); };
+      const timer = setTimeout(() => { clearInterval(looking); reject(new Error('The join did not complete in time')); }, quiet ? QUIET_JOIN_WAIT_MS : 120_000);
+      // The outcome's event can be missed: a page that reloads while its
+      // node is joining asks again, and the answer then names the first
+      // request. A guest holds the contract only once the host let them in,
+      // so the node's own list settles it.
+      const looking = setInterval(() => {
+        if (!guest) return;
+        void a.ibc!.contracts().then((list) => { if (list.some((c) => c.id === contract)) done(null); }, () => {});
+      }, JOIN_LOOK_MS);
+      waiting = { id, resolve: done };
     }));
-    if (outcome.reply !== true) throw new Error(outcome.reason || 'The join was refused');
+    if (outcome && outcome.reply !== true) throw new Error(outcome.reason || 'The join was refused');
   } finally {
     off();
     held = null;
+  }
+}
+
+/**
+ * Whether the user holds a contract, joining it as a guest first if their
+ * node does that without asking them (they trust the app with its source).
+ * Never opens the node's page: for reads that need a signature and happen
+ * with no click behind them.
+ */
+export async function holdsOrJoinsQuietly(contract: string, host: ContractHost, source: ContractSource): Promise<boolean> {
+  // A node that cannot be asked what it holds is an error, not a "no".
+  if (await holds(contract)) return true;
+  try {
+    await join(contract, host, source, { guest: true, quiet: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Stops the user's copy of a contract from answering unsigned reads, if their
+ * node does that without asking them. Never opens the node's page.
+ */
+export async function closeToVisitorsQuietly(contract: string): Promise<boolean> {
+  try {
+    return (await connected().ibc!.setPublicSilently(contract, false)) === false;
+  } catch {
+    return false;
   }
 }
 

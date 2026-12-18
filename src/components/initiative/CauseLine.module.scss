@@ -5,6 +5,9 @@
 // .causeChip/.causeLine pair SolutionsBoard.module.scss carried before this
 // component existed.
 .causeLine { display: flex; align-items: center; gap: $spacing-sm; flex-wrap: wrap; margin-top: $spacing-xs; }
+// A badge holds one short word in English; in French and Swahili its sentence
+// runs past a 360 px card, so it wraps here instead of being cut off.
+.wrap { white-space: normal; line-height: 1.3; max-width: 100%; }
 .text {
   margin: 0;
   font-size: $text-xs;

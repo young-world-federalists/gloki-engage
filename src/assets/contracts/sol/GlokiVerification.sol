@@ -3,9 +3,25 @@ pragma solidity ^0.8.24;
 
 // The one app-wide verification contract: the single source of truth for who
 // is verified. Deployed by the first person to get verified (the founder),
-// who becomes its steward. Everyone else uses it as a guest; its copy is
-// public, so anyone can read the list. Every action is the signer's own
-// (msg.sender).
+// who becomes its steward. Everyone else uses it as a guest. Every action is
+// the signer's own (msg.sender).
+//
+// Who reads what. The list names people (each record points to a profile), so
+// it is not for everyone:
+//   - a verified person reads all of it (get_status), as the trust network's
+//     own members must be able to check it;
+//   - anyone else who signs reads what concerns them (get_mine): their
+//     requests, the vouches they hold, the verified people they asked and,
+//     as the sequential phase's candidate whom a verified person has vouched
+//     for, everyone they must ask (asking alone opens nothing: anyone can
+//     ask); and, for agent ids they already know, whether each is verified
+//     (get_trust), which the app needs to show and apply a community's rules;
+//   - an unsigned read (the public copy) gets a count (get_summary).
+// A person finds a verified person to ask outside the app: that person gives
+// them their agent id (a link). This keeps the list from strangers. It hides
+// nothing from the steward's node, which holds the contract; a guest's node
+// is sent the deploy (the founder's node and profile) and, per transaction,
+// the function and its result, never who asked whom.
 //
 // Three phases, by how many people are verified (V):
 //   V == 1..3  sequential  one candidate at a time; every verified person
@@ -47,6 +63,18 @@ contract GlokiVerification {
         Vouch[] vouches;
     }
 
+    // What a person who is not verified reads about themselves.
+    struct Mine {
+        address steward;
+        uint256 verifiedCount;
+        bool verified; // the reader is on the list: get_status answers them
+        bool candidateTaken; // sequential phase: someone is being verified
+        bool candidate; // and it is the reader
+        Verified[] people; // the verified people the reader asked; all of them for the candidate
+        Request[] requests; // the reader's own
+        Vouch[] vouches; // for the reader
+    }
+
     address public steward;
     address private candidate;
     uint256 private candidateSince;
@@ -69,9 +97,25 @@ contract GlokiVerification {
         return true;
     }
 
+    // Everyone but the founder is a guest. No one joins as a partner: the
+    // list would wait for that node whenever it is away.
+    function approve_partner(address) external pure returns (bool) {
+        return false;
+    }
+
     // ─── Reads ──────────────────────────────────────────────────────────────
 
+    modifier signed() {
+        require(msg.sender != address(0), "Sign in to read this");
+        _;
+    }
+
+    function get_summary() external view returns (address steward_, uint256 verified_count, bool candidate_taken) {
+        return (steward, verifiedKeys.length, candidate != address(0));
+    }
+
     function get_status() external view returns (Status memory status) {
+        require(isVerified[msg.sender], "Only verified people can read the list");
         status.steward = steward;
         status.candidate = candidate;
         status.candidateSince = candidateSince;
@@ -79,6 +123,53 @@ contract GlokiVerification {
         for (uint256 i = 0; i < verifiedKeys.length; i++) status.verified[i] = verified[verifiedKeys[i]];
         status.requests = _liveRequests();
         status.vouches = _liveVouches();
+    }
+
+    function get_mine() external view signed returns (Mine memory mine) {
+        address me = msg.sender;
+        mine.steward = steward;
+        mine.verifiedCount = verifiedKeys.length;
+        mine.verified = isVerified[me];
+        mine.candidateTaken = candidate != address(0);
+        mine.candidate = candidate == me;
+
+        uint256 n = 0;
+        for (uint256 i = 0; i < requests.length; i++) if (_isLiveRequest(i) && requests[i].requester == me) n++;
+        mine.requests = new Request[](n);
+        n = 0;
+        for (uint256 i = 0; i < requests.length; i++) {
+            if (_isLiveRequest(i) && requests[i].requester == me) mine.requests[n++] = requests[i];
+        }
+
+        n = 0;
+        for (uint256 i = 0; i < vouches.length; i++) if (_isLiveVouch(i) && vouches[i].requester == me) n++;
+        mine.vouches = new Vouch[](n);
+        n = 0;
+        for (uint256 i = 0; i < vouches.length; i++) {
+            if (_isLiveVouch(i) && vouches[i].requester == me) mine.vouches[n++] = vouches[i];
+        }
+
+        // The people the reader may see, each without who vouched for them.
+        // The candidate sees everyone only once one verified person has
+        // vouched for them: a stranger can make themself the candidate.
+        if (mine.candidate && mine.vouches.length > 0) {
+            mine.people = new Verified[](verifiedKeys.length);
+            for (uint256 i = 0; i < verifiedKeys.length; i++) mine.people[i] = _bare(verified[verifiedKeys[i]]);
+        } else {
+            mine.people = new Verified[](mine.requests.length);
+            for (uint256 i = 0; i < mine.requests.length; i++) mine.people[i] = _bare(verified[mine.requests[i].approver]);
+        }
+    }
+
+    // Whether each of these agents is verified. For ids the reader has; it
+    // says nothing of people who are on their way.
+    function get_trust(address[] memory who) external view signed returns (bool[] memory verified_) {
+        verified_ = new bool[](who.length);
+        for (uint256 i = 0; i < who.length; i++) verified_[i] = isVerified[who[i]];
+    }
+
+    function _bare(Verified storage v) private view returns (Verified memory) {
+        return Verified(v.key, v.at, v.method, new address[](0), v.node, v.profile);
     }
 
     // ─── Requests and vouches ───────────────────────────────────────────────

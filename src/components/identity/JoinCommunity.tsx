@@ -7,10 +7,13 @@ import { decodeCommunityInvitation } from '../../services/encodeDecode';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { fetchContracts } from '../../store/slices/userSlice';
 import { useNavigate } from 'react-router-dom';
-import { joinCommunity } from '../../services/contracts/glokiEngageCommunity';
+import { answersVisitors, joinCommunity } from '../../services/contracts/glokiEngageCommunity';
 import { useT } from '../../i18n';
 import { useAlert } from '../shared/useAlert';
 import { Banner, Button } from '../shared';
+import { joinRequestLink } from '../../utils/joinRequest';
+import { secretVoteOffered } from '../../services/secretVote';
+import { ensureBallotPaper } from '../../services/contracts/secretBallot';
 
 // No longer using CommunityInvite type; use plain object with server, agent, contract
 const JoinCommunity: React.FC = () => {
@@ -29,6 +32,8 @@ const JoinCommunity: React.FC = () => {
   const [showScanner, setShowScanner] = useState(false);
   // Store decoded data for display and editing
   const [decodedData, setDecodedData] = useState('');
+  // A members-only community refused the join: the request a member needs, to let this person in.
+  const [askIn, setAskIn] = useState<{ link: string; copied: boolean } | null>(null);
 
   const failJoin = (message: string) => {
     setIsJoining(false);
@@ -92,6 +97,7 @@ const JoinCommunity: React.FC = () => {
     if (!server || !agent || !contract) return;
     setIsJoining(true);
     setJoinSuccess(false);
+    setAskIn(null);
     try {
       // The user approves the join on their node; once their node holds the
       // community, they enroll in its member list.
@@ -101,9 +107,25 @@ const JoinCommunity: React.FC = () => {
         serverUrl,
         profile: digitalAgentContractId || '',
       });
+      // A ballot paper comes with joining, so the next secret vote finds them on its list. The community's page tries again if this did not get through.
+      if (secretVoteOffered()) void ensureBallotPaper(contract).catch((err) => console.warn('No ballot paper yet:', err));
       await finishJoin();
     } catch (error) {
-      failJoin(error instanceof Error ? error.message : String(error));
+      const message = error instanceof Error ? error.message : String(error);
+      // Whether the community is open says what a refusal means; a node that cannot say leaves it unknown.
+      const open = /refused/i.test(message) ? await answersVisitors(contract, { server, agent }).catch(() => null) : null;
+      if (!/refused/i.test(message)) {
+        failJoin(message);
+      } else if (open === null) {
+        failJoin(t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.'));
+      } else if (open) {
+        // An open community refuses only a join made for another version of it.
+        failJoin(t('join.olderVersion', 'This community was created with an earlier version of the app, and can no longer take new members. Ask its founder to create it again.'));
+      } else {
+        // A members-only community lets in only people a member has named.
+        setIsJoining(false);
+        setAskIn({ link: joinRequestLink(contract, publicKey), copied: false });
+      }
     }
   };
 
@@ -173,6 +195,26 @@ const JoinCommunity: React.FC = () => {
                 : t('join.cta', 'Join Community')}
           </Button>
         </div>
+
+        {askIn && (
+          <Banner tone="info" title={t('join.askIn.title', 'A member has to let you in first')}>
+            <p>{t('join.askIn.body', 'This community lets in only people a member has named. Send this link to the member who invited you. When they tell you it is done, press Join Community again.')}</p>
+            <p className={styles.requestLink}>{askIn.link}</p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                // Where the browser will not copy, the link stays on the page to copy by hand.
+                void navigator.clipboard?.writeText(askIn.link).then(
+                  () => setAskIn({ ...askIn, copied: true }),
+                  () => undefined,
+                );
+              }}
+            >
+              {askIn.copied ? t('join.askIn.copied', 'Copied') : t('join.askIn.copy', 'Copy link')}
+            </Button>
+          </Banner>
+        )}
 
         <div className={styles.manualInputSection}>
           <h3>{t('join.manualTitle', 'Manual Input')}</h3>

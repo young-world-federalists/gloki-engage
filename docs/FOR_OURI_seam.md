@@ -16,6 +16,407 @@ exactly** — `add_proposal`/`proposal_id`/`get_results`/`get_proposals` etc. Th
 words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
+## 2026-12-14 (later) — Last review before the handover (`ballot/SecretBallot.sol`, ballot boxes)
+
+Three independent model reviews and a browser walk. What changed at the seam; the reasons are in
+`src/services/ballot/README.md`, "Checked". Not audited.
+
+**`SecretBallot.sol` (source changed again).**
+
+- `open_poll(question, kind, labels, credits, min_roll, times, timelock)`: the `salt` argument is
+  gone. A poll's scope is `uint256(keccak256(abi.encode(subject, poll_id))) >> 8`, so an
+  organizer cannot choose it, and a device works it out itself (`pollScope` in
+  `services/ballot/encoding.ts`) and treats a poll whose scope differs as unreadable.
+  `address(this)` is not in it: every agreement an agent deploys has the same address on ibc-go.
+- `Ballot` keeps the proof (`uint256[8] points`). `get_ballots` and `get_vote` return it, so any
+  member can check every ballot again.
+
+**Ballot boxes.**
+
+- `GET /vote/<contract>/<poll>` answers `{ digest }`, a keccak hash of what the box read about the
+  vote on its own rounds (contract, poll, subject, roll root, scope, kind, labels, credits, minimum,
+  closing times, chain and round; `voteDigest` in `services/ballot/handin.ts`), or 429 "not ready".
+  It asks the organizer's node nothing. A device asks both boxes before it makes a ballot and
+  makes none if they differ from its own reading or cannot answer.
+- A sealed ballot passed between boxes carries a ticket `{ root, nullifier, points, envelopes }`:
+  a Semaphore proof on the same roll under `ticketScope(pollScope)`, whose message commits to the
+  sealed envelopes (`ticketMessage`). The carrying box checks it, keeps one envelope per ticket
+  nullifier and poll ("This voter has already voted" otherwise), remembers it until the close
+  (`tickets.json`), and does not pass the ticket on.
+- A direct ballot that arrives before the last collection is held like a passed one; no node read
+  at arrival on either way. A separate allowance (`lookups`, 60) bounds how often a box looks up a
+  vote it has not read; the joins allowance is spent only on votes the organizer really runs.
+
+**What the app does with it.** The vote page asks both boxes for their digest when it shows an
+open vote, for every member who opens it; a ballot uses that answer (`checkWithBoxes`), so the
+moment of voting sends the boxes nothing but the ballot. A poll whose scope is not the derived one
+can be read but not voted in. After the count each device fetches the closing round's signature
+from the boxes' chain, checks every ballot's proof against the roll, refuses a repeated nullifier,
+opens every ballot itself (also those the ledger shows still sealed) and compares totals, counted
+and spoiled with the ledger (`recount` in `services/ballot/tally.ts`); the page shows the outcome
+under the turnout, and the device keeps the verdict. "Move to Mandate" now
+fails closed: any secret-ballot link must give a readable poll whose result is out.
+
+Checked on a local node: `ballot.mjs` 68 (scope, stored proofs, recount; a changed total, a bent
+proof and a duplicate each fail it), `ballot-box.mjs` 58 (digest, tickets, junk, flood and replay refused,
+no node read at arrival; with the stand-in and with two real drand daemons), all other contract
+checks, `npm run test:ballot` 57, and a browser vote at 360 px in three languages.
+
+## 2026-12-14 — One ballot paper per community (`GlokiEngageCommunity.sol`, `ballot/SecretBallot.sol`)
+
+Replaces "ballot papers first, then voting" of 13 December (next section, kept as the record). That
+design cost every voter two visits: one to take a paper before a deadline, one to vote. Now a
+member has one ballot paper per community, taken when they join, and a vote is one visit with no
+approval window. Not audited.
+
+**`GlokiEngageCommunity.sol` (source changed: communities made before take no new people).**
+
+- `take_ballot_paper(uint256 key_x, uint256 key_y)`: members only, first paper only. Not in the
+  source's `exclude` list, so the node signs it without asking (the app calls it right after
+  `enroll`, and on the community's page for a member who has none).
+- `replace_ballot_paper(key_x, key_y)`: members only, needs a paper, at most ten papers per member
+  in all. In `exclude`: the node asks for the passkey.
+- `get_ballot_papers()` returns `BallotPaper { agent, key_x, key_y, at }[]` in order, to the
+  community's readers (`insiders`). A member's last entry is their paper; earlier ones stay,
+  because votes set up before go by them.
+- A key must be a point of Baby Jubjub with no zero coordinate, and no key is taken twice.
+
+**`SecretBallot.sol` (source changed).**
+
+- Gone: `enroll`, `admit`, `get_admitted`, `get_roll_members`, `open_to_all`, `voting_opens_at`.
+  Voters never write to the ballot, so it holds no agent ids at all.
+- `add_voters(uint256[] key_xs, uint256[] key_ys)`: organizer only, only while no poll exists
+  ("The roll is closed: a poll has been opened"). The contract hashes each key itself (Poseidon),
+  so a leaf is always one identity.
+- `open_poll(question, kind, labels, credits, min_roll, times, timelock, salt)` with
+  `times = [closes_at, opening_ends_at]`; it needs `roll.size >= min_roll >= 3`. Voting is open
+  from that moment.
+- `cast` requires `now < closes_at` and `root == roll.root`. `get_vote` returns
+  `{ subject, commitments, poll, ballots }`; `get_roll_commitments()` the roll alone.
+- Constructor `(title_, subject_)`. `approve_partner` answers false, as before.
+
+**What the app does with it.**
+
+- The device derives each community's key from one secret in the browser and the community's
+  contract id (`identityKeyFor` in `services/ballot/identity.ts`); each replacement has its own
+  key. What a member can copy to another device is that one community's key.
+- Set-up (`setUpSecretVote`): reads the papers from the author's own copy of the community, takes
+  the current paper of each member who may vote, writes them forty at a time, opens the poll.
+- Before a ballot is made, the device holds the roll against the community's papers, read from
+  the member's own copy (`crowd` in `services/ballot/crowd.ts`): fellow voters are members who may
+  vote whose current paper is on the roll; fewer than three, no ballot; entries it cannot place,
+  a warning; and the page shows how many of the members who may vote are on the list. The issue
+  must be one the community lists (`listsIssue`).
+- A device remembers every poll scope it made a ballot for and refuses to use one twice: with one
+  key per community, a repeated scope would give two ballots the same nullifier.
+- Box: a ballot for a poll or roll the box has not read on its own rounds gets 429 "not ready";
+  nothing is asked of the organizer's node when a ballot arrives, sealed or not. The box looks
+  when it starts and when it begins to serve a ballot.
+
+**Times are not compared across contracts.** Block time is the creator's clock, so `at` on a
+ballot paper and a poll's times come from different nodes. The device's check of a roll uses the
+order of the papers only.
+
+**Limits (the ballot README has the full list):** a member who comes after a set-up is not in
+that vote; the organizer writes the roll and devices can only detect a bad one; a member who
+replaces their paper during a vote no longer counts as a fellow voter in it; an organizer's node
+that lies about a poll's scope could link the two ballots of a member who votes from two devices;
+a cleared browser means a new paper, which counts from the next vote.
+
+Checked on a local node: `tools/ibc-check/community.mjs` (27), `members-only.mjs` (122),
+`ballot.mjs` (64, with a roll of 45 written in batches), `ballot-box.mjs` (50, also against two
+real drand daemons), `npm run test:ballot` (52), and two browser votes at 360 px in English,
+French and Swahili. One independent model review; its findings are fixed or listed above.
+
+## 2026-12-13 — Review before the handover: ballot papers first, then voting (`ballot/SecretBallot.sol`)
+
+Two independent reviews of the whole branch. Their findings, and what was done. Not audited.
+
+**The roll closes when voting opens (contract change).** `cast` takes the roll's root as an
+argument, and the device proved against the roll as it stood, which changed with every enrolment.
+The ledger does not store the root, but the organizer's node holds the arguments and the boxes
+hand the ballot in: both could date a ballot to the gap between two enrolments, and where people
+took a paper and voted at once, to a person. Now:
+
+- `Poll` has `voting_opens_at`. `open_poll(question, kind, labels, credits, min_roll, times,
+  timelock, salt)` takes `times = [voting_opens_at, closes_at, opening_ends_at]` (one array: a
+  tenth separate argument does not compile without the IR pipeline).
+- `enroll` is refused ("Voting has opened: the roll is closed") while any poll has
+  `voting_opens_at <= now < closes_at` and the roll holds its `min_roll`. A poll whose time comes
+  with too few voters opens when the last of them enrols.
+- `cast` requires `now >= voting_opens_at`, `roll.size >= min_roll` and `root == roll.root`. So
+  every ballot of a poll names the same root. `root_size` and the list of earlier roots are gone.
+- App: the organizer's form asks for both times; a member's page shows "take it before", "voting
+  opens", and to someone who comes late "ballot papers are no longer given out". A device makes a
+  ballot only for a roll read 30 seconds or more after `voting_opens_at`
+  (`votingIsOpen` in `services/contracts/secretBallot.ts`); a ballot made too early by a fast clock
+  is dropped by the device once the roll it was made for has grown (`outdated`).
+- A ballot made from the source before this change has no `voting_opens_at`: the app reads its poll
+  as one it cannot use, and offers no vote (never the open one).
+- Cost: whoever takes no ballot paper before voting opens cannot vote in that poll.
+
+**The box asks nothing when a ballot arrives.** On the unsealed way a box read `root_size` and
+`ballot_of(nullifier)` on the organizer's node as each ballot came in, which told that node when a
+voter was at the box. It now reads `get_roll` and `get_ballots` on its own rounds and checks
+arrivals against that; `ballot_of` is asked only when a group is handed in.
+
+**App-side fixes.** The adapter refuses `set_stage` to `mandate` while an issue's secret vote is
+neither counted nor past its time for counting (the contract does not: an author with another
+client still can). A secret poll with no counted ballot names no winner. Sign-out reloads the
+page, so reader passes and what the last person read do not stay in memory. A refused join whose
+community cannot be reached says so instead of guessing. `VotePreview` shows the secret vote's
+privacy line. The deploy workflow passes `VITE_BALLOT_NETWORK` from the `github-pages` variables.
+
+**Found and not changed (limits; the ballot README lists them):**
+
+- Nothing ties the roll to the community: the organizer admits whom they like until voting opens.
+  Devices count ballot papers among members they know, and the lists are readable.
+- `get_admitted` and `get_vote` give the voter list of a members-only community's vote, as agent
+  ids, to anyone who has the ballot's address. Ids can then be tried on `get_trust` by a signed-in
+  person.
+- The open vote is in force at the Vote stage until an author sets up the secret one.
+- A device keeps its ballot's choices in the browser after sign-out.
+- `get_vote` every 15 seconds from every open page, and `get_discussion` with all comments in one
+  answer, grow with the community; about fifty people behind one address come near a node's limit
+  on unsigned reads.
+- A contract source change strands what was made before: a community or an issue of an earlier
+  source refuses new people (the node answers "the members refused the join"). The join page says
+  so for a community; an action on such an issue fails with the page's general message. Worth
+  avoiding once the pilot has started.
+
+Checked on a local node: `tools/ibc-check/ballot.mjs` (70), `ballot-box.mjs` (51), and a browser
+vote with four people in a members-only community at 360 px, in English, French and Swahili.
+
+## 2026-12-13 — The list of verified people is closed (`GlokiVerification.sol`)
+
+**Why.** The list names people: each record points to a node and a profile contract, and it said who
+vouched for whom. Any visitor could read all of it with one unsigned read. Some pilot members are at
+risk if it is known that they take part. Eston left the choice to this work ("do what you think is
+best for the GDI values"); nothing here needs a node change. Not audited.
+
+**Who reads what now** (the write rules and the three phases are unchanged):
+
+| Function | Who | Answers |
+|---|---|---|
+| `get_summary()` | anyone, unsigned too | `(steward, verified_count, candidate_taken)` |
+| `get_status()` | a verified sender only ("Only verified people can read the list") | the whole list, as before |
+| `get_mine()` | any signed sender ("Sign in to read this") | `{steward, verifiedCount, verified, candidateTaken, candidate, people, requests, vouches}`: the reader's own requests and vouches, and `people` = the verified people they asked, each with `vouchers` emptied |
+| `get_trust(address[] who)` | any signed sender | `bool[]`: whether each id is verified. Nothing about people on their way |
+
+In the sequential phase the candidate must ask every verified person, so `get_mine` gives the
+candidate all of them, but only once one verified person has vouched for them. Asking alone opens
+nothing: anyone can ask, and so anyone can make themself the candidate (the steward's
+`reset_candidate` frees the slot, as before).
+
+**How a person finds someone to ask.** There is no directory any more. A verified person's hub shows
+their own link, `/identity/verification/request?ask=<agent id>` (`utils/vouchRequest.ts`), which they
+send to someone they know. That person opens it (it survives the sign-in page) or pastes it, and
+`request_vouch` goes to that id (`components/identity/verification/AskByLink.tsx`). In the sequential
+phase the others show once the first has vouched.
+
+**App side (`services/verificationRegistry.ts`, `hooks/useVerificationRegistry.ts`).**
+- Reads must be signed, so the app joins the list as a guest with no click behind it
+  (`holdsOrJoinsQuietly` in `services/ibc.ts`: `joinSilently` only, never the node's page). Where the
+  node would ask its person, the app shows the count and tries again later (1 minute, doubling to 16).
+  The first act (`request_vouch`) joins with the node's page as before.
+- `RegistryStatus` gained `verifiedCount` and `whole`. Only a verified reader has the whole list;
+  `phaseOf` and `requiredVouches` use the count.
+- A page that needs to know whether another person is verified (badges, a community's rules) asks
+  through `isVerified(agent)`; for a reader who is not verified the hook collects the ids of one
+  moment into one `get_trust` read (50 ids a read) and asks again when the contract changes.
+  `vouchCountOf` answers for other people only to a verified reader.
+- Everything read is one person's: the hook and the service drop it when another person signs in.
+- `becomeFounder` reuses a list the person deployed earlier only if it is of today's source, and asks
+  the node (silently, where allowed) to stop showing an earlier list to visitors.
+- A guest join also settles from the node's own contract list: a page that reloads while its node is
+  joining asks again, the answer names the first request, and the second wait ran its full two minutes.
+
+**Limits.**
+- Nothing is hidden from the steward's node, which holds the contract, or from a verified person.
+  Every verified person can read every other one and who vouched for whom.
+- The steward is known to everyone: the settings name their node and agent so the list can be
+  reached, and the list's deploy record, sent to every guest node, holds their node and profile.
+- A signed-in person can test ids they already hold (`get_trust`; `request_vouch` answers "Only
+  verified people can vouch" for an id that is not verified). The list cannot be walked.
+- A profile (`DigitalAgent.sol`) still answers anyone who holds its id. The id no longer comes from
+  the list; a community's member list still gives it to that community's readers.
+- A guest's node is sent, per transaction, the function and its result, never who asked whom.
+- A list deployed before this stays as it was, readable by anyone, on whoever holds it. On node1
+  that list has one record, the founder's, and the next deploy starts a new list in any case (below).
+
+**Deploy.** No extra step: the steps under "What a deploy of this branch needs" already start a new
+list, and the first person to press "Get verified" deploys it from this source.
+
+**Checked.** `tools/ibc-check/verification.mjs` (42, with the unsigned refusals, each reader's view in
+each phase, and the candidate before and after a first vouch). Browser at 360 px, en/fr/sw: founder,
+four more people through the sequential and open phases by link, a new person arriving signed out
+from a link, a person who is not verified seeing a verified badge in a community, an id that is not
+verified. Not tested in a browser: two different people signing in one after the other in one tab
+(the node resumed the first person's session); the code drops the first person's reads.
+
+## 2026-12-13 — Members-only communities (`GlokiEngageCommunity.sol`, `GlokiEngageInitiative.sol`)
+
+**Built on Eston's side with Claude; for Ouri to review. Not audited.** The node is unchanged: it
+rests on what ibc-go already gives a contract (`approve_partner`, `approve_guest`, a public read
+running with `msg.sender` zero, a private copy answering no unsigned read). A community's founder
+chooses "Members only" or "Anyone" when creating it, for good. Checked on a node by
+`tools/ibc-check/members-only.mjs` (121 checks).
+
+**Community contract.** Constructor gains `bool members_only, bytes32 reader_pass` (a random 32
+bytes from the founder's browser; zero for an open community). In a members-only community:
+
+- `approve_partner(address)` and `approve_guest(address)` answer true only for a member or a person
+  a member has let in: `let_in(address[] who)` (members only; the node asks for the passkey each
+  time, `exclude: ['let_in']`), `keep_out(address who)`, `is_let_in(address who)`.
+- Every read (`get_details`, `get_members`, `is_member`, `get_initiatives`, `get_access`,
+  `is_let_in`) and `enroll` answer members and let-in people only. `get_access()` returns
+  `(members_only, reader_pass)`.
+- It is deployed **not public**. Its name and description are in the deploy, which only nodes that
+  were let in receive.
+- An open community behaves as before (`get_access` answers `(false, 0)`).
+
+**Issue contract.** Constructor gains `bool members_only`. A members-only issue is deployed with no
+text and under the name `Issue`, then its author calls `set_up(reader_pass, description,
+explanation, links, countries)` once. Reason: a node sends a contract's deploy record to every guest
+(`consensus/guest.go`), and an issue cannot know its community's members, so it cannot choose its
+guests; a transaction's arguments are not sent to guests.
+
+- Every read the app makes now takes `bytes32 pass` as its last argument, in the root, `Solutions`
+  and `Decision` (`get_my_vote(agent, pass)` and so on). A members-only issue refuses a wrong pass
+  ("This issue is for its community's members only"); an open issue takes any value.
+- `enter(pass)` once before acting; `has_entered(agent, pass)`. Every acting function refuses a
+  person who has not entered ("Enter this issue with your community's pass first"). The author and
+  co-authors need not enter. The app enters silently before a member's first act.
+- `get_stage()`, `is_expert`, `may_act`, `proposal_count` answer only the issue's own parts in a
+  members-only issue. `is_members_only()` and `get_parts()` answer anyone.
+- **`approve_partner(address)` now answers false in every contract the app uses through guests
+  alone:** issues, `SecretBallot.sol`, `ApplicationSettings.sol`, `GlokiVerification.sol`,
+  `Forum.sol` and `DigitalAgent.sol` (Eston's decision of 13 December for the last four). ibc-go
+  approves a partner's join when a contract has no such function, so before this anyone with a
+  contract's id could join it as a partner from their own node, be sent its whole ledger (every
+  text, argument and sender), and, as one of two partners, stop it by going offline. Tested with two
+  local nodes on the earlier `Forum.sol`: the join was approved, and once the joiner's node was
+  stopped the creator's next write got no answer. Each check in `tools/ibc-check/` now has a
+  stranger's partner join refused. Only a community has partners (its members).
+
+**What the next deploy to the live site needs, because the settings and forum sources changed:**
+
+1. On node1, `node tools/setup-application.mjs <node url> <key file>` with the same key file. The
+   script now leaves a contract of an earlier source where it is, deploys `ApplicationSettings` and
+   `Forum` from this source, and prints the settings. The account and its agent id stay the same.
+2. Set the `github-pages` variable `VITE_APPLICATION_SETTINGS_CONTRACT` to the new id (the other
+   two do not change), then run the deploy workflow.
+3. The verification list starts again: the first person signs in, approves the app's contracts
+   once more on their node, and presses "Get verified". Today that is one person.
+
+Walked through on a local node: second run of the script changes nothing, sign-in, "Get verified",
+a forum post by a second person. Profiles made before this keep the earlier source: they still
+answer readers, and still accept a partner, who could stop their owner from editing them.
+
+**In the app.** The pass is read from the community (`communityAccess`) and sent only to an issue
+the community itself lists at that node under that agent (`issuePass`), never on a link's word. An
+issue is not created when the community does not answer whether it is members-only. Issues deployed
+before this take no pass: the adapter sees "unexpected argument" once, remembers it per issue and
+node in localStorage (`gloki.issues.passlessReads`) and reads as before. A secret vote set up in a
+members-only issue gets the neutral title `Vote`.
+
+**Joining.** A person the community refuses sees a link to send to a member
+(`/community/<id>/members?letIn=<their agent id>`); the member opens it, presses "Let them in", and
+the person presses Join again.
+
+**What it does not do** (say these as they are):
+
+- It hides nothing from the nodes: every member's node holds the community, the author's node holds
+  the issue and sees every read.
+- One pass per community, for all its issues, for good. A person who was let in and joined holds it
+  (it is in the deploy their node received) whether or not they enroll. No one is removed and the
+  pass cannot be changed. `keep_out` helps only before the person joins.
+- The pass travels in the query of each unsigned read (`public_read&values={"pass":…}`). ibc-go's
+  journal leaves values out; a reverse proxy's access log in front of an issue's node would not.
+- A stranger who has an issue's link can still become its guest. Their node is sent the bare deploy
+  and, for each transaction, which function ran, what it returned and when (so how many comments and
+  proposals, and the rhythm of activity); never a text, an argument or who acted.
+- A secret ballot of a members-only issue is still a public contract: whoever has its address (the
+  members and the ballot boxes) can read the voter roll as agent ids, and the count.
+- `DigitalAgent.sol` profiles answer anyone who holds a profile's id (name, photo, country). The
+  list of verified people no longer gives those ids to strangers (section above).
+- The community source changed, so a community or issue deployed before this cannot be joined by
+  new people with this app (the node refuses a join made with another source hash); their present
+  members carry on. The join page says so. People who trusted the app earlier are asked once more.
+
+## 2026-12-12 — Secret ballot: sealed hand-in through two boxes (no contract change)
+
+`SecretBallot.sol` and every wire name are unchanged. What changed is how a ballot travels from a
+device to `cast`: with two boxes that have hand-in keys, the device seals the ballot code to one box
+and posts it to the other (`POST /pass` on the box, not on a node); the boxes pass ballots on and
+call `cast` in shuffled groups of three or more, at collection times counted back from the poll's
+`closes_at`. So `cast` calls for one poll now arrive in bursts from the boxes' agents, and each
+ballot may be offered by both boxes (the second `cast` reverts with "This voter has already voted",
+as it did before). Nothing new is read from or written to the organizer's node. Details and
+limits: `src/services/ballot/README.md`, "Hand-in".
+
+## 2026-12-12 — Fewer reads per page (`GlokiEngageInitiative.sol`, `services/readGate.ts`)
+
+A node allows each client address 10 public reads a second (bursts of 20). A community page with three
+issues sent 30 and had 4 refused; an open issue at the Vote stage sent 47 and had 13 refused.
+
+- **Two new views on the issue's root contract**, nothing else changed in it (+2 KB, 9.5 KB left):
+  `get_overview()` returns `{details, stage, roles, up, down, properties}` and `get_discussion()`
+  returns `{comments, votes}`, each field exactly what `get_details`, `get_stage`, `get_roles`,
+  `get_tally`, `get_properties`, `get_comments` and `get_comment_votes` return (checked in
+  `tools/ibc-check/initiative.mjs`). Those four views became `public` so the new ones can call them.
+- **The adapter answers the old names from the new views.** No flow or component changed. Readers that
+  mount together share one answer (300 ms). An issue deployed before this has no such views: the first
+  try fails with "unknown method", the issue is remembered in localStorage (`gloki.issues.plainReads`)
+  and read function by function as before.
+- **`get_initiative` is answered without asking.** The Solidity contract never had it; the card's
+  loader still asked, failed and fell back. Same result now, no request.
+- **Public reads wait their turn** (`services/readGate.ts`, `npm run test:reads`): per node at most 14
+  at once in a burst, then 8 a second, 6 in flight. When the node refuses one, every waiting read of
+  that node holds back together, then the refused one is asked again (7 tries).
+- **Measured after:** the same pages send 8 and 15 public reads for new issues, 21 and 29 for older
+  ones, none refused.
+- A new source hash for the issue contract: people who trusted the app before are asked once more at
+  their next sign-in, as for any contract change.
+
+## 2026-12-12 — An issue's secret vote (`ballot/SecretBallot.sol`)
+
+**Built on Eston's side with Claude; for Ouri to review.** The node is unchanged, and so is
+`GlokiEngageInitiative.sol`. Design, limits and how to run it: `src/services/ballot/README.md`.
+
+- **One new agreement per issue**, deployed by one of the issue's authors on their own node and made
+  public: `SecretBallot` (it creates its own Groth16 verifier and Poseidon contracts; init code about
+  60 KB). The issue points to it with one property, set through the existing `set_property`:
+  key `secret_ballot`, value JSON `{ contract, server, agent, poll }`.
+- **Any value in that property means the issue votes in secret.** The initiative adapter then answers
+  `get_config`, `get_allocations`, `get_my_allocation` and `get_results` from the ballot, in the
+  shapes the flows already read, and refuses `allocate`. When the app cannot use the link (a build
+  without ballot boxes, a poll it cannot read, a ballot whose `subject` is another issue) those
+  readers answer closed and empty. It never falls back to the open vote.
+- **Organizer** (signed by their node): `admit(address[] agents)`, `open_poll(question, kind, labels,
+  credits, min_roll, times, timelock, salt) → poll_id`, where `times` is
+  `[voting_opens_at, closes_at, opening_ends_at]` (changed 2026-12-13, see the section of that day).
+- **Member** (signed, passkey every time: `enroll` and `cast` are on the source's `exclude` list):
+  `enroll(uint256 key_x, uint256 key_y) → root`. The contract checks the point is on Baby Jubjub and
+  takes its Poseidon hash as the roll's leaf.
+- **Anyone** (a ballot box's agent in practice; `msg.sender` is not checked or stored):
+  `cast(poll_id, root, nullifier, commitment, sealed_choices, points[8])`, and after the close
+  `open_ballots(poll_id, ballot_numbers, choices, salts)`.
+- **Public reads the app makes** (the same for every member, none names the reader):
+  `get_vote(poll_id)` every 15 seconds while the Vote stage is open (the subject, the roll, the
+  voter list, the poll and every ballot's commitment in one answer), and for a count
+  `get_ballots(poll_id, first, limit)`.
+  Others: `organizer()`, `title()`, `subject()`, `get_roll()`, `get_roll_members()`,
+  `get_admitted()`, `get_poll(poll_id)`, `poll_count()` (`root_size(root)` is gone since 2026-12-13),
+  `ballot_of(poll_id, nullifier)` (used by the boxes, never by a member's page).
+- **The link is kept.** The adapter refuses `set_property` for `secret_ballot` once it holds a value,
+  and a device that saw an issue's ballot treats a missing or different link as unusable. The issue
+  contract itself still lets an author overwrite the property: making it write-once there is a
+  question for Ouri (GDI-Private, `notes/2026-12-12-secret-ballot-questions.md`).
+- **Not through the member's node:** the ballot itself goes from the browser to the ballot boxes
+  over HTTPS (`POST <box>/ballot`), or by hand into a box's page.
+- The demo layer has no secret vote: `?demo=true` pages are untouched.
+
 ## 2026-11-19 — The real network is now ibc-go (branch `ibc-go-migration`)
 
 **Built by Ouri; read this before the older addenda below**, which describe the Python ibc. The plan
@@ -632,6 +1033,9 @@ guards. The demo stubs are unchanged and stay permissive.
   item 41 in §B of `docs/superpowers/specs/2026-09-06-s35-panel-verdict.md`.
 
 ### 2026-10-28 addendum — App-wide verification contract, three phases (`src/services/verificationRegistry.ts`)
+
+> **2026-12-13:** `get_status` now answers verified people only; see "The list of verified people is
+> closed" near the top for the reads that replaced the public one.
 
 **Built on `server-side` by Ouri.** The verified list in `src/assets/contracts/gloki_verification_contract.py`
 is now the **only** source of truth for "verified", across the whole app and independent of communities.

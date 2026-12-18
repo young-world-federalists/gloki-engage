@@ -1,14 +1,17 @@
-import { agent, deploy, guestJoin, ok, refused, eq, finish, Ibc, NODE } from './lib.mjs';
+import { agent, deploy, guestJoin, partnerJoin, ok, refused, eq, finish, Ibc, NODE } from './lib.mjs';
 const I = 'GlokiEngageInitiative';
 console.log('GlokiEngageInitiative');
 const a = await agent();
-const id = await deploy(a, I, { description: 'Clean water', explanation: 'why', links: ['http://x'], countries: ['KE'] });
+// An open issue: every read takes a pass, and any pass will do.
+const ANY = `0x${'00'.repeat(32)}`;
+const id = await deploy(a, I, { description: 'Clean water', explanation: 'why', links: ['http://x'], countries: ['KE'], members_only: false });
 await a.setPublic(id, true);
 const [S, D] = await a.read(id, 'get_parts');
 const sol = { at: S }, dec = { at: D };
 const b = await agent(), c = await agent(), x = await agent();
 for (const p of [b, c, x]) await guestJoin(p, a, id, I);
-const pub = (m, v = {}, opt = {}) => Ibc.publicRead(NODE, a.agent, id, m, v, opt);
+await ok('no one joins an issue as a partner', async () => eq((await partnerJoin(await agent(), a, id, I)).reply, false));
+const pub = (m, v = {}, opt = {}) => Ibc.publicRead(NODE, a.agent, id, m, { ...v, pass: ANY }, opt);
 
 console.log('-- details, roles, stage');
 await ok('author is the deployer', async () => eq((await pub('get_details')).author, a.agent));
@@ -33,6 +36,10 @@ await ok('cause votes on roots', async () => { await a.write(id, 'vote_comment',
 await refused('cause vote on a reply', 'Only a root comment', () => a.write(id, 'vote_comment', { comment_id: 2, direction: 'up' }));
 await refused('delete someone else\'s comment', 'Only the author can delete', () => a.write(id, 'delete_comment', { comment_id: root }));
 await ok('delete own comment', async () => { await c.write(id, 'delete_comment', { comment_id: 2 }); const cm = (await pub('get_comments'))[1]; eq(cm.deleted, true); eq(cm.text, ''); });
+console.log('-- one read for a card, one for a discussion');
+await ok('get_overview agrees with the single reads', async () => { const o = await pub('get_overview'); eq(o.details, await pub('get_details')); eq(o.stage, await Ibc.publicRead(NODE, a.agent, id, 'get_stage')); eq(o.roles, await pub('get_roles')); const [up, down] = await pub('get_tally'); eq([o.up, o.down], [up, down]); eq(o.properties, await pub('get_properties')); });
+await ok('get_discussion agrees with the single reads', async () => { const d = await pub('get_discussion'); eq(d.comments, await pub('get_comments')); eq(d.votes, await pub('get_comment_votes')); eq(d.comments.length, 2); eq(d.votes.length, 1); });
+
 await refused('problem vote closes after problem', 'Problem voting is closed', async () => { await a.write(id, 'set_stage', { next: 'discussion' }); await b.write(id, 'upvote'); });
 await refused('text frozen after problem', 'frozen after the Problem stage', () => a.write(id, 'set_details', { description: 'x', explanation: '', links: [], countries: [] }));
 
@@ -81,6 +88,11 @@ await refused('withdraw twice', 'No commitment to withdraw', () => c.write(id, '
 console.log('-- properties');
 await refused('member sets a property', 'can change this initiative', () => b.write(id, 'set_property', { key: 'k', value: 'v' }));
 await ok('author sets a property', async () => { await a.write(id, 'set_property', { key: 'mandate_ratification', value: '{"x":1}' }); await a.write(id, 'set_property', { key: 'mandate_ratification', value: '{"x":2}' }); eq(await pub('get_properties'), [{ key: 'mandate_ratification', value: '{"x":2}' }]); });
+
+console.log('-- an open issue');
+await ok('it says so, and any pass reads it', async () => { eq(await Ibc.publicRead(NODE, a.agent, id, 'is_members_only'), false); eq((await Ibc.publicRead(NODE, a.agent, id, 'get_details', { pass: `0x${'11'.repeat(32)}` })).author, a.agent); });
+await ok('everyone may act without entering', async () => eq(await pub('has_entered', { agent: x.agent }), true));
+await refused('it cannot be set up as members-only later', 'already set up', () => a.write(id, 'set_up', { reader_pass: `0x${'11'.repeat(32)}`, description: 'x', explanation: '', links: [], countries: [] }));
 
 console.log('-- a stranger');
 const s = await agent();

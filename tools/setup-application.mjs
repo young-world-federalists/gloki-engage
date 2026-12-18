@@ -7,7 +7,10 @@
 // The key file is the application account: made on the first run (readable only
 // by you), reused afterwards. Keep it out of the repo and back it up. Running
 // again with the same key finishes a setup that stopped half way and changes
-// nothing that is already done.
+// nothing that is already done. After a change to ApplicationSettings.sol or
+// Forum.sol, running again makes new contracts from the new source and prints
+// new settings: the app must then be built with them, and the verification
+// list starts again (its first person presses "Get verified").
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { Ibc, addressOf, p256Signer } from '@ouripoupko/ibc';
@@ -40,13 +43,21 @@ async function loadKey() {
   return { privateKey, publicKey };
 }
 
-/** The account's contract of that name, deployed now if it has none yet; made public. */
+/**
+ * The account's contract of that name and of this repo's source, deployed now
+ * if it has none yet; made public. A contract never changes, so one deployed
+ * from an earlier source is left where it is and a new one is made: the
+ * settings printed at the end then name the new contracts.
+ */
 async function ensure(ibc, held, name) {
-  let id = held.find((c) => c.name === name)?.id;
+  const file = `${name}.sol`;
+  const source = { [file]: await readFile(new URL(file, SOL), 'utf8') };
+  const named = held.filter((c) => c.name === name);
+  let id = named.find((c) => c.source?.[file] === source[file])?.id;
   if (id) {
     console.log(`${name}: already deployed, ${id}`);
   } else {
-    const source = { [`${name}.sol`]: await readFile(new URL(`${name}.sol`, SOL), 'utf8') };
+    if (named.length) console.log(`${name}: ${named.map((c) => c.id).join(', ')} is of an earlier source and stays as it is`);
     const compiled = await ibc.compile(source, name);
     id = await ibc.deploy({ name, ...compiled, constructor: {}, source });
     console.log(`${name}: deployed, ${id}`);

@@ -6,13 +6,17 @@ import { useVerification, useVerifiedMembers } from '../../../hooks/useVerificat
 import { useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
 import { requestVouch, type MemberSummary } from '../../../services/verification';
 import MemberList from './MemberList';
+import AskByLink from './AskByLink';
 import pages from './VerificationPages.module.scss';
 import styles from './VerificationHub.module.scss';
 
 /**
  * The sequential phase (fewer than four people verified app-wide): one
- * candidate at a time, vouched by EVERY verified person. The candidate sees
- * all of them and asks each one; anyone else sees that they must wait. Once
+ * candidate at a time, vouched by EVERY verified person. A person becomes the
+ * candidate by asking one verified person, with the link or code that person
+ * gave them (the list is not public); once that person has vouched, the
+ * candidate sees all of them and asks each one. Anyone else sees that they
+ * must wait. Once
  * every vouch is in, useVerificationRegistry registers the candidate on the
  * contract, which re-checks each vouch.
  */
@@ -89,6 +93,8 @@ const SequentialVerification: React.FC = () => {
   };
 
   const complete = required > 0 && received >= required;
+  // Everyone to ask shows once one verified person has vouched; until then, only the people asked.
+  const seesAll = !!registry.status && registry.status.verified.length >= registry.status.verifiedCount;
 
   return (
     <>
@@ -110,10 +116,15 @@ const SequentialVerification: React.FC = () => {
           label={t('trust.your.barLabel', 'Verification progress')}
         />
         <p className={styles.statusBody}>
-          {t(
-            'verification.sequential.explain',
-            'Gloki has fewer than four verified people, so everyone already verified must vouch for you. Ask each of them below.',
-          )}
+          {seesAll
+            ? t(
+                'verification.sequential.explain',
+                'Gloki has fewer than four verified people, so everyone already verified must vouch for you. Ask each of them below.',
+              )
+            : t(
+                'verification.sequential.start',
+                'Gloki has fewer than four verified people, so everyone already verified must vouch for you. Start with one of them: the others show here once that person has vouched for you.',
+              )}
         </p>
         {complete && (
           <Button onClick={() => void registry.refresh()}>
@@ -121,6 +132,10 @@ const SequentialVerification: React.FC = () => {
           </Button>
         )}
       </Card>
+
+      {!seesAll && (
+        <AskByLink ctx={ctx} asked={[...vouchedBy, ...sentTo.keys()]} onAsked={refetch} />
+      )}
 
       <section aria-labelledby="verification-sequential-title">
         <h2 id="verification-sequential-title" className={pages.sectionTitle}>
@@ -131,7 +146,7 @@ const SequentialVerification: React.FC = () => {
           loading={loading}
           action={actionFor}
           showPresence={false}
-          empty={<EmptyState compact icon={<Users size={48} aria-hidden />} title={t('verification.request.empty', 'No members match.')} />}
+          empty={<EmptyState compact icon={<Users size={48} aria-hidden />} title={t('verification.ask.none', 'You have not asked anyone yet.')} />}
         />
       </section>
     </>

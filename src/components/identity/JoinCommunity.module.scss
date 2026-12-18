@@ -155,3 +155,11 @@
   }
 }
 
+// The request a person sends a member of a members-only community: a long link, shown whole.
+.requestLink {
+  display: block;
+  font-family: monospace;
+  font-size: $text-xs;
+  overflow-wrap: anywhere;
+  margin: $spacing-sm 0;
+}

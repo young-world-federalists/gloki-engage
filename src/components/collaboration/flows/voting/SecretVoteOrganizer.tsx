@@ -1,0 +1,208 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useAppSelector } from '../../../../store/hooks';
+import { useT } from '../../../../i18n';
+import { Banner, Button } from '../../../shared';
+import { useCommunityTrust } from '../../../../hooks/useCommunityTrust';
+import { canParticipate } from '../../../../services/trustModel';
+import { getInitiativeRoles, isAuthorOrCoAuthor } from '../../../../services/initiativeRoles';
+import { startSecretVote } from '../../../../services/secretVote';
+import { MIN_VOTERS, papersFor, readPapers, type SetupStep } from '../../../../services/contracts/secretBallot';
+import { NO_BALLOT_PAPERS } from '../../../../services/contracts/glokiEngageCommunity';
+import styles from './SecretVote.module.scss';
+
+interface SecretVoteOrganizerProps {
+  initiativeId: string;
+  communityId: string;
+  /** Whether a secret vote can still be set up: the issue has none, and nobody has voted in the open. */
+  canSetUp: boolean;
+  /** The solutions on the ballot, by id, in ballot order. */
+  solutionIds: string[];
+  /** Each voter's credits, as the open vote would give them. */
+  credits: number;
+  onChanged: () => Promise<void> | void;
+}
+
+const DAY_MS = 24 * 3600 * 1000;
+/** The shortest vote the card offers. */
+const MIN_OPEN_SECONDS = 600;
+
+/** A local date and time in the form an `<input type="datetime-local">` takes. */
+const localInput = (date: Date): string => {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+/**
+ * What an issue's authors see before its vote is secret: the card that sets
+ * a secret vote up, as long as nobody has voted. Renders nothing for anyone
+ * else, and nothing once the vote is set up: its voter list is fixed then.
+ */
+const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId, communityId, canSetUp, solutionIds, credits, onChanged }) => {
+  const t = useT();
+  const serverUrl = useAppSelector((s) => s.user.serverUrl);
+  const publicKey = useAppSelector((s) => s.user.publicKey);
+  const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
+  const { ruleFor, trustOf, trustKnown, isReady } = useCommunityTrust(communityId);
+  const [isAuthor, setIsAuthor] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [shownAt] = useState(() => Date.now());
+  const [closes, setCloses] = useState(() => localInput(new Date(Date.now() + 7 * DAY_MS)));
+  const [step, setStep] = useState<SetupStep | null>(null);
+  const [failed, setFailed] = useState('');
+  // How many of the members who may vote have a ballot paper: they make the voter list. Null until read.
+  const [withPaper, setWithPaper] = useState<number | null>(null);
+  const [noPapers, setNoPapers] = useState(false);
+  const [papersFailed, setPapersFailed] = useState(false);
+  const [papersAsked, setPapersAsked] = useState(0);
+
+  useEffect(() => {
+    if (!serverUrl || !publicKey) return;
+    let cancelled = false;
+    getInitiativeRoles(serverUrl, publicKey, initiativeId).then(
+      (roles) => { if (!cancelled) setIsAuthor(isAuthorOrCoAuthor(roles, publicKey)); },
+      (err: unknown) => console.error('Failed to read the issue\'s authors:', err),
+    );
+    return () => { cancelled = true; };
+  }, [serverUrl, publicKey, initiativeId]);
+
+  // Who may vote: the members the community's rule for the Vote stage lets take part. Known only once every
+  // member's trust is: a list written while answers were missing would leave people out for good.
+  const settled = isReady && Array.isArray(members) && members.every(trustKnown);
+  const voters = useMemo(
+    () => (settled && Array.isArray(members) ? members.filter((m) => canParticipate(ruleFor('vote'), trustOf(m), true)) : []),
+    [settled, members, ruleFor, trustOf],
+  );
+
+  // Counted when the card is opened, from the author's own copy of the community.
+  useEffect(() => {
+    if (!open || !isAuthor || !settled) return undefined;
+    let cancelled = false;
+    readPapers(communityId, true).then(
+      (papers) => {
+        if (cancelled) return;
+        setPapersFailed(false);
+        setWithPaper(papersFor(papers, voters).length);
+      },
+      (err: unknown) => {
+        console.error('Failed to read the ballot papers:', err);
+        if (cancelled) return;
+        // Only a community from before ballot papers has none; a reading that failed says nothing, and is asked again.
+        if (err instanceof Error && err.name === NO_BALLOT_PAPERS) setNoPapers(true);
+        else setPapersFailed(true);
+      },
+    );
+    return () => { cancelled = true; };
+  }, [open, isAuthor, settled, communityId, voters, papersAsked]);
+
+  if (!isAuthor || !serverUrl || !publicKey) return null;
+
+  if (!canSetUp) return null;
+
+  const closesAt = Math.floor(new Date(closes).getTime() / 1000);
+  const enough = withPaper !== null && withPaper >= MIN_VOTERS;
+  const timeFits = Number.isFinite(closesAt) && closesAt > shownAt / 1000 + MIN_OPEN_SECONDS;
+  const valid = timeFits && enough && solutionIds.length > 0;
+  const without = withPaper === null ? 0 : voters.length - withPaper;
+
+  const stepText: Record<SetupStep, string> = {
+    creating: t('mechanisms.secret.stepCreating', 'Creating the ballot on your node…'),
+    admitting: t('mechanisms.secret.stepAdmitting', 'Writing the voter list…'),
+    opening: t('mechanisms.secret.stepOpening', 'Opening the vote…'),
+    boxes: t('mechanisms.secret.stepBoxes', 'Asking the ballot boxes to carry it…'),
+    linking: t('mechanisms.secret.stepLinking', 'Linking it to this issue…'),
+  };
+
+  const setUp = async () => {
+    setFailed('');
+    setStep('creating');
+    try {
+      await startSecretVote(serverUrl, publicKey, {
+        initiativeId,
+        communityId,
+        voters,
+        labels: solutionIds,
+        credits,
+        closesAt,
+        onStep: setStep,
+      });
+      await onChanged();
+    } catch (err) {
+      console.error('Failed to set up the secret vote:', err);
+      setFailed(t('mechanisms.secret.setupFailed', 'The secret vote could not be set up. Nothing about this issue has changed. Try again.'));
+    } finally {
+      setStep(null);
+    }
+  };
+
+  if (!open) {
+    return (
+      <Banner tone="info" title={t('mechanisms.secret.offerTitle', 'This vote is open: everyone can see who voted for what')}>
+        {t('mechanisms.secret.offerBody', 'As an author you can make it a secret ballot, as long as nobody has voted.')}
+        <div className={styles.below}>
+          <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>{t('mechanisms.secret.offer', 'Make it secret')}</Button>
+        </div>
+      </Banner>
+    );
+  }
+
+  return (
+    <div className={styles.card}>
+      <p className={styles.cardTitle}>{t('mechanisms.secret.setupTitle', 'Set up a secret vote')}</p>
+      <p className={styles.cardText}>
+        {t('mechanisms.secret.setupBody', 'Members vote with a ballot that names nobody, whenever they like until the closing time. The voter list is made now, from the members who can vote and have a ballot paper, and nobody can be added later. The totals stay sealed until the closing time, then anyone can check the count. The closing time and the solutions on the ballot cannot be changed afterwards.')}
+      </p>
+      <label className={styles.field}>
+        <span className={styles.label}>{t('mechanisms.secret.closesLabel', 'Voting closes')}</span>
+        <input
+          className={styles.input}
+          type="datetime-local"
+          value={closes}
+          min={localInput(new Date(shownAt + MIN_OPEN_SECONDS * 1000))}
+          onChange={(e) => setCloses(e.target.value)}
+          disabled={step !== null}
+        />
+      </label>
+      {Number.isFinite(closesAt) && !timeFits && (
+        <p className={styles.refused}>
+          {t('mechanisms.secret.timesRefused', 'Leave at least 10 minutes for voting.')}
+        </p>
+      )}
+      {withPaper !== null && (
+        <p className={styles.small}>
+          {t('mechanisms.secret.setupSummary', '{voters} members can vote on {solutions} solutions.', { voters: withPaper, solutions: solutionIds.length })}
+        </p>
+      )}
+      {without > 0 && (
+        <p className={styles.small}>
+          {t('mechanisms.secret.withoutPaper', '{n} more could vote but have no ballot paper yet, and would be left out of this vote. They get one the next time they open this community.', { n: without })}
+        </p>
+      )}
+      {papersFailed && (
+        <p className={styles.refused}>
+          {t('mechanisms.secret.papersFailed', 'The ballot papers of this community could not be read.')}{' '}
+          <Button size="sm" variant="secondary" onClick={() => { setPapersFailed(false); setPapersAsked((n) => n + 1); }}>{t('common.retry', 'Try again')}</Button>
+        </p>
+      )}
+      {noPapers && (
+        <p className={styles.refused}>
+          {t('mechanisms.secret.noPapers', 'This community has no ballot papers: it was created before secret votes. A secret vote needs a community created since.')}
+        </p>
+      )}
+      {withPaper !== null && !enough && (
+        <p className={styles.refused}>
+          {t('mechanisms.secret.tooFew', 'A secret vote needs at least {n} members who can vote and have a ballot paper.', { n: MIN_VOTERS })}
+        </p>
+      )}
+      {step && <p className={styles.progress} role="status">{stepText[step]}</p>}
+      {failed && <Banner tone="error">{failed}</Banner>}
+      <Button fullWidth loading={step !== null} disabled={!valid} onClick={() => void setUp()}>
+        {t('mechanisms.secret.setup', 'Set up the secret vote')}
+      </Button>
+      <Button variant="ghost" size="sm" onClick={() => setOpen(false)} disabled={step !== null}>
+        {t('common.cancel', 'Cancel')}
+      </Button>
+    </div>
+  );
+};
+
+export default SecretVoteOrganizer;

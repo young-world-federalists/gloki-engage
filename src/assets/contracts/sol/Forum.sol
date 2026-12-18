@@ -40,6 +40,11 @@ contract Forum {
         return true;
     }
 
+    // No one joins as a partner: the forum would wait for that node whenever it is away.
+    function approve_partner(address) external pure returns (bool) {
+        return false;
+    }
+
     function add_comment(
         string memory text,
         uint256 parent_id,

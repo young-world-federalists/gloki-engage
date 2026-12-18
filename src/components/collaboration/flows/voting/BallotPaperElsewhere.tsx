@@ -1,0 +1,117 @@
+import React, { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useAppSelector } from '../../../../store/hooks';
+import { useT } from '../../../../i18n';
+import { Banner, Button } from '../../../shared';
+import { importBallotKey, NO_MORE_PAPERS, takeBallotPaper, type CommunityPapers, type PaperPlace } from '../../../../services/contracts/secretBallot';
+import styles from './SecretVote.module.scss';
+
+interface BallotPaperElsewhereProps {
+  /** The community's ballot papers as last read. */
+  papers: CommunityPapers;
+  /** Where the member's own paper (their last one) is. */
+  place: PaperPlace;
+  /** Whether this stands in a vote that goes by the paper in the other browser. */
+  inVote?: boolean;
+  /** Called after this device took a key or a new paper. */
+  onChanged: () => Promise<void> | void;
+}
+
+/**
+ * For a member whose ballot paper is kept in another browser: bring its key
+ * here, or take a new paper in this browser when the other one is gone.
+ */
+const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, place, inVote = false, onChanged }) => {
+  const t = useT();
+  const publicKey = useAppSelector((s) => s.user.publicKey);
+  const [keyText, setKeyText] = useState('');
+  const [keyRefused, setKeyRefused] = useState<'' | 'not-a-key' | 'wrong'>('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<false | 'failed' | 'no-more'>(false);
+
+  const takeKey = async () => {
+    if (!publicKey) return;
+    // A key is only of use here, and only kept, when it is the one behind a ballot paper of this member's in this community.
+    const taken = await importBallotKey(papers, publicKey, keyText).catch((err: unknown) => {
+      console.error('Failed to take the ballot key:', err);
+      return 'not-a-key' as const;
+    });
+    if (taken !== 'ok') {
+      setKeyRefused(taken);
+      return;
+    }
+    setKeyRefused('');
+    setKeyText('');
+    await onChanged();
+  };
+
+  const takeNew = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await takeBallotPaper(papers.communityId, true);
+      await onChanged();
+    } catch (err) {
+      console.error('Failed to take a new ballot paper:', err);
+      setFailed(err instanceof Error && err.name === NO_MORE_PAPERS ? 'no-more' : 'failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className={styles.stack}>
+      <Banner tone="warning" title={t('mechanisms.secret.elsewhereTitle', 'Your ballot paper is in another browser')}>
+        {inVote
+          ? t('mechanisms.secret.elsewhereBody', 'Vote from the device and browser where you took it, or bring its ballot key here.')
+          : t('mechanisms.secret.elsewhereCommunity', 'Secret votes in this community go by it. Vote from the device and browser where you took it, or bring its ballot key here.')}
+        {inVote && place === 'here' && (
+          <p className={styles.small}>
+            {t('mechanisms.secret.newPaperLater', 'The new ballot paper you took in this browser counts from the next vote on. This vote was set up before it.')}
+          </p>
+        )}
+      </Banner>
+      <details className={styles.fold}>
+        <summary className={styles.foldSummary}>
+          <span>{t('mechanisms.secret.keyToggle', 'Bring my ballot key here')}</span>
+          <ChevronDown size={16} className={styles.chev} aria-hidden />
+        </summary>
+        <div className={styles.foldBody}>
+          <textarea
+            className={styles.code}
+            rows={3}
+            value={keyText}
+            onChange={(e) => setKeyText(e.target.value)}
+            aria-label={t('mechanisms.secret.keyLabel', 'Ballot key from your other device')}
+            placeholder="gloki-ballot-key-1."
+          />
+          {keyRefused === 'not-a-key' && <p className={styles.refused}>{t('mechanisms.secret.keyRefused', 'That is not a ballot key.')}</p>}
+          {keyRefused === 'wrong' && <p className={styles.refused}>{t('mechanisms.secret.keyWrong', 'That key does not belong to your ballot paper in this community.')}</p>}
+          <Button variant="secondary" size="sm" disabled={!keyText.trim()} onClick={() => void takeKey()}>
+            {t('mechanisms.secret.keyUse', 'Use this key')}
+          </Button>
+        </div>
+      </details>
+      {place === 'elsewhere' && (
+        <details className={styles.fold}>
+          <summary className={styles.foldSummary}>
+            <span>{t('mechanisms.secret.newPaperToggle', 'I cannot get to that browser')}</span>
+            <ChevronDown size={16} className={styles.chev} aria-hidden />
+          </summary>
+          <div className={styles.foldBody}>
+            <p className={styles.small}>
+              {t('mechanisms.secret.newPaperBody', 'Take a new ballot paper in this browser. Your node asks you to confirm. It counts for every vote set up from now on. A vote that is already running still goes by the old one.')}
+            </p>
+            {failed === 'failed' && <p className={styles.refused}>{t('mechanisms.secret.newPaperFailed', 'The new ballot paper could not be taken. Try again.')}</p>}
+            {failed === 'no-more' && <p className={styles.refused}>{t('mechanisms.secret.newPaperNoMore', 'You have taken a new ballot paper as often as a community allows. Bring the key of your last one here instead.')}</p>}
+            <Button variant="secondary" size="sm" loading={busy} onClick={() => void takeNew()}>
+              {t('mechanisms.secret.newPaper', 'Take a new ballot paper here')}
+            </Button>
+          </div>
+        </details>
+      )}
+    </div>
+  );
+};
+
+export default BallotPaperElsewhere;

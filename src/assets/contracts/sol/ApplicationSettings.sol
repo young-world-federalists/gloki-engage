@@ -28,6 +28,13 @@ contract ApplicationSettings {
         return true;
     }
 
+    // Everyone uses the settings as a guest. No one joins as a partner: a
+    // partner's node holds the whole record, and the contract waits for it
+    // whenever it is away.
+    function approve_partner(address) external pure returns (bool) {
+        return false;
+    }
+
     // The first call fixes the contract id; a different id later is refused.
     // An agent records only its own host entry.
     function register_verification(string memory server, string memory contract_id) external {

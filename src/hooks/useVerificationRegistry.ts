@@ -3,11 +3,13 @@ import { useAppSelector } from '../store/hooks';
 import { eventStreamService } from '../services/eventStream';
 import {
   canRegister,
+  forgetReader,
   getRegistryStatus,
   personSummary,
   phaseOf,
   register,
   requiredVouches,
+  trustOfAgents,
   vouchersFor,
   type PersonSummary,
   type RegistryIdentity,
@@ -20,19 +22,73 @@ import {
 // refresh it, and it refreshes on the contract's events, which reach everyone
 // who holds it (the steward, and every guest). `live` readers also poll while
 // mounted, for people who don't hold it yet.
+//
+// Only a verified person reads the whole list. For anyone else the snapshot
+// holds what concerns them, and what a page needs to know about other people
+// (is this author verified?) is asked agent by agent: a page asks through
+// isVerified, the questions of one moment go out as one read, and the answers
+// are kept and asked again whenever the contract changes. Everything here is
+// one person's: it is dropped when another person signs in.
 
 interface Snapshot {
   status: RegistryStatus | null;
   error: string | null;
+  /** Counts the answers about other people, so readers look again when one arrives. */
+  answers: number;
 }
 
 const POLL_MS = 15000;
 
-let snapshot: Snapshot = { status: null, error: null };
+let snapshot: Snapshot = { status: null, error: null, answers: 0 };
 let inFlight: Promise<void> | null = null;
 let registering = false;
 let identity: RegistryIdentity | null = null;
 const listeners = new Set<() => void>();
+
+const others = new Map<string, boolean>();
+const wanted = new Set<string>();
+// Asked and not answered yet: not known, and not asked again meanwhile.
+const pending = new Set<string>();
+let asking: ReturnType<typeof setTimeout> | null = null;
+const ASK_TOGETHER_MS = 50;
+
+async function askAbout(agents: string[]): Promise<void> {
+  if (agents.length === 0) return;
+  const asker = identity?.publicKey;
+  try {
+    const answers = await trustOfAgents(agents);
+    // An answer for the person who was signed in is not this person's.
+    if (answers.size === 0 || identity?.publicKey !== asker) return;
+    for (const [agent, trust] of answers) others.set(agent, trust);
+    emit({ ...snapshot, answers: snapshot.answers + 1 });
+  } catch (err) {
+    console.error('[Verification] trust read failed:', err);
+  } finally {
+    // What got no answer is asked again the next time a page wants it.
+    for (const a of agents) pending.delete(a.toLowerCase());
+  }
+}
+
+/** Notes an agent a page wants to know about; the questions of one moment go out together. */
+function want(agent: string): void {
+  const key = agent.toLowerCase();
+  if (!agent || others.has(key) || wanted.has(key) || pending.has(key)) return;
+  wanted.add(key);
+  asking ??= setTimeout(() => {
+    asking = null;
+    const agents = [...wanted];
+    // Kept as asked, so a page that renders again meanwhile does not ask twice.
+    for (const a of agents) pending.add(a);
+    wanted.clear();
+    void askAbout(agents);
+  }, ASK_TOGETHER_MS);
+}
+
+function forgetOthers(): void {
+  others.clear();
+  wanted.clear();
+  pending.clear();
+}
 
 function emit(next: Snapshot): void {
   snapshot = next;
@@ -73,18 +129,37 @@ eventStreamService.addEventListener('contract_write', (event) => {
 
 function refreshVerificationRegistry(): Promise<void> {
   if (inFlight) return inFlight;
-  inFlight = (async () => {
+  const reader = identity?.publicKey;
+  // A read made for the person who was signed in is dropped, not shown.
+  const current = () => identity?.publicKey === reader;
+  const run: { read: Promise<void> | null } = { read: null };
+  run.read = (async () => {
     try {
       let status = await getRegistryStatus();
+      if (!current()) return;
       if (await registerIfEligible(status)) status = await getRegistryStatus();
-      emit({ status, error: null });
+      if (!current()) return;
+      if (status.whole) forgetOthers();
+      emit({ status, error: null, answers: snapshot.answers });
+      // What was asked about other people may have changed with the contract.
+      if (!status.whole) void askAbout([...others.keys()]);
     } catch (err) {
-      emit({ status: snapshot.status, error: err instanceof Error ? err.message : String(err) });
+      if (current()) emit({ ...snapshot, error: err instanceof Error ? err.message : String(err) });
     } finally {
-      inFlight = null;
+      if (inFlight === run.read) inFlight = null;
     }
   })();
-  return inFlight;
+  inFlight = run.read;
+  return run.read;
+}
+
+/** Another person signed in, or this one signed out: nothing read for the last one stays. */
+function changeReader(me: RegistryIdentity | null): void {
+  identity = me;
+  forgetOthers();
+  forgetReader();
+  inFlight = null;
+  emit({ status: null, error: null, answers: 0 });
 }
 
 export interface VerificationRegistry {
@@ -95,6 +170,8 @@ export interface VerificationRegistry {
   /** The signed-in person, as the contract needs them. null before the profile loads. */
   me: RegistryIdentity | null;
   isVerified: (publicKey: string) => boolean;
+  /** Whether isVerified's answer for `publicKey` is final: false while the list, or the answer about that person, is still on its way. */
+  trustKnown: (publicKey: string) => boolean;
   /** Vouches from verified people that `publicKey` holds. */
   vouchCountOf: (publicKey: string) => number;
   /** Vouches needed now: everyone verified (sequential) or four (open). */
@@ -105,7 +182,7 @@ export interface VerificationRegistry {
 
 export function useVerificationRegistry({ live = false }: { live?: boolean } = {}): VerificationRegistry {
   const { serverUrl, publicKey, digitalAgentContractId } = useAppSelector((s) => s.user);
-  const { status, error } = useSyncExternalStore(subscribe, () => snapshot);
+  const { status, error, answers } = useSyncExternalStore(subscribe, () => snapshot);
 
   const me = useMemo<RegistryIdentity | null>(
     () => (serverUrl && publicKey ? { publicKey, address: serverUrl, profile: digitalAgentContractId ?? '' } : null),
@@ -113,10 +190,9 @@ export function useVerificationRegistry({ live = false }: { live?: boolean } = {
   );
 
   useEffect(() => {
-    identity = me;
-  }, [me]);
-
-  useEffect(() => {
+    // Before the read below, so it is made as this person.
+    if (identity?.publicKey !== me?.publicKey) changeReader(me);
+    else identity = me;
     if (!me) return;
     void refreshVerificationRegistry();
     if (!live) return;
@@ -125,14 +201,36 @@ export function useVerificationRegistry({ live = false }: { live?: boolean } = {
   }, [me, live]);
 
   const verifiedKeys = useMemo(() => new Set((status?.verified ?? []).map((v) => v.key)), [status]);
-  const isVerified = useCallback((pk: string) => verifiedKeys.has(pk), [verifiedKeys]);
+  const whole = status?.whole ?? false;
+  const isVerified = useCallback(
+    (pk: string) => {
+      if (verifiedKeys.has(pk)) return true;
+      if (whole || !status?.contractId || !pk || pk === publicKey) return false;
+      want(pk);
+      return others.get(pk.toLowerCase()) ?? false;
+    },
+    // `answers` renews the function when an answer about another person arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [verifiedKeys, whole, status, publicKey, answers],
+  );
+  const trustKnown = useCallback(
+    (pk: string) => {
+      if (!status) return false;
+      if (whole || !status.contractId || !pk || pk === publicKey || verifiedKeys.has(pk)) return true;
+      want(pk);
+      return others.has(pk.toLowerCase());
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [verifiedKeys, whole, status, publicKey, answers],
+  );
+  // Of people who are not verified yet, only a verified reader learns how far they are.
   const vouchCountOf = useCallback(
     (pk: string) => {
-      if (!status) return 0;
+      if (!status || (!whole && pk !== publicKey)) return 0;
       const record = status.verified.find((v) => v.key === pk);
       return record ? record.vouchers.length : vouchersFor(status, pk).length;
     },
-    [status],
+    [status, whole, publicKey],
   );
 
   return {
@@ -141,6 +239,7 @@ export function useVerificationRegistry({ live = false }: { live?: boolean } = {
     phase: status ? phaseOf(status) : null,
     me,
     isVerified,
+    trustKnown,
     vouchCountOf,
     required: status ? requiredVouches(status) : 0,
     isSteward: !!status && !!publicKey && status.steward === publicKey,

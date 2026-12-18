@@ -12,11 +12,34 @@ pragma solidity ^0.8.24;
 // Solutions (proposals, approvals, reviews, merges, assessments) and Decision
 // (the quadratic vote and conviction). Members call a part at its address
 // (get_parts), and still act as themselves.
+//
+// Members-only reading. An issue of a community that is for its members only
+// takes that community's reader pass (GlokiEngageCommunity.sol keeps it, and
+// shows it to members alone). Every read then takes the pass and refuses a
+// wrong one, so the creator's copy can stay public for members, who read it
+// unsigned as before, while a stranger with the issue's address reads
+// nothing. A member enters once with the pass (enter) before acting, so a
+// stranger cannot comment or vote blind either. An open issue's reads take
+// any pass, and anyone may act.
+//
+// A node sends a contract's deploy to every guest, and this contract cannot
+// know the community's members, so it cannot choose its guests. A members-only
+// issue is therefore deployed with no text and no pass (members_only alone),
+// and its creator gives it both in a transaction (set_up), which guests are
+// not sent. Until then it answers no one. A stranger who knows the issue's
+// address can still become a guest: they are sent the deploy and, for each
+// transaction, the function it called and what it returned; never the
+// arguments, the texts or who acted. The pass keeps strangers out; it hides
+// nothing from the nodes that hold the issue.
 
+// What the parts ask the root. In a members-only issue get_stage, is_expert,
+// may_act and proposal_count answer this issue's own contracts alone.
 interface IInitiativeRoot {
     function get_stage() external view returns (string memory);
-    function is_author_or_co_author(address key) external view returns (bool);
     function is_expert(address key) external view returns (bool);
+    function check_pass(bytes32 pass) external view;
+    function check_part(address who) external view;
+    function may_act(address who) external view returns (bool);
 }
 
 interface ISolutions {
@@ -76,6 +99,22 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         string direction; // up | down
     }
 
+    // What a list of issues shows for one of them, and its discussion: each in
+    // one read. A node limits unsigned reads per client, and a page that lists
+    // ten issues would otherwise ask seven times for each.
+    struct Overview {
+        Details details;
+        string stage;
+        Roles roles;
+        uint256 up;
+        uint256 down;
+        Property[] properties;
+    }
+    struct Discussion {
+        Comment[] comments;
+        CommentVote[] votes;
+    }
+
     struct Property {
         string key;
         string value;
@@ -104,12 +143,23 @@ contract GlokiEngageInitiative is IInitiativeRoot {
     mapping(string => string) private properties;
     mapping(string => bool) private hasProperty;
 
+    bool private membersOnly;
+    bytes32 private readerPass; // zero until set_up
+    mapping(address => bool) private entered;
+
     constructor(
         string memory description,
         string memory explanation,
         string[] memory links,
-        string[] memory countries
+        string[] memory countries,
+        bool members_only
     ) {
+        require(
+            !members_only ||
+                (bytes(description).length == 0 && bytes(explanation).length == 0 && links.length == 0 && countries.length == 0),
+            "A members-only initiative gets its text in set_up"
+        );
+        membersOnly = members_only;
         details.author = msg.sender;
         details.createdAt = block.timestamp;
         _setText(description, explanation, links, countries);
@@ -122,8 +172,15 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         return true;
     }
 
+    // An issue lives on its creator's node alone: everyone else is a guest. A
+    // partner's node would be sent the whole record, with every text and the
+    // pass, and the issue would wait for that node whenever it is away.
+    function approve_partner(address) external pure returns (bool) {
+        return false;
+    }
+
     modifier onlyAuthors(string memory refusal) {
-        require(is_author_or_co_author(msg.sender), refusal);
+        require(_isAuthor(msg.sender), refusal);
         _;
     }
 
@@ -131,9 +188,75 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         return (solutions, decision);
     }
 
+    // ─── Members-only reading ───────────────────────────────────────────────
+
+    modifier seen(bytes32 pass) {
+        check_pass(pass);
+        _;
+    }
+
+    // For this issue's own contracts, once the issue is members-only.
+    modifier inside() {
+        check_part(msg.sender);
+        _;
+    }
+
+    modifier acting() {
+        require(_mayAct(msg.sender), "Enter this issue with your community's pass first");
+        _;
+    }
+
+    function check_pass(bytes32 pass) public view {
+        require(
+            !membersOnly || (readerPass != bytes32(0) && pass == readerPass),
+            "This issue is for its community's members only"
+        );
+    }
+
+    function check_part(address who) public view {
+        require(!membersOnly || who == solutions || who == decision, "This issue is for its community's members only");
+    }
+
+    function is_members_only() external view returns (bool) {
+        return membersOnly;
+    }
+
+    // A members-only issue's first transaction, by its creator: the reader
+    // pass and the text, which its deploy leaves out. Once.
+    function set_up(
+        bytes32 reader_pass,
+        string memory description,
+        string memory explanation,
+        string[] memory links,
+        string[] memory countries
+    ) external {
+        require(msg.sender == details.author, "Only the author can set up this initiative");
+        require(membersOnly && readerPass == bytes32(0), "This initiative is already set up");
+        require(reader_pass != bytes32(0), "A members-only initiative needs a reader pass");
+        readerPass = reader_pass;
+        _setText(description, explanation, links, countries);
+    }
+
+    // A member's first step in a members-only issue: from then on they may act.
+    function enter(bytes32 pass) external seen(pass) {
+        entered[msg.sender] = true;
+    }
+
+    function has_entered(address agent, bytes32 pass) external view seen(pass) returns (bool) {
+        return _mayAct(agent);
+    }
+
+    function may_act(address who) external view inside returns (bool) {
+        return _mayAct(who);
+    }
+
+    function _mayAct(address who) private view returns (bool) {
+        return !membersOnly || entered[who] || _isAuthor(who);
+    }
+
     // ─── Details and stage ──────────────────────────────────────────────────
 
-    function get_details() external view returns (Details memory) {
+    function get_details(bytes32 pass) external view seen(pass) returns (Details memory) {
         return details;
     }
 
@@ -147,7 +270,7 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         _setText(description, explanation, links, countries);
     }
 
-    function get_stage() external view returns (string memory) {
+    function get_stage() external view inside returns (string memory) {
         return stage;
     }
 
@@ -158,9 +281,26 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         stage = next;
     }
 
+    function get_overview(bytes32 pass) external view seen(pass) returns (Overview memory o) {
+        o.details = details;
+        o.stage = stage;
+        o.roles = _roles();
+        (o.up, o.down, ) = _tally();
+        o.properties = _properties();
+    }
+
+    function get_discussion(bytes32 pass) external view seen(pass) returns (Discussion memory d) {
+        d.comments = comments;
+        d.votes = _commentVotes();
+    }
+
     // ─── Roles ──────────────────────────────────────────────────────────────
 
-    function get_roles() external view returns (Roles memory roles) {
+    function get_roles(bytes32 pass) external view seen(pass) returns (Roles memory) {
+        return _roles();
+    }
+
+    function _roles() private view returns (Roles memory roles) {
         roles.author = details.author;
         roles.coAuthors = coAuthors;
         roles.experts = experts;
@@ -172,22 +312,22 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         roles.mergedInto = mergedInto;
     }
 
-    function is_author_or_co_author(address key) public view returns (bool) {
+    function _isAuthor(address key) private view returns (bool) {
         return key == details.author || _contains(coAuthors, key);
     }
 
-    function is_expert(address key) external view returns (bool) {
+    function is_expert(address key) external view inside returns (bool) {
         return _contains(experts, key);
     }
 
-    function endorse_expert(address public_key) external {
+    function endorse_expert(address public_key) external acting {
         address[] storage mine = endorsementsBy[msg.sender];
         if (!_contains(endorsers, msg.sender)) endorsers.push(msg.sender);
         if (!_contains(mine, public_key)) mine.push(public_key);
         if (!_contains(experts, public_key)) experts.push(public_key);
     }
 
-    function unendorse_expert(address public_key) external {
+    function unendorse_expert(address public_key) external acting {
         _remove(endorsementsBy[msg.sender], public_key);
     }
 
@@ -217,7 +357,7 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         _setProblemVote(0);
     }
 
-    function get_votes() external view returns (VoteView[] memory out) {
+    function get_votes(bytes32 pass) external view seen(pass) returns (VoteView[] memory out) {
         uint256 n = 0;
         for (uint256 i = 0; i < voters.length; i++) if (problemVote[voters[i]] != 0) n++;
         out = new VoteView[](n);
@@ -228,12 +368,16 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         }
     }
 
-    function get_my_vote(address agent) external view returns (string memory) {
+    function get_my_vote(address agent, bytes32 pass) external view seen(pass) returns (string memory) {
         uint8 v = problemVote[agent];
         return v == 1 ? "up" : v == 2 ? "down" : "";
     }
 
-    function get_tally() external view returns (uint256 up, uint256 down, uint256 total) {
+    function get_tally(bytes32 pass) external view seen(pass) returns (uint256 up, uint256 down, uint256 total) {
+        return _tally();
+    }
+
+    function _tally() private view returns (uint256 up, uint256 down, uint256 total) {
         for (uint256 i = 0; i < voters.length; i++) {
             uint8 v = problemVote[voters[i]];
             if (v == 1) up++;
@@ -246,6 +390,7 @@ contract GlokiEngageInitiative is IInitiativeRoot {
 
     function add_comment(string memory text, uint256 parent_id, string memory category, string memory sources)
         external
+        acting
         returns (uint256 id)
     {
         require(parent_id <= comments.length, "Unknown comment");
@@ -267,17 +412,17 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         c.text = "";
     }
 
-    function like_comment(uint256 comment_id) external {
+    function like_comment(uint256 comment_id) external acting {
         Comment storage c = _comment(comment_id);
         if (!_remove(c.likes, msg.sender)) c.likes.push(msg.sender);
     }
 
-    function get_comments() external view returns (Comment[] memory) {
+    function get_comments(bytes32 pass) external view seen(pass) returns (Comment[] memory) {
         return comments;
     }
 
     // Causes: up/down on root comments only; 'none' removes the caller's vote.
-    function vote_comment(uint256 comment_id, string memory direction) external {
+    function vote_comment(uint256 comment_id, string memory direction) external acting {
         Comment storage c = _comment(comment_id);
         require(c.parentId == 0, "Only a root comment can be voted on");
         require(!c.deleted, "This comment was deleted");
@@ -294,7 +439,11 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         }
     }
 
-    function get_comment_votes() external view returns (CommentVote[] memory out) {
+    function get_comment_votes(bytes32 pass) external view seen(pass) returns (CommentVote[] memory) {
+        return _commentVotes();
+    }
+
+    function _commentVotes() private view returns (CommentVote[] memory out) {
         uint256 n = 0;
         for (uint256 i = 0; i < commentVotes.length; i++) if (bytes(commentVotes[i].direction).length > 0) n++;
         out = new CommentVote[](n);
@@ -306,7 +455,11 @@ contract GlokiEngageInitiative is IInitiativeRoot {
 
     // ─── Property bag (mandate ratification) ────────────────────────────────
 
-    function get_properties() external view returns (Property[] memory out) {
+    function get_properties(bytes32 pass) external view seen(pass) returns (Property[] memory) {
+        return _properties();
+    }
+
+    function _properties() private view returns (Property[] memory out) {
         out = new Property[](propertyKeys.length);
         for (uint256 i = 0; i < propertyKeys.length; i++) out[i] = Property(propertyKeys[i], properties[propertyKeys[i]]);
     }
@@ -336,7 +489,7 @@ contract GlokiEngageInitiative is IInitiativeRoot {
         details.countries = countries;
     }
 
-    function _setProblemVote(uint8 v) private {
+    function _setProblemVote(uint8 v) private acting {
         require(Text.eq(stage, "problem"), "Problem voting is closed");
         if (v != 0 && !_contains(voters, msg.sender)) voters.push(msg.sender);
         problemVote[msg.sender] = v;
@@ -446,7 +599,18 @@ contract Solutions is ISolutions {
         _;
     }
 
+    modifier seen(bytes32 pass) {
+        root.check_pass(pass);
+        _;
+    }
+
+    modifier acting() {
+        require(root.may_act(msg.sender), "Enter this issue with your community's pass first");
+        _;
+    }
+
     function proposal_count() external view returns (uint256) {
+        root.check_part(msg.sender);
         return proposals.length;
     }
 
@@ -457,7 +621,7 @@ contract Solutions is ISolutions {
         string memory sources,
         string[] memory metrics,
         string memory cause_id
-    ) external solutionsOpen returns (uint256 id) {
+    ) external acting solutionsOpen returns (uint256 id) {
         id = proposals.length + 1;
         Proposal storage p = proposals.push();
         p.id = id;
@@ -471,7 +635,7 @@ contract Solutions is ISolutions {
         p.causeId = cause_id;
     }
 
-    function approve(uint256 proposal_id) external solutionsOpen {
+    function approve(uint256 proposal_id) external acting solutionsOpen {
         _proposal(proposal_id);
         bytes32 key = keccak256(abi.encodePacked(msg.sender, proposal_id));
         if (approvalIndex[key] != 0) return;
@@ -483,11 +647,11 @@ contract Solutions is ISolutions {
         delete approvalIndex[keccak256(abi.encodePacked(msg.sender, proposal_id))];
     }
 
-    function get_proposals() external view returns (Proposal[] memory) {
+    function get_proposals(bytes32 pass) external view seen(pass) returns (Proposal[] memory) {
         return proposals;
     }
 
-    function get_approvals() external view returns (Approval[] memory out) {
+    function get_approvals(bytes32 pass) external view seen(pass) returns (Approval[] memory out) {
         uint256 n = 0;
         for (uint256 i = 0; i < approvals.length; i++) if (_isLiveApproval(i)) n++;
         out = new Approval[](n);
@@ -495,7 +659,7 @@ contract Solutions is ISolutions {
         for (uint256 i = 0; i < approvals.length; i++) if (_isLiveApproval(i)) out[n++] = approvals[i];
     }
 
-    function request_expert_review(uint256 proposal_id) external {
+    function request_expert_review(uint256 proposal_id) external acting {
         Proposal storage p = _proposal(proposal_id);
         for (uint256 i = 0; i < p.expertReviewRequests.length; i++) if (p.expertReviewRequests[i] == msg.sender) return;
         p.expertReviewRequests.push(msg.sender);
@@ -509,7 +673,7 @@ contract Solutions is ISolutions {
         string memory assessment,
         string memory sources,
         string memory credentials
-    ) external {
+    ) external acting {
         Proposal storage p = _proposal(proposal_id);
         require(root.is_expert(msg.sender), "Only an endorsed expert can review a solution");
         uint256 i = 0;
@@ -524,7 +688,7 @@ contract Solutions is ISolutions {
         r.timestamp = block.timestamp;
     }
 
-    function suggest_proposal_merge(uint256 source_id, uint256 target_id) external {
+    function suggest_proposal_merge(uint256 source_id, uint256 target_id) external acting {
         Proposal storage p = _proposal(source_id);
         _proposal(target_id);
         for (uint256 i = 0; i < p.mergeSuggestions.length; i++) {
@@ -555,7 +719,7 @@ contract Solutions is ISolutions {
         string memory risks,
         string memory opportunity_costs,
         string memory time_horizon
-    ) external {
+    ) external acting {
         _proposal(proposal_id);
         uint256 count = 0;
         for (uint256 i = 0; i < assessments.length; i++) {
@@ -586,7 +750,7 @@ contract Solutions is ISolutions {
         a.timeHorizon = time_horizon;
     }
 
-    function get_impact_assessments() external view returns (Assessment[] memory) {
+    function get_impact_assessments(bytes32 pass) external view seen(pass) returns (Assessment[] memory) {
         return assessments;
     }
 
@@ -634,12 +798,27 @@ contract Decision {
 
     // ─── Vote (quadratic) ───────────────────────────────────────────────────
 
-    function get_config() external view returns (uint256 credits_per_voter, string memory vote_status) {
+    modifier seen(bytes32 pass) {
+        root.check_pass(pass);
+        _;
+    }
+
+    modifier acting() {
+        require(root.may_act(msg.sender), "Enter this issue with your community's pass first");
+        _;
+    }
+
+    function get_config(bytes32 pass)
+        external
+        view
+        seen(pass)
+        returns (uint256 credits_per_voter, string memory vote_status)
+    {
         return (CREDITS_PER_VOTER, Text.eq(root.get_stage(), "vote") ? "open" : "closed");
     }
 
     // One final ballot per person, within the budget, in the vote stage.
-    function allocate(uint256[] memory proposal_ids, uint256[] memory credits) external {
+    function allocate(uint256[] memory proposal_ids, uint256[] memory credits) external acting {
         require(Text.eq(root.get_stage(), "vote"), "Voting is not open");
         require(ballotIndex[msg.sender] == 0, "You have already voted");
         require(proposal_ids.length == credits.length, "Allocations must be an object");
@@ -664,11 +843,11 @@ contract Decision {
         ballotIndex[msg.sender] = ballots.length;
     }
 
-    function get_allocations() external view returns (Ballot[] memory) {
+    function get_allocations(bytes32 pass) external view seen(pass) returns (Ballot[] memory) {
         return ballots;
     }
 
-    function get_my_allocation(address agent) external view returns (Ballot memory b) {
+    function get_my_allocation(address agent, bytes32 pass) external view seen(pass) returns (Ballot memory b) {
         uint256 i = ballotIndex[agent];
         if (i != 0) b = ballots[i - 1];
     }
@@ -677,7 +856,7 @@ contract Decision {
     // One backing per person, worth exactly 1, whose strength grows with time
     // up to its duration's cap.
 
-    function stake(uint256 amount, string memory duration, string memory country) external {
+    function stake(uint256 amount, string memory duration, string memory country) external acting {
         require(amount == 1, "Stake amount must be exactly 1");
         require(_durationCap(duration) > 0, "Invalid duration");
         require(stakeIndex[msg.sender] == 0, unicode"Already backing — use update_stake");
@@ -702,7 +881,12 @@ contract Decision {
         delete stakeIndex[msg.sender];
     }
 
-    function get_my_stake(address agent) external view returns (bool found, Stake memory backing) {
+    function get_my_stake(address agent, bytes32 pass)
+        external
+        view
+        seen(pass)
+        returns (bool found, Stake memory backing)
+    {
         uint256 i = stakeIndex[agent];
         if (i == 0) return (false, backing);
         backing = stakes[i - 1];
@@ -710,7 +894,7 @@ contract Decision {
         found = true;
     }
 
-    function get_stakes() external view returns (Stake[] memory out) {
+    function get_stakes(bytes32 pass) external view seen(pass) returns (Stake[] memory out) {
         uint256 n = 0;
         for (uint256 i = 0; i < stakes.length; i++) if (_isLiveStake(i)) n++;
         out = new Stake[](n);

@@ -18,7 +18,8 @@ The app runs on two data layers, chosen **per page** by the URL ([docs/DEMO_MODE
   `contractRead`/`contractWrite` go through it, and through an adapter for initiative and forum
   contracts (`contractHosts.ts`). Real contracts are Solidity, in `src/assets/contracts/sol/`:
   `GlokiEngageCommunity.sol` (details, its own member list — members join as partners or guests and
-  enroll — and references to its initiatives), `GlokiEngageInitiative.sol` (every stage; a root plus
+  enroll — and references to its initiatives; created open or members-only, see
+  `docs/FOR_OURI_seam.md` 2026-12-13), `GlokiEngageInitiative.sol` (every stage; a root plus
   two parts, `Solutions` and `Decision`, in one agreement; deployed by its creator on their node and
   made public — members read the public copy and become guests on their first write),
   `DigitalAgent.sol` (profile, public), `GlokiVerification.sol` (app-wide verified list, on the

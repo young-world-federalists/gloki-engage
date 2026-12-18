@@ -1,5 +1,11 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "project": ["src/**/*.{ts,tsx,scss}"],
-  "entry": ["src/services/crypto/index.ts", "src/services/crypto/vectors/generate.ts"]
+  "project": [
+    "src/**/*.{ts,tsx,scss}"
+  ],
+  "entry": [
+    "src/services/crypto/index.ts",
+    "src/services/crypto/vectors/generate.ts",
+    "src/services/ballot/index.ts"
+  ]
 }

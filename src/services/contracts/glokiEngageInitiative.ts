@@ -7,12 +7,32 @@
 // (contractRead / contractWrite); the adapter below maps them onto the
 // Solidity functions, which live in three contracts of one world: the root,
 // Solutions and Decision.
-import { addInitiative } from './glokiEngageCommunity';
+//
+// Every read of an issue takes a reader pass. An open issue takes any; an
+// issue of a members-only community takes that community's, which the adapter
+// asks the community for (issuePass: only for an issue the community lists).
+// There a member also enters once, with the pass, before their first act.
+// Issues deployed before reads took a pass are remembered and read without.
+import { NO_PASS, addInitiative, communityAccess, expectIssue, issuePass } from './glokiEngageCommunity';
 import { registerHostedContract } from '../contractHosts';
 import { isDemoContract } from '../demo/demoRegistry';
 import { currentAgent, deploy, read, write, type ContractHost, type ContractSource } from '../ibc';
 import { INITIATIVE } from '../contractSources';
 import type { IMethod } from '../interfaces';
+import {
+  SECRET_BALLOT_PROPERTY,
+  SECRET_VOTE_NOT_COUNTED,
+  issueBallotLink,
+  issuePoll,
+  myChoices,
+  rememberIssueBallot,
+  readSecretBallot,
+  resultsAreOut,
+  secretVoteAvailable,
+  wentUncounted,
+  type BallotLink,
+  type SecretPoll,
+} from './secretBallot';
 
 export interface InitiativeDetails {
   description: string;
@@ -129,7 +149,66 @@ function toValues(method: string, v: Row, commentExtras: () => Row): Row {
   }
 }
 
-function initiativeAdapter(contractId: string, host: ContractHost, source: ContractSource, commentExtras: () => Row) {
+type Combined = 'get_overview' | 'get_discussion';
+/** Readers of one page mount within a moment of each other; a later look asks again. */
+const COMBINED_SHARE_MS = 300;
+const NO_COMBINED_READS = 'gloki.issues.plainReads';
+
+function plainReadIssues(): string[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(NO_COMBINED_READS) ?? '[]');
+    return Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+const lacksCombinedReads = (contractId: string): boolean => plainReadIssues().includes(contractId);
+function rememberNoCombinedReads(contractId: string): void {
+  try {
+    localStorage.setItem(NO_COMBINED_READS, JSON.stringify([...new Set([...plainReadIssues(), contractId])].slice(-500)));
+  } catch {
+    // A browser that keeps nothing asks again next time.
+  }
+}
+
+const NO_PASS_READS = 'gloki.issues.passlessReads';
+const ENTERED = 'gloki.issues.entered';
+
+function kept(key: string): string[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function keep(key: string, entry: string): void {
+  try {
+    localStorage.setItem(key, JSON.stringify([...new Set([...kept(key), entry])].slice(-500)));
+  } catch {
+    // A browser that keeps nothing asks again next time.
+  }
+}
+
+const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+const nodeOf = (address: string): string => {
+  try {
+    return new URL(address).origin;
+  } catch {
+    return address;
+  }
+};
+const takesNoPass = (err: unknown): boolean => /unexpected argument "?pass/i.test(errorText(err));
+// The reads that take no pass in any issue: what its parts ask each other, and whether it is members-only.
+const PASSLESS = new Set(['get_stage', 'is_members_only']);
+
+function initiativeAdapter(
+  contractId: string,
+  host: ContractHost,
+  source: ContractSource,
+  commentExtras: () => Row,
+  communityId?: string,
+) {
   let parts: Promise<Record<Part, string | undefined>> | null = null;
   const at = async (part: Part): Promise<string | undefined> => {
     if (part === 'root') return undefined;
@@ -141,9 +220,77 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
       });
     return (await parts)[part];
   };
-  const call = async (method: string, values: Row = {}): Promise<unknown> =>
-    read(contractId, method, values, { host, at: await at(partOf(method)) });
   const me = () => currentAgent() ?? '';
+
+  // The pass this issue's reads take. Once the community has given one it is
+  // kept: a pass never changes. Until then (a community that does not list the
+  // issue yet, or that the user is not a member of) it is asked for again.
+  let known = '';
+  const pass = async (): Promise<string> => {
+    if (known || !communityId) return known || NO_PASS;
+    const given = await issuePass(communityId, contractId, host).catch(() => NO_PASS);
+    if (given !== NO_PASS) known = given;
+    return given;
+  };
+
+  // An issue deployed before reads took a pass refuses the argument. It is
+  // then read without, and remembered once such a read has worked: a refusal
+  // alone could also be a function that takes no pass in any issue.
+  // What this browser remembers of an issue is kept per node and agent it
+  // was learnt from: a link can name any node, and another node's answers
+  // must not decide how the true one is read.
+  const here = `${contractId} ${nodeOf(host.server)} ${host.agent}`.toLowerCase();
+  let passless = source !== INITIATIVE || kept(NO_PASS_READS).includes(here);
+  const call = async (method: string, values: Row = {}): Promise<unknown> => {
+    const where = { host, at: await at(partOf(method)) };
+    if (passless || PASSLESS.has(method)) return read(contractId, method, values, where);
+    try {
+      return await read(contractId, method, { ...values, pass: await pass() }, where);
+    } catch (err) {
+      if (!takesNoPass(err)) throw err;
+    }
+    const answer = await read(contractId, method, values, where);
+    passless = true;
+    keep(NO_PASS_READS, here);
+    return answer;
+  };
+
+  // In a members-only issue a member enters once, with the pass, before they
+  // act; the issue's author and co-authors need not. Remembered per person.
+  const guest = { host, ...source };
+  let entered = false;
+  async function enterFirst(): Promise<void> {
+    if (passless || entered) return;
+    const mine = await pass();
+    if (mine === NO_PASS) return;
+    const entry = `${me()} ${here}`.toLowerCase();
+    if (!kept(ENTERED).includes(entry)) {
+      if ((await call('has_entered', { agent: me() })) !== true) await write(contractId, 'enter', { pass: mine }, { guest });
+      keep(ENTERED, entry);
+    }
+    entered = true;
+  }
+
+  // What a list shows of an issue (details, stage, roles, tally, properties)
+  // comes in one read, and its discussion in another, from issues deployed
+  // with those two views. A contract never changes, so one that lacks them is
+  // remembered and read function by function, as before. Readers that mount
+  // together share the answer.
+  const together = new Map<Combined, { at: number; value: Promise<Row | null> }>();
+  function combined(method: Combined): Promise<Row | null> {
+    if (source !== INITIATIVE || lacksCombinedReads(contractId)) return Promise.resolve(null);
+    const recent = together.get(method);
+    if (recent && Date.now() - recent.at < COMBINED_SHARE_MS) return recent.value;
+    // Only an issue without the view is read function by function. Any other
+    // failure is the read's own, and is reported as it is.
+    const value = (call(method) as Promise<Row>).catch((err) => {
+      if (!/unknown method/i.test(errorText(err))) throw err;
+      rememberNoCombinedReads(contractId);
+      return null;
+    });
+    together.set(method, { at: Date.now(), value });
+    return value;
+  }
 
   async function approvals(): Promise<Row[]> {
     return rows(await call('get_approvals'));
@@ -152,13 +299,46 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
     return rows(await call('get_stakes')).map(stakeView);
   }
 
+  // An issue whose organizer set up a secret vote (secretBallot.ts) points to
+  // its ballot with one property. The vote's readers then answer from the
+  // ballot, in the shapes the flows always read, so the vote's screens, the
+  // mandate and the stage metrics all show the secret vote's outcome. Ballots
+  // cast openly on this contract are then left out of every count.
+  //
+  // Any value in that property means the issue votes in secret. When this app
+  // cannot use what it points to (a build without ballot boxes, a link or a
+  // poll it cannot read, a ballot about something else, a node that does not
+  // answer) the vote reads as closed and empty: never as an open vote.
+  async function ballotLink(): Promise<BallotLink | 'open' | 'unusable'> {
+    const value = ((await readers.get_properties()) as Record<string, string>)[SECRET_BALLOT_PROPERTY];
+    return issueBallotLink(contractId, value, secretVoteAvailable());
+  }
+  async function secretVote(): Promise<{ link: BallotLink; poll: SecretPoll } | 'unusable' | null> {
+    const link = await ballotLink();
+    if (link === 'open') return null;
+    if (link === 'unusable') return 'unusable';
+    try {
+      const poll = issuePoll(await readSecretBallot(link), contractId);
+      if (poll) rememberIssueBallot(contractId, link);
+      return poll ? { link, poll } : 'unusable';
+    } catch (err) {
+      console.error('Failed to read the issue\'s secret ballot:', err);
+      return 'unusable';
+    }
+  }
+
   const readers: Record<string, () => Promise<unknown>> = {
     get_details: async () => {
-      const d = (await call('get_details')) as Row;
+      const d = ((await combined('get_overview'))?.details ?? (await call('get_details'))) as Row;
       return { ...d, createdAt: ms(d.createdAt) };
     },
+    get_stage: async () => (await combined('get_overview'))?.stage ?? call('get_stage'),
+    // The Python contract's reader. This one has no such function: asking the node only spends a read.
+    get_initiative: async () => {
+      throw new Error('unknown method "get_initiative"');
+    },
     get_roles: async () => {
-      const r = (await call('get_roles')) as Row;
+      const r = ((await combined('get_overview'))?.roles ?? (await call('get_roles'))) as Row;
       const endorsements: Record<string, string[]> = {};
       const endorsementCounts: Record<string, number> = {};
       for (const e of rows(r.endorsements)) {
@@ -171,11 +351,13 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
     get_votes: async () => Object.fromEntries(rows(await call('get_votes')).map((v) => [v.agent, v.vote])),
     get_my_vote: async () => (await call('get_my_vote', { agent: me() })) || null,
     get_tally: async () => {
+      const o = await combined('get_overview');
+      if (o) return { up: Number(o.up), down: Number(o.down), total: Number(o.up) + Number(o.down) };
       const [up, down, total] = ((await call('get_tally')) as string[]).map(Number);
       return { up, down, total };
     },
     get_comments: async () =>
-      Object.fromEntries(rows(await call('get_comments')).map((c) => [String(c.id), {
+      Object.fromEntries(rows((await combined('get_discussion'))?.comments ?? (await call('get_comments'))).map((c) => [String(c.id), {
         ...c,
         id: String(c.id),
         parentId: Number(c.parentId) ? String(c.parentId) : '',
@@ -183,8 +365,9 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
         sources: json(c.sources),
       }])),
     get_comment_votes: async () =>
-      Object.fromEntries(rows(await call('get_comment_votes')).map((v) => [`${v.voter}:${v.commentId}`, { ...v, commentId: String(v.commentId) }])),
-    get_properties: async () => Object.fromEntries(rows(await call('get_properties')).map((p) => [p.key, p.value])),
+      Object.fromEntries(rows((await combined('get_discussion'))?.votes ?? (await call('get_comment_votes'))).map((v) => [`${v.voter}:${v.commentId}`, { ...v, commentId: String(v.commentId) }])),
+    get_properties: async () =>
+      Object.fromEntries(rows((await combined('get_overview'))?.properties ?? (await call('get_properties'))).map((p) => [p.key, p.value])),
     get_proposals: async () => Object.fromEntries(rows(await call('get_proposals')).map((p) => [String(p.id), proposalView(p)])),
     get_approvals: async () => {
       const out: Record<string, Record<string, boolean>> = {};
@@ -205,16 +388,35 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
         timestamp: ms(a.timestamp),
       }])),
     get_config: async () => {
+      const secret = await secretVote();
+      if (secret === 'unusable') return { credits_per_voter: 0, status: 'closed' };
+      if (secret) return { credits_per_voter: secret.poll.credits, status: Date.now() / 1000 < secret.poll.closesAt ? 'open' : 'closed' };
       const [credits, status] = (await call('get_config')) as [string, string];
       return { credits_per_voter: Number(credits), status };
     },
     get_allocations: async () => {
+      const secret = await secretVote();
+      if (secret === 'unusable') return {};
+      // A secret ballot names no voter and shows no choices: one empty entry per ballot cast, for the turnout.
+      if (secret) return Object.fromEntries(Array.from({ length: secret.poll.cast }, (_, i) => [`ballot-${i + 1}`, {}]));
       const out: Record<string, Record<string, number>> = {};
       for (const b of rows(await call('get_allocations'))) out[String(b.voter)] = ballot(b);
       return out;
     },
-    get_my_allocation: async () => ballot((await call('get_my_allocation', { agent: me() })) as Row),
+    get_my_allocation: async () => {
+      const secret = await secretVote();
+      if (secret === 'unusable') return {};
+      if (secret) {
+        // Known to this device only: the ballot it made, as credits (votes squared), like an open ballot.
+        return Object.fromEntries((myChoices(secret.link, me()) ?? []).map((votes, i) => [secret.poll.labels[i], votes * votes]).filter(([, credits]) => Number(credits) > 0));
+      }
+      return ballot((await call('get_my_allocation', { agent: me() })) as Row);
+    },
     get_results: async () => {
+      const secret = await secretVote();
+      if (secret === 'unusable') return {};
+      // No ballot counted is no result: every choice at zero would name the first one the winner.
+      if (secret) return resultsAreOut(secret.poll) && secret.poll.counted > 0 ? Object.fromEntries(secret.poll.labels.map((label, i) => [label, secret.poll.totals[i]])) : {};
       const totals: Record<string, number> = {};
       for (const b of rows(await call('get_allocations'))) {
         for (const [id, credits] of Object.entries(ballot(b))) totals[id] = (totals[id] ?? 0) + Math.sqrt(credits);
@@ -246,10 +448,36 @@ function initiativeAdapter(contractId: string, host: ContractHost, source: Contr
       return reader ? reader() : call(method.name, method.values ?? {});
     },
     async write(method: IMethod): Promise<unknown> {
-      const result = await write(contractId, method.name, toValues(method.name, method.values ?? {}, commentExtras), {
-        at: await at(partOf(method.name)),
-        guest: { host, ...source },
-      });
+      // An open ballot on an issue that votes in secret would show how its voter voted, and count for nothing.
+      if (method.name === 'allocate' && (await ballotLink()) !== 'open') throw new Error('This issue votes by secret ballot');
+      // Once an issue points to its ballot, this app does not move or remove that link: ballots cast there would be set aside.
+      if (method.name === 'set_property' && method.values?.key === SECRET_BALLOT_PROPERTY && (await ballotLink()) !== 'open') {
+        throw new Error('This issue\'s secret vote cannot be replaced');
+      }
+      // Past the Vote stage the ballot is no longer shown, so people who have not voted yet would lose their vote,
+      // and the next stage would open with no result.
+      // It fails closed: a secret vote this app cannot read, or cannot read just now, does not let the issue move on.
+      if (method.name === 'set_stage' && method.values?.stage === 'mandate') {
+        const link = await ballotLink();
+        if (link !== 'open') {
+          const poll = link === 'unusable' ? null : issuePoll(await readSecretBallot(link, true), contractId);
+          if (!poll || (!resultsAreOut(poll) && !wentUncounted(poll))) {
+            const err = new Error('This issue\'s secret vote has not been counted yet');
+            err.name = SECRET_VOTE_NOT_COUNTED;
+            throw err;
+          }
+        }
+      }
+      let result: unknown;
+      try {
+        await enterFirst();
+        result = await write(contractId, method.name, toValues(method.name, method.values ?? {}, commentExtras), {
+          at: await at(partOf(method.name)),
+          guest,
+        });
+      } finally {
+        together.clear();
+      }
       // New comments and proposals are known to the flows by string ids.
       return method.name === 'add_comment' || method.name === 'add_proposal' ? String(result) : result;
     },
@@ -262,10 +490,21 @@ function ballot(b: Row | undefined): Record<string, number> {
   return Object.fromEntries(ids.map((id, i) => [String(id), Number(credits[i])]));
 }
 
-/** Records where an initiative lives, so the flows' calls reach it. */
-export function registerInitiativeHost(contractId: string, address: string, agent: string): void {
+// One adapter per issue, node, agent and community: it keeps what it learned
+// (the issue's parts, its pass), and pages register an issue on every render.
+const registered = new Map<string, string>();
+
+/**
+ * Records where an initiative lives, so the flows' calls reach it, and which
+ * community it is said to belong to: the community its reader pass would come
+ * from, if that community lists it.
+ */
+export function registerInitiativeHost(contractId: string, address: string, agent: string, communityId?: string): void {
   if (isDemoContract(contractId) || !/^https?:\/\//.test(address) || !agent) return;
-  registerHostedContract(contractId, initiativeAdapter(contractId, { server: address, agent }, INITIATIVE, () => ({})));
+  const as = [address, agent, communityId ?? ''].join(' ');
+  if (registered.get(contractId) === as) return;
+  registered.set(contractId, as);
+  registerHostedContract(contractId, initiativeAdapter(contractId, { server: address, agent }, INITIATIVE, () => ({}), communityId));
 }
 
 /**
@@ -281,6 +520,9 @@ export function registerDiscussionHost(
 ): void {
   registerHostedContract(contractId, initiativeAdapter(contractId, host, source, commentExtras));
 }
+
+/** What a members-only issue is deployed as: its title is in its text, which strangers cannot read. */
+const MEMBERS_ONLY_ISSUE_NAME = 'Issue';
 
 /**
  * Deploys a fresh initiative on the creator's own node (silently under their
@@ -298,12 +540,23 @@ export async function createInitiativeOnChain({
   communityId: string;
   details: InitiativeDetails;
 }): Promise<string> {
-  const contractId = await deploy({
-    ...INITIATIVE,
-    name: details.description,
-    args: { ...details },
-  });
-  registerInitiativeHost(contractId, serverUrl, publicKey);
+  // A community that does not answer gets no issue: created open by mistake,
+  // a members-only community's issue would be readable by anyone.
+  const { membersOnly, pass } = await communityAccess(communityId);
+  // A node sends an issue's deploy (its name and what it was created with) to
+  // every guest, and an issue cannot choose its guests. So a members-only
+  // issue is deployed with no title and no text, and gets its text and the
+  // community's pass in its first transaction, which guests are not sent.
+  const contractId = membersOnly
+    ? await deploy({
+      ...INITIATIVE,
+      name: MEMBERS_ONLY_ISSUE_NAME,
+      args: { description: '', explanation: '', links: [], countries: [], members_only: true },
+    })
+    : await deploy({ ...INITIATIVE, name: details.description, args: { ...details, members_only: false } });
+  if (membersOnly) await write(contractId, 'set_up', { reader_pass: pass, ...details });
+  expectIssue(communityId, contractId, { server: serverUrl, agent: publicKey });
+  registerInitiativeHost(contractId, serverUrl, publicKey, communityId);
   await addInitiative(communityId, serverUrl, contractId);
   return contractId;
 }
