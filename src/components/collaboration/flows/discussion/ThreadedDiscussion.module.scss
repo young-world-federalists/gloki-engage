@@ -30,13 +30,13 @@
   font-size: $text-sm;
   line-height: 1.5;
   color: $gray-900;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   resize: vertical;
 
   &::placeholder { color: $gray-500; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 1px; border-color: $primary; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; border-color: $ink; }
 
   @include dark {
     color: $dark-text;
@@ -47,10 +47,10 @@
 }
 .addSourcesBtn {
   align-self: flex-start; min-height: 44px;
-  background: none; border: none; color: $primary; cursor: pointer;
+  background: none; border: none; color: $word-blue; cursor: pointer;
   font-size: $text-sm; padding: 0 $spacing-xs;
   &:hover { text-decoration: underline; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; border-radius: $radius-sm; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; border-radius: $radius-sm; }
 }
 .commentSources { margin: 4px 0 $spacing-xs; }
 .composeError {
@@ -64,8 +64,8 @@
 .btnSubmit {
   min-height: 44px;
   padding: $spacing-xs $spacing-lg;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   border: none;
   border-radius: $radius-md;
   font-size: $text-sm;
@@ -73,8 +73,8 @@
   cursor: pointer;
 
   &:disabled { opacity: 0.5; cursor: not-allowed; }
-  &:hover:not(:disabled) { background: $primary-dark; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:hover:not(:disabled) { background: $action-hover; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 .btnCancel {
   min-height: 44px;
@@ -111,13 +111,13 @@
   background: none;
   border: none;
   border-radius: $radius-md;
-  color: $primary;
+  color: $word-blue;
   font-size: $text-sm;
   font-weight: $font-semibold;
   cursor: pointer;
 
   &:hover { text-decoration: underline; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 
 /* Thread */
@@ -156,7 +156,7 @@
   font-size: $text-xs;
   cursor: pointer;
 
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
   @include dark { color: $dark-text-secondary; }
 }
 .commentText {
@@ -188,8 +188,8 @@
   font-weight: $font-medium;
   cursor: pointer;
 
-  &:hover { color: $primary; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:hover { color: $word-blue; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
   @include dark { color: $dark-text-secondary; }
 }
 .liked {
@@ -216,13 +216,13 @@
   padding: $spacing-xs $spacing-sm;
   background: none;
   border: none;
-  color: $primary;
+  color: $word-blue;
   font-size: $text-sm;
   font-weight: $font-semibold;
   cursor: pointer;
 
   &:hover { text-decoration: underline; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 .children { display: flex; flex-direction: column; gap: $spacing-md; margin-top: $spacing-md; }
 
@@ -240,11 +240,11 @@
   color: $gray-600;
   cursor: pointer;
 
-  &:hover:not(:disabled) { color: $primary; }
+  &:hover:not(:disabled) { color: $word-blue; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
-  &.voteOn { border-color: $primary; color: $primary; background: rgba($primary, 0.1); }
+  &.voteOn { border-color: $primary; color: $word-blue; background: $field-wash; }
 
   @include dark {
     border-color: $dark-border;

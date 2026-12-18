@@ -42,7 +42,7 @@
   color: $gray-800;
 
   svg {
-    color: $primary;
+    color: inherit;
     flex-shrink: 0;
   }
 }
@@ -77,11 +77,11 @@
   }
 
   &:hover {
-    background: rgba($primary, 0.08);
+    background: $field-wash;
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -98,8 +98,8 @@
   flex-direction: column;
   gap: $spacing-sm;
   padding: $spacing-lg;
-  background: white;
-  border: 1px solid $gray-100;
+  background: $paper;
+  border: 1px solid $hairline;
   border-radius: $radius-lg;
   cursor: pointer;
   transition: box-shadow $transition-base, border-color $transition-base;
@@ -109,7 +109,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -133,11 +133,11 @@
   transition: background-color $transition-base;
 
   &:hover {
-    background: rgba($primary, 0.2);
+    background: $field-wash;
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -203,7 +203,7 @@
   gap: $spacing-xs;
   padding: $spacing-md;
   background: $gray-50;
-  border: 1px solid $gray-100;
+  border: 1px solid $hairline;
   border-radius: $radius-md;
   cursor: pointer;
   transition: box-shadow $transition-base, border-color $transition-base;
@@ -214,7 +214,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -222,7 +222,7 @@
 .mandateCommunity {
   font-size: $text-xs;
   font-weight: $font-semibold;
-  color: $primary;
+  color: $ink-soft;
 }
 
 .mandateTitle {

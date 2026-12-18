@@ -25,7 +25,7 @@
     height: $spacing-lg;
     border-radius: $radius-full;
     background: rgba($gray-900, 0.2);
-    color: white;
+    color: $paper;
     font-size: $text-xs;
     line-height: 1;
     display: flex;
@@ -39,7 +39,7 @@
     }
 
     &:focus-visible {
-      outline: 2px solid $primary;
+      outline: $focus-ring-width solid $focus-ring;
       outline-offset: 2px;
     }
   }
@@ -66,7 +66,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -82,7 +82,7 @@
   top: calc(100% + $spacing-xs);
   left: 0;
   min-width: 180px;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-md;
@@ -111,11 +111,11 @@
 
   &:hover {
     background: $gray-50;
-    color: $primary;
+    color: $word-blue;
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: -2px;
   }
 
@@ -124,7 +124,7 @@
 
     &:hover {
       background: $dark-border;
-      color: $primary;
+      color: $primary-on-dark;
     }
   }
 }
@@ -134,9 +134,7 @@
   font-size: $text-xs;
   font-weight: $font-semibold;
   color: $gray-500;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  border-top: 1px solid $gray-100;
+  border-top: 1px solid $hairline;
   pointer-events: none;
   user-select: none;
 

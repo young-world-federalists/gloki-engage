@@ -21,8 +21,6 @@
   margin: 0;
   font-size: $text-sm;
   font-weight: $font-semibold;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: $gray-500;
 }
 
@@ -42,8 +40,8 @@
   gap: $spacing-md;
   padding: $spacing-md;
   border-radius: $radius-lg;
-  background: white;
-  border: 1px solid $gray-100;
+  background: $paper;
+  border: 1px solid $hairline;
 }
 
 .stageIcon {
@@ -54,8 +52,8 @@
   height: 36px;
   flex-shrink: 0;
   border-radius: $radius-full;
-  background: rgba($primary, 0.1);
-  color: $primary;
+  background: $field-wash;
+  color: $word-blue;
 }
 
 .stageText {
@@ -135,7 +133,7 @@
     border-color: $dark-border;
   }
   .stageIcon {
-    background: rgba($primary, 0.2);
+    background: $dark-tint-raised;
   }
   .stageName {
     color: $dark-text;

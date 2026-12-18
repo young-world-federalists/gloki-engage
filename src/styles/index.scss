@@ -5,6 +5,38 @@
 @use './variables' as *;
 @use './globals';
 
+// Self-hosted typefaces (18 Dec 2026), both under the SIL Open Font Licence
+// (licence files beside them in public/fonts). Root-absolute URLs into
+// public/: Vite prefixes the build's base path (e.g. /gloki-engage/) itself.
+@font-face {
+  font-family: 'Jost';
+  src: url('/fonts/Jost-500.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Jost';
+  src: url('/fonts/Jost-600.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  src: url('/fonts/AtkinsonHyperlegible-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  src: url('/fonts/AtkinsonHyperlegible-700.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 // Root styles
 :root {
   // S33: was a Vite scaffold remnant (system-ui, Avenir, Helvetica…) that never
@@ -12,6 +44,8 @@
   font-family: $font-body;
   line-height: 1.5;
   font-weight: $font-normal;
+  accent-color: $word-blue;
+  caret-color: $word-blue;
 
   color-scheme: light dark;
 
@@ -24,6 +58,11 @@
   &[data-theme='dark'] {
     color-scheme: dark;
   }
+
+  --gloki-focus-ring: #{$word-blue};
+  --gloki-action: #{$ink};
+  --gloki-action-hover: #{$ink-hover};
+  --gloki-on-action: #{$paper};
 
   // Region colours (consumed by the vote-results bars via regionColorVar()).
   --region-africa: #{$region-africa};
@@ -57,8 +96,8 @@ body {
   font-family: $font-body;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: $gray-50;
-  color: $gray-800;
+  background-color: $paper;
+  color: $ink;
   line-height: 1.6;
   margin: 0;
   display: flex;
@@ -78,15 +117,28 @@ main:focus {
   outline: none;
 }
 
-// Links use the interactive colour token (never the Vite scaffold purple).
+// Links are blue WORDS: $word-blue (6.7:1), never brand $primary as text.
 a {
   font-weight: $font-medium;
-  color: $primary;
+  color: $word-blue;
   text-decoration: inherit;
+  text-underline-offset: 0.18em;
 
   &:hover {
-    color: $primary-dark;
+    color: $word-blue;
+    text-decoration: underline;
   }
+}
+
+::selection {
+  background: $word-blue;
+  color: $paper;
+}
+
+// One focus ring app-wide: 3px $word-blue (18 Dec 2026).
+:focus-visible {
+  outline: $focus-ring-width solid $focus-ring;
+  outline-offset: 2px;
 }
 
 // Native <button> reset. Components set their own surface via tokens; the bare
@@ -104,7 +156,7 @@ button {
   transition: border-color $transition-base, background-color $transition-base;
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -115,6 +167,14 @@ button {
   body {
     background-color: $dark-surface;
     color: $dark-text;
+  }
+  a,
+  a:hover {
+    color: $primary-on-dark;
+  }
+  ::selection {
+    background: $primary-on-dark;
+    color: $ink;
   }
   // S43 (critique, detector): browser-default placeholder grey sits at 3.2:1 on dark fields.
   ::placeholder {
@@ -149,6 +209,10 @@ p {
 // descendant-combinator form of the mixin can never match.
 :root {
   @include dark-self {
+    --gloki-focus-ring: #{$primary-on-dark};
+    --gloki-action: #{$action-dark};
+    --gloki-action-hover: #{$action-hover-dark};
+    --gloki-on-action: #{$on-action-dark};
     --region-africa: #e8a33d;
     --region-asia-pacific: #2bb8ac;
     --region-europe: #6f81e8;

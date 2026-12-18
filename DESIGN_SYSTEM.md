@@ -18,21 +18,52 @@ The shared component kit (`src/components/shared/`) already encodes these tokens
 `<Card>`, `<Button>`, `<Modal>`, `<EmptyState>`, `<Banner>`, `<Badge>`, etc. over re-styling
 from scratch. All user-facing strings go through the i18n layer (`src/i18n/`, `t('key')`).
 
+## The look: one figure, one person (18 Dec 2026)
+
+Since 18 December 2026 the app wears the look of its parent site (the gloki-site `DESIGN.md`,
+"One figure, one person"). Eston approved it. In short:
+
+- **A white sheet.** Paper ground (`$paper`, #ffffff), ink text (`$ink`, #111418), soft ink for
+  secondary text (`$ink-soft`, #3b424b), a 1px hairline (`$hairline`, #d5dae1) for borders, and one
+  cool field tint (`$field`, #f1f5fb) for tinted panels and for selected and hover grounds.
+- **Flat.** No box-shadows, no gradients, no blur. Depth comes from the 1px hairline, the field tint
+  and ink rules. The `$shadow-*` tokens still exist so old uses compile, but each is `none`.
+- **One corner.** 6px for buttons, inputs, cards and modals. Pills stay pills.
+- **Two typefaces.** Jost (500, 600) speaks: headings, buttons, nav and tab labels, the wordmark.
+  Atkinson Hyperlegible (400, 700) is for everything read in sentences. Both are self-hosted.
+- **Ink buttons.** The primary button is an ink slab with a white label (see Buttons).
+- **Blue means in.** Brand blue marks you and the people who are in (see the rule below).
+- **No caps.** No uppercase or letter-spaced labels anywhere (see Typography).
+
 ## Colors
 
 Use SCSS tokens from `src/styles/variables.scss`. Never hardcode hex values.
 
 | Token | Usage |
 |-------|-------|
-| `$primary` / `$primary-dark` | Interactive elements: buttons, links, active states |
+| `$paper` | Page, card and control ground |
+| `$ink` | Headings, body text, the primary button ground, rules that must be seen |
+| `$ink-soft` | Secondary text: captions, meta lines, helper text (10.2:1 on paper) |
+| `$ink-hover` | Hover ground of ink buttons |
+| `$hairline` | 1px borders of cards, inputs and list separators |
+| `$field` | Tinted ground: info panels, the inset card, selected and hover grounds |
+| `$field-wash` / `$hairline-wash` | The same two as translucent values, for grounds that must also read on the dark theme without their own dark rule |
+| `$action` / `$action-hover` / `$on-action` | The primary button: ink ground, paper label. Custom properties that flip to a light slab with an ink label in dark mode, so a button needs no dark rule of its own. Never pass them to Sass colour functions |
+| `$word-blue` | Blue WORDS: links, text buttons, the focus ring, selection (6.7:1 on paper, 6.1:1 on the field). `$primary-dark` now has the same value |
+| `$focus-ring` / `$focus-ring-width` | The one focus ring: 3px, `$word-blue` on light, `$primary-on-dark` on dark |
+| `$primary` | Brand blue `#3b82f6`, a graphics colour only: hearts, your own choice, verified marks, the logo device. Its value is fixed. Never text, never a button ground |
 | `$success` | Positive outcomes, thresholds met, completion |
 | `$warning` | Caution states, unresolved concerns, pending actions |
 | `$error` | Destructive actions, failures, blocking errors |
-| `$gray-50` … `$gray-900` | Secondary content, borders, disabled states |
+| `$gray-50` … `$gray-900` | Mapped onto the sheet since 18 Dec 2026: 50 = paper, 100 = field, 200 and 300 = hairline, 500 and 600 = soft ink, 700 to 900 = ink. `$gray-400` stays a mid grey for decoration and placeholders only |
 | `$dark-tint-subtle/-raised/-strong` | White-alpha hover/raised surfaces on dark backgrounds (S22) |
 | `$overlay-bg` / `$scrim-light` | Modal backdrop / lighter sheet-dimmer scrim |
 
-**Rule:** If it's not interactive, it's not blue. If it's not an error, it's not red.
+**Rule (blue means in, 18 Dec 2026):** brand blue `$primary` marks you and the people who are
+in: the hearts on the vote screen, a selected or own-choice mark (your star, your stake), verified
+marks, the logo device. It never decorates, never tints a section, never colours a heading or an
+icon. Blue WORDS (links, text buttons) use `$word-blue`, never `$primary` on white. If it's not an
+error, it's not red.
 
 ### Dark mode palette
 
@@ -100,11 +131,17 @@ unrelated UI elements.
 
 | Token | Value | Stage |
 |-------|-------|-------|
-| `$stage-problem` | `#ef4444` | Problem |
-| `$stage-discussion` | `#f59e0b` | Discussion |
-| `$stage-solutions` | `#8b5cf6` | Solutions |
-| `$stage-vote` | `#3b82f6` | Vote |
-| `$stage-mandate` | `#10b981` | Mandate |
+| `$stage-problem` | `$ink` | Problem |
+| `$stage-discussion` | `$ink` | Discussion |
+| `$stage-solutions` | `$ink` | Solutions |
+| `$stage-vote` | `$ink` | Vote |
+| `$stage-mandate` | `$ink` | Mandate |
+
+**Since 18 Dec 2026 all five stages are ink** (on dark: `$stage-on-dark`). The icon and the
+label carry the stage. Strip markers are ink rings around an ink icon, no fill. The current
+stage is shown by weight and an ink underline, never by colour (StageFooter, InitiativeStageStrip).
+Stage badges on cards read in ink on the field tint; their tone still comes from `stageMeta.ts`
+and is neutralised in the card styles.
 
 `$warning-dark` (`#d97706`) was added alongside this set to complete the `-dark`
 companion pattern (`$primary-dark`, `$success-dark`, `$error-dark`).
@@ -135,16 +172,29 @@ These are deployed as SCSS tokens in `src/styles/variables.scss` and as CSS cust
 
 ## Typography
 
-Use the shared system sans stack (`$font-body`) throughout the app. `$font-display`
-aliases it for headings and the wordmark; intentional code and identifier text
-may use monospace.
+Two self-hosted typefaces (18 Dec 2026), both under the SIL Open Font Licence. The woff2
+files and licences sit in `public/fonts/`; the `@font-face` rules are in `src/styles/index.scss`
+and use root paths that Vite prefixes with the build's base path.
+
+- **`$font-display`: Jost** (500, 600). Headings (every `h1` to `h6`, set in `globals.scss`),
+  buttons, nav and menu labels, tab and segment labels, the stage labels, the "Gloki" wordmark.
+- **`$font-body`: Atkinson Hyperlegible** (400, 700). Everything read in sentences. Never set a
+  paragraph in Jost. Weights between map to the nearest face (500 renders as 400, 600 as 700).
+
+Jost has no 700, so a 700 heading renders at 600. Intentional code and identifier text may use
+monospace.
+
+**The no-caps rule.** No uppercase labels and no letter-spaced kickers ("SOLUTION 1 OF 3",
+"BROWSE BY STAGE", "OR" now read in sentence case). Never add `text-transform: uppercase` or
+positive `letter-spacing`. Strings stay as written; a string that is typed in capitals in an
+i18n file is a copy question, not a style one.
 
 | Level | Token | Weight | Use |
 |-------|-------|--------|-----|
-| Page title | `$page-title-size` (= `$text-xl`, 20px) | `$page-title-weight` (700) | Every in-content page `<h1>`, with `$heading-gap` (8px) below it (S16 normalisation). Sanctioned exceptions: the AppHeader bar title (18px/600), onboarding step heroes (`$text-2xl` centered), the MandateCard document title. |
+| Page title | `$page-title-size` (= `$text-2xl`, 24px) | `$page-title-weight` (600, Jost) | Every in-content page `<h1>`, with `$heading-gap` (8px) below it (S16 normalisation). Sanctioned exceptions: the AppHeader bar title (18px/600), onboarding step heroes (`$text-2xl` centered), the MandateCard document title. |
 | Section header | `$text-lg` (18px) | `$font-medium` | Section dividers within a page |
 | Body | `$text-sm` (14px) | `$font-normal` | Default text, form labels |
-| Caption | `$text-xs` (12px) | `$font-normal` | Metadata, timestamps, helper text. Use **`$gray-500`** (≈4.8:1 on white). **Do not use `$gray-400` for text** — it is `#9ca3af` = **2.54:1 on white**, below the AA floor; reserve it for non-text/decorative use only. |
+| Caption | `$text-xs` (12px) | `$font-normal` | Metadata, timestamps, helper text. Use **`$gray-500`** (now `$ink-soft`, 10.2:1 on white). **Do not use `$gray-400` for text** — it is `#9ca3af` = **2.54:1 on white**, below the AA floor; reserve it for non-text/decorative use only. |
 
 ## Spacing
 
@@ -193,10 +243,12 @@ content it introduces, and the eyebrow→h1→subtitle gap on the spacing scale
 
 ### Cards
 - Padding: `$spacing-lg`
-- Border radius: `$radius-lg` (12px)
-- Shadow: `$shadow-base`
-- Border: 1px solid `$gray-100` (light) / `$dark-border` (dark)
-- Hover: `$shadow-md` transition `$transition-base`
+- Border radius: `$radius-lg` (6px)
+- Shadow: none (flat; the `raised` and `flat` variants look the same)
+- Border: 1px solid `$hairline` (light) / `$dark-border` (dark). Card borders must be the visible
+  hairline, never `$gray-100` (that is now the field tint and vanishes on white)
+- Inset variant: `$field` ground
+- Hover (interactive cards): the border turns `$ink`, transition `$transition-base`
 
 ### Card chin / footer
 
@@ -269,10 +321,18 @@ plain/spec `SegmentedControl` at the document card's foot — S32 F4/F5, D7).
 
 | Variant | Background | Text | Border |
 |---------|-----------|------|--------|
-| Primary | `$primary` | white | none |
-| Secondary | transparent | `$primary` | 1px `$primary` |
-| Destructive | `$error` | white | none |
-| Ghost | transparent | `$gray-600` | none |
+| Primary | `$action` (ink #111418; hover `$action-hover` #2a3038) | `$on-action` (white) | none |
+| Secondary | `$paper` (hover `$field`) | `$ink` | 1px `$ink` |
+| Destructive | `$error-dark` | white | none |
+| Ghost | transparent | `$gray-600` (soft ink) | none |
+
+Labels are Jost 600. In dark mode the primary button inverts: a light slab (`$action-dark`,
+#e8ecf1) with an ink label (15.6:1); the secondary becomes a `$dark-text` outline. Bespoke buttons
+that used white on `$primary` now use `$action` / `$on-action` too, and so invert on their own.
+
+**Ink buttons replace blue buttons (Eston's decision, 18 Dec 2026).** This replaces the old
+accepted deviation of white labels on brand blue (3.68:1). `$primary` keeps its value; it is no
+longer a button ground.
 
 Sizes: sm (32px height), md (**44px** — meets the touch floor), lg (48px). Border radius: `$radius-md`.
 
@@ -325,12 +385,12 @@ exceptions listed above are intentional departures, not remnants of these remove
 - Height: 40px
 - Border: 1px solid `$gray-200`
 - Border radius: `$radius-md`
-- Focus: 2px ring in `$primary` with 2px offset
+- Focus: the shared 3px `$focus-ring` outline; the border turns `$ink`
 - Padding: `$spacing-sm` horizontal
 
 ### Modals
-- Centered overlay with backdrop blur (4px)
-- Background: white / `$dark-surface`
+- Centered overlay on the flat `$overlay-bg` dimmer (no blur since 18 Dec 2026)
+- Background: `$paper` / `$dark-surface`, 1px `$hairline` / `$dark-border` border, no shadow
 - Border radius: `$radius-xl`
 - Padding: `$spacing-xl`
 - Max width: 480px
@@ -429,7 +489,7 @@ inconsistency.
 `<ol>` of the **four** governance stages (Problem → Solutions → Vote → Mandate;
 Discussion left the strips in S16 — it is a function, not a pipeline step). A
 glanceable pipeline anchor — **not navigation, not the explainer**. Token-pure
-stage fills. Default `aria-label` = `stage.pipelineOverview` ("The governance
+stage marks: since 18 Dec 2026 an ink ring around an ink icon, no fill. Default `aria-label` = `stage.pipelineOverview` ("The governance
 stages"), deliberately distinct from the two nav landmarks below so no two share
 an accessible name. Used on the task-first create + login screens. Props:
 `ariaLabel`, `className`.
@@ -439,8 +499,8 @@ an accessible name. Used on the task-first create + login screens. Props:
 the same four-stage set, **highlighting the initiative's current stage** (`aria-current="step"`).
 A **pure progress indicator — nothing here navigates** (S19 W2, Eston): stage browsing lives in
 the global StageFooter, discussion on the adjacent DiscussionPill, and a published mandate is
-linked from mandate-stage card content. Stage colour rides a small **dot**; the current stage is
-carried by a `$gray-900` **semibold label** beside its full-colour dot — **no pill fill or border**
+linked from mandate-stage card content. The stage rides a small ink **dot**; the current stage is
+carried by an ink **semibold, underlined label** (18 Dec 2026) beside its dot. **No pill fill or border**
 (S30 A-2/D2: the old tinted+bordered current pill read as an interactive button, borrowing
 DiscussionPill's grammar). An initiative whose data stage is `discussion` renders in the
 Problem→Solutions gap (index 0.5 — Problem done, nothing current). `aria-label` =
@@ -557,20 +617,18 @@ The remaining scales, for completeness. Use the token, not the value.
 ### Border radius
 | Token | Value |
 |-------|-------|
-| `$radius-sm` | 6px |
-| `$radius-md` | 8px (default for buttons, inputs) |
-| `$radius-lg` | 12px (cards) |
-| `$radius-xl` | 16px (modals, sheets) |
+| `$radius-sm` | 4px (small chips, the focus outline) |
+| `$radius-md` | 6px (default for buttons, inputs) |
+| `$radius-lg` | 6px (cards) |
+| `$radius-xl` | 6px (modals, sheets) |
+
+Since 18 Dec 2026 there is one corner, 6px. The tokens stay separate so a component keeps its role.
 | `$radius-full` | pill / circle |
 
 ### Shadows
-| Token | Use |
-|-------|-----|
-| `$shadow-sm` | Subtle lift (chips, inputs) |
-| `$shadow-base` | Default card resting shadow |
-| `$shadow-md` | Card hover / raised |
-| `$shadow-lg` | Modals, popovers, sheets |
-| `$shadow-xl` | Hero cards (login card) |
+All five tokens (`$shadow-sm` to `$shadow-xl`) are `none` since 18 Dec 2026: the sheet is flat.
+They stay so existing uses compile. Do not add a shadow; give the element a `$hairline` or `$ink`
+border or the `$field` ground instead.
 
 ### Transitions
 | Token | Value | Use |
@@ -675,7 +733,7 @@ Every interactive component must define all of these (don't ship hover-only or f
 | Default | Resting token styles (see Components). |
 | Hover | Subtle shift via `$transition-base` — darken/raise; **must keep text readable** (no light-on-light). |
 | Active / pressed | Brief depress via `$transition-fast` (e.g. slight scale or darker fill). |
-| Focus-visible | 2px `$primary` ring, 2px offset — on **every** focusable element. Never remove the outline without replacing it. |
+| Focus-visible | 3px `$focus-ring` (`$word-blue`; `$primary-on-dark` on dark), 2px offset, on **every** focusable element. Never remove the outline without replacing it. |
 | Disabled | Reduced contrast (`$gray-*`), `cursor: not-allowed`, no hover/active response. |
 | Loading | Spinner or skeleton; disable interaction; keep layout stable (no content jump). |
 | Selected / active-tab | Distinct from hover — use fill or weight change, not just an underline that can be missed. |
@@ -685,7 +743,7 @@ Every interactive component must define all of these (don't ship hover-only or f
 Target **WCAG 2.1 AA**:
 
 - **Contrast:** body text ≥ **4.5:1** against its background; large text (≥ 24px, or ≥ 18.66px bold) and UI components / focus indicators ≥ **3:1**. This is why low-contrast gray text on tinted tabs (e.g. the Proposals/Results toggles) fails — fix with a token pair that meets the ratio.
-- **Known accepted deviation — `$primary` buttons:** white on `$primary` `#3b82f6` is **3.68:1** (below the 4.5:1 normal-text bar). Kept deliberately as the brand blue (Eston's call, confirmed at the Batch-8 *and* Batch-9b gates). Do **not** darken `$primary` to "fix" this without a new product decision; `$primary-dark` `#2563eb` exists for hover/active.
+- **Brand blue stays; buttons are ink (Eston's decision, 18 Dec 2026).** The old accepted deviation (white labels on `$primary` buttons at 3.68:1, kept at the Batch-8 and Batch-9b gates) is replaced: primary buttons are ink with a white label (18.5:1). `$primary` keeps its value `#3b82f6` and is a graphics colour only (blue means in). Do **not** darken `$primary`. Blue words use `$word-blue` `#1d4ed8` (6.7:1); `$primary-dark` has the same value.
 - **Caption colour gate:** `$gray-400` (#9ca3af) is **2.54:1 on white** — below AA for text. Use **`$gray-500`** for any caption/metadata/helper text on a light surface. Regression gate: `grep -rn 'color: $gray-400' src --include='*.module.scss'` should match **only** decorative (`border-`/`background`) and `::placeholder` uses — never standalone `color:` text.
 - **Don't rely on colour alone** — pair status colour with an icon or text label.
 - **Focus:** visible focus ring on all interactive elements (see Component states).

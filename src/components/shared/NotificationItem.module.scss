@@ -5,7 +5,7 @@
   grid-template-columns: 44px minmax(0, 1fr);
   gap: $spacing-md;
   padding: $spacing-lg;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -23,7 +23,7 @@
   justify-content: center;
   width: 44px;
   height: 44px;
-  color: $primary;
+  color: $word-blue;
   background: $gray-100;
   border-radius: $radius-full;
 }

@@ -8,8 +8,8 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  background: white;
-  border-top: 1px solid $gray-200;
+  background: $paper;
+  border-top: 1px solid $hairline;
   padding: 2px 0;
   padding-bottom: max(2px, env(safe-area-inset-bottom));
   z-index: 100;
@@ -18,11 +18,10 @@
 // Eyebrow that frames the bar as cross-community discovery, not next-step nav.
 .caption {
   text-align: center;
+  font-family: $font-display;
   font-size: 9px;
-  font-weight: $font-semibold;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: $gray-500;
+  font-weight: $font-medium;
+  color: $ink-soft;
   padding: 1px 0 0;
 }
 
@@ -41,7 +40,9 @@
   min-width: 56px;
   background: none;
   border: none;
-  color: $gray-500;
+  border-radius: $radius-md;
+  color: $ink-soft;
+  font-family: $font-display;
   font-size: 10px;
   font-weight: $font-medium;
   cursor: pointer;
@@ -57,13 +58,18 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
-    outline-offset: -2px;
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: -$focus-ring-width;
   }
 }
 
+// Current stage: ink, heavier label, an ink underline. Not colour.
 .active {
-  color: $primary;
+  color: $ink;
+  font-weight: $font-semibold;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
 
   svg {
     transform: scale(1.05);
@@ -86,6 +92,6 @@
   }
 
   .active {
-    color: $primary-on-dark; // $primary on $dark-bg measured 3.98:1 at 10px (S18 campaign m2)
+    color: $dark-text;
   }
 }

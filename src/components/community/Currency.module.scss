@@ -5,8 +5,8 @@
 // Shared card surface used by both the balance card and action cards —
 // keep visual weight identical so the page reads as one stack.
 @mixin card-surface {
-  background: white;
-  border: 1px solid $gray-100;
+  background: $paper;
+  border: 1px solid $hairline;
   border-radius: $radius-lg;
   padding: $spacing-lg;
   box-shadow: $shadow-base;
@@ -44,7 +44,7 @@
           justify-content: center;
           gap: $spacing-md;
           margin-bottom: $spacing-xl;
-          color: $primary;
+          color: $word-blue;
 
           h2 {
             font-size: $text-xl;
@@ -249,7 +249,7 @@
     .fundRowButton {
       @extend %fundRowLayout;
       background: $gray-50;
-      border: 1px solid $gray-100;
+      border: 1px solid $hairline;
       cursor: pointer;
       transition: background-color $transition-base, border-color $transition-base;
 
@@ -350,7 +350,7 @@
       align-items: center;
       gap: $spacing-md;
       padding: $spacing-sm 0;
-      border-bottom: 1px solid $gray-100;
+      border-bottom: 1px solid $hairline;
 
       &:last-of-type {
         border-bottom: none;
@@ -364,8 +364,6 @@
         font-size: $text-xs;
         font-weight: $font-medium;
         color: $gray-500;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
       }
     }
 

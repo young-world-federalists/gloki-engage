@@ -28,8 +28,8 @@
 
 .retryButton {
   padding: $spacing-sm $spacing-xl;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   border: none;
   border-radius: $radius-md;
   font-size: $text-sm;
@@ -38,11 +38,11 @@
   transition: background $transition-base;
 
   &:hover {
-    background: $primary-dark;
+    background: $action-hover;
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }

@@ -21,7 +21,7 @@
 }
 
 .scanSection {
-  background: white;
+  background: $paper;
   border-radius: $radius-lg;
   padding: $spacing-lg;
   box-shadow: $shadow-base;
@@ -72,7 +72,7 @@
 }
 
 .manualInputSection {
-  background: white;
+  background: $paper;
   border-radius: $radius-lg;
   padding: $spacing-2xl;
   box-shadow: $shadow-base;

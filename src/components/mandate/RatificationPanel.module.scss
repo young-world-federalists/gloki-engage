@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: $spacing-sm;
   padding: $spacing-lg;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -24,7 +24,7 @@
 
 .headIcon {
   flex: none;
-  color: $primary;
+  color: inherit;
 }
 
 .heading {
@@ -64,7 +64,7 @@
   gap: $spacing-sm;
   padding: $spacing-md;
   background: $gray-50;
-  border: 1px solid $gray-100;
+  border: 1px solid $hairline;
   border-radius: $radius-md;
 
   @include dark {
@@ -104,12 +104,12 @@
   padding: $spacing-sm;
   font-size: $text-sm;
   color: $gray-900;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
   }
 

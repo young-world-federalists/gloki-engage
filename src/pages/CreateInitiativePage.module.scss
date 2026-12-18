@@ -51,7 +51,7 @@
 }
 
 .card {
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   padding: $spacing-xl;
@@ -103,17 +103,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  border: 2px solid currentColor; // ink ring, no fill (18 Dec 2026)
   flex-shrink: 0;
 }
 
 // Per-stage step-circle accents from the canonical $stage-* set (variables.scss),
-// the single source shared with the StageStrip.
-.stepCircle_problem    { background: $stage-problem; }
-.stepCircle_discussion { background: $stage-discussion; }
-.stepCircle_proposals  { background: $stage-solutions; }
-.stepCircle_vote       { background: $stage-vote; }
-.stepCircle_mandate    { background: $stage-mandate; }
+// the single source shared with the StageStrip. All ink since 18 Dec 2026.
+.stepCircle_problem    { color: $stage-problem; }
+.stepCircle_discussion { color: $stage-discussion; }
+.stepCircle_proposals  { color: $stage-solutions; }
+.stepCircle_vote       { color: $stage-vote; }
+.stepCircle_mandate    { color: $stage-mandate; }
+
+@include dark {
+  .stepCircle { color: $stage-on-dark; }
+}
 
 .stepLine {
   width: 2px;
@@ -183,14 +187,14 @@
   border-radius: $radius-md;
   font-size: $text-sm;
   color: $gray-800;
-  background: white;
+  background: $paper;
   transition: border-color $transition-base;
   box-sizing: border-box;
 
   &:focus {
-    outline: none;
-    border-color: $primary;
-    box-shadow: 0 0 0 3px rgba($primary, 0.1);
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 1px;
+    border-color: $ink;
   }
 
   &::placeholder {
@@ -247,8 +251,8 @@
   cursor: pointer;
 
   &:hover {
-    border-color: $primary;
-    color: $primary;
+    border-color: $ink;
+    color: $word-blue;
   }
 }
 
@@ -305,7 +309,7 @@
     color: $dark-text;
 
     &:focus {
-      border-color: $primary;
+      border-color: $dark-text;
     }
 
     &::placeholder {

@@ -32,14 +32,14 @@
   border: 1px dashed $gray-200; border-radius: $radius-md;
   background: none; color: $gray-600; cursor: pointer;
   padding: 0 $spacing-md; font-size: $text-base;
-  &:hover { background: rgba($primary, 0.05); color: $gray-800; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:hover { background: $field-wash; color: $gray-800; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 .addForm { display: flex; flex-direction: column; gap: $spacing-sm; }
 .addTextarea, .commitInput {
   width: 100%; box-sizing: border-box; padding: $spacing-sm $spacing-md;
   border: 1px solid $gray-200; border-radius: $radius-md; font-size: $text-sm; color: $gray-800;
-  &:focus { border-color: $primary; outline: none; }
+  &:focus { border-color: $ink; outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; }
   &::placeholder { color: $gray-500; }
 }
 .addTextarea { resize: vertical; }
@@ -62,7 +62,7 @@
 // ─── Solution list — flush items, hairline divider (S15: no card-in-a-card) ─
 .list { display: flex; flex-direction: column; gap: $spacing-lg; }
 .solution { display: flex; flex-direction: column; }
-.solution + .solution { border-top: 1px solid $gray-100; padding-top: $spacing-lg; }
+.solution + .solution { border-top: 1px solid $hairline; padding-top: $spacing-lg; }
 .text { margin: 0 0 $spacing-sm; font-size: $text-base; line-height: 1.5; color: $gray-800; font-weight: $font-medium; }
 .commitments {
   margin: 0 0 $spacing-sm; padding-left: $spacing-md;
@@ -91,8 +91,8 @@
   display: inline-flex; align-items: center; gap: $spacing-sm; // icon→label floor (W5)
   min-height: 44px; padding: 0;
   background: none; border: none; cursor: pointer;
-  font-size: $text-sm; font-weight: $font-medium; color: $primary;
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  font-size: $text-sm; font-weight: $font-medium; color: $word-blue;
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 .evidencePanel { display: flex; flex-direction: column; gap: $spacing-sm; padding-bottom: $spacing-xs; }
 
@@ -100,7 +100,7 @@
 .reviews { display: flex; flex-direction: column; gap: $spacing-sm; margin: 0; }
 .reviewsLabel { margin: 0; font-size: $text-xs; font-weight: $font-semibold; color: $gray-700; }
 .review { display: flex; flex-direction: column; gap: 4px; }
-.review + .review { border-top: 1px solid $gray-100; padding-top: $spacing-sm; }
+.review + .review { border-top: 1px solid $hairline; padding-top: $spacing-sm; }
 .reviewByline { display: flex; align-items: baseline; gap: $spacing-xs; flex-wrap: wrap; }
 .credentials { font-size: $text-xs; color: $gray-600; font-style: italic; }
 .assessment { margin: 0; font-size: $text-sm; line-height: 1.5; color: $gray-800; }
@@ -113,19 +113,19 @@
   border: 1.5px solid $gray-200; border-radius: $radius-sm;
   background: none; color: $gray-600; cursor: pointer;
   transition: all $transition-base;
-  &:hover:not(:disabled) { border-color: $primary; color: $primary; background: rgba($primary, 0.05); }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:hover:not(:disabled) { border-color: $ink; color: $word-blue; background: $field-wash; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .actionTop { display: inline-flex; align-items: center; gap: $spacing-xs; font-size: $text-sm; @include tabular-nums; } // icon + count
 .actionCaption { font-size: $text-xs; font-weight: $font-medium; line-height: 1.15; } // colour inherits from .actionBtn (themed)
-.actionBtnActive { border-color: $primary; color: $primary; background: rgba($primary, 0.1); }
+.actionBtnActive { border-color: $primary; color: $word-blue; background: $field-wash; }
 .expertAddBtn {
   margin-top: $spacing-xs; min-height: 44px; width: 100%;
-  background: none; border: 1.5px solid $primary; color: $primary;
+  background: none; border: 1.5px solid $primary; color: $word-blue;
   border-radius: $radius-sm; cursor: pointer; font-size: $text-sm;
-  &:hover { background: rgba($primary, 0.08); }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:hover { background: $field-wash; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 
 // ─── Merge "pick a target" mode (Task 9) ───────────────────────────────
@@ -134,20 +134,20 @@
 .mergeBanner {
   display: flex; align-items: center; gap: 8px;
   padding: $spacing-sm $spacing-md; border-radius: $radius-sm;
-  background: rgba($primary, 0.1); color: $primary; font-size: $text-sm;
+  background: $field-wash; color: $word-blue; font-size: $text-sm;
 }
 .mergeCancel {
   margin-left: auto; background: none; border: none; cursor: pointer;
-  color: $primary; text-decoration: underline; font-size: $text-sm;
+  color: $word-blue; text-decoration: underline; font-size: $text-sm;
   min-height: 44px; padding: 0 $spacing-xs;
 }
 .mergeSourceCard { opacity: 0.5; }
 .mergeTargetCard {
   border: 2px solid $primary; border-radius: $radius-md; padding: $spacing-md; cursor: pointer;
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
   animation: mergeRingPulse 1.6s ease-in-out infinite;
 }
-.mergeHint { margin: 0 0 $spacing-xs; font-size: $text-sm; color: $primary; }
+.mergeHint { margin: 0 0 $spacing-xs; font-size: $text-sm; color: $ink; }
 @keyframes mergeRingPulse { 0%, 100% { border-color: $primary; } 50% { border-color: $gray-200; } }
 @media (prefers-reduced-motion: reduce) { .mergeTargetCard { animation: none; } }
 
@@ -161,7 +161,7 @@
   display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm;
   font-size: $text-sm; font-weight: $font-medium; color: $gray-700;
   &::-webkit-details-marker { display: none; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: -2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: -2px; }
 }
 .chev { flex: 0 0 auto; transition: transform $transition-base; }
 .dcard[open] > .dsummary .chev { transform: rotate(180deg); }
@@ -177,9 +177,9 @@
   margin-left: auto; min-height: 44px; padding: 0 $spacing-md;
   display: inline-flex; align-items: center; justify-content: center;
   background: none; border: 1.5px solid $primary; border-radius: $radius-full;
-  color: $primary; font-size: $text-xs; font-weight: $font-semibold; cursor: pointer;
-  &:hover { background: rgba($primary, 0.08); }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  color: $word-blue; font-size: $text-xs; font-weight: $font-semibold; cursor: pointer;
+  &:hover { background: $field-wash; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 .impactRungNote { flex-basis: 100%; margin: 0; font-size: $text-xs; color: $gray-600; font-style: italic; }
 

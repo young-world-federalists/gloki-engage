@@ -11,7 +11,7 @@
 .disclosure { font-size: $text-xs; color: $gray-600; margin: 0; }
 .sol {
   display: flex; flex-direction: column; gap: $spacing-sm;
-  border: 1.5px solid $gray-200; border-radius: $radius-md; padding: $spacing-md; background: white;
+  border: 1.5px solid $gray-200; border-radius: $radius-md; padding: $spacing-md; background: $paper;
 }
 .solText { margin: 0; font-size: $text-sm; line-height: 1.5; color: $gray-800; }
 .count { font-size: $text-xs; color: $gray-500; }
@@ -29,7 +29,7 @@
   display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm;
   font-size: $text-sm; font-weight: $font-medium; color: $gray-700;
   &::-webkit-details-marker { display: none; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: -2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: -2px; }
 }
 .chev { flex: 0 0 auto; transition: transform $transition-base; }
 .dcard[open] > .dsummary .chev { transform: rotate(180deg); }

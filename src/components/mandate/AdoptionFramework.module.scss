@@ -8,7 +8,7 @@
   flex-direction: column;
   gap: $spacing-lg;
   padding: $spacing-lg;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -33,7 +33,7 @@
 }
 
 .headingIcon {
-  color: $primary;
+  color: inherit;
   flex-shrink: 0;
 }
 
@@ -122,7 +122,7 @@
 
   &:hover { text-decoration: underline; }
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
     border-radius: $radius-sm;
   }
@@ -324,7 +324,7 @@
   font: inherit;
   font-size: $text-sm;
   color: $gray-900;
-  background: white;
+  background: $paper;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-sizing: border-box;
@@ -334,9 +334,9 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $primary;
+    border-color: $ink;
   }
 
   @include dark {
@@ -385,7 +385,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -398,16 +398,16 @@
 
 .chipSelected {
   color: $primary-dark;
-  background: rgba($primary, 0.1);
+  background: $field-wash;
   border-color: $primary;
 
   &:hover {
-    border-color: $primary;
+    border-color: $ink;
   }
 
   @include dark {
     color: $dark-text;
-    background: rgba($primary, 0.25);
+    background: $dark-tint-raised;
     border-color: $primary;
   }
 }
@@ -437,7 +437,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -448,15 +448,15 @@
 }
 
 .levelSelected {
-  background: rgba($primary, 0.1);
+  background: $field-wash;
   border-color: $primary;
 
   &:hover {
-    border-color: $primary;
+    border-color: $ink;
   }
 
   @include dark {
-    background: rgba($primary, 0.25);
+    background: $dark-tint-raised;
     border-color: $primary;
   }
 }

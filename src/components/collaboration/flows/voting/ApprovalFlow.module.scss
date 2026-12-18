@@ -25,7 +25,7 @@
   outline: none;
   box-sizing: border-box;
 
-  &:focus { border-color: $primary; }
+  &:focus { border-color: $ink; }
   &::placeholder { color: $gray-500; }
 }
 
@@ -41,7 +41,7 @@
   align-items: center;
   gap: $spacing-md;
   padding: $spacing-md;
-  background: white;
+  background: $paper;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -84,13 +84,13 @@
   flex-shrink: 0;
 
   &:hover:not(:disabled) {
-    border-color: $primary;
-    color: $primary;
-    background: rgba($primary, 0.05);
+    border-color: $ink;
+    color: $word-blue;
+    background: $field-wash;
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -98,9 +98,9 @@
 }
 
 .approveBtnActive {
-  background: rgba($primary, 0.1);
+  background: $field-wash;
   border-color: $primary;
-  color: $primary;
+  color: $word-blue;
 }
 
 .approvalCount {
@@ -116,7 +116,7 @@
   font-weight: $font-bold;
 
   .approveBtnActive & {
-    background: rgba($primary, 0.15);
+    background: $field-wash;
   }
 }
 

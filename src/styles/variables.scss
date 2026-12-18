@@ -1,9 +1,51 @@
 // variables.scss
 // SCSS Variables for colors, spacing, and design tokens
 
+// ---------------------------------------------------------------------------
+// The sheet (18 Dec 2026, reskin to the parent site's "One figure, one person"
+// look; Eston's decision). White paper, ink text, a hairline rule, one cool
+// field tint. Flat: no shadows, no gradients. These are the base colours the
+// grays and surfaces below are built from.
+// ---------------------------------------------------------------------------
+$paper: #ffffff; // page ground, card ground, control ground
+$ink: #111418; // headings, body text, primary buttons (18.5:1 on paper)
+$ink-soft: #3b424b; // secondary text: captions, meta, helper lines (10.2:1 on paper)
+$ink-hover: #2a3038; // hover ground of ink buttons
+$hairline: #d5dae1; // 1px borders of cards, inputs, list separators
+$field: #f1f5fb; // tinted ground: info panels, selected and hover grounds
+// Blue WORDS: links, text buttons, the focus ring (6.7:1 on paper, 6.1:1 on
+// $field). Brand blue $primary is a graphics colour only and never sets text.
+$word-blue: #1d4ed8;
+// The same field as a translucent wash, for grounds that must also work on the
+// dark theme without their own dark rule (on white it lands within a shade of
+// $field; on dark it is a faint cool tint).
+$field-wash: rgba($word-blue, 0.06);
+$focus-ring-width: 3px; // the shared focus outline, always in $word-blue
+// Focus ring colour: a custom property so it follows the theme from one place
+// ($word-blue on light, $primary-on-dark on dark; set in index.scss :root).
+$focus-ring: var(--gloki-focus-ring, #{$word-blue});
+
+// Action colour (18 Dec 2026, Eston): the primary button is an ink slab with a
+// white label, replacing the old white-on-brand-blue button. Dark mode inverts
+// it: a light slab with an ink label.
+// The three are custom properties set in index.scss :root and flipped there for
+// dark mode, so every ink button inverts without its own dark block. They are
+// var() values: never pass them to Sass colour functions.
+$action-dark: #e8ecf1; // light slab on the dark ground (15.6:1 with an $ink label)
+$action-hover-dark: $paper;
+$on-action-dark: $ink;
+$action: var(--gloki-action, #{$ink});
+$action-hover: var(--gloki-action-hover, #{$ink-hover});
+$on-action: var(--gloki-on-action, #{$paper});
+
 // Colors
+// Brand blue. Its value is fixed by the brand. Since 18 Dec 2026 it means "you
+// and people who are in": hearts on the vote screen, your own choice, verified
+// marks, the logo device. Never text on white, never a button ground.
 $primary: #3b82f6;
-$primary-dark: #2563eb;
+// Darker blue: hover tone of blue graphics, and the colour of blue words
+// (was #2563eb; now the same value as $word-blue so every blue word is AA).
+$primary-dark: $word-blue;
 // Blue for TEXT in dark mode. $primary-dark is a light-mode hover/darker tone —
 // as dark-scheme text it fails AA (2.8–3.5:1 on $dark-bg/$dark-surface, S16
 // audit); this blue-400 is ≥4.5:1 on both dark surfaces.
@@ -15,9 +57,10 @@ $error: #dc2626;
 $error-dark: #b91c1c; // destructive hover, pairs with $error like $primary-dark; AA on white + error-surface
 $warning-dark: #d97706; // warning hover/darker; completes the -dark set ($primary/$success/$error-dark)
 
-// Brand gradient (login / decorative surfaces — no text sits directly on it)
-$brand-gradient-start: #667eea;
-$brand-gradient-end: #764ba2;
+// Brand gradient: retired 18 Dec 2026 (the flat sheet has no gradients). Both
+// stops are paper so any remaining use renders as a plain white ground.
+$brand-gradient-start: $paper;
+$brand-gradient-end: $paper;
 
 // ---------------------------------------------------------------------------
 // Stage identity — the SINGLE source of truth for the 5 governance-stage
@@ -26,12 +69,16 @@ $brand-gradient-end: #764ba2;
 // set (consistent weight) so the pipeline reads as one calm rainbow, not a
 // clash. Stage colour ALWAYS pairs with the stage icon + label, so it never
 // reads as a status (e.g. red Problem ≠ error). Tunable at review.
+// 18 Dec 2026 (reskin): all five are ink. The icon and the label carry the
+// stage; the current stage is shown by weight or an underline, not by colour.
+// On dark grounds use $stage-on-dark.
 // ---------------------------------------------------------------------------
-$stage-problem:    #ef4444;
-$stage-discussion: #f59e0b;
-$stage-solutions:  #8b5cf6;
-$stage-vote:       #3b82f6;
-$stage-mandate:    #10b981;
+$stage-problem:    $ink;
+$stage-discussion: $ink;
+$stage-solutions:  $ink;
+$stage-vote:       $ink;
+$stage-mandate:    $ink;
+$stage-on-dark:    #f1f5f9;
 
 // Region palette — vote-results colours (6 regions + neutral fallback).
 // Chosen distinct + AA as bar fills against card backgrounds in light & dark.
@@ -43,24 +90,33 @@ $region-north-america: #9b5de0;
 $region-mena:          #2f9e57;
 $region-other:         #8a909c;
 
-// Grays (Light mode)
-$gray-50: #f8fafc;
-$gray-100: #f1f5f9;
-$gray-200: #e2e8f0;
-$gray-300: #d1d5db;
+// Grays (Light mode). 18 Dec 2026: remapped onto the sheet so every existing
+// use lands on the new palette. 50 = paper, 100 = field, 200/300 = hairline,
+// 500/600 = soft ink, 700-900 = ink. $gray-400 stays a mid grey for
+// decorative and placeholder use only (never text).
+$gray-50: $paper;
+$gray-100: $field;
+$gray-200: $hairline;
+$gray-300: $hairline;
 $gray-400: #9ca3af;
-$gray-500: #6b7280;
-$gray-600: #64748b;
-$gray-700: #374151;
-$gray-800: #1e293b;
-$gray-900: #0f172a;
+$gray-500: $ink-soft;
+$gray-600: $ink-soft;
+$gray-700: $ink;
+$gray-800: $ink;
+$gray-900: $ink;
 
-// Dark mode grays
-$dark-bg: #1e293b;
-$dark-surface: #0f172a;
-$dark-border: #475569;
+// Dark mode grays. 18 Dec 2026: moved from slate blue to neutral ink so dark
+// mode reads as the same flat sheet, inverted.
+$dark-bg: #1b2027; // raised surface (cards, sheets)
+$dark-surface: $ink; // app ground
+$dark-border: #4a525e; // hairline on dark, visible on both dark grounds
 $dark-text: #f1f5f9;
-$dark-text-secondary: #94a3b8;
+$dark-text-secondary: #a9b3c1; // 7.7:1 on $dark-bg, 8.7:1 on $dark-surface
+
+// The hairline as a translucent rule, for grounds that also show on the dark
+// theme without their own dark rule (beside $field-wash): on white it lands on
+// $hairline, on dark it reads as a quiet border.
+$hairline-wash: rgba($dark-text-secondary, 0.5);
 
 // Spacing
 $spacing-xs: 0.25rem;
@@ -76,10 +132,11 @@ $spacing-3xl: 3rem;
 $touch-target-min: 44px;
 
 // Border radius
-$radius-sm: 0.375rem;
-$radius-md: 0.5rem;
-$radius-lg: 0.75rem;
-$radius-xl: 1rem;
+// 18 Dec 2026: one corner, 6px, as on the parent site. Pills stay pills.
+$radius-sm: 0.25rem;
+$radius-md: 0.375rem;
+$radius-lg: 0.375rem;
+$radius-xl: 0.375rem;
 $radius-full: 9999px;
 
 // Transitions
@@ -87,17 +144,21 @@ $transition-fast: 0.1s;
 $transition-base: 0.2s;
 $transition-slow: 0.3s;
 
-// Shadows
-$shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-$shadow-base: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
-$shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-$shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-$shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+// Shadows: retired 18 Dec 2026 (the flat sheet rule). Depth comes from a 1px
+// $hairline border, the $field tint, and ink rules. Kept as tokens so existing
+// uses compile; every one renders nothing.
+$shadow-sm: none;
+$shadow-base: none;
+$shadow-md: none;
+$shadow-lg: none;
+$shadow-xl: none;
 
-// Use one system sans stack for body text, headings, and the wordmark.
-$font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-  'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-$font-display: $font-body;
+// Typefaces (18 Dec 2026), self-hosted from public/fonts (index.scss):
+// Atkinson Hyperlegible (400, 700) for everything read in sentences; Jost
+// (500, 600) for headings, buttons, nav and tab labels, and the wordmark.
+// Never set a paragraph in Jost.
+$font-body: 'Atkinson Hyperlegible', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+$font-display: 'Jost', 'Futura', 'Century Gothic', 'Trebuchet MS', sans-serif;
 
 // Font sizes
 $text-xs: 0.75rem;
@@ -123,7 +184,7 @@ $font-bold: 700;
 // text, which is why screens read flat. 24px gives a 1.5 ratio and lets the
 // $text-xl step do real work as the section heading below it.
 $page-title-size: $text-2xl; // 24px
-$page-title-weight: $font-bold; // 700 — keeps h1 distinct from 600-weight section h2s
+$page-title-weight: $font-semibold; // 600: Jost's heaviest face (18 Dec 2026; was 700). Size keeps h1 above the section h2s
 $heading-gap: $spacing-sm; // 8px minimum air under a page title
 
 // Breakpoints
@@ -143,14 +204,15 @@ $warning-surface: #fef3c7;
 $warning-on-surface: #92400e;
 $error-surface: #fee2e2;
 $error-on-surface: $error-dark; // $error (#dc2626) was only 3.95:1 on $error-surface; $error-dark is 5.30:1 (AA)
-$info-surface: #dbeafe;
-$info-on-surface: #1e40af;
+// Info is the field tint with ink text (18 Dec 2026): no pale blue panels.
+$info-surface: $field;
+$info-on-surface: $ink;
 
 // Dark-mode tinted surfaces (lower chroma, raised against $dark-bg/$dark-surface).
 $success-surface-dark: #064e3b;
 $warning-surface-dark: #78350f;
 $error-surface-dark: #7f1d1d;
-$info-surface-dark: #1e3a8a;
+$info-surface-dark: #262d37; // neutral raised field on dark (was a deep blue)
 
 // Destructive / danger TEXT on dark surfaces — a lighter red than $error so it
 // keeps AA contrast against $dark-bg / $dark-surface (e.g. Leave/Logout items).
@@ -163,8 +225,8 @@ $success-on-dark: #34d399; // green-400 — ≈7.6:1 on $dark-bg
 $warning-on-dark: #fbbf24; // amber-400
 
 // Overlays / scrims (modal backdrops, sheet dimmers).
-$overlay-bg: rgba(15, 23, 42, 0.55);
-$scrim-light: rgba(15, 23, 42, 0.3); // lighter dimmer behind bottom sheets / popovers
+$overlay-bg: rgba($ink, 0.55);
+$scrim-light: rgba($ink, 0.3); // lighter dimmer behind bottom sheets / popovers
 
 // Dark-mode white-alpha tints — hover/raised surfaces on dark backgrounds
 // (S22 canonicalization of the literal rgba(255,255,255,…) values).
@@ -176,10 +238,10 @@ $dark-tint-strong: rgba(255, 255, 255, 0.1); // stronger tracks/wells on dark
 // (DiscussionPill + open action; campaign §4 pattern). NOT the global
 // StageFooter ($footer-height / $footer-clearance in Layout below). Values
 // reuse existing tokens: this is naming/one-home, not new raw colour.
-$footer-surface: $gray-100; // #f1f5f9 — recessed card-footer well (light)
+$footer-surface: $gray-100; // = $field, the recessed card-footer well (light)
 $footer-surface-dark: $dark-tint-subtle; // raised footer strip on the dark card bg
-$footer-border: $gray-200; // #e2e8f0 — footer hairline top rule (light)
-$footer-border-dark: $dark-border; // #475569 — footer hairline top rule (dark)
+$footer-border: $gray-200; // = $hairline, footer top rule (light)
+$footer-border-dark: $dark-border; // footer top rule (dark)
 
 // Layout
 $footer-height: 64px; // global StageFooter; pad bottom of scroll regions by this

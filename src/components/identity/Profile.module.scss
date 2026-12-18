@@ -26,7 +26,7 @@
     background: $gray-100;
   }
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -93,14 +93,14 @@
   border-radius: $radius-md;
   padding: 0 $spacing-md;
   font-size: $text-base;
-  background: white;
+  background: $paper;
   color: $gray-900;
   width: 100%;
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
-    border-color: $primary;
+    border-color: $ink;
   }
 }
 @include dark {

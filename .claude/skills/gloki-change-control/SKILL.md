@@ -180,7 +180,7 @@ decision**.
 |---|---|---|
 | **1p1v with QV framing** | "One person, one vote — Sybil-resistant, never plutocratic. No token-weighting, no pay-to-influence." Quadratic voting distributes ONE person's credits across options; it never weights people | MASTER_TODO.md §3 |
 | **Trust gates eligibility, never weight** | Stage permissions (Anyone/Members/Verified) decide *whether* you may participate, never *how much your vote counts*. | Batch 4; `src/services/trustModel.ts` |
-| **Brand blue stays** | White on `$primary` `#3b82f6` is **3.68:1**, below AA — kept deliberately as the brand blue. Do **not** darken `$primary` without a new product decision | DESIGN_SYSTEM.md |
+| **Brand blue stays; buttons are ink** | `$primary` keeps its value `#3b82f6` and is a graphics colour only: it marks you and the people who are in (hearts, your own choice, verified marks, the logo device). Primary buttons are ink (`$action`, #111418) with a white label, which replaces the old white-on-blue buttons (3.68:1). Blue words use `$word-blue` `#1d4ed8`. Do **not** darken `$primary`, and do not bring back blue buttons, without a new product decision. Eston decided this on 18 Dec 2026 | DESIGN_SYSTEM.md |
 | **4-browseable-stage IA** | Global `StageFooter` = "Browse by stage", exactly 4 stages (Problem/Solutions/Vote/Mandate); Discussion is per-post, not browsed — no /stage/discussion feed | DESIGN_SYSTEM.md |
 | **HomeView landing** | `/` → HomeView (cross-community overview; first-run → /welcome) in the full build. Content-first; auth gates only at participation | CLAUDE.md routing |
 | **Single AppHeader / single h1** | Exactly one AppHeader per page (the only `banner` landmark; its title is the page's one h1). PageHeader/GlobalHeader/left menu were deleted — don't reintroduce them | DESIGN_SYSTEM.md |
@@ -234,7 +234,8 @@ kept dev showcase route — leave it.
 
 - Never a raw hex, raw px/rem, or literal `rgba(...)` in component styles; `rgba($primary, 0.1)` is
   fine. Reviewers reject ad-hoc values.
-- "If it's not interactive, it's not blue. If it's not an error, it's not red."
+- "Blue means in": brand blue marks you and people who are in, never decoration; blue words use
+  `$word-blue`. "If it's not an error, it's not red."
 - `$gray-400` is banned for text (2.54:1). Gate:
 
 ```bash
@@ -294,7 +295,7 @@ facts — re-verify before relying on them:
 | Wire-name rule wording | `sed -n '/one rule that must not break/,+6p' docs/FOR_OURI_seam.md` |
 | Real contracts | `ls src/assets/contracts/` |
 | Pages with two states | `git ls-files '*.demo.tsx'` and the table in `docs/DEMO_MODE.md` |
-| Brand-blue deviation kept | `grep -n "Kept deliberately" DESIGN_SYSTEM.md` |
+| Brand blue stays, buttons are ink | `grep -n "Brand blue stays; buttons are ink" DESIGN_SYSTEM.md` |
 | Deferred list | `sed -n '/## 6. Deferred/,/^---/p' MASTER_TODO.md` |
 | Build = tsc gate; required env | `grep '"build"' package.json`; `grep -n REQUIRED_ENV vite.config.ts` |
 | No code TODOs | `grep -rn -e TODO -e FIXME -e HACK src --include='*.ts*'` |

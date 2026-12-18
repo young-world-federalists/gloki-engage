@@ -16,7 +16,7 @@
   width: 100%;
   height: 200px;
   background: $gray-50;
-  border: 1px solid $gray-100;
+  border: 1px solid $hairline;
   border-radius: $radius-lg;
   overflow: hidden;
 }
@@ -52,7 +52,7 @@
   font-size: $text-xs;
   font-weight: $font-semibold;
   color: $gray-700;
-  background: white;
+  background: $paper;
   padding: 0 $spacing-xs;
   border-radius: $radius-full;
   box-shadow: $shadow-sm;

@@ -17,8 +17,8 @@
   flex-shrink: 0;
   border-radius: $radius-full;
   overflow: hidden;
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -68,7 +68,7 @@
   display: flex;
   flex-direction: column;
   gap: $spacing-sm;
-  border-top: 1px solid $gray-100;
+  border-top: 1px solid $hairline;
   padding-top: $spacing-lg;
 }
 .historyTitle {

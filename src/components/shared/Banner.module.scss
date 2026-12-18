@@ -82,6 +82,7 @@
 .info {
   background-color: $info-surface;
   color: $info-on-surface;
+  border: 1px solid $hairline;
 }
 
 .success {
@@ -102,6 +103,7 @@
 @include dark {
   .info {
     background-color: $info-surface-dark;
+    border-color: $dark-border;
     color: $dark-text;
   }
 

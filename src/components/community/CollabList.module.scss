@@ -21,7 +21,7 @@
   width: 32px;
   height: 32px;
   border: 3px solid $gray-200;
-  border-top: 3px solid $primary;
+  border-top: 3px solid currentColor;
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
@@ -45,7 +45,7 @@
   align-items: center;
   width: 100%;
   padding: $spacing-lg;
-  background: white;
+  background: $paper;
   animation: slideUpFadeIn 0.3s ease-out both;
   min-height: 48px;
   border: 1px solid $gray-200;
@@ -84,7 +84,7 @@
   width: 100%;
   min-height: 44px; // touch-target floor (W5)
   padding: $spacing-md;
-  background: rgba($primary, 0.1);
+  background: $field-wash;
   color: $primary-dark; // was $primary (3.68:1 on the tint, AA fail) → $primary-dark
   border: none;
   border-radius: $radius-md;
@@ -94,7 +94,7 @@
   transition: background $transition-fast;
 
   &:hover {
-    background: rgba($primary, 0.18);
+    background: $field-wash;
   }
 }
 
