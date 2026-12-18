@@ -15,8 +15,8 @@
   left: $spacing-sm;
   z-index: 200; // above the sticky header (z-index 100)
   padding: $spacing-sm $spacing-md;
-  background-color: $primary;
-  color: white;
+  background-color: $action;
+  color: $on-action;
   font-size: $text-sm;
   font-weight: $font-medium;
   border-radius: $radius-md;
@@ -27,7 +27,7 @@
   &:focus,
   &:focus-visible {
     transform: translateY(0);
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -37,8 +37,8 @@
   top: 0;
   z-index: 100;
   padding: $spacing-sm 0; // full-width sticky bg + rule; the .bar row owns the gutter
-  background-color: white;
-  border-bottom: 1px solid $gray-200; // the full-width bar↔page rule (D3)
+  background-color: $paper;
+  border-bottom: 1px solid $hairline; // the full-width bar↔page rule (D3)
 
   @include dark {
     background-color: $dark-bg;
@@ -67,7 +67,7 @@
   border-radius: $radius-sm;
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -79,8 +79,7 @@
 .wordmark {
   font-family: $font-display;
   font-size: $text-lg;
-  font-weight: $font-medium;
-  letter-spacing: -0.3px;
+  font-weight: $font-semibold; // Jost 600, as on the parent site
 }
 
 // Icon-only back button — ≥44px hit area, visible focus ring.
@@ -105,13 +104,13 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
   @include dark {
     border-color: $dark-border;
-    color: $dark-text-secondary;
+    color: $dark-text;
 
     &:hover {
       background-color: $dark-surface;
@@ -154,13 +153,13 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
   @include dark {
     border-color: $dark-border;
-    color: $dark-text-secondary;
+    color: $dark-text;
 
     &:hover {
       background-color: $dark-surface;
@@ -187,7 +186,7 @@
 }
 // The band carries the ground full-bleed; the block above caps and centres the text.
 .titleBand {
-  background-color: white;
+  background-color: $paper;
 
   @include dark {
     background-color: $dark-bg;
@@ -237,6 +236,7 @@
   margin: 0;
   min-width: 0;
   font-size: $page-title-size; // the S16 in-content h1 pair — one title treatment app-wide (D3)
+  font-family: $font-display;
   font-weight: $page-title-weight;
   line-height: 1.25;
   color: $gray-900;

@@ -1,15 +1,16 @@
 @use '../../styles/variables' as *;
 
 .card {
-  background-color: white;
-  border: 1px solid $gray-100;
+  background-color: $paper;
+  border: 1px solid $hairline;
   border-radius: $radius-lg;
 }
 
-/* Surface variants (S33) — elevation carries meaning instead of decorating every
-   box. See CardProps.variant. */
+/* Surface variants (S33). Since 18 Dec 2026 the sheet is flat: raised and flat
+   look the same (hairline border, no shadow); inset is the field tint. See
+   CardProps.variant. */
 .raised {
-  box-shadow: $shadow-base;
+  box-shadow: none;
 }
 
 /* Nested inside another card: same surface, no second shadow. */
@@ -19,7 +20,7 @@
 
 /* Belongs TO its parent rather than sitting beside it — recessed, no shadow. */
 .inset {
-  background-color: $gray-50;
+  background-color: $field;
   box-shadow: none;
 }
 
@@ -29,11 +30,11 @@
 
 .interactive {
   cursor: pointer;
-  transition: box-shadow $transition-base, transform $transition-fast, border-color $transition-base;
+  transition: transform $transition-fast, border-color $transition-base;
   -webkit-tap-highlight-color: transparent;
 
   &:hover {
-    box-shadow: $shadow-md;
+    border-color: $ink;
   }
 
   &:active {
@@ -41,7 +42,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
@@ -50,9 +51,15 @@
   .card {
     background-color: $dark-bg;
     border-color: $dark-border;
+    color: $dark-text;
+  }
+
+  .interactive:hover {
+    border-color: $dark-text-secondary;
   }
 
   .inset {
     background-color: $dark-surface;
+    color: $dark-text;
   }
 }

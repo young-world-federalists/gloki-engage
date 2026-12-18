@@ -43,7 +43,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -78,8 +78,8 @@
 
 // Selected segment reads like a primary button — clearly distinct from hover.
 .segmentActive {
-  background: $primary;
-  color: white;
+  background: $action;
+  color: $on-action;
   font-weight: $font-semibold;
   box-shadow: $shadow-sm;
 }
@@ -105,7 +105,7 @@
   }
 
   .segmentActive {
-    background: $primary;
-    color: white;
+    background: $action;
+    color: $on-action;
   }
 }

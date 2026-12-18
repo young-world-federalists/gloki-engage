@@ -12,7 +12,7 @@
 .url, .name {
   width: 100%; box-sizing: border-box; padding: $spacing-sm $spacing-md;
   border: 1px solid $gray-200; border-radius: $radius-md; font-size: $text-sm; color: $gray-800;
-  &:focus { border-color: $primary; outline: none; }
+  &:focus { border-color: $ink; outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; }
   &::placeholder { color: $gray-500; }
 }
 
@@ -23,16 +23,16 @@
   background: none; border: 1px solid $gray-200; border-radius: $radius-md;
   color: $gray-600; cursor: pointer;
   &:hover { border-color: $error; color: $error; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 
 .add {
   align-self: flex-start; min-height: 44px;
   display: inline-flex; align-items: center; gap: 6px;
-  background: none; border: none; color: $primary; cursor: pointer;
+  background: none; border: none; color: $word-blue; cursor: pointer;
   font-size: $text-sm; padding: 0 $spacing-xs;
   &:hover { text-decoration: underline; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; border-radius: $radius-sm; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; border-radius: $radius-sm; }
 }
 
 @include dark {

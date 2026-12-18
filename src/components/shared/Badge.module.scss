@@ -33,8 +33,9 @@
 }
 
 .primary {
-  background: $info-surface;
-  color: $info-on-surface;
+  background: $field;
+  color: $ink;
+  border: 1px solid $hairline;
 }
 
 .info {

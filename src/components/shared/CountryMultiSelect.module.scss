@@ -25,18 +25,18 @@
   font-size: $text-sm;
   font-weight: $font-medium;
   color: $primary-dark;
-  background: rgba($primary, 0.1);
+  background: $field;
   border: 1px solid $primary;
   border-radius: $radius-full;
   cursor: pointer;
   transition: background $transition-base;
 
   &:hover {
-    background: rgba($primary, 0.18);
+    background: $field;
   }
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 
@@ -47,11 +47,11 @@
 
   @include dark {
     color: $dark-text;
-    background: rgba($primary, 0.25);
+    background: $dark-tint-raised;
     border-color: $primary;
 
     &:hover {
-      background: rgba($primary, 0.35);
+      background: $dark-tint-raised;
     }
   }
 }

@@ -59,13 +59,13 @@
   width: 100%;
   padding: $spacing-sm;
   border: none;
-  border-bottom: 1px solid $gray-100;
+  border-bottom: 1px solid $hairline;
   font-size: $text-sm;
   outline: none;
   box-sizing: border-box;
 
   &:focus {
-    border-bottom-color: $primary;
+    border-bottom-color: $ink;
   }
 
   @include dark {
@@ -98,7 +98,7 @@
   }
 
   &.selected {
-    background: rgba($primary, 0.1);
+    background: $field;
     color: $primary-dark;
   }
 

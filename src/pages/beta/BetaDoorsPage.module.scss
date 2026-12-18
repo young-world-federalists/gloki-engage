@@ -1,21 +1,19 @@
 @use '../../styles/variables' as *;
 
-// Same stage as the login card (LoginPage.module.scss): brand gradient behind
-// one white card, so the doors and the keys screen feel like one place.
+// Same stage as the login card (LoginPage.module.scss): a plain paper page
+// (18 Dec 2026), so the doors and the keys screen feel like one place.
 .page {
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  // S43 (critique, detector ai-color-palette): brand blue only, no violet end stop.
-  background: linear-gradient(135deg, $primary-dark 0%, $primary 100%);
+  background: $paper;
   padding: $spacing-lg;
 }
 
 .card {
-  background: white;
+  background: $paper;
   border-radius: $radius-xl;
-  box-shadow: $shadow-xl;
   padding: $spacing-xl;
   width: 100%;
   max-width: 450px;
@@ -32,7 +30,7 @@
 .hero {
   display: flex;
   justify-content: center;
-  color: $primary;
+  color: inherit;
 }
 
 .title {
@@ -74,18 +72,18 @@
   transition: border-color $transition-fast, background-color $transition-fast;
 
   &:hover {
-    border-color: $primary;
+    border-color: $ink;
     background: $gray-50;
   }
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
 
 .doorIcon {
   flex-shrink: 0;
-  color: $primary;
+  color: inherit;
 }
 
 .doorText {
@@ -112,14 +110,14 @@
   padding: $spacing-sm $spacing-md;
   background: none;
   border: none;
-  color: $primary;
+  color: $word-blue;
   font-size: $text-sm;
   font-weight: $font-medium;
   cursor: pointer;
   text-decoration: underline;
 
   &:focus-visible {
-    outline: 2px solid $primary;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
     border-radius: $radius-sm;
   }
@@ -155,7 +153,7 @@
 
     &:hover {
       background: $dark-surface;
-      border-color: $primary;
+      border-color: $dark-text;
     }
   }
 }
