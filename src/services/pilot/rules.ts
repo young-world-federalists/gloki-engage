@@ -3,47 +3,69 @@
 // screens, the public page and the research tool all read the round through
 // these, so the rules cannot drift apart.
 //
+// THE TEXT A LABEL IS MADE FROM. A ballot label holds a hash of a draft's text,
+// so writing, labelling and checking must agree to the byte. One place cleans a
+// text, `cleanDraftText`, and it runs when a text is written (`joinDraftText`)
+// and when a stored text is read (`splitDraftText`):
+//   - Unicode NFC (an é typed as one character or as two is the same text);
+//     half characters (lone surrogates) become U+FFFD;
+//   - every line break is \n;
+//   - the title is one line, runs of spaces are one space; both parts are
+//     trimmed at their ends. Spaces inside the body stay as typed.
+// Labels never clean. `textHash`, `labelFor` and `checkLabel` take the title and
+// body exactly as given, joined by an empty line, so a published text that
+// differs by one character or one space at its end does not match its label.
+// So: build every Draft and every published text with `splitDraftText`, and
+// pass its title and body on unchanged.
+//
 // Runs under Node's test runner as is: relative imports carry `.ts`.
 import { sha256 } from '@noble/hashes/sha2.js';
 import { regionOf } from '../../utils/regions.ts';
+import { httpsLink, parseIsoTime } from './moments.ts';
 import type {
-  Agreement, BallotKind, Draft, DraftText, MethodResult, PlaceCount, Round, RoundPhase, RoundResult, RoundSettings,
+  Agreement, BallotKind, Draft, DraftText, MethodResult, Moment, PlaceCount, Round, RoundPhase, RoundResult, RoundSettings,
   TwoBallotState,
 } from './types.ts';
 
 // ─── Draft text ─────────────────────────────────────────────────────────────
 
-/** Longest title, in characters; the rest of `textLimit` is the body's. */
+/** Longest title, counted like an input's `maxlength` (UTF-16 units); the rest of `textLimit` is the body's. */
 export const TITLE_LIMIT = 120;
 
-/** A draft is stored as its title, an empty line, then its body. */
-export function joinDraftText(text: DraftText): string {
-  const title = text.title.replace(/\s+/g, ' ').trim();
-  const body = text.body.replace(/\r\n?/g, '\n').trim();
-  return body ? `${title}\n\n${body}` : title;
+/** The one place a draft's text is cleaned (top of this file). Cleaning twice changes nothing. */
+export function cleanDraftText(text: DraftText): DraftText {
+  const clean = (part: string) => part.replace(/\p{Surrogate}/gu, '\uFFFD').replace(/\r\n?/g, '\n').normalize('NFC');
+  return { title: clean(text.title).replace(/\s+/g, ' ').trim(), body: clean(text.body).trim() };
 }
 
-/** The stored text's first line is the title; what follows the first line break is the body. */
+/** Title, an empty line, body; exactly as given. */
+const storedForm = ({ title, body }: DraftText): string => (body ? `${title}\n\n${body}` : title);
+
+/** What is written to the contract for a draft: the cleaned title, an empty line, the cleaned body. */
+export function joinDraftText(text: DraftText): string {
+  return storedForm(cleanDraftText(text));
+}
+
+/** The stored text's first line is the title; what follows the first line break is the body. Both cleaned. */
 export function splitDraftText(stored: string): DraftText {
   const text = stored.replace(/\r\n?/g, '\n').trim();
   const at = text.indexOf('\n');
-  if (at < 0) return { title: text, body: '' };
-  return { title: text.slice(0, at).trim(), body: text.slice(at + 1).trim() };
+  return cleanDraftText(at < 0 ? { title: text, body: '' } : { title: text.slice(0, at), body: text.slice(at + 1) });
 }
 
-/** Why a draft cannot be saved, or null. Screens turn the code into words. */
+/** Why a draft cannot be saved, or null. Screens turn the code into words. Measured on the text as it will be stored. */
 export function draftProblem(text: DraftText, settings: Pick<RoundSettings, 'textLimit'>): 'no-title' | 'title-too-long' | 'no-body' | 'too-long' | null {
-  const title = text.title.trim();
+  const { title, body } = cleanDraftText(text);
   if (!title) return 'no-title';
   if (title.length > TITLE_LIMIT) return 'title-too-long';
-  if (!text.body.trim()) return 'no-body';
-  if (joinDraftText(text).length > settings.textLimit) return 'too-long';
+  if (!body) return 'no-body';
+  if (storedForm({ title, body }).length > settings.textLimit) return 'too-long';
   return null;
 }
 
 // ─── Revisions (decision 4) ─────────────────────────────────────────────────
 
-const REPLACES = /^replaces:(\d+)$/;
+const REPLACES = /^replaces:([1-9]\d{0,14})$/;
 
 /** What a revision writes in the proposal's `sources` field. */
 export const replacesMark = (draftId: number): string => `replaces:${draftId}`;
@@ -58,33 +80,47 @@ export function replacesIn(sources: string | undefined | null): number | null {
 export type UnlinkedDraft = Omit<Draft, 'rootId' | 'revision' | 'replaces'> & { replaces: number | null };
 
 /**
- * Works out the revision chains. A `replaces` counts only when it names an
- * earlier proposal by the same author that is still the newest of its chain;
- * otherwise the proposal stands as a draft of its own. Processed in id order,
- * so every device reads the same chains.
+ * Works out the revision chains. A `replaces` mark counts only when it names
+ * an earlier proposal (a lower id) by the same author; any other mark (someone
+ * else's draft, a missing id, itself, a later one) is ignored and the proposal
+ * stands as a draft of its own. As a mark only ever points back, there are no
+ * cycles.
+ *
+ * Two revisions of the same draft (two tabs, or a page that was out of date):
+ * the later one takes its place at the end of the chain, so the newest writing
+ * is current and one draft never becomes two. `replaces` is then the proposal
+ * before it in the chain, which may be newer than the one its mark names.
+ *
+ * Read in id order, so every device sees the same chains whatever order the
+ * proposals came in. Co-signatures stay with the exact proposal they were given to.
  */
 export function linkRevisions(proposals: UnlinkedDraft[]): Draft[] {
   const sorted = [...proposals].sort((a, b) => a.id - b.id);
   const byId = new Map<number, Draft>();
-  const replaced = new Set<number>();
+  const newest = new Map<number, Draft>(); // by rootId
   for (const p of sorted) {
-    const target = p.replaces === null ? undefined : byId.get(p.replaces);
-    const counts = !!target && target.id < p.id && sameAgent(target.author, p.author) && !replaced.has(target.id);
-    if (counts) replaced.add(target.id);
-    byId.set(p.id, {
+    const marked = p.replaces === null ? undefined : byId.get(p.replaces);
+    const before = marked && sameAgent(marked.author, p.author) ? newest.get(marked.rootId) : undefined;
+    const draft: Draft = {
       ...p,
-      replaces: counts ? target.id : null,
-      rootId: counts ? target.rootId : p.id,
-      revision: counts ? target.revision + 1 : 1,
-    });
+      replaces: before ? before.id : null,
+      rootId: before ? before.rootId : p.id,
+      revision: before ? before.revision + 1 : 1,
+    };
+    byId.set(p.id, draft);
+    newest.set(draft.rootId, draft);
   }
   return sorted.map((p) => byId.get(p.id) as Draft);
 }
 
 /** The live drafts: the newest revision of every chain, in the order of first writing. */
 export function currentDrafts(drafts: Draft[]): Draft[] {
-  const replaced = new Set(drafts.map((d) => d.replaces).filter((id): id is number => id !== null));
-  return drafts.filter((d) => !replaced.has(d.id)).sort((a, b) => a.rootId - b.rootId);
+  const newest = new Map<number, Draft>();
+  for (const d of drafts) {
+    const known = newest.get(d.rootId);
+    if (!known || d.id > known.id) newest.set(d.rootId, d);
+  }
+  return [...newest.values()].sort((a, b) => a.rootId - b.rootId);
 }
 
 /** A person's live drafts. */
@@ -97,9 +133,12 @@ export function mayAddDraft(drafts: Draft[], agent: string, settings: Pick<Round
   return draftsOf(drafts, agent).length < settings.maxDraftsPerPerson;
 }
 
-/** Co-signers of a draft other than its author. */
+/** Co-signers of a draft other than its author, each person once. */
 export function cosignersBesidesAuthor(draft: Draft): number {
-  return draft.cosigners.filter((s) => !sameAgent(s.agent, draft.author)).length;
+  const people = new Set(draft.cosigners.map((s) => s.agent.toLowerCase()));
+  people.delete(draft.author.toLowerCase());
+  people.delete('');
+  return people.size;
 }
 
 // ─── The ballot list (decision 5) ───────────────────────────────────────────
@@ -116,16 +155,16 @@ export function ballotList(drafts: Draft[], settings: Pick<RoundSettings, 'minCo
 
 // ─── Labels ─────────────────────────────────────────────────────────────────
 
-const LABEL = /^(\d+):([0-9a-f]{20})$/;
+const LABEL = /^([1-9]\d{0,14}):([0-9a-f]{20})$/;
 const encoder = new TextEncoder();
 
-/** The first 20 hex digits of the SHA-256 of a draft's stored text. */
+/** The first 20 hex digits of the SHA-256 of a draft's text, exactly as given (top of this file). */
 export function textHash(text: DraftText): string {
-  const digest = sha256(encoder.encode(joinDraftText(text)));
+  const digest = sha256(encoder.encode(storedForm(text)));
   return Array.from(digest.slice(0, 10), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** A poll's label for a draft: `<proposal id>:<hash of its text>`. */
+/** A poll's label for a draft: `<proposal id>:<hash of its text>`. At most 36 bytes; the contract allows 64. */
 export function labelFor(draft: Pick<Draft, 'id' | 'title' | 'body'>): string {
   return `${draft.id}:${textHash(draft)}`;
 }
@@ -136,27 +175,50 @@ export function draftIdOfLabel(label: string): number | null {
   return found ? Number(found[1]) : null;
 }
 
-/** Whether a text is the one a label was made for. */
-export function checkLabel(label: string, text: DraftText): boolean {
+/**
+ * Whether a text is the one a label was made for, to the character. Give the
+ * draft's `id` as well when it is known: the same text under another draft's
+ * number is then refused too. A title with a line break is refused, because it
+ * could move the line between title and body without changing the hash.
+ */
+export function checkLabel(label: string, text: DraftText & { id?: number }): boolean {
   const found = LABEL.exec(label);
-  return !!found && found[2] === textHash(text);
+  if (!found || /[\r\n]/.test(text.title)) return false;
+  if (text.id !== undefined && Number(found[1]) !== text.id) return false;
+  return found[2] === textHash(text);
 }
 
 // ─── Phase ──────────────────────────────────────────────────────────────────
 
-/** Where the round stands for a device that holds the two polls' state. */
+/**
+ * Where the round stands for a device that holds the two polls' state.
+ *
+ * What to trust: the ledger, never the phone's clock alone. The closing time
+ * is the ledger's (`closesAt`), and the organizer's node decides by its own
+ * clock whether a ballot is in time. `status` (`closed`, `counted`) therefore
+ * always wins over `now`. `now` only says what an `open` status read some time
+ * ago has probably become, and a phone's clock can be minutes off:
+ * - slow: the page still says "voting" just after the close. A ballot sent then
+ *   is refused, so the vote screen must be ready for that answer.
+ * - fast: the page says "counting" while the vote is still open. So at the
+ *   change from voting to counting a screen reads the ballots again
+ *   (`reloadBallots`) and keeps what the person had chosen.
+ * Nothing irreversible may hang on this function.
+ */
 export function phaseOf(round: Pick<Round, 'phase' | 'record'>, ballots: TwoBallotState | null, now: number): RoundPhase {
-  if (!ballots || ballots.status === 'unusable') return round.phase;
-  if (ballots.status === 'none') return 'writing';
+  // A record is only published after the count.
+  if (round.record) return 'result';
+  // No ballot read, or none this device can use: the issue's own word. `none` may be older than the ballot link.
+  if (!ballots || ballots.status === 'unusable' || ballots.status === 'none') return round.phase;
   if (ballots.status === 'counted') return 'result';
+  if (ballots.status === 'closed') return 'counting';
   const closesAt = Math.max(ballots.approval?.closesAt ?? 0, ballots.quadratic?.closesAt ?? 0);
-  if (ballots.status === 'open' && now < closesAt) return 'voting';
-  return 'counting';
+  return now < closesAt ? 'voting' : 'counting';
 }
 
 // ─── Counting ───────────────────────────────────────────────────────────────
 
-/** One method's result from totals in ballot order. */
+/** One method's result from totals in ballot order. `draftIds` must be in ballot order too: it settles ties. */
 export function methodResult(
   kind: BallotKind,
   draftIds: number[],
@@ -175,7 +237,14 @@ export function methodResult(
   return { kind, totals, order, rank, ...ballots };
 }
 
-/** The winner under one method, with the tie rule (decision 7): the other method's totals, then the earlier draft. */
+/**
+ * The winner under one method, with the tie rule (decision 7): the other
+ * method's totals, then the earlier draft. "Earlier" is ballot order (a
+ * chain's first writing), not the lower id. `brokenBy` names the last rule
+ * that was needed: `earlier` also when the other method narrowed the tie but
+ * did not settle it. The rule holds for a tie at zero as well: with ballots
+ * counted and no draft approved, the earliest draft wins, and `tie` says so.
+ */
 function winnerUnder(first: MethodResult, other: MethodResult | null): { winner: number | null; tied: number[]; brokenBy: RoundResult['tie']['brokenBy'] } {
   if (first.counted === 0 || first.order.length === 0) return { winner: null, tied: [], brokenBy: 'none' };
   const top = first.totals[first.order[0]];
@@ -214,7 +283,13 @@ export function rankCorrelation(a: Record<number, number>, b: Record<number, num
   return (concordant - discordant) / denominator;
 }
 
-/** How the two methods compare. */
+/**
+ * How the two methods compare. `sameWinner` answers "would the round have
+ * ended the same had the other method decided", each under the tie rule; so a
+ * method that gave every draft the same total agrees by the rule alone
+ * (`rankCorrelation` is null then: do not call that agreement). The top threes
+ * are cut in ballot order when totals are equal.
+ */
 export function agreementOf(deciding: MethodResult, comparison: MethodResult): Agreement {
   const ids = deciding.order;
   const n = Math.min(3, ids.length);
@@ -249,10 +324,11 @@ export function quadraticCost(votes: Record<number, number>): number {
 export function quadraticProblem(votes: Record<number, number>, credits: number, draftIds: number[]): 'unknown-draft' | 'not-whole' | 'over-budget' | null {
   const known = new Set(draftIds);
   for (const [id, v] of Object.entries(votes)) {
-    if (!known.has(Number(id))) return 'unknown-draft';
+    if (!known.has(Number(id)) || String(Number(id)) !== id) return 'unknown-draft';
     if (!Number.isInteger(v) || v < 0) return 'not-whole';
   }
-  return quadraticCost(votes) > credits ? 'over-budget' : null;
+  // Written this way round so that a cost or a budget that is not a number is refused too.
+  return quadraticCost(votes) <= credits ? null : 'over-budget';
 }
 
 // ─── Places ─────────────────────────────────────────────────────────────────
@@ -260,35 +336,46 @@ export function quadraticProblem(votes: Record<number, number>, credits: number,
 /** The smallest group shown by country (or by region) on any page. */
 export const SMALLEST_PLACE_GROUP = 3;
 
+/** `regionOf` with the one country its table leaves out (South Africa). Drop this once regions.ts has it. */
+const regionFor = (code: string): string => (code === 'ZA' ? 'africa' : regionOf(code));
+
 /**
- * People by place. A country with fewer than three people is counted in its
- * region; a region that then has fewer than three is counted as `other`.
- * Largest first, countries before regions of the same size, `other` last.
+ * People by place, with no count under `smallest` (three) anywhere. A country
+ * with fewer people is counted in its region; a region that then has fewer is
+ * counted as `other` ("elsewhere"), with empty and unknown countries. When
+ * `other` itself would be too small, the smallest group shown joins it, so
+ * that nobody is left out of the sum (a missing one or two could be worked out
+ * from the number of members). With fewer than `smallest` people in all the
+ * answer is empty. Largest first, countries before regions of the same size,
+ * `other` last.
  */
 export function placeCounts(countries: string[], smallest = SMALLEST_PLACE_GROUP): PlaceCount[] {
   const byCountry = new Map<string, number>();
+  let other = 0;
   for (const c of countries) {
-    const code = (c || '').toUpperCase();
-    byCountry.set(code, (byCountry.get(code) ?? 0) + 1);
+    const code = (c || '').trim().toUpperCase();
+    if (regionFor(code) === 'other') other += 1;
+    else byCountry.set(code, (byCountry.get(code) ?? 0) + 1);
   }
   const out: PlaceCount[] = [];
   const byRegion = new Map<string, number>();
   for (const [code, count] of byCountry) {
-    if (code && count >= smallest) out.push({ kind: 'country', code, count });
-    else {
-      const region = regionOf(code || undefined);
-      byRegion.set(region, (byRegion.get(region) ?? 0) + count);
-    }
+    if (count >= smallest) out.push({ kind: 'country', code, count });
+    else byRegion.set(regionFor(code), (byRegion.get(regionFor(code)) ?? 0) + count);
   }
-  let other = 0;
   for (const [code, count] of byRegion) {
-    if (code !== 'other' && count >= smallest) out.push({ kind: 'region', code, count });
+    if (count >= smallest) out.push({ kind: 'region', code, count });
     else other += count;
   }
-  if (other > 0) out.push({ kind: 'region', code: 'other', count: other });
-  const last = (p: PlaceCount) => (p.kind === 'region' && p.code === 'other' ? 1 : 0);
   const kind = (p: PlaceCount) => (p.kind === 'country' ? 0 : 1);
-  return out.sort((a, b) => last(a) - last(b) || b.count - a.count || kind(a) - kind(b) || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
+  out.sort((a, b) => b.count - a.count || kind(a) - kind(b) || (a.code < b.code ? -1 : 1));
+  while (other > 0 && other < smallest) {
+    const joins = out.pop();
+    if (!joins) return [];
+    other += joins.count;
+  }
+  if (other > 0) out.push({ kind: 'region', code: 'other', count: other });
+  return out;
 }
 
 // ─── Settings ───────────────────────────────────────────────────────────────
@@ -309,38 +396,92 @@ export function defaultSettings(joinBy: string, voteCloses: string): RoundSettin
   };
 }
 
-/** Reads `pilot_round` as stored; null when it is not a round this build understands. */
-export function parseSettings(stored: unknown): RoundSettings | null {
+/** The range of each number in a round's settings. A whole number outside it is moved to the nearer end. */
+export const SETTING_LIMITS = {
+  credits: [10, 1000],
+  minCosigners: [0, 5],
+  maxDraftsPerPerson: [1, 5],
+  textLimit: [200, 10_000],
+} as const;
+
+const MOST_MOMENTS = 12;
+/** Longest stored settings; far above what twelve moments with full links need. */
+const STORED_LIMIT = 20_000;
+
+/** A short word such as a version or a moment's key; empty when it is not one. */
+const shortWord = (v: unknown): string => {
+  const word = typeof v === 'string' ? v.replace(/\p{Cc}+/gu, ' ').trim() : '';
+  return word.length <= 60 ? word : '';
+};
+
+function readMoments(value: unknown): Moment[] {
+  if (!Array.isArray(value)) return [];
+  const moments: Moment[] = [];
+  for (const m of value as (Partial<Moment> | null)[]) {
+    const key = shortWord(m?.key);
+    if (!m || !key || typeof m.at !== 'string' || parseIsoTime(m.at) === null) continue;
+    const moment: Moment = { key, at: m.at };
+    if (typeof m.minutes === 'number' && Number.isInteger(m.minutes)) moment.minutes = Math.min(Math.max(m.minutes, 5), 480);
+    const link = httpsLink(m.link);
+    if (link) moment.link = link;
+    moments.push(moment);
+  }
+  return moments.slice(0, MOST_MOMENTS);
+}
+
+/** The settings, or in plain English what is wrong with them. */
+function readSettings(stored: unknown): RoundSettings | string {
   let value: unknown = stored;
   if (typeof stored === 'string') {
-    try { value = JSON.parse(stored); } catch { return null; }
+    if (stored.length > STORED_LIMIT) return 'the settings are too long';
+    try { value = JSON.parse(stored); } catch { return 'the settings are not JSON'; }
   }
-  if (!value || typeof value !== 'object') return null;
-  const s = value as Partial<RoundSettings>;
-  if (s.v !== 1 || (s.decides !== 'approval' && s.decides !== 'quadratic')) return null;
-  if (typeof s.joinBy !== 'string' || typeof s.voteCloses !== 'string') return null;
-  if (Number.isNaN(Date.parse(s.joinBy)) || Number.isNaN(Date.parse(s.voteCloses))) return null;
-  const base = defaultSettings(s.joinBy, s.voteCloses);
-  const whole = (v: unknown, fallback: number, least: number, most: number) =>
-    typeof v === 'number' && Number.isInteger(v) && v >= least && v <= most ? v : fallback;
-  return {
-    v: 1,
-    decides: s.decides,
-    credits: whole(s.credits, base.credits, 1, 1_000_000),
-    minCosigners: whole(s.minCosigners, base.minCosigners, 0, 1000),
-    maxDraftsPerPerson: whole(s.maxDraftsPerPerson, base.maxDraftsPerPerson, 1, 20),
-    textLimit: whole(s.textLimit, base.textLimit, 200, 20000),
-    joinBy: s.joinBy,
-    voteCloses: s.voteCloses,
-    moments: Array.isArray(s.moments)
-      ? s.moments.filter((m) => m && typeof m.key === 'string' && typeof m.at === 'string' && !Number.isNaN(Date.parse(m.at)))
-      : [],
-    research: {
-      consentVersion: typeof s.research?.consentVersion === 'string' ? s.research.consentVersion : '',
-      surveyVersion: typeof s.research?.surveyVersion === 'string' ? s.research.surveyVersion : base.research.surveyVersion,
-      handover: typeof s.research?.handover === 'string' ? s.research.handover : '',
-    },
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return 'the settings are not an object';
+  const s = value as Record<keyof RoundSettings, unknown>;
+  if (s.v !== 1) return 'v is not 1: another version of the app made this round';
+  if (s.decides !== 'approval' && s.decides !== 'quadratic') return 'decides is neither approval nor quadratic';
+  const joinBy = parseIsoTime(s.joinBy);
+  const voteCloses = parseIsoTime(s.voteCloses);
+  if (joinBy === null) return 'joinBy is not an ISO date and time with its zone';
+  if (voteCloses === null) return 'voteCloses is not an ISO date and time with its zone';
+  if (joinBy >= voteCloses) return 'joinBy is not before voteCloses';
+  const settings = defaultSettings(s.joinBy as string, s.voteCloses as string);
+  settings.decides = s.decides;
+  for (const key of Object.keys(SETTING_LIMITS) as (keyof typeof SETTING_LIMITS)[]) {
+    const given = s[key];
+    if (given === undefined) continue; // left out: the default
+    if (typeof given !== 'number' || !Number.isInteger(given)) return `${key} is not a whole number`;
+    const [least, most] = SETTING_LIMITS[key];
+    settings[key] = Math.min(Math.max(given, least), most);
+  }
+  settings.moments = readMoments(s.moments);
+  const research = (s.research ?? {}) as Record<string, unknown>;
+  settings.research = {
+    consentVersion: shortWord(research.consentVersion),
+    surveyVersion: shortWord(research.surveyVersion) || settings.research.surveyVersion,
+    handover: httpsLink(research.handover),
   };
+  return settings;
+}
+
+/**
+ * Reads `pilot_round` as stored; null when it is not a round this build
+ * understands (`settingsProblem` says why). What decides the round is never
+ * guessed: a wrong version, method, date or number refuses the whole. A number
+ * out of range is moved into it, a left-out one is the default. What only
+ * helps is dropped alone when it is wrong: a moment without a valid time, a
+ * link that is not https, a research field. A consent version that cannot be
+ * read is empty, which keeps research off.
+ */
+export function parseSettings(stored: unknown): RoundSettings | null {
+  const read = readSettings(stored);
+  return typeof read === 'string' ? null : read;
+}
+
+/** Why settings cannot be read, in plain English for a log or a form's check before saving; null when they can. */
+export function settingsProblem(stored: unknown): string | null {
+  const read = readSettings(stored);
+  return typeof read === 'string' ? read : null;
 }
 
 // ─── Small things ───────────────────────────────────────────────────────────
