@@ -1,0 +1,353 @@
+{
+  "format": "pilot-round-export",
+  "v": 1,
+  "synthetic": true,
+  "round": {
+    "id": "SYNTHETIC-ROUND",
+    "title": "SYNTHETIC: which made-up resolution goes forward?",
+    "decides": "approval",
+    "credits": 100,
+    "eligible": 21,
+    "closesAt": "2027-05-28T16:00:00Z"
+  },
+  "drafts": [
+    {
+      "id": 1,
+      "title": "Synthetic draft A",
+      "cosigners": 5,
+      "text": "Synthetic text of draft A. Nobody wrote this."
+    },
+    {
+      "id": 2,
+      "title": "Synthetic draft B",
+      "cosigners": 1,
+      "text": "Synthetic text of draft B. Nobody wrote this."
+    },
+    {
+      "id": 4,
+      "title": "Synthetic draft C",
+      "cosigners": 8,
+      "text": "Synthetic text of draft C. Nobody wrote this."
+    },
+    {
+      "id": 5,
+      "title": "Synthetic draft D",
+      "cosigners": 5,
+      "text": "Synthetic text of draft D. Nobody wrote this."
+    },
+    {
+      "id": 7,
+      "title": "Synthetic draft E",
+      "cosigners": 6,
+      "text": "Synthetic text of draft E. Nobody wrote this."
+    },
+    {
+      "id": 8,
+      "title": "Synthetic draft F",
+      "cosigners": 6,
+      "text": "Synthetic text of draft F. Nobody wrote this."
+    }
+  ],
+  "ballots": {
+    "approval": [
+      [
+        1,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        1,
+        1,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        1,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      [
+        1,
+        1,
+        1,
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        1,
+        0,
+        0,
+        1
+      ]
+    ],
+    "quadratic": [
+      [
+        3,
+        2,
+        7,
+        0,
+        4,
+        2
+      ],
+      [
+        5,
+        3,
+        6,
+        2,
+        3,
+        4
+      ],
+      [
+        7,
+        3,
+        3,
+        4,
+        0,
+        0
+      ],
+      [
+        6,
+        5,
+        2,
+        2,
+        0,
+        4
+      ],
+      [
+        5,
+        3,
+        0,
+        0,
+        0,
+        7
+      ],
+      [
+        6,
+        4,
+        4,
+        3,
+        0,
+        4
+      ],
+      [
+        5,
+        2,
+        5,
+        3,
+        0,
+        4
+      ],
+      [
+        4,
+        0,
+        6,
+        4,
+        1,
+        3
+      ],
+      [
+        6,
+        3,
+        5,
+        4,
+        0,
+        3
+      ],
+      [
+        7,
+        0,
+        6,
+        0,
+        3,
+        0
+      ],
+      [
+        3,
+        6,
+        5,
+        1,
+        0,
+        4
+      ],
+      [
+        7,
+        0,
+        0,
+        4,
+        0,
+        3
+      ],
+      [
+        5,
+        4,
+        5,
+        3,
+        2,
+        3
+      ],
+      [
+        5,
+        0,
+        3,
+        3,
+        0,
+        6
+      ],
+      [
+        3,
+        4,
+        4,
+        5,
+        3,
+        1
+      ],
+      [
+        0,
+        3,
+        5,
+        0,
+        0,
+        6
+      ],
+      [
+        3,
+        4,
+        3,
+        0,
+        4,
+        5
+      ],
+      [
+        3,
+        5,
+        2,
+        0,
+        0,
+        6
+      ]
+    ]
+  }
+}

@@ -1,0 +1,2 @@
+synthetic,round_id,title,decides,credits,eligible,closes_at,drafts,approval_cast,approval_counted,quadratic_cast,quadratic_counted,winner_draft_id,tie_broken_by,records
+TRUE,round:SYNTHETIC-ROUND,SYNTHETIC: which made-up resolution goes forward?,approval,100,21,2027-05-28T16:00:00Z,6,19,19,18,18,1,none,14

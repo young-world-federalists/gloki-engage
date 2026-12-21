@@ -1,0 +1,15 @@
+synthetic,code,consent_version,survey_version,ballot_order,device,language,shared_ballots,shared_survey,approval_draft_1,approval_draft_2,approval_draft_4,approval_draft_5,approval_draft_7,approval_draft_8,quadratic_draft_1,quadratic_draft_2,quadratic_draft_4,quadratic_draft_5,quadratic_draft_7,quadratic_draft_8,time_approval,time_quadratic,changes_approval,changes_quadratic,explainer_opened,understood_approval,express_approval,understood_quadratic,express_quadratic,prefer_method,ease_overall,app_easy,trust_unseen,accept_outcome,process_fair,interview
+TRUE,3MWP-3VYT,draft-1,draft-1,quadratic-first,phone,fr,TRUE,TRUE,1,0,0,1,0,0,7,3,3,4,0,0,2m-5m,2m-5m,3,12,FALSE,5,4,3,3,quadratic,3,5,2,3,5,TRUE
+TRUE,3RGX-P7NM,draft-1,draft-1,approval-first,phone,sw,TRUE,TRUE,1,0,0,0,0,1,5,0,3,3,0,6,2m-5m,30s-2m,6,22,FALSE,5,3,3,4,quadratic,4,NA,5,5,4,TRUE
+TRUE,6F3X-W9TJ,draft-1,draft-1,quadratic-first,phone,sw,TRUE,TRUE,1,1,0,0,0,1,3,5,2,0,0,6,30s-2m,30s-2m,6,24,FALSE,3,4,3,3,quadratic,4,3,5,5,3,TRUE
+TRUE,7CGD-34D3,draft-1,draft-1,quadratic-first,phone,sw,TRUE,TRUE,1,0,1,1,0,0,4,0,6,4,1,3,2m-5m,30s-2m,7,25,FALSE,4,NA,2,3,none,4,4,4,3,5,TRUE
+TRUE,C39R-639N,draft-1,draft-1,quadratic-first,phone,en,TRUE,TRUE,0,1,1,1,1,0,3,4,4,5,3,1,2m-5m,30s-2m,2,23,FALSE,5,4,5,3,quadratic,4,4,2,3,4,FALSE
+TRUE,CQ7X-QFF9,draft-1,draft-1,approval-first,phone,en,TRUE,TRUE,1,1,1,1,0,1,6,3,5,4,0,3,under-30s,30s-2m,6,25,TRUE,4,4,4,4,quadratic,4,5,4,3,4,TRUE
+TRUE,DT6F-KK67,draft-1,draft-1,approval-first,phone,sw,FALSE,TRUE,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,5,4,3,5,none,4,NA,5,3,4,FALSE
+TRUE,HF6F-RCG9,draft-1,draft-1,approval-first,tablet,en,TRUE,TRUE,1,1,1,0,1,1,5,3,6,2,3,4,under-30s,2m-5m,5,16,TRUE,5,3,3,4,none,5,3,4,4,5,FALSE
+TRUE,P3MT-9MXR,draft-1,draft-1,approval-first,tablet,sw,TRUE,TRUE,1,1,1,0,0,1,3,6,5,1,0,4,under-30s,2m-5m,3,17,TRUE,5,3,4,4,approval,4,3,5,3,NA,TRUE
+TRUE,QYWH-GRJT,draft-1,draft-1,quadratic-first,desktop,en,TRUE,TRUE,1,0,0,1,0,0,7,0,0,4,0,3,2m-5m,30s-2m,4,19,FALSE,5,5,5,5,quadratic,4,4,4,4,5,FALSE
+TRUE,R6FQ-FQDM,draft-1,draft-1,quadratic-first,phone,fr,TRUE,FALSE,0,1,0,0,0,1,3,4,3,0,4,5,2m-5m,30s-2m,2,10,FALSE,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,TRUE
+TRUE,RH9V-YT4N,draft-1,draft-1,quadratic-first,phone,fr,TRUE,TRUE,0,0,1,0,0,1,0,3,5,0,0,6,30s-2m,over-5m,7,8,TRUE,4,2,3,4,NA,5,3,5,4,3,TRUE
+TRUE,V33K-XYK7,draft-1,draft-1,approval-first,phone,en,TRUE,TRUE,0,0,1,0,1,0,3,2,7,0,4,2,2m-5m,2m-5m,3,23,TRUE,5,3,NA,4,approval,5,5,3,3,4,FALSE
+TRUE,VW9X-W6TT,draft-1,draft-1,approval-first,phone,en,TRUE,TRUE,1,1,1,1,0,1,5,4,5,3,2,3,under-30s,30s-2m,7,7,TRUE,4,2,4,3,none,3,2,5,3,5,TRUE
