@@ -1,0 +1,7 @@
+synthetic,draft_id,written_order,title,cosigners,approval_total,approval_rank,quadratic_total,quadratic_rank,won,text
+TRUE,1,1,Synthetic draft A,5,14,1,83,1,TRUE,Synthetic text of draft A. Nobody wrote this.
+TRUE,2,2,Synthetic draft B,1,9,4,51,4,FALSE,Synthetic text of draft B. Nobody wrote this.
+TRUE,4,3,Synthetic draft C,8,12,2,71,2,FALSE,Synthetic text of draft C. Nobody wrote this.
+TRUE,5,4,Synthetic draft D,5,7,5,38,5,FALSE,Synthetic text of draft D. Nobody wrote this.
+TRUE,7,5,Synthetic draft E,6,3,6,20,6,FALSE,Synthetic text of draft E. Nobody wrote this.
+TRUE,8,6,Synthetic draft F,6,12,2,65,3,FALSE,Synthetic text of draft F. Nobody wrote this.
