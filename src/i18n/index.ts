@@ -3,6 +3,7 @@ import type { Dictionary, Locale, Vars } from './types';
 import en from './en';
 import fr from './fr';
 import sw from './sw';
+import { pilotFr, pilotSw } from './pilot';
 
 export type { Locale, Vars } from './types';
 
@@ -13,7 +14,8 @@ export const LOCALES: { code: Locale; labelKey: string }[] = [
   { code: 'sw', labelKey: 'lang.sw' },
 ];
 
-const DICTS: Record<Locale, Dictionary> = { en, fr, sw };
+// The pilot round's strings live in their own files (src/i18n/pilot/), merged here.
+const DICTS: Record<Locale, Dictionary> = { en, fr: { ...fr, ...pilotFr }, sw: { ...sw, ...pilotSw } };
 
 export const STORAGE_KEY = 'gloki.locale';
 const DEFAULT_LOCALE: Locale = 'en';

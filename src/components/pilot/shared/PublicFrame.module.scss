@@ -1,0 +1,46 @@
+@use '../../../styles/variables' as *;
+
+.frame {
+  min-height: 100vh;
+  background: $paper;
+  color: $ink;
+}
+
+.bar {
+  @include page-column;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+  min-height: $touch-target-min;
+  padding-block: $spacing-sm;
+  border-bottom: 1px solid $hairline;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.wordmark {
+  font-family: $font-display;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+}
+
+.main {
+  @include page-column;
+  padding-block: $spacing-lg $spacing-3xl;
+}
+
+@include dark {
+  .frame {
+    background: $dark-bg;
+    color: $dark-text;
+  }
+
+  .bar {
+    border-bottom-color: $dark-border;
+  }
+}

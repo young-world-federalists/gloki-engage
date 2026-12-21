@@ -6,7 +6,7 @@ import { Button, InfoDisclosure, LanguageSwitcher, StageStrip } from '../compone
 import OrganizationSignIn, { type OrganizationSignInInput } from '../components/organization/OrganizationSignIn';
 import { saveOrganization, clearOrganization } from '../services/organizationActor';
 import { notifyOrganizationChanged } from '../hooks/useOrganization';
-import { isBeta, SHOW_LANGUAGES } from '../appMode';
+import { isBeta, isPilot, SHOW_LANGUAGES } from '../appMode';
 import { getBetaDoor } from '../components/onboarding/betaDoor';
 import { openNode } from '../services/ibc';
 import { APPLICATION_SERVER_URL } from '../services/applicationServer';
@@ -178,7 +178,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
             logs in (Wave 5c). The login card's mobile padding is trimmed in
             LoginPage.module.scss so all five labelled stages fit at 360px.
             S42: hidden in the beta, which has no pipeline. */}
-        {!isBeta && <StageStrip />}
+        {!isBeta && !isPilot && <StageStrip />}
 
         <div className={styles.form}>
           {isBeta && !showServer && (
@@ -294,7 +294,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
               vote; they respond to mandates communities have already decided.
               Kept as a quiet secondary path so the person flow stays primary.
               S42: hidden in the beta — "organisation" is one of its doors. */}
-          {!isBeta && <div className={styles.orgRow}>
+          {!isBeta && !isPilot && <div className={styles.orgRow}>
             <span className={styles.orgDivider}>{t('login.or', 'or')}</span>
             <button
               type="button"

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { CalendarClock, UserCheck, Mail, Video } from 'lucide-react';
 import { Card, Button } from '../../shared';
 import { useT } from '../../../i18n';
-import { isBeta } from '../../../appMode';
+import { isBeta, isPilot } from '../../../appMode';
 import styles from './PathwayCards.module.scss';
 
 interface Pathway {
@@ -28,7 +28,8 @@ const PathwayCards: React.FC = () => {
   const navigate = useNavigate();
   // S43 (critique P1): in the beta "Ask a member" is the one recommended path;
   // the other three stay reachable under a disclosure. Demo: four equal cards.
-  const [showOthers, setShowOthers] = useState(!isBeta);
+  // Pilot: the three other paths are demo-only, so only the real one is offered.
+  const [showOthers, setShowOthers] = useState(!isBeta && !isPilot);
   const pathways: Pathway[] = [
     {
       key: 'request',

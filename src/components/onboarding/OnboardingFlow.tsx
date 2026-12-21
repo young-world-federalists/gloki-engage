@@ -3,7 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Stepper, Button, Card } from '../shared';
 import AppHeader from '../AppHeader';
 import { useT } from '../../i18n';
-import { isBeta } from '../../appMode';
+import { isBeta, isPilot } from '../../appMode';
+import { invite as pilotInvites } from '../../services/pilot';
 import { useDigitalAgent } from '../identity/agent/useDigitalAgent';
 import { saveDigitalAgentProfile, type DigitalAgentProfileFields } from '../identity/agent/digitalAgentContract';
 import { setDigitalAgentProfile } from '../../store/slices/userSlice';
@@ -29,6 +30,9 @@ type OnboardingStepKey = 'invite' | 'vouch' | 'how' | 'agent' | 'rules' | 'ready
 const INVITATION_STEPS: OnboardingStepKey[] = ['invite', 'vouch', 'how', 'agent', 'rules', 'ready'];
 const DIRECT_STEPS: OnboardingStepKey[] = ['agent', 'rules', 'ready'];
 const BETA_STEPS: OnboardingStepKey[] = ['kind', 'agent', 'ready'];
+// Pilot (docs/PILOT.md): one step, a name and a country, then straight to the
+// invite that brought the person here, or to their round.
+const PILOT_STEPS: OnboardingStepKey[] = ['agent'];
 
 const STEP_LABELS: Record<OnboardingStepKey, [string, string]> = {
   invite: ['onboarding.step.invite', 'Invite'],
@@ -62,7 +66,7 @@ const OnboardingFlow: React.FC = () => {
   const { serverUrl, publicKey, digitalAgentProfile, digitalAgentContractId } = useAppSelector((s) => s.user);
 
   const inviteCode = params.get('invite');
-  const stepKeys = isBeta ? BETA_STEPS : inviteCode ? INVITATION_STEPS : DIRECT_STEPS;
+  const stepKeys = isPilot ? PILOT_STEPS : isBeta ? BETA_STEPS : inviteCode ? INVITATION_STEPS : DIRECT_STEPS;
   const voucher = getVoucher(inviteCode);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
@@ -81,7 +85,7 @@ const OnboardingFlow: React.FC = () => {
   // S42: not in the beta — nobody has vouched for a real newcomer yet, and the
   // verification hub says so honestly.
   const seedInvitedVouch = useEffectEvent(() => {
-    if (!isBeta && inviteCode && !agent?.invitedBy) {
+    if (!isBeta && !isPilot && inviteCode && !agent?.invitedBy) {
       saveAgent({ invitedBy: voucher.publicKey, vouchedBy: defaultVouchers(voucher.publicKey) });
     }
   });
@@ -94,21 +98,29 @@ const OnboardingFlow: React.FC = () => {
 
   const go = (nextIndex: number) => setIndex(nextIndex);
 
-  const submitProfile = (stepFields: DigitalAgentProfileFields) => {
-    if (!serverUrl || !publicKey) return;
+  // Answers true once the profile is saved on the person's node.
+  const submitProfile = (stepFields: DigitalAgentProfileFields): Promise<boolean> => {
+    if (!serverUrl || !publicKey) return Promise.resolve(false);
     // The Kind step comes first and saves to the local cache; carry it onto the contract.
     const fields = agent?.accountKind ? { ...stepFields, accountKind: agent.accountKind } : stepFields;
-    saveDigitalAgentProfile({ existingContractId: digitalAgentContractId, fields })
+    return saveDigitalAgentProfile({ existingContractId: digitalAgentContractId, fields })
       .then((contractId) => {
         dispatch(setDigitalAgentProfile({ profile: fields, contractId }));
+        return true;
       })
       .catch((err) => {
         console.error('[OnboardingFlow] Failed to save digital agent profile contract:', err);
+        return false;
       });
+  };
+  // Pilot: where the one step leads. The invite page finishes the joining.
+  const pilotNext = () => {
+    const pending = pilotInvites.pendingInvite();
+    return pending ? `/invite?${pilotInvites.INVITE_PARAM}=${pending}` : '/';
   };
   const next = () => go(Math.min(index + 1, stepKeys.length - 1));
   const back = () => go(Math.max(index - 1, 0));
-  const exploreTo = isBeta ? '/forum' : '/stage/problem';
+  const exploreTo = isPilot ? pilotNext() : isBeta ? '/forum' : '/stage/problem';
 
   // Return state: already onboarded when this page loaded (a real profile
   // contract already existed) → compact "all set" with Start over.
@@ -192,7 +204,14 @@ const OnboardingFlow: React.FC = () => {
               voucher={voucher}
               onBack={index > 0 ? () => go(index - 1) : undefined}
               onContinue={(fields) => {
-                submitProfile(fields);
+                if (isPilot) {
+                  // The profile must be on the node before the person joins: a
+                  // join made earlier enrolls an empty name. A failed save keeps
+                  // them on this step, to press again.
+                  void submitProfile(fields).then((saved) => { if (saved) navigate(pilotNext()); });
+                  return;
+                }
+                void submitProfile(fields);
                 go(index + 1);
               }}
             />

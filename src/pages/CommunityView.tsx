@@ -4,6 +4,7 @@ import { Home, Users2, MessageSquare, Users, Coins, Share2, UserPlus, LogOut, Pl
 import { SlideOutMenu, type SlideOutMenuItem } from '../components/shared';
 import AppHeader from '../components/AppHeader';
 import { useT } from '../i18n';
+import { isPilot } from '../appMode';
 import { communitiesForMode, setDemoDataMode } from '../services/dataMode';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { TwoStatePage, RealOnlyPage, DemoOnlyPage } from '../components/shared';
@@ -302,7 +303,9 @@ const CommunityView: React.FC = () => {
     setShowMenu(false);
   };
 
-  const menuItems: SlideOutMenuItem[] = [
+  // Pilot: only what works on the network and belongs to a round's community.
+  const PILOT_HIDDEN = new Set(['create-initiative', 'write-together', 'collab', 'chat', 'currency', 'settings', 'share-demo', 'reset-demo']);
+  const allMenuItems: SlideOutMenuItem[] = [
     { key: 'home', icon: Home, label: t('community.menu.home', 'Home'), onClick: closeAfter(() => navigate('/stage/problem')) },
     { key: 'create-initiative', icon: PlusCircle, label: t('initiative.start', 'Start an initiative'), onClick: closeAfter(() => navigate(`/community/${communityId}/create-initiative`)) },
     { key: 'write-together', icon: PenLine, label: t('community.menu.writeTogether', 'Write together'), onClick: closeAfter(() => navigate(`/community/${communityId}/write-together`)) },
@@ -322,6 +325,7 @@ const CommunityView: React.FC = () => {
       : []),
     { key: 'leave', icon: LogOut, label: t('community.menu.leave', 'Leave Community'), onClick: closeAfter(() => navigate('/identity/communities')), variant: 'danger' },
   ];
+  const menuItems = isPilot ? allMenuItems.filter((item) => !PILOT_HIDDEN.has(item.key)) : allMenuItems;
 
   // S23 — universal back for the community area: pop in-app history when it
   // exists (matches the hardware back), else fall back one level up the hierarchy.

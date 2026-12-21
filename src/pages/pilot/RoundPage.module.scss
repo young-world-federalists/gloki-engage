@@ -1,0 +1,44 @@
+@use '../../styles/variables' as *;
+
+.main {
+  @include page-column;
+  padding-block: $spacing-md $spacing-3xl;
+}
+
+.steps {
+  margin-bottom: $spacing-lg;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: $spacing-sm;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listTitle {
+  margin: 0 0 $spacing-xs;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+}
+
+.listMeta {
+  margin: 0 0 $spacing-md;
+  font-size: $text-sm;
+  color: $gray-500;
+}
+
+@include dark {
+  .listMeta {
+    color: $dark-text-secondary;
+  }
+}

@@ -6,6 +6,7 @@ import GlokiMark from './shared/GlokiMark';
 import NotificationsBell from './shared/NotificationsBell';
 import HomepageMenu from './identity/HomepageMenu';
 import { useT } from '../i18n';
+import { isPilot } from '../appMode';
 import styles from './AppHeader.module.scss';
 
 interface AppHeaderProps {
@@ -92,7 +93,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
           </button>
 
           <div className={styles.actions}>
-            <NotificationsBell />
+            {/* The pilot build has no notifications page to open (docs/PILOT.md). */}
+            {!isPilot && <NotificationsBell />}
             <button
               type="button"
               className={styles.menuButton}

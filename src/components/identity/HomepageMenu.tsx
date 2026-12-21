@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { useAppSelector } from '../../store/hooks';
 import { useT } from '../../i18n';
-import { isBeta } from '../../appMode';
+import { isBeta, isPilot } from '../../appMode';
 import { MenuSettings, SlideOutMenu, type SlideOutMenuItem } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { useAlert } from '../shared/useAlert';
@@ -71,7 +71,14 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   const communityId = matchPath({ path: '/community/:communityId', end: false }, location.pathname)
     ?.params.communityId;
 
-  const communityNav: SlideOutMenuItem[] = communityId
+  // Pilot: a community is where members are let in and vouch; the sections
+  // that are demo-only, and the issue pathway, are not offered.
+  const communityNav: SlideOutMenuItem[] = communityId && isPilot
+    ? [
+        { key: 'c-members', icon: Users, label: t('community.menu.members', 'Members'), onClick: close(() => navigate(`/community/${communityId}/members`)) },
+        { key: 'c-identity', icon: Shield, label: t('community.menu.identity', 'Identity & Trust'), onClick: close(() => navigate(`/community/${communityId}/identity`)) },
+      ]
+    : communityId
     ? [
         { key: 'c-create-initiative', icon: PlusCircle, label: t('initiative.start', 'Start an initiative'), onClick: close(() => navigate(`/community/${communityId}/create-initiative`)) },
         { key: 'c-write-together', icon: PenLine, label: t('community.menu.writeTogether', 'Write together'), onClick: close(() => navigate(`/community/${communityId}/write-together`)) },
@@ -92,13 +99,19 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   ];
   const communityItems: SlideOutMenuItem[] = [
     { key: 'communities', icon: LayoutGrid, label: t('menu.communities', 'Communities'), onClick: close(() => onNavigate('communities')) },
-    { key: 'join', icon: QrCode, label: t('menu.join', 'Join Community'), onClick: close(() => onNavigate('join')) },
+    // Pilot: people join from an invite link, so the QR and paste page is not offered.
+    ...(isPilot
+      ? []
+      : [{ key: 'join', icon: QrCode, label: t('menu.join', 'Join Community'), onClick: close(() => onNavigate('join')) } as SlideOutMenuItem]),
     { key: 'create', icon: Plus, label: t('menu.createCommunity', 'Create Community'), onClick: close(() => navigate('/create-community')) },
   ];
 
   const globalItems: SlideOutMenuItem[] = [
     // Divide the community group from the global group (only when both are shown).
-    { key: 'welcome', icon: Sparkles, label: t('onboarding.menuEntry', 'Welcome guide'), onClick: close(() => navigate('/welcome')), dividerBefore: communityNav.length > 0 },
+    // Pilot: the round is home; the welcome guide is one profile step, reached from Profile.
+    isPilot
+      ? { key: 'round', icon: Sparkles, label: t('pilot.shared.menu.round', 'Your round'), onClick: close(() => navigate('/')), dividerBefore: communityNav.length > 0 }
+      : { key: 'welcome', icon: Sparkles, label: t('onboarding.menuEntry', 'Welcome guide'), onClick: close(() => navigate('/welcome')), dividerBefore: communityNav.length > 0 },
     ...(isBeta ? betaItems : []),
     { key: 'profile', icon: User, label: t('menu.profile', 'Profile'), onClick: close(() => onNavigate('profile')) },
     // The hub serves everyone: getting verified, and, once verified,
@@ -108,7 +121,7 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
       : [{ key: 'verification', icon: ShieldCheck, label: t('menu.verification', 'Verification'), onClick: close(() => onNavigate('verification')), badge: vouchRequests } as SlideOutMenuItem]),
     ...(isBeta ? [] : communityItems),
     { key: 'logout', icon: LogOut, label: t('menu.logout', 'Logout'), onClick: close(logout), variant: 'danger' },
-    ...(isBeta
+    ...(isBeta || isPilot
       ? []
       : [{ key: 'hidden', icon: EyeOff, label: t('menu.hidden', 'Hidden Communities'), onClick: close(() => onNavigate('hidden')), badge: hiddenCount, dividerBefore: true } as SlideOutMenuItem]),
     { key: 'about', icon: Info, label: t('menu.about', 'About'), onClick: close(() => onNavigate('about')), dividerBefore: isBeta },

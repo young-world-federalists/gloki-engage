@@ -20,6 +20,8 @@ const StageFooter: React.FC = () => {
 
   // Hide on the first-run onboarding flow — its stepper frames the journey on its own.
   if (location.pathname.startsWith('/welcome')) return null;
+  // A pilot round has no stages to browse (docs/PILOT.md): its pages show their own three steps.
+  if (/^\/(round|rounds|invite|result|create-round)(\/|$)/.test(location.pathname)) return null;
 
   const activeStage = STAGES.find((s) => location.pathname.startsWith(s.path))?.id ?? null;
 

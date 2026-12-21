@@ -15,7 +15,7 @@ import CallFlow from '../components/identity/verification/CallFlow';
 import DailySession from '../components/identity/verification/DailySession';
 import NotificationCenter from '../components/identity/notifications/NotificationCenter';
 import { useT } from '../i18n';
-import { isBeta } from '../appMode';
+import { isBeta, isPilot } from '../appMode';
 import styles from './Container.module.scss';
 
 const IdentityView: React.FC = () => {
@@ -69,8 +69,8 @@ const IdentityView: React.FC = () => {
             <Route path="communities" element={isBeta ? <Navigate to="/" replace /> : <Communities />} />
             <Route path="profile" element={<RealOnlyPage><Profile /></RealOnlyPage>} />
             <Route path="join" element={isBeta ? <Navigate to="/" replace /> : <RealOnlyPage><JoinCommunity /></RealOnlyPage>} />
-            <Route path="about" element={<AboutPage onBack={() => navigate(isBeta ? '/' : '/stage/problem')} />} />
-            <Route path="contact" element={<ContactPage onBack={() => navigate(isBeta ? '/' : '/stage/problem')} />} />
+            <Route path="about" element={<AboutPage onBack={() => navigate(isBeta || isPilot ? '/' : '/stage/problem')} />} />
+            <Route path="contact" element={<ContactPage onBack={() => navigate(isBeta || isPilot ? '/' : '/stage/problem')} />} />
             <Route path="verification" element={<RealOnlyPage><VerificationHub /></RealOnlyPage>} />
             <Route path="verification/request" element={<RealOnlyPage><RequestPage /></RealOnlyPage>} />
             <Route path="verification/approve" element={<RealOnlyPage><ApprovePage /></RealOnlyPage>} />

@@ -1,0 +1,68 @@
+// The pilot round's one door for screens (docs/PILOT.md). Components import
+// from here and nowhere deeper: each call follows the page's data layer
+// (services/dataMode.ts), the real network or the demo layer, as every other
+// service does. The device-only modules (research, survey, consent text) and
+// the pure ones (rules, invite, moments, paths) are the same in both layers.
+//
+// Shared file: packages add no function here. A new call is asked of the chair.
+import { isDemoDataMode } from '../dataMode';
+import * as realRound from './real/round';
+import * as realTwoBallots from './real/twoBallots';
+import * as realRecord from './real/record';
+import * as demo from '../demo/pilot';
+import type { RecordApi, RoundApi, TwoBallotsApi } from './types';
+
+export type * from './types';
+export * as rules from './rules';
+export * as invite from './invite';
+export * as moments from './moments';
+export * as paths from './paths';
+export * as research from './research';
+export { surveyItems, SURVEY_VERSION } from './survey';
+export { consentText } from './consentText';
+export type { ConsentText } from './consentText';
+
+const REAL: { round: RoundApi; twoBallots: TwoBallotsApi; record: RecordApi } = {
+  round: realRound,
+  twoBallots: realTwoBallots,
+  record: realRecord,
+};
+const DEMO: typeof REAL = { round: demo.round, twoBallots: demo.twoBallots, record: demo.record };
+
+const layer = () => (isDemoDataMode() ? DEMO : REAL);
+
+// ─── Round (real/round.ts · demo/pilot/round.ts) ────────────────────────────
+export const readRound: RoundApi['readRound'] = (ref) => layer().round.readRound(ref);
+export const listRounds: RoundApi['listRounds'] = (community) => layer().round.listRounds(community);
+export const createRound: RoundApi['createRound'] = (input) => layer().round.createRound(input);
+export const saveRoundSettings: RoundApi['saveRoundSettings'] = (ref, settings) => layer().round.saveRoundSettings(ref, settings);
+export const membership: RoundApi['membership'] = (ref) => layer().round.membership(ref);
+export const requestLink: RoundApi['requestLink'] = (ref) => layer().round.requestLink(ref);
+export const letIn: RoundApi['letIn'] = (ref, agent) => layer().round.letIn(ref, agent);
+export const joinRound: RoundApi['joinRound'] = (ref) => layer().round.joinRound(ref);
+export const listMembers: RoundApi['listMembers'] = (ref) => layer().round.listMembers(ref);
+export const listDrafts: RoundApi['listDrafts'] = (ref) => layer().round.listDrafts(ref);
+export const addDraft: RoundApi['addDraft'] = (ref, text) => layer().round.addDraft(ref, text);
+export const reviseDraft: RoundApi['reviseDraft'] = (ref, draftId, text) => layer().round.reviseDraft(ref, draftId, text);
+export const cosign: RoundApi['cosign'] = (ref, draftId) => layer().round.cosign(ref, draftId);
+export const withdrawCosign: RoundApi['withdrawCosign'] = (ref, draftId) => layer().round.withdrawCosign(ref, draftId);
+export const listComments: RoundApi['listComments'] = (ref) => layer().round.listComments(ref);
+export const addComment: RoundApi['addComment'] = (ref, comment) => layer().round.addComment(ref, comment);
+export const setCredit: RoundApi['setCredit'] = (ref, choice) => layer().round.setCredit(ref, choice);
+export const listCredits: RoundApi['listCredits'] = (ref) => layer().round.listCredits(ref);
+
+// ─── The two ballots (real/twoBallots.ts · demo/pilot/twoBallots.ts) ────────
+export const setUpTwoBallots: TwoBallotsApi['setUpTwoBallots'] = (ref, setup) => layer().twoBallots.setUpTwoBallots(ref, setup);
+export const readTwoBallots: TwoBallotsApi['readTwoBallots'] = (ref) => layer().twoBallots.readTwoBallots(ref);
+export const checkBoxes: TwoBallotsApi['checkBoxes'] = (ref) => layer().twoBallots.checkBoxes(ref);
+export const sendBallots: TwoBallotsApi['sendBallots'] = (ref, choices, onProgress, options) =>
+  layer().twoBallots.sendBallots(ref, choices, onProgress, options);
+export const myReceipts: TwoBallotsApi['myReceipts'] = (ref) => layer().twoBallots.myReceipts(ref);
+export const openBallots: TwoBallotsApi['openBallots'] = (ref) => layer().twoBallots.openBallots(ref);
+export const readResult: TwoBallotsApi['readResult'] = (ref) => layer().twoBallots.readResult(ref);
+export const recount: TwoBallotsApi['recount'] = (ref) => layer().twoBallots.recount(ref);
+
+// ─── The published record (real/record.ts · demo/pilot/record.ts) ───────────
+export const publishRecord: RecordApi['publishRecord'] = (ref) => layer().record.publishRecord(ref);
+export const readPublicRecord: RecordApi['readPublicRecord'] = (ref) => layer().record.readPublicRecord(ref);
+export const readPublicResult: RecordApi['readPublicResult'] = (ref) => layer().record.readPublicResult(ref);
