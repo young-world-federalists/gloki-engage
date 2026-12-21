@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = join(root, 'src');
 const dictDir = join(src, 'i18n', 'pilot');
-const AREAS = ['shared', 'home', 'join', 'write', 'vote', 'result', 'reflect', 'organize'];
+const AREAS = ['shared', 'home', 'join', 'write', 'vote', 'result', 'reflect', 'organize', 'demo'];
 const LANGS = ['fr', 'sw'];
 
 const STRING = String.raw`'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|` + '`(?:[^`\\\\]|\\\\.)*`';

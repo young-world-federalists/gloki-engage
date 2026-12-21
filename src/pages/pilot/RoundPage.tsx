@@ -4,6 +4,8 @@ import { CircleAlert } from 'lucide-react';
 import AppHeader from '../../components/AppHeader';
 import { Button, EmptyState } from '../../components/shared';
 import RoundSteps from '../../components/pilot/shared/RoundSteps';
+import DemoPhaseSwitch from '../../components/pilot/demo/DemoPhaseSwitch';
+import { useDemoMode } from '../../hooks/useDemoMode';
 import { useT } from '../../i18n';
 import { useAppSelector } from '../../store/hooks';
 import { paths, readRound, readTwoBallots, rules, type Round, type RoundRef, type TwoBallotState } from '../../services/pilot';
@@ -40,6 +42,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
   const t = useT();
   const navigate = useNavigate();
   const me = useAppSelector((s) => s.user.publicKey);
+  const demo = useDemoMode();
 
   const [round, setRound] = useState<Round | null>(null);
   const [ballots, setBallots] = useState<TwoBallotState | null>(null);
@@ -167,6 +170,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
         <div className={styles.steps}>
           <RoundSteps roundRef={ref} phase={phase} />
         </div>
+        {demo && <DemoPhaseSwitch />}
         <Routes>
           <Route index element={<RoundHome />} />
           <Route path="write" element={<DraftsList />} />

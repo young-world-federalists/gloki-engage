@@ -70,7 +70,7 @@ export async function setUpTwoBallots(ref: RoundRef, setup: TwoBallotSetup): Pro
     if (s.ballot) throw new Error('pilot/voting-open: this round has its ballot already');
     const known = new Set(s.proposals.map((p) => p.id));
     const ids = setup.drafts.map((d) => d.id);
-    if (ids.length === 0 || ids.some((id) => !known.has(id))) throw new Error('pilot/unknown-draft: the ballot needs drafts of this round');
+    if (ids.length === 0 || ids.some((id) => !known.has(id))) throw new Error('pilot/no-such-draft: the ballot needs drafts of this round');
     if (!(setup.closesAt > now)) throw new Error('pilot/closes-in-the-past: voting must close later than now');
     openVote(s, ids, setup.closesAt, now);
   });

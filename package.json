@@ -15,7 +15,7 @@
     "knip": "knip",
     "test:crypto": "node --test \"src/services/crypto/**/*.test.ts\"",
     "test:reads": "node --test src/services/readGate.test.ts",
-    "test:pilot": "node --test \"src/services/pilot/**/*.test.ts\"",
+    "test:pilot": "node --test \"src/services/pilot/**/*.test.ts\" \"src/services/demo/pilot/**/*.test.ts\" \"tools/pilot-research/*.test.mjs\"",
     "check:pilot-i18n": "node tools/pilot-i18n-check.mjs",
     "test:ballot": "node tools/ballot-box/fetch-artifacts.mjs && node --test \"src/services/ballot/**/*.test.ts\"",
     "preview": "vite preview",

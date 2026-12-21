@@ -10,7 +10,7 @@ import * as realRound from './real/round';
 import * as realTwoBallots from './real/twoBallots';
 import * as realRecord from './real/record';
 import * as demo from '../demo/pilot';
-import type { RecordApi, RoundApi, TwoBallotsApi } from './types';
+import type { BallotKind, RecordApi, RoundApi, RoundRef, TwoBallotChoices, TwoBallotsApi } from './types';
 
 export type * from './types';
 export * as rules from './rules';
@@ -61,6 +61,19 @@ export const myReceipts: TwoBallotsApi['myReceipts'] = (ref) => layer().twoBallo
 export const openBallots: TwoBallotsApi['openBallots'] = (ref) => layer().twoBallots.openBallots(ref);
 export const readResult: TwoBallotsApi['readResult'] = (ref) => layer().twoBallots.readResult(ref);
 export const recount: TwoBallotsApi['recount'] = (ref) => layer().twoBallots.recount(ref);
+/**
+ * The ballots this device made that no box has taken yet, as choices. A made
+ * ballot is final: after a reload the ballot screen offers "Send again" with
+ * exactly these. Asks nobody. Empty in the demo layer.
+ */
+export const unsentChoices = (ref: RoundRef): Partial<TwoBallotChoices> =>
+  isDemoDataMode() ? {} : realTwoBallots.unsentChoices(ref);
+/**
+ * The one box page a paste-in code is for (the box that passes the ballot on
+ * and cannot read it); null when any box's page will do, and in the demo layer.
+ */
+export const pastePage = (ref: RoundRef, kind: BallotKind): string | null =>
+  isDemoDataMode() ? null : realTwoBallots.pastePage(ref, kind);
 
 // ─── The published record (real/record.ts · demo/pilot/record.ts) ───────────
 export const publishRecord: RecordApi['publishRecord'] = (ref) => layer().record.publishRecord(ref);

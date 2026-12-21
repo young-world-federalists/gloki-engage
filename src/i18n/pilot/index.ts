@@ -11,6 +11,7 @@ import frVote from './fr.vote';
 import frResult from './fr.result';
 import frReflect from './fr.reflect';
 import frOrganize from './fr.organize';
+import frDemo from './fr.demo';
 import swShared from './sw.shared';
 import swHome from './sw.home';
 import swJoin from './sw.join';
@@ -19,6 +20,7 @@ import swVote from './sw.vote';
 import swResult from './sw.result';
 import swReflect from './sw.reflect';
 import swOrganize from './sw.organize';
+import swDemo from './sw.demo';
 
 export const pilotFr: Dictionary = {
   ...frShared,
@@ -29,6 +31,7 @@ export const pilotFr: Dictionary = {
   ...frResult,
   ...frReflect,
   ...frOrganize,
+  ...frDemo,
 };
 
 export const pilotSw: Dictionary = {
@@ -40,4 +43,5 @@ export const pilotSw: Dictionary = {
   ...swResult,
   ...swReflect,
   ...swOrganize,
+  ...swDemo,
 };

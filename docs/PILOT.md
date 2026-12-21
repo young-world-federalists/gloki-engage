@@ -59,6 +59,9 @@ One round, four steps: **Write, Vote, Result, Thank you.**
    a ballot is made; ticket per poll; recount on each device.
 7. **Tie rule.** A tie under the deciding method is broken by the other method's totals, then by
    the earlier draft.
+   For the SDU round the default is: approval decides, quadratic breaks a tie, and both results
+   are published side by side with where they differ (Eston left the choice to the build on
+   21 December 2026; a blended score would hide the comparison the researchers want).
 8. **Who may vote.** Members of the community with a ballot paper when voting opens. Vouching is
    offered on the kickoff call as a mark of trust, never as a gate. Late joiners cannot vote, and
    the home page shows the join deadline.
@@ -183,11 +186,11 @@ Screens import from `src/services/pilot` and nowhere deeper. Each call follows t
 | Owner file (real, and its demo counterpart) | Calls |
 |---|---|
 | `real/round.ts` · `demo/pilot/round.ts` (`RoundApi`) | `readRound(ref)`, `listRounds(community)` (empty string: all of mine), `createRound(input)`, `saveRoundSettings(ref, settings)`, `membership(ref)`, `requestLink(ref)`, `letIn(ref, agent)`, `joinRound(ref)`, `listMembers(ref)`, `listDrafts(ref)`, `addDraft(ref, text)`, `reviseDraft(ref, draftId, text)`, `cosign(ref, draftId)`, `withdrawCosign(ref, draftId)`, `listComments(ref)`, `addComment(ref, comment)`, `setCredit(ref, choice)`, `listCredits(ref)` |
-| `real/twoBallots.ts` · `demo/pilot/twoBallots.ts` (`TwoBallotsApi`) | `setUpTwoBallots(ref, setup)`, `readTwoBallots(ref)`, `checkBoxes(ref)`, `sendBallots(ref, choices, onProgress, options)`, `myReceipts(ref)`, `openBallots(ref)`, `readResult(ref)`, `recount(ref)` |
+| `real/twoBallots.ts` · `demo/pilot/twoBallots.ts` (`TwoBallotsApi`) | `unsentChoices(ref)`, `pastePage(ref, kind)` (real only; empty in the demo), `setUpTwoBallots(ref, setup)`, `readTwoBallots(ref)`, `checkBoxes(ref)`, `sendBallots(ref, choices, onProgress, options)`, `myReceipts(ref)`, `openBallots(ref)`, `readResult(ref)`, `recount(ref)` |
 | `real/record.ts` · `demo/pilot/record.ts` (`RecordApi`) | `publishRecord(ref)`, `readPublicRecord(recordRef)`, `readPublicResult(recordRef)` |
 | `rules.ts` (pure, as `rules.*`) | `joinDraftText`, `splitDraftText`, `draftProblem`, `replacesMark`, `replacesIn`, `linkRevisions`, `currentDrafts`, `draftsOf`, `mayAddDraft`, `cosignersBesidesAuthor`, `reachesBallot`, `ballotList`, `textHash`, `labelFor`, `draftIdOfLabel`, `checkLabel`, `phaseOf`, `methodResult`, `rankCorrelation`, `agreementOf`, `resultOf`, `quadraticCost`, `quadraticProblem`, `placeCounts`, `defaultSettings`, `parseSettings`, `sameAgent` |
 | `invite.ts` (as `invite.*`) | `encodeInvite`, `parseInvite`, `invitePath`, `makeInviteLink`, `roundOfInvite`, `rememberInvite`, `pendingInvite`, `forgetInvite`, `INVITE_PARAM` |
-| `moments.ts` (as `moments.*`) | `momentsOf`, `nextMoment`, `icsFor` (stub), `reminderKit` (stub) |
+| `moments.ts` (as `moments.*`) | `momentsOf`, `nextMoment`, `icsFor(moment, round, link?, say?, options?)`, `reminderKit(round, link, say?, options?)`, `PHRASES`, `momentTitle` |
 | `paths.ts` (as `paths.*`) | `roundPath(ref, section)`, `roundRefFromParams`, `publicResultPath`, `recordRefFromParams`, `createRoundPath`, `absoluteLink` |
 | `research.ts` (device only, as `research.*`) | `researchEnabled`, `consentVersionOf`, `getConsent`, `setConsent`, `ballotOrder`, `noteTiming`, `saveSurveyAnswers`, `surveyAnswers`, `buildRecord`, `recordAsText`, `forgetResearch` |
 | `survey.ts`, `consentText.ts` | `surveyItems(version, moment)`, `SURVEY_VERSION`, `consentText(version)` |
