@@ -1,0 +1,145 @@
+@use '../../../styles/variables' as *;
+
+.field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  min-width: 0;
+}
+
+.label {
+  font-size: $text-sm;
+  font-weight: $font-bold;
+  color: $ink;
+}
+
+.hint,
+.count {
+  margin: 0;
+  font-size: $text-xs;
+  color: $ink-soft;
+}
+
+.control {
+  width: 100%;
+  min-height: $touch-target-min;
+  box-sizing: border-box;
+  padding: $spacing-sm $spacing-md;
+  border: 1px solid $hairline;
+  border-radius: $radius-md;
+  background: $paper;
+  color: $ink;
+  font-family: $font-body;
+  font-size: $text-base; // 16px: a phone does not zoom in on focus
+  line-height: 1.5;
+  transition: border-color $transition-base;
+
+  &::placeholder {
+    color: $ink-soft;
+  }
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 1px;
+    border-color: $ink;
+  }
+
+  &[aria-invalid='true'] {
+    border-color: $error;
+  }
+
+  &:disabled {
+    background: $field;
+    color: $ink-soft;
+    opacity: 1;
+    cursor: not-allowed;
+  }
+}
+
+.multiline {
+  display: block;
+  resize: vertical;
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-xs;
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.4;
+  color: $error-dark;
+}
+
+.errorIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.count {
+  @include tabular-nums;
+  text-align: end;
+}
+
+.near {
+  color: $warning-on-surface;
+  font-weight: $font-bold;
+}
+
+.over {
+  color: $error-dark;
+  font-weight: $font-bold;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@include dark {
+  .label {
+    color: $dark-text;
+  }
+
+  .hint,
+  .count {
+    color: $dark-text-secondary;
+  }
+
+  .control {
+    background: $dark-bg;
+    border-color: $dark-border;
+    color: $dark-text;
+
+    &::placeholder {
+      color: $dark-text-secondary;
+    }
+
+    &:focus-visible {
+      border-color: $dark-text;
+    }
+
+    &[aria-invalid='true'] {
+      border-color: $error-on-dark;
+    }
+
+    &:disabled {
+      background: $dark-surface;
+      color: $dark-text-secondary;
+    }
+  }
+
+  .error,
+  .over {
+    color: $error-on-dark;
+  }
+
+  .near {
+    color: $warning-on-dark;
+  }
+}

@@ -1,0 +1,20 @@
+@use '../../../styles/variables' as *;
+
+.loading {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  min-height: $touch-target-min;
+  font-size: $text-sm;
+  color: $ink-soft;
+}
+
+.words {
+  margin: 0 0 $spacing-md;
+}
+
+@include dark {
+  .loading {
+    color: $dark-text-secondary;
+  }
+}

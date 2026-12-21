@@ -1,0 +1,97 @@
+@use '../../../styles/variables' as *;
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-md;
+  min-height: $touch-target-min;
+  box-sizing: border-box;
+  padding: $spacing-md;
+  border: 1px solid $hairline;
+  border-radius: $radius-md;
+  background: $paper;
+  color: $ink;
+  cursor: pointer;
+  transition: border-color $transition-base, background-color $transition-base;
+
+  &:hover {
+    border-color: $ink;
+  }
+
+  &:focus-within:has(:focus-visible) {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 1px;
+  }
+}
+
+.checked {
+  background: $field;
+  border-color: $ink;
+}
+
+.box {
+  flex-shrink: 0;
+  width: $spacing-xl;
+  height: $spacing-xl;
+  margin: 0;
+  accent-color: $link;
+  cursor: inherit;
+
+  // The whole row carries the ring.
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  font-size: $text-base;
+  line-height: 1.5; // one line of the label is as tall as the box
+}
+
+.description {
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink-soft;
+}
+
+.disabled,
+.disabled:hover {
+  border-color: $hairline;
+  color: $ink-soft;
+  cursor: not-allowed;
+}
+
+@include dark {
+  .row {
+    background: $dark-bg;
+    border-color: $dark-border;
+    color: $dark-text;
+
+    &:hover {
+      border-color: $dark-text-secondary;
+    }
+  }
+
+  .checked {
+    background: $info-surface-dark;
+    border-color: $dark-text;
+  }
+
+  .description {
+    color: $dark-text-secondary;
+  }
+
+  .disabled,
+  .disabled:hover {
+    border-color: $dark-border;
+    color: $dark-text-secondary;
+  }
+}
