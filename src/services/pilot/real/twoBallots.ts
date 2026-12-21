@@ -2,7 +2,7 @@
 // contract, poll 1 the deciding method, poll 2 the comparison (docs/PILOT.md,
 // decision 6). Built on src/services/contracts/secretBallot.ts; every ballot
 // rule in CLAUDE.md holds here. Implements `TwoBallotsApi` (types.ts).
-import type { BallotLink, BallotReceipt, BoxCheck, RecountVerdict, RoundRef, RoundResult, SendOptions, SendOutcome, SendProgress, TwoBallotChoices, TwoBallotSetup, TwoBallotState } from '../types';
+import type { BallotKind, BallotLink, BallotReceipt, BoxCheck, RecountVerdict, RoundRef, RoundResult, SendOptions, SendOutcome, SendProgress, TwoBallotChoices, TwoBallotSetup, TwoBallotState } from '../types';
 import { notBuilt } from '../notBuilt';
 
 export async function setUpTwoBallots(ref: RoundRef, setup: TwoBallotSetup): Promise<BallotLink> {
@@ -40,4 +40,21 @@ export async function readResult(ref: RoundRef): Promise<RoundResult | null> {
 
 export async function recount(ref: RoundRef): Promise<RecountVerdict> {
   return notBuilt('recount', ref);
+}
+
+// ─── Unsigned reads for the published record (record.ts): no session, no community pass ───
+
+/** The result of a finished vote, read by anyone: `decides` is the deciding poll's method. */
+export async function publicCount(link: BallotLink, decides: BallotKind): Promise<RoundResult> {
+  return notBuilt('publicCount', link, decides);
+}
+
+/** This browser's own recount of both polls. */
+export async function publicRecount(link: BallotLink): Promise<RecountVerdict> {
+  return notBuilt('publicRecount', link);
+}
+
+/** The deciding poll's labels, in ballot order. */
+export async function publicLabels(link: BallotLink): Promise<string[]> {
+  return notBuilt('publicLabels', link);
 }
