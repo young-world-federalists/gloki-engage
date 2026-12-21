@@ -20,6 +20,7 @@ export * as paths from './paths';
 export * as research from './research';
 export { surveyItems, SURVEY_VERSION } from './survey';
 export { consentText } from './consentText';
+export { inAppBrowser } from './inAppBrowser';
 export type { ConsentText } from './consentText';
 
 const REAL: { round: RoundApi; twoBallots: TwoBallotsApi; record: RecordApi } = {
