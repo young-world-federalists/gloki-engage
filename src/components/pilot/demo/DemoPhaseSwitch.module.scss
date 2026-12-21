@@ -1,0 +1,35 @@
+@use '../../../styles/variables' as *;
+
+// Dashed, so it reads as a presenter's tool and not as part of the round.
+.root {
+  padding: $spacing-sm $spacing-md;
+  border: 1px dashed $gray-500;
+  border-radius: $radius-md;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  margin: 0;
+  font-size: $text-sm;
+  font-weight: $font-medium;
+  color: $gray-700;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+  margin-top: $spacing-xs;
+}
+
+.phase {
+  padding: 0 $spacing-md;
+}
+
+@include dark {
+  .title {
+    color: $dark-text-secondary;
+  }
+}

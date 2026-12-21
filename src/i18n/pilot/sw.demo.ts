@@ -1,0 +1,16 @@
+// Pilot round, Swahili: keys `pilot.demo.*` (the sample round's phase switch). Owner: W3.
+// English is the inline default at each `t('pilot.demo.…', '…')` call. One entry
+// per line, as in src/i18n/sw.ts; `npm run check:pilot-i18n` checks it.
+import type { Dictionary } from '../types';
+
+const sw: Dictionary = {
+  'pilot.demo.title': "Raundi ya mfano: nenda kwenye",
+  'pilot.demo.phase.writing': "Kuandika",
+  'pilot.demo.phase.voting': "Kupiga kura",
+  'pilot.demo.phase.voted': "Kura imetumwa",
+  'pilot.demo.phase.counting': "Kuhesabu",
+  'pilot.demo.phase.result': "Matokeo",
+  'pilot.demo.reset': "Anza upya",
+};
+
+export default sw;
