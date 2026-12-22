@@ -12,7 +12,17 @@ export function pilotSignIn(t: TFunction) {
         ? t('pilot.join.signin.join', 'Join “{title}”', { title: invite.roundTitle })
         : t('pilot.join.go', 'Join the round'),
     lead: t('pilot.join.signin.lead', 'No password. Your phone will ask for your fingerprint, face or screen lock a few times: to make your account, and to let this app act for you in the round.'),
-    otherNode: t('pilot.join.signin.otherNode', 'Use a different node'),
+    // "Server" everywhere in the pilot, where the full app says "node".
+    otherNode: t('pilot.join.signin.otherNode', 'Use a different server'),
+    nodeLabel: t('pilot.join.signin.server', 'Your server'),
+    nodeDefault: t('pilot.join.signin.serverDefault', 'The Gloki team runs this server.'),
+    nodeAddress: t('pilot.join.signin.serverAddress', 'Address of your server'),
+    nodeAddressInvalid: t('pilot.join.signin.serverInvalid', 'Enter a full address, like https://your-server.org.'),
+    nodeReads: t('pilot.join.signin.serverReads', 'Whoever runs your server can read what you store on it. It is not encrypted yet.'),
+    closedBody: t('pilot.join.signin.closed', 'You are not signed in. You can try again. If the window showed an error, the server may be down. Try again in a few minutes.'),
+    unreachableTitle: t('pilot.join.signin.unreachable', 'We cannot reach the server'),
+    refusedTitle: t('pilot.join.signin.refused', 'The server did not sign you in'),
+    refusedBody: t('pilot.join.signin.refusedBody', 'Try again. If you chose a different server, check its address.'),
     go: t('pilot.join.signin.go', 'Continue'),
     node: invite?.server,
   };

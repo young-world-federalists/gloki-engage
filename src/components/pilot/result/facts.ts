@@ -275,7 +275,7 @@ export const tookPartLabel = (t: TFunction): string => t('pilot.result.credits.t
 
 /** A record says who wrote drafts, not which: nobody is called the author of the chosen text. */
 export const whoWroteText = (t: TFunction): string =>
-  t('pilot.result.credits.notWhich', 'The organizer published each name the way the person asked. The record does not say who wrote which draft.');
+  t('pilot.result.credits.notWhich', 'The organizer published each name the way the person asked. The result does not say who wrote which draft.');
 
 export function unlistedText(t: TFunction, record: PublicRecord): string | null {
   if (record.unlisted === 0) return null;

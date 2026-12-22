@@ -40,7 +40,7 @@ const DraftText: React.FC<DraftTextProps> = ({ label, body, matches }) => {
         </span>
         <ChevronDown size={20} aria-hidden className={styles.chevron} />
       </summary>
-      <div className={styles.draftBody} dir="auto">{body || t('pilot.result.text.missing', 'This text is missing from the record.')}</div>
+      <div className={styles.draftBody} dir="auto">{body || t('pilot.result.text.missing', 'This text is missing from the published result.')}</div>
     </details>
   );
 };

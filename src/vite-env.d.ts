@@ -29,7 +29,7 @@ interface ImportMetaEnv {
   readonly VITE_PILOT_PUBLISHERS?: string;
   /** Pilot: one sentence on who ran the round, in the words they agreed. Shown for a listed publisher only. */
   readonly VITE_PILOT_CREDIT_LINE?: string;
-  /** Pilot: an email address or https link for questions and for asking to have a name removed. */
+  /** Pilot: an email address or https link for questions about a result. */
   readonly VITE_PILOT_CONTACT?: string;
   /** Pilot: the https address of this site's source code. */
   readonly VITE_PILOT_SOURCE_URL?: string;

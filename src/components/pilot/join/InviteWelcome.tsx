@@ -4,6 +4,7 @@ import { Banner, Button } from '../../shared';
 import { PaperInfo, whenText } from '../shared';
 import { useI18n } from '../../../i18n';
 import { inAppBrowser, type Invite } from '../../../services/pilot';
+import { creditLine, standingOf } from '../result/site';
 import CopyButton from './CopyButton';
 import styles from './Join.module.scss';
 
@@ -21,6 +22,9 @@ const InviteWelcome: React.FC<{ invite: Invite; member?: boolean; onContinue: ()
   const inApp = inAppBrowser(navigator.userAgent, window.matchMedia('(display-mode: standalone)').matches) !== null;
   const ended = isPast(invite.voteCloses, now);
   const late = !ended && isPast(invite.joinBy, now);
+  // Anyone can write a link that names any server, so this site's own line on who runs the round
+  // is printed only for an organizer on its list, as on the public result.
+  const credit = creditLine(standingOf({ server: invite.server, agent: invite.agent, record: '' }, false));
   const { inviterName: name, communityName: community, roundTitle: question } = invite;
 
   const steps = [
@@ -66,6 +70,11 @@ const InviteWelcome: React.FC<{ invite: Invite; member?: boolean; onContinue: ()
               : t('pilot.join.leadUnnamed', 'to decide this together:')}
         </p>
         {question && <p className={styles.question} dir="auto">{question}</p>}
+        <p className={`${styles.small} ${styles.behind}`}>
+          {t('pilot.join.who', 'This is a pilot of Gloki by the Global Democracy Initiative, a volunteer project hosted by Young World Federalists.')}
+          {!ended && ` ${t('pilot.join.what', 'As a co-author, you write or co-sign drafts, then vote on which one to choose.')}`}
+        </p>
+        {credit && <p className={styles.small}>{credit}</p>}
       </header>
 
       {ended && (
@@ -105,7 +114,7 @@ const InviteWelcome: React.FC<{ invite: Invite; member?: boolean; onContinue: ()
         )}
         {!ended && !member && (
           <p className={styles.small}>
-            {t('pilot.join.seen', 'The round’s members see your name, your country, and every draft, co-signature and comment of yours. Drafts on the ballot are published with the result. What is written to the round’s record stays there and cannot be deleted.')}
+            {t('pilot.join.seen', 'The round’s members see your name, your country, and every draft, co-signature and comment of yours. Drafts on the ballot are published with the result. What you post in the round stays there and cannot be deleted.')}
           </p>
         )}
         <p className={styles.small}>

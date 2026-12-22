@@ -9,6 +9,7 @@ import { Button, EmptyState, PersonFigure, TwoStatePage } from '../shared';
 import { toggleStar, toggleHide, unhide } from '../../store/slices/preferencesSlice';
 import { useEventStream } from '../../hooks/useEventStream';
 import { useI18n } from '../../i18n';
+import { isPilot } from '../../appMode';
 import CommunitiesDemo from './Communities.demo';
 import styles from './Communities.module.scss';
 
@@ -205,7 +206,8 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
               {description && <p className={styles.cardDescription}>{description}</p>}
               <div className={styles.cardMeta}>
                 {membersKnown && <span className={styles.metaItem}><Users size={12} /> {memberCount === 1 ? t('community.members.one', '1 member') : t('community.members.many', '{n} members', { n: memberCount })}</span>}
-                {issuesKnown && <span
+                {/* Not in the pilot build: its rounds end in a result. */}
+                {!isPilot && issuesKnown && <span
                   className={styles.metaItem}
                   title={unresolvedCount > 0 ? (unresolvedCount === 1 ? t('communities.unresolvedTitle.one', "1 issue did not load and is not counted") : t('communities.unresolvedTitle.many', "{n} issues did not load and are not counted", { n: unresolvedCount })) : undefined}
                 >

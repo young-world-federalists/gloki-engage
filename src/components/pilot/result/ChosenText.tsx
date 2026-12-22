@@ -8,7 +8,7 @@ const ChosenText: React.FC<{ body: string; matches?: boolean }> = ({ body, match
   const t = useT();
   return (
     <div className={styles.chosenText}>
-      <div className={styles.chosenBody} dir="auto">{body || t('pilot.result.text.missing', 'This text is missing from the record.')}</div>
+      <div className={styles.chosenBody} dir="auto">{body || t('pilot.result.text.missing', 'This text is missing from the published result.')}</div>
       <TextMark matches={matches} />
     </div>
   );

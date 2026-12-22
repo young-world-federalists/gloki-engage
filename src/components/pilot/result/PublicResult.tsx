@@ -31,7 +31,7 @@ const PublicResult: React.FC<{ record: RecordRef }> = ({ record }) => {
       <Notice title={t('pilot.result.open.title', 'Opening the result')}>
         <div className={styles.status} role="status">
           <span className="loading-spinner-small" aria-hidden />
-          <span>{t('pilot.result.open.body', 'Reading the record and counting its ballots in your browser. This can take a minute.')}</span>
+          <span>{t('pilot.result.open.body', 'Reading the result and counting its ballots in your browser. This can take a minute.')}</span>
         </div>
       </Notice>
     );
@@ -47,14 +47,14 @@ const PublicResult: React.FC<{ record: RecordRef }> = ({ record }) => {
   }
   if (code === 'not-a-record') {
     return (
-      <Notice title={t('pilot.result.lost.title', 'This record cannot be found')}>
+      <Notice title={t('pilot.result.lost.title', 'This result cannot be found')}>
         <p className={styles.line}>{errorText(t, error)}</p>
       </Notice>
     );
   }
   return (
     <Notice title={t('pilot.result.failed.title', 'The result could not be opened')}>
-      <p className={styles.line}>{t('pilot.result.failed.body', 'The record or its ballots could not be read just now. Check your connection, then try again.')}</p>
+      <p className={styles.line}>{t('pilot.result.failed.body', 'The result or its ballots could not be read just now. Check your connection, then try again.')}</p>
       <Retry onClick={reload} />
     </Notice>
   );
@@ -117,7 +117,7 @@ const Page: React.FC<PageProps> = ({ data, at, checking, onCheckAgain }) => {
       )}
       {recount.state === 'differs' && (
         <Banner tone="error" className={styles.alarm} title={t('pilot.result.public.differs.title', 'The count made here does not match')}>
-          {t('pilot.result.public.differs.body', 'Your browser counted the ballots again and got other totals than the ones on record. Do not rely on this result.')}
+          {t('pilot.result.public.differs.body', 'Your browser counted the ballots again and got other totals than the published ones. Do not rely on this result.')}
         </Banner>
       )}
       {!textsHold && (
@@ -235,13 +235,13 @@ const PublisherNotice: React.FC<{ standing: Standing }> = ({ standing }) => {
   if (standing === 'unknown') {
     return (
       <Banner tone="info" className={styles.publisher}>
-        {t('pilot.result.publisher.unknown', 'Anyone can publish a record here, and this site does not say who published this one. Treat it as its publisher’s claim.')}
+        {t('pilot.result.publisher.unknown', 'Anyone can publish a result here, and this site does not say who published this one. Treat it as its publisher’s claim.')}
       </Banner>
     );
   }
   return (
     <Banner tone="warning" className={styles.publisher} title={t('pilot.result.publisher.other.title', 'This result was not published by the people who run this site.')}>
-      {t('pilot.result.publisher.other.body', 'Anyone can publish a record here; treat it as their claim.')}
+      {t('pilot.result.publisher.other.body', 'Anyone can publish a result here; treat it as their claim.')}
     </Banner>
   );
 };
@@ -309,7 +309,7 @@ const Contact: React.FC = () => {
   if (!to) return null;
   return (
     <p className={styles.line}>
-      {t('pilot.result.contact', 'For a question, or to ask that a name be removed:')}{' '}
+      {t('pilot.result.contact', 'For a question about this result:')}{' '}
       {to.href ? <a className={styles.link} href={to.href}>{to.text}</a> : to.text}
     </p>
   );
@@ -324,7 +324,7 @@ const HowToCheck: React.FC<{ record: PublicRecord }> = ({ record }) => {
         <ChevronDown size={20} aria-hidden className={styles.chevron} />
       </summary>
       <ol className={styles.checks}>
-        <li>{t('pilot.result.how.count', 'Open this page on another device. Its browser reads the ballots from the server, checks and counts them itself, and compares the totals with the ones on record.')}</li>
+        <li>{t('pilot.result.how.count', 'Open this page on another device. Its browser reads the ballots from the server, checks and counts them itself, and compares the totals with the published ones.')}</li>
         <li>{t('pilot.result.how.texts', 'Each draft was given a fingerprint on the ballot before voting opened. Your browser makes the fingerprint again from the text here and compares.')}</li>
         <li>{t('pilot.result.how.trust', 'Some things are the organizer’s word: who was on the voters’ list, the names, the places and the dates. And the check itself is made by this site’s own code.')}</li>
         <li>{t('pilot.result.how.address', 'To check without this page, ask someone who reads code to look up ballot {contract} on {server}. No name is attached to a ballot.', { contract: record.ballot.contract, server: record.ballot.server })}</li>

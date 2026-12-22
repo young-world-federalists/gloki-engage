@@ -2,18 +2,18 @@ import React from 'react';
 import { useT } from '../../../i18n';
 import styles from './reflect.module.scss';
 
-/** Who answers for the pilot, from the build; empty when it names nobody. */
-const CONTACT = String(import.meta.env.VITE_PILOT_CONTACT ?? '').trim();
-
-/** That a published name stays, and whom to ask to take it off. */
-const NameStays: React.FC = () => {
+/**
+ * That a published name stays: the record is written once, and nothing in this
+ * app hides a name on it (docs/PILOT.md, "Designed, not built"). Beside the
+ * choice it also says what an unsure person can do; once `published`, only the fact.
+ */
+const NameStays: React.FC<{ published?: boolean }> = ({ published }) => {
   const t = useT();
   return (
-    <p className={styles.note}>
-      {t('pilot.reflect.credit.stays', 'A published name stays on the public record.')}{' '}
-      {CONTACT
-        ? t('pilot.reflect.credit.removeContact', 'To ask for your name to be taken off the result page later, write to {contact}. Copies that others made, and the history of the public ledger, may keep it.', { contact: CONTACT })
-        : t('pilot.reflect.credit.removeOrganizer', 'To ask for your name to be taken off the result page later, ask the organizer. Copies that others made, and the history of the public ledger, may keep it.')}
+    <p className={published ? styles.note : styles.text}>
+      {published
+        ? t('pilot.reflect.credit.staysPublished', 'The published result cannot be changed, and nobody can take a name off it.')
+        : t('pilot.reflect.credit.stays', 'Once the result is published, nobody can change it or take a name off it. If you are unsure, choose an option without your name.')}
     </p>
   );
 };

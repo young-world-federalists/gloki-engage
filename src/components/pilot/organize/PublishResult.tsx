@@ -107,7 +107,7 @@ const Preview: React.FC<{ frozen: Draft[]; missing: boolean; members: Member[]; 
 
   return (
     <>
-      <p className={styles.text}>{t('pilot.organize.publish.what', 'This is exactly what anyone on the internet will be able to read. It cannot be changed or taken back.')}</p>
+      <p className={styles.text}>{t('pilot.organize.publish.what', 'This is exactly what anyone on the internet will be able to read. It cannot be changed or taken back, and nobody can take a name off it later.')}</p>
 
       <Section level={3} title={t('pilot.organize.publish.question', 'The question and the result')}>
         <p className={styles.text}><bdi>{round.title}</bdi></p>
@@ -168,7 +168,7 @@ const Preview: React.FC<{ frozen: Draft[]; missing: boolean; members: Member[]; 
       <Button size="lg" fullWidth loading={busy} disabled={!agreed || missing} onClick={() => void publish()}>
         {t('pilot.organize.publish.button', 'Publish the result')}
       </Button>
-      {busy && <p className={styles.note} role="status">{t('pilot.organize.publish.busy', 'Publishing. This takes several seconds, and your node may ask you to approve it. Keep this page open.')}</p>}
+      {busy && <p className={styles.note} role="status">{t('pilot.organize.publish.busy', 'Publishing. This takes several seconds, and your server may ask you to approve it. Keep this page open.')}</p>}
     </>
   );
 };

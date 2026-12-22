@@ -112,6 +112,12 @@ const sw: Dictionary = {
   'pilot.shared.error.already-published': "Matokeo yamechapishwa pamoja na machaguo yaliyofanywa kabla yake, kwa hiyo hili haliwezi kubadilishwa tena.",
   'pilot.shared.error.voting-not-closed': "Upigaji kura bado haujafungwa. Utaweza kufanya hivi mara tu utakapofungwa.",
   'pilot.shared.error.other-vote-open': "Kura nyingine ya siri inaendelea katika jumuiya hii na inategemea karatasi yako ya kura ya sasa. Utaweza kuchukua karatasi kwenye kifaa hiki baada ya kura hiyo kufungwa.",
+  'pilot.shared.community.members': "Ni wanachama tu wanaoweza kusoma rasimu na maoni na kuona wanachama ni nani. Mtu anaweza kujiunga baada ya mwanachama kumruhusu. Wanaoendesha seva za wanachama wanaweza pia kuyasoma.",
+  'pilot.shared.community.open': "Mtu yeyote mwenye kiungo anaweza kusoma yaliyomo na kuona wanachama ni nani. Huwezi kuanzisha raundi ndani yake.",
+  'pilot.shared.verify.vouched': "Watu wanaokujua wamekudhamini.",
+  'pilot.shared.verify.notNeeded': "Huhitaji hili ili kuandika au kupiga kura katika raundi.",
+  'pilot.shared.vouchHelp': "Thibitisha tu ikiwa unamjua mtu huyu na akaunti hii ni yake.",
+  'pilot.shared.joinVouch': "Kujiunga pia kunamwomba {by} akuthibitishe kwamba anakujua. Huhitaji hili ili kuandika au kupiga kura katika raundi.",
 };
 
 export default sw;

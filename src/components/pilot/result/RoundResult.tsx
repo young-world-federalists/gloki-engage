@@ -40,7 +40,7 @@ const OtherBallot: React.FC = () => {
   const { t } = useI18n();
   return (
     <Banner tone="warning">
-      {t('pilot.result.otherBallot', 'The published record names a different ballot from the one this device voted in, so its link is not shown here. The count on this page is the one from your ballot. Tell the organizer and the other members.')}
+      {t('pilot.result.otherBallot', 'The published result names a different ballot from the one this device voted in, so its link is not shown here. The count on this page is the one from your ballot. Tell the organizer and the other members.')}
     </Banner>
   );
 };

@@ -9,6 +9,7 @@ import { fetchContracts } from '../../store/slices/userSlice';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { answersVisitors, joinCommunity } from '../../services/contracts/glokiEngageCommunity';
 import { useT } from '../../i18n';
+import { isPilot } from '../../appMode';
 import { useAlert } from '../shared/useAlert';
 import { Banner, Button } from '../shared';
 import { joinRequestLink } from '../../utils/joinRequest';
@@ -280,7 +281,9 @@ const JoinCommunity: React.FC = () => {
             </p>
             {notVerified && linked.by && (
               <p className={styles.small}>
-                {t('join.link.vouchNote', 'Joining also asks {by} to vouch for you: to vote, people who know you confirm you are a real person.', { by: linked.by })}
+                {isPilot
+                  ? t('pilot.shared.joinVouch', 'Joining also asks {by} to vouch that they know you. You do not need this to write or vote in a round.', { by: linked.by })
+                  : t('join.link.vouchNote', 'Joining also asks {by} to vouch for you: to vote, people who know you confirm you are a real person.', { by: linked.by })}
               </p>
             )}
             <div className={styles.joinActions}>

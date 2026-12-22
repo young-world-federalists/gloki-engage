@@ -144,7 +144,7 @@ const Confirm: React.FC<ConfirmProps> = ({ drafts, members, early, onChanged, on
         {t('pilot.organize.open.button', 'Open voting')}
       </Button>
       {busy
-        ? <p className={styles.note} role="status">{t('pilot.organize.open.busy', 'Opening voting. This can take a minute, and your node may ask you to approve it. Keep this page open.')}</p>
+        ? <p className={styles.note} role="status">{t('pilot.organize.open.busy', 'Opening voting. This can take a minute, and your server may ask you to approve it. Keep this page open.')}</p>
         : !ready && <p className={styles.note}>{t('pilot.organize.open.tickAll', 'The button works once every line is ticked.')}</p>}
     </div>
   );

@@ -67,7 +67,7 @@ const fr: Dictionary = {
   'pilot.home.changed.member': "1 nouveau membre",
   'pilot.home.changed.members': "{n} nouveaux membres",
   'pilot.home.dates.title': "Dates",
-  'pilot.home.dates.join': "Rejoindre et écrire avant le",
+  'pilot.home.dates.join': "Inscription et écriture jusqu’au",
   'pilot.home.dates.late': "Les personnes qui arrivent plus tard ne peuvent pas voter.",
   'pilot.home.dates.result': "Le résultat est dévoilé au même moment.",
   'pilot.home.about.title': "À propos de ce tour",
