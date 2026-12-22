@@ -11,6 +11,7 @@ import { useEventStream } from '../../hooks/useEventStream';
 import { useI18n } from '../../i18n';
 import { isPilot } from '../../appMode';
 import CommunitiesDemo from './Communities.demo';
+import InviteOnlyNote from '../pilot/join/InviteOnlyNote';
 import styles from './Communities.module.scss';
 
 interface CommunitiesProps {
@@ -223,20 +224,26 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
         })}
       </div>
 
+      {/* Pilot: a person with no community most often came without an invite. */}
+      {isPilot && sortedContracts.length === 0 && !loading && <InviteOnlyNote />}
+
       {sortedContracts.length === 0 && !loading ? (
         // No community yet: the two ways to get one, as two buttons.
         <EmptyState
           icon={<PersonFigure state="notYet" size={28} />}
           title={t('communities.emptyTitle', 'No communities yet')}
-          message={t('communities.emptyDescription', 'Create or join a community to get started')}
+          message={isPilot ? undefined : t('communities.emptyDescription', 'Create or join a community to get started')}
           action={
             <div className={styles.emptyActions}>
               <Button onClick={() => navigate('/create-community')}>
                 {t('communities.createCommunity', 'Create a community')}
               </Button>
-              <Button variant="secondary" onClick={() => navigate('/identity/join')}>
-                {t('menu.join', 'Join a community')}
-              </Button>
+              {/* Pilot: people join from an invite link (the menu has no join page either). */}
+              {!isPilot && (
+                <Button variant="secondary" onClick={() => navigate('/identity/join')}>
+                  {t('menu.join', 'Join a community')}
+                </Button>
+              )}
             </div>
           }
         />

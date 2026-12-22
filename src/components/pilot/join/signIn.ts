@@ -25,5 +25,7 @@ export function pilotSignIn(t: TFunction) {
     refusedBody: t('pilot.join.signin.refusedBody', 'Try again. If you chose a different server, check its address.'),
     go: t('pilot.join.signin.go', 'Continue'),
     node: invite?.server,
+    /** An invite is waiting: the page needs no note for people who came without one. */
+    invited: !!invite,
   };
 }

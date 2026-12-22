@@ -1,0 +1,24 @@
+@use '../../../styles/variables' as *;
+
+.words {
+  margin: $spacing-xs 0 0;
+  line-height: $leading-read;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs $spacing-lg;
+  margin: 0;
+
+  a {
+    color: inherit;
+    font-weight: $font-semibold;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    // A finger's height.
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
