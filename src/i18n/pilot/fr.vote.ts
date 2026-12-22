@@ -144,6 +144,7 @@ const fr: Dictionary = {
   'pilot.vote.receipt.gone': "Une urne l’a reçu, mais il n’est pas arrivé au registre public avant la fin du vote. Prévenez la personne qui organise et donnez-lui le code de reçu {code}. Ce code note que cet appareil a déposé le bulletin. Il ne dit rien de vos choix.",
   'pilot.vote.receipt.stillAway': "Le nouvel envoi n’est pas arrivé dans les deux urnes. Attendez une minute, puis réessayez. Le bulletin ne peut pas compter deux fois.",
   'pilot.vote.start.why': "Pourquoi deux bulletins, et où vont-ils ?",
+  'pilot.vote.receipt.kept': "Vos choix sont conservés dans ce navigateur. Toute personne qui l’utilise sur cet appareil peut les ouvrir ici.",
 };
 
 export default fr;

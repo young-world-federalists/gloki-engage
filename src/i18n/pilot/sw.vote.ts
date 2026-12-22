@@ -144,6 +144,7 @@ const sw: Dictionary = {
   'pilot.vote.receipt.gone': "Sanduku la kura liliipokea, lakini haikufika kwenye daftari la umma kabla upigaji kura kufungwa. Tafadhali mwambie mwandaaji na umpe msimbo wa risiti {code}. Msimbo huu unaonyesha kwamba kifaa hiki kiliikabidhi kura. Hausemi lolote kuhusu chaguo zako.",
   'pilot.vote.receipt.stillAway': "Kutuma tena hakukufika kwenye masanduku yote mawili ya kura. Subiri dakika moja, kisha ujaribu tena. Haiwezi kuhesabiwa mara mbili.",
   'pilot.vote.start.why': "Kwa nini kura mbili, na zinaenda wapi?",
+  'pilot.vote.receipt.kept': "Chaguo zako zimehifadhiwa kwenye kivinjari hiki. Mtu yeyote anayekitumia kwenye kifaa hiki anaweza kuzifungua hapa.",
 };
 
 export default sw;

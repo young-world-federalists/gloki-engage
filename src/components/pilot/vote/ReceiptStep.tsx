@@ -122,6 +122,9 @@ const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, dra
         )}
       </div>
 
+      {shown && drafts && (
+        <p className={styles.quiet}>{t('pilot.vote.receipt.kept', 'Your choices are kept in this browser. Anyone who uses it on this device can open them here.')}</p>
+      )}
       {shown && drafts && receipts.map((r) => (
         <Section key={r.kind} level={3} title={ballotName(t, r.kind)} className={styles.mine}>
           <ChoiceSummary kind={r.kind} drafts={drafts} approval={r.approval ?? []} quadratic={r.quadratic ?? {}} credits={credits} />
