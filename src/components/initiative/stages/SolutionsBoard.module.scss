@@ -143,7 +143,7 @@
   color: $link; text-decoration: underline; font-size: $text-sm;
   min-height: 44px; padding: 0 $spacing-xs;
 }
-.mergeSourceCard { opacity: 0.5; }
+.mergeSourceCard { background: $field; } // set apart by its ground: faded text fell under 4.5:1
 .mergeTargetCard {
   border: 2px solid $primary; border-radius: $radius-md; padding: $spacing-md; cursor: pointer;
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
@@ -198,7 +198,6 @@
     background: $dark-bg; border-color: $control-border; color: $dark-text;
     &::placeholder { color: $dark-text-secondary; }
   }
-  .mergeSourceCard { opacity: 0.5; }
   .dsummary { color: $dark-text; }
   .impactCount, .impactRungNote { color: $dark-text-secondary; }
   .impactCta { color: $primary-on-dark; border-color: $primary-on-dark; &:hover { background: rgba($primary-on-dark, 0.12); } }

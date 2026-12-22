@@ -770,7 +770,8 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
         <div className={styles.mergeBanner} role="status">
           <GitMerge size={16} aria-hidden />
           <span>{t('mechanisms.approval.mergePickTarget', 'Tap the solution to merge this into')}</span>
-          <button type="button" className={styles.mergeCancel} onClick={() => setMergeSource(null)}>
+          {/* autoFocus: the pressed "Suggest merge" button is gone, so focus goes to the banner that replaced it. */}
+          <button type="button" autoFocus className={styles.mergeCancel} onClick={() => setMergeSource(null)}>
             {t('mechanisms.approval.mergeCancel', 'Cancel')}
           </button>
         </div>
@@ -808,7 +809,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
                 {...(mergeSource && p.id !== mergeSource
                   ? { role: 'button', tabIndex: 0,
                       onClick: () => handlePickMergeTarget(p.id),
-                      onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handlePickMergeTarget(p.id); } } }
+                      onKeyDown: (e: React.KeyboardEvent) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handlePickMergeTarget(p.id); } } }
                   : {})}
               >
                 {mergeSource && p.id !== mergeSource && (
