@@ -8,6 +8,7 @@ import { useT } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { fetchMemberProfile } from '../store/slices/communitiesSlice';
 import { getForumContractId, getForumParticipants } from '../services/forum';
+import { errorCode } from '../services/errorText';
 import styles from './Container.module.scss';
 import forum from './ForumPage.module.scss';
 
@@ -45,7 +46,7 @@ const ForumPage: React.FC = () => {
         if (cancelled) return;
         console.error('[ForumPage] Could not open the forum:', err);
         // The service's own sentence for a network with no forum yet (services/forum.ts).
-        setProblem(/has not been set up/.test(String(err)) ? 'notOpen' : 'failed');
+        setProblem(errorCode(err) === 'forum-not-open' || /has not been set up/.test(String(err)) ? 'notOpen' : 'failed');
       });
     return () => {
       cancelled = true;

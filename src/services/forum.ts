@@ -12,6 +12,7 @@ import { registerDiscussionHost } from './contracts/glokiEngageInitiative';
 import { store } from '../store';
 import { betaForumParticipants, ensureBetaForum } from './demo/betaForum';
 import { FORUM } from './contractSources';
+import { coded } from './errorText';
 
 export interface ForumCtx {
   serverUrl: string;
@@ -24,7 +25,7 @@ export interface ForumCtx {
 export async function getForumContractId(): Promise<string> {
   if (isDemoDataMode()) return ensureBetaForum();
   const contractId = await getForumContract();
-  if (!contractId) throw new Error('The forum has not been set up on this network yet');
+  if (!contractId) throw coded('The forum has not been set up on this network yet', 'forum-not-open');
   // Each post records where its author's profile is, so others can show their name.
   registerDiscussionHost(contractId, APPLICATION, FORUM, () => {
     const { serverUrl, digitalAgentContractId } = store.getState().user;

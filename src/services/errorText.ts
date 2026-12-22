@@ -1,0 +1,83 @@
+// One way to say that something failed (22 Dec 2026).
+//
+// A screen never shows the text of an exception: it is English, written for
+// developers, and can carry an address or a contract's own words. A screen says
+// what did not happen, keeps what the person typed or chose, and ends with one
+// plain sentence from `errorText` in the reader's language. The exception itself
+// goes to the console through `reportError`.
+//
+// `errorKind` reads the `code` that `services/ibc.ts` and `services/forum.ts`
+// put on what they throw, and falls back to the wording of older throws.
+import type { TFunction } from '../i18n';
+
+export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'refused' | 'generic';
+
+/** The codes thrown errors carry (`coded` below). */
+export type ErrorCode = 'blocked' | 'closed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'forum-not-open';
+
+/** An Error with a code a screen can act on. The message stays for the console. */
+export function coded(message: string, code: ErrorCode, cause?: unknown): Error & { code: ErrorCode } {
+  const err = new Error(message, cause === undefined ? undefined : { cause }) as Error & { code: ErrorCode };
+  err.code = code;
+  return err;
+}
+
+/** The code on an error, or on the error it wraps. */
+export function errorCode(err: unknown): string | undefined {
+  let at: unknown = err;
+  for (let depth = 0; depth < 4 && at && typeof at === 'object'; depth++) {
+    const code = (at as { code?: unknown }).code;
+    if (typeof code === 'string' && code) return code;
+    at = (at as { cause?: unknown }).cause;
+  }
+  return undefined;
+}
+
+const BY_CODE: Record<string, ErrorKind> = {
+  blocked: 'popupBlocked',
+  closed: 'windowClosed',
+  'signed-out': 'signedOut',
+  'not-found': 'notFound',
+  refused: 'refused',
+  unreachable: 'network',
+};
+
+export function errorKind(err: unknown): ErrorKind {
+  const code = errorCode(err);
+  if (code && BY_CODE[code]) return BY_CODE[code];
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'network';
+  const message = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  if (err instanceof TypeError && /fetch|network|load failed/i.test(message)) return 'network';
+  if (/timed out|in time|unreachable|Failed to fetch|NetworkError|Load failed/i.test(message)) return 'network';
+  if (/approval window was closed/i.test(message)) return 'windowClosed';
+  if (/blocked the approval window|approval window was blocked/i.test(message)) return 'popupBlocked';
+  if (/Not signed in|did not sign you in/i.test(message)) return 'signedOut';
+  if (/no such contract/i.test(message)) return 'notFound';
+  if (/refused|revert|denied|did not deploy|did not send/i.test(message)) return 'refused';
+  return 'generic';
+}
+
+/** One plain sentence in the reader's language. Never the exception's own text. */
+export function errorText(err: unknown, t: TFunction): string {
+  switch (errorKind(err)) {
+    case 'network':
+      return t('error.network', 'Check your connection and try again.');
+    case 'windowClosed':
+      return t('error.windowClosed', 'The window on your node was closed before it finished. Nothing was sent. Try again.');
+    case 'popupBlocked':
+      return t('error.popupBlocked', 'Your browser blocked the window from your node. Press the button again.');
+    case 'signedOut':
+      return t('error.signedOut', 'You are signed out. Sign in again, then try once more.');
+    case 'notFound':
+      return t('error.notFound', 'This was not found on the network. It may come from an older version of the app.');
+    case 'refused':
+      return t('error.refused', 'The network did not accept this. Try again in a moment.');
+    default:
+      return t('error.generic', 'That did not go through. Try again.');
+  }
+}
+
+/** For the console only. Nothing on screen. */
+export function reportError(tag: string, err: unknown): void {
+  console.error(`[${tag}]`, err);
+}
