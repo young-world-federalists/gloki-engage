@@ -7,6 +7,7 @@ import { useFlowContract } from '../../collaboration/flows/shared/useFlowContrac
 const chatContractCode = '';import { getTopics, createTopic } from './chatApi';
 import type { ChatTopic } from './chatApi';
 import { useI18n } from '../../../i18n';
+import { useFailure } from '../../../hooks/useFailure';
 import { Button, EmptyState } from '../../shared';
 import { formatTimeAgo } from '../../../utils/formatTimeAgo';
 import { displayNameFor } from '../../../utils/displayName';
@@ -25,6 +26,7 @@ const POLL_INTERVAL_MS = 10_000;
 
 const ChatTopicList: React.FC<ChatTopicListProps> = ({ communityId }) => {
   const { t, locale } = useI18n();
+  const fail = useFailure();
   const navigate = useNavigate();
   const serverUrl = useAppSelector((state) => state.user.serverUrl);
   const publicKey = useAppSelector((state) => state.user.publicKey);
@@ -66,7 +68,8 @@ const ChatTopicList: React.FC<ChatTopicListProps> = ({ communityId }) => {
       setNewTitle('');
       await refresh();
     } catch (err) {
-      console.error('[ChatTopicList] Failed to create topic:', err);
+      // The title stays in the box, so pressing the button again is the retry.
+      fail('ChatTopicList', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
     } finally {
       setCreating(false);
     }

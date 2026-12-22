@@ -12,6 +12,8 @@ import { useI18n } from '../../../../i18n';
 import { ProgressBar } from '../../../shared';
 import styles from './ProblemVoteFlow.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
+import { reportError } from '../../../../services/errorText';
+import { useFailure } from '../../../../hooks/useFailure';
 
 interface ProblemVoteFlowProps {
   instanceId: string;
@@ -39,6 +41,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   stageKey,
 }) => {
   const { t, locale } = useI18n();
+  const fail = useFailure();
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } = useFlowContract(
     instanceId, 'problem_vote', 'problem_vote_contract.py', problemVoteCode, parentContractId, stageKey,
   );
@@ -71,7 +74,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
         setMyVote(votes[publicKey] === 'up' ? 'up' : votes[publicKey] === 'down' ? 'down' : null);
       }
     } catch (err) {
-      console.error('Failed to fetch problem vote data:', err);
+      reportError('ProblemVoteFlow', err);
     }
   }, [serverUrl, publicKey, contractId, parentContractId, dispatch]);
 
@@ -125,7 +128,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
       // Rollback on failure
       setTally(prevTally);
       setMyVote(prevVote);
-      console.error('Failed to vote:', err);
+      fail('ProblemVoteFlow', err, 'mechanisms.problem.voteFailed', 'Your answer was not saved. {detail}');
     } finally {
       setVoting(false);
     }

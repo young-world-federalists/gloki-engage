@@ -12,6 +12,8 @@ import { displayNameFor } from '../../../utils/displayName';
 import { formatDateTime } from '../../../utils/formatDateTime';
 import styles from './ChatTopic.module.scss';
 import { useLoadWhenReady } from '../../../hooks/useLoadWhenReady';
+import { reportError } from '../../../services/errorText';
+import { useFailure } from '../../../hooks/useFailure';
 
 const POLL_INTERVAL_MS = 5_000;
 
@@ -21,6 +23,7 @@ const POLL_INTERVAL_MS = 5_000;
 
 const ChatTopic: React.FC = () => {
   const { t, locale } = useI18n();
+  const fail = useFailure();
   const { communityId, topicId } = useParams<{ communityId: string; topicId: string }>();
   const navigate = useNavigate();
 
@@ -52,7 +55,7 @@ const ChatTopic: React.FC = () => {
       const list = await getMessages(serverUrl, publicKey, contractId, topicId);
       setMessages(list);
     } catch (err) {
-      console.error('[ChatTopic] Failed to fetch messages:', err);
+      reportError('ChatTopic', err);
     }
   }, [serverUrl, publicKey, contractId, topicId]);
 
@@ -63,7 +66,7 @@ const ChatTopic: React.FC = () => {
       const found = topics.find(t => t.id === topicId) ?? null;
       setTopic(found);
     } catch (err) {
-      console.error('[ChatTopic] Failed to fetch topic:', err);
+      reportError('ChatTopic', err);
     }
   }, [serverUrl, publicKey, contractId, topicId]);
 
@@ -140,9 +143,10 @@ const ChatTopic: React.FC = () => {
       await addMessage(serverUrl, publicKey, contractId, topicId, trimmed);
       await refreshMessages();
     } catch (err) {
-      console.error('[ChatTopic] Failed to send message:', err);
-      // Rollback
+      fail('ChatTopic', err, 'chat.sendFailed', 'Your message was not sent. Your text is still here. {detail}');
+      // Rollback: the message leaves the list and the text goes back into the box.
       setMessages(snapshot);
+      setInputText((now) => now || trimmed);
     } finally {
       setSending(false);
     }

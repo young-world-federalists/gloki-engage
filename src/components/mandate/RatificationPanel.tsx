@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ClipboardCheck, Loader2 } from 'lucide-react';
 import { Button, Banner } from '../shared';
 import { useI18n } from '../../i18n';
+import { useFailure } from '../../hooks/useFailure';
 import { useAppSelector } from '../../store/hooks';
 import { getInitiativeRoles, isAuthorOrCoAuthor } from '../../services/initiativeRoles';
 import { getRatification, saveRatification } from '../../services/mandateRatification';
@@ -28,6 +29,7 @@ type Row = { label: string; target: string; baseline: string; cadence: string };
  */
 const RatificationPanel: React.FC<RatificationPanelProps> = ({ initiativeId, mandate, onSaved }) => {
   const { t } = useI18n();
+  const fail = useFailure();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
 
@@ -87,8 +89,9 @@ const RatificationPanel: React.FC<RatificationPanelProps> = ({ initiativeId, man
       await getRatification(serverUrl, publicKey, initiativeId);
       setSavedAt(true);
       onSaved();
-    } catch {
-      /* leave the form intact so the host can retry */
+    } catch (err) {
+      // The form stays as it is, so pressing Save again is the retry.
+      fail('RatificationPanel', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
     } finally {
       setSaving(false);
     }

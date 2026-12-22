@@ -259,6 +259,7 @@ const CommunityView: React.FC = () => {
       );
     } catch (err) {
       console.error('[CommunityView] Failed to build demo share link:', err);
+      showAlert(t('error.generic', 'That did not go through. Try again.'));
     }
     setShowMenu(false);
   };
@@ -281,6 +282,7 @@ const CommunityView: React.FC = () => {
       );
     } catch (err) {
       console.error('[CommunityView] Failed to copy join details:', err);
+      showAlert(t('community.copyFailed', 'The invitation was not copied. Try again.'));
     }
   };
 

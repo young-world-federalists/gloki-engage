@@ -12,6 +12,8 @@ import ExpertEndorseButton from '../../../shared/ExpertEndorseButton';
 import { SegmentedControl, Button, InfoDisclosure } from '../../../shared';
 import { useI18n } from '../../../../i18n';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
+import { reportError } from '../../../../services/errorText';
+import { useFailure } from '../../../../hooks/useFailure';
 const approvalContractCode = '';import styles from './ApprovalFlow.module.scss';
 
 interface Proposal {
@@ -23,6 +25,7 @@ interface Proposal {
 
 const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parentContractId, stageKey }) => {
   const { t, locale } = useI18n();
+  const fail = useFailure();
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } = useFlowContract(
     instanceId,
     'approval_voting',
@@ -119,7 +122,7 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
       setApprovalCounts(nextCounts);
       setApprovals(nextApprovals);
     } catch (err) {
-      console.error('Failed to fetch approval data:', err);
+      reportError('ApprovalFlow', err);
     } finally {
       setLoading(false);
     }
@@ -136,7 +139,7 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
       setNewText('');
       await fetchData();
     } catch (err) {
-      console.error('Failed to add proposal:', err);
+      fail('ApprovalFlow', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
     } finally {
       setSubmitting(false);
     }
@@ -154,7 +157,7 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
       }
       await fetchData();
     } catch (err) {
-      console.error('Failed to toggle approval:', err);
+      fail('ApprovalFlow', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
     } finally {
       setTogglingId(null);
     }

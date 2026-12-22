@@ -20,6 +20,8 @@ import {
 } from '../../../../services/convictionModel';
 import styles from './ConvictionStaking.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
+import { reportError } from '../../../../services/errorText';
+import { useFailure } from '../../../../hooks/useFailure';
 
 const convictionCode = '';
 
@@ -43,6 +45,7 @@ const ConvictionStaking: React.FC<ConvictionStakingProps> = ({
   instanceId, parentContractId, stageKey, compact = false,
 }) => {
   const { t, locale } = useI18n();
+  const fail = useFailure();
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } = useFlowContract(
     instanceId, 'conviction_staking', 'conviction_contract.py', convictionCode, parentContractId, stageKey,
   );
@@ -81,7 +84,7 @@ const ConvictionStaking: React.FC<ConvictionStakingProps> = ({
       setTotalConviction(total || { total: 0, count: 0 });
       setCountryBreakdown(byCountry || {});
     } catch (err) {
-      console.error('Failed to fetch conviction data:', err);
+      reportError('ConvictionStaking', err);
     } finally {
       if (currentContractId.current === requestContractId) {
         setLoadedContractId(requestContractId);
@@ -135,7 +138,7 @@ const ConvictionStaking: React.FC<ConvictionStakingProps> = ({
       if (isDemoDataMode()) await fetchData();
       setEditing(false);
     } catch (err) {
-      console.error('Failed to back this:', err);
+      fail('ConvictionStaking', err, 'mechanisms.conviction.failed', 'Your backing was not saved. {detail}');
     } finally {
       setSubmitting(false);
     }
@@ -149,7 +152,7 @@ const ConvictionStaking: React.FC<ConvictionStakingProps> = ({
       if (isDemoDataMode()) await fetchData();
       setEditing(false);
     } catch (err) {
-      console.error('Failed to withdraw backing:', err);
+      fail('ConvictionStaking', err, 'mechanisms.conviction.failed', 'Your backing was not saved. {detail}');
     } finally {
       setSubmitting(false);
     }

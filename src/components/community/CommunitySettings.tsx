@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ShieldCheck, Users, Globe } from 'lucide-react';
 import { useAppSelector } from '../../store/hooks';
 import { useT } from '../../i18n';
+import { useFailure } from '../../hooks/useFailure';
 import { Banner, SegmentedControl, type SegmentOption } from '../shared';
 import {
   getStagePermissions,
@@ -38,6 +39,7 @@ interface Props {
  */
 const CommunitySettings: React.FC<Props> = ({ communityId }) => {
   const t = useT();
+  const fail = useFailure();
   const { serverUrl, publicKey } = useAppSelector((s) => s.user);
   const [perms, setPerms] = useState<Record<PipelineStage, StageRule>>(DEFAULT_STAGE_PERMISSIONS);
   const [saved, setSaved] = useState(false);
@@ -72,8 +74,9 @@ const CommunitySettings: React.FC<Props> = ({ communityId }) => {
     try {
       await setStagePermissions({ serverUrl, publicKey, communityId }, next);
       setSaved(true);
-    } catch {
+    } catch (err) {
       setPerms(prev); // rollback (optimistic pattern)
+      fail('CommunitySettings', err, 'settings.saveFailed', 'The rule was not changed. {detail}');
     }
   };
 

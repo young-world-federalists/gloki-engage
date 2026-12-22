@@ -25,6 +25,7 @@ import { canCastSecretVote, useRecount, useSecretVote } from '../../../../hooks/
 import { BOXES_DIFFER, BOXES_UNCHECKED, SCOPE_REPEATED, castSecretVote, type VoteStep } from '../../../../services/contracts/secretBallot';
 import SecretVoteNotice from './SecretVoteNotice';
 import SecretVoteOrganizer from './SecretVoteOrganizer';
+import { errorText, reportError } from '../../../../services/errorText';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
 interface ExpertReview { expert: string; metrics: string[]; note?: string; timestamp: number }
@@ -70,6 +71,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   const [castStep, setCastStep] = useState<VoteStep | null>(null);
   // Why the last try to make or send a secret ballot came to nothing.
   const [castFailed, setCastFailed] = useState<false | 'failed' | 'unsent' | 'repeated' | 'differ' | 'unchecked'>(false);
+  const [openCastError, setOpenCastError] = useState<string | null>(null);
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } =
     useFlowContract(instanceId, 'quadratic_vote', 'qv_contract.py', '', parentContractId, stageKey);
   // The initiative's approval (proposals) contract is the canonical home of the S4
@@ -259,6 +261,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   const handleSubmitAllocation = async () => {
     if (!serverUrl || !publicKey || !contractId) return;
     setSubmitting(true);
+    setOpenCastError(null);
     try {
       const credits: Record<string, number> = {};
       for (const [pid, h] of Object.entries(draft)) if (h > 0) credits[pid] = heartCost(h);
@@ -267,7 +270,11 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       // Demo seam emits no write events → refetch directly (flips to locked).
       // Real contracts rely on useContractSync above instead.
       if (isDemoDataMode()) await fetchData();
-    } catch (err) { console.error('Failed to submit allocation:', err); }
+    } catch (err) {
+      // The hearts stay as set and the button stays enabled: pressing it again is the retry.
+      reportError('QVFlow', err);
+      setOpenCastError(t('mechanisms.qv.castFailed', 'We could not confirm your vote. Your hearts are still here. {detail}', { detail: errorText(err, t) }));
+    }
     finally { setSubmitting(false); }
   };
 
@@ -438,6 +445,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
           }[castFailed]}
         </Banner>
       )}
+      {!sv && openCastError && <Banner tone="error">{openCastError}</Banner>}
       {showBallot ? (
         <>
           {/* One ballot-header block: open-status line, live support meter, and the

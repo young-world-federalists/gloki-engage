@@ -24,6 +24,8 @@ import ImpactAssessmentForm from '../ImpactAssessmentForm';
 import ImpactAssessmentCard from '../ImpactAssessmentCard';
 import type { TrustState } from '../../../services/trustModel';
 import styles from './SolutionsBoard.module.scss';
+import { errorText, reportError } from '../../../services/errorText';
+import { useFailure } from '../../../hooks/useFailure';
 
 interface SolutionsBoardProps {
   initiativeId: string;
@@ -220,6 +222,7 @@ const rungCopy = (t: ReturnType<typeof useT>, rung: EligibilityRung): string | n
 
 const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, communityId, communityMemberCount = 0, communityName }) => {
   const t = useT();
+  const fail = useFailure();
   const dispatch = useAppDispatch();
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } = useFlowContract(
     `${initiativeId}_proposals`,
@@ -358,7 +361,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       await api.decideMergeSuggestion(serverUrl, publicKey, contractId, sourceId, targetId, decision);
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      console.error('Failed to decide merge suggestion:', err);
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
     } finally {
       setDecidingMerge(null);
     }
@@ -384,7 +387,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       resetReview();
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      console.error('Failed to add expert review:', err);
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
     } finally {
       setReviewSubmitting(false);
     }
@@ -415,8 +418,8 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       // F13: a thrown contract error (`throwIfContractError`, e.g. "max 3 per
       // proposal" or "one per author") must keep the modal open with the
       // message visible, not silently discard the user's input.
-      console.error('Failed to add impact assessment:', err);
-      setAssessError(err instanceof Error ? err.message : String(err));
+      reportError('SolutionsBoard', err);
+      setAssessError(t('mechanisms.approval.failed', 'That was not saved. {detail}', { detail: errorText(err, t) }));
     } finally {
       setAssessSubmitting(false);
     }
@@ -445,7 +448,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       resetAdd();
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      console.error('Failed to add solution:', err);
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
     } finally {
       setSubmitting(false);
     }
@@ -465,7 +468,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       setMyApprovals((myRes as Record<string, boolean>) || {});
       setAssessments(impactRes || []);
     } catch (err) {
-      console.error('Failed to fetch solutions:', err);
+      reportError('SolutionsBoard', err);
     } finally {
       setLoading(false);
     }
@@ -503,7 +506,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       // Revert the optimistic change on error.
       setMyApprovals((prev) => ({ ...prev, [proposalId]: wasApproved }));
       setApprovalCounts((prev) => ({ ...prev, [proposalId]: prevCount }));
-      console.error('Failed to toggle approval:', err);
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
     } finally {
       setTogglingId(null);
     }
@@ -516,7 +519,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       await api.requestExpertReview(serverUrl, publicKey, contractId, proposalId);
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      console.error('Failed to request expert review:', err);
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
     } finally {
       setRequestingId(null);
     }
@@ -529,7 +532,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       setMergeSource(null);
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      console.error('Failed to suggest merge:', err);
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
       setMergeSource(null);
     }
   };
