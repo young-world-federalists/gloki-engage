@@ -1,0 +1,12 @@
+// Issue pathway, Swahili: keys `pathway.shared.*`. Drafts, for native review.
+// One entry per line; `npm run check:pathway-i18n` checks it.
+import type { Dictionary } from '../types';
+
+const sw: Dictionary = {
+  'pathway.shared.starterFallback': "aliyelianzisha",
+  'pathway.shared.coAuthorFallback': "mwandishi mwenza",
+  'pathway.shared.andOthers.one': "{names} na mwingine 1",
+  'pathway.shared.andOthers.other': "{names} na wengine {n}",
+};
+
+export default sw;
