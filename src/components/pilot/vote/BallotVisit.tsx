@@ -1,7 +1,416 @@
-import React from 'react';
-import NotBuilt from '../shared/NotBuilt';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { CalendarClock, Inbox, Lock, MonitorSmartphone, OctagonX, TriangleAlert, WifiOff } from 'lucide-react';
+import { Button } from '../../shared';
+import { useDemoMode } from '../../../hooks/useDemoMode';
+import { useI18n } from '../../../i18n';
+import { useRound } from '../../../pages/pilot/RoundContext';
+import {
+  checkBoxes, listDrafts, paths, research, rules, sendBallots, unsentChoices,
+  type BallotKind, type BallotReceipt, type BoxCheck, type Draft, type PollState, type SendProgress, type TwoBallotState,
+} from '../../../services/pilot';
+import { useAppSelector } from '../../../store/hooks';
+import { LoadState, useLoad, whenText } from '../shared';
+import ApprovalBallot from './ApprovalBallot';
+import FailedStep from './FailedStep';
+import Notice from './Notice';
+import QuadraticBallot from './QuadraticBallot';
+import ReceiptStep from './ReceiptStep';
+import ReviewStep from './ReviewStep';
+import SendingStep from './SendingStep';
+import StartStep from './StartStep';
+import StepFrame from './StepFrame';
+import { NEW_VISIT, keepVisit, otherKind, readVisit, type Failure, type Step, type Visit } from './visit';
+import styles from './vote.module.scss';
 
-/** The ballot visit: two ballots in the drawn order, one review, one Send, the receipt. Owner: W5. */
-const BallotVisit: React.FC = () => <NotBuilt screen="Vote" owner="W5" />;
+/** How long the round's ballots may take to be read before the page offers to try again. */
+const PATIENCE_MS = 12_000;
+
+/** The ballot visit: two ballots in the drawn order, one review, one Send, the receipt. */
+const BallotVisit: React.FC = () => {
+  const { t, locale } = useI18n();
+  const navigate = useNavigate();
+  const demo = useDemoMode();
+  const me = useAppSelector((s) => s.user.publicKey);
+  const { ref, round, ballots, reloadBallots } = useRound();
+
+  if (!round.ballot) {
+    return (
+      <Notice
+        icon={<CalendarClock size={48} />}
+        title={t('pilot.vote.notOpen.title', 'Voting has not opened yet')}
+        actions={<Button onClick={() => navigate(paths.roundPath(ref, 'write'))}>{t('pilot.vote.notOpen.action', 'Read the drafts')}</Button>}
+      >
+        <p>{t('pilot.vote.notOpen.body', 'Writing ends {when}. After that the organizer opens the vote, and both ballots appear on this page.', { when: whenText(round.settings.joinBy, locale) })}</p>
+        <p>{t('pilot.vote.notOpen.meanwhile', 'Until then you can read the drafts and co-sign the ones you want on the ballot.')}</p>
+      </Notice>
+    );
+  }
+  if (!ballots || ballots.status === 'none') return <Waiting onAgain={reloadBallots} />;
+  const { approval, quadratic } = ballots;
+  if (ballots.status === 'unusable' || !approval || !quadratic) return <Unusable onAgain={reloadBallots} />;
+  // A visit belongs to one person and one ballot: another one starts afresh.
+  const key = `gloki.pilot.vote.${demo ? 'demo' : 'real'}.${me ?? ''}.${ref.round}.${approval.labels.join(',')}`;
+  return <OpenVisit key={key} storeKey={key} ballots={ballots} approval={approval} quadratic={quadratic} />;
+};
+
+/** The round has a ballot and the layout is reading it. A failed read is silent there, so this says it. */
+const Waiting: React.FC<{ onAgain: () => Promise<void> }> = ({ onAgain }) => {
+  const { t } = useI18n();
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (late) return;
+    const timer = window.setTimeout(() => setLate(true), PATIENCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [late]);
+  if (!late) return <Busy words={t('pilot.vote.reading', 'Getting your ballots…')} />;
+  return (
+    <Notice
+      icon={<WifiOff size={48} />}
+      title={t('pilot.vote.unread.title', 'Your ballots did not load')}
+      actions={<Button onClick={() => { setLate(false); void onAgain(); }}>{t('pilot.vote.again', 'Try again')}</Button>}
+    >
+      <p>{t('pilot.vote.unread.body', 'The round’s server may be slow or your connection may be weak. Nothing was sent.')}</p>
+    </Notice>
+  );
+};
+
+const Busy: React.FC<{ words: string }> = ({ words }) => (
+  <div className={styles.busy} role="status">
+    <span className="loading-spinner-small" aria-hidden />
+    <span>{words}</span>
+  </div>
+);
+
+const Unusable: React.FC<{ onAgain: () => Promise<void> | void }> = ({ onAgain }) => {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Notice
+      icon={<TriangleAlert size={48} />}
+      title={t('pilot.vote.unusable.title', 'This vote cannot be used on this phone right now')}
+      actions={
+        <Button variant="secondary" loading={busy} onClick={() => { setBusy(true); void Promise.resolve(onAgain()).finally(() => setBusy(false)); }}>
+          {t('pilot.vote.unusable.again', 'Check again')}
+        </Button>
+      }
+    >
+      <p>{t('pilot.vote.unusable.body', 'The app checks the vote before it shows a ballot, and this time something did not match. So that your vote is not misused, it offers no ballot here.')}</p>
+      <p>{t('pilot.vote.unusable.next', 'Please tell the organizer that you see this page.')}</p>
+    </Notice>
+  );
+};
+
+/** The ballot's drafts in ballot order, or null when a text is missing or is not the one its label was made for. */
+function draftsOnBallot(all: Draft[], polls: PollState[]): Draft[] | null {
+  const byId = new Map(all.map((d) => [d.id, d]));
+  for (const poll of polls) {
+    if (poll.labels.length === 0 || poll.labels.length !== poll.draftIds.length) return null;
+    const matches = poll.draftIds.every((id, i) => {
+      const draft = byId.get(id);
+      return !!draft && rules.checkLabel(poll.labels[i], { id, title: draft.title, body: draft.body });
+    });
+    if (!matches) return null;
+  }
+  return polls[0].draftIds.map((id) => byId.get(id)!);
+}
+
+interface OpenVisitProps {
+  storeKey: string;
+  ballots: TwoBallotState;
+  approval: PollState;
+  quadratic: PollState;
+}
+
+const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quadratic }) => {
+  const { t, locale } = useI18n();
+  const navigate = useNavigate();
+  const { ref, phase, reloadBallots } = useRound();
+  const open = ballots.status === 'open';
+  const decides: BallotKind = approval.deciding ? 'approval' : 'quadratic';
+  const compares = otherKind(decides);
+  const { closesAt } = approval;
+  const { credits } = quadratic;
+
+  const [visit, setVisit] = useState<Visit>(() => readVisit(storeKey, approval.draftIds));
+  const [moved, setMoved] = useState(false);
+  const [check, setCheck] = useState<BoxCheck>('checking');
+  const [sending, setSending] = useState<{ progress: SendProgress; kinds: BallotKind[] } | null>(null);
+  // What the last Send answered, until the layout has read the ballots again.
+  const [answered, setAnswered] = useState<{ over: TwoBallotState; receipts: BallotReceipt[]; failed: Failure[] } | null>(null);
+
+  // Read for everyone who opens this page, voter or not; never because someone voted.
+  const drafts = useLoad(() => listDrafts(ref), [ref, storeKey]);
+
+  const askBoxes = () => {
+    checkBoxes(ref)
+      .then((answer) => {
+        setCheck(answer);
+        // Nothing to ask about: the vote has closed since it was read.
+        if (answer === 'unknown') void reloadBallots();
+      })
+      .catch((error: unknown) => {
+        console.error('[Pilot] could not ask the ballot boxes', error);
+        setCheck('unreachable');
+      });
+  };
+  useEffect(() => {
+    if (open) askBoxes();
+    // Once for the open vote, whoever looks at it (CLAUDE.md, secret ballot).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, ref]);
+
+  // This phone's clock says the vote is over: ask, rather than trust it. What was chosen stays.
+  const busy = sending !== null;
+  useEffect(() => {
+    if (open && phase !== 'voting' && !busy) void reloadBallots();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, phase, busy]);
+
+  const change = (part: Partial<Visit>) => {
+    const next = { ...visit, ...part };
+    setVisit(next);
+    keepVisit(storeKey, next);
+  };
+  const go = (step: Step, part: Partial<Visit> = {}) => {
+    setMoved(true);
+    change({ ...part, step, reviewed: visit.reviewed || step === 'review' });
+  };
+
+  // ─── What this phone knows about each ballot ──────────────────────────────
+  const fresh = answered?.over === ballots ? answered.receipts : [];
+  const receiptFor = (kind: BallotKind) =>
+    (kind === 'approval' ? approval : quadratic).myReceipt ?? fresh.find((r) => r.kind === kind) ?? null;
+  const receipts = [decides, compares].map(receiptFor).filter((r): r is BallotReceipt => r !== null);
+  const sent = (kind: BallotKind) => receiptFor(kind) !== null;
+  // A made ballot is final: these choices win over anything kept in the tab.
+  const made = unsentChoices(ref);
+  const missing = ([decides, compares] as BallotKind[])
+    .filter((kind) => !sent(kind) && (made[kind] !== undefined || visit.failed.some((f) => f.kind === kind)))
+    .map((kind) => ({
+      kind,
+      reason: visit.failed.find((f) => f.kind === kind)?.reason,
+      pasteCode: answered?.failed.find((f) => f.kind === kind)?.pasteCode,
+    }));
+  const isMissing = (kind: BallotKind) => missing.some((m) => m.kind === kind);
+  /** The ballots still to be filled in. */
+  const needed = ([decides, compares] as BallotKind[]).filter((kind) => !sent(kind) && !isMissing(kind));
+  const choices = {
+    approval: receiptFor('approval')?.approval ?? made.approval ?? visit.approval,
+    quadratic: receiptFor('quadratic')?.quadratic ?? made.quadratic ?? visit.quadratic,
+  };
+
+  const send = async (kinds: BallotKind[]) => {
+    setMoved(true);
+    setSending({ kinds, progress: { step: 'checking', fraction: 0 } });
+    let failed: Failure[];
+    let arrived: BallotReceipt[] = [];
+    try {
+      const outcome = await sendBallots(ref, choices, (progress) => setSending({ kinds, progress }), { decidingOnly: !kinds.includes(compares) });
+      failed = outcome.failed;
+      arrived = outcome.receipts;
+      if (outcome.sent.length > 0) research.noteTiming(ref, { what: 'sent' });
+    } catch (error) {
+      console.error('[Pilot] sending failed', error);
+      failed = kinds.map((kind) => ({ kind, reason: 'unknown' }));
+    }
+    // Written here and not in an effect: the person may have left the page meanwhile.
+    const next: Visit = failed.length === 0 ? NEW_VISIT : { ...visit, ...choices, failed };
+    keepVisit(storeKey, next);
+    setVisit(next);
+    setAnswered({ over: ballots, receipts: arrived, failed });
+    await reloadBallots();
+    setSending(null);
+  };
+
+  // ─── Screens ──────────────────────────────────────────────────────────────
+  if (sending) {
+    return (
+      <StepFrame key="sending" arrive title={sending.kinds.length === 2 ? t('pilot.vote.sending.title', 'Sending your ballots') : t('pilot.vote.sending.titleOne', 'Sending your ballot')}>
+        <SendingStep {...sending} />
+      </StepFrame>
+    );
+  }
+
+  const onBallot = drafts.data ? draftsOnBallot(drafts.data, [approval, quadratic]) : null;
+
+  const receipt = (
+    <StepFrame
+      key="receipt"
+      arrive={moved}
+      title={receipts.length === 2
+        ? t('pilot.vote.receipt.both', 'Both ballots are in the box')
+        : t('pilot.vote.receipt.one', 'Your ballot is in the box')}
+    >
+      <ReceiptStep
+        roundRef={ref}
+        receipts={receipts}
+        lost={open ? [] : missing.map((m) => m.kind)}
+        drafts={onBallot}
+        credits={credits}
+        closesAt={closesAt}
+        closed={!open}
+        onAdd={open && needed.length === 1 && sent(decides) ? () => go('first', { adding: true }) : undefined}
+        onAgain={open && check === 'agree' ? () => void send(receipts.map((r) => r.kind)) : undefined}
+      />
+    </StepFrame>
+  );
+
+  if (!open) {
+    if (receipts.length > 0) return receipt;
+    const begun = missing.length > 0 || visit.step !== 'start';
+    return (
+      <Notice
+        icon={<Lock size={48} />}
+        title={t('pilot.vote.closed.title', 'Voting has closed')}
+        actions={<Button onClick={() => navigate(paths.roundPath(ref, 'result'))}>{t('pilot.vote.toResult', 'Go to the result')}</Button>}
+      >
+        <p>{t('pilot.vote.closed.body', 'Voting ended {when}. This phone has no ballot of yours in the box.', { when: whenText(closesAt, locale) })}</p>
+        {begun && <p>{t('pilot.vote.closed.begun', 'What you had chosen here did not arrive in time, as far as this phone knows, so it is not counted.')}</p>}
+      </Notice>
+    );
+  }
+
+  if (sent(decides) && missing.length === 0 && !(visit.adding && needed.length > 0)) return receipt;
+
+  if (ballots.onRoll === false && receipts.length === 0 && missing.length === 0) {
+    return (
+      <Notice
+        icon={<MonitorSmartphone size={48} />}
+        title={t('pilot.vote.noPaper.title', 'This phone has no ballot for this round')}
+        actions={<Button onClick={() => navigate(paths.roundPath(ref))}>{t('pilot.vote.toHome', 'Back to the round')}</Button>}
+      >
+        <p>{t('pilot.vote.noPaper.other', 'If you joined on another phone or in another browser, your ballot paper is there. Vote from the phone and browser you joined with.')}</p>
+        <p>{t('pilot.vote.noPaper.late', 'If you joined after voting opened, you cannot vote in this round. The list of voters was fixed when voting opened. You can still follow the round and see the result.')}</p>
+      </Notice>
+    );
+  }
+
+  if (check === 'checking') return <Busy words={t('pilot.vote.checking', 'Checking with the ballot boxes that this vote is the right one…')} />;
+  if (check === 'differ') {
+    return (
+      <Notice
+        icon={<OctagonX size={48} />}
+        title={t('pilot.vote.differ.title', 'Please do not vote right now')}
+        actions={<Button variant="secondary" onClick={() => navigate(paths.roundPath(ref))}>{t('pilot.vote.toHome', 'Back to the round')}</Button>}
+      >
+        <p>{t('pilot.vote.differ.body', 'A ballot box sees a different vote than this phone does. Until that is cleared up, no ballot is offered here.')}</p>
+        <p>{t('pilot.vote.unusable.next', 'Please tell the organizer that you see this page.')}</p>
+      </Notice>
+    );
+  }
+  if (check !== 'agree') {
+    return (
+      <Notice
+        icon={<Inbox size={48} />}
+        title={t('pilot.vote.unreachable.title', 'A ballot box is not answering')}
+        actions={<Button onClick={() => { setCheck('checking'); askBoxes(); }}>{t('pilot.vote.again', 'Try again')}</Button>}
+      >
+        <p>{t('pilot.vote.unreachable.body', 'Before you vote, both ballot boxes have to confirm the vote. This is normal just after voting opens. Wait a few seconds, then try again.')}</p>
+        {(missing.length > 0 || visit.step !== 'start') && <p>{t('pilot.vote.unreachable.kept', 'Your choices are kept on this phone.')}</p>}
+      </Notice>
+    );
+  }
+
+  if (!drafts.data) return <LoadState state={drafts} message={t('pilot.vote.reading', 'Getting your ballots…')} />;
+  if (!onBallot) return <Unusable onAgain={() => { drafts.reload(); return reloadBallots(); }} />;
+
+  // A Send that did not arrive. With the deciding ballot still to be filled in, that comes first.
+  if (missing.length > 0 && !needed.includes(decides)) {
+    return (
+      <StepFrame key="failed" arrive={moved} title={missing.length === 2 ? t('pilot.vote.failed.title', 'Your ballots are not sent yet') : t('pilot.vote.failed.titleOne', 'One ballot is not sent yet')}>
+        <FailedStep roundRef={ref} missing={missing} arrived={receipts} onAgain={() => void send(missing.map((m) => m.kind))} />
+      </StepFrame>
+    );
+  }
+
+  const both = needed.length === 2;
+  const total = needed.length + 2;
+  const progress = (n: number) => (visit.adding ? undefined : t('pilot.vote.step', 'Step {n} of {total}', { n, total }));
+
+  if (visit.step === 'start') {
+    return (
+      <StepFrame key="start" arrive={moved} progress={progress(1)} title={t('pilot.vote.start.title', 'Before you start')}>
+        <StartStep drafts={onBallot.length} decides={decides} closesAt={closesAt} onStart={() => go('first')} />
+      </StepFrame>
+    );
+  }
+
+  // Drawn once and kept, and only now: from here the ballots are shown.
+  const order: BallotKind[] = !both ? needed
+    : research.ballotOrder(ref) === 'approval-first' ? ['approval', 'quadratic'] : ['quadratic', 'approval'];
+  const index = visit.step === 'first' ? 0 : visit.step === 'second' ? 1 : order.length;
+
+  if (index >= order.length) {
+    const toSend = both ? order : [...needed, ...missing.map((m) => m.kind)];
+    return (
+      <StepFrame key="review" arrive={moved} progress={progress(total)} title={t('pilot.vote.review.title', 'Check, then send')}>
+        <Shown key="review" onShown={() => research.noteTiming(ref, { what: 'review-shown' })} />
+        <ReviewStep
+          kinds={toSend}
+          changeable={needed}
+          decides={decides}
+          drafts={onBallot}
+          choices={choices}
+          credits={credits}
+          onChange={(kind) => go(order.indexOf(kind) === 0 ? 'first' : 'second')}
+          onSend={(kinds) => void send(kinds)}
+        />
+      </StepFrame>
+    );
+  }
+
+  const kind = order[index];
+  const last = index === order.length - 1;
+  const leave = (step: Step) => {
+    research.noteTiming(ref, { what: 'ballot-done', kind });
+    go(step);
+  };
+  const changed = (part: Partial<Visit>) => {
+    research.noteTiming(ref, { what: 'choice-changed', kind });
+    change(part);
+  };
+  return (
+    <StepFrame
+      key={kind}
+      arrive={moved}
+      progress={progress(index + 2)}
+      title={kind === 'approval'
+        ? t('pilot.vote.approval.title', 'Approve every draft you could support')
+        : t('pilot.vote.quadratic.title', 'Share out your {credits} credits', { credits })}
+    >
+      <Shown key={kind} onShown={() => research.noteTiming(ref, { what: 'ballot-shown', kind })} />
+      {kind === 'approval'
+        ? <ApprovalBallot drafts={onBallot} approved={visit.approval} onChange={(approval) => changed({ approval })} />
+        : (
+          <QuadraticBallot
+            drafts={onBallot}
+            credits={credits}
+            votes={visit.quadratic}
+            onChange={(quadratic) => changed({ quadratic })}
+            onExplain={() => research.noteTiming(ref, { what: 'explainer-opened' })}
+          />
+        )}
+      <div className={styles.actions}>
+        <Button size="lg" fullWidth onClick={() => leave(visit.reviewed || last ? 'review' : 'second')}>
+          {visit.reviewed || last ? t('pilot.vote.toReview', 'Check your choices') : t('pilot.vote.toSecond', 'Go to the second ballot')}
+        </Button>
+        {!visit.reviewed && !visit.adding && (
+          <Button variant="ghost" fullWidth onClick={() => leave(index === 0 ? 'start' : 'first')}>{t('pilot.vote.back', 'Back')}</Button>
+        )}
+      </div>
+    </StepFrame>
+  );
+};
+
+/** Tells the research part that a screen is on show. Renders nothing. */
+const Shown: React.FC<{ onShown: () => void }> = ({ onShown }) => {
+  useEffect(() => {
+    onShown();
+    // Once, when the screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+};
 
 export default BallotVisit;

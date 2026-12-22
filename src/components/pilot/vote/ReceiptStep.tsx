@@ -1,0 +1,110 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { CircleCheck } from 'lucide-react';
+import { Banner, Button, Card } from '../../shared';
+import { useI18n } from '../../../i18n';
+import { paths, type BallotKind, type BallotReceipt, type Draft, type RoundRef } from '../../../services/pilot';
+import { Section, whenText } from '../shared';
+import SurveyBlock from '../reflect/SurveyBlock';
+import ChoiceSummary from './ChoiceSummary';
+import { ballotName } from './words';
+import styles from './vote.module.scss';
+
+interface ReceiptStepProps {
+  roundRef: RoundRef;
+  receipts: BallotReceipt[];
+  /** Ballots that did not arrive before the vote closed. */
+  lost: BallotKind[];
+  drafts: Draft[] | null;
+  credits: number;
+  closesAt: number;
+  closed: boolean;
+  /** Offered while the comparison ballot can still be added. */
+  onAdd?: () => void;
+  /** Offered when a ballot should have been on the ledger by now. */
+  onAgain?: () => void;
+}
+
+/** A ballot that is still not on the ledger this long after it was sent may have been lost by a box. */
+const LATE_MS = 60 * 60_000;
+
+const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, drafts, credits, closesAt, closed, onAdd, onAgain }) => {
+  const { t, locale } = useI18n();
+  const navigate = useNavigate();
+  const [shown, setShown] = useState(false);
+  const [openedAt] = useState(() => Date.now());
+  const when = whenText(closesAt, locale);
+  const late = !!onAgain && receipts.some((r) => r.onLedger === false && openedAt - r.sentAt > LATE_MS);
+
+  return (
+    <>
+      <div className={styles.arrived}>
+        <CircleCheck size={28} aria-hidden />
+        <p>
+          {t('pilot.vote.receipt.nobody', 'Nobody, including us, can see how you voted.')}{' '}
+          {closed
+            ? t('pilot.vote.receipt.closed', 'Voting has closed.')
+            : t('pilot.vote.receipt.opens', 'The result opens {when}.', { when })}
+        </p>
+      </div>
+      {lost.map((kind) => (
+        <Banner key={kind} tone="warning">
+          {t('pilot.vote.receipt.lost', 'As far as this phone knows, this one did not arrive before voting closed, so it is not counted: {ballot}.', { ballot: ballotName(t, kind) })}
+        </Banner>
+      ))}
+      {late && (
+        <Banner tone="warning">
+          <p className={styles.reason}>{t('pilot.vote.receipt.late', 'A ballot is taking longer than it should to reach the ledger. Send it again to be sure. It cannot count twice.')}</p>
+          <Button variant="secondary" onClick={onAgain}>{t('pilot.vote.failed.again', 'Send again')}</Button>
+        </Banner>
+      )}
+
+      <Card className={styles.receipts}>
+        <ul className={styles.codes}>
+          {receipts.map((r) => (
+            <li key={r.kind}>
+              <span className={styles.codeName}>{ballotName(t, r.kind)}</span>
+              <span className={styles.code}>{r.receiptCode}</span>
+              <span className={styles.quiet}>
+                {r.onLedger
+                  ? t('pilot.vote.receipt.onLedger', 'On the public ledger')
+                  : t('pilot.vote.receipt.withBoxes', 'With the ballot boxes, on its way to the public ledger')}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className={styles.quiet}>{t('pilot.vote.receipt.codeMeans', 'A receipt code only shows that a ballot was handed in. It says nothing about your choices.')}</p>
+      </Card>
+
+      <div className={styles.actions}>
+        <Button
+          size="lg"
+          fullWidth
+          onClick={() => navigate(paths.roundPath(roundRef, closed ? 'result' : ''))}
+        >
+          {closed ? t('pilot.vote.toResult', 'Go to the result') : t('pilot.vote.toHome', 'Back to the round')}
+        </Button>
+        {onAdd && (
+          <Button variant="secondary" fullWidth onClick={onAdd}>
+            {t('pilot.vote.receipt.add', 'Add the comparison ballot')}
+          </Button>
+        )}
+        {drafts && (
+          <Button variant="ghost" fullWidth aria-expanded={shown} onClick={() => setShown(!shown)}>
+            {shown ? t('pilot.vote.receipt.hide', 'Hide my choices') : t('pilot.vote.receipt.show', 'Show my choices on this phone')}
+          </Button>
+        )}
+      </div>
+
+      {shown && drafts && receipts.map((r) => (
+        <Section key={r.kind} level={3} title={ballotName(t, r.kind)} className={styles.mine}>
+          <ChoiceSummary kind={r.kind} drafts={drafts} approval={r.approval ?? []} quadratic={r.quadratic ?? {}} credits={credits} />
+        </Section>
+      ))}
+
+      <SurveyBlock moment="after-sending" />
+    </>
+  );
+};
+
+export default ReceiptStep;
