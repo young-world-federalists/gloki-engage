@@ -67,10 +67,10 @@ const fr: Dictionary = {
   'pilot.organize.open.notOpened': "Le vote n’est pas ouvert. Vous pouvez réessayer.",
   'pilot.organize.open.unsure': "Nous n’avons pas pu vérifier si le vote est ouvert. Rechargez cette page avant de réessayer.",
   'pilot.organize.open.cannotUndo': "Rien de tout cela ne peut être annulé. Cochez chaque ligne après l’avoir vérifiée.",
-  'pilot.organize.open.button': "Ouvrir les deux votes",
-  'pilot.organize.open.busy': "Ouverture en cours. Cela peut prendre une minute, et votre nœud peut vous demander de confirmer. Gardez cette page ouverte.",
+  'pilot.organize.open.button': "Ouvrir le vote",
+  'pilot.organize.open.busy': "Ouverture du vote en cours. Cela peut prendre une minute, et votre nœud peut vous demander de confirmer. Gardez cette page ouverte.",
   'pilot.organize.open.tickAll': "Le bouton fonctionne quand toutes les lignes sont cochées.",
-  'pilot.organize.open.title': "Ouvrir les deux votes",
+  'pilot.organize.open.title': "Ouvrir le vote",
   'pilot.organize.open.now': "L’écriture est terminée. Vérifiez la liste, puis ouvrez le vote.",
   'pilot.organize.open.later': "Fin de l’écriture : le {when}. Revenez à ce moment-là. Voici la liste telle qu’elle serait maintenant.",
   'pilot.organize.open.changedTitle': "Le vote n’est pas ouvert",
@@ -217,6 +217,12 @@ const fr: Dictionary = {
   'pilot.organize.rule.textLimitHint': "Titre et texte ensemble. De {least} à {most}.",
   'pilot.organize.rule.creditsHint': "Ce que chaque personne répartit entre les projets. De {least} à {most}.",
   'pilot.organize.publish.namesRule': "Selon le choix de chaque personne. Une personne qui figure avec son pays seulement n’y est rattachée que si au moins trois membres en viennent. Sinon, la page donne sa région, ou parle d’un membre qui n’est pas nommé.",
+  'pilot.organize.open.closeTooSoon': "Le vote se terminerait dans moins de 30 minutes, et il doit rester ouvert au moins aussi longtemps. Choisissez d’abord une clôture plus tardive sous « Dates et règles ».",
+  'pilot.organize.invite.endedOwn': "Les inscriptions ont pris fin le {when}. Pour inviter d’autres personnes, choisissez d’abord une fin plus tardive sous « Dates et règles ».",
+  'pilot.organize.error.failed': "Un problème est survenu. Vérifiez votre connexion et réessayez. Si cela se reproduit, prévenez les personnes qui gèrent l’application.",
+  'pilot.organize.error.no-ballot': "Le vote de ce tour ne peut pas être lu. Réessayez plus tard. Si cela se reproduit, prévenez les personnes qui gèrent l’application.",
+  'pilot.organize.error.bad-ballot-link': "Cet appareil ne peut pas utiliser le bulletin de ce tour. Demandez aux membres de ne pas voter pour l’instant, et prévenez les personnes qui gèrent l’application.",
+  'pilot.organize.error.older-version': "Cette communauté a été créée avec une version antérieure de l’application et ne peut pas accueillir de nouveaux membres. Prévenez les personnes qui gèrent l’application.",
 };
 
 export default fr;

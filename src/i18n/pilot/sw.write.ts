@@ -80,7 +80,7 @@ const sw: Dictionary = {
   'pilot.write.form.noBody': "Andika maandishi ya rasimu yako.",
   'pilot.write.form.tooLong': "Fupisha maandishi, kisha uhifadhi tena.",
   'pilot.write.form.unchanged': "Bado hujabadilisha chochote.",
-  'pilot.write.form.kept': "Unachoandika kinabaki kwenye kifaa hiki hadi ukihifadhi. Baada ya hapo kila mwanachama anaweza kukisoma.",
+  'pilot.write.form.kept': "Unachoandika kinabaki kwenye kifaa hiki hadi ukihifadhi.",
   'pilot.write.form.notKept': "Kivinjari hiki hakiwezi kutunza maandishi yako unapoandika. Yahifadhi kabla ya kuondoka kwenye ukurasa huu.",
   'pilot.write.form.carryNone': "Saini hazihamii kwenye toleo jipya. Bado hakuna aliyetia saini toleo hili.",
   'pilot.write.form.carryOne': "Saini hazihamii kwenye toleo jipya. Mtu aliyetia saini atahitaji kutia saini tena.",
@@ -119,7 +119,6 @@ const sw: Dictionary = {
   'pilot.write.cosignFailed': "Haikufaulu",
   'pilot.write.withdraw': "Ondoa saini yangu",
   'pilot.write.withdrawn': "Saini yako imeondolewa",
-  'pilot.write.again': "Ulitia saini toleo la awali. Maandishi yamebadilika tangu hapo. Ikiwa bado unaiunga mkono, tia saini tena.",
   'pilot.write.own': "Hii ni rasimu yako, kwa hiyo wanaoitia saini ni wanachama wengine.",
   'pilot.write.revise': "Rekebisha rasimu hii",
   'pilot.write.continueRevision': "Endelea na toleo lako jipya",
@@ -134,6 +133,10 @@ const sw: Dictionary = {
   'pilot.write.reviseAsk.title': "Uanze tena bila waliotia saini?",
   'pilot.write.reviseAsk.keep': "Baki na toleo hili",
   'pilot.write.reviseAsk.until': "Toleo hili linabaki na saini zake hadi uhifadhi toleo jipya.",
+  'pilot.write.form.readers': "Kila mwanachama wa raundi anaweza kusoma rasimu iliyohifadhiwa, na rasimu inayopigiwa kura huchapishwa pamoja na matokeo.",
+  'pilot.write.again.title': "Rasimu hii ilirekebishwa baada ya wewe kuitia saini",
+  'pilot.write.again.body': "Jina lako haliko kwenye toleo jipya. Lisome, na utie saini toleo jipya ikiwa bado unakubali. Kitufe kiko chini ya maandishi.",
+  'pilot.write.old.again': "Rasimu ilirekebishwa baada ya wewe kuitia saini. Soma toleo la sasa, na ulitie saini ikiwa bado unakubali.",
 };
 
 export default sw;

@@ -4,10 +4,12 @@ import AppHeader from '../../AppHeader';
 import { Banner, Button } from '../../shared';
 import { useT } from '../../../i18n';
 import { createRound, paths, rules, saveRoundSettings, type RoundRef } from '../../../services/pilot';
-import { errorCode, errorText, Field, Section } from '../shared';
+import { errorCode, Field, Section } from '../shared';
 import { focusFirstProblem } from './focusProblem';
 import SettingsFields from './SettingsFields';
 import { emptyForm, formProblems, hasProblems, settingsFrom } from './settingsForm';
+import { usePageTitle } from '../shared/usePageTitle';
+import { organizerErrorText } from './words';
 import styles from './organize.module.scss';
 
 const QUESTION_LIMIT = 160;
@@ -46,6 +48,7 @@ const CreateRoundForm: React.FC<{ community: string }> = ({ community }) => {
   const t = useT();
   const navigate = useNavigate();
   const formRef = useRef<HTMLFormElement>(null);
+  usePageTitle(t('pilot.organize.create.title', 'Start a round'));
   const [unfinished, setUnfinished] = useState(() => storedUnfinished(community));
   // Someone who comes back to it sees it at the top, someone who just pressed the button beside the button.
   const [returning] = useState(!!unfinished);
@@ -76,7 +79,7 @@ const CreateRoundForm: React.FC<{ community: string }> = ({ community }) => {
     const wrong = rules.settingsProblem(settings);
     if (wrong) {
       console.error('[Pilot] the new round’s settings cannot be used:', wrong);
-      setError(errorText(t, 'pilot/bad-settings: '));
+      setError(organizerErrorText(t, 'pilot/bad-settings: '));
       return;
     }
     setSaving(true);
@@ -93,7 +96,7 @@ const CreateRoundForm: React.FC<{ community: string }> = ({ community }) => {
         const kept = { ref: created, title: title.trim(), brief: brief.trim() };
         storeUnfinished(community, kept);
         setUnfinished(kept);
-      } else setError(errorText(t, err));
+      } else setError(organizerErrorText(t, err));
       setSaving(false);
     }
   };
@@ -159,7 +162,7 @@ const CreateRoundForm: React.FC<{ community: string }> = ({ community }) => {
             </Button>
             {saving && (
               <p className={styles.note} role="status">
-                {t('pilot.organize.create.saving', 'This takes several seconds. Your server may ask you to approve it. Keep this page open.')}
+                {t('pilot.organize.create.saving', 'This takes several seconds. Your node may ask you to approve it. Keep this page open.')}
               </p>
             )}
           </div>

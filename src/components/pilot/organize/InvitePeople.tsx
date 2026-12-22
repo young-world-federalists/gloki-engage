@@ -13,7 +13,7 @@ import styles from './organize.module.scss';
 /** The invite link, in the name of the member who sends it. For every member. */
 const InvitePeople: React.FC<{ members: Loaded<Member[]> }> = ({ members }) => {
   const { t, locale } = useI18n();
-  const { ref, round } = useRound();
+  const { ref, round, isOrganizer } = useRound();
   const demo = useDemoMode();
   const me = useAppSelector((s) => s.user.publicKey);
   const profileName = useAppSelector((s) => s.user.digitalAgentProfile?.displayName);
@@ -34,7 +34,11 @@ const InvitePeople: React.FC<{ members: Loaded<Member[]> }> = ({ members }) => {
       {round.ballot ? (
         <Banner tone="warning">{t('pilot.organize.invite.voting', 'Voting has opened. A person who joins now can read the round but cannot vote in it.')}</Banner>
       ) : ended ? (
-        <Banner tone="warning">{t('pilot.organize.invite.ended', 'Joining ended on {when}. Ask the organizer before you invite anyone else.', { when: joinBy })}</Banner>
+        <Banner tone="warning">
+          {isOrganizer
+            ? t('pilot.organize.invite.endedOwn', 'Joining ended on {when}. To invite more people, first choose a later end under Dates and rules.', { when: joinBy })
+            : t('pilot.organize.invite.ended', 'Joining ended on {when}. Ask the organizer before you invite anyone else.', { when: joinBy })}
+        </Banner>
       ) : (
         <p className={styles.text}>{t('pilot.organize.invite.until', 'Send this link to people you know. They can join until {when}.', { when: joinBy })}</p>
       )}

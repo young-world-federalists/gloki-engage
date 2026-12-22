@@ -67,10 +67,10 @@ const sw: Dictionary = {
   'pilot.organize.open.notOpened': "Upigaji kura haujafunguliwa. Unaweza kujaribu tena.",
   'pilot.organize.open.unsure': "Hatukuweza kuthibitisha kama upigaji kura umefunguliwa. Pakia ukurasa huu upya kabla ya kujaribu tena.",
   'pilot.organize.open.cannotUndo': "Hakuna kati ya haya kinachoweza kutenguliwa. Weka alama kwenye kila mstari baada ya kuukagua.",
-  'pilot.organize.open.button': "Fungua kura mbili",
+  'pilot.organize.open.button': "Fungua upigaji kura",
   'pilot.organize.open.busy': "Tunafungua upigaji kura. Inaweza kuchukua dakika moja, na nodi yako inaweza kukuomba uthibitishe. Usifunge ukurasa huu.",
   'pilot.organize.open.tickAll': "Kitufe kitafanya kazi ukishaweka alama kwenye kila mstari.",
-  'pilot.organize.open.title': "Fungua kura mbili",
+  'pilot.organize.open.title': "Fungua upigaji kura",
   'pilot.organize.open.now': "Uandishi umeisha. Kagua orodha, kisha ufungue upigaji kura.",
   'pilot.organize.open.later': "Uandishi unaisha {when}. Rudi wakati huo. Hivi ndivyo orodha ya kura ingekuwa sasa.",
   'pilot.organize.open.changedTitle': "Upigaji kura haujafunguliwa",
@@ -217,6 +217,12 @@ const sw: Dictionary = {
   'pilot.organize.rule.textLimitHint': "Kichwa na maandishi pamoja. Kuanzia {least} hadi {most}.",
   'pilot.organize.rule.creditsHint': "Kile ambacho kila mtu anagawa kati ya rasimu. Kuanzia {least} hadi {most}.",
   'pilot.organize.publish.namesRule': "Kama kila mtu alivyochagua. Aliyeorodheshwa kwa nchi tu huonyeshwa chini ya nchi yake ikiwa angalau wanachama watatu wanatoka huko. Vinginevyo ukurasa hutaja eneo lake, au humwita mwanachama ambaye hajatajwa.",
+  'pilot.organize.open.closeTooSoon': "Upigaji kura ungefungwa baada ya chini ya dakika 30, na lazima ubaki wazi angalau kwa muda huo. Kwanza chagua muda wa kufunga wa baadaye chini ya “Tarehe na kanuni”.",
+  'pilot.organize.invite.endedOwn': "Kujiunga kuliisha {when}. Ili kualika watu zaidi, kwanza chagua mwisho wa baadaye chini ya “Tarehe na kanuni”.",
+  'pilot.organize.error.failed': "Hitilafu imetokea. Angalia muunganisho wako na ujaribu tena. Ikitokea tena, wajulishe wanaosimamia programu.",
+  'pilot.organize.error.no-ballot': "Kura ya raundi hii haiwezi kusomwa. Jaribu tena baadaye. Ikitokea tena, wajulishe wanaosimamia programu.",
+  'pilot.organize.error.bad-ballot-link': "Kifaa hiki hakiwezi kutumia karatasi ya kura ya raundi hii. Waombe watu wasipige kura kwa sasa, na uwajulishe wanaosimamia programu.",
+  'pilot.organize.error.older-version': "Jumuiya hii iliundwa kwa toleo la awali la programu na haiwezi kupokea wanachama wapya. Wajulishe wanaosimamia programu.",
 };
 
 export default sw;

@@ -12,7 +12,7 @@ import Cosign from './Cosign';
 import DraftForm from './DraftForm';
 import Signer from './Signer';
 import Threads from './Threads';
-import { readKept, standingDrafts, threadsOf, useKeptName, useRoundList, useStartAtTop, useWritingOpen, useMe } from './writing';
+import { cosignedBy, cosignedEarlier, readKept, standingDrafts, threadsOf, useKeptName, useRoundList, useWritingOpen, useMe } from './writing';
 import styles from './write.module.scss';
 
 /** One draft: read, co-sign, comment on, revise; at `draft/new`, write a new one. */
@@ -36,7 +36,6 @@ const OneDraft: React.FC<{ id: number | null; revising: boolean }> = ({ id, revi
   const me = useMe();
   const drafts = useRoundList(listDrafts);
   const list = paths.roundPath(address, 'write');
-  useStartAtTop();
 
   // The organizer's node may answer a read a moment after it took the write.
   const { state } = useLocation() as { state: { savedDraft?: number } | null };
@@ -143,9 +142,16 @@ const Reading: React.FC<ReadingProps> = ({ draft, standing, drafts, open, onChan
   const current = standing === draft;
   const versions = drafts.filter((d) => d.rootId === draft.rootId);
   const here = paths.roundPath(address, `draft/${draft.id}`);
+  // The reader co-signed this draft, and its author has changed it since.
+  const signAgain = open && !cosignedBy(standing, me) && cosignedEarlier(drafts, standing, me);
 
   return (
     <>
+      {current && signAgain && (
+        <Banner tone="warning" title={t('pilot.write.again.title', 'This draft was revised after you co-signed it')}>
+          {t('pilot.write.again.body', 'Your name is not on the new version. Read it, and co-sign the new version if you still agree. The button is below the text.')}
+        </Banner>
+      )}
       {!current && (
         <Banner
           tone="warning"
@@ -153,7 +159,9 @@ const Reading: React.FC<ReadingProps> = ({ draft, standing, drafts, open, onChan
             ? t('pilot.write.old.title', 'This is an earlier version')
             : t('pilot.write.old.closedTitle', 'This is not the final version of this draft')}
         >
-          {open && <p>{t('pilot.write.old.body', 'You can read it here. Co-signing and comments are on the current version.')}</p>}
+          {signAgain
+            ? <p>{t('pilot.write.old.again', 'The draft was revised after you co-signed it. Read the current version, and co-sign it if you still agree.')}</p>
+            : open && <p>{t('pilot.write.old.body', 'You can read it here. Co-signing and comments are on the current version.')}</p>}
           <Link className={styles.bannerLink} to={paths.roundPath(address, `draft/${standing.id}`)}>
             {t('pilot.write.old.link', 'Read the current version')}
           </Link>
@@ -175,11 +183,11 @@ const Reading: React.FC<ReadingProps> = ({ draft, standing, drafts, open, onChan
             {versions.length > 1 && `, ${t('pilot.write.versionOf', 'version {n} of {all}', { n: draft.revision, all: versions.length })}`}
           </p>
         </div>
-        <div className={styles.text}>{draft.body}</div>
+        <div className={styles.text} dir="auto">{draft.body}</div>
       </article>
 
       {current ? (
-        <Cosign draft={draft} drafts={drafts} open={open} onChanged={onChanged} onRevise={() => navigate(`${here}?revise=1`)} />
+        <Cosign draft={draft} open={open} onChanged={onChanged} onRevise={() => navigate(`${here}?revise=1`)} />
       ) : draft.cosigners.length > 0 && (
         <Section title={t('pilot.write.old.cosigners', 'Who co-signed this earlier version')}>
           <ul className={styles.people}>

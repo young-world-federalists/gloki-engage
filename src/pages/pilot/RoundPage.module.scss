@@ -3,6 +3,17 @@
 .main {
   @include page-column;
   padding-block: $spacing-md $spacing-3xl;
+
+  // What gets focus scrolls clear of the sticky header (the bar's 44px, its padding and rule).
+  * {
+    scroll-margin-top: calc($touch-target-min + $spacing-xl);
+  }
+
+  // A field brings its label and hint along.
+  input,
+  textarea {
+    scroll-margin-top: calc($touch-target-min + $spacing-xl + $spacing-3xl);
+  }
 }
 
 .steps {

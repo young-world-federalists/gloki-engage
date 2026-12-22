@@ -25,6 +25,7 @@ interface FieldProps {
   autoComplete?: string;
   inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
   disabled?: boolean;
+  /** Says so beside the label. A form that shows its own errors is `noValidate`. */
   required?: boolean;
   /** The control's id, for a page that moves focus to it. */
   id?: string;
@@ -68,7 +69,11 @@ const Field: React.FC<FieldProps> = ({
 
   return (
     <div className={clsx(styles.field, className)}>
-      <label htmlFor={controlId} className={styles.label}>{label}</label>
+      <label htmlFor={controlId} className={styles.label}>
+        {label}
+        {/* A screen reader hears it from the control. */}
+        {required && <span aria-hidden className={styles.required}> {t('pilot.shared.field.required', '(required)')}</span>}
+      </label>
       {hint != null && <p id={`${own}-hint`} className={styles.hint}>{hint}</p>}
       {multiline ? <textarea {...shared} rows={rows} /> : <input {...shared} type={type} />}
       {error && (

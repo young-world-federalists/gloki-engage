@@ -205,6 +205,16 @@ export const COUNTRIES: CountryInfo[] = [
   { code: 'ZW', name: 'Zimbabwe', flag: '🇿🇼' },
 ];
 
+/**
+ * Names people search a country by that are not the one shown: the browser's
+ * own French and Swahili names for the two Congos are "Congo-Kinshasa" and
+ * "Kongo - Brazzaville". For search only (SearchableSelect).
+ */
+export const COUNTRY_ALIASES: Record<string, string[]> = {
+  CD: ['DR Congo', 'DRC', 'RDC', 'Democratic Republic of the Congo', 'République démocratique du Congo', 'Jamhuri ya Kidemokrasia ya Kongo'],
+  CG: ['Republic of the Congo', 'République du Congo', 'Jamhuri ya Kongo'],
+};
+
 export const OTHER_COUNTRY: CountryInfo = { code: 'OTHER', name: 'Other', flag: '🌐' };
 
 const COUNTRY_MAP = new Map<string, CountryInfo>(

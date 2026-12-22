@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useI18n } from '../../../i18n';
 import {
   listDrafts, listMembers, readRound, rules, setUpTwoBallots, type Draft, type Member, type Round,
 } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner, Button, useToast } from '../../shared';
-import { CheckRow, Countdown, errorText, LoadState, Person, Section, useLoad, type Loaded } from '../shared';
-import { methodName } from './words';
+import { CheckRow, Countdown, LoadState, Person, Section, useLoad, type Loaded } from '../shared';
+import { toStartOfPage } from '../shared/startOfPage';
+import { methodName, organizerErrorText } from './words';
 import { usePassed } from './usePassed';
 import { whenBoth } from './whenBoth';
 import styles from './organize.module.scss';
@@ -15,6 +17,9 @@ import styles from './organize.module.scss';
 const FEWEST_VOTERS = 3;
 /** Under this many it is allowed, and people can guess each other's ballots (docs/PILOT.md, "Designed, not built"). */
 const FEW_VOTERS = 5;
+
+/** How long voting stays open at least; the services refuse a shorter one (`pilot/closes-too-soon`). */
+const SHORTEST_VOTE_MS = 30 * 60_000;
 
 const votersIn = (members: Member[]) => members.filter((m) => m.hasPaper);
 
@@ -25,9 +30,20 @@ const agreedTo = (round: Round, drafts: Draft[], members: Member[]): string => J
   votersIn(members).map((m) => m.agent.toLowerCase()).sort(),
 ]);
 
+interface ConfirmProps {
+  drafts: Draft[];
+  members: Member[];
+  early: boolean;
+  onChanged: () => void;
+  onBusy: (busy: boolean) => void;
+  /** The whole step, for the page to move focus to. */
+  blockRef: React.Ref<HTMLDivElement>;
+}
+
 /** The ticks and the button. Its key is what was agreed to, so a change of the list clears the ticks. */
-const Confirm: React.FC<{ drafts: Draft[]; members: Member[]; early: boolean; onChanged: () => void; onBusy: (busy: boolean) => void }> = ({ drafts, members, early, onChanged, onBusy }) => {
+const Confirm: React.FC<ConfirmProps> = ({ drafts, members, early, onChanged, onBusy, blockRef }) => {
   const { t, locale } = useI18n();
+  const introId = useId();
   const toast = useToast();
   const { ref, round, reload, reloadBallots } = useRound();
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
@@ -71,6 +87,8 @@ const Confirm: React.FC<{ drafts: Draft[]; members: Member[]; early: boolean; on
     await reload();
     await reloadBallots();
     toast.show({ message: t('pilot.organize.open.done', 'Voting is open. Tell people now.'), tone: 'success' });
+    // This step has gone; the one that took its place is at the top.
+    toStartOfPage();
   };
 
   const open = async () => {
@@ -95,7 +113,7 @@ const Confirm: React.FC<{ drafts: Draft[]; members: Member[]; early: boolean; on
       const after = await readRound(ref).catch(() => null);
       if (after?.ballot) { await finish(); return; }
       setError({
-        message: errorText(t, err),
+        message: organizerErrorText(t, err),
         next: after
           ? t('pilot.organize.open.notOpened', 'Voting has not opened. You can try again.')
           : t('pilot.organize.open.unsure', 'We could not check whether voting opened. Load this page again before you try once more.'),
@@ -107,8 +125,8 @@ const Confirm: React.FC<{ drafts: Draft[]; members: Member[]; early: boolean; on
   };
 
   return (
-    <>
-      <p className={styles.text}>{t('pilot.organize.open.cannotUndo', 'None of this can be undone. Tick each line once you have checked it.')}</p>
+    <div ref={blockRef} tabIndex={-1} role="group" aria-labelledby={introId} className={`${styles.stack} ${styles.target}`}>
+      <p id={introId} className={styles.text}>{t('pilot.organize.open.cannotUndo', 'None of this can be undone. Tick each line once you have checked it.')}</p>
       <div className={styles.stack}>
         {rows.map((row) => (
           <CheckRow
@@ -123,12 +141,12 @@ const Confirm: React.FC<{ drafts: Draft[]; members: Member[]; early: boolean; on
       </div>
       {error && <Banner tone="error" title={error.message}>{error.next}</Banner>}
       <Button size="lg" fullWidth loading={busy} disabled={!ready} onClick={() => void open()}>
-        {t('pilot.organize.open.button', 'Open the two ballots')}
+        {t('pilot.organize.open.button', 'Open voting')}
       </Button>
       {busy
-        ? <p className={styles.note} role="status">{t('pilot.organize.open.busy', 'Opening the ballots. This can take a minute, and your server may ask you to approve it. Keep this page open.')}</p>
+        ? <p className={styles.note} role="status">{t('pilot.organize.open.busy', 'Opening voting. This can take a minute, and your node may ask you to approve it. Keep this page open.')}</p>
         : !ready && <p className={styles.note}>{t('pilot.organize.open.tickAll', 'The button works once every line is ticked.')}</p>}
-    </>
+    </div>
   );
 };
 
@@ -139,15 +157,25 @@ const OpenBallots: React.FC<{ members: Loaded<Member[]> }> = ({ members }) => {
   const { settings } = round;
   const drafts = useLoad(() => listDrafts(ref), [ref, round]);
   const writingEnded = usePassed(Date.parse(settings.joinBy));
-  const closingPassed = usePassed(Date.parse(settings.voteCloses));
+  const closesAt = Date.parse(settings.voteCloses);
+  const closingPassed = usePassed(closesAt);
+  // As the services have it: on the real network a dev build may try a short vote.
+  const demo = useDemoMode();
+  const tooSoon = usePassed(closesAt - (import.meta.env.DEV && !demo ? 0 : SHORTEST_VOTE_MS)) && !closingPassed;
   const [early, setEarly] = useState(false);
   const [changed, setChanged] = useState(false);
   // While the ballots are being opened the step stays as it is, whatever the page reads meanwhile.
   const [opening, setOpening] = useState<string | null>(null);
   const busy = opening !== null;
 
+  // What was pressed goes away, so focus moves on: to the ticks when writing is ended early, to the note when something changed.
+  const ticksBlock = useRef<HTMLDivElement>(null);
+  const changedNote = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (early) ticksBlock.current?.focus(); }, [early]);
+  useEffect(() => { if (changed) changedNote.current?.focus(); }, [changed]);
+
   return (
-    <Section title={t('pilot.organize.open.title', 'Open the two ballots')}>
+    <Section title={t('pilot.organize.open.title', 'Open voting')}>
       {writingEnded ? (
         <p className={styles.text}>{t('pilot.organize.open.now', 'Writing has ended. Check the list, then open voting.')}</p>
       ) : (
@@ -156,9 +184,9 @@ const OpenBallots: React.FC<{ members: Loaded<Member[]> }> = ({ members }) => {
         </p>
       )}
       {changed && !busy && (
-        <Banner tone="warning" title={t('pilot.organize.open.changedTitle', 'Voting has not opened')} onDismiss={() => setChanged(false)} dismissLabel={t('pilot.organize.dismiss', 'Close this message')}>
+        <div ref={changedNote} tabIndex={-1} className={styles.target}><Banner tone="warning" title={t('pilot.organize.open.changedTitle', 'Voting has not opened')} onDismiss={() => setChanged(false)} dismissLabel={t('pilot.organize.dismiss', 'Close this message')}>
           {t('pilot.organize.open.changed', 'Something changed while you were looking: a draft, a co-signature, a voter or a rule. Check the new list and tick again.')}
-        </Banner>
+        </Banner></div>
       )}
       <LoadState state={drafts}>
         {(all) => {
@@ -211,6 +239,7 @@ const OpenBallots: React.FC<{ members: Loaded<Member[]> }> = ({ members }) => {
                     list.length === 0 && t('pilot.organize.open.noDrafts', 'No draft has enough co-signers yet, so there is nothing to vote on.'),
                     voters < FEWEST_VOTERS && t('pilot.organize.open.tooFew', 'Only {n} members hold a ballot paper. A vote needs at least {least}.', { n: voters, least: FEWEST_VOTERS }),
                     closingPassed && t('pilot.organize.open.closePassed', 'The closing time has passed. Choose a later one under Dates and rules first.'),
+                    tooSoon && t('pilot.organize.open.closeTooSoon', 'Voting would close in less than 30 minutes, and it has to stay open for at least that long. Choose a later closing time under Dates and rules first.'),
                   ].filter((line): line is string => !!line);
                   return (
                     <>
@@ -239,6 +268,7 @@ const OpenBallots: React.FC<{ members: Loaded<Member[]> }> = ({ members }) => {
                       {(blocked.length === 0 || busy) && (writingEnded || early || busy ? (
                         <Confirm
                           key={opening ?? agreedTo(round, all, people)}
+                          blockRef={ticksBlock}
                           drafts={all}
                           members={people}
                           early={!writingEnded}

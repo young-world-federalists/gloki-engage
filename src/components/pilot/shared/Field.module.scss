@@ -14,6 +14,11 @@
   color: $ink;
 }
 
+.required {
+  font-weight: $font-normal;
+  color: $ink-soft;
+}
+
 .hint,
 .count {
   margin: 0;
@@ -26,7 +31,7 @@
   min-height: $touch-target-min;
   box-sizing: border-box;
   padding: $spacing-sm $spacing-md;
-  border: 1px solid $hairline;
+  border: 1px solid $ink-soft; // 3:1 at least: the border is what shows the field
   border-radius: $radius-md;
   background: $paper;
   color: $ink;
@@ -106,6 +111,7 @@
     color: $dark-text;
   }
 
+  .required,
   .hint,
   .count {
     color: $dark-text-secondary;
@@ -113,7 +119,7 @@
 
   .control {
     background: $dark-bg;
-    border-color: $dark-border;
+    border-color: $dark-text-secondary;
     color: $dark-text;
 
     &::placeholder {

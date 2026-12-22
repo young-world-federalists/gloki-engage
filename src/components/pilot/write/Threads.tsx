@@ -81,7 +81,7 @@ const Comment: React.FC<{ comment: RoundComment; about?: React.ReactNode }> = ({
         <time className={styles.when} dateTime={new Date(comment.at).toISOString()}>{whenText(comment.at, locale)}</time>
       </p>
       {about}
-      <p className={styles.words}>{comment.text}</p>
+      <p className={styles.words} dir="auto">{comment.text}</p>
     </article>
   );
 };
