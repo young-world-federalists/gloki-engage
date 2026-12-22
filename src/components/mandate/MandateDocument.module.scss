@@ -1,19 +1,19 @@
 @use '../../styles/variables' as *;
 
-/* The published artifact reads as a real document: a clean "paper" surface. */
+/* The published text reads as a document: one sheet, reading sizes, a 66ch
+   measure. Words, rules and grounds use the theme tokens (no dark blocks),
+   except the code view at the end of this file. */
 .document {
   display: flex;
   flex-direction: column;
   gap: $spacing-xl;
-  padding: $spacing-lg; // unified card inset across the four mandate sections (W4 4.5)
+  padding: $spacing-xl;
   background: $surface;
-  border: 1px solid $gray-200;
-  border-radius: $radius-lg;
-  box-shadow: $shadow-sm;
+  border: 1px solid $line;
+  border-radius: $radius-md;
 
-  @include dark {
-    background: $dark-bg;
-    border-color: $dark-border;
+  @media (max-width: $breakpoint-sm) {
+    padding: $spacing-lg;
   }
 }
 
@@ -26,38 +26,20 @@
 
 .eyebrow {
   margin: 0;
-  font-size: $text-xs;
-  font-weight: $font-semibold;
-  color: $link;
-
-  @include dark {
-    color: $primary-on-dark; // $primary-dark was 2.83:1 on the dark card (S16)
-  }
+  font-family: $font-display;
+  font-size: $text-sm;
+  font-weight: $font-medium;
+  color: $text;
 }
 
 .title {
   margin: 0;
-  font-size: $text-2xl;
-  font-weight: $font-bold;
-  line-height: 1.2;
-  color: $gray-900;
-
-  @media (min-width: $breakpoint-sm) {
-    font-size: $text-3xl;
-  }
-
-  @include dark {
-    color: $dark-text;
-  }
-}
-
-/* Eyebrow + status badge share one row: eyebrow left, badge right (S32 F3). Exactly
-   two children, so space-between beats tagging the shared <Badge> with a margin class. */
-.eyebrowRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: $spacing-sm;
+  font-family: $font-display;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+  line-height: $leading-heading;
+  color: $text;
+  text-wrap: balance;
 }
 
 .ratified {
@@ -65,17 +47,8 @@
   align-items: center;
   gap: $spacing-xs;
   font-size: $text-xs;
-  color: $gray-500;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
+  color: $text-soft;
 }
-
-/* The provenance line + the participants/countries/conviction stat trio moved
-   out (S23) — they duplicated the hero MandateCard's Reach + Conviction rows. */
-
-/* View toggle (plain / spec) uses the shared SegmentedControl. */
 
 /* ----- Plain-language view ----- */
 .plain {
@@ -87,14 +60,11 @@
 .preamble {
   margin: 0;
   padding-left: $spacing-md;
-  border-left: 3px solid $text;
+  border-left: 2px solid $text;
   font-size: $text-base;
   line-height: 1.6;
-  color: $gray-700;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
+  color: $text;
+  max-width: 66ch;
 }
 
 .section {
@@ -104,14 +74,15 @@
 }
 
 .sectionTitle {
-  margin: 0;
-  font-size: $text-lg;
-  font-weight: $font-semibold;
-  color: $gray-900;
+  @include section-heading;
+}
 
-  @include dark {
-    color: $dark-text;
-  }
+.sectionNote {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text-soft;
+  @include tabular-nums;
 }
 
 .articles {
@@ -124,6 +95,7 @@
   gap: $spacing-lg;
 }
 
+// A plain numeral in the margin, as in a printed text: no coloured circle.
 .article {
   position: relative;
   counter-increment: article;
@@ -134,78 +106,50 @@
     position: absolute;
     left: 0;
     top: 0;
-    width: 28px;
-    height: 28px;
-    display: grid;
-    place-items: center;
-    border-radius: $radius-full;
-    background: $field-wash;
-    color: $link;
-    font-size: $text-sm;
-    font-weight: $font-bold;
-
-    @include dark {
-      background: $dark-tint-raised;
-      color: $dark-text;
-    }
+    color: $text;
+    font-family: $font-display;
+    font-size: $text-lg;
+    font-weight: $font-semibold;
+    line-height: 1.35;
+    @include tabular-nums;
   }
 }
 
 .articleTitle {
+  @include card-title;
   margin: 0 0 $spacing-xs;
-  font-size: $text-base;
-  font-weight: $font-semibold;
-  line-height: 1.35;
-  color: $gray-900;
-
-  @include dark {
-    color: $dark-text;
-  }
 }
 
 .articleBody {
   margin: 0;
-  font-size: $text-sm;
+  font-size: $text-base;
   line-height: 1.6;
-  color: $gray-600;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
+  color: $text;
+  max-width: 66ch;
 }
 
 .indicators {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: $spacing-sm;
 }
 
+// Each measure is a ruled row: the name, then its target and how it is measured.
 .indicator {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: $spacing-xs $spacing-md;
-  padding: $spacing-sm $spacing-md;
-  background: $gray-50;
-  border: 1px solid $hairline;
-  border-radius: $radius-md;
-
-  @include dark {
-    background: $dark-surface;
-    border-color: $dark-border;
-  }
+  padding: $spacing-md 0;
+  border-top: 1px solid $line;
 }
 
 .indicatorLabel {
   margin: 0;
-  font-size: $text-sm;
-  @include control-label;
-  color: $gray-700;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
+  flex: 1 1 12rem;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text;
 }
 
 .indicatorTarget {
@@ -214,14 +158,11 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
+  font-family: $font-display;
   font-size: $text-sm;
   font-weight: $font-semibold;
   text-align: right;
-  color: $gray-900;
-
-  @include dark {
-    color: $dark-text;
-  }
+  color: $text;
 }
 
 .indicatorMeta {
@@ -232,68 +173,73 @@
 }
 
 .indicatorMetaItem {
+  font-family: $font-body;
   font-size: $text-xs;
   font-weight: $font-normal;
-  color: $gray-500;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
+  color: $text-soft;
 }
 
-/* ----- Provenance chin (turnout + view toggle) ----- */
-/* S32 F4/F5, D7: the provenance strip is the document card's two-tone chin — the
-   padded-card bleed variant (DESIGN_SYSTEM "Provenance / utility chin"). The card
-   has a uniform $spacing-lg inset, so the chin cancels it on L/R/bottom with negative
-   margins and rounds its own bottom corners to match; the flex gap:$spacing-xl above
-   still supplies the top separation. A provenance chin may carry non-action content
-   (the turnout line, the (i), the view toggle) — unlike an engage chin. */
-.provChin {
+/* ----- How this was decided ----- */
+.decided {
   display: flex;
   flex-direction: column;
   gap: $spacing-sm;
-  margin: 0 (-$spacing-lg) (-$spacing-lg);
-  padding: $spacing-md $content-gutter;
-  background: $footer-surface;
-  border-top: 1px solid $footer-border;
-  border-bottom-left-radius: $radius-lg;
-  border-bottom-right-radius: $radius-lg;
-
-  @include dark {
-    background: $footer-surface-dark;
-    border-top-color: $footer-border-dark;
-  }
+  padding-top: $spacing-xl;
+  border-top: 1px solid $text;
 }
 
-/* The turnout line — the chin is the surface now, so this is a plain flex row
-   (its former $gray-50 pill background/border/radius was retired in S32). The
-   Sybil-resistance prose lives behind the (i) at the row's right end (W4 4.7). */
 .turnout {
   display: flex;
   align-items: center;
   gap: $spacing-sm;
 }
 
-.turnoutIcon {
-  flex: none;
-  color: inherit;
+.turnoutLine {
+  margin: 0;
+  font-family: $font-display;
+  font-size: $text-base;
+  font-weight: $font-medium;
+  line-height: $leading-ui;
+  color: $text;
+  @include tabular-nums;
 }
 
-.turnoutText {
+.decidedNote {
   margin: 0;
+  max-width: 66ch;
   font-size: $text-sm;
-  line-height: 1.4;
-  color: $gray-700;
+  line-height: 1.5;
+  color: $text-soft;
 
-  @include dark {
-    color: $dark-text-secondary;
+  a {
+    color: $link;
+    overflow-wrap: anywhere;
   }
 }
 
-/* The (i) explainer sits at the right end of the turnout strip. */
+/* The (i) explainer sits at the right end of the turnout line. */
 .verifyInfo {
   margin-left: auto;
   flex: none;
+}
+
+// The quiet switch between the text and its data form.
+.dataLink {
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: $touch-target-min;
+  font-family: $font-body;
+  font-size: $text-sm;
+  color: $text-soft;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+
+  &:hover {
+    color: $text;
+  }
 }
 
 /* Inline disclosure toggle used for a heading that collapses its own content
@@ -322,12 +268,8 @@
 
 .chevron {
   flex: none;
-  color: $gray-500;
+  color: $text-soft;
   transition: transform $transition-base;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
 }
 
 .chevronOpen {

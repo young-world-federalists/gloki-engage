@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { FileText, Code2, Copy, Check, CalendarCheck, Vote, ChevronDown } from 'lucide-react';
-import { Badge, SegmentedControl, InfoDisclosure } from '../shared';
+import { Code2, Copy, Check, CalendarCheck, ChevronDown } from 'lucide-react';
+import { InfoDisclosure } from '../shared';
 import { useI18n } from '../../i18n';
 import type { PublishedMandate } from '../../services/demo/fixtures/mandate';
 import styles from './MandateDocument.module.scss';
@@ -78,7 +78,8 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
   const { t, locale } = useI18n();
   const [view, setView] = useState<MandateView>('plain');
   const [copied, setCopied] = useState(false);
-  const [showIndicators, setShowIndicators] = useState(false);
+  // Open on load: the measures are part of the text, and print needs them in the page.
+  const [showIndicators, setShowIndicators] = useState(true);
 
   const specJson = useMemo(() => JSON.stringify(buildSpec(mandate), null, 2), [mandate]);
 
@@ -103,14 +104,8 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
           the formal text (title → who ratified → the commitments), not a second
           stats card. */}
       <header className={styles.masthead}>
-        <div className={styles.eyebrowRow}>
-          <p className={styles.eyebrow}>{t('mandate.card.brand', 'Gloki Mandate')}</p>
-          {mandate.status === 'ratified' ? (
-            <Badge tone="success" size="sm">{t('mandate.statusRatified', 'Ratified')}</Badge>
-          ) : (
-            <Badge tone="warning" size="sm">{t('mandate.statusPending', 'Pending ratification')}</Badge>
-          )}
-        </div>
+        {/* One status badge on the page: the summary card above carries it. */}
+        <p className={styles.eyebrow}>{t('mandate.card.brand', 'Gloki Mandate')}</p>
         <h2 className={styles.title}>{mandate.title}</h2>
         {/* The date only exists once ratification has happened — showing it next to a
             "Pending ratification" badge contradicted the badge (S17). Now on its own line
@@ -158,7 +153,12 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
                 />
               </button>
             </h2>
-            <div id="mandate-indicators-panel" hidden={!showIndicators}>
+            {mandate.indicators.length > 0 && !mandate.indicators.some((ind) => ind.target) && (
+              <p className={styles.sectionNote}>
+                {t('mandate.indicatorsNoTargets', 'Measures named: {n}. No targets set yet.', { n: mandate.indicators.length })}
+              </p>
+            )}
+            <div id="mandate-indicators-panel" className={styles.indicatorsPanel} hidden={!showIndicators}>
               <dl className={styles.indicators}>
               {mandate.indicators.map((ind) => (
                 <div key={ind.label} className={styles.indicator}>
@@ -221,13 +221,12 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
         </div>
       )}
 
-      {/* Provenance chin (S32 F4/F5, D7): the turnout line + Sybil-resistance (i) and the
-          plain/spec view toggle sit in the document card's two-tone chin. Trade-off accepted:
-          the toggle now follows the content it swaps (reverses W4 4.7's turnout-up-high). */}
-      <div className={styles.provChin}>
+      {/* How this was decided (22 Dec 2026): the count of people, whom the mandate speaks
+          for, and what it is not. It closes the text in both views. */}
+      <section className={styles.decided} aria-labelledby="mandate-how-decided">
+        <h2 id="mandate-how-decided" className={styles.sectionTitle}>{t('mandate.howDecided', 'How this was decided')}</h2>
         <div className={styles.turnout}>
-          <Vote size={16} aria-hidden className={styles.turnoutIcon} />
-          <p className={styles.turnoutText}>
+          <p className={styles.turnoutLine}>
             {t('mandate.turnoutLine', '{voters} of {eligible} eligible members voted ({pct}%)', {
               voters: mandate.provenance.voters.toLocaleString(),
               eligible: mandate.provenance.eligible.toLocaleString(),
@@ -241,26 +240,21 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
             <p>{t('mandate.verification.body', VERIFICATION_STATEMENT)}</p>
           </InfoDisclosure>
         </div>
+        <p className={styles.decidedNote}>
+          {t('mandate.speaksFor', 'This mandate speaks for the people who voted. It does not speak for a country or a wider public.')}
+        </p>
+        <p className={styles.decidedNote}>
+          {t('mandate.notLaw', 'A mandate is the result of a vote among members. It is not a law, and nobody is forced to follow it.')}
+        </p>
+        <p className={styles.decidedNote}>
+          {t('mandate.pilotNote', 'Gloki is built by the Global Democracy Initiative, a project of Young World Federalists. It is a pilot. The software has not been audited.')}{' '}
+          <a href="https://globaldemocracyinitiative.org" target="_blank" rel="noopener noreferrer">globaldemocracyinitiative.org</a>
+        </p>
+      </section>
 
-        <SegmentedControl<MandateView>
-          ariaLabel={t('mandate.viewToggle', 'Mandate view')}
-          fullWidth
-          value={view}
-          onChange={setView}
-          options={[
-            {
-              value: 'plain',
-              label: t('mandate.viewPlain', 'Plain language'),
-              icon: <FileText size={16} />,
-            },
-            {
-              value: 'spec',
-              label: t('mandate.viewSpec', 'Machine-readable spec'),
-              icon: <Code2 size={16} />,
-            },
-          ]}
-        />
-      </div>
+      <button type="button" className={styles.dataLink} onClick={() => setView(view === 'plain' ? 'spec' : 'plain')}>
+        {view === 'plain' ? t('mandate.showData', 'Show as data (JSON)') : t('mandate.showText', 'Show as text')}
+      </button>
     </article>
   );
 };
