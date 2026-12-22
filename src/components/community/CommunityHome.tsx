@@ -60,7 +60,6 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   const { serverUrl, publicKey } = useAppSelector((s) => s.user);
   const {
     communityCollaborations,
-    collaborationsLoading,
     communityMembers,
     communityProperties,
     profiles,
@@ -208,12 +207,12 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
     return list;
   }, [members, profiles, fixture, memberCount]);
 
-  // "Loading" covers both the active fetch and the not-yet-dispatched initial
-  // moment (communityCollaborations[communityId] is undefined until the fetch
-  // above resolves at least once) — without the latter, usingSampleData below
-  // would read as "confirmed empty" for one render and flash the mockup feed.
-  const isLoadingInitiatives =
-    collaborationsLoading[communityId] || communityCollaborations[communityId] === undefined;
+  // "Loading" means there is no list yet, never that one is being read again:
+  // every write to the community contract reads it again, and swapping the cards
+  // for a spinner then threw away whatever someone was typing inside them.
+  // Undefined covers the moment before the first fetch too, so usingSampleData
+  // below does not read it as "confirmed empty" and flash the mockup feed.
+  const isLoadingInitiatives = communityCollaborations[communityId] === undefined;
   // The sample feed is onboarding decoration for the seeded demo communities
   // only — a real community with zero initiatives gets a genuine empty state
   // below, not fake example cards implying activity that doesn't exist.
@@ -279,8 +278,8 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
           <h2 className={styles.feedTitle}>{t('community.activityTitle', 'Issues in this community')}</h2>
           <p className={styles.feedDescription}>
             {t(
-              'community.activityDesc',
-              'Each issue moves through four stages: problem, solutions, vote, mandate.',
+              'pathway.feed.fiveSteps',
+              'Each issue moves through five steps: problem, causes, solutions, vote and mandate. The person who started it moves it from one step to the next.',
             )}
           </p>
         </div>

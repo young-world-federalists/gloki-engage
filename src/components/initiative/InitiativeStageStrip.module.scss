@@ -1,12 +1,12 @@
 @use '../../styles/variables' as *;
 
-// The where-is-this-initiative marker: four compact stage pills, current one
+// The where-is-this-initiative marker: five compact stage pills, current one
 // tinted — a pure progress indicator, nothing navigates (S19 W2). Stage colour
 // rides an 8px dot; the label carries the name. Flush in the card flow (no
 // container box) so the strip stops out-shouting the content around it.
 .strip {
   display: flex;
-  flex-wrap: wrap; // one line where the four fit (320px in en, fr, sw at normal text); at large text they wrap instead of printing over each other
+  flex-wrap: wrap; // one line where the five fit; in a narrow card or at large text they wrap instead of printing over each other
   align-items: center;
   justify-content: space-between;
   gap: $spacing-xs;
@@ -45,10 +45,11 @@
   flex-shrink: 0;
 }
 
-// Four distinct stage colours from the canonical $stage-* set (variables.scss).
+// The stage colours from the canonical $stage-* set (variables.scss).
 // The colour is set as the dot's text colour, so each state below can use it
 // as a fill or as a ring.
 .stage_problem .dot   { color: $stage-problem; }
+.stage_discussion .dot { color: $stage-discussion; }
 .stage_proposals .dot { color: $stage-solutions; }
 .stage_vote .dot      { color: $stage-vote; }
 .stage_mandate .dot   { color: $stage-mandate; }
@@ -85,8 +86,9 @@
 }
 
 @include dark {
-  // The stage colours are too dark for a dark card: one light tone for all four.
+  // The stage colours are too dark for a dark card: one light tone for all five.
   .stage_problem .dot,
+  .stage_discussion .dot,
   .stage_proposals .dot,
   .stage_vote .dot,
   .stage_mandate .dot { color: $stage-on-dark; }
