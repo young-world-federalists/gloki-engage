@@ -121,6 +121,54 @@
   }
 }
 
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.news {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  a {
+    display: block;
+    padding-block: $spacing-md;
+    border-top: 1px solid $hairline;
+    font-size: $text-base;
+    line-height: 1.5;
+    color: $word-blue;
+    overflow-wrap: anywhere;
+  }
+
+  li:last-child a {
+    border-bottom: 1px solid $hairline;
+  }
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cardTitle {
+  margin: 0 0 $spacing-md;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+  line-height: 1.35;
+  color: $ink;
+  overflow-wrap: anywhere;
+}
+
 .changes {
   display: flex;
   flex-wrap: wrap;
@@ -266,6 +314,7 @@
   .nextBody,
   .question,
   .brief,
+  .cardTitle,
   .rowTitle {
     color: $dark-text;
   }
@@ -278,6 +327,11 @@
   .rowMeta,
   .linkCount {
     color: $dark-text-secondary;
+  }
+
+  .news a {
+    border-color: $dark-border;
+    color: $primary-on-dark;
   }
 
   .changes {

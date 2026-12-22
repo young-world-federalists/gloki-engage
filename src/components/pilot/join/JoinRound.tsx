@@ -1,15 +1,18 @@
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { MessageCircle } from 'lucide-react';
 import { Banner, Button } from '../../shared';
-import { CopyBox, FlagStrip, errorCode, errorText, useLoad } from '../shared';
+import { FlagStrip, errorCode, errorText, useLoad } from '../shared';
 import { useT } from '../../../i18n';
-import { useAppDispatch } from '../../../store/hooks';
+import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import type { AppDispatch } from '../../../store';
 import { fetchContracts } from '../../../store/slices/userSlice';
 import {
   invite as invites, joinRound, listMembers, membership, paths, requestLink, type Invite, type RoundRef,
 } from '../../../services/pilot';
 import { paperText } from '../shared/paperText';
+import CopyButton from './CopyButton';
+import { forgetTapped } from './tapped';
 import styles from './Join.module.scss';
 
 type Step =
@@ -31,6 +34,7 @@ async function enter(ref: RoundRef, dispatch: AppDispatch): Promise<Step> {
   try {
     await joinRound(ref);
     invites.forgetInvite();
+    forgetTapped();
     // The store lists the person's communities. A refresh that fails is made up for on the next page load.
     const refreshed = await dispatch(fetchContracts());
     if (fetchContracts.rejected.match(refreshed)) console.warn('[Pilot] the contract list was not refreshed', refreshed.payload);
@@ -48,7 +52,7 @@ async function enter(ref: RoundRef, dispatch: AppDispatch): Promise<Step> {
   }
 }
 
-/** Joins the round an invite names, as soon as it is shown, and goes to the round's home. */
+/** Joins the round an invite names, as soon as it is shown (the person has tapped "Join the round"), and goes to the round's home. */
 const JoinRound: React.FC<{ invite: Invite }> = ({ invite }) => {
   const t = useT();
   const navigate = useNavigate();
@@ -74,11 +78,12 @@ const JoinRound: React.FC<{ invite: Invite }> = ({ invite }) => {
 
   const leave = () => {
     invites.forgetInvite();
+    forgetTapped();
     navigate('/', { replace: true });
   };
 
   if (step.name === 'arrived') return <Arrival roundRef={ref} />;
-  if (step.name === 'waiting') return <Waiting roundRef={ref} link={step.link} inviter={invite.inviterName} title={invite.roundTitle} onLetIn={again} />;
+  if (step.name === 'waiting') return <Waiting roundRef={ref} link={step.link} inviter={invite.inviterName} onLetIn={again} />;
   if (step.name === 'failed') {
     return (
       <div className={styles.page}>
@@ -122,14 +127,19 @@ interface WaitingProps {
   roundRef: RoundRef;
   link: string;
   inviter: string;
-  title: string;
   /** Let in, or the person says so: join again. */
   onLetIn: () => void;
 }
 
 /** One member has to let the person in. Looks again while the page is visible. */
-const Waiting: React.FC<WaitingProps> = ({ roundRef, link, inviter, title, onLetIn }) => {
+const Waiting: React.FC<WaitingProps> = ({ roundRef, link, inviter, onLetIn }) => {
   const t = useT();
+  const profileName = useAppSelector((s) => s.user.digitalAgentProfile?.displayName?.trim() ?? '');
+  // A refresh of the store that fails empties the profile: the name stays as it was.
+  const [name] = useState(profileName);
+  const words = (at: string) => (name
+    ? t('pilot.join.waiting.message', 'Hi, I am {name}. Please let me into the round: {link}', { name, link: at })
+    : t('pilot.join.waiting.messageUnnamed', 'Hi. Please let me into the round: {link}', { link: at }));
   const [missed, setMissed] = useState(false);
   const letIn = useEffectEvent(onLetIn);
 
@@ -169,18 +179,26 @@ const Waiting: React.FC<WaitingProps> = ({ roundRef, link, inviter, title, onLet
         <h1 className={styles.title}>{t('pilot.join.waiting.title', 'One step left: a member lets you in')}</h1>
         <p className={styles.lead}>
           {inviter
-            ? t('pilot.join.waiting.send', 'Send this link to {name}, or to your group chat. Any member can open it and let you in.', { name: inviter })
-            : t('pilot.join.waiting.sendUnnamed', 'Send this link to the person who invited you, or to your group chat. Any member can open it and let you in.')}
+            ? t('pilot.join.waiting.send', 'Send this message to {name}, or to your group chat. Any member can open the link in it and let you in.', { name: inviter })
+            : t('pilot.join.waiting.sendUnnamed', 'Send this message to the person who invited you, or to your group chat. Any member can open the link in it and let you in.')}
         </p>
-        <p className={styles.lead}>{t('pilot.join.waiting.yourself', 'The app tells nobody that you are waiting, so please send the link yourself.')}</p>
+        <p className={styles.lead}>{t('pilot.join.waiting.yourself', 'The app tells nobody that you are waiting, so please send it yourself.')}</p>
       </header>
-      <CopyBox text={link} label={t('pilot.join.waiting.link', 'Your request link')} shareTitle={title || undefined} />
+      {/* The link itself is long and nobody reads it: its host stands for it here, and the message carries it whole. */}
+      <blockquote className={styles.message} dir="auto">{words(`${new URL(link).host}/…`)}</blockquote>
+      <div className={styles.send}>
+        <a className={styles.sendButton} href={`https://wa.me/?text=${encodeURIComponent(words(link))}`} target="_blank" rel="noopener noreferrer">
+          <MessageCircle size={18} aria-hidden />
+          {t('pilot.join.waiting.whatsapp', 'Send on WhatsApp')}
+        </a>
+        <CopyButton text={words(link)}>{t('pilot.join.waiting.copy', 'Copy the message')}</CopyButton>
+      </div>
       <div className={styles.progress} role="status">
         <span className="loading-spinner-small" aria-hidden />
         <span>
           {missed
             ? t('pilot.join.waiting.missed', 'The last check got no answer. This page will try again by itself.')
-            : t('pilot.join.waiting.checking', 'This page keeps checking. You can leave it open and come back to it.')}
+            : t('pilot.join.waiting.checking', 'Once a member has let you in, this page moves on by itself. Leave it open and come back to it.')}
         </span>
       </div>
       <Button variant="ghost" fullWidth onClick={onLetIn}>

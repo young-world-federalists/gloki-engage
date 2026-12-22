@@ -7,6 +7,7 @@ import {
 import { useAppSelector } from '../../store/hooks';
 import { useT } from '../../i18n';
 import { isBeta, isPilot } from '../../appMode';
+import { createRoundPath } from '../../services/pilot/paths';
 import { MenuSettings, SlideOutMenu, type SlideOutMenuItem } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { useAlert } from '../shared/useAlert';
@@ -75,6 +76,7 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   // that are demo-only, and the issue pathway, are not offered.
   const communityNav: SlideOutMenuItem[] = communityId && isPilot
     ? [
+        { key: 'c-create-round', icon: PlusCircle, label: t('pilot.home.start.go', 'Start a round'), onClick: close(() => navigate(createRoundPath(communityId))) },
         { key: 'c-members', icon: Users, label: t('community.menu.members', 'Members'), onClick: close(() => navigate(`/community/${communityId}/members`)) },
         { key: 'c-identity', icon: Shield, label: t('community.menu.identity', 'Identity & Trust'), onClick: close(() => navigate(`/community/${communityId}/identity`)) },
       ]
@@ -113,6 +115,7 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
       ? { key: 'round', icon: Sparkles, label: t('pilot.shared.menu.round', 'Your round'), onClick: close(() => navigate('/')), dividerBefore: communityNav.length > 0 }
       : { key: 'welcome', icon: Sparkles, label: t('onboarding.menuEntry', 'Welcome guide'), onClick: close(() => navigate('/welcome')), dividerBefore: communityNav.length > 0 },
     ...(isBeta ? betaItems : []),
+    ...(isPilot && !communityId ? [{ key: 'start-round', icon: PlusCircle, label: t('pilot.home.start.go', 'Start a round'), onClick: close(() => navigate('/rounds?start=1')) } as SlideOutMenuItem] : []),
     { key: 'profile', icon: User, label: t('menu.profile', 'Profile'), onClick: close(() => onNavigate('profile')) },
     // The hub serves everyone: getting verified, and, once verified,
     // answering requests to vouch (the badge) and the steward's tools.
@@ -124,7 +127,8 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
     ...(isBeta || isPilot
       ? []
       : [{ key: 'hidden', icon: EyeOff, label: t('menu.hidden', 'Hidden Communities'), onClick: close(() => onNavigate('hidden')), badge: hiddenCount, dividerBefore: true } as SlideOutMenuItem]),
-    { key: 'about', icon: Info, label: t('menu.about', 'About'), onClick: close(() => onNavigate('about')), dividerBefore: isBeta },
+    // Pilot: the About text describes the whole pathway, which this build does not have.
+    ...(isPilot ? [] : [{ key: 'about', icon: Info, label: t('menu.about', 'About'), onClick: close(() => onNavigate('about')), dividerBefore: isBeta } as SlideOutMenuItem]),
     { key: 'contact', icon: Mail, label: t('menu.contact', 'Contact'), onClick: close(() => onNavigate('contact')) },
     ...(import.meta.env.DEV
       ? [{ key: 'demo-verification', icon: FlaskConical, label: t('demo.verification.menu', 'Demo: verification state'), onClick: close(() => setDemoOpen(true)), dividerBefore: true } as SlideOutMenuItem]

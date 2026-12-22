@@ -16,6 +16,35 @@
   gap: $spacing-sm;
 }
 
+.landing {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xl;
+
+  > section {
+    margin-top: 0;
+  }
+}
+
+.invite {
+  border-color: $ink;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+.bannerWords {
+  margin: 0 0 $spacing-md;
+}
+
+.words {
+  margin: 0;
+  line-height: 1.5;
+}
+
 .list {
   display: flex;
   flex-direction: column;
@@ -29,6 +58,7 @@
   margin: 0 0 $spacing-xs;
   font-size: $text-lg;
   font-weight: $font-semibold;
+  overflow-wrap: anywhere;
 }
 
 .listMeta {
@@ -38,6 +68,10 @@
 }
 
 @include dark {
+  .invite {
+    border-color: $dark-text-secondary;
+  }
+
   .listMeta {
     color: $dark-text-secondary;
   }

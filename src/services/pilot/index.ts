@@ -10,6 +10,7 @@ import * as realRound from './real/round';
 import * as realTwoBallots from './real/twoBallots';
 import * as realRecord from './real/record';
 import * as demo from '../demo/pilot';
+import * as demoPaper from '../demo/pilot/paper';
 import type { BallotKind, PaperApi, PasteCode, PublicRecord, RecordApi, RoundApi, RoundRef, TwoBallotChoices, TwoBallotsApi } from './types';
 
 export type * from './types';
@@ -30,9 +31,7 @@ const REAL: { round: RoundApi; twoBallots: TwoBallotsApi; record: RecordApi } = 
 };
 const DEMO: typeof REAL = { round: demo.round, twoBallots: demo.twoBallots, record: demo.record };
 
-// In the demo layer the viewer's paper is always here, until that layer says otherwise.
-const DEMO_PAPER: PaperApi = { paperPlace: () => Promise.resolve('here'), takePaperHere: () => Promise.resolve() };
-const paper = (): PaperApi => (isDemoDataMode() ? DEMO_PAPER : realRound);
+const paper = (): PaperApi => (isDemoDataMode() ? demoPaper : realRound);
 
 const layer = () => (isDemoDataMode() ? DEMO : REAL);
 

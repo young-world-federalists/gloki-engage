@@ -1,19 +1,21 @@
 import React, { useState } from 'react';
 import { ChartNoAxesColumn, PenLine, Smartphone, Vote } from 'lucide-react';
 import { Banner, Button } from '../../shared';
-import { CopyBox, PaperInfo, whenText } from '../shared';
+import { PaperInfo, whenText } from '../shared';
 import { useI18n } from '../../../i18n';
 import { inAppBrowser, type Invite } from '../../../services/pilot';
+import CopyButton from './CopyButton';
 import styles from './Join.module.scss';
 
 /** Whether a date of the invite is behind us; false when the invite gives none. */
 const isPast = (iso: string, now: number) => iso !== '' && Date.parse(iso) <= now;
 
 /**
- * What an invited person sees before signing in. Everything here comes from
- * the link, so it is the inviter's word: nothing has been read from the network.
+ * What an invited person sees before anything else, signed in or not.
+ * Everything here comes from the link, so it is the inviter's word: nothing
+ * has been read from the network. Only the tap on the button goes on.
  */
-const InviteWelcome: React.FC<{ invite: Invite; onContinue: () => void }> = ({ invite, onContinue }) => {
+const InviteWelcome: React.FC<{ invite: Invite; member?: boolean; onContinue: () => void }> = ({ invite, member, onContinue }) => {
   const { t, locale } = useI18n();
   const [now] = useState(() => Date.now());
   const inApp = inAppBrowser(navigator.userAgent, window.matchMedia('(display-mode: standalone)').matches) !== null;
@@ -46,7 +48,7 @@ const InviteWelcome: React.FC<{ invite: Invite; onContinue: () => void }> = ({ i
           <p className={styles.notice}>
             {t('pilot.join.inApp.body', 'You are inside a chat app’s own browser, where signing in with a passkey often fails. Copy the link, then paste it in Chrome or Safari.')}
           </p>
-          <CopyBox className={styles.shortLink} text={window.location.href} label={t('pilot.join.inApp.link', 'Your invite link')} />
+          <CopyButton text={window.location.href}>{t('pilot.join.inApp.copy', 'Copy link')}</CopyButton>
         </Banner>
       )}
 
@@ -101,8 +103,18 @@ const InviteWelcome: React.FC<{ invite: Invite; onContinue: () => void }> = ({ i
             </div>
           </div>
         )}
+        {!ended && !member && (
+          <p className={styles.small}>
+            {t('pilot.join.seen', 'The round’s members see your name, your country, and every draft, co-signature and comment of yours. Drafts on the ballot are published with the result. What is written to the round’s record stays there and cannot be deleted.')}
+          </p>
+        )}
+        <p className={styles.small}>
+          {t('pilot.join.host', 'This round is kept on {host}.', { host: new URL(invite.server).host })}
+        </p>
         <Button fullWidth size="lg" variant={inApp || ended || late ? 'secondary' : 'primary'} onClick={onContinue}>
-          {ended
+          {member
+            ? t('pilot.join.arrived.go', 'Go to the round')
+            : ended
             ? t('pilot.shared.inviteContinue', 'Continue')
             : inApp ? t('pilot.join.goAnyway', 'Join here anyway') : t('pilot.join.go', 'Join the round')}
         </Button>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { CalendarPlus, Video } from 'lucide-react';
 import { Button, useToast } from '../../shared';
-import { Countdown, Section, whenText } from '../shared';
+import { Countdown, Section, WhatIs, whenText } from '../shared';
 import { useI18n } from '../../../i18n';
 import { useDemoLink } from '../../../hooks/useDemoMode';
 import { useRound } from '../../../pages/pilot/RoundContext';
@@ -20,6 +20,9 @@ function download(text: string, name: string): void {
   // Some phones read the file only after the tap has ended.
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+/** The way into a call shows this long before it starts: earlier it would lead to an empty room. */
+const DOOR_MS = 30 * 60_000;
 
 const endOf = (m: Moment) => Date.parse(m.at) + (m.minutes ?? moments.MOMENT_MINUTES) * 60_000;
 
@@ -46,38 +49,47 @@ const LiveMoments: React.FC<{ now: number }> = ({ now }) => {
     }
   };
 
+  const rows = (list: Moment[]) => (
+    <ul className={styles.rows}>
+      {list.map((m) => {
+        const title = moments.momentTitle(m.key, phrases);
+        const link = moments.httpsLink(m.link);
+        const door = Date.parse(m.at) - DOOR_MS <= now;
+        const running = Date.parse(m.at) <= now;
+        return (
+          <li key={`${m.key} ${m.at}`} className={styles.row}>
+            <h3 className={styles.rowTitle}>{title}</h3>
+            <p className={styles.rowMeta}>
+              {whenText(m.at, locale)}
+              {', '}
+              {running ? <strong>{t('pilot.home.live.now', 'happening now')}</strong> : <Countdown to={m.at} />}
+            </p>
+            {link && !door && <p className={styles.rowMeta}>{t('pilot.home.live.later', 'The link to the call shows here half an hour before.')}</p>}
+            <div className={styles.rowActions}>
+              {link && door && (
+                <a className={styles.call} href={link} target="_blank" rel="noopener noreferrer" aria-label={`${t('pilot.home.live.call', 'Join the call')}, ${title}`}>
+                  <Video size={16} aria-hidden />
+                  {t('pilot.home.live.call', 'Join the call')}
+                </a>
+              )}
+              {!running && (
+                <Button variant="ghost" className={styles.calendar} leftIcon={<CalendarPlus size={16} />} aria-label={`${t('pilot.home.live.calendar', 'Add to calendar')}, ${title}`} onClick={() => addToCalendar(m)}>
+                  {t('pilot.home.live.calendar', 'Add to calendar')}
+                </Button>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
+  // The next call stands in full; the later ones wait behind one line, so the page stays short.
+  const [next, ...later] = ahead;
   return (
     <Section title={t('pilot.home.live.title', 'Meet the others live')}>
-      <ul className={styles.rows}>
-        {ahead.map((m) => {
-          const title = moments.momentTitle(m.key, phrases);
-          const link = moments.httpsLink(m.link);
-          const running = Date.parse(m.at) <= now;
-          return (
-            <li key={`${m.key} ${m.at}`} className={styles.row}>
-              <h3 className={styles.rowTitle}>{title}</h3>
-              <p className={styles.rowMeta}>
-                {whenText(m.at, locale)}
-                {', '}
-                {running ? <strong>{t('pilot.home.live.now', 'happening now')}</strong> : <Countdown to={m.at} />}
-              </p>
-              <div className={styles.rowActions}>
-                {link && (
-                  <a className={styles.call} href={link} target="_blank" rel="noopener noreferrer" aria-label={`${t('pilot.home.live.call', 'Join the call')}, ${title}`}>
-                    <Video size={16} aria-hidden />
-                    {t('pilot.home.live.call', 'Join the call')}
-                  </a>
-                )}
-                {!running && (
-                  <Button variant="ghost" className={styles.calendar} leftIcon={<CalendarPlus size={16} />} aria-label={`${t('pilot.home.live.calendar', 'Add to calendar')}, ${title}`} onClick={() => addToCalendar(m)}>
-                    {t('pilot.home.live.calendar', 'Add to calendar')}
-                  </Button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      {rows([next])}
+      {later.length > 0 && <WhatIs question={t('pilot.home.live.more', 'Later calls')}>{rows(later)}</WhatIs>}
     </Section>
   );
 };

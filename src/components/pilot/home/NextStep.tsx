@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card } from '../../shared';
 import { Countdown, LoadState, useLoad, type Loaded } from '../shared';
@@ -7,6 +7,7 @@ import { useT } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { listCredits, paths, rules, unsentChoices, type Draft } from '../../../services/pilot';
 import { hasSeenResult, noteSeenResult } from './lastVisit';
+import { unreadDrafts } from './news';
 import styles from './RoundHome.module.scss';
 
 interface NextStepProps {
@@ -14,8 +15,9 @@ interface NextStepProps {
   demo: boolean;
   now: number;
   drafts: Loaded<Draft[]>;
-  /** Drafts by others added since the last visit. */
-  newDrafts: number;
+  /** The drafts this person has opened on this device. */
+  opened: ReadonlySet<number>;
+  onOpenDraft: (id: number) => void;
   /** The member list is read and this person holds no ballot paper. */
   noPaper: boolean;
 }
@@ -32,13 +34,20 @@ interface CardProps {
   /** Nothing is asked of the person now: the button is a quiet one. */
   waiting?: boolean;
   onGo?: () => void;
+  /** A quiet second way on. */
+  second?: { label: string; section: Parameters<typeof paths.roundPath>[1] };
 }
 
-const StepCard: React.FC<CardProps> = ({ title, children, label, section, waiting, onGo }) => {
+/** Tells a screen reader that the step has changed while the page stayed open. */
+const Say = createContext<(title: string) => void>(() => {});
+
+const StepCard: React.FC<CardProps> = ({ title, children, label, section, waiting, onGo, second }) => {
   const t = useT();
   const id = useId();
   const navigate = useNavigate();
   const { ref } = useRound();
+  const say = useContext(Say);
+  useEffect(() => say(title), [say, title]);
   return (
     <Card as="section" className={styles.next} aria-labelledby={id}>
       <p className={styles.nextLabel}>
@@ -49,20 +58,41 @@ const StepCard: React.FC<CardProps> = ({ title, children, label, section, waitin
       <Button fullWidth size="lg" variant={waiting ? 'secondary' : 'primary'} onClick={() => { onGo?.(); navigate(paths.roundPath(ref, section)); }}>
         {label}
       </Button>
+      {second && (
+        <Button fullWidth variant="ghost" onClick={() => navigate(paths.roundPath(ref, second.section))}>{second.label}</Button>
+      )}
     </Card>
   );
 };
 
 /** The one thing to do now, from the round's phase and what this person has done. */
 const NextStep: React.FC<NextStepProps> = (props) => {
+  // The page itself says the title it opens with; only a later one is news.
+  const shown = useRef<string | null>(null);
+  const [news, setNews] = useState('');
+  const say = useCallback((title: string) => {
+    if (shown.current !== null && shown.current !== title) setNews(title);
+    shown.current = title;
+  }, []);
+  return (
+    <Say.Provider value={say}>
+      <div>
+        <p className={styles.srOnly} role="status">{news}</p>
+        <Step {...props} />
+      </div>
+    </Say.Provider>
+  );
+};
+
+const Step: React.FC<NextStepProps> = (props) => {
   const { phase } = useRound();
   if (phase === 'writing') return <WritingStep {...props} />;
-  if (phase === 'voting') return <VotingStep noPaper={props.noPaper} />;
+  if (phase === 'voting') return <VotingStep me={props.me} noPaper={props.noPaper} />;
   if (phase === 'counting') return <CountingStep />;
   return <ResultStep me={props.me} demo={props.demo} />;
 };
 
-const WritingStep: React.FC<NextStepProps> = ({ me, now, drafts, newDrafts }) => {
+const WritingStep: React.FC<NextStepProps> = ({ me, now, drafts, opened, onOpenDraft }) => {
   const t = useT();
   const { round, isOrganizer } = useRound();
 
@@ -80,12 +110,12 @@ const WritingStep: React.FC<NextStepProps> = ({ me, now, drafts, newDrafts }) =>
 
   return (
     <LoadState state={drafts} message={t('pilot.home.next.loading', 'Looking at the drafts…')}>
-      {(all: Draft[]) => <WritingChoice me={me} all={all} newDrafts={newDrafts} />}
+      {(all: Draft[]) => <WritingChoice me={me} all={all} opened={opened} onOpenDraft={onOpenDraft} />}
     </LoadState>
   );
 };
 
-const WritingChoice: React.FC<{ me: string; all: Draft[]; newDrafts: number }> = ({ me, all, newDrafts }) => {
+const WritingChoice: React.FC<Pick<NextStepProps, 'me' | 'opened' | 'onOpenDraft'> & { all: Draft[] }> = ({ me, all, opened, onOpenDraft }) => {
   const t = useT();
   const { round: { settings } } = useRound();
   const mine = rules.draftsOf(all, me);
@@ -113,28 +143,32 @@ const WritingChoice: React.FC<{ me: string; all: Draft[]; newDrafts: number }> =
       </StepCard>
     );
   }
-  const signedOne = others.some((d) => d.cosigners.some((s) => rules.sameAgent(s.agent, me)));
-  if (others.length > 0 && (newDrafts > 0 || !signedOne)) {
+  const unread = unreadDrafts(all, me, opened);
+  if (unread.length > 0) {
+    const [next] = unread;
     return (
-      <StepCard title={t('pilot.home.next.read.title', 'Read the drafts and co-sign')} label={t('pilot.home.next.read.go', 'Read the drafts')} section="write">
+      <StepCard
+        title={t('pilot.home.next.read.title', 'Read the drafts and co-sign')}
+        label={t('pilot.home.next.read.next', 'Read the next draft')}
+        section={`draft/${next.id}`}
+        onGo={() => onOpenDraft(next.id)}
+        second={mine.length === 0 ? { label: t('pilot.home.next.write.go', 'Write my draft'), section: 'draft/new' } : undefined}
+      >
         <p>
-          {newDrafts > 1
-            ? t('pilot.home.next.read.newMany', '{n} are new since your last visit.', { n: newDrafts })
-            : newDrafts === 1
-              ? t('pilot.home.next.read.newOne', 'One is new since your last visit.')
-              : others.length === 1
-                ? t('pilot.home.next.read.one', 'One draft is waiting for you.')
-                : t('pilot.home.next.read.many', '{n} drafts are waiting for you.', { n: others.length })}
+          {unread.length === 1
+            ? t('pilot.home.next.read.unreadOne', 'There is one you have not opened yet.')
+            : t('pilot.home.next.read.unread', 'There are {n} you have not opened yet.', { n: unread.length })}
           {' '}
           {t('pilot.home.next.read.body', 'Co-sign each one you want to see on the ballot.')}
         </p>
+        <p>{t('pilot.home.next.read.which', 'Next: “{title}”', { title: next.title })}</p>
       </StepCard>
     );
   }
   if (mine.length === 0) {
     return (
       <StepCard title={t('pilot.home.next.write.title', 'Write your own draft')} label={t('pilot.home.next.write.go', 'Write my draft')} section="draft/new">
-        <p>{t('pilot.home.next.write.body', 'You have co-signed. Is something still missing? Put it in a draft of your own.')}</p>
+        <p>{t('pilot.home.next.write.body', 'You have opened every draft. Is something still missing? Put it in a draft of your own.')}</p>
       </StepCard>
     );
   }
@@ -150,7 +184,7 @@ const WritingChoice: React.FC<{ me: string; all: Draft[]; newDrafts: number }> =
   );
 };
 
-const VotingStep: React.FC<{ noPaper: boolean }> = ({ noPaper }) => {
+const VotingStep: React.FC<{ me: string; noPaper: boolean }> = ({ me, noPaper }) => {
   const t = useT();
   const { ref, round, ballots, reload, reloadBallots } = useRound();
   const closes = ballots?.approval?.closesAt ?? round.settings.voteCloses;
@@ -188,20 +222,7 @@ const VotingStep: React.FC<{ noPaper: boolean }> = ({ noPaper }) => {
       </StepCard>
     );
   }
-  if (sent > 0) {
-    return (
-      <StepCard
-        waiting
-        title={sent === 2
-          ? t('pilot.home.next.sent.title', 'Your ballots are in the box')
-          : t('pilot.home.next.sent.titleOne', 'Your ballot is in the box')}
-        label={t('pilot.home.next.ready.go', 'Open the discussion')}
-        section="talk"
-      >
-        <p><Countdown to={closes} prefix={t('pilot.home.opens', 'The result opens')} onDone={recheck} className={styles.strong} /></p>
-      </StepCard>
-    );
-  }
+  if (sent > 0) return <SentStep me={me} both={sent === 2} closes={closes} onClosed={recheck} />;
   if (ballots?.onRoll === false || (noPaper && ballots?.onRoll !== true)) {
     return (
       <StepCard waiting title={t('pilot.home.next.offRoll.title', 'You cannot vote from here')} label={t('pilot.home.next.soon.go', 'Read the drafts')} section="write">
@@ -213,6 +234,32 @@ const VotingStep: React.FC<{ noPaper: boolean }> = ({ noPaper }) => {
     <StepCard title={t('pilot.home.next.vote.title', 'Vote now')} label={t('pilot.home.next.vote.go', 'Go to the ballots')} section="vote">
       <p><Countdown to={closes} prefix={t('pilot.home.closes', 'Voting closes')} onDone={recheck} className={styles.strong} /></p>
       <p>{t('pilot.home.next.vote.body', 'Two short ballots on the same drafts, in one sitting.')}</p>
+    </StepCard>
+  );
+};
+
+/** After voting: the one thing left is how the person is named on the result. */
+const SentStep: React.FC<{ me: string; both: boolean; closes: number | string; onClosed: () => void }> = ({ me, both, closes, onClosed }) => {
+  const t = useT();
+  const { ref } = useRound();
+  const credits = useLoad(() => listCredits(ref), [ref]);
+  const inBox = both
+    ? t('pilot.home.next.sent.title', 'Your ballots are in the box')
+    : t('pilot.home.next.sent.titleOne', 'Your ballot is in the box');
+  const opens = <p><Countdown to={closes} prefix={t('pilot.home.opens', 'The result opens')} onDone={onClosed} className={styles.strong} /></p>;
+
+  if (credits.loading && !credits.data) return <LoadState state={credits}>{null}</LoadState>;
+  if (credits.data?.some((c) => rules.sameAgent(c.agent, me))) {
+    return (
+      <StepCard waiting title={inBox} label={t('pilot.home.next.ready.go', 'Open the discussion')} section="talk">
+        {opens}
+      </StepCard>
+    );
+  }
+  return (
+    <StepCard title={t('pilot.home.next.named.title', 'Choose how you are named on the result')} label={t('pilot.home.next.credit.go', 'Choose my name')} section="thanks">
+      <p>{inBox}. {t('pilot.home.next.named.body', 'While you wait for the result, say how your name appears beside it, or that it does not.')}</p>
+      {opens}
     </StepCard>
   );
 };

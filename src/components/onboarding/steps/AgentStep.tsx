@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Button, SearchableSelect } from '../../shared';
 import { useI18n } from '../../../i18n';
-import { isBeta } from '../../../appMode';
+import { isBeta, isPilot } from '../../../appMode';
 import PhotoPicker from '../../identity/PhotoPicker';
 import { type DigitalAgent } from '../../identity/agent/digitalAgentStore';
 import { type Persona } from '../../../services/demo/fixtures/identity';
@@ -34,7 +34,7 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
   const [photo, setPhoto] = useState(agent?.photo ?? '');
   const [country, setCountry] = useState(agent?.country ?? '');
   // Single primary language (legacy multi-language agents collapse to their first).
-  const [language, setLanguage] = useState(agent?.languages?.[0] || voucher.languages?.[0] || '');
+  const [language, setLanguage] = useState(agent?.languages?.[0] || (isPilot ? locale : voucher.languages?.[0]) || '');
 
   // S42 — an organisation account's name is the organisation's, not a person's.
   const isOrganisation = agent?.accountKind === 'organisation';
@@ -64,6 +64,7 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
       <div className={styles.field}>
         <label className={styles.fieldLabel} htmlFor="agent-name">
           {isOrganisation ? t('beta.agent.orgName', 'Organisation name') : t('onboarding.agent.name', 'Your name')}
+          {isPilot && <>{' '}<span aria-hidden className={styles.required}>*</span></>}
         </label>
         <input
           id="agent-name"
@@ -77,6 +78,7 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
               : t('onboarding.agent.namePlaceholder', 'How should we call you?')
           }
           autoComplete="name"
+          required={isPilot || undefined}
         />
       </div>
 
@@ -109,7 +111,7 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
       </div>
 
       <div className={styles.actions}>
-        <Button fullWidth size="lg" onClick={submit} disabled={!country}>
+        <Button fullWidth size="lg" onClick={submit} disabled={!country || (isPilot && !displayName.trim())}>
           {t('common.continue', 'Continue')}
         </Button>
         {onBack && (

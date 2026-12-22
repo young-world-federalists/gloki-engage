@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Megaphone } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useUrlExpandedSet } from '../../hooks/useUrlExpandedSet';
@@ -9,6 +9,8 @@ import { DEMO_COMMUNITIES } from '../../services/demo/fixtures/community';
 import { displayNameFor } from '../../utils/displayName';
 import { useT } from '../../i18n';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
+import { isPilot } from '../../appMode';
+import { createRoundPath } from '../../services/pilot/paths';
 import { Card, Badge, Banner, EmptyState } from '../shared';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
 import CommunityCard from './CommunityCard';
@@ -16,6 +18,8 @@ import BallotPaperNotice from './BallotPaperNotice';
 import { STAGE_META } from './stageMeta';
 import ActivityCard from './ActivityCard';
 import styles from './CommunityHome.module.scss';
+
+const CommunityRounds = lazy(() => import('../pilot/home/CommunityRounds'));
 
 interface SampleItem {
   id: string;
@@ -178,11 +182,12 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
         memberCount={memberCount}
         participation={participation}
         isDemo={isDemo}
-        onStartInitiative={() => navigate(`/community/${communityId}/create-initiative`)}
+        onStartInitiative={() => navigate(isPilot ? createRoundPath(communityId) : `/community/${communityId}/create-initiative`)}
         onOpenMenu={onOpenMenu}
       />
 
-      <div className={styles.feed}>
+      {/* The pilot build has rounds, and no pathway for a feed of issues. */}
+      {isPilot ? <Suspense fallback={null}><CommunityRounds communityId={communityId} /></Suspense> : <div className={styles.feed}>
         {!isDemo && <BallotPaperNotice communityId={communityId} isMember={isMember} />}
         {showCreated && (
           <Banner
@@ -285,7 +290,7 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
             )}
           </>
         )}
-      </div>
+      </div>}
     </div>
   );
 };
