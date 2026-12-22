@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useId, useState } from 'react';
 import clsx from 'clsx';
 import { Minus, Plus } from 'lucide-react';
 import { Card, InfoDisclosure } from '../../shared';
@@ -37,10 +37,13 @@ const QuadraticBallot: React.FC<QuadraticBallotProps> = ({ drafts, credits, vote
   const t = useT();
   const id = useId();
   const left = credits - rules.quadraticCost(votes);
+  // Said when "One vote more" is pressed and there are too few credits. `turn` makes the same words new again.
+  const [stopped, setStopped] = useState<{ words: string; turn: number } | null>(null);
 
   const set = (draft: number, n: number) => {
     const next = { ...votes, [draft]: n };
     if (n === 0) delete next[draft];
+    setStopped(null);
     if (rules.quadraticProblem(next, credits, drafts.map((d) => d.id)) === null) onChange(next);
   };
 
@@ -74,20 +77,27 @@ const QuadraticBallot: React.FC<QuadraticBallotProps> = ({ drafts, credits, vote
         </span>
       </div>
 
+      <p className={styles.srOnly} role="status">{stopped && <span key={stopped.turn}>{stopped.words}</span>}</p>
+
       <ul className={styles.drafts}>
         {drafts.map((draft) => {
           const n = votes[draft.id] ?? 0;
           const next = 2 * n + 1; // what one more vote adds to n squared
           const tooDear = next > left;
           const title = `${id}-${draft.id}`;
+          const nextWords = tooDear
+            ? t('pilot.vote.quadratic.tooDear', 'One more vote here costs {cost}. You have {left} left.', { cost: creditsText(t, next), left: creditsText(t, left) })
+            : t('pilot.vote.quadratic.next', 'One more vote here costs {cost}.', { cost: creditsText(t, next) });
           return (
             <Card as="li" key={draft.id} className={clsx(styles.draft, n > 0 && styles.chosen)}>
               <DraftWords draft={draft} titleId={title} />
               <div className={styles.votes} role="group" aria-labelledby={title}>
                 <button
                   type="button"
+                  id={`${title}-less`}
                   className={styles.step48}
                   aria-label={t('pilot.vote.quadratic.minus', 'One vote less')}
+                  aria-labelledby={`${title}-less ${title}`}
                   aria-disabled={n === 0}
                   onClick={() => { if (n > 0) set(draft.id, n - 1); }}
                 >
@@ -99,20 +109,20 @@ const QuadraticBallot: React.FC<QuadraticBallotProps> = ({ drafts, credits, vote
                 </span>
                 <button
                   type="button"
+                  id={`${title}-more`}
                   className={styles.step48}
                   aria-label={t('pilot.vote.quadratic.plus', 'One vote more')}
+                  aria-labelledby={`${title}-more ${title}`}
                   aria-describedby={`${title}-next`}
                   aria-disabled={tooDear}
-                  onClick={() => { if (!tooDear) set(draft.id, n + 1); }}
+                  onClick={() => (tooDear ? setStopped({ words: nextWords, turn: (stopped?.turn ?? 0) + 1 }) : set(draft.id, n + 1))}
                 >
                   <Plus size={22} aria-hidden />
                 </button>
                 <CostSquare votes={n} />
               </div>
               <p id={`${title}-next`} className={clsx(styles.next, tooDear && styles.nextStop)}>
-                {tooDear
-                  ? t('pilot.vote.quadratic.tooDear', 'One more vote here costs {cost}. You have {left} left.', { cost: creditsText(t, next), left: creditsText(t, left) })
-                  : t('pilot.vote.quadratic.next', 'One more vote here costs {cost}.', { cost: creditsText(t, next) })}
+                {nextWords}
               </p>
             </Card>
           );

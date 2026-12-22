@@ -1,7 +1,9 @@
 import type { BallotKind, SendOutcome } from '../../../services/pilot';
 
 // What a person has chosen so far, kept in this tab so that a reload does not
-// lose it. Cleared once their ballots have been sent.
+// lose it, and nowhere else: whoever borrows the phone later must not find it.
+// Cleared once their ballots have been sent. A ballot that is made is kept on
+// the device by the services (`unsentChoices`), and any tab can send it again.
 
 export type Step = 'start' | 'first' | 'second' | 'review';
 export type Failure = SendOutcome['failed'][number];
@@ -47,7 +49,7 @@ export function readVisit(key: string, draftIds: readonly number[]): Visit {
 export function keepVisit(key: string, visit: Visit): void {
   try {
     if (visit === NEW_VISIT) sessionStorage.removeItem(key);
-    // The code to paste in is not kept: it opens a ballot to whoever finds it.
+    // The code to paste in is not kept here: the device has it (`pasteCode`).
     else sessionStorage.setItem(key, JSON.stringify({ ...visit, failed: visit.failed.map(({ kind, reason }) => ({ kind, reason })) }));
   } catch {
     // A browser without storage loses the choices on a reload and nothing else.

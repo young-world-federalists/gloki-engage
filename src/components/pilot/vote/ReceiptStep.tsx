@@ -7,6 +7,7 @@ import { paths, type BallotKind, type BallotReceipt, type Draft, type RoundRef }
 import { ballotCheckText, Section, whenText } from '../shared';
 import SurveyBlock from '../reflect/SurveyBlock';
 import BoxInfo from './BoxInfo';
+import PasteCodes from './PasteCodes';
 import ChoiceSummary from './ChoiceSummary';
 import { ballotName } from './words';
 import styles from './vote.module.scss';
@@ -22,34 +23,40 @@ interface ReceiptStepProps {
   closed: boolean;
   /** Offered while the comparison ballot can still be added. */
   onAdd?: () => void;
-  /** Offered when a ballot should have been on the ledger by now. */
-  onAgain?: () => void;
+  /** Sends these ballots again: offered while voting is open, for ballots that should have been on the ledger by now. */
+  onAgain?: (kinds: BallotKind[]) => void;
+  /** Sending again was just tried and did not reach both boxes. */
+  stillAway?: boolean;
   /** The last Send met ballots this device had sent before. */
   before?: boolean;
 }
 
-/** A ballot that is still not on the ledger this long after it was sent may have been lost by a box. */
-const LATE_MS = 60 * 60_000;
-
-const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, drafts, credits, closesAt, closed, onAdd, onAgain, before }) => {
+const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, drafts, credits, closesAt, closed, onAdd, onAgain, stillAway, before }) => {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const [shown, setShown] = useState(false);
-  const [openedAt] = useState(() => Date.now());
   const when = whenText(closesAt, locale);
-  const late = !!onAgain && receipts.some((r) => r.onLedger === false && openedAt - r.sentAt > LATE_MS);
+  // Overdue: the boxes named a time, it has passed, and the ledger as last read does not show the ballot.
+  const overdue = receipts.filter((r) => r.onLedger === false);
+  const status = ({ onLedger }: BallotReceipt): string => {
+    if (onLedger) return t('pilot.vote.receipt.onLedger', 'Received and on the public record');
+    if (onLedger === null) return t('pilot.vote.receipt.withBoxes', 'Received and on its way. The ballot boxes put ballots on the public record in groups, at the latest shortly before voting closes.');
+    return closed ? t('pilot.vote.receipt.notCounted', 'Not counted') : t('pilot.vote.receipt.notThere', 'Received, but not on the public record yet');
+  };
 
   return (
     <>
-      <div className={styles.arrived}>
-        <CircleCheck size={28} aria-hidden />
-        <p>
-          {closed
-            ? t('pilot.vote.receipt.secretClosed', 'No name is attached to a ballot. Voting has closed, and anyone can check the count.')
-            : t('pilot.vote.receipt.secret', 'No name is attached to a ballot. Ballots stay sealed until voting closes, and then anyone can check the count. The result opens {when}.', { when })}
-          <span className={styles.aside}>{ballotCheckText(t)}</span>
-        </p>
-      </div>
+      {!(closed && overdue.length === receipts.length) && (
+        <div className={styles.arrived}>
+          <CircleCheck size={28} aria-hidden />
+          <p>
+            {closed
+              ? t('pilot.vote.receipt.secretClosed', 'No name is attached to a ballot. Voting has closed, and anyone can check the count.')
+              : t('pilot.vote.receipt.secret', 'No name is attached to a ballot. Ballots stay sealed until voting closes, and then anyone can check the count. The result opens {when}.', { when })}
+            <span className={styles.aside}>{ballotCheckText(t)}</span>
+          </p>
+        </div>
+      )}
       {before && (
         <Banner tone="info">
           {t('pilot.vote.receipt.before', 'This device had already sent a ballot, perhaps from another tab. A sent ballot cannot change, so the choices you made just now were not used where one was in the box already.')}
@@ -57,15 +64,27 @@ const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, dra
       )}
       {lost.map((kind) => (
         <Banner key={kind} tone="warning">
-          {t('pilot.vote.receipt.lost', 'As far as this phone knows, this one did not arrive before voting closed, so it is not counted: {ballot}.', { ballot: ballotName(t, kind) })}
+          {t('pilot.vote.receipt.lost', 'As far as this device knows, this one did not arrive before voting closed, so it is not counted: {ballot}.', { ballot: ballotName(t, kind) })}
         </Banner>
       ))}
-      {late && (
+      {closed && overdue.map(({ kind, receiptCode }) => (
+        <Banner key={kind} tone="error" title={t('pilot.vote.receipt.goneTitle', 'Not counted: {ballot}.', { ballot: ballotName(t, kind) })}>
+          <p className={styles.reason}>
+            {t('pilot.vote.receipt.gone', 'A ballot box took it, but it did not reach the public record before voting closed. Please tell the organizer and give the receipt code {code}. The code notes that this device handed the ballot in. It says nothing about your choices.', { code: receiptCode })}
+          </p>
+        </Banner>
+      ))}
+      {!closed && overdue.length > 0 && (
         <Banner tone="warning">
-          <p className={styles.reason}>{t('pilot.vote.receipt.late', 'A ballot is taking longer than it should to reach the ledger. Send it again to be sure. It cannot count twice.')}</p>
-          <Button variant="secondary" onClick={onAgain}>{t('pilot.vote.failed.again', 'Send again')}</Button>
+          <p className={styles.reason}>
+            {stillAway
+              ? t('pilot.vote.receipt.stillAway', 'Sending again did not reach both ballot boxes. Wait a minute, then try once more. It cannot count twice.')
+              : t('pilot.vote.receipt.late', 'A ballot should have reached the public record by now and has not. Send it again before voting closes. It cannot count twice.')}
+          </p>
+          {onAgain && <Button variant="secondary" onClick={() => onAgain(overdue.map((r) => r.kind))}>{t('pilot.vote.failed.again', 'Send again')}</Button>}
         </Banner>
       )}
+      {!closed && <PasteCodes roundRef={roundRef} kinds={overdue.map((r) => r.kind)} />}
 
       <Card className={styles.receipts}>
         <ul className={styles.codes}>
@@ -74,9 +93,7 @@ const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, dra
               <span className={styles.codeName}>{ballotName(t, r.kind)}</span>
               <span className={styles.code}>{r.receiptCode}</span>
               <span className={styles.quiet}>
-                {r.onLedger
-                  ? t('pilot.vote.receipt.onLedger', 'On the public ledger')
-                  : t('pilot.vote.receipt.withBoxes', 'With the ballot boxes, on its way to the public ledger')}
+                {status(r)}
               </span>
             </li>
           ))}
@@ -100,7 +117,7 @@ const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, dra
         )}
         {drafts && (
           <Button variant="ghost" fullWidth aria-expanded={shown} onClick={() => setShown(!shown)}>
-            {shown ? t('pilot.vote.receipt.hide', 'Hide my choices') : t('pilot.vote.receipt.show', 'Show my choices on this phone')}
+            {shown ? t('pilot.vote.receipt.hide', 'Hide my choices') : t('pilot.vote.receipt.show', 'Show my choices on this device')}
           </Button>
         )}
       </div>

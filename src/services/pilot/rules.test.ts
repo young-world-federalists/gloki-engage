@@ -267,6 +267,15 @@ test('the phase turns at the closing time, and the ledger wins over the clock', 
   assert.equal(phaseOf(round, ballots('counted'), CLOSE), 'result');
 });
 
+test('a record written while the vote is open ends nothing', () => {
+  const round = { phase: 'result' as const, record: { server: 's', agent: A, record: 'r' } };
+  assert.equal(phaseOf(round, ballots('open'), CLOSE - 1), 'voting');
+  // Past the close the reading is old: the screens read the ballots again, and only then the record counts.
+  assert.equal(phaseOf(round, ballots('open'), CLOSE), 'counting');
+  for (const status of ['closed', 'counted', 'unusable'] as const) assert.equal(phaseOf(round, ballots(status), CLOSE), 'result');
+  assert.equal(phaseOf(round, null, CLOSE), 'result');
+});
+
 test('without usable ballots the phase is the issue’s own', () => {
   assert.equal(phaseOf({ phase: 'writing', record: null }, null, CLOSE), 'writing');
   assert.equal(phaseOf({ phase: 'writing', record: null }, ballots('none'), CLOSE), 'writing');

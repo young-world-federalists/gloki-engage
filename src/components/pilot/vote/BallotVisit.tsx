@@ -12,6 +12,7 @@ import {
 import { useAppSelector } from '../../../store/hooks';
 import { LoadState, useLoad, whenText } from '../shared';
 import ApprovalBallot from './ApprovalBallot';
+import BallotBadge from './BallotBadge';
 import BoxInfo from './BoxInfo';
 import FailedStep from './FailedStep';
 import Notice from './Notice';
@@ -21,7 +22,9 @@ import ReviewStep from './ReviewStep';
 import SendingStep from './SendingStep';
 import StartStep from './StartStep';
 import StepFrame from './StepFrame';
+import { useClosing } from './useClosing';
 import { NEW_VISIT, keepVisit, otherKind, readVisit, type Failure, type Step, type Visit } from './visit';
+import { ballotName } from './words';
 import styles from './vote.module.scss';
 
 /** How long the round's ballots may take to be read before the page offers to try again. */
@@ -42,7 +45,7 @@ const BallotVisit: React.FC = () => {
         title={t('pilot.vote.notOpen.title', 'Voting has not opened yet')}
         actions={<Button onClick={() => navigate(paths.roundPath(ref, 'write'))}>{t('pilot.vote.notOpen.action', 'Read the drafts')}</Button>}
       >
-        <p>{t('pilot.vote.notOpen.body', 'Writing ends {when}. After that the organizer opens the vote, and both ballots appear on this page.', { when: whenText(round.settings.joinBy, locale) })}</p>
+        <p>{t('pilot.vote.notOpen.body', 'Writing ends {when}. After that the organizer opens voting, and both ballots appear on this page.', { when: whenText(round.settings.joinBy, locale) })}</p>
         <p>{t('pilot.vote.notOpen.meanwhile', 'Until then you can read the drafts and co-sign the ones you want on the ballot.')}</p>
       </Notice>
     );
@@ -89,7 +92,7 @@ const Unusable: React.FC<{ onAgain: () => Promise<void> | void }> = ({ onAgain }
   return (
     <Notice
       icon={<TriangleAlert size={48} />}
-      title={t('pilot.vote.unusable.title', 'This vote cannot be used on this phone right now')}
+      title={t('pilot.vote.unusable.title', 'This vote cannot be used on this device right now')}
       actions={
         <Button variant="secondary" loading={busy} onClick={() => { setBusy(true); void Promise.resolve(onAgain()).finally(() => setBusy(false)); }}>
           {t('pilot.vote.unusable.again', 'Check again')}
@@ -132,13 +135,14 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
   const compares = otherKind(decides);
   const { closesAt } = approval;
   const { credits } = quadratic;
+  const closing = useClosing(closesAt);
 
   const [visit, setVisit] = useState<Visit>(() => readVisit(storeKey, approval.draftIds));
   const [moved, setMoved] = useState(false);
   const [check, setCheck] = useState<BoxCheck>('checking');
   const [sending, setSending] = useState<{ progress: SendProgress; kinds: BallotKind[] } | null>(null);
   // What the last Send answered, until the layout has read the ballots again.
-  const [answered, setAnswered] = useState<{ over: TwoBallotState; receipts: BallotReceipt[]; failed: Failure[] } | null>(null);
+  const [answered, setAnswered] = useState<{ over: TwoBallotState; receipts: BallotReceipt[] } | null>(null);
   // The last Send met a ballot that this device had sent before: another tab, or an older page.
   const [sentBefore, setSentBefore] = useState(false);
 
@@ -163,7 +167,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, ref]);
 
-  // This phone's clock says the vote is over: ask, rather than trust it. What was chosen stays.
+  // This device's clock says the vote is over: ask, rather than trust it. What was chosen stays.
   const busy = sending !== null;
   useEffect(() => {
     if (open && phase !== 'voting' && !busy) void reloadBallots();
@@ -180,7 +184,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
     change({ ...part, step, reviewed: visit.reviewed || step === 'review' });
   };
 
-  // ─── What this phone knows about each ballot ──────────────────────────────
+  // ─── What this device knows about each ballot ─────────────────────────────
   const fresh = answered?.over === ballots ? answered.receipts : [];
   const receiptFor = (kind: BallotKind) =>
     (kind === 'approval' ? approval : quadratic).myReceipt ?? fresh.find((r) => r.kind === kind) ?? null;
@@ -199,9 +203,9 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
     .filter((kind) => !sent(kind) && (made[kind] !== undefined || visit.failed.some((f) => f.kind === kind)))
     .map((kind) => ({
       kind,
+      made: made[kind] !== undefined,
       reason: visit.failed.find((f) => f.kind === kind)?.reason,
       madeBefore: visit.failed.some((f) => f.kind === kind && f.reason === 'refused') && madeOther(kind),
-      pasteCode: answered?.failed.find((f) => f.kind === kind)?.pasteCode,
     }));
   const isMissing = (kind: BallotKind) => missing.some((m) => m.kind === kind);
   /** The ballots still to be filled in. */
@@ -244,7 +248,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
     const next: Visit = failed.length === 0 ? NEW_VISIT : { ...visit, ...choices, failed };
     keepVisit(storeKey, next);
     setVisit(next);
-    setAnswered({ over: ballots, receipts: arrived, failed });
+    setAnswered({ over: ballots, receipts: arrived });
     await reloadBallots();
     setSending(null);
   };
@@ -264,9 +268,11 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
     <StepFrame
       key="receipt"
       arrive={moved}
-      title={receipts.length === 2
-        ? t('pilot.vote.receipt.both', 'Both ballots are in the box')
-        : t('pilot.vote.receipt.one', 'Your ballot is in the box')}
+      title={!open && receipts.some((r) => r.onLedger === false)
+        ? t('pilot.vote.receipt.goneHead', 'Not every ballot of yours is counted')
+        : receipts.length === 2
+          ? t('pilot.vote.receipt.both', 'Both ballots are in the box')
+          : t('pilot.vote.receipt.one', 'Your ballot is in the box')}
     >
       <ReceiptStep
         roundRef={ref}
@@ -278,7 +284,8 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
         closed={!open}
         before={sentBefore}
         onAdd={open && needed.length === 1 && sent(decides) ? () => go('first', { adding: true }) : undefined}
-        onAgain={open && check === 'agree' ? () => void send(receipts.map((r) => r.kind)) : undefined}
+        onAgain={open && check !== 'differ' ? (kinds) => void send(kinds) : undefined}
+        stillAway={visit.failed.some((f) => receipts.some((r) => r.kind === f.kind && r.onLedger === false))}
       />
     </StepFrame>
   );
@@ -292,8 +299,8 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
         title={t('pilot.vote.closed.title', 'Voting has closed')}
         actions={<Button onClick={() => navigate(paths.roundPath(ref, 'result'))}>{t('pilot.vote.toResult', 'Go to the result')}</Button>}
       >
-        <p>{t('pilot.vote.closed.body', 'Voting ended {when}. This phone has no ballot of yours in the box.', { when: whenText(closesAt, locale) })}</p>
-        {begun && <p>{t('pilot.vote.closed.begun', 'What you had chosen here did not arrive in time, as far as this phone knows, so it is not counted.')}</p>}
+        <p>{t('pilot.vote.closed.body', 'Voting ended {when}. This device has no ballot of yours in the box.', { when: whenText(closesAt, locale) })}</p>
+        {begun && <p>{t('pilot.vote.closed.begun', 'What you had chosen here did not arrive in time, as far as this device knows, so it is not counted.')}</p>}
       </Notice>
     );
   }
@@ -304,14 +311,24 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
     return (
       <Notice
         icon={<MonitorSmartphone size={48} />}
-        title={t('pilot.vote.noPaper.title', 'This phone has no ballot for this round')}
+        title={t('pilot.vote.noPaper.title', 'This device has no ballot for this round')}
         actions={<Button onClick={() => navigate(paths.roundPath(ref))}>{t('pilot.vote.toHome', 'Back to the round')}</Button>}
       >
-        <p>{t('pilot.vote.noPaper.other', 'If you joined on another phone or in another browser, your ballot paper is there. Vote from the phone and browser you joined with.')}</p>
+        <p>{t('pilot.vote.noPaper.other', 'If you joined on another device or in another browser, your ballot paper is there. Vote from the device and browser you joined with.')}</p>
         <p>{t('pilot.vote.noPaper.late', 'If you joined after voting opened, you cannot vote in this round. The list of voters was fixed when voting opened. You can still follow the round and see the result.')}</p>
       </Notice>
     );
   }
+
+  const failedStep = (
+    <StepFrame key="failed" arrive={moved} title={missing.length === 2 ? t('pilot.vote.failed.title', 'Your ballots are not sent yet') : t('pilot.vote.failed.titleOne', 'One ballot is not sent yet')}>
+      <FailedStep roundRef={ref} missing={missing} arrived={receipts} onAgain={() => void send(missing.map((m) => m.kind))} />
+    </StepFrame>
+  );
+  /** Something did not arrive, and the ballot that decides is not still to be filled in: that would come first. */
+  const waiting = missing.length > 0 && !needed.includes(decides);
+  // Ballots that are made need no new answer of the boxes: straight to "Send again", in a new tab and with a box away too.
+  if (waiting && check !== 'differ' && missing.every((m) => m.made)) return failedStep;
 
   if (check === 'checking') return <Busy words={t('pilot.vote.checking', 'Checking with the ballot boxes that this vote is the right one…')} />;
   if (check === 'differ') {
@@ -321,7 +338,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
         title={t('pilot.vote.differ.title', 'Please do not vote right now')}
         actions={<Button variant="secondary" onClick={() => navigate(paths.roundPath(ref))}>{t('pilot.vote.toHome', 'Back to the round')}</Button>}
       >
-        <p>{t('pilot.vote.differ.body', 'A ballot box sees a different vote than this phone does. Until that is cleared up, no ballot is offered here.')}</p>
+        <p>{t('pilot.vote.differ.body', 'A ballot box sees a different vote than this device does. Until that is cleared up, no ballot is offered here.')}</p>
         <BoxInfo />
         <p>{t('pilot.vote.unusable.next', 'Please tell the organizer that you see this page.')}</p>
       </Notice>
@@ -336,7 +353,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
       >
         <p>{t('pilot.vote.unreachable.body', 'Before you vote, both ballot boxes have to confirm the vote. This is normal just after voting opens. Wait a few seconds, then try again.')}</p>
         <BoxInfo />
-        {(missing.length > 0 || visit.step !== 'start') && <p>{t('pilot.vote.unreachable.kept', 'Your choices are kept on this phone.')}</p>}
+        {(missing.length > 0 || visit.step !== 'start') && <p>{t('pilot.vote.unreachable.kept', 'Your choices are kept in this tab.')}</p>}
       </Notice>
     );
   }
@@ -344,14 +361,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
   if (!drafts.data) return <LoadState state={drafts} message={t('pilot.vote.reading', 'Getting your ballots…')} />;
   if (!onBallot) return <Unusable onAgain={() => { drafts.reload(); return reloadBallots(); }} />;
 
-  // A Send that did not arrive. With the deciding ballot still to be filled in, that comes first.
-  if (missing.length > 0 && !needed.includes(decides)) {
-    return (
-      <StepFrame key="failed" arrive={moved} title={missing.length === 2 ? t('pilot.vote.failed.title', 'Your ballots are not sent yet') : t('pilot.vote.failed.titleOne', 'One ballot is not sent yet')}>
-        <FailedStep roundRef={ref} missing={missing} arrived={receipts} onAgain={() => void send(missing.map((m) => m.kind))} />
-      </StepFrame>
-    );
-  }
+  if (waiting) return failedStep;
 
   const both = needed.length === 2;
   const total = needed.length + 2;
@@ -360,7 +370,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
   if (visit.step === 'start') {
     return (
       <StepFrame key="start" arrive={moved} progress={progress(1)} title={t('pilot.vote.start.title', 'Before you start')}>
-        <StartStep drafts={onBallot.length} decides={decides} closesAt={closesAt} onStart={() => go('first')} />
+        <StartStep drafts={onBallot.length} decides={decides} closesAt={closesAt} absent={ballots.absent ?? 0} alone={closing === 'alone'} onStart={() => go('first')} />
       </StepFrame>
     );
   }
@@ -369,6 +379,13 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
   const order: BallotKind[] = !both ? needed
     : research.ballotOrder(ref) === 'approval-first' ? ['approval', 'quadratic'] : ['quadratic', 'approval'];
   const index = visit.step === 'first' ? 0 : visit.step === 'second' ? 1 : order.length;
+
+  // Said once, when the time comes, on whichever of these steps the person is.
+  const lastMinutes = (
+    <p className={closing === 'far' ? styles.srOnly : styles.lastMinutes} role="status">
+      {closing !== 'far' && t('pilot.vote.lastMinutes', 'Voting closes in less than 15 minutes.')}
+    </p>
+  );
 
   if (index >= order.length) {
     const toSend = both ? order : [...needed, ...missing.map((m) => m.kind)];
@@ -382,6 +399,9 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
           drafts={onBallot}
           choices={choices}
           credits={credits}
+          closesAt={closesAt}
+          alone={closing === 'alone'}
+          lastMinutes={lastMinutes}
           onChange={(kind) => go(order.indexOf(kind) === 0 ? 'first' : 'second')}
           onSend={(kinds) => void send(kinds)}
         />
@@ -404,10 +424,16 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
       key={kind}
       arrive={moved}
       progress={progress(index + 2)}
+      kicker={<><span>{ballotName(t, kind)}</span> <BallotBadge decides={kind === decides} /></>}
       title={kind === 'approval'
         ? t('pilot.vote.approval.title', 'Approve every draft you could support')
         : t('pilot.vote.quadratic.title', 'Share out your {credits} credits', { credits })}
     >
+      <p className={styles.quiet}>
+        {both
+          ? t('pilot.vote.keepOpen', 'Keep this tab open until you have sent both ballots. Your choices are kept nowhere else before that.')
+          : t('pilot.vote.keepOpenOne', 'Keep this tab open until you have sent this ballot. Your choices are kept nowhere else before that.')}
+      </p>
       <Shown key={kind} onShown={() => research.noteTiming(ref, { what: 'ballot-shown', kind })} />
       {kind === 'approval'
         ? <ApprovalBallot drafts={onBallot} approved={visit.approval} onChange={(approval) => changed({ approval })} />
@@ -420,6 +446,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
             onExplain={() => research.noteTiming(ref, { what: 'explainer-opened' })}
           />
         )}
+      {lastMinutes}
       <div className={styles.actions}>
         <Button size="lg" fullWidth onClick={() => leave(visit.reviewed || last ? 'review' : 'second')}>
           {visit.reviewed || last ? t('pilot.vote.toReview', 'Check your choices') : t('pilot.vote.toSecond', 'Go to the second ballot')}

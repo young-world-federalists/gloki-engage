@@ -27,6 +27,19 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   color: $ink-soft;
 }
 
+.kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs $spacing-sm;
+  margin-bottom: $spacing-xs;
+  font-family: $font-display;
+  font-size: $text-base;
+  font-weight: $font-semibold;
+  line-height: 1.3;
+  color: $ink;
+}
+
 .title {
   margin: 0;
   font-size: $text-xl;
@@ -275,6 +288,11 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   padding: $spacing-md $content-gutter;
   border-bottom: 1px solid $hairline;
   background: $paper;
+}
+
+// A control reached with the keyboard stops below the header and the counter, never behind them.
+.counter ~ .drafts button {
+  scroll-margin-block: calc(#{$header-height} + 6rem) $spacing-xl;
 }
 
 .counterWords {
@@ -599,6 +617,14 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   }
 }
 
+.lastMinutes {
+  margin: 0;
+  font-size: $text-base;
+  font-weight: $font-semibold;
+  line-height: 1.5;
+  color: $ink;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;
@@ -610,6 +636,8 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
 
 @include dark {
   .title,
+  .kicker,
+  .lastMinutes,
   .lead,
   .prose,
   .facts,

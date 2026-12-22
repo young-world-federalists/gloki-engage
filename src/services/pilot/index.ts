@@ -10,7 +10,7 @@ import * as realRound from './real/round';
 import * as realTwoBallots from './real/twoBallots';
 import * as realRecord from './real/record';
 import * as demo from '../demo/pilot';
-import type { BallotKind, PaperApi, RecordApi, RoundApi, RoundRef, TwoBallotChoices, TwoBallotsApi } from './types';
+import type { BallotKind, PaperApi, PasteCode, PublicRecord, RecordApi, RoundApi, RoundRef, TwoBallotChoices, TwoBallotsApi } from './types';
 
 export type * from './types';
 export * as rules from './rules';
@@ -71,16 +71,30 @@ export const recount: TwoBallotsApi['recount'] = (ref) => layer().twoBallots.rec
 /**
  * The ballots this device made that no box has taken yet, as choices. A made
  * ballot is final: after a reload the ballot screen offers "Send again" with
- * exactly these. Asks nobody, also before the vote was read. Empty in the demo layer.
+ * exactly these. Asks nobody, also before the vote was read.
  */
 export const unsentChoices = (ref: RoundRef): Partial<TwoBallotChoices> =>
-  isDemoDataMode() ? {} : realTwoBallots.unsentChoices(ref);
+  (isDemoDataMode() ? demo.twoBallots : realTwoBallots).unsentChoices(ref);
 /**
  * The one box page a paste-in code is for (the box that passes the ballot on
  * and cannot read it); null when any box's page will do, and in the demo layer.
  */
 export const pastePage = (ref: RoundRef, kind: BallotKind): string | null =>
   isDemoDataMode() ? null : realTwoBallots.pastePage(ref, kind);
+/**
+ * The sealed code of a ballot this device made that is not on the ledger as
+ * last read, with the box page it is for. Asks nobody, so the ballot screen
+ * has it after a reload too.
+ */
+export const pasteCode = (ref: RoundRef, kind: BallotKind): PasteCode | null =>
+  (isDemoDataMode() ? demo.twoBallots : realTwoBallots).pasteCode(ref, kind);
+/**
+ * Whether a published record is about the ballot this device first saw for the
+ * round; null when it never saw one. On `false` do not show the record as this
+ * round's result. Asks nobody: read the record first (`readPublicRecord`).
+ */
+export const recordMatchesBallot = (ref: RoundRef, record: Pick<PublicRecord, 'ballot'>): boolean | null =>
+  (isDemoDataMode() ? demo.twoBallots : realTwoBallots).recordMatchesBallot(ref, record);
 
 // ─── The published record (real/record.ts · demo/pilot/record.ts) ───────────
 export const publishRecord: RecordApi['publishRecord'] = (ref) => layer().record.publishRecord(ref);

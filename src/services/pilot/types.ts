@@ -339,6 +339,11 @@ export interface TwoBallotState {
   rollSize: number;
   /** Whether this device holds a paper that is on the roll; null when not known. */
   onRoll: boolean | null;
+  /**
+   * Members with a ballot paper who are not on the voter list. People who
+   * joined after voting opened are always among them. Left out when not known.
+   */
+  absent?: number;
   /** The polls by method; null when status is `none` or `unusable`. */
   approval: PollState | null;
   quadratic: PollState | null;
@@ -386,6 +391,14 @@ export interface SendOutcome {
   failed: { kind: BallotKind; reason: 'network' | 'box' | 'refused' | 'unknown'; pasteCode?: string }[];
   /** Receipts for what was sent. */
   receipts: BallotReceipt[];
+}
+
+/** A ballot to hand in at a ballot box's own page. */
+export interface PasteCode {
+  /** The sealed ballot as text. The box it is for passes it on and cannot read it. */
+  code: string;
+  /** That box's page; null when there is none (the sample round). */
+  page: string | null;
 }
 
 /** What the organizer gives to open the two polls. */

@@ -29,7 +29,7 @@ const SendingStep: React.FC<{ progress: SendProgress; kinds: BallotKind[] }> = (
   return (
     <>
       <p className={styles.lead}>{t('pilot.vote.sending.wait', 'This can take up to a minute on some phones. Keep this page open.')}</p>
-      <p className={styles.quiet}>{t('pilot.vote.sending.where', 'Your ballots go to a ballot box, a computer that takes in sealed ballots, and from there to the public ledger, a list that anyone can read.')}</p>
+      <p className={styles.quiet}>{t('pilot.vote.sending.where', 'Your ballots go to a ballot box, a computer that takes in sealed ballots, and from there to the public ledger, the round’s public record of ballots.')}</p>
       <ProgressBar value={Math.round(progress.fraction * 100)} label={t('pilot.vote.sending.bar', 'How far sending has come')} />
       <ol className={styles.sendSteps}>
         {lines.map((line, i) => (

@@ -2,11 +2,12 @@
 //   npm run test:pilot
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { crowd } from '../../ballot/crowd.ts';
 import { labelFor } from '../rules.ts';
 import type { BallotLink, TwoBallotChoices } from '../types.ts';
 import {
   choiceProblem, choicesFrom, closingProblem, draftIdsOf, isCounted, isFinal, linkVerdict, mergeChecks, numbersFor, onLedger, pairProblem, parseLink, parseNoted,
-  receiptCodeOf, roundResult, SHORTEST_VOTE, sameChoices, sendPlan, statusOf, type PollFacts,
+  receiptCodeOf, rollProblem, roundResult, SHORTEST_VOTE, sameChoices, sendPlan, statusOf, type PollFacts,
 } from './twoBallotsCore.ts';
 
 const link: BallotLink = { v: 1, contract: `0x${'1'.repeat(64)}`, server: 'http://node.test', agent: `0x${'Ab'.repeat(20)}`, deciding: 1, comparison: 2 };
@@ -83,6 +84,20 @@ test('the status follows the clock and both counts', () => {
   assert.equal(isCounted(partly, 90000), true); // the time for opening is over
   assert.equal(isFinal(done, partly, 90000), false);
   assert.equal(isFinal(done, done, 1070), true);
+});
+
+test('one paper too many on the voter list makes the vote unusable; people left out do not', () => {
+  const papers = [1n, 2n, 3n, 4n].map((commitment, i) => ({ agent: `0x${i}`, commitment }));
+  const members = papers.map((p) => p.agent);
+  const verdict = (roll: bigint[]) => rollProblem(crowd(roll, papers, members));
+  assert.equal(verdict([1n, 2n, 3n, 4n]), null);
+  assert.equal(verdict([1n, 2n, 3n]), null); // someone joined after voting opened
+  assert.equal(crowd([1n, 2n, 3n], papers, members).absent, 1);
+  assert.match(verdict([1n, 2n, 3n, 9n]) ?? '', /1 ballot paper /); // a paper of nobody
+  assert.match(rollProblem(crowd([1n, 2n], papers, ['0x0'])) ?? '', /1 ballot paper /); // of someone who is no member
+  const replaced = [...papers, { agent: '0x0', commitment: 5n }];
+  assert.equal(rollProblem(crowd([1n, 2n, 3n], replaced, members)), null); // replaced since: still one person, one ballot
+  assert.match(rollProblem(crowd([1n, 5n, 2n], replaced, members)) ?? '', /1 ballot paper /); // two papers of one member
 });
 
 test('one answer for two polls is the worst of them', () => {

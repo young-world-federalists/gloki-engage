@@ -98,6 +98,16 @@ function ballotNetwork(): Promise<BallotNetwork> {
   return network;
 }
 
+/**
+ * Whether this build can hand a ballot in sealed: two boxes or more with
+ * hand-in keys, so that the box a ballot goes through never reads it.
+ */
+export const sealedHandinAvailable = async (): Promise<boolean> => {
+  if (!secretVoteAvailable()) return false;
+  const { boxes, keys } = await ballotNetwork();
+  return boxes.filter((url) => keys[url]).length >= 2;
+};
+
 /** The ballot boxes' own pages, where a ballot code can be pasted in by hand. */
 export const ballotBoxPages = async (): Promise<string[]> => (await ballotNetwork()).boxes;
 
@@ -759,6 +769,17 @@ export async function checkWithEveryBox(states: readonly SecretBallotState[]): P
  */
 export type CastOutcome = 'sent' | 'kept' | 'failed' | 'used';
 
+export interface CastOptions {
+  /**
+   * The ballot leaves this device sealed or not at all (the pilot round).
+   * When a box is away or refuses its part, the hand-in is `failed`, and the
+   * same sealed texts go again at the next try, also for a ballot sent
+   * before. Fails before anything is made in a build without two boxes that
+   * have hand-in keys.
+   */
+  sealedOnly?: boolean;
+}
+
 /**
  * Makes this member's ballot for the issue's poll and hands it to the ballot
  * boxes. `choices` holds one number per label. When no box takes it, the
@@ -786,6 +807,7 @@ export type CastOutcome = 'sent' | 'kept' | 'failed' | 'used';
  * (the page offers that once the promised time has passed without it), the
  * ballot also goes to every box unsealed, as it would without hand-in keys:
  * the vote counts for more than hiding this device's address from one box.
+ * With `sealedOnly` it never does (CastOptions).
  */
 export async function castSecretVote(
   state: SecretBallotState,
@@ -793,6 +815,7 @@ export async function castSecretVote(
   choices: readonly number[],
   onStep?: (step: VoteStep) => void,
   send = true,
+  { sealedOnly = false }: CastOptions = {},
 ): Promise<CastOutcome> {
   const agent = currentAgent();
   if (!agent) throw new Error('Not signed in to a node');
@@ -803,6 +826,7 @@ export async function castSecretVote(
   const { makeBallot, encodeBallotCode, encodePassCode, passBallot, rollOf, sealForBox, voterIdentityFromKey, submitBallotCode, toHex } = B;
   const { boxes, keys } = await ballotNetwork();
   const openers = boxes.filter((url) => keys[url]);
+  if (sealedOnly && openers.length < 2) throw new Error('This build has no two ballot boxes to seal a ballot between');
   /** The ballot sealed to the box after `carrier` among those with a key. */
   const sealedPast = (carrier: string, text: string) => {
     const to = openers[(openers.indexOf(carrier) + 1) % openers.length];
@@ -850,7 +874,7 @@ export async function castSecretVote(
   onStep?.('sending');
   await askBoxesToServe(link, boxes, SERVE_TIMEOUT_MS);
   // Two boxes with keys or more: through each, sealed to the next. Otherwise straight to every box, as a box without a key expects.
-  const sealedWay = openers.length >= 2 && !(kept && (kept.sentAt ?? 0) > 0);
+  const sealedWay = openers.length >= 2 && (sealedOnly || !(kept && (kept.sentAt ?? 0) > 0));
   const envelopes = receipts(agent)[receiptKey(link)]?.sealed ?? {};
   const answers = sealedWay
     ? await Promise.all(openers.map((carrier) => passBallot(carrier, envelopes[carrier] ?? sealedPast(carrier, code!))))
@@ -860,6 +884,9 @@ export async function castSecretVote(
   // make a box busy, and must not be able to make devices give up the sealed way by that.
   const away = (a: BoxAnswer) => !a.ok && a.status !== 429 && !/already voted|closed/i.test(a.message);
   if (sealedWay && answers.some(away)) {
+    // One box alone could otherwise get a ballot unsealed by refusing its part. A box that did take its part
+    // keeps it, so the ballot may yet arrive; sending the same texts again changes nothing there.
+    if (sealedOnly) return 'failed';
     answers.push(...(await submitBallotCode(boxes, code!)));
   }
   const now = receipts(agent)[receiptKey(link)];

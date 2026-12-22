@@ -2,7 +2,7 @@
 // network; the same states and the same waits in miniature. Implements
 // `TwoBallotsApi`.
 import { quadraticProblem } from '../../pilot/rules.ts';
-import type { BallotKind, BallotLink, BallotReceipt, BoxCheck, PollState, RecountVerdict, RoundRef, RoundResult, SendOptions, SendOutcome, SendProgress, TwoBallotChoices, TwoBallotSetup, TwoBallotState } from '../../pilot/types.ts';
+import type { BallotKind, BallotLink, BallotReceipt, BoxCheck, PasteCode, PollState, PublicRecord, RecountVerdict, RoundRef, RoundResult, SendOptions, SendOutcome, SendProgress, TwoBallotChoices, TwoBallotSetup, TwoBallotState } from '../../pilot/types.ts';
 import { PEOPLE } from './people.ts';
 import {
   BALLOT_LINK, assertRound, ballotDrafts, ballotLabels, closesAtOf, countOf, isCounted, isOpen, landed, load, newCode, openVote,
@@ -28,6 +28,30 @@ function takeFailure(): 'none' | 'both' | 'comparison' {
   } catch {
     return 'none';
   }
+}
+
+/**
+ * The ballots a failed Send made and no box has: the real layer keeps them on
+ * the device, so another tab goes straight to "Send again". They belong to the
+ * sample round as it was last set (`since`): a jump to another phase drops them.
+ */
+interface MadeBallots {
+  since: number;
+  approval?: { choice: number[]; code: string };
+  quadratic?: { choice: Record<number, number>; code: string };
+}
+const MADE_KEY = 'gloki.pilot.demo.made';
+
+function madeIn(s: DemoState): MadeBallots {
+  try {
+    const made = JSON.parse(localStorage.getItem(MADE_KEY) ?? 'null') as MadeBallots | null;
+    if (made?.since === s.since) return made;
+  } catch { /* none kept */ }
+  return { since: s.since };
+}
+
+function keepMade(made: MadeBallots): void {
+  try { localStorage.setItem(MADE_KEY, JSON.stringify(made)); } catch { /* the tab still offers to send again */ }
 }
 
 /** The boxes' answer, asked again after every page load, as on the real layer. */
@@ -92,6 +116,7 @@ export async function readTwoBallots(ref: RoundRef): Promise<TwoBallotState> {
     link: BALLOT_LINK,
     rollSize: PEOPLE.length,
     onRoll: true,
+    absent: 0,
     approval: pollOf(s, 'approval'),
     quadratic: pollOf(s, 'quadratic'),
   };
@@ -109,7 +134,7 @@ export async function checkBoxes(ref: RoundRef): Promise<BoxCheck> {
 }
 
 /** A made-up code for a box's page: it says it is one, and no box would take it. */
-const pasteCode = (kind: BallotKind) => `SAMPLE-CODE-${kind.toUpperCase()}-${newCode()}`;
+const sampleCode = (kind: BallotKind) => `SAMPLE-CODE-${kind.toUpperCase()}-${newCode()}`;
 
 /** The choices as a ballot holds them: in ballot order, and without drafts that got nothing. */
 const approvalOf = (choices: TwoBallotChoices, ids: number[]): number[] => ids.filter((id) => choices.approval.includes(id));
@@ -123,12 +148,18 @@ function isValid(s: DemoState, kind: BallotKind, choices: TwoBallotChoices): boo
   return new Set(choices.approval).size === choices.approval.length && choices.approval.every((id) => ids.includes(id));
 }
 
-/** Whether the ballot sent already holds these very choices. */
-function isSame(s: DemoState, kind: BallotKind, choices: TwoBallotChoices): boolean {
+interface SomeBallots {
+  approval?: { choice: number[] } | null;
+  quadratic?: { choice: Record<number, number> } | null;
+}
+
+/** Whether the ballot sent (or made) already holds these very choices. */
+function isSame(s: DemoState, kind: BallotKind, choices: TwoBallotChoices, ballots: SomeBallots = s.mine): boolean {
   const ids = s.ballot ?? [];
+  const { approval, quadratic } = ballots;
   const [sent, asked] = kind === 'approval'
-    ? [approvalOf({ ...choices, approval: s.mine.approval?.choice ?? [] }, ids), approvalOf(choices, ids)]
-    : [quadraticOf({ ...choices, quadratic: s.mine.quadratic?.choice ?? {} }, ids), quadraticOf(choices, ids)];
+    ? [approvalOf({ ...choices, approval: approval?.choice ?? [] }, ids), approvalOf(choices, ids)]
+    : [quadraticOf({ ...choices, quadratic: quadratic?.choice ?? {} }, ids), quadraticOf(choices, ids)];
   return JSON.stringify(sent) === JSON.stringify(asked);
 }
 
@@ -162,14 +193,18 @@ async function send(choices: TwoBallotChoices, onProgress: (progress: SendProgre
   onProgress({ step: 'checking', fraction: 0 });
   // What a box has already is left alone; asked for with other choices, it is refused.
   for (const kind of kinds) if (before.mine[kind] && !isSame(before, kind, choices)) failed.push({ kind, reason: 'refused' });
-  const todo = kinds.filter((kind) => !before.mine[kind]);
+  let todo = kinds.filter((kind) => !before.mine[kind]);
+  // A ballot that is made cannot change either.
+  const made = madeIn(before);
+  for (const kind of todo) if (made[kind] && !isSame(before, kind, choices, made)) failed.push({ kind, reason: 'refused', pasteCode: made[kind].code });
+  todo = todo.filter((kind) => !failed.some((f) => f.kind === kind));
   if (todo.length > 0) {
     const refused = !isOpen(before) || !todo.every((kind) => isValid(before, kind, choices));
-    if (refused || checked !== 'agree') {
-      // Nothing goes without the boxes' answer, which the page asks for when it shows the vote.
-      for (const kind of todo) failed.push({ kind, reason: refused ? 'refused' : 'box' });
-      return outcome();
-    }
+    // Nothing is made without the boxes' answer, which the page asks for when it shows the vote; what is made already goes.
+    const held = todo.filter((kind) => refused || (!made[kind] && checked !== 'agree'));
+    for (const kind of held) failed.push({ kind, reason: refused ? 'refused' : 'box' });
+    todo = todo.filter((kind) => !held.includes(kind));
+    if (todo.length === 0) return outcome();
 
     // About four seconds in all, with one ballot or two.
     await wait(600);
@@ -191,20 +226,50 @@ async function send(choices: TwoBallotChoices, onProgress: (progress: SendProgre
         if (!isOpen(s) || s.mine[kind] || !isValid(s, kind, choices)) {
           failed.push({ kind, reason: 'refused' });
         } else if (failure === 'both' || (failure === 'comparison' && kind === comparison)) {
-          failed.push({ kind, reason: 'network', pasteCode: pasteCode(kind) });
+          const code = made[kind]?.code ?? sampleCode(kind);
+          failed.push({ kind, reason: 'network', pasteCode: code });
+          if (kind === 'approval') made.approval = { choice: approvalOf(choices, s.ballot ?? []), code };
+          else made.quadratic = { choice: quadraticOf(choices, s.ballot ?? []), code };
         } else {
           const ids = s.ballot ?? [];
           const sent = { at: now - s.start, code: newCode() };
           if (kind === 'approval') s.mine.approval = { ...sent, choice: approvalOf(choices, ids) };
           else s.mine.quadratic = { ...sent, choice: quadraticOf(choices, ids) };
+          delete made[kind];
           // The phase alone changes: the clock runs on.
           s.phase = 'voted';
         }
       }
     });
+    keepMade(made);
   }
   if (failed.length === 0) onProgress({ step: 'done', fraction: 1 });
   return outcome();
+}
+
+/** As the real layer's: the ballots made and not with a box, whichever tab made them. */
+export function unsentChoices(ref: RoundRef): Partial<TwoBallotChoices> {
+  assertRound(ref);
+  const s = load();
+  const { approval, quadratic } = madeIn(s);
+  return {
+    ...(approval && !s.mine.approval ? { approval: approval.choice } : {}),
+    ...(quadratic && !s.mine.quadratic ? { quadratic: quadratic.choice } : {}),
+  };
+}
+
+/** The made-up code of such a ballot. It has no page: there is no box. */
+export function pasteCode(ref: RoundRef, kind: BallotKind): PasteCode | null {
+  assertRound(ref);
+  const s = load();
+  const made = madeIn(s)[kind];
+  return made && !s.mine[kind] ? { code: made.code, page: null } : null;
+}
+
+/** The sample round has one ballot and one record of it. */
+export function recordMatchesBallot(ref: RoundRef, record: Pick<PublicRecord, 'ballot'>): boolean | null {
+  assertRound(ref);
+  return load().ballot ? record.ballot.contract === BALLOT_LINK.contract : null;
 }
 
 export async function myReceipts(ref: RoundRef): Promise<BallotReceipt[]> {

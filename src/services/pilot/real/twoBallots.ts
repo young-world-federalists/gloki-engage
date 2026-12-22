@@ -21,19 +21,19 @@ import { registerInitiativeHost } from '../../contracts/glokiEngageInitiative';
 import {
   BOXES_DIFFER, BOXES_UNCHECKED, MIN_VOTERS, SCOPE_REPEATED, SECRET_BALLOT_PROPERTY,
   castSecretVote, checkWithEveryBox, countHere, countPoll, crowdOf, enrolmentOf, myBallot, myBallotCommitment, ownReading,
-  readPapers, readSecretBallot, recountPoll, secretVoteAvailable, setUpTwoPolls,
+  readPapers, readSecretBallot, recountPoll, sealedHandinAvailable, secretVoteAvailable, setUpTwoPolls,
   type MyBallot, type SecretBallotState, type SecretPoll,
 } from '../../contracts/secretBallot';
 import type { IMethod } from '../../interfaces';
 import { labelFor, parseSettings, sameAgent } from '../rules';
 import { coded, pilotError, signedIn } from './round';
 import type {
-  BallotKind, BallotLink, BallotReceipt, BoxCheck, PollState, RecountVerdict, RoundRef, RoundResult, SendOptions, SendOutcome, SendProgress,
+  BallotKind, BallotLink, BallotReceipt, BoxCheck, PasteCode, PollState, PublicRecord, RecountVerdict, RoundRef, RoundResult, SendOptions, SendOutcome, SendProgress,
   TwoBallotChoices, TwoBallotSetup, TwoBallotState,
 } from '../types';
 import {
   SHORTEST_VOTE, choiceProblem, choicesFrom, closingProblem, draftIdsOf, isCounted, isFinal, linkVerdict, mergeChecks, numbersFor, onLedger,
-  otherKind, pairProblem, parseLink, parseNoted, receiptCodeOf, roundResult, sameChoices, sameLink, sendPlan, statusOf, type Expected,
+  otherKind, pairProblem, parseLink, parseNoted, receiptCodeOf, rollProblem, roundResult, sameChoices, sameLink, sendPlan, statusOf, type Expected,
   type NotedPolls, type PollCount, type PollFacts,
 } from './twoBallotsCore';
 
@@ -123,6 +123,8 @@ interface Vote extends Pair {
   onRoll: boolean;
   /** Members who hold the ballot paper the roll names for them: the crowd a ballot hides in. */
   peers: number;
+  /** Members with a ballot paper, none of whose papers is on the roll. */
+  absent: number;
 }
 
 type Look = { vote: Vote } | { state: TwoBallotState };
@@ -188,6 +190,8 @@ async function look(ref: RoundRef): Promise<Look> {
   if (verdict.status === 'none') return without('none');
   if (verdict.status === 'unusable') return without('unusable', verdict.link, verdict.reason);
   const { link } = verdict;
+  // Every ballot of a round leaves sealed (send), so a build that cannot seal one offers no vote.
+  if (!(await sealedHandinAvailable())) return without('unusable', link, 'this build names no two ballot boxes with hand-in keys');
   const settings = parseSettings(props[SETTINGS_PROPERTY]);
   if (!settings) return without('unusable', link, 'the round\'s settings cannot be read');
   // The papers must be those of the round's own community, not of whichever community an address names.
@@ -198,12 +202,21 @@ async function look(ref: RoundRef): Promise<Look> {
   // From the member's own copy of the community. Everyone with a ballot paper may vote in a round, verified or not.
   let vote: Vote;
   try {
-    const [papers, members] = await Promise.all([readPapers(ref.community), getCommunityMembers(ref.community)]);
+    const readCrowd = async (fresh: boolean) => {
+      const [papers, members] = await Promise.all([readPapers(ref.community, fresh), getCommunityMembers(ref.community)]);
+      return { papers, crowd: crowdOf(pair.deciding.state, papers, members.map((m) => m.agent)) };
+    };
+    let { papers, crowd } = await readCrowd(false);
+    // The papers may have been read before the last one was registered: asked again before the list is called wrong.
+    if (rollProblem(crowd)) ({ papers, crowd } = await readCrowd(true));
+    const stuffed = rollProblem(crowd);
+    if (stuffed) return without('unusable', link, stuffed);
     vote = {
       ...pair,
       decides: settings.decides,
       onRoll: (await enrolmentOf(pair.deciding.state, papers, agent)) === 'here',
-      peers: crowdOf(pair.deciding.state, papers, members.map((m) => m.agent)).peers,
+      peers: crowd.peers,
+      absent: crowd.absent,
     };
   } catch (err) {
     if (err instanceof Error && err.name === NO_BALLOT_PAPERS) return without('unusable', link, 'this community has no ballot papers');
@@ -288,6 +301,7 @@ export function readTwoBallots(ref: RoundRef): Promise<TwoBallotState> {
       link: vote.link,
       rollSize: vote.deciding.state.commitments.length,
       onRoll: vote.onRoll,
+      absent: vote.absent,
       approval: stateOf(byKind(vote, 'approval')),
       quadratic: stateOf(byKind(vote, 'quadratic')),
     };
@@ -379,7 +393,8 @@ async function send(ref: RoundRef, vote: Vote, agent: string, choices: TwoBallot
   const failed: Failure[] = [];
   const code = (kind: BallotKind): Pick<Failure, 'pasteCode'> => {
     const kept = keptOf(byKind(vote, kind), agent);
-    return kept && !kept.used ? { pasteCode: kept.code } : {};
+    // Only the sealed text: the other one opens the ballot to the box it is pasted at.
+    return kept?.page && !kept.used ? { pasteCode: kept.code } : {};
   };
   const outcome = (): SendOutcome => {
     const receipts = receiptsOf(vote, agent).filter((r) => kinds.includes(r.kind) && !failed.some((f) => f.kind === r.kind));
@@ -410,15 +425,16 @@ async function send(ref: RoundRef, vote: Vote, agent: string, choices: TwoBallot
     return outcome();
   }
   const open = seconds() < vote.deciding.poll.closesAt;
-  // The boxes' answer is the one the page got when it showed the vote: nobody is asked now.
+  // The boxes' answer is the one the page got when it showed the vote: nobody is asked now. No ballot is made
+  // without both; one that is made already had it then, so it goes again unless a box now differs.
   const answers = todo.map((kind) => checkOf(byKind(vote, kind)));
+  const unasked = todo.filter((kind) => planOf(kind) === 'make' && checkOf(byKind(vote, kind)) !== 'agree');
   const valid = todo.every((kind) => choiceProblem(kind, choices, vote.draftIds, byKind(vote, kind).poll.credits) === null);
   const refused = !open || !valid || !vote.onRoll || !!crowdProblem(vote) || answers.includes('differ');
-  if (refused || answers.some((a) => a !== 'agree')) {
-    // Without the boxes' answer nothing goes either, but that is no refusal: they are away, and it can be tried again.
-    for (const kind of todo) failed.push({ kind, reason: refused ? 'refused' : 'box', ...(open ? code(kind) : {}) });
-    return outcome();
-  }
+  // Without the boxes' answer nothing is made either, but that is no refusal: they are away, and it can be tried again.
+  for (const kind of refused ? todo : unasked) failed.push({ kind, reason: refused ? 'refused' : 'box', ...(open ? code(kind) : {}) });
+  todo = refused ? [] : todo.filter((kind) => !unasked.includes(kind));
+  if (todo.length === 0) return outcome();
   // From here until the ballots are due on the ledger, this page asks the organizer's node nothing about the round's vote.
   const before = quiet.get(key) ?? 0;
   quiet.set(key, Infinity);
@@ -434,7 +450,7 @@ async function send(ref: RoundRef, vote: Vote, agent: string, choices: TwoBallot
       if (plan !== 'make') continue;
       progress('proving', 0.1 + (0.6 * i) / todo.length, kind);
       try {
-        await castSecretVote(byKind(vote, kind).state, ref.community, asked(kind), undefined, false);
+        await castSecretVote(byKind(vote, kind).state, ref.community, asked(kind), undefined, false, { sealedOnly: true });
       } catch (err) {
         console.error(`Failed to make the ${kind} ballot:`, err);
         failed.push({ kind, reason: reasonOf(err), ...code(kind) });
@@ -445,7 +461,7 @@ async function send(ref: RoundRef, vote: Vote, agent: string, choices: TwoBallot
     for (const [i, kind] of todo.entries()) {
       progress('sending', 0.75 + (0.25 * i) / todo.length, kind);
       try {
-        const how = await castSecretVote(byKind(vote, kind).state, ref.community, asked(kind));
+        const how = await castSecretVote(byKind(vote, kind).state, ref.community, asked(kind), undefined, true, { sealedOnly: true });
         if (how === 'sent') continue;
         const refused = how === 'used' || seconds() >= vote.deciding.poll.closesAt;
         failed.push({ kind, reason: refused ? 'refused' : navigator.onLine === false ? 'network' : 'box', ...(refused ? {} : code(kind)) });
@@ -530,7 +546,7 @@ export function setUpTwoBallots(ref: RoundRef, setup: TwoBallotSetup): Promise<B
     const agent = signedIn();
     // The ballot lives on the organizer's own node: a co-author elsewhere would link to a node that does not hold it.
     if (!sameAgent(agent, ref.agent)) throw pilotError('not-organizer', 'only the round\'s organizer can open its ballots');
-    if (!secretVoteAvailable()) throw pilotError('no-boxes', 'this app was built without ballot boxes');
+    if (!(await sealedHandinAvailable())) throw pilotError('no-boxes', 'this app was built without two ballot boxes to seal a ballot between');
     const props = await properties(ref, agent);
     const settings = parseSettings(props[SETTINGS_PROPERTY]);
     if (!settings) throw pilotError('not-a-round', 'the round\'s settings cannot be read');
@@ -573,45 +589,65 @@ export function setUpTwoBallots(ref: RoundRef, setup: TwoBallotSetup): Promise<B
   });
 }
 
-// ─── Beyond TwoBallotsApi: for the ballot screen, if the chair wants them ───
+// ─── Beyond TwoBallotsApi: for the ballot and result screens ─────────────────
+
+/**
+ * What this device kept of each ballot it made for a round, with the draft
+ * each number is for. Asks nobody: before the page has read the vote, the
+ * answer comes from the first link this device noted.
+ */
+function keptBallots(round: string, agent: string): { kind: BallotKind; kept: MyBallot | null; draftIds: number[] }[] {
+  const vote = votes.get(pageKey(round, agent));
+  if (vote) return polls(vote).map((p) => ({ kind: p.poll.kind, kept: keptOf(p, agent), draftIds: vote.draftIds }));
+  const link = firstLink(round);
+  const noted = parseNoted(seenLinks()[round]);
+  if (!link || !noted) return [];
+  const unread = (poll: number): SecretBallotState => (
+    { link: { contract: link.contract, server: link.server, agent: link.agent, poll }, subject: '', commitments: [], poll: null, ballots: [], readAt: 0 });
+  return ([[noted.decides, link.deciding], [otherKind(noted.decides), link.comparison]] as const)
+    .map(([kind, poll]) => ({ kind, kept: myBallot(unread(poll), agent), draftIds: noted.draftIds }));
+}
 
 /**
  * The ballots this device made that no box has taken, as choices by draft.
  * Send sends those same ballots, and refuses other choices: a page that was
- * reloaded after a failed Send needs them to offer "Send again". Asks nobody:
- * before the page has read the vote, the answer comes from what this device
- * kept. One handed in by hand at a box's page still shows until the vote is
- * read: only the ledger says that it arrived.
+ * reloaded after a failed Send needs them to offer "Send again". Asks nobody.
+ * One handed in by hand at a box's page still shows until the vote is read:
+ * only the ledger says that it arrived.
  */
 export function unsentChoices(ref: RoundRef): Partial<TwoBallotChoices> {
   const agent = currentAgent();
   if (!agent) return {};
-  const waiting = (kept: MyBallot | null): kept is MyBallot => !!kept && kept.sentAt === 0 && !kept.recorded && !kept.used;
-  const vote = votes.get(pageKey(ref.round, agent));
-  if (vote) {
-    const kept = polls(vote).map((p) => [p.poll.kind, keptOf(p, agent)] as const);
-    return Object.assign({}, ...kept.map(([kind, k]) => (waiting(k) ? choicesFrom(kind, k.choices, vote.draftIds) : {}))) as Partial<TwoBallotChoices>;
-  }
-  const link = firstLink(ref.round);
-  const noted = parseNoted(seenLinks()[ref.round]);
-  if (!link || !noted) return {};
-  const unread = (poll: number): SecretBallotState => (
-    { link: { contract: link.contract, server: link.server, agent: link.agent, poll }, subject: '', commitments: [], poll: null, ballots: [], readAt: 0 });
-  return Object.assign({}, ...[[noted.decides, link.deciding] as const, [otherKind(noted.decides), link.comparison] as const].map(([kind, poll]) => {
-    const kept = myBallot(unread(poll), agent);
-    return waiting(kept) && kept.choices.length === noted.draftIds.length ? choicesFrom(kind, kept.choices, noted.draftIds) : {};
-  })) as Partial<TwoBallotChoices>;
+  return Object.assign({}, ...keptBallots(ref.round, agent).map(({ kind, kept, draftIds }) => (
+    kept && kept.sentAt === 0 && !kept.recorded && !kept.used && kept.choices.length === draftIds.length ? choicesFrom(kind, kept.choices, draftIds) : {}
+  ))) as Partial<TwoBallotChoices>;
 }
 
 /**
- * The box page a `pasteCode` is for: the box that passes the ballot on and
- * cannot read it. Pasted at the other one, that box sees the ballot and the
- * address together. Null when any box's page will do. Asks nobody.
+ * The sealed code of a ballot this device made, to hand in at a box's own
+ * page, and that page: the box there passes the ballot on and cannot read it.
+ * Null when there is no such ballot, it is on the ledger as last read, or it
+ * is not sealed. Also answers for a ballot a box said it took. Asks nobody.
  */
-export function pastePage(ref: RoundRef, kind: BallotKind): string | null {
+export function pasteCode(ref: RoundRef, kind: BallotKind): PasteCode | null {
   const agent = currentAgent();
-  const vote = agent ? votes.get(pageKey(ref.round, agent)) : undefined;
-  return agent && vote ? keptOf(byKind(vote, kind), agent)?.page ?? null : null;
+  const kept = agent ? keptBallots(ref.round, agent).find((k) => k.kind === kind)?.kept : null;
+  return kept?.page && !kept.recorded && !kept.used ? { code: kept.code, page: kept.page } : null;
+}
+
+/** The box page a `pasteCode` is for, or null. Asks nobody. */
+export const pastePage = (ref: RoundRef, kind: BallotKind): string | null => pasteCode(ref, kind)?.page ?? null;
+
+/**
+ * Whether a published record is about the ballot this device first saw for the
+ * round. The round's `pilot_record` is the organizer's to write, and could
+ * name a record of another vote: `false` then, and the screen must not call it
+ * this round's result. `null` when this device never saw the round's ballot.
+ * Asks nobody.
+ */
+export function recordMatchesBallot(ref: RoundRef, record: Pick<PublicRecord, 'ballot'>): boolean | null {
+  const first = firstLink(ref.round);
+  return first ? sameLink(first, record.ballot) : null;
 }
 
 // ─── Unsigned, for the public page ──────────────────────────────────────────

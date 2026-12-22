@@ -204,10 +204,15 @@ export function checkLabel(label: string, text: DraftText & { id?: number }): bo
  *   change from voting to counting a screen reads the ballots again
  *   (`reloadBallots`) and keeps what the person had chosen.
  * Nothing irreversible may hang on this function.
+ *
+ * A record does not end a vote. The organizer writes `pilot_record` and could
+ * do so at any time, so while the polls this device reads are `open` it counts
+ * for nothing: the phase is `voting` until the close and `counting` after it,
+ * where the screens read the ballots again.
  */
 export function phaseOf(round: Pick<Round, 'phase' | 'record'>, ballots: TwoBallotState | null, now: number): RoundPhase {
-  // A record is only published after the count.
-  if (round.record) return 'result';
+  // A record is only published after the count: one that is there while the polls are open says nothing.
+  if (round.record && ballots?.status !== 'open') return 'result';
   // No ballot read, or none this device can use: the issue's own word. `none` may be older than the ballot link.
   if (!ballots || ballots.status === 'unusable' || ballots.status === 'none') return round.phase;
   if (ballots.status === 'counted') return 'result';

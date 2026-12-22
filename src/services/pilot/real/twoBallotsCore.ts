@@ -142,6 +142,15 @@ export function pairProblem(deciding: PollFacts, comparison: PollFacts, expected
   return null;
 }
 
+/**
+ * Why a roll is not the community's own list of voters, or null. A paper on it
+ * that no member holds, or a second one of the same member, is a vote that
+ * nobody should have. Members left out are no reason: people who join after
+ * voting opened are never on it.
+ */
+export const rollProblem = ({ strangers }: { strangers: number }): string | null =>
+  strangers > 0 ? `the voter list holds ${strangers} ballot ${strangers === 1 ? 'paper' : 'papers'} that should not be there: no member holds them, or their member is on it twice` : null;
+
 type Count = Pick<PollFacts, 'closesAt' | 'opensAt' | 'openingEndsAt' | 'cast' | 'counted' | 'spoiled'>;
 
 /** Whether a poll's totals are its result: as resultsAreOut in secretBallot.ts. `now` in seconds. */

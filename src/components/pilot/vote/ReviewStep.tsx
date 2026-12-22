@@ -1,7 +1,10 @@
 import React from 'react';
-import { Badge, Button, Card } from '../../shared';
-import { useT } from '../../../i18n';
+import { Button, Card } from '../../shared';
+import { useI18n } from '../../../i18n';
 import { rules, type BallotKind, type Draft, type TwoBallotChoices } from '../../../services/pilot';
+import { whenText } from '../shared';
+import AloneWarning from './AloneWarning';
+import BallotBadge from './BallotBadge';
 import ChoiceSummary from './ChoiceSummary';
 import { ballotName } from './words';
 import { otherKind } from './visit';
@@ -16,12 +19,17 @@ interface ReviewStepProps {
   drafts: Draft[];
   choices: TwoBallotChoices;
   credits: number;
+  closesAt: number;
+  /** The close is so near that a ballot no longer waits for others. */
+  alone: boolean;
+  /** The line that says when time runs out; the warning takes its place at the end. */
+  lastMinutes: React.ReactNode;
   onChange: (kind: BallotKind) => void;
   onSend: (kinds: BallotKind[]) => void;
 }
 
-const ReviewStep: React.FC<ReviewStepProps> = ({ kinds, changeable, decides, drafts, choices, credits, onChange, onSend }) => {
-  const t = useT();
+const ReviewStep: React.FC<ReviewStepProps> = ({ kinds, changeable, decides, drafts, choices, credits, closesAt, alone, lastMinutes, onChange, onSend }) => {
+  const { t, locale } = useI18n();
   const both = kinds.length === 2;
   const left = credits - rules.quadraticCost(choices.quadratic);
   const empty = (kind: BallotKind) => (kind === 'approval' ? choices.approval.length === 0 : left === credits);
@@ -41,7 +49,7 @@ const ReviewStep: React.FC<ReviewStepProps> = ({ kinds, changeable, decides, dra
         <Card as="section" key={kind} className={styles.reviewCard} aria-label={ballotName(t, kind)}>
           <div className={styles.reviewHead}>
             <h3 className={styles.draftTitle}>{ballotName(t, kind)}</h3>
-            <Badge>{kind === decides ? t('pilot.vote.decides', 'Decides') : t('pilot.vote.compares', 'For comparison')}</Badge>
+            <BallotBadge decides={kind === decides} />
           </div>
           <ChoiceSummary kind={kind} drafts={drafts} approval={choices.approval} quadratic={choices.quadratic} credits={credits} />
           {note(kind) && <p className={styles.quiet}>{note(kind)}</p>}
@@ -57,7 +65,11 @@ const ReviewStep: React.FC<ReviewStepProps> = ({ kinds, changeable, decides, dra
           )}
         </Card>
       ))}
-      <p className={styles.lead}>{t('pilot.vote.review.final', 'Once sent, a ballot cannot be changed.')}</p>
+      <p className={styles.lead}>
+        {t('pilot.vote.review.final', 'Once sent, a ballot cannot be changed.')}{' '}
+        {t('pilot.vote.review.closes', 'Voting closes {when}.', { when: whenText(closesAt, locale) })}
+      </p>
+      {alone ? <AloneWarning /> : lastMinutes}
       <div className={styles.actions}>
         <Button size="lg" fullWidth onClick={() => onSend(kinds)}>
           {both ? t('pilot.vote.review.sendBoth', 'Send both ballots') : t('pilot.vote.review.sendOne', 'Send this ballot')}
