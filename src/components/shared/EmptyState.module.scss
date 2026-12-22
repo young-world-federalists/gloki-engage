@@ -3,11 +3,11 @@
 .empty {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  text-align: center;
+  text-align: left;
   gap: $spacing-sm;
-  padding: $spacing-3xl $spacing-lg;
+  padding: $spacing-3xl 0; // on the page column's own edge, in line with the title above it
 }
 
 .compact {
@@ -18,38 +18,27 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: $gray-300;
+  color: $text-soft;
   margin-bottom: $spacing-xs;
 }
 
 .title {
-  margin: 0;
+  @include section-heading;
+}
+
+// Inside a card the title is often a whole sentence: card-title size, not 20px.
+.compact .title {
   font-size: $text-base;
-  font-weight: $font-medium;
-  color: $gray-700;
 }
 
 .message {
   margin: 0;
   font-size: $text-sm;
-  color: $gray-500;
+  color: $text-soft;
   max-width: 36ch;
+  line-height: $leading-read;
 }
 
 .action {
   margin-top: $spacing-md;
-}
-
-@include dark {
-  .icon {
-    color: $dark-border;
-  }
-
-  .title {
-    color: $dark-text;
-  }
-
-  .message {
-    color: $dark-text-secondary;
-  }
 }

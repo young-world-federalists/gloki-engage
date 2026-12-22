@@ -1,11 +1,11 @@
 import React, { useCallback, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Star, EyeOff, Eye, ArrowLeft, Users, ScrollText, PlusCircle, Calendar } from 'lucide-react';
+import { Star, EyeOff, Eye, Users, ScrollText, PlusCircle, Calendar } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { fetchContracts } from '../../store/slices/userSlice';
 import { fetchGlokiEngageCommunityDetails } from '../../store/slices/communitiesSlice';
 import { communitiesForMode } from '../../services/dataMode';
-import { TwoStatePage } from '../shared';
+import { Button, EmptyState, PersonFigure, TwoStatePage } from '../shared';
 import { toggleStar, toggleHide, unhide } from '../../store/slices/preferencesSlice';
 import { useEventStream } from '../../hooks/useEventStream';
 import { useI18n } from '../../i18n';
@@ -100,24 +100,24 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
   if (showHidden) {
     return (
       <div className={styles.container}>
-        {/* The title renders in the AppHeader block (D3) — only the back affordance lives here. */}
-        <div className={styles.hiddenHeader}>
-          <button
-            className={styles.hiddenBackBtn}
-            onClick={() => navigate('/identity/communities')}
-            aria-label={t('common.back', 'Back')}
-          >
-            <ArrowLeft size={18} />
-          </button>
-        </div>
+        {/* The title and the back arrow render in the AppHeader (D3). */}
         {sortedContracts.length === 0 ? (
-          <p className={styles.emptyNote}>{t('communities.hiddenEmpty', 'No hidden communities.')}</p>
+          <EmptyState
+            compact
+            title={t('communities.hiddenEmpty', 'No hidden communities.')}
+            action={
+              <Button variant="secondary" onClick={() => navigate('/identity/communities')}>
+                {t('communities.backToList', 'Back to communities')}
+              </Button>
+            }
+          />
         ) : (
           <div className={styles.grid}>
             {sortedContracts.map((contract) => (
               <div key={contract.id} className={`${styles.card} ${styles.hiddenCard}`}>
-                <span className={styles.cardName}>{contract.name || t('communities.communityFallback', 'Community')}</span>
+                <h2 className={styles.cardName}>{contract.name || t('communities.communityFallback', 'Community')}</h2>
                 <button
+                  type="button"
                   className={styles.unhideBtn}
                   onClick={() => dispatch(unhide(contract.id))}
                   title={t('communities.show', 'Show {name}', { name: contract.name || t('communities.communityFallback', 'Community') })}
@@ -138,16 +138,20 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
       {/* The title renders in the AppHeader block (D3); the description leads the content. */}
       <div className={styles.pageHeader}>
         <p className={styles.pageDescription}>
-          {t('communities.description', "Communities you've joined on Gloki. Star your favourites to keep them at the top, or hide ones you don't need right now.")}
+          {t('communities.description', "Star a community to keep it at the top. Hide the ones you do not need.")}
         </p>
       </div>
 
       <div className={styles.grid}>
         {sortedContracts.map((contract) => {
           const isStarred = starred.includes(contract.id);
+          const name = contract.name || t('communities.communityFallback', 'Community');
           const props = communityProperties[contract.id] || {};
           const description = props.description || '';
-          const memberCount = Array.isArray(communityMembers[contract.id]) ? communityMembers[contract.id].length : 0;
+          // A count that did not load is left out: "0 members" would be a statement, and a false one.
+          const membersKnown = Array.isArray(communityMembers[contract.id]);
+          const memberCount = membersKnown ? communityMembers[contract.id].length : 0;
+          const issuesKnown = communityCollaborations[contract.id] !== undefined;
           const collaborations = communityCollaborations[contract.id] || [];
           // Separate truly-in-mandate from initiatives whose stage lookup
           // failed (`_unknown`, e.g. old contracts or transient errors).
@@ -162,37 +166,37 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
           ).length;
           const createdDate = props.createdAt ? formatCreatedDate(props.createdAt, locale) : null;
           return (
-            <div
-              key={contract.id}
-              className={styles.card}
-              role="button"
-              tabIndex={0}
-              aria-label={t('communities.openAria', 'Open {name}', { name: contract.name || t('communities.communityFallback', 'Community') })}
-              onClick={() => handleCommunityClick(contract.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  handleCommunityClick(contract.id);
-                }
-              }}
-            >
+            // The card is a plain box. Its one way in is the title button, whose
+            // ::after covers the card; Star and Hide are separate buttons above it,
+            // so Enter or Space on them stars or hides and never opens the community.
+            <div key={contract.id} className={styles.card}>
               <div className={styles.cardTop}>
-                <span className={styles.cardName}>{contract.name || t('communities.communityFallback', 'Community')}</span>
-                <div className={styles.cardActions} onClick={(e) => e.stopPropagation()}>
+                <h2 className={styles.cardName}>
                   <button
+                    type="button"
+                    className={styles.cardOpen}
+                    onClick={() => handleCommunityClick(contract.id)}
+                  >
+                    {name}
+                  </button>
+                </h2>
+                <div className={styles.cardActions}>
+                  <button
+                    type="button"
                     className={`${styles.starBtn} ${isStarred ? styles.starBtnActive : ''}`}
                     onClick={() => dispatch(toggleStar(contract.id))}
                     aria-pressed={isStarred}
                     title={isStarred ? t('communities.unstar', 'Unstar') : t('communities.star', 'Star')}
-                    aria-label={isStarred ? t('communities.unstarAria', 'Unstar community') : t('communities.starAria', 'Star community')}
+                    aria-label={isStarred ? t('communities.unstarNamed', 'Unstar {name}', { name }) : t('communities.starNamed', 'Star {name}', { name })}
                   >
                     <Star size={18} strokeWidth={2.25} fill={isStarred ? 'currentColor' : 'none'} />
                   </button>
                   <button
+                    type="button"
                     className={styles.hideBtn}
                     onClick={() => dispatch(toggleHide(contract.id))}
-                    title={t('communities.hide', 'Hide {name}', { name: contract.name || t('communities.communityFallback', 'Community') })}
-                    aria-label={t('communities.hide', 'Hide {name}', { name: contract.name || t('communities.communityFallback', 'Community') })}
+                    title={t('communities.hide', 'Hide {name}', { name })}
+                    aria-label={t('communities.hide', 'Hide {name}', { name })}
                   >
                     <EyeOff size={18} strokeWidth={2.25} />
                   </button>
@@ -200,14 +204,14 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
               </div>
               {description && <p className={styles.cardDescription}>{description}</p>}
               <div className={styles.cardMeta}>
-                <span className={styles.metaItem}><Users size={12} /> {memberCount === 1 ? t('community.members.one', '1 member') : t('community.members.many', '{n} members', { n: memberCount })}</span>
-                <span
+                {membersKnown && <span className={styles.metaItem}><Users size={12} /> {memberCount === 1 ? t('community.members.one', '1 member') : t('community.members.many', '{n} members', { n: memberCount })}</span>}
+                {issuesKnown && <span
                   className={styles.metaItem}
-                  title={unresolvedCount > 0 ? (unresolvedCount === 1 ? t('communities.unresolvedTitle.one', "1 initiative couldn't be resolved and isn't counted") : t('communities.unresolvedTitle.many', "{n} initiatives couldn't be resolved and aren't counted", { n: unresolvedCount })) : undefined}
+                  title={unresolvedCount > 0 ? (unresolvedCount === 1 ? t('communities.unresolvedTitle.one', "1 issue did not load and is not counted") : t('communities.unresolvedTitle.many', "{n} issues did not load and are not counted", { n: unresolvedCount })) : undefined}
                 >
                   <ScrollText size={12} /> {mandateCount === 1 ? t('communities.mandates.one', '1 mandate') : t('communities.mandates.many', '{n} mandates', { n: mandateCount })}
-                  {unresolvedCount > 0 && <span className={styles.metaItemHint}> · {t('communities.unresolved', '{n} unresolved', { n: unresolvedCount })}</span>}
-                </span>
+                  {unresolvedCount > 0 && <span className={styles.metaItemHint}> · {t('communities.unresolved', '{n} not loaded', { n: unresolvedCount })}</span>}
+                </span>}
                 {createdDate && (
                   <span className={styles.metaItem}><Calendar size={12} /> {createdDate}</span>
                 )}
@@ -217,20 +221,32 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
         })}
       </div>
 
-      {/* Create a community card */}
-      <button
-        className={styles.createCard}
-        onClick={() => navigate('/create-community')}
-      >
-        <PlusCircle size={20} />
-        <span>{t('communities.createCommunity', 'Create a community')}</span>
-      </button>
-
-      {sortedContracts.length === 0 && !loading && (
-        <div className={styles.emptyState}>
-          <h3 className={styles.title}>{t('communities.emptyTitle', 'No Communities Yet')}</h3>
-          <p className={styles.description}>{t('communities.emptyDescription', 'Create or join a community to get started')}</p>
-        </div>
+      {sortedContracts.length === 0 && !loading ? (
+        // No community yet: the two ways to get one, as two buttons.
+        <EmptyState
+          icon={<PersonFigure state="notYet" size={28} />}
+          title={t('communities.emptyTitle', 'No communities yet')}
+          message={t('communities.emptyDescription', 'Create or join a community to get started')}
+          action={
+            <div className={styles.emptyActions}>
+              <Button onClick={() => navigate('/create-community')}>
+                {t('communities.createCommunity', 'Create a community')}
+              </Button>
+              <Button variant="secondary" onClick={() => navigate('/identity/join')}>
+                {t('menu.join', 'Join a community')}
+              </Button>
+            </div>
+          }
+        />
+      ) : (
+        /* Create a community card */
+        <button
+          className={styles.createCard}
+          onClick={() => navigate('/create-community')}
+        >
+          <PlusCircle size={20} />
+          <span>{t('communities.createCommunity', 'Create a community')}</span>
+        </button>
       )}
 
       {!showHidden && hiddenCount > 0 && (

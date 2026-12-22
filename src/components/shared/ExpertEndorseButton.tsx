@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Award, Check } from 'lucide-react';
 import { useAppSelector } from '../../store/hooks';
 import { endorseExpert, unendorseExpert } from '../../services/initiativeRoles';
+import { useFailure } from '../../hooks/useFailure';
 import styles from './ExpertEndorseButton.module.scss';
 
 interface ExpertEndorseButtonProps {
@@ -19,6 +20,7 @@ const ExpertEndorseButton: React.FC<ExpertEndorseButtonProps> = ({
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const [busy, setBusy] = useState(false);
+  const fail = useFailure();
 
   if (!publicKey || publicKey === target) return null;
 
@@ -32,8 +34,8 @@ const ExpertEndorseButton: React.FC<ExpertEndorseButtonProps> = ({
         await endorseExpert(serverUrl, publicKey, initiativeId, target);
       }
       if (onChange) onChange();
-    } catch {
-      // silent
+    } catch (err) {
+      fail('ExpertEndorseButton', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setBusy(false);
     }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { MemberCard } from '../../shared';
+import { LoadingState, MemberCard } from '../../shared';
 import type { MemberSummary } from '../../../services/verification';
 import { useT } from '../../../i18n';
 import pages from './VerificationPages.module.scss';
@@ -47,7 +47,7 @@ const MemberList: React.FC<MemberListProps> = ({
   const t = useT();
 
   if (loading) {
-    return <p className={pages.intro}>{t('common.loading', 'Loading…')}</p>;
+    return <LoadingState label={t('common.loading', 'Loading…')} />;
   }
 
   if (members.length === 0) {
@@ -60,7 +60,7 @@ const MemberList: React.FC<MemberListProps> = ({
         <MemberCard
           as="li"
           key={member.publicKey}
-          name={member.name}
+          name={member.name || t('verification.approve.noName', 'Someone without a name yet')}
           countryCode={member.country}
           online={member.online}
           onlineLabel={onlineLabel ?? t('verification.member.online', 'Online')}

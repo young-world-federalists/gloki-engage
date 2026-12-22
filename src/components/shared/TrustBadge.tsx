@@ -1,14 +1,8 @@
 import React from 'react';
-import { ShieldCheck, Shield, ShieldOff } from 'lucide-react';
-import Badge, { type BadgeTone } from './Badge';
+import Badge from './Badge';
+import PersonFigure from './PersonFigure';
 import { useT } from '../../i18n';
 import type { TrustState } from '../../services/trustModel';
-
-const CONFIG: Record<TrustState, { tone: BadgeTone; Icon: typeof Shield }> = {
-  verified: { tone: 'success', Icon: ShieldCheck },
-  vouched: { tone: 'info', Icon: Shield },
-  unverified: { tone: 'neutral', Icon: ShieldOff },
-};
 
 interface TrustBadgeProps {
   state: TrustState;
@@ -19,13 +13,13 @@ interface TrustBadgeProps {
 }
 
 /**
- * A member's web-of-trust state as a Badge. Icon AND text — never colour alone —
+ * A member's web-of-trust state as a Badge. Figure AND text, never colour alone,
  * so it reads under colour-blindness and screen readers (the visible label is the
- * accessible name). Tones map to AA-compliant semantic surfaces in light + dark.
+ * accessible name). All three states are the same quiet pill; a verified person
+ * is a solid blue figure (blue means "in"), the other two are an open outline.
  */
 const TrustBadge: React.FC<TrustBadgeProps> = ({ state, vouchCount, size = 'sm', className }) => {
   const t = useT();
-  const { tone, Icon } = CONFIG[state];
   const label =
     state === 'verified'
       ? t('trust.verified', 'Verified')
@@ -33,8 +27,8 @@ const TrustBadge: React.FC<TrustBadgeProps> = ({ state, vouchCount, size = 'sm',
         ? t('trust.vouched', 'Vouched by {count}', { count: vouchCount ?? 0 })
         : t('trust.unverified', 'Unverified');
   return (
-    <Badge tone={tone} size={size} className={className}>
-      <Icon size={12} aria-hidden />
+    <Badge tone="stage" size={size} className={className}>
+      <PersonFigure state={state === 'verified' ? 'in' : 'notYet'} size={8} />
       <span>{label}</span>
     </Badge>
   );

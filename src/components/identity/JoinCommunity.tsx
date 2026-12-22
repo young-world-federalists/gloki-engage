@@ -14,6 +14,8 @@ import { Banner, Button } from '../shared';
 import { joinRequestLink } from '../../utils/joinRequest';
 import { secretVoteOffered } from '../../services/secretVote';
 import { ensureBallotPaper } from '../../services/contracts/secretBallot';
+import { errorKind, errorText, reportError } from '../../services/errorText';
+import { inviteFromText } from '../../utils/inviteMessage';
 
 // No longer using CommunityInvite type; use plain object with server, agent, contract
 const JoinCommunity: React.FC = () => {
@@ -35,9 +37,22 @@ const JoinCommunity: React.FC = () => {
   // A members-only community refused the join: the request a member needs, to let this person in.
   const [askIn, setAskIn] = useState<{ link: string; copied: boolean } | null>(null);
 
-  const failJoin = (message: string) => {
+  // `whole`: the message is already the full sentence to show, with no "Couldn't join" before it.
+  const failJoin = (message: string, whole = false) => {
     setIsJoining(false);
     setJoinSuccess(false);
+    if (whole) {
+      showAlert(message, { title: t('common.errorTitle', 'Something went wrong') });
+      return;
+    }
+    // A browser's own words for "no connection" mean nothing to a person: say it plainly.
+    if (/failed to fetch|networkerror|load failed/i.test(message)) {
+      showAlert(
+        t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.'),
+        { title: t('common.errorTitle', 'Something went wrong') },
+      );
+      return;
+    }
     showAlert(
       t('join.failed', "Couldn't join this community: {error}", { error: message }),
       { title: t('common.errorTitle', 'Something went wrong') },
@@ -115,12 +130,15 @@ const JoinCommunity: React.FC = () => {
       // Whether the community is open says what a refusal means; a node that cannot say leaves it unknown.
       const open = /refused/i.test(message) ? await answersVisitors(contract, { server, agent }).catch(() => null) : null;
       if (!/refused/i.test(message)) {
-        failJoin(message);
+        reportError('JoinCommunity', error);
+        // Said once: either "could not be reached", or "Couldn't join" with one plain reason.
+        if (errorKind(error) === 'network') failJoin(t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.'), true);
+        else failJoin(errorText(error, t));
       } else if (open === null) {
-        failJoin(t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.'));
+        failJoin(t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.'), true);
       } else if (open) {
         // An open community refuses only a join made for another version of it.
-        failJoin(t('join.olderVersion', 'This community was created with an earlier version of the app, and can no longer take new members. Ask its founder to create it again.'));
+        failJoin(t('join.olderVersion', 'This community was created with an earlier version of the app, and can no longer take new members. Ask its founder to create it again.'), true);
       } else {
         // A members-only community lets in only people a member has named.
         setIsJoining(false);
@@ -133,23 +151,33 @@ const JoinCommunity: React.FC = () => {
   const handleManualInput = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = event.target.value;
     setDecodedData(value);
-    try {
-      const parsed = JSON.parse(value);
-      if (parsed.server && parsed.agent && parsed.contract) {
-        setParsedInvite(parsed);
-      } else {
-        setParsedInvite(null);
-      }
-    } catch {
-      setParsedInvite(null);
-    }
+    // The whole message a member sent is accepted: the code is read out of the words around it.
+    setParsedInvite(inviteFromText(value));
   };
 
   return (
     <div className={styles.container}>
       <div className={styles.content}>
         {/* The title renders in the AppHeader block (D3); the intro leads the content. */}
-        <p className={styles.introLine}>{t('join.intro', 'To join a community, ask a member to share their invite QR code or credential JSON with you. You can scan the code or paste the JSON below.')}</p>
+        <p className={styles.introLine}>{t('join.intro', 'Ask a member for an invitation. Scan its QR code, or paste the invitation below.')}</p>
+        <div className={styles.manualInputSection}>
+          <h2>{t('join.manualTitle', 'Paste the invitation')}</h2>
+          <p className={styles.tutorialText}>
+            {t('join.manualHelp', 'Paste the whole message here, without changing anything.')}
+          </p>
+          <div className="form-group">
+            <label htmlFor="qrData">{t('join.credentialsLabel', 'Invitation text')}</label>
+            <textarea
+              id="qrData"
+              value={decodedData}
+              onChange={handleManualInput}
+              placeholder={'{\n  "server": "https://...",\n  "agent": "abc123...",\n  "contract": "def456..."\n}'}
+              className={`input-field ${styles.scrollXNoWrap}`}
+              rows={6}
+            />
+          </div>
+        </div>
+
         <div className={styles.scanSection}>
           <div className={styles.scanArea}>
             {showScanner ? (
@@ -165,10 +193,9 @@ const JoinCommunity: React.FC = () => {
               </div>
             ) : (
               <div className={styles.qrPlaceholder}>
-                <QrCode size={64} />
-                <p>{t('join.scannerPlaceholder', 'QR code scanner placeholder')}</p>
-                <Button variant="primary" leftIcon={<Camera size={20} />} onClick={handleScanQR}>
-                  {t('join.scanQr', 'Scan QR Code')}
+                <QrCode size={40} aria-hidden />
+                <Button variant="secondary" leftIcon={<Camera size={20} />} onClick={handleScanQR}>
+                  {t('join.scanQr', 'Scan QR code')}
                 </Button>
               </div>
             )}
@@ -189,16 +216,16 @@ const JoinCommunity: React.FC = () => {
             onClick={handleJoinCommunity}
           >
             {isJoining
-              ? t('join.joining', 'Joining… Waiting for confirmation')
+              ? t('join.joining', 'Joining. This can take a minute.')
               : isResetting
                 ? t('join.resetting', 'Resetting…')
-                : t('join.cta', 'Join Community')}
+                : t('join.cta', 'Join community')}
           </Button>
         </div>
 
         {askIn && (
           <Banner tone="info" title={t('join.askIn.title', 'A member has to let you in first')}>
-            <p>{t('join.askIn.body', 'This community lets in only people a member has named. Send this link to the member who invited you. When they tell you it is done, press Join Community again.')}</p>
+            <p>{t('join.askIn.body', 'Send this link to the member who invited you. When they have let you in, come back and press Join.')}</p>
             <p className={styles.requestLink}>{askIn.link}</p>
             <Button
               variant="secondary"
@@ -216,34 +243,16 @@ const JoinCommunity: React.FC = () => {
           </Banner>
         )}
 
-        <div className={styles.manualInputSection}>
-          <h3>{t('join.manualTitle', 'Manual Input')}</h3>
-          <p className={styles.tutorialText}>
-            {t('join.manualHelp', 'Paste the community credential JSON that was shared with you. It should contain three fields:')}{' '}
-            <code>server</code>, <code>agent</code>, <code>contract</code>.
-          </p>
-          <div className="form-group">
-            <label htmlFor="qrData">{t('join.credentialsLabel', 'Community Credentials (JSON)')}</label>
-            <textarea
-              id="qrData"
-              value={decodedData}
-              onChange={handleManualInput}
-              placeholder={'{\n  "server": "https://...",\n  "agent": "abc123...",\n  "contract": "def456..."\n}'}
-              className={`input-field ${styles.scrollXNoWrap}`}
-              rows={6}
-            />
-          </div>
-        </div>
-
         {joinSuccess && (
-          <Banner tone="success" title={t('join.successTitle', 'Successfully joined community!')}>
-            {t('join.successBody', 'You can now access the community from your Communities page.')}
+          <Banner tone="success" title={t('join.successTitle', 'You have joined')}>
+            {t('join.successBody', 'You will find it in your communities.')}
           </Banner>
         )}
 
-        {scannedData && !parsedInvite && (
-          <Banner tone="error" title={t('join.invalidTitle', 'Invalid QR Code Data')}>
-            {t('join.invalidBody', "The scanned data doesn't contain valid community credentials.")}
+        {/* Scanned or pasted text with no invitation in it says so (paste is the main way in). */}
+        {(scannedData || decodedData.trim().length >= 12) && !parsedInvite && (
+          <Banner tone="error" title={t('join.invalidTitle', 'This is not a Gloki community code')}>
+            {t('join.invalidBody', "Ask the member to send the invitation again.")}
           </Banner>
         )}
       </div>

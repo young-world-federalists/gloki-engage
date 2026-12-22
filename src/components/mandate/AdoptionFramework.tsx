@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { HeartHandshake, Globe, Plus, ShieldCheck, ChevronDown } from 'lucide-react';
 import { Badge, Banner, Button, CountryFlag, Modal, ProgressBar } from '../shared';
 import { useI18n } from '../../i18n';
 import { useOrganization } from '../../hooks/useOrganization';
+import { useDemoMode } from '../../hooks/useDemoMode';
 import type { TFunction } from '../../i18n';
 import {
   getAdopters,
@@ -49,7 +51,9 @@ interface AdoptionFrameworkProps {
 const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
   const { t, locale } = useI18n();
   const { organization } = useOrganization();
-  const [adopters, setAdopters] = useState<MandateAdopter[]>(() => getAdopters(mandateId));
+  // Adopting is designed, not built: only the demo page has the list and the form.
+  const isDemo = useDemoMode();
+  const [adopters, setAdopters] = useState<MandateAdopter[]>(() => getAdopters(mandateId, isDemo));
   const [modalOpen, setModalOpen] = useState(false);
   const [justAddedName, setJustAddedName] = useState<string | null>(null);
   const [showAdopters, setShowAdopters] = useState(false);
@@ -58,7 +62,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
   const [adoptersFor, setAdoptersFor] = useState(mandateId);
   if (mandateId !== adoptersFor) {
     setAdoptersFor(mandateId);
-    setAdopters(getAdopters(mandateId));
+    setAdopters(getAdopters(mandateId, isDemo));
   }
 
   const summary = useMemo(() => {
@@ -69,6 +73,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
   }, [adopters]);
 
   const handleSubmit = (input: EndorsementInput) => {
+    if (!isDemo) return; // the form is not on a real page; nothing real records an endorsement
     const added = addEndorsement(mandateId, input);
     setAdopters((prev) => [added, ...prev]);
     setJustAddedName(added.name);
@@ -84,21 +89,32 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
             {t('mandate.adoptionTitle', 'From mandate to action')}
           </h2>
         </div>
-        <p className={styles.intro}>
-          {t(
-            'mandate.adoptionIntro',
-            'Organizations endorse the mandate, subscribe to act on it, and report their progress back to the community.',
-          )}
-        </p>
+        {isDemo && (
+          <p className={styles.intro}>
+            {t(
+              'mandate.adoptionIntro',
+              'Organisations endorse the mandate, subscribe to act on it, and report their progress back to the community.',
+            )}
+          </p>
+        )}
       </header>
 
+      {!isDemo ? (
+        <p className={styles.notYet}>
+          {t('mandate.adoptionNotYet', 'Organisations cannot adopt a mandate in the app yet. To respond, write to the community or contact us.')}{' '}
+          <Link to="/identity/contact">{t('contact.title', 'Contact Gloki')}</Link>
+        </p>
+      ) : (
+      <>
       <div className={styles.summary}>
         <p className={styles.summaryHeadline}>
-          {t('mandate.adoptionCount', '{n} organizations have adopted this mandate', {
-            n: summary.total,
-          })}
+          {summary.total === 0
+            ? t('mandate.adoptionNone', 'No organisation has responded yet.')
+            : t('mandate.adoptionCount', 'Organisations that have responded: {n}', {
+                n: summary.total,
+              })}
         </p>
-        <p className={styles.summaryBreakdown}>
+        <p className={styles.summaryBreakdown} hidden={summary.total === 0}>
           {t(
             'mandate.adoptionBreakdown',
             '{endorsed} endorsing · {subscribed} subscribed and reporting · across {countries} {countryWord}',
@@ -123,7 +139,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
         >
           {organization
             ? t('mandate.adoptCtaOrg', 'Respond as {name}', { name: organization.name })
-            : t('mandate.adoptCta', 'Add your organization')}
+            : t('mandate.adoptCta', 'Add your organisation')}
         </Button>
       </div>
 
@@ -134,7 +150,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
           dismissLabel={t('common.dismiss', 'Dismiss')}
           className={styles.thanks}
         >
-          {t('mandate.adoptThanks', '{name} is now listed as a supporter of this mandate.', {
+          {t('mandate.adoptThanks', '{name} is on the list in this demo. Nothing was sent.', {
             name: justAddedName,
           })}
         </Banner>
@@ -142,6 +158,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
 
       {/* The summary above already states the count + breakdown, so the full
           list is one tap away rather than a standing wall (W4 4.7). */}
+      {adopters.length > 0 && (
       <button
         type="button"
         className={styles.discloseToggle}
@@ -151,13 +168,14 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
       >
         {showAdopters
           ? t('mandate.adoption.hideList', 'Hide the list')
-          : t('mandate.adoption.showAll', 'Show all {n} organizations', { n: adopters.length })}
+          : t('mandate.adoption.showAll', 'Show all {n} organisations', { n: adopters.length })}
         <ChevronDown
           size={18}
           aria-hidden
           className={`${styles.chevron}${showAdopters ? ` ${styles.chevronOpen}` : ''}`}
         />
       </button>
+      )}
 
       <ul id="adopters-panel" className={styles.list} hidden={!showAdopters}>
         {adopters.map((a) => (
@@ -174,6 +192,8 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
         presetType={organization?.type}
         presetCountry={organization?.country}
       />
+      </>
+      )}
     </section>
   );
 };
@@ -327,7 +347,7 @@ const EndorseModal: React.FC<EndorseModalProps> = ({
             {t('common.cancel', 'Cancel')}
           </Button>
           <Button variant="primary" onClick={handleSubmit} disabled={!canSubmit}>
-            {t('mandate.adoptSubmit', 'Add your organization')}
+            {t('mandate.adoptSubmit', 'Add your organisation')}
           </Button>
         </>
       }
@@ -336,12 +356,12 @@ const EndorseModal: React.FC<EndorseModalProps> = ({
         <p className={styles.formIntro}>
           {t(
             'mandate.adoptModalIntro',
-            'Add your organization to the public record of support — endorse the mandate, or subscribe to act on it and report progress.',
+            'Add your organisation to the list in this demo.',
           )}
         </p>
 
         <label className={styles.formField}>
-          <span className={styles.formLabel}>{t('mandate.fieldOrgName', 'Organization name')}</span>
+          <span className={styles.formLabel}>{t('mandate.fieldOrgName', 'Organisation name')}</span>
           <input
             className={styles.formInput}
             type="text"
@@ -353,8 +373,8 @@ const EndorseModal: React.FC<EndorseModalProps> = ({
         </label>
 
         <div className={styles.formField}>
-          <span className={styles.formLabel}>{t('mandate.fieldOrgType', 'Type of organization')}</span>
-          <div className={styles.chipRow} role="group" aria-label={t('mandate.fieldOrgType', 'Type of organization')}>
+          <span className={styles.formLabel}>{t('mandate.fieldOrgType', 'Type of organisation')}</span>
+          <div className={styles.chipRow} role="group" aria-label={t('mandate.fieldOrgType', 'Type of organisation')}>
             {ADOPTER_TYPES.map((option) => {
               const selected = type === option;
               return (

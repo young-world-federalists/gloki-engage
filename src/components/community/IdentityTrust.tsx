@@ -54,7 +54,7 @@ const IdentityTrust: React.FC<IdentityTrustProps> = ({ communityId }) => {
     <div className={styles.container}>
       <Card className={styles.verifyCard}>
         <div className={styles.verifyHeader}>
-          <span className={styles.verifyTitle}>{t('trust.your.title', 'Your verification')}</span>
+          <span className={styles.verifyTitle}>{t('trust.your.title', 'Getting verified')}</span>
           <TrustBadge state={trust.currentUserTrust} vouchCount={trust.currentUserVouchCount} size="md" />
         </div>
         {phase !== 'founder' && (
@@ -68,12 +68,12 @@ const IdentityTrust: React.FC<IdentityTrustProps> = ({ communityId }) => {
         )}
         <p className={styles.verifyStatus}>
           {verified
-            ? t('trust.your.verified', "You're verified — this counts in every community.")
+            ? t('trust.your.verified', "You are verified. This counts in every community.")
             : phase === 'founder'
               ? t('trust.your.nobodyYet', 'Nobody on Gloki is verified yet.')
               : phase === 'sequential'
                 ? t('verification.sequential.progress', '{count} of {threshold} verified people have vouched for you', { count, threshold })
-                : t('trust.your.progress', 'Vouched by {count} of {threshold} needed to verify. Ask members you know to vouch for you.', {
+                : t('trust.your.progress', '{count} of {threshold} people have vouched for you. Ask people who know you.', {
                     count,
                     threshold,
                   })}
@@ -96,7 +96,7 @@ const IdentityTrust: React.FC<IdentityTrustProps> = ({ communityId }) => {
             leftIcon={<IdCard size={18} />}
             onClick={() => setShowIdentityCard(true)}
           >
-            {t('identityTrust.myIdCard', 'My ID Card')}
+            {t('identityTrust.myIdCard', 'My member card')}
           </Button>
           <Button
             variant="secondary"
@@ -104,7 +104,7 @@ const IdentityTrust: React.FC<IdentityTrustProps> = ({ communityId }) => {
             leftIcon={<QrCode size={18} />}
             onClick={() => setShowQRScanner(true)}
           >
-            {t('identityTrust.scanMember', 'Scan Member')}
+            {t('identityTrust.scanMember', 'Scan a member card')}
           </Button>
           <Button
             variant="secondary"

@@ -9,12 +9,39 @@
 // ---------------------------------------------------------------------------
 $paper: #ffffff; // page ground, card ground, control ground
 $ink: #111418; // headings, body text, primary buttons (18.5:1 on paper)
-$ink-soft: #3b424b; // secondary text: captions, meta, helper lines (10.2:1 on paper)
+$ink-soft-raw: #3b424b; // secondary text: captions, meta, helper lines (10.2:1 on paper)
 $ink-hover: #2a3038; // hover ground of ink buttons
-$hairline: #d5dae1; // 1px borders of cards, inputs, list separators
-$field: #f1f5fb; // tinted ground: info panels, selected and hover grounds
+$hairline-raw: #d5dae1; // 1px borders of cards, inputs, list separators
+$field-raw: #f1f5fb; // tinted ground: info panels, selected and hover grounds
 // Blue WORDS: links, text buttons, the focus ring (6.7:1 on paper, 6.1:1 on
 // $field). Brand blue $primary is a graphics colour only and never sets text.
+// Theme-following neutrals (21 Dec 2026). Each is a custom property set in index.scss :root and
+// flipped there for dark. Use these in every new rule; a rule that uses only these needs no dark block.
+// They are NOT Sass colours: never pass one to rgba(), color.adjust(), mix() or darken().
+// For a Sass colour function use $ink, $paper, $ink-soft-raw, $hairline-raw or $field-raw.
+$text: var(--gloki-text, #{$ink}); // words, strong lines, icons (light #111418, dark #f1f5f9)
+$text-soft: var(--gloki-text-soft, #{$ink-soft-raw}); // secondary words (light #3b424b, dark #a9b3c1)
+$line: var(--gloki-line, #{$hairline-raw}); // 1px borders of cards and separators (light #d5dae1, dark #4a525e)
+$ground: var(--gloki-ground, #{$paper}); // the page (light #ffffff, dark #111418)
+$surface: var(--gloki-surface, #{$paper}); // things that sit on the page: cards, sheets, bars (light #ffffff, dark #1b2027)
+$field: var(--gloki-field, #{$field-raw}); // tinted ground: info panels, wells, selected (light #f1f5fb, dark #262d37)
+$control-border: var(--gloki-control-border, #7b8591); // edge of inputs, selects, off tracks: 3:1 on every ground (dark #737d8d)
+$track: var(--gloki-track, #{$hairline-raw}); // empty part of a bar or meter (dark #343c47)
+$error-text: var(--gloki-error-text, #b91c1c); // red words on a neutral ground (dark #f87171)
+$success-text: var(--gloki-success-text, #065f46); // green words on a neutral ground (dark #34d399)
+$warning-text: var(--gloki-warning-text, #92400e); // amber words on a neutral ground (dark #fbbf24)
+// State grounds (21 Dec 2026). One set for every hover, press and disabled look; use them through
+// the pressable-row, pressable-card, selected-row and disabled-control mixins below.
+$state-hover: var(--gloki-state-hover, #{$field-raw}); // hover ground of a row (dark: a faint white wash)
+$state-press: var(--gloki-state-press, #dfe7f4); // pressed ground (dark: a stronger white wash)
+$state-line: var(--gloki-state-line, #{$ink}); // border of a hovered card (dark #a9b3c1)
+$disabled-bg: $field; // ground of a disabled control
+$disabled-text: $text-soft; // label of a disabled control
+// Constant. Only for PersonFigure hue="carrier" (a person carrying a mandate).
+$carrier-ochre: #b97a08;
+$ink-soft: $text-soft; // old name, follows the theme
+$hairline: $line; // old name, follows the theme
+
 $word-blue: #1d4ed8;
 // The same blue as a colour that follows the theme: #1d4ed8 on light, $primary-on-dark
 // (#60a5fa) on dark, where #1d4ed8 falls to about 2.6:1. Use it for every blue WORD
@@ -78,11 +105,11 @@ $brand-gradient-end: $paper;
 // stage; the current stage is shown by weight or an underline, not by colour.
 // On dark grounds use $stage-on-dark.
 // ---------------------------------------------------------------------------
-$stage-problem:    $ink;
-$stage-discussion: $ink;
-$stage-solutions:  $ink;
-$stage-vote:       $ink;
-$stage-mandate:    $ink;
+$stage-problem:    $text;
+$stage-discussion: $text;
+$stage-solutions:  $text;
+$stage-vote:       $text;
+$stage-mandate:    $text;
 $stage-on-dark:    #f1f5f9;
 
 // Region palette — vote-results colours (6 regions + neutral fallback).
@@ -99,16 +126,16 @@ $region-other:         #8a909c;
 // use lands on the new palette. 50 = paper, 100 = field, 200/300 = hairline,
 // 500/600 = soft ink, 700-900 = ink. $gray-400 stays a mid grey for
 // decorative and placeholder use only (never text).
-$gray-50: $paper;
+$gray-50: $ground;
 $gray-100: $field;
-$gray-200: $hairline;
-$gray-300: $hairline;
+$gray-200: $line;
+$gray-300: $line;
 $gray-400: #9ca3af;
-$gray-500: $ink-soft;
-$gray-600: $ink-soft;
-$gray-700: $ink;
-$gray-800: $ink;
-$gray-900: $ink;
+$gray-500: $text-soft;
+$gray-600: $text-soft;
+$gray-700: $text;
+$gray-800: $text;
+$gray-900: $text;
 
 // Dark mode grays. 18 Dec 2026: moved from slate blue to neutral ink so dark
 // mode reads as the same flat sheet, inverted.
@@ -165,20 +192,31 @@ $shadow-xl: none;
 $font-body: 'Atkinson Hyperlegible', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
 $font-display: 'Jost', 'Futura', 'Century Gothic', 'Trebuchet MS', sans-serif;
 
-// Font sizes
-$text-xs: 0.75rem;
-$text-sm: 0.875rem;
-$text-base: 1rem;
-$text-lg: 1.125rem;
-$text-xl: 1.25rem;
-$text-2xl: 1.5rem;
-$text-3xl: 1.875rem;
+// Font sizes (21 Dec 2026: the larger scale, 12 13 15 17 20 28 34 px, in rem so text
+// follows the reader's browser setting). Never write a font size in px, and never
+// below $text-2xs.
+$text-2xs: 0.75rem; // 12px: smallest allowed. Stage tab labels, a badge count
+$text-xs: 0.8125rem; // 13px: captions, meta, timestamps
+$text-sm: 0.9375rem; // 15px: labels, secondary lines, dense lists
+$text-base: 1.0625rem; // 17px: reading text, inputs
+$text-lg: 1.25rem; // 20px: section headings, card titles on a detail page
+$text-xl: 1.25rem; // alias of $text-lg; do not use in new rules
+$text-2xl: 1.75rem; // 28px: page title on a phone, large numerals
+$text-3xl: 2.125rem; // 34px: page title from 768px, hero numerals
 
-// Font weights
+// Line heights
+$leading-title: 1.15; // page titles
+$leading-heading: 1.25; // headings, card titles
+$leading-ui: 1.4; // controls, labels, captions
+$leading-read: 1.55; // reading text
+
+// Font weights. 500 and 600 exist only in Jost ($font-display); the reading font
+// (Atkinson) has 400 and 700, so reading text is $font-normal or $body-strong.
 $font-normal: 400;
 $font-medium: 500;
 $font-semibold: 600;
 $font-bold: 700;
+$body-strong: 700; // the only bold of the reading font
 
 // Page-title standard (S16 heading normalisation, D3/S19): every page <h1> —
 // including the AppHeader title block — uses this pair, with $heading-gap
@@ -188,7 +226,7 @@ $font-bold: 700;
 // ratio was 1.25 — the page's most important text barely outranked its ordinary
 // text, which is why screens read flat. 24px gives a 1.5 ratio and lets the
 // $text-xl step do real work as the section heading below it.
-$page-title-size: $text-2xl; // 24px
+$page-title-size: $text-2xl; // 28px (21 Dec 2026; $text-3xl from 768px in AppHeader)
 $page-title-weight: $font-semibold; // 600: Jost's heaviest face (18 Dec 2026; was 700). Size keeps h1 above the section h2s
 $heading-gap: $spacing-sm; // 8px minimum air under a page title
 
@@ -211,11 +249,11 @@ $error-surface: #fee2e2;
 $error-on-surface: $error-dark; // $error (#dc2626) was only 3.95:1 on $error-surface; $error-dark is 5.30:1 (AA)
 // Info is the field tint with ink text (18 Dec 2026): no pale blue panels.
 $info-surface: $field;
-$info-on-surface: $ink;
+$info-on-surface: $text;
 
 // Dark-mode tinted surfaces (lower chroma, raised against $dark-bg/$dark-surface).
 $success-surface-dark: #064e3b;
-$warning-surface-dark: #78350f;
+$warning-surface-dark: #3a2a12; // a quiet dark amber (was #78350f, a loud brown); pair it with an amber edge
 $error-surface-dark: #7f1d1d;
 $info-surface-dark: #262d37; // neutral raised field on dark (was a deep blue)
 
@@ -249,15 +287,21 @@ $footer-border: $gray-200; // = $hairline, footer top rule (light)
 $footer-border-dark: $dark-border; // footer top rule (dark)
 
 // Layout
-$footer-height: 64px; // global StageFooter; pad bottom of scroll regions by this
+$footer-height: 4rem; // global StageFooter (phones and tablets); in rem so it grows with the text
+$rail-width: 13rem; // 208px: the same four stage links as a left rail from $breakpoint-lg (StageFooter.module.scss)
 $content-max-width: 640px; // single-column mobile-first content column
+$shell-col: 1000px; // beside the desktop rail: the header bar's width on every page, and the left edge every page column starts from
 // THE app-wide horizontal content edge: the AppHeader title block, the brand bar,
 // and every page content column share this one gutter. No ad-hoc per-file /
 // per-breakpoint horizontal padding; mobile media queries may tighten vertical only.
 $content-gutter: $spacing-lg; // 16px
 // Unified bottom pad for any scroll region so content clears the fixed StageFooter.
 // One value app-wide (was a 64/72/80/… drift across pages).
-$footer-clearance: calc(#{$footer-height} + #{$spacing-lg}); // 80px
+// A custom property since 21 Dec 2026: beside the desktop rail there is no bottom
+// bar, and the clearance shrinks to $spacing-xl by itself (set in
+// StageFooter.module.scss). Keep writing `padding-bottom: $footer-clearance`.
+// It is a var(): never use it in Sass arithmetic.
+$footer-clearance: var(--gloki-footer-clearance, calc(#{$footer-height} + #{$spacing-lg})); // 80px
 // Scroll anchoring: any scrollIntoView / deep-link target needs this much
 // scroll-margin-top or its title lands hidden under the sticky AppHeader bar
 // (~61px: 44px controls + 2×8px padding + 1px rule) (S23).
@@ -270,10 +314,157 @@ $sticky-scroll-offset: 76px;
 // bottom) stays per-context. `max-width` is a cap, so 360px is unaffected. (S24/W1b)
 @mixin page-column {
   width: 100%;
-  max-width: $content-max-width;
-  margin-inline: auto;
+  // To widen one page, set --page-col on an element that wraps both <AppHeader>
+  // and <main>: header bar, title block and content then share the width.
+  max-width: var(--page-col, #{$content-max-width});
+  // Centred, except beside the desktop rail: there every column starts at the
+  // left edge of the one shell ($shell-col, --gloki-col-start is set with the
+  // rail in StageFooter.module.scss), so a narrow page and a wide page begin at
+  // the same place and the header does not jump between them.
+  margin-inline: var(--gloki-col-start, auto) auto;
   padding-inline: $content-gutter;
   box-sizing: border-box;
+}
+
+// Type roles (21 Dec 2026). Weight 500 and 600 exist only in Jost, so a label that
+// wants a medium weight must also ask for Jost: use these instead of a bare
+// `font-weight: $font-medium`. Reading text is 400 or $body-strong.
+@mixin control-label {
+  // Labels of controls, tabs, chips, nav rows, kickers.
+  font-family: $font-display;
+  font-weight: $font-medium;
+}
+@mixin card-title {
+  font-family: $font-display;
+  font-size: $text-base;
+  font-weight: $font-semibold;
+  line-height: $leading-heading;
+  color: $text;
+}
+@mixin section-heading {
+  font-family: $font-display;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+  line-height: $leading-heading;
+  color: $text;
+  margin: 0;
+}
+@mixin caption {
+  font-family: $font-body;
+  font-size: $text-xs;
+  font-weight: $font-normal;
+  line-height: $leading-ui;
+  color: $text-soft;
+}
+
+// Form fields (21 Dec 2026). One look for every input, textarea and select: the
+// edge is $control-border (3:1 on every ground), 44px tall at least, 17px text.
+// The global :focus-visible ring is added on top of the darker focus edge.
+@mixin text-field {
+  width: 100%;
+  min-height: $touch-target-min;
+  padding: $spacing-sm $spacing-md;
+  font-family: $font-body;
+  font-size: $text-base;
+  line-height: $leading-ui;
+  color: $text;
+  background: $surface;
+  border: 1px solid $control-border;
+  border-radius: $radius-md;
+
+  &:hover:not(:disabled):not(:focus):not([aria-invalid='true']) {
+    border-color: $text-soft;
+  }
+  &:focus {
+    border-color: $text;
+  }
+  &[aria-invalid='true'] {
+    border-color: $error-text;
+    border-width: 2px;
+  }
+  &:disabled {
+    background: $disabled-bg;
+    color: $disabled-text;
+    border-color: $line;
+    cursor: not-allowed;
+  }
+}
+// Label above a field.
+@mixin field-label {
+  @include control-label;
+  display: block;
+  font-size: $text-sm;
+  color: $text;
+  margin-bottom: $spacing-xs;
+}
+// Help text under a field.
+@mixin field-hint {
+  @include caption;
+  margin-top: $spacing-xs;
+}
+
+// For words a screen reader must hear and the eye does not need (", done",
+// a status the picture already shows). Never for a control.
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+// States (21 Dec 2026). One system for hover, pressed, selected, disabled and
+// focus. A hover rule may not use $shadow-*, $gray-50 or $gray-300: they draw nothing.
+// Hover and pressed grounds for a row, an option, an icon button.
+@mixin pressable-row {
+  transition: background-color $transition-fast ease-out;
+  @media (hover: hover) {
+    &:hover:not(:disabled):not([aria-disabled='true']) {
+      background-color: $state-hover;
+    }
+  }
+  &:active:not(:disabled):not([aria-disabled='true']) {
+    background-color: $state-press;
+  }
+}
+// Hover border and pressed ground for a whole-card target.
+@mixin pressable-card {
+  transition: border-color $transition-fast ease-out, background-color $transition-fast ease-out;
+  @media (hover: hover) {
+    &:hover {
+      border-color: $state-line;
+    }
+  }
+  &:active {
+    background-color: $state-hover;
+    border-color: $state-line;
+  }
+}
+// The current row: aria-current, aria-selected.
+@mixin selected-row {
+  background-color: $field;
+  color: $text;
+  box-shadow: inset 3px 0 0 $text;
+}
+// A disabled control is a pale slot with a readable label, never a faded copy.
+@mixin disabled-control {
+  &:disabled,
+  &[aria-disabled='true'] {
+    background-color: $disabled-bg;
+    color: $disabled-text;
+    border-color: $line;
+    opacity: 1;
+    cursor: not-allowed;
+  }
+}
+// Only where the global :focus-visible ring is overridden.
+@mixin focus-ring {
+  outline: $focus-ring-width solid $focus-ring;
+  outline-offset: 2px;
 }
 
 // Figures that sit in a column, update in place, or get compared to each other

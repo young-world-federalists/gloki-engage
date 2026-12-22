@@ -27,6 +27,20 @@ function getAppliedTheme(): ThemePreference {
   return isForcedTheme(attr) ? attr : 'auto';
 }
 
+/**
+ * The phone's browser bar follows the theme. index.html carries two
+ * `theme-color` metas, light and dark by the system's scheme: right for Auto.
+ * A forced theme writes its colour into both; Auto puts the pair back.
+ * (The head snippet in index.html does the same before first paint.)
+ */
+function syncThemeColor(pref: ThemePreference): void {
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
+    const forDark = (meta.getAttribute('media') ?? '').includes('dark');
+    const dark = pref === 'auto' ? forDark : pref === 'dark';
+    meta.setAttribute('content', dark ? '#1b2027' : '#ffffff');
+  });
+}
+
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {
@@ -44,7 +58,30 @@ function setTheme(pref: ThemePreference): void {
   }
   if (pref === 'auto') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', pref);
+  syncThemeColor(pref);
   listeners.forEach((l) => l());
+}
+
+/**
+ * Paper is light. Every page prints in the light theme whatever the app's theme,
+ * then the theme is put back (22 Dec 2026: this used to live on the mandate page
+ * alone, so any other page printed from forced Dark lost its pale words on white
+ * paper). Called once, from main.tsx. The browser-bar colour is left alone.
+ */
+export function installPrintTheme(): void {
+  const root = document.documentElement;
+  let before: string | null | undefined;
+  window.addEventListener('beforeprint', () => {
+    if (before !== undefined) return;
+    before = root.getAttribute('data-theme');
+    root.setAttribute('data-theme', 'light');
+  });
+  window.addEventListener('afterprint', () => {
+    if (before === undefined) return;
+    if (before === null) root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', before);
+    before = undefined;
+  });
 }
 
 /**

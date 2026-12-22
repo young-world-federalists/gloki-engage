@@ -48,7 +48,7 @@ const SolutionAuthorPanel: React.FC<SolutionAuthorPanelProps> = ({
   const openCount = (reviewed ? 0 : reviewRequests.length) + openMerges.length;
 
   return (
-    <section className={styles.panel} aria-label={t('mechanisms.approval.author.panelLabel', 'Your solution — things waiting on you')}>
+    <section className={styles.panel} aria-label={t('mechanisms.approval.author.panelLabel', 'Your solution: what needs your answer')}>
       <header className={styles.head}>
         <Inbox size={16} aria-hidden className={styles.headIcon} />
         <h4 className={styles.title}>{t('mechanisms.approval.author.title', 'Your solution')}</h4>
@@ -83,7 +83,7 @@ const SolutionAuthorPanel: React.FC<SolutionAuthorPanelProps> = ({
           </ul>
           {!reviewed && (
             <p className={styles.note}>
-              {t('mechanisms.approval.author.reviewNote', 'You don’t need to do anything — an expert has to pick it up. Adding sources and indicators makes that easier.')}
+              {t('mechanisms.approval.author.reviewNote', 'You do not need to do anything. An expert has to choose to review it. Adding sources helps.')}
             </p>
           )}
         </div>

@@ -50,18 +50,18 @@ function presentNotification(
       const communityId = payloadText(notification, 'communityId');
       const targetId = payloadText(notification, 'targetInitiativeId');
       const targetTitle = payloadText(notification, 'targetTitle')
-        ?? t('notifications.anotherInitiative', 'another initiative');
+        ?? t('notifications.anotherInitiative', 'another issue');
       return {
         icon: <GitMerge size={22} />,
         title: t('notifications.mergeAccepted.title', 'Merge accepted'),
         body: t(
           'notifications.mergeAccepted.body',
-          'An initiative you supported merged into {title}.',
+          'An issue you supported was merged into {title}.',
           { title: targetTitle },
         ),
         action: communityId && targetId
           ? {
-              label: t('notifications.mergeAccepted.action', 'View initiative'),
+              label: t('notifications.mergeAccepted.action', 'View issue'),
               to: `/initiative/_/_/${encodeURIComponent(communityId)}/${encodeURIComponent(targetId)}`,
             }
           : undefined,
@@ -76,8 +76,8 @@ function presentNotification(
         icon: <UserCheck size={22} />,
         title: t('notifications.verificationRequest.title', 'Vouch request'),
         body: notification.status === 'active'
-          ? t('notifications.verificationRequest.body', 'A vouch request from {name} is waiting for you.', { name })
-          : t('notifications.verificationRequest.bodyEnded', 'This vouch request from {name} is no longer pending.', { name }),
+          ? t('notifications.verificationRequest.body', '{name} asks you to vouch for them.', { name })
+          : t('notifications.verificationRequest.bodyEnded', '{name} is no longer waiting for your vouch.', { name }),
         action: notification.status === 'active' && requestId && requesterKey
           ? {
               label: t('notifications.verificationRequest.action', 'Review request'),

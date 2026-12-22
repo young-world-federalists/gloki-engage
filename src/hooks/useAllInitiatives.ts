@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import {
   fetchCollaborations,
@@ -25,6 +25,10 @@ export interface UseAllInitiativesResult {
   initiatives: InitiativeWithMeta[];
   /** True while at least one initiative's stage is still being resolved. */
   isLoading: boolean;
+  /** True when at least one community's list of issues was asked for and did not arrive. */
+  hasError: boolean;
+  /** Asks again for the lists that did not arrive. Call it from a click only, never from an effect. */
+  retry: () => void;
 }
 
 /**
@@ -159,5 +163,20 @@ export function useAllInitiatives(): UseAllInitiativesResult {
   const stagesLoaded = baseInitiatives.every((i) => reduxStages[i.id] !== undefined);
   const isLoading = !collaborationsLoaded || !stagesLoaded;
 
-  return { initiatives, isLoading };
+  // A list that was asked for, is no longer being read and still is not there: the read failed.
+  // Without this a refused read looked the same as a community with no issues.
+  const failedIds = useMemo(
+    () => communityContracts
+      .filter((c) => communityCollaborations[c.id] === undefined && collaborationsLoading[c.id] === false)
+      .map((c) => c.id),
+    [communityContracts, communityCollaborations, collaborationsLoading],
+  );
+  // The asked-once keys stay as they are, so the effect above still never asks twice: only this
+  // call, made on a click, reads again.
+  const retry = useCallback(() => {
+    if (!serverUrl || !publicKey) return;
+    failedIds.forEach((contractId) => dispatch(fetchCollaborations({ serverUrl, publicKey, contractId })));
+  }, [serverUrl, publicKey, failedIds, dispatch]);
+
+  return { initiatives, isLoading, hasError: failedIds.length > 0, retry };
 }

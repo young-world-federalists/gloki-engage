@@ -1,8 +1,8 @@
 @use '../../styles/variables' as *;
 
 .card {
-  background-color: $paper;
-  border: 1px solid $hairline;
+  background-color: $surface;
+  border: 1px solid $line;
   border-radius: $radius-lg;
 }
 
@@ -30,16 +30,8 @@
 
 .interactive {
   cursor: pointer;
-  transition: transform $transition-fast, border-color $transition-base;
   -webkit-tap-highlight-color: transparent;
-
-  &:hover {
-    border-color: $ink;
-  }
-
-  &:active {
-    transform: translateY(1px);
-  }
+  @include pressable-card;
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
@@ -48,16 +40,6 @@
 }
 
 @include dark {
-  .card {
-    background-color: $dark-bg;
-    border-color: $dark-border;
-    color: $dark-text;
-  }
-
-  .interactive:hover {
-    border-color: $dark-text-secondary;
-  }
-
   .inset {
     background-color: $dark-surface;
     color: $dark-text;

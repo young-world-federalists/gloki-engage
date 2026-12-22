@@ -10,7 +10,7 @@
 .label {
   font-size: $text-xs;
   font-weight: $font-semibold;
-  color: $gray-500;
+  color: $text-soft;
 }
 
 .langs {
@@ -25,8 +25,8 @@
 .lang {
   font-size: $text-xs;
   padding: 2px $spacing-sm;
-  background: $gray-100;
-  color: $gray-700;
+  background: $field;
+  color: $text;
   border-radius: $radius-full;
 }
 

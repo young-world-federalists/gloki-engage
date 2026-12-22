@@ -8,6 +8,7 @@ import { setInitiativeStage } from '../../store/slices/communitiesSlice';
 import { contractWrite } from '../../services/api';
 import { getInitiativeRoles, isAuthorOrCoAuthor, type InitiativeRoles } from '../../services/initiativeRoles';
 import { SECRET_VOTE_NOT_COUNTED } from '../../services/contracts/secretBallot';
+import { secretVoteOffered } from '../../services/secretVote';
 import type { IMethod } from '../../services/interfaces';
 import type { PipelineStage } from '../../types/initiative';
 import styles from './StageAdvanceBar.module.scss';
@@ -106,8 +107,8 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
     } catch (err) {
       console.error('[StageAdvanceBar] set_stage failed:', err);
       setAdvanceError(err instanceof Error && err.name === SECRET_VOTE_NOT_COUNTED
-        ? t('dashboard.advance.secretVoteOpen', 'This issue votes by secret ballot, and the result is not out yet. It can move on once the votes are counted.')
-        : t('dashboard.advance.failed', "Couldn't advance the stage. Please try again."));
+        ? t('dashboard.advance.secretVoteOpen', 'This is a secret vote and the result is not out yet. The issue can move on once the votes are counted.')
+        : t('dashboard.advance.failed', "We could not confirm that the issue moved on. Reload the page to check before you try again."));
     } finally {
       setAdvancing(false);
     }
@@ -123,7 +124,7 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
       {merged && (
         <Banner
           tone="warning"
-          title={t('dashboard.merged.title', 'This initiative merged into another one.')}
+          title={t('dashboard.merged.title', 'This issue was merged into another one')}
           className={styles.absorbedBanner}
           action={
             <Button
@@ -135,16 +136,17 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
                 )
               }
             >
-              {t('dashboard.merged.cta', 'Go to merged initiative →')}
+              {t('dashboard.merged.cta', 'Go to that issue')}
             </Button>
           }
         >
-          {t('dashboard.merged.body', 'Continue the conversation on the surviving initiative.')}
+          {t('dashboard.merged.body', 'The conversation carries on there.')}
         </Banner>
       )}
 
       {canAdvance && (
         <div className={styles.advanceBar}>
+          <p className={styles.forAuthor}>{t('dashboard.advance.forAuthor', 'For the authors')}</p>
           {!ready && notReadyReason && (
             <div className={styles.advanceWarning}>
               <AlertTriangle size={14} />
@@ -160,10 +162,18 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
           {confirmAdvance ? (
             <div className={styles.confirmRow}>
               <span className={styles.confirmText}>
-                {t('dashboard.advance.confirm', 'Advance to {stage}?', { stage: stageLabel(nextStage!) })}
+                {t('dashboard.advance.confirm', 'Move to {stage}?', { stage: stageLabel(nextStage!) })}
+              </span>
+              {/* What the move does, then that it is for good (22 Dec 2026). The button names the act. */}
+              <span className={styles.effect}>
+                {nextStage === 'proposals' && <>{t('dashboard.advance.effect.proposals', 'Members can now propose solutions.')} </>}
+                {nextStage === 'vote' && <>{t('dashboard.advance.effect.vote', 'Voting starts at once, and anyone who can read this issue can see who voted for what.')} </>}
+                {nextStage === 'vote' && secretVoteOffered() && <>{t('dashboard.advance.effect.voteSecret', 'To make it secret, set that up before anyone votes.')} </>}
+                {nextStage === 'mandate' && <>{t('dashboard.advance.effect.mandate', 'Voting ends now. Nobody can vote after this.')} </>}
+                <strong>{t('dashboard.advance.noReturn', 'You cannot go back.')}</strong>
               </span>
               <button className={styles.confirmYes} onClick={handleAdvance} disabled={advancing}>
-                {advancing ? t('dashboard.advance.moving', 'Moving...') : t('common.confirm', 'Confirm')}
+                {advancing ? t('dashboard.advance.moving', 'Moving...') : t('dashboard.advance.move', 'Move to {stage}', { stage: stageLabel(nextStage!) })}
               </button>
               <button className={styles.confirmNo} onClick={() => setConfirmAdvance(false)}>
                 {t('common.cancel', 'Cancel')}

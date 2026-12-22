@@ -27,17 +27,16 @@ const en: Dictionary = {
 
   // App shell — session loader, error boundary, 404 (rendered by App.tsx /
   // ErrorBoundary). Title + retry reuse common.errorTitle / common.retry.
-  'app.title': 'Gloki — Decentralized Self-Governance',
-  'app.validatingSession': 'Validating session…',
-  'errorBoundary.message': 'This section encountered an error. Your other work is safe.',
-  'errorBoundary.appMessage': 'Gloki encountered an unexpected error. Please refresh the page.',
+  'app.validatingSession': 'Signing you in…',
+  'errorBoundary.message': 'This part of the page did not load. What you sent before is not affected.',
+  'errorBoundary.appMessage': 'Gloki stopped working on this page. Reload the page to carry on. What you sent before is not affected.',
   'notFound.title': 'Page not found',
   'notFound.body': 'We couldn’t find that page. It may have moved, or the link may be wrong.',
   'notFound.home': 'Back to home',
 
   // Global stage navigation (StageFooter) — SHORT stage forms
   'nav.problem': 'Problem',
-  'nav.discussion': 'Discuss',
+  'nav.discussion': 'Causes',
   'nav.proposals': 'Solutions',
   'nav.vote': 'Vote',
   'nav.mandate': 'Mandate',
@@ -48,7 +47,7 @@ const en: Dictionary = {
 
   // AppHeader section eyebrows (Wave 1)
   'header.section.discussion': 'Causes',
-  'header.section.collaboration': 'Collaboration',
+  'header.section.collaboration': 'Issue',
 
   // Canonical FULL stage labels (CommunityHome badges, InitiativeDashboard
   // cards, CreateInitiativePage stepper). Two families only: nav.* = short,
@@ -60,7 +59,7 @@ const en: Dictionary = {
   'stage.vote': 'Vote',
   'stage.mandate': 'Mandate',
   // Per-initiative stage strip (the where-is-this-initiative marker).
-  'stage.initiativeStripLabel': 'Stages of this initiative',
+  'stage.initiativeStripLabel': 'Stages of this issue',
 
   // Language switcher (language names stay as endonyms across all locales)
   'lang.switch': 'Language',
@@ -78,7 +77,7 @@ const en: Dictionary = {
 
   // Connectivity — low-bandwidth & offline (Lane F)
   'connectivity.dataSaver': 'Data saver',
-  'connectivity.dataSaverHint': 'Use less data — hide heavy images',
+  'connectivity.dataSaverHint': 'Hides large images to use less data',
   'connectivity.synced': 'Synced',
   'connectivity.pending': 'Saved · syncs later',
   'connectivity.offline': 'Offline',
@@ -102,7 +101,7 @@ const en: Dictionary = {
   'presence.sectionPresence': 'Who’s here',
   'presence.sectionPosts': 'Live translation & bridges',
   'presence.sectionConnectivity': 'Low-bandwidth & offline',
-  'presence.dataSaverNote': 'Turn it on — the avatars above become light placeholders.',
+  'presence.dataSaverNote': 'Turn it on to see light placeholders instead of photos.',
 };
 
 export default en;

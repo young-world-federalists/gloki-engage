@@ -78,7 +78,7 @@ const VoteActivityCard: React.FC<VoteActivityCardProps> = ({
     // the title rides above the problem-statement headline. The card hides it
     // when the headline already fell back to the title.
     title: item.title || undefined,
-    headline: post.headline || item.title || t('community.untitled', 'Untitled Initiative'),
+    headline: post.headline || item.title || t('community.untitled', 'Untitled issue'),
     byline: authorName ? t('community.startedBy', 'Started by {name}', { name: authorName }) : undefined,
     authorKey,
     authorCountry: authorKey ? profiles[authorKey]?.country : undefined,

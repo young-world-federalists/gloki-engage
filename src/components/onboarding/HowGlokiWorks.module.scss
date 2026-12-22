@@ -17,11 +17,14 @@
   color: $gray-700;
 }
 
+// A sub-heading: on About it sits under the page's own "How Gloki works" heading.
 .sectionTitle {
   margin: 0;
-  font-size: $text-sm;
+  font-family: $font-display;
+  font-size: $text-base;
   font-weight: $font-semibold;
-  color: $gray-500;
+  line-height: $leading-heading;
+  color: $text;
 }
 
 /* Pipeline strip — ordered list reads as a journey, top → bottom */
@@ -40,7 +43,7 @@
   gap: $spacing-md;
   padding: $spacing-md;
   border-radius: $radius-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $hairline;
 }
 
@@ -64,9 +67,10 @@
 }
 
 .stageName {
+  font-family: $font-display;
   font-size: $text-base;
   font-weight: $font-semibold;
-  color: $gray-900;
+  color: $text;
 }
 
 .stageDesc {
@@ -101,9 +105,9 @@
 }
 
 .stateVerified {
-  border-left-color: $success;
+  border-left-color: $primary; // verified is blue, as everywhere
   color: $gray-900;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
 }
 
 .onePerson {
@@ -112,7 +116,7 @@
   gap: $spacing-sm;
   margin: 0;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-900;
 
   svg {
@@ -121,9 +125,6 @@
 }
 
 @include dark {
-  .sectionTitle {
-    color: $dark-text-secondary;
-  }
   .intro,
   .trustLine {
     color: $dark-text-secondary;
@@ -135,9 +136,6 @@
   .stageIcon {
     background: $dark-tint-raised;
   }
-  .stageName {
-    color: $dark-text;
-  }
   .stageDesc {
     color: $dark-text-secondary;
   }
@@ -147,7 +145,7 @@
   }
   .stateVerified {
     color: $dark-text;
-    border-left-color: $success;
+    border-left-color: $primary;
   }
   .onePerson {
     color: $dark-text;

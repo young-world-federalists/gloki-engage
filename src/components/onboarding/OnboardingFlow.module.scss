@@ -2,9 +2,15 @@
 
 .flow {
   min-height: 100vh;
+  min-height: 100dvh; // the visible height where the browser bar collapses
   display: flex;
   flex-direction: column;
   background-color: $gray-50;
+
+  // A reading column for the steps; the header bar shares it (page-column).
+  @media (min-width: $breakpoint-md) {
+    --page-col: 34rem;
+  }
 }
 
 // The content column — AppHeader above it stays full-bleed (S18 W1, campaign M1).
@@ -15,6 +21,10 @@
   display: flex;
   flex-direction: column;
   gap: $spacing-xl;
+
+  @media (min-width: $breakpoint-md) {
+    padding-top: $spacing-3xl;
+  }
 }
 // S43 (critique P1): the beta renders no StageFooter, so no clearance for one.
 .flowMainBeta {
@@ -29,6 +39,12 @@
   flex: 1;
   display: flex;
   flex-direction: column;
+
+  // From a tablet up the step is as tall as its content, so the buttons sit
+  // under the last field and not at the foot of the window.
+  @media (min-width: $breakpoint-md) {
+    flex: none;
+  }
 }
 
 .srOnly {
@@ -44,7 +60,7 @@
 }
 
 .doneCard {
-  text-align: center;
+  text-align: left;
   display: flex;
   flex-direction: column;
   gap: $spacing-md;
@@ -57,14 +73,35 @@
 }
 .doneLead {
   margin: 0;
-  font-size: $text-sm;
-  color: $gray-500;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text-soft;
 }
 .doneActions {
   margin-top: $spacing-md;
   display: flex;
   flex-direction: column;
   gap: $spacing-sm;
+}
+// The third choice, as a text button: look at the guide again.
+.doneAgain {
+  align-self: flex-start;
+  min-height: $touch-target-min;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $text;
+  font-family: $font-display;
+  font-weight: $font-medium;
+  font-size: $text-base;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
 }
 
 @include dark {
@@ -73,8 +110,5 @@
   }
   .doneTitle {
     color: $dark-text;
-  }
-  .doneLead {
-    color: $dark-text-secondary;
   }
 }

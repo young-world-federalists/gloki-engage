@@ -42,7 +42,7 @@ const VouchStep: React.FC<Props> = ({ voucher, vouchCount, onContinue, onBack, h
       <p className={styles.lead}>
         {t(
           'onboarding.vouch.explain',
-          "A vouch is how Gloki stays real people, not bots. It's lightweight trust — no ID papers, no face scan. Someone already here said: this person belongs.",
+          "A vouch means someone who knows you says you are a real person. It needs no ID papers and no face scan.",
         )}
       </p>
       <div className={styles.actions}>

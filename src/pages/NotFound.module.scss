@@ -1,55 +1,39 @@
 @use '../styles/variables' as *;
 
+// Left aligned, in the same hand as the other quiet states (a person figure,
+// a Jost heading, one action). Theme-following tokens, so no dark block.
 .main {
   @include page-column;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 60vh;
   padding-block: $spacing-3xl $footer-clearance;
 }
 
 .content {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
+  align-items: flex-start;
   gap: $spacing-sm;
   max-width: 40ch;
 }
 
 .icon {
-  color: $gray-300;
-  margin-bottom: $spacing-xs;
+  color: $text;
+  margin-bottom: $spacing-sm;
 }
 
 .title {
   margin: 0;
   font-size: $text-2xl;
   font-weight: $font-semibold;
-  color: $gray-900;
+  color: $text;
 }
 
 .body {
   margin: 0;
   font-size: $text-base;
-  color: $gray-500;
+  line-height: 1.5;
+  color: $text-soft;
 }
 
 .action {
   margin-top: $spacing-lg;
-}
-
-@include dark {
-  .icon {
-    color: $dark-border;
-  }
-
-  .title {
-    color: $dark-text;
-  }
-
-  .body {
-    color: $dark-text-secondary;
-  }
 }

@@ -10,10 +10,10 @@
   gap: $spacing-xs;
   min-height: 44px; // touch-target law (DESIGN_SYSTEM Mobile Patterns)
   padding: 0 $spacing-md;
-  border: 1px solid $ink;
+  border: 1px solid $text;
   border-radius: $radius-full;
   background: transparent;
-  color: $ink;
+  color: $text;
   font-family: $font-display;
   font-size: $text-sm;
   font-weight: 600;

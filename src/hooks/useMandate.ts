@@ -7,8 +7,13 @@ import { resolveInitiativeStageContract } from '../services/contracts/initiative
 import { getComments, getCommentVotes } from '../components/collaboration/flows/discussion/discussionApi';
 import { rankCauses, type CauseRank } from '../utils/causes';
 import { getRatification } from '../services/mandateRatification';
+import { getInitiative } from '../services/contracts/initiative';
+import { isDemoDataMode } from '../services/dataMode';
+import { contractRead } from '../services/api';
+import type { IMethod } from '../services/interfaces';
 import { fetchCommunityMembers, fetchCommunityActiveMembers } from '../store/slices/communitiesSlice';
 import { useAppSelector, useAppDispatch } from '../store/hooks';
+import { reportError } from '../services/errorText';
 import {
   MANDATES_BY_KEY,
   DEFAULT_MANDATE_KEY,
@@ -27,8 +32,47 @@ interface ApprovalProposal {
   causeId?: string;
 }
 
+/** Where the mandate on screen comes from: 'sample' is the demo fixture, the
+ *  rest are the real layer (and a demo issue that has a result of its own). */
+export type MandateState = 'sample' | 'loading' | 'noResult' | 'ready' | 'error';
+
 export interface UseMandateResult {
   mandate: PublishedMandate;
+  state: MandateState;
+  /** The two solutions with the most hearts have the same number: there is no winner. */
+  voteTied: boolean;
+  /** The solutions that share first place, when `voteTied`. */
+  tiedWith: string[];
+  /** What the failed read threw, when `state` is 'error' (for `errorText`, never for the screen). */
+  error: unknown;
+}
+
+/** A mandate with nothing in it: what a real page starts from. Every field a
+ *  real page shows is then filled from the network, or the row stays out. A real
+ *  page never borrows from the sample fixture (docs/DEMO_MODE.md). */
+function emptyMandate(id: string | undefined): PublishedMandate {
+  return {
+    id: id ?? '',
+    title: '',
+    problem: '',
+    status: 'published',
+    ratifiedOn: '',
+    countries: [],
+    preamble: '',
+    articles: [],
+    indicators: [],
+    provenance: {
+      participants: 0,
+      countries: 0,
+      deliberationMonths: 0,
+      voteWinner: '',
+      convictionBackers: 0,
+      eligible: 0,
+      voters: 0,
+    },
+    adopters: [],
+    specVersion: '1.0',
+  };
 }
 
 /**
@@ -45,10 +89,15 @@ export function useMandate(
   communityId?: string,
   refreshToken: number = 0,
 ): UseMandateResult {
-  // `initiativeId` is a deployed contract id, not a fixture key, so this lookup
-  // currently resolves via DEFAULT_MANDATE_KEY. Kept id-keyed for when a
-  // contractId→fixture map exists; the contract read-back below uses the real id.
-  const fixture = MANDATES_BY_KEY[initiativeId ?? ''] ?? MANDATES_BY_KEY[DEFAULT_MANDATE_KEY];
+  // The page's data layer, read while rendering (the page wrapper sets it before
+  // any child renders). Only a demo page starts from the sample mandate; there
+  // `initiativeId` is a contract id, not a fixture key, so the lookup resolves
+  // to the default sample. A real page starts from an empty mandate.
+  const demo = isDemoDataMode();
+  const fixture = useMemo<PublishedMandate>(
+    () => (demo ? (MANDATES_BY_KEY[initiativeId ?? ''] ?? MANDATES_BY_KEY[DEFAULT_MANDATE_KEY]) : emptyMandate(initiativeId)),
+    [demo, initiativeId],
+  );
 
   const parent = initiativeId ?? '';
   const { contractId: voteContractId, isReady: voteReady } = useFlowContract(
@@ -76,6 +125,14 @@ export function useMandate(
   // the winner's commitments/metrics come from; isolated so a failed read
   // never blanks the mandate card.
   const [assessments, setAssessments] = useState<ImpactAssessment[]>([]);
+  // Real layer only: the issue's own title, problem text and countries, and
+  // whether the read of its result failed.
+  const [details, setDetails] = useState<{ title?: string; description?: string; countries?: string[] } | null>(null);
+  const [readFailed, setReadFailed] = useState(false);
+  const [readError, setReadError] = useState<unknown>(null);
+  // Real layer only: the stage the issue is in ('mandate' once its vote has closed).
+  // null: not read yet, or the issue could not say.
+  const [stage, setStage] = useState<string | null>(null);
 
   // Clear derived state the instant the initiative changes so the memo falls back
   // to the new id's fixture rather than flashing the previous mandate's spine
@@ -89,6 +146,9 @@ export function useMandate(
     setRatification(null);
     setCauses([]);
     setAssessments([]);
+    setDetails(null);
+    setStage(null);
+    setReadFailed(false);
   }
 
   // Eligible denominator N — mirror MandateActivityCard: fetch the community's
@@ -109,21 +169,31 @@ export function useMandate(
     if (!voteReady || !voteContractId || !proposalsReady || !proposalsContractId) return;
     (async () => {
       try {
-        const [r, p, allocs, ratif, ia] = await Promise.all([
+        const [r, p, allocs, ratif, ia, det, stg] = await Promise.all([
           qvApi.getResults(serverUrl, publicKey, voteContractId),
           approvalApi.getProposals(serverUrl, publicKey, proposalsContractId),
           qvApi.getAllocations(serverUrl, publicKey, voteContractId),
           getRatification(serverUrl, publicKey, initiativeId),
           approvalApi.getImpactAssessments(serverUrl, publicKey, proposalsContractId).catch(() => []),
+          // A real page takes its title and problem text from the issue itself.
+          demo ? Promise.resolve(null) : getInitiative(serverUrl, publicKey, initiativeId).catch(() => null),
+          // And its stage: a vote that is still open has hearts but no mandate yet.
+          demo
+            ? Promise.resolve(null)
+            : contractRead({ serverUrl, publicKey, contractId: initiativeId, method: { name: 'get_stage', values: {} } as IMethod }).catch(() => null),
         ]);
         if (cancelled) return;
+        setReadFailed(false);
+        setDetails(det && typeof det === 'object' ? (det as { title?: string; description?: string; countries?: string[] }) : null);
+        setStage(typeof stg === 'string' ? stg : null);
         setResults((r as Record<string, number>) || {});
         setProposals((p as Record<string, ApprovalProposal>) || {});
         setVoters(Object.keys((allocs as Record<string, unknown>) || {}).length);
         setRatification(ratif);
         setAssessments((ia as ImpactAssessment[]) || []);
-      } catch {
-        if (!cancelled) { setResults({}); setProposals({}); setVoters(0); setRatification(null); setAssessments([]); }
+      } catch (err) {
+        reportError('useMandate', err);
+        if (!cancelled) { setResults({}); setProposals({}); setVoters(0); setRatification(null); setAssessments([]); setReadFailed(true); setReadError(err); }
       }
       // Causes (S35 F2, Task 11) — read-only resolve of the discussion
       // sub-contract, same pattern as TopCausesPanel/DiscussionPill: never
@@ -145,19 +215,38 @@ export function useMandate(
       }
     })();
     return () => { cancelled = true; };
-  }, [initiativeId, serverUrl, publicKey, voteReady, voteContractId, proposalsReady, proposalsContractId, refreshToken]);
+  }, [initiativeId, serverUrl, publicKey, voteReady, voteContractId, proposalsReady, proposalsContractId, refreshToken, demo]);
 
   const eligible = communityId
     ? (communityActiveMembers[communityId]
         ?? (Array.isArray(communityMembers[communityId]) ? communityMembers[communityId].length : 0))
     : 0;
 
+  // The solutions in order of hearts. Two at the top with the same number is a
+  // tie: no winner is named (the sort alone would pick one without saying so).
+  const ranked = useMemo(() => (results ? Object.entries(results).sort((a, b) => b[1] - a[1]) : []), [results]);
+  const voteTied = ranked.length > 1 && ranked[0][1] > 0 && ranked[0][1] === ranked[1][1];
+  const tiedWith = useMemo(
+    () => (voteTied ? ranked.filter(([, n]) => n === ranked[0][1]).map(([id]) => proposals?.[id]?.text ?? '').filter(Boolean) : []),
+    [voteTied, ranked, proposals],
+  );
+
   const mandate = useMemo<PublishedMandate>(() => {
-    if (!results || !proposals) return fixture;
-    const winnerId = Object.entries(results).sort((a, b) => b[1] - a[1])[0]?.[0];
+    // The issue's own words on a real page; the sample's on a demo page.
+    const own: PublishedMandate = demo
+      ? fixture
+      : {
+          ...fixture,
+          title: details?.title ?? '',
+          problem: details?.description ?? '',
+          countries: Array.isArray(details?.countries) ? details.countries : [],
+        };
+    if (!results || !proposals) return own;
+    const winnerId = voteTied || !((ranked[0]?.[1] ?? 0) > 0) ? undefined : ranked[0]?.[0];
     const winner = winnerId ? proposals[winnerId] : undefined;
     const commitments = winner?.commitments ?? [];
-    if (commitments.length === 0) return fixture; // graceful fallback — no spine
+    // Demo: a sample issue with no result of its own shows the sample mandate whole.
+    if (demo && commitments.length === 0) return fixture;
     const articles: MandateArticle[] = commitments.map((body, i) => ({ id: `art-${i + 1}`, title: '', body }));
     // De-dupe labels: two reviews on the winner could name the same metric,
     // which would collide on React keys and map many→one in the ratification merge.
@@ -170,8 +259,8 @@ export function useMandate(
           return { label, target: r?.target ?? '', baseline: r?.baseline ?? '', cadence: r?.cadence ?? '' };
         })
       : fixture.indicators;
-    // Turnout: prefer live counts, fall back to the fixture's seeded numbers so
-    // the flagship still reads sensibly before member/allocation reads land.
+    // Turnout: live counts. Before they land a demo page shows the sample's
+    // numbers, a real page shows none (its base holds zeros).
     const liveEligible = eligible > 0 ? eligible : fixture.provenance.eligible;
     const liveVoters = voters ?? fixture.provenance.voters;
     // Cause alignment (S35 F2, Task 11) — the winning solution's causeId,
@@ -181,13 +270,13 @@ export function useMandate(
     // Task 14 — the winning solution's impact assessments (possibly empty).
     const winnerAssessments = winnerId ? assessments.filter((a) => a.proposalId === winnerId) : [];
     return {
-      ...fixture,
+      ...own,
       status: isMandateRatified(indicators) ? 'ratified' : 'published',
       articles,
       indicators,
       provenance: {
-        ...fixture.provenance,
-        voteWinner: winner?.text || fixture.provenance.voteWinner,
+        ...own.provenance,
+        voteWinner: winner?.text || own.provenance.voteWinner,
         eligible: liveEligible,
         voters: liveVoters,
       },
@@ -197,7 +286,19 @@ export function useMandate(
       causeResolvable: causes.length > 0,
       assessments: winnerAssessments,
     };
-  }, [results, proposals, ratification, voters, eligible, fixture, causes, assessments]);
+  }, [results, proposals, ratification, voters, eligible, fixture, causes, assessments, demo, details, ranked, voteTied]);
 
-  return { mandate };
+  // What the page should say. A demo page always has something to show; a real
+  // page has a mandate only once its vote has a result.
+  let state: MandateState;
+  if (demo) state = mandate === fixture ? 'sample' : 'ready';
+  else if (readFailed) state = 'error';
+  else if (!results || !proposals) state = 'loading';
+  // The vote is still open (or has not started): leading is not winning. The page
+  // keeps its "no mandate yet" words until the issue itself is in the mandate stage.
+  else if (stage !== null && stage !== 'mandate') state = 'noResult';
+  else if (voteTied || (ranked[0]?.[1] ?? 0) > 0) state = 'ready';
+  else state = 'noResult';
+
+  return { mandate, state, voteTied, tiedWith, error: readFailed ? readError : null };
 }

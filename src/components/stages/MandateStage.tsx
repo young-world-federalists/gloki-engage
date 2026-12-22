@@ -24,7 +24,7 @@ const MandateStage: React.FC<MandateStageProps> = ({ initiativeId, variant }) =>
   const t = useT();
 
   return (
-    <ErrorBoundary fallbackMessage={t('mandate.stakeError', 'Conviction staking encountered an error.')}>
+    <ErrorBoundary fallbackMessage={t('mandate.stakeError', 'Backing did not load. This error does not change what you saved before.')}>
       <div className={styles.stage}>
         <ConvictionStaking
           instanceId={`${initiativeId}_conviction`}

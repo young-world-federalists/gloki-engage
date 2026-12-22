@@ -14,15 +14,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
 }
 
-// Shield reads like an exponent: small, raised, success-toned (verified = good).
-.shield {
+// Verified: a small blue person after the name (blue means "in"). It sits on
+// the line, centred, and never pushes the line taller.
+.mark {
   flex-shrink: 0;
-  margin-left: 1px;
-  transform: translateY(-0.3em);
-  color: $success;
+  margin-left: 2px;
+  display: inline-flex;
+  align-self: center;
 }
 
 .sm .name { font-size: $text-sm; }

@@ -31,7 +31,7 @@ const CreateCollabForm: React.FC<CreateCollabDialogProps> = ({
     setError(null);
 
     if (!name.trim()) {
-      setError(t('collab.create.nameRequired', 'Please enter a name for your collaboration'));
+      setError(t('collab.create.nameRequired', 'Enter a name.'));
       return;
     }
 
@@ -56,7 +56,7 @@ const CreateCollabForm: React.FC<CreateCollabDialogProps> = ({
     <Modal
       isOpen={isVisible}
       onClose={handleClose}
-      title={t('collab.create.title', 'Start a Collab')}
+      title={t('collab.create.title', 'Start a workspace')}
       closeLabel={t('common.close', 'Close')}
       footer={
         <>
@@ -64,7 +64,7 @@ const CreateCollabForm: React.FC<CreateCollabDialogProps> = ({
             {t('common.cancel', 'Cancel')}
           </Button>
           <Button variant="primary" onClick={handleSubmit} loading={isSubmitting}>
-            {isSubmitting ? t('collab.create.creating', 'Creating...') : t('collab.create.submit', 'Start Collab')}
+            {isSubmitting ? t('collab.create.creating', 'Creating...') : t('collab.create.submit', 'Start workspace')}
           </Button>
         </>
       }
@@ -78,7 +78,7 @@ const CreateCollabForm: React.FC<CreateCollabDialogProps> = ({
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={t('collab.create.namePlaceholder', 'What are you collaborating on?')}
+          placeholder={t('collab.create.namePlaceholder', 'What are you working on?')}
           className={styles.inputField}
           disabled={isSubmitting}
         />

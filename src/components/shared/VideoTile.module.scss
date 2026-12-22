@@ -9,7 +9,7 @@
   justify-content: center;
   overflow: hidden;
   border-radius: $radius-lg;
-  background: $gray-100;
+  background: $field;
 
   @include dark {
     background: $dark-border;
@@ -18,11 +18,7 @@
 
 .initials {
   font-weight: $font-semibold;
-  color: $gray-500;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
+  color: $text-soft;
 }
 
 .lg .initials {
@@ -33,7 +29,7 @@
   font-size: $text-lg;
 }
 
-// Verified badge — a small $success circle pinned to the corner. Decorative
+// Verified badge: a small blue disc pinned to the corner (verified is blue, as everywhere). Decorative
 // (aria-hidden); .srOnly beside it carries the "verified" text.
 .verifiedBadge {
   position: absolute;
@@ -51,7 +47,7 @@
   // 7.68:1. See VerifyButton.module.scss for the full ratio table; this badge
   // is a static status indicator with no hover/active state, so there's no
   // $success-dark step here.
-  background: $success-on-surface;
+  background: $word-blue;
   color: $paper;
 }
 
@@ -70,11 +66,7 @@
   justify-content: space-between;
   gap: $spacing-xs;
   padding: $spacing-xs $spacing-sm;
-  color: $gray-700;
-
-  @include dark {
-    color: $dark-text;
-  }
+  color: $text;
 }
 
 .identity {
@@ -93,7 +85,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
 }
 
 .status {

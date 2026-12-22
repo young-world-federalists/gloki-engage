@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { ThumbsUp, ThumbsDown } from 'lucide-react';
+import { ThumbsUp, ThumbsDown, Check } from 'lucide-react';
 import { useFlowContract } from '../shared/useFlowContract';
 import { useContractSync } from '../shared/useContractSync';
 import * as api from './problemVoteApi';
@@ -12,6 +12,8 @@ import { useI18n } from '../../../../i18n';
 import { ProgressBar } from '../../../shared';
 import styles from './ProblemVoteFlow.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
+import { reportError } from '../../../../services/errorText';
+import { useFailure } from '../../../../hooks/useFailure';
 
 interface ProblemVoteFlowProps {
   instanceId: string;
@@ -39,6 +41,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   stageKey,
 }) => {
   const { t, locale } = useI18n();
+  const fail = useFailure();
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } = useFlowContract(
     instanceId, 'problem_vote', 'problem_vote_contract.py', problemVoteCode, parentContractId, stageKey,
   );
@@ -71,7 +74,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
         setMyVote(votes[publicKey] === 'up' ? 'up' : votes[publicKey] === 'down' ? 'down' : null);
       }
     } catch (err) {
-      console.error('Failed to fetch problem vote data:', err);
+      reportError('ProblemVoteFlow', err);
     }
   }, [serverUrl, publicKey, contractId, parentContractId, dispatch]);
 
@@ -125,7 +128,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
       // Rollback on failure
       setTally(prevTally);
       setMyVote(prevVote);
-      console.error('Failed to vote:', err);
+      fail('ProblemVoteFlow', err, 'mechanisms.problem.voteFailed', 'We could not confirm your answer. {detail}');
     } finally {
       setVoting(false);
     }
@@ -190,27 +193,30 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
 
       {/* Voting */}
       <div className={styles.votingSection}>
-        <h4>{t('mechanisms.problem.heading', 'Is this a shared problem?')}</h4>
+        <h3>{t('mechanisms.problem.heading', 'Is this a shared problem?')}</h3>
         <div className={styles.voteButtons}>
           <button
-            className={`${styles.voteBtn} ${styles.upBtn} ${myVote === 'up' ? styles.active : ''}`}
+            className={`${styles.voteBtn} ${myVote === 'up' ? styles.active : ''}`}
             onClick={() => handleVote('up')}
             disabled={voting}
+            aria-pressed={myVote === 'up'}
           >
-            <ThumbsUp size={18} />
+            {myVote === 'up' ? <Check size={18} aria-hidden="true" /> : <ThumbsUp size={18} aria-hidden="true" />}
             <span>{t('mechanisms.problem.second', 'Second it')}</span>
             <span className={styles.voteCount}>{tally.up}</span>
           </button>
           <button
-            className={`${styles.voteBtn} ${styles.downBtn} ${myVote === 'down' ? styles.active : ''}`}
+            className={`${styles.voteBtn} ${myVote === 'down' ? styles.active : ''}`}
             onClick={() => handleVote('down')}
             disabled={voting}
+            aria-pressed={myVote === 'down'}
           >
-            <ThumbsDown size={18} />
+            {myVote === 'down' ? <Check size={18} aria-hidden="true" /> : <ThumbsDown size={18} aria-hidden="true" />}
             <span>{t('mechanisms.problem.notForMe', 'Not for me')}</span>
             <span className={styles.voteCount}>{tally.down}</span>
           </button>
         </div>
+        <p className={styles.recorded}>{t('mechanisms.problem.recorded', 'Recorded under your account. Anyone who can read this issue can look it up. You can undo it.')}</p>
 
         {/* Threshold progress toward the 50%-agreement bar. S30 A-3: the shared
             ProgressBar kit — was a bespoke track with a redundant gray end-line
@@ -228,8 +234,8 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
             <span>{t('mechanisms.problem.secondedCount', '{n} seconded', { n: tally.up })}</span>
             <span className={styles.thresholdTarget}>
               {thresholdMet
-                ? t('mechanisms.problem.thresholdMet', 'Enough agree!')
-                : t('mechanisms.problem.moreNeeded', '{n} more to go', {
+                ? t('mechanisms.problem.thresholdMet', 'Enough people agree')
+                : t('mechanisms.problem.moreNeeded', '{n} more needed', {
                     n: Math.max(Math.ceil(communityMemberCount * 0.50) - tally.up, 0),
                   })}
             </span>
@@ -244,8 +250,8 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
           <p className={styles.yourVote}>
             {myVote === 'up'
               ? t('mechanisms.problem.youSeconded', 'You seconded this')
-              : t('mechanisms.problem.youDeclined', 'You marked this “not for me”')}{' '}
-            <span className={styles.undoHint}>{t('mechanisms.problem.tapToUndo', '(tap again to undo)')}</span>
+              : t('mechanisms.problem.youDeclined', 'You marked this “not for me”')}{'. '}
+            <span className={styles.undoHint}>{t('mechanisms.problem.tapToUndo', 'Press again to undo.')}</span>
           </p>
         )}
       </div>

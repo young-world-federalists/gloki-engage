@@ -14,6 +14,7 @@ import ImpactAssessmentCard from '../ImpactAssessmentCard';
 import styles from './VotePreview.module.scss';
 import { useLoadWhenReady } from '../../../hooks/useLoadWhenReady';
 import { secretVoteLinkOf } from '../../../services/secretVote';
+import { secretDisclosure } from '../../../utils/secretDisclosure';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
 interface ApprovalProposal {
@@ -115,12 +116,15 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
 
   return (
     <div className={styles.preview}>
-      <p className={styles.previewHead}>{t('mechanisms.qv.preview.header', 'Preview — sign in and get verified to take part.')}</p>
+      <p className={styles.previewHead}>{t('mechanisms.qv.preview.header', 'This is a preview. Sign in and get verified to take part.')}</p>
       <p className={styles.disclosure}>
         {secret
-          ? t('mechanisms.secret.disclosure', 'This vote is secret. Your ballot carries no name and stays sealed until the vote closes. Who is on the voter list can be seen. Nobody can see who voted for what.')
-          : t('mechanisms.qv.disclosure', 'Your hearts are visible to the community and counted in the public tally — your vote is attributable, not secret.')}
+          ? secretDisclosure(t)
+          : t('mechanisms.qv.disclosure', 'This vote is not secret. Your hearts are recorded under your account, and anyone who can read this issue can look them up.')}
       </p>
+      {!secret && reviewed.length > 0 && merged.length > reviewed.length && (
+        <p className={styles.disclosure}>{t('mechanisms.qv.notOnBallot', 'Solutions left off this ballot because no expert has reviewed them: {n}. An expert here is someone at least one person has named as one. Nobody checks it.', { n: merged.length - reviewed.length })}</p>
+      )}
       {ballot.map((s, i) => (
         <div key={s.id} className={styles.sol}>
           <span className={styles.count}>{t('mechanisms.qv.solutionN', 'Solution {i} of {n}', { i: i + 1, n: ballot.length })}</span>
@@ -133,7 +137,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
             causesLoaded={causes.length > 0}
           />
           <UserIdentity name={displayNameFor(profiles[s.author], s.author)} countryCode={profiles[s.author]?.country} size="sm" />
-          <span className={styles.count}>{t('mechanisms.qv.votesCount', '{n} votes', { n: Math.round(results[s.id] || 0) })}</span>
+          <span className={styles.count}>{t('mechanisms.qv.votesCount', 'Hearts: {n}', { n: Math.round(results[s.id] || 0) })}</span>
           {s.commitments.length > 0 && (
             <details className={styles.dcard}>
               <summary className={styles.dsummary}>

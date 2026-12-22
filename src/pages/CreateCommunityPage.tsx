@@ -1,46 +1,36 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GitBranch, Coins, Users2, Shield, Globe, AlertCircle } from 'lucide-react';
+import { GitBranch, Shield, Globe, AlertCircle } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { createCommunityOnChain } from '../services/contracts/glokiEngageCommunity';
 import { fetchContracts } from '../store/slices/userSlice';
 import { useT } from '../i18n';
-import { Button, InfoDisclosure, SegmentedControl, StageStrip } from '../components/shared';
+import { Button, InfoDisclosure, StageStrip } from '../components/shared';
 import AppHeader from '../components/AppHeader';
 import styles from './CreateCommunityPage.module.scss';
+import { errorText } from '../services/errorText';
 
 // English here is the source copy; the render wires each field through t()
-// (createCommunity.feature.{id}.*).
+// (createCommunity.feature.{id}.*). Only what a real community has today: the
+// currency and the collaboration tools are demo pages, so they are not listed.
 const FEATURES = [
   {
     id: 'governance',
-    name: 'Governance Pipeline',
+    name: 'Four clear stages',
     icon: GitBranch,
-    description: 'Staged democratic process from problem recognition to mandated action',
-  },
-  {
-    id: 'currency',
-    name: 'Community Currency',
-    icon: Coins,
-    description: 'Mint, send, and manage a currency owned by your community',
-  },
-  {
-    id: 'collab',
-    name: 'Collaboration Tools',
-    icon: Users2,
-    description: 'Shared workspaces for documents, tasks, scheduling, and roles',
+    description: 'Problem, solutions, vote, mandate.',
   },
   {
     id: 'trust',
-    name: 'Identity & Trust',
+    name: 'People you know are real',
     icon: Shield,
-    description: 'Verify members through a web of trust, QR-based identity cards',
+    description: 'Verified people who know a person vouch that they are real. The aim is four vouches each.',
   },
   {
     id: 'translation',
-    name: 'AI Translation',
+    name: 'Three languages',
     icon: Globe,
-    description: 'Automatic translation across 12 languages so everyone can participate',
+    description: 'In English, French and Swahili.',
   },
 ];
 
@@ -74,7 +64,7 @@ const CreateCommunityPage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      await createCommunityOnChain({
+      const newId = await createCommunityOnChain({
         serverUrl,
         name: name.trim(),
         description: description.trim(),
@@ -85,11 +75,13 @@ const CreateCommunityPage: React.FC = () => {
       // Refresh the contracts list so the new community shows up.
       await dispatch(fetchContracts());
 
-      navigate('/identity/communities');
+      // Open the new community itself, with a one-shot "ready" note there.
+      // Without an id back, the list of communities as before.
+      if (newId) navigate(`/community/${newId}`, { state: { created: true } });
+      else navigate('/identity/communities');
     } catch (err) {
       console.error('[CreateCommunity] Deploy failed:', err);
-      const detail = err instanceof Error ? err.message : String(err);
-      setError(t('createCommunity.error.failed', 'Failed to create community: {detail}', { detail }));
+      setError(t('createCommunity.error.failed', 'We could not confirm that the community was created. {detail}', { detail: errorText(err, t) }));
     } finally {
       setIsSubmitting(false);
     }
@@ -99,7 +91,7 @@ const CreateCommunityPage: React.FC = () => {
     <>
       {/* The page's one banner landmark + skip link; the title renders in the
           AppHeader block (D3) and back lives in the bar. */}
-      <AppHeader showBack onBack={() => navigate('/identity/communities')} title={t('createCommunity.title', 'Create a Community')} />
+      <AppHeader showBack onBack={() => navigate('/identity/communities')} title={t('createCommunity.title', 'Create a community')} />
       <main id="main" tabIndex={-1} className={styles.page}>
       <div className={styles.header}>
         {/* Task-first: the "what is a community / why / features" explainer
@@ -112,40 +104,40 @@ const CreateCommunityPage: React.FC = () => {
         >
           <div className={styles.explainer}>
             <section className={styles.explainerSection}>
-              <h3>{t('createCommunity.whatTitle', 'What is a Community on Gloki?')}</h3>
+              <h3>{t('createCommunity.whatTitle', 'What is a community?')}</h3>
               <p>
                 {t(
                   'createCommunity.whatBody',
-                  'A community is a group of people united by a shared interest, location, cause, or goal. On Gloki, communities are spaces for collective decision-making — where members can identify problems, propose solutions, and vote on actions together.',
+                  'A community is a group of people with a shared interest, place or goal. Members name problems, suggest solutions and vote.',
                 )}
               </p>
               <p>
                 {t(
                   'createCommunity.whatBody2',
-                  'Every community on Gloki has access to the same democratic tools: a staged governance pipeline, community currency, collaboration workspaces, and identity verification.',
+                  'Every community follows the same four stages: problem, solutions, vote and mandate.',
                 )}
               </p>
             </section>
 
             {/* Why Create? — bold lead + body split around <strong> (no <Trans>). */}
             <section className={styles.explainerSection}>
-              <h3>{t('createCommunity.whyTitle', 'Why Create a Community?')}</h3>
+              <h3>{t('createCommunity.whyTitle', 'What it is good for')}</h3>
               <p>
-                <strong>{t('createCommunity.why.democracy.lead', 'Bring direct democracy to your group.')}</strong>{' '}
-                {t('createCommunity.why.democracy.body', "Whether you're a neighbourhood association, a student union, a workplace team, or an activist collective — Gloki gives your group the tools to make decisions transparently and fairly.")}
+                <strong>{t('createCommunity.why.democracy.lead', 'Any group can use it.')}</strong>{' '}
+                {t('createCommunity.why.democracy.body', "A neighbourhood, a student union, a team at work or a campaign. Members can see how a result was reached.")}
               </p>
               <p>
-                <strong>{t('createCommunity.why.voice.lead', 'Every voice counts.')}</strong>{' '}
-                {t('createCommunity.why.voice.body', 'Quadratic voting ensures no single person dominates the outcome. Thresholds ensure decisions have genuine community support before moving forward.')}
+                <strong>{t('createCommunity.why.voice.lead', 'Everyone has the same say.')}</strong>{' '}
+                {t('createCommunity.why.voice.body', 'Nobody can buy more votes. A problem moves on only when enough members share it.')}
               </p>
               <p>
                 <strong>{t('createCommunity.why.mandates.lead', 'From problems to mandates.')}</strong>{' '}
-                {t('createCommunity.why.mandates.body', "Don't just talk about issues — turn them into commitments. Gloki's pipeline moves problems through discussion, solutions, and voting into mandates your community can act on.")}
+                {t('createCommunity.why.mandates.body', "Members choose a problem, look for its causes, compare solutions and vote. The result is a mandate you can act on.")}
               </p>
             </section>
 
             <section className={styles.explainerSection}>
-              <h3>{t('createCommunity.featuresTitle', 'What Gloki Provides Your Community')}</h3>
+              <h3>{t('createCommunity.featuresTitle', 'What your community can do')}</h3>
               <div className={styles.featureList}>
                 {FEATURES.map((feature) => {
                   const FeatureIcon = feature.icon;
@@ -173,8 +165,8 @@ const CreateCommunityPage: React.FC = () => {
 
       {/* Form */}
       <div className={styles.card}>
-        <h2>{t('createCommunity.formTitle', 'What We Need From You')}</h2>
-        <p>{t('createCommunity.formIntro', 'To create a community, we need three things:')}</p>
+        <h2>{t('createCommunity.formTitle', 'About your community')}</h2>
+        <p>{t('createCommunity.formIntro', 'A name, a short description, and who can read it.')}</p>
 
         <div className={styles.formGroup}>
           <label htmlFor="communityName" className={styles.label}>{t('createCommunity.form.nameLabel', 'Community name')}</label>
@@ -191,7 +183,7 @@ const CreateCommunityPage: React.FC = () => {
         </div>
 
         <div className={styles.formGroup}>
-          <label htmlFor="communityDesc" className={styles.label}>{t('createCommunity.form.descLabel', 'Description')}</label>
+          <label htmlFor="communityDesc" className={styles.label}>{t('createCommunity.form.descLabel', 'Description (optional)')}</label>
           <textarea
             id="communityDesc"
             value={description}
@@ -204,26 +196,29 @@ const CreateCommunityPage: React.FC = () => {
           <p className={styles.hint}>{t('createCommunity.form.descHint', 'A good description helps attract the right members.')}</p>
         </div>
 
-        <div className={styles.formGroup}>
-          <span className={styles.label} aria-hidden="true">{t('createCommunity.form.accessLabel', 'Who can read it')}</span>
-          <SegmentedControl
-            fullWidth
-            ariaLabel={t('createCommunity.form.accessLabel', 'Who can read it')}
-            value={access}
-            onChange={setAccess}
-            options={[
-              { value: 'members', label: t('createCommunity.form.access.members', 'Members only') },
-              { value: 'open', label: t('createCommunity.form.access.open', 'Anyone') },
-            ]}
-          />
-          <p className={styles.hint} aria-live="polite">
-            {access === 'members'
-              ? t('createCommunity.form.accessHint.members', 'Only members can read its problems, solutions and comments, and see who its members are. A person can join once a member has let them in.')
-              : t('createCommunity.form.accessHint.open', 'Anyone who has a link can read its problems, solutions and comments, and see who its members are. Anyone who is given an invite can join.')}
-            {' '}
-            {t('createCommunity.form.accessHint.forGood', 'You cannot change this later.')}
-          </p>
-        </div>
+        {/* The one choice that is for good: both answers are explained at once,
+            and the permanent line sits directly under the question. */}
+        <fieldset className={`${styles.formGroup} ${styles.accessGroup}`} disabled={isSubmitting}>
+          <legend className={styles.label}>{t('createCommunity.form.accessLabel', 'Who can read it and join')}</legend>
+          <p className={styles.permanent}>{t('createCommunity.form.accessHint.forGood', 'You cannot change this later.')}</p>
+          {(['members', 'open'] as const).map((v) => (
+            <label key={v} className={styles.accessRow}>
+              <input type="radio" name="communityAccess" value={v} checked={access === v} onChange={() => setAccess(v)} />
+              <span>
+                <span className={styles.accessName}>
+                  {v === 'members'
+                    ? t('createCommunity.form.access.members', 'Members only')
+                    : t('createCommunity.form.access.open', 'Anyone')}
+                </span>
+                <span className={styles.accessWhat}>
+                  {v === 'members'
+                    ? t('createCommunity.form.accessHint.members', 'Only members can read its problems, solutions and comments, and see who its members are. A person can join once a member has let them in. The people who run the members’ nodes can read it too.')
+                    : t('createCommunity.form.accessHint.open', 'Anyone who has a link can read its problems, solutions and comments, and see who its members are. Anyone who is given an invite can join.')}
+                </span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
 
         {error && (
           <div className={styles.errorMessage} role="alert">
@@ -240,7 +235,7 @@ const CreateCommunityPage: React.FC = () => {
           disabled={!name.trim()}
           onClick={handleSubmit}
         >
-          {isSubmitting ? t('createCommunity.submitting', 'Creating...') : t('createCommunity.submit', 'Create Community')}
+          {isSubmitting ? t('createCommunity.submitting', 'Creating...') : t('createCommunity.submit', 'Create community')}
         </Button>
         {!isSubmitting && !name.trim() && (
           <p className={styles.submitHint}>{t('createCommunity.submitHint', 'Enter a community name to continue.')}</p>

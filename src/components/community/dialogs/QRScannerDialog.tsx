@@ -4,6 +4,7 @@ import { Scanner } from '@yudiel/react-qr-scanner';
 import { decodeCommunityInvitation } from '../../../services/encodeDecode';
 import { useAppSelector } from '../../../store/hooks';
 import { addUserVouch } from '../../../services/trust';
+import { isDemoDataMode } from '../../../services/dataMode';
 import { displayNameFor } from '../../../utils/displayName';
 import { useT } from '../../../i18n';
 import { Button, Modal } from '../../shared';
@@ -37,6 +38,8 @@ const QRScannerDialog: React.FC<QRScannerDialogProps> = ({
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const t = useT();
+  // The page's data layer, read while rendering.
+  const demo = isDemoDataMode();
 
   const { communityMembers, profiles } = useAppSelector(state => state.communities);
   const { contracts } = useAppSelector(state => state.user);
@@ -73,10 +76,11 @@ const QRScannerDialog: React.FC<QRScannerDialogProps> = ({
         const isMember = communityMembersList.includes(agent);
         const isAuthenticatedMember = isMember && contractMatches;
 
-        // A confirmed scan of a real community member strengthens the web of
-        // trust — record their vouch (addUserVouch dedups, so re-scanning the
-        // same member is a no-op).
-        if (isAuthenticatedMember) {
+        // A scan checks a card; it is not a vouch. Real vouches live in the
+        // verification registry and are asked for on the Get verified page, so a
+        // real page records nothing here. The demo keeps its local vouch (kept in
+        // this browser only), so its walkthrough does not change.
+        if (isAuthenticatedMember && demo) {
           addUserVouch(agent);
         }
 
@@ -119,19 +123,19 @@ const QRScannerDialog: React.FC<QRScannerDialogProps> = ({
   // displayNameFor prefers the opt-in displayName pseudonym, then first+last —
   // real profiles only ever set displayName, so the old firstName+lastName-only
   // check never matched them and always fell through to "Unknown Member".
-  const memberName = displayNameFor(scanResult?.memberProfile) || t('members.unknown', 'Unknown Member');
+  const memberName = displayNameFor(scanResult?.memberProfile) || t('members.unknown', 'Member without a name');
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={t('identityTrust.scanTitle', 'Scan Identity Card')}
+      title={t('identityTrust.scanTitle', 'Scan a member card')}
       closeLabel={t('common.close', 'Close')}
       footer={
         <>
           {scanResult && (
             <Button variant="secondary" onClick={() => setScanResult(null)}>
-              {t('identityTrust.scanAgain', 'Scan Again')}
+              {t('identityTrust.scanAgain', 'Scan again')}
             </Button>
           )}
           <Button variant="primary" onClick={onClose}>
@@ -162,7 +166,7 @@ const QRScannerDialog: React.FC<QRScannerDialogProps> = ({
       {isValidating && (
         <div className={styles.validating}>
           <div className={styles.spinner}></div>
-          <p>{t('identityTrust.scanValidating', 'Validating identity card…')}</p>
+          <p>{t('identityTrust.scanValidating', 'Checking the card…')}</p>
         </div>
       )}
 
@@ -171,7 +175,7 @@ const QRScannerDialog: React.FC<QRScannerDialogProps> = ({
           {scanResult.isValid && scanResult.isMember ? (
             <div className={styles.successResult}>
               <CheckCircle size={48} className={styles.successIcon} aria-hidden="true" />
-              <h3>{t('identityTrust.scanAuthenticated', 'Authenticated Member')}</h3>
+              <h3>{t('identityTrust.scanAuthenticated', 'Member of this community')}</h3>
               <div className={styles.memberInfo}>
                 {scanResult.memberProfile?.userPhoto && (
                   <img
@@ -183,28 +187,29 @@ const QRScannerDialog: React.FC<QRScannerDialogProps> = ({
                 <div className={styles.memberDetails}>
                   <h4>{memberName}</h4>
                   <p className={styles.agentKey}>
-                    {t('identityTrust.scanAgent', 'Agent: {key}', { key: scanResult.agent })}
+                    {t('identityTrust.scanAgent', 'Network ID: {key}', { key: scanResult.agent })}
                   </p>
                 </div>
               </div>
               <p className={styles.vouchConfirm}>
-                {t('trust.vouchAdded', 'Vouch added — you’re now vouched by more members.')}
+                {t('trust.vouchAdded', 'This card belongs to a member of this community.')}
+                {!demo && <> {t('trust.scanLocalNote', 'This only checks the card. It does not add a vouch.')}</>}
               </p>
             </div>
           ) : (
             <div className={styles.errorResult}>
               <XCircle size={48} className={styles.errorIcon} aria-hidden="true" />
-              <h3>{t('identityTrust.scanInvalid', 'Invalid Identity')}</h3>
+              <h3>{t('identityTrust.scanInvalid', 'This card is not valid')}</h3>
               <p>
                 {!scanResult.isValid
                   ? t('identityTrust.scanInvalidFormat', 'Invalid QR code format')
-                  : t('identityTrust.scanNotMember', 'This agent is not a member of this community')
+                  : t('identityTrust.scanNotMember', 'This person is not a member of this community.')
                 }
               </p>
               {scanResult.isValid && (
                 <div className={styles.details}>
-                  <p>{t('identityTrust.scanAgent', 'Agent: {key}', { key: scanResult.agent })}</p>
-                  <p>{t('identityTrust.scanContract', 'Contract: {id}', { id: scanResult.contract })}</p>
+                  <p>{t('identityTrust.scanAgent', 'Network ID: {key}', { key: scanResult.agent })}</p>
+                  <p>{t('identityTrust.scanContract', 'Community ID: {id}', { id: scanResult.contract })}</p>
                 </div>
               )}
             </div>
@@ -216,7 +221,7 @@ const QRScannerDialog: React.FC<QRScannerDialogProps> = ({
         <p>
           {t(
             'identityTrust.scanInstructions',
-            'Point your camera at a printed identity card QR code to verify membership.',
+            'Point your camera at the QR code on a printed member card.',
           )}
         </p>
       </div>

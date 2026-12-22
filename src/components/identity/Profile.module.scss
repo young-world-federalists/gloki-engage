@@ -19,7 +19,7 @@
   border-radius: $radius-md;
   color: $gray-600;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
 
   &:hover {
@@ -48,14 +48,51 @@
   font-size: $text-xs;
   color: $gray-500;
 }
+// The value and its copy button on one line; the value wraps anywhere.
+.infoRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-width: 0;
+}
 .infoValue {
-  font-family: monospace;
-  font-size: $text-xs;
-  color: $gray-700;
-  word-break: break-all;
-  background: $gray-50;
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: $text-sm;
+  color: $text;
+  overflow-wrap: anywhere;
+  background: $field;
   padding: $spacing-sm;
   border-radius: $radius-sm;
+}
+.copyBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: $radius-md;
+  background: transparent;
+  color: $text;
+  cursor: pointer;
+
+  svg {
+    flex-shrink: 0;
+  }
+
+  &:hover {
+    background: $state-hover;
+  }
+}
+.meaning {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text-soft;
 }
 
 .prefs {
@@ -78,7 +115,7 @@
 }
 .fieldLabel {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
 }
 .fieldHint {
@@ -88,19 +125,20 @@
   color: $gray-600;
 }
 .input {
-  height: 44px;
-  border: 1px solid $gray-200;
+  min-height: 48px;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   padding: 0 $spacing-md;
+  font-family: inherit;
   font-size: $text-base;
-  background: $paper;
+  background: $surface;
   color: $gray-900;
   width: 100%;
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
-    border-color: $ink;
+    border-color: $text;
   }
 }
 @include dark {
@@ -113,13 +151,9 @@
   .infoLabel {
     color: $dark-text-secondary;
   }
-  .infoValue {
-    background: $dark-surface;
-    color: $dark-text;
-  }
   .input {
     background: $dark-bg;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
   }
   .fieldLabel {

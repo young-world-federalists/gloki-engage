@@ -18,10 +18,15 @@ export interface TimeAgoDescriptor {
  */
 export function relativeTimeKey(minutesAgo: number): TimeAgoDescriptor {
   if (minutesAgo < 1) return { key: 'time.now', def: 'just now', vars: {} };
-  if (minutesAgo < 60) return { key: 'time.minutes', def: '{n}m ago', vars: { n: minutesAgo } };
+  // One of a thing has its own key: Swahili agrees with the number ("dakika 1 iliyopita",
+  // "dakika 2 zilizopita").
+  if (minutesAgo === 1) return { key: 'time.minute.one', def: '1 min ago', vars: {} };
+  if (minutesAgo < 60) return { key: 'time.minutes', def: '{n} min ago', vars: { n: minutesAgo } };
   const hours = Math.floor(minutesAgo / 60);
-  if (hours < 24) return { key: 'time.hours', def: '{n}h ago', vars: { n: hours } };
+  if (hours === 1) return { key: 'time.hour.one', def: '1 hr ago', vars: {} };
+  if (hours < 24) return { key: 'time.hours', def: '{n} hr ago', vars: { n: hours } };
   const days = Math.floor(hours / 24);
+  if (days === 1) return { key: 'time.day.one', def: '1d ago', vars: {} };
   return { key: 'time.days', def: '{n}d ago', vars: { n: days } };
 }
 

@@ -130,17 +130,4 @@
   .feedLoading { color: $dark-text-secondary; }
 }
 
-// Stage badge (18 Dec 2026): stages are ink, not colour. The Badge tone comes
-// from stageMeta.ts; this neutralises it here so the icon and label carry the
-// stage. The first child of this row is always the stage Badge.
-.cardHeader > :first-child {
-  background: $field;
-  color: $ink;
-  border: 1px solid $hairline;
-
-  @include dark {
-    background: $dark-tint-raised;
-    color: $dark-text;
-    border-color: $dark-border;
-  }
-}
+// Stage badge: <Badge tone="stage"> (21 Dec 2026). Stages are ink, not colour.

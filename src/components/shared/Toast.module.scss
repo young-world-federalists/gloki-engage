@@ -2,16 +2,29 @@
 
 .region {
   position: fixed;
-  left: 0;
+  left: var(--gloki-rail, 0px); // beside the desktop stage rail, so toasts sit under the content column
   right: 0;
   bottom: $footer-clearance;
   z-index: 200; // above the sticky header (100), below the modal layer (1000)
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: $spacing-sm;
   pointer-events: none;
   @include page-column;
+  // A fixed box measures from the window, not from the content area.
+  margin-inline-start: var(--gloki-fixed-col-start, auto);
+}
+
+// Two live stacks share the region: polite messages, then errors (role="alert").
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: $spacing-sm;
+
+  & + &:not(:empty) {
+    margin-top: $spacing-sm;
+  }
 }
 
 .toast {
@@ -20,8 +33,13 @@
   gap: $spacing-sm;
   padding: $spacing-md $spacing-lg;
   border-radius: $radius-md;
-  box-shadow: $shadow-lg;
+  // One look for every tone (21 Dec 2026): the toast inverts against the page,
+  // an ink slab in light and a light slab in dark, so it is seen over any
+  // content. The icon tells the tone; an error adds a red bar.
+  background: $action;
+  color: $on-action;
   font-size: $text-sm;
+  line-height: $leading-ui;
   pointer-events: auto;
   animation: toastIn $transition-slow ease;
 }
@@ -37,73 +55,31 @@
 }
 
 .dismiss {
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
+  // A real 44px target (it was a 24px box with an invisible halo). The negative
+  // margins keep the toast the height its text needs.
+  width: 44px;
+  height: 44px;
+  margin: -10px -12px -10px 0;
   padding: 0;
   border: none;
-  border-radius: $radius-sm;
+  border-radius: $radius-md;
   background: transparent;
   color: inherit;
-  opacity: 0.7;
   cursor: pointer;
 
-  // ≥44px hit area without enlarging the icon (WCAG 2.5.5).
-  &::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 44px;
-    height: 44px;
-    transform: translate(-50%, -50%);
-  }
-
-  &:hover,
+  // The blue ring would be lost on the ink slab: the ring takes the label colour.
   &:focus-visible {
-    opacity: 1;
+    @include focus-ring;
+    outline-color: currentColor;
   }
-
-  &:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
-  }
-}
-
-.info {
-  background: $info-surface;
-  color: $info-on-surface;
-}
-
-.success {
-  background: $success-surface;
-  color: $success-on-surface;
 }
 
 .error {
-  background: $error-surface;
-  color: $error-on-surface;
-}
-
-@include dark {
-  .info {
-    background: $info-surface-dark;
-    color: $dark-text;
-  }
-
-  .success {
-    background: $success-surface-dark;
-    color: $dark-text;
-  }
-
-  .error {
-    background: $error-surface-dark;
-    color: $dark-text;
-  }
+  border-inline-start: 3px solid $error;
 }
 
 @keyframes toastIn {

@@ -1,5 +1,8 @@
 @use '../../styles/variables' as *;
 
+// The four browseable stages. A bottom bar on phones and tablets; from
+// $breakpoint-lg the same four links stand as a rail on the left (CSS only, at
+// the end of this file). Sizes are in rem so the bar grows with the text.
 .footer {
   position: fixed;
   bottom: 0;
@@ -8,53 +11,61 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  background: $paper;
-  border-top: 1px solid $hairline;
+  background: $surface;
+  border-top: 1px solid $line;
   padding: 2px 0;
   padding-bottom: max(2px, env(safe-area-inset-bottom));
   z-index: 100;
 }
 
-// Eyebrow that frames the bar as cross-community discovery, not next-step nav.
+// Names the bar as cross-community discovery, not next-step nav. On the bottom
+// bar it is hidden (the nav's aria-label says it); it heads the desktop rail.
 .caption {
-  text-align: center;
+  display: none;
   font-family: $font-display;
-  font-size: 9px;
   font-weight: $font-medium;
-  color: $ink-soft;
-  padding: 1px 0 0;
+  color: $text-soft;
 }
 
 .tabs {
   display: flex;
   justify-content: space-around;
   align-items: center;
+  width: 100%;
+  max-width: $content-max-width; // on a tablet the four tabs stay over the content column
+  margin-inline: auto;
 }
 
 .tab {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
-  padding: 2px $spacing-sm;
-  min-width: 56px;
+  justify-content: center;
+  gap: 2px;
+  // Four equal shares of the bar, whatever the text size: with a min-width in rem
+  // the fourth tab (Mandate) was pushed off the screen from 175% text.
+  flex: 1 1 0;
+  min-width: 0;
+  padding: $spacing-xs 2px;
+  min-height: 3rem;
   background: none;
   border: none;
   border-radius: $radius-md;
-  color: $ink-soft;
+  color: $text-soft;
   font-family: $font-display;
-  font-size: 10px;
+  // Grows with the text setting until a quarter of the bar can no longer hold
+  // the longest label (about 19px on a 360px phone), then stops.
+  font-size: min(#{$text-2xs}, 5.4vw);
   font-weight: $font-medium;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
   cursor: pointer;
-  transition: color $transition-base;
   -webkit-tap-highlight-color: transparent;
+  @include pressable-row;
 
   svg {
-    transition: transform $transition-base;
-  }
-
-  &:active svg {
-    transform: scale(0.9);
+    flex-shrink: 0;
   }
 
   &:focus-visible {
@@ -65,33 +76,100 @@
 
 // Current stage: ink, heavier label, an ink underline. Not colour.
 .active {
-  color: $ink;
+  color: $text;
   font-weight: $font-semibold;
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 0.2em;
+}
 
-  svg {
-    transform: scale(1.05);
+// A phone on its side: icon beside label, so the bar takes less of a short screen.
+@media (max-height: 30rem) and (orientation: landscape) {
+  .tab {
+    flex-direction: row;
+    gap: $spacing-sm;
+    min-height: 2.75rem;
+    font-size: $text-xs;
   }
 }
 
-// Dark mode
-@include dark {
+// Desktop rail (21 Dec 2026). From 1024px the same nav stands on the left and
+// the page moves right of it. No markup change: #root gets its left padding only
+// while the footer is its child, so pages without it (first run, the beta build)
+// are untouched. Browsers without :has() keep the bottom bar.
+@supports selector(:has(*)) {
+  @media (min-width: $breakpoint-lg) {
+    // The rail is 13rem, but never more than a quarter of the window (at 200%
+    // text on a 1024px window it took 416px).
+    :global(#root):has(> .footer) {
+      padding-left: min(#{$rail-width}, 25vw);
+    }
+
+    // No bottom bar to clear any more. `--gloki-rail` tells fixed things
+    // (the toast region) how far the content column is pushed.
+    :global(:root):has(:global(#root) > .footer) {
+      --gloki-footer-clearance: #{$spacing-xl};
+      --gloki-rail: min(#{$rail-width}, 25vw);
+      // One shell beside the rail (22 Dec 2026): the header bar is this wide on
+      // every page and every page column starts at its left edge, so the logo, the
+      // back arrow and the menu button stand still from page to page.
+      --gloki-shell-col: #{$shell-col};
+      --gloki-col-start: max(0px, calc((100% - #{$shell-col}) / 2));
+      --gloki-fixed-col-start: max(0px, calc((100vw - var(--gloki-rail) - #{$shell-col}) / 2));
+    }
+
+    .footer {
+      top: 0;
+      right: auto;
+      width: min(#{$rail-width}, 25vw);
+      border-top: 0;
+      border-right: 1px solid $line;
+      padding: $spacing-lg $spacing-md;
+      justify-content: flex-start;
+      gap: $spacing-sm;
+    }
+
+    .caption {
+      display: block;
+      text-align: left;
+      font-size: $text-sm;
+      padding: $spacing-xs $spacing-md;
+    }
+
+    .tabs {
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: $spacing-xs;
+      max-width: none;
+      margin: 0;
+    }
+
+    .tab {
+      flex: 0 0 auto;
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: $spacing-md;
+      min-height: 2.75rem;
+      padding: $spacing-sm $spacing-md;
+      font-size: min(#{$text-base}, 2.2vw); // stops growing where the rail can no longer hold "Solutions" whole
+      text-align: left;
+
+      &:focus-visible {
+        outline-offset: 2px;
+      }
+    }
+
+    .active {
+      @include selected-row;
+      text-decoration: none;
+    }
+  }
+}
+
+// No stage bar or rail on paper.
+@media print {
   .footer {
-    background: $dark-bg;
-    border-top-color: $dark-border;
-  }
-
-  .caption {
-    color: $dark-text-secondary;
-  }
-
-  .tab {
-    color: $dark-text-secondary;
-  }
-
-  .active {
-    color: $dark-text;
+    display: none;
   }
 }

@@ -1,0 +1,60 @@
+@use '../../styles/variables' as *;
+
+// A card with a red bar on its start edge. Flat: no red ground, no red words.
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-md;
+  text-align: left;
+  padding: $spacing-lg;
+  background: $surface;
+  border: 1px solid $line;
+  border-left: 3px solid $error-text;
+  border-radius: $radius-lg;
+  color: $text;
+}
+
+// Inside a card that already has its own edge.
+.compact {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.icon {
+  flex-shrink: 0;
+  color: $error-text;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-xs;
+  min-width: 0;
+}
+
+.title {
+  @include card-title;
+  margin: 0;
+}
+
+.message {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: $leading-read;
+  color: $text-soft;
+}
+
+.retry {
+  margin-top: $spacing-sm;
+  // A small button is 32px tall; the hit area still reaches the 44px floor.
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
+}

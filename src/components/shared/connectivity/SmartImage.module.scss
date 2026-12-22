@@ -3,7 +3,7 @@
 .img {
   display: block;
   object-fit: cover;
-  background: $gray-100;
+  background: $field;
 }
 
 .placeholder {
@@ -11,8 +11,8 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: $gray-100;
-  color: $gray-500;
+  background: $field;
+  color: $text-soft;
   border-radius: $radius-md;
   font-size: $text-sm;
   font-weight: $font-semibold;

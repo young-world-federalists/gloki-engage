@@ -11,7 +11,7 @@
 .label {
   display: block;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
   margin-bottom: $spacing-sm;
 
@@ -23,24 +23,24 @@
 .inputField {
   width: 100%;
   padding: $spacing-md;
-  border: 1px solid $gray-300;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   transition: border-color $transition-base, box-shadow $transition-base;
   box-sizing: border-box;
-  background: $paper;
+  background: $surface;
   color: $gray-800;
 
   @include dark {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
   }
 
   &:focus {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $ink;
+    border-color: $text;
   }
 
   &:disabled {
@@ -72,23 +72,19 @@
   padding: $spacing-md;
   border: 2px solid $gray-200;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   cursor: pointer;
   text-align: left;
   transition: border-color $transition-base, background-color $transition-base;
 
   @include dark {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
   }
 
   &:hover:not(:disabled) {
-    border-color: $ink;
-    background-color: $gray-50;
-
-    @include dark {
-      background-color: $dark-bg;
-    }
+    border-color: $text;
+    background-color: $state-hover;
   }
 
   &.selected {

@@ -7,7 +7,7 @@
   flex-direction: column;
   gap: $spacing-lg;
   padding: $spacing-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -38,13 +38,11 @@
 
 .heading {
   margin: 0;
-  font-size: $text-xl;
-  font-weight: $font-bold;
-  color: $gray-900;
-
-  @include dark {
-    color: $dark-text;
-  }
+  font-family: $font-display;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+  line-height: $leading-title;
+  color: $text;
 }
 
 .intro {
@@ -128,5 +126,12 @@
 
   @include dark {
     color: $dark-text-secondary;
+  }
+}
+
+// A control panel, not part of the text: it stays off paper.
+@media print {
+  .backing {
+    display: none;
   }
 }

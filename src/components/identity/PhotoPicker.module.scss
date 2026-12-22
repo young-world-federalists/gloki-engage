@@ -57,7 +57,7 @@
 
 .promptText {
   font-size: $text-xs;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
 }
 
 // Corner badge shown when a photo exists ("change photo"). Sits OUTSIDE the
@@ -88,7 +88,7 @@
 
 @include dark {
   .empty {
-    border-color: $dark-border;
+    border-color: $control-border;
     background: $dark-tint-raised;
   }
   .prompt {

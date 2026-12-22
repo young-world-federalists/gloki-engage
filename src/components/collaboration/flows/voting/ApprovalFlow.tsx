@@ -12,6 +12,8 @@ import ExpertEndorseButton from '../../../shared/ExpertEndorseButton';
 import { SegmentedControl, Button, InfoDisclosure } from '../../../shared';
 import { useI18n } from '../../../../i18n';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
+import { reportError } from '../../../../services/errorText';
+import { useFailure } from '../../../../hooks/useFailure';
 const approvalContractCode = '';import styles from './ApprovalFlow.module.scss';
 
 interface Proposal {
@@ -23,6 +25,7 @@ interface Proposal {
 
 const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parentContractId, stageKey }) => {
   const { t, locale } = useI18n();
+  const fail = useFailure();
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } = useFlowContract(
     instanceId,
     'approval_voting',
@@ -119,7 +122,7 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
       setApprovalCounts(nextCounts);
       setApprovals(nextApprovals);
     } catch (err) {
-      console.error('Failed to fetch approval data:', err);
+      reportError('ApprovalFlow', err);
     } finally {
       setLoading(false);
     }
@@ -136,7 +139,7 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
       setNewText('');
       await fetchData();
     } catch (err) {
-      console.error('Failed to add proposal:', err);
+      fail('ApprovalFlow', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setSubmitting(false);
     }
@@ -154,7 +157,7 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
       }
       await fetchData();
     } catch (err) {
-      console.error('Failed to toggle approval:', err);
+      fail('ApprovalFlow', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setTogglingId(null);
     }
@@ -210,10 +213,10 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
 
       <div className={styles.helpSection}>
         <InfoDisclosure
-          label={t('mechanisms.approval.helpShow', 'How does approval voting work?')}
-          title={t('mechanisms.approval.helpShow', 'How does approval voting work?')}
+          label={t('mechanisms.approval.helpShow', 'How backing a solution works')}
+          title={t('mechanisms.approval.helpShow', 'How backing a solution works')}
         >
-          <p>{t('mechanisms.approval.helpBody', 'Review the solutions below and approve as many as you support. Each solution you approve gets one vote from you. The solutions with the most approvals rise to the top.')}</p>
+          <p>{t('mechanisms.approval.helpBody', 'Add a solution and say who needs to do what. Back the ones you support. You can ask for an expert, or suggest that two are merged. An expert here is someone at least one person has named as one. Nobody checks it.')}</p>
         </InfoDisclosure>
       </div>
 
@@ -317,7 +320,7 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
                           />
                         ))}
                       </div>
-                      <div className={styles.resultCount}>{t('mechanisms.approval.approvalsCount', '{n} approvals', { n: total })}</div>
+                      <div className={styles.resultCount}>{t('mechanisms.approval.approvalsCount', 'Backed by {n}', { n: total })}</div>
                     </div>
                   );
                 })}

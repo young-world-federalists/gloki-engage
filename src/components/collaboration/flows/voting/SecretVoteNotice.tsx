@@ -279,7 +279,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
   if (!poll.safe) {
     return (
       <Banner tone="error" title={t('mechanisms.secret.unsafeTitle', 'This vote cannot be trusted from here')}>
-        {t('mechanisms.secret.unsafeBody', 'It names ballot boxes or closing times this app does not accept, so the app will not make a ballot for it. Tell the organizer.')}
+        {t('mechanisms.secret.unsafeBody', 'It names ballot boxes or closing times this app does not accept, so the app will not make a ballot for it. Tell the organiser.')}
       </Banner>
     );
   }
@@ -288,7 +288,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
   if (crowd && crowd.peers < view.peersNeeded) {
     return (
       <Banner tone="error" title={t('mechanisms.secret.thinTitle', 'Too few members are on the voter list')}>
-        {t('mechanisms.secret.thinBody', 'Only {n} of the voters on the list are members who may vote here with the ballot paper they hold now, as far as this device can tell, and it takes {min} to keep a ballot secret. The list cannot change, so this app will not make a ballot here. Tell the organizer.', { n: crowd.peers, min: view.peersNeeded })}
+        {t('mechanisms.secret.thinBody', 'Only {n} of the voters on the list are members who may vote here with the ballot paper they hold now, as far as this device can tell, and it takes {min} to keep a ballot secret. The list cannot change, so this app will not make a ballot here. Tell the organiser.', { n: crowd.peers, min: view.peersNeeded })}
       </Banner>
     );
   }
@@ -300,12 +300,12 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
       <div className={styles.stack}>
         {strangers && (
           <Banner tone="warning" title={t('mechanisms.secret.strangersTitle', '{n} voters on the list are not members this device knows', { n: crowd?.strangers ?? 0 })}>
-            {t('mechanisms.secret.strangersBody', 'The organizer wrote the voter list. This device compared it with the ballot papers of the members who may vote here, and these do not match. Your ballot stays secret either way, but they can vote too. Ask the organizer before you rely on the result.')}
+            {t('mechanisms.secret.strangersBody', 'The organiser wrote the voter list. This device compared it with the ballot papers of the members who may vote here, and these do not match. Your ballot stays secret either way, but they can vote too. Ask the organiser before you rely on the result.')}
           </Banner>
         )}
         {short && (
           <Banner tone="warning" title={t('mechanisms.secret.shortTitle', 'Most members who may vote are not on the voter list')}>
-            {t('mechanisms.secret.shortBody', 'Only {n} of the {m} members who may vote here are on it. The fewer the voters, the easier it is to guess who voted for what. Members who joined or were verified after the vote was set up are left out, and that is as it should be. If that does not explain it, ask the organizer before you vote.', { n: crowd?.peers ?? 0, m: crowd?.electorate ?? 0 })}
+            {t('mechanisms.secret.shortBody', 'Only {n} of the {m} members who may vote here are on it. The fewer the voters, the easier it is to guess who voted for what. Members who joined or were verified after the vote was set up are left out, and that is as it should be. If that does not explain it, ask the organiser before you vote.', { n: crowd?.peers ?? 0, m: crowd?.electorate ?? 0 })}
           </Banner>
         )}
         {keyOut}

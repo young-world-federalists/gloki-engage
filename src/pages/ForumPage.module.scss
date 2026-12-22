@@ -6,3 +6,8 @@
 .body {
   padding-top: $spacing-lg;
 }
+
+// The next step for a person not yet verified, above the conversation.
+.nudge {
+  margin-bottom: $spacing-lg;
+}

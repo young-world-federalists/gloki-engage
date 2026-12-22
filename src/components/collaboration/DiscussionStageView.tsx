@@ -77,12 +77,12 @@ const DiscussionStageView: React.FC<DiscussionStageViewProps> = ({ title, descri
       <AppHeader
         showBack
         onBack={() => navigate(-1)}
-        eyebrow={`${t('header.section.discussion', 'Causes')} — ${communityName}`}
+        eyebrow={`${t('header.section.discussion', 'Causes')} · ${communityName}`}
         title={title}
         subtitle={status ? (
           <>
             {statusWord}
-            <span className={styles.srOnly}> — {statusAccessibleName(t, status, communityName)}</span>
+            <span className={styles.srOnly}>: {statusAccessibleName(t, status, communityName)}</span>
           </>
         ) : undefined}
       />
@@ -98,7 +98,7 @@ const DiscussionStageView: React.FC<DiscussionStageViewProps> = ({ title, descri
               'Causes are ranked by votes. The top 15 are carried into Solutions; a solution must address one of the top 5.',
             )}
           </p>
-          <ErrorBoundary fallbackMessage={t('deliberation.error', 'The discussion section encountered an error.')}>
+          <ErrorBoundary fallbackMessage={t('deliberation.error', 'The causes did not load. This error does not change what you saved before.')}>
             {hasError ? (
               <div className={`${styles.status} ${styles.statusError}`}>
                 <AlertTriangle size={36} aria-hidden />

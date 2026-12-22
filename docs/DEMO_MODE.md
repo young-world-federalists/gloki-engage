@@ -80,6 +80,16 @@ views.
    identity are real in both states.
 5. **New code** imports `services/demo` only from `*.demo.tsx` files and the demo layer itself; data
    access otherwise goes through `src/services/`.
+6. **A real page never shows a sample** (2026-12-21). Where older code imports a fixture outside
+   `*.demo.tsx` and `src/services/demo/`, it reads it only behind `isDemoDataMode()` (or
+   `useDemoMode()`), read while rendering. On the real layer the page shows what the network
+   answered, an empty state, or an error with a retry. Sample organisations, affiliations and people
+   are invented names. Gated that day: the mandate page (`hooks/useMandate.ts`, the adopters and the
+   "endorse" form in `mandate/`), a community's cover and tagline (`community/CommunityHome.tsx`),
+   the problem framing (`initiative/useInitiativePost.ts`), the card scanner's "vouch"
+   (`community/dialogs/QRScannerDialog.tsx`), and the profile's history and "Vouched by" row
+   (`identity/DigitalAgentCard.tsx`). To see every import this rule covers:
+   `grep -rn "services/demo/fixtures\|\.demo'" src --include=*.tsx --include=*.ts | grep -v "\.demo\.tsx:\|\.demo\.ts:\|src/services/demo/\|import type"`
 
 Known limit: the data layer is one setting for the page being shown. An async call started by the
 previous page and finishing after a navigation can land in the new page's layer.

@@ -12,6 +12,8 @@ import { displayNameFor } from '../../../utils/displayName';
 import { formatDateTime } from '../../../utils/formatDateTime';
 import styles from './ChatTopic.module.scss';
 import { useLoadWhenReady } from '../../../hooks/useLoadWhenReady';
+import { reportError } from '../../../services/errorText';
+import { useFailure } from '../../../hooks/useFailure';
 
 const POLL_INTERVAL_MS = 5_000;
 
@@ -21,6 +23,7 @@ const POLL_INTERVAL_MS = 5_000;
 
 const ChatTopic: React.FC = () => {
   const { t, locale } = useI18n();
+  const fail = useFailure();
   const { communityId, topicId } = useParams<{ communityId: string; topicId: string }>();
   const navigate = useNavigate();
 
@@ -52,7 +55,7 @@ const ChatTopic: React.FC = () => {
       const list = await getMessages(serverUrl, publicKey, contractId, topicId);
       setMessages(list);
     } catch (err) {
-      console.error('[ChatTopic] Failed to fetch messages:', err);
+      reportError('ChatTopic', err);
     }
   }, [serverUrl, publicKey, contractId, topicId]);
 
@@ -63,7 +66,7 @@ const ChatTopic: React.FC = () => {
       const found = topics.find(t => t.id === topicId) ?? null;
       setTopic(found);
     } catch (err) {
-      console.error('[ChatTopic] Failed to fetch topic:', err);
+      reportError('ChatTopic', err);
     }
   }, [serverUrl, publicKey, contractId, topicId]);
 
@@ -76,7 +79,7 @@ const ChatTopic: React.FC = () => {
   }, [messages]);
 
   if (!communityId || !topicId) {
-    return <EmptyState icon={<MessageSquare size={48} aria-hidden />} title={t('chat.topicNotFound', 'Topic not found.')} />;
+    return <EmptyState icon={<MessageSquare size={48} aria-hidden />} title={t('chat.topicNotFound', 'This topic did not open. Go back to chat and choose it again.')} />;
   }
 
   if (hasError) {
@@ -84,7 +87,7 @@ const ChatTopic: React.FC = () => {
       <EmptyState
         icon={<AlertTriangle size={48} aria-hidden />}
         title={errorMessage || t('common.errorTitle', 'Something went wrong')}
-        message={t('chat.onChainCaveat', "Chat is hosted on-chain and only available on communities created after 2026-04-22. Older communities can't host sub-contracts yet.")}
+        message={t('chat.onChainCaveat', "Chat did not open. Communities created before 22 April 2026 do not have chat.")}
         action={<Button variant="secondary" size="md" onClick={retry}>{t('common.retry', 'Try again')}</Button>}
       />
     );
@@ -104,7 +107,7 @@ const ChatTopic: React.FC = () => {
     return (
       <EmptyState
         icon={<MessageSquare size={48} aria-hidden />}
-        title={t('chat.topicNotFound', 'Topic not found.')}
+        title={t('chat.topicNotFound', 'This topic did not open. Go back to chat and choose it again.')}
         action={
           <Button
             variant="secondary"
@@ -112,7 +115,7 @@ const ChatTopic: React.FC = () => {
             leftIcon={<ArrowLeft size={16} aria-hidden />}
             onClick={() => navigate(`/community/${communityId}/chat`)}
           >
-            {t('chat.backTitle', 'Back to Chat')}
+            {t('chat.backTitle', 'Back to chat')}
           </Button>
         }
       />
@@ -140,9 +143,10 @@ const ChatTopic: React.FC = () => {
       await addMessage(serverUrl, publicKey, contractId, topicId, trimmed);
       await refreshMessages();
     } catch (err) {
-      console.error('[ChatTopic] Failed to send message:', err);
-      // Rollback
+      fail('ChatTopic', err, 'chat.sendFailed', 'We could not confirm that your message was sent. Your text is still here. {detail}');
+      // Rollback: the message leaves the list and the text goes back into the box.
       setMessages(snapshot);
+      setInputText((now) => now || trimmed);
     } finally {
       setSending(false);
     }
@@ -165,7 +169,7 @@ const ChatTopic: React.FC = () => {
       {/* Message stream */}
       <div className={styles.messageStream}>
         {messages.length === 0 && (
-          <EmptyState compact title={t('chat.noMessages', 'No messages yet. Say something!')} />
+          <EmptyState compact title={t('chat.noMessages', 'No messages yet. Write the first one.')} />
         )}
 
         {messages.map(msg => {

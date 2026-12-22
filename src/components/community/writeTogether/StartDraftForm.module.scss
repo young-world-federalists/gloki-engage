@@ -75,23 +75,23 @@
   width: 100%;
   min-height: 44px;
   padding: 0 $spacing-md;
-  border: 1px solid $gray-300;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   font-family: inherit;
   color: $gray-800;
-  background: $paper;
+  background: $surface;
   box-sizing: border-box;
   transition: border-color $transition-base, box-shadow $transition-base;
 
   &::placeholder {
-    color: $gray-400; // decorative placeholder — allowed below AA per DESIGN_SYSTEM.md
+    color: $text-soft; // as the global placeholder rule (the pale grey was 2.5:1)
   }
 
   &:focus {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $ink;
+    border-color: $text;
   }
 
   &:focus-visible {
@@ -101,7 +101,7 @@
 
   @include dark {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
 
     &::placeholder {
@@ -121,24 +121,24 @@
   width: 100%;
   min-height: 44px;
   padding: $spacing-md;
-  border: 1px solid $gray-300;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   font-family: inherit;
   color: $gray-800;
-  background: $paper;
+  background: $surface;
   box-sizing: border-box;
   resize: vertical;
   transition: border-color $transition-base, box-shadow $transition-base;
 
   &::placeholder {
-    color: $gray-400; // decorative placeholder — allowed below AA
+    color: $text-soft; // as the global placeholder rule (the pale grey was 2.5:1)
   }
 
   &:focus {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $ink;
+    border-color: $text;
   }
 
   &:focus-visible {
@@ -148,7 +148,7 @@
 
   @include dark {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
 
     &::placeholder {

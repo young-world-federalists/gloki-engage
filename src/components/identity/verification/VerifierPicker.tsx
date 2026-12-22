@@ -107,7 +107,7 @@ const VerifierPicker: React.FC<VerifierPickerProps> = ({ excludeKeys, selectedKe
       <p className={pages.intro}>
         {t(
           'verification.call.demoNote',
-          'Demo: no real call is made — your camera and microphone stay off, and these members join and verify automatically.',
+          'Demo: this is not a real call. Your camera and microphone stay off. The people shown are made up.',
         )}
       </p>
 
@@ -145,7 +145,7 @@ const VerifierPicker: React.FC<VerifierPickerProps> = ({ excludeKeys, selectedKe
       </div>
 
       <div className={clsx(pages.actions, styles.stickyActions)}>
-        <Button fullWidth disabled={selectedKeys.length === 0 || busy} loading={busy} onClick={() => void handleStart()}>
+        <Button fullWidth disabled={selectedKeys.length === 0} loading={busy} onClick={() => void handleStart()}>
           {t('verification.call.startWith', 'Start call with {count}', { count: selectedKeys.length })}
         </Button>
       </div>

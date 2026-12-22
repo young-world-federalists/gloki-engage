@@ -1,7 +1,7 @@
 import React, { useMemo, useEffect, useState, useCallback, Suspense, lazy } from 'react';
 import { Routes, Route, useParams, useNavigate, Navigate, useLocation, matchPath } from 'react-router-dom';
-import { Home, Users2, MessageSquare, Users, Coins, Share2, UserPlus, LogOut, PlusCircle, Shield, Link2, RotateCcw, Settings, PenLine } from 'lucide-react';
-import { SlideOutMenu, type SlideOutMenuItem } from '../components/shared';
+import { Home, Users2, MessageSquare, Users, Coins, Share2, UserPlus, ArrowLeft, PlusCircle, Shield, Link2, RotateCcw, Settings, PenLine } from 'lucide-react';
+import { SlideOutMenu, Button, type SlideOutMenuItem } from '../components/shared';
 import AppHeader from '../components/AppHeader';
 import { useT } from '../i18n';
 import { communitiesForMode, setDemoDataMode } from '../services/dataMode';
@@ -30,6 +30,7 @@ const CreateInitiativePage = lazy(() => import('./CreateInitiativePage'));
 const CommunitySettings = lazy(() => import('../components/community/CommunitySettings'));
 const WriteTogetherPage = lazy(() => import('../components/community/writeTogether/WriteTogetherPage'));
 import CommunityHome from '../components/community/CommunityHome';
+import { inviteMessage } from '../utils/inviteMessage';
 
 // ─── Collab page wrapper ────────────────────
 const CollabPage: React.FC<{ communityId: string }> = ({ communityId }) => {
@@ -45,8 +46,8 @@ const CollabPage: React.FC<{ communityId: string }> = ({ communityId }) => {
   if (!collabId) {
     return (
       <div className={styles.loadingState}>
-        <p>{t('collab.missingId', 'Collab link is missing an id.')}</p>
-        <button onClick={() => navigate(`/community/${communityId}/collab`)}>{t('collab.backToCollabs', 'Back to collabs')}</button>
+        <p>{t('collab.missingId', 'This link is not complete. Ask for it again.')}</p>
+        <button onClick={() => navigate(`/community/${communityId}/collab`)}>{t('collab.backToCollabs', 'Back to workspaces')}</button>
       </div>
     );
   }
@@ -54,14 +55,14 @@ const CollabPage: React.FC<{ communityId: string }> = ({ communityId }) => {
   if (collabsLoaded && !collab) {
     return (
       <div className={styles.loadingState}>
-        <p>{t('collab.notInCommunity', "This collab isn't part of the community, or it hasn't synced yet.")}</p>
-        <button onClick={() => navigate(`/community/${communityId}/collab`)}>{t('collab.backToCollabs', 'Back to collabs')}</button>
+        <p>{t('collab.notInCommunity', "This workspace did not open. It may still be loading, or it may belong to another community.")}</p>
+        <button onClick={() => navigate(`/community/${communityId}/collab`)}>{t('collab.backToCollabs', 'Back to workspaces')}</button>
       </div>
     );
   }
 
   return (
-    <Suspense fallback={<div className={styles.loadingState}><p>{t('collab.loading', 'Loading collab…')}</p></div>}>
+    <Suspense fallback={<div className={styles.loadingState}><p>{t('collab.loading', 'Loading workspace…')}</p></div>}>
       <CollaborationPage
         type="collab"
         collaborationId={collabId}
@@ -77,37 +78,41 @@ const CollabPage: React.FC<{ communityId: string }> = ({ communityId }) => {
 // [i18n key, English default] pairs; the copy is unchanged from the old headers.
 const SECTION_HEADS: Record<string, { title: [string, string]; subtitle?: [string, string] }> = {
   collab: {
-    title: ['collab.listTitle', 'Collabs'],
-    subtitle: ['collab.listSubtitle', 'Template-based workspaces for teamwork'],
+    title: ['collab.listTitle', 'Shared workspaces'],
+    subtitle: ['collab.listSubtitle', 'Discuss, share out roles and get things done.'],
   },
   chat: {
     title: ['chat.title', 'Chat'],
-    subtitle: ['chat.intro', 'Open conversations about anything in your community.'],
+    subtitle: ['chat.intro', 'Talk about anything with your community.'],
   },
   members: {
     title: ['members.title', 'Members'],
-    subtitle: ['members.intro', 'People in this community. Members can propose initiatives, vote on decisions, and participate in governance.'],
+    subtitle: ['members.intro', 'People in this community.'],
   },
   currency: {
-    title: ['funds.title', 'Community Funds'],
-    subtitle: ['funds.subtitle', 'Manage shared funds and signal what matters'],
+    title: ['funds.title', 'Community funds'],
+    subtitle: ['funds.subtitle', 'See the community’s points and share them out.'],
   },
   identity: {
-    title: ['identityTrust.title', 'Identity & Trust'],
-    subtitle: ['identityTrust.intro', "Gloki uses a web of trust to keep the community real people, not bots. By scanning each other's QR codes, members vouch that they know you're a real person — no ID papers, no face scan. The more vouches you have, the stronger your community's democratic foundation."],
+    title: ['identityTrust.title', 'Who is verified'],
+    subtitle: ['identityTrust.intro', "Verified people who know you confirm that you are a real person. This is called vouching. It needs no ID papers and no face scan."],
   },
   settings: {
     title: ['settings.title', 'Community settings'],
-    subtitle: ['settings.lead', 'Choose who can take part at each stage. Read-only viewing is always open.'],
+    subtitle: ['settings.lead', 'Choose who can take part at each stage.'],
   },
   'write-together': {
     title: ['writeTogether.title', 'Write together'],
-    subtitle: ['writeTogether.subtitle', 'Co-author a problem or solution, then submit it to the feed.'],
+    subtitle: ['writeTogether.subtitle', 'Write a problem or solution with others, then post it to the community.'],
   },
   'create-initiative': {
-    title: ['initiative.start', 'Start an initiative'],
+    title: ['initiative.start', 'Start an issue'],
   },
 };
+
+// Menu items whose pages exist only as demo variants (DemoOnlyPage below). A
+// real community's menu leaves them out: they would open "not yet implemented".
+const DEMO_ONLY_MENU_KEYS = new Set(['write-together', 'collab', 'chat', 'currency', 'settings']);
 
 // Community sub-pages that exist only on the real network (RealOnlyPage).
 const REAL_ONLY_SUB_PAGES = new Set(['identity', 'create-initiative']);
@@ -199,11 +204,15 @@ const CommunityView: React.FC = () => {
   if (!communityId) {
     return (
       <div className={styles.page}>
-        <div className={styles.errorState}>
-          <h2>Invalid Community</h2>
-          <p>No community ID provided.</p>
-          <button onClick={() => navigate('/identity/communities')}>Back to Communities</button>
-        </div>
+        <AppHeader title={t('community.invalid.title', 'This link is not complete')} />
+        <main id="main" tabIndex={-1} className={styles.body}>
+          <div className={styles.pageNote}>
+            <p>{t('community.invalid.body', 'It does not name a community. Ask for the link again, or pick a community from your list.')}</p>
+            <Button variant="primary" onClick={() => navigate('/identity/communities')}>
+              {t('community.notFound.back', 'Go to your communities')}
+            </Button>
+          </div>
+        </main>
       </div>
     );
   }
@@ -228,14 +237,13 @@ const CommunityView: React.FC = () => {
   if (!contract || !props || !props.name) {
     return (
       <div className={styles.page}>
-        <AppHeader />
-        <main id="main" tabIndex={-1}>
-          <div className={styles.errorState}>
-            <h1>{t('community.notFound.title', 'Community not found')}</h1>
-            <p>{t('community.notFound.body', "The community doesn't exist or hasn't loaded yet.")}</p>
-            <button onClick={() => navigate('/identity/communities')}>
-              {t('community.notFound.back', 'Back to Communities')}
-            </button>
+        <AppHeader title={t('community.notFound.title', 'We could not open this community')} />
+        <main id="main" tabIndex={-1} className={styles.body}>
+          <div className={styles.pageNote}>
+            <p>{t('community.notFound.body', "It may still be loading, or the link may be wrong. Reload the page, or go back and open it from your list.")}</p>
+            <Button variant="primary" onClick={() => navigate('/identity/communities')}>
+              {t('community.notFound.back', 'Go to your communities')}
+            </Button>
           </div>
         </main>
       </div>
@@ -252,6 +260,7 @@ const CommunityView: React.FC = () => {
       );
     } catch (err) {
       console.error('[CommunityView] Failed to build demo share link:', err);
+      showAlert(t('error.generic', 'That did not go through. Try again.'));
     }
     setShowMenu(false);
   };
@@ -267,13 +276,14 @@ const CommunityView: React.FC = () => {
       contract: communityId,
     };
     try {
-      await navigator.clipboard.writeText(JSON.stringify(credentials, null, 2));
+      await navigator.clipboard.writeText(inviteMessage(t, props?.name ?? '', credentials));
       showAlert(
-        t('community.joinCopiedBody', 'Send it to the person you want to invite. They paste it on the Join Community page.'),
-        { title: t('community.joinCopiedTitle', 'Join details copied') },
+        t('community.joinCopiedBody', 'Paste it in WhatsApp or an email to the person you want to invite. They paste it on the page “Join a community”.'),
+        { title: t('community.joinCopiedTitle', 'Invitation copied') },
       );
     } catch (err) {
       console.error('[CommunityView] Failed to copy join details:', err);
+      showAlert(t('community.copyFailed', 'The invitation was not copied. Try again.'));
     }
   };
 
@@ -302,26 +312,26 @@ const CommunityView: React.FC = () => {
     setShowMenu(false);
   };
 
-  const menuItems: SlideOutMenuItem[] = [
-    { key: 'home', icon: Home, label: t('community.menu.home', 'Home'), onClick: closeAfter(() => navigate('/stage/problem')) },
-    { key: 'create-initiative', icon: PlusCircle, label: t('initiative.start', 'Start an initiative'), onClick: closeAfter(() => navigate(`/community/${communityId}/create-initiative`)) },
+  const menuItems = ([
+    { key: 'home', icon: Home, label: t('community.menu.home', 'Problems'), onClick: closeAfter(() => navigate('/')) },
+    { key: 'create-initiative', icon: PlusCircle, label: t('initiative.start', 'Start an issue'), onClick: closeAfter(() => navigate(`/community/${communityId}/create-initiative`)) },
     { key: 'write-together', icon: PenLine, label: t('community.menu.writeTogether', 'Write together'), onClick: closeAfter(() => navigate(`/community/${communityId}/write-together`)) },
-    { key: 'collab', icon: Users2, label: t('community.menu.collab', 'Collab'), onClick: closeAfter(() => navigate(`/community/${communityId}/collab`)), dividerBefore: true },
+    { key: 'collab', icon: Users2, label: t('community.menu.collab', 'Shared workspaces'), onClick: closeAfter(() => navigate(`/community/${communityId}/collab`)), dividerBefore: true },
     { key: 'chat', icon: MessageSquare, label: t('community.menu.chat', 'Chat'), onClick: closeAfter(() => navigate(`/community/${communityId}/chat`)) },
-    { key: 'currency', icon: Coins, label: t('community.menu.funds', 'Community Funds'), onClick: closeAfter(() => navigate(`/community/${communityId}/currency`)) },
+    { key: 'currency', icon: Coins, label: t('community.menu.funds', 'Community funds'), onClick: closeAfter(() => navigate(`/community/${communityId}/currency`)) },
     { key: 'members', icon: Users, label: t('community.menu.members', 'Members'), onClick: closeAfter(() => navigate(`/community/${communityId}/members`)) },
-    { key: 'identity', icon: Shield, label: t('community.menu.identity', 'Identity & Trust'), onClick: closeAfter(() => navigate(`/community/${communityId}/identity`)) },
+    { key: 'identity', icon: Shield, label: t('community.menu.identity', 'Who is verified'), onClick: closeAfter(() => navigate(`/community/${communityId}/identity`)) },
     { key: 'settings', icon: Settings, label: t('community.menu.settings', 'Settings'), onClick: closeAfter(() => navigate(`/community/${communityId}/settings`)) },
-    { key: 'share', icon: Share2, label: t('community.menu.share', 'Share Community Link'), onClick: () => void handleShareJoinCredentials(), dividerBefore: true },
-    { key: 'invite', icon: UserPlus, label: t('community.menu.invite', 'Invite Members'), onClick: closeAfter(() => navigate(`/community/${communityId}/members`)) },
+    { key: 'share', icon: Share2, label: t('community.menu.share', 'Copy an invitation'), onClick: () => void handleShareJoinCredentials(), dividerBefore: true },
+    { key: 'invite', icon: UserPlus, label: t('community.menu.invite', 'Invite members'), onClick: closeAfter(() => navigate(`/community/${communityId}/members`)) },
     ...(isDemo
       ? [
-          { key: 'share-demo', icon: Link2, label: t('community.menu.shareDemo', 'Share Demo Link'), onClick: handleShareDemoLink, dividerBefore: true } as SlideOutMenuItem,
-          { key: 'reset-demo', icon: RotateCcw, label: t('community.menu.resetDemo', 'Reset Demo'), onClick: handleResetDemo } as SlideOutMenuItem,
+          { key: 'share-demo', icon: Link2, label: t('community.menu.shareDemo', 'Copy demo link'), onClick: handleShareDemoLink, dividerBefore: true } as SlideOutMenuItem,
+          { key: 'reset-demo', icon: RotateCcw, label: t('community.menu.resetDemo', 'Reset the demo'), onClick: handleResetDemo } as SlideOutMenuItem,
         ]
       : []),
-    { key: 'leave', icon: LogOut, label: t('community.menu.leave', 'Leave Community'), onClick: closeAfter(() => navigate('/identity/communities')), variant: 'danger' },
-  ];
+    { key: 'leave', icon: ArrowLeft, label: t('community.menu.leave', 'Back to my communities'), onClick: closeAfter(() => navigate('/identity/communities')) },
+  ] as SlideOutMenuItem[]).filter((item) => isDemo || !DEMO_ONLY_MENU_KEYS.has(item.key));
 
   // S23 — universal back for the community area: pop in-app history when it
   // exists (matches the hardware back), else fall back one level up the hierarchy.
@@ -337,7 +347,7 @@ const CommunityView: React.FC = () => {
   const inChatTopic = !!matchPath('/community/:cid/chat/:topicId', location.pathname);
   const sectionHead = section ? SECTION_HEADS[section] : undefined;
   const collabTitle = collabId
-    ? communityCollaborations[communityId]?.find((c) => c.id === collabId)?.title || t('collab.defaultTitle', 'Collab')
+    ? communityCollaborations[communityId]?.find((c) => c.id === collabId)?.title || t('collab.defaultTitle', 'Workspace')
     : undefined;
 
   const header = sectionHead ? (
@@ -359,6 +369,8 @@ const CommunityView: React.FC = () => {
     <AppHeader showBack onBack={backTo('/')} title={props.name} titleVisuallyHidden />
   );
 
+  const sectionError = t('community.sectionError', 'This part of the page did not load. Try again.');
+
   return (
     <div className={styles.page}>
       {header}
@@ -377,8 +389,8 @@ const CommunityView: React.FC = () => {
 
       {/* Main content */}
       <main id="main" tabIndex={-1} className={styles.body}>
-        <Suspense fallback={<div className={styles.loadingState}>Loading...</div>}>
-          <ErrorBoundary fallbackMessage="This section encountered an error.">
+        <Suspense fallback={<div className={styles.loadingState}><p>{t('common.loading', 'Loading…')}</p></div>}>
+          <ErrorBoundary fallbackMessage={sectionError}>
             <Routes>
               <Route path="activity" element={<Navigate to={`/community/${communityId}`} replace />} />
               <Route path="initiative" element={<Navigate to={`/community/${communityId}`} replace />} />
@@ -390,7 +402,7 @@ const CommunityView: React.FC = () => {
                 path="collab/:collabId"
                 element={
                   <DemoOnlyPage>
-                    <ErrorBoundary fallbackMessage="Couldn't load this collab workspace. Try again or pick a different template.">
+                    <ErrorBoundary fallbackMessage={sectionError}>
                       <CollabPage communityId={communityId!} />
                     </ErrorBoundary>
                   </DemoOnlyPage>
@@ -400,7 +412,7 @@ const CommunityView: React.FC = () => {
                 path="chat"
                 element={
                   <DemoOnlyPage>
-                    <ErrorBoundary fallbackMessage="Chat ran into an error. Try again in a moment.">
+                    <ErrorBoundary fallbackMessage={sectionError}>
                       <ChatTopicList communityId={communityId!} />
                     </ErrorBoundary>
                   </DemoOnlyPage>
@@ -410,13 +422,13 @@ const CommunityView: React.FC = () => {
                 path="chat/:topicId"
                 element={
                   <DemoOnlyPage>
-                    <ErrorBoundary fallbackMessage="Chat ran into an error. Try again in a moment.">
+                    <ErrorBoundary fallbackMessage={sectionError}>
                       <ChatTopic />
                     </ErrorBoundary>
                   </DemoOnlyPage>
                 }
               />
-              <Route path="members" element={<TwoStatePage><Members communityId={communityId!} /></TwoStatePage>} />
+              <Route path="members" element={<TwoStatePage><Members communityId={communityId!} onShareInvite={() => void handleShareJoinCredentials()} /></TwoStatePage>} />
               <Route path="currency" element={<DemoOnlyPage><Currency communityId={communityId!} /></DemoOnlyPage>} />
               <Route path="identity" element={<RealOnlyPage><IdentityTrust communityId={communityId!} /></RealOnlyPage>} />
               <Route path="settings" element={<DemoOnlyPage><CommunitySettings communityId={communityId!} /></DemoOnlyPage>} />

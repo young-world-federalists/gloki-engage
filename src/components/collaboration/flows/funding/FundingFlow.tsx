@@ -2,11 +2,12 @@ import React, { useState, useCallback, useMemo } from 'react';
 import { Heart, Target, Users, List, PieChart, Plus, ArrowLeft, AlertCircle } from 'lucide-react';
 
 import { useEventStream } from '../../../../hooks/useEventStream';
-import { useT } from '../../../../i18n';
+import { useI18n, useT } from '../../../../i18n';
 import { Button, Modal } from '../../../shared';
 import * as api from './fundingApi';
 import styles from './FundingFlow.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
+import { reportError } from '../../../../services/errorText';
 
 // This component is rendered by the Community Funds page (Currency.tsx), not by
 // the flow registry — so its props are what the page can supply, and every
@@ -144,7 +145,7 @@ const FundingSetupForm: React.FC<FundingSetupDialogProps> = ({ isOpen, onDone, o
 // Progress bar
 // ---------------------------------------------------------------------------
 const ProgressBar: React.FC<{ raised: number; goal: number | null }> = ({ raised, goal }) => {
-  const t = useT();
+  const { t, locale } = useI18n();
   const symbol = t('currency.symbol', 'points');
   const pct = goal ? Math.min((raised / goal) * 100, 100) : null;
   const complete = pct !== null && pct >= 100;
@@ -152,11 +153,11 @@ const ProgressBar: React.FC<{ raised: number; goal: number | null }> = ({ raised
     <div className={styles.progressSection}>
       <div className={styles.progressNumbers}>
         <span className={styles.raised}>
-          {raised.toLocaleString()} <span className={styles.symbol}>{symbol}</span>
+          {raised.toLocaleString(locale)} <span className={styles.symbol}>{symbol}</span>
         </span>
         {goal && (
           <span className={styles.goal}>
-            {t('funds.ofGoal', 'of {n} {symbol} goal', { n: goal.toLocaleString(), symbol })}
+            {t('funds.ofGoal', 'of {n} {symbol} goal', { n: goal.toLocaleString(locale), symbol })}
           </span>
         )}
       </div>
@@ -209,11 +210,12 @@ const ContributeForm: React.FC<{
     } catch (e) {
       const msg = e instanceof Error ? e.message : '';
       if (msg === 'TRANSFER_FAILED') {
-        setError(t('funds.contributeTransferFailed', "Couldn't move your points — please check your balance."));
+        setError(t('funds.contributeTransferFailed', "Your points were not moved. Check your balance and try again."));
       } else if (msg === 'NO_COMMUNITY') {
-        setError(t('funds.contributeNoCommunity', 'Community link not available — please try again.'));
+        setError(t('funds.contributeNoCommunity', 'Your points were not moved: the community did not load. Try again.'));
       } else {
-        setError(msg || t('funds.contributeFailed', 'Failed to record contribution.'));
+        reportError('FundingFlow', e);
+        setError(t('funds.contributeFailed', 'Your contribution was not recorded. Try again.'));
       }
     } finally {
       setSubmitting(false);
@@ -253,7 +255,7 @@ const ContributeForm: React.FC<{
         </Button>
       </div>
       {error && <p className={styles.errorMsg}>{error}</p>}
-      {success && <p className={styles.successMsg}>{t('funds.contributeThanks', 'Thank you for your contribution!')}</p>}
+      {success && <p className={styles.successMsg}>{t('funds.contributeThanks', 'Thank you. Your points are in the fund.')}</p>}
     </div>
   );
 };
@@ -265,13 +267,13 @@ const ContributionsList: React.FC<{
   contributions: api.Contribution[];
   currentUser: string;
 }> = ({ contributions, currentUser }) => {
-  const t = useT();
+  const { t, locale } = useI18n();
   const symbol = t('currency.symbol', 'points');
   if (contributions.length === 0) {
-    return <p className={styles.noData}>{t('funds.noContributions', 'No contributions yet. Be the first!')}</p>;
+    return <p className={styles.noData}>{t('funds.noContributions', 'No contributions yet. You can make the first one.')}</p>;
   }
   const sorted = [...contributions].sort((a, b) => b.timestamp - a.timestamp);
-  const fmt = (ts: number) => new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const fmt = (ts: number) => new Date(ts).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const label = (id: string) => (id === currentUser ? t('funds.you', 'You') : id);
 
   return (
@@ -329,7 +331,8 @@ const AllocationTab: React.FC<{
       if (reload) await reload();
       setInputText('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('funds.addItemFailed', 'Failed to add item.'));
+      reportError('FundingFlow', e);
+      setError(t('funds.addItemFailed', 'Failed to add item.'));
     } finally {
       setAdding(false);
     }
@@ -359,7 +362,7 @@ const AllocationTab: React.FC<{
         )}
         {remaining === 0 && <span className={styles.pointsDone}>{t('funds.pointsFull', '✓ fully allocated')}</span>}
         {overBudget && (
-          <span className={styles.pointsOver}>{t('funds.pointsOver', '({n} over limit!)', { n: Math.abs(remaining) })}</span>
+          <span className={styles.pointsOver}>{t('funds.pointsOver', '({n} over the limit)', { n: Math.abs(remaining) })}</span>
         )}
       </div>
 
@@ -476,7 +479,7 @@ const ResultsTab: React.FC<{
 // ---------------------------------------------------------------------------
 const FundingFlow: React.FC<FundingFlowProps> = ({ fundContractId, communityId, currentUser, serverUrl, onBack }) => {
   void communityId; // reserved: page resolves the community→fund mapping
-  const t = useT();
+  const { t, locale } = useI18n();
   const symbol = t('currency.symbol', 'points');
 
   const [fund, setFund] = useState<api.FundState | null>(null);
@@ -507,7 +510,8 @@ const FundingFlow: React.FC<FundingFlowProps> = ({ fundContractId, communityId, 
       const mine = budget.allocations.find((a) => a.participantId === currentUser)?.allocation ?? {};
       setDraft((prev) => (prev?.fundId === fundContractId ? prev : { fundId: fundContractId, values: mine }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('funds.loadFailed', 'Failed to load funding data.'));
+      reportError('FundingFlow', e);
+      setError(t('funds.loadFailed', 'Failed to load funding data.'));
     } finally {
       setLoading(false);
     }
@@ -598,7 +602,7 @@ const FundingFlow: React.FC<FundingFlowProps> = ({ fundContractId, communityId, 
       <div className={styles.statsRow}>
         <div className={styles.statCard}>
           <Heart size={20} className={styles.statIcon} aria-hidden />
-          <span className={styles.statValue}>{raised.toLocaleString()}</span>
+          <span className={styles.statValue}>{raised.toLocaleString(locale)}</span>
           <span className={styles.statLabel}>{t('funds.statTotalRaised', 'Total raised ({symbol})', { symbol })}</span>
         </div>
         <div className={styles.statCard}>
@@ -609,14 +613,14 @@ const FundingFlow: React.FC<FundingFlowProps> = ({ fundContractId, communityId, 
         {fund.config.goal && (
           <div className={styles.statCard}>
             <Target size={20} className={styles.statIcon} aria-hidden />
-            <span className={styles.statValue}>{fund.config.goal.toLocaleString()}</span>
+            <span className={styles.statValue}>{fund.config.goal.toLocaleString(locale)}</span>
             <span className={styles.statLabel}>{t('funds.statGoal', 'Goal ({symbol})', { symbol })}</span>
           </div>
         )}
         {myContrib > 0 && (
           <div className={`${styles.statCard} ${styles.statCardMe}`}>
             <Heart size={20} className={styles.statIcon} aria-hidden />
-            <span className={styles.statValue}>{myContrib.toLocaleString()}</span>
+            <span className={styles.statValue}>{myContrib.toLocaleString(locale)}</span>
             <span className={styles.statLabel}>{t('funds.statYourContribution', 'Your contribution')}</span>
           </div>
         )}

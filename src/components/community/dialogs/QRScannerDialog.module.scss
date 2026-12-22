@@ -124,7 +124,7 @@
     margin: $spacing-sm 0 $spacing-lg;
     color: $success;
     font-size: $text-sm;
-    font-weight: $font-medium;
+    font-weight: $font-normal;
   }
 
   @include dark {
@@ -148,7 +148,7 @@
 
 .errorResult {
   .errorIcon {
-    color: $error;
+    color: $error-text;
     margin-bottom: $spacing-lg;
   }
 

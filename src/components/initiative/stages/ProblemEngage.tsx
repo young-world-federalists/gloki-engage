@@ -31,7 +31,7 @@ const ProblemEngage: React.FC<ProblemEngageProps> = ({
   return (
     <div className={styles.engage}>
       <StageGate communityId={communityId} stage="problem">
-        <ErrorBoundary fallbackMessage={t('problems.voteError', 'Voting encountered an error.')}>
+        <ErrorBoundary fallbackMessage={t('problems.voteError', 'The vote on this problem did not load. This error does not change what you saved before.')}>
           <ProblemVoteFlow
             instanceId={`${initiativeId}_problem_vote`}
             description=""

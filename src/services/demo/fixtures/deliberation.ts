@@ -373,7 +373,7 @@ export const DISCUSSION_VOTES_BY_KEY: Record<string, SeedVote[]> = {
 };
 
 export const EXPERTS: ExpertProfile[] = [
-  { key: 'demo-expert-renata', name: 'Renata Costa', field: 'Labour economics · ILO', country: 'BR' },
+  { key: 'demo-expert-renata', name: 'Renata Costa', field: 'Labour economics', country: 'BR' },
   { key: 'demo-expert-lena', name: 'Dr. Lena Fischer', field: 'Vocational education & skills', country: 'DE' },
 ];
 
@@ -417,7 +417,7 @@ export const PROPOSAL_COMMITMENTS_BY_KEY: Record<string, Record<number, string[]
       'Every funded project is tracked openly, with community-reported updates.',
     ],
     2: [
-      'A standing adaptation fund accepts applications directly from frontline towns, islands and neighbourhoods — not only national governments.',
+      'A standing adaptation fund accepts applications directly from frontline towns, islands and neighbourhoods, not only from national governments.',
       'A community-majority board decides how the money is allocated.',
       'Priority goes to low-cost, locally-maintainable resilience: drainage, mangroves, water storage and early warning.',
       'Every funded project publishes progress on a simple public dashboard, updated by the community.',
@@ -438,7 +438,7 @@ export const PROPOSAL_EXPERT_REVIEWS_BY_KEY: Record<string, Array<{
     {
       proposalIndex: 0,
       expert: 'demo-expert-lena',
-      credentials: 'Data-protection researcher, Max Planck Institute',
+      credentials: 'Data-protection researcher, Lindenfeld Institute',
       assessment: 'A public registry is the right foundation and is technically feasible today — several jurisdictions already run one. The binding constraint is upkeep, not creation: an out-of-date list is worse than none because it lends false assurance.',
       metrics: ['Brokers registered on the public list', 'Subject-access requests fulfilled on time'],
       sources: [{ url: 'https://www.ohchr.org/en/topic/digital-space-and-human-rights', label: 'OHCHR — data protection & privacy' }],
@@ -447,10 +447,10 @@ export const PROPOSAL_EXPERT_REVIEWS_BY_KEY: Record<string, Array<{
     {
       proposalIndex: 2,
       expert: 'demo-expert-renata',
-      credentials: 'Competition economist, OECD',
+      credentials: 'Competition economist, Meridian Policy Centre',
       assessment: 'Enforcement funded as a share of broker revenue is credible and self-scaling. The weak point is cross-border reach: without mutual-assistance agreements, the largest brokers simply relocate their processing.',
       metrics: ['Fines issued as a share of broker revenue', 'Cross-border enforcement actions completed'],
-      sources: [{ url: 'https://www.oecd.org/digital/', label: 'OECD — digital economy policy' }],
+      sources: [{ url: 'https://www.oecd.org/digital/', label: 'OECD: digital economy policy' }],
     },
   ],
   amr: [
@@ -471,7 +471,7 @@ export const PROPOSAL_EXPERT_REVIEWS_BY_KEY: Record<string, Array<{
     {
       proposalIndex: 2,
       expert: 'demo-expert-renata',
-      credentials: 'Climate-adaptation economist, Adaptation Fund',
+      credentials: 'Climate-adaptation economist, Tidewater Fund',
       assessment: 'Direct-access funding demonstrably reaches frontline communities faster than intermediated grants, but only where disbursement timelines and local-control shares are measured openly. Fund this with the reporting dashboard, not without it.',
       metrics: [
         'Frontline communities funded each year',
@@ -479,7 +479,7 @@ export const PROPOSAL_EXPERT_REVIEWS_BY_KEY: Record<string, Array<{
         'Funded projects with open progress reporting',
         'Days from application to first disbursement',
       ],
-      sources: [{ url: 'https://www.adaptation-fund.org/', label: 'Adaptation Fund — direct access' }],
+      sources: [{ url: 'https://www.adaptation-fund.org/', label: 'Adaptation Fund: direct access' }],
       note: 'Direct-access funding works only if disbursement stays fast and local control is measured — track both.',
     },
   ],

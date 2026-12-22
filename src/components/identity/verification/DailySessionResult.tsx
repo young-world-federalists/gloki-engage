@@ -104,7 +104,7 @@ const DailySessionResult: React.FC<Props> = ({ snapshot, busy, onEnterCall, onFi
             ? t('verification.daily.verifiedCount', 'New members verified in this demo session: {count}', {
                 count: snapshot.newlyVerifiedCount,
               })
-            : t('verification.daily.partialProgress', 'The approvals from this session were recorded, but nobody crossed four yet.')}
+            : t('verification.daily.partialProgress', 'The vouches from this session are saved. Nobody has all four yet.')}
         </p>
         {!stay && (
           <CountdownTimer

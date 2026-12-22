@@ -7,7 +7,7 @@
 .solutionText {
   margin: 0; padding: $spacing-sm $spacing-md;
   background: $field-wash; border: 1px solid $hairline-wash; border-radius: $radius-md;
-  font-size: $text-sm; font-weight: $font-medium; color: $gray-800;
+  font-size: $text-sm; font-weight: $font-normal; color: $gray-800;
 }
 .intro { margin: 0; font-size: $text-sm; color: $gray-600; }
 
@@ -16,19 +16,19 @@
 .helper { margin: 0 0 $spacing-xs; font-size: $text-xs; color: $gray-600; }
 .textarea {
   width: 100%; box-sizing: border-box; resize: vertical;
-  padding: $spacing-sm $spacing-md; border: 1px solid $gray-200; border-radius: $radius-md;
-  font-size: $text-sm; color: $gray-800;
-  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; border-color: $ink; }
+  padding: $spacing-sm $spacing-md; border: 1px solid $control-border; border-radius: $radius-md;
+  font-size: $text-base; color: $gray-800;
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; border-color: $text; }
 }
 
 // F13: a contract-thrown submit error (e.g. "max 3 per proposal"), shown
 // above the modal footer so the draft stays visible while it's fixed.
-.error { margin: 0; font-size: $text-sm; font-weight: $font-medium; color: $error; }
+.error { margin: 0; font-size: $text-sm; font-weight: $font-normal; color: $error-text; }
 
 @include dark {
   .solutionText { background: $dark-tint-raised; border-color: $dark-border; color: $dark-text; }
   .intro, .helper { color: $dark-text-secondary; }
   .label { color: $dark-text; }
-  .textarea { background: $dark-bg; border-color: $dark-border; color: $dark-text; }
+  .textarea { background: $dark-bg; border-color: $control-border; color: $dark-text; }
   .error { color: $error-on-dark; }
 }

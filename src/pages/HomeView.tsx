@@ -5,7 +5,7 @@ import { useAppSelector } from '../store/hooks';
 import { useAllInitiatives } from '../hooks/useAllInitiatives';
 import { formatTimeAgo } from '../utils/formatTimeAgo';
 import AppHeader from '../components/AppHeader';
-import { UserIdentity, EmptyState } from '../components/shared';
+import { UserIdentity, EmptyState, ErrorState } from '../components/shared';
 import { useCommunityTrust } from '../hooks/useCommunityTrust';
 import { useT } from '../i18n';
 import styles from './HomeView.module.scss';
@@ -34,35 +34,43 @@ interface HomeCard {
 const HomeInitiativeCard: React.FC<{
   card: HomeCard;
   starred: boolean;
-  interactionProps: Record<string, unknown>;
-  onCommunityClick: (e: React.MouseEvent, communityId: string) => void;
-}> = ({ card, starred, interactionProps, onCommunityClick }) => {
+  onOpen: () => void;
+  onCommunityClick: (communityId: string) => void;
+}> = ({ card, starred, onOpen, onCommunityClick }) => {
   const t = useT();
   const trust = useCommunityTrust(card.communityId);
   const profiles = useAppSelector((s) => s.communities.profiles);
   return (
-    <div className={styles.card} {...interactionProps}>
-      <div className={styles.cardMeta}>
+    <div className={styles.card}>
+      <div className={styles.cardTop}>
         {starred && (
           <Star size={12} className={styles.starIcon} aria-label={t('home.starred', 'Starred community')} />
         )}
-        <button type="button" className={styles.communityBadge} onClick={(e) => onCommunityClick(e, card.communityId)}>
+        <button type="button" className={styles.communityLink} onClick={() => onCommunityClick(card.communityId)}>
           {card.communityName}
         </button>
-        {card.authorName && card.author ? (
-          <UserIdentity
-            name={card.authorName}
-            countryCode={profiles[card.author]?.country}
-            trustState={trust.trustOf(card.author)}
-            size="sm"
-          />
-        ) : card.authorName ? (
-          <span className={styles.author}>{card.authorName}</span>
-        ) : null}
-        {card.createdAt ? <span className={styles.time}>{formatTimeAgo(t, card.createdAt)}</span> : null}
       </div>
-      <h3 className={styles.cardTitle}>{card.title}</h3>
+      <h3 className={styles.cardTitle}>
+        <button type="button" className={styles.cardTitleButton} onClick={onOpen}>
+          {card.title}
+        </button>
+      </h3>
       {card.description && <p className={styles.cardDesc}>{card.description}</p>}
+      {(card.authorName || card.createdAt) && (
+        <div className={styles.cardFoot}>
+          {card.authorName && card.author ? (
+            <UserIdentity
+              name={card.authorName}
+              countryCode={profiles[card.author]?.country}
+              trustState={trust.trustOf(card.author)}
+              size="sm"
+            />
+          ) : card.authorName ? (
+            <span className={styles.author}>{card.authorName}</span>
+          ) : null}
+          {card.createdAt ? <span className={styles.time}>{formatTimeAgo(t, card.createdAt)}</span> : null}
+        </div>
+      )}
     </div>
   );
 };
@@ -95,7 +103,7 @@ const HomeView: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
   const { starred } = useAppSelector((s) => s.preferences);
-  const { initiatives, isLoading } = useAllInitiatives();
+  const { initiatives, isLoading, hasError, retry } = useAllInitiatives();
 
   const isStarred = useCallback(
     (communityId?: string) => !!communityId && starred.includes(communityId),
@@ -116,7 +124,7 @@ const HomeView: React.FC = () => {
       const bucket = i.stage === 'discussion' ? 'problem' : i.stage;
       (map[bucket] ||= []).push({
         id: i.id,
-        title: i.title || 'Untitled Initiative',
+        title: i.title || t('community.untitled', 'Untitled issue'),
         description: i.description || '',
         communityName: i.communityName,
         communityId: i.communityId,
@@ -133,7 +141,7 @@ const HomeView: React.FC = () => {
       );
     }
     return map;
-  }, [initiatives, isStarred]);
+  }, [initiatives, isStarred, t]);
 
   // Empty-section handling: sections with nothing real in them just don't
   // render (the per-section `cards.length === 0` guard below) — no mockup
@@ -151,51 +159,47 @@ const HomeView: React.FC = () => {
     navigate(`/community/${card.communityId}?initiative=${card.id}`);
   };
 
-  const handleCommunityClick = (e: React.MouseEvent, communityId: string) => {
-    e.stopPropagation();
+  const handleCommunityClick = (communityId: string) => {
     navigate(`/community/${communityId}/initiative`);
   };
-
-  const cardInteractionProps = (card: HomeCard) => ({
-    role: 'button',
-    tabIndex: 0,
-    onClick: () => openInitiative(card),
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        openInitiative(card);
-      }
-    },
-  });
 
   const renderCard = (card: HomeCard) => (
     <HomeInitiativeCard
       key={card.id}
       card={card}
       starred={isStarred(card.communityId)}
-      interactionProps={cardInteractionProps(card)}
+      onOpen={() => openInitiative(card)}
       onCommunityClick={handleCommunityClick}
     />
   );
 
   return (
-    <div className={cs.container}>
+    <div className={`${cs.container} ${styles.wide}`}>
       <AppHeader
         title={t('home.title', 'Across your communities')}
-        subtitle={t('home.subtitle', 'A live look at what people are working on — from problems to decisions.')}
+        subtitle={t('home.subtitle', 'What people in your communities are working on now, from problems to mandates.')}
       />
 
       <main id="main" tabIndex={-1} className={styles.home}>
+        {hasError && !isLoading && (
+          <ErrorState
+            compact
+            className={styles.fullRow}
+            title={t('feed.loadFailed', 'Some communities did not load.')}
+            onRetry={retry}
+          />
+        )}
         {isLoading ? (
           <div className={styles.feedLoading}>
             <div className="loading-spinner-small" />
-            <p>{t('home.loading', 'Gathering activity from your communities…')}</p>
+            <p>{t('home.loading', 'Loading what your communities are working on…')}</p>
           </div>
-        ) : isEmpty ? (
+        ) : isEmpty && hasError ? null : isEmpty ? (
           <EmptyState
+            className={styles.fullRow}
             icon={<Megaphone size={32} aria-hidden />}
-            title={t('home.empty.title', 'No activity yet')}
-            message={t('home.empty.body', 'Join or create a community to see problems, solutions, and votes here.')}
+            title={t('home.empty.title', 'Nothing here yet')}
+            message={t('home.empty.body', 'Join or create a community. Its problems, solutions and votes will show here.')}
           />
         ) : (
           <>
@@ -225,7 +229,7 @@ const HomeView: React.FC = () => {
                 <div className={styles.sectionHeader}>
                   <h2 className={styles.sectionTitle}>
                     <ScrollText size={18} aria-hidden />
-                    {t('home.mandates', 'Recent decisions')}
+                    {t('home.mandates', 'Recent mandates')}
                   </h2>
                   <button className={styles.seeAll} onClick={() => navigate('/stage/mandate')}>
                     {t('home.seeAll', 'See all')}
@@ -234,10 +238,15 @@ const HomeView: React.FC = () => {
                 </div>
                 <div className={styles.mandateStrip}>
                   {mandates.map((m) => (
-                    <div key={m.id} className={styles.mandateCard} {...cardInteractionProps(m)}>
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={styles.mandateCard}
+                      onClick={() => navigate(`/mandate/${m.communityId}/${m.id}`)}
+                    >
                       <span className={styles.mandateCommunity}>{m.communityName}</span>
                       <span className={styles.mandateTitle}>{m.title}</span>
-                    </div>
+                    </button>
                   ))}
                 </div>
               </section>

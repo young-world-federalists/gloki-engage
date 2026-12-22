@@ -166,9 +166,9 @@ const ADAPTATION_MANDATE: PublishedMandate = {
   ratifiedOn: '2026-04-18',
   countries: ['BD', 'PH', 'MX', 'KE', 'FJ'],
   preamble:
-    'We, communities on the front line of a changing climate — across river deltas, low-lying ' +
-    'coasts and island nations — having chosen this problem together and refined it over a year ' +
-    'of open deliberation, adopt this mandate so that no community is left to face the climate ' +
+    'We, communities on the front line of a changing climate, across river deltas, low-lying ' +
+    'coasts and island nations, having chosen this problem together and refined it in open ' +
+    'deliberation, adopt this mandate so that no community is left to face the climate ' +
     'alone for want of the resources to adapt.',
   articles: [
     {
@@ -176,15 +176,15 @@ const ADAPTATION_MANDATE: PublishedMandate = {
       title: 'A community-governed adaptation fund, reachable directly',
       body:
         'A standing adaptation fund shall accept applications directly from frontline towns, ' +
-        'islands and neighbourhoods — not only national governments — with a simple application ' +
+        'islands and neighbourhoods, not only from national governments, with a simple application ' +
         'and a community-majority voice on the allocation board.',
     },
     {
       id: 'art-2',
       title: 'Fund what communities can build and maintain',
       body:
-        'Priority goes to low-cost, locally-maintainable resilience — drainage, mangrove and ' +
-        'wetland restoration, water storage, and early-warning systems — over large contracts ' +
+        'Priority goes to low-cost resilience that can be maintained locally (drainage, mangrove and ' +
+        'wetland restoration, water storage, and early-warning systems) over large contracts ' +
         'that leave nothing local behind.',
     },
     {
@@ -217,54 +217,56 @@ const ADAPTATION_MANDATE: PublishedMandate = {
     {
       label: 'Application to first disbursement',
       target: 'Under 90 days',
-      baseline: 'Typically 8–14 months through existing funds',
+      baseline: 'Typically 8 to 14 months through existing funds',
       cadence: 'Reported quarterly',
     },
   ],
   provenance: {
-    participants: 1240,
-    countries: 18,
-    deliberationMonths: 12,
+    // Numbers a demo visitor can count: the sample community has 18 seeded members, its
+    // seeded vote and backing have 16 people each, and 5 is this mandate's own country list.
+    participants: 18,
+    countries: 5,
+    deliberationMonths: 0,
     voteWinner: 'A community-governed adaptation fund frontline towns can apply to directly',
-    convictionBackers: 760,
-    eligible: 1400,
-    voters: 1085,
+    convictionBackers: 16,
+    eligible: 18,
+    voters: 16,
   },
   adopters: [
     {
       id: 'adopt-gra',
-      name: 'Global Resilience Alliance',
+      name: 'Riverbend Resilience Network',
       type: 'youth-network',
       level: 'subscribed',
       progress: 0.32,
       progressNote: 'First 40 community projects funded across 9 countries.',
       since: '2026-04',
-      verified: true,
+      verified: false,
     },
     {
       id: 'adopt-bd-dm',
-      name: 'Bangladesh Ministry of Disaster Management',
+      name: 'Delta Province Disaster Office',
       type: 'government',
       country: 'BD',
       level: 'subscribed',
       progress: 0.21,
       progressNote: 'Co-funding drainage and shelters in 25 delta wards.',
       since: '2026-04',
-      verified: true,
+      verified: false,
     },
     {
       id: 'adopt-pif',
-      name: 'Pacific Islands Forum',
+      name: 'Outer Islands Council',
       type: 'intergov',
       level: 'subscribed',
       progress: 0.44,
       progressNote: 'Channeling direct grants to 12 island communities.',
       since: '2026-05',
-      verified: true,
+      verified: false,
     },
     {
       id: 'adopt-mercycorps',
-      name: 'Mercy Corps',
+      name: 'Harbourlight Relief',
       type: 'ngo',
       level: 'subscribed',
       progress: 0.5,
@@ -274,7 +276,7 @@ const ADAPTATION_MANDATE: PublishedMandate = {
     },
     {
       id: 'adopt-c40',
-      name: 'C40 Cities',
+      name: 'Seven Rivers Cities League',
       type: 'ngo',
       level: 'endorsed',
       since: '2026-04',
@@ -282,7 +284,7 @@ const ADAPTATION_MANDATE: PublishedMandate = {
     },
     {
       id: 'adopt-undrr',
-      name: 'UN Office for Disaster Risk Reduction (UNDRR)',
+      name: 'Meridian Office for Risk Reduction',
       type: 'intergov',
       level: 'endorsed',
       since: '2026-05',

@@ -19,8 +19,13 @@ import {
 
 const sessionAdopters = new Map<string, MandateAdopter[]>();
 
-/** Seeded adopters plus any added this session (newest first). */
-export function getAdopters(mandateId: string): MandateAdopter[] {
+/**
+ * Seeded adopters plus any added this session (newest first). Demo pages only:
+ * a real page has no adopters to show (nothing on the network records them), so
+ * it gets an empty list, never the sample organisations.
+ */
+export function getAdopters(mandateId: string, demo: boolean): MandateAdopter[] {
+  if (!demo) return [];
   const mandate = MANDATES_BY_KEY[mandateId] ?? MANDATES_BY_KEY[DEFAULT_MANDATE_KEY];
   const added = sessionAdopters.get(mandate.id) ?? [];
   return [...added, ...mandate.adopters];

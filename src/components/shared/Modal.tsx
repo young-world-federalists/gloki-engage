@@ -62,9 +62,14 @@ const Modal: React.FC<ModalProps> = ({
       if (e.key !== 'Tab' || !dialogRef.current) return;
       // Exclude disabled controls — a disabled footer button can't take focus,
       // and treating it as the trap edge lets Tab escape past the real last control.
-      const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
-      );
+      // Only controls Tab can actually land on: a roving tabindex="-1" (the radio
+      // buttons of a segmented control) or a hidden control must not be the trap
+      // edge, or Tab from the last real control leaves the dialog.
+      const focusables = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.tabIndex >= 0 && el.offsetParent !== null);
       if (focusables.length === 0) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];

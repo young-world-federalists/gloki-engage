@@ -42,7 +42,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
             <h3 className={styles.errorTitle}>{translate(locale, 'common.errorTitle', 'Something went wrong')}</h3>
             <p className={styles.errorMessage}>
               {this.props.fallbackMessage ||
-                translate(locale, 'errorBoundary.message', 'This section encountered an error. Your other work is safe.')}
+                translate(locale, 'errorBoundary.message', 'This part of the page did not load. What you sent before is not affected.')}
             </p>
             <button className={styles.retryButton} onClick={this.handleRetry}>
               {translate(locale, 'common.retry', 'Try again')}

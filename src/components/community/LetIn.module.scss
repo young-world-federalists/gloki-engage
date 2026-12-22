@@ -3,7 +3,7 @@
 .letIn {
   margin-bottom: $spacing-2xl;
   padding: $spacing-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
 }
@@ -42,7 +42,7 @@
 
 .problem {
   font-size: $text-sm;
-  color: $error;
+  color: $error-text;
   margin: $spacing-xs 0 0 0;
 }
 

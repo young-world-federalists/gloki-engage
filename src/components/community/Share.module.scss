@@ -27,7 +27,7 @@
 
     .qrSection,
     .communityInfoSection {
-      background: $paper;
+      background: $surface;
       border-radius: $radius-lg;
       padding: $spacing-2xl;
       box-shadow: $shadow-base;
@@ -53,6 +53,10 @@
           border-radius: $radius-md;
           padding: $spacing-sm;
           background: $paper;
+          // Square on a narrow phone too (it was 260px wide and 320px tall).
+          max-width: 100%;
+          height: auto;
+          box-sizing: border-box;
         }
       }
 
@@ -81,7 +85,7 @@
           border: 1px solid $gray-200;
 
           .label {
-            font-weight: $font-medium;
+            @include control-label;
             color: $gray-700;
             font-size: $text-sm;
           }
@@ -118,7 +122,7 @@
           border: 1px solid $gray-300;
           border-radius: $radius-md;
           font-size: $text-sm;
-          font-weight: $font-medium;
+          @include control-label;
           cursor: pointer;
           transition: all $transition-base;
 
@@ -227,7 +231,7 @@
       .actionsSection .actionButtons .actionButton {
         background-color: $dark-surface;
         color: $dark-text;
-        border-color: $dark-border;
+        border-color: $control-border;
 
         &:hover {
           background-color: $dark-border;

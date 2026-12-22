@@ -16,16 +16,16 @@
 .addInput {
   flex: 1;
   min-width: 0;
-  height: 40px;
+  min-height: $touch-target-min;
   padding: $spacing-sm $spacing-md;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   color: $gray-800;
   outline: none;
   box-sizing: border-box;
 
-  &:focus { border-color: $ink; }
+  &:focus { border-color: $text; }
   &::placeholder { color: $gray-500; }
 }
 
@@ -41,7 +41,7 @@
   align-items: center;
   gap: $spacing-md;
   padding: $spacing-md;
-  background: $paper;
+  background: $surface;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -54,7 +54,7 @@
 
 .proposalText {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-800;
   word-break: break-word;
 }
@@ -77,14 +77,14 @@
   border: 1.5px solid $gray-200;
   border-radius: $radius-full;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-500;
   cursor: pointer;
   transition: all $transition-base;
   flex-shrink: 0;
 
   &:hover:not(:disabled) {
-    border-color: $ink;
+    border-color: $text;
     color: $link;
     background: $field-wash;
   }
@@ -94,7 +94,7 @@
     outline-offset: 2px;
   }
 
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
 }
 
 .approveBtnActive {
@@ -135,7 +135,7 @@
 
 .resultLabel {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-800;
 }
 
@@ -179,7 +179,7 @@
 
 .error {
   font-size: $text-sm;
-  color: $error;
+  color: $error-text;
   padding: $spacing-md;
 }
 
@@ -192,7 +192,7 @@
 @include dark {
   .addInput {
     background: $dark-bg;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
     &::placeholder { color: $dark-text-secondary; }
   }

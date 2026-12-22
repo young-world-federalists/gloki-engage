@@ -28,6 +28,7 @@ import {
   type Sources,
 } from '@ouripoupko/ibc';
 import { TRUSTED_SOURCES } from './contractSources';
+import { coded, errorCode } from './errorText';
 import { readGates } from './readGate';
 
 /** Where a contract lives: a node, and the agent there whose copy is read. */
@@ -69,9 +70,17 @@ const sameAgent = (a: string | null | undefined, b: string | null | undefined): 
 function contractError(err: unknown): Error {
   const message = err instanceof Error ? err.message : String(err);
   if (message === 'the approval window was blocked') {
-    return new Error('Your browser blocked the approval window of your node. Click again to continue.', { cause: err });
+    return coded('Your browser blocked the approval window of your node. Click again to continue.', 'blocked', err);
   }
-  return new Error(message.replace(/^execution reverted: /, ''), { cause: err });
+  // Each error keeps the code a screen can act on (services/errorText.ts): a
+  // contract's refusal, a node that did not answer, or what the cause carried.
+  const out = new Error(message.replace(/^execution reverted: /, ''), { cause: err }) as Error & { code?: string };
+  const code = errorCode(err)
+    ?? (/^execution reverted/.test(message) ? 'refused'
+      : err instanceof TypeError || /Failed to fetch|NetworkError|Load failed|timed out/i.test(message) ? 'unreachable'
+        : undefined);
+  if (code) out.code = code;
+  return out;
 }
 
 // ─── Approvals ──────────────────────────────────────────────────────────────
@@ -124,13 +133,13 @@ function approval<T>(open: () => Promise<T>): Promise<T> {
     ask(
       approvedSinceClick,
       () => run().then(resolve, reject),
-      () => reject(new Error('the approval window was closed')),
+      () => reject(coded('the approval window was closed', 'closed')),
     );
   });
 }
 
 function connected(): IbcApp {
-  if (!app?.ibc || !app.agent) throw new Error('Not signed in to a node');
+  if (!app?.ibc || !app.agent) throw coded('Not signed in to a node', 'signed-out');
   return app;
 }
 
@@ -185,7 +194,7 @@ export async function signIn(node: string): Promise<string> {
   ).catch((err) => {
     throw contractError(err);
   });
-  if (!a.agent) throw new Error('Your node did not sign you in');
+  if (!a.agent) throw coded('Your node did not sign you in', 'signed-out');
   attachStream(a);
   return checksum(a.agent);
 }
@@ -257,7 +266,7 @@ export async function read(
   } catch (err) {
     throw contractError(err);
   }
-  throw new Error('no such contract');
+  throw coded('no such contract', 'not-found');
 }
 
 /** A read of the user's copy: silent if they allowed it, otherwise approved on their node's page. */
@@ -367,7 +376,7 @@ export async function deploy({
       if (!needsApproval(err)) throw err;
     }
     const { contract } = await askNode(a, { type: 'deploy', ...request, public: isPublic, ...(exclude ? { exclude } : {}) });
-    if (!contract) throw new Error('Your node did not deploy the contract');
+    if (!contract) throw coded('Your node did not deploy the contract', 'refused');
     return contract;
   } catch (err) {
     throw contractError(err);
@@ -397,7 +406,7 @@ async function sendJoin(
   }).catch((err) => {
     throw contractError(err);
   });
-  if (!request) throw new Error('Your node did not send the join');
+  if (!request) throw coded('Your node did not send the join', 'refused');
   return request;
 }
 
@@ -430,7 +439,7 @@ export async function join(
     if (id === null) return; // the user's node holds it already
     const outcome = outcomes.get(id) ?? (await new Promise<IbcEvent | null>((resolve, reject) => {
       const done = (event: IbcEvent | null) => { clearTimeout(timer); clearInterval(looking); resolve(event); };
-      const timer = setTimeout(() => { clearInterval(looking); reject(new Error('The join did not complete in time')); }, quiet ? QUIET_JOIN_WAIT_MS : 120_000);
+      const timer = setTimeout(() => { clearInterval(looking); reject(coded('The join did not complete in time', 'unreachable')); }, quiet ? QUIET_JOIN_WAIT_MS : 120_000);
       // The outcome's event can be missed: a page that reloads while its
       // node is joining asks again, and the answer then names the first
       // request. A guest holds the contract only once the host let them in,
@@ -441,7 +450,7 @@ export async function join(
       }, JOIN_LOOK_MS);
       waiting = { id, resolve: done };
     }));
-    if (outcome && outcome.reply !== true) throw new Error(outcome.reason || 'The join was refused');
+    if (outcome && outcome.reply !== true) throw coded(outcome.reason || 'The join was refused', 'refused');
   } finally {
     off();
     held = null;

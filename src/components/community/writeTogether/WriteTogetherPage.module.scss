@@ -59,8 +59,8 @@
   transition: background-color $transition-base, border-color $transition-base, box-shadow $transition-base;
 
   &:hover {
-    background: $gray-100;
-    border-color: $gray-300;
+    background: $state-hover;
+    border-color: $state-line;
     box-shadow: $shadow-sm;
   }
 
@@ -104,7 +104,7 @@
 // Draft title — slightly bolder, readable at 15px
 .rowTitle {
   font-size: 0.9375rem; // 15px
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-800;
   line-height: 1.3;
 

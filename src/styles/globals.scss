@@ -7,6 +7,7 @@
    styles; Jost has 500 and 600 only, so a 700 heading renders at 600. */
 h1, h2, h3, h4, h5, h6 {
   font-family: $font-display;
+  line-height: $leading-heading;
 }
 
 /* Loading States */
@@ -16,6 +17,7 @@ h1, h2, h3, h4, h5, h6 {
   align-items: center;
   justify-content: center;
   height: 100vh;
+  height: 100dvh; // the visible height where the browser bar collapses
   gap: $spacing-lg;
 }
 
@@ -44,27 +46,7 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Form Components */
 .input-field {
-  width: 100%;
-  padding: $spacing-md;
-  border: 1px solid $gray-300;
-  border-radius: $radius-md;
-  font-family: inherit;
-  font-size: $text-base;
-  transition: border-color $transition-base, box-shadow $transition-base;
-  background-color: $paper;
-  color: $ink;
-
-  &:focus {
-    outline: $focus-ring-width solid $focus-ring;
-    outline-offset: 1px;
-    border-color: $ink;
-  }
-
-  &:disabled {
-    background-color: $gray-100;
-    color: $gray-600;
-    cursor: not-allowed;
-  }
+  @include text-field;
 }
 
 .form-group {
@@ -73,7 +55,7 @@ h1, h2, h3, h4, h5, h6 {
   label {
     display: block;
     margin-bottom: $spacing-sm;
-    font-weight: $font-medium;
+    @include control-label;
     color: $gray-700;
   }
 }
@@ -90,7 +72,7 @@ h1, h2, h3, h4, h5, h6 {
   padding: $spacing-xs $spacing-md;
   border-radius: $radius-full;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
 
   &.open {
     background-color: $warning-surface;
@@ -110,7 +92,7 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Cards */
 .card {
-  background-color: $paper;
+  background-color: $surface;
   border: 1px solid $hairline;
   border-radius: $radius-lg;
   padding: $spacing-xl;
@@ -146,7 +128,7 @@ h1, h2, h3, h4, h5, h6 {
   text-align: center;
 
   h2 {
-    color: $error;
+    color: $error-text;
     margin-bottom: $spacing-sm;
   }
 }
@@ -229,21 +211,6 @@ h1, h2, h3, h4, h5, h6 {
   .loading-spinner-small {
     border: 2px solid $dark-border;
     border-top: 2px solid currentColor;
-  }
-
-  .input-field {
-    background-color: $dark-bg;
-    color: $dark-text;
-    border-color: $dark-border;
-
-    &:focus {
-      border-color: $dark-text;
-    }
-
-    &:disabled {
-      background-color: $dark-surface;
-      color: $dark-text-secondary;
-    }
   }
 
   .form-group label {

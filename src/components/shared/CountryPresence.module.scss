@@ -18,7 +18,7 @@
   width: 28px;
   height: 28px;
   border-radius: $radius-full;
-  background: $paper;
+  background: $surface;
   border: 2px solid $paper;
   box-shadow: $shadow-sm;
   margin-left: -8px;
@@ -33,13 +33,13 @@
 .more {
   font-size: $text-xs;
   font-weight: $font-semibold;
-  color: $gray-600;
-  background: $gray-100;
+  color: $text-soft;
+  background: $field;
 }
 
 .label {
   font-size: $text-sm;
-  color: $gray-600;
+  color: $text-soft;
 }
 
 .sm {

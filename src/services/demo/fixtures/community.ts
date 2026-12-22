@@ -56,7 +56,7 @@ export const DEMO_COMMUNITIES: CommunityFixture[] = [
     key: 'health',
     name: 'Global Health Network',
     description:
-      'People across continents working on the health challenges that cross every border — from clean water to the medicines we all rely on.',
+      'People across continents working on the health challenges that cross every border, from clean water to the medicines we all rely on.',
     mission: 'Health decisions made together, wherever you live.',
     countries: ['IN', 'NG', 'BR', 'US', 'ID'],
     journey: journey('deliberation'),
@@ -65,7 +65,7 @@ export const DEMO_COMMUNITIES: CommunityFixture[] = [
     key: 'digital',
     name: 'Digital Rights Coalition',
     description:
-      'A worldwide community shaping the rules of our online lives — privacy, platform accountability, and trustworthy information.',
+      'A worldwide community shaping the rules of our online lives: privacy, platform accountability, and trustworthy information.',
     mission: 'A fair, open internet, governed by the people who use it.',
     countries: ['DE', 'US', 'BR', 'JP', 'KR', 'IN'],
     journey: journey('voting'),
@@ -87,7 +87,7 @@ export const DEMO_COMMUNITIES: CommunityFixture[] = [
     key: 'economy',
     name: 'Fair Futures Forum',
     description:
-      'A cross-border community on the economics of everyday life — decent work, affordable homes, and good schools for the next generation.',
+      'A cross-border community on the economics of everyday life: decent work, affordable homes, and good schools for the next generation.',
     mission: 'An economy that works for everyone, decided by everyone.',
     countries: ['ES', 'ZA', 'EG', 'GR', 'BR', 'PH'],
     journey: journey('deliberation'),

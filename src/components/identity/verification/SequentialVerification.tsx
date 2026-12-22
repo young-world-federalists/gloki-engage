@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { Hourglass, Users } from 'lucide-react';
-import { Card, Button, Badge, EmptyState, ProgressBar, useToast } from '../../shared';
+import { Card, Button, Badge, EmptyState, PersonFigure, VouchFigure, useToast } from '../../shared';
 import { useT } from '../../../i18n';
 import { useVerification, useVerifiedMembers } from '../../../hooks/useVerification';
 import { useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
 import { requestVouch, type MemberSummary } from '../../../services/verification';
 import MemberList from './MemberList';
-import AskByLink from './AskByLink';
+import HowToGetVouched, { VouchingNotes } from './HowToGetVouched';
+import NeedProfileCard from './NeedProfileCard';
+import { useProfileState } from './useProfileState';
 import pages from './VerificationPages.module.scss';
 import styles from './VerificationHub.module.scss';
 
@@ -27,6 +28,8 @@ const SequentialVerification: React.FC = () => {
   const registry = useVerificationRegistry();
   const { members, loading } = useVerifiedMembers();
   const [inFlight, setInFlight] = useState<Set<string>>(() => new Set());
+  // The people asked see a name: a person with no profile makes one before asking.
+  const noProfile = useProfileState() === 'none';
 
   const me = registry.me?.publicKey ?? '';
   const candidate = registry.status?.candidate ?? '';
@@ -36,18 +39,20 @@ const SequentialVerification: React.FC = () => {
   if (candidate && candidate !== me) {
     return (
       <Card className={styles.statusCard}>
-        <div className={styles.statusHead}>
-          <h2 className={styles.statusTitle}>
-            {t('verification.sequential.busyTitle', 'Someone else is being verified right now')}
-          </h2>
-          <Hourglass size={24} aria-hidden />
+        <div className={styles.status}>
+          <VouchFigure received={0} required={required} verified={false} className={`${styles.figure} ${styles[`places${Math.min(required, 4)}`] ?? ''}`} />
+          <div className={styles.statusWords}>
+            <h2 className={styles.statusTitle}>
+              {t('verification.sequential.busyTitle', 'Someone else is being verified right now')}
+            </h2>
+            <p className={styles.statusBody}>
+              {t(
+                'verification.sequential.busyBody',
+                'While Gloki has fewer than four verified people, only one person can be verified at a time. Please come back once they have finished.',
+              )}
+            </p>
+          </div>
         </div>
-        <p className={styles.statusBody}>
-          {t(
-            'verification.sequential.busyBody',
-            'While Gloki has fewer than four verified people, only one person can be verified at a time. Please come back once they have finished.',
-          )}
-        </p>
       </Card>
     );
   }
@@ -60,11 +65,12 @@ const SequentialVerification: React.FC = () => {
     setInFlight((prev) => new Set(prev).add(member.publicKey));
     try {
       await requestVouch(ctx, member.publicKey);
-      toast.show({ tone: 'success', message: t('verification.request.sentToast', 'Request sent to {name}', { name: member.name }) });
-      await refetch();
-    } catch (err) {
-      toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
-      await refetch();
+      toast.show({ tone: 'success', message: t('verification.request.sentToast', 'Request sent to {name}', { name: member.name || t('verification.approve.noName', 'Someone without a name yet') }) });
+      await refetch().catch(() => undefined);
+    } catch {
+      // Plain words, never the node's own error text.
+      toast.show({ tone: 'error', message: t('verification.ask.failed', 'Your request was not sent. Check your connection and try again.') });
+      await refetch().catch(() => undefined);
     } finally {
       setInFlight((prev) => {
         const next = new Set(prev);
@@ -76,7 +82,7 @@ const SequentialVerification: React.FC = () => {
 
   const actionFor = (member: MemberSummary): React.ReactNode => {
     if (vouchedBy.has(member.publicKey)) {
-      return <Badge tone="success" size="sm">{t('verification.request.vouched', 'Vouched')}</Badge>;
+      return <Badge tone="stage" size="sm">{t('verification.request.vouched', 'Vouched')}</Badge>;
     }
     const status = sentTo.get(member.publicKey);
     if (inFlight.has(member.publicKey) || status === 'pending') {
@@ -99,56 +105,66 @@ const SequentialVerification: React.FC = () => {
   return (
     <>
       <Card className={styles.statusCard}>
-        <div className={styles.statusHead}>
-          <h2 className={styles.statusTitle}>
-            {t('verification.sequential.progress', '{count} of {threshold} verified people have vouched for you', {
-              count: received,
-              threshold: required,
-            })}
-          </h2>
+        <div className={styles.status}>
+          <VouchFigure received={received} required={required} verified={false} className={`${styles.figure} ${styles[`places${Math.min(required, 4)}`] ?? ''}`} />
+          <div className={styles.statusWords}>
+            <h2 className={styles.statusTitle}>
+              {t('verification.sequential.progress', '{count} of {threshold} verified people have vouched for you', {
+                count: received,
+                threshold: required,
+              })}
+            </h2>
+            <p className={styles.statusBody}>
+              {seesAll
+                ? t(
+                    'verification.sequential.explain',
+                    'Gloki has fewer than four verified people, so everyone already verified must vouch for you. Ask each of them below.',
+                  )
+                : t(
+                    'verification.sequential.start',
+                    'Gloki has fewer than four verified people, so everyone already verified must vouch for you. Start with one of them: the others show here once that person has vouched for you.',
+                  )}
+            </p>
+          </div>
         </div>
-        <ProgressBar
-          segments={required}
-          value={received}
-          max={required}
-          size="md"
-          variant="primary"
-          label={t('trust.your.barLabel', 'Verification progress')}
-        />
-        <p className={styles.statusBody}>
-          {seesAll
-            ? t(
-                'verification.sequential.explain',
-                'Gloki has fewer than four verified people, so everyone already verified must vouch for you. Ask each of them below.',
-              )
-            : t(
-                'verification.sequential.start',
-                'Gloki has fewer than four verified people, so everyone already verified must vouch for you. Start with one of them: the others show here once that person has vouched for you.',
-              )}
-        </p>
         {complete && (
-          <Button onClick={() => void registry.refresh()}>
-            {t('verification.sequential.complete', 'Complete verification')}
-          </Button>
+          <div>
+            <Button onClick={() => void registry.refresh()}>
+              {t('verification.sequential.complete', 'Complete verification')}
+            </Button>
+          </div>
         )}
       </Card>
 
-      {!seesAll && (
-        <AskByLink ctx={ctx} asked={[...vouchedBy, ...sentTo.keys()]} onAsked={refetch} />
+      {/* Until one verified person has vouched, the way in is that person's link. After that, everyone to ask is listed. */}
+      {!seesAll && <HowToGetVouched ctx={ctx} asked={[...vouchedBy, ...sentTo.keys()]} onAsked={refetch} />}
+
+      {/* Until one verified person has vouched, the list holds only the people asked: nothing to show while it is empty. */}
+      {seesAll && noProfile && <NeedProfileCard />}
+
+      {!(seesAll && noProfile) && (seesAll || loading || members.length > 0) && (
+        <section aria-labelledby="verification-sequential-title">
+          <h2 id="verification-sequential-title" className={pages.sectionTitle}>
+            {t('verification.sequential.listTitle', 'Verified people')}
+          </h2>
+          <MemberList
+            members={members}
+            loading={loading}
+            action={actionFor}
+            showPresence={false}
+            empty={
+              <EmptyState
+                compact
+                headingLevel={3}
+                icon={<PersonFigure state="notYet" size={28} />}
+                title={t('verification.ask.none', 'You have not asked anyone yet.')}
+              />
+            }
+          />
+        </section>
       )}
 
-      <section aria-labelledby="verification-sequential-title">
-        <h2 id="verification-sequential-title" className={pages.sectionTitle}>
-          {t('verification.sequential.listTitle', 'Verified people')}
-        </h2>
-        <MemberList
-          members={members}
-          loading={loading}
-          action={actionFor}
-          showPresence={false}
-          empty={<EmptyState compact icon={<Users size={48} aria-hidden />} title={t('verification.ask.none', 'You have not asked anyone yet.')} />}
-        />
-      </section>
+      {seesAll && <VouchingNotes />}
     </>
   );
 };

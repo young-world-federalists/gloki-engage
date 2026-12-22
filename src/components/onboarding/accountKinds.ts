@@ -10,7 +10,7 @@ export function accountKindLabel(t: TFunction, kind: AccountKind): string {
     case 'organisation':
       return t('beta.kind.organisation', 'Organisation');
     case 'contributor':
-      return t('beta.kind.contributor', 'Node contributor');
+      return t('beta.kind.contributor', 'Wants to host a node');
     default:
       return t('beta.kind.person', 'Person');
   }

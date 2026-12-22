@@ -1,260 +1,285 @@
-// LoginPage.module.scss
-// Hierarchical SCSS structure for LoginPage component
+// The sign-in screen ("Create your account" in the beta, "Welcome to Gloki" in
+// the full app). Same sheet as the doors page: left aligned on the page ground,
+// the brand row above (SignedOutTop), no card. It explains before it asks: what
+// a passkey is, what happens next, which node, what to know, then the button.
+// Theme-following tokens only, so the page needs no dark block.
 @use '../styles/variables' as *;
 
-.container {
+.page {
   min-height: 100vh;
+  min-height: 100dvh; // the visible height where the browser bar collapses
+  background: $ground;
+  color: $text;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: $spacing-md $spacing-lg $spacing-2xl;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xl;
+  text-align: left;
+}
+
+.backRow {
+  margin-bottom: -$spacing-md;
+}
+
+.back {
+  margin-left: -$spacing-md;
+}
+
+.explain,
+.act {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  min-width: 0;
+}
+
+.titleRow {
   display: flex;
   align-items: center;
-  justify-content: center;
-  // Plain paper page (18 Dec 2026): no gradient, no floating card shadow.
-  background: $paper;
-  padding: $spacing-lg;
+  gap: $spacing-sm;
+}
 
-  .card {
-    background: $paper;
-    border-radius: $radius-xl;
-    padding: $spacing-3xl;
-    width: 100%;
-    max-width: 450px;
+.h1 {
+  margin: 0;
+  font-family: $font-display;
+  font-weight: $font-semibold;
+  font-size: clamp(1.75rem, 1.3rem + 2.2vw, 2.75rem);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: $text;
 
-    .langRow {
-      display: flex;
-      justify-content: flex-end;
-      margin-bottom: $spacing-md;
-    }
-
-    .header {
-      text-align: center;
-      margin-bottom: $spacing-2xl;
-
-      .titleRow {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: $spacing-sm;
-        margin-bottom: $spacing-sm;
-      }
-
-      h1 {
-        font-size: $text-3xl;
-        font-weight: $font-semibold;
-        color: $ink;
-        margin: 0;
-      }
-
-      p {
-        color: $gray-600;
-        font-size: $text-base;
-      }
-    }
-
-    .form {
-      display: flex;
-      flex-direction: column;
-      gap: $spacing-xl;
-
-      .inputGroup {
-        display: flex;
-        flex-direction: column;
-        gap: $spacing-sm;
-
-        label {
-          display: flex;
-          align-items: center;
-          gap: $spacing-sm;
-          font-weight: $font-medium;
-          color: $gray-700;
-          font-size: $text-sm;
-          flex-wrap: wrap;
-        }
-
-        .fieldHint {
-          display: block;
-          font-size: $text-xs;
-          color: $gray-500;
-          font-weight: $font-normal;
-          margin-top: 2px;
-        }
-
-        .inputWithButton {
-          display: flex;
-          gap: $spacing-sm;
-
-          .inputField {
-            flex: 1;
-          }
-
-          .generateButton {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: $touch-target-min;
-            min-width: $touch-target-min;
-            height: $touch-target-min;
-            padding: 0;
-            flex-shrink: 0;
-            background-color: $gray-100;
-            color: $gray-700;
-            border: 1px solid $gray-300;
-            border-radius: $radius-md;
-            cursor: pointer;
-            transition: all $transition-base;
-
-            &:hover {
-              background-color: $gray-200;
-              color: $gray-800;
-            }
-          }
-        }
-
-        .inputWithDropdown {
-          position: relative;
-
-          .historyDropdown {
-            position: absolute;
-            top: 100%;
-            left: 0;
-            right: 0;
-            background: $paper;
-            border: 1px solid $ink;
-            border-radius: $radius-md;
-            z-index: 10;
-            max-height: 200px;
-            overflow-y: auto;
-
-            .historyItem {
-              display: block;
-              width: 100%;
-              text-align: left;
-              padding: $spacing-md;
-              background: none;
-              border: none;
-              border-bottom: 1px solid $hairline;
-              color: $gray-800;
-              font-family: inherit;
-              font-size: $text-sm;
-              cursor: pointer;
-              transition: background-color $transition-base;
-
-              &:last-child {
-                border-bottom: none;
-              }
-
-              &:hover {
-                background-color: $gray-50;
-              }
-
-              &:focus-visible {
-                outline: $focus-ring-width solid $focus-ring;
-                outline-offset: -2px;
-              }
-            }
-          }
-        }
-      }
-
-      .fieldError {
-        font-size: $text-sm;
-        color: $error-dark;
-        margin-top: -$spacing-xs;
-      }
-
-      .errorMessage {
-        display: flex;
-        align-items: flex-start;
-        gap: $spacing-md;
-        padding: $spacing-lg;
-        border-radius: $radius-md;
-        font-size: $text-sm;
-        margin-bottom: $spacing-lg;
-        border: 1px solid;
-
-        &.generalError {
-          background-color: $error-surface;
-          border-color: rgba($error, 0.4);
-          color: $error-dark;
-        }
-
-        &.serverError {
-          background-color: $warning-surface;
-          border-color: rgba($warning, 0.5);
-          color: $warning-on-surface;
-        }
-
-        .errorIcon {
-          font-size: $text-xl;
-          flex-shrink: 0;
-          margin-top: 0.125rem;
-        }
-
-        .errorContent {
-          flex: 1;
-
-          .errorTitle {
-            font-weight: $font-semibold;
-            margin-bottom: $spacing-xs;
-          }
-
-          .errorDescription {
-            line-height: 1.4;
-          }
-
-          .retryButton {
-            margin-top: $spacing-md;
-            padding: $spacing-sm $spacing-lg;
-            background-color: $warning-on-surface;
-            color: $paper;
-            border: none;
-            border-radius: $radius-sm;
-            font-size: $text-sm;
-            font-weight: $font-medium;
-            cursor: pointer;
-            transition: filter $transition-base;
-
-            &:hover {
-              filter: brightness(1.12);
-            }
-          }
-        }
-      }
-
-      .trustNote {
-        margin: $spacing-lg 0 0;
-        font-size: $text-sm;
-        color: $gray-600;
-      }
-
-      .loginButton {
-        margin-top: $spacing-lg;
-        width: 100%;
-        justify-content: center;
-        padding: $spacing-lg $spacing-xl;
-        font-size: $text-lg;
-      }
-    }
+  // Focus is moved here when the screen opens (a screen reader reads the
+  // title); only keyboard focus shows a ring.
+  &:focus:not(:focus-visible) {
+    outline: none;
   }
 }
 
-// At phone widths the card sits inside the page gutter *and* its own padding —
-// two levels that, at the default $spacing-3xl, leave the 5-stage StageStrip
-// (5c) too narrow at 360px. Trim both horizontal levels (page gutter → sm,
-// card → lg) so the strip gets the same room it has on the create screens
-// (one $spacing-xl level). Below ~466px the card is full-width, so this only
-// bites on small phones; at ≥466px the card is centred and these are moot.
-@media (max-width: $breakpoint-sm) {
-  .container {
-    padding: $spacing-lg $spacing-sm;
+.joiningAs {
+  margin: -$spacing-sm 0 0;
+  font-family: $font-display;
+  font-weight: $font-medium;
+  font-size: $text-sm;
+  line-height: $leading-ui;
+  color: $text-soft;
+}
+
+.lead {
+  margin: 0;
+  font-size: $text-base;
+  line-height: $leading-read;
+  color: $text;
+}
+
+.trustNote {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: $leading-read;
+  color: $text-soft;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.blockTitle {
+  @include section-heading;
+}
+
+// What happens next: three numbered steps, the number in an ink disc.
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  gap: $spacing-md;
+  align-items: start;
+  font-size: $text-base;
+  line-height: $leading-read;
+  color: $text;
+}
+
+.stepNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: $radius-full;
+  background: $action;
+  color: $on-action;
+  font-family: $font-display;
+  font-weight: $font-semibold;
+  font-size: $text-sm;
+  line-height: 1;
+}
+
+// Which node, and who runs it (said only for the node this build suggests).
+.nodeRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: $spacing-md $spacing-lg;
+  border: 1px solid $line;
+  border-radius: $radius-md;
+}
+
+.nodeLabel {
+  font-family: $font-display;
+  font-weight: $font-medium;
+  font-size: $text-sm;
+  line-height: $leading-ui;
+  color: $text-soft;
+}
+
+.nodeHost {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: $text-base;
+  line-height: $leading-ui;
+  color: $text;
+  overflow-wrap: anywhere;
+}
+
+.nodeNote {
+  margin-top: $spacing-xs;
+  font-size: $text-sm;
+  line-height: $leading-ui;
+  color: $text-soft;
+}
+
+// Before you start: plain paragraphs on an ink rule. Not a warning box.
+.know {
+  margin: 0;
+  padding-left: $spacing-md;
+  border-left: 3px solid $text;
+  font-size: $text-base;
+  line-height: $leading-read;
+  color: $text;
+}
+
+// The node address field (always shown in the full app, behind "Use a
+// different node" in the beta).
+.inputGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.fieldLabel {
+  @include field-label;
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.fieldHint {
+  @include field-hint;
+  margin: 0 0 $spacing-sm;
+  font-size: $text-sm;
+}
+
+.input {
+  @include text-field;
+  min-height: 48px;
+}
+
+.inputWithDropdown {
+  position: relative;
+}
+
+.historyDropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: $surface;
+  border: 1px solid $text;
+  border-radius: $radius-md;
+  z-index: 10;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.historyItem {
+  display: block;
+  width: 100%;
+  min-height: $touch-target-min;
+  text-align: left;
+  padding: $spacing-md;
+  background: none;
+  border: none;
+  border-bottom: 1px solid $line;
+  color: $text;
+  font-family: inherit;
+  font-size: $text-sm;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  @include pressable-row;
+
+  &:last-child {
+    border-bottom: none;
   }
 
-  .container .card {
-    padding: $spacing-2xl $spacing-lg;
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: -2px;
+  }
+}
+
+.fieldError {
+  margin-top: $spacing-xs;
+  font-size: $text-sm;
+  color: $error-text;
+}
+
+// "Use a different node": a text button under the main one.
+.textButton {
+  align-self: flex-start;
+  min-height: $touch-target-min;
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: $font-display;
+  font-weight: $font-medium;
+  font-size: $text-sm;
+  color: $text;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    text-decoration-thickness: 2px;
+  }
+
+  &:disabled {
+    color: $disabled-text;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+    border-radius: $radius-sm;
   }
 }
 
 // The (i) trigger sits inline after the title; its Modal content (.helpBody)
-// portals to <body>, so these classes live at the top level — not nested under
-// .card — to apply outside the card's DOM subtree.
+// portals to <body>, so it is styled at the top level.
 .infoTrigger {
   flex-shrink: 0;
 }
@@ -263,10 +288,10 @@
   text-align: left;
 
   p {
+    margin: 0 0 $spacing-sm;
     font-size: $text-sm;
-    color: $gray-700;
-    line-height: 1.5;
-    margin-bottom: $spacing-sm;
+    line-height: $leading-read;
+    color: $text;
 
     &:last-child {
       margin-bottom: 0;
@@ -274,96 +299,20 @@
   }
 }
 
-// Dark mode support
-@include dark {
-  // Portaled Modal content — top-level, sibling to .container.
-  .helpBody p {
-    color: $dark-text-secondary;
-  }
-
-  .container {
-    background: $dark-surface;
-
-    .card {
-      background-color: $dark-surface;
-
-      .header {
-        h1 {
-          color: $dark-text;
-        }
-
-        p {
-          color: $dark-text-secondary;
-        }
-      }
-
-      .form {
-        .inputGroup {
-          label {
-            color: $dark-text;
-          }
-
-          .fieldHint {
-            color: $dark-text-secondary;
-          }
-
-          .inputWithButton {
-            .generateButton {
-              // Critique (S43): was $dark-surface on a $dark-surface card, near-invisible.
-              background-color: $dark-bg;
-              border-color: $dark-text-secondary;
-              color: $dark-text;
-
-              &:hover {
-                background-color: $dark-border;
-                color: $dark-text;
-              }
-            }
-          }
-
-          .inputWithDropdown {
-            .historyDropdown {
-              background-color: $dark-surface;
-              border-color: $dark-border;
-
-              .historyItem {
-                border-bottom-color: $dark-border;
-                color: $dark-text;
-
-                &:hover {
-                  background-color: $dark-border;
-                }
-              }
-            }
-          }
-        }
-
-        .trustNote {
-          color: $dark-text-secondary;
-        }
-      }
-    }
-  }
-}
-
-
-/* S33 — the organization path. Quiet and secondary: the person flow is the
-   product; organizations are a narrow, mandate-only actor. */
+/* S33: the organization path (full app). Quiet and secondary: the person flow
+   is the product; organizations are a narrow, mandate-only actor. */
 .orgRow {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: $spacing-sm;
-  margin-top: $spacing-lg;
+  margin-top: $spacing-sm;
+  padding-top: $spacing-lg;
+  border-top: 1px solid $line;
 }
 
 .orgDivider {
   font-size: $text-sm;
-  color: $ink-soft;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
+  color: $text-soft;
 }
 
 .orgButton {
@@ -374,48 +323,211 @@
   width: 100%;
   min-height: 44px;
   padding: $spacing-sm $spacing-lg;
-  border: 1px solid $ink;
+  border: 1px solid $text;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   font-family: $font-display;
   font-size: $text-sm;
   font-weight: $font-semibold;
-  color: $ink;
+  color: $text;
   cursor: pointer;
-  transition: border-color $transition-base;
 
-  svg { flex-shrink: 0; }
-
-  &:hover:not(:disabled) { background: $field; }
-
-  @include dark {
-    background: transparent;
-    border-color: $dark-text;
-    color: $dark-text;
-
-    &:hover:not(:disabled) { background: $dark-tint-subtle; }
+  svg {
+    flex-shrink: 0;
   }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
-  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
+
+  @include pressable-row;
+  @include disabled-control;
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+  }
 }
 
 .orgHint {
   margin: 0;
-  font-size: $text-xs;
-  line-height: 1.5;
-  text-align: center;
-  color: $gray-600;
+  font-size: $text-sm;
+  line-height: $leading-ui;
+  color: $text-soft;
+}
 
-  @include dark {
-    color: $dark-text-secondary;
+.provenance {
+  margin-top: $spacing-sm;
+}
+
+// From 1024px: the explanation on the left, the action on the right, under the
+// same wide brand row as the doors page, so the two screens are one place.
+@media (min-width: $breakpoint-lg) {
+  .wrap {
+    max-width: 72rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    column-gap: 3.5rem;
+    row-gap: $spacing-xl;
+    align-items: start;
+    padding: $spacing-2xl $spacing-xl 4.5rem;
+  }
+
+  .backRow {
+    grid-column: 1 / -1;
+    margin-top: -$spacing-md;
+    margin-bottom: 0;
+  }
+
+  .explain {
+    gap: $spacing-xl;
+  }
+
+  .act {
+    max-width: 30rem;
+    padding-top: $spacing-sm;
+  }
+
+  .provenance {
+    grid-column: 1 / -1;
+    margin-top: $spacing-lg;
   }
 }
 
-// The beta login shares the plain paper page (18 Dec 2026; was a blue gradient).
-.containerBeta {
-  background: $paper;
+// A failed sign-in, in plain words. No red fill: a hairline box with a red left
+// edge, an icon, a title, one paragraph, and the raw message folded away.
+.problem {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: $spacing-md;
+  align-items: start;
+  padding: $spacing-lg;
+  border: 1px solid $line;
+  border-left: 3px solid $error-text;
+  border-radius: $radius-md;
+  background: $surface;
+  text-align: left;
+}
 
-  @include dark {
-    background: $dark-surface;
+.problemIcon {
+  color: $error-text;
+  margin-top: 2px;
+}
+
+.problemWords {
+  grid-column: 2 / -1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  min-width: 0;
+}
+
+.problemTitle {
+  margin: 0;
+  font-family: $font-display;
+  font-weight: $font-semibold;
+  font-size: $text-lg;
+  line-height: $leading-heading;
+  color: $text;
+  padding-right: 2.25rem; // room for the dismiss button
+}
+
+.problemBody {
+  margin: 0;
+  font-size: $text-base;
+  line-height: $leading-read;
+  color: $text;
+  overflow-wrap: break-word;
+}
+
+.problemDetails {
+  margin-top: $spacing-xs;
+  font-size: $text-sm;
+  color: $text-soft;
+
+  summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: $touch-target-min;
+    cursor: pointer;
+    font-family: $font-display;
+    font-weight: $font-medium;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  code {
+    display: block;
+    padding: $spacing-sm $spacing-md;
+    border-radius: $radius-sm;
+    background: $field;
+    font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    font-size: $text-sm;
+    line-height: $leading-ui;
+    color: $text;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}
+
+.problemDismiss {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: $touch-target-min;
+  height: $touch-target-min;
+  margin: -$spacing-sm;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: $radius-md;
+  color: $text-soft;
+  cursor: pointer;
+
+  svg {
+    flex-shrink: 0;
+  }
+
+  @include pressable-row;
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: -2px;
+  }
+}
+
+// While the node's window is open: say where to look.
+.waiting {
+  padding: $spacing-md $spacing-lg;
+  border-left: 3px solid $primary;
+  background: $field;
+  border-radius: $radius-md;
+  text-align: left;
+}
+
+.waitingTitle {
+  margin: 0 0 $spacing-xs;
+  font-family: $font-display;
+  font-weight: $font-semibold;
+  font-size: $text-lg;
+  line-height: $leading-heading;
+  color: $text;
+}
+
+.waitingBody {
+  margin: 0;
+  font-size: $text-base;
+  line-height: $leading-read;
+  color: $text;
+}
+
+// Dark: a number disc is an outline, not a light slab: the light slab is the
+// primary button's own look, and there is one primary action per screen.
+@include dark {
+  .stepNumber {
+    background: none;
+    color: $text;
+    border: 1px solid $control-border;
   }
 }

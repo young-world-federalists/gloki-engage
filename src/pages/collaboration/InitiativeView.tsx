@@ -11,11 +11,33 @@ import type { InitiativeData } from '../../types/initiative';
 import { TwoStatePage, DemoOnlyPage } from '../../components/shared';
 import { useInitiativeFound } from '../../hooks/useInitiativeFound';
 import NotFound from '../NotFound';
+import PageUnreachable from '../PageUnreachable';
 
 /** Renders the page only once the initiative is found in the page's data layer. */
 const IfInitiativeFound: React.FC<{ initiativeId: string; children: React.ReactNode }> = ({ initiativeId, children }) => {
-  const found = useInitiativeFound(initiativeId);
+  // "Try again" starts the look-up over.
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <FoundGate key={attempt} initiativeId={initiativeId} retried={attempt > 0} onRetry={() => setAttempt((n) => n + 1)}>
+      {children}
+    </FoundGate>
+  );
+};
+
+const FoundGate: React.FC<{ initiativeId: string; retried: boolean; onRetry: () => void; children: React.ReactNode }> = ({
+  initiativeId,
+  retried,
+  onRetry,
+  children,
+}) => {
+  const { found, error } = useInitiativeFound(initiativeId);
+  // After "Try again" the pressed button is gone: keep focus in the page.
+  useEffect(() => {
+    if (retried) document.getElementById('main')?.focus({ preventScroll: true });
+  }, [retried, found]);
   if (found === 'missing') return <NotFound />;
+  // The node did not answer: not "Page not found", and there is a way to try again.
+  if (found === 'error') return <PageUnreachable error={error} onRetry={onRetry} />;
   if (found === 'loading') return null;
   return <>{children}</>;
 };

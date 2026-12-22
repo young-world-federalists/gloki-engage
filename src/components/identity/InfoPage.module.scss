@@ -1,76 +1,152 @@
 @use '../../styles/variables' as *;
 
 .container {
-  padding-block: $spacing-xl; // vertical air; horizontal gutter + width from the parent column
+  padding-block: $spacing-lg $spacing-xl; // vertical air; horizontal gutter + width from the parent column
 
-  .backButton {
-  padding: 0; // undo the global button reset (index.scss) — it crushes the fixed icon box (S18 W1)
+  // About and Contact read as short blocks down one left edge: a Jost heading
+  // in ink, then body text. Theme-following tokens, so no dark block is needed.
+  .content {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    background: transparent;
-    border: none;
-    border-radius: $radius-full;
-    color: $gray-500;
-    cursor: pointer;
-    transition: all $transition-base;
-    margin-bottom: $spacing-xl;
+    flex-direction: column;
+    gap: $spacing-2xl;
+    max-width: 38rem;
+  }
+}
 
-    &:hover {
-      background-color: $gray-100;
-      color: $gray-800;
-    }
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.blockTitle {
+  @include section-heading;
+}
+
+// The aim is the one large line on the page, the way the site's opening is.
+.aimTitle {
+  margin: 0;
+  font-family: $font-display;
+  font-weight: $font-semibold;
+  font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.25rem);
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  color: $text;
+  text-wrap: balance;
+}
+
+.aim {
+  margin: 0;
+  font-size: $text-lg;
+  line-height: 1.5;
+  color: $text;
+}
+
+.text {
+  margin: 0;
+  font-size: $text-base;
+  line-height: 1.6;
+  color: $text;
+}
+
+.note {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text-soft;
+}
+
+// "The steps below are the plan": an ink rule at the left, so it is read first.
+.planned {
+  margin: 0;
+  padding-left: $spacing-md;
+  border-left: 3px solid $text;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  color: $text;
+  font-family: $font-display;
+  font-weight: $font-medium;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+// Check it yourself: a label and what to look at, one per line, hairlines between.
+.rows {
+  margin: 0;
+  border-top: 1px solid $line;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+  column-gap: $spacing-md;
+  align-items: center;
+  min-height: $touch-target-min;
+  padding-block: $spacing-xs;
+  border-bottom: 1px solid $line;
+
+  dt {
+    font-family: $font-display;
+    font-weight: $font-medium;
+    font-size: $text-sm;
+    color: $text-soft;
   }
 
-  .content {
-    .text {
-      color: $gray-600;
-      font-size: $text-base;
-      line-height: 1.7;
-      margin-bottom: $spacing-lg;
-    }
+  dd {
+    margin: 0;
+    font-size: $text-base;
+    color: $text;
+    overflow-wrap: anywhere;
+  }
 
-    .afterBlock {
-      margin-top: $spacing-xl;
-    }
+  // On a phone the value goes under its label, so a long address keeps one line where it can.
+  @media (max-width: 520px) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: $spacing-sm;
 
-    .contactInfo {
-      margin-top: $spacing-2xl;
-      padding: $spacing-xl;
-      background-color: $gray-50;
-      border-radius: $radius-lg;
-
-      p {
-        color: $link;
-        font-size: $text-lg;
-        font-weight: $font-medium;
-        margin: 0;
-      }
+    dd .link {
+      min-height: 0;
+      padding-block: $spacing-xs;
     }
   }
 }
 
-@include dark {
-  .container {
-    .backButton {
-      color: $dark-text-secondary;
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: $text-sm;
+}
 
-      &:hover {
-        background-color: $dark-border;
-        color: $dark-text;
-      }
-    }
+.mailRow {
+  margin: 0;
+}
 
-    .content {
-      .text {
-        color: $dark-text-secondary;
-      }
+.mail {
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  color: $text;
+  font-family: $font-display;
+  font-weight: $font-medium;
+  font-size: $text-lg;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+  overflow-wrap: anywhere;
 
-      .contactInfo {
-        background-color: $dark-surface;
-      }
-    }
+  &:hover {
+    text-decoration-thickness: 2px;
   }
 }

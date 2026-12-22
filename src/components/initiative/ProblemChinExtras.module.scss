@@ -22,7 +22,7 @@
 
   &:hover {
     // $primary on white is 3.68:1 (AA fail); $primary-dark clears it for the label.
-    border-color: $ink;
+    border-color: $text;
     color: $link;
   }
 }
@@ -45,7 +45,7 @@
   text-align: left;
 
   &:hover {
-    border-color: $gray-300;
+    border-color: $state-line;
     color: $gray-700;
   }
 }
@@ -61,7 +61,7 @@
 
 @include dark {
   .suggestPill {
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text-secondary;
 
     &:hover {
@@ -71,7 +71,7 @@
   }
 
   .codeChip {
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text-secondary;
 
     &:hover {
@@ -87,4 +87,9 @@
   .codeValue {
     color: $dark-text;
   }
+}
+
+// Read out, not shown: what a press on the code chip does.
+.spoken {
+  @include visually-hidden;
 }

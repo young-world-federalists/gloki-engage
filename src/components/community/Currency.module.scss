@@ -5,7 +5,7 @@
 // Shared card surface used by both the balance card and action cards —
 // keep visual weight identical so the page reads as one stack.
 @mixin card-surface {
-  background: $paper;
+  background: $surface;
   border: 1px solid $hairline;
   border-radius: $radius-lg;
   padding: $spacing-lg;
@@ -40,6 +40,7 @@
 
         .balanceHeader {
           display: flex;
+          flex-wrap: wrap;
           align-items: center;
           justify-content: center;
           gap: $spacing-md;
@@ -61,6 +62,7 @@
 
         .balanceAmount {
           margin-bottom: $spacing-xl;
+          overflow-wrap: anywhere; // a long currency name goes under the figure at large text
 
           .amount {
             font-size: 3rem;
@@ -72,19 +74,22 @@
           .currency {
             font-size: $text-xl;
             color: $gray-600;
-            font-weight: $font-medium;
+            font-weight: $font-normal;
             margin-left: $spacing-sm;
           }
         }
 
         .balanceStats {
           display: flex;
+          flex-wrap: wrap; // large text: the figures stack, they do not run off the card
           justify-content: center;
-          gap: $spacing-2xl;
+          gap: $spacing-md $spacing-2xl;
 
           .statRow {
             display: flex;
-            gap: $spacing-2xl;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: $spacing-md $spacing-2xl;
           }
 
           .stat {
@@ -95,7 +100,7 @@
             .label {
               font-size: $text-sm;
               color: $gray-500;
-              font-weight: $font-medium;
+              @include control-label;
             }
 
             .value {
@@ -131,6 +136,8 @@
           margin-bottom: $spacing-lg;
 
           h2 {
+            min-width: 0; // a long word wraps before it pushes the (i) off the card
+            overflow-wrap: anywhere;
             font-size: $text-lg;
             font-weight: $font-semibold;
             color: $gray-800;
@@ -157,7 +164,7 @@
 
             label {
               font-size: $text-sm;
-              font-weight: $font-medium;
+              @include control-label;
               color: $gray-700;
             }
 
@@ -181,7 +188,7 @@
             }
 
             .burnIcon {
-              color: $error;
+              color: $error-text;
             }
           }
         }
@@ -202,6 +209,7 @@
 
     .fundsHeader {
       display: flex;
+      flex-wrap: wrap; // the button goes under the heading when both do not fit
       align-items: center;
       justify-content: space-between;
       gap: $spacing-sm;
@@ -268,11 +276,10 @@
       align-items: center;
       gap: $spacing-xs;
       font-size: $text-sm;
-      font-weight: $font-medium;
+      font-weight: $font-normal;
       color: $gray-800;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      min-width: 0;
+      overflow-wrap: anywhere; // a long account name wraps; it is never cut
     }
 
     .commonsIcon {
@@ -305,6 +312,9 @@
   .allocationCard {
     @include card-surface;
     margin-top: $spacing-lg;
+    // Measured in text sizes: when the card is narrower than 15 lines of its own
+    // text (large text on a phone), each row's three cells stack (see .allocationRow).
+    container-type: inline-size;
 
     .allocationHeader {
       display: flex;
@@ -318,6 +328,8 @@
         gap: $spacing-xs;
 
         h2 {
+          min-width: 0; // a long word wraps before it pushes the (i) off the card
+          overflow-wrap: anywhere;
           font-size: $text-lg;
           font-weight: $font-semibold;
           color: $gray-800;
@@ -349,6 +361,18 @@
       grid-template-columns: 1fr auto 96px;
       align-items: center;
       gap: $spacing-md;
+
+      @media (max-width: 359px) {
+        gap: $spacing-sm;
+      }
+
+      @container (max-width: 15rem) {
+        grid-template-columns: minmax(0, 1fr);
+
+        .colPct {
+          text-align: left;
+        }
+      }
       padding: $spacing-sm 0;
       border-bottom: 1px solid $hairline;
 
@@ -362,7 +386,7 @@
 
       span {
         font-size: $text-xs;
-        font-weight: $font-medium;
+        @include control-label;
         color: $gray-500;
       }
     }
@@ -379,11 +403,19 @@
       align-items: center;
       gap: $spacing-xs;
       font-size: $text-sm;
-      font-weight: $font-medium;
+      font-weight: $font-normal;
       color: $gray-800;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: break-word; // a long account name wraps; it is never cut
+
+      svg {
+        flex-shrink: 0;
+      }
+    }
+
+    // On a 320px phone the heading "Community %" may take two lines, so the
+    // account column keeps room for its word.
+    .allocationHeadings .colPct {
+      white-space: normal;
     }
 
     .colPct {
@@ -421,7 +453,7 @@
     }
 
     .allocationTotalOver {
-      color: $error;
+      color: $error-text;
     }
   }
 

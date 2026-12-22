@@ -19,7 +19,7 @@
 }
 
 .headerIcon {
-  color: $error;
+  color: $error-text;
 }
 
 // ─── Add concern ──────────────────────────────────────────────────────────────
@@ -32,14 +32,14 @@
   border: 1.5px dashed $gray-300;
   border-radius: $radius-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-500;
   cursor: pointer;
   transition: all $transition-base;
 
   &:hover {
     border-color: $error;
-    color: $error;
+    color: $error-text;
     background: rgba($error, 0.04);
   }
 }
@@ -49,7 +49,7 @@
   flex-direction: column;
   gap: $spacing-xs;
   padding: $spacing-sm;
-  background: $paper;
+  background: $surface;
   border: 1.5px solid $error;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -58,9 +58,9 @@
 .addTitleInput {
   width: 100%;
   padding: $spacing-xs $spacing-sm;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-sm;
-  font-size: $text-sm;
+  font-size: $text-base;
   color: $gray-800;
   outline: none;
   box-sizing: border-box;
@@ -79,7 +79,7 @@
 
 .errorMsg {
   font-size: $text-xs;
-  color: $error;
+  color: $error-text;
   margin: 0;
 }
 
@@ -95,7 +95,7 @@
   border: none;
   border-radius: $radius-sm;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   transition: background $transition-base;
   &:hover { background: $error-dark; }
@@ -134,7 +134,7 @@
   align-items: flex-start;
   gap: $spacing-sm;
   padding: $spacing-md;
-  background: $paper;
+  background: $surface;
   border: 1.5px solid $gray-200;
   border-left-width: 4px;
   border-left-color: $gray-200;
@@ -178,6 +178,12 @@
 .sevHigh   { background: $error-surface;   color: $error-on-surface; }
 .sevMedium { background: $warning-surface; color: $warning-on-surface; }
 .sevLow    { background: $gray-100;        color: $gray-600; }
+
+// Dark: the pale fills glare on a dark card; the dark pairs keep the hue.
+@include dark {
+  .sevHigh   { background: $error-surface-dark;   color: $dark-text; }
+  .sevMedium { background: $warning-surface-dark; color: $dark-text; }
+}
 
 // Card left-border accent, matching the severity hue (solid line, bears no text).
 .cardSevHigh   { border-left-color: $error; }
@@ -230,9 +236,9 @@
   font-size: $text-xs;
 }
 
-.countSupport  { color: $error; font-weight: $font-medium; }
+.countSupport  { color: $error-text; font-weight: $font-normal; }
 .countReject   { color: $gray-500; }
-.countResolved { color: $success-on-surface; }
+.countResolved { color: $success-text; }
 
 // ─── Vote buttons ─────────────────────────────────────────────────────────────
 .voteButtons {
@@ -248,7 +254,7 @@
   padding: 3px $spacing-sm;
   border-radius: $radius-sm;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   transition: all $transition-base;
   border: 1px solid $gray-200;
@@ -257,7 +263,7 @@
 }
 
 .voteBtn_support {
-  &:hover { border-color: rgba($error,0.5); color: $error; background: rgba($error,0.06); }
+  &:hover { border-color: rgba($error,0.5); color: $error-text; background: rgba($error,0.06); }
 }
 .voteBtn_reject {
   &:hover { border-color: $gray-400; color: $gray-700; background: $gray-50; }
@@ -267,7 +273,7 @@
 }
 
 .voteBtnActive {
-  &.voteBtn_support  { border-color: $error;    color: $error;    background: rgba($error,0.1); }
+  &.voteBtn_support  { border-color: $error;    color: $error-text;    background: rgba($error,0.1); }
   &.voteBtn_reject   { border-color: $gray-500; color: $gray-700; background: $gray-100; }
   &.voteBtn_resolved { border-color: $success;  color: $success;  background: rgba($success,0.1); }
 }
@@ -288,7 +294,7 @@
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-600;
   cursor: pointer;
   transition: all $transition-base;
@@ -338,7 +344,7 @@
   border: 1px solid $gray-200;
   border-radius: $radius-sm;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-500;
   cursor: pointer;
   text-transform: capitalize;
@@ -349,7 +355,7 @@
 
 .severityBtnActive {
   border-color: $error;
-  color: $error;
+  color: $error-text;
   background: rgba($error, 0.06);
 }
 

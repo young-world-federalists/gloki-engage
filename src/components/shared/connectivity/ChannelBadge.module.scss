@@ -5,12 +5,12 @@
   align-items: center;
   gap: $spacing-xs;
   padding: 2px $spacing-sm;
-  border: 1px solid $gray-200;
+  border: 1px solid $line;
   border-radius: $radius-full;
   background: transparent;
-  color: $gray-600;
+  color: $text-soft;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   line-height: 1;
   white-space: nowrap;
 }

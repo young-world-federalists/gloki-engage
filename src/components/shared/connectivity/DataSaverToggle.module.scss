@@ -6,15 +6,15 @@
   gap: $spacing-md;
   width: 100%;
   padding: $spacing-md;
-  background: $gray-50;
-  border: 1px solid $gray-200;
+  background: $ground;
+  border: 1px solid $line;
   border-radius: $radius-lg;
   cursor: pointer;
   text-align: left;
   transition: border-color $transition-base, background $transition-base;
 
   &:hover {
-    border-color: $gray-300;
+    border-color: $state-line;
   }
 
   &:focus-visible {
@@ -28,7 +28,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: $gray-500;
+  color: $text-soft;
 }
 
 .text {
@@ -41,13 +41,13 @@
 
 .label {
   font-size: $text-sm;
-  font-weight: $font-medium;
-  color: $gray-800;
+  @include control-label;
+  color: $text;
 }
 
 .hint {
   font-size: $text-xs;
-  color: $gray-500;
+  color: $text-soft;
 }
 
 .track {
@@ -56,7 +56,7 @@
   width: 40px;
   height: 22px;
   border-radius: $radius-full;
-  background: $gray-300;
+  background: $control-border; // off track: 3:1 against the row in both themes
   transition: background $transition-base;
 }
 
@@ -67,7 +67,7 @@
   width: 18px;
   height: 18px;
   border-radius: $radius-full;
-  background: $paper;
+  background: $surface;
   box-shadow: $shadow-sm;
   transition: transform $transition-base;
 }
@@ -89,7 +89,7 @@
 @include dark {
   .toggle {
     background: $dark-bg;
-    border-color: $dark-border;
+    border-color: $control-border;
 
     &:hover {
       border-color: $dark-text-secondary;
@@ -102,10 +102,6 @@
 
   .hint {
     color: $dark-text-secondary;
-  }
-
-  .track {
-    background: $dark-border;
   }
 
   .knob {

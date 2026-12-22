@@ -57,10 +57,11 @@ const ProblemChinExtras: React.FC<ProblemChinExtrasProps> = ({
         type="button"
         className={styles.codeChip}
         onClick={() => navigator.clipboard?.writeText(codeForId(initiativeId))}
-        aria-label={t('writeTogether.copyCode', 'Copy problem code')}
       >
+        {/* No aria-label: the spoken name is the visible words and the code itself, then what the press does. */}
         <span className={styles.codeLabel}>{t('writeTogether.problemCodeLabel', 'Problem code')}</span>
         <code className={styles.codeValue}>{codeForId(initiativeId)}</code>
+        <span className={styles.spoken}>{t('writeTogether.copyCodeSpoken', ', copy')}</span>
         <Copy size={16} aria-hidden />
       </button>
     </>

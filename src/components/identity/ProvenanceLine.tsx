@@ -1,0 +1,45 @@
+import React from 'react';
+import clsx from 'clsx';
+import { useT } from '../../i18n';
+import { SITE_URL, SOURCE_URL } from './projectLinks';
+import styles from './ProvenanceLine.module.scss';
+
+interface ProvenanceLineProps {
+  /** Drops the pilot sentence (the foot of the menu, where room is short). */
+  compact?: boolean;
+  /** 'footer' on a signed-out page, where it is the page's footer; 'div' inside another landmark. Default 'div'. */
+  as?: 'footer' | 'div';
+  className?: string;
+}
+
+/**
+ * Who is behind Gloki, said quietly and the same way everywhere: the maker, that
+ * this is a pilot with no security audit, and two links (the project's site and
+ * the source code). Every word here is true today; change it only with the owner.
+ */
+const ProvenanceLine: React.FC<ProvenanceLineProps> = ({ compact, as = 'div', className }) => {
+  const t = useT();
+  const Tag = as;
+  return (
+    <Tag className={clsx(styles.line, className)}>
+      <p>
+        {compact
+          ? t('provenance.lineShort', 'Gloki is built by the Global Democracy Initiative, a project of Young World Federalists.')
+          : t(
+              'provenance.line',
+              'Gloki is built by the Global Democracy Initiative, a project of Young World Federalists. This is a pilot and it has not had a security audit.',
+            )}
+      </p>
+      <p className={styles.links}>
+        <a href={SITE_URL} target="_blank" rel="noopener noreferrer">
+          {t('provenance.who', 'Who we are')}
+        </a>
+        <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
+          {t('provenance.source', 'Source code')}
+        </a>
+      </p>
+    </Tag>
+  );
+};
+
+export default ProvenanceLine;

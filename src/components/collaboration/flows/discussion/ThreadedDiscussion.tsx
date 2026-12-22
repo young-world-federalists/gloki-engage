@@ -7,7 +7,7 @@ import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT } from '../../../../i18n';
 import { useCommunityTrust } from '../../../../hooks/useCommunityTrust';
 import type { TrustState } from '../../../../services/trust';
-import { EmptyState, SegmentedControl, UserIdentity, SourceLinks, SourcesInput, Banner } from '../../../shared';
+import { EmptyState, ErrorState, SegmentedControl, UserIdentity, SourceLinks, SourcesInput, Banner } from '../../../shared';
 import { useAlert } from '../../../shared/useAlert';
 import { displayNameFor } from '../../../../utils/displayName';
 import { formatDateTime } from '../../../../utils/formatDateTime';
@@ -23,6 +23,7 @@ import { useContractSync } from '../shared/useContractSync';
 import { isDemoDataMode } from '../../../../services/dataMode';
 import styles from './ThreadedDiscussion.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
+import { errorText } from '../../../../services/errorText';
 
 // Indent levels 0..DEPTH_CAP render inline; at the cap a node with children
 // collapses behind "Continue this thread →" (re-roots locally — no route).
@@ -114,7 +115,7 @@ const Composer: React.FC<{
       setShowSources(false);
     } catch (err) {
       console.error('[ThreadedDiscussion] Failed to post comment:', err);
-      setError(err instanceof Error ? err.message : t('deliberation.thread.postFailed', "Couldn't post. Please try again."));
+      setError(t('deliberation.thread.postFailed', "Your post was not sent. Your text is still here. Try again."));
     } finally {
       setSubmitting(false);
     }
@@ -252,14 +253,14 @@ const CommentItem: React.FC<{
                   <button type="button" className={`${styles.voteBtn} ${mine === 'up' ? styles.voteOn : ''}`}
                     aria-pressed={mine === 'up'} disabled={!canParticipate} aria-describedby={lockedId}
                     onClick={() => onVote(node.id, 'up')}
-                    aria-label={t('causes.vote.up', 'Vote up — a real driver of the problem')}>
+                    aria-label={t('causes.vote.up', 'Vote up: this is a real cause')}>
                     <ThumbsUp size={16} aria-hidden />
                   </button>
                   <span className={styles.voteScore} aria-label={t('causes.vote.score', 'Net score {n}', { n: score })}>{score > 0 ? `+${score}` : score}</span>
                   <button type="button" className={`${styles.voteBtn} ${mine === 'down' ? styles.voteOn : ''}`}
                     aria-pressed={mine === 'down'} disabled={!canParticipate} aria-describedby={lockedId}
                     onClick={() => onVote(node.id, 'down')}
-                    aria-label={t('causes.vote.down', 'Vote down — not a real driver')}>
+                    aria-label={t('causes.vote.down', 'Vote down: this is not a real cause')}>
                     <ThumbsDown size={16} aria-hidden />
                   </button>
                 </div>
@@ -379,7 +380,7 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
   const votable = variant !== 'forum';
   const disclosure = votable
     ? undefined
-    : t('beta.forum.disclosure', 'Posts are public to everyone on Gloki and kept as part of the forum record.');
+    : t('beta.forum.disclosure', 'Anyone can read your post, even without an account.');
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const profiles = (useAppSelector((s) => s.communities.profiles) || {}) as ProfileMap;
@@ -393,6 +394,9 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
   // would compute a status off zero comments/votes and flash "New" in a host
   // header's subtitle before the first real fetch lands.
   const [loaded, setLoaded] = useState(false);
+  // The first read failed: say so with a retry, never "No posts yet" (that is for a read that
+  // answered with none).
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [sort, setSort] = useState<SortMode>('top');
   const [showVoteHint, setShowVoteHint] = useState(() => !getHintSeen('causesVoteHint'));
   const [focusRootId, setFocusRootId] = useState<string | null>(null);
@@ -420,8 +424,10 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
       setFlat(list);
       setVotes(v);
       setLoaded(true);
+      setLoadError(null);
     } catch (err) {
       console.error('[ThreadedDiscussion] Failed to fetch comments:', err);
+      setLoadError(err);
     }
   }, [serverUrl, publicKey, contractId]);
 
@@ -498,7 +504,7 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
     // S43 (critique): a post is gone for good; the forum asks first.
     if (!votable) {
       const ok = await showConfirm(
-        t('beta.forum.deleteBody', 'Delete this post? It cannot be brought back.'),
+        t('beta.forum.deleteBody', 'Delete this post? You cannot undo this.'),
         { title: t('beta.forum.deleteTitle', 'Delete post'), confirmLabel: t('common.delete', 'Delete'), destructive: true },
       );
       if (!ok) return;
@@ -633,7 +639,13 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
         </Banner>
       )}
 
-      {visibleRoots.length === 0 ? (
+      {loadError && !loaded ? (
+        <ErrorState
+          compact
+          message={t('deliberation.thread.loadFailed', 'The posts did not load. {detail}', { detail: errorText(loadError, t) })}
+          onRetry={() => { void refresh(); }}
+        />
+      ) : visibleRoots.length === 0 ? (
         <EmptyState
           compact
           icon={<MessageSquare size={28} aria-hidden />}

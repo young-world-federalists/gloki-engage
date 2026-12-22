@@ -24,6 +24,8 @@ import ImpactAssessmentForm from '../ImpactAssessmentForm';
 import ImpactAssessmentCard from '../ImpactAssessmentCard';
 import type { TrustState } from '../../../services/trustModel';
 import styles from './SolutionsBoard.module.scss';
+import { errorText, reportError } from '../../../services/errorText';
+import { useFailure } from '../../../hooks/useFailure';
 
 interface SolutionsBoardProps {
   initiativeId: string;
@@ -180,7 +182,7 @@ const SolutionEvidence: React.FC<{
               {reviews.map((r) => (
                 <div key={r.expert} className={styles.review}>
                   <div className={styles.reviewByline}>
-                    <UserIdentity name={authorName(r.expert)} countryCode={profiles[r.expert]?.country} trustState="verified" size="sm" />
+                    <UserIdentity name={authorName(r.expert)} countryCode={profiles[r.expert]?.country} trustState={trustOf(r.expert)} size="sm" />
                     {r.credentials && <span className={styles.credentials}>{r.credentials}</span>}
                   </div>
                   {r.assessment && <p className={styles.assessment}>{r.assessment}</p>}
@@ -220,6 +222,7 @@ const rungCopy = (t: ReturnType<typeof useT>, rung: EligibilityRung): string | n
 
 const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, communityId, communityMemberCount = 0, communityName }) => {
   const t = useT();
+  const fail = useFailure();
   const dispatch = useAppDispatch();
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } = useFlowContract(
     `${initiativeId}_proposals`,
@@ -358,7 +361,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       await api.decideMergeSuggestion(serverUrl, publicKey, contractId, sourceId, targetId, decision);
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      console.error('Failed to decide merge suggestion:', err);
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setDecidingMerge(null);
     }
@@ -384,7 +387,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       resetReview();
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      console.error('Failed to add expert review:', err);
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setReviewSubmitting(false);
     }
@@ -415,8 +418,8 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       // F13: a thrown contract error (`throwIfContractError`, e.g. "max 3 per
       // proposal" or "one per author") must keep the modal open with the
       // message visible, not silently discard the user's input.
-      console.error('Failed to add impact assessment:', err);
-      setAssessError(err instanceof Error ? err.message : String(err));
+      reportError('SolutionsBoard', err);
+      setAssessError(t('mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}', { detail: errorText(err, t) }));
     } finally {
       setAssessSubmitting(false);
     }
@@ -445,7 +448,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       resetAdd();
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      console.error('Failed to add solution:', err);
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setSubmitting(false);
     }
@@ -465,7 +468,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       setMyApprovals((myRes as Record<string, boolean>) || {});
       setAssessments(impactRes || []);
     } catch (err) {
-      console.error('Failed to fetch solutions:', err);
+      reportError('SolutionsBoard', err);
     } finally {
       setLoading(false);
     }
@@ -503,7 +506,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       // Revert the optimistic change on error.
       setMyApprovals((prev) => ({ ...prev, [proposalId]: wasApproved }));
       setApprovalCounts((prev) => ({ ...prev, [proposalId]: prevCount }));
-      console.error('Failed to toggle approval:', err);
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setTogglingId(null);
     }
@@ -516,7 +519,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       await api.requestExpertReview(serverUrl, publicKey, contractId, proposalId);
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      console.error('Failed to request expert review:', err);
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setRequestingId(null);
     }
@@ -529,7 +532,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       setMergeSource(null);
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      console.error('Failed to suggest merge:', err);
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
       setMergeSource(null);
     }
   };
@@ -617,10 +620,10 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
           + {t('mechanisms.approval.addSolutionCta', 'Add a solution to this problem')}
         </button>
         <InfoDisclosure
-          label={t('mechanisms.approval.helpShow', 'How does choosing solutions work?')}
-          title={t('mechanisms.approval.helpShow', 'How does choosing solutions work?')}
+          label={t('mechanisms.approval.helpShow', 'How backing a solution works')}
+          title={t('mechanisms.approval.helpShow', 'How backing a solution works')}
         >
-          <p>{t('mechanisms.approval.helpBody', 'Add a solution and the commitments it needs. Upvote the ones you support, ask for expert review, or suggest two be merged. The strongest rise to the vote.')}</p>
+          <p>{t('mechanisms.approval.helpBody', 'Add a solution and say who needs to do what. Back the ones you support. You can ask for an expert, or suggest that two are merged. An expert here is someone at least one person has named as one. Nobody checks it.')}</p>
         </InfoDisclosure>
       </div>
 
@@ -638,13 +641,14 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
         <div className={styles.addForm}>
           {alignable.length > 0 && (
             <>
-              <p className={styles.commitPrompt}>{t('causes.align.prompt', 'Which cause does this address?')}</p>
+              <p className={styles.commitPrompt} id="solution-cause-label">{t('causes.align.prompt', 'Which cause does this address?')}</p>
               <p className={styles.commitHint}>{t('causes.align.hint', 'Your metrics and implementation measures should follow from this cause.')}</p>
               <div className={styles.causeSelect}>
                 <SearchableSelect
                   options={alignable.map((c) => ({ value: c.comment.id, label: causeLabel(c.rank, c.comment.text) }))}
                   value={newCauseId}
                   onChange={setNewCauseId}
+                  ariaLabelledBy="solution-cause-label"
                   placeholder={t('causes.align.placeholder', 'Choose a cause')}
                 />
               </div>
@@ -658,7 +662,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
             maxLength={500}
             rows={3}
           />
-          <p className={styles.commitPrompt}>{t('mechanisms.approval.commitmentsPrompt', 'Implementation measures — who and what needs to change?')}</p>
+          <p className={styles.commitPrompt}>{t('mechanisms.approval.commitmentsPrompt', 'Who needs to do what?')}</p>
           <p className={styles.commitHint}>{t('mechanisms.approval.commitmentsHint', 'List up to three commitments. At least one.')}</p>
           {newCommitments.map((c, i) => (
             <input
@@ -706,7 +710,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       >
         <div className={styles.addForm}>
           <p className={styles.commitPrompt}>{t('mechanisms.approval.credentialsPrompt', 'Your credentials')}</p>
-          <p className={styles.commitHint}>{t('mechanisms.approval.credentialsHint', 'Shown with your review, e.g. “Epidemiologist, WHO”.')}</p>
+          <p className={styles.commitHint}>{t('mechanisms.approval.credentialsHint', 'Shown with your review, for example: Epidemiologist, city health office.')}</p>
           <input
             className={styles.commitInput}
             type="text"
@@ -766,7 +770,8 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
         <div className={styles.mergeBanner} role="status">
           <GitMerge size={16} aria-hidden />
           <span>{t('mechanisms.approval.mergePickTarget', 'Tap the solution to merge this into')}</span>
-          <button type="button" className={styles.mergeCancel} onClick={() => setMergeSource(null)}>
+          {/* autoFocus: the pressed "Suggest merge" button is gone, so focus goes to the banner that replaced it. */}
+          <button type="button" autoFocus className={styles.mergeCancel} onClick={() => setMergeSource(null)}>
             {t('mechanisms.approval.mergeCancel', 'Cancel')}
           </button>
         </div>
@@ -776,6 +781,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
         <p className={styles.noData}>{t('mechanisms.approval.noProposals', 'No solutions yet. Add one above.')}</p>
       ) : (
         <div className={styles.list}>
+          <p className={styles.recorded}>{t('mechanisms.approval.recorded', 'Recorded under your account. Anyone who can read this issue can look it up.')}</p>
           {proposalList.map((p) => {
             const reviews = p.expertReviews ?? [];
             const reviewed = reviews.length > 0;
@@ -803,7 +809,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
                 {...(mergeSource && p.id !== mergeSource
                   ? { role: 'button', tabIndex: 0,
                       onClick: () => handlePickMergeTarget(p.id),
-                      onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handlePickMergeTarget(p.id); } } }
+                      onKeyDown: (e: React.KeyboardEvent) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handlePickMergeTarget(p.id); } } }
                   : {})}
               >
                 {mergeSource && p.id !== mergeSource && (
@@ -813,12 +819,12 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
                 <div className={styles.byline}>
                   <UserIdentity name={authorName(p.author)} countryCode={profiles[p.author]?.country} size="sm" />
                   {reviewed && (
-                    <span className={styles.reviewedTag}>{t('mechanisms.approval.expertReviewed', 'expert reviewed')}</span>
+                    <span className={styles.reviewedTag}>{t('mechanisms.approval.expertReviewed', 'has an expert review')}</span>
                   )}
                 </div>
                 {requestCount > 0 && !reviewed && (
                   <p className={styles.reviewStatus}>
-                    {t('mechanisms.approval.reviewPending', 'Review requested by {count} — awaiting an expert', { count: requestCount })}
+                    {t('mechanisms.approval.reviewPending', '{count} asked for an expert. None has replied yet.', { count: requestCount })}
                   </p>
                 )}
                 <SolutionEvidence
@@ -875,7 +881,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
                         <Microscope size={16} aria-hidden />
                         <span>{p.expertReviewRequests?.length ?? 0}</span>
                       </span>
-                      <span className={styles.actionCaption}>{t('mechanisms.approval.requestReviewCaption', 'Request expert')}</span>
+                      <span className={styles.actionCaption}>{t('mechanisms.approval.requestReviewCaption', 'Ask an expert')}</span>
                     </button>
                     <button
                       className={styles.actionBtn}

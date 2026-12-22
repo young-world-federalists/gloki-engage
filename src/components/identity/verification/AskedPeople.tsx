@@ -1,0 +1,94 @@
+import React, { useState } from 'react';
+import { Badge, Button, PersonFigure, EmptyState, useToast } from '../../shared';
+import { useT } from '../../../i18n';
+import { requestVouch, type MemberSummary, type VerificationCtx, type VerificationState } from '../../../services/verification';
+import MemberList from './MemberList';
+import pages from './VerificationPages.module.scss';
+
+interface AskedPeopleProps {
+  ctx: VerificationCtx | null;
+  state: VerificationState | null;
+  /** The verified people this reader may see: for a person who is not verified, the ones they asked. */
+  members: MemberSummary[];
+  loading: boolean;
+  refetch: () => Promise<void>;
+  /** true draws nothing while the list is empty (the hub); false shows the empty line (the request page). */
+  hideWhenEmpty?: boolean;
+}
+
+/**
+ * The people a person has asked to vouch, each with where the request stands:
+ * vouched, requested, or "Ask again" after a decline.
+ */
+const AskedPeople: React.FC<AskedPeopleProps> = ({ ctx, state, members, loading, refetch, hideWhenEmpty }) => {
+  const t = useT();
+  const toast = useToast();
+  const [inFlight, setInFlight] = useState<Set<string>>(() => new Set());
+
+  const vouchedBy = new Set((state?.approvals ?? []).map((a) => a.approver));
+  const sentTo = new Map((state?.sent ?? []).map((r) => [r.approver, r.status]));
+
+  const handleRequest = async (member: MemberSummary) => {
+    if (!ctx) return;
+    setInFlight((prev) => new Set(prev).add(member.publicKey));
+    try {
+      await requestVouch(ctx, member.publicKey);
+      toast.show({ tone: 'success', message: t('verification.request.sentToast', 'Request sent to {name}', { name: member.name || t('verification.approve.noName', 'Someone without a name yet') }) });
+    } catch {
+      // Plain words, never the node's own error text.
+      toast.show({ tone: 'error', message: t('verification.ask.failed', 'Your request was not sent. Check your connection and try again.') });
+    } finally {
+      // Offline, the re-read fails too: the row must not stay on "Requested".
+      await refetch().catch(() => undefined);
+      setInFlight((prev) => {
+        const next = new Set(prev);
+        next.delete(member.publicKey);
+        return next;
+      });
+    }
+  };
+
+  const actionFor = (member: MemberSummary): React.ReactNode => {
+    if (vouchedBy.has(member.publicKey)) {
+      return <Badge tone="stage" size="sm">{t('verification.request.vouched', 'Vouched')}</Badge>;
+    }
+    const status = sentTo.get(member.publicKey);
+    if (inFlight.has(member.publicKey) || status === 'pending') {
+      return <Button size="sm" variant="secondary" disabled>{t('verification.request.sent', 'Requested ✓')}</Button>;
+    }
+    if (status === 'declined') {
+      return (
+        <Button size="sm" variant="secondary" onClick={() => void handleRequest(member)}>
+          {t('verification.request.askAgain', 'Ask again')}
+        </Button>
+      );
+    }
+    return <Button size="sm" onClick={() => void handleRequest(member)}>{t('verification.request.cta', 'Request')}</Button>;
+  };
+
+  if (hideWhenEmpty && (loading || members.length === 0)) return null;
+
+  return (
+    <section aria-labelledby="verification-asked-title">
+      <h2 id="verification-asked-title" className={pages.sectionTitle}>
+        {t('verification.ask.listTitle', 'People you asked')}
+      </h2>
+      <MemberList
+        members={members}
+        loading={loading}
+        action={actionFor}
+        showPresence={false}
+        empty={
+          <EmptyState
+            compact
+            headingLevel={3}
+            icon={<PersonFigure state="notYet" size={28} />}
+            title={t('verification.ask.none', 'You have not asked anyone yet.')}
+          />
+        }
+      />
+    </section>
+  );
+};
+
+export default AskedPeople;

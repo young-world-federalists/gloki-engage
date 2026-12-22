@@ -16,25 +16,28 @@
 
 .introLine {
   margin: 0 0 $spacing-xs 0;
-  font-size: $text-sm;
-  color: $gray-600;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text-soft;
 }
 
+// Flat panels on theme-following tokens: the same in light and dark, no dark block.
 .scanSection {
-  background: $paper;
+  background: $surface;
+  border: 1px solid $line;
   border-radius: $radius-lg;
   padding: $spacing-lg;
-  box-shadow: $shadow-base;
 
   .scanArea {
     position: relative;
-    min-height: 280px;
+    min-height: 8rem;
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 2px dashed $gray-300;
+    border: 1px dashed $control-border;
     border-radius: $radius-md;
-    background-color: $gray-50;
+    background-color: $field;
+    padding: $spacing-lg;
 
     .scannerModal {
       display: flex;
@@ -43,24 +46,12 @@
       width: 100%;
     }
 
-    .scanningOverlay {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: $spacing-lg;
-      color: $gray-500;
-
-      .scanningAnimation {
-        animation: pulse 2s infinite;
-      }
-    }
-
     .qrPlaceholder {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: $spacing-lg;
-      color: $gray-500;
+      gap: $spacing-md;
+      color: $text-soft;
       text-align: center;
     }
   }
@@ -68,36 +59,38 @@
 
 .joinActions {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .manualInputSection {
-  background: $paper;
+  background: $surface;
+  border: 1px solid $line;
   border-radius: $radius-lg;
-  padding: $spacing-2xl;
-  box-shadow: $shadow-base;
+  padding: $spacing-lg;
 
-  h3 {
-    font-size: $text-xl;
-    font-weight: $font-semibold;
-    color: $gray-800;
+  h2 {
+    @include section-heading;
     margin-bottom: $spacing-sm;
   }
 
   .tutorialText {
     font-size: $text-sm;
-    color: $gray-500;
+    color: $text-soft;
     line-height: 1.5;
     margin: 0 0 $spacing-lg 0;
 
     code {
-      font-family: monospace;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: $text-xs;
-      background: $gray-100;
+      background: $field;
       padding: 1px 4px;
       border-radius: $radius-sm;
-      color: $gray-700;
+      color: $text;
     }
+  }
+
+  label {
+    @include field-label;
   }
 
   .scrollXNoWrap {
@@ -108,50 +101,7 @@
     resize: vertical;
     overflow-x: auto;
     box-sizing: border-box;
-    font-family: monospace;
-  }
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
-// Responsive Design
-@media (max-width: $breakpoint-md) {
-  .scanSection {
-    padding: $spacing-xl;
-  }
-
-  .manualInputSection {
-    padding: $spacing-xl;
-  }
-}
-
-// Dark mode support
-@include dark {
-  .introLine {
-    color: $dark-text-secondary;
-  }
-
-  .scanSection,
-  .manualInputSection {
-    background-color: $dark-bg;
-
-    h3 {
-      color: $dark-text;
-    }
-  }
-
-  .scanSection .scanArea {
-    background-color: $dark-surface;
-    border-color: $dark-border;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
 }
 

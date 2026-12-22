@@ -4,6 +4,7 @@
 // ─── Page layout ─────────────────────────────
 .page {
   min-height: 100vh;
+  min-height: 100dvh; // the visible height where the browser bar collapses
   display: flex;
   flex-direction: column;
   background: $gray-50;
@@ -29,7 +30,7 @@
 }
 
 .optionsPanel {
-  background: $paper;
+  background: $surface;
   border-radius: $radius-lg $radius-lg 0 0;
   padding: $spacing-lg;
   width: 100%;
@@ -46,21 +47,20 @@
     border: none;
     border-radius: $radius-md;
     font-size: $text-sm;
-    font-weight: $font-medium;
+    @include control-label;
     color: $gray-700;
     text-align: left;
     cursor: pointer;
     transition: background $transition-base;
 
     &:hover {
-      background: $gray-50;
+      background: $state-hover;
     }
   }
 }
 
-// ─── Loading / error states ──────────────────
-.loadingState,
-.errorState {
+// ─── Loading and "no such page" states ───────
+.loadingState {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -69,16 +69,8 @@
   padding: $spacing-3xl;
   text-align: center;
 
-  h1,
-  h2 {
-    margin-bottom: $spacing-sm;
-    color: $gray-800;
-    font-size: $page-title-size;
-    font-weight: $page-title-weight;
-  }
-
   p {
-    color: $gray-600;
+    color: $text-soft;
     margin-bottom: $spacing-xl;
   }
 
@@ -97,8 +89,23 @@
   }
 }
 
-.errorState h1 {
-  color: $error;
+// A page that has nothing to show but one plain sentence and the way out
+// (link without a community, community not found). The title is the page's
+// h1 in the header; this sits under it, left aligned like the rest.
+.pageNote {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-lg;
+  padding-block: $spacing-lg;
+
+  p {
+    max-width: 34rem;
+    margin: 0;
+    color: $text-soft;
+    font-size: $text-base;
+    line-height: $leading-read;
+  }
 }
 
 .spinner {
@@ -133,18 +140,12 @@
       }
     }
   }
-
-  .loadingState,
-  .errorState {
-    h1 { color: $dark-text; }
-    p { color: $dark-text-secondary; }
-  }
 }
 
 // ─── Responsive ──────────────────────────────
 @media (max-width: $breakpoint-sm) {
   .body {
     padding-top: $spacing-md; // tighten vertical only; horizontal gutter stays $content-gutter (law)
-    padding-bottom: calc(#{$footer-height} + #{$spacing-md}); // keep StageFooter clearance at mobile widths
+    padding-bottom: $footer-clearance; // keep StageFooter clearance at mobile widths
   }
 }

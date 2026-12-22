@@ -4,7 +4,6 @@ import { useI18n } from '../../../i18n';
 import { isBeta } from '../../../appMode';
 import PhotoPicker from '../../identity/PhotoPicker';
 import { type DigitalAgent } from '../../identity/agent/digitalAgentStore';
-import { type Persona } from '../../../services/demo/fixtures/identity';
 import { COUNTRIES, OTHER_COUNTRY, getCountryName } from '../../../utils/countries';
 import { LANGUAGE_OPTIONS } from '../../../utils/languages';
 import styles from './steps.module.scss';
@@ -18,26 +17,46 @@ interface AgentFields {
 
 interface Props {
   agent: DigitalAgent | null;
-  voucher: Persona;
   onContinue: (fields: AgentFields) => void;
   /** Omitted when this is the flow's first step (direct entry, no invite). */
   onBack?: () => void;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
 }
 
+/** The browser's first language, if the list of options has it. */
+function browserLanguage(): string {
+  const code = (navigator.language || '').toLowerCase().split('-')[0];
+  return LANGUAGE_OPTIONS.some((o) => o.value === code) ? code : '';
+}
+
 // No "Skip for now" here: "already onboarded" is decided by the real profile
 // contract (userSlice.ts's fetchContracts), and skipping writes none, so a
 // skipper was sent back to /welcome on every later sign-in (S46).
-const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headingRef }) => {
+const AgentStep: React.FC<Props> = ({ agent, onContinue, onBack, headingRef }) => {
   const { t, locale } = useI18n();
   const [displayName, setDisplayName] = useState(agent?.displayName ?? '');
   const [photo, setPhoto] = useState(agent?.photo ?? '');
   const [country, setCountry] = useState(agent?.country ?? '');
   // Single primary language (legacy multi-language agents collapse to their first).
-  const [language, setLanguage] = useState(agent?.languages?.[0] || voucher.languages?.[0] || '');
+  // The default is the browser's language when it is one of the options, never a sample person's.
+  const [language, setLanguage] = useState(() => agent?.languages?.[0] || browserLanguage());
 
   // S42 — an organisation account's name is the organisation's, not a person's.
   const isOrganisation = agent?.accountKind === 'organisation';
+
+  // In the beta the person asked to vouch must see a name, so a name is needed
+  // (any name people know you by). The full app keeps it optional.
+  const nameNeeded = isBeta;
+  const noName = nameNeeded && !displayName.trim();
+  const noCountry = !country;
+  const missing = noName && noCountry
+    ? t('onboarding.agent.missingBoth', 'Add your name and choose your country to continue.')
+    : noName
+      ? t('onboarding.agent.missingName', 'Add your name to continue.')
+      : noCountry
+        ? t('onboarding.agent.missingCountry', 'Choose your country to continue.')
+        : '';
+  const needed = <span className={styles.requiredWord}>{t('onboarding.agent.requiredWord', '(needed)')}</span>;
 
   const submit = () =>
     onContinue({ displayName: displayName.trim(), photo, country, languages: language ? [language] : [] });
@@ -50,7 +69,7 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
       <p className={styles.lead}>
         {isBeta
           ? t('beta.agent.lead', 'This is how other people on Gloki see you. You can change any of this later.')
-          : t('onboarding.agent.lead', 'Your profile represents you in deliberations. You can change any of this later.')}
+          : t('onboarding.agent.lead', 'This is how other people on Gloki see you. You can change it later.')}
       </p>
 
       <div className={styles.photoRow}>
@@ -64,6 +83,7 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
       <div className={styles.field}>
         <label className={styles.fieldLabel} htmlFor="agent-name">
           {isOrganisation ? t('beta.agent.orgName', 'Organisation name') : t('onboarding.agent.name', 'Your name')}
+          {nameNeeded && <> {needed}</>}
         </label>
         <input
           id="agent-name"
@@ -76,16 +96,25 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
               ? t('beta.agent.orgNamePlaceholder', 'The name people know it by')
               : t('onboarding.agent.namePlaceholder', 'How should we call you?')
           }
-          autoComplete="name"
+          autoComplete={isOrganisation ? 'organization' : 'name'}
+          aria-required={nameNeeded || undefined}
+          aria-describedby={isOrganisation ? undefined : 'agent-name-hint'}
         />
+        {!isOrganisation && (
+          <p id="agent-name-hint" className={styles.fieldHint}>
+            {t('onboarding.agent.nameHint', 'The name people know you by. It does not have to be your legal name.')}
+          </p>
+        )}
       </div>
 
       <div className={styles.field}>
-        <label className={styles.fieldLabel} htmlFor="agent-country">
-          {t('onboarding.agent.country', 'Your country')}{' '}
-          <span aria-hidden className={styles.required}>*</span>
+        <label className={styles.fieldLabel} id="agent-country-label" htmlFor="agent-country">
+          {t('onboarding.agent.country', 'Your country')} {needed}
         </label>
         <SearchableSelect
+          id="agent-country"
+          // Named by the label and the chosen value, so "Kenya" is spoken.
+          ariaLabelledBy="agent-country-label"
           options={[
             ...COUNTRIES.map((c) => ({ value: c.code, label: getCountryName(c.code, locale), icon: c.flag })),
             { value: OTHER_COUNTRY.code, label: OTHER_COUNTRY.name, icon: OTHER_COUNTRY.flag },
@@ -94,13 +123,16 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
           onChange={setCountry}
           placeholder={t('onboarding.agent.countryPlaceholder', 'Select your country')}
         />
+        <p className={styles.fieldHint}>{t('onboarding.agent.countryHint', 'Shown on your profile.')}</p>
       </div>
 
       <div className={styles.field}>
-        <label className={styles.fieldLabel} htmlFor="agent-language">
+        <label className={styles.fieldLabel} id="agent-language-label" htmlFor="agent-language">
           {isBeta ? t('beta.agent.language', 'Language you speak') : t('onboarding.agent.language', 'Your language')}
         </label>
         <SearchableSelect
+          id="agent-language"
+          ariaLabelledBy="agent-language-label"
           options={LANGUAGE_OPTIONS}
           value={language}
           onChange={setLanguage}
@@ -108,10 +140,18 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
         />
       </div>
 
+      <div className={styles.know}>
+        <p>{t('onboarding.agent.visible', 'Anyone can see your name, photo and country.')}</p>
+        {isBeta && (
+          <p>{t('beta.node.know.read', 'Whoever runs your node can read what you store on it. It is not encrypted yet.')}</p>
+        )}
+      </div>
+
       <div className={styles.actions}>
-        <Button fullWidth size="lg" onClick={submit} disabled={!country}>
+        <Button fullWidth size="lg" onClick={submit} disabled={noName || noCountry} aria-describedby={missing ? 'agent-missing' : undefined}>
           {t('common.continue', 'Continue')}
         </Button>
+        {missing && <p id="agent-missing" className={styles.missing}>{missing}</p>}
         {onBack && (
           <div className={styles.secondaryActions}>
             <Button variant="ghost" onClick={onBack}>

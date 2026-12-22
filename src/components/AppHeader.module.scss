@@ -18,7 +18,7 @@
   background-color: $action;
   color: $on-action;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   border-radius: $radius-md;
   text-decoration: none;
   transform: translateY(-150%); // tucked above the viewport edge
@@ -37,20 +37,25 @@
   top: 0;
   z-index: 100;
   padding: $spacing-sm 0; // full-width sticky bg + rule; the .bar row owns the gutter
-  background-color: $paper;
-  border-bottom: 1px solid $hairline; // the full-width bar↔page rule (D3)
-
-  @include dark {
-    background-color: $dark-bg;
-    border-bottom-color: $dark-border;
-  }
+  background-color: $surface;
+  border-bottom: 1px solid $line; // the full-width bar↔page rule (D3)
+  // The bar is measured in text sizes (see .wordmark), so large text on a small
+  // phone is caught as well as a narrow window. Nothing fixed lives in the header.
+  container-type: inline-size;
 }
 
 .bar {
   @include page-column; // back/brand/bell constrain + centre with content on desktop
+  // Beside the desktop rail the bar has one width on every page, whatever the
+  // page's own column: the brand and the menu button do not move between pages.
+  max-width: var(--gloki-shell-col, var(--page-col, #{$content-max-width}));
   display: flex;
   align-items: center;
   gap: $spacing-sm;
+
+  @media (max-width: 239px) {
+    gap: 0;
+  }
 }
 
 // Brand anchor: GlokiMark + "Gloki" wordmark → home. The wordmark renders once.
@@ -63,23 +68,29 @@
   background: none;
   border: none;
   cursor: pointer;
-  color: $gray-900;
+  color: $text;
   border-radius: $radius-sm;
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
-
-  @include dark {
-    color: $dark-text;
-  }
 }
 
 .wordmark {
   font-family: $font-display;
-  font-size: $text-lg;
+  font-size: 1.125rem; // pinned at 18px: the wordmark does not grow with $text-lg
   font-weight: $font-semibold; // Jost 600, as on the parent site
+
+  // 200% page zoom on a small phone, or text at 175% and up on a 320px one:
+  // the mark alone, so the menu button stays on the screen.
+  @media (max-width: 259px) {
+    display: none;
+  }
+
+  @container (max-width: 13rem) {
+    display: none;
+  }
 }
 
 // Icon-only back button — ≥44px hit area, visible focus ring.
@@ -91,31 +102,16 @@
   height: 44px;
   flex-shrink: 0;
   padding: 0;
-  background: none;
-  border: 1px solid $gray-200;
+  background: transparent;
+  border: none; // no box round the icon: the bar is quiet, the icon is the button
   border-radius: $radius-md;
-  color: $gray-700;
+  color: $text;
   cursor: pointer;
-  transition: background-color $transition-base, color $transition-base, border-color $transition-base;
-
-  &:hover {
-    background-color: $gray-100;
-    color: $gray-900;
-  }
+  @include pressable-row;
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
-  }
-
-  @include dark {
-    border-color: $dark-border;
-    color: $dark-text;
-
-    &:hover {
-      background-color: $dark-surface;
-      color: $dark-text;
-    }
   }
 }
 
@@ -135,40 +131,17 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  background: none;
-  border: 1px solid $gray-200;
+  background: transparent;
+  border: none; // no box round the icon: the bar is quiet, the icon is the button
   border-radius: $radius-md;
-  color: $gray-700;
+  color: $text;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color $transition-base, color $transition-base, border-color $transition-base;
-
-  &:hover {
-    background-color: $gray-100;
-    color: $gray-900;
-  }
-
-  &:active {
-    background-color: $gray-200;
-  }
+  @include pressable-row;
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
-  }
-
-  @include dark {
-    border-color: $dark-border;
-    color: $dark-text;
-
-    &:hover {
-      background-color: $dark-surface;
-      color: $dark-text;
-    }
-
-    &:active {
-      background-color: $dark-border;
-    }
   }
 }
 
@@ -178,19 +151,17 @@
   display: flex;
   flex-direction: column;
   gap: $spacing-xs; // eyebrow→h1→subtitle rhythm on the spacing scale (was raw 2px)
-  min-width: 0; // allow the h1 to truncate instead of pushing the row
+  min-width: 0; // let the h1 wrap instead of pushing the row
   @include page-column; // centre + gutter with content on desktop
   // Header vertical rhythm: top air $spacing-lg (16px), bottom $heading-gap (8px)
   // so the title clears the content it introduces (horizontal gutter from the mixin).
   padding-block: $spacing-lg $heading-gap;
 }
 // The band carries the ground full-bleed; the block above caps and centres the text.
+// It is the page ground in both themes: in dark the bar is a thing on the page
+// (#1b2027) and the title belongs to the page under it (#111418).
 .titleBand {
-  background-color: $paper;
-
-  @include dark {
-    background-color: $dark-bg;
-  }
+  background-color: $ground;
 }
 
 // Keep the <h1> for assistive tech but hide it on screen — for pages whose
@@ -210,26 +181,18 @@
 
 .eyebrow {
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   line-height: 1.2;
-  color: $gray-500;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
+  color: $text-soft;
 }
 
 // The page intro, inside the same title block as the h1 (S23) — one box,
-// tight spacing; wraps freely (unlike the single-line h1).
+// tight spacing; wraps freely, as the h1 does.
 .subtitle {
   margin: 0;
   font-size: $text-sm;
-  line-height: 1.4;
-  color: $gray-600;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
+  line-height: $leading-ui;
+  color: $text-soft;
 }
 
 .title {
@@ -238,15 +201,29 @@
   font-size: $page-title-size; // the S16 in-content h1 pair — one title treatment app-wide (D3)
   font-family: $font-display;
   font-weight: $page-title-weight;
-  line-height: 1.25;
+  line-height: $leading-title;
+  letter-spacing: -0.01em;
   color: $gray-900;
-  // Single line — a long community/initiative name (or the longer fr/sw string)
-  // truncates rather than wrapping or pushing the controls off a 360px screen.
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 
-  @include dark {
-    color: $dark-text;
+  @media (min-width: $breakpoint-md) {
+    font-size: $text-3xl;
+  }
+
+  // A long community or issue name (or the longer fr/sw string) wraps onto
+  // more lines and shows in full; it is never cut off.
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+
+  // It takes focus after a page change (AppHeader.tsx) but is not a control: no ring.
+  &:focus {
+    outline: none;
+  }
+}
+
+// On paper there is no app bar: the page's own title block stays.
+@media print {
+  .header,
+  .skipLink {
+    display: none;
   }
 }

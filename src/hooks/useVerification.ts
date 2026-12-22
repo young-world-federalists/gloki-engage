@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppSelector } from '../store/hooks';
 import { type TrustState } from '../services/trustModel';
 import { useVerificationRegistry } from './useVerificationRegistry';
+import { reportError } from '../services/errorText';
 import {
   getVerificationState,
   listVerifiedMembers,
@@ -14,6 +15,8 @@ export interface UseVerification {
   ctx: VerificationCtx | null;
   state: VerificationState | null;
   refetch: () => Promise<void>;
+  /** True when the last read of the request lists failed. A page shows a retry, never an endless "Loading". */
+  error: boolean;
   /** Vouches from verified people the user holds, per the verification contract. */
   vouchCount: number;
   trust: TrustState;
@@ -29,6 +32,7 @@ export function useVerification(): UseVerification {
   const { serverUrl, publicKey } = useAppSelector((s) => s.user);
   const registry = useVerificationRegistry();
   const [state, setState] = useState<VerificationState | null>(null);
+  const [error, setError] = useState(false);
 
   const ctx = useMemo<VerificationCtx | null>(
     () => (serverUrl && publicKey ? { serverUrl, publicKey } : null),
@@ -39,7 +43,13 @@ export function useVerification(): UseVerification {
   const refetch = useCallback(async () => {
     if (!ctx) return;
     await refreshRegistry();
-    setState(await getVerificationState(ctx));
+    try {
+      setState(await getVerificationState(ctx));
+      setError(false);
+    } catch (err) {
+      setError(true);
+      throw err;
+    }
   }, [ctx, refreshRegistry]);
 
   const vouchCount = publicKey ? registry.vouchCountOf(publicKey) : 0;
@@ -49,15 +59,22 @@ export function useVerification(): UseVerification {
   useEffect(() => {
     if (!ctx) return;
     let cancelled = false;
-    getVerificationState(ctx).then((next) => {
-      if (!cancelled) setState(next);
-    });
+    getVerificationState(ctx)
+      .then((next) => {
+        if (cancelled) return;
+        setState(next);
+        setError(false);
+      })
+      .catch((err) => {
+        reportError('useVerification', err);
+        if (!cancelled) setError(true);
+      });
     return () => {
       cancelled = true;
     };
   }, [ctx, registryStatus]);
 
-  return { ctx, state, refetch, vouchCount, trust };
+  return { ctx, state, refetch, error, vouchCount, trust };
 }
 
 export interface UseVerifiedMembers {

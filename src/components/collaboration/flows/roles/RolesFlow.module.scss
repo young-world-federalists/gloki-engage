@@ -33,7 +33,7 @@
   border: 1.5px dashed $gray-300;
   border-radius: $radius-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-500;
   cursor: pointer;
   transition: all $transition-base;
@@ -51,7 +51,7 @@
   flex-direction: column;
   gap: $spacing-xs;
   padding: $spacing-sm;
-  background: $paper;
+  background: $surface;
   border: 1.5px solid $warning;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -61,9 +61,9 @@
 .descInput {
   width: 100%;
   padding: $spacing-xs $spacing-sm;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-sm;
-  font-size: $text-sm;
+  font-size: $text-base;
   color: $gray-800;
   outline: none;
   box-sizing: border-box;
@@ -74,13 +74,13 @@
 }
 
 .descInput {
-  font-size: $text-xs;
+  font-size: $text-base;
   color: $gray-600;
 }
 
 .errorMsg {
   font-size: $text-xs;
-  color: $error;
+  color: $error-text;
   margin: 0;
 }
 
@@ -91,15 +91,16 @@
 
 .btnConfirm {
   padding: $spacing-xs $spacing-md;
-  background: $warning;
-  color: $paper;
+  // White on amber was 2.1:1. The confirm is an ordinary primary action.
+  background: $action;
+  color: $on-action;
   border: none;
   border-radius: $radius-sm;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   transition: background $transition-base;
-  &:hover { background: color.adjust($warning, $lightness: -8%); }
+  &:hover { background: $action-hover; }
 }
 
 .btnCancel {
@@ -135,7 +136,7 @@
   flex-direction: column;
   gap: $spacing-sm;
   padding: $spacing-md;
-  background: $paper;
+  background: $surface;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -178,14 +179,14 @@
   padding: $spacing-xs $spacing-md;
   border-radius: $radius-sm;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   border: 1.5px solid transparent;
   transition: all $transition-base;
 }
 
 .assignBtnJoin {
-  color: $warning;
+  color: $warning-text; // amber words on the pale amber ground were 2.05:1
   border-color: rgba($warning, 0.35);
   background: rgba($warning, 0.06);
 
@@ -200,7 +201,7 @@
   border-color: $gray-200;
   background: none;
 
-  &:hover { color: $error; border-color: rgba($error, 0.4); }
+  &:hover { color: $error-text; border-color: rgba($error, 0.4); }
 }
 
 .deleteBtn {
@@ -211,10 +212,10 @@
   background: none;
   border: 1px solid $gray-200;
   border-radius: $radius-sm;
-  color: $gray-300;
+  color: $text-soft;
   cursor: pointer;
   transition: all $transition-base;
-  &:hover { color: $error; border-color: rgba($error, 0.4); }
+  &:hover { color: $error-text; border-color: rgba($error, 0.4); }
 }
 
 // ─── Description ──────────────────────────────────────────────────────────────
@@ -236,7 +237,7 @@
 
 .noAssignees {
   font-size: $text-xs;
-  color: $gray-300;
+  color: $text-soft;
   font-style: italic;
 }
 
@@ -248,10 +249,10 @@
   color: $gray-600;
   border-radius: $radius-full;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
 }
 
 .chipMe {
   background: rgba($warning, 0.15);
-  color: color.adjust($warning, $lightness: -20%);
+  color: $warning-text; // follows the theme (the fixed dark amber was 2.56:1 in dark)
 }

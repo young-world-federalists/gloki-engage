@@ -37,7 +37,7 @@ interface StageStripProps {
 const StageStrip: React.FC<StageStripProps> = ({ ariaLabel, className }) => {
   const t = useT();
   return (
-    <ol className={clsx(styles.strip, className)} aria-label={ariaLabel ?? t('stage.pipelineOverview', 'The governance stages')}>
+    <ol className={clsx(styles.strip, className)} aria-label={ariaLabel ?? t('stage.pipelineOverview', 'The four stages')}>
       {STAGES.map((stage) => {
         const Icon = stage.icon;
         return (
