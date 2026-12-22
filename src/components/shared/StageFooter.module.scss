@@ -42,17 +42,24 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: $spacing-xs $spacing-sm;
-  min-width: 3.5rem;
+  // Four equal shares of the bar, whatever the text size: with a min-width in rem
+  // the fourth tab (Mandate) was pushed off the screen from 175% text.
+  flex: 1 1 0;
+  min-width: 0;
+  padding: $spacing-xs 2px;
   min-height: 3rem;
   background: none;
   border: none;
   border-radius: $radius-md;
   color: $text-soft;
   font-family: $font-display;
-  font-size: $text-2xs;
+  // Grows with the text setting until a quarter of the bar can no longer hold
+  // the longest label (about 19px on a 360px phone), then stops.
+  font-size: min(#{$text-2xs}, 5.4vw);
   font-weight: $font-medium;
   line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   @include pressable-row;
@@ -92,21 +99,23 @@
 // are untouched. Browsers without :has() keep the bottom bar.
 @supports selector(:has(*)) {
   @media (min-width: $breakpoint-lg) {
+    // The rail is 13rem, but never more than a quarter of the window (at 200%
+    // text on a 1024px window it took 416px).
     :global(#root):has(> .footer) {
-      padding-left: $rail-width;
+      padding-left: min(#{$rail-width}, 25vw);
     }
 
     // No bottom bar to clear any more. `--gloki-rail` tells fixed things
     // (the toast region) how far the content column is pushed.
     :global(:root):has(:global(#root) > .footer) {
       --gloki-footer-clearance: #{$spacing-xl};
-      --gloki-rail: #{$rail-width};
+      --gloki-rail: min(#{$rail-width}, 25vw);
     }
 
     .footer {
       top: 0;
       right: auto;
-      width: $rail-width;
+      width: min(#{$rail-width}, 25vw);
       border-top: 0;
       border-right: 1px solid $line;
       padding: $spacing-lg $spacing-md;
@@ -131,12 +140,14 @@
     }
 
     .tab {
+      flex: 0 0 auto;
       flex-direction: row;
       justify-content: flex-start;
       gap: $spacing-md;
       min-height: 2.75rem;
       padding: $spacing-sm $spacing-md;
-      font-size: $text-base;
+      font-size: min(#{$text-base}, 2.2vw); // stops growing where the rail can no longer hold "Solutions" whole
+      text-align: left;
 
       &:focus-visible {
         outline-offset: 2px;
