@@ -301,7 +301,8 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   );
 
   const voteRule: ProgressInput['voteRule'] = ruleFor('vote') === 'verified' ? 'verified' : 'members';
-  const selfKnown = voteRule === 'members' || !publicKey || trustKnown(publicKey);
+  // A verification read that failed ends the wait, as in StageGate: the reader then counts as not verified.
+  const selfKnown = voteRule === 'members' || !publicKey || trustKnown(publicKey) || (!registry.status && !!registry.error);
   const status: NowNextState['status'] = snapshot.loadState === 'error'
     ? 'error'
     : ready && movers.loaded && membersKnown && rulesReady && selfKnown
