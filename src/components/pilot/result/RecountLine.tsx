@@ -4,6 +4,7 @@ import { Banner, Button } from '../../shared';
 import { useT } from '../../../i18n';
 import { recount, type RoundRef } from '../../../services/pilot';
 import { useLoad } from '../shared';
+import { twoEachText } from './facts';
 import styles from './Result.module.scss';
 
 /** Counts the ballots again on the member's own device, once each time the result is opened, and says what came out. */
@@ -24,7 +25,7 @@ const RecountLine: React.FC<{ roundRef: RoundRef }> = ({ roundRef: ref }) => {
       <p className={styles.status} role="status">
         <CircleCheck size={18} aria-hidden className={styles.statusIcon} />
         {/* Not "just now": the service keeps a finished check, so a later visit may show an earlier one. */}
-        <span>{t('pilot.result.recount.matches', 'Counted again on this device: it matches. {n} ballots, both kinds together.', { n: data.ballots ?? 0 })}</span>
+        <span>{t('pilot.result.recount.matches', 'Counted again on this device: it matches. {n} ballots, both kinds together.', { n: data.ballots ?? 0 })} {twoEachText(t)}</span>
       </p>
     );
   }

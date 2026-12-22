@@ -42,6 +42,11 @@ const fr: Dictionary = {
   'pilot.join.arrived.go': "Aller au tour",
   'pilot.join.broken.body': "Il en manque une partie, ce qui arrive quand un lien est copié ou transféré. Demandez un nouveau lien à la personne qui vous a invité(e), puis touchez-le.",
   'pilot.join.profile': "Recherche de votre profil…",
+  'pilot.join.paper.what': "Votre bulletin, c’est votre place sur la liste des personnes qui peuvent voter. Il reste dans le navigateur qui l’a reçu, sur cet appareil : votre vote doit donc partir de là.",
+  'pilot.join.paper.question': "Qu’est-ce que ce bulletin ?",
+  'pilot.join.paper.keep': "N’utilisez pas de fenêtre privée, et n’effacez pas les données de ce navigateur avant d’avoir voté.",
+  'pilot.join.device.why': "Pourquoi cet appareil ?",
+  'pilot.join.waiting.yourself': "L’application ne prévient personne que vous attendez. Envoyez donc le lien vous-même.",
 };
 
 export default fr;

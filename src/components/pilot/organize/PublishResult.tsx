@@ -88,8 +88,11 @@ const Preview: React.FC<{ frozen: Draft[]; missing: boolean; members: Member[]; 
     }
   };
 
-  const line = (c: (typeof credits)[number]) =>
-    c.name === null && c.country ? <Person name={getCountryName(c.country, locale)} country={c.country} /> : <Person name={c.name} country={c.country} />;
+  const line = (c: (typeof credits)[number]) => {
+    if (c.name !== null) return <Person name={c.name} country={c.country} />;
+    if (c.country) return <Person name={getCountryName(c.country, locale)} country={c.country} />;
+    return <Person name={c.region && placeName(t, { kind: 'region', code: c.region, count: 1 }, locale)} />;
+  };
 
   return (
     <>
@@ -116,7 +119,7 @@ const Preview: React.FC<{ frozen: Draft[]; missing: boolean; members: Member[]; 
       </Section>
 
       <Section level={3} title={t('pilot.organize.publish.names', 'The names ({n})', { n: credits.length })}>
-        <p className={styles.note}>{t('pilot.organize.publish.namesHow', 'As each person chose. A country is shown only when at least three listed people share it.')}</p>
+        <p className={styles.note}>{t('pilot.organize.publish.namesRule', 'As each person chose. Someone listed by country only stands under it when at least three members come from there. Otherwise the page gives their region, or calls them a member who is not named.')}</p>
         {credits.length > 0 && (
           <Fold title={t('pilot.organize.publish.namesShow', 'Show the names')} open={credits.length <= 5}>
             <ul className={styles.list}>

@@ -6,12 +6,13 @@ import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useI18n } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import {
-  checkBoxes, listDrafts, paths, research, rules, sendBallots, unsentChoices,
+  checkBoxes, listDrafts, myReceipts, paths, research, rules, sendBallots, unsentChoices,
   type BallotKind, type BallotReceipt, type BoxCheck, type Draft, type PollState, type SendProgress, type TwoBallotState,
 } from '../../../services/pilot';
 import { useAppSelector } from '../../../store/hooks';
 import { LoadState, useLoad, whenText } from '../shared';
 import ApprovalBallot from './ApprovalBallot';
+import BoxInfo from './BoxInfo';
 import FailedStep from './FailedStep';
 import Notice from './Notice';
 import QuadraticBallot from './QuadraticBallot';
@@ -138,6 +139,8 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
   const [sending, setSending] = useState<{ progress: SendProgress; kinds: BallotKind[] } | null>(null);
   // What the last Send answered, until the layout has read the ballots again.
   const [answered, setAnswered] = useState<{ over: TwoBallotState; receipts: BallotReceipt[]; failed: Failure[] } | null>(null);
+  // The last Send met a ballot that this device had sent before: another tab, or an older page.
+  const [sentBefore, setSentBefore] = useState(false);
 
   // Read for everyone who opens this page, voter or not; never because someone voted.
   const drafts = useLoad(() => listDrafts(ref), [ref, storeKey]);
@@ -185,11 +188,19 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
   const sent = (kind: BallotKind) => receiptFor(kind) !== null;
   // A made ballot is final: these choices win over anything kept in the tab.
   const made = unsentChoices(ref);
+  /** Whether this device had made that ballot with choices other than the ones on this page. */
+  const madeOther = (kind: BallotKind) => {
+    const words = (choice: number[] | Record<number, number>) =>
+      Array.isArray(choice) ? [...choice].sort((a, b) => a - b).join() : approval.draftIds.map((id) => choice[id] ?? 0).join();
+    const kept = made[kind];
+    return kept !== undefined && words(kept) !== words(visit[kind]);
+  };
   const missing = ([decides, compares] as BallotKind[])
     .filter((kind) => !sent(kind) && (made[kind] !== undefined || visit.failed.some((f) => f.kind === kind)))
     .map((kind) => ({
       kind,
       reason: visit.failed.find((f) => f.kind === kind)?.reason,
+      madeBefore: visit.failed.some((f) => f.kind === kind && f.reason === 'refused') && madeOther(kind),
       pasteCode: answered?.failed.find((f) => f.kind === kind)?.pasteCode,
     }));
   const isMissing = (kind: BallotKind) => missing.some((m) => m.kind === kind);
@@ -205,6 +216,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
     setSending({ kinds, progress: { step: 'checking', fraction: 0 } });
     let failed: Failure[];
     let arrived: BallotReceipt[] = [];
+    let before = false;
     try {
       const outcome = await sendBallots(ref, choices, (progress) => setSending({ kinds, progress }), { decidingOnly: !kinds.includes(compares) });
       failed = outcome.failed;
@@ -214,6 +226,20 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
       console.error('[Pilot] sending failed', error);
       failed = kinds.map((kind) => ({ kind, reason: 'unknown' }));
     }
+    const reached = arrived.map((r) => r.kind);
+    if (kinds.some((kind) => !reached.includes(kind) && failed.every((f) => f.kind !== kind || f.reason === 'refused'))) {
+      // Refused, or left out without a word: this device may have sent that ballot earlier. What a box has counts, not this page.
+      try {
+        await reloadBallots();
+        const known = (await myReceipts(ref)).filter((r) => !reached.includes(r.kind));
+        before = known.some((r) => kinds.includes(r.kind));
+        arrived = [...arrived, ...known];
+        failed = failed.filter((f) => !known.some((r) => r.kind === f.kind));
+      } catch (error) {
+        console.error('[Pilot] could not look for ballots sent before', error);
+      }
+    }
+    setSentBefore(before);
     // Written here and not in an effect: the person may have left the page meanwhile.
     const next: Visit = failed.length === 0 ? NEW_VISIT : { ...visit, ...choices, failed };
     keepVisit(storeKey, next);
@@ -250,6 +276,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
         credits={credits}
         closesAt={closesAt}
         closed={!open}
+        before={sentBefore}
         onAdd={open && needed.length === 1 && sent(decides) ? () => go('first', { adding: true }) : undefined}
         onAgain={open && check === 'agree' ? () => void send(receipts.map((r) => r.kind)) : undefined}
       />
@@ -295,6 +322,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
         actions={<Button variant="secondary" onClick={() => navigate(paths.roundPath(ref))}>{t('pilot.vote.toHome', 'Back to the round')}</Button>}
       >
         <p>{t('pilot.vote.differ.body', 'A ballot box sees a different vote than this phone does. Until that is cleared up, no ballot is offered here.')}</p>
+        <BoxInfo />
         <p>{t('pilot.vote.unusable.next', 'Please tell the organizer that you see this page.')}</p>
       </Notice>
     );
@@ -307,6 +335,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
         actions={<Button onClick={() => { setCheck('checking'); askBoxes(); }}>{t('pilot.vote.again', 'Try again')}</Button>}
       >
         <p>{t('pilot.vote.unreachable.body', 'Before you vote, both ballot boxes have to confirm the vote. This is normal just after voting opens. Wait a few seconds, then try again.')}</p>
+        <BoxInfo />
         {(missing.length > 0 || visit.step !== 'start') && <p>{t('pilot.vote.unreachable.kept', 'Your choices are kept on this phone.')}</p>}
       </Notice>
     );

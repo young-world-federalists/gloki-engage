@@ -9,6 +9,16 @@
   color: $ink-soft;
 }
 
+.ask {
+  margin: 0;
+  font-size: $text-base;
+  line-height: 1.5;
+
+  & + & {
+    margin-top: $spacing-md;
+  }
+}
+
 .when {
   font-size: $text-xs;
 }

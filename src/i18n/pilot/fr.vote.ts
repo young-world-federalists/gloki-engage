@@ -122,6 +122,17 @@ const fr: Dictionary = {
   'pilot.vote.receipt.add': "Ajouter le bulletin de comparaison",
   'pilot.vote.receipt.show': "Montrer mes choix sur ce téléphone",
   'pilot.vote.receipt.hide': "Cacher mes choix",
+  'pilot.vote.start.whyTwo': "Pourquoi deux ? Pour que le résultat montre si une autre façon de voter aurait choisi un autre brouillon.",
+  'pilot.vote.start.secret': "Aucun nom n’est attaché à un bulletin. Les bulletins restent scellés jusqu’à la fin du vote, {when}. Ensuite, chacun peut vérifier le comptage.",
+  'pilot.vote.sending.where': "Vos bulletins vont dans une urne, un ordinateur qui reçoit des bulletins scellés, puis au registre public, une liste que chacun peut lire.",
+  'pilot.vote.boxes.question': "Que sont les urnes et le registre public ?",
+  'pilot.vote.boxes.box': "Une urne est un ordinateur qui reçoit des bulletins scellés. Il y en a deux, gardées par des personnes différentes, et aucune ne peut ouvrir seule un bulletin.",
+  'pilot.vote.boxes.ledger': "Les urnes inscrivent les bulletins au registre public, une liste que chacun peut lire. Après la fin du vote, chacun peut y recompter les bulletins.",
+  'pilot.vote.receipt.secret': "Aucun nom n’est attaché à un bulletin. Les bulletins restent scellés jusqu’à la fin du vote, puis chacun peut vérifier le comptage. Le résultat s’ouvre {when}.",
+  'pilot.vote.receipt.secretClosed': "Aucun nom n’est attaché à un bulletin. Le vote est terminé, et chacun peut vérifier le comptage.",
+  'pilot.vote.receipt.before': "Cet appareil avait déjà envoyé un bulletin, peut-être depuis un autre onglet. Un bulletin envoyé ne peut pas changer : les choix que vous venez de faire n’ont donc pas été utilisés là où un bulletin était déjà dans l’urne.",
+  'pilot.vote.failed.madeBefore': "Cet appareil avait déjà préparé un bulletin avec d’autres choix. Un bulletin préparé ne peut pas changer : renvoyer transmet donc celui-là.",
+  'pilot.vote.failed.twice': "Rien n’est compté deux fois.",
 };
 
 export default fr;

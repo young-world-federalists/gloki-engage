@@ -5,6 +5,7 @@ import { Banner, Button } from '../../shared';
 import { useT, type TFunction } from '../../../i18n';
 import { pastePage, paths, type BallotReceipt, type RoundRef } from '../../../services/pilot';
 import { CopyBox } from '../shared';
+import BoxInfo from './BoxInfo';
 import { ballotName } from './words';
 import type { Failure } from './visit';
 import styles from './vote.module.scss';
@@ -12,7 +13,7 @@ import styles from './vote.module.scss';
 interface FailedStepProps {
   roundRef: RoundRef;
   /** The ballots no box has. `reason` is missing after a reload: only that they wait here is known. */
-  missing: (Pick<Failure, 'kind' | 'pasteCode'> & { reason?: Failure['reason'] })[];
+  missing: (Pick<Failure, 'kind' | 'pasteCode'> & { reason?: Failure['reason']; madeBefore?: boolean })[];
   /** The ballots that did arrive. */
   arrived: BallotReceipt[];
   onAgain: () => void;
@@ -32,7 +33,8 @@ const FailedStep: React.FC<FailedStepProps> = ({ roundRef, missing, arrived, onA
   const t = useT();
   const navigate = useNavigate();
   const codes = missing.filter((m) => m.pasteCode);
-  const reasons = [...new Set(missing.map((m) => m.reason))];
+  const madeBefore = missing.some((m) => m.madeBefore);
+  const reasons = [...new Set(missing.filter((m) => !m.madeBefore).map((m) => m.reason))];
   return (
     <>
       <Banner
@@ -42,6 +44,11 @@ const FailedStep: React.FC<FailedStepProps> = ({ roundRef, missing, arrived, onA
           : t('pilot.vote.failed.one', 'Not in the box yet: {ballot}.', { ballot: ballotName(t, missing[0].kind) })}
       >
         {reasons.map((reason) => <p key={reason ?? 'waiting'} className={styles.reason}>{why(t, reason)}</p>)}
+        {madeBefore && (
+          <p className={styles.reason}>
+            {t('pilot.vote.failed.madeBefore', 'This device had already made a ballot with other choices. A ballot that is made cannot change, so sending again sends that one.')}
+          </p>
+        )}
       </Banner>
       {arrived.map(({ kind, receiptCode }) => (
         <Banner key={kind} tone="success">
@@ -49,7 +56,9 @@ const FailedStep: React.FC<FailedStepProps> = ({ roundRef, missing, arrived, onA
         </Banner>
       ))}
       <p className={styles.lead}>
-        {t('pilot.vote.failed.kept', 'Your choices are kept on this phone. Sending again sends the same choices, and nothing is counted twice.')}
+        {madeBefore
+          ? t('pilot.vote.failed.twice', 'Nothing is counted twice.')
+          : t('pilot.vote.failed.kept', 'Your choices are kept on this phone. Sending again sends the same choices, and nothing is counted twice.')}
       </p>
       <div className={styles.actions}>
         <Button size="lg" fullWidth onClick={onAgain}>{t('pilot.vote.failed.again', 'Send again')}</Button>
@@ -57,6 +66,7 @@ const FailedStep: React.FC<FailedStepProps> = ({ roundRef, missing, arrived, onA
           <Button variant="ghost" fullWidth onClick={() => navigate(paths.roundPath(roundRef))}>{t('pilot.vote.toHome', 'Back to the round')}</Button>
         )}
       </div>
+      <BoxInfo />
       {codes.length > 0 && (
         <details className={styles.trouble}>
           <summary>

@@ -9,6 +9,7 @@ import { fetchContracts } from '../../../store/slices/userSlice';
 import {
   invite as invites, joinRound, listMembers, membership, paths, requestLink, type Invite, type RoundRef,
 } from '../../../services/pilot';
+import { paperText } from '../shared/paperText';
 import styles from './Join.module.scss';
 
 type Step =
@@ -112,6 +113,7 @@ const Joining: React.FC<{ title: string }> = ({ title }) => {
             : t('pilot.join.joining.body', 'Joining, and getting your ballot paper…')}
         </span>
       </div>
+      <p className={styles.small}>{paperText(t)}</p>
     </div>
   );
 };
@@ -170,6 +172,7 @@ const Waiting: React.FC<WaitingProps> = ({ roundRef, link, inviter, title, onLet
             ? t('pilot.join.waiting.send', 'Send this link to {name}, or to your group chat. Any member can open it and let you in.', { name: inviter })
             : t('pilot.join.waiting.sendUnnamed', 'Send this link to the person who invited you, or to your group chat. Any member can open it and let you in.')}
         </p>
+        <p className={styles.lead}>{t('pilot.join.waiting.yourself', 'The app tells nobody that you are waiting, so please send the link yourself.')}</p>
       </header>
       <CopyBox text={link} label={t('pilot.join.waiting.link', 'Your request link')} shareTitle={title || undefined} />
       <div className={styles.progress} role="status">

@@ -138,6 +138,12 @@ const sw: Dictionary = {
   'pilot.result.pdf.failed': "Hati haikuweza kutengenezwa. Angalia muunganisho wako na ujaribu tena.",
   'pilot.result.pdf.result': "Matokeo",
   'pilot.result.pdf.published': "Imechapishwa {when}. Yeyote anaweza kusoma kumbukumbu kamili na kuhesabu kura tena hapa:",
+  'pilot.result.credits.fromRegion': "mwanachama mmoja kutoka {region}",
+  'pilot.result.credits.fromRegionMany': "wanachama {n} kutoka {region}",
+  'pilot.result.credits.noCountry': "Mtu aliyeomba kuorodheshwa kwa nchi tu huonyeshwa chini ya nchi yake ikiwa angalau wanachama watatu wanatoka huko. Vinginevyo orodha hutaja eneo lake, au haitaji mahali popote.",
+  'pilot.result.ballots.twoEach': "Kila mpiga kura aliweza kutuma kura mbili, moja ya kila aina.",
+  'pilot.result.votesNotPeople': "Kura za quadratic si idadi ya watu: kila mtu alikuwa na pointi za kutumia na aliweza kuipa rasimu moja kura kadhaa.",
+  'pilot.result.next.thanks': "Nenda kwenye ukurasa wa shukrani",
 };
 
 export default sw;

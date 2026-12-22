@@ -2,6 +2,7 @@ import type { TFunction } from '../../../i18n';
 import { rules, type BallotKind, type MethodResult, type PublicRecord, type PublishedCredit, type RoundResult } from '../../../services/pilot';
 import { getCountryName } from '../../../utils/countries';
 import { regionOf, type RegionId } from '../../../utils/regions';
+import { ballotCheckText } from '../shared/ballotCheck';
 
 // The sentences of a result, said the same way on the member page, the public
 // page and in the resolution document. Each claims only what the count and the
@@ -18,6 +19,10 @@ const SMALLEST_GROUP = 3;
 /** The method as a column heading. */
 export const methodName = (t: TFunction, kind: BallotKind): string =>
   kind === 'approval' ? t('pilot.result.method.approval', 'Approval') : t('pilot.result.method.quadratic', 'Quadratic');
+
+/** Beside a number of ballots of both methods together: why it is not the number of voters. */
+export const twoEachText = (t: TFunction): string =>
+  t('pilot.result.ballots.twoEach', 'Each voter could send two ballots, one of each kind.');
 
 /** The method inside a sentence. */
 const methodInSentence = (t: TFunction, kind: BallotKind): string =>
@@ -107,13 +112,10 @@ export function recordDate(ms: number, lang: string): string {
 
 /** What the page is a record of, its limits, and whether anyone outside checked the software. */
 export function aboutTexts(t: TFunction): string[] {
-  const check = import.meta.env.VITE_BALLOT_CHECK?.trim();
   return [
     t('pilot.result.about.pilot', 'This was a small pilot by Young World Federalists with researchers at the University of Southern Denmark.'),
     t('pilot.result.about.limits', 'It shows what these members chose, and speaks for nobody else.'),
-    check
-      ? t('pilot.result.about.checked', 'About the ballot software: {check}', { check })
-      : t('pilot.result.about.unchecked', 'The ballot software has not yet been checked by an outside party.'),
+    ballotCheckText(t),
   ];
 }
 
@@ -162,7 +164,7 @@ function regionName(t: TFunction, code: string): string {
     europe: () => t('pilot.result.region.europe', 'Europe'),
     latam: () => t('pilot.result.region.latam', 'Latin America and the Caribbean'),
     northAmerica: () => t('pilot.result.region.northAmerica', 'North America'),
-    mena: () => t('pilot.result.region.mena', 'Middle East and North Africa'),
+    mena: () => t('pilot.result.region.mena', 'the Middle East and North Africa'),
     other: () => t('pilot.result.region.other', 'elsewhere'),
   };
   return (names[code as RegionId] ?? names.other)();
@@ -190,24 +192,43 @@ export interface CreditGroup {
   unnamed: string[];
 }
 
+/** People listed without a name, as a phrase: by their country, else their region, else no place. */
+export function unnamedText(t: TFunction, { country, region }: Pick<PublishedCredit, 'country' | 'region'>, n: number, lang: string): string {
+  if (country) {
+    const vars = { n, country: getCountryName(country, lang) };
+    return n === 1
+      ? t('pilot.result.credits.from', 'a member from {country}', vars)
+      : t('pilot.result.credits.fromMany', '{n} members from {country}', vars);
+  }
+  if (region) {
+    const vars = { n, region: regionName(t, region) };
+    return n === 1
+      ? t('pilot.result.credits.fromRegion', 'a member from {region}', vars)
+      : t('pilot.result.credits.fromRegionMany', '{n} members from {region}', vars);
+  }
+  return n === 1
+    ? t('pilot.result.credits.unnamed', 'a member who is not named')
+    : t('pilot.result.credits.unnamedMany', '{n} members who are not named', { n });
+}
+
+/** Why somebody on the list stands there without their country; null when nobody does. */
+export function noCountryText(t: TFunction, record: PublicRecord): string | null {
+  if (!record.credits.some((c) => !c.name && !c.country)) return null;
+  return t('pilot.result.credits.noCountry', 'Someone who asked to be listed by country only stands under it when at least three members come from there. Otherwise the list gives their region, or no place.');
+}
+
 /** The credits of the people who wrote (or of those who did not), as published. */
 export function creditGroup(t: TFunction, record: PublicRecord, wrote: boolean, lang: string): CreditGroup {
   const people = record.credits.filter((c) => c.wrote === wrote);
-  const byCountry = new Map<string, number>();
-  for (const c of people) if (!c.name) byCountry.set(c.country ?? '', (byCountry.get(c.country ?? '') ?? 0) + 1);
+  const byPlace = new Map<string, { credit: PublishedCredit; n: number }>();
+  for (const credit of people) {
+    if (credit.name) continue;
+    const place = credit.country ?? credit.region ?? '';
+    byPlace.set(place, { credit, n: (byPlace.get(place)?.n ?? 0) + 1 });
+  }
   return {
     named: people.filter((c) => c.name),
-    unnamed: [...byCountry].map(([code, n]) => {
-      const country = code && getCountryName(code, lang);
-      if (country) {
-        return n === 1
-          ? t('pilot.result.credits.from', 'a member from {country}', { country })
-          : t('pilot.result.credits.fromMany', '{n} members from {country}', { n, country });
-      }
-      return n === 1
-        ? t('pilot.result.credits.unnamed', 'a member who is not named')
-        : t('pilot.result.credits.unnamedMany', '{n} members who are not named', { n });
-    }),
+    unnamed: [...byPlace.values()].map(({ credit, n }) => unnamedText(t, credit, n, lang)),
   };
 }
 
@@ -228,6 +249,6 @@ export function creditLines(t: TFunction, record: PublicRecord, lang: string): s
     const all = [...named.map((c) => (c.country ? `${c.name} (${getCountryName(c.country, lang)})` : c.name)), ...unnamed];
     return all.length > 0 ? [`${label} ${all.join(', ')}.`] : [];
   };
-  const unlisted = unlistedText(t, record);
-  return [...line(wroteLabel(t), true), ...line(tookPartLabel(t), false), ...(unlisted ? [unlisted] : [])];
+  const notes = [unlistedText(t, record), noCountryText(t, record)].filter((s): s is string => !!s);
+  return [...line(wroteLabel(t), true), ...line(tookPartLabel(t), false), ...notes];
 }

@@ -131,6 +131,9 @@ const fr: Dictionary = {
   'pilot.write.comments.hint': "Dites ce que vous garderiez et ce que vous changeriez. Tous les membres du tour peuvent le lire.",
   'pilot.write.comments.loading': "Chargement des commentaires…",
   'pilot.write.comments.none': "Aucun commentaire sur ce brouillon pour l’instant.",
+  'pilot.write.reviseAsk.title': "Recommencer sans cosignataires ?",
+  'pilot.write.reviseAsk.keep': "Garder cette version",
+  'pilot.write.reviseAsk.until': "Cette version garde ses cosignataires tant que vous n’en enregistrez pas une nouvelle.",
 };
 
 export default fr;

@@ -35,6 +35,13 @@
   overflow-wrap: anywhere;
 }
 
+.small {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink-soft;
+}
+
 .question {
   margin: $spacing-md 0 0;
   padding: $spacing-lg;
@@ -148,6 +155,7 @@
   }
 
   .lead,
+  .small,
   .stepWhen,
   .progress {
     color: $dark-text-secondary;
