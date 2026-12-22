@@ -1,25 +1,23 @@
 import React, { useState } from 'react';
-import { User, Building2, Server, type LucideIcon } from 'lucide-react';
-import { GlokiMark, LanguageSwitcher } from '../../components/shared';
+import { ArrowRight, Building2, ChevronRight } from 'lucide-react';
+import { Banner, Button, GlokiMark, LanguageSwitcher, PersonFigure, VouchFigure } from '../../components/shared';
+import ProvenanceLine from '../../components/identity/ProvenanceLine';
 import { SHOW_LANGUAGES } from '../../appMode';
 import { useT } from '../../i18n';
 import type { AccountKind } from '../../services/interfaces';
 import { getBetaDoor, setBetaDoor } from '../../components/onboarding/betaDoor';
-import { ACCOUNT_KINDS, accountKindLabel } from '../../components/onboarding/accountKinds';
 import LoginPage from '../LoginPage';
 import styles from './BetaDoorsPage.module.scss';
 
-const DOOR_ICONS: Record<AccountKind, LucideIcon> = {
-  person: User,
-  organisation: Building2,
-  contributor: Server,
-};
-
 /**
- * S42 — the beta's first screen, shown in place of the login page while the
- * visitor is signed out. Two sentences on what Gloki is and three doors. Each
- * door records the choice (betaDoor.ts) and opens the keys screen, which is the
- * existing LoginPage trimmed for the beta; onboarding reads the choice back.
+ * The beta's front door, shown while the visitor is signed out. It says the
+ * idea in one line (people who know you vouch for you), draws it with the
+ * parent site's figures, says what the test has today, and offers one main
+ * door and two quiet ones. Each door records the choice (betaDoor.ts) and
+ * opens the sign-in screen, which is LoginPage; onboarding reads the choice back.
+ *
+ * Laid out like the site's first screen: left aligned, a big Jost line, the
+ * picture beside it from 1024px. Everything said here must be true today.
  */
 const BetaDoorsPage: React.FC = () => {
   const t = useT();
@@ -28,6 +26,9 @@ const BetaDoorsPage: React.FC = () => {
   const [showKeys, setShowKeys] = useState(
     () => getBetaDoor() !== null || localStorage.getItem('loginError') !== null,
   );
+  // A vouch link (`?ask=`) was opened by someone who has no account yet. This
+  // page renders outside the router, so read the address directly.
+  const [hasAsk] = useState(() => new URLSearchParams(window.location.search).has('ask'));
 
   const choose = (kind: AccountKind | null) => {
     setBetaDoor(kind);
@@ -45,62 +46,92 @@ const BetaDoorsPage: React.FC = () => {
     );
   }
 
-  const doorHints: Record<AccountKind, string> = {
-    person: t('beta.doors.person.hint', 'One account, vouched for by people who know you.'),
-    organisation: t('beta.doors.organisation.hint', 'Speak for a group. Declared, not checked, in this test.'),
-    contributor: t('beta.doors.contributor.hint', 'Host a small server that keeps a copy of the network.'),
-  };
-  const doorLabels: Record<AccountKind, string> = {
-    person: t('beta.doors.person', 'Join as a person'),
-    organisation: t('beta.doors.organisation', 'Join as an organisation'),
-    contributor: t('beta.doors.contributor', 'Contribute a node'),
-  };
-
   return (
     <div className={styles.page}>
-      <main id="main" className={styles.card}>
-        {/* S43 — English only for now (Eston, 2026-10-23); the switcher stays in the bundle. */}
-        {SHOW_LANGUAGES && (
-          <div className={styles.langRow}>
-            <LanguageSwitcher />
-          </div>
+      <header className={styles.top}>
+        <p className={styles.brand}>
+          <GlokiMark size={32} />
+          <span>{t('beta.doors.title', 'Gloki')}</span>
+        </p>
+        {/* English only in the test (Eston, 2026-10-23); the switcher stays in the bundle. */}
+        {SHOW_LANGUAGES && <LanguageSwitcher />}
+      </header>
+
+      <main id="main" className={styles.wrap}>
+        {hasAsk && (
+          <Banner tone="info" className={styles.ask} title={t('beta.doors.askBanner.title', 'Someone who knows you sent you this link')}>
+            {t('beta.doors.askBanner.body', 'Create your account first. Then you can ask them to vouch for you.')}
+          </Banner>
         )}
-        <div className={styles.hero} aria-hidden>
-          <GlokiMark size={56} />
-        </div>
-        <h1 className={styles.title}>{t('beta.doors.title', 'Gloki')}</h1>
-        <p className={styles.lead}>
-          {t(
-            'beta.doors.lead1',
-            'Gloki is a network of people who vouch for each other, with a key instead of a password and no company in the middle.',
-          )}
-        </p>
-        <p className={styles.lead}>
-          {t(
-            'beta.doors.lead2',
-            'This test version is the network only: get a key, have people who know you vouch for you, and talk in one shared forum.',
-          )}
-        </p>
 
-        <div className={styles.doors} role="group" aria-label={t('beta.doors.groupLabel', 'How do you want to join?')}>
-          {ACCOUNT_KINDS.map((kind) => {
-            const Icon = DOOR_ICONS[kind];
-            return (
-              <button key={kind} type="button" className={styles.door} onClick={() => choose(kind)}>
-                <Icon size={24} aria-hidden className={styles.doorIcon} />
-                <span className={styles.doorText}>
-                  <span className={styles.doorTitle}>{doorLabels[kind]}</span>
-                  <span className={styles.doorHint}>{doorHints[kind]}</span>
-                </span>
-                <span className={styles.srOnly}>{accountKindLabel(t, kind)}</span>
-              </button>
-            );
-          })}
+        <div className={styles.hero}>
+          <h1 className={styles.h1}>{t('beta.doors.h1', 'You get in when people who know you vouch for you.')}</h1>
+          <figure className={styles.figure}>
+            <VouchFigure
+              received={4}
+              required={4}
+              verified
+              className={styles.picture}
+              label={t('beta.doors.figureAlt', 'Picture: four people in blue, each linked to one person in the middle.')}
+            />
+            <figcaption className={styles.caption}>
+              {t('beta.doors.figureCaption', 'The aim is four people who know you. While the network is small, it takes fewer.')}
+            </figcaption>
+          </figure>
         </div>
 
-        <button type="button" className={styles.signIn} onClick={() => choose(null)}>
-          {t('beta.doors.haveIdentity', 'I already have an identity')}
-        </button>
+        <div className={styles.words}>
+          <p className={styles.aim}>
+            {t('beta.doors.aim', 'Our aim is that every person on Earth can have an equal say in the problems no country can solve alone.')}
+          </p>
+          <p className={styles.today}>
+            {t(
+              'beta.doors.today',
+              'This is a test version. Today you can make an account, get vouched for and talk in one shared forum. There is no voting yet.',
+            )}
+          </p>
+        </div>
+
+        <div className={styles.doors}>
+          <Button variant="primary" size="lg" fullWidth rightIcon={<ArrowRight size={20} />} onClick={() => choose('person')}>
+            {t('beta.doors.person', 'Join as a person')}
+          </Button>
+          <p className={styles.mainHint}>
+            {t('beta.doors.person.hint', 'One account for one real person. Most people start here.')}
+          </p>
+
+          <h2 className={styles.otherLabel}>{t('beta.doors.otherLabel', 'Other ways to join')}</h2>
+          <button type="button" className={styles.door} onClick={() => choose('organisation')}>
+            <span className={styles.doorMark} aria-hidden>
+              <Building2 size={28} strokeWidth={1.75} />
+            </span>
+            <span className={styles.doorText}>
+              <span className={styles.doorTitle}>{t('beta.doors.organisation', 'Join as an organisation')}</span>
+              <span className={styles.doorHint}>
+                {t('beta.doors.organisation.hint', 'Speak for a group. In this test nobody checks that the group is real.')}
+              </span>
+            </span>
+            <ChevronRight size={20} aria-hidden className={styles.doorArrow} />
+          </button>
+          <button type="button" className={styles.door} onClick={() => choose('contributor')}>
+            <span className={styles.doorMark} aria-hidden>
+              <PersonFigure state="notYet" hue="carrier" size={14} />
+            </span>
+            <span className={styles.doorText}>
+              <span className={styles.doorTitle}>{t('beta.doors.contributor', 'Offer to host a node')}</span>
+              <span className={styles.doorHint}>
+                {t('beta.doors.contributor.hint', 'A node is a small server that keeps accounts. Say you would like to host one later.')}
+              </span>
+            </span>
+            <ChevronRight size={20} aria-hidden className={styles.doorArrow} />
+          </button>
+
+          <Button variant="secondary" fullWidth className={styles.account} onClick={() => choose(null)}>
+            {t('beta.doors.haveIdentity', 'I already have an account')}
+          </Button>
+        </div>
+
+        <ProvenanceLine as="footer" className={styles.provenance} />
       </main>
     </div>
   );
