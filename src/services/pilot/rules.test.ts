@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
   agreementOf, ballotList, checkLabel, cleanDraftText, cosignersBesidesAuthor, creditProblem, currentDrafts, defaultSettings, draftIdOfLabel, draftProblem,
-  joinDraftText, labelFor, linkRevisions, mayAddDraft, methodResult, parseSettings, phaseOf, placeCounts, publishedCredits, quadraticCost, quadraticProblem,
+  joinDraftText, labelFor, linkRevisions, mayAddDraft, methodResult, parseSettings, phaseOf, placeCounts, pollReadMs, publishedCredits, quadraticCost, quadraticProblem,
   rankCorrelation, replacesIn, replacesMark, resultOf, settingsProblem, splitDraftText, type UnlinkedDraft,
 } from './rules.ts';
 import type { PollState, TwoBallotState } from './types.ts';
@@ -285,10 +285,29 @@ test('without usable ballots the phase is the issue’s own', () => {
   assert.equal(phaseOf({ phase: 'result', record: { server: 's', agent: A, record: 'r' } }, ballots('closed'), 0), 'result');
 });
 
-test('names are chosen from the moment voting opens until the record is published', () => {
+test('names are chosen from the close of voting until the record is published, whoever asks', () => {
   for (const phase of ['writing', 'voting'] as const) assert.equal(creditProblem(phase, false), 'voting-not-closed');
   for (const phase of ['counting', 'result'] as const) assert.equal(creditProblem(phase, false), null);
   for (const phase of ['writing', 'voting', 'counting', 'result'] as const) assert.equal(creditProblem(phase, true), 'already-published');
+});
+
+test('a page reads the polls at the same times whether or not its member has voted', () => {
+  const voted = (status: TwoBallotState['status']): TwoBallotState => {
+    const read = ballots(status);
+    const receipt = (p: PollState | null) => p && { ...p, myReceipt: { kind: p.kind, poll: p.poll, sentAt: 1, receiptCode: 'X', onLedger: null } };
+    return { ...read, approval: receipt(read.approval), quadratic: receipt(read.quadratic) };
+  };
+  assert.ok(voted('open').approval?.myReceipt);
+  for (const phase of ['voting', 'counting', 'result'] as const) {
+    for (const status of ['open', 'closed', 'counted', 'unusable'] as const) {
+      for (const now of [CLOSE - 600_000, CLOSE - 1, CLOSE, CLOSE + 60_000]) {
+        const every = (b: TwoBallotState) => pollReadMs(phaseOf({ phase, record: null }, b, now));
+        assert.equal(every(voted(status)), every(ballots(status)), `${phase} ${status} ${now}`);
+      }
+    }
+  }
+  assert.equal(pollReadMs('voting'), null);
+  assert.equal(pollReadMs('counting'), 25_000);
 });
 
 // ─── Places ─────────────────────────────────────────────────────────────────
