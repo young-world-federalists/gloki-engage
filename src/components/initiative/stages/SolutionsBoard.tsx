@@ -776,6 +776,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
         <p className={styles.noData}>{t('mechanisms.approval.noProposals', 'No solutions yet. Add one above.')}</p>
       ) : (
         <div className={styles.list}>
+          <p className={styles.recorded}>{t('mechanisms.approval.recorded', 'Recorded under your account. Anyone who can read this issue can look it up.')}</p>
           {proposalList.map((p) => {
             const reviews = p.expertReviews ?? [];
             const reviewed = reviews.length > 0;
