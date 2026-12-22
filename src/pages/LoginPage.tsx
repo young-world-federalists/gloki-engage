@@ -9,6 +9,7 @@ import { notifyOrganizationChanged } from '../hooks/useOrganization';
 import { isBeta, isPilot, SHOW_LANGUAGES } from '../appMode';
 import { getBetaDoor } from '../components/onboarding/betaDoor';
 import { openNode } from '../services/ibc';
+import { pilotSignIn } from '../components/pilot/join/signIn';
 import { APPLICATION_SERVER_URL } from '../services/applicationServer';
 import styles from './LoginPage.module.scss';
 
@@ -23,7 +24,9 @@ interface LoginPageProps {
 const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
   const { login, isLoading } = useAuth();
   const t = useT();
-  const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER_URL);
+  // Pilot only: the words of this page, and the node the waiting invite names.
+  const pilot = isPilot ? pilotSignIn(t) : null;
+  const [serverUrl, setServerUrl] = useState(pilot?.node ?? DEFAULT_SERVER_URL);
   const [serverUrlHistory, setServerUrlHistory] = useState<string[]>(() => {
     const history = localStorage.getItem('serverUrlHistory');
     let historyArray: string[] = [];
@@ -49,7 +52,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
   // node moves behind a disclosure.
   const door = isBeta ? getBetaDoor() : null;
   const newcomer = door !== null;
-  const [showServer, setShowServer] = useState(!isBeta);
+  const [showServer, setShowServer] = useState(!isBeta && !isPilot);
 
   // Clear the stored error after its initial value has been loaded into state.
   useEffect(() => {
@@ -76,7 +79,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
     if (validateServerUrl(url) === null && url) openNode(url).catch(() => {});
   };
   useEffect(() => {
-    prepareNode(DEFAULT_SERVER_URL);
+    prepareNode(serverUrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -153,8 +156,8 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
           {/* Task-first: the login action is screen one; the warm-up explainer
               prose lives behind the (i) next to the title. */}
           <div className={styles.titleRow}>
-            <h1>{isBeta ? t('beta.node.title', 'Your node') : t('login.title', 'Welcome to Gloki')}</h1>
-            <InfoDisclosure
+            <h1>{pilot ? pilot.title : isBeta ? t('beta.node.title', 'Your node') : t('login.title', 'Welcome to Gloki')}</h1>
+            {!pilot && <InfoDisclosure
               className={styles.infoTrigger}
               size="md"
               label={t('login.help.title', 'How Gloki works')}
@@ -163,10 +166,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
                 <p>{t('login.help.node', 'Gloki has no passwords. Your node, your own digital agent on the network, keeps your identity. When you sign in, your node asks you once to trust Gloki. After that, Gloki can post, join and comment in your name without asking again. Your final vote, backing a mandate, moving an initiative to its next stage, vouching for someone and a few other acts still ask for your passkey each time. New here? Your node creates your identity.')}</p>
                 <p>{t('login.help.server', 'The default node is already set for you. Use another one if you run your own.')}</p>
               </div>
-            </InfoDisclosure>
+            </InfoDisclosure>}
           </div>
           <p>
-            {newcomer && door
+            {pilot ? pilot.lead : newcomer && door
               ? doorLead[door]
               : isBeta
                 ? t('beta.node.lead', 'Gloki has no passwords. Sign in on your node with your passkey, or create your identity there.')
@@ -181,9 +184,9 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
         {!isBeta && !isPilot && <StageStrip />}
 
         <div className={styles.form}>
-          {isBeta && !showServer && (
+          {(isBeta || isPilot) && !showServer && (
             <Button type="button" variant="ghost" fullWidth onClick={() => setShowServer(true)} disabled={isLoading}>
-              {t('beta.node.serverToggle', 'Use a different node')}
+              {pilot?.otherNode ?? t('beta.node.serverToggle', 'Use a different node')}
             </Button>
           )}
           {showServer && <div className={styles.inputGroup}>
@@ -261,9 +264,9 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
 
           {/* One-click trust (ibc 0.2.0): this click is also the one approval that
               lets the node sign for the person, so say it before the click. */}
-          <p className={styles.trustNote}>
+          {!pilot && <p className={styles.trustNote}>
             {t('login.trust.note', 'Your node will ask you once to trust Gloki. After that, Gloki acts in your name without asking. Your final vote, backing a mandate, a vouch and a few other acts still ask for your passkey.')}
-          </p>
+          </p>}
 
           <Button
             type="button"
@@ -278,7 +281,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
           >
             {isLoading
               ? t('login.connecting', 'Connecting…')
-              : newcomer
+              : pilot ? pilot.go : newcomer
                 ? t('beta.node.create', 'Create my identity on my node')
                 : t('login.connect', 'Sign in with my node')}
           </Button>

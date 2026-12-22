@@ -61,9 +61,45 @@
   line-height: 1.5;
 }
 
-// The link is long and nobody reads it: a few lines show what is copied.
-.shortLink > [role='group'] {
-  max-height: $spacing-3xl * 2;
+.copy,
+.send {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.copyText,
+.message {
+  margin: 0;
+  padding: $spacing-md;
+  border: 1px solid $hairline;
+  border-radius: $radius-md;
+  background: $field;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+// A link that looks like the primary button: it leaves the app.
+.sendButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-sm;
+  min-height: $spacing-3xl;
+  border-radius: $radius-md;
+  background: $action;
+  font-family: $font-display;
+  font-size: $text-base;
+  font-weight: $font-semibold;
+  color: $on-action;
+  text-decoration: none;
+
+  &:hover {
+    background: $action-hover;
+  }
 }
 
 .steps {
@@ -161,7 +197,9 @@
     color: $dark-text-secondary;
   }
 
-  .question {
+  .question,
+  .copyText,
+  .message {
     background: $dark-tint-subtle;
     border-color: $dark-border;
     color: $dark-text;

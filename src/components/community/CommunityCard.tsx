@@ -2,6 +2,7 @@ import React from 'react';
 import { Plus, Menu as MenuIcon, Users, Flag } from 'lucide-react';
 import { Button } from '../shared';
 import { useT } from '../../i18n';
+import { isPilot } from '../../appMode';
 import styles from './CommunityCard.module.scss';
 
 interface CommunityCardProps {
@@ -47,7 +48,7 @@ const CommunityCard: React.FC<CommunityCardProps> = ({
 
       <div className={styles.actions}>
         <Button variant="primary" leftIcon={<Plus size={18} />} onClick={onStartInitiative} className={styles.startBtn}>
-          {t('initiative.start', 'Start an initiative')}
+          {isPilot ? t('pilot.home.start.go', 'Start a round') : t('initiative.start', 'Start an initiative')}
         </Button>
         <div className={styles.optionsWrap}>
           <Button

@@ -1,6 +1,6 @@
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ChevronRight, FileText, MessagesSquare, SlidersHorizontal, type LucideIcon } from 'lucide-react';
+import { ChevronRight, FileText, MessagesSquare, SlidersHorizontal, UserPlus, type LucideIcon } from 'lucide-react';
 import { Banner } from '../../shared';
 import { Countdown, FlagStrip, LoadState, Person, Section, useLoad, whenText } from '../shared';
 import ResearchChoiceCard from '../reflect/ResearchChoiceCard';
@@ -8,11 +8,14 @@ import { useI18n } from '../../../i18n';
 import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useAppSelector } from '../../../store/hooks';
 import { useRound } from '../../../pages/pilot/RoundContext';
-import { listComments, listDrafts, listMembers, paths, rules } from '../../../services/pilot';
+import { listComments, listDrafts, listMembers, paperPlace, paths, rules } from '../../../services/pilot';
 import BallotPaper from './BallotPaper';
+import Changes from './Changes';
 import LiveMoments from './LiveMoments';
 import NextStep from './NextStep';
 import { added, countsBefore, keepCounts, type Counts } from './lastVisit';
+import { answersTo, signaturesFor, toCosignAgain } from './news';
+import { noteOpened, openedDrafts } from './opened';
 import styles from './RoundHome.module.scss';
 
 /** How often what depends on the time of day (a deadline that passes) is looked at again. */
@@ -40,6 +43,13 @@ const RoundHome: React.FC = () => {
   const members = useLoad(() => listMembers(ref), [ref]);
   const drafts = useLoad(() => listDrafts(ref), [ref]);
   const comments = useLoad(() => listComments(ref), [ref]);
+  // Where the paper is matters until voting opens; after that the ballots themselves say who may vote.
+  const paper = useLoad(() => (phase === 'writing' ? paperPlace(ref) : Promise.resolve(null)), [ref, phase]);
+  const [opened, setOpened] = useState(() => openedDrafts(ref, me, demo));
+  const openDraft = (id: number) => {
+    noteOpened(ref, me, demo, id);
+    setOpened((ids) => new Set(ids).add(id));
+  };
 
   // The layout reads the round again each minute: the lists follow it. What is
   // on the page stays there meanwhile, which other `deps` would not do.
@@ -48,6 +58,7 @@ const RoundHome: React.FC = () => {
     members.reload();
     drafts.reload();
     comments.reload();
+    paper.reload();
   });
   useEffect(() => {
     if (readRound.current === round) return;
@@ -60,24 +71,35 @@ const RoundHome: React.FC = () => {
     drafts: current && current.filter((d) => !rules.sameAgent(d.author, me)).length,
     comments: comments.data ? comments.data.filter((c) => !rules.sameAgent(c.author, me)).length : null,
     members: members.data ? members.data.length : null,
+    signatures: drafts.data ? signaturesFor(drafts.data, me).join(' ') : null,
+    heard: comments.data ? Math.max(0, ...comments.data.map((c) => c.id)) : null,
   };
   const [before] = useState(() => countsBefore(ref, me, demo, Date.now()));
-  const { drafts: draftCount, comments: commentCount, members: memberCount } = counts;
+  const { drafts: draftCount, comments: commentCount, members: memberCount, signatures, heard } = counts;
   useEffect(() => {
     if (draftCount === null && commentCount === null && memberCount === null) return;
-    keepCounts(ref, me, demo, before, { drafts: draftCount, comments: commentCount, members: memberCount });
-  }, [ref, me, demo, before, draftCount, commentCount, memberCount]);
+    keepCounts(ref, me, demo, before, { drafts: draftCount, comments: commentCount, members: memberCount, signatures, heard });
+  }, [ref, me, demo, before, draftCount, commentCount, memberCount, signatures, heard]);
 
   const newDrafts = added(before?.drafts, counts.drafts);
   const newComments = added(before?.comments, counts.comments);
   const newMembers = added(before?.members, counts.members);
+  const writing = phase === 'writing' && now < Date.parse(settings.joinBy);
+  const again = writing && drafts.data ? toCosignAgain(drafts.data, me, opened) : [];
+  const signed = (drafts.data && before?.signatures != null ? rules.draftsOf(drafts.data, me) : []).flatMap((draft) => draft.cosigners
+    .filter((s) => !rules.sameAgent(s.agent, me) && !before?.signatures?.split(' ').includes(`${draft.id}:${s.agent.toLowerCase()}`))
+    .map((s) => ({ draft, name: s.name })));
+  const heardBefore = before?.heard;
+  const answers = drafts.data && comments.data && heardBefore != null
+    ? answersTo(comments.data, drafts.data, me).filter((c) => c.id > heardBefore)
+    : [];
   const allRead = !!drafts.data && !!comments.data && !!members.data;
 
   const noPaper = !!members.data && !members.data.find((m) => rules.sameAgent(m.agent, me))?.hasPaper;
 
   const n = settings.minCosigners;
-  const joinOpen = phase === 'writing' && now < Date.parse(settings.joinBy);
   const voteAhead = now < Date.parse(settings.voteCloses) && phase !== 'counting' && phase !== 'result';
+  const paperHere = paper.data === 'here';
   const organizePath = paths.roundPath(ref, 'organize');
 
   return (
@@ -92,29 +114,34 @@ const RoundHome: React.FC = () => {
         {(people) => <FlagStrip people={people} />}
       </LoadState>
 
-      <NextStep me={me} demo={demo} now={now} drafts={drafts} newDrafts={newDrafts} noPaper={noPaper} />
+      {/* A paper that is not here can only be put right before voting opens, so it comes before the next step. */}
+      {!paperHere && <BallotPaper paper={paper} />}
 
-      <BallotPaper me={me} members={members} />
+      <NextStep me={me} demo={demo} now={now} drafts={drafts} opened={opened} onOpenDraft={openDraft} noPaper={noPaper} />
 
-      {before && allRead && (
-        <Section title={t('pilot.home.changed.title', 'Since your last visit')}>
-          {newDrafts + newComments + newMembers === 0 ? (
-            <p className={styles.quiet}>{t('pilot.home.changed.none', 'Nothing new so far.')}</p>
-          ) : (
-            <ul className={styles.changes}>
-              {newDrafts > 0 && (
-                <li><Link to={paths.roundPath(ref, 'write')}>{newDrafts === 1 ? t('pilot.home.changed.draft', '1 new draft') : t('pilot.home.changed.drafts', '{n} new drafts', { n: newDrafts })}</Link></li>
-              )}
-              {newComments > 0 && (
-                <li><Link to={paths.roundPath(ref, 'talk')}>{newComments === 1 ? t('pilot.home.changed.comment', '1 new comment') : t('pilot.home.changed.comments', '{n} new comments', { n: newComments })}</Link></li>
-              )}
-              {newMembers > 0 && (
-                <li><span>{newMembers === 1 ? t('pilot.home.changed.member', '1 new member') : t('pilot.home.changed.members', '{n} new members', { n: newMembers })}</span></li>
-              )}
-            </ul>
-          )}
-        </Section>
+      <nav className={styles.links} aria-label={t('pilot.home.links', 'Pages of this round')}>
+        <PageLink to={paths.roundPath(ref, 'write')} icon={FileText} label={t('pilot.home.link.drafts', 'Drafts')} count={current?.length} />
+        <PageLink to={paths.roundPath(ref, 'talk')} icon={MessagesSquare} label={t('pilot.home.link.talk', 'Discussion')} count={comments.data?.length} />
+        {phase === 'writing' && <PageLink to={organizePath} icon={UserPlus} label={t('pilot.home.link.letIn', 'Let someone in')} />}
+        {isOrganizer && <PageLink to={organizePath} icon={SlidersHorizontal} label={t('pilot.home.link.organize', 'Organize the round')} />}
+      </nav>
+
+      {((before && allRead) || again.length > 0) && (
+        <Changes
+          returning={!!before}
+          again={again}
+          signed={signed}
+          answers={answers}
+          drafts={newDrafts}
+          comments={newComments}
+          members={newMembers}
+          onOpenDraft={openDraft}
+        />
       )}
+
+      {paperHere && <BallotPaper paper={paper} />}
+
+      <ResearchChoiceCard compact />
 
       <Section title={t('pilot.home.dates.title', 'Dates')}>
         <ul className={styles.rows}>
@@ -122,9 +149,9 @@ const RoundHome: React.FC = () => {
             <h3 className={styles.rowTitle}>{t('pilot.home.dates.join', 'Join and write by')}</h3>
             <p className={styles.rowMeta}>
               {whenText(settings.joinBy, locale)}
-              {joinOpen && <>{', '}<Countdown to={settings.joinBy} /></>}
+              {writing && <>{', '}<Countdown to={settings.joinBy} /></>}
             </p>
-            {joinOpen && <p className={styles.rowMeta}>{t('pilot.home.dates.late', 'Anyone who joins later cannot vote.')}</p>}
+            {writing && <p className={styles.rowMeta}>{t('pilot.home.dates.late', 'Anyone who joins later cannot vote.')}</p>}
           </li>
           <li className={styles.row}>
             <h3 className={styles.rowTitle}>{t('pilot.home.closes', 'Voting closes')}</h3>
@@ -155,14 +182,6 @@ const RoundHome: React.FC = () => {
           <Person name={round.organizerName} country={members.data?.find((m) => rules.sameAgent(m.agent, round.organizer))?.country} size="sm" />
         </p>
       </Section>
-
-      <ResearchChoiceCard compact />
-
-      <nav className={styles.links} aria-label={t('pilot.home.links', 'Pages of this round')}>
-        <PageLink to={paths.roundPath(ref, 'write')} icon={FileText} label={t('pilot.home.link.drafts', 'Drafts')} count={current?.length} />
-        <PageLink to={paths.roundPath(ref, 'talk')} icon={MessagesSquare} label={t('pilot.home.link.talk', 'Discussion')} count={comments.data?.length} />
-        {isOrganizer && <PageLink to={organizePath} icon={SlidersHorizontal} label={t('pilot.home.link.organize', 'Organize the round')} />}
-      </nav>
     </div>
   );
 };

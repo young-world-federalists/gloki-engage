@@ -1,7 +1,7 @@
 import type { RoundRef } from '../../../services/pilot';
 
-// What this device saw on its last visit to a round: three counts, nothing
-// else. One entry per layer, person and round. A blocked storage means the
+// What this device saw on its last visit to a round: three counts, the
+// co-signatures on this person's drafts and the newest comment's number. One entry per layer, person and round. A blocked storage means the
 // page simply says nothing about changes.
 
 /** What other people have added; null when it could not be read. */
@@ -9,6 +9,10 @@ export interface Counts {
   drafts: number | null;
   comments: number | null;
   members: number | null;
+  /** The co-signatures on this person's drafts (news.ts), joined by a space; missing in an entry from before they were kept. */
+  signatures?: string | null;
+  /** The highest comment id. */
+  heard?: number | null;
 }
 
 interface Stored {
@@ -24,7 +28,7 @@ interface Stored {
 /** Coming back within this time is the same visit: opening a draft and returning does not hide what is new. */
 const SAME_VISIT_MS = 30 * 60_000;
 
-const NONE: Counts = { drafts: null, comments: null, members: null };
+const NONE: Counts = { drafts: null, comments: null, members: null, signatures: null, heard: null };
 
 const keyOf = (ref: RoundRef, person: string, demo: boolean) =>
   `gloki.pilot.home.seen.${demo ? 'demo' : 'real'}.${person}.${ref.community}.${ref.round}`.toLowerCase();
@@ -55,6 +59,8 @@ export function keepCounts(ref: RoundRef, person: string, demo: boolean, before:
       drafts: seen.drafts ?? last.drafts,
       comments: seen.comments ?? last.comments,
       members: seen.members ?? last.members,
+      signatures: seen.signatures ?? last.signatures ?? null,
+      heard: seen.heard ?? last.heard ?? null,
     },
   };
   try {

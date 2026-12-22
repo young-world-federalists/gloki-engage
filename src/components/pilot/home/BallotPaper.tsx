@@ -1,29 +1,45 @@
 import React, { useState } from 'react';
 import { Ticket } from 'lucide-react';
-import { Banner, Button } from '../../shared';
+import { Banner, Button, useToast } from '../../shared';
 import { PaperInfo, errorText, type Loaded } from '../shared';
 import { useT } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
-import { joinRound, rules, type Member } from '../../../services/pilot';
+import { takePaperHere, type PaperPlace } from '../../../services/pilot';
 import styles from './RoundHome.module.scss';
 
-/** While writing is on: whether this person holds a ballot paper, and a way to take one. Later the list is closed. */
-const BallotPaper: React.FC<{ me: string; members: Loaded<Member[]> }> = ({ me, members }) => {
+/** A paper just taken can show a little later: the node's own copy follows the network. */
+const LATE_MS = 3000;
+
+/**
+ * While writing is on: whether this very browser holds the person's ballot
+ * paper, and the way to take one here while that is still possible. Once
+ * voting is open the list of voters is closed.
+ */
+const BallotPaper: React.FC<{ paper: Loaded<PaperPlace | null> }> = ({ paper }) => {
   const t = useT();
-  const { ref, phase } = useRound();
+  const toast = useToast();
+  const { ref } = useRound();
   const [taking, setTaking] = useState(false);
   const [asked, setAsked] = useState(false);
   const [error, setError] = useState<unknown>();
+  const { data: place, reload } = paper;
 
-  if (!members.data || phase !== 'writing') return null;
-  const mine = members.data.find((m) => rules.sameAgent(m.agent, me));
+  if (!place) {
+    if (paper.error === undefined) return null;
+    return (
+      <Banner tone="warning" title={t('pilot.home.paper.unread', 'Your ballot paper could not be checked')}>
+        <p className={styles.bannerWords}>{errorText(t, paper.error)}</p>
+        <Button variant="secondary" onClick={reload}>{t('pilot.shared.tryAgain', 'Try again')}</Button>
+      </Banner>
+    );
+  }
 
-  if (mine?.hasPaper) {
+  if (place === 'here') {
     return (
       <div className={styles.paper}>
         <Ticket size={20} aria-hidden className={styles.paperIcon} />
         <div>
-          <span>{t('pilot.home.paper.have', 'You hold a ballot paper. Vote from the phone and browser you joined with.')}</span>
+          <span>{t('pilot.home.paper.have', 'Your ballot paper is in this browser. Vote from here, on this device.')}</span>
           <PaperInfo />
         </div>
       </div>
@@ -34,9 +50,11 @@ const BallotPaper: React.FC<{ me: string; members: Loaded<Member[]> }> = ({ me, 
     setTaking(true);
     setError(undefined);
     try {
-      await joinRound(ref);
+      await takePaperHere(ref);
       setAsked(true);
-      members.reload();
+      toast.show({ message: t('pilot.home.paper.taken', 'You can vote from this device'), tone: 'success' });
+      reload();
+      window.setTimeout(reload, LATE_MS);
     } catch (problem) {
       console.error('[Pilot] could not take a ballot paper', problem);
       setError(problem);
@@ -45,18 +63,29 @@ const BallotPaper: React.FC<{ me: string; members: Loaded<Member[]> }> = ({ me, 
     }
   };
 
+  const elsewhere = place === 'elsewhere';
   return (
-    <Banner tone="warning" title={t('pilot.home.paper.none.title', 'You have no ballot paper yet')}>
+    <Banner
+      tone="warning"
+      title={elsewhere
+        ? t('pilot.home.paper.elsewhere.title', 'You cannot vote from this browser yet')
+        : t('pilot.home.paper.none.title', 'You have no ballot paper yet')}
+    >
       <p className={styles.bannerWords}>
-        {asked && !members.loading
+        {asked && !paper.loading
           ? t('pilot.home.paper.slow', 'You asked for one and it does not show yet. Wait a minute, then try again. If it stays like this, tell the organizer.')
-          : t('pilot.home.paper.none.body', 'Without one you cannot vote. Take it on the phone and in the browser you will vote with, because your vote must be cast from there.')}
+          : elsewhere
+            ? t('pilot.home.paper.elsewhere.body', 'Your ballot paper is in another browser or on another phone. Vote from there, or choose this device now. Once voting opens, you can no longer change it.')
+            : t('pilot.home.paper.none.body', 'Without one you cannot vote. Take it on the phone and in the browser you will vote with, because your vote must be cast from there.')}
       </p>
-      <PaperInfo />
+      {elsewhere && <p className={styles.bannerWords}>{t('pilot.home.paper.elsewhere.other', 'If you choose this device, the other one can no longer vote in this round.')}</p>}
       {error !== undefined && <p className={styles.bannerWords} role="alert">{errorText(t, error)}</p>}
       <Button variant="secondary" loading={taking} onClick={() => void take()}>
-        {error !== undefined || asked ? t('pilot.shared.tryAgain', 'Try again') : t('pilot.home.paper.take', 'Take my ballot paper')}
+        {error !== undefined || asked
+          ? t('pilot.shared.tryAgain', 'Try again')
+          : elsewhere ? t('pilot.home.paper.elsewhere.take', 'Vote from this device instead') : t('pilot.home.paper.take', 'Take my ballot paper')}
       </Button>
+      <PaperInfo />
     </Banner>
   );
 };
