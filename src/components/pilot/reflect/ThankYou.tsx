@@ -53,7 +53,7 @@ const ThankYou: React.FC = () => {
       </Section>
       <CreditSection />
       <SurveyBlock moment="after-result" />
-      {sent && <SurveyBlock moment="after-sending" />}
+      {sent && <SurveyBlock moment="after-sending" short />}
       <div ref={researchPart} className={styles.part}>
         {saidYes && <ResearchRecordSection onForgotten={() => setForgotten(true)} />}
         {forgotten && !saidYes && (

@@ -234,6 +234,7 @@ const sw: Dictionary = {
   'pilot.reflect.credit.stays': "Jina lililochapishwa linabaki kwenye daftari la umma.",
   'pilot.reflect.credit.removeContact': "Ukitaka jina lako liondolewe kwenye ukurasa wa matokeo baadaye, andika kwa {contact}. Nakala zilizotengenezwa na wengine, na historia ya daftari la umma, zinaweza kubaki nalo.",
   'pilot.reflect.credit.removeOrganizer': "Ukitaka jina lako liondolewe kwenye ukurasa wa matokeo baadaye, mwombe mwandaaji. Nakala zilizotengenezwa na wengine, na historia ya daftari la umma, zinaweza kubaki nalo.",
+  'pilot.reflect.survey.inviteResult': "Kwa kuwa sasa matokeo yanajulikana, kuna maswali {n} kuyahusu. Jibu yale unayopenda.",
 };
 
 export default sw;

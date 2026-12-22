@@ -233,6 +233,7 @@ const fr: Dictionary = {
   'pilot.reflect.credit.stays': "Un nom publié reste dans le registre public.",
   'pilot.reflect.credit.removeContact': "Pour demander plus tard que votre nom soit retiré de la page du résultat, écrivez à {contact}. Des copies faites par d’autres et l’historique du registre public peuvent le garder.",
   'pilot.reflect.credit.removeOrganizer': "Pour demander plus tard que votre nom soit retiré de la page du résultat, adressez-vous à la personne qui organise. Des copies faites par d’autres et l’historique du registre public peuvent le garder.",
+  'pilot.reflect.survey.inviteResult': "Maintenant que le résultat est connu, voici {n} questions à son sujet. Répondez à celles que vous voulez.",
 };
 
 export default fr;
