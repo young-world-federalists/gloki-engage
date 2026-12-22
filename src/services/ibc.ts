@@ -30,6 +30,7 @@ import {
 } from '@ouripoupko/ibc';
 import { TRUSTED_SOURCES } from './contractSources';
 import { coded, errorCode } from './errorText';
+import { CLIENT_FIRST_DELAY_MS, reconnectPacer } from './liveSync';
 import { readGates } from './readGate';
 
 /** Where a contract lives: a node, and the agent there whose copy is read. */
@@ -194,7 +195,16 @@ function watchStreamStatus(a: IbcApp): void {
   if (statusOf === a) return;
   unwatchStatus?.();
   statusOf = a;
-  unwatchStatus = a.onStatus((status) => tellStatus(status));
+  // The client tells `reconnecting` once per failed try, just before it works
+  // out its wait from `reconnectDelayMs`: setting it here keeps each wait at
+  // most 3 s (liveSync.ts, reconnectPacer), so pages catch up soon after the
+  // node is back. The same for every page; it asks the node for nothing else.
+  const pace = reconnectPacer();
+  unwatchStatus = a.onStatus((status) => {
+    const base = pace(status);
+    if (a.ibc) a.ibc.reconnectDelayMs = base ?? CLIENT_FIRST_DELAY_MS;
+    tellStatus(status);
+  });
   tellStatus(a.streamStatus);
 }
 

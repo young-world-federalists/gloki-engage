@@ -6,7 +6,8 @@
 // - Events sent while the stream was not open are lost, so a page catches up
 //   when the stream is open again after `reconnecting` (or after `closed`,
 //   once it had been open), when a tab comes back after 30 s or more hidden,
-//   and when the browser is `online` again.
+//   and when the browser is `online` again. While it is down the stream is
+//   tried again at least every 3 s (reconnectPacer).
 // - A reader whose node holds nothing gets no events: the issue page on
 //   screen reads again every 60 s while it is visible.
 
@@ -82,6 +83,52 @@ export function streamCatchUp(): (state: StreamState) => boolean {
     }
     if (state === 'reconnecting' || (state === 'closed' && wasOpen)) lost = true;
     return false;
+  };
+}
+
+// ─── Reconnecting the stream ────────────────────────────────────────────────
+//
+// The `@ouripoupko/ibc` client (0.2.0) waits before each new try at a broken
+// stream: `reconnectDelayMs` doubled per failed try, at most 30 s. A node that
+// restarts in 20 s would then be found up to 15 s after it is back. The app
+// keeps each wait short instead, so a page catches up within 5 s of its node
+// coming back: 1 s, 2 s, then every 3 s. Every page of every member waits the
+// same, whatever they did. A stream down for 10 minutes or more goes back to
+// the client's own back-off. Waiting less never asks the node for anything
+// but the stream itself.
+
+/** The longest wait between two tries while the stream is down. */
+export const RECONNECT_MAX_MS = 3000;
+/** How long the short waits hold; after that the client's own back-off. */
+export const RECONNECT_SHORT_FOR_MS = 10 * 60_000;
+/** The client's own first wait (`reconnectDelayMs`), which it doubles with each failed try. */
+export const CLIENT_FIRST_DELAY_MS = 1000;
+
+/** The app's wait before the next try, after `failures` failed tries in a row. */
+export function reconnectDelay(failures: number): number {
+  return Math.min(CLIENT_FIRST_DELAY_MS * 2 ** failures, RECONNECT_MAX_MS);
+}
+
+/**
+ * Follows the stream's states and says, at each `reconnecting` (one per failed
+ * try), what to set as the client's `reconnectDelayMs` so that the wait it is
+ * about to start (`reconnectDelayMs * 2 ** failures`) is {@link reconnectDelay}.
+ * Null for the other states, which end a stretch of failures.
+ */
+export function reconnectPacer(clock: Clock = realClock): (state: StreamState) => number | null {
+  let failures = 0;
+  let downSince: number | null = null;
+  return (state) => {
+    if (state !== 'reconnecting') {
+      failures = 0;
+      downSince = null;
+      return null;
+    }
+    downSince ??= clock.now();
+    const short = clock.now() - downSince < RECONNECT_SHORT_FOR_MS && failures < 1000;
+    const base = short ? reconnectDelay(failures) / 2 ** failures : CLIENT_FIRST_DELAY_MS;
+    failures += 1;
+    return base;
   };
 }
 
