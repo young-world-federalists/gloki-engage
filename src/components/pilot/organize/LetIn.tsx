@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Banner, Button, Card } from '../../shared';
 import { useT } from '../../../i18n';
@@ -46,7 +46,7 @@ function useLetIn() {
 const OutcomeLine: React.FC<{ outcome: Outcome }> = ({ outcome }) => {
   const t = useT();
   if (outcome.state === 'busy') {
-    return <p className={styles.note} role="status">{t('pilot.organize.letIn.busy', 'Letting them in. Your server asks for your passkey.')}</p>;
+    return <p className={styles.note} role="status">{t('pilot.organize.letIn.busy', 'Letting them in. Your node asks for your passkey.')}</p>;
   }
   if (outcome.state === 'done') {
     return (
@@ -64,6 +64,10 @@ const Request: React.FC<{ agent: string; members: Member[] | undefined }> = ({ a
   const { round } = useRound();
   const { outcome, run } = useLetIn();
   const already = members?.find((m) => rules.sameAgent(m.agent, agent));
+  // The button goes once the person is let in; focus goes to what is said instead.
+  const outcomeBlock = useRef<HTMLDivElement>(null);
+  const done = outcome.state === 'done';
+  useEffect(() => { if (done) outcomeBlock.current?.focus(); }, [done]);
 
   if (already && outcome.state === 'idle') {
     return (
@@ -89,7 +93,7 @@ const Request: React.FC<{ agent: string; members: Member[] | undefined }> = ({ a
           {outcome.state === 'failed' ? t('pilot.organize.letIn.again', 'Try again') : t('pilot.organize.letIn.yes', 'Let them in')}
         </Button>
       )}
-      <OutcomeLine outcome={outcome} />
+      <div ref={outcomeBlock} tabIndex={-1} className={styles.target}><OutcomeLine outcome={outcome} /></div>
     </Card>
   );
 };

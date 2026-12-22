@@ -98,6 +98,18 @@ const fr: Dictionary = {
   'pilot.shared.error.voters-fixed': "Le vote est ouvert, la liste des votants est donc close. Un bulletin pris maintenant ne compterait pas dans ce tour.",
   'pilot.shared.error.no-more-papers': "Vous avez pris un nouveau bulletin autant de fois que cette communauté le permet. Votez depuis le téléphone et le navigateur où se trouve le dernier.",
   'pilot.shared.error.failed': "Un problème est survenu. Vérifiez votre connexion et réessayez. Si cela se reproduit, prévenez la personne qui organise.",
+  'pilot.shared.step.done': "terminé",
+  'pilot.shared.step.now': "étape en cours",
+  'pilot.shared.step.later': "pas encore ouvert",
+  'pilot.shared.page.write': "Projets",
+  'pilot.shared.page.newDraft': "Écrire un projet",
+  'pilot.shared.page.draft': "Un projet",
+  'pilot.shared.page.talk': "Discussion",
+  'pilot.shared.page.thanks': "Merci",
+  'pilot.shared.page.organize': "Organiser le tour",
+  'pilot.shared.page.letIn': "Faire entrer quelqu’un",
+  'pilot.shared.field.required': "(obligatoire)",
+  'pilot.shared.error.already-published': "Le résultat est publié avec les choix faits avant sa publication, cela ne peut donc plus être modifié.",
 };
 
 export default fr;

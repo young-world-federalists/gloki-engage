@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigationType } from 'react-router-dom';
 import { rules, type Draft, type RoundComment } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { useAppSelector } from '../../../store/hooks';
@@ -42,17 +41,6 @@ export function useRoundList<T>(read: (ref: ReturnType<typeof useRound>['ref']) 
     reload();
   }, [round, reload]);
   return state;
-}
-
-/** The app keeps the scroll position when a link is followed; a new page here starts at its top. Back keeps its place. */
-export function useStartAtTop(): void {
-  const how = useNavigationType();
-  const first = useRef(how);
-  useEffect(() => {
-    if (first.current === 'POP') return;
-    window.scrollTo(0, 0);
-    document.body.scrollTop = 0;
-  }, []);
 }
 
 // ─── Text kept on this device ───────────────────────────────────────────────

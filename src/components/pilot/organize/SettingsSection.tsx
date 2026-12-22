@@ -1,14 +1,14 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n';
 import { moments, rules, saveRoundSettings } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner, Button, useToast } from '../../shared';
-import { errorText, Section, whenText } from '../shared';
+import { Section, whenText } from '../shared';
 import { focusFirstProblem } from './focusProblem';
 import SettingsFields from './SettingsFields';
 import { formFrom, formProblems, hasProblems, LIVE_MOMENTS, NUMBER_RULES, settingsFrom, type LiveMoment } from './settingsForm';
 import { whenBoth } from './whenBoth';
-import { methodName, momentName, ruleName } from './words';
+import { methodName, momentName, organizerErrorText, ruleName } from './words';
 import styles from './organize.module.scss';
 
 /** The round's dates and rules as they stand. */
@@ -43,6 +43,8 @@ const EditForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const toast = useToast();
   const { ref, round, reload } = useRound();
   const formRef = useRef<HTMLFormElement>(null);
+  // The button that opened the form has gone, so focus goes on to the form.
+  useEffect(() => { formRef.current?.focus(); }, []);
   const [form, setForm] = useState(() => formFrom(round.settings));
   const [now, setNow] = useState(() => Date.now());
   const [tried, setTried] = useState(false);
@@ -65,7 +67,7 @@ const EditForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     const wrong = rules.settingsProblem(settings);
     if (wrong) {
       console.error('[Pilot] the round’s settings cannot be used:', wrong);
-      setError(errorText(t, 'pilot/bad-settings: '));
+      setError(organizerErrorText(t, 'pilot/bad-settings: '));
       return;
     }
     setSaving(true);
@@ -76,13 +78,13 @@ const EditForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       onClose();
     } catch (err) {
       console.error('[Pilot] could not save the settings', err);
-      setError(errorText(t, err));
+      setError(organizerErrorText(t, err));
       setSaving(false);
     }
   };
 
   return (
-    <form ref={formRef} noValidate className={styles.stack} onSubmit={(e) => void save(e)} aria-busy={saving}>
+    <form ref={formRef} tabIndex={-1} aria-label={t('pilot.organize.settings.edit', 'Change dates or rules')} noValidate className={`${styles.stack} ${styles.target}`} onSubmit={(e) => void save(e)} aria-busy={saving}>
       <SettingsFields level={3} form={form} onChange={setForm} problems={problems} disabled={saving} />
       {error && <Banner tone="error">{error}</Banner>}
       {tried && hasProblems(problems) && (
@@ -103,6 +105,13 @@ const SettingsSection: React.FC = () => {
   const { round } = useRound();
   const [editing, setEditing] = useState(false);
   const fixed = !!round.ballot || round.phase !== 'writing';
+  // And back to the button when the form closes.
+  const button = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (wasEditing.current && !editing) button.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
 
   return (
     <Section title={t('pilot.organize.settings.title', 'Dates and rules')}>
@@ -116,7 +125,7 @@ const SettingsSection: React.FC = () => {
           <Facts />
           {!fixed && (
             <div className={styles.actions}>
-              <Button variant="secondary" onClick={() => setEditing(true)}>{t('pilot.organize.settings.edit', 'Change dates or rules')}</Button>
+              <Button ref={button} variant="secondary" onClick={() => setEditing(true)}>{t('pilot.organize.settings.edit', 'Change dates or rules')}</Button>
             </div>
           )}
         </>

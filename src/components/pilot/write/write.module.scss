@@ -103,6 +103,9 @@
 
 // The whole card opens the draft; the title is its one link.
 .cardLink {
+  display: flex;
+  align-items: center;
+  min-height: $touch-target-min;
   color: $ink;
 
   &::after {

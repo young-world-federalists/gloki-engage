@@ -80,7 +80,7 @@ const fr: Dictionary = {
   'pilot.write.form.noBody': "Écrivez le texte de votre projet.",
   'pilot.write.form.tooLong': "Raccourcissez le texte, puis enregistrez à nouveau.",
   'pilot.write.form.unchanged': "Vous n’avez encore rien changé.",
-  'pilot.write.form.kept': "Ce que vous tapez reste sur cet appareil jusqu’à l’enregistrement. Ensuite, tous les membres peuvent le lire.",
+  'pilot.write.form.kept': "Ce que vous tapez reste sur cet appareil jusqu’à l’enregistrement.",
   'pilot.write.form.notKept': "Ce navigateur ne peut pas garder votre texte pendant que vous écrivez. Enregistrez-le avant de quitter cette page.",
   'pilot.write.form.carryNone': "Les cosignatures ne passent pas à une nouvelle version. Personne n’a encore cosigné celle-ci.",
   'pilot.write.form.carryOne': "Les cosignatures ne passent pas à une nouvelle version. La personne qui a cosigné devra cosigner à nouveau.",
@@ -119,7 +119,6 @@ const fr: Dictionary = {
   'pilot.write.cosignFailed': "Cela n’a pas fonctionné",
   'pilot.write.withdraw': "Retirer ma cosignature",
   'pilot.write.withdrawn': "Votre cosignature est retirée",
-  'pilot.write.again': "Vous avez cosigné une version précédente. Le texte a changé depuis. Si vous le soutenez toujours, cosignez à nouveau.",
   'pilot.write.own': "C’est votre projet, les cosignataires sont donc d’autres membres.",
   'pilot.write.revise': "Réviser ce projet",
   'pilot.write.continueRevision': "Continuer votre nouvelle version",
@@ -134,6 +133,10 @@ const fr: Dictionary = {
   'pilot.write.reviseAsk.title': "Recommencer sans cosignataires ?",
   'pilot.write.reviseAsk.keep': "Garder cette version",
   'pilot.write.reviseAsk.until': "Cette version garde ses cosignataires tant que vous n’en enregistrez pas une nouvelle.",
+  'pilot.write.form.readers': "Chaque membre du tour peut lire un projet enregistré, et un projet soumis au vote est publié avec le résultat.",
+  'pilot.write.again.title': "Ce projet a été révisé après votre cosignature",
+  'pilot.write.again.body': "Votre nom ne figure pas sur la nouvelle version. Lisez-la, et cosignez la nouvelle version si vous êtes toujours d’accord. Le bouton se trouve sous le texte.",
+  'pilot.write.old.again': "Le projet a été révisé après votre cosignature. Lisez la version actuelle, et cosignez-la si vous êtes toujours d’accord.",
 };
 
 export default fr;

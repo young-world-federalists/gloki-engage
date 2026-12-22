@@ -1,12 +1,14 @@
 import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Route, Routes, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { CircleAlert } from 'lucide-react';
 import AppHeader from '../../components/AppHeader';
 import { Button, EmptyState } from '../../components/shared';
 import RoundSteps from '../../components/pilot/shared/RoundSteps';
+import { toStartOfPage } from '../../components/pilot/shared/startOfPage';
+import { usePageTitle } from '../../components/pilot/shared/usePageTitle';
 import DemoPhaseSwitch from '../../components/pilot/demo/DemoPhaseSwitch';
 import { useDemoMode } from '../../hooks/useDemoMode';
-import { useT } from '../../i18n';
+import { useT, type TFunction } from '../../i18n';
 import { useAppSelector } from '../../store/hooks';
 import { paths, readRound, readTwoBallots, rules, type Round, type RoundRef, type TwoBallotState } from '../../services/pilot';
 import { RoundContext, type RoundContextValue } from './RoundContext';
@@ -29,6 +31,21 @@ const OrganizePage = lazy(() => import('../../components/pilot/organize/Organize
 const REFRESH_MS = 60_000;
 /** How often it reads the polls again between the close of the vote and the result. */
 const COUNTING_MS = 25_000;
+
+/** What a page of the round is called in the browser's title. `path` is what follows the round's address. */
+function pageName(t: TFunction, path: string, isOrganizer: boolean): string {
+  const [section, draft] = path.split('/').filter(Boolean);
+  switch (section) {
+    case 'write': return t('pilot.shared.page.write', 'Drafts');
+    case 'draft': return draft === 'new' ? t('pilot.shared.page.newDraft', 'Write a draft') : t('pilot.shared.page.draft', 'A draft');
+    case 'talk': return t('pilot.shared.page.talk', 'Discussion');
+    case 'vote': return t('pilot.shared.step.vote', 'Vote');
+    case 'result': return t('pilot.shared.step.result', 'Result');
+    case 'thanks': return t('pilot.shared.page.thanks', 'Thank you');
+    case 'organize': return isOrganizer ? t('pilot.shared.page.organize', 'Organize the round') : t('pilot.shared.page.letIn', 'Let someone in');
+    default: return t('pilot.shared.menu.round', 'Your round');
+  }
+}
 
 /** Reads the route and shows the round it names; a new round starts the layout afresh. */
 const RoundPage: React.FC = () => {
@@ -145,12 +162,26 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
     return () => window.clearInterval(timer);
   }, [phaseNow, reload, reloadBallots]);
 
-  // Each page of the round starts at its top.
-  const { pathname } = useLocation();
+  // Each page of the round starts at its top, with focus there and a title of
+  // its own. Not on the first load, where the browser starts at the top itself.
+  // The query counts too: `?revise=1` opens a form in place of the draft.
+  const { '*': path = '' } = useParams();
+  const { pathname, search } = useLocation();
+  const arrival = useNavigationType();
+  const address = pathname + search;
+  const shown = useRef(arrival === 'POP' ? address : null);
+  const loaded = !!round;
   useEffect(() => {
-    window.scrollTo(0, 0);
-    document.getElementById('main')?.scrollTo?.(0, 0);
-  }, [pathname]);
+    if (!loaded || shown.current === address) return;
+    shown.current = address;
+    // A page that has put focus on a part of its own keeps it there; the steps stay on every page.
+    const active = document.activeElement;
+    if (active?.id !== 'main' && active?.closest('main') && !active.closest('nav')) return;
+    toStartOfPage();
+  }, [address, loaded]);
+
+  const isOrganizer = !!round && rules.sameAgent(round.organizer, me);
+  usePageTitle(round ? `${pageName(t, path, isOrganizer)} · ${round.title}` : null);
 
   if (!ref || failed) {
     return (
@@ -193,7 +224,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
     round,
     ballots,
     phase,
-    isOrganizer: rules.sameAgent(round.organizer, me),
+    isOrganizer,
     reload,
     reloadBallots,
   };

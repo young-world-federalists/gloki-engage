@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n';
 import { openBallots, type PollState } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner, Button } from '../../shared';
-import { Countdown, errorText, Section } from '../shared';
+import { Countdown, Section } from '../shared';
 import Fold from './Fold';
-import { methodName } from './words';
+import { toStartOfPage } from '../shared/startOfPage';
+import { methodName, organizerErrorText } from './words';
 import { usePassed } from './usePassed';
 import { whenBoth } from './whenBoth';
 import styles from './organize.module.scss';
@@ -110,7 +111,12 @@ export const Counting: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Once the ballots are counted this step goes, and the next one takes its place at the top.
+  const pressed = useRef(false);
+  useEffect(() => () => { if (pressed.current) toStartOfPage(); }, []);
+
   const open = async () => {
+    pressed.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -119,7 +125,8 @@ export const Counting: React.FC = () => {
       await reloadBallots();
     } catch (err) {
       console.error('[Pilot] could not open the ballots', err);
-      setError(errorText(t, err));
+      setError(organizerErrorText(t, err));
+      pressed.current = false;
     } finally {
       setBusy(false);
     }

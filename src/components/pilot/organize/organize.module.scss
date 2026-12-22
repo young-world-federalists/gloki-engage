@@ -13,6 +13,11 @@
   min-width: 0;
 }
 
+// Takes focus when what was pressed to get there has gone. Not a control.
+.target:focus {
+  outline: none;
+}
+
 .fields {
   display: flex;
   flex-direction: column;

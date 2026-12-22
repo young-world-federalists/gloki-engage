@@ -90,6 +90,9 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
     if (here.current) onSaved(id);
   };
 
+  // The banner's button goes with its banner, so focus moves on to the form.
+  const toTitle = () => document.getElementById(titleId)?.focus();
+
   const cosigners = draft ? rules.cosignersBesidesAuthor(draft) : 0;
 
   return (
@@ -108,7 +111,7 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
           <Button
             variant="secondary"
             className={styles.bannerButton}
-            onClick={() => { setPutAway(text); reset(start); setRestored(false); setTried(false); }}
+            onClick={() => { setPutAway(text); reset(start); setRestored(false); setTried(false); toTitle(); }}
           >
             {draft ? t('pilot.write.form.fromSaved', 'Go back to the saved draft') : t('pilot.write.form.startOver', 'Start with an empty page')}
           </Button>
@@ -117,7 +120,7 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
       {putAway && (
         <Banner tone="info">
           <p>{t('pilot.write.form.putAway', 'Your earlier text is gone from this page.')}</p>
-          <Button variant="secondary" className={styles.bannerButton} onClick={() => { change(putAway); setPutAway(null); setRestored(true); }}>
+          <Button variant="secondary" className={styles.bannerButton} onClick={() => { change(putAway); setPutAway(null); setRestored(true); toTitle(); }}>
             {t('pilot.write.form.bringBack', 'Bring it back')}
           </Button>
         </Banner>
@@ -128,7 +131,7 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
         </Banner>
       )}
 
-      <form className={styles.form} onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form className={styles.form} noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <Field
           id={titleId}
           label={t('pilot.write.form.title', 'Title')}
@@ -136,6 +139,7 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
           value={text.title}
           onChange={(title) => change({ ...text, title })}
           error={titleError}
+          required
           disabled={saving}
           autoComplete="off"
         />
@@ -146,6 +150,7 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
           value={text.body}
           onChange={(body) => change({ ...text, body })}
           error={bodyError}
+          required
           limit={settings.textLimit}
           count={rules.joinDraftText(text).length}
           multiline
@@ -153,8 +158,11 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
           disabled={saving}
         />
         <p className={styles.meta}>
+          {t('pilot.write.form.readers', 'Every member of the round can read a saved draft, and a draft that reaches the ballot is published with the result.')}
+        </p>
+        <p className={styles.meta}>
           {canKeep
-            ? t('pilot.write.form.kept', 'What you type stays on this device until you save it. After that every member can read it.')
+            ? t('pilot.write.form.kept', 'What you type stays on this device until you save it.')
             : t('pilot.write.form.notKept', 'This browser cannot keep your text while you type. Save it before you leave this page.')}
         </p>
         {draft && (

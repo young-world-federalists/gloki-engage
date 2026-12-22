@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useT } from '../../../i18n';
 import { useAppSelector } from '../../../store/hooks';
 import { joinRound, rules, type Member } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Badge, Banner, Button, useToast } from '../../shared';
-import { errorText, LoadState, Person, Section, type Loaded } from '../shared';
+import { LoadState, Person, Section, type Loaded } from '../shared';
 import Fold from './Fold';
+import { organizerErrorText } from './words';
 import styles from './organize.module.scss';
 
 /** The organizer has no ballot paper: the same call every member's join makes. */
@@ -25,7 +26,7 @@ const GetMyPaper: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       onDone();
     } catch (err) {
       console.error('[Pilot] the organizer could not take a ballot paper', err);
-      setError(errorText(t, err));
+      setError(organizerErrorText(t, err));
     } finally {
       setBusy(false);
     }
@@ -65,6 +66,7 @@ const MembersSection: React.FC<{ members: Loaded<Member[]> }> = ({ members }) =>
   const t = useT();
   const { round } = useRound();
   const me = useAppSelector((s) => s.user.publicKey);
+  const count = useRef<HTMLParagraphElement>(null);
 
   return (
     <Section title={t('pilot.organize.members.title', 'Members')}>
@@ -76,12 +78,12 @@ const MembersSection: React.FC<{ members: Loaded<Member[]> }> = ({ members }) =>
           const without = list.filter((m) => !m.hasPaper && m !== mine);
           return (
             <>
-              <p className={styles.text}>
+              <p ref={count} tabIndex={-1} className={`${styles.text} ${styles.target}`}>
                 {round.ballot
                   ? t('pilot.organize.members.countNow', '{n} of {m} members hold a ballot paper. Who may vote was fixed when voting opened.', { n: ready.length, m: list.length })
                   : t('pilot.organize.members.count', '{n} of {m} can vote so far.', { n: ready.length, m: list.length })}
               </p>
-              {!round.ballot && mine && !mine.hasPaper && <GetMyPaper onDone={members.reload} />}
+              {!round.ballot && mine && !mine.hasPaper && <GetMyPaper onDone={() => { count.current?.focus(); members.reload(); }} />}
               {without.length > 0 && (
                 <>
                   {!round.ballot && (

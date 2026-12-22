@@ -98,6 +98,18 @@ const sw: Dictionary = {
   'pilot.shared.error.voters-fixed': "Upigaji kura umefunguliwa, kwa hiyo orodha ya wapiga kura imefungwa. Karatasi ya kura ukiichukua sasa haitahesabiwa katika raundi hii.",
   'pilot.shared.error.no-more-papers': "Umechukua karatasi mpya ya kura mara nyingi kadiri jumuiya hii inavyoruhusu. Piga kura kwa simu na kivinjari chenye karatasi yako ya mwisho.",
   'pilot.shared.error.failed': "Hitilafu imetokea. Angalia muunganisho wako na ujaribu tena. Ikitokea tena, mjulishe mwandaaji.",
+  'pilot.shared.step.done': "imekamilika",
+  'pilot.shared.step.now': "hatua ya sasa",
+  'pilot.shared.step.later': "bado haijafunguliwa",
+  'pilot.shared.page.write': "Rasimu",
+  'pilot.shared.page.newDraft': "Andika rasimu",
+  'pilot.shared.page.draft': "Rasimu moja",
+  'pilot.shared.page.talk': "Majadiliano",
+  'pilot.shared.page.thanks': "Asante",
+  'pilot.shared.page.organize': "Andaa raundi",
+  'pilot.shared.page.letIn': "Mruhusu mtu aingie",
+  'pilot.shared.field.required': "(lazima)",
+  'pilot.shared.error.already-published': "Matokeo yamechapishwa pamoja na machaguo yaliyofanywa kabla yake, kwa hiyo hili haliwezi kubadilishwa tena.",
 };
 
 export default sw;

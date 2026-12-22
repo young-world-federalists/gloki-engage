@@ -9,7 +9,7 @@ import { LoadState, Section } from '../shared';
 import Closed from './Closed';
 import Composer from './Composer';
 import Threads from './Threads';
-import { threadsOf, useRoundList, useStartAtTop, useWritingOpen } from './writing';
+import { threadsOf, useRoundList, useWritingOpen } from './writing';
 import styles from './write.module.scss';
 
 /** The round's one discussion, the thread with the newest comment at the top. */
@@ -20,7 +20,6 @@ const Discussion: React.FC = () => {
   const comments = useRoundList(listComments);
   // Only to name the drafts that comments are about; the discussion shows without them.
   const drafts = useRoundList(listDrafts);
-  useStartAtTop();
 
   return (
     <>

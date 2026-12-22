@@ -9,7 +9,7 @@ import { Countdown, FlagStrip, LoadState, Section, whenText } from '../shared';
 import Closed from './Closed';
 import Signer from './Signer';
 import Standing from './Standing';
-import { cosignedEarlier, readKept, standingDrafts, useKeptName, useRoundList, useStartAtTop, useWritingOpen, useMe } from './writing';
+import { cosignedEarlier, readKept, standingDrafts, useKeptName, useRoundList, useWritingOpen, useMe } from './writing';
 import styles from './write.module.scss';
 
 const NAMES_SHOWN = 3;
@@ -21,7 +21,6 @@ const DraftsList: React.FC = () => {
   const open = useWritingOpen();
   const drafts = useRoundList(listDrafts);
   const { minCosigners, joinBy } = round.settings;
-  useStartAtTop();
 
   let rule: string;
   if (minCosigners === 0) rule = t('pilot.write.rule.none', 'Every draft goes on the ballot, in the order the drafts were started.');

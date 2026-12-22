@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useT } from '../../i18n';
+import { COUNTRY_ALIASES } from '../../utils/countries';
 import styles from './SearchableSelect.module.scss';
 
 interface Option {
@@ -15,6 +16,9 @@ interface SearchableSelectProps {
   placeholder?: string;
   disabled?: boolean;
 }
+
+/** Without case or accents, so that "cote d'ivoire" finds "Côte d’Ivoire". */
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/’/g, "'").toLowerCase();
 
 const SearchableSelect: React.FC<SearchableSelectProps> = ({
   options,
@@ -33,7 +37,7 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
   const selected = options.find((o) => o.value === value);
 
   const filtered = search
-    ? options.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
+    ? options.filter((o) => [o.label, ...(COUNTRY_ALIASES[o.value] ?? [])].some((name) => plain(name).includes(plain(search))))
     : options;
 
   useEffect(() => {

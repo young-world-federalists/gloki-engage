@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PenLine, UserCheck } from 'lucide-react';
 import { Banner, Button, Modal, useToast } from '../../shared';
 import { cosign, paths, rules, withdrawCosign, type Draft } from '../../../services/pilot';
@@ -8,12 +8,11 @@ import { useT } from '../../../i18n';
 import { CopyBox, Section, errorText } from '../shared';
 import Signer from './Signer';
 import Standing from './Standing';
-import { cosignedBy, cosignedEarlier, readKept, useKeptName, useMe } from './writing';
+import { cosignedBy, readKept, useKeptName, useMe } from './writing';
 import styles from './write.module.scss';
 
 interface CosignProps {
   draft: Draft;
-  drafts: Draft[];
   /** Whether co-signing is possible: writing is open and this is the current version. */
   open: boolean;
   /** Reads the drafts again. */
@@ -22,7 +21,7 @@ interface CosignProps {
 }
 
 /** Who stands behind a draft, and what the reader can do about it: co-sign, withdraw, or revise their own. */
-const Cosign: React.FC<CosignProps> = ({ draft, drafts, open, onChanged, onRevise }) => {
+const Cosign: React.FC<CosignProps> = ({ draft, open, onChanged, onRevise }) => {
   const t = useT();
   const me = useMe();
   const mine = rules.sameAgent(draft.author, me);
@@ -38,16 +37,23 @@ const Cosign: React.FC<CosignProps> = ({ draft, drafts, open, onChanged, onRevis
       <Standing draft={draft} />
       {open && (mine
         ? <Own draft={draft} onRevise={onRevise} />
-        : <Sign draft={draft} drafts={drafts} me={me} onChanged={onChanged} />)}
+        : <Sign draft={draft} me={me} onChanged={onChanged} />)}
     </Section>
   );
 };
 
-const Sign: React.FC<{ draft: Draft; drafts: Draft[]; me: string; onChanged: () => void }> = ({ draft, drafts, me, onChanged }) => {
+const Sign: React.FC<{ draft: Draft; me: string; onChanged: () => void }> = ({ draft, me, onChanged }) => {
   const t = useT();
   const toast = useToast();
   const { ref: address } = useRound();
   const [busy, setBusy] = useState(false);
+  // The button is switched off while it works, which drops focus: it gets it back.
+  const button = useRef<HTMLButtonElement>(null);
+  const worked = useRef(false);
+  useEffect(() => {
+    if (worked.current && !busy && document.activeElement === document.body) button.current?.focus({ preventScroll: true });
+    worked.current = busy;
+  }, [busy]);
   const [failed, setFailed] = useState<unknown>();
   // What was just done, until the drafts are read again (a new object then).
   const [done, setDone] = useState<{ on: Draft; signed: boolean } | null>(null);
@@ -83,21 +89,14 @@ const Sign: React.FC<{ draft: Draft; drafts: Draft[]; me: string; onChanged: () 
           <span>{t('pilot.write.cosignedNote', 'You co-signed this draft. You can withdraw until writing closes.')}</span>
         </p>
       ) : (
-        <>
-          {cosignedEarlier(drafts, draft, me) && (
-            <Banner tone="info">
-              {t('pilot.write.again', 'You co-signed an earlier version. The text has changed since. If you still stand behind it, co-sign again.')}
-            </Banner>
-          )}
-          <p className={styles.meta}>
-            {t('pilot.write.cosignNote', 'Co-signing says that this draft deserves a place on the ballot. Every member can see your name and country beside it.')}
-          </p>
-        </>
+        <p className={styles.meta}>
+          {t('pilot.write.cosignNote', 'Co-signing says that this draft deserves a place on the ballot. Every member can see your name and country beside it.')}
+        </p>
       )}
       {failed !== undefined && (
         <Banner tone="error" title={t('pilot.write.cosignFailed', 'That did not work')}>{errorText(t, failed)}</Banner>
       )}
-      <Button variant={signed ? 'secondary' : 'primary'} size="lg" fullWidth loading={busy} onClick={() => void act()}>
+      <Button ref={button} variant={signed ? 'secondary' : 'primary'} size="lg" fullWidth loading={busy} onClick={() => void act()}>
         {busy
           ? t('pilot.write.form.saving', 'Saving…')
           : signed ? t('pilot.write.withdraw', 'Withdraw my co-signature') : t('pilot.write.cosign', 'Co-sign this draft')}
