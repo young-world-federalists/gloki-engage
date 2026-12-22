@@ -64,7 +64,12 @@ once, then append `stage_log`.
 The closing time is `closesAt` moved by the `changes` that hold (each later than the one before and made
 before it passed; open votes only). An issue at Vote with no `vote_plan` (the running TEST vote) behaves
 exactly as before. A `vote_plan` the app cannot read shows no open ballot. A planned vote counts hearts
-for the ids in `ballot` only; a secret vote's poll is built from `ballot`.
+for the ids in `ballot` only; a secret vote's poll is built from `ballot`. A plan whose move to Vote is
+not on record (no `stage_log` entry at or after `setAt`, no `ballotAt`, no moved close, no ballot link)
+stops counting a day after `setAt` if it is open, so a failed try cannot fix an old closing time on a vote
+that started another way. A secret plan never stops counting: time never turns a vote planned secret into
+an open one (an author finishes the set-up). `stage_log`'s `voters` and `nonVerifiedBallots` at the end of
+a vote count only people who could vote, when the app knows them.
 
 **The adapter's guard.** `allocate` (`glokiEngageInitiative.ts`) is refused ("This issue votes by secret
 ballot") when the issue has a ballot link, and also while `vote_plan.mode` reads `secret` and no link
@@ -78,6 +83,16 @@ reads no secret ballot: its numbers come from the page's one `useSecretVote`.
 the issue page on screen reads again every 60 s while it is visible (`hooks/useIssueSnapshot.ts`). It
 stops once the reader's node holds the issue. Joining them to get events would tell the issue's node who
 reads, so nothing joins.
+
+**Told, not asked: fewer reads, faster reconnect** (`services/ibc.ts`, `services/liveSync.ts`). Identical
+reads from one page share one request for 2 s. A read of one part of an issue (root, `Solutions`,
+`Decision`) keeps its answer through writes that cannot change it (`services/contracts/issueWrites.ts`,
+checked against the Solidity by `issueWrites.test.ts`) for up to 5 minutes, only while the event stream
+stays open and unbroken; a lost stream, a tab back from 30 s hidden or the browser coming back online
+forgets it. After a person's own write their reads skip the sharing until the write's event arrives. A
+page that moves an issue reads once per move. While the stream is down the app retries it after 1 s, 2 s,
+then every 3 s for 10 minutes, then leaves it to the client's own back-off. All of this is the same for
+every member and never touches a secret ballot's reads, which keep their own rhythm.
 
 **Passkey list (please agree).** `add_co_author` and `mark_merged_into` are now in `INITIATIVE.exclude`
 (`contractSources.ts`): a co-author can do everything the starter can, ending the vote too, for good.

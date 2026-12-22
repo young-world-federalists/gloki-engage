@@ -72,7 +72,8 @@ Earlier steps are context rows (`IssueSection` with `contextRow`), read-only: "T
 ### Live updates, drafts and new items
 
 - **One snapshot per issue** (`hooks/useIssueSnapshot.ts`): words, stage, roles, tally and properties, shared by the page and the box. A spinner only on the first load; a failed read keeps the last good values and says when they were read.
-- **Debounce:** `useContractSync` calls once, 300 ms after a burst of writes (`services/liveSync.ts`).
+- **Debounce:** `useContractSync` calls once, 300 ms after a burst of writes and never twice within a second (`services/liveSync.ts`). A page that moves the issue holds its readers during the move and reads once after it.
+- **Shared and kept reads** (`services/ibc.ts`): identical reads share one request for 2 s; a read of one part of an issue is kept through writes that cannot change it (`services/contracts/issueWrites.ts`), up to 5 minutes and only while the event stream is open and unbroken. While the stream is down it is retried after 1 s, 2 s, then every 3 s.
 - **Catch-up** (`catchUp: true`, for lists that must see others' new items): the event stream reopens, the tab returns after 30 s or more hidden, the browser comes back `online`, or the 60 s re-read. Never set it for a secret ballot's read, which keeps its own rhythm (`useSecretVote`).
 - **Readers who hold nothing** get no events. The issue page on screen re-reads every 60 s while visible, and stops once the reader's node holds the issue. Nothing joins to get updates, which would tell the issue's node who reads.
 - **A new stage** shows in the box at once ("Just now: … moved this issue to …") while the content below stays until the reader taps "Show {stage}".
