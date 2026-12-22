@@ -1,8 +1,8 @@
 import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Route, Routes, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { CircleAlert } from 'lucide-react';
-import AppHeader from '../../components/AppHeader';
 import { Button, EmptyState } from '../../components/shared';
+import RoundHeader from '../../components/pilot/shared/RoundHeader';
 import RoundSteps from '../../components/pilot/shared/RoundSteps';
 import { toStartOfPage } from '../../components/pilot/shared/startOfPage';
 import { usePageTitle } from '../../components/pilot/shared/usePageTitle';
@@ -186,7 +186,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
   if (!ref || failed) {
     return (
       <>
-        <AppHeader />
+        <RoundHeader />
         <main id="main" tabIndex={-1} className={styles.main}>
           <EmptyState
             icon={<CircleAlert size={48} aria-hidden />}
@@ -207,7 +207,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
   if (!round) {
     return (
       <>
-        <AppHeader />
+        <RoundHeader />
         <main id="main" tabIndex={-1} className={styles.main}>
           <div className="loading-container" role="status">
             <div className="loading-spinner"></div>
@@ -231,7 +231,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
 
   return (
     <RoundContext.Provider value={value}>
-      <AppHeader title={round.title} eyebrow={round.communityName} />
+      <RoundHeader title={round.title} eyebrow={round.communityName} />
       <main id="main" tabIndex={-1} className={styles.main}>
         <div className={styles.steps}>
           <RoundSteps roundRef={ref} phase={phase} />

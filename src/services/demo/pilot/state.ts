@@ -291,8 +291,20 @@ export function openVote(s: DemoState, draftIds: number[], closesAt: number, now
 
 // ─── People ─────────────────────────────────────────────────────────────────
 
+let visitor = false;
+
+/**
+ * Whether the page is shown to someone who is not signed in (visitor.ts). They
+ * are VIEWER, also when this browser still holds the id of a session that
+ * could not be resumed.
+ */
+export function setDemoVisitor(on: boolean): void {
+  visitor = on;
+}
+
 /** The signed-in person's id, read only; the placeholder when nobody is signed in. */
 function me(): string {
+  if (visitor) return VIEWER;
   try {
     const user = JSON.parse(localStorage.getItem('user') ?? 'null') as { publicKey?: unknown } | null;
     if (typeof user?.publicKey === 'string' && user.publicKey) return user.publicKey;

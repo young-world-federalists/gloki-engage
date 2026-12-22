@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { MailOpen } from 'lucide-react';
-import AppHeader from '../../components/AppHeader';
 import { Banner, Button, Card, EmptyState } from '../../components/shared';
+import RoundHeader from '../../components/pilot/shared/RoundHeader';
 import { errorText, Section, useLoad } from '../../components/pilot/shared';
 import { useDemoMode } from '../../hooks/useDemoMode';
 import { useT } from '../../i18n';
@@ -41,7 +41,8 @@ const PilotLanding: React.FC = () => {
   }
 
   // An invite to a round this person is in already has nothing left to do.
-  const invited = pending && !all?.some((r) => rules.sameAgent(r.ref.round, pending.round)) ? pending : null;
+  // The sample page never shows one: an invite is real.
+  const invited = !demo && pending && !all?.some((r) => rules.sameAgent(r.ref.round, pending.round)) ? pending : null;
   if (all?.length === 1 && !invited && !starting) return <Navigate to={paths.roundPath(all[0].ref)} replace />;
 
   return (
@@ -94,7 +95,7 @@ const Frame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const t = useT();
   return (
     <>
-      <AppHeader title={t('pilot.shared.rounds.title', 'Your rounds')} />
+      <RoundHeader title={t('pilot.shared.rounds.title', 'Your rounds')} />
       <main id="main" tabIndex={-1} className={styles.main}>
         <div className={styles.landing}>{children}</div>
       </main>

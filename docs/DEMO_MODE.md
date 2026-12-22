@@ -135,7 +135,12 @@ list only their own layer through `communitiesForMode`.
 ## The pilot's sample round
 
 `/rounds?demo=true` opens one seeded round ([PILOT.md](./PILOT.md)); the code is `src/services/demo/pilot/`.
-The signed-in person is its organizer. It is kept in localStorage under `gloki.pilot.demo.round` with its own
+The signed-in person is its organizer. Someone who is not signed in can open it too (`/?demo=true` in the pilot
+build, `/rounds?demo=true` and the round's own demo address), as the invented member Sam Holm: `SampleOrSignIn`
+in `App.tsx` mounts `components/pilot/demo/DemoVisitor.demo.tsx`, which gives the pages a store of its own with an
+id that starts with `demo-`, no node, and no way to change. The app's own store and `localStorage` `user` stay
+empty, so no real page and no real call ever sees that person. Without the flag the same addresses are the
+sign-in page. The round is kept in localStorage under `gloki.pilot.demo.round` with its own
 version, apart from `DEMO_VERSION`. After 20 hours its dates move to the present again.
 
 - **Steps.** A switch on the page, shown only in demo mode, moves the round through `writing`, `voting`, `voted`,
