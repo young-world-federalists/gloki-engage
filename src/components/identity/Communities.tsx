@@ -146,7 +146,10 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
           const isStarred = starred.includes(contract.id);
           const props = communityProperties[contract.id] || {};
           const description = props.description || '';
-          const memberCount = Array.isArray(communityMembers[contract.id]) ? communityMembers[contract.id].length : 0;
+          // A count that did not load is left out: "0 members" would be a statement, and a false one.
+          const membersKnown = Array.isArray(communityMembers[contract.id]);
+          const memberCount = membersKnown ? communityMembers[contract.id].length : 0;
+          const issuesKnown = communityCollaborations[contract.id] !== undefined;
           const collaborations = communityCollaborations[contract.id] || [];
           // Separate truly-in-mandate from initiatives whose stage lookup
           // failed (`_unknown`, e.g. old contracts or transient errors).
@@ -199,14 +202,14 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
               </div>
               {description && <p className={styles.cardDescription}>{description}</p>}
               <div className={styles.cardMeta}>
-                <span className={styles.metaItem}><Users size={12} /> {memberCount === 1 ? t('community.members.one', '1 member') : t('community.members.many', '{n} members', { n: memberCount })}</span>
-                <span
+                {membersKnown && <span className={styles.metaItem}><Users size={12} /> {memberCount === 1 ? t('community.members.one', '1 member') : t('community.members.many', '{n} members', { n: memberCount })}</span>}
+                {issuesKnown && <span
                   className={styles.metaItem}
                   title={unresolvedCount > 0 ? (unresolvedCount === 1 ? t('communities.unresolvedTitle.one', "1 issue did not load and is not counted") : t('communities.unresolvedTitle.many', "{n} issues did not load and are not counted", { n: unresolvedCount })) : undefined}
                 >
                   <ScrollText size={12} /> {mandateCount === 1 ? t('communities.mandates.one', '1 mandate') : t('communities.mandates.many', '{n} mandates', { n: mandateCount })}
                   {unresolvedCount > 0 && <span className={styles.metaItemHint}> · {t('communities.unresolved', '{n} not loaded', { n: unresolvedCount })}</span>}
-                </span>
+                </span>}
                 {createdDate && (
                   <span className={styles.metaItem}><Calendar size={12} /> {createdDate}</span>
                 )}
