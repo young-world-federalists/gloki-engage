@@ -98,6 +98,8 @@ test('each phase shows a round in that phase', async () => {
     const closes = Date.parse(r.settings.voteCloses);
     assert.equal(joinBy > now, phase === 'writing');
     assert.equal(closes > now, phase === 'writing' || phase === 'voting' || phase === 'voted');
+    // Long after the close the page would say that the count is late.
+    if (phase === 'counting') assert.ok(Date.now() - closes < 2.1 * 60_000);
     assert.equal(r.settings.moments.length, 4);
     assert.ok((await round.listDrafts(R)).every((d) => d.at <= Date.now()));
     const comments = (await round.listComments(R)).length;

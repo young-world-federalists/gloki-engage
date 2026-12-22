@@ -123,15 +123,17 @@ function phaseTime(s: DemoState, phase: DemoPhase): number {
     case 'writing': return Math.min(3.2 * DAY, joinBy / 2);
     case 'voting':
     case 'voted': return joinBy + (closes - joinBy) * 0.4;
-    case 'counting': return closes + 10 * MINUTE;
+    // The page says that counting takes about a minute.
+    case 'counting': return closes + MINUTE;
     case 'result': return closes + 20 * HOUR;
     case 'published': return closes + 28 * HOUR;
   }
 }
 
-/** Moves the round so that now is `roundTime`, with the kickoff on a full hour. */
+/** Moves the round so that now is `roundTime`, with the kickoff on a full hour, or on a full minute while counting, which is soon over. */
 function anchor(s: DemoState, roundTime: number, now: number): void {
-  s.start = Math.floor((now - roundTime) / HOUR) * HOUR;
+  const step = s.phase === 'counting' ? MINUTE : HOUR;
+  s.start = Math.floor((now - roundTime) / step) * step;
   s.since = now;
   // Moving back in time never leaves the publishing in the future.
   if (s.published !== null) s.published = Math.min(s.published, now - s.start);
