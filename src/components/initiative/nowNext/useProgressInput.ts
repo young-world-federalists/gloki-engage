@@ -282,7 +282,8 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   // The counts for the step shown, read again on the issue's events.
   const [counts, setCounts] = useState<Counts | null>(null);
   const [bump, setBump] = useState(0);
-  useContractSync(demo ? null : issueId, () => setBump((n) => n + 1), { catchUp: true });
+  // A card's line (`light`) does not catch up on its own: the page it sits on does.
+  useContractSync(demo ? null : issueId, () => setBump((n) => n + 1), { catchUp: !light });
   const countsKey = [issueId, stage, secret ? 'secret' : 'open', light ? 'light' : 'full'].join(' ');
   // Demo issues send no events: every read of the snapshot (the page's `refresh()` after its own
   // write, a new cause or solution included) reads the counts again.

@@ -1,11 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CLIENT_FIRST_DELAY_MS,
   DEBOUNCE_MS,
   HIDDEN_CATCH_UP_MS,
+  RECONNECT_MAX_MS,
+  RECONNECT_SHORT_FOR_MS,
   SAY_BURST_MS,
   SAY_MAX_WAIT_MS,
   debounce,
+  reconnectDelay,
+  reconnectPacer,
   statusVoice,
   streamCatchUp,
   visibilityCatchUp,
@@ -201,4 +206,53 @@ test('the same words again are emptied first, so they are read again', () => {
   voice.say('New solutions: 1');
   advance(SAY_BURST_MS + 200);
   assert.deepEqual(seen, ['New solutions: 1', '', 'New solutions: 1']);
+});
+
+// The client's wait before its next try, as @ouripoupko/ibc 0.2.0 works it out.
+const clientWait = (base: number, failures: number): number => Math.min(base * 2 ** failures, 30_000);
+
+test('the stream: waits of 1 s, 2 s, then every 3 s while it is down', () => {
+  assert.deepEqual([0, 1, 2, 3, 10, 200].map(reconnectDelay), [1000, 2000, 3000, 3000, 3000, 3000]);
+});
+
+test('the stream: the pacer makes the client wait the short times, whatever its own count says', () => {
+  const { clock, advance } = handClock();
+  const pace = reconnectPacer(clock);
+  assert.equal(pace('connecting'), null);
+  assert.equal(pace('open'), null);
+  const waits: number[] = [];
+  for (let failures = 0; failures < 40; failures++) {
+    const base = pace('reconnecting');
+    assert.ok(base !== null);
+    const wait = clientWait(base, failures);
+    waits.push(wait);
+    advance(wait);
+  }
+  assert.deepEqual(waits.slice(0, 4), [1000, 2000, 3000, 3000]);
+  assert.ok(waits.every((w) => w <= RECONNECT_MAX_MS));
+});
+
+test('the stream: open again starts the count again', () => {
+  const { clock, advance } = handClock();
+  const pace = reconnectPacer(clock);
+  for (let failures = 0; failures < 5; failures++) {
+    clientWait(pace('reconnecting')!, failures);
+    advance(3000);
+  }
+  assert.equal(pace('open'), null);
+  assert.equal(clientWait(pace('reconnecting')!, 0), 1000);
+});
+
+test('the stream: down for ten minutes, the client takes its own back-off again', () => {
+  const { clock, advance } = handClock();
+  const pace = reconnectPacer(clock);
+  let failures = 0;
+  let base = pace('reconnecting')!;
+  while (clock.now() < RECONNECT_SHORT_FOR_MS) {
+    advance(clientWait(base, failures));
+    failures += 1;
+    base = pace('reconnecting')!;
+  }
+  assert.equal(base, CLIENT_FIRST_DELAY_MS);
+  assert.equal(clientWait(base, failures), 30_000);
 });

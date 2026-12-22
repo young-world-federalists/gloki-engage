@@ -17,6 +17,7 @@ import { NO_PASS, addInitiative, communityAccess, expectIssue, issuePass } from 
 import { registerHostedContract } from '../contractHosts';
 import { isDemoContract } from '../demo/demoRegistry';
 import { currentAgent, deploy, read, write, writesSeen, type ContractHost, type ContractSource } from '../ibc';
+import { unchangedBy } from './issueWrites';
 import { INITIATIVE } from '../contractSources';
 import type { IMethod } from '../interfaces';
 import { plannedSecret } from '../pathway/plan';
@@ -246,7 +247,8 @@ function initiativeAdapter(
   const here = `${contractId} ${nodeOf(host.server)} ${host.agent}`.toLowerCase();
   let passless = source !== INITIATIVE || kept(NO_PASS_READS).includes(here);
   const call = async (method: string, values: Row = {}): Promise<unknown> => {
-    const where = { host, at: await at(partOf(method)) };
+    // An issue's read keeps its answer through writes to its other parts (issueWrites.ts).
+    const where = { host, at: await at(partOf(method)), ...(source === INITIATIVE ? { unchangedBy: unchangedBy(partOf(method)) } : {}) };
     if (passless || PASSLESS.has(method)) return read(contractId, method, values, where);
     try {
       return await read(contractId, method, { ...values, pass: await pass() }, where);

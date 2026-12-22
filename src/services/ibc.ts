@@ -30,6 +30,7 @@ import {
 } from '@ouripoupko/ibc';
 import { TRUSTED_SOURCES } from './contractSources';
 import { coded, errorCode } from './errorText';
+import { CLIENT_FIRST_DELAY_MS, reconnectPacer } from './liveSync';
 import { readGates } from './readGate';
 
 /** Where a contract lives: a node, and the agent there whose copy is read. */
@@ -160,17 +161,35 @@ function askNode(a: IbcApp, request: ApprovalRequest, purpose?: ApprovalPurpose)
 // compares this number, so a page that reads again because of a write is never
 // given the answer to a read that set out before it.
 const writeCounts = new Map<string, number>();
+// The same, by the function each write called (its selector; '' when the event names none).
+const writeCountsBySelector = new Map<string, Map<string, number>>();
 
 /** The number of writes to `contract` seen so far; a shared read is stale once it differs. */
 export function writesSeen(contract: string): number {
   return writeCounts.get(contract) ?? 0;
 }
 
+/** The writes to `contract` seen so far, leaving out those whose function is in `unchangedBy`. */
+function writesThatMatter(contract: string, unchangedBy?: ReadonlySet<string>): number {
+  let n = writesSeen(contract);
+  if (!unchangedBy) return n;
+  for (const [selector, count] of writeCountsBySelector.get(contract) ?? []) if (unchangedBy.has(selector)) n -= count;
+  return n;
+}
+
+function countWrite(contract: string, selector: string | undefined): void {
+  writeCounts.set(contract, writesSeen(contract) + 1);
+  const bySelector = writeCountsBySelector.get(contract) ?? new Map<string, number>();
+  writeCountsBySelector.set(contract, bySelector);
+  const key = (selector ?? '').toLowerCase();
+  bySelector.set(key, (bySelector.get(key) ?? 0) + 1);
+}
+
 function attachStream(a: IbcApp): void {
   detach?.();
   detach = a.onEvent((event) => {
     if (event.action === 'deploy_contract' || event.action === 'join_contract') held = null;
-    if (event.action === 'contract_write' && event.contract) writeCounts.set(event.contract, writesSeen(event.contract) + 1);
+    if (event.action === 'contract_write' && event.contract) countWrite(event.contract, event.selector);
     for (const listener of eventListeners) listener(event);
   });
   watchStreamStatus(a);
@@ -181,6 +200,8 @@ function attachStream(a: IbcApp): void {
 // (signing out, another node) is told too.
 const statusListeners = new Set<(status: StreamStatus) => void>();
 let streamStatus: StreamStatus = 'closed';
+/** Bumped at each change of the stream's state: events may have been lost around it. */
+let streamBreaks = 0;
 let statusOf: IbcApp | null = null;
 let unwatchStatus: (() => void) | null = null;
 
@@ -194,7 +215,19 @@ function watchStreamStatus(a: IbcApp): void {
   if (statusOf === a) return;
   unwatchStatus?.();
   statusOf = a;
-  unwatchStatus = a.onStatus((status) => tellStatus(status));
+  // The client tells `reconnecting` once per failed try, just before it works
+  // out its wait from `reconnectDelayMs`: setting it here keeps each wait at
+  // most 3 s (liveSync.ts, reconnectPacer), so pages catch up soon after the
+  // node is back. The same for every page; it asks the node for nothing else.
+  const pace = reconnectPacer();
+  unwatchStatus = a.onStatus((status) => {
+    const base = pace(status);
+    if (a.ibc) a.ibc.reconnectDelayMs = base ?? CLIENT_FIRST_DELAY_MS;
+    // Events may be lost while the stream is not open: answers kept through
+    // other writes (`unchangedBy`) are not kept past any change of state.
+    streamBreaks += 1;
+    tellStatus(status);
+  });
   tellStatus(a.streamStatus);
 }
 
@@ -212,6 +245,7 @@ export async function openNode(node: string): Promise<void> {
   detach = null;
   app?.ibc?.close();
   held = null;
+  forgetSharedReads();
   app = await IbcApp.open(origin, { name: APP_NAME });
 }
 
@@ -259,6 +293,7 @@ export async function signOut(): Promise<void> {
   app?.ibc?.close();
   app = null;
   held = null;
+  forgetSharedReads();
   await new Promise<void>((resolve) => {
     const req = indexedDB.deleteDatabase('ibc-app');
     req.onsuccess = req.onerror = req.onblocked = () => resolve();
@@ -308,10 +343,10 @@ export async function read(
   contract: string,
   method: string,
   values: Record<string, unknown> = {},
-  { at, host }: CallOptions & { host?: ContractHost } = {},
+  { at, host, unchangedBy }: CallOptions & { host?: ContractHost; unchangedBy?: ReadonlySet<string> } = {},
 ): Promise<unknown> {
   try {
-    if (await holds(contract)) return await ownRead(contract, method, values, { at });
+    if (await holds(contract)) return await sharedOwnRead(contract, method, values, { at }, unchangedBy);
     if (host) return await politePublicRead(host, contract, method, values, { at });
   } catch (err) {
     throw contractError(err);
@@ -342,6 +377,77 @@ async function ownRead(contract: string, method: string, values: Record<string, 
 const PUBLIC_READ_SHARE_MS = 2000;
 const recentPublicReads = new Map<string, { at: number; writes: number; value: Promise<unknown> }>();
 const gated = readGates();
+
+// Reads of the user's own copy are shared the same way: after a write, every
+// screen that shows a part of the contract reads again at the same moment,
+// and several of them ask the same thing. An answer is shared only while no
+// write to the contract has been seen since it was asked (writesSeen), so a
+// read that follows a write is never given an older answer.
+//
+// A caller that knows which writes cannot change a read (`unchangedBy`, the
+// selectors of their functions: an issue's parts, contracts/issueWrites.ts)
+// keeps its answer through those writes, for up to 5 minutes and only while
+// the stream stayed open (no event lost). Who asks, and what they did, makes
+// no difference to what is shared: only the writes seen do.
+const OWN_READ_SHARE_MS = 2000;
+const UNCHANGED_KEEP_MS = 5 * 60_000;
+interface SharedRead {
+  at: number;
+  writes: number;
+  breaks: number;
+  value: Promise<unknown>;
+}
+const recentOwnReads = new Map<string, SharedRead>();
+
+function sharedOwnRead(
+  contract: string,
+  method: string,
+  values: Record<string, unknown>,
+  { at }: CallOptions,
+  unchangedBy?: ReadonlySet<string>,
+): Promise<unknown> {
+  if (unsettled(contract)) return ownRead(contract, method, values, { at });
+  const key = JSON.stringify([contract, at ?? '', method, values]);
+  const recent = recentOwnReads.get(key);
+  const writes = writesThatMatter(contract, unchangedBy);
+  const now = Date.now();
+  if (
+    recent && recent.writes === writes &&
+    (now - recent.at < OWN_READ_SHARE_MS || (!!unchangedBy && recent.breaks === streamBreaks && now - recent.at < UNCHANGED_KEEP_MS))
+  ) return recent.value;
+  if (recentOwnReads.size > 500) {
+    for (const [k, r] of recentOwnReads) if (now - r.at >= UNCHANGED_KEEP_MS) recentOwnReads.delete(k);
+  }
+  const value = ownRead(contract, method, values, { at });
+  recentOwnReads.set(key, { at: now, writes, breaks: streamBreaks, value });
+  value.catch(() => {
+    if (recentOwnReads.get(key)?.value === value) recentOwnReads.delete(key);
+  });
+  return value;
+}
+
+/** Forgets shared answers: all of them (another session), or the public ones of `contract`. */
+function forgetSharedReads(contract?: string): void {
+  for (const shared of contract ? [recentPublicReads] : [recentPublicReads, recentOwnReads]) {
+    if (!contract) shared.clear();
+    else for (const key of shared.keys()) if (key.includes(`"${contract}"`)) shared.delete(key);
+  }
+}
+
+// A write of the user's own answered by their node's page (not silently) may
+// be told on the stream a moment after: until its event is counted, reads of
+// that contract share nothing (at most 10 s, or until the stream changes).
+// Once it is counted, the page reads as every other page does after a write.
+const SETTLE_MS = 10_000;
+const unsettledWrites = new Map<string, { writes: number; breaks: number; until: number }>();
+
+function unsettled(contract: string): boolean {
+  const mark = unsettledWrites.get(contract);
+  if (!mark) return false;
+  if (writesSeen(contract) === mark.writes && streamBreaks === mark.breaks && Date.now() < mark.until) return true;
+  unsettledWrites.delete(contract);
+  return false;
+}
 
 function politePublicRead(
   host: ContractHost,
@@ -393,10 +499,16 @@ export async function write(
 ): Promise<unknown> {
   const a = connected();
   if (guest && !(await holds(contract))) await join(contract, guest.host, guest, { guest: true });
+  // A silent write resolves once its event came, so it is counted (writesSeen);
+  // after the node's page, it may come later (see unsettled).
+  const before = writesSeen(contract);
+  let counted = false;
   try {
     if (!ask) {
       try {
-        return await a.ibc!.writeSilently(contract, method, values, { at });
+        const reply = await a.ibc!.writeSilently(contract, method, values, { at });
+        counted = true;
+        return reply;
       } catch (err) {
         if (!needsApproval(err)) throw err;
       }
@@ -407,7 +519,10 @@ export async function write(
   } catch (err) {
     throw contractError(err);
   } finally {
-    for (const key of recentPublicReads.keys()) if (key.includes(`"${contract}"`)) recentPublicReads.delete(key);
+    forgetSharedReads(contract);
+    if (!counted && writesSeen(contract) === before) {
+      unsettledWrites.set(contract, { writes: before, breaks: streamBreaks, until: Date.now() + SETTLE_MS });
+    }
   }
 }
 
