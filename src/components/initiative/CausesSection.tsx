@@ -360,7 +360,7 @@ const CauseItem: React.FC<CauseItemProps> = ({
 
 // ─── The list ────────────────────────────────────────────────────────────────
 
-export interface CausesListProps {
+interface CausesListProps {
   /** The contract that holds the causes: the issue itself on a real page, its discussion part in demo. */
   contractId: string;
   /** The issue's id: drafts are kept under it. */
@@ -393,10 +393,9 @@ export interface CausesListProps {
  * grey shapes only while the first read is on its way; a later read keeps
  * what is shown and changes nothing that is mounted.
  *
- * Used by {@link CausesSection} on the issue page, and by ThreadedDiscussion's
- * `causesPage` path (the Causes page until the issue page replaces it).
+ * Used by {@link CausesSection} on the issue page.
  */
-export const CausesList: React.FC<CausesListProps> = ({
+const CausesList: React.FC<CausesListProps> = ({
   contractId, draftKey, communityId, canParticipate, rule, mode = 'open', accessKnown = true, openComposer = false, addSignal, onCounts, onStatus, onWrote,
 }) => {
   const { t, tn } = useI18n();

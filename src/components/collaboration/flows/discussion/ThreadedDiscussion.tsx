@@ -6,7 +6,7 @@ import {
 import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT } from '../../../../i18n';
 import { useCommunityTrust } from '../../../../hooks/useCommunityTrust';
-import type { StageRule, TrustState } from '../../../../services/trust';
+import type { TrustState } from '../../../../services/trust';
 import { EmptyState, ErrorState, SegmentedControl, UserIdentity, SourceLinks, SourcesInput, Banner } from '../../../shared';
 import { useAlert } from '../../../shared/useAlert';
 import { displayNameFor } from '../../../../utils/displayName';
@@ -24,7 +24,6 @@ import { isDemoDataMode } from '../../../../services/dataMode';
 import styles from './ThreadedDiscussion.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
 import { errorText } from '../../../../services/errorText';
-import { CausesList } from '../../../initiative/CausesSection';
 
 // Indent levels 0..DEPTH_CAP render inline; at the cap a node with children
 // collapses behind "Continue this thread →" (re-roots locally — no route).
@@ -372,13 +371,6 @@ interface ThreadedDiscussionProps {
    * reply → like, with forum wording and no vote, rank or vote hint.
    */
   variant?: 'causes' | 'forum';
-  /**
-   * Set only by an issue's Causes page, with who may act on causes there: the
-   * list is then the issue's causes list (CausesList, W1-C), not this thread.
-   * The other users of the default variant (write-together drafts, the collab
-   * DiscussionFlow) and the forum leave it out.
-   */
-  causesPage?: { rule: StageRule };
 }
 
 /**
@@ -386,7 +378,7 @@ interface ThreadedDiscussionProps {
  * heart, Top/Newest sort, indent-to-cap then "Continue this thread →". No
  * categories, no participation gate — discussion is conversation, not a threshold.
  */
-const Thread: React.FC<Omit<ThreadedDiscussionProps, 'causesPage'>> = ({ contractId, communityId, canParticipate, emptyHint, onStatus, variant = 'causes' }) => {
+const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, communityId, canParticipate, emptyHint, onStatus, variant = 'causes' }) => {
   const t = useT();
   const votable = variant !== 'forum';
   const disclosure = votable
@@ -697,24 +689,5 @@ const Thread: React.FC<Omit<ThreadedDiscussionProps, 'causesPage'>> = ({ contrac
     </div>
   );
 };
-
-/**
- * The discussion of a contract: the issue's causes list when `causesPage` is
- * set (it never changes for a mounted list), else the thread above, for the
- * forum, the write-together drafts and the collab DiscussionFlow.
- */
-const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ causesPage, ...props }) =>
-  causesPage ? (
-    <CausesList
-      contractId={props.contractId}
-      draftKey={props.contractId}
-      communityId={props.communityId}
-      canParticipate={props.canParticipate}
-      rule={causesPage.rule}
-      onStatus={props.onStatus}
-    />
-  ) : (
-    <Thread {...props} />
-  );
 
 export default ThreadedDiscussion;

@@ -63,7 +63,7 @@ export function useCommunityTrust(communityId: string | undefined): CommunityTru
   );
   // S33 — organizations never participate, at any stage, under any rule. This
   // check belongs HERE, not in StageGate: this predicate is what every
-  // participation surface consults (StageGate, DiscussionStageView,
+  // participation surface consults (StageGate, the causes list,
   // ThreadedDiscussion, SharedStatement…), and StageGate wraps only four of
   // them. Putting the check in the wrapper left deliberation and chat open to
   // an institution, which contradicts one-person-one-vote.
