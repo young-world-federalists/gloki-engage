@@ -40,7 +40,7 @@ const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, dra
   const overdue = receipts.filter((r) => r.onLedger === false);
   const status = ({ onLedger }: BallotReceipt): string => {
     if (onLedger) return t('pilot.vote.receipt.onLedger', 'Received and on the public record');
-    if (onLedger === null) return t('pilot.vote.receipt.withBoxes', 'Received and on its way. The ballot boxes put ballots on the public record in groups, at the latest shortly before voting closes.');
+    if (onLedger === null) return t('pilot.vote.receipt.withBoxes', 'Received and on its way. The ballot boxes put ballots on the public record in groups, and at once in the last minutes before voting closes.');
     return closed ? t('pilot.vote.receipt.notCounted', 'Not counted') : t('pilot.vote.receipt.notThere', 'Received, but not on the public record yet');
   };
 

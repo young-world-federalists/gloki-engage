@@ -50,7 +50,7 @@ const fr: Dictionary = {
   'pilot.join.host': "Ce tour est hébergé sur {host}.",
   'pilot.join.signin.title': "Se connecter",
   'pilot.join.signin.join': "Rejoindre « {title} »",
-  'pilot.join.signin.lead': "Pas de mot de passe. Votre téléphone vous demandera votre empreinte, votre visage ou le verrouillage de l’écran : une fois pour créer votre compte, une fois pour autoriser cette application à agir pour vous dans le tour.",
+  'pilot.join.signin.lead': "Pas de mot de passe. Votre téléphone vous demandera plusieurs fois votre empreinte, votre visage ou le verrouillage de l’écran : pour créer votre compte, puis pour autoriser cette application à agir pour vous dans le tour.",
   'pilot.join.signin.otherNode': "Utiliser un autre nœud",
   'pilot.join.signin.go': "Continuer",
   'pilot.join.waiting.message': "Bonjour, je m’appelle {name}. Merci de me faire entrer dans le tour : {link}",

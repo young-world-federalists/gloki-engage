@@ -268,14 +268,14 @@ const CountingStep: React.FC = () => {
   const t = useT();
   return (
     <StepCard waiting title={t('pilot.home.next.counting.title', 'The result opens soon')} label={t('pilot.home.next.counting.go', 'Go to the result page')} section="result">
-      <p>{t('pilot.home.next.counting.body', 'Voting has closed and the ballots are being counted. This usually takes a few minutes.')}</p>
+      <p>{t('pilot.home.next.counting.body', 'Voting has closed and the ballots are being counted. This usually takes about a minute.')}</p>
     </StepCard>
   );
 };
 
 const ResultStep: React.FC<{ me: string; demo: boolean }> = ({ me, demo }) => {
   const t = useT();
-  const { ref, round } = useRound();
+  const { ref, round, isOrganizer } = useRound();
   const [seen] = useState(() => hasSeenResult(ref, me, demo));
   const credits = useLoad(() => listCredits(ref), [ref]);
 
@@ -296,6 +296,14 @@ const ResultStep: React.FC<{ me: string; demo: boolean }> = ({ me, demo }) => {
     return (
       <StepCard waiting title={t('pilot.home.next.done.title', 'This round is complete')} label={t('pilot.home.next.done.go', 'See the result again')} section="result">
         <PublishedAs record={round.record} />
+      </StepCard>
+    );
+  }
+  // The round is not finished for its organizer until the result is public.
+  if (isOrganizer) {
+    return (
+      <StepCard title={t('pilot.home.next.publish.title', 'Publish the result')} label={t('pilot.home.next.openVote.go', 'Go to the organizer’s page')} section="organize" second={{ label: t('pilot.home.next.credit.go', 'Choose my name'), section: 'thanks' }}>
+        <p>{t('pilot.home.next.publish.body', 'The members can see the result. The public cannot see it until you publish it. Give people a little time to choose how they are named first.')}</p>
       </StepCard>
     );
   }

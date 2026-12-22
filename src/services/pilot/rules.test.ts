@@ -377,7 +377,7 @@ test('moments and research keep only what is safe', () => {
   assert.deepEqual(settings?.moments, [
     { key: 'kickoff', at, minutes: 480, link: 'https://call.example/a?b=1' }, { key: 'clinic', at }, { key: 'reveal', at }, { key: 'more', at },
   ]);
-  assert.deepEqual(settings?.research, { consentVersion: '', surveyVersion: 'draft-1', handover: '' });
+  assert.deepEqual(settings?.research, { consentVersion: '', surveyVersion: 'draft-2', handover: '' });
   assert.equal(read({ research: { handover: 'https://survey.example/x' } })?.research.handover, 'https://survey.example/x');
   assert.equal(read({ moments: Array.from({ length: 50 }, () => ({ key: 'k', at })) })?.moments.length, 12);
   assert.deepEqual(read({ moments: 'none', research: 'none' })?.moments, []);

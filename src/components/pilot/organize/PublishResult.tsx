@@ -51,7 +51,7 @@ export const Published: React.FC<{ record: RecordRef }> = ({ record }) => {
       {!listed && (
         <Banner tone="warning" title={t('pilot.result.published.unlisted.title', 'The page does not say that you are known here')}>
           <p>{t('pilot.result.published.unlisted.body', 'Your server is not on this site’s list of publishers, so the page asks readers to treat the result as your claim and offers no document. The people who run this site can add this line to the list:')}</p>
-          <p>{publisherLine(record)}</p>
+          <p className={styles.note}>{publisherLine(record)}</p>
         </Banner>
       )}
       <div className={styles.actions}>

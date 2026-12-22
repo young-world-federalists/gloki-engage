@@ -45,7 +45,7 @@ const fr: Dictionary = {
   'pilot.home.next.vote.body': "Deux bulletins courts sur les mêmes projets, à remplir en une seule fois.",
   'pilot.home.next.counting.title': "Le résultat arrive bientôt",
   'pilot.home.next.counting.go': "Aller à la page du résultat",
-  'pilot.home.next.counting.body': "Le vote est terminé et les bulletins sont en cours de comptage. Cela prend en général quelques minutes.",
+  'pilot.home.next.counting.body': "Le vote est terminé et les bulletins sont en cours de comptage. Cela prend en général une minute environ.",
   'pilot.home.next.result.title': "Le résultat est là",
   'pilot.home.next.result.go': "Voir le résultat",
   'pilot.home.next.result.body': "Voyez quel projet a été choisi, et ce que donnent les deux votes.",
@@ -124,6 +124,8 @@ const fr: Dictionary = {
   'pilot.home.start.dropInvite': "La retirer",
   'pilot.home.start.unread': "Vos tours n’ont pas pu être chargés",
   'pilot.home.live.more': "Réunions suivantes",
+  'pilot.home.next.publish.title': "Publier le résultat",
+  'pilot.home.next.publish.body': "Les membres voient le résultat. Le public ne le verra qu’une fois que vous l’aurez publié. Laissez d’abord un peu de temps à chacun pour choisir comment figurer.",
 };
 
 export default fr;

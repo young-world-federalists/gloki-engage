@@ -74,7 +74,7 @@ const fr: Dictionary = {
   'pilot.result.missing.none': "Aucun bulletin n’a été compté pour l’autre méthode, il n’y a donc rien à comparer.",
   'pilot.result.before.title': "Le résultat est dévoilé le {when}",
   'pilot.result.before.opens': "Résultat dévoilé",
-  'pilot.result.before.hidden': "Jusque-là, personne ne voit le résultat, pas même la personne qui organise.",
+  'pilot.result.before.hidden': "Jusque-là, les bulletins restent scellés, et la personne qui organise ne voit pas non plus le résultat. Aucune des deux urnes ne peut ouvrir un bulletin seule.",
   'pilot.result.before.castOne': "1 bulletin décisif est dans l’urne. Aucun nom n’y est attaché.",
   'pilot.result.before.cast': "{n} bulletins décisifs sont dans l’urne. Aucun nom n’est attaché à un bulletin.",
   'pilot.result.before.voted': "Le vôtre en fait partie. Vous n’avez plus rien à faire jusqu’au résultat.",

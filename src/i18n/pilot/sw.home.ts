@@ -45,7 +45,7 @@ const sw: Dictionary = {
   'pilot.home.next.vote.body': "Kura mbili fupi kuhusu rasimu zilezile, kwa mkupuo mmoja.",
   'pilot.home.next.counting.title': "Matokeo yatatangazwa hivi karibuni",
   'pilot.home.next.counting.go': "Nenda kwenye ukurasa wa matokeo",
-  'pilot.home.next.counting.body': "Upigaji kura umefungwa na kura zinahesabiwa. Kwa kawaida huchukua dakika chache.",
+  'pilot.home.next.counting.body': "Upigaji kura umefungwa na kura zinahesabiwa. Kwa kawaida huchukua kama dakika moja.",
   'pilot.home.next.result.title': "Matokeo yametoka",
   'pilot.home.next.result.go': "Tazama matokeo",
   'pilot.home.next.result.body': "Tazama rasimu iliyochaguliwa, na matokeo ya kura zote mbili.",
@@ -124,6 +124,8 @@ const sw: Dictionary = {
   'pilot.home.start.dropInvite': "Uondoe",
   'pilot.home.start.unread': "Raundi zako hazikuweza kusomwa",
   'pilot.home.live.more': "Mikutano ya baadaye",
+  'pilot.home.next.publish.title': "Chapisha matokeo",
+  'pilot.home.next.publish.body': "Wanachama wanaona matokeo. Umma hautayaona hadi uyachapishe. Wape watu muda kidogo kwanza wa kuchagua jinsi watakavyotajwa.",
 };
 
 export default sw;

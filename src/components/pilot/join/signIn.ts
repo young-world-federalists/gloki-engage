@@ -11,7 +11,7 @@ export function pilotSignIn(t: TFunction) {
       : invite.roundTitle
         ? t('pilot.join.signin.join', 'Join “{title}”', { title: invite.roundTitle })
         : t('pilot.join.go', 'Join the round'),
-    lead: t('pilot.join.signin.lead', 'No password. Your phone will ask for your fingerprint, face or screen lock: once to make your account, once to let this app act for you in the round.'),
+    lead: t('pilot.join.signin.lead', 'No password. Your phone will ask for your fingerprint, face or screen lock a few times: to make your account, and to let this app act for you in the round.'),
     otherNode: t('pilot.join.signin.otherNode', 'Use a different node'),
     go: t('pilot.join.signin.go', 'Continue'),
     node: invite?.server,

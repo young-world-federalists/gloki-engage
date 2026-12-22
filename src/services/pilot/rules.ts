@@ -444,7 +444,7 @@ export function defaultSettings(joinBy: string, voteCloses: string): RoundSettin
     joinBy,
     voteCloses,
     moments: [],
-    research: { consentVersion: '', surveyVersion: 'draft-1', handover: '' },
+    research: { consentVersion: '', surveyVersion: 'draft-2', handover: '' },
   };
 }
 

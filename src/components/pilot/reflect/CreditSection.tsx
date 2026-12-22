@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Banner, Button, useToast } from '../../shared';
-import { LoadState, Section, errorText, useLoad } from '../shared';
+import { errorCode, LoadState, Section, errorText, useLoad } from '../shared';
 import { useI18n } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { listCredits, listMembers, rules, setCredit, type CreditChoice } from '../../../services/pilot';
@@ -17,7 +17,7 @@ import styles from './reflect.module.scss';
 const CreditSection: React.FC = () => {
   const { t } = useI18n();
   const toast = useToast();
-  const { ref, round, phase } = useRound();
+  const { ref, round, phase, reload } = useRound();
   const agent = useAppSelector((s) => s.user.publicKey);
   const open = phase !== 'writing' && !round.record;
   const block = useRef<HTMLDivElement>(null);
@@ -71,6 +71,8 @@ const CreditSection: React.FC = () => {
     } catch (e) {
       console.error('[Pilot] could not save the credit choice', e);
       setError(e);
+      // Published in the meantime: read the round again so the page says so.
+      if (errorCode(e) === 'already-published') void reload();
     } finally {
       setSaving(false);
     }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Banner, Button } from '../../shared';
 import { useCountdown } from '../../../hooks/useCountdown';
@@ -10,6 +10,7 @@ import {
   type Draft, type RecordRef, type RoundResult as Result,
 } from '../../../services/pilot';
 import { useAppSelector } from '../../../store/hooks';
+import { noteSeenResult } from '../home/lastVisit';
 import PublishedAs from '../reflect/PublishedAs';
 import { ballotCheckText, CopyBox, Countdown, LoadState, Person, Section, errorText, useLoad, whenText } from '../shared';
 import Compare from './Compare';
@@ -94,6 +95,11 @@ const RoundResult: React.FC = () => {
 /** The moment itself: what was chosen, by how many, its words, and the people who wrote and co-signed it. */
 const Winner: React.FC<{ data: { result: Result; drafts: Draft[] }; textMatches: Record<number, boolean> }> = ({ data: { result, drafts }, textMatches }) => {
   const { t } = useI18n();
+  const { ref } = useRound();
+  const demo = useDemoMode();
+  const me = useAppSelector((s) => s.user.publicKey);
+  // The home page stops announcing the result once it was seen here.
+  useEffect(() => { if (me) noteSeenResult(ref, me, demo); }, [ref, me, demo]);
   const { winner } = result;
   if (winner === null) return <Banner tone="info">{t('pilot.result.noWinner', 'No ballot was counted, so no draft was chosen.')}</Banner>;
   const chosen = drafts.find((d) => d.id === winner);
@@ -160,7 +166,7 @@ const Before: React.FC = () => {
       <p className={styles.winnerTitle}>
         <Countdown to={opensAt} prefix={t('pilot.result.before.opens', 'It opens')} onDone={() => { if (ballots) void reloadBallots(); }} />
       </p>
-      <p className={styles.line}>{t('pilot.result.before.hidden', 'Until then the result is hidden from everyone, the organizer too.')}</p>
+      <p className={styles.line}>{t('pilot.result.before.hidden', 'Until then the ballots stay sealed, and the organizer cannot see the result either. Neither ballot box can open a ballot alone.')}</p>
       {phase === 'voting' && cast !== null && (
         <p className={styles.line}>
           {cast === 1

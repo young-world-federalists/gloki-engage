@@ -50,7 +50,7 @@ const sw: Dictionary = {
   'pilot.join.host': "Raundi hii imehifadhiwa kwenye {host}.",
   'pilot.join.signin.title': "Ingia",
   'pilot.join.signin.join': "Jiunge na “{title}”",
-  'pilot.join.signin.lead': "Hakuna nenosiri. Simu yako itakuomba alama ya kidole, uso au kufungua skrini: mara moja kutengeneza akaunti yako, na mara moja kuruhusu programu hii itende kwa niaba yako katika raundi.",
+  'pilot.join.signin.lead': "Hakuna nenosiri. Simu yako itakuomba mara chache alama ya kidole, uso au kufungua skrini: kutengeneza akaunti yako, na kuruhusu programu hii itende kwa niaba yako katika raundi.",
   'pilot.join.signin.otherNode': "Tumia nodi nyingine",
   'pilot.join.signin.go': "Endelea",
   'pilot.join.waiting.message': "Habari, mimi ni {name}. Tafadhali niruhusu niingie kwenye raundi: {link}",
