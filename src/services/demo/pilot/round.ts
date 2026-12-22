@@ -230,14 +230,14 @@ export async function addComment(ref: RoundRef, comment: NewComment): Promise<nu
 
 // ─── Credit ─────────────────────────────────────────────────────────────────
 
-/** Open from the moment voting opens until the record is published: that one keeps the choices made before it. */
+/** Open from the close of voting until the record is published: that one keeps the choices made before it. */
 export async function setCredit(ref: RoundRef, choice: CreditChoice): Promise<void> {
   assertRound(ref);
   if (!CREDIT_CHOICES.includes(choice)) refuse('bad-credit', 'this is not one of the choices');
   await wait(WRITE_MS);
   update((s) => {
     const problem = creditProblem(issuePhase(s), s.published !== null);
-    if (problem) refuse(problem, 'names are chosen from the moment voting opens until the record is published');
+    if (problem) refuse(problem, 'names are chosen from the close of voting until the record is published');
     s.credit = choice;
   });
 }
