@@ -440,7 +440,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
               </h1>
               {newcomer && door && (
                 <p className={styles.joiningAs}>
-                  {t('beta.node.joiningAs', 'You are joining as: {kind}', { kind: accountKindLabel(t, door) })}
+                  {t('beta.node.joiningAs', 'Your choice: {kind}', { kind: accountKindLabel(t, door) })}
                 </p>
               )}
               <p className={styles.lead}>

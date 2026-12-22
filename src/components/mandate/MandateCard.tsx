@@ -185,7 +185,7 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
           <div className={styles.row}>
             <dt className={styles.rowLabel}>{t('mandate.card.convictionLabel', 'Backing')}</dt>
             <dd className={styles.rowValue}>
-              {t('mandate.card.convictionValue', 'People backing this mandate: {n}', { n: backers.toLocaleString(locale) })}
+              {t('mandate.card.convictionValue', '{n}', { n: backers.toLocaleString(locale) })}
               <span className={styles.note}>{t('mandate.card.convictionNote', 'people standing behind it now')}</span>
             </dd>
           </div>

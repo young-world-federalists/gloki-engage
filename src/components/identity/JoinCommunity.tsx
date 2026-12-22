@@ -158,8 +158,7 @@ const JoinCommunity: React.FC = () => {
         <div className={styles.manualInputSection}>
           <h3>{t('join.manualTitle', 'Paste the invitation')}</h3>
           <p className={styles.tutorialText}>
-            {t('join.manualHelp', 'Paste the whole text you were sent. It has three parts:')}{' '}
-            <code>server</code>, <code>agent</code>, <code>contract</code>.
+            {t('join.manualHelp', 'Paste the whole message here, without changing anything.')}
           </p>
           <div className="form-group">
             <label htmlFor="qrData">{t('join.credentialsLabel', 'Invitation text')}</label>
