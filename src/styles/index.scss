@@ -107,7 +107,9 @@ body {
   overflow-x: hidden;
   // A control reached by Tab or by a link to an id stops clear of the sticky
   // header and of the stage bar (which browser scrolls, html or body, differs).
-  scroll-padding-block: $sticky-scroll-offset $footer-clearance;
+  // A toast, while one shows, adds its own height at the bottom (--gloki-toast-room,
+  // set by ToastProvider).
+  scroll-padding-block: $sticky-scroll-offset calc(#{$footer-clearance} + var(--gloki-toast-room, 0px));
 }
 
 body {
@@ -124,8 +126,15 @@ body {
   min-height: 100dvh; // the visible height where the browser bar collapses
 }
 
+// The page grows with its content. With a fixed `height: 100%` the root was one
+// screen tall, so a sticky header whose parent is the root left after one screen
+// and a focused control could sit under nothing. `align-self` keeps a tall page
+// starting at the top of the (centring) body.
 #root {
-  height: 100%;
+  min-height: 100%;
+  align-self: flex-start;
+  // Room at the end of the page while a toast shows (set by ToastProvider).
+  padding-bottom: var(--gloki-toast-room, 0px);
 }
 
 // Skip-link target: the <main id="main"> landmark receives programmatic focus
@@ -305,6 +314,12 @@ p {
     --region-north-america: #{$region-north-america};
     --region-mena: #{$region-mena};
     --region-other: #{$region-other};
+  }
+  // Nothing is caught half way through a colour change on paper.
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
   }
   // No app chrome on paper: the room the desktop rail takes comes back. The stage
   // bar and the header hide themselves (StageFooter and AppHeader modules).
