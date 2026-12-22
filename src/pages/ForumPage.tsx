@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import AppHeader from '../components/AppHeader';
+import { EmptyState, ErrorState, LoadingState, PersonFigure } from '../components/shared';
 import ThreadedDiscussion from '../components/collaboration/flows/discussion/ThreadedDiscussion';
 import { useT } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
@@ -20,21 +21,34 @@ const ForumPage: React.FC = () => {
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const [contractId, setContractId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // opening → ready, or one of two honest ends: the team has not opened a
+  // forum on this network yet (nothing to retry), or the read failed (retry).
+  const [problem, setProblem] = useState<'notOpen' | 'failed' | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     getForumContractId()
       .then((id) => {
-        if (!cancelled) setContractId(id);
+        if (cancelled) return;
+        setProblem(null);
+        setContractId(id);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+        if (cancelled) return;
+        console.error('[ForumPage] Could not open the forum:', err);
+        // The service's own sentence for a network with no forum yet (services/forum.ts).
+        setProblem(/has not been set up/.test(String(err)) ? 'notOpen' : 'failed');
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
+
+  const retry = () => {
+    setProblem(null);
+    setAttempt((n) => n + 1);
+  };
 
   // S43 — bylines. The forum has no community whose member list would fill
   // `state.communities.profiles`, so ask the seam for the authors and run the
@@ -79,13 +93,20 @@ const ForumPage: React.FC = () => {
               variant="forum"
               emptyHint={t('beta.forum.empty', 'Be the first to post.')}
             />
-          ) : error ? (
-            <p role="alert">{error}</p>
+          ) : problem === 'notOpen' ? (
+            <EmptyState
+              icon={<PersonFigure state="notYet" size={28} />}
+              title={t('beta.forum.notOpen.title', 'The forum is not open yet')}
+              message={t('beta.forum.notOpen.body', 'The team has not opened the forum on this network yet. Come back soon.')}
+            />
+          ) : problem === 'failed' ? (
+            <ErrorState
+              title={t('beta.forum.failed.title', 'We could not open the forum')}
+              message={t('beta.forum.failed.body', 'Nothing you did caused this. Check your connection and try again.')}
+              onRetry={retry}
+            />
           ) : (
-            <div className="loading-container">
-              <div className="loading-spinner" />
-              <p>{t('common.loading', 'Loading…')}</p>
-            </div>
+            <LoadingState label={t('beta.forum.opening', 'Opening the forum…')} />
           )}
         </div>
       </main>
