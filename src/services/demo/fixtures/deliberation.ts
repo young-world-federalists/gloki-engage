@@ -417,7 +417,7 @@ export const PROPOSAL_COMMITMENTS_BY_KEY: Record<string, Record<number, string[]
       'Every funded project is tracked openly, with community-reported updates.',
     ],
     2: [
-      'A standing adaptation fund accepts applications directly from frontline towns, islands and neighbourhoods — not only national governments.',
+      'A standing adaptation fund accepts applications directly from frontline towns, islands and neighbourhoods, not only from national governments.',
       'A community-majority board decides how the money is allocated.',
       'Priority goes to low-cost, locally-maintainable resilience: drainage, mangroves, water storage and early warning.',
       'Every funded project publishes progress on a simple public dashboard, updated by the community.',
