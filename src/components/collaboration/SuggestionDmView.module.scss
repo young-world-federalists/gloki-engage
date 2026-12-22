@@ -62,13 +62,13 @@
   font-size: $text-sm;
   line-height: 1.4;
   color: $gray-900;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   resize: none;
 
   &::placeholder { color: $gray-500; }
-  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; border-color: $ink; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; border-color: $text; }
   @include dark { color: $dark-text; background: $dark-bg; border-color: $dark-border; &::placeholder { color: $dark-text-secondary; } }
 }
 .sendBtn {

@@ -80,7 +80,7 @@
   font-size: $text-sm;
   font-family: inherit;
   color: $gray-800;
-  background: $paper;
+  background: $surface;
   box-sizing: border-box;
   transition: border-color $transition-base, box-shadow $transition-base;
 
@@ -91,7 +91,7 @@
   &:focus {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $ink;
+    border-color: $text;
   }
 
   &:focus-visible {
@@ -126,7 +126,7 @@
   font-size: $text-sm;
   font-family: inherit;
   color: $gray-800;
-  background: $paper;
+  background: $surface;
   box-sizing: border-box;
   resize: vertical;
   transition: border-color $transition-base, box-shadow $transition-base;
@@ -138,7 +138,7 @@
   &:focus {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $ink;
+    border-color: $text;
   }
 
   &:focus-visible {

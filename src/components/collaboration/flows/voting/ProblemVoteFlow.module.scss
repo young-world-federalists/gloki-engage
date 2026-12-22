@@ -117,7 +117,7 @@
   padding: $spacing-md $spacing-lg;
   border: 1.5px solid $gray-300;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   font-size: $text-base;
   font-weight: $font-semibold;
   cursor: pointer;
@@ -166,7 +166,7 @@
 }
 
 .downBtn {
-  color: $error-dark;
+  color: $error-text;
 
   &:hover:not(:disabled) {
     border-color: $error;

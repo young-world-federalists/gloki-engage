@@ -8,11 +8,11 @@
   align-items: center;
   justify-content: center;
   // Plain paper page (18 Dec 2026): no gradient, no floating card shadow.
-  background: $paper;
+  background: $surface;
   padding: $spacing-lg;
 
   .card {
-    background: $paper;
+    background: $surface;
     border-radius: $radius-xl;
     padding: $spacing-3xl;
     width: 100%;
@@ -39,7 +39,7 @@
       h1 {
         font-size: $text-3xl;
         font-weight: $font-semibold;
-        color: $ink;
+        color: $text;
         margin: 0;
       }
 
@@ -116,8 +116,8 @@
             top: 100%;
             left: 0;
             right: 0;
-            background: $paper;
-            border: 1px solid $ink;
+            background: $surface;
+            border: 1px solid $text;
             border-radius: $radius-md;
             z-index: 10;
             max-height: 200px;
@@ -156,7 +156,7 @@
 
       .fieldError {
         font-size: $text-sm;
-        color: $error-dark;
+        color: $error-text;
         margin-top: -$spacing-xs;
       }
 
@@ -173,7 +173,7 @@
         &.generalError {
           background-color: $error-surface;
           border-color: rgba($error, 0.4);
-          color: $error-dark;
+          color: $error-on-surface;
         }
 
         &.serverError {
@@ -374,13 +374,13 @@
   width: 100%;
   min-height: 44px;
   padding: $spacing-sm $spacing-lg;
-  border: 1px solid $ink;
+  border: 1px solid $text;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   font-family: $font-display;
   font-size: $text-sm;
   font-weight: $font-semibold;
-  color: $ink;
+  color: $text;
   cursor: pointer;
   transition: border-color $transition-base;
 
@@ -413,7 +413,7 @@
 
 // The beta login shares the plain paper page (18 Dec 2026; was a blue gradient).
 .containerBeta {
-  background: $paper;
+  background: $surface;
 
   @include dark {
     background: $dark-surface;

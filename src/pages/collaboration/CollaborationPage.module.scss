@@ -24,7 +24,7 @@
     width: $spacing-lg;
     height: $spacing-lg;
     border-radius: $radius-full;
-    background: rgba($gray-900, 0.2);
+    background: rgba($ink, 0.2);
     color: $paper;
     font-size: $text-xs;
     line-height: 1;
@@ -35,7 +35,7 @@
     transition: background $transition-base;
 
     &:hover {
-      background: rgba($gray-900, 0.45);
+      background: rgba($ink, 0.45);
     }
 
     &:focus-visible {
@@ -82,7 +82,7 @@
   top: calc(100% + $spacing-xs);
   left: 0;
   min-width: 180px;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-md;
@@ -203,7 +203,7 @@
 }
 
 .emptyStateIcon {
-  color: $gray-300;
+  color: $text-soft;
 }
 
 .unknownFlowIcon {

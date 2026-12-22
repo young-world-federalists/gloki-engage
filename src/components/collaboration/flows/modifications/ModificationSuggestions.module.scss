@@ -82,7 +82,7 @@
   &:focus {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $ink;
+    border-color: $text;
   }
 }
 
@@ -112,7 +112,7 @@
 // ─── Suggestion cards ─────────────────────────
 .suggestion {
   padding: $spacing-md;
-  background: $paper;
+  background: $surface;
   border: 1px solid $hairline;
   border-radius: $radius-md;
   display: flex;
@@ -154,7 +154,7 @@
 }
 
 .rejectedBadge {
-  color: $error;
+  color: $error-text;
   background: rgba($error, 0.1);
 }
 
@@ -193,7 +193,7 @@
   font-weight: $font-medium;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   cursor: pointer;
   min-height: 32px;
   transition: all $transition-base;
@@ -219,7 +219,7 @@
 }
 
 .rejectBtn {
-  color: $error;
+  color: $error-text;
 
   &:hover:not(:disabled) {
     background: rgba($error, 0.1);

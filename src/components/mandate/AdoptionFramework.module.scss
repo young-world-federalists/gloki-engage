@@ -8,7 +8,7 @@
   flex-direction: column;
   gap: $spacing-lg;
   padding: $spacing-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -324,7 +324,7 @@
   font: inherit;
   font-size: $text-sm;
   color: $gray-900;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-sizing: border-box;
@@ -336,7 +336,7 @@
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $ink;
+    border-color: $text;
   }
 
   @include dark {
@@ -402,7 +402,7 @@
   border-color: $primary;
 
   &:hover {
-    border-color: $ink;
+    border-color: $text;
   }
 
   @include dark {
@@ -452,7 +452,7 @@
   border-color: $primary;
 
   &:hover {
-    border-color: $ink;
+    border-color: $text;
   }
 
   @include dark {

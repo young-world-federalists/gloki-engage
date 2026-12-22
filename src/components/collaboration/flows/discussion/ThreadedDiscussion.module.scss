@@ -30,13 +30,13 @@
   font-size: $text-sm;
   line-height: 1.5;
   color: $gray-900;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   resize: vertical;
 
   &::placeholder { color: $gray-500; }
-  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; border-color: $ink; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; border-color: $text; }
 
   @include dark {
     color: $dark-text;
@@ -57,7 +57,7 @@
   margin: 0;
   font-size: $text-sm;
   // Same AA-safe reds as the delete control below — $error fails AA on white.
-  color: $error-dark;
+  color: $error-text;
   @include dark { color: $error-on-dark; }
 }
 .composeActions { display: flex; gap: $spacing-sm; }
@@ -196,15 +196,15 @@
   // $error (#dc2626) is only ~4.83:1 on white and fails AA on the dark surfaces
   // (3.03:1 on $dark-bg). Use the documented AA-safe reds: $error-dark in light
   // (6.47:1), $error-on-dark in dark (5.29:1+).
-  color: $error-dark;
-  &:hover { color: $error; }
+  color: $error-text;
+  &:hover { color: $error-text; }
   @include dark {
     color: $error-on-dark;
     &:hover { color: $error-on-dark; }
   }
 }
 .actionBtnDelete {
-  &:hover { color: $error; }
+  &:hover { color: $error-text; }
 }
 
 .continueBtn {

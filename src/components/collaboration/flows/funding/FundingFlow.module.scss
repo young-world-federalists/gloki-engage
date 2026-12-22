@@ -56,7 +56,7 @@
   box-sizing: border-box;
   transition: border-color $transition-base;
 
-  &:focus { border-color: $ink; }
+  &:focus { border-color: $text; }
   &::placeholder { color: $gray-400; }
 }
 
@@ -72,7 +72,7 @@
   box-sizing: border-box;
   transition: border-color $transition-base;
 
-  &:focus { border-color: $ink; }
+  &:focus { border-color: $text; }
   &::placeholder { color: $gray-400; }
 
   &::-webkit-outer-spin-button,
@@ -81,7 +81,7 @@
 }
 
 .errorMsg {
-  color: $error;
+  color: $error-text;
   font-size: $text-sm;
   margin: 0;
 }
@@ -115,7 +115,7 @@
 .descriptionCard {
   padding: $spacing-lg $spacing-xl;
   background: $field-wash;
-  border-left: 4px solid $ink;
+  border-left: 4px solid $text;
   border-radius: $radius-md;
 }
 
@@ -141,7 +141,7 @@
   align-items: center;
   gap: $spacing-xs;
   padding: $spacing-lg $spacing-md;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -232,7 +232,7 @@
   flex-direction: column;
   gap: $spacing-md;
   padding: $spacing-xl;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -284,7 +284,7 @@
   align-items: center;
   justify-content: space-between;
   padding: $spacing-md $spacing-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $hairline;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -392,7 +392,7 @@
 
 .activeTab {
   color: $link;
-  border-bottom-color: $ink;
+  border-bottom-color: $text;
   font-weight: $font-semibold;
 }
 
@@ -440,7 +440,7 @@
 }
 
 .pointsOver {
-  color: $error;
+  color: $error-text;
   font-weight: $font-semibold;
 }
 
@@ -469,7 +469,7 @@
   outline: none;
   transition: border-color $transition-base;
 
-  &:focus { border-color: $ink; }
+  &:focus { border-color: $text; }
   &::placeholder { color: $gray-400; }
 }
 
@@ -491,7 +491,7 @@
   align-items: center;
   gap: $spacing-lg;
   padding: $spacing-md $spacing-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -553,7 +553,7 @@
   &::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
   appearance: textfield;
 
-  &:focus { border-color: $ink; }
+  &:focus { border-color: $text; }
 }
 
 .ptsLabel {
@@ -580,7 +580,7 @@
   align-items: center;
   gap: $spacing-md;
   padding: $spacing-md $spacing-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -683,7 +683,7 @@
 }
 
 .stateError {
-  color: $error;
+  color: $error-text;
 }
 
 // ─── Dark mode ──────────────────────────────────────────────────────────────────

@@ -57,7 +57,7 @@
   padding: 0 $spacing-md;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   color: $gray-900;
   font-size: $text-base;
   box-sizing: border-box;
@@ -120,7 +120,7 @@
 .problem {
   margin: 0;
   font-size: $text-sm;
-  color: $error;
+  color: $error-text;
 }
 
 // A verified person's own link, to send to someone who wants their vouch.

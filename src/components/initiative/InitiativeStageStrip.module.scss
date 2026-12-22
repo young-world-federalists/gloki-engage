@@ -59,7 +59,7 @@
 
 // Current stage (18 Dec 2026): ink, semibold, underlined. Weight, not colour.
 .current .pill {
-  color: $ink;
+  color: $text;
   font-weight: $font-semibold;
   text-decoration: underline;
   text-decoration-thickness: 2px;

@@ -51,7 +51,7 @@
 }
 
 .card {
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   padding: $spacing-xl;
@@ -187,14 +187,14 @@
   border-radius: $radius-md;
   font-size: $text-sm;
   color: $gray-800;
-  background: $paper;
+  background: $surface;
   transition: border-color $transition-base;
   box-sizing: border-box;
 
   &:focus {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $ink;
+    border-color: $text;
   }
 
   &::placeholder {
@@ -233,7 +233,7 @@
   flex-shrink: 0;
 
   &:hover {
-    color: $error;
+    color: $error-text;
     border-color: $error;
   }
 }
@@ -251,7 +251,7 @@
   cursor: pointer;
 
   &:hover {
-    border-color: $ink;
+    border-color: $text;
     color: $link;
   }
 }
@@ -263,7 +263,7 @@
 }
 
 .errorMessage {
-  color: $error;
+  color: $error-text;
   font-size: $text-sm;
   margin-top: $spacing-sm;
 }

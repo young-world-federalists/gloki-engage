@@ -27,7 +27,7 @@
   border-radius: $radius-md;
   font-size: $text-sm;
   font-family: inherit;
-  background: $paper;
+  background: $surface;
   color: $gray-800;
   box-sizing: border-box;
   transition: border-color $transition-base, box-shadow $transition-base;
@@ -39,7 +39,7 @@
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
-    border-color: $ink;
+    border-color: $text;
   }
 
   &[aria-invalid='true'] {
@@ -93,7 +93,7 @@
 // also passes on white: ~7.6:1). Never use $error (#dc2626) or $gray-400 for text.
 .codeError {
   font-size: $text-xs;
-  color: $error-on-surface;
+  color: $error-text;
   margin: 0;
 }
 

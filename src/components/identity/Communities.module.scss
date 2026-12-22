@@ -33,7 +33,7 @@
     transition: all $transition-base;
 
     &:hover {
-      border-color: $ink;
+      border-color: $text;
       color: $link;
     }
   }
@@ -44,7 +44,7 @@
     gap: $spacing-sm;
 
     .card {
-      background: $paper;
+      background: $surface;
       border-radius: $radius-lg;
       padding: $spacing-lg;
       box-shadow: $shadow-sm;

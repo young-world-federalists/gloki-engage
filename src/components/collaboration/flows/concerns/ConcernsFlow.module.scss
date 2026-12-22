@@ -19,7 +19,7 @@
 }
 
 .headerIcon {
-  color: $error;
+  color: $error-text;
 }
 
 // ─── Add concern ──────────────────────────────────────────────────────────────
@@ -39,7 +39,7 @@
 
   &:hover {
     border-color: $error;
-    color: $error;
+    color: $error-text;
     background: rgba($error, 0.04);
   }
 }
@@ -49,7 +49,7 @@
   flex-direction: column;
   gap: $spacing-xs;
   padding: $spacing-sm;
-  background: $paper;
+  background: $surface;
   border: 1.5px solid $error;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -79,7 +79,7 @@
 
 .errorMsg {
   font-size: $text-xs;
-  color: $error;
+  color: $error-text;
   margin: 0;
 }
 
@@ -134,7 +134,7 @@
   align-items: flex-start;
   gap: $spacing-sm;
   padding: $spacing-md;
-  background: $paper;
+  background: $surface;
   border: 1.5px solid $gray-200;
   border-left-width: 4px;
   border-left-color: $gray-200;
@@ -230,9 +230,9 @@
   font-size: $text-xs;
 }
 
-.countSupport  { color: $error; font-weight: $font-medium; }
+.countSupport  { color: $error-text; font-weight: $font-medium; }
 .countReject   { color: $gray-500; }
-.countResolved { color: $success-on-surface; }
+.countResolved { color: $success-text; }
 
 // ─── Vote buttons ─────────────────────────────────────────────────────────────
 .voteButtons {
@@ -257,7 +257,7 @@
 }
 
 .voteBtn_support {
-  &:hover { border-color: rgba($error,0.5); color: $error; background: rgba($error,0.06); }
+  &:hover { border-color: rgba($error,0.5); color: $error-text; background: rgba($error,0.06); }
 }
 .voteBtn_reject {
   &:hover { border-color: $gray-400; color: $gray-700; background: $gray-50; }
@@ -267,7 +267,7 @@
 }
 
 .voteBtnActive {
-  &.voteBtn_support  { border-color: $error;    color: $error;    background: rgba($error,0.1); }
+  &.voteBtn_support  { border-color: $error;    color: $error-text;    background: rgba($error,0.1); }
   &.voteBtn_reject   { border-color: $gray-500; color: $gray-700; background: $gray-100; }
   &.voteBtn_resolved { border-color: $success;  color: $success;  background: rgba($success,0.1); }
 }
@@ -349,7 +349,7 @@
 
 .severityBtnActive {
   border-color: $error;
-  color: $error;
+  color: $error-text;
   background: rgba($error, 0.06);
 }
 

@@ -17,7 +17,7 @@
   bottom: 0;
   width: 280px;
   max-width: 85vw;
-  background-color: $paper;
+  background-color: $surface;
   box-shadow: $shadow-lg;
   display: flex;
   flex-direction: column;
@@ -136,18 +136,18 @@
 }
 
 .menuItemDanger {
-  color: $error;
+  color: $error-text;
 
   svg {
-    color: $error;
+    color: $error-text;
   }
 
   &:hover {
     background-color: $error-surface;
-    color: $error-dark;
+    color: $error-text;
 
     svg {
-      color: $error-dark;
+      color: $error-text;
     }
   }
 

@@ -37,7 +37,7 @@
   top: 0;
   z-index: 100;
   padding: $spacing-sm 0; // full-width sticky bg + rule; the .bar row owns the gutter
-  background-color: $paper;
+  background-color: $surface;
   border-bottom: 1px solid $hairline; // the full-width bar↔page rule (D3)
 
   @include dark {
@@ -186,7 +186,7 @@
 }
 // The band carries the ground full-bleed; the block above caps and centres the text.
 .titleBand {
-  background-color: $paper;
+  background-color: $surface;
 
   @include dark {
     background-color: $dark-bg;

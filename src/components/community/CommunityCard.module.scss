@@ -2,7 +2,7 @@
 
 // ─── Card surface ─────────────────────────────
 .card {
-  background: $paper;
+  background: $surface;
   border: 0.5px solid $gray-200;
   border-radius: $radius-lg;
   padding: 1rem 1.25rem;
@@ -31,7 +31,7 @@
   padding: 3px 8px;
   border-radius: $radius-full;
   background: $warning;
-  color: $gray-900;
+  color: $ink;
   flex-shrink: 0;
 }
 

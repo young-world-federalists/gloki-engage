@@ -24,10 +24,10 @@
   color: $gray-800;
   outline: none;
   transition: border-color $transition-base;
-  background: $paper;
+  background: $surface;
 
   &:focus {
-    border-color: $ink;
+    border-color: $text;
   }
 
   &:focus-visible {
@@ -73,7 +73,7 @@
   gap: $spacing-xs;
   width: 100%;
   text-align: left;
-  background: $paper;
+  background: $surface;
   border: 1.5px solid $gray-200;
   border-radius: $radius-lg;
   padding: $spacing-lg;
@@ -82,7 +82,7 @@
 
   &:hover {
     box-shadow: $shadow-md;
-    border-color: $ink;
+    border-color: $text;
   }
 }
 

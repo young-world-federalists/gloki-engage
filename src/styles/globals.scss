@@ -51,13 +51,13 @@ h1, h2, h3, h4, h5, h6 {
   font-family: inherit;
   font-size: $text-base;
   transition: border-color $transition-base, box-shadow $transition-base;
-  background-color: $paper;
-  color: $ink;
+  background-color: $surface;
+  color: $text;
 
   &:focus {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $ink;
+    border-color: $text;
   }
 
   &:disabled {
@@ -110,7 +110,7 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Cards */
 .card {
-  background-color: $paper;
+  background-color: $surface;
   border: 1px solid $hairline;
   border-radius: $radius-lg;
   padding: $spacing-xl;
@@ -146,7 +146,7 @@ h1, h2, h3, h4, h5, h6 {
   text-align: center;
 
   h2 {
-    color: $error;
+    color: $error-text;
     margin-bottom: $spacing-sm;
   }
 }

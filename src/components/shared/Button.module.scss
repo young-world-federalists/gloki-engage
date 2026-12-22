@@ -64,9 +64,9 @@
 }
 
 .secondary {
-  background-color: $paper;
-  color: $ink;
-  border-color: $ink;
+  background-color: $surface;
+  color: $text;
+  border-color: $text;
 
   &:hover:not(:disabled) {
     background-color: $field-wash;

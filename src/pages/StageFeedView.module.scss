@@ -15,7 +15,7 @@
   flex-direction: column;
   padding: 0;        // S30 A-5.2: sections own their padding so the chin can bleed
   overflow: hidden;  // clips the full-width tinted chin to the card radius
-  background: $paper;
+  background: $surface;
   border: 1px solid $hairline;
   border-radius: $radius-lg;
   cursor: pointer;

@@ -9,12 +9,39 @@
 // ---------------------------------------------------------------------------
 $paper: #ffffff; // page ground, card ground, control ground
 $ink: #111418; // headings, body text, primary buttons (18.5:1 on paper)
-$ink-soft: #3b424b; // secondary text: captions, meta, helper lines (10.2:1 on paper)
+$ink-soft-raw: #3b424b; // secondary text: captions, meta, helper lines (10.2:1 on paper)
 $ink-hover: #2a3038; // hover ground of ink buttons
-$hairline: #d5dae1; // 1px borders of cards, inputs, list separators
-$field: #f1f5fb; // tinted ground: info panels, selected and hover grounds
+$hairline-raw: #d5dae1; // 1px borders of cards, inputs, list separators
+$field-raw: #f1f5fb; // tinted ground: info panels, selected and hover grounds
 // Blue WORDS: links, text buttons, the focus ring (6.7:1 on paper, 6.1:1 on
 // $field). Brand blue $primary is a graphics colour only and never sets text.
+// Theme-following neutrals (21 Dec 2026). Each is a custom property set in index.scss :root and
+// flipped there for dark. Use these in every new rule; a rule that uses only these needs no dark block.
+// They are NOT Sass colours: never pass one to rgba(), color.adjust(), mix() or darken().
+// For a Sass colour function use $ink, $paper, $ink-soft-raw, $hairline-raw or $field-raw.
+$text: var(--gloki-text, #{$ink}); // words, strong lines, icons (light #111418, dark #f1f5f9)
+$text-soft: var(--gloki-text-soft, #{$ink-soft-raw}); // secondary words (light #3b424b, dark #a9b3c1)
+$line: var(--gloki-line, #{$hairline-raw}); // 1px borders of cards and separators (light #d5dae1, dark #4a525e)
+$ground: var(--gloki-ground, #{$paper}); // the page (light #ffffff, dark #111418)
+$surface: var(--gloki-surface, #{$paper}); // things that sit on the page: cards, sheets, bars (light #ffffff, dark #1b2027)
+$field: var(--gloki-field, #{$field-raw}); // tinted ground: info panels, wells, selected (light #f1f5fb, dark #262d37)
+$control-border: var(--gloki-control-border, #7b8591); // edge of inputs, selects, off tracks: 3:1 on every ground (dark #737d8d)
+$track: var(--gloki-track, #{$hairline-raw}); // empty part of a bar or meter (dark #343c47)
+$error-text: var(--gloki-error-text, #b91c1c); // red words on a neutral ground (dark #f87171)
+$success-text: var(--gloki-success-text, #065f46); // green words on a neutral ground (dark #34d399)
+$warning-text: var(--gloki-warning-text, #92400e); // amber words on a neutral ground (dark #fbbf24)
+// State grounds (21 Dec 2026). One set for every hover, press and disabled look; use them through
+// the pressable-row, pressable-card, selected-row and disabled-control mixins below.
+$state-hover: var(--gloki-state-hover, #{$field-raw}); // hover ground of a row (dark: a faint white wash)
+$state-press: var(--gloki-state-press, #dfe7f4); // pressed ground (dark: a stronger white wash)
+$state-line: var(--gloki-state-line, #{$ink}); // border of a hovered card (dark #a9b3c1)
+$disabled-bg: $field; // ground of a disabled control
+$disabled-text: $text-soft; // label of a disabled control
+// Constant. Only for PersonFigure hue="carrier" (a person carrying a mandate).
+$carrier-ochre: #b97a08;
+$ink-soft: $text-soft; // old name, follows the theme
+$hairline: $line; // old name, follows the theme
+
 $word-blue: #1d4ed8;
 // The same blue as a colour that follows the theme: #1d4ed8 on light, $primary-on-dark
 // (#60a5fa) on dark, where #1d4ed8 falls to about 2.6:1. Use it for every blue WORD
@@ -78,11 +105,11 @@ $brand-gradient-end: $paper;
 // stage; the current stage is shown by weight or an underline, not by colour.
 // On dark grounds use $stage-on-dark.
 // ---------------------------------------------------------------------------
-$stage-problem:    $ink;
-$stage-discussion: $ink;
-$stage-solutions:  $ink;
-$stage-vote:       $ink;
-$stage-mandate:    $ink;
+$stage-problem:    $text;
+$stage-discussion: $text;
+$stage-solutions:  $text;
+$stage-vote:       $text;
+$stage-mandate:    $text;
 $stage-on-dark:    #f1f5f9;
 
 // Region palette — vote-results colours (6 regions + neutral fallback).
@@ -99,16 +126,16 @@ $region-other:         #8a909c;
 // use lands on the new palette. 50 = paper, 100 = field, 200/300 = hairline,
 // 500/600 = soft ink, 700-900 = ink. $gray-400 stays a mid grey for
 // decorative and placeholder use only (never text).
-$gray-50: $paper;
+$gray-50: $ground;
 $gray-100: $field;
-$gray-200: $hairline;
-$gray-300: $hairline;
+$gray-200: $line;
+$gray-300: $line;
 $gray-400: #9ca3af;
-$gray-500: $ink-soft;
-$gray-600: $ink-soft;
-$gray-700: $ink;
-$gray-800: $ink;
-$gray-900: $ink;
+$gray-500: $text-soft;
+$gray-600: $text-soft;
+$gray-700: $text;
+$gray-800: $text;
+$gray-900: $text;
 
 // Dark mode grays. 18 Dec 2026: moved from slate blue to neutral ink so dark
 // mode reads as the same flat sheet, inverted.
@@ -211,7 +238,7 @@ $error-surface: #fee2e2;
 $error-on-surface: $error-dark; // $error (#dc2626) was only 3.95:1 on $error-surface; $error-dark is 5.30:1 (AA)
 // Info is the field tint with ink text (18 Dec 2026): no pale blue panels.
 $info-surface: $field;
-$info-on-surface: $ink;
+$info-on-surface: $text;
 
 // Dark-mode tinted surfaces (lower chroma, raised against $dark-bg/$dark-surface).
 $success-surface-dark: #064e3b;

@@ -131,7 +131,7 @@
   padding: $spacing-sm $spacing-md;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   font-size: $text-sm;
   font-weight: $font-medium;
   color: $gray-700;
@@ -139,7 +139,7 @@
   transition: all $transition-base;
   text-align: center;
 
-  &:hover:not(:disabled) { border-color: $ink; }
+  &:hover:not(:disabled) { border-color: $text; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
@@ -284,7 +284,7 @@
   padding: $spacing-sm $spacing-md;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   font-size: $text-sm;
   font-weight: $font-medium;
   color: $gray-700;
@@ -293,7 +293,7 @@
 
   svg { flex-shrink: 0; }
 
-  &:hover:not(:disabled) { border-color: $ink; }
+  &:hover:not(:disabled) { border-color: $text; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
@@ -317,7 +317,7 @@
   cursor: pointer;
   text-decoration: underline;
 
-  &:hover:not(:disabled) { color: $error-dark; }
+  &:hover:not(:disabled) { color: $error-text; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
@@ -345,14 +345,14 @@
   padding: $spacing-sm $spacing-lg;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   font-size: $text-sm;
   font-weight: $font-medium;
   color: $gray-700;
   cursor: pointer;
   white-space: nowrap;
 
-  &:hover:not(:disabled) { border-color: $ink; }
+  &:hover:not(:disabled) { border-color: $text; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 

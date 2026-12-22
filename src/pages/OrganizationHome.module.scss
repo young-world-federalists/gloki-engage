@@ -70,7 +70,7 @@
   gap: $spacing-sm;
   width: 100%;
   padding: $spacing-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -78,7 +78,7 @@
   cursor: pointer;
   transition: border-color $transition-base;
 
-  &:hover { border-color: $ink; }
+  &:hover { border-color: $text; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
   @include dark {

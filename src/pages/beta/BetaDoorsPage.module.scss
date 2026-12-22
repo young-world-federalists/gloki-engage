@@ -7,12 +7,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: $paper;
+  background: $surface;
   padding: $spacing-lg;
 }
 
 .card {
-  background: $paper;
+  background: $surface;
   border-radius: $radius-xl;
   padding: $spacing-xl;
   width: 100%;
@@ -63,7 +63,7 @@
   min-height: $touch-target-min;
   width: 100%;
   padding: $spacing-md;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   text-align: left;
@@ -72,7 +72,7 @@
   transition: border-color $transition-fast, background-color $transition-fast;
 
   &:hover {
-    border-color: $ink;
+    border-color: $text;
     background: $gray-50;
   }
   &:focus-visible {

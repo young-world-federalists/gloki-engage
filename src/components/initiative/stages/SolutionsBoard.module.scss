@@ -39,7 +39,7 @@
 .addTextarea, .commitInput {
   width: 100%; box-sizing: border-box; padding: $spacing-sm $spacing-md;
   border: 1px solid $gray-200; border-radius: $radius-md; font-size: $text-sm; color: $gray-800;
-  &:focus { border-color: $ink; outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; }
+  &:focus { border-color: $text; outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; }
   &::placeholder { color: $gray-500; }
 }
 .addTextarea { resize: vertical; }
@@ -113,7 +113,7 @@
   border: 1.5px solid $gray-200; border-radius: $radius-sm;
   background: none; color: $gray-600; cursor: pointer;
   transition: all $transition-base;
-  &:hover:not(:disabled) { border-color: $ink; color: $link; background: $field-wash; }
+  &:hover:not(:disabled) { border-color: $text; color: $link; background: $field-wash; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
@@ -147,7 +147,7 @@
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
   animation: mergeRingPulse 1.6s ease-in-out infinite;
 }
-.mergeHint { margin: 0 0 $spacing-xs; font-size: $text-sm; color: $ink; }
+.mergeHint { margin: 0 0 $spacing-xs; font-size: $text-sm; color: $text; }
 @keyframes mergeRingPulse { 0%, 100% { border-color: $primary; } 50% { border-color: $gray-200; } }
 @media (prefers-reduced-motion: reduce) { .mergeTargetCard { animation: none; } }
 

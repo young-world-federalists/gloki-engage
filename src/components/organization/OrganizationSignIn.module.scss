@@ -47,7 +47,7 @@
   padding: $spacing-sm $spacing-md;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   font-size: $text-base;
   color: $gray-900;
 
@@ -71,13 +71,13 @@
   padding: $spacing-sm $spacing-md;
   border: 1.5px solid $gray-200;
   border-radius: $radius-full;
-  background: $paper;
+  background: $surface;
   font-size: $text-sm;
   color: $gray-700;
   cursor: pointer;
   transition: border-color $transition-base;
 
-  &:hover { border-color: $ink; }
+  &:hover { border-color: $text; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
   @include dark {

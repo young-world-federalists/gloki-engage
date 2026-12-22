@@ -54,10 +54,10 @@ button.marker {
 }
 
 .active .marker {
-  background: $paper;
-  border-color: $ink;
+  background: $surface;
+  border-color: $text;
   border-width: 2px;
-  color: $ink;
+  color: $text;
 }
 
 .active .label {

@@ -1,7 +1,7 @@
 @use '../../styles/variables' as *;
 
 .card {
-  background-color: $paper;
+  background-color: $surface;
   border: 1px solid $hairline;
   border-radius: $radius-lg;
 }
@@ -34,7 +34,7 @@
   -webkit-tap-highlight-color: transparent;
 
   &:hover {
-    border-color: $ink;
+    border-color: $text;
   }
 
   &:active {

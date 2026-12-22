@@ -8,7 +8,7 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  background: $paper;
+  background: $surface;
   border-top: 1px solid $hairline;
   padding: 2px 0;
   padding-bottom: max(2px, env(safe-area-inset-bottom));
@@ -65,7 +65,7 @@
 
 // Current stage: ink, heavier label, an ink underline. Not colour.
 .active {
-  color: $ink;
+  color: $text;
   font-weight: $font-semibold;
   text-decoration: underline;
   text-decoration-thickness: 2px;

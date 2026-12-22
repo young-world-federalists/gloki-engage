@@ -19,7 +19,7 @@
     .nav {
       display: flex;
       justify-content: center;
-      background: $paper;
+      background: $surface;
       border-radius: $radius-lg;
       box-shadow: $shadow-sm;
       padding: $spacing-md $spacing-sm;
@@ -92,7 +92,7 @@
             transform: translateX(-50%);
             width: 60%;
             height: 3px;
-            background-color: $paper;
+            background-color: $surface;
             border-radius: $radius-full;
           }
 
@@ -141,7 +141,7 @@
   }
 
   .errorState h2 {
-    color: $error;
+    color: $error-text;
   }
 }
 

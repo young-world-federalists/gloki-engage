@@ -6,7 +6,7 @@
   flex-direction: column;
   gap: $spacing-xl;
   padding: $spacing-lg; // unified card inset across the four mandate sections (W4 4.5)
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -87,7 +87,7 @@
 .preamble {
   margin: 0;
   padding-left: $spacing-md;
-  border-left: 3px solid $ink;
+  border-left: 3px solid $text;
   font-size: $text-base;
   line-height: 1.6;
   color: $gray-700;
@@ -402,13 +402,13 @@
   max-height: 380px;
   overflow: auto;
   padding: $spacing-md;
-  background: $gray-900;
-  border: 1px solid $gray-800;
+  background: $ink;
+  border: 1px solid $ink;
   border-radius: $radius-md;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: $text-xs;
   line-height: 1.6;
-  color: $gray-100;
+  color: $field-raw;
   white-space: pre;
 
   &:focus-visible {

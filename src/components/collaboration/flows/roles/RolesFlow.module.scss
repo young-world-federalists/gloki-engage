@@ -51,7 +51,7 @@
   flex-direction: column;
   gap: $spacing-xs;
   padding: $spacing-sm;
-  background: $paper;
+  background: $surface;
   border: 1.5px solid $warning;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -80,7 +80,7 @@
 
 .errorMsg {
   font-size: $text-xs;
-  color: $error;
+  color: $error-text;
   margin: 0;
 }
 
@@ -135,7 +135,7 @@
   flex-direction: column;
   gap: $spacing-sm;
   padding: $spacing-md;
-  background: $paper;
+  background: $surface;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -200,7 +200,7 @@
   border-color: $gray-200;
   background: none;
 
-  &:hover { color: $error; border-color: rgba($error, 0.4); }
+  &:hover { color: $error-text; border-color: rgba($error, 0.4); }
 }
 
 .deleteBtn {
@@ -211,10 +211,10 @@
   background: none;
   border: 1px solid $gray-200;
   border-radius: $radius-sm;
-  color: $gray-300;
+  color: $text-soft;
   cursor: pointer;
   transition: all $transition-base;
-  &:hover { color: $error; border-color: rgba($error, 0.4); }
+  &:hover { color: $error-text; border-color: rgba($error, 0.4); }
 }
 
 // ─── Description ──────────────────────────────────────────────────────────────
@@ -236,7 +236,7 @@
 
 .noAssignees {
   font-size: $text-xs;
-  color: $gray-300;
+  color: $text-soft;
   font-style: italic;
 }
 

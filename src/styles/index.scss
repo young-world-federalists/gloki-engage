@@ -64,6 +64,20 @@
   --gloki-action: #{$ink};
   --gloki-action-hover: #{$ink-hover};
   --gloki-on-action: #{$paper};
+  --gloki-text: #{$ink};
+  --gloki-text-soft: #{$ink-soft-raw};
+  --gloki-line: #{$hairline-raw};
+  --gloki-ground: #{$paper};
+  --gloki-surface: #{$paper};
+  --gloki-field: #{$field-raw};
+  --gloki-control-border: #7b8591;
+  --gloki-track: #{$hairline-raw};
+  --gloki-error-text: #{$error-dark};
+  --gloki-success-text: #{$success-on-surface};
+  --gloki-warning-text: #{$warning-on-surface};
+  --gloki-state-hover: #{$field-raw};
+  --gloki-state-press: #dfe7f4;
+  --gloki-state-line: #{$ink};
 
   // Region colours (consumed by the vote-results bars via regionColorVar()).
   --region-africa: #{$region-africa};
@@ -97,8 +111,8 @@ body {
   font-family: $font-body;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: $paper;
-  color: $ink;
+  background-color: $ground;
+  color: $text;
   line-height: 1.6;
   margin: 0;
   display: flex;
@@ -215,6 +229,20 @@ p {
     --gloki-action: #{$action-dark};
     --gloki-action-hover: #{$action-hover-dark};
     --gloki-on-action: #{$on-action-dark};
+    --gloki-text: #{$dark-text};
+    --gloki-text-soft: #{$dark-text-secondary};
+    --gloki-line: #{$dark-border};
+    --gloki-ground: #{$dark-surface};
+    --gloki-surface: #{$dark-bg};
+    --gloki-field: #{$info-surface-dark};
+    --gloki-control-border: #737d8d;
+    --gloki-track: #343c47;
+    --gloki-error-text: #{$error-on-dark};
+    --gloki-success-text: #{$success-on-dark};
+    --gloki-warning-text: #{$warning-on-dark};
+    --gloki-state-hover: rgba(255, 255, 255, 0.06);
+    --gloki-state-press: rgba(255, 255, 255, 0.14);
+    --gloki-state-line: #{$dark-text-secondary};
     --region-africa: #e8a33d;
     --region-asia-pacific: #2bb8ac;
     --region-europe: #6f81e8;

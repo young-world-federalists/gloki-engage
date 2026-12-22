@@ -135,7 +135,7 @@
 // stage. The first child of this row is always the stage Badge.
 .cardHeader > :first-child {
   background: $field;
-  color: $ink;
+  color: $text;
   border: 1px solid $hairline;
 
   @include dark {

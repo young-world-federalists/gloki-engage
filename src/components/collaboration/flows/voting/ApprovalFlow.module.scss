@@ -25,7 +25,7 @@
   outline: none;
   box-sizing: border-box;
 
-  &:focus { border-color: $ink; }
+  &:focus { border-color: $text; }
   &::placeholder { color: $gray-500; }
 }
 
@@ -41,7 +41,7 @@
   align-items: center;
   gap: $spacing-md;
   padding: $spacing-md;
-  background: $paper;
+  background: $surface;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -84,7 +84,7 @@
   flex-shrink: 0;
 
   &:hover:not(:disabled) {
-    border-color: $ink;
+    border-color: $text;
     color: $link;
     background: $field-wash;
   }
@@ -179,7 +179,7 @@
 
 .error {
   font-size: $text-sm;
-  color: $error;
+  color: $error-text;
   padding: $spacing-md;
 }
 

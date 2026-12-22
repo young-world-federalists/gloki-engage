@@ -113,7 +113,7 @@
   color: $gray-700;
 }
 .required {
-  color: $error;
+  color: $error-text;
 }
 .input {
   height: 44px;
@@ -121,14 +121,14 @@
   border-radius: $radius-md;
   padding: 0 $spacing-md;
   font-size: $text-base;
-  background: $paper;
+  background: $surface;
   color: $gray-900;
   width: 100%;
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
-    border-color: $ink;
+    border-color: $text;
   }
 }
 
@@ -147,7 +147,7 @@
   gap: $spacing-md;
   padding: $spacing-md;
   border-radius: $radius-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $hairline;
   font-size: $text-base;
   color: $gray-800;
@@ -298,7 +298,7 @@
   flex-direction: column;
   gap: $spacing-md;
   padding: $spacing-md 0 $spacing-sm;
-  background: $paper;
+  background: $surface;
   border-top: 1px solid $hairline; // flat: a hairline, not a shadow
 
   @include dark {
@@ -336,7 +336,7 @@
   min-height: $touch-target-min;
   width: 100%;
   padding: $spacing-md;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   text-align: left;
@@ -345,7 +345,7 @@
   transition: border-color $transition-fast, background-color $transition-fast;
 
   &:hover {
-    border-color: $ink;
+    border-color: $text;
   }
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;

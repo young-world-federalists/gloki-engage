@@ -98,7 +98,7 @@
   flex-direction: column;
   gap: $spacing-sm;
   padding: $spacing-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $hairline;
   border-radius: $radius-lg;
   cursor: pointer;
@@ -266,7 +266,7 @@
 
   .communityBadge {
     background: $info-surface-dark;
-    color: $info-surface; // light-blue text on dark-blue pill — was unreadable dark-on-dark
+    color: $dark-text; // light-blue text on dark-blue pill — was unreadable dark-on-dark
   }
 
   .mandateCard {

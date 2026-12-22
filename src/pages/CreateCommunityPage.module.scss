@@ -61,7 +61,7 @@
 }
 
 .card {
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   padding: $spacing-xl;
@@ -159,14 +159,14 @@
   border-radius: $radius-md;
   font-size: $text-sm;
   color: $gray-800;
-  background: $paper;
+  background: $surface;
   transition: border-color $transition-base;
   box-sizing: border-box;
 
   &:focus {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $ink;
+    border-color: $text;
   }
 
   &::placeholder {
@@ -194,7 +194,7 @@
   display: flex;
   align-items: flex-start;
   gap: $spacing-sm;
-  color: $error;
+  color: $error-text;
   font-size: $text-sm;
   line-height: 1.4;
   margin-top: $spacing-sm;
