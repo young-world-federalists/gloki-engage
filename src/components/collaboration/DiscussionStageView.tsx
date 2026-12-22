@@ -77,12 +77,12 @@ const DiscussionStageView: React.FC<DiscussionStageViewProps> = ({ title, descri
       <AppHeader
         showBack
         onBack={() => navigate(-1)}
-        eyebrow={`${t('header.section.discussion', 'Causes')} — ${communityName}`}
+        eyebrow={`${t('header.section.discussion', 'Causes')} · ${communityName}`}
         title={title}
         subtitle={status ? (
           <>
             {statusWord}
-            <span className={styles.srOnly}> — {statusAccessibleName(t, status, communityName)}</span>
+            <span className={styles.srOnly}>: {statusAccessibleName(t, status, communityName)}</span>
           </>
         ) : undefined}
       />

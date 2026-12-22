@@ -147,7 +147,7 @@ const ConcernCard: React.FC<{
               <div key={i} className={styles.resolution}>
                 <span className={styles.resolutionText}>{r.text}</span>
                 <span className={styles.resolutionAuthor}>
-                  — {r.author.slice(0, 8)}...
+                  {r.author.slice(0, 8)}...
                   <CountryBadge countryCode={profiles[r.author]?.country} />
                 </span>
               </div>
