@@ -2,7 +2,7 @@
 
 .region {
   position: fixed;
-  left: 0;
+  left: var(--gloki-rail, 0px); // beside the desktop stage rail, so toasts sit under the content column
   right: 0;
   bottom: $footer-clearance;
   z-index: 200; // above the sticky header (100), below the modal layer (1000)

@@ -96,9 +96,11 @@
       padding-left: $rail-width;
     }
 
-    // No bottom bar to clear any more.
+    // No bottom bar to clear any more. `--gloki-rail` tells fixed things
+    // (the toast region) how far the content column is pushed.
     :global(:root):has(:global(#root) > .footer) {
       --gloki-footer-clearance: #{$spacing-xl};
+      --gloki-rail: #{$rail-width};
     }
 
     .footer {
