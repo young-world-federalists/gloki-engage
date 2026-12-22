@@ -344,6 +344,11 @@ sentence is a Note in `$warning-text`; a boxed notice is `@include notice-box(to
   its own scroll, a "Cancel" word button at the top left).
 - **A backdrop never discards.** A dialog or sheet that holds typed text passes
   `closeOnBackdrop={false}`. Closing it any other way with text in it asks before discarding.
+- **The step's own items come first** (22 Dec 2026, layout budgets). From Causes on, the problem's
+  countries, sources and "edited" line fold with its text under "Show all" (they stay in the page).
+  In a step's section the list comes first; its add button, rule line, counts and "Recorded under
+  your account" follow it (the composer still opens above the list), and the sort sits in the
+  heading row. A note about recording goes in the form that records.
 
 ### The desktop shell (22 Dec 2026)
 
@@ -360,7 +365,8 @@ not stick by itself. Below that width it is one column, box after the steps. In 
 | `IssueSteps` | The five steps. Narrow: one 44px row, "Step 2 of 5 · Causes", five segments and a chevron, opening the five lines in place. From 36rem: "Step 4 of 5" and the five names, the current one in ink and the Label role, with no underline. Segments are decorative. Nothing navigates |
 | `IssueSection` | A section (`h2`, one control on the right such as the sort or the pill) or, with `contextRow`, one 48px row "Causes (4) · Show" that opens a past step's list in place. The heading id is `{id}-heading` |
 | `IssueCard` | An issue in a feed: **one link**, no control inside. Step line with five short bars, title (`h3`), two lines of text, one meta line (community, author, one count, time), then the reader's line on a `$field` row. A sample card has a dashed edge and is no link |
-| `NowNextBox` | One per page, on a `$field` ground (not a card in a card). Heading, one sentence for this person, one primary action, one status paragraph; authors add the move button and "More for authors" after a hairline. At most one strip above the heading (a stage change, else live updates off, else "since you last looked") |
+| `NowNextBox` | One per page, on a `$field` ground (not a card in a card), padding 12/16/16 (12px sides under 390px). Heading, one sentence for this person, one primary action, one status paragraph; "Remind {name}" is a text button at its end (44px hit area). Authors add the move button and "More for authors" after a hairline. At most one strip above the heading (a stage change, else live updates off, else "since you last looked") |
+| `StageGate` | On the issue page with `pathway`: no title (its sentence says who may take part) and a secondary button, so it brings no type style of its own. Other pages keep the titled banner |
 | `NowNextLine` | The card's last line, words only: "Your turn: …" or what comes next. No frame, no control |
 | `VoteBar` | "Points: {used} of {pool}", "Not secret. You cannot change it after.", "Send my vote". The one sticky bottom bar of a pathway screen, open ballots only; static in a window under 35em, hidden while a field has focus. Where `VoteSendSlot` is laid out (the desktop box) the row moves there. The full sentence about who can see stays once above it (`describedBy`) |
 | `NewItemsPill` | "New causes: 2 · Show", in the flow above the list's first item: a 1px `$control-border` pill, 44px, no shadow or motion. A rise in the count is said once through the status region |
