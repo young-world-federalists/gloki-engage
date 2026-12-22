@@ -287,7 +287,8 @@ $footer-border: $gray-200; // = $hairline, footer top rule (light)
 $footer-border-dark: $dark-border; // footer top rule (dark)
 
 // Layout
-$footer-height: 64px; // global StageFooter; pad bottom of scroll regions by this
+$footer-height: 4rem; // global StageFooter (phones and tablets); in rem so it grows with the text
+$rail-width: 13rem; // 208px: the same four stage links as a left rail from $breakpoint-lg (StageFooter.module.scss)
 $content-max-width: 640px; // single-column mobile-first content column
 // THE app-wide horizontal content edge: the AppHeader title block, the brand bar,
 // and every page content column share this one gutter. No ad-hoc per-file /
@@ -295,7 +296,11 @@ $content-max-width: 640px; // single-column mobile-first content column
 $content-gutter: $spacing-lg; // 16px
 // Unified bottom pad for any scroll region so content clears the fixed StageFooter.
 // One value app-wide (was a 64/72/80/… drift across pages).
-$footer-clearance: calc(#{$footer-height} + #{$spacing-lg}); // 80px
+// A custom property since 21 Dec 2026: beside the desktop rail there is no bottom
+// bar, and the clearance shrinks to $spacing-xl by itself (set in
+// StageFooter.module.scss). Keep writing `padding-bottom: $footer-clearance`.
+// It is a var(): never use it in Sass arithmetic.
+$footer-clearance: var(--gloki-footer-clearance, calc(#{$footer-height} + #{$spacing-lg})); // 80px
 // Scroll anchoring: any scrollIntoView / deep-link target needs this much
 // scroll-margin-top or its title lands hidden under the sticky AppHeader bar
 // (~61px: 44px controls + 2×8px padding + 1px rule) (S23).
@@ -308,7 +313,9 @@ $sticky-scroll-offset: 76px;
 // bottom) stays per-context. `max-width` is a cap, so 360px is unaffected. (S24/W1b)
 @mixin page-column {
   width: 100%;
-  max-width: $content-max-width;
+  // To widen one page, set --page-col on an element that wraps both <AppHeader>
+  // and <main>: header bar, title block and content then share the width.
+  max-width: var(--page-col, #{$content-max-width});
   margin-inline: auto;
   padding-inline: $content-gutter;
   box-sizing: border-box;

@@ -48,7 +48,7 @@
   gap: $spacing-sm;
   align-items: flex-end;
   // bottom padding clears the fixed StageFooter; a top rule separates it from the thread.
-  padding-block: $spacing-md calc(#{$footer-height} + #{$spacing-md});
+  padding-block: $spacing-md $footer-clearance;
   border-top: 1.5px solid $gray-200;
 
   @include dark { border-top-color: $dark-border; }

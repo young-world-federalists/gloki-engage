@@ -145,6 +145,6 @@
 @media (max-width: $breakpoint-sm) {
   .body {
     padding-top: $spacing-md; // tighten vertical only; horizontal gutter stays $content-gutter (law)
-    padding-bottom: calc(#{$footer-height} + #{$spacing-md}); // keep StageFooter clearance at mobile widths
+    padding-bottom: $footer-clearance; // keep StageFooter clearance at mobile widths
   }
 }

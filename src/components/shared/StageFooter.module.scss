@@ -1,5 +1,8 @@
 @use '../../styles/variables' as *;
 
+// The four browseable stages. A bottom bar on phones and tablets; from
+// $breakpoint-lg the same four links stand as a rail on the left (CSS only, at
+// the end of this file). Sizes are in rem so the bar grows with the text.
 .footer {
   position: fixed;
   bottom: 0;
@@ -9,52 +12,53 @@
   flex-direction: column;
   align-items: stretch;
   background: $surface;
-  border-top: 1px solid $hairline;
+  border-top: 1px solid $line;
   padding: 2px 0;
   padding-bottom: max(2px, env(safe-area-inset-bottom));
   z-index: 100;
 }
 
-// Eyebrow that frames the bar as cross-community discovery, not next-step nav.
+// Names the bar as cross-community discovery, not next-step nav. On the bottom
+// bar it is hidden (the nav's aria-label says it); it heads the desktop rail.
 .caption {
-  text-align: center;
+  display: none;
   font-family: $font-display;
-  font-size: $text-2xs;
   font-weight: $font-medium;
-  color: $ink-soft;
-  padding: 1px 0 0;
+  color: $text-soft;
 }
 
 .tabs {
   display: flex;
   justify-content: space-around;
   align-items: center;
+  width: 100%;
+  max-width: $content-max-width; // on a tablet the four tabs stay over the content column
+  margin-inline: auto;
 }
 
 .tab {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
-  padding: 2px $spacing-sm;
-  min-width: 56px;
+  justify-content: center;
+  gap: 2px;
+  padding: $spacing-xs $spacing-sm;
+  min-width: 3.5rem;
+  min-height: 3rem;
   background: none;
   border: none;
   border-radius: $radius-md;
-  color: $ink-soft;
+  color: $text-soft;
   font-family: $font-display;
   font-size: $text-2xs;
   font-weight: $font-medium;
+  line-height: 1.2;
   cursor: pointer;
-  transition: color $transition-base;
   -webkit-tap-highlight-color: transparent;
+  @include pressable-row;
 
   svg {
-    transition: transform $transition-base;
-  }
-
-  &:active svg {
-    transform: scale(0.9);
+    flex-shrink: 0;
   }
 
   &:focus-visible {
@@ -70,28 +74,76 @@
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 0.2em;
+}
 
-  svg {
-    transform: scale(1.05);
+// A phone on its side: icon beside label, so the bar takes less of a short screen.
+@media (max-height: 30rem) and (orientation: landscape) {
+  .tab {
+    flex-direction: row;
+    gap: $spacing-sm;
+    min-height: 2.75rem;
+    font-size: $text-xs;
   }
 }
 
-// Dark mode
-@include dark {
-  .footer {
-    background: $dark-bg;
-    border-top-color: $dark-border;
-  }
+// Desktop rail (21 Dec 2026). From 1024px the same nav stands on the left and
+// the page moves right of it. No markup change: #root gets its left padding only
+// while the footer is its child, so pages without it (first run, the beta build)
+// are untouched. Browsers without :has() keep the bottom bar.
+@supports selector(:has(*)) {
+  @media (min-width: $breakpoint-lg) {
+    :global(#root):has(> .footer) {
+      padding-left: $rail-width;
+    }
 
-  .caption {
-    color: $dark-text-secondary;
-  }
+    // No bottom bar to clear any more.
+    :global(:root):has(:global(#root) > .footer) {
+      --gloki-footer-clearance: #{$spacing-xl};
+    }
 
-  .tab {
-    color: $dark-text-secondary;
-  }
+    .footer {
+      top: 0;
+      right: auto;
+      width: $rail-width;
+      border-top: 0;
+      border-right: 1px solid $line;
+      padding: $spacing-lg $spacing-md;
+      justify-content: flex-start;
+      gap: $spacing-sm;
+    }
 
-  .active {
-    color: $dark-text;
+    .caption {
+      display: block;
+      text-align: left;
+      font-size: $text-sm;
+      padding: $spacing-xs $spacing-md;
+    }
+
+    .tabs {
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: $spacing-xs;
+      max-width: none;
+      margin: 0;
+    }
+
+    .tab {
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: $spacing-md;
+      min-height: 2.75rem;
+      padding: $spacing-sm $spacing-md;
+      font-size: $text-base;
+
+      &:focus-visible {
+        outline-offset: 2px;
+      }
+    }
+
+    .active {
+      @include selected-row;
+      text-decoration: none;
+    }
   }
 }

@@ -283,7 +283,7 @@
 @media (max-width: $breakpoint-sm) {
   .home {
     padding-top: $spacing-md; // tighten vertical only; horizontal gutter stays $content-gutter (law)
-    padding-bottom: calc(#{$footer-height} + #{$spacing-lg});
+    padding-bottom: $footer-clearance;
   }
 
   .card {
