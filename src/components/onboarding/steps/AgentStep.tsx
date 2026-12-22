@@ -108,11 +108,13 @@ const AgentStep: React.FC<Props> = ({ agent, onContinue, onBack, headingRef }) =
       </div>
 
       <div className={styles.field}>
-        <label className={styles.fieldLabel} htmlFor="agent-country">
+        <label className={styles.fieldLabel} id="agent-country-label" htmlFor="agent-country">
           {t('onboarding.agent.country', 'Your country')} {needed}
         </label>
         <SearchableSelect
           id="agent-country"
+          // Named by the label and the chosen value, so "Kenya" is spoken.
+          ariaLabelledBy="agent-country-label"
           options={[
             ...COUNTRIES.map((c) => ({ value: c.code, label: getCountryName(c.code, locale), icon: c.flag })),
             { value: OTHER_COUNTRY.code, label: OTHER_COUNTRY.name, icon: OTHER_COUNTRY.flag },
@@ -125,11 +127,12 @@ const AgentStep: React.FC<Props> = ({ agent, onContinue, onBack, headingRef }) =
       </div>
 
       <div className={styles.field}>
-        <label className={styles.fieldLabel} htmlFor="agent-language">
+        <label className={styles.fieldLabel} id="agent-language-label" htmlFor="agent-language">
           {isBeta ? t('beta.agent.language', 'Language you speak') : t('onboarding.agent.language', 'Your language')}
         </label>
         <SearchableSelect
           id="agent-language"
+          ariaLabelledBy="agent-language-label"
           options={LANGUAGE_OPTIONS}
           value={language}
           onChange={setLanguage}
