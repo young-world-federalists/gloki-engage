@@ -6,7 +6,9 @@
 // - Read through the issue's old method names (get_details, get_stage,
 //   get_tally, get_properties), so the demo layer answers too; on a real issue
 //   the adapter makes them one `get_overview` read. Roles come from the shared
-//   read in useIssueMovers.ts, never a second time.
+//   read in useIssueMovers.ts; each read here reads them along (on a real
+//   issue the same `get_overview` call) and hands them there, so a co-author
+//   added by someone else shows on the issue's events and catch-ups.
 // - A spinner only on the first load: later reads keep what is shown, a failed
 //   one keeps the last good value and says when that was (`checkedAt`); a
 //   stage that cannot be read never replaces a known one.
@@ -31,7 +33,8 @@ import { holdsContract, onStreamStatus, type StreamStatus } from '../services/ib
 import { POLL_MS } from '../services/liveSync';
 import { refireContract, watchContract } from '../components/collaboration/flows/shared/useContractSync';
 import { useAppSelector } from '../store/hooks';
-import { useIssueMoverDetail } from './useIssueMovers';
+import { getInitiativeRoles } from '../services/initiativeRoles';
+import { takeIssueRoles, useIssueMoverDetail } from './useIssueMovers';
 import type { IssueDetails, IssueSnapshot, Step } from '../types/pathway';
 
 /** The snapshot, plus a read on demand ("Try again", "Check again", after your own write in demo). */
@@ -232,12 +235,16 @@ async function readOnce(entry: Entry): Promise<void> {
   if (isDemoDataMode() !== entry.demo) return;
   if (entry.values.loadState === 'error') set(entry, { loadState: 'loading' });
 
-  const [detailsRead, stageRead, tallyRead, propertiesRead] = await Promise.allSettled([
+  const startedAt = Date.now();
+  const [detailsRead, stageRead, tallyRead, propertiesRead, rolesRead] = await Promise.allSettled([
     asked(entry, entry.issueId, 'get_details'),
     asked(entry, entry.issueId, 'get_stage'),
     readTally(entry),
     asked(entry, entry.issueId, 'get_properties'),
+    // Read in the same moment as the others: on a real issue the adapter answers it from the same view.
+    getInitiativeRoles(entry.serverUrl, entry.publicKey, entry.issueId),
   ]);
+  if (rolesRead.status === 'fulfilled') takeIssueRoles(entry, rolesRead.value, startedAt);
   const details = detailsRead.status === 'fulfilled' ? detailsOf(detailsRead.value, entry.demo) : null;
   const stage = stageRead.status === 'fulfilled' ? stepOf(stageRead.value) : null;
   const properties = propertiesRead.status === 'fulfilled' ? propertiesOf(propertiesRead.value) : null;
