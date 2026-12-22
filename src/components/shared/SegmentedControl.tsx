@@ -22,6 +22,12 @@ interface SegmentedControlProps<T extends string> {
   fullWidth?: boolean;
   /** Touch-target height: md = 44px (default), sm = 36px. */
   size?: 'sm' | 'md';
+  /**
+   * Inline track only: where the labels do not fit (large text, a narrow phone) the track
+   * stays inside its row: a segment moves to a second line and a long label wraps at its
+   * spaces. Where they fit it looks the same as without.
+   */
+  wrap?: boolean;
   className?: string;
 }
 
@@ -42,6 +48,7 @@ function SegmentedControl<T extends string>({
   ariaLabel,
   fullWidth = false,
   size = 'md',
+  wrap = false,
   className,
 }: SegmentedControlProps<T>) {
   const segmentRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -65,7 +72,7 @@ function SegmentedControl<T extends string>({
 
   return (
     <div
-      className={clsx(styles.root, styles[size], fullWidth && styles.fullWidth, className)}
+      className={clsx(styles.root, styles[size], fullWidth && styles.fullWidth, wrap && !fullWidth && styles.wrap, className)}
       role="radiogroup"
       aria-label={ariaLabel}
     >

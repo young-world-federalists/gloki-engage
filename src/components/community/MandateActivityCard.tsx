@@ -8,6 +8,7 @@ import type { UserIdentityProps } from '../shared';
 import InitiativeStageCard, { type StagePost } from '../initiative/InitiativeStageCard';
 import { useInitiativePost } from '../initiative/useInitiativePost';
 import MandateEngage from '../initiative/stages/MandateEngage';
+import { useMandateJourney } from '../initiative/useMandateJourney';
 
 interface MandateActivityCardProps {
   item: Collaboration;
@@ -34,7 +35,9 @@ interface MandateActivityCardProps {
  * Mandate post. Mandate is the LAST pipeline stage, so there is **no advance
  * control**. The Engage slot ({@link MandateEngage}) carries the journey recap
  * plus the gated conviction-staking action; the single blue "View the published
- * mandate" (owned by the shell) routes to the mandate page.
+ * mandate" (owned by the shell) routes to the mandate page. A vote that ended with
+ * no winner publishes no mandate: the card then offers no link to one, its collapsed
+ * line says so, and the panel offers nothing to back.
  */
 const MandateActivityCard: React.FC<MandateActivityCardProps> = ({
   item,
@@ -73,6 +76,11 @@ const MandateActivityCard: React.FC<MandateActivityCardProps> = ({
   const activeMemberCount = communityActiveMembers[communityId] ?? memberCount;
 
   const { post } = useInitiativePost(item.id, activeMemberCount, item.title);
+  // Read here, not in the panel, so the collapsed line knows how the vote ended. The panel
+  // takes this one read (it reads nothing itself).
+  const journey = useMandateJourney(item.id);
+  // Known once the vote's summary is read; until then the card reads as before.
+  const noWinner = !!journey.vote && !journey.vote.winnerText;
 
   const fullPost: StagePost = {
     stage: 'mandate',
@@ -97,14 +105,16 @@ const MandateActivityCard: React.FC<MandateActivityCardProps> = ({
       expanded={expanded}
       onToggle={onToggle}
       stageNav={{ communityId, initiativeId: item.id, hostServer, hostAgent }}
-      onOpen={openMandate}
-      openLabel={t('card.viewMandate', 'View the published mandate')}
-      collapsedTeaser={t('card.teaserMandate', 'Community mandate')}
+      onOpen={noWinner ? undefined : openMandate}
+      openLabel={noWinner ? undefined : t('card.viewMandate', 'View the published mandate')}
+      collapsedTeaser={noWinner
+        ? t('pathway.mandate.teaserNoWinner', 'The vote ended with no winner.')
+        : t('card.teaserMandate', 'Community mandate')}
       communityName={communityName}
     >
       {/* Shell appends its own blue "View the published mandate" — suppress the
           recap's duplicate so there's a single CTA. */}
-      <MandateEngage initiativeId={item.id} communityId={communityId} showViewMandate={false} />
+      <MandateEngage initiativeId={item.id} communityId={communityId} showViewMandate={false} journey={journey} />
     </InitiativeStageCard>
   );
 };

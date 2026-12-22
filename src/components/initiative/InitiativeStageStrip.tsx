@@ -4,8 +4,8 @@ import { useT } from '../../i18n';
 import type { PipelineStage } from '../../types/initiative';
 import styles from './InitiativeStageStrip.module.scss';
 
-// The five steps of an issue (mirrors `community/stageMeta.ts`). The browse bar,
-// the rail and the read-only `StageStrip` primitive stay four.
+// The five steps of an issue (mirrors `community/stageMeta.ts`), as the read-only
+// `StageStrip` primitive shows them too. The browse bar and the rail stay four.
 const STAGES = [
   { id: 'problem', labelKey: 'stage.problem', labelDefault: 'Problem' },
   { id: 'discussion', labelKey: 'stage.discussion', labelDefault: 'Causes' },

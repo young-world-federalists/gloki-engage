@@ -617,12 +617,12 @@ This difference is deliberate — **do not unify them to one variant** to "fix" 
 inconsistency.
 
 **`StageStrip`** (`src/components/shared/StageStrip.tsx`) — a compact, read-only
-`<ol>` of the **four** governance stages (Problem → Solutions → Vote → Mandate;
-this read-only strip has no Causes step, see *Causes is step 2 of an issue* below). A
+`<ol>` of the **five** steps of an issue (Problem → Causes → Solutions → Vote → Mandate;
+since 22 Dec 2026, see *Causes is step 2 of an issue* below). A
 glanceable pipeline anchor — **not navigation, not the explainer**. Token-pure
-stage marks: since 18 Dec 2026 an ink ring around an ink icon, no fill. Default `aria-label` = `stage.pipelineOverview` ("The governance
-stages"), deliberately distinct from the two nav landmarks below so no two share
-an accessible name. Used on the task-first create + login screens. Props:
+stage marks: since 18 Dec 2026 an ink ring around an ink icon, no fill. Default `aria-label` =
+`pathway.feed.stripLabel` ("The five steps"), deliberately distinct from the two nav landmarks
+below so no two share an accessible name. Used on the task-first create + login screens. Props:
 `ariaLabel`, `className`.
 
 **`InitiativeStageStrip`** (`src/components/initiative/InitiativeStageStrip.tsx`) — the
@@ -652,8 +652,8 @@ see *Causes is step 2 of an issue* below). Props: `initiativeId`,
 
 **Causes is step 2 of an issue; discussion is also a function** (22 Dec 2026, amends W3 /
 campaign §5 rule 10). Issue cards, the issue's step strip and the stage badges show **five**
-steps: Problem, Causes, Solutions, Vote, Mandate. The **browse bar and the rail stay four**
-(locked), as does `StageStrip`; discussion remains a per-post capability available at every
+steps: Problem, Causes, Solutions, Vote, Mandate, and so does the read-only `StageStrip`. The
+**browse bar and the rail stay four** (locked); discussion remains a per-post capability available at every
 stage, never a place to browse. Enforced rules — a component must not:
 - render the **banned status wordlist** ("In discussion") anywhere a user reads it — a
   collapsed card summary (e.g. `StageFeedView`) carries exactly **one** discussion
@@ -833,7 +833,7 @@ scratch** — they already encode the tokens above.
 | `ProgressBar` | Canonical determinate bar (see Progress Bars). |
 | `Banner` | Inline full-width message; pair with a semantic surface (info / success / warning / error). Bakes in `role` — `alert` for the error tone, `status` otherwise. |
 | `InfoDisclosure` | The `(i)` → focus-trapped `Modal` disclosure standard (prose behind the `(i)`, numbers stay inline). See **App shell, disclosure & pipeline primitives**. |
-| `StageStrip` | Read-only `<ol>` of the four stages (Problem, Solutions, Vote, Mandate), all ink; default `aria-label` `stage.pipelineOverview`. See the primitives subsection. |
+| `StageStrip` | Read-only `<ol>` of the five steps (Problem, Causes, Solutions, Vote, Mandate), all ink; default `aria-label` `pathway.feed.stripLabel`. See the primitives subsection. |
 | `InitiativeStageStrip` | Where this issue stands: the five steps atop the expanded `InitiativeStageCard`, the current one marked (`aria-current="step"`), a passed one read out as "{label}, done". Nothing in it navigates. It wraps to a second row when the labels do not fit (large text). See the primitives subsection. |
 | `UserIdentity` | Inline person identity: `[flag] Name [verified person]`. A verified member gets a small blue `PersonFigure` after the name (blue means in; it replaced the green shield on 21 Dec 2026), named "Verified" for screen readers. Use in feed/card bylines and author lines. Props: `name`, `countryCode`, `trustState`, `size` (`sm`/`md`). |
 | `TrustBadge` | A member's trust state as a quiet `stage` pill with a figure and a word: solid blue figure for verified, an outline for vouched and unverified. On the verification pages. |

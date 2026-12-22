@@ -4,7 +4,7 @@ import { ShieldCheck } from 'lucide-react';
 import StageGate from '../../community/StageGate';
 import MandateStage from '../../stages/MandateStage';
 import JourneyRecap from '../../mandate/JourneyRecap';
-import { useMandateJourney } from '../useMandateJourney';
+import { useMandateJourney, type UseMandateJourneyResult } from '../useMandateJourney';
 import { useT } from '../../../i18n';
 import styles from './MandateEngage.module.scss';
 
@@ -20,6 +20,11 @@ interface MandateEngageProps {
    * `MandateActivityCard` passes `false` to avoid a duplicate CTA.
    */
   showViewMandate?: boolean;
+  /**
+   * The journey, when the caller has read it already (the community card reads it for its
+   * collapsed line and its open button); this panel then reads nothing itself.
+   */
+  journey?: UseMandateJourneyResult;
 }
 
 /**
@@ -34,21 +39,31 @@ interface MandateEngageProps {
  * NOTE (spec discrepancy): spec §3 calls Mandate "read-only", but the live
  * mandate participation is conviction/commitment staking. We KEEP it — dropping
  * it would remove the only commitment control. Flagged for the product owner.
+ *
+ * A vote that ended with no winner (a tie, nobody voted, no hearts given) publishes no
+ * mandate: then there is nothing to back and no published mandate to open, and the recap
+ * says why.
  */
 const MandateEngage: React.FC<MandateEngageProps> = ({
   initiativeId,
   communityId,
   showViewMandate = true,
+  journey,
 }) => {
   const navigate = useNavigate();
   const t = useT();
-  const { problemUp, discussion, proposals, vote } = useMandateJourney(initiativeId);
+  // An empty id reads nothing: the caller's journey is used instead.
+  const own = useMandateJourney(journey ? '' : initiativeId);
+  const { problemUp, discussion, proposals, vote } = journey ?? own;
 
+  // Known only once the vote's summary is read: until then (or if it cannot be read) the
+  // backing shows as before.
+  const noWinner = !!vote && !vote.winnerText;
   // A tie has no winner: name the solutions that share first place, as the mandate page does.
   const tied = vote?.tied ?? [];
-  const result = tied.length > 1
+  const tieLine = tied.length > 1
     ? t('mandate.tied', 'Tied: {a} and {b}', { a: tied.slice(0, -1).join(', '), b: tied[tied.length - 1] })
-    : vote?.winnerText;
+    : null;
 
   return (
     <div className={styles.engage}>
@@ -57,14 +72,16 @@ const MandateEngage: React.FC<MandateEngageProps> = ({
           here from the mandate page's "Back this mandate" clearly lands on the
           SAME mandate (the card headline shows the problem, not the mandate). The
           winner text comes from the read-only journey read — no extra contract. */}
-      {result && (
+      {vote?.winnerText ? (
         <div className={styles.mandateSummary}>
           <span className={styles.brand}>
             <ShieldCheck size={14} aria-hidden />
             {t('mandate.card.brand', 'Mandate')}
           </span>
-          <p className={styles.mandateTitle}>{result}</p>
+          <p className={styles.mandateTitle}>{vote.winnerText}</p>
         </div>
+      ) : tieLine && (
+        <p className={styles.mandateTitle}>{tieLine}</p>
       )}
 
       <JourneyRecap
@@ -77,9 +94,12 @@ const MandateEngage: React.FC<MandateEngageProps> = ({
         }
       />
 
-      <StageGate communityId={communityId} stage="mandate">
-        <MandateStage initiativeId={initiativeId} variant="dashboard" />
-      </StageGate>
+      {/* No mandate, nothing to back. */}
+      {!noWinner && (
+        <StageGate communityId={communityId} stage="mandate">
+          <MandateStage initiativeId={initiativeId} variant="dashboard" />
+        </StageGate>
+      )}
     </div>
   );
 };

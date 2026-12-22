@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { MessageSquare, AlertTriangle } from 'lucide-react';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
-import { fetchCommunityMembers, fetchCommunityProperties } from '../../store/slices/communitiesSlice';
+import { fetchCommunityMembers, fetchCommunityProperties, fetchGlokiEngageCommunityDetails } from '../../store/slices/communitiesSlice';
 import { useT } from '../../i18n';
 import { Button, ContextCard } from '../shared';
 import AppHeader from '../AppHeader';
@@ -44,18 +44,22 @@ const DiscussionStageView: React.FC<DiscussionStageViewProps> = ({ title, descri
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const communityProps = useAppSelector((s) => s.communities.communityProperties[communityId]);
-  // Empty until the community's properties are read: never an id on screen.
-  const communityName: string = communityProps?.name || '';
+  // The community's name: its details once read, else the name on the person's own list of
+  // communities (a real community's contract carries it). Empty until then: never an id on screen.
+  const listedName = useAppSelector((s) => s.user.contracts?.find((c) => c.id === communityId)?.name);
+  const communityName: string = String(communityProps?.name || listedName || '');
   const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
 
   // Direct/deep-link to this route doesn't pass through the community loader, so
-  // pull members + properties here (members gate the trust rule + the participation
-  // meter denominator; properties carry the community name shown as the page's <h1>,
-  // which the header's eyebrow leaves out until then).
+  // pull members + details here (members gate the trust rule + the participation
+  // meter denominator; details carry the community name for the header's eyebrow).
+  // A real community answers `get_details`; only a demo one has `get_properties` (asking a
+  // real one that failed, and the eyebrow never got the name after a reload).
   useEffect(() => {
     if (!serverUrl || !publicKey || !communityId) return;
-    if (!members) dispatch(fetchCommunityMembers({ serverUrl, publicKey, contractId: communityId }));
-    if (!communityProps) dispatch(fetchCommunityProperties({ serverUrl, publicKey, contractId: communityId }));
+    const args = { serverUrl, publicKey, contractId: communityId };
+    if (!members) dispatch(fetchCommunityMembers(args));
+    if (!communityProps) dispatch(isDemoDataMode() ? fetchCommunityProperties(args) : fetchGlokiEngageCommunityDetails(args));
   }, [serverUrl, publicKey, communityId, members, communityProps, dispatch]);
 
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } = useFlowContract(

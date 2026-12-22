@@ -29,6 +29,7 @@ const sw: Dictionary = {
   'pathway.causes.deleteTitle': 'Futa sababu hii?',
   'pathway.causes.deleteReplyTitle': 'Futa jibu hili?',
   'pathway.causes.deleteBody': 'Inaondoka kwenye ukurasa kwa kila mtu. Kumbukumbu ya suala inaiweka. Huwezi kubatilisha.',
+  'pathway.causes.deleteFailed': 'Haikufutwa. Jaribu tena.',
 };
 
 export default sw;

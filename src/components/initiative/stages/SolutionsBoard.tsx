@@ -409,8 +409,12 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
   // One function for the life of the board: the Modal re-runs its open effect (Esc, Tab trap,
   // scroll lock) whenever its onClose changes, and the board re-renders on every member's write.
   const resetAdd = useCallback(() => {
-    setNewText(''); setNewCommitments(['', '', '']); setNewMetrics(['', '']); setNewSources([{ url: '' }]); setAddOpen(false);
+    setNewText(''); setNewCommitments(['', '', '']); setNewMetrics(['', '']); setNewSources([{ url: '' }]); setNewCauseId(''); setAddOpen(false);
   }, []);
+  // Escape and the close button only close the form: what was typed stays as a draft for as long
+  // as this page is open, and opening the form again brings it back. Only adding the solution
+  // clears it.
+  const closeAdd = useCallback(() => setAddOpen(false), []);
 
   // Task 14 — "Assess impact". The demo seam emits no write events, so a
   // successful submit always ends in a refetch (never assumed local state);
@@ -448,7 +452,8 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
     // pre-select below silently falls back to "no cause" for a discussion
     // that actually has ranked causes.
     if (!discussionReady) return;
-    setNewCauseId(alignable[0]?.comment.id ?? '');
+    // A draft keeps the cause it was written for, while that cause is still one to choose.
+    setNewCauseId((kept) => (alignable.some((c) => c.comment.id === kept) ? kept : alignable[0]?.comment.id ?? ''));
     setAddOpen(true);
   };
 
@@ -613,10 +618,11 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
         </InfoDisclosure>
       </div>
 
-      {/* A tap outside does not close it: the text typed so far would go with it. */}
+      {/* A tap outside does not close it. Escape and the close button close it, and the text
+          typed so far stays for when it is opened again. */}
       <Modal
         isOpen={addOpen}
-        onClose={resetAdd}
+        onClose={closeAdd}
         closeOnBackdrop={false}
         title={t('mechanisms.approval.addSolutionTitle', 'Add a solution')}
         closeLabel={t('common.close', 'Close')}
