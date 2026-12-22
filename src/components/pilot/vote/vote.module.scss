@@ -43,6 +43,13 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   color: $ink;
 }
 
+// A short second line under a sentence.
+.aside {
+  display: block;
+  margin-top: $spacing-xs;
+  font-size: $text-sm;
+}
+
 .quiet {
   margin: 0;
   font-size: $text-sm;

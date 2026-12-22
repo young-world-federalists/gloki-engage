@@ -122,6 +122,17 @@ const sw: Dictionary = {
   'pilot.vote.receipt.add': "Ongeza kura ya kulinganisha",
   'pilot.vote.receipt.show': "Onyesha chaguo zangu kwenye simu hii",
   'pilot.vote.receipt.hide': "Ficha chaguo zangu",
+  'pilot.vote.start.whyTwo': "Kwa nini mbili? Ili matokeo yaonyeshe kama njia nyingine ya kupiga kura ingechagua rasimu tofauti.",
+  'pilot.vote.start.secret': "Hakuna jina linaloambatanishwa na kura. Kura zinabaki zimefungwa hadi upigaji kura uishe, {when}. Baada ya hapo, mtu yeyote anaweza kukagua hesabu.",
+  'pilot.vote.sending.where': "Kura zako zinaenda kwenye sanduku la kura, yaani kompyuta inayopokea kura zilizofungwa, kisha kwenye daftari la umma, orodha ambayo mtu yeyote anaweza kuisoma.",
+  'pilot.vote.boxes.question': "Masanduku ya kura na daftari la umma ni nini?",
+  'pilot.vote.boxes.box': "Sanduku la kura ni kompyuta inayopokea kura zilizofungwa. Yako mawili, yanatunzwa na watu tofauti, na hakuna linaloweza kufungua kura peke yake.",
+  'pilot.vote.boxes.ledger': "Masanduku huweka kura kwenye daftari la umma, orodha ambayo mtu yeyote anaweza kuisoma. Upigaji kura ukiisha, mtu yeyote anaweza kuzihesabu tena hapo.",
+  'pilot.vote.receipt.secret': "Hakuna jina linaloambatanishwa na kura. Kura zinabaki zimefungwa hadi upigaji kura uishe, kisha mtu yeyote anaweza kukagua hesabu. Matokeo yatafunguliwa {when}.",
+  'pilot.vote.receipt.secretClosed': "Hakuna jina linaloambatanishwa na kura. Upigaji kura umefungwa, na mtu yeyote anaweza kukagua hesabu.",
+  'pilot.vote.receipt.before': "Kifaa hiki kilikuwa tayari kimetuma kura, labda kutoka kichupo kingine. Kura iliyotumwa haiwezi kubadilika, kwa hiyo chaguo ulizofanya sasa hivi hazikutumika pale ambapo kura ilikuwa tayari kwenye sanduku.",
+  'pilot.vote.failed.madeBefore': "Kifaa hiki kilikuwa tayari kimetayarisha kura yenye chaguo tofauti. Kura iliyotayarishwa haiwezi kubadilika, kwa hiyo ukituma tena, hiyo ndiyo itakayotumwa.",
+  'pilot.vote.failed.twice': "Hakuna kinachohesabiwa mara mbili.",
 };
 
 export default sw;

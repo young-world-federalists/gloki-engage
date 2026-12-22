@@ -179,6 +179,12 @@ const fr: Dictionary = {
   'pilot.reflect.hand.keep': "Garder",
   'pilot.reflect.hand.removeNow': "Supprimer",
   'pilot.reflect.hand.removed': "Les données de recherche sont supprimées de cet appareil.",
+  'pilot.reflect.published.title': "Comment vous êtes nommé(e)",
+  'pilot.reflect.published.listed': "Le résultat est publié, ce choix ne peut donc plus être modifié. Vous figurez ainsi dans la liste :",
+  'pilot.reflect.published.other': "Le résultat est publié, ce choix ne peut donc plus être modifié. La page garde les choix tels qu’ils étaient à la publication.",
+  'pilot.reflect.published.open': "Ouvrir le résultat public",
+  'pilot.reflect.credit.places': "Avec un nom, votre pays est toujours écrit à côté. Avec « Pays seulement », votre nom n’est pas donné, et votre pays n’est écrit que si au moins trois membres en viennent. Sinon, la page donne votre région, ou aucun lieu si trop peu de membres en viennent aussi.",
+  'pilot.reflect.credit.also': "Si vous figurez dans la liste et avez écrit un brouillon soumis au vote, la page l’indique. Elle compte aussi tous les membres par pays ou par région, sans noms.",
 };
 
 export default fr;

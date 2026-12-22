@@ -3,7 +3,7 @@ import { EyeOff, Files, Scale, Smartphone } from 'lucide-react';
 import { Button } from '../../shared';
 import { useI18n } from '../../../i18n';
 import type { BallotKind } from '../../../services/pilot';
-import { whenText } from '../shared';
+import { ballotCheckText, whenText } from '../shared';
 import ResearchChoiceCard from '../reflect/ResearchChoiceCard';
 import styles from './vote.module.scss';
 
@@ -34,12 +34,16 @@ const StartStep: React.FC<StartStepProps> = ({ drafts, decides, closesAt, onStar
             {decides === 'approval'
               ? t('pilot.vote.start.approvalDecides', 'The approval ballot decides. The quadratic ballot is recorded for comparison and breaks a tie.')
               : t('pilot.vote.start.quadraticDecides', 'The quadratic ballot decides. The approval ballot is recorded for comparison and breaks a tie.')}
+            <span className={styles.aside}>
+              {t('pilot.vote.start.whyTwo', 'Why two? So that the result can show whether another way of voting would have chosen a different draft.')}
+            </span>
           </span>
         </li>
         <li>
           <EyeOff size={20} aria-hidden />
           <span>
-            {t('pilot.vote.start.hidden', 'No name is attached to a ballot. Results stay hidden until voting closes, {when}.', { when: whenText(closesAt, locale) })}
+            {t('pilot.vote.start.secret', 'No name is attached to a ballot. Ballots stay sealed until voting closes, {when}. After that, anyone can check the count.', { when: whenText(closesAt, locale) })}
+            <span className={styles.aside}>{ballotCheckText(t)}</span>
           </span>
         </li>
         <li>

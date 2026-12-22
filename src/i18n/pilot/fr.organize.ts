@@ -217,6 +217,7 @@ const fr: Dictionary = {
   'pilot.organize.rule.maxDraftsHint': "Réviser un brouillon n’en utilise pas un autre. De {least} à {most}.",
   'pilot.organize.rule.textLimitHint': "Titre et texte ensemble. De {least} à {most}.",
   'pilot.organize.rule.creditsHint': "Ce que chaque personne répartit entre les brouillons. De {least} à {most}.",
+  'pilot.organize.publish.namesRule': "Selon le choix de chaque personne. Une personne qui figure avec son pays seulement n’y est rattachée que si au moins trois membres en viennent. Sinon, la page donne sa région, ou parle d’un membre qui n’est pas nommé.",
 };
 
 export default fr;

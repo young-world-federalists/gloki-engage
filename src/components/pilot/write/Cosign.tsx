@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PenLine, UserCheck } from 'lucide-react';
-import { Banner, Button, useToast } from '../../shared';
+import { Banner, Button, Modal, useToast } from '../../shared';
 import { cosign, paths, rules, withdrawCosign, type Draft } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { useDemoLink } from '../../../hooks/useDemoMode';
@@ -111,13 +111,35 @@ const Own: React.FC<{ draft: Draft; onRevise: () => void }> = ({ draft, onRevise
   const demoLink = useDemoLink();
   const { ref: address, round: { settings } } = useRound();
   const kept = readKept(useKeptName(`draft-${draft.rootId}`));
+  const cosigners = rules.cosignersBesidesAuthor(draft);
+  const [asking, setAsking] = useState(false);
   const link = paths.absoluteLink(demoLink(paths.roundPath(address, `draft/${draft.id}`)), window.location.origin, import.meta.env.BASE_URL);
   return (
     <>
       <p className={styles.meta}>{t('pilot.write.own', 'This is your draft, so the co-signers are other members.')}</p>
-      <Button variant="secondary" size="lg" fullWidth leftIcon={<PenLine size={18} />} onClick={onRevise}>
+      <Button variant="secondary" size="lg" fullWidth leftIcon={<PenLine size={18} />} onClick={() => (cosigners > 0 && !kept ? setAsking(true) : onRevise())}>
         {kept ? t('pilot.write.continueRevision', 'Continue your new version') : t('pilot.write.revise', 'Revise this draft')}
       </Button>
+      <Modal
+        isOpen={asking}
+        onClose={() => setAsking(false)}
+        title={t('pilot.write.reviseAsk.title', 'Start again without co-signers?')}
+        size="sm"
+        closeLabel={t('pilot.write.reviseAsk.keep', 'Keep this version')}
+        footer={(
+          <>
+            <Button variant="ghost" onClick={() => setAsking(false)}>{t('pilot.write.reviseAsk.keep', 'Keep this version')}</Button>
+            <Button onClick={onRevise}>{t('pilot.write.revise', 'Revise this draft')}</Button>
+          </>
+        )}
+      >
+        <p className={styles.ask}>
+          {cosigners === 1
+            ? t('pilot.write.form.carryOne', 'Co-signatures do not carry over to a new version. The person who co-signed will need to co-sign again.')
+            : t('pilot.write.form.carry', 'Co-signatures do not carry over to a new version. The {n} people who co-signed will need to co-sign again.', { n: cosigners })}
+        </p>
+        <p className={styles.ask}>{t('pilot.write.reviseAsk.until', 'This version keeps its co-signers until you save a new one.')}</p>
+      </Modal>
       {!rules.reachesBallot(draft, settings) && (
         <Section level={3} title={t('pilot.write.ask.title', 'Ask someone to co-sign')}>
           <p>{t('pilot.write.ask.body', 'Send this link to a member of the round. They can read your draft and co-sign it.')}</p>

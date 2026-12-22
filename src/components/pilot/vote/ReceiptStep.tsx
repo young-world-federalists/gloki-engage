@@ -4,8 +4,9 @@ import { CircleCheck } from 'lucide-react';
 import { Banner, Button, Card } from '../../shared';
 import { useI18n } from '../../../i18n';
 import { paths, type BallotKind, type BallotReceipt, type Draft, type RoundRef } from '../../../services/pilot';
-import { Section, whenText } from '../shared';
+import { ballotCheckText, Section, whenText } from '../shared';
 import SurveyBlock from '../reflect/SurveyBlock';
+import BoxInfo from './BoxInfo';
 import ChoiceSummary from './ChoiceSummary';
 import { ballotName } from './words';
 import styles from './vote.module.scss';
@@ -23,12 +24,14 @@ interface ReceiptStepProps {
   onAdd?: () => void;
   /** Offered when a ballot should have been on the ledger by now. */
   onAgain?: () => void;
+  /** The last Send met ballots this device had sent before. */
+  before?: boolean;
 }
 
 /** A ballot that is still not on the ledger this long after it was sent may have been lost by a box. */
 const LATE_MS = 60 * 60_000;
 
-const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, drafts, credits, closesAt, closed, onAdd, onAgain }) => {
+const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, drafts, credits, closesAt, closed, onAdd, onAgain, before }) => {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const [shown, setShown] = useState(false);
@@ -41,12 +44,17 @@ const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, dra
       <div className={styles.arrived}>
         <CircleCheck size={28} aria-hidden />
         <p>
-          {t('pilot.vote.receipt.nobody', 'Nobody, including us, can see how you voted.')}{' '}
           {closed
-            ? t('pilot.vote.receipt.closed', 'Voting has closed.')
-            : t('pilot.vote.receipt.opens', 'The result opens {when}.', { when })}
+            ? t('pilot.vote.receipt.secretClosed', 'No name is attached to a ballot. Voting has closed, and anyone can check the count.')
+            : t('pilot.vote.receipt.secret', 'No name is attached to a ballot. Ballots stay sealed until voting closes, and then anyone can check the count. The result opens {when}.', { when })}
+          <span className={styles.aside}>{ballotCheckText(t)}</span>
         </p>
       </div>
+      {before && (
+        <Banner tone="info">
+          {t('pilot.vote.receipt.before', 'This device had already sent a ballot, perhaps from another tab. A sent ballot cannot change, so the choices you made just now were not used where one was in the box already.')}
+        </Banner>
+      )}
       {lost.map((kind) => (
         <Banner key={kind} tone="warning">
           {t('pilot.vote.receipt.lost', 'As far as this phone knows, this one did not arrive before voting closed, so it is not counted: {ballot}.', { ballot: ballotName(t, kind) })}
@@ -74,6 +82,7 @@ const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, dra
           ))}
         </ul>
         <p className={styles.quiet}>{t('pilot.vote.receipt.codeMeans', 'A receipt code only shows that a ballot was handed in. It says nothing about your choices.')}</p>
+        <BoxInfo />
       </Card>
 
       <div className={styles.actions}>

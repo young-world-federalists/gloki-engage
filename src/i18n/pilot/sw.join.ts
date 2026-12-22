@@ -42,6 +42,11 @@ const sw: Dictionary = {
   'pilot.join.arrived.go': "Nenda kwenye raundi",
   'pilot.join.broken.body': "Sehemu yake inakosekana, jambo linalotokea kiungo kinaponakiliwa au kutumwa tena. Mwombe aliyekualika kiungo kipya, kisha ukiguse.",
   'pilot.join.profile': "Inatafuta wasifu wako…",
+  'pilot.join.paper.what': "Karatasi yako ya kura ni nafasi yako kwenye orodha ya watu wanaoweza kupiga kura. Inabaki kwenye kivinjari kilichoipokea, kwenye kifaa hicho, kwa hiyo lazima upige kura kutoka hapo.",
+  'pilot.join.paper.question': "Karatasi ya kura ni nini?",
+  'pilot.join.paper.keep': "Usitumie dirisha la faragha, na usifute data za kivinjari hiki kabla hujapiga kura.",
+  'pilot.join.device.why': "Kwa nini kifaa hiki?",
+  'pilot.join.waiting.yourself': "Programu haimjulishi mtu yeyote kwamba unasubiri, kwa hiyo tafadhali tuma kiungo wewe mwenyewe.",
 };
 
 export default sw;

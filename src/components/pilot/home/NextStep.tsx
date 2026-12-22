@@ -2,6 +2,7 @@ import React, { useEffect, useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card } from '../../shared';
 import { Countdown, LoadState, useLoad, type Loaded } from '../shared';
+import PublishedAs from '../reflect/PublishedAs';
 import { useT } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { listCredits, paths, rules, unsentChoices, type Draft } from '../../../services/pilot';
@@ -240,6 +241,14 @@ const ResultStep: React.FC<{ me: string; demo: boolean }> = ({ me, demo }) => {
         onGo={() => noteSeenResult(ref, me, demo)}
       >
         <p>{t('pilot.home.next.result.body', 'See which draft was chosen, and how both ballots came out.')}</p>
+      </StepCard>
+    );
+  }
+  // The names are fixed once the record is out: nothing is left to choose.
+  if (round.record) {
+    return (
+      <StepCard waiting title={t('pilot.home.next.done.title', 'This round is complete')} label={t('pilot.home.next.done.go', 'See the result again')} section="result">
+        <PublishedAs record={round.record} />
       </StepCard>
     );
   }

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ChartNoAxesColumn, PenLine, Smartphone, Vote } from 'lucide-react';
 import { Banner, Button } from '../../shared';
-import { CopyBox, whenText } from '../shared';
+import { CopyBox, PaperInfo, whenText } from '../shared';
 import { useI18n } from '../../../i18n';
 import { inAppBrowser, type Invite } from '../../../services/pilot';
 import styles from './Join.module.scss';
@@ -93,10 +93,13 @@ const InviteWelcome: React.FC<{ invite: Invite; onContinue: () => void }> = ({ i
 
       <div className={styles.go}>
         {!ended && (
-          <p className={styles.device}>
+          <div className={styles.device}>
             <Smartphone size={20} aria-hidden className={styles.deviceIcon} />
-            <span>{t('pilot.join.device', 'You will vote from this device and this browser, so join with the one you will use.')}</span>
-          </p>
+            <div>
+              <span>{t('pilot.join.device', 'You will vote from this device and this browser, so join with the one you will use.')}</span>
+              <PaperInfo question={t('pilot.join.device.why', 'Why this device?')} />
+            </div>
+          </div>
         )}
         <Button fullWidth size="lg" variant={inApp || ended || late ? 'secondary' : 'primary'} onClick={onContinue}>
           {ended

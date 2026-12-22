@@ -6,7 +6,7 @@ import { useI18n } from '../../../i18n';
 import { readPublicResult, type PublicRecord, type PublicResult as PublicResultData, type RecordRef } from '../../../services/pilot';
 import { CopyBox, Person, Section, errorCode, errorText, useLoad } from '../shared';
 import DraftText from './DraftText';
-import { aboutTexts, creditGroup, decidedText, headlineText, orderText, otherWinnerText, placesText, recordDate, tieText, tookPartLabel, turnoutText, unlistedText, wroteLabel } from './facts';
+import { aboutTexts, creditGroup, decidedText, headlineText, noCountryText, orderText, otherWinnerText, placesText, recordDate, tieText, tookPartLabel, turnoutText, twoEachText, unlistedText, wroteLabel } from './facts';
 import { publicLink } from './publicLink';
 import Reveal from './Reveal';
 import styles from './Result.module.scss';
@@ -118,7 +118,7 @@ const Page: React.FC<{ data: PublicResultData }> = ({ data }) => {
           {recount.state === 'matches' ? (
             <span className={styles.status}>
               <CircleCheck size={18} aria-hidden className={styles.statusIcon} />
-              <span>{t('pilot.result.public.matches', 'Counted again in your browser just now: it matches. {n} ballots, both kinds together.', { n: recount.ballots ?? 0 })}</span>
+              <span>{t('pilot.result.public.matches', 'Counted again in your browser just now: it matches. {n} ballots, both kinds together.', { n: recount.ballots ?? 0 })} {twoEachText(t)}</span>
             </span>
           ) : recount.state === 'differs' ? (
             <span>{t('pilot.result.public.differs.short', 'Counted again in your browser: it does not match.')}</span>
@@ -183,6 +183,7 @@ const Credits: React.FC<{ record: PublicRecord }> = ({ record }) => {
     { label: tookPartLabel(t), ...creditGroup(t, record, false, locale) },
   ].filter((g) => g.named.length + g.unnamed.length > 0);
   const unlisted = unlistedText(t, record);
+  const noCountry = noCountryText(t, record);
   return (
     <>
       {groups.map(({ label, named, unnamed }) => (
@@ -195,6 +196,7 @@ const Credits: React.FC<{ record: PublicRecord }> = ({ record }) => {
         </div>
       ))}
       {unlisted && <span>{unlisted}</span>}
+      {noCountry && <span className={styles.note}>{noCountry}</span>}
     </>
   );
 };

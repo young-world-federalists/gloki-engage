@@ -82,6 +82,9 @@ const Reveal: React.FC<RevealProps> = ({ result, drafts, heading, missing, textM
             </li>
           ))}
         </ol>
+        {methods.some((m) => m.kind === 'quadratic') && (
+          <p className={styles.note}>{t('pilot.result.votesNotPeople', 'Quadratic votes are not people: each person had credits to spend and could give one draft several votes.')}</p>
+        )}
         {uncounted.map((line) => <p key={line} className={styles.line}>{line}</p>)}
         {comparison && (
           <p className={styles.note}>{t('pilot.result.compare.limits', 'This is one small vote. It does not show how the two methods compare in general.')}</p>

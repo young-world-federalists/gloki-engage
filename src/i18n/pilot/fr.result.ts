@@ -138,6 +138,12 @@ const fr: Dictionary = {
   'pilot.result.pdf.failed': "Le document n’a pas pu être créé. Vérifiez votre connexion et réessayez.",
   'pilot.result.pdf.result': "Le résultat",
   'pilot.result.pdf.published': "Publié le {when}. Chacun peut lire le dossier complet et recompter les bulletins ici :",
+  'pilot.result.credits.fromRegion': "un membre de cette région : {region}",
+  'pilot.result.credits.fromRegionMany': "{n} membres de cette région : {region}",
+  'pilot.result.credits.noCountry': "Une personne qui a demandé à figurer avec son pays seulement y figure si au moins trois membres viennent de ce pays. Sinon, la liste donne sa région, ou aucun lieu.",
+  'pilot.result.ballots.twoEach': "Chaque votant pouvait envoyer deux bulletins, un de chaque sorte.",
+  'pilot.result.votesNotPeople': "Les voix quadratiques ne sont pas des personnes : chacun avait des crédits à dépenser et pouvait donner plusieurs voix à un même brouillon.",
+  'pilot.result.next.thanks': "Aller à la page de remerciement",
 };
 
 export default fr;

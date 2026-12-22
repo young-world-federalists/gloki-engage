@@ -217,6 +217,7 @@ const sw: Dictionary = {
   'pilot.organize.rule.maxDraftsHint': "Kurekebisha rasimu hakuhesabiwi kama rasimu nyingine. Kuanzia {least} hadi {most}.",
   'pilot.organize.rule.textLimitHint': "Kichwa na maandishi pamoja. Kuanzia {least} hadi {most}.",
   'pilot.organize.rule.creditsHint': "Kile ambacho kila mtu anagawa kati ya rasimu. Kuanzia {least} hadi {most}.",
+  'pilot.organize.publish.namesRule': "Kama kila mtu alivyochagua. Aliyeorodheshwa kwa nchi tu huonyeshwa chini ya nchi yake ikiwa angalau wanachama watatu wanatoka huko. Vinginevyo ukurasa hutaja eneo lake, au humwita mwanachama ambaye hajatajwa.",
 };
 
 export default sw;

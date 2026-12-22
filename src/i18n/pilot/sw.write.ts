@@ -131,6 +131,9 @@ const sw: Dictionary = {
   'pilot.write.comments.hint': "Sema ungebakiza nini na ungebadilisha nini. Kila mwanachama wa raundi anaweza kuyasoma.",
   'pilot.write.comments.loading': "Inapakia maoni…",
   'pilot.write.comments.none': "Bado hakuna maoni kuhusu rasimu hii.",
+  'pilot.write.reviseAsk.title': "Uanze tena bila waliotia saini pamoja?",
+  'pilot.write.reviseAsk.keep': "Baki na toleo hili",
+  'pilot.write.reviseAsk.until': "Toleo hili linabaki na saini zake hadi uhifadhi toleo jipya.",
 };
 
 export default sw;

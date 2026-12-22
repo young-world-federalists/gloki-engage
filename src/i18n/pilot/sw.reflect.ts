@@ -180,6 +180,12 @@ const sw: Dictionary = {
   'pilot.reflect.hand.keep': "Ibaki",
   'pilot.reflect.hand.removeNow': "Ondoa",
   'pilot.reflect.hand.removed': "Data ya utafiti imeondolewa kwenye kifaa hiki.",
+  'pilot.reflect.published.title': "Jinsi unavyotajwa",
+  'pilot.reflect.published.listed': "Matokeo yamechapishwa, kwa hiyo hili haliwezi kubadilishwa tena. Umeorodheshwa hivi:",
+  'pilot.reflect.published.other': "Matokeo yamechapishwa, kwa hiyo hili haliwezi kubadilishwa tena. Ukurasa unabaki na chaguo zilivyokuwa ulipochapishwa.",
+  'pilot.reflect.published.open': "Fungua matokeo ya umma",
+  'pilot.reflect.credit.places': "Ukichagua jina, nchi yako huandikwa kando yake kila mara. Ukichagua “Nchi pekee”, jina lako halitajwi, na nchi yako huandikwa tu ikiwa angalau wanachama watatu wanatoka huko. Vinginevyo ukurasa hutaja eneo lako, au hautaji mahali popote ikiwa wanachama wa huko pia ni wachache mno.",
+  'pilot.reflect.credit.also': "Ukiorodheshwa na uliandika rasimu iliyopigiwa kura, ukurasa unasema hivyo. Ukurasa pia huhesabu wanachama wote kwa nchi au eneo, bila majina.",
 };
 
 export default sw;

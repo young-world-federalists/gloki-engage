@@ -6,7 +6,8 @@ import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useI18n } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { listDrafts, openBallots, paths, readResult, rules } from '../../../services/pilot';
-import { CopyBox, Countdown, LoadState, Section, errorText, useLoad, whenText } from '../shared';
+import PublishedAs from '../reflect/PublishedAs';
+import { ballotCheckText, CopyBox, Countdown, LoadState, Section, errorText, useLoad, whenText } from '../shared';
 import { publicLink } from './publicLink';
 import RecountLine from './RecountLine';
 import Reveal from './Reveal';
@@ -84,6 +85,7 @@ const Before: React.FC = () => {
         </p>
       )}
       {voted && <p className={styles.line}>{t('pilot.result.before.voted', 'Yours is with them. There is nothing more to do until the result opens.')}</p>}
+      <p className={styles.note}>{ballotCheckText(t)}</p>
       <div className={styles.actions}>
         {phase === 'writing' && (
           <Button onClick={() => navigate(paths.roundPath(ref, 'write'))}>{t('pilot.result.before.toDrafts', 'Go to the drafts')}</Button>
@@ -182,13 +184,13 @@ const Next: React.FC = () => {
   return (
     <>
       <Section title={t('pilot.result.next.title', 'You are one of the authors')}>
-        <p className={styles.line}>
-          {round.record
-            ? t('pilot.result.next.published', 'See how you are named. The public page keeps the choices made before it was published.')
-            : t('pilot.result.next.body', 'The result will name the people who made it, each in the way they choose. Please choose before the public page is made.')}
-        </p>
+        {round.record ? <PublishedAs record={round.record} /> : (
+          <p className={styles.line}>{t('pilot.result.next.body', 'The result will name the people who made it, each in the way they choose. Please choose before the public page is made.')}</p>
+        )}
         <div className={styles.actions}>
-          <Button onClick={() => navigate(paths.roundPath(ref, 'thanks'))}>{t('pilot.result.next.credit', 'Choose how you are named')}</Button>
+          <Button variant={round.record ? 'secondary' : 'primary'} onClick={() => navigate(paths.roundPath(ref, 'thanks'))}>
+            {round.record ? t('pilot.result.next.thanks', 'Go to the thank you page') : t('pilot.result.next.credit', 'Choose how you are named')}
+          </Button>
         </div>
       </Section>
       <Section title={t('pilot.result.public.title', 'The public page')}>

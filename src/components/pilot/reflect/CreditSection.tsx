@@ -1,45 +1,30 @@
 import React, { useState } from 'react';
-import { Banner, Button, CountryFlag, useToast } from '../../shared';
-import { LoadState, Person, Section, errorText, useLoad, whenText } from '../shared';
-import { knownCountry } from '../shared/country';
+import { Banner, Button, useToast } from '../../shared';
+import { LoadState, Section, errorText, useLoad, whenText } from '../shared';
 import { useI18n } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
-import { listCredits, listMembers, rules, setCredit, type CreditChoice, type Member } from '../../../services/pilot';
+import { listCredits, listMembers, rules, setCredit, type CreditChoice } from '../../../services/pilot';
 import { useAppSelector } from '../../../store/hooks';
-import { getCountryName } from '../../../utils/countries';
+import CreditEntry from './CreditEntry';
+import { creditFor } from './creditFor';
+import PublishedAs from './PublishedAs';
 import RadioRows from './RadioRows';
 import styles from './reflect.module.scss';
 
-/** A person's entry on the published result, for one choice. */
-const Entry: React.FC<{ choice: CreditChoice; me: Member | undefined }> = ({ choice, me }) => {
-  const { t, locale } = useI18n();
-  const country = knownCountry(me?.country);
-  const name = me?.name.trim() ?? '';
-  if (choice === 'none') return <>{t('pilot.reflect.credit.none.preview', 'Your name does not appear')}</>;
-  if (choice === 'country') return country ? <CountryFlag code={country} showName /> : <Person name="" size="sm" />;
-  return (
-    <span className={styles.preview}>
-      {/* The first word of the name, as the published record takes it. */}
-      <Person name={choice === 'first' ? name.split(/\s+/)[0] : name} country={country} size="sm" />
-      {country && <span>{getCountryName(country, locale)}</span>}
-    </span>
-  );
-};
-
-/** "How do you want to be named?" Open from the result until the organizer publishes. */
+/** "How do you want to be named?" Open from the result until the organizer publishes; after that, how they are named. */
 const CreditSection: React.FC = () => {
   const { t, locale } = useI18n();
   const toast = useToast();
   const { ref, round, phase } = useRound();
   const agent = useAppSelector((s) => s.user.publicKey);
-  const open = phase === 'result';
+  const open = phase === 'result' && !round.record;
 
   // The members' list holds the names the published record is made from.
   const state = useLoad(async () => {
     if (!open) return null;
     const [members, credits] = await Promise.all([listMembers(ref), listCredits(ref)]);
     return {
-      me: members.find((m) => rules.sameAgent(m.agent, agent)),
+      members,
       choice: credits.find((c) => rules.sameAgent(c.agent, agent))?.choice ?? null,
     };
   }, [ref, open, agent]);
@@ -49,6 +34,9 @@ const CreditSection: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
+  if (round.record) {
+    return <Section title={t('pilot.reflect.published.title', 'How you are named')}><PublishedAs record={round.record} /></Section>;
+  }
   const title = t('pilot.reflect.credit.title', 'How do you want to be named?');
   if (!open) {
     return (
@@ -91,20 +79,6 @@ const CreditSection: React.FC = () => {
         {(data) => {
           const saved = savedNow ?? data?.choice ?? null;
           const value = picked ?? saved;
-          if (round.record) {
-            return (
-              <>
-                <p className={styles.text}>
-                  {saved && saved !== 'none'
-                    ? t('pilot.reflect.credit.published', 'The result is published, so this can no longer be changed. You asked to be named like this:')
-                    : saved === 'none'
-                      ? t('pilot.reflect.credit.publishedNone', 'The result is published. You asked not to be listed, so your name is not on it.')
-                      : t('pilot.reflect.credit.publishedUnset', 'The result is published. You had not chosen how to be named, so your name is not on it.')}
-                </p>
-                {saved && saved !== 'none' && <p className={styles.text}><Entry choice={saved} me={data?.me} /></p>}
-              </>
-            );
-          }
           return (
             <div className={styles.stack}>
               <p className={styles.text}>
@@ -113,7 +87,7 @@ const CreditSection: React.FC = () => {
               <RadioRows
                 legend={title}
                 hideLegend
-                options={choices.map((choice) => ({ value: choice, label: labels[choice], detail: <Entry choice={choice} me={data?.me} /> }))}
+                options={choices.map((choice) => ({ value: choice, label: labels[choice], detail: <CreditEntry credit={creditFor(data?.members ?? [], agent, choice)} /> }))}
                 value={value}
                 onChange={setPicked}
                 disabled={saving}
@@ -125,7 +99,10 @@ const CreditSection: React.FC = () => {
                 </div>
               )}
               <p className={styles.note}>
-                {t('pilot.reflect.credit.rules', 'A country is shown only when at least three of the people listed come from it. If you are listed and wrote a draft on the ballot, the page says so. The page also counts all members by country or region, without names.')}
+                {t('pilot.reflect.credit.places', 'With a name, your country is always printed beside it. With “Country only” your name is left out, and your country is printed only when at least three members come from it. Otherwise the page gives your region, or no place at all when too few members come from there too.')}
+              </p>
+              <p className={styles.note}>
+                {t('pilot.reflect.credit.also', 'If you are listed and wrote a draft on the ballot, the page says so. The page also counts all members by country or region, without names.')}
               </p>
               <p className={styles.text} role="status">
                 {saved

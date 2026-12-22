@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Ticket } from 'lucide-react';
 import { Banner, Button } from '../../shared';
-import { errorText, type Loaded } from '../shared';
+import { PaperInfo, errorText, type Loaded } from '../shared';
 import { useT } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { joinRound, rules, type Member } from '../../../services/pilot';
@@ -20,10 +20,13 @@ const BallotPaper: React.FC<{ me: string; members: Loaded<Member[]> }> = ({ me, 
 
   if (mine?.hasPaper) {
     return (
-      <p className={styles.paper}>
+      <div className={styles.paper}>
         <Ticket size={20} aria-hidden className={styles.paperIcon} />
-        <span>{t('pilot.home.paper.have', 'You hold a ballot paper. Vote from the phone and browser you joined with.')}</span>
-      </p>
+        <div>
+          <span>{t('pilot.home.paper.have', 'You hold a ballot paper. Vote from the phone and browser you joined with.')}</span>
+          <PaperInfo />
+        </div>
+      </div>
     );
   }
 
@@ -49,6 +52,7 @@ const BallotPaper: React.FC<{ me: string; members: Loaded<Member[]> }> = ({ me, 
           ? t('pilot.home.paper.slow', 'You asked for one and it does not show yet. Wait a minute, then try again. If it stays like this, tell the organizer.')
           : t('pilot.home.paper.none.body', 'Without one you cannot vote. Take it on the phone and in the browser you will vote with, because your vote must be cast from there.')}
       </p>
+      <PaperInfo />
       {error !== undefined && <p className={styles.bannerWords} role="alert">{errorText(t, error)}</p>}
       <Button variant="secondary" loading={taking} onClick={() => void take()}>
         {error !== undefined || asked ? t('pilot.shared.tryAgain', 'Try again') : t('pilot.home.paper.take', 'Take my ballot paper')}
