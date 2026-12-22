@@ -213,12 +213,17 @@ export function progress(
   } else if (person === 'organisation') {
     you = BOX.organisation();
     action = null;
-  } else if (secretVote && (person === 'notOnList' || blocked)) {
+  } else if (secretVote && vote.listMade !== false && (person === 'notOnList' || blocked)) {
     you = blocked || lacksVouches ? BOX.notOnListUnverified() : BOX.notOnList();
     action = null;
   } else if (blocked && stage === 'proposals') {
     verifyLine = [me.vouchesNeeded > 0 ? BOX.verifyToVote(me.vouchesNeeded, me.vouches) : BOX.verifyToVoteNoCount()];
     if (input.secretOffered) verifyLine.push(BOX.verifySecretList());
+  } else if (blocked && secretVote) {
+    // No voter list yet: whoever is verified when an author sets the vote up can be on it.
+    you = me.vouchesNeeded > 0 ? BOX.verifyToVote(me.vouchesNeeded, me.vouches) : BOX.verifyToVoteNoCount();
+    verifyLine = [BOX.verifySecretList()];
+    action = 'getVerified';
   } else if (blocked && stage === 'vote') {
     // Main content at the Vote, while one can still be verified in time.
     if (voteClosedNow(input)) {

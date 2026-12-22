@@ -88,7 +88,7 @@ views (see [The issue page's two states](#the-issue-pages-two-states-22-dec-2026
    answered, an empty state, or an error with a retry. Sample organisations, affiliations and people
    are invented names. Gated that day: the mandate page (`hooks/useMandate.ts`, the adopters and the
    "endorse" form in `mandate/`), a community's cover and tagline (`community/CommunityHome.tsx`),
-   the problem framing (`initiative/useInitiativePost.ts`), the card scanner's "vouch"
+   the problem framing (then in `initiative/useInitiativePost.ts`, since removed), the card scanner's "vouch"
    (`community/dialogs/QRScannerDialog.tsx`), and the profile's history and "Vouched by" row
    (`identity/DigitalAgentCard.tsx`). To see every import this rule covers:
    `grep -rn "services/demo/fixtures\|\.demo'" src --include=*.tsx --include=*.ts | grep -v "\.demo\.tsx:\|\.demo\.ts:\|src/services/demo/\|import type"`
@@ -151,7 +151,7 @@ Four things stay on demo pages only, behind `isDemoDataMode()`. Real pages do no
 | Expert review: ask an expert, add a review | No expert is asked and no review is added. An older review reads "Review by {name}" | Anyone can name anyone an expert, themselves included |
 | Members' "Suggest merge" on a solution | Not offered. The writer may still answer an older pending suggestion, during Solutions only, and an accepted one still keeps that solution off the ballot | It changed nothing and was a trap |
 | Conviction strength on a mandate (stake, duration, weight) | A plain count: "Back this mandate" | It read as unequal weight |
-| "Suggest" (a note to the author, `…/suggest`) | Not offered | It exists only as a demo |
+| "Send the author a suggestion" (a private note, `…/suggest`): a button under the Problem step's answers, only while the issue is at that step. Nothing else in the app links to it | Not offered | It exists only as a demo |
 
 `…/suggest` and `…/collaboration` are `DemoOnlyPage`. Without the flag they say "not yet implemented".
 

@@ -228,7 +228,7 @@ test('Solutions, a member who is not verified yet: one line after the status, wi
   assert.equal(v.action, 'addSolution');
   assert.equal(
     verify(v),
-    "To vote on this issue you need 3 vouches from verified people. You have 1. A secret vote's voter list is fixed when the vote starts.",
+    "To vote on this issue you need 3 vouches from verified people. You have 1. A secret vote's voter list is fixed when an author sets the vote up. Nobody can be added later.",
   );
   assert.equal(
     verify(box({ stage: 'proposals', person: 'unverified', secretOffered: false, me: { vouches: 0, vouchesNeeded: 1 } })),
@@ -404,16 +404,21 @@ test('Vote, secret, the author: publish only after the count', () => {
 
 test('Vote, secret: not on the voter list, with "next time" for people who are not verified', () => {
   const v = box(secretVote({ person: 'notOnList', me: { vouches: 4, vouchesNeeded: 4 } }));
-  assert.equal(you(v), "You are not on this vote's voter list. It was fixed when the vote started. You can follow the result.");
+  assert.equal(you(v), "You are not on this vote's voter list. It was fixed when the secret vote was set up. You can follow the result.");
   assert.equal(v.action, null);
   assert.equal(
     you(box(secretVote({ person: 'unverified' }))),
-    "You are not on this vote's voter list. It was fixed when the vote started. You can follow the result. Getting verified now lets you vote next time.",
+    "You are not on this vote's voter list. It was fixed when the secret vote was set up. You can follow the result. Getting verified now lets you vote next time.",
   );
   assert.equal(
     you(box(secretVote({ person: 'notOnList', me: { vouches: 1, vouchesNeeded: 4 } }))),
-    "You are not on this vote's voter list. It was fixed when the vote started. You can follow the result. Getting verified now lets you vote next time.",
+    "You are not on this vote's voter list. It was fixed when the secret vote was set up. You can follow the result. Getting verified now lets you vote next time.",
   );
+  // Before an author's set-up there is no list to be left off.
+  const early = secretVote({ person: 'unverified', voteRule: 'verified', me: { vouches: 1, vouchesNeeded: 4 } });
+  const before = box({ ...early, vote: { ...early.vote, listMade: false } });
+  assert.equal(you(before), 'To vote on this issue you need 4 vouches from verified people. You have 1.');
+  assert.equal(before.action, 'getVerified');
   // An open vote has no list: such a member reads what any member reads.
   assert.equal(box(openVote('A', SOON, { person: 'notOnList' })).action, 'toBallot');
 });

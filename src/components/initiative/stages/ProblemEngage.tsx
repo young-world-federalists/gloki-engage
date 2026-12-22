@@ -1,7 +1,12 @@
 import React from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import ErrorBoundary from '../../shared/ErrorBoundary';
 import ProblemVoteFlow, { type ProblemAnswer } from '../../collaboration/flows/voting/ProblemVoteFlow';
 import StageGate from '../../community/StageGate';
+import { Button } from '../../shared';
+import { useDemoLink } from '../../../hooks/useDemoMode';
+import { useIssueMoverDetail } from '../../../hooks/useIssueMovers';
+import { isDemoDataMode } from '../../../services/dataMode';
 import { useT } from '../../../i18n';
 import styles from './ProblemEngage.module.scss';
 
@@ -24,9 +29,9 @@ interface ProblemEngageProps {
 /**
  * The Problem step's answers: "Is this a shared problem?" ({@link ProblemVoteFlow},
  * gated by {@link StageGate}), who seconded it and the rule with its numbers.
- * Flush, no card in a card. The issue's own facts are {@link IssueFacts}; the
- * problem code (and, in the demo only, "Suggest") are the card chin's
- * ({@link ProblemChinExtras}).
+ * Flush, no card in a card. The issue's own facts are {@link IssueFacts}. On a
+ * demo page, while the step is open, it also offers a private suggestion to
+ * the author (`…/suggest`); real pages do not (docs/DEMO_MODE.md).
  */
 const ProblemEngage: React.FC<ProblemEngageProps> = ({
   initiativeId,
@@ -38,6 +43,15 @@ const ProblemEngage: React.FC<ProblemEngageProps> = ({
   onWrote,
 }) => {
   const t = useT();
+  const navigate = useNavigate();
+  const demoLink = useDemoLink();
+  const { initiativeHostServer = '', initiativeHostAgent = '' } = useParams();
+  // The issue's shared roles read: who the suggestion goes to.
+  const author = useIssueMoverDetail(initiativeId).roles?.author;
+  const suggest = () => {
+    const base = `/initiative/${encodeURIComponent(initiativeHostServer)}/${encodeURIComponent(initiativeHostAgent)}/${communityId}/${initiativeId}`;
+    navigate(demoLink(`${base}/suggest`), { state: { authorKey: author } });
+  };
   const flow = (
     <ErrorBoundary fallbackMessage={t('problems.voteError', 'The vote on this problem did not load. This error does not change what you saved before.')}>
       <ProblemVoteFlow
@@ -58,6 +72,11 @@ const ProblemEngage: React.FC<ProblemEngageProps> = ({
   return (
     <div className={styles.engage}>
       {closed ? flow : <StageGate communityId={communityId} stage="problem">{flow}</StageGate>}
+      {!closed && isDemoDataMode() && (
+        <Button size="sm" variant="secondary" className={styles.suggest} onClick={suggest}>
+          {t('pathway.problem.suggest', 'Send the author a suggestion')}
+        </Button>
+      )}
     </div>
   );
 };

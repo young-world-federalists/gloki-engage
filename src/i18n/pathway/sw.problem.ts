@@ -49,6 +49,7 @@ const sw: Dictionary = {
   'pathway.problem.ruleCount.other': "Wanachama {up} kati ya {m} wameliunga mkono. Linahitaji {needed}: nusu ya wanachama.",
   'pathway.problem.ruleMet.one': "Mwanachama {up} kati ya {m} ameliunga mkono. Wanachama wa kutosha wana tatizo hili.",
   'pathway.problem.ruleMet.other': "Wanachama {up} kati ya {m} wameliunga mkono. Wanachama wa kutosha wana tatizo hili.",
+  'pathway.problem.suggest': "Tuma pendekezo kwa mwandishi",
 };
 
 export default sw;
