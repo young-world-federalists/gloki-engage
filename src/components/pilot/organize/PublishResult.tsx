@@ -10,11 +10,12 @@ import { getCountryName } from '../../../utils/countries';
 import { Banner, Button, useToast } from '../../shared';
 import { publicLink } from '../result/publicLink';
 import { publisherLine, standingOf } from '../result/site';
-import { CheckRow, CopyBox, errorText, LoadState, Person, Section, useLoad, type Loaded } from '../shared';
+import { CheckRow, CopyBox, LoadState, Person, Section, useLoad, type Loaded } from '../shared';
 import { previewCredits } from './credits';
 import Fold from './Fold';
 import { usePassed } from './usePassed';
 import { whenBoth } from './whenBoth';
+import { organizerErrorText } from './words';
 import styles from './organize.module.scss';
 
 /** People get this long to choose how they are named before the page stops advising to wait. */
@@ -87,7 +88,7 @@ const Preview: React.FC<{ frozen: Draft[]; missing: boolean; members: Member[]; 
       if (after?.record) await reload();
       else {
         setError({
-          message: errorText(t, err),
+          message: organizerErrorText(t, err),
           next: after
             ? t('pilot.organize.publish.notDone', 'The result is not public yet. You can try again.')
             : t('pilot.organize.publish.unsure', 'We could not check whether it was published. Load this page again before you try once more.'),
@@ -167,7 +168,7 @@ const Preview: React.FC<{ frozen: Draft[]; missing: boolean; members: Member[]; 
       <Button size="lg" fullWidth loading={busy} disabled={!agreed || missing} onClick={() => void publish()}>
         {t('pilot.organize.publish.button', 'Publish the result')}
       </Button>
-      {busy && <p className={styles.note} role="status">{t('pilot.organize.publish.busy', 'Publishing. This takes several seconds, and your server may ask you to approve it. Keep this page open.')}</p>}
+      {busy && <p className={styles.note} role="status">{t('pilot.organize.publish.busy', 'Publishing. This takes several seconds, and your node may ask you to approve it. Keep this page open.')}</p>}
     </>
   );
 };

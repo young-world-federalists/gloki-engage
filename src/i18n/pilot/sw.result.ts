@@ -180,6 +180,7 @@ const sw: Dictionary = {
   'pilot.result.published.kit': "Ujumbe wa kutuma pamoja nacho, katika lugha tatu, uko kati ya jumbe za kukumbusha kwenye ukurasa huu.",
   'pilot.result.published.unlisted.title': "Ukurasa hausemi kwamba unafahamika hapa",
   'pilot.result.published.unlisted.body': "Seva yako haimo kwenye orodha ya wachapishaji ya tovuti hii. Kwa hiyo ukurasa unawaomba wasomaji wayachukulie matokeo kama madai yako, na hautoi hati. Wanaoendesha tovuti hii wanaweza kuongeza mstari huu kwenye orodha:",
+  'pilot.result.otherBallot': "Kumbukumbu iliyochapishwa inataja kura tofauti na ile ambayo kifaa hiki kilishiriki, kwa hiyo kiungo chake hakionyeshwi hapa. Hesabu iliyo kwenye ukurasa huu ni ya kura yenu. Mjulishe mwandaaji na wanachama wengine.",
 };
 
 export default sw;

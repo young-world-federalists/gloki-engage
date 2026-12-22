@@ -50,19 +50,17 @@ const QuadraticBallot: React.FC<QuadraticBallotProps> = ({ drafts, credits, vote
   return (
     <>
       <p className={styles.lead}>
-        {t('pilot.vote.quadratic.lead', 'You have {credits} credits. One vote for a draft costs 1, two cost 4, three cost 9. Caring a lot is expensive.', { credits })}
+        {t('pilot.vote.quadratic.lead', 'You have {credits} credits. One vote for a draft costs 1, two cost 4, three cost 9.', { credits })}
       </p>
       <div
         className={styles.explain}
         // The (i) opens itself; the research part only counts that it was opened.
         onClickCapture={(e) => { if ((e.target as Element).closest('[aria-haspopup="dialog"]')) onExplain(); }}
       >
-        <span aria-hidden>{t('pilot.vote.quadratic.why', 'Why it works this way')}</span>
-        <InfoDisclosure label={t('pilot.vote.quadratic.why', 'Why it works this way')}>
+        <span aria-hidden>{t('pilot.vote.quadratic.why', 'How this ballot works')}</span>
+        <InfoDisclosure label={t('pilot.vote.quadratic.why', 'How this ballot works')}>
           <ul className={styles.why}>
-            <li>{t('pilot.vote.quadratic.why1', 'A plain ballot shows what you like. This one also shows how much you care.')}</li>
             <li>{t('pilot.vote.quadratic.why2', 'Each extra vote for the same draft costs more than the one before: 1, then 3, then 5.')}</li>
-            <li>{t('pilot.vote.quadratic.why3', 'So a few people who feel strongly can be heard, and nobody can take over the result cheaply.')}</li>
             <li>{t('pilot.vote.quadratic.why4', 'You can spread your credits over many drafts or put most of them on one. Both are fine.')}</li>
           </ul>
         </InfoDisclosure>

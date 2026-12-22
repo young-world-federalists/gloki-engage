@@ -5,6 +5,8 @@ import { Badge, Banner, Button, EmptyState } from '../../shared';
 import { listComments, listDrafts, paths, rules, type Draft } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { useI18n } from '../../../i18n';
+import { useDemoMode } from '../../../hooks/useDemoMode';
+import { noteOpened } from '../home/opened';
 import { CopyBox, LoadState, Section, whenText } from '../shared';
 import Closed from './Closed';
 import Composer from './Composer';
@@ -139,6 +141,9 @@ const Reading: React.FC<ReadingProps> = ({ draft, standing, drafts, open, onChan
   const navigate = useNavigate();
   const { ref: address } = useRound();
   const me = useMe();
+  const demo = useDemoMode();
+  // The round's home offers "read the next draft" until each one was opened here.
+  useEffect(() => { if (me) noteOpened(address, me, demo, draft.id); }, [address, me, demo, draft.id]);
   const current = standing === draft;
   const versions = drafts.filter((d) => d.rootId === draft.rootId);
   const here = paths.roundPath(address, `draft/${draft.id}`);

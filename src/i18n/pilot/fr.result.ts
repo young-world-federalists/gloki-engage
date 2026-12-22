@@ -180,6 +180,7 @@ const fr: Dictionary = {
   'pilot.result.published.kit': "Un message à envoyer avec le lien, en trois langues, se trouve parmi les messages de rappel de cette page.",
   'pilot.result.published.unlisted.title': "La page ne dit pas que ce site vous connaît",
   'pilot.result.published.unlisted.body': "Votre serveur n’est pas sur la liste de ce site. La page demande donc de prendre le résultat comme votre affirmation et ne propose pas de document. Les personnes qui gèrent ce site peuvent ajouter cette ligne à la liste :",
+  'pilot.result.otherBallot': "Le résultat publié désigne un autre vote que celui auquel cet appareil a participé, son lien n’est donc pas affiché ici. Le décompte sur cette page est celui de votre vote. Prévenez la personne qui organise et les autres membres.",
 };
 
 export default fr;

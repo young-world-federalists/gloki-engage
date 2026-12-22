@@ -178,7 +178,7 @@ function AppContent() {
               <DemoFlagUrlSync />
               <Routes>
                 <Route path="/invite" element={<RealOnlyPage><PilotInvitePage signedIn={false} /></RealOnlyPage>} />
-                <Route path="/result/:host/:agent/:recordId" element={<TwoStatePage><PilotPublicResultPage /></TwoStatePage>} />
+                <Route path="/result/*" element={<TwoStatePage><PilotPublicResultPage /></TwoStatePage>} />
                 <Route path="*" element={<LoginPage />} />
               </Routes>
             </Suspense>
@@ -213,7 +213,7 @@ function AppContent() {
               {HAS_PILOT_ROUTES && (
                 <>
                   <Route path="/invite" element={<RealOnlyPage><PilotInvitePage signedIn /></RealOnlyPage>} />
-                  <Route path="/result/:host/:agent/:recordId" element={<TwoStatePage><PilotPublicResultPage /></TwoStatePage>} />
+                  <Route path="/result/*" element={<TwoStatePage><PilotPublicResultPage /></TwoStatePage>} />
                   <Route path="/round/:host/:agent/:communityId/:roundId/*" element={<TwoStatePage><PilotRoundPage /></TwoStatePage>} />
                   <Route path="/create-round/:communityId" element={<RealOnlyPage><PilotCreateRoundPage /></RealOnlyPage>} />
                   <Route path="/rounds" element={<TwoStatePage><PilotLanding /></TwoStatePage>} />

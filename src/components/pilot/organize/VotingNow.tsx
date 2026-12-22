@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n';
-import { openBallots, type PollState } from '../../../services/pilot';
+import { openBallots, research, type PollState } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner, Button } from '../../shared';
 import { Countdown, Section } from '../shared';
@@ -86,7 +86,10 @@ export const VotingOpen: React.FC = () => {
           <ul className={styles.list}>{polls.map((p) => <PollLine key={p.kind} poll={p} roll={ballots?.rollSize ?? 0} />)}</ul>
           <p className={styles.note}>{t('pilot.organize.voting.late', 'Ballots arrive in groups, so this number can be behind. No name is attached to a ballot, and nobody can read one before the close.')}</p>
           {few && (
-            <p className={styles.note}>{t('pilot.organize.voting.few', 'With fewer than five ballots people can guess each other’s choices. Remind people to vote, and talk to the researchers before the close if the number stays this low.')}</p>
+            <p className={styles.note}>
+              {t('pilot.organize.voting.few', 'With fewer than five ballots people can guess each other’s choices. Remind people to vote.')}
+              {research.researchEnabled(round) && ` ${t('pilot.organize.voting.fewResearch', 'Talk to the researchers before the close if the number stays this low.')}`}
+            </p>
           )}
           <div className={styles.actions}><LookAgain /></div>
         </Section>

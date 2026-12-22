@@ -6,7 +6,8 @@ import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useI18n } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import {
-  listDrafts, openBallots, paths, readResult, rules, type Draft, type RecordRef, type RoundResult as Result,
+  listDrafts, openBallots, paths, readPublicRecord, readResult, recordMatchesBallot, rules,
+  type Draft, type RecordRef, type RoundResult as Result,
 } from '../../../services/pilot';
 import { useAppSelector } from '../../../store/hooks';
 import PublishedAs from '../reflect/PublishedAs';
@@ -20,6 +21,28 @@ import styles from './Result.module.scss';
 
 /** How long the boxes get to open the ballots before a member is offered to do it. */
 const PATIENCE_MS = 3 * 60_000;
+
+/**
+ * Whether the published record is the result of the ballot this device saw:
+ * `false` when it names another ballot (the record is the organizer's word),
+ * `null` while unknown or when this device never saw the ballot.
+ */
+function useRecordIsOurs(): boolean | null {
+  const { ref, round } = useRound();
+  const record = round.record;
+  const { data } = useLoad(async () => (record ? recordMatchesBallot(ref, await readPublicRecord(record)) : null), [ref, record]);
+  return data ?? null;
+}
+
+/** Shown in place of the public link when the record names another ballot than the one voted on. */
+const OtherBallot: React.FC = () => {
+  const { t } = useI18n();
+  return (
+    <Banner tone="warning">
+      {t('pilot.result.otherBallot', 'The published record names a different ballot from the one this device voted in, so its link is not shown here. The count on this page is the one from your ballot. Tell the organizer and the other members.')}
+    </Banner>
+  );
+};
 
 /** The result for members: the wait, the opening of the ballots, then the reveal. */
 const RoundResult: React.FC = () => {
@@ -110,8 +133,10 @@ const PassOn: React.FC<{ record: RecordRef; drafts: Draft[] }> = ({ record, draf
   const demo = useDemoMode();
   const { round } = useRound();
   const me = useAppSelector((s) => s.user.publicKey);
+  const ours = useRecordIsOurs();
   const wrote = drafts.some((d) => rules.sameAgent(d.author, me) || d.cosigners.some((c) => rules.sameAgent(c.agent, me)));
   const words = wrote ? t('pilot.result.share.wrote', 'I helped write this:') : t('pilot.result.share.tookPart', 'I took part in this:');
+  if (ours === false) return <OtherBallot />;
   return (
     <Section title={t('pilot.result.share.title', 'Show it to someone')}>
       <p className={styles.line}>{t('pilot.result.public.body', 'Anyone with this link can read the result and count the ballots again. They need no account.')}</p>
@@ -232,7 +257,9 @@ const PublicPage: React.FC = () => {
   const { t } = useI18n();
   const demo = useDemoMode();
   const { round } = useRound();
+  const ours = useRecordIsOurs();
   if (!round.record) return null;
+  if (ours === false) return <OtherBallot />;
   return <CopyBox text={publicLink(round.record, demo)} label={t('pilot.result.public.label', 'Link to the public result')} shareTitle={round.title} />;
 };
 
