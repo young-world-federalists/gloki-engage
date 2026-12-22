@@ -15,21 +15,21 @@ import styles from './CreateCommunityPage.module.scss';
 const FEATURES = [
   {
     id: 'governance',
-    name: 'Governance Pipeline',
+    name: 'Four clear stages',
     icon: GitBranch,
-    description: 'Staged democratic process from problem recognition to mandated action',
+    description: 'Problem, solutions, vote, mandate.',
   },
   {
     id: 'trust',
-    name: 'Identity & Trust',
+    name: 'People you know are real',
     icon: Shield,
-    description: 'Verify members through a web of trust, QR-based identity cards',
+    description: 'Members who know a person vouch that they are real. The aim is four vouches each.',
   },
   {
     id: 'translation',
-    name: 'AI Translation',
+    name: 'Three languages',
     icon: Globe,
-    description: 'Automatic translation across 12 languages so everyone can participate',
+    description: 'In English, French and Swahili.',
   },
 ];
 

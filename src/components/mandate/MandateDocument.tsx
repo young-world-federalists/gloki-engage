@@ -20,9 +20,7 @@ function formatRatifiedDate(iso: string, locale: string): string {
  *  the on-screen copy is i18n'd — see mandate.verification.* keys). Mirrors the
  *  web-of-trust / one-person-one-vote copy in IdentityTrust + VoteExplainer. */
 const VERIFICATION_STATEMENT =
-  'One person, one vote. Gloki keeps the electorate real through a community web of trust — ' +
-  'members vouch for one another in person by scanning QR codes. No ID papers, no biometrics, ' +
-  'no face scans are collected, and no one can buy extra influence.';
+  'The aim is one person, one vote. A person is verified when people who know them vouch that they are real. Gloki asks for no ID papers and no face scan. Every voter gets the same number of voting points, and nobody can buy more.';
 
 function turnoutPct(voters: number, eligible: number): number {
   return eligible > 0 ? Math.round((voters / eligible) * 100) : 0;

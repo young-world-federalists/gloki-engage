@@ -48,7 +48,7 @@ const STAGES = [
     id: 'vote',
     name: 'Vote',
     icon: Vote,
-    description: 'The community votes on approved solutions using quadratic voting \u2014 a system where you spread credits across solutions you care about. This prevents any single voter from dominating the outcome.',
+    description: 'Everyone gets the same set of hearts and shares them between the solutions. Putting many hearts on one solution costs more than spreading them.',
   },
   {
     id: 'mandate',
@@ -224,7 +224,7 @@ const CreateInitiativePage: React.FC = () => {
               </section>
 
               <section className={styles.explainerSection}>
-                <h3>{t('initiative.stagesTitle', 'The four stages')}</h3>
+                <h3>{t('initiative.stagesTitle', 'What happens at each stage')}</h3>
                 <div className={styles.stepper}>
                   {STAGES.map((stage, index) => {
                     const StageIcon = stage.icon;

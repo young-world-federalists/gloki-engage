@@ -82,7 +82,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     initializationRef.current = true;
     resume(storedUser.serverUrl, storedUser.publicKey)
       .then(async (ok) => {
-        if (!ok) throw new Error(translate(getStoredLocale(), 'login.error.signInAgain', 'Please sign in again with your node.'));
+        if (!ok) throw new Error(translate(getStoredLocale(), 'login.error.signInAgain', 'Please sign in again.'));
         dispatch(setCurrentUser(storedUser));
         await dispatch(initializeUser()).unwrap();
       })

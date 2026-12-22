@@ -355,7 +355,7 @@ const EndorseModal: React.FC<EndorseModalProps> = ({
         <p className={styles.formIntro}>
           {t(
             'mandate.adoptModalIntro',
-            'Your organisation will be listed in public. Endorse the mandate, or subscribe: you act on it and report progress.',
+            'Add your organisation to the list in this demo.',
           )}
         </p>
 

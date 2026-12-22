@@ -96,7 +96,7 @@ const CommunitySettings: React.FC<Props> = ({ communityId }) => {
               value={perms[stage]}
               onChange={(rule) => onChange(stage, rule)}
               fullWidth
-              ariaLabel={t('settings.ruleFor', 'Participation rule for {stage}', { stage: STAGE_LABEL[stage] })}
+              ariaLabel={t('settings.ruleFor', 'Participation rule for {stage}', { stage: t(`nav.${stage}`, STAGE_LABEL[stage]) })}
             />
           </section>
         ))}

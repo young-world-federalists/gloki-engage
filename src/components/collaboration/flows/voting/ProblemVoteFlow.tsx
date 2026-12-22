@@ -248,7 +248,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
             {myVote === 'up'
               ? t('mechanisms.problem.youSeconded', 'You seconded this')
               : t('mechanisms.problem.youDeclined', 'You marked this “not for me”')}{' '}
-            <span className={styles.undoHint}>{t('mechanisms.problem.tapToUndo', '(tap again to undo)')}</span>
+            <span className={styles.undoHint}>{t('mechanisms.problem.tapToUndo', 'Press again to undo.')}</span>
           </p>
         )}
       </div>
