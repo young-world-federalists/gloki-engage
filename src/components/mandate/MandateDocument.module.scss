@@ -228,6 +228,8 @@
   a {
     color: $link;
     overflow-wrap: anywhere;
+    text-decoration: underline; // not marked by colour alone
+    text-underline-offset: 0.15em;
   }
 }
 
