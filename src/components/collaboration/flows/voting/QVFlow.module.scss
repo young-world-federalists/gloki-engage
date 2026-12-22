@@ -81,6 +81,9 @@
 }
 .hearts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: $spacing-xs; flex: 1; min-height: 24px; }
 .heartFilled { color: $primary; }
+.capNote { margin: 0 0 $spacing-sm; font-size: $text-sm; color: $text; text-align: center; }
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.noHearts { font-size: $text-sm; color: $text-soft; }
 .heartEmpty { color: $text-soft; opacity: 1; } // an outline against the filled blue: shape carries the state
 
 // ─── Inline content fold (commitments & metrics / region key) ──────────

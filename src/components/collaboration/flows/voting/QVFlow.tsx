@@ -102,6 +102,9 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // S19 M2: the how-hearts-work prose folds behind an inline expand — open on a
   // user's very first ballot (north star 1), collapsed on every later one.
   const [guideOpen, setGuideOpen] = useState(() => !getHintSeen('qvGuide'));
+  // One live line for the whole ballot (screen readers), and the row whose next heart cannot be paid for.
+  const [announce, setAnnounce] = useState('');
+  const [capRow, setCapRow] = useState<string | null>(null);
 
   // "Voted" = this member already has an allocation (hard-lock once cast). FOR OURI:
   // derived client-side from get_my_allocation; no new contract method needed.
@@ -226,12 +229,22 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     const h = draft[id] || 0;
     return spent + (2 * h + 1) <= pool;
   };
-  const addHeart = (id: string) => { if (canAddHeart(id)) setDraft((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 })); };
-  const removeHeart = (id: string) => setDraft((prev) => {
-    const h = prev[id] || 0;
-    if (h <= 1) { const rest = { ...prev }; delete rest[id]; return rest; }
-    return { ...prev, [id]: h - 1 };
-  });
+  const sayRow = (id: string, hearts: number, left: number) => setAnnounce(t('mechanisms.qv.announce', 'Solution {i}. Hearts: {hearts}. Points left: {left} of {pool}.', { i: ballot.findIndex((b) => b.id === id) + 1, hearts, left, pool }));
+  const addHeart = (id: string) => {
+    if (!canAddHeart(id)) { setCapRow(id); setAnnounce(t('mechanisms.qv.noMorePoints', 'Not enough points left for another heart here.')); return; }
+    const h = draft[id] || 0; setCapRow(null); sayRow(id, h + 1, pool - spent - (2 * h + 1));
+    setDraft((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
+  };
+  const removeHeart = (id: string) => {
+    const now = draft[id] || 0;
+    if (now === 0) return;
+    setCapRow(null); sayRow(id, now - 1, pool - spent + (2 * now - 1));
+    setDraft((prev) => {
+      const h = prev[id] || 0;
+      if (h <= 1) { const rest = { ...prev }; delete rest[id]; return rest; }
+      return { ...prev, [id]: h - 1 };
+    });
+  };
 
   const handleSubmitAllocation = async () => {
     if (!serverUrl || !publicKey || !contractId) return;
@@ -452,14 +465,15 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             return (
               <li key={s.id} className={styles.sol}>
                 <div className={styles.solHead}>
-                  <span className={styles.solNum}>{t('mechanisms.qv.solutionN', 'Solution {i} of {n}', { i: i + 1, n: ballot.length })}</span>
+                  <span className={styles.solNum} id={`${instanceId}-n-${s.id}`}>{t('mechanisms.qv.solutionN', 'Solution {i} of {n}', { i: i + 1, n: ballot.length })}</span>
                   {s.reviewed && <span className={styles.reviewed}>{t('mechanisms.qv.expertReviewed', 'expert reviewed')}</span>}
                 </div>
-                <div className={styles.heartsBar}>
+                <div className={styles.heartsBar} role="group" aria-labelledby={`${instanceId}-n-${s.id}`} aria-describedby={`${instanceId}-t-${s.id}`}>
                   <button
+                    type="button"
                     className={styles.stepper}
                     onClick={() => removeHeart(s.id)}
-                    disabled={hearts === 0}
+                    aria-disabled={hearts === 0}
                     aria-label={t('mechanisms.qv.removeHeart', 'Remove support from this solution')}
                   >
                     <Minus size={16} />
@@ -472,15 +486,17 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                         ))}
                   </div>
                   <button
+                    type="button"
                     className={styles.stepper}
                     onClick={() => addHeart(s.id)}
-                    disabled={!canAddHeart(s.id)}
+                    aria-disabled={!canAddHeart(s.id)}
                     aria-label={t('mechanisms.qv.addHeart', 'Back this solution')}
                   >
                     <Plus size={16} />
                   </button>
                 </div>
-                <p className={styles.solText}>{s.text}</p>
+                {capRow === s.id && <p className={styles.capNote}>{t('mechanisms.qv.noMorePoints', 'Not enough points left for another heart here.')}</p>}
+                <p className={styles.solText} id={`${instanceId}-t-${s.id}`}>{s.text}</p>
                 <div className={styles.solByline}>
                   <UserIdentity name={authorName(s.author)} countryCode={profiles[s.author]?.country} size="sm" />
                 </div>
@@ -526,6 +542,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             );
           })}
           </ul>
+          <p className={styles.srOnly} role="status">{announce}</p>
 
           {/* The plain truth at the button, before casting (22 Dec 2026). The button is described by it. */}
           <div id={`${instanceId}-castnote`} className={styles.castNote}>
@@ -597,8 +614,8 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                 {(!sv || sv.mine) && (
                   <div className={styles.yourVote}>
                     <span className={styles.yourVoteLbl}>{t('mechanisms.qv.yourVote', 'Your vote')}</span>
-                    <span className={styles.yourVoteHearts} role="img" aria-label={t('mechanisms.qv.heartsAria', '{n} hearts of support', { n: myHearts })}>
-                      {myHearts === 0 ? '—' : Array.from({ length: myHearts }).map((_, k) => (
+                    <span className={styles.yourVoteHearts} role={myHearts === 0 ? undefined : 'img'} aria-label={myHearts === 0 ? undefined : t('mechanisms.qv.heartsAria', '{n} hearts of support', { n: myHearts })}>
+                      {myHearts === 0 ? <span className={styles.noHearts}>{t('mechanisms.qv.noHeartsMine', 'No hearts from you')}</span> : Array.from({ length: myHearts }).map((_, k) => (
                         <Heart key={k} size={16} fill="currentColor" aria-hidden="true" />
                       ))}
                     </span>
