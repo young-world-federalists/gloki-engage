@@ -112,9 +112,11 @@ if (typeof document !== 'undefined') {
 /**
  * Shows the dialog asking for one more click; `again` when the user approved
  * something since their own click. Its button calls `proceed` from its click;
- * closing it calls `dismiss`.
+ * closing it calls `dismiss`. `purpose` names a step the app starts by itself,
+ * so the dialog can say why it opened.
  */
-type ApprovalPrompter = (again: boolean, proceed: () => void, dismiss: () => void) => void;
+export type ApprovalPurpose = 'finishVerification';
+type ApprovalPrompter = (again: boolean, proceed: () => void, dismiss: () => void, purpose?: ApprovalPurpose) => void;
 let prompter: ApprovalPrompter | null = null;
 
 /** The dialog that asks for one more click (one at a time; ApprovalPrompt mounts it). */
@@ -123,7 +125,7 @@ export function setApprovalPrompter(p: ApprovalPrompter | null): void {
 }
 
 /** Runs `open` (which opens the node's approval page) straight from a click: this one, or the dialog's. */
-function approval<T>(open: () => Promise<T>): Promise<T> {
+function approval<T>(open: () => Promise<T>, purpose?: ApprovalPurpose): Promise<T> {
   const run = () => open().finally(() => {
     approvedSinceClick = true;
   });
@@ -133,7 +135,9 @@ function approval<T>(open: () => Promise<T>): Promise<T> {
     ask(
       approvedSinceClick,
       () => run().then(resolve, reject),
-      () => reject(coded('the approval window was closed', 'closed')),
+      // Nothing was opened, so nothing can have been sent.
+      () => reject(coded('the approval window was closed', 'dismissed')),
+      purpose,
     );
   });
 }
@@ -146,14 +150,26 @@ function connected(): IbcApp {
 const appKeyOf = (a: IbcApp): string => toHex(a.ibc!.appKey!.publicKey);
 
 /** Opens the node's approval page for `request`, from a click (see Approvals). */
-function askNode(a: IbcApp, request: ApprovalRequest): Promise<ApprovalResult> {
-  return approval(() => approve(a.node, { ...request, appKey: appKeyOf(a), appName: APP_NAME }));
+function askNode(a: IbcApp, request: ApprovalRequest, purpose?: ApprovalPurpose): Promise<ApprovalResult> {
+  return approval(() => approve(a.node, { ...request, appKey: appKeyOf(a), appName: APP_NAME }), purpose);
+}
+
+// How many writes to each contract the stream has told of. A read that others
+// share is only as good as the last write before it: whoever shares reads
+// compares this number, so a page that reads again because of a write is never
+// given the answer to a read that set out before it.
+const writeCounts = new Map<string, number>();
+
+/** The number of writes to `contract` seen so far; a shared read is stale once it differs. */
+export function writesSeen(contract: string): number {
+  return writeCounts.get(contract) ?? 0;
 }
 
 function attachStream(a: IbcApp): void {
   detach?.();
   detach = a.onEvent((event) => {
     if (event.action === 'deploy_contract' || event.action === 'join_contract') held = null;
+    if (event.action === 'contract_write' && event.contract) writeCounts.set(event.contract, writesSeen(event.contract) + 1);
     for (const listener of eventListeners) listener(event);
   });
 }
@@ -290,7 +306,7 @@ async function ownRead(contract: string, method: string, values: Record<string, 
 // waits its turn at the node's gate (readGate.ts), which also holds them all
 // back together when the node refuses one.
 const PUBLIC_READ_SHARE_MS = 2000;
-const recentPublicReads = new Map<string, { at: number; value: Promise<unknown> }>();
+const recentPublicReads = new Map<string, { at: number; writes: number; value: Promise<unknown> }>();
 const gated = readGates();
 
 function politePublicRead(
@@ -302,9 +318,10 @@ function politePublicRead(
 ): Promise<unknown> {
   const key = JSON.stringify([host.server, host.agent, contract, at ?? '', method, values]);
   const recent = recentPublicReads.get(key);
-  if (recent && Date.now() - recent.at < PUBLIC_READ_SHARE_MS) return recent.value;
+  const writes = writesSeen(contract);
+  if (recent && recent.writes === writes && Date.now() - recent.at < PUBLIC_READ_SHARE_MS) return recent.value;
   const value = gated(host.server, () => Ibc.publicRead(host.server, host.agent, contract, method, values, { at }));
-  recentPublicReads.set(key, { at: Date.now(), value });
+  recentPublicReads.set(key, { at: Date.now(), writes, value });
   value.catch(() => recentPublicReads.delete(key));
   return value;
 }
@@ -333,7 +350,7 @@ export async function write(
   contract: string,
   method: string,
   values: Record<string, unknown> = {},
-  { at, guest }: CallOptions & { guest?: { host: ContractHost } & ContractSource } = {},
+  { at, guest, purpose }: CallOptions & { guest?: { host: ContractHost } & ContractSource; purpose?: ApprovalPurpose } = {},
 ): Promise<unknown> {
   const a = connected();
   if (guest && !(await holds(contract))) await join(contract, guest.host, guest, { guest: true });
@@ -343,7 +360,7 @@ export async function write(
     } catch (err) {
       if (!needsApproval(err)) throw err;
     }
-    const { reply, error } = await askNode(a, { type: 'call', contract, method, values, ...(at ? { at } : {}) });
+    const { reply, error } = await askNode(a, { type: 'call', contract, method, values, ...(at ? { at } : {}) }, purpose);
     if (typeof error === 'string' && error) throw new Error(error);
     return reply;
   } catch (err) {
