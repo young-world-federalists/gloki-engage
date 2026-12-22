@@ -114,19 +114,19 @@ stage key stays `proposals`). Per-locale terms, **decided by Eston 2026-06-20**:
 
 | key | fr | sw | Intended meaning |
 |---|---|---|---|
-| `join.intro` | Pour rejoindre une communauté, demandez à un membre de partager son QR code d'invitation ou son identifiant JSON. Vous pouvez scanner le code ou coller le JSON ci-dessous. | Ili kujiunga na jumuiya, mwombe mwanachama ashiriki msimbo wa QR wa mwaliko au kitambulisho cha JSON. Unaweza kuchanganua msimbo au kubandika JSON hapa chini. | To join a community, ask a member to share their invite QR code or JSON ID. You can scan the code or paste the JSON below. |
+| `join.intro` **[changed 2026-12-21]** | Pour rejoindre une communauté, demandez à un membre de partager son QR code d'invitation ou son identifiant JSON. Vous pouvez scanner le code ou coller le JSON ci-dessous. | Ili kujiunga na jumuiya, mwombe mwanachama ashiriki msimbo wa QR wa mwaliko au kitambulisho cha JSON. Unaweza kuchanganua msimbo au kubandika JSON hapa chini. | To join a community, ask a member to share their invite QR code or JSON ID. You can scan the code or paste the JSON below. |
 | `join.scannerPlaceholder` | Espace réservé du scanner de QR code | Nafasi ya kichanganuzi cha msimbo wa QR | QR code scanner placeholder |
 | `join.scanQr` | Scanner le QR code | Changanua msimbo wa QR | Scan QR Code |
-| `join.joining` | Connexion… En attente de confirmation | Inajiunga… Inasubiri uthibitisho | Joining… Waiting for confirmation |
+| `join.joining` **[changed 2026-12-21]** | Connexion… En attente de confirmation | Inajiunga… Inasubiri uthibitisho | Joining… Waiting for confirmation |
 | `join.resetting` | Réinitialisation… | Inaweka upya… | Resetting… |
 | `join.cta` | Rejoindre la communauté | Jiunge na jumuiya | Join community |
-| `join.manualTitle` | Saisie manuelle | Kuweka kwa mikono | Manual input |
-| `join.manualHelp` | Collez l'identifiant JSON de la communauté qui vous a été partagé. Il doit contenir trois champs : | Bandika kitambulisho cha JSON cha jumuiya ulichoshirikiwa. Kinapaswa kuwa na sehemu tatu: | Paste the community JSON ID shared with you. It must contain three fields: |
-| `join.credentialsLabel` | Identifiants de la communauté (JSON) | Vitambulisho vya jumuiya (JSON) | Community credentials (JSON) |
-| `join.successTitle` | Communauté rejointe avec succès ! | Umejiunga na jumuiya kwa mafanikio! | Joined community successfully! |
-| `join.successBody` | Vous pouvez maintenant accéder à la communauté depuis votre page Communautés. | Sasa unaweza kufikia jumuiya kutoka ukurasa wako wa Jumuiya. | You can now access the community from your Communities page. |
-| `join.invalidTitle` | Données de QR code non valides | Data ya msimbo wa QR si sahihi | Invalid QR code data |
-| `join.invalidBody` | Les données scannées ne contiennent pas d'identifiants de communauté valides. | Data iliyochanganuliwa haina vitambulisho halali vya jumuiya. | The scanned data doesn't contain valid community credentials. |
+| `join.manualTitle` **[changed 2026-12-21]** | Saisie manuelle | Kuweka kwa mikono | Manual input |
+| `join.manualHelp` **[changed 2026-12-21]** | Collez l'identifiant JSON de la communauté qui vous a été partagé. Il doit contenir trois champs : | Bandika kitambulisho cha JSON cha jumuiya ulichoshirikiwa. Kinapaswa kuwa na sehemu tatu: | Paste the community JSON ID shared with you. It must contain three fields: |
+| `join.credentialsLabel` **[changed 2026-12-21]** | Identifiants de la communauté (JSON) | Vitambulisho vya jumuiya (JSON) | Community credentials (JSON) |
+| `join.successTitle` **[changed 2026-12-21]** | Communauté rejointe avec succès ! | Umejiunga na jumuiya kwa mafanikio! | Joined community successfully! |
+| `join.successBody` **[changed 2026-12-21]** | Vous pouvez maintenant accéder à la communauté depuis votre page Communautés. | Sasa unaweza kufikia jumuiya kutoka ukurasa wako wa Jumuiya. | You can now access the community from your Communities page. |
+| `join.invalidTitle` **[changed 2026-12-21]** | Données de QR code non valides | Data ya msimbo wa QR si sahihi | Invalid QR code data |
+| `join.invalidBody` **[changed 2026-12-21]** | Les données scannées ne contiennent pas d'identifiants de communauté valides. | Data iliyochanganuliwa haina vitambulisho halali vya jumuiya. | The scanned data doesn't contain valid community credentials. |
 | `join.failed` | Impossible de rejoindre cette communauté : {error} | Imeshindwa kujiunga na jumuiya hii: {error} | Couldn't join this community: {error} |
 
 **Specific concerns flagged at handback:**
@@ -139,10 +139,10 @@ stage key stays `proposals`). Per-locale terms, **decided by Eston 2026-06-20**:
 
 | key | fr | sw | Intended meaning |
 |---|---|---|---|
-| `identityCard.title` | Carte d'identité | Kadi ya utambulisho | Identity card |
+| `identityCard.title` **[changed 2026-12-21]** | Carte d'identité | Kadi ya utambulisho | Identity card |
 | `identityCard.generating` | Génération… | Inatengeneza… | Generating… |
 | `identityCard.download` | Télécharger la carte | Pakua kadi | Download card |
-| `identityCard.pdfError` | Impossible de générer le PDF : {error} | Imeshindwa kutengeneza PDF: {error} | Couldn't generate PDF: {error} |
+| `identityCard.pdfError` **[changed 2026-12-21]** | Impossible de générer le PDF : {error} | Imeshindwa kutengeneza PDF: {error} | Couldn't generate PDF: {error} |
 
 > Note: the **downloadable credential card itself** (`IdentityCardSVG.tsx`) is deliberately kept in
 > canonical English (Batch 14 decision) — it is **out of scope** for this pass.
@@ -151,11 +151,11 @@ stage key stays `proposals`). Per-locale terms, **decided by Eston 2026-06-20**:
 
 | key | fr | sw | Intended meaning |
 |---|---|---|---|
-| `identityTrust.title` | Identité et confiance | Utambulisho na uaminifu | Identity & Trust |
+| `identityTrust.title` **[changed 2026-12-21]** | Identité et confiance | Utambulisho na uaminifu | Identity & Trust |
 | `identityTrust.nonMember` | Vous devez être membre de cette communauté pour accéder aux fonctionnalités d'identité. | Lazima uwe mwanachama wa jumuiya hii ili kufikia vipengele vya utambulisho. | You must be a member of this community to access identity features. |
-| `identityTrust.intro` | Gloki utilise une toile de confiance pour vérifier les membres de la communauté. En scannant les QR codes des autres et en confirmant leur identité réelle, vous renforcez le réseau de confiance au sein de votre communauté. Plus vous avez de connexions vérifiées, plus la base démocratique de votre communauté est solide. | Gloki hutumia mtandao wa uaminifu kuthibitisha wanachama wa jumuiya. Kwa kuchanganua misimbo ya QR ya kila mmoja na kuthibitisha utambulisho halisi, unaimarisha mtandao wa uaminifu ndani ya jumuiya yako. Kadri unavyokuwa na miunganisho zaidi iliyothibitishwa, ndivyo msingi wa kidemokrasia wa jumuiya yako unavyoimarika. | Gloki uses a web of trust to verify community members. By scanning others' QR codes and confirming their real identity, you strengthen the trust network within your community. The more verified connections you have, the stronger your community's democratic foundation. |
-| `identityTrust.myIdCard` | Ma carte d'identité | Kadi yangu | My ID card |
-| `identityTrust.scanMember` | Scanner un membre | Changanua mwanachama | Scan member |
+| `identityTrust.intro` **[changed 2026-12-21]** | Gloki utilise une toile de confiance pour vérifier les membres de la communauté. En scannant les QR codes des autres et en confirmant leur identité réelle, vous renforcez le réseau de confiance au sein de votre communauté. Plus vous avez de connexions vérifiées, plus la base démocratique de votre communauté est solide. | Gloki hutumia mtandao wa uaminifu kuthibitisha wanachama wa jumuiya. Kwa kuchanganua misimbo ya QR ya kila mmoja na kuthibitisha utambulisho halisi, unaimarisha mtandao wa uaminifu ndani ya jumuiya yako. Kadri unavyokuwa na miunganisho zaidi iliyothibitishwa, ndivyo msingi wa kidemokrasia wa jumuiya yako unavyoimarika. | Gloki uses a web of trust to verify community members. By scanning others' QR codes and confirming their real identity, you strengthen the trust network within your community. The more verified connections you have, the stronger your community's democratic foundation. |
+| `identityTrust.myIdCard` **[changed 2026-12-21]** | Ma carte d'identité | Kadi yangu | My ID card |
+| `identityTrust.scanMember` **[changed 2026-12-21]** | Scanner un membre | Changanua mwanachama | Scan member |
 
 **Specific concern:** `identityTrust.intro` is the longest civic paragraph in either overlay and the most
 worth a careful read — it sets the tone for the whole trust feature. Check that "toile de confiance" /
@@ -167,7 +167,7 @@ kidemokrasia" reads well.
 | key | fr | sw | Intended meaning |
 |---|---|---|---|
 | `collab.flow.approval` | Vote d'approbation | Kupiga kura ya idhini | Approval vote |
-| `collab.flow.quadratic` | Vote quadratique | Kupiga kura ya quadratic | Quadratic vote |
+| `collab.flow.quadratic` **[changed 2026-12-21]** | Vote quadratique | Kupiga kura ya quadratic | Quadratic vote |
 | `collab.flow.concerns` | Résolution des préoccupations | Utatuzi wa wasiwasi | Concerns resolution |
 | `collab.flow.discussion` | Discussion | Majadiliano | Discussion |
 | `collab.flow.roles` | Attribution des rôles | Ugawaji wa majukumu | Role assignment |
@@ -232,7 +232,7 @@ subject concord on the verb.
 
 | key | fr | sw | Intended meaning |
 |---|---|---|---|
-| `initiative.howItWorks` | Comment fonctionnent les initiatives | Jinsi mipango inavyofanya kazi | How initiatives work |
+| `initiative.howItWorks` **[changed 2026-12-21]** | Comment fonctionnent les initiatives | Jinsi mipango inavyofanya kazi | How initiatives work |
 | `createCommunity.howItWorks` | Comment fonctionnent les communautés | Jinsi jumuiya zinavyofanya kazi | How communities work |
 | `login.help.title` | Comment fonctionne Gloki | Jinsi Gloki inavyofanya kazi | How Gloki works |
 
@@ -249,7 +249,7 @@ nav's "Pipeline stages" (`nav.stagesLabel`). Screen-reader-only — never shown 
 
 | key | fr | sw | Intended meaning |
 |---|---|---|---|
-| `stage.pipelineOverview` | Les cinq étapes de gouvernance | Hatua tano za utawala | The 5 governance stages |
+| `stage.pipelineOverview` **[changed 2026-12-21]** | Les cinq étapes de gouvernance | Hatua tano za utawala | The 5 governance stages |
 
 **Specific concern (sw):** confirm `Hatua tano za utawala` ("five stages of governance") — the `za`
 possessive agrees with `hatua` (N-class plural), and `utawala` is the chosen term for "governance" (vs.
@@ -342,7 +342,7 @@ drafts awaiting fr/sw native review. Full key parity confirmed (fr = sw = 954 ke
 |---|---|---|---|
 | `card.discussProblem` | Discuter de ce problème | Jadili tatizo hili | Open the discussion on this problem (card CTA) |
 | `card.suggestToAuthor` | Envoyer une suggestion à l'auteur | Tuma pendekezo kwa mwandishi | Send a private suggestion to the initiative author |
-| `problems.thresholdHintShort` | Cela devient un problème commun lorsqu'au moins la moitié de votre communauté est d'accord. | Inakuwa tatizo la pamoja pindi angalau nusu ya jamii yako inakubali. | Short threshold hint on problem cards |
+| `problems.thresholdHintShort` **[changed 2026-12-21]** | Cela devient un problème commun lorsqu'au moins la moitié de votre communauté est d'accord. | Inakuwa tatizo la pamoja pindi angalau nusu ya jamii yako inakubali. | Short threshold hint on problem cards |
 | `deliberation.thread.addPlaceholder` | Ajouter à la discussion… | Changia kwenye majadiliano… | Thread composer placeholder |
 | `deliberation.thread.comment` | Commenter | Toa maoni | Post a top-level comment |
 | `deliberation.thread.reply` | Répondre | Jibu | Reply to a comment |
@@ -374,7 +374,7 @@ drafts awaiting fr/sw native review. Full key parity confirmed (fr = sw = 954 ke
 |---|---|---|---|
 | `deliberation.discussion.open` | "Ouvrir l'espace de co-rédaction" → "Ouvrir la discussion" | "Fungua nafasi ya uandishi wa pamoja" → "Fungua majadiliano" | Discussion is now a thread, not a co-authoring panel |
 | `deliberation.settingUp` | "Préparation de l'espace de co-rédaction…" → "Préparation de la discussion…" | "Inaandaa nafasi ya uandishi wa pamoja…" → "Inaandaa majadiliano…" | Same — loading state for the threaded discussion |
-| `deliberation.empty.body` | "Soyez le premier à co-rédiger une déclaration commune pour ce problème." → "Soyez le premier à donner votre avis sur ce problème." | "Kuwa wa kwanza kuandika pamoja taarifa ya pamoja kwa tatizo hili." → "Kuwa wa kwanza kutoa maoni kuhusu tatizo hili." | Reflects that the empty state is now for commenting, not co-authoring |
+| `deliberation.empty.body` **[changed 2026-12-21]** | "Soyez le premier à co-rédiger une déclaration commune pour ce problème." → "Soyez le premier à donner votre avis sur ce problème." | "Kuwa wa kwanza kuandika pamoja taarifa ya pamoja kwa tatizo hili." → "Kuwa wa kwanza kutoa maoni kuhusu tatizo hili." | Reflects that the empty state is now for commenting, not co-authoring |
 
 **Native-review concerns for Session 2 strings:**
 
@@ -400,7 +400,7 @@ drafts awaiting fr/sw native review. Full key parity confirmed (fr = sw = 954 ke
 |---|---|---|---|
 | `community.menu.writeTogether` | Écrire ensemble | Andika Pamoja | Community menu entry for Write Together page |
 | `writeTogether.title` | Écrire ensemble | Andika Pamoja | Page heading |
-| `writeTogether.subtitle` | Co-rédigez un problème ou une solution, puis soumettez-le au fil. | Andika tatizo au suluhisho pamoja na wengine, kisha liwasilishe kwenye mtiririko. | Page subtitle |
+| `writeTogether.subtitle` **[changed 2026-12-21]** | Co-rédigez un problème ou une solution, puis soumettez-le au fil. | Andika tatizo au suluhisho pamoja na wengine, kisha liwasilishe kwenye mtiririko. | Page subtitle |
 | `writeTogether.emptyTitle` | Aucun brouillon pour l'instant | Hakuna rasimu bado | Empty state title |
 | `writeTogether.empty` | Lancez-en un et rédigez-le ensemble. | Anza moja na mliandike pamoja. | Empty state body |
 | `writeTogether.startDraft` | Commencer un brouillon | Anza rasimu | CTA in empty state |
@@ -409,7 +409,7 @@ drafts awaiting fr/sw native review. Full key parity confirmed (fr = sw = 954 ke
 | `writeTogether.titleLabel` | Titre | Kichwa | Draft title field label |
 | `writeTogether.titlePlaceholder` | Un titre clair en une ligne | Kichwa kifupi na wazi | Title field placeholder |
 | `writeTogether.bodyLabel` | Premier brouillon | Rasimu ya kwanza | Body field label |
-| `writeTogether.bodyPlaceholder` | Rédigez la première version — les autres peuvent suggérer des modifications. | Andika toleo la kwanza — wengine wanaweza kupendekeza mabadiliko. | Body field placeholder |
+| `writeTogether.bodyPlaceholder` **[changed 2026-12-21]** | Rédigez la première version — les autres peuvent suggérer des modifications. | Andika toleo la kwanza — wengine wanaweza kupendekeza mabadiliko. | Body field placeholder |
 | `writeTogether.modeLabel` | Type de brouillon | Aina ya rasimu | Draft mode picker label |
 | `writeTogether.modeProblem` | Problème | Tatizo | Draft mode option: Problem |
 | `writeTogether.modeSolution` | Solution | Suluhisho | Draft mode option: Solution |
@@ -431,9 +431,9 @@ drafts awaiting fr/sw native review. Full key parity confirmed (fr = sw = 954 ke
 | `writeTogether.statusDraft` | Brouillon | Rasimu | Status badge: draft |
 | `writeTogether.statusSubmitted` | Soumis | Imewasilishwa | Status badge: submitted |
 | `writeTogether.startFailed` | Impossible de démarrer le brouillon. Veuillez réessayer. | Haikuweza kuanza rasimu. Tafadhali jaribu tena. | Error starting draft |
-| `writeTogether.submitFailed` | Impossible de soumettre. Veuillez réessayer. | Haikuweza kuwasilisha. Tafadhali jaribu tena. | Error submitting draft |
+| `writeTogether.submitFailed` **[changed 2026-12-21]** | Impossible de soumettre. Veuillez réessayer. | Haikuweza kuwasilisha. Tafadhali jaribu tena. | Error submitting draft |
 | `writeTogether.explainerTitle` | Comment fonctionne l'écriture collective | Jinsi uandishi wa pamoja unavyofanya kazi | Explainer (i) disclosure title |
-| `writeTogether.explainerBody` | Rédigez un problème ou une solution en communauté… | Andika tatizo au suluhisho kwa jumuiya… | Explainer (i) disclosure body |
+| `writeTogether.explainerBody` **[changed 2026-12-21]** | Rédigez un problème ou une solution en communauté… | Andika tatizo au suluhisho kwa jumuiya… | Explainer (i) disclosure body |
 
 **Specific native-review concerns:**
 
@@ -460,7 +460,7 @@ metrics). All are machine-translated (fr + sw) and await a native-speaker pass. 
 | key | fr | sw | Intended meaning |
 |---|---|---|---|
 | `problems.scopeGlobal` | Problème mondial | Tatizo la kimataifa | "Global problem" badge on a problem card |
-| `problems.scopeCommunity` | Problème de la communauté | Tatizo la jamii | "Community problem" badge on a problem card |
+| `problems.scopeCommunity` **[changed 2026-12-21]** | Problème de la communauté | Tatizo la jamii | "Community problem" badge on a problem card |
 
 **Native-review concern:** sw `Tatizo la jamii` — confirm `jamii` reads as "community" in this civic context
 (vs `jumuiya`, the established term used elsewhere). If they are equivalent, pick one for consistency.
@@ -469,14 +469,14 @@ metrics). All are machine-translated (fr + sw) and await a native-speaker pass. 
 
 | key | fr | sw | Intended meaning |
 |---|---|---|---|
-| `mechanisms.approval.addSolutionCta` | Ajouter une solution à ce problème | Ongeza suluhisho kwa tatizo hili | Primary CTA to add a solution |
+| `mechanisms.approval.addSolutionCta` **[changed 2026-12-21]** | Ajouter une solution à ce problème | Ongeza suluhisho kwa tatizo hili | Primary CTA to add a solution |
 | `mechanisms.approval.addSolutionTitle` | Ajouter une solution | Ongeza suluhisho | Modal/panel heading |
 | `mechanisms.approval.solutionPlaceholder` | Décrivez votre solution | Eleza suluhisho lako | Solution text field placeholder |
 | `mechanisms.approval.addSolutionSubmit` | Ajouter la solution | Ongeza suluhisho | Submit button in add-solution form |
-| `mechanisms.approval.commitmentsPrompt` | Qui et quoi doivent changer ? | Nani na nini lazima vibadilike? | Commitments section heading prompt |
+| `mechanisms.approval.commitmentsPrompt` **[changed 2026-12-21]** | Qui et quoi doivent changer ? | Nani na nini lazima vibadilike? | Commitments section heading prompt |
 | `mechanisms.approval.commitmentsHint` | Indiquez jusqu'à trois engagements. Au moins un. | Orodhesha hadi ahadi tatu. Angalau moja. | Helper text below commitments |
 | `mechanisms.approval.commitmentPlaceholder` | Un engagement nécessaire à cette solution | Ahadi inayohitajika kwa suluhisho hili | Commitment field placeholder |
-| `mechanisms.approval.expertReviewed` | examiné par un expert | imekaguliwa na mtaalam | Badge label on an expert-reviewed solution |
+| `mechanisms.approval.expertReviewed` **[changed 2026-12-21]** | examiné par un expert | imekaguliwa na mtaalam | Badge label on an expert-reviewed solution |
 | `mechanisms.approval.upvote` | Soutenir | Unga mkono | Upvote / support button label |
 | `mechanisms.approval.thresholdSolutions` | Solutions soutenues par la moitié de la communauté | Suluhisho zinazoungwa mkono na nusu ya jamii | Threshold indicator: community support |
 | `mechanisms.approval.thresholdExperts` | Experts ayant examiné | Wataalam waliokagua | Threshold indicator: expert reviews |
@@ -525,22 +525,22 @@ metrics). All are machine-translated (fr + sw) and await a native-speaker pass. 
 
 | key | fr | sw | Intended meaning |
 |---|---|---|---|
-| `mechanisms.qv.statusOpen` | Vote ouvert · {n} solutions | Upigaji kura uko wazi · suluhu {n} | Card heading when vote is open |
+| `mechanisms.qv.statusOpen` **[changed 2026-12-21]** | Vote ouvert · {n} solutions | Upigaji kura uko wazi · suluhu {n} | Card heading when vote is open |
 | `mechanisms.qv.statusVoted` | Vous avez voté | Umepiga kura | Card heading after user has voted |
-| `mechanisms.qv.votedSub` | Résultats en direct ci-dessous · le vote ne peut pas être modifié | Matokeo ya moja kwa moja hapa chini · kura haiwezi kubadilishwa | Subheading shown after voting |
-| `mechanisms.qv.guide` | Touchez ♥ pour soutenir ce qui vous tient à cœur — répartir vos cœurs coûte moins que de tout miser sur une seule solution. | Gusa ♥ kuunga mkono unachojali — kueneza mioyo yako kwenye suluhu nyingi kunagharimu kidogo kuliko kuirundika kwenye moja. | Voting guidance text |
+| `mechanisms.qv.votedSub` **[changed 2026-12-21]** | Résultats en direct ci-dessous · le vote ne peut pas être modifié | Matokeo ya moja kwa moja hapa chini · kura haiwezi kubadilishwa | Subheading shown after voting |
+| `mechanisms.qv.guide` **[changed 2026-12-21]** | Touchez ♥ pour soutenir ce qui vous tient à cœur — répartir vos cœurs coûte moins que de tout miser sur une seule solution. | Gusa ♥ kuunga mkono unachojali — kueneza mioyo yako kwenye suluhu nyingi kunagharimu kidogo kuliko kuirundika kwenye moja. | Voting guidance text |
 | `mechanisms.qv.supportUsedPct` | {pct} % de votre soutien utilisé | Asilimia {pct} ya uungaji mkono wako imetumika | Support budget indicator |
-| `mechanisms.qv.solutionN` | Solution {i} sur {n} | Suluhu {i} kati ya {n} | Solution card numbering |
+| `mechanisms.qv.solutionN` **[changed 2026-12-21]** | Solution {i} sur {n} | Suluhu {i} kati ya {n} | Solution card numbering |
 | `mechanisms.qv.commitsLabel` | Ce à quoi cela engage ({n}) | Inachojitolea ({n}) | Commitments section heading (with count) |
 | `mechanisms.qv.metricsLabel` | Comment nous saurons que ça marche ({n}) | Jinsi tutakavyojua inafanya kazi ({n}) | Metrics section heading (with count) |
 | `mechanisms.qv.commitsMetrics` | Engagements et indicateurs | Ahadi na vipimo | Tab label showing both commitments and metrics together |
 | `mechanisms.qv.yourVote` | Votre vote | Kura yako | Results card heading showing user's own votes |
 | `mechanisms.qv.leading` | en tête | inaongoza | Badge label for leading solution |
-| `mechanisms.qv.turnoutLabel` | Participation de la communauté | Ushiriki wa jamii | Turnout section heading |
+| `mechanisms.qv.turnoutLabel` **[changed 2026-12-21]** | Participation de la communauté | Ushiriki wa jamii | Turnout section heading |
 | `mechanisms.qv.turnoutValue` | {pct} % sur {target} % requis | Asilimia {pct} kati ya {target} zinazohitajika | Turnout percentage display |
-| `mechanisms.qv.turnoutNote` | Le vote se termine lorsque {target} % des membres ont participé. | Upigaji kura unakamilika wakati asilimia {target} ya wanachama wameshiriki. | Turnout completion note |
+| `mechanisms.qv.turnoutNote` **[changed 2026-12-21]** | Le vote se termine lorsque {target} % des membres ont participé. | Upigaji kura unakamilika wakati asilimia {target} ya wanachama wameshiriki. | Turnout completion note |
 | `mechanisms.qv.regionOther` | Autre | Nyingine | Fallback label if region name is missing |
-| `mechanisms.qv.expertReviewed` | examiné par un expert | imekaguliwa na mtaalam | Badge label on expert-reviewed solution |
+| `mechanisms.qv.expertReviewed` **[changed 2026-12-21]** | examiné par un expert | imekaguliwa na mtaalam | Badge label on expert-reviewed solution |
 
 **Specific native-review concerns:**
 
@@ -561,12 +561,12 @@ metrics). All are machine-translated (fr + sw) and await a native-speaker pass. 
 
 | key | en (inline default) | fr | sw | Intended meaning |
 |---|---|---|---|---|
-| `mandate.card.brand` | Gloki Mandate | Gloki Mandate | Gloki Mandate | Product eyebrow label on the card |
+| `mandate.card.brand` **[changed 2026-12-21]** | Gloki Mandate | Gloki Mandate | Gloki Mandate | Product eyebrow label on the card |
 | `mandate.card.problemLabel` | Problem | Problème | Tatizo | Row label for the problem description |
-| `mandate.card.viewFull` | View full | Voir en entier | Tazama kamili | Expand link to read the full mandate text |
+| `mandate.card.viewFull` **[changed 2026-12-21]** | View full | Voir en entier | Tazama kamili | Expand link to read the full mandate text |
 | `mandate.card.reachValue` | {people} people across {countries} countries | {people} personnes dans {countries} pays | Watu {people} katika nchi {countries} | Reach stat (changed from "·" separator to "across/dans/katika") |
 | `mandate.card.reachNote` | over a year of open deliberation | au fil d'une année de délibération ouverte | kwa mwaka mzima wa majadiliano ya wazi | Note below the reach stat |
-| `mandate.card.jurisdictionLabel` | Jurisdiction | Juridiction | Mamlaka | Row label for jurisdiction list |
+| `mandate.card.jurisdictionLabel` **[changed 2026-12-21]** | Jurisdiction | Juridiction | Mamlaka | Row label for jurisdiction list |
 | `mandate.card.viewAll` | View all | Voir tout | Tazama zote | Expand button for jurisdiction list |
 | `mandate.card.viewLess` | View less | Voir moins | Tazama chache | Collapse button for jurisdiction list |
 | `mandate.card.showSupport` | Show your support | Apportez votre soutien | Onyesha uungaji mkono wako | Primary CTA button on the card |
@@ -595,16 +595,16 @@ Five keys changed or added to reconcile the 1p1v↔QV copy, fix the vouch/identi
 
 | key | fr | sw | Intended meaning |
 |---|---|---|---|
-| `onboarding.rules.equal` | Une personne, une voix — chacun a le même poids, et personne ne peut en acheter davantage. Au moment de voter, vous répartissez cette voix égale sur les sujets qui vous tiennent à cœur. | Mtu mmoja, sauti moja — kila mtu ana uzito sawa, na hakuna anayeweza kununua zaidi. Unapopiga kura, unagawanya sauti hiyo sawa kwenye masuala unayoyajali. | Onboarding Rules step — equal-voice rule now explains 1p1v+QV link |
-| `mechanisms.qv.guide` | Chacun ici dispose du même nombre de cœurs. Touchez ♥ pour soutenir ce qui compte pour vous — les répartir entre les solutions coûte moins cher que de tout miser sur une seule. | Kila mtu hapa ana mioyo sawa. Gusa ♥ kuunga mkono unachokijali — kuigawanya kwenye suluhisho mbalimbali kunagharimu kidogo kuliko kuiweka yote kwenye moja. | QV ballot guide — now leads with equal-budget framing |
-| `identityTrust.intro` | Gloki s'appuie sur un réseau de confiance pour garantir que la communauté est composée de vraies personnes, pas de robots. En scannant les QR codes des autres, les membres attestent qu'ils savent que vous êtes une personne réelle — sans papiers d'identité ni reconnaissance faciale. Plus vous avez de cautions, plus le socle démocratique de votre communauté est solide. | Gloki hutumia mtandao wa kuaminiana ili kuhakikisha jamii ina watu halisi, si roboti. Kwa kuskani misimbo ya QR ya wenzao, wanachama wanathibitisha kuwa wanakujua wewe ni mtu halisi — bila vitambulisho wala uchunguzi wa uso. Kadiri unavyokuwa na uthibitisho zaidi, ndivyo msingi wa kidemokrasia wa jamii yako unavyokuwa imara. | Identity & Trust page intro — now says social/peer vouch ("no ID papers, no face scan"), not formal identity verification |
+| `onboarding.rules.equal` **[changed 2026-12-21]** | Une personne, une voix — chacun a le même poids, et personne ne peut en acheter davantage. Au moment de voter, vous répartissez cette voix égale sur les sujets qui vous tiennent à cœur. | Mtu mmoja, sauti moja — kila mtu ana uzito sawa, na hakuna anayeweza kununua zaidi. Unapopiga kura, unagawanya sauti hiyo sawa kwenye masuala unayoyajali. | Onboarding Rules step — equal-voice rule now explains 1p1v+QV link |
+| `mechanisms.qv.guide` **[changed 2026-12-21]** | Chacun ici dispose du même nombre de cœurs. Touchez ♥ pour soutenir ce qui compte pour vous — les répartir entre les solutions coûte moins cher que de tout miser sur une seule. | Kila mtu hapa ana mioyo sawa. Gusa ♥ kuunga mkono unachokijali — kuigawanya kwenye suluhisho mbalimbali kunagharimu kidogo kuliko kuiweka yote kwenye moja. | QV ballot guide — now leads with equal-budget framing |
+| `identityTrust.intro` **[changed 2026-12-21]** | Gloki s'appuie sur un réseau de confiance pour garantir que la communauté est composée de vraies personnes, pas de robots. En scannant les QR codes des autres, les membres attestent qu'ils savent que vous êtes une personne réelle — sans papiers d'identité ni reconnaissance faciale. Plus vous avez de cautions, plus le socle démocratique de votre communauté est solide. | Gloki hutumia mtandao wa kuaminiana ili kuhakikisha jamii ina watu halisi, si roboti. Kwa kuskani misimbo ya QR ya wenzao, wanachama wanathibitisha kuwa wanakujua wewe ni mtu halisi — bila vitambulisho wala uchunguzi wa uso. Kadiri unavyokuwa na uthibitisho zaidi, ndivyo msingi wa kidemokrasia wa jamii yako unavyokuwa imara. | Identity & Trust page intro — now says social/peer vouch ("no ID papers, no face scan"), not formal identity verification |
 
 ### New keys
 
 | key | fr | sw | Intended meaning |
 |---|---|---|---|
-| `mechanisms.qv.disclosure` | Vos cœurs sont visibles par la communauté et comptés dans le décompte public. | Mioyo yako inaonekana na jamii na inahesabiwa katika jumla ya wazi. | Muted disclosure line on QV ballot — votes are attributable/public in this demo |
-| `deliberation.thread.disclosure` | Les commentaires sont publics au sein de la communauté et conservés dans l'historique de la discussion. | Maoni ni ya wazi kwa jamii na yanahifadhiwa kama sehemu ya kumbukumbu ya majadiliano. | Muted disclosure line below thread composer — comments are public and kept |
+| `mechanisms.qv.disclosure` **[changed 2026-12-21]** | Vos cœurs sont visibles par la communauté et comptés dans le décompte public. | Mioyo yako inaonekana na jamii na inahesabiwa katika jumla ya wazi. | Muted disclosure line on QV ballot — votes are attributable/public in this demo |
+| `deliberation.thread.disclosure` **[changed 2026-12-21]** | Les commentaires sont publics au sein de la communauté et conservés dans l'historique de la discussion. | Maoni ni ya wazi kwa jamii na yanahifadhiwa kama sehemu ya kumbukumbu ya majadiliano. | Muted disclosure line below thread composer — comments are public and kept |
 
 **Native-review concerns:**
 
@@ -1230,11 +1230,11 @@ keep the Heart. All eight keys are new under `causes.*`.
 | Key | English | fr | sw | Note |
 | --- | --- | --- | --- | --- |
 | `causes.vote.group` | Vote on this cause | Voter sur cette cause | Piga kura kuhusu sababu hii | `role="group"` label wrapping the up/down pair. |
-| `causes.vote.up` | Vote up — a real driver of the problem | Voter pour — un véritable facteur du problème | Piga kura ya ndiyo — sababu halisi ya tatizo | **⚠ confirm** the sw phrasing reads as "vote yes" rather than a literal up/down direction, which may not translate as cleanly. |
-| `causes.vote.down` | Vote down — not a real driver | Voter contre — pas un véritable facteur | Piga kura ya hapana — si sababu halisi | Same up/down-as-yes/no framing as above in sw. |
+| `causes.vote.up` **[changed 2026-12-21]** | Vote up — a real driver of the problem | Voter pour — un véritable facteur du problème | Piga kura ya ndiyo — sababu halisi ya tatizo | **⚠ confirm** the sw phrasing reads as "vote yes" rather than a literal up/down direction, which may not translate as cleanly. |
+| `causes.vote.down` **[changed 2026-12-21]** | Vote down — not a real driver | Voter contre — pas un véritable facteur | Piga kura ya hapana — si sababu halisi | Same up/down-as-yes/no framing as above in sw. |
 | `causes.vote.score` | Net score {n} | Score net {n} | Alama halisi {n} | `{n}` can be negative; accessible label only (visual chip shows the signed number directly). |
 | `causes.rank` | #{n} | #{n} | #{n} | Rank chip text, shown only on root comments with ≥1 vote and rank ≤15 (carried into Solutions). |
-| `causes.hint` | Vote up if this is a real driver of the problem, down if it isn't. | Votez pour si c'est un véritable facteur du problème, contre sinon. | Piga kura ya ndiyo ikiwa hii ni sababu halisi ya tatizo, hapana kama sivyo. | First-use dismissible hint (Banner), shown above the comment list until dismissed. |
+| `causes.hint` **[changed 2026-12-21]** | Vote up if this is a real driver of the problem, down if it isn't. | Votez pour si c'est un véritable facteur du problème, contre sinon. | Piga kura ya ndiyo ikiwa hii ni sababu halisi ya tatizo, hapana kama sivyo. | First-use dismissible hint (Banner), shown above the comment list until dismissed. |
 | `causes.composer.placeholder` | What is causing this problem? | Quelle est la cause de ce problème ? | Ni nini kinachosababisha tatizo hili? | Replaces the generic "Add to the discussion…" placeholder on this surface. |
 | `causes.empty` | Name a cause of this problem to start. | Nommez une cause de ce problème pour commencer. | Taja sababu ya tatizo hili ili kuanza. | Empty-state body, replaces `deliberation.thread.empty` at this call site only (that key is kept as the component's own internal fallback and used elsewhere). |
 
@@ -1256,7 +1256,7 @@ place rather than being added as new keys.
 | `header.section.discussion` | Causes (was "Discussion") | Causes (was "Discussion") | Sababu (was "Majadiliano") | AppHeader eyebrow on the per-problem Causes page. |
 | `stage.discussion` | Causes (was "Discussion") | Causes (was "Discussion") | Sababu (was "Majadiliano") | Shared "full stage label" family — feeds `StageAdvanceBar`, `InitiativeStagePanel`, and `CreateInitiativePage`'s stepper. |
 | `stage.discussionPill` | Causes (was "Discussion", en had no dict entry — inline default only) | Causes (was "Discussion") | Sababu (was "Majadiliano") | The chin pill on initiative cards. |
-| `stage.discussionPillCount` | {label} — {n} causes (was "… comments", en inline default only) | {label} — {n} causes (was "… commentaires") | {label} — sababu {n} (was "… maoni {n}") | Count aria for the chin pill; `{label}`/`{n}` tokens preserved. |
+| `stage.discussionPillCount` **[changed 2026-12-21]** | {label} — {n} causes (was "… comments", en inline default only) | {label} — {n} causes (was "… commentaires") | {label} — sababu {n} (was "… maoni {n}") | Count aria for the chin pill; `{label}`/`{n}` tokens preserved. |
 | `deliberation.empty.title` | No causes yet (was "No discussion yet", en inline default only) | Pas encore de causes (was "Pas encore de discussion") | Bado hakuna sababu (was "Bado hakuna majadiliano") | `DiscussionEngage` empty-state title (the Causes teaser card on the initiative panel). |
 | `card.teaserDiscussion` | Name a cause (was "Join the discussion") | Nommer une cause (was "Rejoindre la discussion") | Taja sababu (was "Jiunge na majadiliano") | **Fix round (D3 label-sweep leftover).** `DiscussionActivityCard`'s collapsed-card teaser on the community feed — missed by the original D3 sweep since its default text didn't contain the literal word "Discussion". |
 
@@ -1284,9 +1284,9 @@ Badge on every initiative card and as the discussion page's header subtitle.
 | Key | English | fr | sw | Note |
 | --- | --- | --- | --- | --- |
 | `causes.status.open` | New | Nouveau | Mpya | Floor band — fewer than 10 total votes or fewer than 3 voted-on root comments. |
-| `causes.status.contested` | Contested | Contesté | Inapingwa | agreement < 0.25. |
-| `causes.status.divided` | Divided | Divisé | Imegawanyika | 0.25 ≤ agreement < 0.5. |
-| `causes.status.converging` | Converging | Convergent | Inakaribiana | 0.5 ≤ agreement < 0.75. |
+| `causes.status.contested` **[changed 2026-12-21]** | Contested | Contesté | Inapingwa | agreement < 0.25. |
+| `causes.status.divided` **[changed 2026-12-21]** | Divided | Divisé | Imegawanyika | 0.25 ≤ agreement < 0.5. |
+| `causes.status.converging` **[changed 2026-12-21]** | Converging | Convergent | Inakaribiana | 0.5 ≤ agreement < 0.75. |
 | `causes.status.consensus` | Consensus | Consensus | Makubaliano | agreement ≥ 0.75. |
 | `causes.status.scoped` | Consensus among {n} Gloki participants in {community} | Consensus parmi {n} participants Gloki à {community} | Makubaliano kati ya washiriki {n} wa Gloki katika {community} | Off-app accessible name / tooltip, Consensus band only (F4). `{n}` = distinct voters, `{community}` may be `''` where no name is in scope (e.g. `InitiativeStageCard`'s shared shell). |
 | `causes.status.scopedNoCommunity` | Consensus among {n} Gloki participants | Consensus entre {n} participants Gloki | Makubaliano kati ya washiriki {n} wa Gloki | **New key (fix round, F4 walk finding).** `statusAccessibleName` fallback when `communityName` is empty/undefined — fixes the preview bug where the community-feed card pill announced "…in " with a trailing blank. Used instead of `causes.status.scoped` (never with an empty `{community}` interpolation) whenever no community name is in scope. |
@@ -1316,10 +1316,10 @@ chip (Addresses cause / Cause no longer ranked / Proposed before any cause was r
 | `causes.addresses` | Addresses cause: {text} | Traite la cause : {text} | Inashughulikia sababu: {text} | Per-solution chip first line; `{text}` is the cause comment's own text (already user-authored, not re-translated). |
 | `causes.rankNow` | Cause now ranked #{n} | Cause désormais classée #{n} | Sababu sasa imeorodheshwa #{n} | Badge shown when the addressed cause is still in the carried top 15. |
 | `causes.unranked` | Cause no longer ranked | Cause qui n'est plus classée | Sababu haiorodheshwi tena | Badge shown when the addressed cause fell below the top 15, or (rarely) was deleted — in the deleted case this badge shows alone, with no `causes.addresses` line, since the text isn't recoverable. |
-| `causes.beforeRank` | Proposed before any cause was ranked | Proposée avant qu'aucune cause ne soit classée | Ilipendekezwa kabla ya sababu yoyote kuorodheshwa | Badge shown when the solution has no cause id at all (created before D5 shipped, or the discussion had no ranked causes yet). |
+| `causes.beforeRank` **[changed 2026-12-21]** | Proposed before any cause was ranked | Proposée avant qu'aucune cause ne soit classée | Ilipendekezwa kabla ya sababu yoyote kuorodheshwa | Badge shown when the solution has no cause id at all (created before D5 shipped, or the discussion had no ranked causes yet). |
 | `causes.panel.title` | Top causes ({n}) | Causes principales ({n}) | Sababu kuu ({n}) | `TopCausesPanel`'s collapsible header; `{n}` is the number of rows shown (capped at 15, the carried boundary). |
 | `causes.panel.solutions` | {k} solutions | {k} solutions | Suluhisho {k} | Per-row solution count inside the panel; `{k}` = solutions whose `causeId` matches that row's comment id. |
-| `causes.none` | No causes ranked yet — start in the Causes discussion. | Aucune cause classée pour l'instant — commencez dans la discussion Causes. | Hakuna sababu iliyoorodheshwa bado — anza kwenye majadiliano ya Sababu. | `EmptyState` body inside the panel when no root comments exist yet. |
+| `causes.none` **[changed 2026-12-21]** | No causes ranked yet — start in the Causes discussion. | Aucune cause classée pour l'instant — commencez dans la discussion Causes. | Hakuna sababu iliyoorodheshwa bado — anza kwenye majadiliano ya Sababu. | `EmptyState` body inside the panel when no root comments exist yet. |
 
 **Value changed in place** — `mechanisms.approval.commitmentsPrompt`: was "Who and what needs to
 change?" / fr "Qui et quoi doivent changer ?" / sw "Nani na nini lazima vibadilike?"; now "Implementation
@@ -1355,9 +1355,9 @@ work").
 | `impact.field.risksLabel` | Risks | Risques | Hatari | Form field label + card row label. |
 | `impact.field.risks` | Potential risks and trade-offs | Risques potentiels et compromis | Hatari zinazowezekana na mizani ya kubadilishana | Helper prompt. |
 | `impact.field.opportunityCostsLabel` | Opportunity costs | Coûts d'opportunité | Gharama za fursa | Form field label + card row label. |
-| `impact.field.opportunityCosts` | Opportunity costs — what is given up by choosing this? | Coûts d'opportunité — à quoi renonce-t-on en choisissant cette solution ? | Gharama za fursa — ni nini kinachopotea kwa kuchagua hili? | Helper prompt (brief's verbatim text; repeats the label as a lead-in). |
+| `impact.field.opportunityCosts` **[changed 2026-12-21]** | Opportunity costs — what is given up by choosing this? | Coûts d'opportunité — à quoi renonce-t-on en choisissant cette solution ? | Gharama za fursa — ni nini kinachopotea kwa kuchagua hili? | Helper prompt (brief's verbatim text; repeats the label as a lead-in). |
 | `impact.field.timeHorizonLabel` | Time horizon | Horizon temporel | Muda unaotarajiwa | Form field label + card row label. |
-| `impact.field.timeHorizon` | Time horizon — how quickly it should work, and how long the effect should last | Horizon temporel — à quelle vitesse elle devrait agir, et combien de temps l'effet devrait durer | Muda unaotarajiwa — litafanya kazi haraka kiasi gani, na athari itadumu kwa muda gani | Helper prompt (brief's verbatim text). |
+| `impact.field.timeHorizon` **[changed 2026-12-21]** | Time horizon — how quickly it should work, and how long the effect should last | Horizon temporel — à quelle vitesse elle devrait agir, et combien de temps l'effet devrait durer | Muda unaotarajiwa — litafanya kazi haraka kiasi gani, na athari itadumu kwa muda gani | Helper prompt (brief's verbatim text). |
 | `impact.targets.cause` | Cause | Cause | Sababu | SegmentedControl option + the card's rendered word for `targetsCause: 'cause'`. |
 | `impact.targets.symptom` | Symptom | Symptôme | Dalili | SegmentedControl option + rendered word. |
 | `impact.targets.both` | Both | Les deux | Zote mbili | SegmentedControl option + rendered word. |
@@ -1485,30 +1485,30 @@ scenario switcher. All new keys live under `verification.*` and `demo.verificati
 
 | Key | English | fr | sw | Note |
 | --- | --- | --- | --- | --- |
-| `verification.title` | Get verified | Se faire vérifier | Thibitishwa | AppHeader h1 of the hub; reuses the wording of the existing `gate.getVerified`. |
+| `verification.title` **[changed 2026-12-21]** | Get verified | Se faire vérifier | Thibitishwa | AppHeader h1 of the hub; reuses the wording of the existing `gate.getVerified`. |
 | `verification.eyebrow` | Verification | Vérification | Uthibitisho | Eyebrow above every verification page title. |
-| `verification.hub.progress` | {count} of {threshold} approvals received | {count} approbations sur {threshold} reçues | Umepokea idhini {count} kati ya {threshold} | `{threshold}` is always 4. Heading of the status card. |
-| `verification.hub.explain` | Four members vouching that they know you as a real person makes you Verified everywhere on Gloki — no ID papers, no face scans. | Quatre membres attestant qu’ils vous connaissent comme une vraie personne vous rendent Vérifié·e partout sur Gloki — sans papiers d’identité ni reconnaissance faciale. | Wanachama wanne wanaothibitisha kuwa wanakujua kama mtu halisi hukufanya Uthibitishwe kila mahali kwenye Gloki — bila vitambulisho wala uchanganuzi wa uso. | Claims-honesty line; must keep "no ID papers, no face scans". |
-| `verification.hub.verifiedTitle` | You’re verified | Vous êtes vérifié·e | Umethibitishwa | |
+| `verification.hub.progress` **[changed 2026-12-21]** | {count} of {threshold} approvals received | {count} approbations sur {threshold} reçues | Umepokea idhini {count} kati ya {threshold} | `{threshold}` is always 4. Heading of the status card. |
+| `verification.hub.explain` **[changed 2026-12-21]** | Four members vouching that they know you as a real person makes you Verified everywhere on Gloki — no ID papers, no face scans. | Quatre membres attestant qu’ils vous connaissent comme une vraie personne vous rendent Vérifié·e partout sur Gloki — sans papiers d’identité ni reconnaissance faciale. | Wanachama wanne wanaothibitisha kuwa wanakujua kama mtu halisi hukufanya Uthibitishwe kila mahali kwenye Gloki — bila vitambulisho wala uchanganuzi wa uso. | Claims-honesty line; must keep "no ID papers, no face scans". |
+| `verification.hub.verifiedTitle` **[changed 2026-12-21]** | You’re verified | Vous êtes vérifié·e | Umethibitishwa | |
 | `verification.hub.verifiedBody` | Verified members can vote and back mandates in every community they join. | Les membres vérifiés peuvent voter et soutenir des mandats dans chaque communauté qu’ils rejoignent. | Wanachama waliothibitishwa wanaweza kupiga kura na kuunga mkono maagizo katika kila jumuiya wanayojiunga nayo. | "back mandates" = conviction backing; sw "kuunga mkono maagizo" — confirm "maagizo" is the overlay's word for mandate (it is on `nav.mandate`). |
 | `verification.hub.goHome` | Go to Home | Aller à l’accueil | Nenda Mwanzo | Button. |
-| `verification.hub.pathways` | Ways to get approvals | Comment obtenir des approbations | Njia za kupata idhini | Section h2. |
-| `verification.hub.requestsLink` | Requests to vouch | Demandes de caution | Maombi ya udhamini | Navigation row to the approve page. |
+| `verification.hub.pathways` **[changed 2026-12-21]** | Ways to get approvals | Comment obtenir des approbations | Njia za kupata idhini | Section h2. |
+| `verification.hub.requestsLink` **[changed 2026-12-21]** | Requests to vouch | Demandes de caution | Maombi ya udhamini | Navigation row to the approve page. |
 | `verification.hub.requestsPending` | {n} waiting | {n} en attente | {n} yanasubiri | Badge; `{n}` ≥ 1 only. |
-| `verification.history.title` | Your approvals | Vos approbations | Idhini zako | Section h2. |
-| `verification.history.empty` | No approvals yet. Ask a member to vouch for you. | Aucune approbation pour l’instant. Demandez à un membre de se porter garant. | Bado hakuna idhini. Muombe mwanachama akudhamini. | Empty state. |
-| `verification.method.direct` | Vouched for you | S’est porté·e garant·e de vous | Alikudhamini | Caption under an approver's name. |
-| `verification.method.invitation` | Invited you | Vous a invité·e | Alikualika | Caption for the inviter. |
+| `verification.history.title` **[changed 2026-12-21]** | Your approvals | Vos approbations | Idhini zako | Section h2. |
+| `verification.history.empty` **[changed 2026-12-21]** | No approvals yet. Ask a member to vouch for you. | Aucune approbation pour l’instant. Demandez à un membre de se porter garant. | Bado hakuna idhini. Muombe mwanachama akudhamini. | Empty state. |
+| `verification.method.direct` **[changed 2026-12-21]** | Vouched for you | S’est porté·e garant·e de vous | Alikudhamini | Caption under an approver's name. |
+| `verification.method.invitation` **[changed 2026-12-21]** | Invited you | Vous a invité·e | Alikualika | Caption for the inviter. |
 | `verification.member.online` | Online | En ligne | Mtandaoni | `aria-label` of the presence dot (never visible text). |
 | `verification.member.offline` | Offline | Hors ligne | Nje ya mtandao | Same. |
 | `verification.pathway.request.title` | Ask a member | Demander à un membre | Muombe mwanachama | Card h3. |
 | `verification.pathway.request.body` | Choose verified members who know you and ask them to vouch. | Choisissez des membres vérifiés qui vous connaissent et demandez-leur de se porter garants. | Chagua wanachama waliothibitishwa wanaokujua na uwaombe wakudhamini. | |
 | `verification.pathway.request.cta` | Ask a member | Demander à un membre | Muombe mwanachama | Button; deliberately identical to the title. |
 | `verification.pathway.invite.title` | Invitations | Invitations | Mialiko | Card h3. |
-| `verification.pathway.invite.body` | Get invited by a verified member — or, once verified, invite people you know. | Faites-vous inviter par un membre vérifié — ou, une fois vérifié·e, invitez des personnes que vous connaissez. | Alikwa na mwanachama aliyethibitishwa — au, ukishathibitishwa, waalike watu unaowajua. | |
+| `verification.pathway.invite.body` **[changed 2026-12-21]** | Get invited by a verified member — or, once verified, invite people you know. | Faites-vous inviter par un membre vérifié — ou, une fois vérifié·e, invitez des personnes que vous connaissez. | Alikwa na mwanachama aliyethibitishwa — au, ukishathibitishwa, waalike watu unaowajua. | |
 | `verification.pathway.invite.cta` | Invitations | Invitations | Mialiko | Button. |
-| `verification.request.title` | Ask a member to vouch | Demander une caution | Omba udhamini | AppHeader h1 of the request page. |
-| `verification.approve.title` | Requests to vouch | Demandes de caution | Maombi ya udhamini | AppHeader h1 of the approve page. |
+| `verification.request.title` **[changed 2026-12-21]** | Ask a member to vouch | Demander une caution | Omba udhamini | AppHeader h1 of the request page. |
+| `verification.approve.title` **[changed 2026-12-21]** | Requests to vouch | Demandes de caution | Maombi ya udhamini | AppHeader h1 of the approve page. |
 | `verification.invite.title` | Invitations | Invitations | Mialiko | AppHeader h1 of the invite page. |
 
 ### Task 6 — Request page (`verification.request.*`, 10 keys)
@@ -1520,7 +1520,7 @@ scenario switcher. All new keys live under `verification.*` and `demo.verificati
 | `verification.request.searchPlaceholder` **[removed 2026-12-13]** | Name | Nom | Jina | Placeholder. |
 | `verification.request.cta` | Request | Demander | Omba | 32px-tall row button — keep it one short word. |
 | `verification.request.sent` | Requested ✓ | Demandé ✓ | Imeombwa ✓ | Disabled state; see the ✓ question above. |
-| `verification.request.vouched` | Vouched | Garant·e | Amekudhamini | Badge on members who already vouched. |
+| `verification.request.vouched` **[changed 2026-12-21]** | Vouched | Garant·e | Amekudhamini | Badge on members who already vouched. |
 | `verification.request.noResponse` | No response | Sans réponse | Hakuna jibu | Disabled state after a decline (E2). |
 | `verification.request.approvedToast` | {name} vouched for you | {name} s’est porté·e garant·e de vous | {name} amekudhamini | Toast; `{name}` is a person. |
 | `verification.request.declinedToast` | {name} didn’t respond this time | {name} n’a pas répondu cette fois | {name} hakujibu wakati huu | Toast. |
@@ -1531,23 +1531,23 @@ scenario switcher. All new keys live under `verification.*` and `demo.verificati
 | Key | English | fr | sw | Note |
 | --- | --- | --- | --- | --- |
 | `verification.approve.intro` | Approve only people you know are real. Your vouch counts toward their four. | N’approuvez que des personnes dont vous savez qu’elles sont réelles. Votre caution compte parmi leurs quatre. | Idhinisha tu watu unaojua ni halisi. Udhamini wako unahesabiwa kati ya nne zao. | |
-| `verification.approve.asked` | asked you to vouch | vous demande de vous porter garant·e | anakuomba umdhamini | Lower-case fragment after the requester's name: "Wanjiru Kamau · asked you to vouch · 5h ago". |
-| `verification.approve.approve` | Approve | Approuver | Idhinisha | Primary button; also the check-state label. |
-| `verification.approve.decline` | Decline | Refuser | Kataa | Ghost button. |
+| `verification.approve.asked` **[changed 2026-12-21]** | asked you to vouch | vous demande de vous porter garant·e | anakuomba umdhamini | Lower-case fragment after the requester's name: "Wanjiru Kamau · asked you to vouch · 5h ago". |
+| `verification.approve.approve` **[changed 2026-12-21]** | Approve | Approuver | Idhinisha | Primary button; also the check-state label. |
+| `verification.approve.decline` **[changed 2026-12-21]** | Decline | Refuser | Kataa | Ghost button. |
 | `verification.approve.emptyVerified` | No requests right now. | Aucune demande pour l’instant. | Hakuna maombi kwa sasa. | |
-| `verification.approve.emptyUnverified` | Members can ask you to vouch once you’re verified. | Les membres pourront vous demander une caution une fois que vous serez vérifié·e. | Wanachama wataweza kukuomba udhamini ukishathibitishwa. | |
-| `verification.approve.approvedToast` | You vouched for {name} | Vous vous êtes porté·e garant·e de {name} | Umemdhamini {name} | Toast. |
+| `verification.approve.emptyUnverified` **[changed 2026-12-21]** | Members can ask you to vouch once you’re verified. | Les membres pourront vous demander une caution une fois que vous serez vérifié·e. | Wanachama wataweza kukuomba udhamini ukishathibitishwa. | |
+| `verification.approve.approvedToast` **[changed 2026-12-21]** | You vouched for {name} | Vous vous êtes porté·e garant·e de {name} | Umemdhamini {name} | Toast. |
 
 ### Task 8 — Invite page (`verification.invite.*`, 10 keys)
 
 | Key | English | fr | sw | Note |
 | --- | --- | --- | --- | --- |
-| `verification.invite.formIntro` | Invite someone you know. Ticking the box counts as your vouch for them. | Invitez quelqu’un que vous connaissez. Cocher la case vaut caution de votre part. | Alika mtu unayemjua. Kutia alama kwenye kisanduku ni udhamini wako kwake. | Verified branch only. |
+| `verification.invite.formIntro` **[changed 2026-12-21]** | Invite someone you know. Ticking the box counts as your vouch for them. | Invitez quelqu’un que vous connaissez. Cocher la case vaut caution de votre part. | Alika mtu unayemjua. Kutia alama kwenye kisanduku ni udhamini wako kwake. | Verified branch only. |
 | `verification.invite.name` | Their name | Son nom | Jina lake | `<label>`. |
 | `verification.invite.email` | Their email | Son e-mail | Barua pepe yake | `<label>`. |
-| `verification.invite.vouch` | I know this person and vouch for them | Je connais cette personne et je me porte garant·e | Namjua mtu huyu na ninamdhamini | Checkbox label. |
+| `verification.invite.vouch` **[changed 2026-12-21]** | I know this person and vouch for them | Je connais cette personne et je me porte garant·e | Namjua mtu huyu na ninamdhamini | Checkbox label. |
 | `verification.invite.send` | Send invitation | Envoyer l’invitation | Tuma mwaliko | Submit button. |
-| `verification.invite.sentToast` | Invitation recorded for {name} — this demo sends no email. | Invitation enregistrée pour {name} — cette démo n’envoie aucun e-mail. | Mwaliko umerekodiwa kwa {name} — demo hii haitumi barua pepe. | Claims-honesty: the demo sends nothing; keep that clause. |
+| `verification.invite.sentToast` **[changed 2026-12-21]** | Invitation recorded for {name} — this demo sends no email. | Invitation enregistrée pour {name} — cette démo n’envoie aucun e-mail. | Mwaliko umerekodiwa kwa {name} — demo hii haitumi barua pepe. | Claims-honesty: the demo sends nothing; keep that clause. |
 | `verification.invite.requestIntro` | Verified members can invite you. Ask someone who knows you. | Les membres vérifiés peuvent vous inviter. Demandez à quelqu’un qui vous connaît. | Wanachama waliothibitishwa wanaweza kukualika. Muombe mtu anayekujua. | Unverified branch. |
 | `verification.invite.requestCta` | Request invitation | Demander une invitation | Omba mwaliko | 32px-tall row button — fr is the longest; it fits at 360px today. |
 | `verification.invite.requested` | Requested ✓ | Demandé ✓ | Imeombwa ✓ | Disabled state. |
@@ -1562,8 +1562,8 @@ Only reachable in development builds (`import.meta.env.DEV`); low priority for t
 | `demo.verification.menu` | Demo: verification state | Démo : état de vérification | Demo: hali ya uthibitisho | Global-menu item. |
 | `demo.verification.title` | Verification demo state | État de vérification (démo) | Hali ya uthibitisho (demo) | Modal title. |
 | `demo.verification.body` | Applies a scenario and reloads. | Applique un scénario et recharge la page. | Inaweka hali na kupakia upya ukurasa. | |
-| `demo.verification.unverified` | Unverified (0 approvals) | Non vérifié (0 approbation) | Hajathibitishwa (idhini 0) | |
-| `demo.verification.partial` | Partly vouched (2 of 4) | Partiellement cautionné (2 sur 4) | Amedhaminiwa kwa sehemu (2 kati ya 4) | |
+| `demo.verification.unverified` **[changed 2026-12-21]** | Unverified (0 approvals) | Non vérifié (0 approbation) | Hajathibitishwa (idhini 0) | |
+| `demo.verification.partial` **[changed 2026-12-21]** | Partly vouched (2 of 4) | Partiellement cautionné (2 sur 4) | Amedhaminiwa kwa sehemu (2 kati ya 4) | |
 | `demo.verification.verified` | Verified (4 of 4) | Vérifié (4 sur 4) | Amethibitishwa (4 kati ya 4) | |
 | `demo.verification.memberView` | Verified member with requests waiting | Membre vérifié avec des demandes en attente | Mwanachama aliyethibitishwa mwenye maombi yanayosubiri | |
 
@@ -1574,16 +1574,16 @@ Only reachable in development builds (`import.meta.env.DEV`); low priority for t
 | Key | English | fr | sw | Note |
 | --- | --- | --- | --- | --- |
 | `verification.demoNote` | Demo: these members reply automatically. No real person is contacted. | Démo : ces membres répondent automatiquement. Aucune personne réelle n’est contactée. | Demo: wanachama hawa hujibu kiotomatiki. Hakuna mtu halisi anayewasiliana naye. | Claims-honesty line under the intro of the request AND approve pages (review I1). |
-| `verification.approve.approved` | Approved | Approuvé·e | Imeidhinishwa | The 300 ms check state after Approve (was reusing the imperative `approve`). |
+| `verification.approve.approved` **[changed 2026-12-21]** | Approved | Approuvé·e | Imeidhinishwa | The 300 ms check state after Approve (was reusing the imperative `approve`). |
 | `verification.invite.empty` **[removed 2026-12-13]** | No verified members yet. | Aucun membre vérifié pour l’instant. | Bado hakuna mwanachama aliyethibitishwa. | Empty list on the unverified invite page (was reusing the search-empty string). |
 
 **3 values changed in place** (existing keys; English defaults live inline in the components):
 
 | Key | English (new) | fr (new) | sw (new) | Why |
 | --- | --- | --- | --- | --- |
-| `verification.hub.progress` | *(unchanged)* {count} of {threshold} approvals received | Approbations reçues : {count} sur {threshold} | *(unchanged)* | fr plural bug at count = 1. |
-| `trust.your.verified` | You’re verified — this counts in every community. | Vous êtes vérifié·e — cela compte dans chaque communauté. | Umethibitishwa — hii inahesabika katika kila jumuiya. | E1 made the count platform-wide; the old copy said "verified member of this community". |
-| `trust.your.progress` | Vouched by {count} of {threshold} needed to verify. Ask members you know to vouch for you. | Parrainé·e par {count} sur {threshold} nécessaires pour être vérifié·e. Demandez à des membres que vous connaissez de se porter garants. | Umedhaminiwa na {count} kati ya {threshold} wanaohitajika ili kuthibitishwa. Waombe wanachama unaowajua wakudhamini. | Old copy said "Meet more members" — the hub, not this community's member list, is now the path. |
+| `verification.hub.progress` **[changed 2026-12-21]** | *(unchanged)* {count} of {threshold} approvals received | Approbations reçues : {count} sur {threshold} | *(unchanged)* | fr plural bug at count = 1. |
+| `trust.your.verified` **[changed 2026-12-21]** | You’re verified — this counts in every community. | Vous êtes vérifié·e — cela compte dans chaque communauté. | Umethibitishwa — hii inahesabika katika kila jumuiya. | E1 made the count platform-wide; the old copy said "verified member of this community". |
+| `trust.your.progress` **[changed 2026-12-21]** | Vouched by {count} of {threshold} needed to verify. Ask members you know to vouch for you. | Parrainé·e par {count} sur {threshold} nécessaires pour être vérifié·e. Demandez à des membres que vous connaissez de se porter garants. | Umedhaminiwa na {count} kati ya {threshold} wanaohitajika ili kuthibitishwa. Waombe wanachama unaowajua wakudhamini. | Old copy said "Meet more members" — the hub, not this community's member list, is now the path. |
 
 **Keys retired this session:** `trust.meetMember` ("Meet a member (demo)") — **[removed]** from fr and sw; the
 hub's request flow replaced the demo shortcut on the per-community identity page.
@@ -1655,13 +1655,13 @@ self-verification in the verifier role.
 | `verification.call.availableNow` | Available now | Disponibles maintenant | Wanaopatikana sasa |
 | `verification.call.backToHub` | Back to verification | Retour à la vérification | Rudi kwenye uthibitisho |
 | `verification.call.bandwidth` | Uses your camera and mobile data. | Utilise votre caméra et vos données mobiles. | Inatumia kamera yako na data ya simu. |
-| `verification.call.bandwidthLink` | No camera? Ask a member to vouch for you instead. | Pas de caméra ? Demandez plutôt à un membre de se porter garant pour vous. | Huna kamera? Mwombe mwanachama akudhamini badala yake. |
+| `verification.call.bandwidthLink` **[changed 2026-12-21]** | No camera? Ask a member to vouch for you instead. | Pas de caméra ? Demandez plutôt à un membre de se porter garant pour vous. | Huna kamera? Mwombe mwanachama akudhamini badala yake. |
 | `verification.call.camera` | Turn off camera | Désactiver la caméra | Zima kamera |
 | `verification.call.cameraOff` | Turn on camera | Activer la caméra | Washa kamera |
 | `verification.call.completeBody` | This call has finished. Thanks for taking part. | Cet appel est terminé. Merci d’y avoir participé. | Simu hii imekamilika. Asante kwa kushiriki. |
 | `verification.call.completeTitle` | Verification complete | Vérification terminée | Uthibitisho umekamilika |
-| `verification.call.demoNote` | — | Démo : aucun appel réel n’est passé — votre caméra et votre micro restent éteints, et ces membres rejoignent et vérifient automatiquement. | Demo: hakuna simu halisi inayopigwa — kamera na mikrofoni yako zinabaki zimezimwa, na wanachama hawa hujiunga na kuthibitisha kiotomatiki. |
-| `verification.call.demoNoteVerifier` | — | Démo : aucun appel réel n’est passé — votre caméra et votre micro restent éteints, et la personne ci-dessus est un profil d’exemple : la vérifier ne change rien en dehors de cette démo. | Demo: hakuna simu halisi inayopigwa — kamera na mikrofoni yako zinabaki zimezimwa, na mtu aliye hapo juu ni wasifu wa mfano, hivyo kumthibitisha hakubadilishi chochote nje ya demo hii. |
+| `verification.call.demoNote` **[changed 2026-12-21]** | — | Démo : aucun appel réel n’est passé — votre caméra et votre micro restent éteints, et ces membres rejoignent et vérifient automatiquement. | Demo: hakuna simu halisi inayopigwa — kamera na mikrofoni yako zinabaki zimezimwa, na wanachama hawa hujiunga na kuthibitisha kiotomatiki. |
+| `verification.call.demoNoteVerifier` **[changed 2026-12-21]** | — | Démo : aucun appel réel n’est passé — votre caméra et votre micro restent éteints, et la personne ci-dessus est un profil d’exemple : la vérifier ne change rien en dehors de cette démo. | Demo: hakuna simu halisi inayopigwa — kamera na mikrofoni yako zinabaki zimezimwa, na mtu aliye hapo juu ni wasifu wa mfano, hivyo kumthibitisha hakubadilishi chochote nje ya demo hii. |
 | `verification.call.deselect` | Deselect | Désélectionner | Ondoa uchaguzi |
 | `verification.call.inCallTitle` | On the call | En appel | Kwenye simu |
 | `verification.call.joined` | Joined | A rejoint | Amejiunga |
@@ -1712,25 +1712,25 @@ in-app reminder and the current review target appears in the Session 39 section.
 |---|---|---|---|
 | `verification.daily.title` | Daily verification | Vérification quotidienne | Uthibitisho wa kila siku |
 | `verification.daily.schedule` | Every day at 21:00 UTC ({localTime} your time) | Chaque jour à 21 h 00 UTC ({localTime} chez vous) | Kila siku saa 21:00 UTC ({localTime} kwa saa yako) |
-| `verification.daily.startsIn` | Session starts in {time} | La session commence dans {time} | Kikao kinaanza baada ya {time} |
+| `verification.daily.startsIn` **[changed 2026-12-21]** | Session starts in {time} | La session commence dans {time} | Kikao kinaanza baada ya {time} |
 | `verification.daily.selectingIn` | Selecting verifiers in {time} | Sélection des garants dans {time} | Wathibitishaji watachaguliwa baada ya {time} |
-| `verification.daily.timeHours` | {hours}h {minutes}m {seconds}s | {hours} h {minutes} min {seconds} s | saa {hours}, dk {minutes}, sek {seconds} |
+| `verification.daily.timeHours` **[changed 2026-12-21]** | {hours}h {minutes}m {seconds}s | {hours} h {minutes} min {seconds} s | saa {hours}, dk {minutes}, sek {seconds} |
 | `verification.daily.timeMinutes` | {minutes}m {seconds}s | {minutes} min {seconds} s | dk {minutes}, sek {seconds} |
 | `verification.daily.demoNote` | Demo: this session uses sample profiles and simulated selection and calls. | Démo : cette session utilise des profils d’exemple, ainsi qu’une sélection et des appels simulés. | Demo: kikao hiki kinatumia wasifu wa mfano pamoja na uchaguzi na simu zilizoigwa. |
 | `verification.daily.reminder` | Set reminder (demo) | Définir un rappel (démo) | Weka ukumbusho (demo) |
 | ~~`verification.daily.reminderHelp`~~ **[superseded S39]** | ~~This demo saves your choice while this tab stays open; it sends no reminder.~~ | ~~Cette démo mémorise votre choix tant que cet onglet reste ouvert ; elle n’envoie aucun rappel.~~ | ~~Demo hii huhifadhi chaguo lako wakati kichupo hiki kipo wazi; haitumi ukumbusho.~~ |
 | `verification.daily.joinedCount` | People in this session: {count} | Présence dans cette session : {count} | Waliojiunga na kikao hiki: {count} |
 | `verification.daily.candidateTitle` | Your verification group is ready | Votre groupe de vérification est prêt | Kundi lako la uthibitisho liko tayari |
-| `verification.daily.selectedTitle` | You've been selected to help verify {name} | Vous avez été sélectionné·e pour aider à vérifier {name} | Umechaguliwa kusaidia kumthibitisha {name} |
+| `verification.daily.selectedTitle` **[changed 2026-12-21]** | You've been selected to help verify {name} | Vous avez été sélectionné·e pour aider à vérifier {name} | Umechaguliwa kusaidia kumthibitisha {name} |
 | `verification.daily.observerTitle` | Other volunteers were selected | D’autres volontaires ont été sélectionnés | Wajitolea wengine wamechaguliwa |
 | `verification.daily.observerBody` | The selected group is verifying the sample member now. You can leave at any time. | Le groupe sélectionné vérifie maintenant le membre d’exemple. Vous pouvez partir à tout moment. | Kundi lililochaguliwa linamthibitisha mwanachama wa mfano sasa. Unaweza kuondoka wakati wowote. |
 | `verification.daily.unavailableTitle` | No verification group is available | Aucun groupe de vérification disponible | Hakuna kundi la uthibitisho linalopatikana |
-| `verification.daily.partialProgress` | The approvals from this session were recorded, but nobody crossed four yet. | Les approbations de cette session ont été enregistrées, mais personne n’a encore atteint quatre. | Idhini za kikao hiki zimerekodiwa, lakini bado hakuna aliyefikisha nne. |
+| `verification.daily.partialProgress` **[changed 2026-12-21]** | The approvals from this session were recorded, but nobody crossed four yet. | Les approbations de cette session ont été enregistrées, mais personne n’a encore atteint quatre. | Idhini za kikao hiki zimerekodiwa, lakini bado hakuna aliyefikisha nne. |
 | `verification.daily.verifiedCount` | New members verified in this demo session: {count} | Nouveaux membres vérifiés dans cette session de démonstration : {count} | Wanachama wapya waliothibitishwa katika kikao hiki cha demo: {count} |
-| `verification.pathway.daily.body` | Join the scheduled daily group and receive approvals from selected verified volunteers. | Rejoignez le groupe quotidien programmé et recevez des approbations de volontaires vérifiés sélectionnés. | Jiunge na kundi la kila siku lililopangwa na upokee idhini kutoka kwa wajitolea waliothibitishwa waliochaguliwa. |
+| `verification.pathway.daily.body` **[changed 2026-12-21]** | Join the scheduled daily group and receive approvals from selected verified volunteers. | Rejoignez le groupe quotidien programmé et recevez des approbations de volontaires vérifiés sélectionnés. | Jiunge na kundi la kila siku lililopangwa na upokee idhini kutoka kwa wajitolea waliothibitishwa waliochaguliwa. |
 | `verification.hub.dailyVolunteer` | Join the daily session to help verify a member | Rejoindre la session quotidienne pour aider à vérifier un membre | Jiunge na kikao cha kila siku ili kusaidia kumthibitisha mwanachama |
-| `verification.method.call` | Vouched by video call | Caution reçue par appel vidéo | Alikudhamini kupitia simu ya video |
-| `verification.method.daily` | Vouched in the daily session | Caution reçue pendant la session quotidienne | Alikudhamini katika kikao cha kila siku |
+| `verification.method.call` **[changed 2026-12-21]** | Vouched by video call | Caution reçue par appel vidéo | Alikudhamini kupitia simu ya video |
+| `verification.method.daily` **[changed 2026-12-21]** | Vouched in the daily session | Caution reçue pendant la session quotidienne | Alikudhamini katika kikao cha kila siku |
 
 Also review the short action/status family in `src/i18n/fr.ts` and `src/i18n/sw.ts` under the
 `Daily verification (S38 Wave 3)` marker: pre-session, join/back/leave, lobby presence, selected
@@ -1762,7 +1762,7 @@ controlled read state. Existing `notifications.title`, `notifications.empty`,
 | Key | English | French | Swahili |
 |---|---|---|---|
 | `notifications.subtitle` | Updates from your verification activity and communities. | Les mises à jour de vos activités de vérification et de vos communautés. | Taarifa mpya kutoka kwenye shughuli zako za uthibitisho na jumuiya. |
-| `notifications.emptyBody` | Vouch requests, calls and community updates will appear here. | Les demandes de caution, les appels et les mises à jour des communautés apparaîtront ici. | Maombi ya udhamini, simu na taarifa mpya za jumuiya zitaonekana hapa. |
+| `notifications.emptyBody` **[changed 2026-12-21]** | Vouch requests, calls and community updates will appear here. | Les demandes de caution, les appels et les mises à jour des communautés apparaîtront ici. | Maombi ya udhamini, simu na taarifa mpya za jumuiya zitaonekana hapa. |
 | `notifications.unread` | Unread | Non lue | Haijasomwa |
 | `notifications.markRead` | Mark as read | Marquer comme lue | Weka imesomwa |
 | `notifications.markUnread` | Mark as unread | Marquer comme non lue | Weka haijasomwa |
@@ -1770,14 +1770,14 @@ controlled read state. Existing `notifications.title`, `notifications.empty`,
 | `notifications.status.unread` | Notification marked as unread. | Notification marquée comme non lue. | Arifa imewekwa kuwa haijasomwa. |
 | `notifications.status.allRead` | All notifications marked as read. | Toutes les notifications ont été marquées comme lues. | Arifa zote zimewekwa kuwa zimesomwa. |
 | `notifications.memberFallback` | a member | un membre | mwanachama |
-| `notifications.mergeAccepted.body` | An initiative you supported merged into {title}. | Une initiative que vous souteniez a fusionné avec {title}. | Mpango uliouunga mkono umeunganishwa na {title}. |
-| `notifications.mergeAccepted.action` | View initiative | Voir l’initiative | Ona mpango |
-| `notifications.verificationRequest.title` | Vouch request | Demande de caution | Ombi la udhamini |
-| `notifications.verificationRequest.body` | A vouch request from {name} is waiting for you. | Demande de caution envoyée par {name}. | Ombi la udhamini kutoka kwa {name} linakusubiri. |
-| `notifications.verificationRequest.bodyEnded` | This vouch request from {name} is no longer pending. | La demande de caution envoyée par {name} n’est plus en attente. | Ombi hili la udhamini kutoka kwa {name} halisubiri tena. |
+| `notifications.mergeAccepted.body` **[changed 2026-12-21]** | An initiative you supported merged into {title}. | Une initiative que vous souteniez a fusionné avec {title}. | Mpango uliouunga mkono umeunganishwa na {title}. |
+| `notifications.mergeAccepted.action` **[changed 2026-12-21]** | View initiative | Voir l’initiative | Ona mpango |
+| `notifications.verificationRequest.title` **[changed 2026-12-21]** | Vouch request | Demande de caution | Ombi la udhamini |
+| `notifications.verificationRequest.body` **[changed 2026-12-21]** | A vouch request from {name} is waiting for you. | Demande de caution envoyée par {name}. | Ombi la udhamini kutoka kwa {name} linakusubiri. |
+| `notifications.verificationRequest.bodyEnded` **[changed 2026-12-21]** | This vouch request from {name} is no longer pending. | La demande de caution envoyée par {name} n’est plus en attente. | Ombi hili la udhamini kutoka kwa {name} halisubiri tena. |
 | `notifications.verificationRequest.action` | Review request | Examiner la demande | Kagua ombi |
-| `notifications.approvalReceived.title` | Vouch received | Caution reçue | Udhamini umepokelewa |
-| `notifications.approvalReceived.body` | A vouch from {name} was added to your verification. | Caution accordée par {name}. | Udhamini kutoka kwa {name} umeongezwa kwenye uthibitisho wako. |
+| `notifications.approvalReceived.title` **[changed 2026-12-21]** | Vouch received | Caution reçue | Udhamini umepokelewa |
+| `notifications.approvalReceived.body` **[changed 2026-12-21]** | A vouch from {name} was added to your verification. | Caution accordée par {name}. | Udhamini kutoka kwa {name} umeongezwa kwenye uthibitisho wako. |
 | `notifications.approvalReceived.action` | View verification | Voir la vérification | Ona uthibitisho |
 | `notifications.dailyReminder.title` | Daily verification is opening | La vérification quotidienne va commencer | Uthibitisho wa kila siku unakaribia kuanza |
 | `notifications.dailyReminder.body` | Your daily verification session is ready to join. | Votre session de vérification quotidienne est prête. | Kikao chako cha uthibitisho wa kila siku kiko tayari. |
@@ -1786,16 +1786,16 @@ controlled read state. Existing `notifications.title`, `notifications.empty`,
 | `notifications.callInvite.body` | A verification call with {name} is ready to join. | Un appel de vérification avec {name} est prêt à démarrer. | Simu ya uthibitisho na {name} iko tayari kuanza. |
 | `notifications.callInvite.bodyEnded` | This demo call invitation from {name} has ended. | L’invitation de démonstration associée à {name} a expiré. | Mwaliko huu wa simu ya demo kutoka kwa {name} umeisha. |
 | `notifications.callInvite.action` | Join call | Rejoindre l’appel | Jiunge na simu |
-| `notifications.verifierSelected.title` | You were selected | Vous avez été sélectionné·e | Umechaguliwa |
+| `notifications.verifierSelected.title` **[changed 2026-12-21]** | You were selected | Vous avez été sélectionné·e | Umechaguliwa |
 | `notifications.verifierSelected.body` | {name}'s daily verification session is ready. | La session de vérification quotidienne avec {name} est prête. | Kikao cha uthibitisho wa kila siku na {name} kiko tayari. |
-| `notifications.verifierSelected.bodyEnded` | This demo verifier selection for {name} has ended. | La sélection de garant·e de démonstration avec {name} a expiré. | Uchaguzi huu wa mdhamini wa demo kwa {name} umeisha. |
+| `notifications.verifierSelected.bodyEnded` **[changed 2026-12-21]** | This demo verifier selection for {name} has ended. | La sélection de garant·e de démonstration avec {name} a expiré. | Uchaguzi huu wa mdhamini wa demo kwa {name} umeisha. |
 | `notifications.verifierSelected.action` | Open daily session | Ouvrir la session quotidienne | Fungua kikao cha kila siku |
 | `notifications.sessionThanks.title` | Thanks for taking part | Merci pour votre participation | Asante kwa kushiriki |
 | `notifications.sessionThanks.body` | Thanks for taking part in today’s daily verification session. | Merci d’avoir participé à la session de vérification quotidienne. | Asante kwa kushiriki katika kikao cha leo cha uthibitisho wa kila siku. |
 | `notifications.sessionThanks.bodyCandidate` | Thanks for completing today’s daily verification session. | Merci d’avoir terminé la session de vérification quotidienne. | Asante kwa kukamilisha kikao cha leo cha uthibitisho wa kila siku. |
 | `notifications.sessionThanks.bodyCandidateVerified` | Thanks for completing today’s session. You’re now verified. | Merci d’avoir terminé la session. Votre compte est maintenant vérifié. | Asante kwa kukamilisha kikao cha leo. Akaunti yako sasa imethibitishwa. |
 | `notifications.sessionThanks.bodyVerifier` | Thanks for helping verify a candidate in today’s daily session. | Merci d’avoir aidé à vérifier une personne lors de la session quotidienne. | Asante kwa kusaidia kumthibitisha mshiriki katika kikao cha leo. |
-| `notifications.sessionThanks.bodyObserver` | Thanks for staying with today’s daily verification session. | Merci d’être resté·e pendant la session de vérification quotidienne. | Asante kwa kubaki katika kikao cha leo cha uthibitisho wa kila siku. |
+| `notifications.sessionThanks.bodyObserver` **[changed 2026-12-21]** | Thanks for staying with today’s daily verification session. | Merci d’être resté·e pendant la session de vérification quotidienne. | Asante kwa kubaki katika kikao cha leo cha uthibitisho wa kila siku. |
 | `notifications.bellUnread` | Notifications, {count} unread | Notifications, non lues : {count} | Arifa, {count} hazijasomwa |
 | `verification.daily.reminderHelp` *(reframed)* | This demo can remind you elsewhere in Gloki while this tab stays open. Reloading or closing the tab clears it. | Cette démo peut vous rappeler ailleurs dans Gloki tant que cet onglet reste ouvert. Le rechargement ou la fermeture de l’onglet efface le rappel. | Demo hii inaweza kukukumbusha mahali pengine ndani ya Gloki wakati kichupo hiki kipo wazi. Kupakia upya au kufunga kichupo huondoa ukumbusho. |
 
@@ -1819,13 +1819,13 @@ Please answer these three meaning questions before polishing style:
 
 | Key | English | French | Swahili |
 |---|---|---|---|
-| `mechanisms.conviction.intro` | Every backing starts at 1 strength and gains 1 point for every 30 days it is held, up to the maximum for your commitment. | Chaque soutien commence avec une force de 1 et gagne 1 point tous les 30 jours où il est maintenu, jusqu’au maximum de votre engagement. | Kila uungaji mkono huanza na nguvu 1 na huongezeka kwa pointi 1 kwa kila siku 30 unapoendelea, hadi kiwango cha juu cha ahadi yako. |
+| `mechanisms.conviction.intro` **[changed 2026-12-21]** | Every backing starts at 1 strength and gains 1 point for every 30 days it is held, up to the maximum for your commitment. | Chaque soutien commence avec une force de 1 et gagne 1 point tous les 30 jours où il est maintenu, jusqu’au maximum de votre engagement. | Kila uungaji mkono huanza na nguvu 1 na huongezeka kwa pointi 1 kwa kila siku 30 unapoendelea, hadi kiwango cha juu cha ahadi yako. |
 | `mechanisms.conviction.maxStrength` | Maximum strength: {strength} | Force maximale : {strength} | Nguvu ya juu zaidi: {strength} |
 | `mechanisms.conviction.currentStrength` | Current strength: {current} of {max} | Force actuelle : {current} sur {max} | Nguvu ya sasa: {current} kati ya {max} |
 | `mechanisms.conviction.legacyIntro` | This community uses the earlier model: the full strength of your chosen commitment applies immediately. | Cette communauté utilise le modèle précédent : la force maximale de l’engagement choisi s’applique immédiatement. | Jumuiya hii inatumia mfumo wa awali: nguvu yote ya ahadi uliyochagua hutumika mara moja. |
 | `mechanisms.conviction.legacyNotice` | This community uses the earlier instant-strength model. | Cette communauté utilise l’ancien modèle de force immédiate. | Jumuiya hii inatumia mfumo wa awali wa nguvu ya papo hapo. |
 | `mechanisms.conviction.legacyStrength` | Current strength: {strength} (applied immediately) | Force actuelle : {strength} (appliquée immédiatement) | Nguvu ya sasa: {strength} (imetumika mara moja) |
-| `mechanisms.conviction.how2` | Strength starts at 1 and gains 1 point for every 30 days you keep backing, up to the maximum for your chosen commitment. | La force commence à 1 et gagne 1 point tous les 30 jours pendant lesquels vous maintenez votre soutien, jusqu’au maximum de l’engagement choisi. | Nguvu huanza kwa 1 na huongezeka kwa pointi 1 kwa kila siku 30 unapoendelea kuunga mkono, hadi kiwango cha juu cha ahadi uliyochagua. |
+| `mechanisms.conviction.how2` **[changed 2026-12-21]** | Strength starts at 1 and gains 1 point for every 30 days you keep backing, up to the maximum for your chosen commitment. | La force commence à 1 et gagne 1 point tous les 30 jours pendant lesquels vous maintenez votre soutien, jusqu’au maximum de l’engagement choisi. | Nguvu huanza kwa 1 na huongezeka kwa pointi 1 kwa kila siku 30 unapoendelea kuunga mkono, hadi kiwango cha juu cha ahadi uliyochagua. |
 | `mechanisms.conviction.how3` | You can change or withdraw at any time. Committing for longer keeps your original start date; shortening restarts your strength at 1. | Vous pouvez modifier ou retirer votre soutien à tout moment. Un engagement plus long conserve la date de départ ; le raccourcir ramène la force à 1. | Unaweza kubadilisha au kuondoa uungaji mkono wakati wowote. Kuongeza muda huhifadhi tarehe ya mwanzo; kupunguza muda hurudisha nguvu hadi 1. |
 | `mechanisms.conviction.legacyHow3` | You can change or withdraw at any time. Committing for longer keeps your original backing date; shortening restarts that date. | Vous pouvez modifier ou retirer votre soutien à tout moment. Un engagement plus long conserve la date de départ ; le raccourcir réinitialise cette date. | Unaweza kubadilisha au kuondoa uungaji mkono wakati wowote. Kuongeza muda huhifadhi tarehe ya mwanzo; kupunguza muda huanzisha tarehe hiyo upya. |
 
@@ -1855,11 +1855,11 @@ Please answer these meaning questions before polishing style:
 | `beta.doors.lead2` | This test version is the network only: get a key, have people who know you vouch for you, and talk in one shared forum. | Cette version de test, c’est le réseau seulement : obtenez une clé, faites-vous recommander par des personnes qui vous connaissent, et discutez dans un forum commun. | Toleo hili la majaribio ni mtandao tu: pata ufunguo, dhaminiwe na watu wanaokujua, na uzungumze katika jukwaa moja la pamoja. |
 | `beta.doors.groupLabel` | How do you want to join? | Comment voulez-vous rejoindre ? | Unataka kujiunga vipi? |
 | `beta.doors.person` | Join as a person | Rejoindre en tant que personne | Jiunge kama mtu binafsi |
-| `beta.doors.person.hint` | One account, vouched for by people who know you. | Un compte, recommandé par des personnes qui vous connaissent. | Akaunti moja, inayodhaminiwa na watu wanaokujua. |
+| `beta.doors.person.hint` **[changed 2026-12-21]** | One account, vouched for by people who know you. | Un compte, recommandé par des personnes qui vous connaissent. | Akaunti moja, inayodhaminiwa na watu wanaokujua. |
 | `beta.doors.organisation` | Join as an organisation | Rejoindre en tant qu’organisation | Jiunge kama shirika |
-| `beta.doors.organisation.hint` | Speak for a group. Declared, not checked, in this test. | Parler au nom d’un groupe. Déclaré, non vérifié, dans ce test. | Zungumza kwa niaba ya kikundi. Katika jaribio hili ni tamko tu, halithibitishwi. |
-| `beta.doors.contributor` | Contribute a node | Contribuer un nœud | Changia nodi |
-| `beta.doors.contributor.hint` | Host a small server that keeps a copy of the network. | Hébergez un petit serveur qui garde une copie du réseau. | Hudumia seva ndogo inayohifadhi nakala ya mtandao. |
+| `beta.doors.organisation.hint` **[changed 2026-12-21]** | Speak for a group. Declared, not checked, in this test. | Parler au nom d’un groupe. Déclaré, non vérifié, dans ce test. | Zungumza kwa niaba ya kikundi. Katika jaribio hili ni tamko tu, halithibitishwi. |
+| `beta.doors.contributor` **[changed 2026-12-21]** | Contribute a node | Contribuer un nœud | Changia nodi |
+| `beta.doors.contributor.hint` **[changed 2026-12-21]** | Host a small server that keeps a copy of the network. | Hébergez un petit serveur qui garde une copie du réseau. | Hudumia seva ndogo inayohifadhi nakala ya mtandao. |
 | `beta.doors.haveKey` | I already have a key | J’ai déjà une clé | Tayari nina ufunguo |
 | `beta.keys.title` | Your key | Votre clé | Ufunguo wako |
 | `beta.keys.lead` | Gloki has no passwords. Generate a key to start, or paste one you saved before. | Gloki n’a pas de mots de passe. Générez une clé pour commencer, ou collez une clé enregistrée auparavant. | Gloki haina manenosiri. Tengeneza ufunguo ili kuanza, au bandika ule uliohifadhi awali. |
@@ -1878,30 +1878,30 @@ Please answer these meaning questions before polishing style:
 | `beta.kind.lead` | Pick the one that fits. | Choisissez ce qui vous correspond. | Chagua kinachokufaa. |
 | `beta.kind.person` | Person | Personne | Mtu binafsi |
 | `beta.kind.person.desc` | One account for one person. | Un compte pour une personne. | Akaunti moja kwa mtu mmoja. |
-| `beta.kind.person.note` | People who know you vouch for you. That, and nothing you pay or upload, is what makes your voice count. | Des personnes qui vous connaissent se portent garantes de vous. C’est cela, et rien que vous payez ou téléversez, qui donne du poids à votre voix. | Watu wanaokujua wanakudhamini. Hilo, na si chochote unacholipa au kupakia, ndilo linalofanya sauti yako ihesabike. |
+| `beta.kind.person.note` **[changed 2026-12-21]** | People who know you vouch for you. That, and nothing you pay or upload, is what makes your voice count. | Des personnes qui vous connaissent se portent garantes de vous. C’est cela, et rien que vous payez ou téléversez, qui donne du poids à votre voix. | Watu wanaokujua wanakudhamini. Hilo, na si chochote unacholipa au kupakia, ndilo linalofanya sauti yako ihesabike. |
 | `beta.kind.organisation` | Organisation | Organisation | Shirika |
 | `beta.kind.organisation.desc` | An account that speaks for a group. | Un compte qui parle au nom d’un groupe. | Akaunti inayozungumza kwa niaba ya kikundi. |
 | `beta.kind.organisation.note` | In this test an organisation is declared, not checked: you say who you are, and nothing verifies it yet. | Dans ce test, une organisation est déclarée, non vérifiée : vous dites qui vous êtes, et rien ne le vérifie encore. | Katika jaribio hili shirika hutamkwa tu, halithibitishwi: unasema wewe ni nani, na hakuna kinachokithibitisha bado. |
-| `beta.kind.contributor` | Node contributor | Contributeur·rice de nœud | Mchangiaji wa nodi |
-| `beta.kind.contributor.desc` | Someone who hosts a node for the network. | Une personne qui héberge un nœud pour le réseau. | Mtu anayehudumia nodi kwa ajili ya mtandao. |
-| `beta.kind.contributor.note` | A node is a small server that keeps a copy of the network, so no single company holds it. The node software is not ready yet. Choosing this records your interest, and we will tell you when there is something to run. | Un nœud est un petit serveur qui garde une copie du réseau, pour qu’aucune entreprise ne le détienne seule. Le logiciel du nœud n’est pas encore prêt. Ce choix enregistre votre intérêt, et nous vous dirons quand il y aura quelque chose à faire tourner. | Nodi ni seva ndogo inayohifadhi nakala ya mtandao, ili kampuni moja isiumiliki. Programu ya nodi bado haijawa tayari. Kuchagua hili kunarekodi nia yako, na tutakujulisha kutakapokuwa na kitu cha kuendesha. |
+| `beta.kind.contributor` **[changed 2026-12-21]** | Node contributor | Contributeur·rice de nœud | Mchangiaji wa nodi |
+| `beta.kind.contributor.desc` **[changed 2026-12-21]** | Someone who hosts a node for the network. | Une personne qui héberge un nœud pour le réseau. | Mtu anayehudumia nodi kwa ajili ya mtandao. |
+| `beta.kind.contributor.note` **[changed 2026-12-21]** | A node is a small server that keeps a copy of the network, so no single company holds it. The node software is not ready yet. Choosing this records your interest, and we will tell you when there is something to run. | Un nœud est un petit serveur qui garde une copie du réseau, pour qu’aucune entreprise ne le détienne seule. Le logiciel du nœud n’est pas encore prêt. Ce choix enregistre votre intérêt, et nous vous dirons quand il y aura quelque chose à faire tourner. | Nodi ni seva ndogo inayohifadhi nakala ya mtandao, ili kampuni moja isiumiliki. Programu ya nodi bado haijawa tayari. Kuchagua hili kunarekodi nia yako, na tutakujulisha kutakapokuwa na kitu cha kuendesha. |
 | `beta.agent.orgName` | Organisation name | Nom de l’organisation | Jina la shirika |
 | `beta.agent.orgNamePlaceholder` | The name people know it by | Le nom sous lequel on la connaît | Jina ambalo watu wanalijua |
 | `beta.ready.verify` | Get verified | Se faire vérifier | Thibitishwa |
-| `beta.alreadyDone.lead` | Your account is ready. Open the forum, or start the welcome guide over. | Votre compte est prêt. Ouvrez le forum, ou recommencez le guide de bienvenue. | Akaunti yako iko tayari. Fungua jukwaa, au anza upya mwongozo wa karibu. |
+| `beta.alreadyDone.lead` **[changed 2026-12-21]** | Your account is ready. Open the forum, or start the welcome guide over. | Votre compte est prêt. Ouvrez le forum, ou recommencez le guide de bienvenue. | Akaunti yako iko tayari. Fungua jukwaa, au anza upya mwongozo wa karibu. |
 | `beta.menu.forum` | Forum | Forum | Jukwaa |
-| `beta.menu.verification` | Get verified | Se faire vérifier | Thibitishwa |
+| `beta.menu.verification` **[changed 2026-12-21]** | Get verified | Se faire vérifier | Thibitishwa |
 | `beta.forum.title` | Forum | Forum | Jukwaa |
-| `beta.forum.subtitle` | One conversation, shared by everyone in this test. | Une seule conversation, partagée par tout le monde dans ce test. | Mazungumzo moja, yanayoshirikiwa na kila mtu katika jaribio hili. |
+| `beta.forum.subtitle` **[changed 2026-12-21]** | One conversation, shared by everyone in this test. | Une seule conversation, partagée par tout le monde dans ce test. | Mazungumzo moja, yanayoshirikiwa na kila mtu katika jaribio hili. |
 | `beta.forum.open` | Open the forum | Ouvrir le forum | Fungua jukwaa |
 | `beta.forum.placeholder` | What do you want to say? | Que voulez-vous dire ? | Unataka kusema nini? |
 | `beta.forum.post` | Post | Publier | Chapisha |
-| `beta.forum.disclosure` | Posts are public to everyone on Gloki and kept as part of the forum record. | Les messages sont publics pour tout le monde sur Gloki et conservés dans l’historique du forum. | Machapisho ni ya wazi kwa kila mtu kwenye Gloki na huhifadhiwa kama sehemu ya kumbukumbu ya jukwaa. |
+| `beta.forum.disclosure` **[changed 2026-12-21]** | Posts are public to everyone on Gloki and kept as part of the forum record. | Les messages sont publics pour tout le monde sur Gloki et conservés dans l’historique du forum. | Machapisho ni ya wazi kwa kila mtu kwenye Gloki na huhifadhiwa kama sehemu ya kumbukumbu ya jukwaa. |
 | `beta.forum.locked` | Sign in to post in the forum. | Connectez-vous pour publier dans le forum. | Ingia ili kuchapisha kwenye jukwaa. |
 | `beta.forum.emptyTitle` | No posts yet | Aucun message pour l’instant | Hakuna machapisho bado |
 | `beta.forum.empty` | Be the first to post. | Soyez la première personne à publier. | Kuwa wa kwanza kuchapisha. |
-| `beta.verification.explain` | Four people who know you vouching that you are a real person makes you Verified everywhere on Gloki — no ID papers, no face scans. | Quatre personnes qui vous connaissent et attestent que vous êtes une vraie personne : voilà ce qui vous rend Vérifié·e partout sur Gloki — sans papiers d’identité, sans scan du visage. | Watu wanne wanaokujua wakidhamini kuwa wewe ni mtu halisi hukufanya uthibitishwe kila mahali kwenye Gloki — bila vitambulisho, bila skani ya uso. |
-| `beta.verification.verifiedBody` | Four people who know you have confirmed you are a real person. That is what your account stands on. | Quatre personnes qui vous connaissent ont confirmé que vous êtes une vraie personne. C’est sur cela que repose votre compte. | Watu wanne wanaokujua wamethibitisha kuwa wewe ni mtu halisi. Hicho ndicho akaunti yako inasimamia. |
+| `beta.verification.explain` **[changed 2026-12-21]** | Four people who know you vouching that you are a real person makes you Verified everywhere on Gloki — no ID papers, no face scans. | Quatre personnes qui vous connaissent et attestent que vous êtes une vraie personne : voilà ce qui vous rend Vérifié·e partout sur Gloki — sans papiers d’identité, sans scan du visage. | Watu wanne wanaokujua wakidhamini kuwa wewe ni mtu halisi hukufanya uthibitishwe kila mahali kwenye Gloki — bila vitambulisho, bila skani ya uso. |
+| `beta.verification.verifiedBody` **[changed 2026-12-21]** | Four people who know you have confirmed you are a real person. That is what your account stands on. | Quatre personnes qui vous connaissent ont confirmé que vous êtes une vraie personne. C’est sur cela que repose votre compte. | Watu wanne wanaokujua wamethibitisha kuwa wewe ni mtu halisi. Hicho ndicho akaunti yako inasimamia. |
 
 ## Session 43 (2026-10-23) — forum bylines, account kind on the profile
 
@@ -1942,8 +1942,8 @@ Meaning questions first:
 
 | Key | English | French | Swahili |
 |---|---|---|---|
-| `login.trust.note` (new) | Your node will ask you once to trust Gloki. After that, Gloki acts in your name without asking. Your final vote, backing a mandate, a vouch and a few other acts still ask for your passkey. | Votre nœud vous demandera une seule fois de faire confiance à Gloki. Ensuite, Gloki agit en votre nom sans redemander. Votre vote final, le soutien à un mandat, se porter garant·e de quelqu’un et quelques autres actes demandent toujours votre clé d’accès (passkey). | Nodi yako itakuomba mara moja tu uiamini Gloki. Baada ya hapo, Gloki inatenda kwa niaba yako bila kuuliza. Kura yako ya mwisho, kuunga mkono agizo, kumdhamini mtu na vitendo vingine vichache bado vinahitaji ufunguo wako wa kuingia (passkey). |
-| `login.help.node` (changed) | Gloki has no passwords. Your node, your own digital agent on the network, keeps your identity. When you sign in, your node asks you once to trust Gloki. After that, Gloki can post, join and comment in your name without asking again. Your final vote, backing a mandate, moving an initiative to its next stage, vouching for someone and a few other acts still ask for your passkey each time. New here? Your node creates your identity. | Gloki n’a pas de mots de passe. Votre nœud, votre propre agent numérique sur le réseau, garde votre identité. Quand vous vous connectez, votre nœud vous demande une seule fois de faire confiance à Gloki. Ensuite, Gloki peut publier, commenter et rejoindre des communautés en votre nom sans redemander. Votre vote final, le soutien à un mandat, le passage d’une initiative à l’étape suivante, le fait de vous porter garant·e de quelqu’un et quelques autres actes demandent à chaque fois votre clé d’accès (passkey). Nouveau ici ? Votre nœud crée votre identité. | Gloki haina nywila. Nodi yako, wakala wako wa kidijitali kwenye mtandao, inahifadhi utambulisho wako. Unapoingia, nodi yako inakuomba mara moja tu uiamini Gloki. Baada ya hapo, Gloki inaweza kuchapisha, kujiunga na kutoa maoni kwa niaba yako bila kuuliza tena. Kura yako ya mwisho, kuunga mkono agizo, kusogeza mpango hadi hatua inayofuata, kumdhamini mtu na vitendo vingine vichache bado vinahitaji ufunguo wako wa kuingia (passkey) kila mara. Mgeni hapa? Nodi yako inaunda utambulisho wako. |
+| `login.trust.note` **[changed 2026-12-21]** (new) | Your node will ask you once to trust Gloki. After that, Gloki acts in your name without asking. Your final vote, backing a mandate, a vouch and a few other acts still ask for your passkey. | Votre nœud vous demandera une seule fois de faire confiance à Gloki. Ensuite, Gloki agit en votre nom sans redemander. Votre vote final, le soutien à un mandat, se porter garant·e de quelqu’un et quelques autres actes demandent toujours votre clé d’accès (passkey). | Nodi yako itakuomba mara moja tu uiamini Gloki. Baada ya hapo, Gloki inatenda kwa niaba yako bila kuuliza. Kura yako ya mwisho, kuunga mkono agizo, kumdhamini mtu na vitendo vingine vichache bado vinahitaji ufunguo wako wa kuingia (passkey). |
+| `login.help.node` **[changed 2026-12-21]** (changed) | Gloki has no passwords. Your node, your own digital agent on the network, keeps your identity. When you sign in, your node asks you once to trust Gloki. After that, Gloki can post, join and comment in your name without asking again. Your final vote, backing a mandate, moving an initiative to its next stage, vouching for someone and a few other acts still ask for your passkey each time. New here? Your node creates your identity. | Gloki n’a pas de mots de passe. Votre nœud, votre propre agent numérique sur le réseau, garde votre identité. Quand vous vous connectez, votre nœud vous demande une seule fois de faire confiance à Gloki. Ensuite, Gloki peut publier, commenter et rejoindre des communautés en votre nom sans redemander. Votre vote final, le soutien à un mandat, le passage d’une initiative à l’étape suivante, le fait de vous porter garant·e de quelqu’un et quelques autres actes demandent à chaque fois votre clé d’accès (passkey). Nouveau ici ? Votre nœud crée votre identité. | Gloki haina nywila. Nodi yako, wakala wako wa kidijitali kwenye mtandao, inahifadhi utambulisho wako. Unapoingia, nodi yako inakuomba mara moja tu uiamini Gloki. Baada ya hapo, Gloki inaweza kuchapisha, kujiunga na kutoa maoni kwa niaba yako bila kuuliza tena. Kura yako ya mwisho, kuunga mkono agizo, kusogeza mpango hadi hatua inayofuata, kumdhamini mtu na vitendo vingine vichache bado vinahitaji ufunguo wako wa kuingia (passkey) kila mara. Mgeni hapa? Nodi yako inaunda utambulisho wako. |
 | `approval.prompt.body` (changed) | Your node will open and ask for your passkey. Gloki never does this without you. | Votre nœud va s’ouvrir et demander votre clé d’accès (passkey). Gloki ne le fait jamais sans vous. | Nodi yako itafunguka na kuomba ufunguo wako wa kuingia (passkey). Gloki haifanyi hivi kamwe bila wewe. |
 
 ## Session of 2026-12-12: secret vote
@@ -2005,7 +2005,7 @@ Meaning questions first:
 | `mechanisms.secret.count` | Count the ballots | Dépouiller les bulletins | Hesabu kura |
 | `mechanisms.secret.countFailed` | The ballots could not be counted from here. Try again in a minute. | Le dépouillement n’a pas pu se faire d’ici. Réessayez dans une minute. | Kura hazikuweza kuhesabiwa kutoka hapa. Jaribu tena baada ya dakika moja. |
 | `mechanisms.secret.countingBody` | {done} of {cast} ballots are counted. The others could not be opened yet. If that stays so, the result stands from {date}. | {done} bulletins comptés sur {cast}. Les autres n’ont pas encore pu être ouverts. Si cela ne change pas, le résultat sera acquis le {date}. | Kura {done} kati ya {cast} zimehesabiwa. Nyingine bado hazijaweza kufunguliwa. Hali hiyo ikiendelea, matokeo yatakuwa ya mwisho kuanzia {date}. |
-| `mechanisms.secret.disclosure` | This vote is secret. Your ballot carries no name and stays sealed until the vote closes. Everyone can see who took a ballot paper. Nobody can see who voted for what. | Ce vote est secret. Votre bulletin ne porte aucun nom et reste scellé jusqu’à la clôture. Tout le monde peut voir qui a pris un bulletin. Personne ne peut voir qui a voté pour quoi. | Kura hii ni ya siri. Kura yako haina jina na inabaki imefungwa hadi upigaji kura ufungwe. Kila mtu anaweza kuona nani alichukua karatasi ya kura. Hakuna anayeweza kuona nani alichagua nini. |
+| `mechanisms.secret.disclosure` **[changed 2026-12-21]** | This vote is secret. Your ballot carries no name and stays sealed until the vote closes. Everyone can see who took a ballot paper. Nobody can see who voted for what. | Ce vote est secret. Votre bulletin ne porte aucun nom et reste scellé jusqu’à la clôture. Tout le monde peut voir qui a pris un bulletin. Personne ne peut voir qui a voté pour quoi. | Kura hii ni ya siri. Kura yako haina jina na inabaki imefungwa hadi upigaji kura ufungwe. Kila mtu anaweza kuona nani alichukua karatasi ya kura. Hakuna anayeweza kuona nani alichagua nini. |
 | `mechanisms.secret.elsewhereBody` | Vote from the device and browser where you took it, or bring its ballot key here. | Votez depuis l’appareil et le navigateur où vous l’avez pris, ou apportez ici sa clé de bulletin. | Piga kura kutoka kwenye kifaa na kivinjari ulipoichukulia, au leta ufunguo wake wa kura hapa. |
 | `mechanisms.secret.elsewhereTitle` | Your ballot paper is in another browser | Votre bulletin est dans un autre navigateur | Karatasi yako ya kura iko kwenye kivinjari kingine |
 | `mechanisms.secret.enrol` | Get my ballot paper | Prendre mon bulletin | Chukua karatasi yangu ya kura |
@@ -2051,23 +2051,23 @@ Meaning questions first:
 | `mechanisms.secret.sentTitle` | A ballot box took your ballot | Une urne a pris votre bulletin | Sanduku la kura limepokea kura yako |
 | `mechanisms.secret.setup` | Set up the secret vote | Mettre en place le vote secret | Andaa kura ya siri |
 | `mechanisms.secret.setupBody` | Members vote with a ballot that names nobody. The totals stay sealed until the closing time, then anyone can check the count. The closing time and the solutions on the ballot cannot be changed afterwards. | Les membres votent avec un bulletin qui ne nomme personne. Les totaux restent scellés jusqu’à l’heure de clôture, puis chacun peut vérifier le décompte. L’heure de clôture et les solutions soumises au vote ne peuvent plus être modifiées ensuite. | Wanachama wanapiga kura kwa karatasi isiyomtaja mtu yeyote. Jumla zinabaki zimefungwa hadi wakati wa kufunga, kisha yeyote anaweza kukagua hesabu. Wakati wa kufunga na suluhisho zilizo kwenye kura haviwezi kubadilishwa baadaye. |
-| `mechanisms.secret.setupFailed` | The secret vote could not be set up. Nothing about this issue has changed. Try again. | Le vote secret n’a pas pu être mis en place. Rien n’a changé pour cette initiative. Réessayez. | Kura ya siri haikuweza kuandaliwa. Hakuna kilichobadilika kwenye mpango huu. Jaribu tena. |
+| `mechanisms.secret.setupFailed` **[changed 2026-12-21]** | The secret vote could not be set up. Nothing about this issue has changed. Try again. | Le vote secret n’a pas pu être mis en place. Rien n’a changé pour cette initiative. Réessayez. | Kura ya siri haikuweza kuandaliwa. Hakuna kilichobadilika kwenye mpango huu. Jaribu tena. |
 | `mechanisms.secret.setupSummary` | {voters} members can vote on {solutions} solutions. | {voters} membres peuvent voter sur {solutions} solutions. | Wanachama {voters} wanaweza kupigia kura suluhisho {solutions}. |
 | `mechanisms.secret.setupTitle` | Set up a secret vote | Mettre en place un vote secret | Andaa kura ya siri |
 | `mechanisms.secret.spoiled` | {n} could not be opened and count for nothing. | {n} n’ont pas pu être ouverts et ne comptent pas. | {n} hazikuweza kufunguliwa na hazihesabiwi. |
-| `mechanisms.secret.statusOpen` | Secret vote open · {n} solutions | Vote secret ouvert · {n} solutions | Kura ya siri iko wazi · suluhu {n} |
+| `mechanisms.secret.statusOpen` **[changed 2026-12-21]** | Secret vote open · {n} solutions | Vote secret ouvert · {n} solutions | Kura ya siri iko wazi · suluhu {n} |
 | `mechanisms.secret.stepAdmitting` | Writing the voter list… | Écriture de la liste électorale… | Inaandika orodha ya wapiga kura… |
 | `mechanisms.secret.stepBoxes` | Asking the ballot boxes to carry it… | Demande aux urnes de le prendre en charge… | Inaomba masanduku ya kura yaibebe… |
 | `mechanisms.secret.stepCreating` | Creating the ballot on your node… | Création du scrutin sur votre nœud… | Inaunda kura kwenye nodi yako… |
-| `mechanisms.secret.stepLinking` | Linking it to this issue… | Rattachement à cette initiative… | Inaiunganisha na mpango huu… |
+| `mechanisms.secret.stepLinking` **[changed 2026-12-21]** | Linking it to this issue… | Rattachement à cette initiative… | Inaiunganisha na mpango huu… |
 | `mechanisms.secret.stepOpening` | Opening the vote… | Ouverture du vote… | Inafungua upigaji kura… |
 | `mechanisms.secret.stepPreparing` | Making your ballot. This can take a few seconds… | Préparation de votre bulletin. Cela peut prendre quelques secondes… | Inaandaa kura yako. Hii inaweza kuchukua sekunde chache… |
 | `mechanisms.secret.stepSending` | Handing it to the ballot boxes… | Dépôt dans les urnes… | Inaiwasilisha kwenye masanduku ya kura… |
 | `mechanisms.secret.tooFew` | A secret vote needs at least {n} members who can vote. | Un vote secret nécessite au moins {n} membres pouvant voter. | Kura ya siri inahitaji angalau wanachama {n} wanaoweza kupiga kura. |
-| `mechanisms.secret.unreachable` | This issue votes by secret ballot, and the ballot cannot be reached right now. | Cette initiative vote à bulletin secret, et le scrutin est injoignable pour le moment. | Mpango huu unapiga kura ya siri, na kura haipatikani kwa sasa. |
+| `mechanisms.secret.unreachable` **[changed 2026-12-21]** | This issue votes by secret ballot, and the ballot cannot be reached right now. | Cette initiative vote à bulletin secret, et le scrutin est injoignable pour le moment. | Mpango huu unapiga kura ya siri, na kura haipatikani kwa sasa. |
 | `mechanisms.secret.unsafeBody` | It names ballot boxes or closing times this app does not accept, so the app will not make a ballot for it. Tell the organizer. | Il désigne des urnes ou des heures de clôture que cette application n’accepte pas : elle ne préparera donc pas de bulletin. Prévenez la personne qui organise le vote. | Inataja masanduku ya kura au nyakati za kufunga ambazo programu hii haizikubali, kwa hivyo programu haitaandaa kura. Mjulishe mwandaaji. |
 | `mechanisms.secret.unsafeTitle` | This vote cannot be trusted from here | Ce vote n’est pas fiable depuis cette application | Kura hii haiwezi kuaminiwa kutoka hapa |
-| `mechanisms.secret.unusable` | This issue votes by secret ballot, and this app cannot open its ballot. No vote can be cast here. | Cette initiative vote à bulletin secret, et cette application ne peut pas ouvrir son scrutin. Aucun vote ne peut être exprimé ici. | Mpango huu unapiga kura ya siri, na programu hii haiwezi kufungua kura yake. Hakuna kura inayoweza kupigwa hapa. |
+| `mechanisms.secret.unusable` **[changed 2026-12-21]** | This issue votes by secret ballot, and this app cannot open its ballot. No vote can be cast here. | Cette initiative vote à bulletin secret, et cette application ne peut pas ouvrir son scrutin. Aucun vote ne peut être exprimé ici. | Mpango huu unapiga kura ya siri, na programu hii haiwezi kufungua kura yake. Hakuna kura inayoweza kupigwa hapa. |
 | `mechanisms.secret.usedBody` | A ballot was handed in with it from another device. That ballot counts. The one made here cannot. | Un bulletin a déjà été déposé avec lui depuis un autre appareil. C’est lui qui compte. Celui préparé ici ne peut pas compter. | Kura iliwasilishwa kwa karatasi hii kutoka kifaa kingine. Kura hiyo ndiyo inayohesabiwa. Iliyoandaliwa hapa haiwezi kuhesabiwa. |
 | `mechanisms.secret.usedTitle` | This ballot paper was already used | Ce bulletin a déjà été utilisé | Karatasi hii ya kura tayari imetumika |
 | `mechanisms.secret.waitingBody` | Voting opens once {min} members have theirs, so that no ballot can be traced to the first few. So far: {n}. | Le vote s’ouvre quand {min} membres ont le leur, afin qu’aucun bulletin ne puisse être rattaché aux premiers. Pour l’instant : {n}. | Upigaji kura unafunguliwa wanachama {min} wakishapata zao, ili kura yoyote isiweze kuhusishwa na wachache wa kwanza. Hadi sasa: {n}. |
@@ -2092,7 +2092,7 @@ For the reviewer:
 
 | Key | English | French | Swahili |
 |---|---|---|---|
-| `createCommunity.form.accessLabel` | Who can read it | Qui peut la lire | Nani anaweza kuisoma |
+| `createCommunity.form.accessLabel` **[changed 2026-12-21]** | Who can read it | Qui peut la lire | Nani anaweza kuisoma |
 | `createCommunity.form.access.members` | Members only | Membres seulement | Wanachama pekee |
 | `createCommunity.form.access.open` | Anyone | Tout le monde | Mtu yeyote |
 | `createCommunity.form.accessHint.members` | Only members can read its problems, solutions and comments, and see who its members are. A person can join once a member has let them in. | Seuls les membres peuvent lire ses problèmes, solutions et commentaires, et voir qui en fait partie. Une personne peut la rejoindre une fois qu’un membre l’a laissée entrer. | Wanachama pekee ndio wanaoweza kusoma matatizo, suluhisho na maoni yake, na kuona wanachama wake ni nani. Mtu anaweza kujiunga baada ya mwanachama kumruhusu kuingia. |
@@ -2105,14 +2105,14 @@ For the reviewer:
 | `members.letIn.cta` | Let them in | Laisser entrer | Mruhusu aingie |
 | `members.letIn.invalid` | This is not a request to join this community. | Ce n’est pas une demande pour rejoindre cette communauté. | Hili si ombi la kujiunga na jumuiya hii. |
 | `members.letIn.already` | This person is already a member. | Cette personne est déjà membre. | Mtu huyu tayari ni mwanachama. |
-| `members.letIn.done` | They can join now. Ask them to press Join Community again. | Cette personne peut maintenant rejoindre la communauté. Demandez-lui d’appuyer de nouveau sur Rejoindre la communauté. | Sasa anaweza kujiunga. Mwambie abonyeze tena Jiunge na jumuiya. |
-| `members.letIn.failed` | Couldn't let them in: {error} | Impossible de laisser entrer cette personne : {error} | Imeshindwa kumruhusu aingie: {error} |
+| `members.letIn.done` **[changed 2026-12-21]** | They can join now. Ask them to press Join Community again. | Cette personne peut maintenant rejoindre la communauté. Demandez-lui d’appuyer de nouveau sur Rejoindre la communauté. | Sasa anaweza kujiunga. Mwambie abonyeze tena Jiunge na jumuiya. |
+| `members.letIn.failed` **[changed 2026-12-21]** | Couldn't let them in: {error} | Impossible de laisser entrer cette personne : {error} | Imeshindwa kumruhusu aingie: {error} |
 | `join.askIn.title` | A member has to let you in first | Un membre doit d’abord vous laisser entrer | Mwanachama lazima akuruhusu kuingia kwanza |
-| `join.askIn.body` | This community lets in only people a member has named. Send this link to the member who invited you. When they tell you it is done, press Join Community again. | Cette communauté ne laisse entrer que les personnes qu’un membre a désignées. Envoyez ce lien au membre qui vous a invité. Quand cette personne vous dit que c’est fait, appuyez de nouveau sur Rejoindre la communauté. | Jumuiya hii inaruhusu tu watu ambao mwanachama amewataja. Mtumie kiungo hiki mwanachama aliyekualika. Akikuambia amemaliza, bonyeza tena Jiunge na jumuiya. |
+| `join.askIn.body` **[changed 2026-12-21]** | This community lets in only people a member has named. Send this link to the member who invited you. When they tell you it is done, press Join Community again. | Cette communauté ne laisse entrer que les personnes qu’un membre a désignées. Envoyez ce lien au membre qui vous a invité. Quand cette personne vous dit que c’est fait, appuyez de nouveau sur Rejoindre la communauté. | Jumuiya hii inaruhusu tu watu ambao mwanachama amewataja. Mtumie kiungo hiki mwanachama aliyekualika. Akikuambia amemaliza, bonyeza tena Jiunge na jumuiya. |
 | `join.askIn.copy` | Copy link | Copier le lien | Nakili kiungo |
 | `join.askIn.copied` | Copied | Copié | Imenakiliwa |
 | `join.olderVersion` | This community was created with an earlier version of the app, and can no longer take new members. Ask its founder to create it again. | Cette communauté a été créée avec une version antérieure de l’application et ne peut plus accueillir de nouveaux membres. Demandez à la personne qui l’a fondée de la créer à nouveau. | Jumuiya hii iliundwa kwa toleo la awali la programu, na haiwezi tena kupokea wanachama wapya. Mwombe mwanzilishi wake aiunde upya. |
-| `createCommunity.formIntro` (changed) | To create a community, we need three things: | Pour créer une communauté, il nous faut trois choses : | Kuanzisha jumuiya, tunahitaji vitu vitatu: |
+| `createCommunity.formIntro` **[changed 2026-12-21]** (changed) | To create a community, we need three things: | Pour créer une communauté, il nous faut trois choses : | Kuanzisha jumuiya, tunahitaji vitu vitatu: |
 
 ## Session of 2026-12-13 (later): the list of verified people is closed
 
@@ -2132,17 +2132,17 @@ and `verification.invite.empty`. **[removed]**
 | `verification.ask.help` | The list of verified people is not public. Ask a verified person you know for their link, then open it or paste it here. | La liste des personnes vérifiées n’est pas publique. Demandez son lien à une personne vérifiée que vous connaissez, puis ouvrez-le ou collez-le ici. | Orodha ya watu waliothibitishwa si ya wazi kwa wote. Mwombe mtu aliyethibitishwa unayemjua kiungo chake, kisha kifungue au kibandike hapa. |
 | `verification.ask.invalid` | This is not a link or code from a verified person. | Ce n’est pas le lien ou le code d’une personne vérifiée. | Hiki si kiungo wala msimbo wa mtu aliyethibitishwa. |
 | `verification.ask.self` | This is your own link. Ask another person. | C’est votre propre lien. Demandez à une autre personne. | Hiki ni kiungo chako mwenyewe. Mwombe mtu mwingine. |
-| `verification.ask.notVerified` | This person is not verified, so they cannot vouch for you. | Cette personne n’est pas vérifiée : elle ne peut pas se porter garante pour vous. | Mtu huyu hajathibitishwa, kwa hiyo hawezi kukudhamini. |
+| `verification.ask.notVerified` **[changed 2026-12-21]** | This person is not verified, so they cannot vouch for you. | Cette personne n’est pas vérifiée : elle ne peut pas se porter garante pour vous. | Mtu huyu hajathibitishwa, kwa hiyo hawezi kukudhamini. |
 | `verification.ask.already` | You have already asked this person. | Vous avez déjà demandé à cette personne. | Tayari umemwomba mtu huyu. |
-| `verification.ask.cta` | Ask them to vouch for you | Lui demander de se porter garant·e | Mwombe akudhamini |
-| `verification.ask.sent` | Your request is sent. They will see it under Requests to vouch. | Votre demande est envoyée. Cette personne la verra dans Demandes de caution. | Ombi lako limetumwa. Ataliona chini ya Maombi ya udhamini. |
-| `verification.ask.verified` | You are already verified. Nothing to ask for. | Vous êtes déjà vérifié·e. Vous n’avez rien à demander. | Tayari umethibitishwa. Huna cha kuomba. |
+| `verification.ask.cta` **[changed 2026-12-21]** | Ask them to vouch for you | Lui demander de se porter garant·e | Mwombe akudhamini |
+| `verification.ask.sent` **[changed 2026-12-21]** | Your request is sent. They will see it under Requests to vouch. | Votre demande est envoyée. Cette personne la verra dans Demandes de caution. | Ombi lako limetumwa. Ataliona chini ya Maombi ya udhamini. |
+| `verification.ask.verified` **[changed 2026-12-21]** | You are already verified. Nothing to ask for. | Vous êtes déjà vérifié·e. Vous n’avez rien à demander. | Tayari umethibitishwa. Huna cha kuomba. |
 | `verification.ask.listTitle` | People you asked | Personnes à qui vous avez demandé | Watu uliowaomba |
 | `verification.ask.none` | You have not asked anyone yet. | Vous n’avez encore demandé à personne. | Bado hujamwomba mtu yeyote. |
 | `verification.sequential.start` | Gloki has fewer than four verified people, so everyone already verified must vouch for you. Start with one of them: the others show here once that person has vouched for you. | Gloki compte moins de quatre personnes vérifiées : chacune d’elles doit se porter garante pour vous. Commencez par l’une d’elles : les autres s’affichent ici dès que cette personne s’est portée garante pour vous. | Gloki ina watu waliothibitishwa wasiozidi watatu, kwa hiyo kila mmoja wao lazima akudhamini. Anza na mmoja wao: wengine wataonekana hapa mara mtu huyo atakapokudhamini. |
 | `verification.ownLink.title` | Help someone get verified | Aider quelqu’un à être vérifié | Msaidie mtu athibitishwe |
-| `verification.ownLink.body` | The list of verified people is not public. Send this link to a person you know: they use it to ask you, and you confirm under Requests to vouch that they are a real person. | La liste des personnes vérifiées n’est pas publique. Envoyez ce lien à une personne que vous connaissez : elle s’en sert pour vous demander, et vous confirmez dans Demandes de caution qu’il s’agit d’une vraie personne. | Orodha ya watu waliothibitishwa si ya wazi kwa wote. Mtumie kiungo hiki mtu unayemjua: atakitumia kukuomba, nawe utathibitisha chini ya Maombi ya udhamini kwamba ni mtu halisi. |
-| `verification.invite.emptyAsked` | People you have asked for a vouch show here. The list of verified people is not public. | Les personnes à qui vous avez demandé une caution s’affichent ici. La liste des personnes vérifiées n’est pas publique. | Watu uliowaomba udhamini huonekana hapa. Orodha ya watu waliothibitishwa si ya wazi kwa wote. |
+| `verification.ownLink.body` **[changed 2026-12-21]** | The list of verified people is not public. Send this link to a person you know: they use it to ask you, and you confirm under Requests to vouch that they are a real person. | La liste des personnes vérifiées n’est pas publique. Envoyez ce lien à une personne que vous connaissez : elle s’en sert pour vous demander, et vous confirmez dans Demandes de caution qu’il s’agit d’une vraie personne. | Orodha ya watu waliothibitishwa si ya wazi kwa wote. Mtumie kiungo hiki mtu unayemjua: atakitumia kukuomba, nawe utathibitisha chini ya Maombi ya udhamini kwamba ni mtu halisi. |
+| `verification.invite.emptyAsked` **[changed 2026-12-21]** | People you have asked for a vouch show here. The list of verified people is not public. | Les personnes à qui vous avez demandé une caution s’affichent ici. La liste des personnes vérifiées n’est pas publique. | Watu uliowaomba udhamini huonekana hapa. Orodha ya watu waliothibitishwa si ya wazi kwa wote. |
 | `verification.pathway.request.body` (changed) | Ask verified members who know you for their link, then ask them to vouch. | Demandez leur lien à des membres vérifiés qui vous connaissent, puis demandez-leur de se porter garants. | Waombe wanachama waliothibitishwa wanaokujua kiungo chao, kisha uwaombe wakudhamini. |
 
 ## Session of 2026-12-13 (evening): ballot papers first, then voting; fixes from the review
@@ -2160,7 +2160,7 @@ so the French "avant le {date}" and "le {from}" must read well with a time after
 
 | Key | English | French | Swahili |
 |---|---|---|---|
-| `dashboard.advance.secretVoteOpen` | This issue votes by secret ballot, and the result is not out yet. It can move on once the votes are counted. | Cette initiative vote à bulletin secret et le résultat n’est pas encore connu. Elle pourra avancer une fois les votes comptés. | Mpango huu unapiga kura ya siri, na matokeo bado hayajatoka. Utaweza kuendelea kura zikishahesabiwa. |
+| `dashboard.advance.secretVoteOpen` **[changed 2026-12-21]** | This issue votes by secret ballot, and the result is not out yet. It can move on once the votes are counted. | Cette initiative vote à bulletin secret et le résultat n’est pas encore connu. Elle pourra avancer une fois les votes comptés. | Mpango huu unapiga kura ya siri, na matokeo bado hayajatoka. Utaweza kuendelea kura zikishahesabiwa. |
 | `join.unreachable` | The community could not be reached to finish joining. Try again in a moment. | La communauté n’a pas pu être jointe pour terminer l’adhésion. Réessayez dans un instant. | Jumuiya haikupatikana ili kukamilisha kujiunga. Jaribu tena baada ya muda mfupi. |
 | `mechanisms.secret.papersClosedTitle` | Ballot papers are no longer given out | Les bulletins ne sont plus distribués | Karatasi za kura hazitolewi tena |
 | `mechanisms.secret.papersClosedBody` | Voting has opened. The members who took a ballot paper before that are voting now, and nobody can be added. This keeps every ballot secret. | Le vote est ouvert. Les membres qui avaient pris un bulletin avant l’ouverture votent maintenant, et personne ne peut plus être ajouté. C’est ce qui garde chaque bulletin secret. | Upigaji kura umefunguliwa. Wanachama waliochukua karatasi ya kura kabla ya hapo wanapiga kura sasa, na hakuna anayeweza kuongezwa. Hii inalinda siri ya kila kura. |
@@ -2225,7 +2225,7 @@ reads naturally. `castRepeated` tells a member of something that should never ha
 | `mechanisms.secret.keyOutBody` (changed) | Your ballot paper for this community is kept in this browser. To vote from another device, copy this ballot key and enter it there, on this same page. Keep it to yourself: whoever has it can cast your ballot. | Votre bulletin pour cette communauté est conservé dans ce navigateur. Pour voter depuis un autre appareil, copiez cette clé de bulletin et saisissez-la là-bas, sur cette même page. Gardez-la pour vous : quiconque la détient peut voter à votre place. | Karatasi yako ya kura ya jumuiya hii imehifadhiwa kwenye kivinjari hiki. Ili kupiga kura kutoka kifaa kingine, nakili ufunguo huu wa kura na uuweke huko, kwenye ukurasa huu huu. Usimpe mtu yeyote: mwenye ufunguo huu anaweza kupiga kura yako. |
 | `mechanisms.secret.thinTitle` (changed) | Too few members are on the voter list | Trop peu de membres sont sur la liste électorale | Wanachama walio kwenye orodha ya wapiga kura ni wachache mno |
 | `mechanisms.secret.thinBody` (changed) | Only {n} of the voters on the list are members who may vote here with the ballot paper they hold now, as far as this device can tell, and it takes {min} to keep a ballot secret. The list cannot change, so this app will not make a ballot here. Tell the organizer. | Seules {n} des personnes sur la liste sont des membres autorisés à voter ici avec le bulletin qu’ils détiennent aujourd’hui, d’après ce que cet appareil peut vérifier, et il en faut {min} pour qu’un bulletin reste secret. La liste ne peut plus changer : l’application ne préparera donc pas de bulletin ici. Prévenez la personne qui organise le vote. | Ni wapiga kura {n} tu kwenye orodha walio wanachama wanaoruhusiwa kupiga kura hapa kwa karatasi ya kura waliyo nayo sasa, kwa kadiri kifaa hiki kinavyoweza kuona, na wanahitajika {min} ili kura ibaki siri. Orodha haiwezi kubadilika, kwa hivyo programu hii haitaandaa kura hapa. Mjulishe mwandaaji. |
-| `mechanisms.secret.disclosure` (changed) | This vote is secret. Your ballot carries no name and stays sealed until the vote closes. Who is on the voter list can be seen. Nobody can see who voted for what. | Ce vote est secret. Votre bulletin ne porte aucun nom et reste scellé jusqu’à la clôture. On peut voir qui est sur la liste électorale. Personne ne peut voir qui a voté pour quoi. | Kura hii ni ya siri. Kura yako haina jina na inabaki imefungwa hadi upigaji kura ufungwe. Inaweza kuonekana nani yumo kwenye orodha ya wapiga kura. Hakuna anayeweza kuona nani alichagua nini. |
+| `mechanisms.secret.disclosure` **[changed 2026-12-21]** (changed) | This vote is secret. Your ballot carries no name and stays sealed until the vote closes. Who is on the voter list can be seen. Nobody can see who voted for what. | Ce vote est secret. Votre bulletin ne porte aucun nom et reste scellé jusqu’à la clôture. On peut voir qui est sur la liste électorale. Personne ne peut voir qui a voté pour quoi. | Kura hii ni ya siri. Kura yako haina jina na inabaki imefungwa hadi upigaji kura ufungwe. Inaweza kuonekana nani yumo kwenye orodha ya wapiga kura. Hakuna anayeweza kuona nani alichagua nini. |
 
 **Removed** (rows for these keys in the sections of 12 and 13 December no longer apply):
 `mechanisms.secret.admit`, `mechanisms.secret.admitBody`, `mechanisms.secret.admitFailed`, `mechanisms.secret.admitTitle`, `mechanisms.secret.enrol`, `mechanisms.secret.enrolBody`, `mechanisms.secret.enrolBy`, `mechanisms.secret.enrolDevice`, `mechanisms.secret.enrolFailed`, `mechanisms.secret.enrolSoon`, `mechanisms.secret.enrolTitle`, `mechanisms.secret.minRollHint`, `mechanisms.secret.minRollLabel`, `mechanisms.secret.notListedBody`, `mechanisms.secret.notListedTitle`, `mechanisms.secret.openingBody`, `mechanisms.secret.opensHint`, `mechanisms.secret.opensLabel`, `mechanisms.secret.opensNote`, `mechanisms.secret.papersClosedBody`, `mechanisms.secret.papersClosedTitle`, `mechanisms.secret.statusSoon`, `mechanisms.secret.waitingBody`, `mechanisms.secret.waitingTitle`, `mechanisms.secret.waitingUntil`.
@@ -2248,6 +2248,700 @@ The sign-up screen's list of what is collected, made true for secret votes and f
 
 | Key | English | French | Swahili |
 |---|---|---|---|
-| `onboarding.consent.collect.votes` (changed) | What you post, and how you vote: your community sees it in an open vote, no one sees it in a secret vote | Ce que vous publiez, et comment vous votez : votre communauté le voit lors d’un vote ouvert, personne ne le voit lors d’un vote secret | Unachochapisha, na jinsi unavyopiga kura: jamii yako inaona katika kura ya wazi, hakuna anayeona katika kura ya siri |
+| `onboarding.consent.collect.votes` **[changed 2026-12-21]** (changed) | What you post, and how you vote: your community sees it in an open vote, no one sees it in a secret vote | Ce que vous publiez, et comment vous votez : votre communauté le voit lors d’un vote ouvert, personne ne le voit lors d’un vote secret | Unachochapisha, na jinsi unavyopiga kura: jamii yako inaona katika kura ya wazi, hakuna anayeona katika kura ya siri |
 | `onboarding.consent.collect.boxes` | Secret votes pass through two ballot boxes, one run by Eston McKeague and one by Ouri Poupko. Neither can tell alone who cast which ballot; the two together could | Les votes secrets passent par deux urnes, l’une gérée par Eston McKeague, l’autre par Ouri Poupko. Aucune des deux ne peut savoir seule qui a déposé quel bulletin ; les deux ensemble le pourraient | Kura za siri hupitia masanduku mawili ya kura, moja linaendeshwa na Eston McKeague na jingine na Ouri Poupko. Hakuna sanduku linaloweza peke yake kujua nani alipiga kura ipi; yakiwa pamoja yangeweza |
-| `onboarding.consent.pilotNote` (changed) | This is an early pilot. What you share is kept on the servers your community runs on. | Ceci est un pilote préliminaire. Ce que vous partagez est conservé sur les serveurs de votre communauté. | Hii ni majaribio ya awali. Unachoshiriki kinahifadhiwa kwenye seva ambazo jamii yako inatumia. |
+| `onboarding.consent.pilotNote` **[changed 2026-12-21]** (changed) | This is an early pilot. What you share is kept on the servers your community runs on. | Ceci est un pilote préliminaire. Ce que vous partagez est conservé sur les serveurs de votre communauté. | Hii ni majaribio ya awali. Unachoshiriki kinahifadhiwa kwenye seva ambazo jamii yako inatumia. |
+
+## Session of 2026-12-21: wording, truth and terms pass
+
+Every French and Swahili value in the table below was changed or added by a model on 21 December 2026 and has had no native read. The English changed in the same pass, so read each row against the English beside it.
+The table is made from the files themselves (the dictionaries on 21 December compared with the day before), so it lists every key whose French or Swahili is new or reads differently: 639 rows, 211 of them new keys. Nothing here is marked as reviewed.
+
+### One word per thing
+
+| Thing | French | Swahili |
+|---|---|---|
+| What a community works on (issue) | sujet | suala (masuala) |
+| An answer to it (solution) | solution | suluhisho |
+| Stage 1, 2, 3, 4 | Problème, Solutions, Vote, Mandat | Tatizo, Suluhisho, Kura, Agizo |
+| Inside stage 1 (causes) | Causes | Sababu |
+| The path | les quatre étapes | hatua nne |
+| To vouch, a vouch, the person who vouches | se porter garant, un garant ("Garants : 2 sur 4") | kudhamini, udhamini, mdhamini |
+| Verified, Get verified | vérifié, Se faire vérifier, "Votre compte est vérifié" | uthibitisho, Pata uthibitisho |
+| The card with a QR code | carte de membre | kadi ya uanachama |
+| Node | nœud | nodi |
+| Account | compte | akaunti |
+| Passkey | clé d’accès (passkey) | ufunguo wa kuingia (passkey) |
+| Community | communauté | jumuiya |
+| What a member sends so someone can join | invitation | mwaliko |
+| A mandate whose measures are complete | Cibles fixées, Cibles pas encore fixées | Malengo yamewekwa, Malengo bado hayajawekwa |
+| The vote budget | cœurs | mioyo |
+| A post in the forum | message | chapisho (machapisho) |
+
+Rules applied to every string: no long dash, no exclamation mark, sentence case, short sentences. French has no dot forms ("prêt·e"); neutral wording comes first.
+
+### Questions for the native readers
+
+1. Swahili: "agizo" for mandate reads as an order from above. Is "uamuzi" ("uamuzi wa jumuiya") better? "Azimio" is ruled out (a Kenyan coalition name).
+2. Swahili: "suala" for issue. The alternatives were "hoja" and "jambo".
+3. Swahili: "kudhamini" can suggest a loan guarantor. The line "Hakuna pesa wala deni" was added where a person asks or vouches. Would "kuthibitisha kuwa unamjua" be better as the action?
+4. Swahili: "Wamethibitika" for the short label "Verified" (it has to fit a third of a phone's width); "suluhisho" with mixed agreement (li/ya or i/zi); "nywila" or "nenosiri"; "k.m." or "mf."; "Chapisho 1" and "Machapisho {n}" for the forum's count.
+5. Swahili: "Anataka kuhudumia nodi" for a person who would like to host a node later, and "Jitolee kuhudumia nodi" on the first screen.
+6. French: "garant" may suggest a loan or rent guarantor in the DRC. Is "témoin" ("2 témoins sur 4") better? One or the other, never both.
+7. French: "sujet" for issue. The alternatives were "question" and "enjeu".
+8. French: the rule "no dot forms, neutral wording first" was applied wherever a dot form stood. Please confirm the result reads naturally.
+9. French: "clé d’accès (passkey)". Should "votre empreinte ou le code du téléphone" stand beside it?
+10. French and Swahili: "Cibles fixées" and "Malengo yamewekwa" for a mandate whose measures all have a target.
+11. French and Swahili: the short failure sentences (`error.*`, `flow.error.*`, and the keys ending in `Failed`). Each one must say what did not happen and what to do next, with no blame.
+12. French: the app now puts a no-break space before ? ! : ; » and % when it loads the French file, so the file itself keeps normal spaces. Nothing to check in the table, only on a phone: no line should start with one of these marks.
+
+### The strings
+
+"(unchanged)" in a cell means that language's value for the key was not touched on 21 December.
+
+| Key | English | French | Swahili |
+|---|---|---|---|
+| `about.aim.body` (new) | Our aim is that every person on Earth can have an equal say in the problems no country can solve alone. | Notre but : que chaque personne sur Terre ait une voix égale sur les problèmes qu’aucun pays ne peut résoudre seul. | Lengo letu ni kwamba kila mtu duniani awe na sauti sawa katika matatizo ambayo hakuna nchi inayoweza kuyatatua peke yake. |
+| `about.aim.note` (new) | That is an aim, not something Gloki does today. | C’est un but, pas ce que Gloki fait aujourd’hui. | Hilo ni lengo, si jambo ambalo Gloki inafanya leo. |
+| `about.aim.title` (new) | Democracy that reaches as far as the problems do | Une démocratie qui va aussi loin que les problèmes | Demokrasia inayofika pale matatizo yanapofika |
+| `about.check.licence` (new) | Licence | Licence | Leseni |
+| `about.check.node` (new) | Node software | Logiciel du nœud | Programu ya nodi |
+| `about.check.source` (new) | Source code | Code source | Msimbo chanzo |
+| `about.check.title` (new) | Check it yourself | Vérifiez par vous-même | Jihakikishie mwenyewe |
+| `about.check.yourNode` (new) | Your node | Votre nœud | Nodi yako |
+| `about.how.planned` (new) | The steps below are the plan. In this test only sign-up, vouching and the forum are open. | Les étapes ci-dessous sont le plan. Dans ce test, seuls l’inscription, les garants et le forum sont ouverts. | Hatua zilizo hapa chini ni mpango. Katika jaribio hili, ni kujisajili, kudhaminiana na jukwaa tu vilivyo wazi. |
+| `about.how.title` (new) | How Gloki works | Comment fonctionne Gloki | Jinsi Gloki inavyofanya kazi |
+| `about.today.beta` (new) | This is a test version. It has sign-up with a passkey, vouching by people who know you, and one shared forum. Communities, issues and voting are being built and are not part of this test. | Ceci est une version de test. Elle comprend l’inscription avec une clé d’accès (passkey), le fait de se porter garant entre personnes qui se connaissent, et un forum commun. Les communautés, les sujets et le vote sont en cours de construction et ne font pas partie de ce test. | Hili ni toleo la majaribio. Lina kujisajili kwa ufunguo wa kuingia (passkey), kudhaminiwa na watu wanaokujua, na jukwaa moja la pamoja. Jumuiya, masuala na kupiga kura bado vinajengwa na si sehemu ya jaribio hili. |
+| `about.today.full` (new) | This is a pilot. Communities can raise an issue, discuss it, propose solutions and vote. A result here is a decision of that community. It is not a law. | Ceci est un projet pilote. Les communautés peuvent soulever un sujet, en discuter, proposer des solutions et voter. Un résultat ici est une décision de cette communauté. Ce n’est pas une loi. | Hili ni jaribio la awali. Jumuiya zinaweza kuibua suala, kulijadili, kupendekeza suluhisho na kupiga kura. Matokeo hapa ni uamuzi wa jumuiya hiyo. Si sheria. |
+| `about.today.notYet` (new) | Not done yet: what you store is not encrypted, so whoever runs your node can read it. A lost passkey cannot be recovered. The software has not had a security audit. | Pas encore fait : ce que vous enregistrez n’est pas chiffré, donc quiconque fait fonctionner votre nœud peut le lire. Une clé d’accès perdue ne peut pas être récupérée. Le logiciel n’a pas eu d’audit de sécurité. | Bado hayajafanyika: unachohifadhi hakijasimbwa kwa njia fiche, kwa hiyo anayeendesha nodi yako anaweza kukisoma. Ufunguo wa kuingia uliopotea hauwezi kurejeshwa. Programu bado haijafanyiwa ukaguzi wa usalama. |
+| `about.today.title` (new) | Where it stands today | Où en est le projet | Hali ya leo |
+| `about.who.title` (new) | Who makes it | Qui le fait | Nani anaitengeneza |
+| `agent.empty.message` (changed) | Add your name and country so people know who they are talking to. It takes a minute. | Ajoutez votre nom et votre pays pour que les gens sachent à qui ils parlent. Cela prend une minute. | Weka jina na nchi yako ili watu wajue wanazungumza na nani. Inachukua dakika moja. |
+| `agent.networkIdentity` (changed) | Technical details | Détails techniques | Maelezo ya kiufundi |
+| `agent.publicKey` (changed) | Agent id | Identifiant d’agent | Kitambulisho cha wakala |
+| `agent.serverUrl` (changed) | Node | Nœud | Nodi |
+| `agent.vouchedBy` (fr changed) | Vouched by {count} | Garants : {count} | (unchanged) |
+| `app.validatingSession` (changed) | Signing you in… | Connexion en cours… | Inakuingiza… |
+| `approval.prompt.againBody` (changed) | This step needs your passkey a second time. Nothing has gone wrong. | Cette étape demande votre clé d’accès (passkey) une deuxième fois. Il n’y a pas d’erreur. | Hatua hii inahitaji ufunguo wako wa kuingia (passkey) mara ya pili. Hakuna hitilafu. |
+| `approval.prompt.againTitle` (changed) | Confirm once more | Confirmez encore une fois | Thibitisha mara moja zaidi |
+| `approval.prompt.go` (fr changed) | Continue | Continuer | (unchanged) |
+| `approval.prompt.title` (changed) | Confirm with your passkey | Confirmez avec votre clé d’accès (passkey) | Thibitisha kwa ufunguo wako wa kuingia (passkey) |
+| `beta.agent.language` (new) | Language you speak | Langue que vous parlez | Lugha unayozungumza |
+| `beta.agent.lead` (new) | This is how other people on Gloki see you. You can change any of this later. | C’est ainsi que les autres vous voient sur Gloki. Vous pourrez tout changer plus tard. | Hivi ndivyo wengine kwenye Gloki wanavyokuona. Unaweza kubadilisha yote baadaye. |
+| `beta.alreadyDone.lead` (changed) | Your account is ready. Open the forum, or look at the welcome guide again. | Votre compte est prêt. Ouvrez le forum, ou revoyez le guide de bienvenue. | Akaunti yako iko tayari. Fungua jukwaa, au tazama tena mwongozo wa kukaribisha. |
+| `beta.doors.aim` (new) | Our aim is that every person on Earth can have an equal say in the problems no country can solve alone. | Notre but : que chaque personne sur Terre ait une voix égale sur les problèmes qu’aucun pays ne peut résoudre seul. | Lengo letu ni kwamba kila mtu duniani awe na sauti sawa katika matatizo ambayo hakuna nchi inayoweza kuyatatua peke yake. |
+| `beta.doors.askBanner.body` (new) | Create your account first. Then you can ask them to vouch for you. | Créez d’abord votre compte. Vous pourrez ensuite lui demander de se porter garante de vous. | Fungua akaunti yako kwanza. Kisha unaweza kumwomba akudhamini. |
+| `beta.doors.askBanner.title` (new) | Someone who knows you sent you this link | Une personne qui vous connaît vous a envoyé ce lien | Mtu anayekujua amekutumia kiungo hiki |
+| `beta.doors.contributor` (changed) | Offer to host a node | Proposer d’héberger un nœud | Jitolee kuhudumia nodi |
+| `beta.doors.contributor.hint` (changed) | A node is a small server that keeps accounts. Say you would like to host one later. | Un nœud est un petit serveur qui garde des comptes. Dites que vous aimeriez en héberger un plus tard. | Nodi ni seva ndogo inayotunza akaunti. Tuambie kama ungependa kuhudumia moja baadaye. |
+| `beta.doors.figureAlt` (new) | Picture: four people in blue, each linked to one person in the middle. | Image : quatre personnes en bleu, chacune reliée à une personne au milieu. | Picha: watu wanne wa rangi ya bluu, kila mmoja ameunganishwa na mtu mmoja katikati. |
+| `beta.doors.figureCaption` (new) | The aim is four people who know you. While the network is small, it takes fewer. | Le but : quatre personnes qui vous connaissent. Tant que le réseau est petit, il en faut moins. | Lengo ni watu wanne wanaokujua. Mtandao ukiwa bado mdogo, wanahitajika wachache zaidi. |
+| `beta.doors.h1` (new) | You get in when people who know you vouch for you. | Vous entrez quand des personnes qui vous connaissent se portent garantes de vous. | Unaingia pale watu wanaokujua wanapokudhamini. |
+| `beta.doors.haveIdentity` (changed) | I already have an account | J’ai déjà un compte | Tayari nina akaunti |
+| `beta.doors.organisation.hint` (changed) | Speak for a group. In this test nobody checks that the group is real. | Parlez au nom d’un groupe. Dans ce test, personne ne vérifie que le groupe existe. | Zungumza kwa niaba ya kikundi. Katika jaribio hili hakuna anayehakiki kama kikundi ni halisi. |
+| `beta.doors.otherLabel` (new) | Other ways to join | Autres façons de rejoindre | Njia nyingine za kujiunga |
+| `beta.doors.person.hint` (changed) | One account for one real person. Most people start here. | Un compte pour une vraie personne. La plupart des gens commencent ici. | Akaunti moja kwa mtu mmoja halisi. Wengi huanzia hapa. |
+| `beta.doors.today` (new) | This is a test version. Today you can make an account, get vouched for and talk in one shared forum. There is no voting yet. | Ceci est une version de test. Aujourd’hui, vous pouvez créer un compte, obtenir des garants et discuter dans un forum commun. Il n’y a pas encore de vote. | Hili ni toleo la majaribio. Leo unaweza kufungua akaunti, kudhaminiwa na kuzungumza katika jukwaa moja la pamoja. Bado hakuna kupiga kura. |
+| `beta.forum.count.many` (new) | {n} posts | {n} messages | Machapisho {n} |
+| `beta.forum.count.one` (new) | 1 post | 1 message | Chapisho 1 |
+| `beta.forum.deleteBody` (new) | Delete this post? You cannot undo this. | Supprimer ce message ? C’est définitif. | Ufute chapisho hili? Huwezi kulirudisha. |
+| `beta.forum.deleteTitle` (new) | Delete post | Supprimer le message | Futa chapisho |
+| `beta.forum.disclosure` (changed) | Everyone on Gloki can read your post. | Tout le monde sur Gloki peut lire votre message. | Kila mtu kwenye Gloki anaweza kusoma ujumbe wako. |
+| `beta.forum.failed.body` (new) | Nothing you did caused this. Check your connection and try again. | Vous n’y êtes pour rien. Vérifiez votre connexion et réessayez. | Si kosa lako. Angalia mtandao wako kisha ujaribu tena. |
+| `beta.forum.failed.title` (new) | We could not open the forum | Nous n’avons pas pu ouvrir le forum | Hatukuweza kufungua jukwaa |
+| `beta.forum.notOpen.body` (new) | The team has not opened the forum on this network yet. Come back soon. | L’équipe n’a pas encore ouvert le forum sur ce réseau. Revenez bientôt. | Timu bado haijafungua jukwaa kwenye mtandao huu. Rudi hivi karibuni. |
+| `beta.forum.notOpen.title` (new) | The forum is not open yet | Le forum n’est pas encore ouvert | Jukwaa bado halijafunguliwa |
+| `beta.forum.nudge` (new) | You are not verified yet. Ask someone who knows you to vouch for you. | Votre compte n’est pas encore vérifié. Demandez à quelqu’un qui vous connaît de se porter garant de vous. | Bado hujathibitishwa. Mwombe mtu anayekujua akudhamini. |
+| `beta.forum.opening` (new) | Opening the forum… | Ouverture du forum… | Inafungua jukwaa… |
+| `beta.forum.posted` (new) | Posted | Publié | Imechapishwa |
+| `beta.forum.sortLabel` (new) | Sort posts | Trier les messages | Panga machapisho |
+| `beta.forum.subtitle` (changed) | One conversation for everyone in this test. | Une seule conversation pour tous les participants à ce test. | Mazungumzo mamoja kwa kila mtu katika jaribio hili. |
+| `beta.kind.contributor` (changed) | Wants to host a node | Souhaite héberger un nœud | Anataka kuhudumia nodi |
+| `beta.kind.contributor.desc` (changed) | Someone who would like to host a node for the network later. | Une personne qui aimerait héberger un nœud pour le réseau plus tard. | Mtu ambaye angependa kuhudumia nodi kwa ajili ya mtandao baadaye. |
+| `beta.kind.contributor.note` (changed) | A node is a small server that keeps accounts. Today the project team hosts the nodes. This choice shows on your profile. It does not set up a node. | Un nœud est un petit serveur qui garde des comptes. Aujourd’hui, l’équipe du projet héberge les nœuds. Ce choix s’affiche sur votre profil. Il n’installe pas de nœud. | Nodi ni seva ndogo inayohifadhi akaunti. Leo timu ya mradi ndiyo inayoendesha nodi. Chaguo hili linaonekana kwenye wasifu wako. Halianzishi nodi. |
+| `beta.kind.leadDoor` (new) | You chose this when you joined. You can change it now, or later in your profile. | Vous avez fait ce choix en arrivant. Vous pouvez le changer maintenant, ou plus tard dans votre profil. | Ulichagua hii ulipojiunga. Unaweza kuibadilisha sasa, au baadaye kwenye wasifu wako. |
+| `beta.kind.person.note` (changed) | People who know you vouch for you. That is what counts here, not money or papers. | Des personnes qui vous connaissent se portent garantes pour vous. C’est cela qui compte ici, pas l’argent ni les papiers. | Watu wanaokujua wanakudhamini. Hilo ndilo linalohesabika hapa, si pesa wala vitambulisho. |
+| `beta.menu.verification` (sw changed) | Get verified | (unchanged) | Pata uthibitisho |
+| `beta.node.create` (changed) | Create my account | Créer mon compte | Fungua akaunti yangu |
+| `beta.node.host.default` (new) | The Gloki team runs this node. | L’équipe Gloki fait fonctionner ce nœud. | Timu ya Gloki ndiyo inayoendesha nodi hii. |
+| `beta.node.host.label` (new) | Your node | Votre nœud | Nodi yako |
+| `beta.node.joiningAs` (new) | You are joining as: {kind} | Vous rejoignez en tant que : {kind} | Unajiunga kama: {kind} |
+| `beta.node.know.lost` (new) | If you lose your passkey, there is no way back into this account yet. | Si vous perdez votre clé d’accès (passkey), il n’existe pas encore de moyen de retrouver ce compte. | Ukipoteza ufunguo wako wa kuingia (passkey), bado hakuna njia ya kurudi kwenye akaunti hii. |
+| `beta.node.know.read` (new) | Whoever runs your node can read what you store on it. Nothing is encrypted yet. | Quiconque fait fonctionner votre nœud peut lire ce que vous y enregistrez. Rien n’est encore chiffré. | Anayeendesha nodi yako anaweza kusoma unachohifadhi humo. Bado hakuna kilichosimbwa kwa njia fiche. |
+| `beta.node.know.title` (new) | Before you start | Avant de commencer | Kabla ya kuanza |
+| `beta.node.lead` (changed) | Gloki has no passwords. You use a passkey, which is usually the fingerprint, face or PIN that already unlocks this device. Your fingerprint, face or PIN is never sent to Gloki. | Gloki n’a pas de mots de passe. Vous utilisez une clé d’accès (passkey) : le plus souvent l’empreinte, le visage ou le code qui déverrouille déjà cet appareil. Votre empreinte, votre visage ou votre code ne sont jamais envoyés à Gloki. | Gloki haina nywila. Unatumia ufunguo wa kuingia (passkey): mara nyingi ni alama ya kidole, uso au PIN ambayo tayari hufungua kifaa hiki. Alama ya kidole, uso au PIN yako haitumwi kamwe kwa Gloki. |
+| `beta.node.leadReturning` (new) | Sign in with the passkey you made when you joined. | Connectez-vous avec la clé d’accès (passkey) créée lors de votre inscription. | Ingia kwa ufunguo wa kuingia (passkey) uliounda ulipojiunga. |
+| `beta.node.serverToggle` (changed) | I use a different node | J’utilise un autre nœud | Ninatumia nodi nyingine |
+| `beta.node.signIn` (new) | Sign in with my passkey | Me connecter avec ma clé d’accès (passkey) | Ingia kwa ufunguo wangu wa kuingia (passkey) |
+| `beta.node.steps.1` (new) | A second window opens. It belongs to your node, the small server that keeps your account. | Une seconde fenêtre s’ouvre. Elle appartient à votre nœud, le petit serveur qui garde votre compte. | Dirisha la pili linafunguka. Ni la nodi yako, seva ndogo inayotunza akaunti yako. |
+| `beta.node.steps.2` (new) | Your device asks for your fingerprint, face or PIN. That creates your passkey. | Votre appareil demande votre empreinte, votre visage ou votre code. Cela crée votre clé d’accès (passkey). | Kifaa chako kinaomba alama ya kidole, uso au PIN yako. Hapo ufunguo wako wa kuingia (passkey) unaundwa. |
+| `beta.node.steps.2Returning` (new) | Your device asks for your fingerprint, face or PIN. | Votre appareil demande votre empreinte, votre visage ou votre code. | Kifaa chako kinaomba alama ya kidole, uso au PIN yako. |
+| `beta.node.steps.3` (new) | The window asks if Gloki may use your account. Approve, and you come back here. | La fenêtre demande si Gloki peut utiliser votre compte. Approuvez, et vous revenez ici. | Dirisha linauliza kama Gloki inaweza kutumia akaunti yako. Kubali, kisha utarudi hapa. |
+| `beta.node.steps.3Returning` (new) | If the window asks whether Gloki may use your account, approve. Then you come back here. | Si la fenêtre demande si Gloki peut utiliser votre compte, approuvez. Vous revenez ensuite ici. | Dirisha likiuliza kama Gloki inaweza kutumia akaunti yako, kubali. Kisha utarudi hapa. |
+| `beta.node.steps.title` (new) | What happens next | Ce qui va se passer | Kitakachofuata |
+| `beta.node.title` (changed) | Create your account | Créez votre compte | Fungua akaunti yako |
+| `beta.node.titleReturning` (new) | Welcome back | Bon retour | Karibu tena |
+| `beta.node.waiting.body` (new) | Gloki opened a second window. Approve there with your passkey, then come back here. If you do not see it, look behind this window. | Gloki a ouvert une seconde fenêtre. Approuvez-y avec votre clé d’accès (passkey), puis revenez ici. Si vous ne la voyez pas, regardez derrière cette fenêtre. | Gloki imefungua dirisha la pili. Kubali humo kwa ufunguo wako wa kuingia (passkey), kisha urudi hapa. Usipoliona, angalia nyuma ya dirisha hili. |
+| `beta.node.waiting.button` (new) | Waiting for the other window… | En attente de l’autre fenêtre… | Inasubiri dirisha lingine… |
+| `beta.node.waiting.title` (new) | Finish in the other window | Terminez dans l’autre fenêtre | Maliza kwenye dirisha lingine |
+| `beta.ready.ask` (new) | Ask someone who knows you | Demander à quelqu’un qui me connaît | Muombe mtu anayekujua |
+| `beta.ready.next` (new) | Next: people who know you vouch for you. Start by asking one. | Prochaine étape : des personnes qui vous connaissent se portent garantes pour vous. Commencez par en demander une. | Hatua inayofuata: watu wanaokujua wanakudhamini. Anza kwa kumwomba mmoja. |
+| `beta.verification.explain` (changed) | People who know you vouch that you are a real person. That makes you verified everywhere on Gloki. No ID papers, no face scans. | Des personnes qui vous connaissent se portent garantes pour vous. Votre compte est alors vérifié partout sur Gloki. Sans papiers d’identité ni scan du visage. | Watu wanaokujua husema wewe ni mtu halisi. Hapo unathibitishwa kila mahali kwenye Gloki. Hakuna vitambulisho wala skani ya uso. |
+| `beta.verification.pathways` (new) | Get your first vouch | Trouver votre premier garant | Pata udhamini wako wa kwanza |
+| `beta.verification.request.body` (new) | Ask someone who is verified and knows you for their link. Then ask them to vouch. The aim is four people. | Demandez son lien à une personne vérifiée qui vous connaît. Puis envoyez-lui votre demande. Le but est quatre garants. | Mwombe mtu aliyethibitishwa anayekujua kiungo chake. Kisha mwombe akudhamini. Lengo ni watu wanne. |
+| `beta.verification.request.cta` (new) | Ask someone | Demander à quelqu’un | Muombe mtu |
+| `beta.verification.request.title` (new) | Ask someone who knows you | Demandez à quelqu’un qui vous connaît | Muombe mtu anayekujua |
+| `beta.verification.verifiedBody` (changed) | People who know you have vouched that you are a real person. | Des personnes qui vous connaissent se sont portées garantes pour vous. | Watu wanaokujua wamekudhamini kuwa wewe ni mtu halisi. |
+| `beta.verification.verifiedEarlyBody` (fr changed) | You are one of the first verified people on Gloki. Others can now ask you to vouch for them. | Vous faites partie des premières personnes vérifiées sur Gloki. D’autres peuvent maintenant vous demander d’être leur garant. | (unchanged) |
+| `causes.beforeRank` (changed) | No cause named | Aucune cause indiquée | Hakuna sababu iliyotajwa |
+| `causes.hint` (fr changed) | Vote up if this is a real driver of the problem, down if it isn't. | Votez pour si c’est une vraie cause du problème, contre si ce n’en est pas une. | (unchanged) |
+| `causes.none` (changed) | No causes yet. Name the first one under Causes. | Pas encore de causes. Nommez la première dans Causes. | Bado hakuna sababu. Taja ya kwanza kwenye Sababu. |
+| `causes.status.contested` (fr changed) | Contested | En débat | (unchanged) |
+| `causes.status.converging` (fr changed) | Converging | On se rapproche | (unchanged) |
+| `causes.status.divided` (fr changed) | Divided | Avis partagés | (unchanged) |
+| `causes.vote.down` (changed) | Vote down: this is not a real cause | Voter contre : ce n’est pas une vraie cause | Piga kura ya hapana: si sababu halisi |
+| `causes.vote.up` (changed) | Vote up: this is a real cause | Voter pour : c’est une vraie cause | Piga kura ya ndiyo: ni sababu halisi |
+| `chat.intro` (changed) | Talk about anything with your community. | Parlez de tout avec votre communauté. | Zungumza lolote na jumuiya yako. |
+| `chat.newTopic` (changed) | Add topic | Ajouter une discussion | Ongeza mada |
+| `chat.newTopicPlaceholder` (fr changed) | Start a new topic… | Lancer une discussion… | (unchanged) |
+| `chat.noMessages` (changed) | No messages yet. Write the first one. | Pas encore de messages. Écrivez le premier. | Bado hakuna ujumbe. Andika wa kwanza. |
+| `chat.noTopics` (changed) | No topics yet. Start the first one above. | Pas encore de sujets de discussion. Lancez le premier ci-dessus. | Bado hakuna mada. Anzisha ya kwanza hapo juu. |
+| `chat.onChainCaveat` (changed) | Chat did not open. Communities created before 22 April 2026 do not have chat. | Le chat ne s’est pas ouvert. Les communautés créées avant le 22 avril 2026 n’ont pas de chat. | Gumzo halikufunguka. Jumuiya zilizoundwa kabla ya 22 Aprili 2026 hazina gumzo. |
+| `chat.sendFailed` (new) | Your message was not sent. Your text is still here. {detail} | Votre message n’a pas été envoyé. Votre texte est toujours là. {detail} | Ujumbe wako haukutumwa. Maandishi yako bado yapo hapa. {detail} |
+| `chat.topicNotFound` (changed) | This topic did not open. Go back to chat and choose it again. | Cette discussion ne s’est pas ouverte. Retournez au chat et choisissez-la de nouveau. | Mada hii haikufunguka. Rudi kwenye gumzo uichague tena. |
+| `collab.addFirstFlow` (changed) | Add your first tool | Ajouter votre premier outil | Ongeza zana yako ya kwanza |
+| `collab.addFlowTab` (changed) | Add a tool | Ajouter un outil | Ongeza zana |
+| `collab.backToCollabs` (changed) | Back to workspaces | Retour aux espaces de travail | Rudi kwenye nafasi za kazi |
+| `collab.create.namePlaceholder` (changed) | What are you working on? | Sur quoi travaillez-vous ? | Mnafanyia kazi nini? |
+| `collab.create.nameRequired` (changed) | Enter a name. | Saisissez un nom. | Weka jina. |
+| `collab.create.submit` (changed) | Start workspace | Créer l’espace | Anzisha |
+| `collab.create.title` (changed) | Start a workspace | Créer un espace | Anzisha nafasi ya kazi |
+| `collab.defaultTitle` (changed) | Workspace | Espace de travail | Nafasi ya kazi |
+| `collab.empty` (changed) | No workspaces yet. | Pas encore d’espace de travail. | Bado hakuna nafasi za kazi. |
+| `collab.flow.quadratic` (sw changed) | Quadratic Voting | (unchanged) | Kura ya kugawa mioyo |
+| `collab.flowError` (changed) | This tool did not load. The other tabs still work. | Cet outil ne s’est pas chargé. Les autres onglets fonctionnent. | Zana hii haikupakia. Vichupo vingine vinafanya kazi. |
+| `collab.listSubtitle` (changed) | Discuss, share out roles and get things done. | Discutez, répartissez les rôles et avancez ensemble. | Jadilianeni, gawaneni majukumu na mtekeleze. |
+| `collab.listTitle` (changed) | Shared workspaces | Espaces de travail | Nafasi za kazi |
+| `collab.loading` (changed) | Loading workspace… | Chargement de l’espace… | Inapakia nafasi ya kazi… |
+| `collab.mergedBody` (changed) | The conversation carries on there. | La conversation continue là-bas. | Mazungumzo yanaendelea huko. |
+| `collab.mergedCta` (changed) | Go to that issue | Aller à ce sujet | Nenda kwenye suala hilo |
+| `collab.mergedTitle` (changed) | This issue was merged into another one | Ce sujet a été fusionné avec un autre | Suala hili limeunganishwa na lingine |
+| `collab.missingId` (changed) | This link is not complete. Ask for it again. | Ce lien est incomplet. Demandez-le de nouveau. | Kiungo hiki hakijakamilika. Kiombe tena. |
+| `collab.noToolsBody` (changed) | Add a tool to start, like a discussion or a list of roles. | Ajoutez un outil pour commencer, comme une discussion ou une liste de rôles. | Ongeza zana ili kuanza, kama majadiliano au orodha ya majukumu. |
+| `collab.notInCommunity` (changed) | This workspace did not open. It may still be loading, or it may belong to another community. | Cet espace ne s’est pas ouvert. Il est peut-être encore en chargement, ou il appartient à une autre communauté. | Nafasi hii ya kazi haikufunguka. Huenda bado inapakia, au ni ya jumuiya nyingine. |
+| `collab.start` (changed) | Start a workspace | Créer un espace | Anzisha nafasi ya kazi |
+| `collab.unknownFlow` (changed) | This tool no longer exists. | Cet outil n’existe plus. | Zana hii haipo tena. |
+| `collab.unknownFlowBody` (changed) | Choose another tab, or add a new tool. | Choisissez un autre onglet, ou ajoutez un outil. | Chagua kichupo kingine, au ongeza zana mpya. |
+| `common.delete` (new) | Delete | Supprimer | Futa |
+| `communities.backToList` (new) | Back to communities | Retour aux communautés | Rudi kwenye jumuiya |
+| `communities.description` (changed) | Star a community to keep it at the top. Hide the ones you do not need. | Ajoutez une étoile pour garder une communauté en haut. Masquez celles dont vous n’avez pas besoin. | Weka nyota ili jumuiya ibaki juu. Ficha usizozihitaji. |
+| `communities.unresolved` (changed) | {n} not loaded | {n} non chargés | {n} hayajapakia |
+| `communities.unresolvedTitle.many` (changed) | {n} issues did not load and are not counted | {n} sujets ne se sont pas chargés et ne sont pas comptés | Masuala {n} hayakupakia na hayajahesabiwa |
+| `communities.unresolvedTitle.one` (changed) | 1 issue did not load and is not counted | 1 sujet ne s’est pas chargé et n’est pas compté | Suala 1 halikupakia na halijahesabiwa |
+| `community.activityDesc` (changed) | Each issue moves through four stages: problem, solutions, vote, mandate. | Chaque sujet passe par quatre étapes : problème, solutions, vote, mandat. | Kila suala hupitia hatua nne: tatizo, suluhisho, kura, agizo. |
+| `community.activityTitle` (changed) | Issues in this community | Sujets de cette communauté | Masuala ya jumuiya hii |
+| `community.card.accessMembers` (new) | Only members can read | Lisible par les membres seulement | Wanachama pekee wanaweza kusoma |
+| `community.card.accessOpen` (new) | Anyone with a link can read | Lisible par toute personne ayant un lien | Yeyote mwenye kiungo anaweza kusoma |
+| `community.copyFailed` (new) | The invitation was not copied. Try again. | L’invitation n’a pas été copiée. Réessayez. | Mwaliko haukunakiliwa. Jaribu tena. |
+| `community.created` (new) | Your community is ready. You are its first member. | Votre communauté est prête. Vous en êtes le premier membre. | Jumuiya yako iko tayari. Wewe ndiye mwanachama wa kwanza. |
+| `community.invalid.body` (new) | It does not name a community. Ask for the link again, or pick a community from your list. | Il ne désigne aucune communauté. Redemandez le lien, ou choisissez une communauté dans votre liste. | Hakitaji jumuiya yoyote. Omba kiungo tena, au chagua jumuiya kwenye orodha yako. |
+| `community.invalid.title` (new) | This link is not complete | Ce lien est incomplet | Kiungo hiki hakijakamilika |
+| `community.inviteMessage` (new) | Join {name} on Gloki. 1. Open {url} and sign in. 2. Paste this whole message. 3. Press Join community. | Rejoignez {name} sur Gloki. 1. Ouvrez {url} et connectez-vous. 2. Collez tout ce message. 3. Appuyez sur Rejoindre la communauté. | Jiunge na {name} kwenye Gloki. 1. Fungua {url} na uingie. 2. Bandika ujumbe huu wote. 3. Bonyeza Jiunge na jumuiya. |
+| `community.joinCopiedBody` (changed) | Paste it in WhatsApp or an email to the person you want to invite. They paste it on the page “Join a community”. | Collez-la dans WhatsApp ou dans un e-mail à la personne que vous voulez inviter. Elle la colle dans la page « Rejoindre une communauté ». | Ubandike kwenye WhatsApp au barua pepe kwa mtu unayetaka kumwalika. Ataubandika kwenye ukurasa “Jiunge na jumuiya”. |
+| `community.joinCopiedTitle` (changed) | Invitation copied | Invitation copiée | Mwaliko umenakiliwa |
+| `community.menu.collab` (changed) | Shared workspaces | Espaces de travail | Nafasi za kazi |
+| `community.menu.home` (changed) | Problems | Problèmes | Matatizo |
+| `community.menu.identity` (changed) | Who is verified | Qui est vérifié | Nani amethibitishwa |
+| `community.menu.leave` (changed) | Back to my communities | Retour à mes communautés | Rudi kwenye jumuiya zangu |
+| `community.menu.share` (changed) | Copy an invitation | Copier une invitation | Nakili mwaliko |
+| `community.menu.shareDemo` (changed) | Copy demo link | Copier le lien de la démo | Nakili kiungo cha demo |
+| `community.menuButton` (sw changed) | Community options | (unchanged) | Machaguo ya jumuiya |
+| `community.noInitiatives.body` (changed) | Raise the first one. Name a problem this community should work on. | Soulevez le premier. Nommez un problème sur lequel cette communauté devrait travailler. | Anzisha la kwanza. Taja tatizo ambalo jumuiya hii inapaswa kulishughulikia. |
+| `community.noInitiatives.title` (changed) | No issues yet | Pas encore de sujets | Bado hakuna masuala |
+| `community.notFound.back` (changed) | Go to your communities | Aller à vos communautés | Nenda kwenye jumuiya zako |
+| `community.notFound.body` (changed) | It may still be loading, or the link may be wrong. Reload the page, or go back and open it from your list. | Elle est peut-être encore en chargement, ou le lien est erroné. Rechargez la page, ou revenez à votre liste pour l’ouvrir. | Huenda bado inapakia, au kiungo si sahihi. Pakia ukurasa upya, au rudi uifungue kutoka kwenye orodha yako. |
+| `community.notFound.title` (changed) | We could not open this community | Impossible d’ouvrir cette communauté | Hatukuweza kufungua jumuiya hii |
+| `community.sampleBanner` (changed) | These are examples. Raise an issue to take part. | Ce sont des exemples. Soulevez un sujet pour participer. | Hii ni mifano. Anzisha suala ili kushiriki. |
+| `community.sectionError` (new) | This part of the page did not load. Try again. | Cette partie de la page ne s’est pas chargée. Réessayez. | Sehemu hii ya ukurasa haikufunguka. Jaribu tena. |
+| `community.untitled` (changed) | Untitled issue | Sujet sans titre | Suala lisilo na kichwa |
+| `concerns.emptyActive` (changed) | No open concerns. You can raise one above. | Aucune préoccupation en cours. Vous pouvez en soulever une ci-dessus. | Hakuna hoja za wasiwasi kwa sasa. Unaweza kutoa moja hapo juu. |
+| `connectivity.dataSaverHint` (changed) | Hides large images to use less data | Masque les grandes images pour utiliser moins de données | Huficha picha kubwa ili kutumia data kidogo |
+| `contact.lead` (changed) | Questions, feedback, or want to help? | Des questions, des remarques, ou envie d’aider ? | Una maswali, maoni, au ungependa kusaidia? |
+| `contact.security` (new) | Found a security problem? Write to the same address and start the subject with the word SECURITY. | Vous avez trouvé un problème de sécurité ? Écrivez à la même adresse et commencez l’objet par le mot SECURITY. | Umegundua tatizo la usalama? Andika kwa anwani hiyo hiyo na uanze kichwa cha barua kwa neno SECURITY. |
+| `createCommunity.error.failed` (changed) | The community was not created. {detail} | La communauté n’a pas été créée. {detail} | Jumuiya haikuundwa. {detail} |
+| `createCommunity.feature.collab.desc` (changed) | Discuss, share out roles and work together. You can try this in the demo. | Discutez, répartissez les rôles et travaillez ensemble. Vous pouvez l’essayer dans la démo. | Jadilianeni, gawaneni majukumu na mfanye kazi pamoja. Unaweza kujaribu kwenye demo. |
+| `createCommunity.feature.collab.name` (changed) | Shared workspaces (demo only) | Espaces de travail partagés (démo seulement) | Nafasi za kazi za pamoja (demo tu) |
+| `createCommunity.feature.currency.desc` (changed) | Members share points between common goals. You can try this in the demo. | Les membres répartissent des points entre des objectifs communs. Vous pouvez l’essayer dans la démo. | Wanachama hugawana pointi kwa malengo ya pamoja. Unaweza kujaribu kwenye demo. |
+| `createCommunity.feature.currency.name` (changed) | Community funds (demo only) | Fonds communautaires (démo seulement) | Mifuko ya jumuiya (demo tu) |
+| `createCommunity.feature.governance.desc` (changed) | Problem, solutions, vote, mandate. | Problème, solutions, vote, mandat. | Tatizo, suluhisho, kura, agizo. |
+| `createCommunity.feature.governance.name` (changed) | Four clear stages | Quatre étapes claires | Hatua nne zilizo wazi |
+| `createCommunity.feature.translation.desc` (changed) | In English, French and Swahili. | En anglais, français et swahili. | Kwa Kiingereza, Kifaransa na Kiswahili. |
+| `createCommunity.feature.translation.name` (changed) | Three languages | Trois langues | Lugha tatu |
+| `createCommunity.feature.trust.desc` (changed) | Members who know a person vouch that they are real. The aim is four vouches each. | Des membres qui connaissent une personne se portent garants qu’elle est réelle. Le but est quatre garants par personne. | Wanachama wanaomjua mtu humdhamini kuwa ni mtu halisi. Lengo ni wadhamini wanne kwa kila mtu. |
+| `createCommunity.feature.trust.name` (changed) | People you know are real | De vraies personnes | Watu halisi |
+| `createCommunity.featuresTitle` (changed) | What your community can do | Ce que votre communauté peut faire | Jumuiya yako inaweza kufanya nini |
+| `createCommunity.form.accessLabel` (changed) | Who can read it and join | Qui peut la lire et la rejoindre | Nani anaweza kuisoma na kujiunga |
+| `createCommunity.form.descLabel` (changed) | Description (optional) | Description (facultative) | Maelezo (si lazima) |
+| `createCommunity.form.namePlaceholder` (sw changed) | e.g. Berlin Climate Action Network | (unchanged) | k.m. Vijana wa Tabianchi Nairobi |
+| `createCommunity.formIntro` (changed) | A name, a short description, and who can read it. | Un nom, une courte description, et qui peut la lire. | Jina, maelezo mafupi, na nani anaweza kuisoma. |
+| `createCommunity.formTitle` (changed) | About your community | Votre communauté | Kuhusu jumuiya yako |
+| `createCommunity.whatBody` (changed) | A community is a group of people with a shared interest, place or goal. Members name problems, suggest solutions and vote. | Une communauté est un groupe de personnes qui partagent un intérêt, un lieu ou un but. Les membres nomment des problèmes, proposent des solutions et votent. | Jumuiya ni kundi la watu wenye maslahi, eneo au lengo la pamoja. Wanachama hutaja matatizo, hupendekeza suluhisho na hupiga kura. |
+| `createCommunity.whatBody2` (changed) | Every community follows the same four stages: problem, solutions, vote and mandate. | Chaque communauté suit les mêmes quatre étapes : problème, solutions, vote et mandat. | Kila jumuiya hufuata hatua zilezile nne: tatizo, suluhisho, kura na agizo. |
+| `createCommunity.whatTitle` (changed) | What is a community? | Qu’est-ce qu’une communauté ? | Jumuiya ni nini? |
+| `createCommunity.why.democracy.body` (changed) | A neighbourhood, a student union, a team at work or a campaign. Everyone can see how a decision was made. | Un quartier, un syndicat étudiant, une équipe de travail ou une campagne. Chacun peut voir comment une décision a été prise. | Mtaa, umoja wa wanafunzi, timu ya kazini au kampeni. Kila mtu anaweza kuona jinsi uamuzi ulivyofanyika. |
+| `createCommunity.why.democracy.lead` (changed) | Any group can use it. | Tout groupe peut l’utiliser. | Kikundi chochote kinaweza kuitumia. |
+| `createCommunity.why.mandates.body` (changed) | Members choose a problem, look for its causes, compare solutions and vote. The result is a mandate you can act on. | Les membres choisissent un problème, cherchent ses causes, comparent des solutions et votent. Le résultat est un mandat sur lequel agir. | Wanachama huchagua tatizo, hutafuta sababu zake, hulinganisha suluhisho na hupiga kura. Matokeo ni agizo mnaloweza kulitekeleza. |
+| `createCommunity.why.voice.body` (changed) | Nobody can buy more votes. A problem moves on only when enough members share it. | Personne ne peut acheter plus de voix. Un problème n’avance que si assez de membres le partagent. | Hakuna anayeweza kununua kura zaidi. Tatizo husonga mbele tu wanachama wa kutosha wakiliona pia. |
+| `createCommunity.why.voice.lead` (changed) | Everyone has the same say. | Chacun a le même poids. | Kila mtu ana sauti sawa. |
+| `createCommunity.whyTitle` (changed) | What it is good for | À quoi ça sert | Inafaa kwa nini |
+| `dashboard.advance.confirm` (sw changed) | Move to {stage}? | (unchanged) | Hamia {stage}? |
+| `dashboard.advance.effect.mandate` (new) | Voting ends now. Nobody can vote after this. | Le vote se termine maintenant. Plus personne ne pourra voter. | Upigaji kura unaisha sasa. Hakuna atakayeweza kupiga kura baada ya hapo. |
+| `dashboard.advance.effect.proposals` (new) | Members can now propose solutions. | Les membres pourront proposer des solutions. | Wanachama wataweza kupendekeza suluhisho. |
+| `dashboard.advance.effect.vote` (new) | Voting starts at once, and anyone who can read this issue can see who voted for what. | Le vote commence aussitôt, et toute personne qui peut lire ce sujet peut voir qui a voté pour quoi. | Upigaji kura unaanza mara moja, na yeyote anayeweza kusoma suala hili anaweza kuona nani alichagua nini. |
+| `dashboard.advance.effect.voteSecret` (new) | To make it secret, set that up before anyone votes. | Pour le rendre secret, faites-le avant le premier vote. | Ili iwe ya siri, iandae kabla ya mtu yeyote kupiga kura. |
+| `dashboard.advance.failed` (changed) | The issue did not move on. Nothing has changed. Try again. | Le sujet n’a pas avancé. Rien n’a changé. Réessayez. | Suala halikusonga mbele. Hakuna kilichobadilika. Jaribu tena. |
+| `dashboard.advance.forAuthor` (new) | For the authors | Pour les auteurs | Kwa waandishi |
+| `dashboard.advance.noReturn` (new) | You cannot go back. | Vous ne pourrez pas revenir en arrière. | Huwezi kurudi nyuma. |
+| `dashboard.advance.secretVoteOpen` (changed) | This is a secret vote and the result is not out yet. The issue can move on once the votes are counted. | C’est un vote secret et le résultat n’est pas encore connu. Le sujet pourra avancer une fois les votes comptés. | Hii ni kura ya siri na matokeo bado hayajatoka. Suala litaweza kusonga mbele kura zikishahesabiwa. |
+| `dashboard.merged.body` (changed) | The conversation carries on there. | La conversation continue là-bas. | Mazungumzo yanaendelea huko. |
+| `dashboard.merged.cta` (changed) | Go to that issue | Aller à ce sujet | Nenda kwenye suala hilo |
+| `dashboard.merged.title` (changed) | This issue was merged into another one | Ce sujet a été fusionné avec un autre | Suala hili limeunganishwa na lingine |
+| `dashboard.readiness.upvotes.many` (changed) | {remaining} more people need to agree ({up} of {threshold}) | Il manque {remaining} personnes d’accord ({up} sur {threshold}) | Wanahitajika watu {remaining} zaidi wakubali ({up} kati ya {threshold}) |
+| `dashboard.readiness.upvotes.one` (changed) | 1 more person needs to agree ({up} of {threshold}) | Il manque 1 personne d’accord ({up} sur {threshold}) | Anahitajika mtu 1 zaidi akubali ({up} kati ya {threshold}) |
+| `deliberation.coauthor.acceptedNote` (changed) | {name}’s edit was added. They are now a co-author. | La modification de {name} a été ajoutée. Cette personne est maintenant co-auteur. | Badiliko la {name} limeongezwa. Sasa ni mwandishi mwenza. |
+| `deliberation.coauthor.staleNote` (changed) | The text changed before {name}’s edit was added. It can be suggested again. | Le texte a changé avant l’ajout de la modification de {name}. Elle peut être reproposée. | Maandishi yalibadilika kabla ya badiliko la {name} kuongezwa. Linaweza kupendekezwa tena. |
+| `deliberation.coauthor.viewOnly` (changed) | You can read this. Verified members can suggest edits. | Vous pouvez lire ce texte. Les membres vérifiés peuvent suggérer des modifications. | Unaweza kusoma hili. Wanachama waliothibitishwa wanaweza kupendekeza mabadiliko. |
+| `deliberation.empty.body` (fr changed) | Be the first to weigh in on this problem. | Donnez le premier avis sur ce problème. | (unchanged) |
+| `deliberation.error` (changed) | The causes did not load. Nothing you wrote before is lost. | Les causes ne se sont pas chargées. Rien de ce que vous avez écrit avant n’est perdu. | Sababu hazikupakia. Hakuna ulichoandika awali kilichopotea. |
+| `deliberation.merge.card.source` (changed) | Issue to merge | Sujet à fusionner | Suala la kuunganisha |
+| `deliberation.merge.submit.failed` (changed) | Your suggestion was not sent. {detail} | Votre suggestion n’a pas été envoyée. {detail} | Pendekezo lako halikutumwa. {detail} |
+| `deliberation.merge.submit.loading` (changed) | Loading your issues… | Chargement de vos sujets… | Inapakia masuala yako… |
+| `deliberation.merge.submit.noEligible` (changed) | You can merge only an issue you wrote that has not reached the vote. | Vous ne pouvez fusionner qu’un sujet que vous avez écrit et qui n’est pas encore au vote. | Unaweza kuunganisha tu suala uliloandika ambalo halijafika kwenye kura. |
+| `deliberation.merge.submit.noEligibleHint` (changed) | Issues at the vote or mandate stage cannot be merged. | Les sujets à l’étape vote ou mandat ne peuvent pas être fusionnés. | Masuala yaliyo kwenye hatua ya kura au agizo hayawezi kuunganishwa. |
+| `deliberation.merge.submit.pickSource` (changed) | Choose one of your issues. | Choisissez un de vos sujets. | Chagua suala lako moja. |
+| `deliberation.merge.submit.sourceLabel` (changed) | Which of your issues should be merged into this one? | Lequel de vos sujets faut-il fusionner avec celui-ci ? | Suala lako lipi liunganishwe na hili? |
+| `deliberation.merge.submit.submit` (changed) | Suggest this merge | Suggérer cette fusion | Pendekeza muunganisho huu |
+| `deliberation.proposals.error` (changed) | The solutions did not load. Nothing you added before is lost. | Les solutions ne se sont pas chargées. Rien de ce que vous avez ajouté avant n’est perdu. | Suluhisho hazikupakia. Hakuna ulichoongeza awali kilichopotea. |
+| `deliberation.thread.disclosure` (sw changed) | Comments are public to the community and kept as part of the discussion record. | (unchanged) | Maoni ni ya wazi kwa jumuiya na yanahifadhiwa kama sehemu ya kumbukumbu ya majadiliano. |
+| `deliberation.thread.loadFailed` (new) | The posts did not load. {detail} | Les messages ne se sont pas chargés. {detail} | Machapisho hayakupakia. {detail} |
+| `deliberation.thread.postFailed` (changed) | Your post was not sent. Your text is still here. Try again. | Votre message n’a pas été envoyé. Votre texte est toujours là. Réessayez. | Ujumbe wako haukutumwa. Maandishi yako bado yapo hapa. Jaribu tena. |
+| `demo.verification.partial` (fr changed) | Partly vouched (2 of 4) | 2 garants sur 4 | (unchanged) |
+| `demo.verification.unverified` (changed) | Unverified (0 vouches) | Non vérifié (0 garant) | Hajathibitishwa (wadhamini 0) |
+| `demoMode.ignored` (changed) | This page has no demo. You are seeing real data. | Cette page n’a pas de démo. Vous voyez de vraies données. | Ukurasa huu hauna demo. Unaona data halisi. |
+| `demoMode.notImplementedBody` (changed) | You can try this page in the demo. The real one is still being built. | Vous pouvez essayer cette page dans la démo. La vraie est en construction. | Unaweza kujaribu ukurasa huu kwenye demo. Halisi bado unajengwa. |
+| `demoMode.notImplementedTitle` (changed) | This part is planned | Cette partie est prévue | Sehemu hii imepangwa |
+| `demoMode.notice` (changed) | Demo: these people and posts are made up. Nothing you do here is sent. | Démo : ces personnes et messages sont inventés. Rien de ce que vous faites ici n’est envoyé. | Demo: watu na machapisho haya ni ya kubuni. Hakuna unachofanya hapa kinachotumwa. |
+| `demoMode.showReal` (changed) | Leave the demo | Quitter la démo | Toka kwenye demo |
+| `error.generic` (new) | That did not go through. Try again. | Cela n’a pas fonctionné. Réessayez. | Hilo halikufanikiwa. Jaribu tena. |
+| `error.network` (new) | Check your connection and try again. | Vérifiez votre connexion et réessayez. | Angalia muunganisho wako kisha ujaribu tena. |
+| `error.notFound` (new) | This was not found on the network. It may come from an older version of the app. | Introuvable sur le réseau. Cela vient peut-être d’une version plus ancienne de l’application. | Hiki hakikupatikana kwenye mtandao. Huenda kinatoka kwenye toleo la zamani la programu. |
+| `error.popupBlocked` (new) | Your browser blocked the window from your node. Press the button again. | Votre navigateur a bloqué la fenêtre de votre nœud. Appuyez de nouveau sur le bouton. | Kivinjari chako kimezuia dirisha la nodi yako. Bonyeza kitufe tena. |
+| `error.refused` (new) | The network did not accept this. Try again in a moment. | Le réseau n’a pas accepté cette action. Réessayez dans un instant. | Mtandao haukukubali hili. Jaribu tena baada ya muda mfupi. |
+| `error.signedOut` (new) | You are signed out. Sign in again, then try once more. | Vous êtes déconnecté du réseau. Reconnectez-vous, puis réessayez. | Umetoka. Ingia tena, kisha ujaribu tena. |
+| `error.windowClosed` (new) | The window on your node was closed before it finished. Nothing was sent. Try again. | La fenêtre de votre nœud a été fermée avant la fin. Rien n’a été envoyé. Réessayez. | Dirisha la nodi yako lilifungwa kabla ya kumaliza. Hakuna kilichotumwa. Jaribu tena. |
+| `errorBoundary.appMessage` (changed) | Gloki stopped working on this page. Reload the page to carry on. What you sent before is not affected. | Gloki s’est arrêté sur cette page. Rechargez-la pour continuer. Ce que vous avez envoyé avant n’est pas touché. | Gloki imesimama kwenye ukurasa huu. Pakia ukurasa upya ili kuendelea. Ulichotuma awali hakijaathirika. |
+| `errorBoundary.message` (changed) | This part of the page did not load. What you sent before is not affected. | Cette partie de la page ne s’est pas chargée. Ce que vous avez envoyé avant n’est pas touché. | Sehemu hii ya ukurasa haikupakia. Ulichotuma awali hakijaathirika. |
+| `feed.loadFailed` (new) | Some communities did not load. | Certaines communautés ne se sont pas chargées. | Baadhi ya jumuiya hazikupakia. |
+| `flow.error.setup` (new) | This could not be set up. {detail} | La préparation n’a pas abouti. {detail} | Maandalizi hayakufanikiwa. {detail} |
+| `flow.error.timeout` (new) | Setting this up took too long. The network may be slow or offline. Try again. | La préparation a pris trop de temps. Le réseau est peut-être lent ou hors ligne. Réessayez. | Maandalizi yamechukua muda mrefu mno. Huenda mtandao ni wa polepole au haupatikani. Jaribu tena. |
+| `flow.error.unavailable` (new) | This could not be opened in this community. Try again. If it keeps happening, the community may come from an older version of the app. | Impossible d’ouvrir ceci dans cette communauté. Réessayez. Si cela continue, la communauté vient peut-être d’une ancienne version de l’application. | Hili halikuweza kufunguliwa katika jumuiya hii. Jaribu tena. Likiendelea, huenda jumuiya hii imetoka katika toleo la zamani la programu. |
+| `funds.allocationExplainerBody` (changed) | Share up to {budget} points between the funds. We add up everyone’s points. A fund with more points gets a bigger share when points are paid out. | Répartissez jusqu’à {budget} points entre les fonds. Nous additionnons les points de tous. Un fonds qui a plus de points reçoit une plus grande part au moment du versement. | Gawa hadi pointi {budget} kati ya mifuko. Tunajumlisha pointi za wote. Mfuko wenye pointi zaidi hupata sehemu kubwa zaidi wakati wa malipo. |
+| `funds.allocationTitle` (changed) | Where the shared pot goes | Où va le pot commun | Mfuko wa pamoja unakwenda wapi |
+| `funds.burnRateLabel` (changed) | Points removed (% per day) | Points retirés (% par jour) | Pointi zinazoondolewa (% kwa siku) |
+| `funds.commonsMintLabel` (changed) | Points added to the shared pot ({symbol}/day) | Points ajoutés au pot commun ({symbol}/jour) | Pointi zinazoongezwa kwenye mfuko wa pamoja ({symbol}/siku) |
+| `funds.commonsTreasury` (changed) | Shared pot | Pot commun | Mfuko wa pamoja |
+| `funds.contributeFailed` (changed) | Your contribution was not recorded. Try again. | Votre contribution n’a pas été enregistrée. Réessayez. | Mchango wako haukurekodiwa. Jaribu tena. |
+| `funds.contributeNoCommunity` (changed) | Your points were not moved: the community did not load. Try again. | Vos points n’ont pas été transférés : la communauté ne s’est pas chargée. Réessayez. | Pointi zako hazikuhamishwa: jumuiya haikupakia. Jaribu tena. |
+| `funds.contributeThanks` (changed) | Thank you. Your points are in the fund. | Merci. Vos points sont dans le fonds. | Asante. Pointi zako ziko kwenye mfuko. |
+| `funds.contributeTransferFailed` (changed) | Your points were not moved. Check your balance and try again. | Vos points n’ont pas été transférés. Vérifiez votre solde et réessayez. | Pointi zako hazikuhamishwa. Angalia salio lako ujaribu tena. |
+| `funds.explainerBody1` (changed) | Support points show what matters to members. You can give them to a fund or send them to someone. | Les points de soutien montrent ce qui compte pour les membres. Vous pouvez les donner à un fonds ou les envoyer à quelqu’un. | Pointi za msaada huonyesha kinachowajali wanachama. Unaweza kuzitoa kwa mfuko au kumtumia mtu. |
+| `funds.explainerBody2` (changed) | The community also has a shared pot. Members choose which funds it goes to. | La communauté a aussi un pot commun. Les membres choisissent à quels fonds il va. | Jumuiya pia ina mfuko wa pamoja. Wanachama huchagua uende kwenye mifuko ipi. |
+| `funds.mintRateLabel` (changed) | Points added to each member ({symbol}/day) | Points ajoutés à chaque membre ({symbol}/jour) | Pointi zinazoongezwa kwa kila mwanachama ({symbol}/siku) |
+| `funds.noContributions` (changed) | No contributions yet. You can make the first one. | Pas encore de contributions. Vous pouvez faire la première. | Bado hakuna michango. Unaweza kutoa wa kwanza. |
+| `funds.payToFunds` (changed) | Pay out to the funds | Verser aux fonds | Lipa kwenye mifuko |
+| `funds.pointsOver` (changed) | ({n} over the limit) | ({n} de trop) | ({n} zaidi ya kikomo) |
+| `funds.policyExplainerBody` (changed) | Each member says how many points should be added and removed. The community uses the middle answer, so no single member decides. | Chaque membre dit combien de points ajouter et retirer. La communauté prend la réponse du milieu, donc personne ne décide seul. | Kila mwanachama husema pointi ngapi ziongezwe na kuondolewa. Jumuiya hutumia jibu la katikati, hivyo hakuna anayeamua peke yake. |
+| `funds.policyInvalidBody` (changed) | Enter valid numbers for points added, points removed and points for the shared pot. | Saisissez des nombres valides pour les points ajoutés, les points retirés et les points du pot commun. | Ingiza nambari sahihi za pointi zinazoongezwa, zinazoondolewa na za mfuko wa pamoja. |
+| `funds.policyTitle` (changed) | How many points the community makes | Combien de points la communauté crée | Jumuiya itengeneze pointi ngapi |
+| `funds.subtitle` (changed) | See the community’s points and share them out. | Voyez les points de la communauté et répartissez-les. | Ona pointi za jumuiya na uzigawe. |
+| `gate.getVerified` (sw changed) | Get verified | (unchanged) | Pata uthibitisho |
+| `gate.org.body` (changed) | Discussing and voting are for people, each with the same say. Organisations can read everything here, and respond once a mandate is finished. | Discuter et voter, c’est pour les personnes, chacune avec le même poids. Les organisations peuvent tout lire ici, et répondre une fois qu’un mandat est terminé. | Kujadili na kupiga kura ni kwa watu, kila mmoja na sauti sawa. Mashirika yanaweza kusoma kila kitu hapa, na kujibu agizo likikamilika. |
+| `gate.verified.body` (changed) | Only verified members can take part here. You have {count} vouches so far. Ask more people who know you. | Ici, seuls les membres vérifiés participent. Garants : {count}. Demandez à d’autres personnes vérifiées qui vous connaissent. | Wanachama waliothibitishwa tu ndio wanaoweza kushiriki hapa. Umedhaminiwa na {count} hadi sasa. Waombe wengine wanaokujua. |
+| `header.section.collaboration` (changed) | Issue | Sujet | Suala |
+| `home.empty.body` (changed) | Join or create a community. Its problems, solutions and votes will show here. | Rejoignez ou créez une communauté. Ses problèmes, solutions et votes s’afficheront ici. | Jiunge na jumuiya au anzisha moja. Matatizo, suluhisho na kura zake zitaonekana hapa. |
+| `home.empty.title` (changed) | Nothing here yet | Rien ici pour l’instant | Bado hakuna kitu hapa |
+| `home.loading` (changed) | Loading what your communities are working on… | Chargement de l’activité de vos communautés… | Inapakia shughuli za jumuiya zako… |
+| `home.mandates` (changed) | Recent mandates | Mandats récents | Maagizo ya karibuni |
+| `home.subtitle` (changed) | What people in your communities are working on now, from problems to decisions. | Ce sur quoi les membres de vos communautés travaillent en ce moment, des problèmes aux décisions. | Yale ambayo watu wa jumuiya zako wanayashughulikia sasa, kuanzia matatizo hadi maamuzi. |
+| `howGloki.discussion.desc` (changed) | Say what causes it and vote on the causes. This happens before solutions. | Dites ce qui le provoque et votez sur les causes. Cela se passe avant les solutions. | Sema kinacholisababisha na upigie kura sababu. Hufanyika kabla ya suluhisho. |
+| `howGloki.intro` (changed) | Gloki is a tool for communities to decide together. The aim is that this works across borders. | Gloki est un outil pour que des communautés décident ensemble. Le but est que cela fonctionne par-delà les frontières. | Gloki ni chombo cha jumuiya kuamua pamoja. Lengo ni hili lifanye kazi kuvuka mipaka. |
+| `howGloki.mandate.desc` (changed) | The winning solution is published. Organisations can take it up. | La solution gagnante est publiée. Des organisations peuvent la reprendre. | Suluhisho lililoshinda huchapishwa. Mashirika yanaweza kulichukua. |
+| `howGloki.onePersonOneVote` (changed) | The goal is one person, one vote. Nobody should be able to buy more say. | Le but : une personne, une voix. Personne ne doit pouvoir acheter plus de poids. | Lengo ni mtu mmoja, kura moja. Hakuna anayepaswa kuweza kununua sauti zaidi. |
+| `howGloki.pipelineTitle` (changed) | How an issue moves | Comment un sujet avance | Jinsi suala linavyosonga |
+| `howGloki.pointer.body` (changed) | Every issue goes through four stages: problem, solutions, vote, mandate. This page shows the ones at {stage}. | Chaque sujet passe par quatre étapes : problème, solutions, vote, mandat. Cette page montre ceux à l’étape {stage}. | Kila suala hupitia hatua nne: tatizo, suluhisho, kura, agizo. Ukurasa huu unaonyesha yaliyo kwenye {stage}. |
+| `howGloki.problem.desc` (changed) | Name a problem and see who shares it. | Nommez un problème et voyez qui le partage. | Taja tatizo na uone nani analiona pia. |
+| `howGloki.proposals.desc` (changed) | Suggest solutions and back the ones you support. | Proposez des solutions et soutenez celles de votre choix. | Pendekeza suluhisho na uunge mkono unazozipenda. |
+| `howGloki.state.unverified` (changed) | No vouches yet: you can read, and take part in communities you join. | Sans garant : vous pouvez lire, et participer dans les communautés que vous rejoignez. | Bado hujadhaminiwa: unaweza kusoma, na kushiriki katika jumuiya unazojiunga nazo. |
+| `howGloki.state.verified` (changed) | Verified ({threshold} vouches or more): you can also take part in {gated}. | Compte vérifié ({threshold} garants ou plus) : vous pouvez aussi participer à {gated}. | Umethibitishwa (wadhamini {threshold} au zaidi): unaweza pia kushiriki katika {gated}. |
+| `howGloki.state.vouched` (changed) | 1 to {max} vouches: members can take part in {open}. | De 1 à {max} garants : les membres peuvent participer à {open}. | Wadhamini 1 hadi {max}: wanachama wanaweza kushiriki katika {open}. |
+| `howGloki.trust.compact` (changed) | Vouches so far: {count}. You can take part in {open}. With {threshold} vouches you can also take part in {gated}. | Garants : {count}. Vous pouvez participer à {open}. Avec {threshold} garants, vous pourrez aussi participer à {gated}. | Udhamini hadi sasa: {count}. Unaweza kushiriki katika {open}. Ukifikisha {threshold}, unaweza pia kushiriki katika {gated}. |
+| `howGloki.vote.desc` (changed) | Everyone gets the same say. | Chacun a le même poids. | Kila mtu ana sauti sawa. |
+| `identityCard.pdfError` (changed) | The PDF was not made. {error} | Le PDF n’a pas été créé. {error} | PDF haikutengenezwa. {error} |
+| `identityCard.title` (changed) | Member card | Carte de membre | Kadi ya uanachama |
+| `identityTrust.intro` (changed) | Members who know you confirm that you are a real person. This is called vouching. It needs no ID papers and no face scan. | Des membres qui vous connaissent confirment que vous êtes une vraie personne : ce sont vos garants. Sans papiers d’identité ni scan du visage. | Wanachama wanaokujua huthibitisha kuwa wewe ni mtu halisi. Huu huitwa udhamini. Hauhitaji vitambulisho wala skani ya uso. |
+| `identityTrust.myIdCard` (changed) | My member card | Ma carte de membre | Kadi yangu ya uanachama |
+| `identityTrust.scanAgent` (changed) | Network ID: {key} | Identifiant réseau : {key} | Kitambulisho cha mtandao: {key} |
+| `identityTrust.scanAuthenticated` (changed) | Member of this community | Membre de cette communauté | Mwanachama wa jumuiya hii |
+| `identityTrust.scanContract` (changed) | Community ID: {id} | Identifiant de la communauté : {id} | Kitambulisho cha jumuiya: {id} |
+| `identityTrust.scanInstructions` (changed) | Point your camera at the QR code on a printed member card. | Placez le QR code de la carte de membre devant votre caméra. | Elekeza kamera yako kwenye msimbo wa QR wa kadi ya uanachama iliyochapishwa. |
+| `identityTrust.scanInvalid` (changed) | This card is not valid | Cette carte n’est pas valable | Kadi hii si halali |
+| `identityTrust.scanMember` (changed) | Scan a member card | Scanner une carte de membre | Changanua kadi ya uanachama |
+| `identityTrust.scanNotMember` (changed) | This person is not a member of this community. | Cette personne n’est pas membre de cette communauté. | Mtu huyu si mwanachama wa jumuiya hii. |
+| `identityTrust.scanTitle` (changed) | Scan a member card | Scanner une carte de membre | Changanua kadi ya uanachama |
+| `identityTrust.scanValidating` (changed) | Checking the card… | Vérification de la carte… | Inakagua kadi… |
+| `identityTrust.title` (changed) | Who is verified | Qui est vérifié | Nani amethibitishwa |
+| `impact.field.opportunityCosts` (changed) | What do we give up by choosing this? | À quoi renonce-t-on en choisissant cette solution ? | Tunapoteza nini kwa kuchagua hili? |
+| `impact.field.timeHorizon` (changed) | How soon should it work, and how long should it last? | Quand devrait-elle agir, et combien de temps l’effet devrait-il durer ? | Lifanye kazi baada ya muda gani, na athari idumu kwa muda gani? |
+| `initiative.createdConfirmation` (changed) | Your issue is saved. It will show at the top of this list in a moment. | Votre sujet est enregistré. Il apparaîtra en haut de cette liste dans un instant. | Suala lako limehifadhiwa. Litaonekana juu ya orodha hii baada ya muda mfupi. |
+| `initiative.error.submitFailed` (changed) | Your issue was not posted. What you wrote is still here. {detail} | Votre sujet n’a pas été publié. Votre texte est toujours là. {detail} | Suala lako halikuchapishwa. Ulichoandika bado kipo hapa. {detail} |
+| `initiative.form.descHint` (changed) | Say who is affected and how. | Dites qui est touché et comment. | Sema nani anaathirika na vipi. |
+| `initiative.form.titleHint` (changed) | One clear sentence. It becomes the title. | Une phrase claire. Elle devient le titre. | Sentensi moja iliyo wazi. Itakuwa kichwa. |
+| `initiative.formTitle` (changed) | Your issue | Votre sujet | Suala lako |
+| `initiative.howItWorks` (changed) | What happens to an issue | Le parcours d’un sujet | Safari ya suala |
+| `initiative.stages.vote.desc` (changed) | Everyone gets the same set of hearts and shares them between the solutions. Putting many hearts on one solution costs more than spreading them. | Chacun reçoit le même nombre de cœurs et les répartit entre les solutions. Mettre beaucoup de cœurs sur une seule coûte plus que les répartir. | Kila mtu hupata mioyo sawa na kuigawa kati ya suluhisho. Kuweka mioyo mingi kwenye moja hugharimu zaidi kuliko kuigawa. |
+| `initiative.stagesTitle` (changed) | What happens at each stage | Ce qui se passe à chaque étape | Kinachotokea katika kila hatua |
+| `initiative.start` (changed) | Start an issue | Lancer un sujet | Anzisha suala |
+| `initiative.tips.evidence.body` (changed) | Link to articles, reports, data or first-hand accounts. They help people check what you say. | Ajoutez des liens vers des articles, rapports, données ou témoignages. Ils aident à vérifier ce que vous dites. | Weka viungo vya makala, ripoti, data au ushuhuda. Husaidia watu kuhakiki unachosema. |
+| `initiative.tips.local.body` (changed) | Choose something your community can act on. | Choisissez un sujet sur lequel votre communauté peut agir. | Chagua jambo ambalo jumuiya yako inaweza kulifanyia kazi. |
+| `initiative.tipsTitle` (changed) | How to describe it well | Comment bien le décrire | Jinsi ya kulieleza vizuri |
+| `initiative.whatBody` (changed) | An issue starts with a problem you name. Members say if they share it, look for causes, suggest solutions and vote. The winning solution becomes a mandate. | Un sujet part d’un problème que vous nommez. Les membres disent s’ils le partagent, cherchent les causes, proposent des solutions et votent. La solution gagnante devient un mandat. | Suala huanza na tatizo unalolitaja. Wanachama husema kama wanaliona pia, hutafuta sababu, hupendekeza suluhisho na kupiga kura. Suluhisho linaloshinda huwa agizo. |
+| `initiative.whatBody2` (changed) | Every member can follow each step. | Chaque membre peut suivre chaque étape. | Kila mwanachama anaweza kufuatilia kila hatua. |
+| `initiative.whatTitle` (changed) | What is an issue? | Qu’est-ce qu’un sujet ? | Suala ni nini? |
+| `join.askIn.body` (changed) | Send this link to the member who invited you. When they have let you in, come back and press Join. | Envoyez ce lien au membre qui vous a envoyé l’invitation. Quand il vous aura laissé entrer, revenez et appuyez sur Rejoindre. | Mtumie kiungo hiki mwanachama aliyekualika. Akishakuruhusu kuingia, rudi ubonyeze Jiunge. |
+| `join.credentialsLabel` (changed) | Invitation text | Texte de l’invitation | Maandishi ya mwaliko |
+| `join.intro` (changed) | Ask a member for an invitation. Scan its QR code, or paste the invitation below. | Demandez une invitation à un membre. Scannez son QR code, ou collez l’invitation ci-dessous. | Mwombe mwanachama akupe mwaliko. Changanua msimbo wake wa QR, au bandika mwaliko hapa chini. |
+| `join.invalidBody` (changed) | Ask the member to send the invitation again. | Demandez au membre de renvoyer l’invitation. | Mwombe mwanachama atume mwaliko tena. |
+| `join.invalidTitle` (changed) | This is not a Gloki community code | Ce n’est pas un code de communauté Gloki | Huu si msimbo wa jumuiya ya Gloki |
+| `join.joining` (changed) | Joining. This can take a minute. | Inscription en cours. Cela peut prendre une minute. | Inajiunga. Inaweza kuchukua dakika moja. |
+| `join.manualHelp` (changed) | Paste the whole text you were sent. It has three parts: | Collez tout le texte reçu. Il contient trois parties : | Bandika maandishi yote uliyotumiwa. Yana sehemu tatu: |
+| `join.manualTitle` (changed) | Paste the invitation | Coller l’invitation | Bandika mwaliko |
+| `join.successBody` (changed) | You will find it in your communities. | Vous la trouverez dans vos communautés. | Utaiona kwenye jumuiya zako. |
+| `join.successTitle` (changed) | You have joined | Vous avez rejoint la communauté | Umejiunga |
+| `login.connect` (changed) | Sign in | Se connecter | Ingia |
+| `login.error.signInAgain` (changed) | Please sign in again. | Veuillez vous reconnecter. | Tafadhali ingia tena. |
+| `login.help.node` (changed) | A node is a small server that keeps your account. There is no password: you sign in with a passkey, a key kept on your device. Your node asks once if you trust Gloki. After that, Gloki can post, join and comment for you. Some acts ask for your passkey every time: your final vote, a vouch, backing a mandate and moving an issue on. | Un nœud est un petit serveur qui garde votre compte. Il n’y a pas de mot de passe : vous vous connectez avec une clé d’accès (passkey) gardée sur votre appareil. Votre nœud demande une seule fois si vous faites confiance à Gloki. Ensuite, Gloki peut publier, rejoindre et commenter pour vous. Votre vote final, le fait de vous porter garant, le soutien à un mandat, le passage d’un sujet à l’étape suivante et quelques autres actes demandent votre clé d’accès à chaque fois. | Nodi ni seva ndogo inayohifadhi akaunti yako. Hakuna nywila: unaingia kwa ufunguo wa kuingia (passkey) uliohifadhiwa kwenye kifaa chako. Nodi yako inauliza mara moja kama unaiamini Gloki. Baada ya hapo Gloki inaweza kuchapisha, kujiunga na kutoa maoni kwa niaba yako. Kura ya mwisho, udhamini, kuunga mkono agizo, kusogeza suala mbele na vitendo vingine vichache huhitaji ufunguo wako kila mara. |
+| `login.help.server` (changed) | Most people use the node already chosen here. Change it only if you have an account on another one. | La plupart des gens utilisent le nœud déjà choisi ici. Changez-le seulement si votre compte est sur un autre. | Watu wengi hutumia nodi iliyochaguliwa hapa. Ibadilishe tu kama akaunti yako iko kwenye nyingine. |
+| `login.node.address` (new) | Node address | Adresse du nœud | Anwani ya nodi |
+| `login.node.hint` (changed) | Most people never need to change this. | La plupart des gens n’ont jamais besoin de le changer. | Watu wengi hawahitaji kubadilisha hii. |
+| `login.node.label` (changed) | Address of your node | Adresse de votre nœud | Anwani ya nodi yako |
+| `login.orgHint` (changed) | For organisations that want to respond to finished mandates. They do not vote. | Pour les organisations qui veulent répondre aux mandats aboutis. Elles ne votent pas. | Kwa mashirika yanayotaka kujibu maagizo yaliyokamilika. Hayapigi kura. |
+| `login.server.errorInvalid` (changed) | Enter a full address, like https://your-node.org. | Saisissez une adresse complète, comme https://votre-noeud.org. | Weka anwani kamili, kama https://nodi-yako.org. |
+| `login.server.errorProtocol` (changed) | The address must start with https:// or http://. | L’adresse doit commencer par https:// ou http://. | Anwani lazima ianze na https:// au http://. |
+| `login.subtitle` (changed) | Decide together across borders. Every member has the same say. | Décider ensemble, par-delà les frontières. Chaque membre a le même poids. | Amueni pamoja, kuvuka mipaka. Kila mwanachama ana sauti sawa. |
+| `login.trust.note` (changed) | Next, a page opens on your node, the small server that keeps your account. It asks once if you trust Gloki. After that, Gloki can post and join for you. Your final vote, a vouch, backing a mandate and a few other acts ask for your passkey every time. | Ensuite, une page s’ouvre sur votre nœud, le petit serveur qui garde votre compte. Elle vous demande une seule fois si vous faites confiance à Gloki. Gloki peut alors publier et rejoindre pour vous. Votre vote final, le fait de vous porter garant, le soutien à un mandat et quelques autres actes demandent votre clé d’accès (passkey) à chaque fois. | Kisha ukurasa utafunguka kwenye nodi yako, seva ndogo inayohifadhi akaunti yako. Utaulizwa mara moja kama unaiamini Gloki. Baada ya hapo Gloki inaweza kuchapisha na kujiunga kwa niaba yako. Kura ya mwisho, udhamini, kuunga mkono agizo na vitendo vingine vichache huhitaji ufunguo wako wa kuingia (passkey) kila mara. |
+| `mandate.adoptModalIntro` (changed) | Add your organisation to the list in this demo. | Ajoutez votre organisation à la liste dans cette démo. | Ongeza shirika lako kwenye orodha katika demo hii. |
+| `mandate.adoptThanks` (changed) | {name} is on the list in this demo. Nothing was sent. | {name} figure sur la liste dans cette démo. Rien n’a été envoyé. | {name} limo kwenye orodha katika demo hii. Hakuna kilichotumwa. |
+| `mandate.adoptionBreakdown` (fr changed) | {endorsed} endorsing · {subscribed} subscribed and reporting · across {countries} {countryWord} | {endorsed} approuvent · {subscribed} agissent et rendent compte · {countries} {countryWord} | (unchanged) |
+| `mandate.adoptionCount` (changed) | Organisations that have responded: {n} | Organisations qui ont répondu : {n} | Mashirika yaliyojibu: {n} |
+| `mandate.adoptionIntro` (fr changed) | Organisations endorse the mandate, subscribe to act on it, and report their progress back to the community. | Des organisations approuvent le mandat, s’engagent à agir, puis disent à la communauté ce qu’elles ont fait. | (unchanged) |
+| `mandate.adoptionNone` (new) | No organisation has responded yet. | Aucune organisation n’a encore répondu. | Hakuna shirika lililojibu bado. |
+| `mandate.adoptionNotYet` (new) | Organisations cannot adopt a mandate in the app yet. To respond, write to the community or contact us. | Les organisations ne peuvent pas encore adopter un mandat dans l’application. Pour répondre, écrivez à la communauté ou contactez-nous. | Mashirika bado hayawezi kupokea agizo ndani ya programu. Ili kujibu, iandikie jumuiya au wasiliana nasi. |
+| `mandate.backing.count` (changed) | People backing this mandate: {n} | Personnes qui soutiennent ce mandat : {n} | Watu wanaounga mkono agizo hili: {n} |
+| `mandate.backing.intro` (changed) | Backing is how people keep standing behind a mandate after the vote. The longer you commit, the more your support counts. | Le soutien permet de rester derrière un mandat après le vote. Plus vous vous engagez longtemps, plus votre soutien compte. | Kuunga mkono ni jinsi watu wanavyoendelea kusimama nyuma ya agizo baada ya kura. Kadiri unavyojitolea kwa muda mrefu, ndivyo uungaji mkono wako unavyohesabika zaidi. |
+| `mandate.card.brand` (changed) | Mandate | Mandat | Agizo |
+| `mandate.card.convictionLabel` (changed) | Backing | Soutien | Uungaji mkono |
+| `mandate.card.convictionNote` (changed) | people standing behind it now | personnes qui le soutiennent aujourd’hui | watu wanaoliunga mkono sasa |
+| `mandate.card.convictionValue` (changed) | People backing this mandate: {n} | Personnes qui soutiennent ce mandat : {n} | Watu wanaounga mkono agizo hili: {n} |
+| `mandate.card.jurisdictionLabel` (changed) | Countries concerned | Pays concernés | Nchi zinazohusika |
+| `mandate.card.of` (new) | Mandate of {community} | Mandat de {community} | Agizo la {community} |
+| `mandate.card.viewFull` (changed) | View full | Lire tout | Soma yote |
+| `mandate.card.voteRow` (new) | Vote | Vote | Kura |
+| `mandate.card.voteValue` (new) | {voters} of {eligible} members voted | {voters} membres sur {eligible} ont voté | Wanachama {voters} kati ya {eligible} walipiga kura |
+| `mandate.howDecided` (new) | How this was decided | Comment cela a été décidé | Jinsi uamuzi huu ulivyofanywa |
+| `mandate.indicatorsNoTargets` (new) | Measures named: {n}. No targets set yet. | Mesures nommées : {n}. Aucune cible fixée pour l’instant. | Vipimo vilivyotajwa: {n}. Hakuna lengo lililowekwa bado. |
+| `mandate.notLaw` (new) | A mandate is the result of a vote among members. It is not a law, and nobody is forced to follow it. | Un mandat est le résultat d’un vote entre membres. Ce n’est pas une loi, et personne n’est obligé de le suivre. | Agizo ni matokeo ya kura ya wanachama. Si sheria, na hakuna anayelazimishwa kulifuata. |
+| `mandate.pilotNote` (new) | Gloki is built by the Global Democracy Initiative, a project of Young World Federalists. It is a pilot. The software has not been audited. | Gloki est développé par la Global Democracy Initiative, un projet des Young World Federalists. C’est un projet pilote. Le logiciel n’a pas été audité. | Gloki inajengwa na Global Democracy Initiative, mradi wa Young World Federalists. Hili ni jaribio la awali. Programu bado haijafanyiwa ukaguzi wa usalama. |
+| `mandate.print` (new) | Print or save as PDF | Imprimer ou enregistrer en PDF | Chapisha au hifadhi kama PDF |
+| `mandate.printedLine` (new) | Printed on {date} from {url}. Numbers can change after this date. | Imprimé le {date} depuis {url}. Les chiffres peuvent changer après cette date. | Imechapishwa {date} kutoka {url}. Takwimu zinaweza kubadilika baada ya tarehe hii. |
+| `mandate.ratifiedOn` (changed) | Targets set on {date} | Cibles fixées le {date} | Malengo yaliwekwa {date} |
+| `mandate.ratify.incomplete` (changed) | Fill in every field to finish. You can save now and fill in the rest later. | Remplissez tous les champs pour terminer. Vous pouvez enregistrer maintenant et compléter plus tard. | Jaza kila sehemu ili kumaliza. Unaweza kuhifadhi sasa na kujaza zilizobaki baadaye. |
+| `mandate.ratify.intro` (changed) | As a host or expert, set each indicator’s target, today’s baseline and how often it is measured. The mandate shows “Targets set” once every indicator is complete. | En tant qu’hôte ou expert, fixez pour chaque indicateur la cible, la valeur de départ et le rythme de mesure. Le mandat affiche « Cibles fixées » quand chaque indicateur est complet. | Kama mwenyeji au mtaalamu, weka lengo la kila kiashiria, kiwango cha leo cha kuanzia na mara ngapi kinapimwa. Agizo linaonyesha “Malengo yamewekwa” kila kiashiria kikikamilika. |
+| `mandate.ratify.ready` (changed) | Every indicator has a target, a baseline and a schedule. This mandate now shows “Targets set”. | Chaque indicateur a une cible, une valeur de départ et un rythme de mesure. Ce mandat affiche maintenant « Cibles fixées ». | Kila kiashiria kina lengo, kiwango cha kuanzia na ratiba ya kupima. Agizo hili sasa linaonyesha “Malengo yamewekwa”. |
+| `mandate.ratify.save` (changed) | Save targets | Enregistrer les cibles | Hifadhi malengo |
+| `mandate.ratify.targetPlaceholder` (sw changed) | e.g. 500 communities by 2028 | (unchanged) | k.m. jumuiya 500 ifikapo 2028 |
+| `mandate.ratify.title` (changed) | Set the targets | Fixer les cibles | Weka malengo |
+| `mandate.real.loadFailed` (new) | The mandate did not load. {detail} | Le mandat ne s’est pas chargé. {detail} | Agizo halikupakia. {detail} |
+| `mandate.real.noResult` (new) | This issue has no result yet. The mandate shows here after the vote. | Ce sujet n’a pas encore de résultat. Le mandat s’affichera ici après le vote. | Suala hili bado halina matokeo. Agizo litaonekana hapa baada ya kura. |
+| `mandate.real.noResultTitle` (new) | No mandate yet | Pas encore de mandat | Bado hakuna agizo |
+| `mandate.recapChoseData` (changed) | {n} members agreed this is a shared problem. | {n} membres ont reconnu un problème partagé. | Wanachama {n} walikubali kuwa hili ni tatizo la pamoja. |
+| `mandate.recapDelibGeneric` (changed) | Members discussed the problem and its causes. | Les membres ont discuté du problème et de ses causes. | Wanachama walijadili tatizo na sababu zake. |
+| `mandate.recapMandateText` (changed) | Published as a mandate. Members can back it for as long as they choose. | Publié comme mandat. Les membres peuvent le soutenir aussi longtemps qu’ils le souhaitent. | Limechapishwa kama agizo. Wanachama wanaweza kuliunga mkono kwa muda wanaotaka. |
+| `mandate.showData` (new) | Show as data (JSON) | Afficher en données (JSON) | Onyesha kama data (JSON) |
+| `mandate.showText` (new) | Show as text | Afficher en texte | Onyesha kama maandishi |
+| `mandate.speaksFor` (new) | This mandate speaks for the people who voted. It does not speak for a country or a wider public. | Ce mandat parle au nom des personnes qui ont voté. Il ne parle pas au nom d’un pays ni d’un public plus large. | Agizo hili linawakilisha watu waliopiga kura. Haliwakilishi nchi wala umma mpana. |
+| `mandate.stakeError` (changed) | Backing did not load. Your earlier backing is kept. | Le soutien ne s’est pas chargé. Votre soutien précédent est conservé. | Uungaji mkono haukupakia. Uungaji mkono wako wa awali umehifadhiwa. |
+| `mandate.statusPending` (changed) | Targets not set yet | Cibles pas encore fixées | Malengo bado hayajawekwa |
+| `mandate.subscribed` (fr changed) | Subscribed | Engagée | (unchanged) |
+| `mandate.subscribedSince` (fr changed) | Subscribed {since} | Engagée depuis {since} | (unchanged) |
+| `mandate.tied` (new) | Tied: {a} and {b} | Égalité : {a} et {b} | Sare: {a} na {b} |
+| `mandate.verification.body` (changed) | The aim is one person, one vote. People who know each other vouch that each voter is a real person. Gloki asks for no ID papers and no face scan. Nobody can buy more votes. | Le but : une personne, une voix. Une personne est vérifiée quand d’autres, qui la connaissent, se portent garants qu’elle est réelle. Gloki ne demande ni papiers d’identité ni scan du visage. Chaque votant reçoit le même nombre de points de vote, et personne ne peut en acheter plus. | Lengo ni mtu mmoja, kura moja. Mtu huthibitishwa pale wanaomjua wanapomdhamini kwamba ni mtu halisi. Gloki haiombi vitambulisho wala skani ya uso. Kila mpiga kura hupata idadi sawa ya pointi za kura, na hakuna anayeweza kununua zaidi. |
+| `mechanisms.approval.addSolutionCta` (fr changed) | Add a solution to this problem | Proposer une solution | (unchanged) |
+| `mechanisms.approval.approvalsCount` (changed) | Backed by {n} | Soutenue par {n} | Imeungwa mkono na {n} |
+| `mechanisms.approval.author.reviewNote` (changed) | You do not need to do anything. An expert has to choose to review it. Adding sources helps. | Vous n’avez rien à faire. Un expert doit choisir de l’examiner. Ajouter des sources aide. | Huhitaji kufanya lolote. Mtaalamu ndiye huchagua kulikagua. Kuongeza vyanzo husaidia. |
+| `mechanisms.approval.commitmentsPrompt` (changed) | Who needs to do what? | Qui doit faire quoi ? | Nani anahitaji kufanya nini? |
+| `mechanisms.approval.credentialsHint` (changed) | Shown with your review, for example: Epidemiologist, city health office. | Affiché avec votre avis, par exemple : Épidémiologiste, service de santé de la ville. | Huonyeshwa pamoja na ukaguzi wako, k.m. Mtaalamu wa magonjwa, idara ya afya ya jiji. |
+| `mechanisms.approval.expertReviewed` (changed) | has an expert review | a un avis d’expert | lina ukaguzi wa mtaalamu |
+| `mechanisms.approval.failed` (new) | That was not saved. {detail} | Cela n’a pas été enregistré. {detail} | Hilo halikuhifadhiwa. {detail} |
+| `mechanisms.approval.helpBody` (changed) | Add a solution and say who needs to do what. Back the ones you support. You can ask for an expert, or suggest that two are merged. | Ajoutez une solution et dites qui doit faire quoi. Soutenez celles de votre choix. Vous pouvez demander un expert, ou suggérer d’en fusionner deux. | Ongeza suluhisho na useme nani anahitaji kufanya nini. Unga mkono unazopenda. Unaweza kuomba mtaalamu, au kupendekeza mbili ziunganishwe. |
+| `mechanisms.approval.helpShow` (changed) | How backing a solution works | Comment soutenir une solution | Jinsi ya kuunga mkono suluhisho |
+| `mechanisms.approval.progressReviewed` (changed) | experts reviewed | avis d’experts | wataalamu waliokagua |
+| `mechanisms.approval.recorded` (new) | Recorded under your account. Anyone who can read this issue can look it up. | Enregistré sous votre compte. Toute personne qui peut lire ce sujet peut le consulter. | Inarekodiwa kwa akaunti yako. Yeyote anayeweza kusoma suala hili anaweza kuiona. |
+| `mechanisms.approval.requestReviewCaption` (changed) | Ask an expert | Demander un avis | Omba mtaalamu |
+| `mechanisms.approval.reviewPending` (changed) | {count} asked for an expert. None has replied yet. | Avis d’expert demandé par {count}. Pas encore de réponse. | {count} wameomba mtaalamu. Bado hakuna aliyejibu. |
+| `mechanisms.conviction.failed` (new) | Your backing was not saved. {detail} | Votre soutien n’a pas été enregistré. {detail} | Uungaji mkono wako haukuhifadhiwa. {detail} |
+| `mechanisms.conviction.how1` (changed) | You can back each mandate once. It costs nothing. | Vous pouvez soutenir chaque mandat une fois. Cela ne coûte rien. | Unaweza kuunga mkono kila agizo mara moja. Haigharimu chochote. |
+| `mechanisms.conviction.how2` (changed) | Strength starts at 1. It gains 1 for every 30 days you keep backing, up to a limit. | La force commence à 1. Elle gagne 1 tous les 30 jours de soutien, jusqu’à une limite. | Nguvu huanza na 1. Huongezeka kwa 1 kila siku 30 unazoendelea, hadi kikomo. |
+| `mechanisms.conviction.intro` (changed) | Your backing starts at strength 1. It gains 1 every 30 days, up to the limit for the time you choose. | Votre soutien commence à la force 1. Il gagne 1 tous les 30 jours, jusqu’à la limite de la durée choisie. | Uungaji mkono wako huanza na nguvu 1. Huongezeka kwa 1 kila siku 30, hadi kikomo cha muda uliochagua. |
+| `mechanisms.problem.moreNeeded` (sw changed) | {n} more needed | (unchanged) | wanahitajika {n} zaidi |
+| `mechanisms.problem.recorded` (new) | Recorded under your account. Anyone who can read this issue can look it up. You can undo it. | Enregistré sous votre compte. Toute personne qui peut lire ce sujet peut le consulter. Vous pouvez l’annuler. | Inarekodiwa kwa akaunti yako. Yeyote anayeweza kusoma suala hili anaweza kuiona. Unaweza kuitendua. |
+| `mechanisms.problem.tapToUndo` (changed) | Press again to undo. | Appuyez de nouveau pour annuler. | Bonyeza tena kutendua. |
+| `mechanisms.problem.thresholdMet` (changed) | Enough people agree | Assez de personnes sont d’accord | Watu wa kutosha wamekubali |
+| `mechanisms.problem.voteFailed` (new) | Your answer was not saved. {detail} | Votre réponse n’a pas été enregistrée. {detail} | Jibu lako halikuhifadhiwa. {detail} |
+| `mechanisms.qv.aheadSoFar` (new) | ahead so far | en tête pour l’instant | inaongoza kwa sasa |
+| `mechanisms.qv.announce` (new) | Solution {i}. Hearts: {hearts}. Points left: {left} of {pool}. | Solution {i}. Cœurs : {hearts}. Points restants : {left} sur {pool}. | Suluhisho {i}. Mioyo: {hearts}. Pointi zilizobaki: {left} kati ya {pool}. |
+| `mechanisms.qv.byRegion` (new) | By region: | Par région : | Kwa kanda: |
+| `mechanisms.qv.cast` (sw changed) | Cast my votes | (unchanged) | Wasilisha kura yangu |
+| `mechanisms.qv.castFailed` (new) | We could not confirm your vote. Your hearts are still here. {detail} | Nous n’avons pas pu confirmer votre vote. Vos cœurs sont toujours là. {detail} | Hatukuweza kuthibitisha kura yako. Mioyo yako bado ipo hapa. {detail} |
+| `mechanisms.qv.castNote.final` (new) | You cannot change your vote after you cast it. | Vous ne pourrez plus modifier votre vote après l’avoir envoyé. | Huwezi kubadilisha kura yako baada ya kuipiga. |
+| `mechanisms.qv.castNote.none` (new) | Give at least one heart to vote. | Donnez au moins un cœur pour voter. | Weka angalau moyo mmoja ili kupiga kura. |
+| `mechanisms.qv.castNote.notSecret` (new) | This vote is not secret. | Ce vote n’est pas secret. | Kura hii si ya siri. |
+| `mechanisms.qv.castNote.recorded` (new) | Your hearts are recorded under your account. Anyone who can read this issue can look them up. | Vos cœurs sont enregistrés sous votre compte. Toute personne qui peut lire ce sujet peut les consulter. | Mioyo yako inarekodiwa kwa akaunti yako. Yeyote anayeweza kusoma suala hili anaweza kuiona. |
+| `mechanisms.qv.disclosure` (changed) | This vote is not secret. Your hearts are recorded under your account, and anyone who can read this issue can look them up. | Ce vote n’est pas secret. Vos cœurs sont enregistrés sous votre compte, et toute personne qui peut lire ce sujet peut les consulter. | Kura hii si ya siri. Mioyo yako inarekodiwa chini ya akaunti yako, na yeyote anayeweza kusoma suala hili anaweza kuiona. |
+| `mechanisms.qv.expertReviewed` (changed) | has an expert review | a un avis d’expert | lina ukaguzi wa mtaalamu |
+| `mechanisms.qv.explainer.conviction` (changed) | After the vote, people can keep backing the result on the mandate page. | Après le vote, chacun peut continuer à soutenir le résultat sur la page du mandat. | Baada ya kura, watu wanaweza kuendelea kuunga mkono matokeo kwenye ukurasa wa agizo. |
+| `mechanisms.qv.explainer.equalSay` (changed) | Everyone here gets the same set of hearts. Nobody can buy more. | Chacun ici reçoit le même nombre de cœurs. Personne ne peut en acheter plus. | Kila mtu hapa hupata mioyo sawa. Hakuna anayeweza kununua zaidi. |
+| `mechanisms.qv.guide` (changed) | Give hearts to the solutions you support. Each extra heart on the same solution costs more points: 1, then 3, then 5, then 7. Everyone has the same number of points. | Donnez des cœurs aux solutions que vous soutenez. Chaque cœur de plus sur la même solution coûte plus de points : 1, puis 3, puis 5, puis 7. Tout le monde a le même nombre de points. | Zipe mioyo suluhisho unazounga mkono. Kila moyo wa ziada kwenye suluhisho lilelile hugharimu pointi zaidi: 1, kisha 3, kisha 5, kisha 7. Kila mtu ana idadi sawa ya pointi. |
+| `mechanisms.qv.heartsAria` (changed) | Hearts: {n} | Cœurs : {n} | Mioyo: {n} |
+| `mechanisms.qv.mostHearts` (new) | most hearts | le plus de cœurs | mioyo mingi zaidi |
+| `mechanisms.qv.nextHeart` (new) | Points for the next heart: {n} | Points pour le cœur suivant : {n} | Pointi za moyo unaofuata: {n} |
+| `mechanisms.qv.noHeartsMine` (new) | No hearts from you | Aucun cœur de votre part | Hukuweka moyo |
+| `mechanisms.qv.noMorePoints` (new) | Not enough points left for another heart here. | Il ne reste pas assez de points pour un cœur de plus ici. | Pointi zilizobaki hazitoshi kuongeza moyo mwingine hapa. |
+| `mechanisms.qv.notOnBallot` (new) | Solutions left off this ballot because no expert has reviewed them: {n}. | Solutions absentes de ce bulletin car aucun expert ne les a examinées : {n}. | Suluhisho ambazo hazipo kwenye kura hii kwa sababu hakuna mtaalamu aliyezipitia: {n}. |
+| `mechanisms.qv.pointsLeft` (new) | {left} of {pool} points left | {left} points restants sur {pool} | Pointi {left} zimebaki kati ya {pool} |
+| `mechanisms.qv.preview.header` (changed) | This is a preview. Sign in and get verified to take part. | Ceci est un aperçu. Connectez-vous et faites vérifier votre compte pour participer. | Hili ni onyesho la awali. Ingia na upate uthibitisho ili kushiriki. |
+| `mechanisms.qv.resultLine` (new) | Hearts: {hearts}. People: {people}. | Cœurs : {hearts}. Personnes : {people}. | Mioyo: {hearts}. Watu: {people}. |
+| `mechanisms.qv.solutionN` (sw changed) | Solution {i} of {n} | (unchanged) | Suluhisho {i} kati ya {n} |
+| `mechanisms.qv.statusOpen` (sw changed) | Voting open · {n} solutions | (unchanged) | Upigaji kura uko wazi · suluhisho {n} |
+| `mechanisms.qv.supportUsed` (changed) | Voting points used | Points de vote utilisés | Pointi za kura zilizotumika |
+| `mechanisms.qv.tiedFirst` (new) | tied for first | à égalité en tête | sare kileleni |
+| `mechanisms.qv.turnoutLabel` (changed) | Members who have voted | Membres qui ont voté | Wanachama waliopiga kura |
+| `mechanisms.qv.turnoutList` (new) | {n} of the {m} people on the voter list have voted ({pct}%) | {n} des {m} personnes inscrites sur la liste de vote ont voté ({pct} %) | Watu {n} kati ya {m} walio kwenye orodha ya wapiga kura wamepiga kura ({pct}%) |
+| `mechanisms.qv.turnoutNote` (changed) | The authors of this issue end the vote. There is no fixed closing time. | Les auteurs de ce sujet mettent fin au vote. Il n’y a pas d’heure de clôture fixe. | Waandishi wa suala hili ndio humaliza kura. Hakuna muda maalum wa kufunga. |
+| `mechanisms.qv.turnoutPeople` (new) | {n} of {m} members have voted ({pct}%) | {n} membres sur {m} ont voté ({pct} %) | Wanachama {n} kati ya {m} wamepiga kura ({pct}%) |
+| `mechanisms.qv.votedCount` (new) | Solutions you backed: {n} of {total}. | Solutions que vous avez soutenues : {n} sur {total}. | Suluhisho ulizounga mkono: {n} kati ya {total}. |
+| `mechanisms.qv.votedSub` (changed) | You cannot change your vote. Results so far are below. | Vous ne pouvez pas modifier votre vote. Les résultats provisoires sont ci-dessous. | Huwezi kubadilisha kura yako. Matokeo ya hadi sasa yako hapa chini. |
+| `mechanisms.qv.votesCount` (changed) | Hearts: {n} | Cœurs : {n} | Mioyo: {n} |
+| `mechanisms.secret.disclosure` (changed) | This vote is secret. Your ballot carries no name and stays sealed until the vote closes. Who is on the voter list can be seen. Two ballot boxes carry the ballots. Neither can tell alone who cast which one. The two together could. This has not been audited. | Ce vote est secret. Votre bulletin ne porte aucun nom et reste scellé jusqu’à la clôture du vote. On peut voir qui est sur la liste électorale. Deux urnes transportent les bulletins. Aucune ne peut savoir seule qui a déposé quel bulletin. Les deux ensemble le pourraient. Ce système n’a pas été audité. | Kura hii ni ya siri. Kura yako haina jina na hubaki imefungwa hadi upigaji kura ufungwe. Walio kwenye orodha ya wapiga kura wanaweza kuonekana. Masanduku mawili ya kura hubeba kura. Hakuna sanduku linaloweza peke yake kujua nani alipiga kura ipi. Yote mawili kwa pamoja yangeweza. Mfumo huu haujakaguliwa. |
+| `mechanisms.secret.setupFailed` (changed) | The secret vote could not be set up. Nothing about this issue has changed. Try again. | Le vote secret n’a pas pu être mis en place. Rien n’a changé pour ce sujet. Réessayez. | Kura ya siri haikuweza kuandaliwa. Hakuna kilichobadilika kwenye suala hili. Jaribu tena. |
+| `mechanisms.secret.statusOpen` (sw changed) | Secret vote open · {n} solutions | (unchanged) | Kura ya siri iko wazi · suluhisho {n} |
+| `mechanisms.secret.stepLinking` (changed) | Linking it to this issue… | Rattachement à ce sujet… | Inaiunganisha na suala hili… |
+| `mechanisms.secret.unreachable` (changed) | This issue has a secret vote. It cannot be reached right now. Try again in a minute. | Ce sujet a un vote secret. Il est injoignable pour le moment. Réessayez dans une minute. | Suala hili lina kura ya siri. Haipatikani kwa sasa. Jaribu tena baada ya dakika moja. |
+| `mechanisms.secret.unusable` (changed) | This issue has a secret vote that this app cannot open. You cannot vote on it here. | Ce sujet a un vote secret que cette application ne peut pas ouvrir. Vous ne pouvez pas voter ici. | Suala hili lina kura ya siri ambayo programu hii haiwezi kuifungua. Huwezi kupiga kura hapa. |
+| `members.intro` (changed) | People in this community. | Les personnes de cette communauté. | Watu wa jumuiya hii. |
+| `members.join` (changed) | Join | Rejoindre | Jiunge |
+| `members.joinFailed` (changed) | You have not joined yet: something went wrong. Try again. | Vous n’avez pas encore rejoint : une erreur est survenue. Réessayez. | Bado hujajiunga: kumetokea hitilafu. Jaribu tena. |
+| `members.letIn.done` (changed) | They can join now. Tell them to press Join again. | Cette personne peut rejoindre. Dites-lui d’appuyer de nouveau sur Rejoindre. | Sasa anaweza kujiunga. Mwambie abonyeze Jiunge tena. |
+| `members.letIn.failed` (changed) | They were not let in. {error} | Cette personne n’a pas pu entrer. {error} | Hakuruhusiwa kuingia. {error} |
+| `members.shareInvite` (new) | Share an invitation | Partager une invitation | Shiriki mwaliko |
+| `members.tooManyNominates` (changed) | Too many people are waiting to join this community. Try again later. | Trop de personnes attendent de rejoindre cette communauté. Réessayez plus tard. | Watu wengi mno wanasubiri kujiunga na jumuiya hii. Jaribu tena baadaye. |
+| `members.unknown` (changed) | Member without a name | Membre sans nom | Mwanachama asiye na jina |
+| `members.you` (new) | You | Vous | Wewe |
+| `menu.logoutConfirmBody` (changed) | You will need your passkey on this device to sign in again. Gloki cannot recover it for you. | Il vous faudra votre clé d’accès (passkey) sur cet appareil pour vous reconnecter. Gloki ne peut pas la récupérer pour vous. | Utahitaji ufunguo wako wa kuingia (passkey) kwenye kifaa hiki ili kuingia tena. Gloki haiwezi kuurejesha kwa niaba yako. |
+| `menu.verification` (changed) | Get verified | Se faire vérifier | Pata uthibitisho |
+| `nav.discussion` (changed) | Causes | Causes | Sababu |
+| `nav.vote` (changed) | Vote | Vote | Kura |
+| `notifications.anotherInitiative` (changed) | another issue | un autre sujet | suala lingine |
+| `notifications.approvalReceived.body` (fr changed) | A vouch from {name} was added to your verification. | {name} a confirmé vous connaître. | (unchanged) |
+| `notifications.approvalReceived.title` (fr changed) | Vouch received | Vous avez un nouveau garant | (unchanged) |
+| `notifications.emptyBody` (fr changed) | Vouch requests, calls and community updates will appear here. | Les demandes de garant, les appels et les nouvelles de vos communautés apparaîtront ici. | (unchanged) |
+| `notifications.markAllRead` (sw changed) | Mark all read | (unchanged) | Weka zote kuwa zimesomwa |
+| `notifications.mergeAccepted.action` (changed) | View issue | Voir le sujet | Ona suala |
+| `notifications.mergeAccepted.body` (changed) | An issue you supported was merged into {title}. | Un sujet que vous souteniez a été fusionné avec {title}. | Suala uliloliunga mkono limeunganishwa na {title}. |
+| `notifications.sessionThanks.bodyObserver` (fr changed) | Thanks for staying with today’s daily verification session. | Merci de votre présence pendant la session de vérification quotidienne. | (unchanged) |
+| `notifications.verificationRequest.body` (changed) | {name} asks you to vouch for them. | {name} vous demande d’être son garant. | {name} anakuomba umdhamini. |
+| `notifications.verificationRequest.bodyEnded` (changed) | {name} is no longer waiting for your vouch. | La demande de {name} n’est plus en attente. | {name} hasubiri tena udhamini wako. |
+| `notifications.verificationRequest.title` (fr changed) | Vouch request | On vous demande d’être garant | (unchanged) |
+| `notifications.verifierSelected.bodyEnded` (fr changed) | This demo verifier selection for {name} has ended. | La sélection de garant de démonstration avec {name} a expiré. | (unchanged) |
+| `notifications.verifierSelected.title` (fr changed) | You were selected | C’est votre tour | (unchanged) |
+| `onboarding.agent.countryHint` (new) | Shown on your profile. | Affiché sur votre profil. | Huonyeshwa kwenye wasifu wako. |
+| `onboarding.agent.lead` (changed) | This is how other people on Gloki see you. You can change it later. | C’est ainsi que les autres vous voient sur Gloki. Vous pourrez le changer plus tard. | Hivi ndivyo wengine kwenye Gloki wanavyokuona. Unaweza kubadilisha baadaye. |
+| `onboarding.agent.missingBoth` (new) | Add your name and choose your country to continue. | Ajoutez votre nom et choisissez votre pays pour continuer. | Weka jina lako na uchague nchi yako ili kuendelea. |
+| `onboarding.agent.missingCountry` (new) | Choose your country to continue. | Choisissez votre pays pour continuer. | Chagua nchi yako ili kuendelea. |
+| `onboarding.agent.missingName` (new) | Add your name to continue. | Ajoutez votre nom pour continuer. | Weka jina lako ili kuendelea. |
+| `onboarding.agent.nameHint` (new) | The name people know you by. It does not have to be your legal name. | Le nom sous lequel on vous connaît. Ce n’est pas forcément votre nom légal. | Jina ambalo watu wanakujua nalo. Si lazima liwe jina lako la kisheria. |
+| `onboarding.agent.requiredWord` (new) | (needed) | (obligatoire) | (inahitajika) |
+| `onboarding.agent.visible` (new) | Other people on Gloki can see your name, photo and country. | Les autres personnes sur Gloki peuvent voir votre nom, votre photo et votre pays. | Watu wengine kwenye Gloki wanaweza kuona jina lako, picha yako na nchi yako. |
+| `onboarding.alreadyDone.lead` (changed) | Your profile is ready. Go to your communities, or do the welcome guide again. | Votre profil est prêt. Allez à vos communautés, ou refaites le guide de bienvenue. | Wasifu wako uko tayari. Nenda kwenye jumuiya zako, au rudia mwongozo wa kukaribisha. |
+| `onboarding.alreadyDone.title` (changed) | You are already set up | Tout est déjà prêt | Tayari umekamilisha |
+| `onboarding.consent.collect.key` (changed) | Your network ID, which identifies your account | Votre identifiant réseau, qui identifie votre compte | Kitambulisho chako cha mtandao, kinachotambulisha akaunti yako |
+| `onboarding.consent.collect.server` (changed) | The address of the node your community runs on | L’adresse du nœud de votre communauté | Anwani ya nodi ya jumuiya yako |
+| `onboarding.consent.collect.votes` (changed) | What you post, and how you vote: your community sees it in an open vote. In a secret vote your ballot carries no name | Ce que vous publiez, et comment vous votez : votre communauté le voit lors d’un vote ouvert. Lors d’un vote secret, votre bulletin ne porte aucun nom | Unachochapisha, na jinsi unavyopiga kura: jumuiya yako huona katika kura ya wazi. Katika kura ya siri, kura yako haina jina |
+| `onboarding.consent.pilotNote` (changed) | This is an early pilot. What you share is kept on the nodes your community runs on. The people who run them can read it. | C’est un premier pilote. Ce que vous partagez est gardé sur les nœuds de votre communauté. Les personnes qui les gèrent peuvent le lire. | Hili ni jaribio la mwanzo. Unachoshiriki huhifadhiwa kwenye nodi za jumuiya yako. Wanaoziendesha wanaweza kukisoma. |
+| `onboarding.cta.startOver` (changed) | See the welcome guide again | Revoir le guide de bienvenue | Tazama tena mwongozo wa kukaribisha |
+| `onboarding.how.lead` (changed) | This is how a community goes from a problem to a decision. | Voici comment une communauté passe d’un problème à une décision. | Hivi ndivyo jumuiya inavyotoka kwenye tatizo hadi uamuzi. |
+| `onboarding.invite.lead` (changed) | {name} invited you to Gloki. People here decide together what to do about problems they share. | {name} vous invite à rejoindre Gloki. Ici, on décide ensemble quoi faire face aux problèmes que l’on partage. | {name} amekualika kwenye Gloki. Watu hapa huamua pamoja la kufanya kuhusu matatizo wanayoshiriki. |
+| `onboarding.invite.title` (fr changed) | You've been invited | Bienvenue. Vous avez une invitation | (unchanged) |
+| `onboarding.kind.missing` (new) | Choose one to continue. | Choisissez une option pour continuer. | Chagua moja ili kuendelea. |
+| `onboarding.ready.consentNudge` (changed) | You skipped the community promises. Please read them when you can. | Vous avez passé les promesses de la communauté. Lisez-les quand vous pourrez. | Uliruka ahadi za jumuiya. Tafadhali zisome ukipata nafasi. |
+| `onboarding.ready.failed` (new) | Your profile was not saved. Check your connection and try again. | Votre profil n’a pas été enregistré. Vérifiez votre connexion et réessayez. | Wasifu wako haukuhifadhiwa. Angalia mtandao wako kisha ujaribu tena. |
+| `onboarding.ready.failedTitle` (new) | Your profile is not saved | Votre profil n’est pas enregistré | Wasifu wako haujahifadhiwa |
+| `onboarding.ready.saved` (new) | Your profile is saved | Votre profil est enregistré | Wasifu wako umehifadhiwa |
+| `onboarding.ready.saving` (new) | Saving your profile… | Enregistrement de votre profil… | Inahifadhi wasifu wako… |
+| `onboarding.rules.data` (changed) | You decide what you share. What you share is kept on the servers your community runs on. | Vous décidez de ce que vous partagez. Ce que vous partagez est conservé sur les serveurs de votre communauté. | Wewe ndiye unayeamua unachoshiriki. Unachoshiriki kinahifadhiwa kwenye seva zinazoendesha jumuiya yako. |
+| `onboarding.rules.equal` (changed) | Everyone gets the same say, and nobody can buy more. One person, one vote is what we are working toward. | Tout le monde a le même poids, et personne ne peut en acheter plus. Une personne, une voix : c’est ce que nous visons. | Kila mtu ana sauti sawa, na hakuna anayeweza kununua zaidi. Mtu mmoja, kura moja ndilo tunalolenga. |
+| `onboarding.rules.kind` (changed) | Disagree kindly. Question ideas, not people. | Restez respectueux : critiquez les idées, pas les personnes. | Tofautiana kwa upole. Hoji mawazo, si watu. |
+| `onboarding.vouch.alsoVouched` (fr changed) | Vouched by {count} people in the community | Garants dans la communauté : {count} | (unchanged) |
+| `onboarding.vouch.explain` (changed) | A vouch means someone who knows you says you are a real person. It needs no ID papers and no face scan. | Un garant est une personne qui vous connaît et affirme que vous êtes une vraie personne. Sans papiers d’identité ni scan du visage. | Udhamini unamaanisha mtu anayekujua anasema wewe ni mtu halisi. Hauhitaji vitambulisho wala skani ya uso. |
+| `onboarding.vouch.title` (fr changed) | A friend vouched for you | Quelqu’un a confirmé vous connaître | (unchanged) |
+| `org.home.emptyBody` (changed) | When a community finishes a mandate, it shows here. You can then endorse it. | Quand une communauté termine un mandat, il s’affiche ici. Vous pouvez alors le soutenir. | Jumuiya ikikamilisha agizo, litaonekana hapa. Kisha mnaweza kuliunga mkono. |
+| `org.home.footnote` (changed) | You can read everything and respond to finished mandates. Discussing and voting are for people. | Vous pouvez tout lire et répondre aux mandats aboutis. Discuter et voter sont réservés aux personnes. | Mnaweza kusoma kila kitu na kujibu maagizo yaliyokamilika. Kujadili na kupiga kura ni kwa watu. |
+| `org.signIn.declared` (new) | Nobody checks this yet. Other people see what you declare here. | Personne ne vérifie cela pour l’instant. Les autres voient ce que vous déclarez ici. | Bado hakuna anayehakiki hili. Wengine wanaona unachotamka hapa. |
+| `org.signIn.intro` (changed) | Organisations use Gloki to respond to finished mandates. You can endorse a mandate, or subscribe to act on it. Discussing and voting are for people. | Les organisations utilisent Gloki pour répondre aux mandats aboutis. Vous pouvez soutenir un mandat, ou vous abonner pour agir. Discuter et voter sont réservés aux personnes. | Mashirika hutumia Gloki kujibu maagizo yaliyokamilika. Mnaweza kuunga mkono agizo, au kujiandikisha kulitekeleza. Kujadili na kupiga kura ni kwa watu. |
+| `perm.anyone` (fr changed) | Anyone | Tous | (unchanged) |
+| `perm.verified` (sw changed) | Verified | (unchanged) | Wamethibitika |
+| `presence.dataSaverNote` (changed) | Turn it on to see light placeholders instead of photos. | Activez-le pour voir des images légères à la place des photos. | Iwashe ili kuona alama nyepesi badala ya picha. |
+| `problems.scopeCommunity` (sw changed) | Community problem | (unchanged) | Tatizo la jumuiya |
+| `problems.thresholdHintShort` (sw changed) | It becomes a shared problem once at least half of your community agrees. | (unchanged) | Linakuwa tatizo la pamoja pindi angalau nusu ya jumuiya yako inapokubali. |
+| `problems.voteError` (changed) | The vote on this problem did not load. Your earlier answer is kept. | Le vote sur ce problème ne s’est pas chargé. Votre réponse précédente est conservée. | Kura ya tatizo hili haikupakia. Jibu lako la awali limehifadhiwa. |
+| `profile.copyValue` (new) | Copy {label} | Copier {label} | Nakili {label} |
+| `profile.displayName.hint` (changed) | Everyone can see this name on your posts and open votes. It does not have to be your real name. | Tout le monde voit ce nom sur vos messages et vos votes ouverts. Ce n’est pas forcément votre vrai nom. | Kila mtu huona jina hili kwenye machapisho na kura zako za wazi. Si lazima liwe jina lako halisi. |
+| `profile.noValue` (new) | Not known | Inconnu | Haijulikani |
+| `profile.saveFailed` (new) | Your changes were not saved. Check your connection and try again. | Vos modifications n’ont pas été enregistrées. Vérifiez votre connexion et réessayez. | Mabadiliko yako hayakuhifadhiwa. Angalia mtandao wako kisha ujaribu tena. |
+| `provenance.line` (new) | Gloki is built by the Global Democracy Initiative, a project of Young World Federalists. This is a pilot and it has not had a security audit. | Gloki est développé par la Global Democracy Initiative, un projet des Young World Federalists. C’est un projet pilote, sans audit de sécurité à ce jour. | Gloki inajengwa na Global Democracy Initiative, mradi wa Young World Federalists. Hili ni jaribio la awali, na bado halijafanyiwa ukaguzi wa usalama. |
+| `provenance.lineShort` (new) | Gloki is built by the Global Democracy Initiative, a project of Young World Federalists. | Gloki est développé par la Global Democracy Initiative, un projet des Young World Federalists. | Gloki inajengwa na Global Democracy Initiative, mradi wa Young World Federalists. |
+| `provenance.source` (new) | Source code | Code source | Msimbo chanzo |
+| `provenance.who` (new) | Who we are | Qui nous sommes | Sisi ni nani |
+| `settings.adminBody` (changed) | These rules apply to everyone in this community. They decide who can take part. Every vote counts the same. | Ces règles s’appliquent à toute la communauté. Elles décident qui peut participer. Chaque vote compte autant. | Kanuni hizi zinamhusu kila mtu katika jumuiya hii. Huamua nani anaweza kushiriki. Kila kura ina uzito sawa. |
+| `settings.adminTitle` (changed) | Rules for everyone | Règles pour tous | Kanuni kwa wote |
+| `settings.lead` (changed) | Choose who can take part at each stage. | Choisissez qui peut participer à chaque étape. | Chagua nani anaweza kushiriki katika kila hatua. |
+| `settings.saveFailed` (new) | The rule was not changed. {detail} | La règle n’a pas été modifiée. {detail} | Kanuni haikubadilishwa. {detail} |
+| `share.copy` (new) | Copy the invitation | Copier l’invitation | Nakili mwaliko |
+| `share.download` (new) | Download the QR code | Télécharger le QR code | Pakua msimbo wa QR |
+| `share.lead` (new) | Show this QR code or send the invitation. | Montrez ce QR code ou envoyez l’invitation. | Onyesha msimbo huu wa QR au tuma mwaliko. |
+| `share.qrHint` (new) | Scan this QR code to join the community | Scannez ce QR code pour rejoindre la communauté | Changanua msimbo huu wa QR ili kujiunga na jumuiya |
+| `share.qrTitle` (new) | QR code for this community | QR code de cette communauté | Msimbo wa QR wa jumuiya hii |
+| `share.title` (new) | Invite people | Inviter des personnes | Alika watu |
+| `signin.error.again.body` (new) | Your session on this device ended. | Votre session sur cet appareil a pris fin. | Kipindi chako kwenye kifaa hiki kimeisha. |
+| `signin.error.again.title` (new) | Please sign in again | Veuillez vous reconnecter | Tafadhali ingia tena |
+| `signin.error.blocked.body` (new) | Allow pop-ups for this page, then try again. | Autorisez les fenêtres pop-up pour cette page, puis réessayez. | Ruhusu madirisha ibukizi (pop-up) kwa ukurasa huu, kisha ujaribu tena. |
+| `signin.error.blocked.title` (new) | Your browser blocked the second window | Votre navigateur a bloqué la seconde fenêtre | Kivinjari chako kimezuia dirisha la pili |
+| `signin.error.closed.body` (new) | You are not signed in. You can try again. If the window showed an error, the node may be down. Try again in a few minutes. | Vous n’êtes pas connecté. Vous pouvez réessayer. Si la fenêtre affichait une erreur, le nœud est peut-être en panne. Réessayez dans quelques minutes. | Hujaingia. Unaweza kujaribu tena. Kama dirisha lilionyesha hitilafu, huenda nodi haifanyi kazi. Jaribu tena baada ya dakika chache. |
+| `signin.error.closed.title` (new) | You closed the window before finishing | Vous avez fermé la fenêtre avant la fin | Ulifunga dirisha kabla ya kumaliza |
+| `signin.error.declined.body` (new) | You are not signed in. You can try again. | Vous n’êtes pas connecté. Vous pouvez réessayer. | Hujaingia. Unaweza kujaribu tena. |
+| `signin.error.declined.title` (new) | You did not approve in the other window | Vous n’avez pas approuvé dans l’autre fenêtre | Hukukubali kwenye dirisha lingine |
+| `signin.error.details` (new) | Technical details | Détails techniques | Maelezo ya kiufundi |
+| `signin.error.generic.body` (new) | Try again. If it goes on, write to {email} and include the details below. | Réessayez. Si cela continue, écrivez à {email} en joignant les détails ci-dessous. | Jaribu tena. Likiendelea, tuandikie kwa {email} pamoja na maelezo yaliyo hapa chini. |
+| `signin.error.generic.title` (new) | Sign-in did not work | La connexion n’a pas abouti | Kuingia hakukufanikiwa |
+| `signin.error.refused.body` (new) | Try again. If you chose a different node, check its address. | Réessayez. Si vous avez choisi un autre nœud, vérifiez son adresse. | Jaribu tena. Kama ulichagua nodi nyingine, hakiki anwani yake. |
+| `signin.error.refused.title` (new) | The node did not sign you in | Le nœud n’a pas ouvert votre session | Nodi haikukuingiza |
+| `signin.error.unreachable.body` (new) | This is on our side or your connection, not something you did. Try again in a few minutes. If it goes on, write to {email}. | Cela vient de notre côté ou de votre connexion, pas de vous. Réessayez dans quelques minutes. Si cela continue, écrivez à {email}. | Tatizo liko upande wetu au kwenye mtandao wako, si kosa lako. Jaribu tena baada ya dakika chache. Likiendelea, tuandikie kwa {email}. |
+| `signin.error.unreachable.title` (new) | We cannot reach the node | Nous n’arrivons pas à joindre le nœud | Hatuwezi kuifikia nodi |
+| `stage.discussionPillCount` (changed) | {label}: {n} | {label} : {n} | {label}: {n} |
+| `stage.initiativeStripLabel` (changed) | Stages of this issue | Étapes de ce sujet | Hatua za suala hili |
+| `stage.pipelineOverview` (changed) | The four stages | Les quatre étapes | Hatua nne |
+| `stagefeed.empty.body` (changed) | Issues from your communities show here when they reach this stage. | Les sujets de vos communautés s’affichent ici quand ils arrivent à cette étape. | Masuala ya jumuiya zako huonekana hapa yanapofika hatua hii. |
+| `stagefeed.empty.title` (changed) | No issues at this stage | Aucun sujet à cette étape | Hakuna masuala katika hatua hii |
+| `stagefeed.loading.body` (changed) | Loading from your communities… | Chargement depuis vos communautés… | Inapakia kutoka jumuiya zako… |
+| `stagefeed.mandate.info` (changed) | What communities have decided. | Un mandat est une décision votée par une communauté, que des organisations peuvent appliquer. | Yale ambayo jumuiya zimeamua. |
+| `stagefeed.problem.info` (changed) | A problem counts as shared once at least half of the community agrees. | Un problème est reconnu comme partagé quand au moins la moitié de la communauté est d’accord. | Tatizo huhesabiwa kuwa la pamoja angalau nusu ya jumuiya ikikubali. |
+| `stagefeed.proposals.info` (changed) | Suggest solutions and back the ones you support. The issue’s authors decide when the vote starts. | Proposez des solutions et soutenez celles de votre choix. Les auteurs du sujet décident quand le vote commence. | Pendekeza suluhisho na uunge mkono unazopenda. Waandishi wa suala huamua kura ianze lini. |
+| `stagefeed.untitled` (changed) | Untitled issue | Sujet sans titre | Suala bila jina |
+| `stagefeed.vote.info` (changed) | Give hearts to the solutions you support. | Donnez des cœurs aux solutions que vous soutenez. | Zipe mioyo suluhisho unazounga mkono. |
+| `time.day.one` (new) | 1d ago | il y a 1 j | siku 1 iliyopita |
+| `time.hour.one` (new) | 1 hr ago | il y a 1 h | saa 1 iliyopita |
+| `time.minute.one` (new) | 1 min ago | il y a 1 min | dakika 1 iliyopita |
+| `trust.scanLocalNote` (new) | This only checks the card. It does not add a vouch. | Cela vérifie seulement la carte. Cela n’ajoute pas de garant. | Hii inakagua kadi tu. Haiongezi mdhamini. |
+| `trust.vouchAdded` (changed) | This card belongs to a member of this community. | Cette carte appartient à un membre de cette communauté. | Kadi hii ni ya mwanachama wa jumuiya hii. |
+| `trust.vouched` (fr changed) | Vouched by {count} | Garants : {count} | (unchanged) |
+| `trust.your.progress` (changed) | {count} of {threshold} people have vouched for you. Ask people who know you. | Garants : {count} sur {threshold}. Demandez à des personnes vérifiées qui vous connaissent. | Watu {count} kati ya {threshold} wamekudhamini. Waombe watu wanaokujua. |
+| `trust.your.verified` (changed) | You are verified. This counts in every community. | Votre compte est vérifié, dans toutes les communautés. | Umethibitishwa. Hii inahesabika katika kila jumuiya. |
+| `verification.action.failed` (new) | That did not work. Check your connection and try again. | Cela n’a pas fonctionné. Vérifiez votre connexion et réessayez. | Haikufanikiwa. Angalia mtandao wako kisha ujaribu tena. |
+| `verification.approve.approve` (changed) | Yes, I know this person | Oui, je connais cette personne | Ndiyo, namjua mtu huyu |
+| `verification.approve.approved` (changed) | Vouched | Vous êtes garant | Umemdhamini |
+| `verification.approve.approvedToast` (fr changed) | You vouched for {name} | Vous êtes maintenant garant de {name} | (unchanged) |
+| `verification.approve.approvedToastNoName` (new) | Your vouch is saved | Votre garantie est enregistrée | Udhamini wako umehifadhiwa |
+| `verification.approve.ask` (new) | Only vouch for people you know. You are saying: I know this person and they are who they say they are. | Ne vous portez garant que de personnes que vous connaissez. Vous dites : je connais cette personne, et elle est bien qui elle dit être. | Mdhamini tu mtu unayemjua. Unasema: namjua mtu huyu, na ni yule anayesema yeye ni. |
+| `verification.approve.asked` (fr changed) | asked you to vouch | vous demande d’être garant | (unchanged) |
+| `verification.approve.copyId` (new) | Copy this person's full id | Copier l’identifiant complet de cette personne | Nakili kitambulisho kamili cha mtu huyu |
+| `verification.approve.decline` (changed) | Not now | Pas maintenant | Si sasa |
+| `verification.approve.empty` (new) | Nobody has asked you to vouch for them yet. | Personne ne vous a encore demandé de vous porter garant. | Bado hakuna aliyekuomba umdhamini. |
+| `verification.approve.emptyUnverified` (changed) | Once you are verified, people can ask you to vouch for them. | On pourra vous demander d’être garant quand votre compte sera vérifié. | Ukishathibitishwa, watu wataweza kukuomba uwadhamini. |
+| `verification.approve.failed` (new) | Your answer was not saved. Check your connection and try again. | Votre réponse n’a pas été enregistrée. Vérifiez votre connexion et réessayez. | Jibu lako halikuhifadhiwa. Angalia mtandao wako kisha ujaribu tena. |
+| `verification.approve.loadFailed` (new) | We could not load the requests. Nothing you did caused this. | Nous n’avons pas pu charger les demandes. Vous n’y êtes pour rien. | Hatukuweza kupakia maombi. Si kosa lako. |
+| `verification.approve.loading` (new) | Loading the requests… | Chargement des demandes… | Inapakia maombi… |
+| `verification.approve.noName` (new) | Someone without a name yet | Une personne sans nom pour l’instant | Mtu ambaye bado hana jina |
+| `verification.approve.noNameHint` (new) | Check with the person you know before you vouch. | Vérifiez auprès de la personne que vous connaissez avant de vous porter garant. | Hakikisha na mtu unayemjua kabla ya kudhamini. |
+| `verification.approve.title` (changed) | People asking you to vouch | Demandes reçues | Watu wanaoomba udhamini wako |
+| `verification.ask.cta` (fr changed) | Ask them to vouch for you | Envoyer ma demande | (unchanged) |
+| `verification.ask.failed` (new) | Your request was not sent. Check your connection and try again. | Votre demande n’a pas été envoyée. Vérifiez votre connexion et réessayez. | Ombi lako halikutumwa. Angalia mtandao wako kisha ujaribu tena. |
+| `verification.ask.notVerified` (fr changed) | This person is not verified, so they cannot vouch for you. | Cette personne n’est pas vérifiée : elle ne peut pas être votre garant. | (unchanged) |
+| `verification.ask.sent` (changed) | Your request is sent. They will see it on their Get verified page. | Votre demande est envoyée. Cette personne la verra dans « Demandes reçues ». | Ombi lako limetumwa. Ataliona kwenye ukurasa wake wa uthibitisho. |
+| `verification.ask.verified` (fr changed) | You are already verified. Nothing to ask for. | Votre compte est déjà vérifié. Vous n’avez rien à demander. | (unchanged) |
+| `verification.call.bandwidthLink` (fr changed) | No camera? Ask a member to vouch for you instead. | Pas de caméra ? Demandez plutôt à un membre d’être votre garant. | (unchanged) |
+| `verification.call.demoNote` (changed) | Demo: this is not a real call. Your camera and microphone stay off. The people shown are made up. | Démo : ce n’est pas un vrai appel. Votre caméra et votre micro restent éteints. Les personnes affichées sont inventées. | Demo: hii si simu halisi. Kamera na mikrofoni yako zimezimwa. Watu wanaoonyeshwa ni wa kubuni. |
+| `verification.call.demoNoteVerifier` (changed) | Demo: this is not a real call. Your camera and microphone stay off. The person shown is made up. | Démo : ce n’est pas un vrai appel. Votre caméra et votre micro restent éteints. La personne affichée est inventée. | Demo: hii si simu halisi. Kamera na mikrofoni yako zimezimwa. Mtu anayeonyeshwa ni wa kubuni. |
+| `verification.daily.partialProgress` (changed) | The vouches from this session are saved. Nobody has all four yet. | Les confirmations de cette session sont enregistrées. Personne n’a encore quatre garants. | Udhamini wa kikao hiki umehifadhiwa. Bado hakuna aliyefikisha wanne. |
+| `verification.daily.selected` (fr changed) | Selected | Sélection | (unchanged) |
+| `verification.daily.selectedTitle` (fr changed) | You've been selected to help verify {name} | C’est à vous de vérifier {name} | (unchanged) |
+| `verification.daily.startsIn` (sw changed) | Session starts in {time} | (unchanged) | Zimebaki {time} kabla ya kikao |
+| `verification.daily.timeHours` (sw changed) | {hours}h {minutes}m {seconds}s | (unchanged) | saa {hours}, dakika {minutes}, sekunde {seconds} |
+| `verification.founder.body` (changed) | If you are one of the two people starting this network, you can verify yourself here. | Si vous êtes l’une des deux personnes qui lancent ce réseau, vous pouvez vérifier votre compte ici. | Kama wewe ni mmoja wa watu wawili wanaoanzisha mtandao huu, unaweza kujithibitisha hapa. |
+| `verification.founder.team` (new) | For the project team | Pour l’équipe du projet | Kwa timu ya mradi |
+| `verification.founder.title` (new) | Nobody is verified on this network yet | Personne n’est encore vérifié sur ce réseau | Bado hakuna aliyethibitishwa kwenye mtandao huu |
+| `verification.founder.wait` (new) | The first verified person is someone from the project team. Come back once they have started. Then you can ask someone who knows you to vouch for you. | La première personne vérifiée fait partie de l’équipe du projet. Revenez quand elle aura commencé. Vous pourrez alors demander à quelqu’un qui vous connaît de se porter garant de vous. | Mtu wa kwanza kuthibitishwa ni mmoja wa timu ya mradi. Rudi wakishaanza. Kisha unaweza kumwomba mtu anayekujua akudhamini. |
+| `verification.history.empty` (changed) | Nobody has vouched for you yet. Ask someone who knows you. | Pas encore de garant. Demandez à une personne vérifiée qui vous connaît. | Bado hakuna aliyekudhamini. Muombe mtu anayekujua. |
+| `verification.history.title` (changed) | People who vouched for you | Vos garants | Watu waliokudhamini |
+| `verification.how.1` (new) | Think of someone you know who is already verified on Gloki. | Pensez à une personne que vous connaissez et qui est déjà vérifiée sur Gloki. | Mfikirie mtu unayemjua ambaye tayari amethibitishwa kwenye Gloki. |
+| `verification.how.2` (new) | Ask them to send you their Gloki link. Open it, or paste it below. | Demandez-lui de vous envoyer son lien Gloki. Ouvrez-le, ou collez-le ci-dessous. | Mwombe akutumie kiungo chake cha Gloki. Kifungue, au kibandike hapa chini. |
+| `verification.how.3` (new) | They see your name and decide. You will see the result on this page. | Cette personne voit votre nom et décide. Vous verrez le résultat sur cette page. | Ataona jina lako na kuamua. Utaona matokeo kwenye ukurasa huu. |
+| `verification.how.copy` (new) | Copy a message to send | Copier un message à envoyer | Nakili ujumbe wa kutuma |
+| `verification.how.message` (new) | Hello. I am joining Gloki and I need someone who knows me to vouch that I am a real person. If you are verified on Gloki, could you send me your link? You find it in the menu under "Get verified". | Bonjour. Je rejoins Gloki et j’ai besoin qu’une personne qui me connaît se porte garante que je suis une vraie personne. Si votre compte est vérifié sur Gloki, pouvez-vous m’envoyer votre lien ? Il se trouve dans le menu, sous « Se faire vérifier ». | Habari. Ninajiunga na Gloki na ninahitaji mtu anayenijua anidhamini kwamba mimi ni mtu halisi. Kama umethibitishwa kwenye Gloki, unaweza kunitumia kiungo chako? Kiko kwenye menyu, chini ya “Pata uthibitisho”. |
+| `verification.how.title` (new) | How to get vouched for | Comment obtenir un garant | Jinsi ya kudhaminiwa |
+| `verification.hub.explain` (changed) | People who know you vouch that you are a real person. That makes you verified everywhere on Gloki. No ID papers, no face scans. | Des personnes qui vous connaissent se portent garantes pour vous. Votre compte est alors vérifié partout sur Gloki. Sans papiers d’identité ni scan du visage. | Watu wanaokujua husema wewe ni mtu halisi. Hapo unathibitishwa kila mahali kwenye Gloki. Hakuna vitambulisho wala skani ya uso. |
+| `verification.hub.pathways` (changed) | Ways to get vouched for | Comment trouver des garants | Njia za kudhaminiwa |
+| `verification.hub.progress` (changed) | {count} of {threshold} people have vouched for you | Garants : {count} sur {threshold} | Watu {count} kati ya {threshold} wamekudhamini |
+| `verification.hub.requestsLink` (changed) | People asking you to vouch | Demandes reçues | Watu wanaoomba udhamini wako |
+| `verification.hub.verifiedTitle` (fr changed) | You're verified | Votre compte est vérifié | (unchanged) |
+| `verification.invite.emptyAsked` (changed) | People you ask to vouch for you show here. | Les personnes à qui vous avez demandé d’être garant s’affichent ici. | Watu unaowaomba wakudhamini huonekana hapa. |
+| `verification.invite.formIntro` (changed) | Invite someone you know. Ticking the box means you vouch for them. | Invitez quelqu’un que vous connaissez. En cochant la case, vous devenez son garant. | Alika mtu unayemjua. Kuweka alama kwenye kisanduku kunamaanisha unamdhamini. |
+| `verification.invite.sentToast` (changed) | Invitation saved for {name}. This demo sends no email. | Invitation enregistrée pour {name}. Cette démo n’envoie aucun e-mail. | Mwaliko wa {name} umehifadhiwa. Demo hii haitumi barua pepe. |
+| `verification.invite.vouch` (fr changed) | I know this person and vouch for them | Je connais cette personne et je le confirme | (unchanged) |
+| `verification.loading` (new) | Checking who has vouched for you… | Vérification de vos garants… | Inakagua waliokudhamini… |
+| `verification.meaning` (new) | Verified means people on Gloki have vouched that this is a real person. Nobody checked ID papers. | Vérifié veut dire que des personnes sur Gloki se sont portées garantes : c’est une vraie personne. Personne n’a contrôlé de papiers d’identité. | Kuthibitishwa maana yake watu kwenye Gloki wamedhamini kwamba huyu ni mtu halisi. Hakuna aliyekagua vitambulisho. |
+| `verification.method.call` (fr changed) | Vouched by video call | Confirmé par appel vidéo | (unchanged) |
+| `verification.method.daily` (fr changed) | Vouched in the daily session | Confirmé pendant la session du jour | (unchanged) |
+| `verification.method.direct` (fr changed) | Vouched for you | Vous connaît et l’a confirmé | (unchanged) |
+| `verification.method.invitation` (fr changed) | Invited you | Invitation reçue | (unchanged) |
+| `verification.needProfile.body` (new) | The person you ask needs to see your name. It takes one minute. | La personne à qui vous demandez doit voir votre nom. Cela prend une minute. | Mtu unayemwomba anahitaji kuona jina lako. Inachukua dakika moja. |
+| `verification.needProfile.cta` (new) | Create my profile | Créer mon profil | Unda wasifu wangu |
+| `verification.needProfile.title` (new) | First, tell them who you are | D’abord, dites-leur qui vous êtes | Kwanza, waambie wewe ni nani |
+| `verification.noMoney` (new) | Vouching only says: I know this person and they are real. There is no money and no debt. | Se porter garant veut seulement dire : je connais cette personne, elle existe. Il n’y a ni argent ni dette. | Kudhamini hapa ni kusema tu: namjua mtu huyu, na ni mtu halisi. Hakuna pesa wala deni. |
+| `verification.ownLink.body` (changed) | Send this link to someone you know. They use it to ask you. You then confirm they are a real person. The list of verified people is not public. | Envoyez ce lien à une personne que vous connaissez. Elle vous enverra une demande, et vous la confirmerez dans « Demandes reçues ». La liste des personnes vérifiées n’est pas publique. | Mtumie kiungo hiki mtu unayemjua. Atakitumia kukuomba. Kisha utathibitisha kuwa ni mtu halisi. Orodha ya watu waliothibitishwa si ya wazi kwa wote. |
+| `verification.pathway.daily.body` (changed) | Join the daily group call. Verified volunteers can vouch for you there. | Rejoignez l’appel de groupe quotidien. Des volontaires vérifiés peuvent y devenir vos garants. | Jiunge na simu ya kikundi ya kila siku. Wajitolea waliothibitishwa wanaweza kukudhamini hapo. |
+| `verification.pathway.invite.body` (changed) | A verified person can invite you. Once you are verified, you can invite people you know. | Une personne vérifiée peut vous inviter. Une fois votre compte vérifié, vous pouvez inviter des personnes que vous connaissez. | Mtu aliyethibitishwa anaweza kukualika. Ukishathibitishwa, unaweza kuwaalika watu unaowajua. |
+| `verification.planned` (new) | Video calls and invitations are planned. For now, people vouch by link. | Les appels vidéo et les invitations sont prévus. Pour l’instant, on se porte garant par lien. | Simu za video na mialiko imepangwa. Kwa sasa, watu wanadhamini kwa kiungo. |
+| `verification.registry.error` (changed) | We could not load your verification. This does not change your vouches. Check your connection and try again. | Impossible de charger votre vérification. Vos garants ne changent pas. Vérifiez votre connexion et réessayez. | Hatukuweza kupakia uthibitisho wako. Udhamini wako haujabadilika. Angalia muunganisho wako kisha ujaribu tena. |
+| `verification.request.title` (fr changed) | Ask someone to vouch for you | Trouver un garant | (unchanged) |
+| `verification.request.vouched` (fr changed) | Vouched | A confirmé | (unchanged) |
+| `verification.sequential.complete` (sw changed) | Complete verification | (unchanged) | Kamilisha uthibitisho |
+| `verification.title` (sw changed) | Get verified | (unchanged) | Pata uthibitisho |
+| `writeTogether.bodyPlaceholder` (changed) | Write a first version. Others can suggest edits. | Écrivez une première version. Les autres pourront suggérer des modifications. | Andika toleo la kwanza. Wengine wanaweza kupendekeza mabadiliko. |
+| `writeTogether.explainerBody` (changed) | Write a first version. Others suggest edits, and members vote on them. When it is ready, post it to a community. | Écrivez une première version. Les autres suggèrent des modifications, et les membres votent. Quand c’est prêt, publiez-la dans une communauté. | Andika toleo la kwanza. Wengine hupendekeza mabadiliko, na wanachama huyapigia kura. Likiwa tayari, lichapishe kwa jumuiya. |
+| `writeTogether.submitFailed` (changed) | Your draft was not submitted. Try again. | Votre texte n’a pas été envoyé. Réessayez. | Rasimu yako haikuwasilishwa. Jaribu tena. |
+| `writeTogether.submittedNote` (new) | Posted to {name}. Members can see it now. | Publié dans {name}. Les membres peuvent le voir maintenant. | Imechapishwa kwa {name}. Wanachama wanaweza kuiona sasa. |
+| `writeTogether.subtitle` (changed) | Write a problem or solution with others, then post it to the community. | Écrivez un problème ou une solution à plusieurs, puis publiez-le dans la communauté. | Andika tatizo au suluhisho na wengine, kisha ulichapishe kwa jumuiya. |
+
+**Punctuation only**: 19 more keys changed only in punctuation or spacing (a long dash became a comma or a full stop, a straight apostrophe became a typographic one). They have no row.
+
+**Removed** (no code reads these keys any more; rows for them in older sections no longer apply):
+`about.closing`, `app.title`, `beta.doors.groupLabel`, `beta.doors.lead1`, `beta.doors.lead2`, `beta.doors.title`, `beta.node.door.contributor`, `beta.node.door.organisation`, `beta.node.door.person`, `join.scannerPlaceholder`, `login.error.connection`, `login.error.generic`, `login.error.invalidServer`, `mandate.card.reachNote`, `mandate.statusRatified`, `mandate.viewPlain`, `mandate.viewSpec`, `mandate.viewToggle`, `mechanisms.qv.leading`, `mechanisms.qv.supportUsedPct`, `mechanisms.qv.turnoutValue`, `onboarding.consent.dataLink`, `onboarding.consent.placeholder`, `onboarding.consent.privacyLink`, `onboarding.ready.title`, `onboarding.step.how`, `onboarding.step.invite`, `onboarding.step.vouch`, `verification.approve.emptyVerified`, `verification.approve.intro`, `verification.request.intro`
