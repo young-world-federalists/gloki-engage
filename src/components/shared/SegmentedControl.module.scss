@@ -76,6 +76,9 @@
   .fullWidth .segment {
     flex-direction: column;
     gap: 2px;
+    // The selected label is bold and wider: with any padding "Wamethibitika" (Swahili, Verified)
+    // broke inside the word at 360px.
+    padding-inline: 0;
   }
 }
 
