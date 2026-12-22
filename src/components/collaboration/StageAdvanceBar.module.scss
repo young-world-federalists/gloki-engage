@@ -19,42 +19,80 @@
   }
 }
 
-.advanceWarning {
-  display: flex;
-  align-items: center;
-  gap: $spacing-sm;
-  font-size: $text-xs;
-  color: $warning;
-  padding: $spacing-sm $spacing-md;
-  background: rgba($warning, 0.08);
-  border-radius: $radius-sm;
+// Says whose control this is: members who are not authors never see the bar.
+.forAuthor {
   width: 100%;
+  margin: 0 0 (-$spacing-xs);
+  font-family: $font-display;
+  font-size: $text-xs;
+  font-weight: $font-medium;
+  color: $text-soft;
 }
 
-.advanceButton {
+// Amber words on the amber wash measured 2.0:1; the token pair is AA in both themes.
+.advanceWarning {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  font-size: $text-sm;
+  line-height: $leading-ui;
+  color: $warning-on-surface;
+  padding: $spacing-sm $spacing-md;
+  background: $warning-surface;
+  border-radius: $radius-sm;
+  width: 100%;
+
+  svg {
+    flex: none;
+    margin-top: 3px;
+  }
+
+  @include dark {
+    color: $warning-on-dark;
+    background: $warning-surface-dark;
+  }
+}
+
+// The three buttons carry the kit's looks (secondary, primary, secondary). They
+// stay plain <button>s so this file's markup does not move.
+.advanceButton,
+.confirmYes,
+.confirmNo {
+  min-height: $touch-target-min;
   padding: $spacing-sm $spacing-xl;
-  min-height: 44px;
+  border-radius: $radius-md;
+  font-family: $font-display;
+  font-size: $text-base;
+  font-weight: $font-medium;
+  line-height: $leading-ui;
+  cursor: pointer;
+  transition: background-color $transition-fast ease-out, border-color $transition-fast ease-out;
+  @include disabled-control;
+}
+
+.advanceButton,
+.confirmNo {
+  background: $surface;
+  color: $text;
+  border: 1px solid $text;
+
+  &:hover:not(:disabled) {
+    background: $state-hover;
+  }
+}
+
+.confirmYes {
   background: $action;
   color: $on-action;
-  border: none;
-  border-radius: $radius-md;
-  font-size: $text-sm;
-  font-weight: $font-semibold;
-  cursor: pointer;
-  transition: background $transition-base, opacity $transition-base;
+  border: 1px solid transparent;
 
   &:hover:not(:disabled) {
     background: $action-hover;
   }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
 }
 
 .advanceButtonWarn {
-  opacity: 0.7;
+  opacity: 1;
 }
 
 .confirmRow {
@@ -66,59 +104,23 @@
 }
 
 .confirmText {
-  font-size: $text-sm;
-  color: $gray-600;
-  font-weight: $font-normal;
-  flex: 1;
-  min-width: 200px;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
-}
-
-.confirmYes {
-  padding: $spacing-sm $spacing-lg;
-  min-height: 44px;
-  background: $action;
-  color: $on-action;
-  border: none;
-  border-radius: $radius-md;
-  font-size: $text-sm;
+  flex: 1 0 100%;
+  font-family: $font-display;
+  font-size: $text-base;
   font-weight: $font-semibold;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    opacity: 0.9;
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
+  color: $text;
 }
 
-.confirmNo {
-  padding: $spacing-sm $spacing-lg;
-  min-height: 44px;
-  background: transparent;
-  color: $gray-500;
-  border: 1px solid $gray-300;
-  border-radius: $radius-md;
+.effect {
+  flex: 1 0 100%;
+  max-width: 66ch;
+  margin-bottom: $spacing-xs;
   font-size: $text-sm;
-  cursor: pointer;
+  line-height: 1.5;
+  color: $text;
 
-  &:hover {
-    background: $gray-50;
-  }
-
-  @include dark {
-    color: $dark-text-secondary;
-    border-color: $dark-border;
-
-    &:hover {
-      background: $dark-surface;
-    }
+  strong {
+    font-weight: $body-strong;
   }
 }
 
@@ -128,12 +130,8 @@
     align-items: flex-start;
   }
 
-  .confirmRow {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .confirmText {
-    min-width: unset;
+  .confirmYes,
+  .confirmNo {
+    flex: 1 1 auto;
   }
 }
