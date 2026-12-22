@@ -13,6 +13,7 @@ import SequentialVerification from './SequentialVerification';
 import ApprovalHistory from './ApprovalHistory';
 import HowToGetVouched from './HowToGetVouched';
 import AskedPeople from './AskedPeople';
+import { nameOrNull } from './personName';
 import { vouchLink } from '../../../utils/vouchRequest';
 import pages from './VerificationPages.module.scss';
 import styles from './VerificationHub.module.scss';
@@ -127,7 +128,9 @@ const VerificationHub: React.FC = () => {
   }
 
   const candidate = registry.status.candidate;
-  const candidateName = candidate ? (byKey.get(candidate)?.name ?? candidate.slice(0, 8)) : '';
+  const candidateName = candidate
+    ? (nameOrNull(byKey.get(candidate), candidate) ?? t('verification.approve.noName', 'Someone without a name yet'))
+    : '';
 
   return (
     <div className={pages.page}>
@@ -266,7 +269,7 @@ const VerificationHub: React.FC = () => {
 
       {/* The first verified person has no approvals to show, and nobody to ask. */}
       {!(verified && state?.approvals.length === 0) && (
-        <ApprovalHistory approvals={state?.approvals ?? []} byKey={byKey} loading={loading || state === null} />
+        <ApprovalHistory approvals={state?.approvals ?? []} byKey={byKey} loading={loading || state === null} hideWhenEmpty={!verified} />
       )}
     </div>
   );

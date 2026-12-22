@@ -1,20 +1,22 @@
 import React from 'react';
-import { ShieldCheck } from 'lucide-react';
-import { EmptyState, LoadingState, MemberCard } from '../../shared';
+import { EmptyState, LoadingState, MemberCard, PersonFigure } from '../../shared';
 import { useT } from '../../../i18n';
 import { formatTimeAgo } from '../../../utils/formatTimeAgo';
 import type { Approval, MemberSummary } from '../../../services/verification';
+import { nameOrNull, shortId } from './personName';
 import pages from './VerificationPages.module.scss';
 
 interface Props {
   approvals: Approval[];
-  /** All 30 members, for names + flags; unknown keys (a real QR scan) fall back to the key prefix. */
+  /** The people this reader may see, for names and flags. A person not among them shows as unnamed, with their short id. */
   byKey: Map<string, MemberSummary>;
   loading: boolean;
+  /** true draws nothing while there are none (the hub's status card already says so). */
+  hideWhenEmpty?: boolean;
 }
 
 /** Who vouched for the user, how, and when (spec §3.3 "ApprovalHistory"). */
-const ApprovalHistory: React.FC<Props> = ({ approvals, byKey, loading }) => {
+const ApprovalHistory: React.FC<Props> = ({ approvals, byKey, loading, hideWhenEmpty }) => {
   const t = useT();
   const methodLabel = (method: Approval['method']): string => {
     switch (method) {
@@ -29,6 +31,8 @@ const ApprovalHistory: React.FC<Props> = ({ approvals, byKey, loading }) => {
     }
   };
 
+  if (hideWhenEmpty && !loading && approvals.length === 0) return null;
+
   return (
     <section aria-labelledby="verification-history-title">
       <h2 id="verification-history-title" className={pages.sectionTitle}>
@@ -39,7 +43,7 @@ const ApprovalHistory: React.FC<Props> = ({ approvals, byKey, loading }) => {
       ) : approvals.length === 0 ? (
         <EmptyState
           compact
-          icon={<ShieldCheck size={48} aria-hidden />}
+          icon={<PersonFigure state="notYet" size={28} />}
           title={t('verification.history.empty', 'No approvals yet. Ask a member to vouch for you.')}
         />
       ) : (
@@ -51,13 +55,13 @@ const ApprovalHistory: React.FC<Props> = ({ approvals, byKey, loading }) => {
               <MemberCard
                 as="li"
                 key={a.id}
-                name={member?.name ?? a.approver.slice(0, 8)}
+                name={nameOrNull(member, a.approver) ?? t('verification.approve.noName', 'Someone without a name yet')}
                 countryCode={member?.country}
-                online={member?.online}
                 onlineLabel={t('verification.member.online', 'Online')}
                 offlineLabel={t('verification.member.offline', 'Offline')}
-                trustState="verified"
-                meta={when ? `${methodLabel(a.method)} · ${when}` : methodLabel(a.method)}
+                showPresence={false}
+                trustState={member ? 'verified' : undefined}
+                meta={[methodLabel(a.method), when, nameOrNull(member, a.approver) ? '' : shortId(a.approver)].filter(Boolean).join(' · ')}
               />
             );
           })}
