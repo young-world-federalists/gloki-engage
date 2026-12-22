@@ -200,6 +200,11 @@ docs/DEMO_MODE.md).
   (an invitation `/identity/join?invite=`, or any `/community/`, `/initiative/` or `/mandate/` address) sets it
   to `'true'` in that browser, so an invited person sees the community without the console.
 - `public/404.html` handles SPA deep-link routing
+- **A publish while a page is open** (22 Dec 2026, `src/services/appUpdate.ts`, `components/shared/UpdateNotice.tsx`,
+  and a small script in `index.html` for the first load): a publish replaces every hashed file, so an open
+  page asks for files that are gone. The page reloads once by itself, never when the person has typed text
+  that is not sent, and never twice within five minutes; otherwise it shows a notice with a Reload button.
+  Keep both rules. It does not make publishing during a round safe: still never publish during one.
 - **Production build runs `tsc -b`** — fix all TS errors before pushing
 - Contracts are immutable after deploy — new methods only reach contracts deployed afterwards
 - The real contracts live in `src/assets/contracts/` (`gloki_engage_*`, `digital_agent_contract.py`,
