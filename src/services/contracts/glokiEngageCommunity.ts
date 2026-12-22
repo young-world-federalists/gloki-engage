@@ -183,13 +183,16 @@ export async function joinCommunity({
   host,
   serverUrl,
   profile,
+  quiet = false,
 }: {
   contractId: string;
   host: ContractHost;
   serverUrl: string;
   profile: string;
+  /** Never open the node's page: for a try again with no click behind it. Throws when the join needs the person. */
+  quiet?: boolean;
 }): Promise<void> {
-  if (!(await myContracts()).some((c) => c.id === contractId)) await join(contractId, host, COMMUNITY);
+  if (!(await myContracts()).some((c) => c.id === contractId)) await join(contractId, host, COMMUNITY, { quiet });
   await write(contractId, 'enroll', { node: serverUrl, profile });
 }
 

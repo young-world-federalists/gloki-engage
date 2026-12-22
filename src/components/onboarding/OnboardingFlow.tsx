@@ -11,6 +11,7 @@ import { setDigitalAgentProfile } from '../../store/slices/userSlice';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { getBetaDoor } from './betaDoor';
 import { pendingAsk } from '../identity/verification/pendingAsk';
+import { INVITE_PARAM, parseInvite, pendingInvite } from '../../utils/inviteMessage';
 import AgentStep from './steps/AgentStep';
 import RulesStep from './steps/RulesStep';
 import ReadyStep from './steps/ReadyStep';
@@ -133,6 +134,9 @@ const OnboardingFlow: React.FC = () => {
   const next = () => go(Math.min(index + 1, stepKeys.length - 1));
   const back = () => go(Math.max(index - 1, 0));
   const exploreTo = isBeta ? '/forum' : '/stage/problem';
+  // An invitation the person opened before they had a profile: the last step takes them back to it.
+  const [inviteCode] = useState(() => pendingInvite());
+  const invite = parseInvite(inviteCode);
   // The shared verification snapshot (the menu reads the same one). Unknown counts as "do not offer".
   const registry = useVerificationRegistry();
   const notVerifiedYet = !!registry.status && !!publicKey && !registry.isVerified(publicKey);
@@ -230,6 +234,8 @@ const OnboardingFlow: React.FC = () => {
               onConsentNudge={() => go(Math.max(stepKeys.indexOf('rules'), 0))}
               onExplore={() => navigate(exploreTo)}
               onViewAgent={() => navigate('/identity/profile')}
+              onJoin={invite ? () => navigate(`/identity/join?${INVITE_PARAM}=${inviteCode}`) : undefined}
+              joinName={invite?.name || undefined}
               onVerify={isBeta
                 ? () => {
                     // Back to the request the person came for, if a vouch link brought them here.

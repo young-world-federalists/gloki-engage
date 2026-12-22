@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
-import { QrCode, Camera, CheckCircle } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { QrCode, Camera, CheckCircle, MessageCircle, Copy } from 'lucide-react';
 import styles from './JoinCommunity.module.scss';
 import { Scanner } from '@yudiel/react-qr-scanner';
 import { decodeCommunityInvitation } from '../../services/encodeDecode';
 
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { fetchContracts } from '../../store/slices/userSlice';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { answersVisitors, joinCommunity } from '../../services/contracts/glokiEngageCommunity';
 import { useT } from '../../i18n';
 import { useAlert } from '../shared/useAlert';
@@ -15,42 +15,72 @@ import { joinRequestLink } from '../../utils/joinRequest';
 import { secretVoteOffered } from '../../services/secretVote';
 import { ensureBallotPaper } from '../../services/contracts/secretBallot';
 import { errorKind, errorText, reportError } from '../../services/errorText';
-import { inviteFromText } from '../../utils/inviteMessage';
+import {
+  INVITE_PARAM,
+  encodeInvite,
+  forgetInvite,
+  hasAskedToJoin,
+  inviteFromText,
+  noteAskedToJoin,
+  parseInvite,
+  pendingInvite,
+  rememberInvite,
+  type Invite,
+} from '../../utils/inviteMessage';
+import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
+import { requestVouch } from '../../services/verificationRegistry';
 
-// No longer using CommunityInvite type; use plain object with server, agent, contract
+/** Between two quiet tries to join while a member has not let the person in yet. */
+const CHECK_MS = 12_000;
+
+/**
+ * Joining a community. Opened from an invitation link (`?invite=`), it names
+ * the community and who invites, and joins on one press. A members-only
+ * community takes only people a member has let in: then the page also asks
+ * the inviter to vouch for the person (voting needs it), gives them one
+ * message to send back, and finishes joining by itself once they are let in.
+ * Without a link, an invitation is pasted or scanned, as before.
+ */
 const JoinCommunity: React.FC = () => {
   const t = useT();
   const { showAlert, alertElement } = useAlert();
   // The Digital Agent profile, which the member list records so that other
   // members can show this member's name.
-  const { publicKey, serverUrl, digitalAgentContractId } = useAppSelector(state => state.user);
+  const { publicKey, serverUrl, digitalAgentContractId, digitalAgentProfile, digitalAgentProfileChecked, contracts } =
+    useAppSelector((state) => state.user);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const linkCode = params.get(INVITE_PARAM) ?? '';
+  // The invitation the page was opened with, or the one the person opened before they had a profile.
+  const [linked] = useState<Invite | null>(() => parseInvite(linkCode) ?? parseInvite(pendingInvite()));
+  const brokenLink = !!linkCode && !parseInvite(linkCode);
   const [scannedData, setScannedData] = useState<string>('');
-  const [parsedInvite, setParsedInvite] = useState<{ server: string; agent: string; contract: string } | null>(null);
+  const [parsedInvite, setParsedInvite] = useState<Invite | null>(linked);
   const [isJoining, setIsJoining] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
-  const [joinSuccess, setJoinSuccess] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
   // Store decoded data for display and editing
   const [decodedData, setDecodedData] = useState('');
   // A members-only community refused the join: the request a member needs, to let this person in.
   const [askIn, setAskIn] = useState<{ link: string; copied: boolean } | null>(null);
+  const [missedCheck, setMissedCheck] = useState(false);
+  const registry = useVerificationRegistry();
+  const me = registry.me;
+
+  // A newcomer gives their name first: the member list shows members by it. The welcome steps
+  // bring them back here with the invitation.
+  useEffect(() => {
+    if (!linked || !digitalAgentProfileChecked || digitalAgentProfile) return;
+    rememberInvite(encodeInvite(linked));
+    navigate('/welcome', { replace: true });
+  }, [linked, digitalAgentProfileChecked, digitalAgentProfile, navigate]);
 
   // `whole`: the message is already the full sentence to show, with no "Couldn't join" before it.
   const failJoin = (message: string, whole = false) => {
     setIsJoining(false);
-    setJoinSuccess(false);
     if (whole) {
       showAlert(message, { title: t('common.errorTitle', 'Something went wrong') });
-      return;
-    }
-    // A browser's own words for "no connection" mean nothing to a person: say it plainly.
-    if (/failed to fetch|networkerror|load failed/i.test(message)) {
-      showAlert(
-        t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.'),
-        { title: t('common.errorTitle', 'Something went wrong') },
-      );
       return;
     }
     showAlert(
@@ -60,25 +90,34 @@ const JoinCommunity: React.FC = () => {
   };
 
   // Joined (or already a member): refresh the contract list, which now holds
-  // the community, and go to the communities page.
-  const finishJoin = async () => {
+  // the community, and open the community.
+  // Set while a join finishes here: the page then opens the community itself, with its "you are in" note.
+  const finishing = useRef(false);
+  const finishJoin = useCallback(async (contract: string) => {
+    finishing.current = true;
     setIsResetting(true);
     setIsJoining(false);
+    if (publicKey) noteAskedToJoin(publicKey, contract, false);
+    forgetInvite();
+    // A ballot paper comes with joining, so the next secret vote finds them on its list. The community's page tries again if this did not get through.
+    if (secretVoteOffered()) void ensureBallotPaper(contract).catch((err) => console.warn('No ballot paper yet:', err));
     try {
-      if (serverUrl && publicKey) {
-        await dispatch(fetchContracts());
-      }
+      if (serverUrl && publicKey) await dispatch(fetchContracts());
     } catch (error) {
       console.error('Failed to refresh contracts:', error);
       // Continue with the flow even if refresh fails
     }
-    setScannedData('');
-    setParsedInvite(null); // This disables the button
-    setDecodedData('');
-    setJoinSuccess(false);
     setIsResetting(false);
-    navigate('/identity/communities', { replace: true });
-  };
+    navigate(`/community/${contract}`, { replace: true, state: { joined: true } });
+  }, [dispatch, navigate, publicKey, serverUrl]);
+
+  // Already a member: the invitation has nothing left to do.
+  const holdsLinked = !!linked && contracts.some((c) => c.id.toLowerCase() === linked.contract.toLowerCase());
+  useEffect(() => {
+    if (!holdsLinked || !linked || finishing.current) return;
+    forgetInvite();
+    navigate(`/community/${linked.contract}`, { replace: true });
+  }, [holdsLinked, linked, navigate]);
 
   const handleScanQR = () => {
     setShowScanner(true);
@@ -88,16 +127,13 @@ const JoinCommunity: React.FC = () => {
     if (codes && codes.length > 0 && codes[0].rawValue) {
       const result = codes[0].rawValue;
       setShowScanner(false);
-      
-      // Use the shared decoding function
-      const decoded = decodeCommunityInvitation(result);
-      if (decoded) {
-        setParsedInvite(decoded);
-        setDecodedData(JSON.stringify(decoded, null, 2));
-      } else {
-        setParsedInvite(null);
-        setDecodedData('');
-      }
+      // An invitation link in the QR code, or the older packed code.
+      const decoded = inviteFromText(result) ?? (() => {
+        const old = decodeCommunityInvitation(result);
+        return old ? { ...old, name: '', by: '' } : null;
+      })();
+      setParsedInvite(decoded);
+      setDecodedData(decoded ? JSON.stringify({ server: decoded.server, agent: decoded.agent, contract: decoded.contract }, null, 2) : '');
       setScannedData(result);
     }
   };
@@ -106,12 +142,23 @@ const JoinCommunity: React.FC = () => {
     setShowScanner(false);
   };
 
+  // The person this invitation came from is asked to vouch, once, if the person joining is not
+  // verified yet: a vote needs verified members. Best effort: the person can still ask on Get verified.
+  const askedVouch = useRef(false);
+  const askInviterToVouch = (invite: Invite) => {
+    if (askedVouch.current || !me || !registry.status?.contractId) return;
+    if (registry.isVerified(me.publicKey) || invite.agent.toLowerCase() === me.publicKey.toLowerCase()) return;
+    askedVouch.current = true;
+    requestVouch(me, invite.agent)
+      .then(() => registry.refresh())
+      .catch((err) => console.info('[Join] no vouch request sent:', err instanceof Error ? err.message : err));
+  };
+
   const handleJoinCommunity = async () => {
     if (!parsedInvite || !serverUrl || !publicKey) return;
     const { server, agent, contract } = parsedInvite;
     if (!server || !agent || !contract) return;
     setIsJoining(true);
-    setJoinSuccess(false);
     setAskIn(null);
     try {
       // The user approves the join on their node; once their node holds the
@@ -122,9 +169,7 @@ const JoinCommunity: React.FC = () => {
         serverUrl,
         profile: digitalAgentContractId || '',
       });
-      // A ballot paper comes with joining, so the next secret vote finds them on its list. The community's page tries again if this did not get through.
-      if (secretVoteOffered()) void ensureBallotPaper(contract).catch((err) => console.warn('No ballot paper yet:', err));
-      await finishJoin();
+      await finishJoin(contract);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // Whether the community is open says what a refusal means; a node that cannot say leaves it unknown.
@@ -142,10 +187,53 @@ const JoinCommunity: React.FC = () => {
       } else {
         // A members-only community lets in only people a member has named.
         setIsJoining(false);
-        setAskIn({ link: joinRequestLink(contract, publicKey), copied: false });
+        noteAskedToJoin(publicKey, contract, true);
+        askInviterToVouch(parsedInvite);
+        setAskIn({ link: joinRequestLink(contract, publicKey, digitalAgentProfile?.displayName ?? ''), copied: false });
       }
     }
   };
+
+  // Opened again after asking (the link, or a reload): the page waits for the member as before.
+  const resumed = !askIn && !!linked && !!publicKey && !!digitalAgentProfile && !holdsLinked && hasAskedToJoin(publicKey, linked.contract);
+  const waiting = askIn ?? (resumed && linked && publicKey ? { link: joinRequestLink(linked.contract, publicKey, digitalAgentProfile?.displayName ?? ''), copied: false } : null);
+
+  // While a member has not let the person in, try the join again now and then, quietly: it never
+  // opens the node's page, and only for a community this person asked to join.
+  const waitingFor = waiting ? parsedInvite : null;
+  useEffect(() => {
+    if (!waitingFor || !serverUrl || !publicKey) return;
+    let current = true;
+    let trying = false;
+    const tryAgain = async () => {
+      if (trying || document.visibilityState !== 'visible') return;
+      trying = true;
+      try {
+        await joinCommunity({
+          contractId: waitingFor.contract,
+          host: { server: waitingFor.server, agent: waitingFor.agent },
+          serverUrl,
+          profile: digitalAgentContractId || '',
+          quiet: true,
+        });
+        if (current) await finishJoin(waitingFor.contract);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        // Still refused is the expected answer; anything else is said once, quietly.
+        if (current) setMissedCheck(!/refused/i.test(message));
+      } finally {
+        trying = false;
+      }
+    };
+    const timer = window.setInterval(() => void tryAgain(), CHECK_MS);
+    const seen = () => void tryAgain();
+    document.addEventListener('visibilitychange', seen);
+    return () => {
+      current = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', seen);
+    };
+  }, [waitingFor, serverUrl, publicKey, digitalAgentContractId, finishJoin]);
 
   // When user manually enters data, treat it as decoded JSON with only the three fields
   const handleManualInput = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -155,9 +243,131 @@ const JoinCommunity: React.FC = () => {
     setParsedInvite(inviteFromText(value));
   };
 
+  // The message the person sends back to be let in: their name and the link.
+  const myName = digitalAgentProfile?.displayName?.trim() ?? '';
+  const communityName = parsedInvite?.name ?? '';
+  const askMessage = (link: string) => {
+    if (myName && communityName) return t('join.wait.message', 'Hi, it is {me}. Please let me into {name} on Gloki: {link}', { me: myName, name: communityName, link });
+    if (myName) return t('join.wait.messageNoCommunity', 'Hi, it is {me}. Please let me into the community on Gloki: {link}', { me: myName, link });
+    return t('join.wait.messageUnnamed', 'Hi. Please let me into the community on Gloki: {link}', { link });
+  };
+
+  const joinLabel = isJoining
+    ? t('join.joining', 'Joining. This can take a minute.')
+    : isResetting
+      ? t('join.resetting', 'Resetting…')
+      : communityName
+        ? t('join.ctaNamed', 'Join {name}', { name: communityName })
+        : t('join.cta', 'Join community');
+
+  const notVerified = !!me && !!registry.status?.contractId && !registry.isVerified(me.publicKey);
+
+  // The page from a link: who invites, where, and one button.
+  if (linked && !waiting) {
+    return (
+      <div className={styles.container}>
+        <div className={styles.content}>
+          <section className={styles.inviteCard} aria-labelledby="inviteTitle">
+            <h2 id="inviteTitle" className={styles.inviteTitle} dir="auto">
+              {linked.by && linked.name
+                ? t('join.link.titleBoth', '{by} invites you to {name}', { by: linked.by, name: linked.name })
+                : linked.name
+                  ? t('join.link.titleName', 'You are invited to {name}', { name: linked.name })
+                  : t('join.link.title', 'You are invited to a community')}
+            </h2>
+            <p className={styles.introLine}>
+              {t('join.link.lead', 'Press Join. If the community is for members only, the person who invited you lets you in, and this page finishes by itself.')}
+            </p>
+            {notVerified && linked.by && (
+              <p className={styles.small}>
+                {t('join.link.vouchNote', 'Joining also asks {by} to vouch for you: to vote, people who know you confirm you are a real person.', { by: linked.by })}
+              </p>
+            )}
+            <div className={styles.joinActions}>
+              <Button
+                variant="primary"
+                size="lg"
+                leftIcon={<CheckCircle size={16} />}
+                loading={isJoining || isResetting}
+                disabled={!digitalAgentProfile}
+                onClick={handleJoinCommunity}
+              >
+                {joinLabel}
+              </Button>
+            </div>
+          </section>
+        </div>
+        {alertElement}
+      </div>
+    );
+  }
+
+  // Waiting for a member to let the person in.
+  if (waiting) {
+    const message = askMessage(waiting.link);
+    return (
+      <div className={styles.container}>
+        <div className={styles.content}>
+          <section className={styles.inviteCard} aria-labelledby="waitTitle">
+            <h2 id="waitTitle" className={styles.inviteTitle}>
+              {t('join.wait.title', 'One step left: a member lets you in')}
+            </h2>
+            <p className={styles.introLine}>
+              {parsedInvite?.by
+                ? t('join.wait.send', 'Send this message to {by}. When they open the link, they can let you in with one press.', { by: parsedInvite.by })
+                : t('join.wait.sendUnnamed', 'Send this message to the member who invited you. When they open the link, they can let you in with one press.')}
+            </p>
+            <blockquote className={styles.message} dir="auto">{message}</blockquote>
+            <div className={styles.sendRow}>
+              <a
+                className={styles.sendButton}
+                href={`https://wa.me/?text=${encodeURIComponent(message)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <MessageCircle size={18} aria-hidden />
+                {t('join.wait.whatsapp', 'Send on WhatsApp')}
+              </a>
+              <Button
+                variant="secondary"
+                leftIcon={<Copy size={16} />}
+                onClick={() => {
+                  // Where the browser will not copy, the message stays on the page to copy by hand.
+                  void navigator.clipboard?.writeText(message).then(
+                    () => setAskIn({ ...waiting, copied: true }),
+                    () => undefined,
+                  );
+                }}
+              >
+                {waiting.copied ? t('join.askIn.copied', 'Copied') : t('join.wait.copy', 'Copy the message')}
+              </Button>
+            </div>
+            <div className={styles.progress} role="status">
+              <span className="loading-spinner-small" aria-hidden />
+              <span>
+                {missedCheck
+                  ? t('join.wait.missed', 'The last check got no answer. This page will try again by itself.')
+                  : t('join.wait.checking', 'Once you are let in, this page joins by itself. Leave it open, or open the invitation again later.')}
+              </span>
+            </div>
+            <Button variant="ghost" loading={isJoining || isResetting} onClick={handleJoinCommunity}>
+              {t('join.wait.now', 'I have been let in, join now')}
+            </Button>
+          </section>
+        </div>
+        {alertElement}
+      </div>
+    );
+  }
+
   return (
     <div className={styles.container}>
       <div className={styles.content}>
+        {brokenLink && (
+          <Banner tone="error" title={t('join.brokenLinkTitle', 'This invitation link is not complete')}>
+            {t('join.brokenLinkBody', 'Part of the link may have been cut off. Ask the member to send it again.')}
+          </Banner>
+        )}
         {/* The title renders in the AppHeader block (D3); the intro leads the content. */}
         <p className={styles.introLine}>{t('join.intro', 'Ask a member for an invitation. Scan its QR code, or paste the invitation below.')}</p>
         <div className={styles.manualInputSection}>
@@ -215,39 +425,9 @@ const JoinCommunity: React.FC = () => {
             }
             onClick={handleJoinCommunity}
           >
-            {isJoining
-              ? t('join.joining', 'Joining. This can take a minute.')
-              : isResetting
-                ? t('join.resetting', 'Resetting…')
-                : t('join.cta', 'Join community')}
+            {joinLabel}
           </Button>
         </div>
-
-        {askIn && (
-          <Banner tone="info" title={t('join.askIn.title', 'A member has to let you in first')}>
-            <p>{t('join.askIn.body', 'Send this link to the member who invited you. When they have let you in, come back and press Join.')}</p>
-            <p className={styles.requestLink}>{askIn.link}</p>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                // Where the browser will not copy, the link stays on the page to copy by hand.
-                void navigator.clipboard?.writeText(askIn.link).then(
-                  () => setAskIn({ ...askIn, copied: true }),
-                  () => undefined,
-                );
-              }}
-            >
-              {askIn.copied ? t('join.askIn.copied', 'Copied') : t('join.askIn.copy', 'Copy link')}
-            </Button>
-          </Banner>
-        )}
-
-        {joinSuccess && (
-          <Banner tone="success" title={t('join.successTitle', 'You have joined')}>
-            {t('join.successBody', 'You will find it in your communities.')}
-          </Banner>
-        )}
 
         {/* Scanned or pasted text with no invitation in it says so (paste is the main way in). */}
         {(scannedData || decodedData.trim().length >= 12) && !parsedInvite && (
@@ -261,4 +441,4 @@ const JoinCommunity: React.FC = () => {
   );
 };
 
-export default JoinCommunity; 
+export default JoinCommunity;

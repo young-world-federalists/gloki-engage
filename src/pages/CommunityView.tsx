@@ -125,6 +125,7 @@ const CommunityView: React.FC = () => {
   const { showAlert, showConfirm, alertElement } = useAlert();
   const location = useLocation();
   const { contracts, publicKey, serverUrl } = useAppSelector((state) => state.user);
+  const inviterName = useAppSelector((state) => state.user.digitalAgentProfile?.displayName?.trim().split(/\s+/)[0] ?? '');
   const { communityProperties = {}, communityMembers = {}, communityCollaborations = {} } = useAppSelector((state) => state.communities);
   const [showMenu, setShowMenu] = useState(false);
   const dispatch = useAppDispatch();
@@ -276,9 +277,9 @@ const CommunityView: React.FC = () => {
       contract: communityId,
     };
     try {
-      await navigator.clipboard.writeText(inviteMessage(t, props?.name ?? '', credentials));
+      await navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName }));
       showAlert(
-        t('community.joinCopiedBody', 'Paste it in WhatsApp or an email to the person you want to invite. They paste it on the page “Join a community”.'),
+        t('community.joinLinkCopiedBody', 'Paste it in WhatsApp or an email to the person you want to invite. They open the link and press Join.'),
         { title: t('community.joinCopiedTitle', 'Invitation copied') },
       );
     } catch (err) {
