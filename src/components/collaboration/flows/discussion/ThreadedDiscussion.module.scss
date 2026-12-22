@@ -90,8 +90,9 @@
   @include dark { color: $dark-text-secondary; }
 }
 
-/* Toolbar: count + sort toggle */
-.toolbar { display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm; }
+/* Toolbar: count + sort toggle. With large text or a narrow phone the sort control goes under
+   the count, and its labels wrap (SegmentedControl `wrap`), so no choice leaves the screen. */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: $spacing-sm; }
 .count {
   font-size: $text-xs;
   color: $gray-500;
@@ -265,4 +266,39 @@
   color: $gray-500;
   margin-left: $spacing-xs;
   @include dark { color: $dark-text-secondary; }
+}
+
+/* The Causes page: Agree and Disagree as worded, counted buttons (replies have neither). */
+.reactGroup { display: flex; flex-wrap: wrap; gap: $spacing-sm; max-width: 100%; }
+.reactBtn {
+  @extend .voteBtn;
+  gap: $spacing-sm;
+  max-width: 100%;
+  padding: 0 $spacing-md;
+  font-size: $text-sm;
+  // One line where it fits; at 200% text on a 320 px phone "Pas d'accord · 2" wraps
+  // inside its button instead of running past the screen.
+  white-space: normal;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+
+  // For someone who cannot take part the counts are still something to read: full contrast,
+  // no outline (it is not a control for them), no hover. The locked line says why.
+  &[aria-disabled='true'] {
+    cursor: default;
+    border-color: transparent;
+    &:hover:not(.voteOn) { color: $gray-600; }
+    @include dark {
+      border-color: transparent;
+      &:hover:not(.voteOn) { color: $dark-text-secondary; }
+    }
+  }
+}
+/* "Your cause is added.", under the composer; takes no room while empty. */
+.addedStatus {
+  font-size: $text-sm;
+  color: $gray-600;
+  @include dark { color: $dark-text-secondary; }
+
+  &:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
 }

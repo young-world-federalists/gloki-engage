@@ -13,6 +13,8 @@ import CauseLine from '../CauseLine';
 import ImpactAssessmentCard from '../ImpactAssessmentCard';
 import styles from './VotePreview.module.scss';
 import { useLoadWhenReady } from '../../../hooks/useLoadWhenReady';
+import { useContractSync } from '../../collaboration/flows/shared/useContractSync';
+import { isDemoDataMode } from '../../../services/dataMode';
 import { secretVoteLinkOf } from '../../../services/secretVote';
 import { secretDisclosure } from '../../../utils/secretDisclosure';
 
@@ -51,6 +53,13 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
   // An issue that votes by secret ballot must not be described as an open vote.
   const [secret, setSecret] = useState(false);
 
+  // Read again on the issue's own events too, so that a vote made secret while this page is
+  // open says so here without a reload. Every reader of the issue reads it alike.
+  const readSecretLink = useCallback(() => {
+    if (!serverUrl || !publicKey || !initiativeId) return;
+    void secretVoteLinkOf(serverUrl, publicKey, initiativeId).then((link) => setSecret(link !== 'open'), () => undefined);
+  }, [serverUrl, publicKey, initiativeId]);
+
   const fetchData = useCallback(async () => {
     if (!serverUrl || !publicKey || !initiativeId) return;
     try {
@@ -61,7 +70,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
         resolveInitiativeStageContract(serverUrl, publicKey, initiativeId, 'discussionContractId'),
       ]);
       if (!voteRef?.contractId) return; // nothing initialized yet → nothing to preview
-      void secretVoteLinkOf(serverUrl, publicKey, initiativeId).then((link) => setSecret(link !== 'open'), () => undefined);
+      readSecretLink();
       const [p, r, ap, discussion, ia] = await Promise.all([
         getProposals(serverUrl, publicKey, voteRef.contractId),
         getResults(serverUrl, publicKey, voteRef.contractId),
@@ -85,9 +94,10 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
       }
       setAssessments((ia as ImpactAssessment[]) || []);
     } catch (err) { console.error('VotePreview fetch failed:', err); }
-  }, [serverUrl, publicKey, initiativeId]);
+  }, [serverUrl, publicKey, initiativeId, readSecretLink]);
 
   useLoadWhenReady(fetchData);
+  useContractSync(initiativeId, readSecretLink);
 
   const list = Object.values(qv).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
   const merged = list.map((q) => {
@@ -116,14 +126,18 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
 
   return (
     <div className={styles.preview}>
-      <p className={styles.previewHead}>{t('mechanisms.qv.preview.header', 'This is a preview. Sign in and get verified to take part.')}</p>
+      <p className={styles.previewHead}>{t('pathway.vote.previewHead', 'This is the ballot, for reading only.')}</p>
       <p className={styles.disclosure}>
         {secret
           ? secretDisclosure(t)
           : t('mechanisms.qv.disclosure', 'This vote is not secret. Your hearts are recorded under your account, and anyone who can read this issue can look them up.')}
       </p>
       {!secret && reviewed.length > 0 && merged.length > reviewed.length && (
-        <p className={styles.disclosure}>{t('mechanisms.qv.notOnBallot', 'Solutions left off this ballot because no expert has reviewed them: {n}. An expert here is someone at least one person has named as one. Nobody checks it.', { n: merged.length - reviewed.length })}</p>
+        <p className={styles.disclosure}>
+          {isDemoDataMode()
+            ? t('mechanisms.qv.notOnBallot', 'Solutions left off this ballot because no expert has reviewed them: {n}. An expert here is someone at least one person has named as one. Nobody checks it.', { n: merged.length - reviewed.length })
+            : t('pathway.vote.offBallotNoReview', 'Left off this ballot because they have no review: {n}.', { n: merged.length - reviewed.length })}
+        </p>
       )}
       {ballot.map((s, i) => (
         <div key={s.id} className={styles.sol}>

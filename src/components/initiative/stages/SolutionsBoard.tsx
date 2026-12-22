@@ -7,12 +7,12 @@ import { isDemoDataMode } from '../../../services/dataMode';
 import * as api from '../../collaboration/flows/voting/approvalApi';
 import type { ImpactAssessment } from '../../collaboration/flows/voting/approvalApi';
 import type { Comment, CommentVote } from '../../collaboration/flows/discussion/discussionApi';
-import { getInitiativeRoles, type InitiativeRoles } from '../../../services/initiativeRoles';
+import { useIssueMoverDetail } from '../../../hooks/useIssueMovers';
 import { useAppSelector, useAppDispatch } from '../../../store/hooks';
 import { fetchCommunityMembers } from '../../../store/slices/communitiesSlice';
 import { useCommunityTrust } from '../../../hooks/useCommunityTrust';
 import { rankWriters, eligibleAssessors, ASSESSORS_PER_SOLUTION, type EligibilityRung } from '../../../utils/writerRank';
-import { Button, UserIdentity, InfoDisclosure, Modal, ProgressBar, SourceLinks, SourcesInput, SearchableSelect } from '../../shared';
+import { Button, UserIdentity, InfoDisclosure, Modal, SourceLinks, SourcesInput, SearchableSelect } from '../../shared';
 import { displayNameFor } from '../../../utils/displayName';
 import type { SourceLink } from '../../../utils/sources';
 import { TOP_CAUSES_ALIGN, type CauseRank } from '../../../utils/causes';
@@ -30,7 +30,8 @@ import { useFailure } from '../../../hooks/useFailure';
 interface SolutionsBoardProps {
   initiativeId: string;
   communityId: string;
-  /** Active community member count — denominator for the 50%-upvote threshold. */
+  /** Active community member count. Unused since the "backed" and "reviewed" bars went (they
+   *  gated nothing); still accepted from ProposalsStage. */
   communityMemberCount?: number;
   /** Community display name, threaded through to the TopCausesPanel header's
    *  discussion status badge (S35 fix-round F4 pattern). */
@@ -104,7 +105,10 @@ const SolutionEvidence: React.FC<{
    *  right after the cause chip and before the existing "Details" toggle. */
   assessments: ImpactAssessment[];
   trustOf: (key: string) => TrustState;
-}> = ({ commitments, indicators, sources, reviews, causeId, causes, authorName, profiles, t, assessments, trustOf }) => {
+  /** Real pages: a review is "Review by {name}". "Expert" is a title anyone can give
+   *  themselves, so it is said only in demo. */
+  real: boolean;
+}> = ({ commitments, indicators, sources, reviews, causeId, causes, authorName, profiles, t, assessments, trustOf, real }) => {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const reviewed = reviews.length > 0;
@@ -118,7 +122,7 @@ const SolutionEvidence: React.FC<{
   // Cause chip (S35 F2, shared via CauseLine — Task 11). causeId is '' (or
   // absent, on older data) for a solution proposed before any cause had been
   // ranked. Otherwise resolve the cause's current rank from `causes` — it may
-  // have fallen off the carried top 15, or (rarely) been deleted, in which
+  // no longer be among the ranked causes, or (rarely) been deleted, in which
   // case its text isn't recoverable and only the "no longer ranked" badge shows.
   const found = causeId ? causes.find((c) => c.comment.id === causeId) : undefined;
 
@@ -178,11 +182,13 @@ const SolutionEvidence: React.FC<{
           )}
           {reviewed && (
             <div className={styles.reviews}>
-              <p className={styles.reviewsLabel}>{t('mechanisms.approval.expertReviewHeading', 'Expert review')}</p>
+              {!real && <p className={styles.reviewsLabel}>{t('mechanisms.approval.expertReviewHeading', 'Expert review')}</p>}
               {reviews.map((r) => (
                 <div key={r.expert} className={styles.review}>
                   <div className={styles.reviewByline}>
-                    <UserIdentity name={authorName(r.expert)} countryCode={profiles[r.expert]?.country} trustState={trustOf(r.expert)} size="sm" />
+                    {real
+                      ? <p className={styles.reviewsLabel}>{t('pathway.solutions.reviewBy', 'Review by {name}', { name: authorName(r.expert) })}</p>
+                      : <UserIdentity name={authorName(r.expert)} countryCode={profiles[r.expert]?.country} trustState={trustOf(r.expert)} size="sm" />}
                     {r.credentials && <span className={styles.credentials}>{r.credentials}</span>}
                   </div>
                   {r.assessment && <p className={styles.assessment}>{r.assessment}</p>}
@@ -220,8 +226,11 @@ const rungCopy = (t: ReturnType<typeof useT>, rung: EligibilityRung): string | n
   }
 };
 
-const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, communityId, communityMemberCount = 0, communityName }) => {
+const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, communityId, communityName }) => {
   const t = useT();
+  // Real pages ask for no expert and suggest no merge: an "expert" is a title anyone can give
+  // themselves, and the merge has no stage rule in the contract. Demo keeps both.
+  const real = !isDemoDataMode();
   const fail = useFailure();
   const dispatch = useAppDispatch();
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } = useFlowContract(
@@ -240,6 +249,10 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
   const [approvalCounts, setApprovalCounts] = useState<Record<string, number>>({});
   const [myApprovals, setMyApprovals] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(false);
+  // "Loading…" replaces the board only until the first read lands. A later read (another
+  // member's write arrives) never does: swapping the board out closed the add form under
+  // someone typing, took their focus and moved their page.
+  const [loadedOnce, setLoadedOnce] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [mergeSource, setMergeSource] = useState<string | null>(null);
   const [requestingId, setRequestingId] = useState<string | null>(null);
@@ -333,13 +346,8 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
     newCommitments.some((c) => c.trim().length > 0) &&
     (alignable.length === 0 || newCauseId !== '');
 
-  const [roles, setRoles] = useState<InitiativeRoles | null>(null);
-  useEffect(() => {
-    if (!serverUrl || !publicKey || !initiativeId) return;
-    let cancelled = false;
-    getInitiativeRoles(serverUrl, publicKey, initiativeId).then((r) => { if (!cancelled) setRoles(r); });
-    return () => { cancelled = true; };
-  }, [serverUrl, publicKey, initiativeId]);
+  // The issue's roles, from the one read the card's other screens share.
+  const { roles } = useIssueMoverDetail(initiativeId);
   const isExpert = Boolean(publicKey && roles?.experts.includes(publicKey));
 
   // S33 — the author's decision on a merge suggestion pointing at their solution.
@@ -393,9 +401,15 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
     }
   };
 
-  const resetAdd = () => {
-    setNewText(''); setNewCommitments(['', '', '']); setNewMetrics(['', '']); setNewSources([{ url: '' }]); setAddOpen(false);
-  };
+  // One function for the life of the board: the Modal re-runs its open effect (Esc, Tab trap,
+  // scroll lock) whenever its onClose changes, and the board re-renders on every member's write.
+  const resetAdd = useCallback(() => {
+    setNewText(''); setNewCommitments(['', '', '']); setNewMetrics(['', '']); setNewSources([{ url: '' }]); setNewCauseId(''); setAddOpen(false);
+  }, []);
+  // Escape and the close button only close the form: what was typed stays as a draft for as long
+  // as this page is open, and opening the form again brings it back. Only adding the solution
+  // clears it.
+  const closeAdd = useCallback(() => setAddOpen(false), []);
 
   // Task 14 — "Assess impact". The demo seam emits no write events, so a
   // successful submit always ends in a refetch (never assumed local state);
@@ -433,7 +447,8 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
     // pre-select below silently falls back to "no cause" for a discussion
     // that actually has ranked causes.
     if (!discussionReady) return;
-    setNewCauseId(alignable[0]?.comment.id ?? '');
+    // A draft keeps the cause it was written for, while that cause is still one to choose.
+    setNewCauseId((kept) => (alignable.some((c) => c.comment.id === kept) ? kept : alignable[0]?.comment.id ?? ''));
     setAddOpen(true);
   };
 
@@ -467,6 +482,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       setApprovalCounts(counts || {});
       setMyApprovals((myRes as Record<string, boolean>) || {});
       setAssessments(impactRes || []);
+      setLoadedOnce(true);
     } catch (err) {
       reportError('SolutionsBoard', err);
     } finally {
@@ -554,49 +570,19 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
   if (isDeploying || !isReady) return (
     <div className={styles.loading}>{statusMessage || t('mechanisms.approval.settingUp', 'Setting up solutions…')}</div>
   );
-  if (loading && Object.keys(proposals).length === 0) return <div className={styles.loading}>{t('common.loading', 'Loading…')}</div>;
+  if (loading && !loadedOnce) return <div className={styles.loading}>{t('common.loading', 'Loading…')}</div>;
 
-  // T1: solutions each backed by upvotes from >=50% of the community.
-  const half = Math.max(Math.ceil(communityMemberCount * 0.5), 1);
-  const backedCount = proposalList.filter((p) => (approvalCounts[p.id] || 0) >= half).length;
-  const T1_TARGET = 5;
-  // T2: distinct experts who have actually reviewed (attached metrics), any solution.
-  const reviewerSet = new Set<string>();
-  proposalList.forEach((p) => (p.expertReviews ?? []).forEach((r) => reviewerSet.add(r.expert)));
-  const expertsReviewed = reviewerSet.size;
-  const T2_TARGET = 3;
-
+  // What goes on the ballot, by the rule the Vote stage uses (QVFlow): every solution, or,
+  // once any solution has a review, only those that have one.
+  const reviewedCount = proposalList.filter((p) => (p.expertReviews?.length ?? 0) > 0).length;
 
   return (
     <div className={styles.container}>
-      <div className={styles.progress}>
-        <div className={styles.progressStat}>
-          <div className={styles.progressTop}>
-            <span className={styles.progressCount}>{backedCount}/{T1_TARGET}</span>
-            <span className={styles.progressLabel}>{t('mechanisms.approval.progressBacked', 'solutions backed')}</span>
-          </div>
-          <ProgressBar
-            value={Math.min(backedCount, T1_TARGET)}
-            max={T1_TARGET}
-            size="sm"
-            variant="primary"
-            label={t('mechanisms.approval.progressBacked', 'solutions backed')}
-          />
-        </div>
-        <div className={styles.progressStat}>
-          <div className={styles.progressTop}>
-            <span className={styles.progressCount}>{expertsReviewed}/{T2_TARGET}</span>
-            <span className={styles.progressLabel}>{t('mechanisms.approval.progressReviewed', 'experts reviewed')}</span>
-          </div>
-          <ProgressBar
-            value={Math.min(expertsReviewed, T2_TARGET)}
-            max={T2_TARGET}
-            size="sm"
-            variant="success"
-            label={t('mechanisms.approval.progressReviewed', 'experts reviewed')}
-          />
-        </div>
-      </div>
+      <p className={styles.ballotLine}>
+        {reviewedCount > 0
+          ? t('pathway.solutions.reviewedOnBallot', 'Some solutions have a review, so only those go on the ballot: {k} of {n}.', { k: reviewedCount, n: proposalList.length })
+          : t('pathway.solutions.allOnBallot', 'Back the solutions you support. Every solution goes on the ballot.')}
+      </p>
 
       <TopCausesPanel
         initiativeId={initiativeId}
@@ -623,13 +609,16 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
           label={t('mechanisms.approval.helpShow', 'How backing a solution works')}
           title={t('mechanisms.approval.helpShow', 'How backing a solution works')}
         >
-          <p>{t('mechanisms.approval.helpBody', 'Add a solution and say who needs to do what. Back the ones you support. You can ask for an expert, or suggest that two are merged. An expert here is someone at least one person has named as one. Nobody checks it.')}</p>
+          <p>{t('pathway.solutions.help', 'Write a solution and say who needs to do what. Back the solutions you support. Once added, a solution cannot be changed or deleted.')}</p>
         </InfoDisclosure>
       </div>
 
+      {/* A tap outside does not close it. Escape and the close button close it, and the text
+          typed so far stays for when it is opened again. */}
       <Modal
         isOpen={addOpen}
-        onClose={resetAdd}
+        onClose={closeAdd}
+        closeOnBackdrop={false}
         title={t('mechanisms.approval.addSolutionTitle', 'Add a solution')}
         closeLabel={t('common.close', 'Close')}
         footer={
@@ -676,7 +665,11 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
             />
           ))}
           <p className={styles.commitPrompt}>{t('mechanisms.approval.authorMetricsPrompt', 'Indicators you’d propose (optional)')}</p>
-          <p className={styles.commitHint}>{t('mechanisms.approval.authorMetricsHint', 'How would you measure success? Experts can validate or add to these.')}</p>
+          <p className={styles.commitHint}>
+            {real
+              ? t('pathway.solutions.metricsHint', 'How would you measure success?')
+              : t('mechanisms.approval.authorMetricsHint', 'How would you measure success? Experts can validate or add to these.')}
+          </p>
           {newMetrics.map((m, i) => (
             <input
               key={i}
@@ -697,7 +690,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
         </div>
       </Modal>
 
-      <Modal
+      {!real && <Modal
         isOpen={reviewFor !== null}
         onClose={resetReview}
         title={t('mechanisms.approval.addExpertReview', 'Add expert review')}
@@ -755,7 +748,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
             rows={2}
           />
         </div>
-      </Modal>
+      </Modal>}
 
       <ImpactAssessmentForm
         isOpen={assessFor !== null}
@@ -819,10 +812,14 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
                 <div className={styles.byline}>
                   <UserIdentity name={authorName(p.author)} countryCode={profiles[p.author]?.country} size="sm" />
                   {reviewed && (
-                    <span className={styles.reviewedTag}>{t('mechanisms.approval.expertReviewed', 'has an expert review')}</span>
+                    <span className={styles.reviewedTag}>
+                      {real
+                        ? t('pathway.solutions.hasReview', 'has a review')
+                        : t('mechanisms.approval.expertReviewed', 'has an expert review')}
+                    </span>
                   )}
                 </div>
-                {requestCount > 0 && !reviewed && (
+                {!real && requestCount > 0 && !reviewed && (
                   <p className={styles.reviewStatus}>
                     {t('mechanisms.approval.reviewPending', '{count} asked for an expert. None has replied yet.', { count: requestCount })}
                   </p>
@@ -839,6 +836,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
                   t={t}
                   assessments={solutionAssessments}
                   trustOf={trustOf}
+                  real={real}
                 />
                 {!mergeSource && (
                   <div className={styles.impactChin}>
@@ -871,7 +869,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
                       </span>
                       <span className={styles.actionCaption}>{t('mechanisms.approval.upvoteCaption', 'Back this')}</span>
                     </button>
-                    <button
+                    {!real && <button
                       className={`${styles.actionBtn} ${publicKey && p.expertReviewRequests?.includes(publicKey) ? styles.actionBtnActive : ''}`}
                       onClick={() => handleRequestReview(p.id)}
                       disabled={requestingId === p.id}
@@ -882,8 +880,8 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
                         <span>{p.expertReviewRequests?.length ?? 0}</span>
                       </span>
                       <span className={styles.actionCaption}>{t('mechanisms.approval.requestReviewCaption', 'Ask an expert')}</span>
-                    </button>
-                    <button
+                    </button>}
+                    {!real && <button
                       className={styles.actionBtn}
                       onClick={() => setMergeSource(p.id)}
                     >
@@ -891,10 +889,10 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
                         <GitMerge size={16} aria-hidden />
                       </span>
                       <span className={styles.actionCaption}>{t('mechanisms.approval.suggestMergeCaption', 'Suggest merge')}</span>
-                    </button>
+                    </button>}
                   </div>
                 )}
-                {isExpert && !mergeSource && (
+                {!real && isExpert && !mergeSource && (
                   <button type="button" className={styles.expertAddBtn} onClick={() => setReviewFor(p.id)}>
                     {t('mechanisms.approval.addExpertReview', 'Add expert review')}
                   </button>
@@ -903,6 +901,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
                     them. Everyone else sees the card exactly as before. */}
                 {isMine && !mergeSource && (
                   <SolutionAuthorPanel
+                    real={real}
                     reviewRequests={p.expertReviewRequests ?? []}
                     reviewed={reviewed}
                     mergeSuggestions={p.mergeSuggestions ?? []}

@@ -4,17 +4,9 @@
 .loading { display: flex; flex-direction: column; align-items: center; gap: $spacing-md; padding: $spacing-xl; color: $gray-600; font-size: $text-sm; }
 .noData { font-size: $text-sm; color: $gray-600; font-style: italic; padding: $spacing-lg 0; }
 
-// ─── Combined "progress to vote" line (S15: was two stacked bars) ───────
-// Two metrics side-by-side instead of stacked — same numbers, half the height.
-.progress { display: flex; gap: $spacing-md; }
-.progressStat { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.progressTop { display: flex; align-items: baseline; gap: $spacing-xs; }
-.progressCount { font-weight: $font-bold; color: $gray-800; font-size: $text-sm; }
-.progressLabel { font-size: $text-xs; color: $gray-600; }
-// The two threshold bars render through the shared <ProgressBar size="sm"> (W5 T3,
-// S22 law) — bespoke .track/.fill/.fillSuccess deleted; the kit owns the 6px track,
-// primary/success fill, dark track, and reduced-motion transition. The .progress
-// flex row + .progressStat flex:1 keep the S15 side-by-side "half the height" layout.
+// What goes on the ballot, said once at the top of the board (it replaced the "backed" and
+// "reviewed" bars, which gated nothing).
+.ballotLine { margin: 0; color: $text-soft; font-size: $text-sm; line-height: $leading-read; }
 
 // ─── Add solution (Task 6) ─────────────────────────────────────────────
 // Add button + its (i) explainer on one row (S23).
@@ -187,8 +179,8 @@
 
 // ─── Dark mode ─────────────────────────────────────────────────────────
 @include dark {
-  .loading, .noData, .progressLabel, .commitHint, .commitments, .metrics, .reviewStatus { color: $dark-text-secondary; }
-  .progressCount, .text, .commitPrompt, .metricsLabel, .assessment { color: $dark-text; }
+  .loading, .noData, .commitHint, .commitments, .metrics, .reviewStatus { color: $dark-text-secondary; }
+  .text, .commitPrompt, .metricsLabel, .assessment { color: $dark-text; }
   .solution + .solution { border-top-color: $dark-border; }
   .review + .review { border-top-color: $dark-border; }
   .reviewsLabel { color: $dark-text-secondary; }

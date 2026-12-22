@@ -70,6 +70,32 @@
   overflow-wrap: anywhere;
 }
 
+// `wrap` (inline track): never wider than its row. Only when the labels do not fit on one
+// line (200% text, French or Swahili on a 320px phone) a segment moves to a second line of the
+// track (each line's segments then fill the track), and a label longer than the row wraps at
+// a space, never inside a word (a segment's min-content width is its longest word). Where they
+// fit, nothing changes: the track hugs its segments and there is no room to fill.
+.wrap {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.wrap .segment {
+  flex: 1 1 auto;
+  max-width: 100%;
+  white-space: normal;
+}
+
+// A single word wider than the whole track (the bold selected Swahili label at 200%
+// text on a 320 px phone) breaks rather than sticking out of the track.
+.wrap .label {
+  display: inline-block;
+  max-width: 100%;
+  text-align: center;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
 // On a narrow phone an icon beside the label takes a fifth of the segment:
 // it goes above the label instead.
 @media (max-width: 399px) {

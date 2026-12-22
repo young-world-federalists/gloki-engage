@@ -1,8 +1,10 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Banner, Button } from '../shared';
-import { useT } from '../../i18n';
+import { useI18n } from '../../i18n';
+import { useAppSelector } from '../../store/hooks';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
+import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { useOrganization } from '../../hooks/useOrganization';
 import type { PipelineStage } from '../../services/trust';
 
@@ -21,10 +23,15 @@ interface Props {
  * gate only needs the rule + the user's vouch count to word the message.
  */
 const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
-  const t = useT();
+  const { t, tn } = useI18n();
   const navigate = useNavigate();
-  const { canCurrentUserParticipate, ruleFor, currentUserVouchCount, isReady } = useCommunityTrust(communityId);
+  const { canCurrentUserParticipate, ruleFor, isMember, currentUserVouchCount, isReady } = useCommunityTrust(communityId);
   const { isOrganization } = useOrganization();
+  const me = useAppSelector((s) => s.user.publicKey);
+  const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
+  const membersLoading = useAppSelector((s) => s.communities.membersLoading[communityId]);
+  // Vouches needed now, from the verification contract (fewer than four while the network is small).
+  const { required, phase, status: registryStatus, error: registryError } = useVerificationRegistry();
 
   // S33 — organizations never participate, at any stage, on any rule. This has
   // to come BEFORE the trust checks: pilot communities open their stages to
@@ -49,10 +56,18 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
     );
   }
 
-  // While loading, don't flash a block — show the flow (reads are harmless in the mock).
-  if (!isReady || canCurrentUserParticipate(stage)) return <>{children}</>;
+  // While loading, don't flash a block: show the flow (reads are harmless in the mock).
+  // Loading lasts until the answers the rule needs are in: the member list (else a
+  // member reads "Members only, Join in"), and for "verified" the verification
+  // list (else a verified member reads "Verified members only"). A read that
+  // failed ends the wait, and the gate then blocks as before.
+  const rule = isReady ? ruleFor(stage) : null;
+  const waitingForMembers = rule !== 'anyone' && !Array.isArray(members) && membersLoading !== false;
+  const waitingForRegistry = rule === 'verified' && !registryStatus && !registryError;
+  if (!isReady || waitingForMembers || waitingForRegistry || canCurrentUserParticipate(stage)) return <>{children}</>;
 
-  if (ruleFor(stage) === 'verified') {
+  // Membership first: someone who has not joined needs to join, however many vouches they have.
+  if (ruleFor(stage) === 'verified' && isMember(me ?? '')) {
     return (
       <Banner
         tone="warning"
@@ -63,16 +78,17 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
           </Button>
         }
       >
-        {t(
-          'gate.verified.body',
-          'Only verified members can take part here. You have {count} vouches so far. Ask more people who know you.',
-          { count: currentUserVouchCount },
-        )}
+        {required > 0 && phase !== 'founder'
+          ? tn('pathway.verify.gateBody', required, {
+              one: 'Only verified members can take part here. You need 1 vouch from a verified person; you have {n}. Ask people who know you.',
+              other: 'Only verified members can take part here. You need {r} vouches from verified people; you have {n}. Ask people who know you.',
+            }, { r: required, n: Math.min(currentUserVouchCount, required) })
+          : t('pathway.verify.gateBodyNoCount', 'Only verified members can take part here. Ask people who know you to vouch for you.')}
       </Banner>
     );
   }
 
-  // rule === 'members' and the user isn't a member ('anyone' never blocks)
+  // The user isn't a member, under 'members' or 'verified' ('anyone' never blocks)
   return (
     <Banner
       tone="info"

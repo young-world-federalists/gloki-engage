@@ -1,9 +1,11 @@
-import { createContext, useContext } from 'react';
-import type { Dictionary, Locale, Vars } from './types';
+import { createContext, useContext, useMemo } from 'react';
+import type { Dictionary, Locale, PluralForms, Vars } from './types';
 import en from './en';
 import fr from './fr';
 import sw from './sw';
 import { pilotFr, pilotSw } from './pilot';
+import { pathwayFr, pathwaySw } from './pathway';
+import { interpolate, translatePlural } from './plural';
 import { startLocale } from './browserLocale';
 import { isPilot } from '../appMode';
 
@@ -30,8 +32,13 @@ function frenchSpacing(dict: Dictionary): Dictionary {
   return out;
 }
 
-// The pilot round's strings live in their own files (src/i18n/pilot/), merged here.
-const DICTS: Record<Locale, Dictionary> = { en, fr: frenchSpacing({ ...fr, ...pilotFr }), sw: { ...sw, ...pilotSw } };
+// The pilot round's and the issue pathway's strings live in their own files
+// (src/i18n/pilot/, src/i18n/pathway/), merged here.
+const DICTS: Record<Locale, Dictionary> = {
+  en,
+  fr: frenchSpacing({ ...fr, ...pilotFr, ...pathwayFr }),
+  sw: { ...sw, ...pilotSw, ...pathwaySw },
+};
 
 export const STORAGE_KEY = 'gloki.locale';
 
@@ -52,12 +59,6 @@ export function getStoredLocale(): Locale {
   return startLocale(chosen, isPilot ? navigator.languages : []);
 }
 
-/** Replace `{name}` tokens. Unknown tokens are left visible as `{name}`. */
-function interpolate(str: string, vars?: Vars): string {
-  if (!vars) return str;
-  return str.replace(/\{(\w+)\}/g, (_, k: string) => (k in vars ? String(vars[k]) : `{${k}}`));
-}
-
 /**
  * Framework-agnostic translate. Lookup order:
  *   active locale → English → inline default → the key itself.
@@ -71,6 +72,15 @@ export function translate(locale: Locale, key: string, defaultValue?: string, va
 /** `t('namespace.key', 'English default', { vars })`. */
 export type TFunction = (key: string, defaultValue?: string, vars?: Vars) => string;
 
+/** `tn('namespace.key', count, { one: '1 vote', other: '{n} votes' }, { vars })`. */
+export type TnFunction = (key: string, n: number, en: PluralForms, vars?: Vars) => string;
+
+// One function per language, so `tn` keeps its identity like `t` does.
+function tnFor(locale: Locale): TnFunction {
+  return (key, n, forms, vars) => translatePlural(DICTS[locale], locale, key, n, forms, vars);
+}
+const TN: Record<Locale, TnFunction> = { en: tnFor('en'), fr: tnFor('fr'), sw: tnFor('sw') };
+
 export interface I18nContextValue {
   locale: Locale;
   setLocale: (l: Locale) => void;
@@ -80,13 +90,18 @@ export interface I18nContextValue {
 export const I18nContext = createContext<I18nContextValue | null>(null);
 // The provider is in I18nProvider.tsx.
 
-export function useI18n(): I18nContextValue {
+export function useI18n(): I18nContextValue & { tn: TnFunction } {
   const ctx = useContext(I18nContext);
   if (!ctx) throw new Error('useI18n must be used within <I18nProvider>');
-  return ctx;
+  return useMemo(() => ({ ...ctx, tn: TN[ctx.locale] }), [ctx]);
 }
 
 /** Convenience hook returning just the `t` function. */
 export function useT(): TFunction {
   return useI18n().t;
+}
+
+/** Convenience hook returning just the `tn` function (sentences with a count). */
+export function useTn(): TnFunction {
+  return useI18n().tn;
 }

@@ -17,6 +17,8 @@
     "test:reads": "node --test src/services/readGate.test.ts",
     "test:pilot": "node --test \"src/services/pilot/**/*.test.ts\" \"src/services/demo/pilot/**/*.test.ts\" \"tools/pilot-research/*.test.mjs\"",
     "check:pilot-i18n": "node tools/pilot-i18n-check.mjs",
+    "test:i18n": "node --test \"src/i18n/**/*.test.ts\"",
+    "check:pathway-i18n": "node tools/pathway-i18n-check.mjs",
     "test:ballot": "node tools/ballot-box/fetch-artifacts.mjs && node --test \"src/services/ballot/**/*.test.ts\"",
     "preview": "vite preview",
     "preview:prod": "vite preview --mode production"

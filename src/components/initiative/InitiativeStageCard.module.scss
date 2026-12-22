@@ -26,6 +26,7 @@
 
 .badgeRow {
   display: flex;
+  flex-wrap: wrap; // at 200% text the "New" chip goes under the stage chip
   align-items: center;
   justify-content: flex-start; // stage chip, then the status chip beside it; the arrow goes to the far end
   gap: $spacing-sm;
@@ -101,7 +102,7 @@
   flex-direction: column;
 }
 
-// The 4-stage strip alone atop the panel (orientation). The Discussion pill
+// The stage strip alone atop the panel (orientation). The Discussion pill
 // moved to the actions row at the panel's bottom (S23). Insets to the content
 // gutter like every sibling row (.metaLine/.summary) — S30 A-1 (C2): the strip
 // was flush to the card edge while everything around it sat 16px in.

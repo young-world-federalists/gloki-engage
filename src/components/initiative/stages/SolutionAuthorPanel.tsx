@@ -1,7 +1,7 @@
 import React from 'react';
 import { Inbox, Microscope, GitMerge, Check, X } from 'lucide-react';
 import { UserIdentity } from '../../shared';
-import type { TFunction } from '../../../i18n';
+import { useTn, type TFunction } from '../../../i18n';
 import styles from './SolutionAuthorPanel.module.scss';
 
 interface AuthorMergeSuggestion {
@@ -12,6 +12,8 @@ interface AuthorMergeSuggestion {
 }
 
 interface SolutionAuthorPanelProps {
+  /** Real pages: no expert lines (nobody can ask for one there), and the plain empty state. */
+  real: boolean;
   /** Public keys of members who asked for an expert review on this solution. */
   reviewRequests: string[];
   /** Whether an expert has actually reviewed it yet. */
@@ -40,12 +42,16 @@ interface SolutionAuthorPanelProps {
  * place those two signals become addressed to someone.
  */
 const SolutionAuthorPanel: React.FC<SolutionAuthorPanelProps> = ({
-  reviewRequests, reviewed, mergeSuggestions, targetTextOf, authorName, profiles,
+  real, reviewRequests, reviewed, mergeSuggestions, targetTextOf, authorName, profiles,
   onDecideMerge, decidingTarget, t,
 }) => {
+  const tn = useTn();
   const openMerges = mergeSuggestions.filter((m) => !m.decision);
   const settledMerges = mergeSuggestions.filter((m) => m.decision);
-  const openCount = (reviewed ? 0 : reviewRequests.length) + openMerges.length;
+  // Only a merge suggestion waits on the author. A request for a review is news: the author
+  // cannot grant it, so it is not counted as something to answer.
+  const openCount = openMerges.length;
+  const showReviewAsks = !real && reviewRequests.length > 0;
 
   return (
     <section className={styles.panel} aria-label={t('mechanisms.approval.author.panelLabel', 'Your solution: what needs your answer')}>
@@ -54,25 +60,30 @@ const SolutionAuthorPanel: React.FC<SolutionAuthorPanelProps> = ({
         <h4 className={styles.title}>{t('mechanisms.approval.author.title', 'Your solution')}</h4>
         {openCount > 0 && (
           <span className={styles.badge}>
-            {t('mechanisms.approval.author.openCount', '{n} waiting on you', { n: openCount })}
+            {tn('pathway.solutions.needsAnswer', openCount, { one: '1 needs your answer', other: '{n} need your answer' })}
           </span>
         )}
       </header>
 
-      {openCount === 0 && settledMerges.length === 0 && (
+      {openCount === 0 && settledMerges.length === 0 && !showReviewAsks && (
         <p className={styles.empty}>
-          {t('mechanisms.approval.author.nothing', 'Nothing needs you right now. You’ll see requests for expert review and merge suggestions here.')}
+          {real
+            ? t('pathway.solutions.authorNothing', 'Nothing needs your answer right now.')
+            : t('mechanisms.approval.author.nothing', 'Nothing needs you right now. You’ll see requests for expert review and merge suggestions here.')}
         </p>
       )}
 
       {/* Expert review — the author can't grant this, so it's status, not an action. */}
-      {reviewRequests.length > 0 && (
+      {showReviewAsks && (
         <div className={styles.ask}>
           <p className={styles.askHead}>
             <Microscope size={15} aria-hidden />
             {reviewed
               ? t('mechanisms.approval.author.reviewDone', 'An expert has reviewed your solution.')
-              : t('mechanisms.approval.author.reviewAsked', '{n} people asked for an expert to review your solution', { n: reviewRequests.length })}
+              : tn('pathway.solutions.reviewAsked', reviewRequests.length, {
+                one: '1 person asked for an expert to review your solution',
+                other: '{n} people asked for an expert to review your solution',
+              })}
           </p>
           <ul className={styles.who}>
             {reviewRequests.map((k) => (

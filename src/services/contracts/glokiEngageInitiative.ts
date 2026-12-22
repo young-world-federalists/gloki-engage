@@ -34,6 +34,9 @@ import {
   type SecretPoll,
 } from './secretBallot';
 
+/** The name of the error an open ballot gets on an issue that votes by secret ballot: nothing was sent. */
+export const SECRET_BALLOT_REQUIRED = 'SecretBallotRequired';
+
 export interface InitiativeDetails {
   description: string;
   explanation: string;
@@ -450,7 +453,11 @@ function initiativeAdapter(
     },
     async write(method: IMethod): Promise<unknown> {
       // An open ballot on an issue that votes in secret would show how its voter voted, and count for nothing.
-      if (method.name === 'allocate' && (await ballotLink()) !== 'open') throw new Error('This issue votes by secret ballot');
+      if (method.name === 'allocate' && (await ballotLink()) !== 'open') {
+        const err = new Error('This issue votes by secret ballot');
+        err.name = SECRET_BALLOT_REQUIRED;
+        throw err;
+      }
       // Once an issue points to its ballot, this app does not move or remove that link: ballots cast there would be set aside.
       if (method.name === 'set_property' && method.values?.key === SECRET_BALLOT_PROPERTY && (await ballotLink()) !== 'open') {
         throw new Error('This issue\'s secret vote cannot be replaced');

@@ -1,35 +1,72 @@
 @use '../../styles/variables' as *;
 
+// The bar sits among other blocks of a stage (a card's engage column, the
+// Causes page): those parents space their children with a flex gap, so these
+// blocks carry no outer margin. Theme-following tokens only: no dark blocks.
+
 // Layout-only hook for the merged-into <Banner tone="warning"> — the shared
 // Banner owns surface, text and action styling.
 .absorbedBanner {
   margin-bottom: $spacing-md;
 }
 
-.advanceBar {
+// What comes next and who starts it, for everyone who cannot move the issue
+// on. A tinted line, so it reads as the issue's status above or below the
+// stage's own content.
+.nextLine {
   display: flex;
-  align-items: center;
-  gap: $spacing-md;
-  padding-top: $spacing-md;
-  border-top: 1px solid $gray-200;
-  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  margin: 0;
+  padding: $spacing-sm $spacing-md;
+  background: $field;
+  border-radius: $radius-md;
+  font-size: $text-sm;
+  line-height: $leading-ui;
+  color: $text;
 
-  @include dark {
-    border-top-color: $dark-border;
+  svg {
+    flex: none;
+    margin-top: 2px;
+    color: $text-soft;
   }
 }
 
-// Says whose control this is: members who are not authors never see the bar.
-.forAuthor {
-  width: 100%;
-  margin: 0 0 (-$spacing-xs);
-  font-family: $font-display;
-  font-size: $text-xs;
-  font-weight: $font-medium;
+// The line's place while its reads answer: one line's height, nothing shown,
+// so the stage's content under it does not move down when the line comes.
+.reserve {
+  visibility: hidden;
+}
+
+// The authors' own block: who can move it, why the button waits, the button
+// and its confirmation. A hairline box, so it reads apart from the stage's
+// content wherever the page puts it.
+.advanceBar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  padding: $spacing-md;
+  border: 1px solid $line;
+  border-radius: $radius-md;
+}
+
+.moverLine {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: $leading-ui;
+  color: $text;
+}
+
+// Why the move button waits (seconds still needed, no solution yet).
+.reason {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: $leading-ui;
   color: $text-soft;
 }
 
-// Amber words on the amber wash measured 2.0:1; the token pair is AA in both themes.
+// A failed move. Amber words on the amber wash measured 2.0:1; the token pair is AA in both themes.
 .advanceWarning {
   display: flex;
   align-items: flex-start;
@@ -51,6 +88,67 @@
     color: $warning-on-dark;
     background: $warning-surface-dark;
   }
+}
+
+// The confirmation: its title (the button's words), the warnings that apply,
+// what the move does, that it cannot go back, then the two buttons.
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  width: 100%;
+}
+
+.confirmTitle {
+  margin: 0;
+  font-family: $font-display;
+  font-size: $text-base;
+  font-weight: $font-medium;
+  line-height: $leading-heading;
+  color: $text;
+}
+
+.confirmDetails {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  max-width: 66ch;
+}
+
+.warning {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  margin: 0;
+  font-size: $text-sm;
+  line-height: $leading-read;
+  color: $warning-text;
+
+  svg {
+    flex: none;
+    margin-top: 4px;
+  }
+}
+
+.effect {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: $leading-read;
+  color: $text;
+}
+
+.noReturn {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: $leading-read;
+  color: $warning-text;
+}
+
+.confirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+  margin-top: $spacing-xs;
 }
 
 // The three buttons carry the kit's looks (secondary, primary, secondary). They
@@ -91,47 +189,15 @@
   }
 }
 
-.advanceButtonWarn {
-  opacity: 1;
-}
-
-.confirmRow {
-  display: flex;
-  align-items: center;
-  gap: $spacing-sm;
-  flex-wrap: wrap;
-  width: 100%;
-}
-
-.confirmText {
-  flex: 1 0 100%;
-  font-family: $font-display;
-  font-size: $text-base;
-  font-weight: $font-semibold;
-  color: $text;
-}
-
-.effect {
-  flex: 1 0 100%;
-  max-width: 66ch;
-  margin-bottom: $spacing-xs;
-  font-size: $text-sm;
-  line-height: 1.5;
-  color: $text;
-
-  strong {
-    font-weight: $body-strong;
-  }
-}
-
 @media (max-width: $breakpoint-sm) {
-  .advanceBar {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
   .confirmYes,
   .confirmNo {
     flex: 1 1 auto;
   }
+}
+
+// The line on its own, inside another block's flow (the Problem step's
+// seconding count), where no flex gap spaces it.
+.standalone {
+  margin-top: $spacing-md;
 }

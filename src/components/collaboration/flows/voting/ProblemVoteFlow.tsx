@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { ThumbsUp, ThumbsDown, Check } from 'lucide-react';
 import { useFlowContract } from '../shared/useFlowContract';
 import { useContractSync } from '../shared/useContractSync';
@@ -14,6 +14,7 @@ import styles from './ProblemVoteFlow.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
 import { reportError } from '../../../../services/errorText';
 import { useFailure } from '../../../../hooks/useFailure';
+import { NextStepLine } from '../../StageAdvanceBar';
 
 interface ProblemVoteFlowProps {
   instanceId: string;
@@ -40,7 +41,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   parentContractId,
   stageKey,
 }) => {
-  const { t, locale } = useI18n();
+  const { t, tn, locale } = useI18n();
   const fail = useFailure();
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } = useFlowContract(
     instanceId, 'problem_vote', 'problem_vote_contract.py', problemVoteCode, parentContractId, stageKey,
@@ -52,6 +53,9 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   const [tally, setTally] = useState<Tally>({ up: 0, down: 0, total: 0 });
   const [myVote, setMyVote] = useState<'up' | 'down' | null>(null);
   const [voting, setVoting] = useState(false);
+  // The buttons stay pressable while an answer is on its way (they keep focus);
+  // this stops a second press from sending another.
+  const votingNow = useRef(false);
 
   const fetchData = useCallback(async () => {
     if (!serverUrl || !publicKey || !contractId) return;
@@ -87,7 +91,8 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   useContractSync(contractId, fetchData);
 
   const handleVote = async (direction: 'up' | 'down') => {
-    if (!serverUrl || !publicKey || !contractId || voting) return;
+    if (!serverUrl || !publicKey || !contractId || voting || votingNow.current) return;
+    votingNow.current = true;
     setVoting(true);
 
     // Optimistic update
@@ -130,6 +135,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
       setMyVote(prevVote);
       fail('ProblemVoteFlow', err, 'mechanisms.problem.voteFailed', 'We could not confirm your answer. {detail}');
     } finally {
+      votingNow.current = false;
       setVoting(false);
     }
   };
@@ -141,10 +147,11 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   const threshold = Math.max(Math.ceil(communityMemberCount * 0.50), 1);
   // A-4: the plain-language threshold line, relocated here from the floating <p>
   // in ProblemEngage so it captions the bar it explains — and doubles as the
-  // ProgressBar's accessible name (A-3).
+  // ProgressBar's accessible name (A-3). The rule is the app's: the contract
+  // lets the authors move on at any time, and the move button waits for it.
   const thresholdHint = thresholdMet
-    ? t('problems.thresholdMetHint', 'Agreed by at least half of your community.')
-    : t('problems.thresholdHintShort', 'It becomes a shared problem once at least half of your community agrees.');
+    ? t('pathway.problem.metHint', 'Enough members have seconded it.')
+    : t('pathway.problem.rule', 'It can move on when at least half of the members have seconded it, the person who started it included.');
   const safeEvidenceLinks = evidenceLinks
     .map((link) => sanitizeExternalUrl(link))
     .filter((link): link is string => link !== null);
@@ -194,11 +201,14 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
       {/* Voting */}
       <div className={styles.votingSection}>
         <h3>{t('mechanisms.problem.heading', 'Is this a shared problem?')}</h3>
+        {/* While an answer is on its way the buttons are aria-disabled, not
+            disabled: a disabled button drops keyboard focus to the page.
+            handleVote ignores presses until the answer is in. */}
         <div className={styles.voteButtons}>
           <button
             className={`${styles.voteBtn} ${myVote === 'up' ? styles.active : ''}`}
             onClick={() => handleVote('up')}
-            disabled={voting}
+            aria-disabled={voting || undefined}
             aria-pressed={myVote === 'up'}
           >
             {myVote === 'up' ? <Check size={18} aria-hidden="true" /> : <ThumbsUp size={18} aria-hidden="true" />}
@@ -208,7 +218,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
           <button
             className={`${styles.voteBtn} ${myVote === 'down' ? styles.active : ''}`}
             onClick={() => handleVote('down')}
-            disabled={voting}
+            aria-disabled={voting || undefined}
             aria-pressed={myVote === 'down'}
           >
             {myVote === 'down' ? <Check size={18} aria-hidden="true" /> : <ThumbsDown size={18} aria-hidden="true" />}
@@ -231,19 +241,24 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
             size="md"
           />
           <div className={styles.thresholdLabels}>
-            <span>{t('mechanisms.problem.secondedCount', '{n} seconded', { n: tally.up })}</span>
+            <span>{tn('pathway.problem.secondedCount', tally.up, { one: '1 seconded', other: '{n} seconded' })}</span>
             <span className={styles.thresholdTarget}>
               {thresholdMet
-                ? t('mechanisms.problem.thresholdMet', 'Enough people agree')
+                ? t('pathway.problem.met', 'Enough members have seconded')
                 : t('mechanisms.problem.moreNeeded', '{n} more needed', {
                     n: Math.max(Math.ceil(communityMemberCount * 0.50) - tally.up, 0),
                   })}
             </span>
           </div>
-          {/* A-4: the "agreed by half…" line, relocated from the floating <p> in
-              ProblemEngage to caption the bar directly. aria-hidden — the
-              ProgressBar's aria-label already announces this copy. */}
-          <p className={styles.thresholdCaption} aria-hidden>{thresholdHint}</p>
+          {/* A-4: the rule line, relocated from the floating <p> in ProblemEngage
+              to caption the bar directly. aria-hidden — the ProgressBar's
+              aria-label already announces this copy. Once met, the row above
+              says so and the caption would repeat it. */}
+          {!thresholdMet && <p className={styles.thresholdCaption} aria-hidden>{thresholdHint}</p>}
+          {/* What comes next and who starts it, right under the count, so a
+              member who just seconded reads it without scrolling. The bar
+              below the card's vote shows it nowhere else at this step. */}
+          {parentContractId && <NextStepLine issueId={parentContractId} stage="problem" ready={thresholdMet} />}
         </div>
 
         {myVote && (
@@ -251,7 +266,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
             {myVote === 'up'
               ? t('mechanisms.problem.youSeconded', 'You seconded this')
               : t('mechanisms.problem.youDeclined', 'You marked this “not for me”')}{'. '}
-            <span className={styles.undoHint}>{t('mechanisms.problem.tapToUndo', 'Press again to undo.')}</span>
+            <span className={styles.undoHint}>{t('pathway.problem.undo', 'Tap again to undo.')}</span>
           </p>
         )}
       </div>
