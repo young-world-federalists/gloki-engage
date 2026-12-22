@@ -11,8 +11,8 @@
   font-family: $font-display;
   line-height: 1.2;
   cursor: pointer;
-  // A long label (French, Swahili, large text) wraps inside the button; md and
-  // lg grow taller. sm stays one line.
+  // A long label (French, Swahili, large text) wraps inside the button and the
+  // button grows taller, in every size.
   white-space: normal;
   text-align: center;
   max-width: 100%;
@@ -25,13 +25,15 @@
     outline-offset: 2px;
   }
 
-  &:active:not(:disabled) {
+  &:active:not(:disabled):not([aria-busy='true']) {
     transform: translateY(1px);
   }
 
   // Disabled is a pale slot with a readable label, not a faded slab that still
-  // looks pressable. A loading button stays as it is (the ink slab with a spinner).
-  &:disabled:not([aria-busy='true']) {
+  // looks pressable. A loading button stays as it is (the ink slab with a spinner):
+  // it is `aria-disabled`, not `disabled`, so focus stays on it while it waits.
+  &:disabled:not([aria-busy='true']),
+  &[aria-disabled='true']:not([aria-busy='true']) {
     background-color: $disabled-bg;
     color: $disabled-text;
     border-color: $line;
@@ -47,10 +49,12 @@
 /* Sizes — md/lg meet the 44px touch floor bare (D4, S19); sm keeps its
    documented DESIGN_SYSTEM exceptions. */
 .sm {
-  height: 32px;
-  padding: 0 $spacing-md;
+  // 32px when the label fits on one line; a long label at large text wraps and
+  // the button grows (it used to be cut at 200% text on a phone).
+  min-height: 32px;
+  height: auto;
+  padding: 2px $spacing-md;
   font-size: $text-sm;
-  white-space: nowrap;
 }
 
 .md {
@@ -74,7 +78,7 @@
   background-color: $action;
   color: $on-action;
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled):not([aria-busy='true']) {
     background-color: $action-hover;
   }
 }
@@ -84,7 +88,7 @@
   color: $text;
   border-color: $text;
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled):not([aria-busy='true']) {
     background-color: $field-wash;
   }
 }
@@ -93,7 +97,7 @@
   background-color: $error-dark;
   color: $paper;
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled):not([aria-busy='true']) {
     background-color: $error-on-surface;
   }
 }
@@ -102,12 +106,13 @@
   background-color: transparent;
   color: $text-soft;
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled):not([aria-busy='true']) {
     background-color: $state-hover;
     color: $text;
   }
 
-  &:disabled:not([aria-busy='true']) {
+  &:disabled:not([aria-busy='true']),
+  &[aria-disabled='true']:not([aria-busy='true']) {
     background-color: transparent;
     border-color: transparent;
     color: $disabled-text;
@@ -149,7 +154,7 @@
     background-color: $action-dark;
     color: $on-action-dark;
 
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled):not([aria-busy='true']) {
       background-color: $action-hover-dark;
       color: $on-action-dark;
     }
@@ -161,13 +166,13 @@
     border-color: $dark-text;
   }
 
-  .secondary:hover:not(:disabled) {
+  .secondary:hover:not(:disabled):not([aria-busy='true']) {
     background-color: $dark-tint-subtle;
     color: $dark-text;
   }
 
   .destructive,
-  .destructive:hover:not(:disabled) {
+  .destructive:hover:not(:disabled):not([aria-busy='true']) {
     background-color: $error-surface-dark;
     color: $dark-text;
   }

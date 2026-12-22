@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import clsx from 'clsx';
 import { CloudOff } from 'lucide-react';
 import Button from './Button';
@@ -26,8 +26,20 @@ export interface ErrorStateProps {
  */
 const ErrorState: React.FC<ErrorStateProps> = ({ title, message, onRetry, retryLabel, compact, className }) => {
   const t = useT();
+  const rootRef = useRef<HTMLDivElement>(null);
+  // "Try again" usually replaces this card with a loading line. If focus was on
+  // the button, it would drop to the top of the page: hand it to the page's
+  // <main> instead, so a keyboard or screen reader user stays where they were.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    return () => {
+      if (root && root.contains(document.activeElement)) {
+        document.getElementById('main')?.focus({ preventScroll: true });
+      }
+    };
+  }, []);
   return (
-    <div role="alert" className={clsx(styles.error, compact && styles.compact, className)}>
+    <div ref={rootRef} role="alert" className={clsx(styles.error, compact && styles.compact, className)}>
       <CloudOff size={24} aria-hidden className={styles.icon} />
       <div className={styles.words}>
         <p className={styles.title}>{title ?? t('common.errorTitle', 'Something went wrong')}</p>
