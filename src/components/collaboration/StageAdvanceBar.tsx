@@ -62,8 +62,8 @@ function nextLineText(t: TFunction, stage: PipelineStage, mover: string, ready: 
     : t('pathway.moving.nextWaiting', 'Next: {stage}. Only {mover} can start it.', vars);
 }
 
-const NextLine: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <p className={styles.nextLine}>
+const NextLine: React.FC<{ children: React.ReactNode; standalone?: boolean }> = ({ children, standalone }) => (
+  <p className={standalone ? `${styles.nextLine} ${styles.standalone}` : styles.nextLine}>
     <ArrowRight size={16} aria-hidden />
     <span>{children}</span>
   </p>
@@ -80,7 +80,7 @@ export const NextStepLine: React.FC<{ issueId: string; stage: PipelineStage; rea
   const movers = useIssueMovers(issueId);
   if (!movers.loaded || movers.isMover) return null;
   const text = nextLineText(t, stage, movers.names, ready);
-  return text ? <NextLine>{text}</NextLine> : null;
+  return text ? <NextLine standalone>{text}</NextLine> : null;
 };
 
 /** A warning in a move's confirmation. */

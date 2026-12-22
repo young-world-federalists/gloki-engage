@@ -30,9 +30,10 @@ interface SolutionActivityCardProps {
  * {@link InitiativeStageCard} (Read summary over an Engage panel) wired to the
  * initiative post. The initiative statement is the headline; the byline shows the
  * author once; the Engage slot WRAPS the existing rich {@link SolutionEngage}
- * (proposal slate + support + merge — unchanged, just gains hierarchy, spec §3)
- * plus the author/co-author advance control ({@link StageAdvanceBar}, proposals →
- * vote). Card-only stage (no dedicated page — Eston, 2026-06-23): no Open button.
+ * (proposal slate + support + merge — unchanged, just gains hierarchy, spec §3),
+ * under {@link StageAdvanceBar} (proposals → vote), which tells every member
+ * what comes next and who starts it, and gives the authors the move. Card-only
+ * stage (no dedicated page — Eston, 2026-06-23): no Open button.
  */
 const SolutionActivityCard: React.FC<SolutionActivityCardProps> = ({
   item,
@@ -96,6 +97,15 @@ const SolutionActivityCard: React.FC<SolutionActivityCardProps> = ({
       communityName={communityName}
       collapsedTeaser={t('card.teaserSolution', 'Weigh in on the solutions')}
     >
+      {/* Proposals → vote, above the stage's content. No ready/notReadyReason:
+          the bar itself holds the vote back while there is no solution. */}
+      <StageAdvanceBar
+        initiativeId={item.id}
+        communityId={communityId}
+        stage="proposals"
+        hostServer={hostServer}
+        hostAgent={hostAgent}
+      />
       <SolutionEngage
         initiativeId={item.id}
         communityId={communityId}
@@ -104,15 +114,6 @@ const SolutionActivityCard: React.FC<SolutionActivityCardProps> = ({
         hostAgent={hostAgent}
         communityMemberCount={activeMemberCount}
         communityName={communityName}
-      />
-      {/* Proposals → vote. Readiness is ungated for proposals, so omit
-          ready/notReadyReason — the bar defaults to ready. */}
-      <StageAdvanceBar
-        initiativeId={item.id}
-        communityId={communityId}
-        stage="proposals"
-        hostServer={hostServer}
-        hostAgent={hostAgent}
       />
     </InitiativeStageCard>
   );

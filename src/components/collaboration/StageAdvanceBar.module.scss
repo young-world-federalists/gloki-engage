@@ -189,3 +189,9 @@
     flex: 1 1 auto;
   }
 }
+
+// The line on its own, inside another block's flow (the Problem step's
+// seconding count), where no flex gap spaces it.
+.standalone {
+  margin-top: $spacing-md;
+}

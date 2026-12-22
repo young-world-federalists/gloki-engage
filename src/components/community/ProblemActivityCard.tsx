@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { useT } from '../../i18n';
+import { useI18n } from '../../i18n';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { fetchCommunityMembers, fetchCommunityActiveMembers } from '../../store/slices/communitiesSlice';
 import type { Collaboration } from '../../services/contracts/community';
@@ -31,10 +31,10 @@ interface ProblemActivityCardProps {
  * {@link InitiativeStageCard} (Read summary over an Engage panel) wired to a
  * Problem post. The content (problem statement merged with who-it-affects) is
  * the headline; the byline shows the author once; the Engage slot carries the
- * quick "second" vote ({@link ProblemEngage}) plus the author-only advance
- * control ({@link StageAdvanceBar}), preserving the governance that used to live
- * in InitiativeStagePanel. The blue "Open the full problem" routes to the
- * discussion page (Unit 5 makes that the per-post thread).
+ * quick "second" vote ({@link ProblemEngage}) plus the move control
+ * ({@link StageAdvanceBar}) after it. At this step the vote itself shows
+ * members what comes next, under its count, so the bar shows it nowhere else
+ * (`showNextLine={false}`) and is there for the authors' move.
  */
 const ProblemActivityCard: React.FC<ProblemActivityCardProps> = ({
   item,
@@ -49,7 +49,7 @@ const ProblemActivityCard: React.FC<ProblemActivityCardProps> = ({
   onToggle,
   communityName,
 }) => {
-  const t = useT();
+  const { t, tn } = useI18n();
   const dispatch = useAppDispatch();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
@@ -94,13 +94,12 @@ const ProblemActivityCard: React.FC<ProblemActivityCardProps> = ({
   const remaining = Math.max(needed - up, 0);
   const notReadyReason = !membersLoaded
     ? t('common.loading', 'Loading…')
-    : remaining === 1
-      ? t('dashboard.readiness.upvotes.one', '1 more person needs to agree ({up} of {threshold})', { up, threshold: needed })
-      : t('dashboard.readiness.upvotes.many', '{remaining} more people need to agree ({up} of {threshold})', {
-          remaining,
-          up,
-          threshold: needed,
-        });
+    : tn(
+        'pathway.problem.moreNeeded',
+        remaining,
+        { one: '1 more member needs to second it.', other: '{k} more members need to second it.' },
+        { k: remaining },
+      );
 
   // Card-only stage (no dedicated "full problem" page — Eston, 2026-06-23): the
   // shell renders no Open button; deep engagement (Discuss this / Propose a
@@ -126,8 +125,8 @@ const ProblemActivityCard: React.FC<ProblemActivityCardProps> = ({
       }
       collapsedTeaser={
         membersLoaded && thresholdMet
-          ? t('card.teaserAgreed', 'Agreed by your community')
-          : t('card.teaserWeighIn', '{n} agree · weigh in', { n: up })
+          ? t('pathway.problem.met', 'Enough members have seconded')
+          : tn('pathway.problem.teaserCount', up, { one: '1 member seconded', other: '{n} members seconded' })
       }
     >
       <ProblemEngage
@@ -143,6 +142,7 @@ const ProblemActivityCard: React.FC<ProblemActivityCardProps> = ({
         hostAgent={hostAgent}
         ready={membersLoaded && thresholdMet}
         notReadyReason={notReadyReason}
+        showNextLine={false}
       />
     </InitiativeStageCard>
   );

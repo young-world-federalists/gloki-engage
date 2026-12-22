@@ -31,9 +31,10 @@ interface VoteActivityCardProps {
  * rides above the problem-statement headline (voters recognise the ballot by
  * name — S17 N4); the byline shows the author once; the collapsed card
  * shows a "Cast your vote" teaser styled as an affordance, and expanding reveals the full ballot inline
- * ({@link VoteEngage}, gated) plus the author/co-author advance control
- * ({@link StageAdvanceBar}, vote → mandate). Card-only stage (no dedicated ballot
- * page — Eston, 2026-06-23): no Open button.
+ * ({@link VoteEngage}, gated) under {@link StageAdvanceBar} (vote → mandate):
+ * the authors' move, and for a secret vote a line telling every member who
+ * publishes the result (an open ballot says who ends it in its own foot).
+ * Card-only stage (no dedicated ballot page — Eston, 2026-06-23): no Open button.
  */
 const VoteActivityCard: React.FC<VoteActivityCardProps> = ({
   item,
@@ -101,8 +102,7 @@ const VoteActivityCard: React.FC<VoteActivityCardProps> = ({
       collapsedTeaser={t('card.teaserVote', 'Cast your vote')}
       teaserAction
     >
-      <VoteEngage initiativeId={item.id} communityId={communityId} communityMemberCount={activeMemberCount} />
-      {/* Vote → mandate. Readiness is ungated for vote, so omit ready/notReadyReason. */}
+      {/* Vote → mandate, above the ballot. Readiness is ungated for vote, so omit ready/notReadyReason. */}
       <StageAdvanceBar
         initiativeId={item.id}
         communityId={communityId}
@@ -110,6 +110,7 @@ const VoteActivityCard: React.FC<VoteActivityCardProps> = ({
         hostServer={hostServer}
         hostAgent={hostAgent}
       />
+      <VoteEngage initiativeId={item.id} communityId={communityId} communityMemberCount={activeMemberCount} />
     </InitiativeStageCard>
   );
 };

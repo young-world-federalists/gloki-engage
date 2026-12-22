@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
-import { useT } from '../../i18n';
+import { useI18n, useT } from '../../i18n';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { fetchCommunityMembers, fetchCommunityActiveMembers } from '../../store/slices/communitiesSlice';
 import InitiativeStageStrip from './InitiativeStageStrip';
@@ -29,7 +29,9 @@ interface FeedEngagePanelProps {
 }
 
 /** Problem-stage engage + advance, isolated so its tally/threshold reads
- *  (useInitiativePost) fire only when a problem card actually expands. */
+ *  (useInitiativePost) fire only when a problem card actually expands. The
+ *  vote shows members what comes next under its count, so the bar after it
+ *  does not repeat it (`showNextLine={false}`). */
 const ProblemFeedBlock: React.FC<{
   initiativeId: string;
   title: string;
@@ -49,20 +51,19 @@ const ProblemFeedBlock: React.FC<{
   activeMemberCount,
   membersLoaded,
 }) => {
-  const t = useT();
+  const { t, tn } = useI18n();
   const { up, thresholdMet } = useInitiativePost(initiativeId, activeMemberCount, title);
 
   const needed = Math.max(Math.ceil(activeMemberCount * 0.5), 1);
   const remaining = Math.max(needed - up, 0);
   const notReadyReason = !membersLoaded
     ? t('common.loading', 'Loading…')
-    : remaining === 1
-      ? t('dashboard.readiness.upvotes.one', '1 more person needs to agree ({up} of {threshold})', { up, threshold: needed })
-      : t('dashboard.readiness.upvotes.many', '{remaining} more people need to agree ({up} of {threshold})', {
-          remaining,
-          up,
-          threshold: needed,
-        });
+    : tn(
+        'pathway.problem.moreNeeded',
+        remaining,
+        { one: '1 more member needs to second it.', other: '{k} more members need to second it.' },
+        { k: remaining },
+      );
 
   return (
     <>
@@ -79,6 +80,7 @@ const ProblemFeedBlock: React.FC<{
         hostAgent={hostAgent}
         ready={membersLoaded && thresholdMet}
         notReadyReason={notReadyReason}
+        showNextLine={false}
       />
     </>
   );
@@ -95,7 +97,11 @@ const ProblemFeedBlock: React.FC<{
  * StageGate, and the strip/pill are pure reads — expanding deploys nothing.
  * Discussion-stage initiatives (visible in the Problem feed) get the neutral
  * DiscussionPill as their only engage (Eston, 2026-07-04; W3 dropped the pill's
- * "active" skin — discussion is a function, not a stage).
+ * "active" skin — discussion is a function, not a stage), under the move bar.
+ *
+ * {@link StageAdvanceBar} sits under the strip, above the stage's content, at
+ * Causes, Solutions and Vote: every member reads what comes next and who starts
+ * it, and the authors get the move. At Problem it follows the vote.
  */
 const FeedEngagePanel: React.FC<FeedEngagePanelProps> = ({
   initiativeId,
@@ -153,8 +159,25 @@ const FeedEngagePanel: React.FC<FeedEngagePanelProps> = ({
           />
         )}
 
+        {stage === 'discussion' && (
+          <StageAdvanceBar
+            initiativeId={initiativeId}
+            communityId={communityId}
+            stage="discussion"
+            hostServer={hostServer}
+            hostAgent={hostAgent}
+          />
+        )}
+
         {stage === 'proposals' && (
           <>
+            <StageAdvanceBar
+              initiativeId={initiativeId}
+              communityId={communityId}
+              stage="proposals"
+              hostServer={hostServer}
+              hostAgent={hostAgent}
+            />
             <SolutionEngage
               initiativeId={initiativeId}
               communityId={communityId}
@@ -163,29 +186,22 @@ const FeedEngagePanel: React.FC<FeedEngagePanelProps> = ({
               hostAgent={hostAgent}
               communityMemberCount={activeMemberCount}
             />
-            <StageAdvanceBar
-              initiativeId={initiativeId}
-              communityId={communityId}
-              stage="proposals"
-              hostServer={hostServer}
-              hostAgent={hostAgent}
-            />
           </>
         )}
 
         {stage === 'vote' && (
           <>
-            <VoteEngage
-              initiativeId={initiativeId}
-              communityId={communityId}
-              communityMemberCount={activeMemberCount}
-            />
             <StageAdvanceBar
               initiativeId={initiativeId}
               communityId={communityId}
               stage="vote"
               hostServer={hostServer}
               hostAgent={hostAgent}
+            />
+            <VoteEngage
+              initiativeId={initiativeId}
+              communityId={communityId}
+              communityMemberCount={activeMemberCount}
             />
           </>
         )}
