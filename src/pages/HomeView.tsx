@@ -174,7 +174,7 @@ const HomeView: React.FC = () => {
   );
 
   return (
-    <div className={cs.container}>
+    <div className={`${cs.container} ${styles.wide}`}>
       <AppHeader
         title={t('home.title', 'Across your communities')}
         subtitle={t('home.subtitle', 'A live look at what people are working on — from problems to decisions.')}
@@ -188,6 +188,7 @@ const HomeView: React.FC = () => {
           </div>
         ) : isEmpty ? (
           <EmptyState
+            className={styles.fullRow}
             icon={<Megaphone size={32} aria-hidden />}
             title={t('home.empty.title', 'No activity yet')}
             message={t('home.empty.body', 'Join or create a community to see problems, solutions, and votes here.')}

@@ -18,11 +18,14 @@
   font-size: $text-sm;
 }
 
-// ─── Sections ───────────────────────────────────────────────────────────
+// ─── Sections: each starts under an ink rule ────────────────────────────
 .section {
   display: flex;
   flex-direction: column;
   gap: $spacing-md;
+  min-width: 0;
+  padding-top: $spacing-sm;
+  border-top: 1px solid $text;
 }
 
 .sectionHeader {
@@ -37,8 +40,10 @@
   align-items: center;
   gap: $spacing-sm;
   margin: 0;
+  font-family: $font-display;
   font-size: $text-lg;
   font-weight: $font-semibold;
+  line-height: $leading-heading;
   color: $text;
 
   svg {
@@ -59,7 +64,9 @@
   border-radius: $radius-md;
   font-size: $text-sm;
   font-weight: $font-normal;
-  color: $link;
+  color: $text;
+  text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color $transition-base;
@@ -272,13 +279,6 @@
   overflow: hidden;
 }
 
-// ─── Dark mode ──────────────────────────────────────────────────────────
-@include dark {
-  .seeAll {
-    color: $primary-on-dark; // $primary-dark was 3.45:1 on $dark-surface (S16)
-  }
-}
-
 // ─── Responsive — the 360px flagship must hold ──────────────────────────
 @media (max-width: $breakpoint-sm) {
   .home {
@@ -288,5 +288,44 @@
 
   .card {
     padding: $spacing-md;
+  }
+}
+
+// ─── Desktop: two columns from 1024px ───────────────────────────────────
+// Problems fill the left column; solutions and open votes stack on the right;
+// decisions span both. The wider column is set on the wrapper so the header
+// bar and the title block share it.
+@media (min-width: $breakpoint-lg) {
+  .wide {
+    --page-col: 1000px;
+  }
+
+  .home {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: $spacing-2xl;
+    row-gap: $spacing-xl;
+    align-items: start;
+  }
+
+  .home > .section:first-child {
+    grid-row: span 2;
+  }
+
+  .feedLoading,
+  .mandates,
+  .fullRow {
+    grid-column: 1 / -1;
+  }
+
+  .mandateStrip {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    overflow: visible;
+  }
+
+  .mandateCard,
+  .mandateCard:only-child {
+    width: auto;
   }
 }
