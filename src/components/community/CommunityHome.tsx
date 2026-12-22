@@ -7,6 +7,8 @@ import { fetchCollaborations, fetchInitiativeStage } from '../../store/slices/co
 import { useContractSyncMany } from '../collaboration/flows/shared/useContractSync';
 import { DEMO_COMMUNITIES } from '../../services/demo/fixtures/community';
 import { displayNameFor } from '../../utils/displayName';
+import { isDemoDataMode } from '../../services/dataMode';
+import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
 import { useT } from '../../i18n';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
 import { Card, Badge, Banner, EmptyState } from '../shared';
@@ -135,6 +137,24 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
     }
   });
 
+  // Who can read this community, for the line under its name. Real layer only (the demo layer
+  // has no such answer); a community that does not answer shows no line.
+  const demoLayer = isDemoDataMode();
+  const [access, setAccess] = useState<{ id: string; value: 'members' | 'open' } | null>(null);
+  useEffect(() => {
+    if (demoLayer || !communityId) return;
+    let cancelled = false;
+    communityAccess(communityId).then(
+      (a) => {
+        if (!cancelled) setAccess({ id: communityId, value: a.membersOnly ? 'members' : 'open' });
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [communityId, demoLayer]);
+
   const props = communityProperties[communityId] || {};
   const fixture = DEMO_COMMUNITIES.find((c) => c.name === props.name);
   const members = Array.isArray(communityMembers[communityId]) ? communityMembers[communityId] : NO_MEMBERS;
@@ -178,6 +198,7 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
         memberCount={memberCount}
         participation={participation}
         isDemo={isDemo}
+        access={access?.id === communityId ? access.value : undefined}
         onStartInitiative={() => navigate(`/community/${communityId}/create-initiative`)}
         onOpenMenu={onOpenMenu}
       />
