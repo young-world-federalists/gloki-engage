@@ -4,7 +4,7 @@ import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
   'pathway.voteSetup.offerTitle': "Ce vote n'est pas secret : tout le monde peut voir qui a donné des cœurs à quoi",
-  'pathway.voteSetup.line1': "Aucun nom n'est attaché à un bulletin. Avec peu de votants, ou des votants qui ont tous choisi la même chose, le résultat peut quand même montrer qui a voté quoi.",
+  'pathway.voteSetup.line1': "Aucun nom n'est attaché à un bulletin. Avec peu de votants, ou des votants qui ont tous choisi la même chose, le résultat peut quand même montrer comment les gens ont voté.",
   'pathway.voteSetup.line2': "La liste électorale est faite maintenant, à partir des membres comptés ci-dessous. Personne ne pourra être ajouté ensuite.",
   'pathway.voteSetup.line3': "Les résultats s'affichent après l'heure de clôture. Vous ne pourrez ni clore le vote plus tôt, ni changer l'heure de clôture, ni annuler.",
   'pathway.voteSetup.roll.one': "{r} membre sur {m} sera sur la liste électorale.",
