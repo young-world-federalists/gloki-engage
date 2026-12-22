@@ -100,14 +100,6 @@
   min-width: 0;
 }
 
-.statusHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: $spacing-sm;
-  flex-wrap: wrap;
-}
-
 .statusTitle,
 .cardTitle {
   @include section-heading;
@@ -231,4 +223,13 @@
 
 .requestsLabel {
   flex: 1;
+}
+
+// Dark: a number disc is an outline, not a light slab (the primary button's look).
+@include dark {
+  .howNumber {
+    background: none;
+    color: $text;
+    border: 1px solid $control-border;
+  }
 }

@@ -521,3 +521,13 @@
   line-height: $leading-read;
   color: $text;
 }
+
+// Dark: a number disc is an outline, not a light slab: the light slab is the
+// primary button's own look, and there is one primary action per screen.
+@include dark {
+  .stepNumber {
+    background: none;
+    color: $text;
+    border: 1px solid $control-border;
+  }
+}

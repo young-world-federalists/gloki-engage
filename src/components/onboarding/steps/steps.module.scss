@@ -224,10 +224,6 @@
   line-height: 1.6;
   color: $gray-600;
 }
-.consentLink {
-  color: $link; // AA on white (~4.77:1); dark-mode override below uses lighter $primary
-  text-decoration: underline;
-}
 
 /* Ready */
 .readyIcon {
@@ -302,9 +298,7 @@
   .subheading {
     color: $dark-text;
   }
-  .consentLink {
-    color: $primary-on-dark; // lighter blue reads AA on the dark surface
-  }
+
   .input,
   .rule {
     background: $dark-bg;
@@ -453,5 +447,13 @@
   }
   .checkRow {
     color: $dark-text;
+  }
+}
+
+// Dark: initials sit on the track grey, not on the primary button's light slab.
+@include dark {
+  .recapAvatar {
+    background: $track;
+    color: $text;
   }
 }
