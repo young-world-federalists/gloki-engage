@@ -115,22 +115,30 @@ const VoteBar: React.FC<VoteBarProps & VoteBarExtraProps> = ({ used, pool, canSe
     pageStatus.say(points);
   }, [used, points]);
 
-  // A control reached by Tab stops above the sticky bar, not under it (5.5.4).
+  // While the bar sticks to the bottom of the window, its height is --gloki-vote-bar: a
+  // control reached by Tab stops above it (index.scss, 5.5.4) and a toast shows above it
+  // (Toast.module.scss). Not while it rests at the ballot's end in a short window.
   const sticky = !target && !typing;
   useLayoutEffect(() => {
     const bar = barRef.current;
     if (!sticky || !bar) return undefined;
-    const roots = [document.documentElement, document.body];
+    const rootStyle = document.documentElement.style;
     const set = () => {
-      const room = `calc(${bar.offsetHeight}px + var(--gloki-toast-room, 0px))`;
-      for (const el of roots) el.style.scrollPaddingBottom = room;
+      const holder = bar.parentElement;
+      if (holder && getComputedStyle(holder).position === 'sticky') {
+        rootStyle.setProperty('--gloki-vote-bar', `${bar.offsetHeight}px`);
+      } else {
+        rootStyle.removeProperty('--gloki-vote-bar');
+      }
     };
     set();
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(set) : null;
     observer?.observe(bar);
+    window.addEventListener('resize', set);
     return () => {
       observer?.disconnect();
-      for (const el of roots) el.style.removeProperty('scroll-padding-bottom');
+      window.removeEventListener('resize', set);
+      rootStyle.removeProperty('--gloki-vote-bar');
     };
   }, [sticky]);
 
