@@ -14,6 +14,7 @@ const fr: Dictionary = {
   'pilot.demo.phase.result': "Résultat",
   'pilot.demo.phase.published': "Publié",
   'pilot.demo.reset': "Recommencer",
+  'pilot.demo.pdf': "Exemple : ce tour, ses participants et leurs votes sont inventés.",
 };
 
 export default fr;

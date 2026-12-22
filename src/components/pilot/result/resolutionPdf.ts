@@ -66,16 +66,19 @@ export interface PdfWords {
   link: string;
   /** This site's own sentence on who ran the round, or empty. */
   credit: string;
+  /** The sample round's document: it says so first, in its title too. */
+  sample?: boolean;
 }
 
 /** Only for a record of a publisher this site knows, with `recount.state` `matches`. */
-export async function resolutionPdf({ record, result, recount }: PublicResult, { link, credit }: PdfWords, t: TFunction, lang: string): Promise<Blob> {
+export async function resolutionPdf({ record, result, recount }: PublicResult, { link, credit, sample }: PdfWords, t: TFunction, lang: string): Promise<Blob> {
   if (recount.state !== 'matches') throw new Error('this browser has not confirmed the count');
   const chosen = record.texts.find((d) => d.id === result.winner);
   if (!chosen) throw new Error('the record holds no text for the chosen draft');
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
-  doc.setProperties({ title: chosen.title, subject: t('pilot.result.pdf.kind', 'Draft resolution'), author: record.communityName });
+  const mark = t('pilot.demo.pdf', 'Sample: this round, its people and its votes are invented.');
+  doc.setProperties({ title: sample ? `${mark} ${chosen.title}` : chosen.title, subject: t('pilot.result.pdf.kind', 'Draft resolution'), author: record.communityName });
   // What a screen reader needs to read it aloud in the right language.
   if (lang === 'fr' || lang === 'sw') doc.setLanguage(lang);
   else doc.setLanguage('en-GB');
@@ -151,6 +154,7 @@ export async function resolutionPdf({ record, result, recount }: PublicResult, {
   const sentences = (...parts: (string | null | false)[]) => parts.filter(Boolean).join(' ');
 
   // What it is, whose, and when.
+  if (sample) write(mark, { size: 13, bold: true, after: 10 });
   write(t('pilot.result.pdf.kind', 'Draft resolution'), { size: 13, bold: true, after: 4 });
   write(t('pilot.result.pdf.chosenBy', 'Chosen by members of {community}. Voting closed on {when}.', {
     community: record.communityName, when: recordDate(record.closedAt, lang),

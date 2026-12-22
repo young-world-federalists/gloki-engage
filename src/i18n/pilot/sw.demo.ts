@@ -14,6 +14,7 @@ const sw: Dictionary = {
   'pilot.demo.phase.result': "Matokeo",
   'pilot.demo.phase.published': "Yamechapishwa",
   'pilot.demo.reset': "Anza upya",
+  'pilot.demo.pdf': "Mfano: raundi hii, watu wake na kura zake ni za kubuni.",
 };
 
 export default sw;
