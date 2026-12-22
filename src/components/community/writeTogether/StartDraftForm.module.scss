@@ -85,7 +85,7 @@
   transition: border-color $transition-base, box-shadow $transition-base;
 
   &::placeholder {
-    color: $gray-400; // decorative placeholder — allowed below AA per DESIGN_SYSTEM.md
+    color: $text-soft; // as the global placeholder rule (the pale grey was 2.5:1)
   }
 
   &:focus {
@@ -101,7 +101,7 @@
 
   @include dark {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
 
     &::placeholder {
@@ -132,7 +132,7 @@
   transition: border-color $transition-base, box-shadow $transition-base;
 
   &::placeholder {
-    color: $gray-400; // decorative placeholder — allowed below AA
+    color: $text-soft; // as the global placeholder rule (the pale grey was 2.5:1)
   }
 
   &:focus {
@@ -148,7 +148,7 @@
 
   @include dark {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
 
     &::placeholder {

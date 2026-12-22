@@ -84,7 +84,7 @@
   }
   // $primary text on $dark-bg is 3.97:1 — below AA; the on-dark token clears it.
   .openLink {
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $primary-on-dark;
 
     &:hover {

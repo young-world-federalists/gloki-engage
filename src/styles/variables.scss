@@ -372,7 +372,7 @@ $sticky-scroll-offset: 76px;
   border: 1px solid $control-border;
   border-radius: $radius-md;
 
-  &:hover:not(:disabled):not(:focus) {
+  &:hover:not(:disabled):not(:focus):not([aria-invalid='true']) {
     border-color: $text-soft;
   }
   &:focus {

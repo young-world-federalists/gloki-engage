@@ -45,7 +45,7 @@
   text-align: left;
 
   &:hover {
-    border-color: $gray-300;
+    border-color: $state-line;
     color: $gray-700;
   }
 }
@@ -61,7 +61,7 @@
 
 @include dark {
   .suggestPill {
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text-secondary;
 
     &:hover {
@@ -71,7 +71,7 @@
   }
 
   .codeChip {
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text-secondary;
 
     &:hover {
