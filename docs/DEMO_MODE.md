@@ -118,13 +118,34 @@ list only their own layer through `communitiesForMode`.
 | `/welcome/*`, `/identity/profile`, `/identity/join`, `/identity/verification`, `…/request`, `…/approve`, `/create-community`, `/community/:id/create-initiative`, `/community/:id/identity` | **real only** |
 | `/forum` (beta) | **two states** (the network's forum vs the seeded demo thread) |
 | `/community/:id/collab`, `collab/:collabId`, `chat`, `chat/:topicId`, `currency`, `settings`, `write-together`; `/identity/verification/invite`, `call`, `daily`; `/identity/notifications`; `…/:initiativeId/suggest`, `…/collaboration` | **demo only** |
+| `/rounds`, `/round/:host/:agent/:communityId/:roundId/*`, `/result/*` (pilot round; not in the beta) | **two states** |
+| `/invite`, `/create-round/:communityId` (pilot round; not in the beta) | **real only** |
 | `/identity/about`, `/identity/contact`, `/lab/presence`, not-found | no data |
+
+## The pilot's sample round
+
+`/rounds?demo=true` opens one seeded round ([PILOT.md](./PILOT.md)); the code is `src/services/demo/pilot/`.
+The signed-in person is its organizer. It is kept in localStorage under `gloki.pilot.demo.round` with its own
+version, apart from `DEMO_VERSION`. After 20 hours its dates move to the present again.
+
+- **Steps.** A switch on the page, shown only in demo mode, moves the round through `writing`, `voting`, `voted`,
+  `counting`, `result` (counted, not published) and `published`, and starts it over. Going back to `writing` or
+  `voting` drops the viewer's own ballots.
+- **Ballot paper.** localStorage `gloki.pilot.demo.paper` = `elsewhere` or `none` shows the round as someone whose
+  paper is in another browser, or who has none. Taking a paper on the page removes it.
+- **Failing once.** localStorage `gloki.pilot.demo.failOnce` = `1` makes the next Send fail for both ballots,
+  `comparison` for the comparison ballot alone. It works once.
+- A public demo result opened in a browser that never ran the demo shows the finished sample and stores nothing.
+- Research is on in the demo, with the draft texts. The committed research sample is made from this round.
 
 ## Separate from the beta trim
 
 The beta (sign-up, keys, verification, one forum) is a **build** setting, `VITE_APP_MODE=beta`
 (`npm run dev:beta`, `npm run build:beta`), read only in `src/appMode.ts`. It hides parts of the app; it
-doesn't change where data comes from. Demo mode works the same in both builds.
+doesn't change where data comes from. Demo mode works the same in every build.
+
+The pilot is a third build, `VITE_APP_MODE=pilot` (`npm run dev:pilot`, `npm run build:pilot`), read in the same
+file. It trims the app to the pilot round, and demo mode works there too.
 
 Unlike the demo flag, the beta has one whole-app override and no URL form: on a beta build,
 localStorage `gloki.fullApp` = `'true'` runs the full app in that browser. The beta writes the key as

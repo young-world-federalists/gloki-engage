@@ -87,6 +87,20 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
 - **A contract used through guests alone defines `approve_partner` and answers false.** ibc-go lets
   anyone join as a partner otherwise, and a partner is sent the whole ledger and can stop the
   contract by going offline. Only communities have partners.
+- **Pilot round** (2026-12-22; `docs/PILOT.md` is the source of truth, with its limits;
+  `docs/PILOT_HOSTING.md` for running one): 15 to 25 members write, co-sign and choose one resolution with
+  two secret ballots, approval and quadratic. A build mode, `VITE_APP_MODE=pilot` (`npm run dev:pilot`,
+  `build:pilot`); its routes are in the full app too, never in the beta. Code: `src/services/pilot/` (screens
+  import only its `index.ts`), `src/services/demo/pilot/`, `src/components/pilot/`, `src/pages/pilot/`,
+  `src/i18n/pilot/`, `tools/pilot-research/`. Checks: `npm run test:pilot`, `npm run check:pilot-i18n`; on a
+  node, `tools/ibc-check/pilot.mjs` and `pilot-ballot.mjs`. Not audited, not deployed. Keep these rules:
+  a round is an ordinary issue, no new Solidity. A ballot goes sealed or is not sent (`sealedOnly`), so both
+  boxes are needed. No request to the organizer's node may tell members apart: the round page's timed
+  re-reads are the same for every member, and nothing is read because someone voted. Research stays off on
+  the real layer until an approved consent text is in the build, and its form's address never comes from a
+  round's settings. Every string in English, French and Swahili (`src/i18n/pilot/`). Never write "mandate",
+  "DAO", "blockchain", "secure", "verified humans" or "first" about the pilot, nor that nobody can see a
+  ballot: say "sealed until voting closes".
 - **Design system**: `DESIGN_SYSTEM.md` — component patterns, spacing, typography, mobile standards. Reference when building UI.
 
 ## Key Patterns
@@ -122,6 +136,9 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
 /initiative/:host/:agent/:communityId/:initiativeId/* → InitiativeView → InitiativeDashboard
 /initiative/:host/:agent/:communityId/:initiativeId/discussion → DiscussionStageView
 /mandate/:communityId/:mandateId/* → MandatePage
+/rounds → PilotLanding (the pilot build's /) · /invite?i=… → InvitePage · /create-round/:communityId → CreateRoundPage
+/round/:host/:agent/:communityId/:roundId/* → RoundPage (write, draft/:draftId, talk, vote, result, thanks, organize)
+/result/* → PublicResultPage (no sign-in; the pilot routes are not in the beta build)
 /welcome/* → OnboardingFlow · /organization → OrganizationHome · /forum → ForumPage (beta build only)
 ```
 

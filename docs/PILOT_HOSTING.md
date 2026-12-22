@@ -3,7 +3,7 @@
 For the organizer of the round. You do not need to be a systems engineer. Where a step needs one, it says
 "server person": whoever looks after the node's server.
 
-Written 21 December 2026. What the round is: `docs/PILOT.md`. How a ballot box is run:
+Written 21 December 2026, corrected 22 December 2026. What the round is: `docs/PILOT.md`. How a ballot box is run:
 `tools/ballot-box/README.md`. No secret or key belongs in this file.
 
 **What was checked for this page.** The build settings, the workflow, the limits and the ballot rules were read
@@ -14,16 +14,19 @@ below have not been run by whoever wrote this page. Try each one in the dry run.
 
 | Part | Where | If it is down |
 |---|---|---|
-| The app (web pages) | GitHub Pages | Nobody new can open it. Nothing is lost. |
+| The app (web pages) | GitHub Pages | Nobody can open or reload it. Nothing is lost. |
 | The node: sign-in, the community, the round, the ballot contract | `node1.globaldemocracyinitiative.org`, in the EU, ibc-go v0.2.0 | Nobody can sign in, write, read or vote. |
-| Ballot box 1, with its half of the key that opens ballots | The same machine as the node | See "If something is down". |
-| Ballot box 2, with the other half | The other steward's server. **Its country is not confirmed.** | See "If something is down". |
-| A person's ballot paper (what lets them vote) | In the browser they joined with, on their own device | That person cannot vote if they clear it or change browser. |
+| Ballot box 1, with its half of the key that opens ballots | The same machine as the node | Nobody can cast a new ballot until it is back. See "If something is down". |
+| Ballot box 2, with the other half | The other steward's server. **Its country is not confirmed.** | Nobody can cast a new ballot until it is back. See "If something is down". |
+| A person's ballot paper (what lets them vote) | In the browser they joined with, on their own device | If they clear it or change browser, they can take a new one until voting opens, and not after. |
 
 Things that follow from this:
 
 - An issue lives on its creator's node. The organizer must therefore start the round while signed in on node1.
 - The closing time of a vote cannot be moved once voting is open. Not by you, not by anyone.
+- Both boxes are needed to vote. A ballot leaves a device sealed, through one box to the other, or it does not leave.
+- Voting must stay open for at least 30 minutes, and close at the time in the round's settings. The app refuses to
+  open it otherwise.
 - Both halves of the opening key are needed. If either steward's copy is lost, the ballots can never be opened.
 - Ballots can be opened for about 24 hours after the close. After that, unopened ballots stay closed.
 - The app's client speaks version 2 of the node's language. The node's newest source speaks version 3. The app
@@ -40,8 +43,9 @@ front down for days. The cheapest protection:
 - Copy the node's data off the machine every day, encrypted, to a place in the EU. The copy holds names and
   comments, so treat it as personal data. Restore it once on a spare machine in the dry run. A copy nobody has
   restored is a hope, not a backup. Never run two nodes from the same data at the same time.
-- Have the boxes' paste-in page ready. A person can paste a ballot code there when the app cannot hand it in.
-  It helps only a person whose device has already made the ballot.
+- Have the boxes' paste-in page ready. When sending fails, the app shows a code and the page to paste it into. The
+  code is sealed, and the other box must also be working before the ballot can be counted. It helps only a person
+  whose device has already made the ballot.
 
 **2. Many phones on one address.** The node limits reads by network address: a burst of 20, then 10 a second.
 A classroom, an office or a focus group on one Wi-Fi shares one address. The cheapest protection:
@@ -60,16 +64,40 @@ A classroom, an office or a focus group on one Wi-Fi shares one address. The che
 ## The build that must go live
 
 The live site is the **beta** build. The round needs the **pilot** build. `.github/workflows/deploy.yml` today
-runs `npm run build:beta` and passes on four settings. It does not pass on `VITE_BALLOT_CHECK`. A developer must
-change three things in it:
+runs `npm run build:beta` and passes on four settings. It passes on none of the pilot's own five. Nobody has made
+this change yet; it is left for a person to make by hand. A developer must:
 
-1. `npm run build:beta` becomes `npm run build:pilot` (this sets `VITE_APP_MODE=pilot`).
-2. Under `env:` add `BALLOT_CHECK: ${{ vars.VITE_BALLOT_CHECK }}`.
+1. Change `npm run build:beta` to `npm run build:pilot` (this sets `VITE_APP_MODE=pilot`).
+2. Under `env:` add
+
+   ```yaml
+   BALLOT_CHECK: ${{ vars.VITE_BALLOT_CHECK }}
+   PILOT_PUBLISHERS: ${{ vars.VITE_PILOT_PUBLISHERS }}
+   PILOT_CREDIT_LINE: ${{ vars.VITE_PILOT_CREDIT_LINE }}
+   PILOT_CONTACT: ${{ vars.VITE_PILOT_CONTACT }}
+   PILOT_SOURCE_URL: ${{ vars.VITE_PILOT_SOURCE_URL }}
+   ```
+
 3. Under `run:`, before `npm ci`, add
-   `if [ -n "$BALLOT_CHECK" ]; then export VITE_BALLOT_CHECK="$BALLOT_CHECK"; fi`
+
+   ```sh
+   if [ -n "$BALLOT_CHECK" ]; then export VITE_BALLOT_CHECK="$BALLOT_CHECK"; fi
+   if [ -n "$PILOT_PUBLISHERS" ]; then export VITE_PILOT_PUBLISHERS="$PILOT_PUBLISHERS"; fi
+   if [ -n "$PILOT_CREDIT_LINE" ]; then export VITE_PILOT_CREDIT_LINE="$PILOT_CREDIT_LINE"; fi
+   if [ -n "$PILOT_CONTACT" ]; then export VITE_PILOT_CONTACT="$PILOT_CONTACT"; fi
+   if [ -n "$PILOT_SOURCE_URL" ]; then export VITE_PILOT_SOURCE_URL="$PILOT_SOURCE_URL"; fi
+   ```
 
 There is one site, so this replaces the beta for everyone. Decide first whether that is fine, or whether the
 pilot gets an address of its own. The address goes into every invite link, so it must not change later.
+
+**Choose the address before anyone is invited.** Today the site is at
+`young-world-federalists.github.io/gloki-engage/`. A browser keeps one storage for everything under
+`young-world-federalists.github.io`, so every other Pages project of that organization can read what this app keeps
+on a person's device: the key of their ballot paper, their receipts with their choices, and their research record.
+A domain used by nothing else prevents that. Moving later loses every ballot paper, because browser storage does not
+move with the site. An own domain also needs a developer: `vite.config.ts` builds the site for the path
+`/gloki-engage/`.
 
 Then set these variables in GitHub (Settings, Environments, `github-pages`):
 
@@ -77,8 +105,14 @@ Then set these variables in GitHub (Settings, Environments, `github-pages`):
 |---|---|
 | `VITE_APPLICATION_SERVER_URL` | node1's address. The file `.env` names another node, so without this people are sent to the wrong one. |
 | `VITE_APPLICATION_AGENT`, `VITE_APPLICATION_SETTINGS_CONTRACT` | The two values `tools/setup-application.mjs` prints for node1. |
-| `VITE_BALLOT_NETWORK` | One line with the boxes' addresses and public keys (box README, section 3). Without it the app offers no secret vote. |
-| `VITE_BALLOT_CHECK` | Who checked the ballot code and when, in plain words. Leave it empty until that is true. The page then says "not yet checked by an outside party". |
+| `VITE_BALLOT_NETWORK` | One line with the boxes' addresses and public keys (box README, section 3). It needs two boxes, each with its key. Without that the app offers no vote. |
+| `VITE_BALLOT_CHECK` | Who checked the ballot code and when, in plain words. Leave it empty until that is true. The pages then say the ballot software has not yet been checked by an outside party. |
+| `VITE_PILOT_PUBLISHERS` | Whose results this site stands behind: `<server origin>\|<agent id>`, more than one separated by commas. Without it a result has the neutral wording, no organization line and no PDF. After a result is published, the organizer's page shows the line to add. Take it from the practice round: the same organizer signed in on the same node gives the same line. |
+| `VITE_PILOT_CREDIT_LINE` | The organization line on the public result. |
+| `VITE_PILOT_CONTACT` | An email address or https link, for questions and for taking a name off the result. |
+| `VITE_PILOT_SOURCE_URL` | An https link to the source code. |
+
+All of them except `VITE_BALLOT_CHECK` must be set before real people are invited.
 
 A push does not publish the site. Someone starts the workflow by hand (Actions, "Deploy to GitHub Pages").
 
@@ -93,6 +127,7 @@ building time. Write the decision down and tell the researchers.
 - [ ] The 1 March decision is made and written down.
 - [ ] Box 2's country is confirmed. The consent text says the truth about it.
 - [ ] Both stewards have a copy of their own key share off the server, each in their own safe place, never in a shared drive.
+- [ ] The address is chosen, on a domain nothing else uses. Nobody is invited before this.
 - [ ] The workflow is changed and the variables are set. The pilot build is live at its final address.
 - [ ] The node reports v0.2.0. Its version is pinned, so a restart cannot bring a newer one.
 - [ ] The daily copy runs, and one copy has been restored on a spare machine.
@@ -111,7 +146,8 @@ chat app's browser and says what happened.
 - [ ] Making a ballot on the cheap Android took a time people will accept. Write it down.
 - [ ] The calendar file opened on both phones, at the right local time.
 - [ ] The 25 browser test from one address was done. Write down the slowest page.
-- [ ] Box 2 was switched off for an hour during the vote, then switched on. Every ballot still arrived.
+- [ ] Box 2 was switched off for an hour during the vote, then switched on. While it was off nobody could cast a new
+      ballot, and the page said that a ballot box is not answering. Every ballot taken before arrived after it came back.
 - [ ] A ballot code was pasted into a box's page by hand once.
 - [ ] A second person can reach the server, and knows this page.
 - [ ] From now on the app is frozen. No new contract source goes live: a round made with the old one would refuse new people.
@@ -122,7 +158,7 @@ chat app's browser and says what happened.
 - [ ] The node and both boxes answer. Last night's copy exists.
 - [ ] The settings are right: deciding method, credits, co-signers, join deadline, closing time.
 - [ ] The invite link was tested on a phone that is not signed in.
-- [ ] Say on the call: "Use one browser on one device for the whole round. Do not clear it, and do not use a shared phone."
+- [ ] Say on the call: "Use one browser on one device for the whole round. Do not clear it, and do not use a shared phone: it keeps your choices."
 - [ ] Say on the call: "On an iPhone, stay in the browser you joined with." An icon on the home screen has its own
       storage there, so the ballot paper may not be in it.
 - [ ] Say on the call when joining ends, and that people who join later cannot vote.
@@ -136,7 +172,7 @@ to be let in?
 - [ ] Before opening: read the closing time aloud to a second person, in UTC and in one local time. It is final.
 - [ ] Both boxes agree on the vote when you open the page yourself.
 - [ ] Reminders go out the day before opening and the day before the close.
-- [ ] Ask people to vote well before the end. Ballots travel in groups, and a ballot sent in the last ten minutes travels alone, so a box could tell whose it is.
+- [ ] Ask people to vote well before the end. Ballots travel in groups, and a ballot sent in the last ten minutes travels alone, so a box could tell which network address it came from.
 - [ ] Look at both boxes twice a day. If a box shows `"pair":"waiting"` and stays so, call the other steward.
 - [ ] With fewer than five ballots, talk to the researchers before the close: in a very small vote people can guess each other's ballots.
 
@@ -148,6 +184,8 @@ to be let in?
 - [ ] After the close, wait. Ballots open by themselves about a minute later.
 - [ ] If the count does not come, act the same day. There are about 24 hours to open the ballots.
 - [ ] Compare the recount on two devices before you say the result aloud.
+- [ ] Have a page ready on the organization's own site that tells the story of the result and links to it. The public
+      link itself shows only the app's general title when it is pasted into a chat.
 - [ ] Publish the record only when people have chosen how they are named.
 
 ## Afterwards
@@ -177,7 +215,17 @@ The times below are a proposal. The data policy is not written yet. When it is, 
 
 **The node is down after the close.** You have about 24 hours to bring it back so that the ballots can be opened. This is as urgent as during the vote.
 
-**One box is down.** Voting goes on. The app gives new ballots to the other box directly, and that box can then see the ballot with the address it came from. A ballot both boxes took before one went away can be stuck: the member's page says so and offers to send it again. Ask people to look. After the close, both stewards' key halves are needed, so the box must come back before any ballot can be opened.
+**One box is down during the vote.** Nobody can cast a new ballot until it is back. The app never sends a ballot
+unsealed to the box that still works.
+
+1. What members see: "A ballot box is not answering". If their device had already made the ballots, the page says they are not sent yet, keeps them, and offers "Send again" and a code to paste. What you see: `"pair":"waiting"` at `/health` of the other box, or no answer.
+2. Just after opening, wait a minute and look again. If it stays so, call that box's steward at once.
+3. Tell members: "One of the two ballot boxes is not working. Please wait with voting. If the page says your ballot is not sent yet, keep that browser as it is and press Send again when we write. The closing time stays the same."
+4. Ballots that both boxes had taken wait in the box that works. It tries again by itself, and they arrive once the other is back.
+5. How long this may last: until people still have time to vote before the close. An hour in the middle of the week does little harm. In the last day it costs votes, and in the last hours it is as urgent as the node. A ballot that has not reached the ledger at the close is not counted.
+6. When it is back, tell everyone, with the closing time. Ask those who voted to open the vote page and check that their ballots are there.
+
+**One box is down after the close.** Both stewards' key halves are needed to open the ballots, and there are about 24 hours. Call the steward at once.
 
 **A page says the boxes do not agree about the vote.** Stop. Ask people not to vote. Call both stewards. Do not try to talk people past this message.
 
@@ -186,8 +234,10 @@ The times below are a proposal. The data policy is not written yet. When it is, 
 - Never promise to move a closing time after voting has opened. It cannot be moved.
 - Never publish a name, or how someone wishes to be named, before that person chose it.
 - Never update the node during the round, and never past v0.2.0 before the app's client is updated.
+- Never move the site to another address after the invites went out. Every ballot paper would be lost.
 - Never publish a new build of the app during the round, and never run `tools/setup-application.mjs` again during it.
 - Never say "servers in the EU" before box 2's location is confirmed.
 - Never say the ballot is "secure" or "checked" before an outside party has checked it.
+- Never say that nobody can see the ballots before the close. Say "sealed until voting closes": the two stewards together could open them.
 - Never ask anyone how they voted, or for a picture of their ballot.
 - Never ask a steward for their key share, and never keep both shares.

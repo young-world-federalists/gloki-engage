@@ -1,14 +1,15 @@
 # The pilot round
 
-**Status, 22 December 2026:** first build of the pilot version for the SDU fellowship round (May or
-June 2027, 15 to 25 Young World Federalists members choosing the resolution YWF takes to the World
-Federalist Movement Congress). Not audited, not deployed. The consent and survey texts are drafts:
-SDU's data policy and ethics text do not exist yet, so both are swappable content and the research
-part is off in the real layer until an approved text version is configured.
+**Status, 22 December 2026:** the pilot version for the SDU fellowship round is built and merged (May or
+June 2027, 15 to 25 Young World Federalists members choosing the resolution YWF takes to the World Federalist
+Movement Congress). Not audited, not deployed, not yet used by a group. The consent and survey texts are
+drafts: SDU's data policy and ethics text do not exist yet, so both are swappable content, and the research
+part is off in the real layer until an approved consent text is in the build. What is not checked is listed in
+"Known limits and what nobody has checked".
 
 This file is the source of truth for what the pilot is. Code lives in `src/services/pilot/`,
 `src/components/pilot/`, `src/pages/pilot/`, `src/i18n/pilot/`, `tools/pilot-research/` and
-`tools/ibc-check/pilot*.mjs`.
+`tools/ibc-check/pilot*.mjs`. How to host a round: `docs/PILOT_HOSTING.md`.
 
 ## What a participant does
 
@@ -16,19 +17,21 @@ One round, four steps: **Write, Vote, Result, Thank you.**
 
 1. **Invite.** A tappable link opens a page that says who invites, what is being decided and the
    dates. Sign in on the node, give a name and a country, ask to be let in (a member approves),
-   land on the round's home page among the other members' flags.
+   land on the round's home page among the other members' flags. An invite never joins by itself: the
+   page names the server the round is kept on and joins on a tap, also for a person who is signed in.
 2. **Write.** Members write draft resolutions (up to 2,500 characters, at most two drafts each),
    revise them, co-sign others' drafts, and talk in one discussion thread. Co-signers are shown as
    names and flags, never as a ranked count.
 3. **Vote.** One sitting on one device: two ballots on the same frozen list, approval and
    quadratic, in an order drawn per person, one review screen, one Send. Both ballots are secret
-   (two polls in one `SecretBallot` contract). A person may send only the deciding ballot. Results
-   stay hidden until the close.
+   (two polls in one `SecretBallot` contract). A person may send only the deciding ballot. Ballots
+   stay sealed until voting closes.
 4. **Result.** At the closing time the result opens: the winner under the deciding method, both
    methods side by side, turnout, the recount this device just made. A public page shows the same
    to anyone without an account, and a resolution document names co-authors as each one chose.
 5. **Thank you.** Each person chooses how they are credited (full name and country, first name and
-   country, country only, not listed), then may answer a short survey and, if they opted in, hand
+   country, country only, not listed), from the moment voting opens until the organizer publishes. Then
+   they may answer a short survey and, if they opted in, hand
    a research record to the researchers.
 
 ## Decisions (council of 22 December 2026)
@@ -60,8 +63,14 @@ One round, four steps: **Write, Vote, Result, Thank you.**
 7. **Tie rule.** A tie under the deciding method is broken by the other method's totals, then by
    the earlier draft.
    For the SDU round the default is: approval decides, quadratic breaks a tie, and both results
-   are published side by side with where they differ (Eston left the choice to the build on
+   are published side by side with where they differ. There is no blended score (Eston left the choice to the build on
    21 December 2026; a blended score would hide the comparison the researchers want).
+   **What set-up freezes (2026-12-22).** Set-up fixes the voters (each member's latest ballot paper) when it
+   starts, and the draft texts, order, methods, credits and closing time as the two polls open. The draft
+   list is the one the organizer's page re-read at the click; later co-signatures or papers change nothing in
+   that vote. Set-up is refused when the closing time differs from `settings.voteCloses` by more than a
+   minute (`settings-changed`) or is less than 30 minutes ahead (`closes-too-soon`; a development build
+   skips the 30 minutes), and with fewer than three voters.
 8. **Who may vote.** Members of the community with a ballot paper when voting opens. Vouching is
    offered on the kickoff call as a mark of trust, never as a gate. Late joiners cannot vote, and
    the home page shows the join deadline.
@@ -69,30 +78,60 @@ One round, four steps: **Write, Vote, Result, Thank you.**
    happened by 1 March 2027, the choice between postponing and an open vote in sequence is
    Eston's. The result page carries the check's status in plain words (`VITE_BALLOT_CHECK`, empty
    means "not yet checked by an outside party").
-10. **Result in public.** After the close the organizer publishes a record: an open issue holding
-    the frozen texts and the credits people chose, and pointing at the ballot contract. The public
-    page (`/result/...`, no sign-in) reads the record and the ballot contract with unsigned reads,
-    checks each text against the hash in its ballot label, and recounts. It never receives the
-    community's reader pass. Country counts under three people are shown as regions.
-11. **Research is opt-in and separate from taking part.** Three unticked choices (my two ballots
-    paired, my survey answers, contact me for an interview), changeable until hand-over. The record
-    holds choices only (never a commitment, salt or ballot code), the order condition, bucketed
-    durations, revision counts, language and device class. No demographics, no free text. It is
-    built and shown in full on the device and can leave it only after the close. Version 1 hands it
-    over as text the participant pastes into the researchers' own tool under a random code; no
-    server of ours carries it. An anonymous sealed drop at the ballot boxes is designed below and
-    not built.
+10. **Result in public.** After the close the organizer publishes a record: an open issue holding the frozen
+    texts and the credits people chose, and pointing at the ballot contract. The public page (`/result/...`,
+    no sign-in) reads the record and the ballot contract with unsigned reads, checks each text against the
+    hash in its ballot label, and recounts. It never receives the community's reader pass. Country counts
+    under three people are shown as regions. Publishing waits until every ballot is counted, or until 25 hours
+    after the close.
+11. **Research is opt-in and separate from taking part.** Two unticked choices (my two ballots, my survey
+    answers) beside a confirmation of being 18 or over, changeable until hand-over. Interviews are arranged
+    outside the app. The record holds choices only (never a commitment, salt or ballot code), the order
+    condition, bucketed durations, how often a person went back to each ballot from the review, whether they
+    changed it then (yes or no), whether the explainer was opened, and the language. No device class, no
+    demographics, no free text. It is built and shown in full on the device and can leave it only once the
+    result is known, by a prefilled link to the researchers' form when the approved configuration has one,
+    else by copy and paste. The form's address comes from the consent text in the build
+    (`consentText.ts`), never from the round's settings. No server of ours carries the record. An anonymous
+    sealed drop at the ballot boxes is designed below and not built.
 12. **The paired record is pseudonymous, not anonymous.** A choice pattern can be matched to the
     two unnamed ledger ballots, and in a group of 20 any identifying answer then points at a
     person. The consent text says so.
-13. **Survey.** Items are content (`src/services/pilot/survey.ts`), marked draft: eight after
-    sending, two after the result, all optional.
+13. **Survey.** Items are content (`src/services/pilot/survey.ts`), version `draft-2`, all optional: twelve
+    after sending and five after the result. They cover a comprehension question with a right answer, how well
+    the ballot let the person express their view, and effort, each per method; the preferred method (asked
+    again after the result); which draft they most wanted to win; two UMUX-Lite items; trust; acceptance and
+    support of the outcome; and two fairness items.
 14. **Coming back.** The home page says what changed since the last visit and gives one next
     action; four live moments (kickoff, draft clinic, vote opens, reveal) each have a calendar file;
     the organizer gets a reminder kit (ready messages with links, three languages). No email or
     push from the app.
 15. **Languages.** The switcher is on in the pilot build. Every string in English, French and
     Swahili.
+16. **Sealed or not sent (2026-12-22).** A pilot ballot goes sealed to one box through the other, or it does
+    not go (`castSecretVote` with `sealedOnly`). Both boxes are needed to vote. If the boxes had not both
+    confirmed the vote when the page opened, no ballot is made. If a ballot was made and a box cannot take its
+    part, the send has failed: the ballot stays on the device, can be sent again, and has a sealed code to
+    paste into a box's page. It is never handed in unsealed. (The full app's secret vote does fall back.) A
+    build without two boxes that have hand-in keys offers no pilot vote.
+17. **When writing closes (2026-12-22).** At `settings.joinBy`, or as soon as the round has a ballot. Drafts,
+    revisions, co-signing, withdrawing a co-signature and comments are then refused with
+    `pilot/writing-closed`. The naming choice is not. `joinBy` is enforced by the app and the device's clock,
+    not by the contract.
+18. **How people are named (2026-12-22).** `rules.publishedCredits` makes the list. A name keeps its country,
+    as the person chose. A person listed without a name gets the place the members' count shows: the country
+    when at least three members come from it, else the region when that is shown (`PublishedCredit.region`),
+    else no place. No choice counts as "not listed". The screens offer the choice from the moment voting
+    opens; once the record is published `setCredit` is refused (`pilot/already-published`) in both layers.
+    The services themselves do not refuse a choice made during writing.
+19. **What a device refuses (2026-12-22).** A ballot whose voters' list holds papers the community does not
+    (the vote is `unusable`); a second ballot link after it saw one; two polls that do not match each other or
+    the round's settings. It shows how many members with a paper are absent from the list. A published record
+    ends the voting phase only when the polls this device reads are not open (`rules.phaseOf`), and
+    `recordMatchesBallot` lets a member's page refuse a record that names another ballot.
+20. **A ballot paper lives in one browser.** `paperPlace(ref)` answers `here`, `elsewhere` or `none`.
+    `takePaperHere(ref)` takes one on this device until voting opens; after that it is refused with
+    `pilot/voters-fixed`, and after too many replacements with `pilot/no-more-papers`.
 
 ## Data model
 
@@ -106,12 +145,15 @@ Issue property `pilot_round` (JSON, written by the organizer, an author of the i
   "minCosigners": 1,
   "maxDraftsPerPerson": 2,
   "textLimit": 2500,
-  "joinBy": "2027-05-24T16:00:00Z", // also when writing closes and voting may open
+  "joinBy": "2027-05-24T16:00:00Z", // when joining and writing close; the organizer may open voting earlier
   "voteCloses": "2027-05-28T16:00:00Z",
   "moments": [{ "key": "kickoff", "at": "…", "link": "https://…" }],
   "research": { "consentVersion": "", "surveyVersion": "draft-1", "handover": "" }
 }
 ```
+
+Of `research` only `consentVersion` is used. `surveyVersion` and `handover` are kept and not read: the survey
+version comes from the code (`draft-2`) and the form's address from the approved consent text.
 
 Issue property `pilot_ballot` (JSON, written once, after both polls are open):
 
@@ -121,21 +163,36 @@ Issue property `pilot_ballot` (JSON, written once, after both polls are open):
 
 A poll's label for a draft is `<proposal id>:<first 20 hex digits of sha256(text)>`.
 
-Issue property `pilot_record` (JSON, after the close): the published record's address.
+Issue property `pilot_record` (JSON, after the close): the published record's address,
+`{ "v": 1, "server": "…", "agent": "0x…", "record": "…" }`. The record is an open issue whose property
+`pilot_public` holds `v`, `title`, `brief`, `communityName`, `ballot`, `decides`, `closedAt`, `publishedAt`,
+`texts` (pairs of draft id and the record's proposal id), `places`, `credits` and `unlisted`.
+
+The research record (`ResearchRecord`, version 2) exists on the device and in the text a person hands over
+(`GLOKI-RECORD.2.<content>.<checksum>`): `code`, `round`, `consentVersion`, `surveyVersion`, `lang`, `order`
+(which ballot came before the other), and the parts the person agreed to, `ballots` and `survey`.
 
 Credit choices: a comment with category `pilot-credit` and text `full`, `first`, `country` or
 `none`; the newest one per author counts. Never shown in the discussion.
 
 ## Research dataset
 
-`tools/pilot-research/` builds four tables and a codebook from a published round:
+`tools/pilot-research/` (README there) builds four tables and a codebook from a published round:
 
-| Table | One row per | From |
+| File | One row per | From |
 |---|---|---|
-| `round` | round | ledger (eligible, ballots per method, deciding method, dates) |
-| `proposals` | draft on the ballot | ledger (totals and rank under both methods, co-signers) |
-| `ballots` | unnamed ballot and option, per method | ledger, public after the close, unpaired |
-| `paired` | consenting participant | records the participants handed over |
+| `round.csv` | round | ledger (eligible, ballots per method, deciding method, close) |
+| `proposals.csv` | draft on the ballot | ledger (totals and rank under both methods) |
+| `ballots.csv` | unnamed ballot and draft, per method | ledger, public after the close, not paired across methods |
+| `paired.csv` | consenting participant | records the participants handed over |
+| `codebook.md`, `codebook.csv` | | column meanings and the survey items in three languages |
+
+`export-round.mjs` reads a real round from its public result address, recounts it and writes the export;
+`build-dataset.mjs` makes the tables from that export and the records. Co-signers are not on the public record,
+so that column is missing unless it is filled in by hand. A missing value is a word that says why:
+`not_shared`, `not_answered`, `not_applicable` or `not_recorded`. The committed `sample/` is synthetic,
+generated from the demo's sample round, and every row says so. `export-round.mjs` has not been run against a
+node, and the README's R snippet has not been run.
 
 At 15 to 25 people this supports a descriptive case study: whether the two methods ranked the
 drafts alike, how credits were spent, whether a person's approvals agree with their own quadratic
@@ -158,52 +215,131 @@ Say "draft", "co-sign", "ballot", "round", "result". Do not say "mandate", "DAO"
 "secure", "verified humans", or "anonymous" without "no name is attached to a ballot". Say "secret
 ballot" only beside the check's status. Never "first".
 
-## Code map and ownership
+## Known limits and what nobody has checked
 
-The skeleton (22 December 2026) type-checks and runs with every screen a placeholder and every
-service call a stub that throws `pilot: not built yet: <name>`. Seven packages fill it in parallel.
-A package edits only its own files. Everything else is shared and changed only by the chair:
-`src/App.tsx`, `src/appMode.ts`, every existing screen, `src/services/pilot/types.ts`, `index.ts`
-(the facade), `paths.ts`, `src/pages/pilot/RoundPage.tsx`, `RoundContext.ts`,
-`PilotLanding.tsx`, `PublicResultPage.tsx`, `src/components/pilot/shared/*`,
-`src/i18n/pilot/index.ts`, `fr.shared.ts`, `sw.shared.ts`, `tools/pilot-i18n-check.mjs`,
-`package.json`. A package that needs a change there asks for it in its hand-back.
+Written 22 December 2026. Screens and the consent draft must not promise more than this section.
 
-| Package | Owns |
+**The ballot**
+
+- Nobody outside the project has checked the ballot code. A real vote waits for that (decision 9, 1 March
+  2027).
+- One person's two ballots can be linked to each other by timing: both reach each box from one address seconds
+  apart, and in the last ten minutes before the close each lands on the ledger at once. This links neither to
+  a name. The screens and the consent draft say so.
+- The two box stewards together can open ballots before the close. Say "sealed until voting closes", never
+  "nobody can see". Two strings still say more than that (2026-12-22): `pilot.organize.voting.late`
+  (`organize/VotingNow.tsx`) and `pilot.result.before.hidden` (`result/RoundResult.tsx`).
+- The recount in the browser proves the count of the ballots the organizer's server serves, against the list
+  of voters that server serves. It cannot tell who was on the list, that each person holds one paper, or that
+  every ballot sent is there.
+
+**The organizer's word**
+
+`pilot_round`, `pilot_ballot` and `pilot_record` are written by the organizer.
+
+- A member's device detects a changed deciding method or credits, a second ballot after it saw the one before,
+  a voters' list with papers the community does not have, a record naming another ballot, and record texts
+  that differ from the ballot's labels.
+- Nobody detects a ballot swapped before a member's device looked for the first time, other settings changed,
+  or wrong names, places and dates on the record. A member left off the voters' list learns it only on their
+  own device; others see only a number of absent members.
+
+**People**
+
+- Members are let in by members. Nothing proves that each member is a different person.
+- Receipts keep a person's choices on the device, so whoever borrows the phone can see them. Choices not yet
+  sent live in the browser tab and go with it.
+- The site's address `young-world-federalists.github.io/gloki-engage/` is an origin shared with every other
+  Pages project of that organization. Any of them can read this app's browser storage: the ballot paper key,
+  the receipts with choices, the research record. An own domain must be chosen before anyone is invited,
+  because moving later loses every ballot paper (`docs/PILOT_HOSTING.md`).
+
+**Not tried**
+
+- Nothing has run on a real phone. No screen reader was used; accessibility was measured in a desktop browser.
+- French and Swahili were read by a language model, not by native speakers.
+- `tools/pilot-research/export-round.mjs` and the R snippet have never run on real data.
+- A public link pasted into a chat app shows the app's generic title and no image of the result
+  (`index.html`). On the day the result opens, a static page on the organization's own site should carry the
+  story.
+- `.github/workflows/deploy.yml` still builds the beta. A pilot build would replace the live beta at the same
+  address, so the change is left to a person (`docs/PILOT_HOSTING.md`).
+
+## Build settings
+
+All are read when the app is built and are public in it. `docs/PILOT_HOSTING.md` says how to set them on GitHub.
+
+| Name | What it does | When empty | Read in |
+|---|---|---|---|
+| `VITE_APP_MODE` | `pilot` trims the app to the round | the full app | `src/appMode.ts` |
+| `VITE_APPLICATION_SERVER_URL`, `VITE_APPLICATION_AGENT`, `VITE_APPLICATION_SETTINGS_CONTRACT` | the central application account | the build is refused | `vite.config.ts`, `src/services/applicationServer.ts` |
+| `VITE_BALLOT_NETWORK` | the beacon chain, the boxes and their hand-in keys (JSON) | no pilot vote; the same with fewer than two boxes that have keys | `src/services/contracts/secretBallot.ts` |
+| `VITE_BALLOT_CHECK` | who checked the ballot code and when, in plain words | the pages say it has not yet been checked by an outside party | `src/components/pilot/shared/ballotCheck.ts` |
+| `VITE_PILOT_PUBLISHERS` | whose records this site stands behind: `<server origin>\|<agent id>`, comma-separated. Any other record gets a notice, no organization line and no PDF | every record gets the neutral wording and no PDF | `src/components/pilot/result/site.ts` |
+| `VITE_PILOT_CREDIT_LINE` | the organization line on a listed record | no line | `result/site.ts` |
+| `VITE_PILOT_CONTACT` | whom to write to, an email or https link; also for taking a name off | no contact; people are told to ask the organizer | `result/site.ts`, `reflect/NameStays.tsx` |
+| `VITE_PILOT_SOURCE_URL` | https link to the source code | no link | `result/site.ts` |
+
+**Before real people are invited**, all of these must be set except `VITE_BALLOT_CHECK`, which stays empty until
+an outside check has happened. The publishers' value needs the organizer's agent id; the organizer's
+page shows the exact line after a publication that is not listed, so take it from the practice round.
+
+## Code map
+
+The build was made in packages and merged on 22 December 2026.
+
+| Part | Where |
 |---|---|
-| **W1** round service | `src/services/pilot/real/round.ts`, `real/record.ts`, `tools/ibc-check/pilot.mjs` |
-| **W2** two ballots | `src/services/pilot/real/twoBallots.ts`, additive exports in `src/services/contracts/secretBallot.ts`, `tools/ibc-check/pilot-ballot.mjs` |
-| **W3** demo layer | `src/services/demo/pilot/*` (its own storage and its own version; `DEMO_VERSION` in `mockApi.ts` only if a seeded community changes) |
-| **W4** arrive and write | `src/pages/pilot/InvitePage.tsx` (keep its plumbing), `src/components/pilot/home/*`, `join/*`, `write/*`, `organize/*`, i18n areas `home`, `join`, `write`, `organize` |
-| **W5** vote and result | `src/components/pilot/vote/*`, `result/*`, i18n areas `vote`, `result` |
-| **W6** research | `src/services/pilot/research.ts`, `survey.ts`, `consentText.ts`, `src/components/pilot/reflect/*`, `tools/pilot-research/*`, i18n area `reflect` |
-| **W7** rules, invite, moments | `src/services/pilot/rules.ts`, `invite.ts`, `moments.ts` and their tests, `docs/PILOT_HOSTING.md`, `public/manifest.webmanifest` (and its one `<link>` line in `index.html`) |
+| Facade, types, rules, paths, invite, moments | `src/services/pilot/` (`index.ts`, `types.ts`, `rules.ts`, `paths.ts`, `invite.ts`, `moments.ts`, `inAppBrowser.ts`) |
+| Real layer | `src/services/pilot/real/` (`round.ts`, `twoBallots.ts`, `twoBallotsCore.ts`, `record.ts`); two-poll set-up, box check and `sealedOnly` in `src/services/contracts/secretBallot.ts` |
+| Demo layer | `src/services/demo/pilot/` (its own storage and version; see `docs/DEMO_MODE.md`) |
+| Research | `src/services/pilot/research.ts`, `researchCore.ts`, `survey.ts`, `consentText.ts`, `tools/pilot-research/` |
+| Pages | `src/pages/pilot/` (`RoundPage` loads the round; `RoundContext`, `InvitePage`, `PilotLanding`, `PublicResultPage`) |
+| Screens | `src/components/pilot/`: `home`, `join`, `write`, `vote`, `result`, `reflect`, `organize`, `shared`, `demo` (the step switch) |
+| Strings | `src/i18n/pilot/` (`fr.<area>.ts`, `sw.<area>.ts`), checked by `tools/pilot-i18n-check.mjs` |
+| Checks on a node | `tools/ibc-check/pilot.mjs`, `pilot-ballot.mjs` |
 
 ### The facade (`src/services/pilot/index.ts`)
 
 Screens import from `src/services/pilot` and nowhere deeper. Each call follows the page's data layer.
 
-| Owner file (real, and its demo counterpart) | Calls |
+| File (real, and its demo counterpart) | Calls |
 |---|---|
-| `real/round.ts` · `demo/pilot/round.ts` (`RoundApi`) | `readRound(ref)`, `listRounds(community)` (empty string: all of mine), `createRound(input)`, `saveRoundSettings(ref, settings)`, `membership(ref)`, `requestLink(ref)`, `letIn(ref, agent)`, `joinRound(ref)`, `listMembers(ref)`, `listDrafts(ref)`, `addDraft(ref, text)`, `reviseDraft(ref, draftId, text)`, `cosign(ref, draftId)`, `withdrawCosign(ref, draftId)`, `listComments(ref)`, `addComment(ref, comment)`, `setCredit(ref, choice)`, `listCredits(ref)` |
-| `real/twoBallots.ts` · `demo/pilot/twoBallots.ts` (`TwoBallotsApi`) | `unsentChoices(ref)`, `pastePage(ref, kind)` (real only; empty in the demo), `setUpTwoBallots(ref, setup)`, `readTwoBallots(ref)`, `checkBoxes(ref)`, `sendBallots(ref, choices, onProgress, options)`, `myReceipts(ref)`, `openBallots(ref)`, `readResult(ref)`, `recount(ref)` |
-| `real/record.ts` · `demo/pilot/record.ts` (`RecordApi`) | `publishRecord(ref)`, `readPublicRecord(recordRef)`, `readPublicResult(recordRef)` |
-| `rules.ts` (pure, as `rules.*`) | `joinDraftText`, `splitDraftText`, `draftProblem`, `replacesMark`, `replacesIn`, `linkRevisions`, `currentDrafts`, `draftsOf`, `mayAddDraft`, `cosignersBesidesAuthor`, `reachesBallot`, `ballotList`, `textHash`, `labelFor`, `draftIdOfLabel`, `checkLabel`, `phaseOf`, `methodResult`, `rankCorrelation`, `agreementOf`, `resultOf`, `quadraticCost`, `quadraticProblem`, `placeCounts`, `defaultSettings`, `parseSettings`, `sameAgent` |
-| `invite.ts` (as `invite.*`) | `encodeInvite`, `parseInvite`, `invitePath`, `makeInviteLink`, `roundOfInvite`, `rememberInvite`, `pendingInvite`, `forgetInvite`, `INVITE_PARAM` |
-| `moments.ts` (as `moments.*`) | `momentsOf`, `nextMoment`, `icsFor(moment, round, link?, say?, options?)`, `reminderKit(round, link, say?, options?)`, `PHRASES`, `momentTitle` |
-| `paths.ts` (as `paths.*`) | `roundPath(ref, section)`, `roundRefFromParams`, `publicResultPath`, `recordRefFromParams`, `createRoundPath`, `absoluteLink` |
-| `research.ts` (device only, as `research.*`) | `researchEnabled`, `consentVersionOf`, `getConsent`, `setConsent`, `ballotOrder`, `noteTiming`, `saveSurveyAnswers`, `surveyAnswers`, `buildRecord`, `recordAsText`, `forgetResearch` |
-| `survey.ts`, `consentText.ts` | `surveyItems(version, moment)`, `SURVEY_VERSION`, `consentText(version)` |
+| `real/round.ts` · `demo/pilot/round.ts` (`RoundApi`) | `readRound`, `listRounds` (empty string: all of mine), `createRound`, `saveRoundSettings`, `membership`, `requestLink`, `letIn`, `joinRound`, `listMembers`, `listDrafts`, `addDraft`, `reviseDraft`, `cosign`, `withdrawCosign`, `listComments`, `addComment`, `setCredit`, `listCredits` |
+| `real/round.ts` · `demo/pilot/paper.ts` (`PaperApi`) | `paperPlace`, `takePaperHere` |
+| `real/twoBallots.ts` · `demo/pilot/twoBallots.ts` (`TwoBallotsApi`) | `setUpTwoBallots`, `readTwoBallots`, `checkBoxes`, `sendBallots`, `myReceipts`, `openBallots`, `readResult`, `recount`; from the device alone, asking nobody: `unsentChoices`, `pastePage` (null in the demo), `pasteCode`, `recordMatchesBallot` |
+| `real/record.ts` · `demo/pilot/record.ts` (`RecordApi`) | `publishRecord`, `readPublicRecord`, `readPublicResult` |
+| `rules.ts` (pure, `rules.*`) | texts: `TITLE_LIMIT`, `cleanDraftText`, `joinDraftText`, `splitDraftText`, `draftProblem`; revisions: `replacesMark`, `replacesIn`, `linkRevisions`, `currentDrafts`, `draftsOf`, `mayAddDraft`; ballot list: `cosignersBesidesAuthor`, `reachesBallot`, `ballotList`, `textHash`, `labelFor`, `draftIdOfLabel`, `checkLabel`; result: `phaseOf`, `methodResult`, `rankCorrelation`, `agreementOf`, `resultOf`, `quadraticCost`, `quadraticProblem`; names: `SMALLEST_PLACE_GROUP`, `placeCounts`, `publishedCredits`; settings: `defaultSettings`, `SETTING_LIMITS`, `parseSettings`, `settingsProblem`; `sameAgent` |
+| `invite.ts` (`invite.*`) | `INVITE_PARAM`, `encodeInvite`, `parseInvite`, `invitePath`, `makeInviteLink`, `roundOfInvite`, `rememberInvite`, `pendingInvite`, `forgetInvite` |
+| `moments.ts` (`moments.*`) | `momentsOf`, `nextMoment`, `momentTitle`, `icsFor`, `reminderKit`, `resultMessage`, `httpsLink`, `parseIsoTime`, `MOMENT_MINUTES`, `REMINDER_LIMIT`, `LINK_LIMIT`, `PHRASES` |
+| `paths.ts` (`paths.*`) | `roundPath`, `roundRefFromParams`, `publicResultPath`, `recordRefFromParams`, `publisherStanding`, `createRoundPath`, `absoluteLink` |
+| `research.ts` (device only, `research.*`) | `researchEnabled`, `consentVersionOf`, `surveyVersionOf`, `researchForm`, `getConsent`, `setConsent`, `ballotOrder`, `noteTiming`, `saveSurveyAnswers`, `closeSurvey`, `surveyClosed`, `surveyAnswers`, `buildRecord`, `recordRefusal`, `markHandedOver`, `handedOver`, `forgetResearch`, `parseRecordText`, `recordAsText`, `recordLines`, `showCode`, `SCALES`, `surveyIsDraft` |
+| `survey.ts`, `consentText.ts`, `inAppBrowser.ts` | `surveyItems`, `SURVEY_VERSION`, `consentText`, `inAppBrowser` |
 
-`rules.ts`, `invite.ts`, `paths.ts` and `moments.ts` are already real (W7 hardens and tests them).
-The real and demo service files, `research.ts`, `icsFor` and `reminderKit` are stubs.
+### Error codes
+
+The services refuse with an error whose message starts `pilot/<code>:`. The sentence a person reads is in
+`src/components/pilot/shared/errorText.ts`; an unknown code reads as `failed`.
+
+| About | Codes |
+|---|---|
+| Who you are | `signed-out`, `not-a-member`, `not-let-in`, `not-organizer`, `bad-agent`, `no-profile` |
+| The round | `not-a-round`, `open-community`, `bad-settings`, `voting-open`, `round-unfinished`, `older-version`, `unreachable` |
+| Writing | `writing-closed`, `too-many-drafts`, `no-title`, `title-too-long`, `no-body`, `text-too-long`, `text-missing`, `own-draft`, `not-your-draft`, `draft-revised`, `no-such-draft`, `empty-comment`, `no-such-comment` |
+| Ballot papers | `no-paper`, `voters-fixed`, `no-more-papers` |
+| Opening voting | `no-boxes`, `box-refused`, `already-open`, `no-drafts`, `ballot-too-long`, `closes-in-the-past`, `closes-too-soon`, `settings-changed`, `too-few-voters` |
+| The vote and the record | `no-ballot`, `bad-ballot-link`, `not-counted`, `not-published`, `not-a-record`, `text-mismatch`, `names-unread`, `bad-credit`, `already-published` |
+| The node's approval window | `approval-closed`, `approval-blocked` |
+| Anything else | `failed` |
+
+Two codes have a second name: `unknown-draft` reads as `no-such-draft`, `not-current` as `draft-revised`.
 
 ### Routes
 
 | Path | Page | Notes |
 |---|---|---|
 | `/invite?i=…` | `pages/pilot/InvitePage` | also before the sign-in gate; real only |
-| `/result/:host/:agent/:recordId` | `pages/pilot/PublicResultPage` → `result/PublicResult` | also before the sign-in gate; two states |
+| `/result/*` (`/result/:host/:agent/:recordId`) | `pages/pilot/PublicResultPage` → `result/PublicResult` | also before the sign-in gate; two states. A wildcard, so that a link whose server part was decoded on the way still opens |
 | `/round/:host/:agent/:communityId/:roundId` | `pages/pilot/RoundPage` → `home/RoundHome` | two states; the layout loads the round |
 | `…/write` | `write/DraftsList` | |
 | `…/draft/new`, `…/draft/:draftId` | `write/DraftPage` | |
@@ -224,8 +360,11 @@ waiting invite or to `/`.
 ### For every screen
 
 - Inside a round, `useRound()` (`src/pages/pilot/RoundContext.ts`) gives `ref`, `round` (never
-  missing), `ballots` (the two polls, read once by the layout, again on `reloadBallots()`; never
-  polled on a timer), `phase`, `isOrganizer`, `reload()`.
+  missing), `ballots` (the two polls), `phase`, `isOrganizer`, `reload()`, `reloadBallots()`. The layout
+  reads the round again every 60 seconds while the page is visible, and when it becomes visible. It reads the
+  polls when the ballot appears, on `reloadBallots()`, and every 25 seconds only while ballots are being
+  counted. These timers are the same for every member, so they tell the organizer's node nothing about one of
+  them. Keep it so, and never read because someone voted.
 - The round's title is the page's one `<h1>` (the header's). A screen's own headings start at
   `<h2>`. The two signed-out pages use `PublicFrame` and own their `<h1>`.
 - Links are built with `paths.*`, never by hand. `useDemoLink` is not needed: the demo flag
@@ -234,19 +373,18 @@ waiting invite or to `/`.
   one-off sizes, dark mode through `@include dark`.
 - English is the inline default: `t('pilot.<area>.<key>', 'English')`. French and Swahili go in
   `src/i18n/pilot/fr.<area>.ts` and `sw.<area>.ts`, one entry per line, same `{tokens}`.
-- A placeholder (`components/pilot/shared/NotBuilt`) is replaced whole; the last package to land
-  deletes `NotBuilt.tsx` and `services/pilot/notBuilt.ts`.
 
 ### Commands
 
 ```sh
 npx tsc -b                    # the type check the production build runs
 npm run check:pilot-i18n      # every pilot key has fr and sw, with the same {tokens}
-npm run test:pilot            # node tests in src/services/pilot/ (rules, invite, …)
+npm run test:pilot            # node tests of the services, the demo layer and the research tools
 npx eslint src/pages/pilot src/components/pilot src/services/pilot src/services/demo/pilot
 npm run dev:pilot             # the pilot build; npm run dev is the full app with the same routes
 ```
 
-A demo walk is `/rounds?demo=true` (or a round's address with `?demo=true`) once W3 has seeded a
-round. Code that Node's test runner imports uses `.ts` on relative imports and nothing from the
-app's stateful modules (`dataMode.ts`, the store).
+A demo walk is `/rounds?demo=true`; the sample round and its switches are in `docs/DEMO_MODE.md`. The two node
+checks, `tools/ibc-check/pilot.mjs` and `pilot-ballot.mjs`, need a local node (README there). Code that Node's
+test runner imports uses `.ts` on relative imports and nothing from the app's stateful modules (`dataMode.ts`,
+the store).
