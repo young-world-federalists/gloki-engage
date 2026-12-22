@@ -35,7 +35,16 @@
 .primary {
   background: $field;
   color: $text;
-  border: 1px solid $hairline;
+  border: 1px solid $line;
+}
+
+// Every stage name chip (Problem, Discussion, Solutions, Vote, Mandate) and the
+// trust pills: a quiet field pill with ink words. The icon carries the meaning.
+.stage {
+  background: $field;
+  color: $text;
+  border: 1px solid $line;
+  @include control-label;
 }
 
 .info {
@@ -64,7 +73,6 @@
     color: $dark-text-secondary;
   }
 
-  .primary,
   .info {
     background: $info-surface-dark;
     color: $dark-text;
