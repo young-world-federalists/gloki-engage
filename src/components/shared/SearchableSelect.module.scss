@@ -14,7 +14,17 @@
   text-align: left;
 }
 
+.value {
+  flex: 1;
+  min-width: 0;
+}
+
 .placeholder {
+  color: $text-soft;
+}
+
+.chevron {
+  flex-shrink: 0;
   color: $text-soft;
 }
 
@@ -58,7 +68,11 @@
   color: $text;
   @include pressable-row;
 
-  &.selected,
+  // The list clips an outer ring, so the focus ring sits inside the row.
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+
   &[aria-selected='true'] {
     @include selected-row;
   }
@@ -71,6 +85,6 @@
 .noResults {
   padding: $spacing-lg;
   text-align: center;
-  color: $gray-500;
+  color: $text-soft;
   font-size: $text-sm;
 }
