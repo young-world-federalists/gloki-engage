@@ -14,7 +14,7 @@
     "lint": "eslint .",
     "knip": "knip",
     "test:crypto": "node --test \"src/services/crypto/**/*.test.ts\"",
-    "test:reads": "node --test src/services/readGate.test.ts",
+    "test:reads": "node --test src/services/readGate.test.ts src/services/contracts/issueWrites.test.ts",
     "test:pilot": "node --test \"src/services/pilot/**/*.test.ts\" \"src/services/demo/pilot/**/*.test.ts\" \"tools/pilot-research/*.test.mjs\"",
     "check:pilot-i18n": "node tools/pilot-i18n-check.mjs",
     "test:i18n": "node --test \"src/i18n/**/*.test.ts\"",
