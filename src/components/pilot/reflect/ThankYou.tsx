@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../shared';
 import { Section } from '../shared';
 import { useT } from '../../../i18n';
@@ -8,18 +8,34 @@ import { paths, research } from '../../../services/pilot';
 import CreditSection from './CreditSection';
 import ResearchRecordSection from './ResearchRecordSection';
 import SurveyBlock from './SurveyBlock';
+import SurveyScreen from './SurveyScreen';
+import { focusHeading } from './focusHeading';
 import { useKept } from './kept';
+import { momentIn, useSurveyOffer } from './surveyOffer';
 import styles from './reflect.module.scss';
 
-/** Thanks, how to be named, then the optional survey and research record. */
+/** Thanks, how to be named, then the optional survey and research record. The survey's questions have this page to themselves (`?questions=`). */
 const ThankYou: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
-  const { ref, round, phase } = useRound();
+  const moment = momentIn(useLocation().search);
+  const { ref, round, phase, ballots } = useRound();
+  const offer = useSurveyOffer(moment ?? 'after-result');
   const consent = useKept(() => research.getConsent(ref));
   const [forgotten, setForgotten] = useState(false);
-  const saidYes = research.researchEnabled(round) && (consent.ballots || consent.survey || consent.interview);
+  const saidYes = research.researchEnabled(round) && (consent.ballots || consent.survey);
   const done = phase === 'result';
+  const sent = !!(ballots?.approval?.myReceipt ?? ballots?.quadratic?.myReceipt);
+
+  // Back from the questions: go on where they stood on this page.
+  const researchPart = useRef<HTMLDivElement>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!moment && asked.current) focusHeading(researchPart.current?.querySelector('section') ?? null);
+    asked.current = !!moment;
+  }, [moment]);
+
+  if (moment && offer) return <SurveyScreen key={moment} moment={moment} version={offer.version} items={offer.items} />;
 
   return (
     <>
@@ -37,14 +53,17 @@ const ThankYou: React.FC = () => {
       </Section>
       <CreditSection />
       <SurveyBlock moment="after-result" />
-      {saidYes && <ResearchRecordSection onForgotten={() => setForgotten(true)} />}
-      {forgotten && !saidYes && (
-        <Section title={t('pilot.reflect.hand.title', 'Your research record')}>
-          <p className={styles.text} role="status">
-            {t('pilot.reflect.hand.removed', 'The research data is removed from this device.')}
-          </p>
-        </Section>
-      )}
+      {sent && <SurveyBlock moment="after-sending" />}
+      <div ref={researchPart} className={styles.part}>
+        {saidYes && <ResearchRecordSection onForgotten={() => setForgotten(true)} />}
+        {forgotten && !saidYes && (
+          <Section title={t('pilot.reflect.hand.title', 'Your research record')}>
+            <p className={styles.text} role="status">
+              {t('pilot.reflect.hand.removed', 'The research data is removed from this device.')}
+            </p>
+          </Section>
+        )}
+      </div>
     </>
   );
 };

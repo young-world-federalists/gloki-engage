@@ -16,6 +16,10 @@
   font-size: $text-base;
   line-height: 1.5;
   color: $ink;
+
+  &:focus {
+    outline: none; // takes the focus after "Clear", it is not a control
+  }
 }
 
 .srOnly {

@@ -1,7 +1,8 @@
 # Pilot research tools
 
 These scripts turn a finished pilot round into a dataset that opens in R. They need Node 22.18 or
-newer and the repository, with its packages installed. They send nothing anywhere. What the research
+newer and the repository, with its packages installed. They send nothing anywhere;
+`export-round.mjs` reads the public result over the network, the others stay on your machine. What the research
 part may and may not do is written in [docs/PILOT.md](../../docs/PILOT.md) (decisions 11 to 13 and
 "Research dataset").
 
@@ -16,10 +17,11 @@ times, come from a seeded generator. A ballot you send in the demo yourself is n
 | File | One row for each | What it is for |
 |---|---|---|
 | `round.csv` | round | Who could vote, how many did, which method decided, which draft won |
-| `proposals.csv` | draft on the ballot | Totals and rank under both methods, co-signers |
+| `proposals.csv` | draft on the ballot | Totals and rank under both methods |
 | `ballots.csv` | counted ballot and draft | How people voted, by method, with no name attached and no link between methods |
-| `paired.csv` | record a participant handed over | One person's two ballots side by side, survey answers, rough times |
+| `paired.csv` | record a participant handed over | One person's two ballots side by side, survey answers, rough times, choices changed on return |
 | `codebook.md` | | Every column, the survey wording and its source, how many people, what to keep in mind |
+| `codebook.csv` | column | The same columns and survey items for a program: question and answers in three languages, right answer, source |
 
 `paired.csv` is about people who agreed to share it. It is pseudonymous: a pattern of choices can be
 matched to two unnamed ballots on the public ledger. Keep it as the consent text and your data policy
@@ -27,21 +29,53 @@ say. Do not commit real records or real tables to this repository.
 
 ## How to run
 
+There are two steps after a round is published.
+
+### 1. The round
+
+```sh
+node tools/pilot-research/export-round.mjs <link of the public result page> <round-export.json>
+```
+
+The link is the one people get after the result is published (`…/result/<node>/<publisher>/<record>`).
+You can also give its three parts, separated by spaces. The script reads what anyone can read, the way
+the public result page does: the public record, the texts and every public ballot. It opens and counts
+the ballots on your machine, and stops when its count differs from the ledger's. It prints what it
+could not fill in: co-signers are not on the public record, so `cosigners` is `null`. Fill them in by
+hand from the organizer's page if you need them.
+
+It needs `VITE_BALLOT_NETWORK`, the public setting that names the ballot boxes and the network that
+opens the ballots. Ask whoever publishes the app for that line and put it in `.env.local` in the
+repository, or in the environment.
+
+**This script has not been run against a real node yet.** Its tests use a made-up node that answers in
+the form of the real one, with ballots that are really sealed and opened. Try it on a rehearsal round
+before you count on it.
+
+### 2. The dataset
+
 ```sh
 node tools/pilot-research/build-dataset.mjs <round-export.json> <records> <out folder> [withdrawn codes]
 ```
 
-- `<round-export.json>`: the round, in the format below.
-- `<records>`: a text file with one record text on each line, or a folder of such files. A record
-  text starts with `GLOKI-RECORD.1.`
-- `<out folder>`: the five files are written there. Files of the same name are replaced.
+- `<round-export.json>`: the round, from step 1, or written by hand in the format below.
+- `<records>`: the file your survey tool exports, or a folder of files. A CSV with other columns works
+  as it is, with commas, semicolons or tabs, quoted or not. So does plain text or a mail, also when a
+  program wrapped the record over several lines. A record text starts with `GLOKI-RECORD.2.` Export
+  the full answers: some tools cut long cells, and a cut record cannot be repaired. Save a
+  spreadsheet as CSV or text; `.xlsx` files are not read.
+- `<out folder>`: the six files are written there. Files of the same name are replaced.
 - `[withdrawn codes]`: a text file with one code on each line, as people send them. Capitals and the
   dash do not matter.
 
 The script prints one line for every record it leaves out, and why: damaged in copying, made for
-another round, agreed to a draft of the consent text, ballots that do not fit the round, withdrawn,
-or a code that came twice. When the same record came twice, one copy is used. When one code came
-with different content, all of its copies are left out, because nobody can tell which one is meant.
+another round, agreed to a draft of the consent text, choices that do not fit the round, withdrawn,
+or a code that came twice. A damaged record is named by its code when the code can still be read, so
+you can ask for it again. The codebook counts what was received and what was left out. The script also
+names the lines that hold no record, such as a header line or an answer left empty.
+
+When the same record came twice, one copy is used. When one code came with different content, all of
+its copies are left out, because nobody can tell which one is meant.
 
 When a person withdraws, add the code to the list, run the script again, and delete the older tables.
 Delete the record from the records file as well: the script does not change your files.
@@ -49,7 +83,7 @@ Delete the record from the records file as well: the script does not change your
 To make the sample again, after any change to the demo's sample round:
 
 ```sh
-node tools/pilot-research/sample.mjs
+node tools/pilot-research/sample.mjs tools/pilot-research/sample
 ```
 
 To test the tools:
@@ -74,7 +108,7 @@ node --test "tools/pilot-research/*.test.mjs"
     "closesAt": "2027-05-28T16:00:00Z"
   },
   "drafts": [                      // in ballot order, which is the order they were written in
-    { "id": 1, "title": "…", "cosigners": 4, "text": "…" }   // "text" may be left out
+    { "id": 1, "title": "…", "cosigners": null, "text": "…" }   // a number when you know it; "text" may be left out
   ],
   "ballots": {                     // every counted ballot; one value per draft, in the order of "drafts"
     "approval": [[1], [0]],        // 0 or 1
@@ -95,11 +129,26 @@ At 15 to 25 people this is a description of one round:
 - how people spent their credits: spread out or on one draft, all or only some,
 - whether each person's approvals agree with their own quadratic votes,
 - how many people completed each ballot,
-- which method people say they prefer, and how they rate the ballots.
+- how many answered the question about each ballot's rule correctly,
+- how much effort people say each ballot took, and which method they prefer.
 
-It cannot tell you whether the order of the ballots mattered, whether countries, languages or devices
+It cannot tell you whether the order of the ballots mattered, whether countries or languages
 differ, or what caused what. It says nothing about other groups. Give counts beside percentages, and
 say how many of the voters handed over a record.
+
+## Missing values
+
+A missing value is a word that says why it is missing:
+
+| Word | Why |
+|---|---|
+| `not_shared` | The person did not agree to share this part |
+| `not_answered` | They agreed to share survey answers and left this question out |
+| `not_applicable` | There is nothing to give: no such ballot, or a question that was not in their survey |
+| `not_recorded` | It was not noted, or the round export does not hold it |
+
+Give R these words in `na.strings`, as below, and every column reads as the type the codebook names.
+Leave `na.strings` out to read the reasons themselves as text.
 
 ## A start in R
 
@@ -108,7 +157,8 @@ installed where these tools were written.
 
 ```r
 folder <- "tools/pilot-research/sample"
-load_table <- function(name) read.csv(file.path(folder, name))
+missing_codes <- c("not_shared", "not_answered", "not_applicable", "not_recorded")
+load_table <- function(name) read.csv(file.path(folder, name), na.strings = missing_codes)
 round_info <- load_table("round.csv")
 proposals  <- load_table("proposals.csv")
 ballots    <- load_table("ballots.csv")
@@ -140,4 +190,12 @@ cbind(code = paired$code, person)
 # How many completed each ballot, and which method people prefer.
 round_info[, c("eligible", "approval_counted", "quadratic_counted")]
 table(paired$prefer_method, useNA = "ifany")
+
+# How many knew each ballot's rule, and the effort they report.
+colSums(paired[, c("knows_approval_right", "knows_quadratic_right")], na.rm = TRUE)
+summary(paired[, c("effort_approval", "effort_quadratic")])
+
+# Why answers are missing.
+reasons <- read.csv(file.path(folder, "paired.csv"), colClasses = "character")
+table(unlist(reasons)[unlist(reasons) %in% missing_codes])
 ```

@@ -6,6 +6,7 @@ import { listCredits, listMembers, paths, readPublicRecord, rules, type RecordRe
 import { useAppSelector } from '../../../store/hooks';
 import { LoadState, useLoad } from '../shared';
 import CreditEntry from './CreditEntry';
+import NameStays from './NameStays';
 import { creditFor } from './creditFor';
 import styles from './reflect.module.scss';
 
@@ -33,6 +34,7 @@ const PublishedAs: React.FC<{ record: RecordRef }> = ({ record }) => {
           <>
             <p className={styles.text}>{t('pilot.reflect.published.listed', 'The result is published, so this can no longer be changed. You are listed like this:')}</p>
             <p className={styles.text}><CreditEntry credit={credit} /></p>
+            {credit.name && <NameStays />}
           </>
         ) : (
           <p className={styles.text}>

@@ -5,7 +5,7 @@
 //
 // What a record may hold is written down once, in `checkRecord`: a key that is
 // not on its list makes the whole record invalid, for the app and tools alike.
-import { SCALE5, surveyItems, type Phrase } from './survey.ts';
+import { SCALES, surveyItems, type Phrase } from './survey.ts';
 import type {
   BallotKind, BallotOrder, BallotReceipt, DurationBucket, ResearchConsent, ResearchRecord, RoundRef, SurveyAnswers,
   SurveyItem, TimingEvent,
@@ -58,12 +58,6 @@ export function durationBucket(ms: number): DurationBucket {
 
 const BUCKETS: DurationBucket[] = ['under-30s', '30s-2m', '2m-5m', 'over-5m'];
 
-/** The device class, from the size of the window alone. */
-export function deviceClass(width: number, height: number): ResearchRecord['device'] {
-  if (width < 600 || (height < 500 && width < 1000)) return 'phone'; // the second is a phone on its side
-  return width < 1024 ? 'tablet' : 'desktop';
-}
-
 // ─── Survey answers ─────────────────────────────────────────────────────────
 
 /** Every item of a survey version, both moments. */
@@ -72,10 +66,10 @@ export const allItems = (version: string): SurveyItem[] => [
   ...surveyItems(version, 'after-result'),
 ];
 
-const answerFits = (item: SurveyItem, value: unknown): boolean =>
-  item.type === 'scale5'
-    ? typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5
-    : (item.options ?? []).some((o) => o.value === value);
+const answerFits = (item: SurveyItem, value: unknown): boolean => {
+  if (item.type === 'scale') return isId(value) && (value as number) <= SCALES[item.scale!].length;
+  return (item.options ?? []).some((o) => o.value === value) || (item.type === 'draft' && isId(value));
+};
 
 /** The answers that belong to `items` and are one of the offered answers. Nothing else passes, so no free text can. */
 export function cleanAnswers(items: SurveyItem[], answers: SurveyAnswers): SurveyAnswers {
@@ -89,11 +83,18 @@ export function cleanAnswers(items: SurveyItem[], answers: SurveyAnswers): Surve
 /** What was measured on the ballot screens, already rough. */
 export interface Measured {
   time: Partial<Record<BallotKind, DurationBucket>>;
-  changes: Partial<Record<BallotKind, number>>;
+  /** Times the person came back to a ballot from the review step; there from the moment the ballot was shown. */
+  returns: Partial<Record<BallotKind, number>>;
+  /** Whether a choice changed on a ballot the person came back to after seeing both; there with `returns`. */
+  edited: Partial<Record<BallotKind, boolean>>;
   explainerOpened: boolean;
+  /** The ballots the person has left at least once. Not in the record. */
+  left?: Partial<Record<BallotKind, true>>;
   /** The ballots are sent: later events are ignored. */
   done?: boolean;
 }
+
+const nothingMeasured = (): Measured => ({ time: {}, returns: {}, edited: {}, explainerOpened: false });
 
 /** Everything kept for one person and round. */
 interface Kept {
@@ -101,6 +102,8 @@ interface Kept {
   consent?: ResearchConsent;
   measured?: Measured;
   answers?: SurveyAnswers;
+  /** The parts of the survey the person has saved or skipped. */
+  asked?: SurveyItem['moment'][];
   code?: string;
   /** The record exactly as handed over; from then on nothing changes any more. */
   handedOver?: ResearchRecord;
@@ -110,6 +113,8 @@ interface Kept {
 interface Clock {
   open?: { kind: BallotKind; since: number };
   spent: Partial<Record<BallotKind, number>>;
+  /** The review step is the last thing that was shown. */
+  atReview?: boolean;
 }
 
 export interface Store {
@@ -138,10 +143,12 @@ export interface Surroundings {
 export type RecordRefusal =
   /** Research is off for this round. */
   | 'off'
-  /** Voting has not closed. */
-  | 'not-closed'
+  /** The result is not known yet. */
+  | 'no-result'
   /** Nothing was agreed to, or another version of the text was. */
   | 'no-consent'
+  /** The questions after the result are neither answered nor skipped. */
+  | 'questions-open'
   /** This device never showed the ballots, so the order they were shown in is not known. */
   | 'no-order';
 
@@ -150,24 +157,23 @@ export interface RecordRequest {
   round: string;
   ref: RoundRef;
   enabled: boolean;
-  /** The page's word that voting has closed. */
-  closed: boolean;
+  /** The page's word that the result is known. */
+  counted: boolean;
   /** ISO, from the round's settings. */
   voteCloses: string;
   consentVersion: string;
   surveyVersion: string;
   receipts: BallotReceipt[];
   lang: string;
-  device: ResearchRecord['device'];
 }
 
-const NO_CONSENT: ResearchConsent = { version: '', ballots: false, survey: false, interview: false, decidedAt: null };
+const NO_CONSENT: ResearchConsent = { version: '', ballots: false, survey: false, decidedAt: null };
 
 export type ResearchDevice = ReturnType<typeof researchDevice>;
 
 /** The research part of one device. */
 export function researchDevice(around: Surroundings) {
-  const keyOf = (ref: RoundRef) => `gloki.pilot.research.${around.demo() ? 'demo' : 'real'}.${around.person()}.${ref.round}`;
+  const keyOf = (ref: RoundRef) => `gloki.pilot.research.v2.${around.demo() ? 'demo' : 'real'}.${around.person()}.${ref.round}`;
   const clockKey = (ref: RoundRef) => `${keyOf(ref)}.clock`;
 
   function parse<T>(text: string | null): T | null {
@@ -197,7 +203,6 @@ export function researchDevice(around: Surroundings) {
         version: consent.version,
         ballots: consent.ballots === true,
         survey: consent.survey === true,
-        interview: consent.interview === true,
         decidedAt: consent.decidedAt ?? around.now(),
       },
     };
@@ -205,7 +210,10 @@ export function researchDevice(around: Surroundings) {
       delete next.measured;
       around.session.remove(clockKey(ref));
     }
-    if (before.consent?.survey && !next.consent?.survey) delete next.answers;
+    if (before.consent?.survey && !next.consent?.survey) {
+      delete next.answers;
+      delete next.asked;
+    }
     keep(ref, next);
     return true;
   }
@@ -221,7 +229,7 @@ export function researchDevice(around: Surroundings) {
   function noteTiming(ref: RoundRef, event: TimingEvent): void {
     const now = kept(ref);
     if (!now.consent?.ballots || !mayKeep(now.consent) || now.handedOver || now.measured?.done) return;
-    const measured: Measured = now.measured ?? { time: {}, changes: {}, explainerOpened: false };
+    const measured: Measured = now.measured ?? nothingMeasured();
     const clock = parse<Clock>(around.session.get(clockKey(ref))) ?? { spent: {} };
 
     // Adds the time since the open ballot was shown, and keeps the bucket.
@@ -231,6 +239,7 @@ export function researchDevice(around: Surroundings) {
       const spent = (clock.spent[kind] ?? 0) + Math.max(0, around.now() - since);
       clock.spent[kind] = spent;
       delete clock.open;
+      measured.left = { ...measured.left, [kind]: true };
       // A new tab starts from nothing, so a shorter reading never replaces a longer one.
       const bucket = durationBucket(spent);
       const before = measured.time[kind];
@@ -240,15 +249,19 @@ export function researchDevice(around: Surroundings) {
     if (event.what === 'ballot-shown' && event.kind && clock.open?.kind !== event.kind) {
       stop();
       clock.open = { kind: event.kind, since: around.now() };
-      measured.changes[event.kind] ??= 0;
+      measured.returns[event.kind] = (measured.returns[event.kind] ?? 0) + (clock.atReview ? 1 : 0);
+      measured.edited[event.kind] ??= false;
+      clock.atReview = false;
     } else if (event.what === 'choice-changed' && event.kind) {
-      measured.changes[event.kind] = (measured.changes[event.kind] ?? 0) + 1;
+      // Taps are not counted. What counts is a change of mind: a choice changed on a ballot left before, with both seen.
+      if (measured.left?.[event.kind] && KINDS.every((k) => measured.returns[k] !== undefined)) measured.edited[event.kind] = true;
     } else if (event.what === 'explainer-opened') {
       measured.explainerOpened = true;
     } else if (event.what === 'ballot-done') {
       if (!event.kind || clock.open?.kind === event.kind) stop();
     } else if (event.what === 'review-shown') {
       stop();
+      clock.atReview = true;
     } else if (event.what === 'sent') {
       stop();
       measured.done = true;
@@ -274,16 +287,31 @@ export function researchDevice(around: Surroundings) {
     return { ...kept(ref).answers };
   }
 
+  /** The person saved or skipped one part of the survey. */
+  function closeSurvey(ref: RoundRef, moment: SurveyItem['moment']): boolean {
+    const now = kept(ref);
+    if (!mayKeep(now.consent) || now.handedOver) return false;
+    if (!now.asked?.includes(moment)) keep(ref, { ...now, asked: [...(now.asked ?? []), moment] });
+    return true;
+  }
+
+  function surveyClosed(ref: RoundRef, moment: SurveyItem['moment']): boolean {
+    return kept(ref).asked?.includes(moment) === true;
+  }
+
   function recordRefusal(request: RecordRequest): RecordRefusal | null {
     if (!request.enabled) return 'off';
     // The page says so, and in the real layer the clock must agree: a record
     // must not leave while results are hidden, even if a page is wrong.
-    if (!request.closed) return 'not-closed';
-    if (!around.demo() && !(around.now() >= Date.parse(request.voteCloses))) return 'not-closed';
-    const { consent, order } = kept(request.ref);
+    if (!request.counted) return 'no-result';
+    if (!around.demo() && !(around.now() >= Date.parse(request.voteCloses))) return 'no-result';
+    const { consent, order, asked } = kept(request.ref);
     if (!consent || consent.version !== request.consentVersion) return 'no-consent';
-    if (!consent.ballots && !consent.survey && !consent.interview) return 'no-consent';
-    return order ? null : 'no-order';
+    if (!consent.ballots && !consent.survey) return 'no-consent';
+    if (!order) return 'no-order';
+    // Handing over locks the answers, so it waits for the questions about the result.
+    const open = consent.survey && surveyItems(request.surveyVersion, 'after-result').length > 0 && !asked?.includes('after-result');
+    return open ? 'questions-open' : null;
   }
 
   function buildRecord(request: RecordRequest): ResearchRecord | null {
@@ -295,18 +323,16 @@ export function researchDevice(around: Surroundings) {
     if (!now.code) keep(request.ref, { ...now, code });
 
     const record: ResearchRecord = {
-      v: 1,
+      v: 2,
       code,
       round: request.round,
       consentVersion: consent.version,
       surveyVersion: request.surveyVersion,
       lang: request.lang.slice(0, 2).toLowerCase(),
-      device: request.device,
       order: now.order!,
-      interview: consent.interview,
     };
     if (consent.ballots) {
-      const measured = now.measured ?? { time: {}, changes: {}, explainerOpened: false };
+      const measured = now.measured ?? nothingMeasured();
       const of = (kind: BallotKind) => request.receipts.find((r) => r.kind === kind);
       const approval = of('approval')?.approval;
       const quadratic = of('quadratic')?.quadratic;
@@ -317,7 +343,8 @@ export function researchDevice(around: Surroundings) {
           ? Object.fromEntries(Object.entries(quadratic).filter(([, votes]) => votes > 0).map(([id, votes]) => [Number(id), votes]))
           : null,
         time: { ...measured.time },
-        changes: { ...measured.changes },
+        returns: { ...measured.returns },
+        edited: { ...measured.edited },
         explainerOpened: measured.explainerOpened,
       };
     }
@@ -339,7 +366,7 @@ export function researchDevice(around: Surroundings) {
   }
 
   return {
-    getConsent, setConsent, ballotOrder, noteTiming, saveSurveyAnswers, surveyAnswers, recordRefusal, buildRecord,
+    getConsent, setConsent, ballotOrder, noteTiming, saveSurveyAnswers, surveyAnswers, closeSurvey, surveyClosed, recordRefusal, buildRecord,
     markHandedOver, handedOver, forgetResearch,
   };
 }
@@ -349,17 +376,18 @@ export function researchDevice(around: Surroundings) {
 const VERSION_RE = /^[A-Za-z0-9._-]{1,40}$/;
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const onlyKeys = (v: Record<string, unknown>, allowed: string[]) => Object.keys(v).every((k) => allowed.includes(k));
-const isId = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 1;
+const isId = (v: unknown): boolean => typeof v === 'number' && Number.isSafeInteger(v) && v >= 1;
 const isCount = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 
 function ballotsFit(b: unknown): boolean {
-  if (!isObject(b) || !onlyKeys(b, ['approval', 'quadratic', 'time', 'changes', 'explainerOpened'])) return false;
-  const { approval, quadratic, time, changes, explainerOpened } = b;
+  if (!isObject(b) || !onlyKeys(b, ['approval', 'quadratic', 'time', 'returns', 'edited', 'explainerOpened'])) return false;
+  const { approval, quadratic, time, returns, edited, explainerOpened } = b;
   return (approval === null || (Array.isArray(approval) && approval.every(isId) && new Set(approval).size === approval.length))
     && (quadratic === null || (isObject(quadratic)
       && Object.entries(quadratic).every(([id, votes]) => /^[1-9]\d*$/.test(id) && isId(Number(id)) && isCount(votes))))
     && isObject(time) && onlyKeys(time, KINDS) && Object.values(time).every((t) => BUCKETS.includes(t as DurationBucket))
-    && isObject(changes) && onlyKeys(changes, KINDS) && Object.values(changes).every(isCount)
+    && isObject(returns) && onlyKeys(returns, KINDS) && Object.values(returns).every(isCount)
+    && isObject(edited) && onlyKeys(edited, KINDS) && Object.values(edited).every((e) => typeof e === 'boolean')
     && typeof explainerOpened === 'boolean';
 }
 
@@ -375,27 +403,26 @@ function surveyFits(survey: unknown, version: string): boolean {
 /** The value as a record when it is exactly one, with no other field anywhere; null otherwise. */
 export function checkRecord(value: unknown): ResearchRecord | null {
   if (!isObject(value)) return null;
-  const known = ['v', 'code', 'round', 'consentVersion', 'surveyVersion', 'lang', 'device', 'order', 'ballots', 'survey', 'interview'];
-  const { v, code, round, consentVersion, surveyVersion, lang, device, order, ballots, survey, interview } = value;
+  const known = ['v', 'code', 'round', 'consentVersion', 'surveyVersion', 'lang', 'order', 'ballots', 'survey'];
+  const { v, code, round, consentVersion, surveyVersion, lang, order, ballots, survey } = value;
   const fits = onlyKeys(value, known)
-    && v === 1
+    && v === 2
     && typeof code === 'string' && readCode(code) === code
     && typeof round === 'string' && /^\S{1,200}$/.test(round)
     && typeof consentVersion === 'string' && VERSION_RE.test(consentVersion)
     && typeof surveyVersion === 'string' && VERSION_RE.test(surveyVersion)
     && typeof lang === 'string' && /^[a-z]{2}$/.test(lang)
-    && (device === 'phone' || device === 'tablet' || device === 'desktop')
     && (order === 'approval-first' || order === 'quadratic-first')
     && (ballots === undefined || ballotsFit(ballots))
-    && (survey === undefined || surveyFits(survey, surveyVersion))
-    && typeof interview === 'boolean';
+    && (survey === undefined || surveyFits(survey, surveyVersion));
   return fits ? value as unknown as ResearchRecord : null;
 }
 
 // ─── The record as text ─────────────────────────────────────────────────────
 
 const TEXT_PREFIX = 'GLOKI-RECORD';
-const TEXT_VERSION = 1;
+/** Follows the record's own `v`. */
+const TEXT_VERSION = 2;
 
 /** CRC-32: catches a slip in copying. It is no protection against someone who changes a record on purpose. */
 function crc32(bytes: Uint8Array): string {
@@ -407,7 +434,7 @@ function crc32(bytes: Uint8Array): string {
   return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0');
 }
 
-/** The record as one line to copy and paste: `GLOKI-RECORD.1.<content>.<checksum>`, safe inside a link. */
+/** The record as one line to copy and paste: `GLOKI-RECORD.2.<content>.<checksum>`, safe inside a link. */
 export function recordAsText(record: ResearchRecord): string {
   const checked = checkRecord(record);
   if (!checked) throw new Error('pilot research: this is not a valid record');
@@ -418,7 +445,7 @@ export function recordAsText(record: ResearchRecord): string {
 
 export type ParsedRecord =
   | { ok: true; record: ResearchRecord }
-  /** `other`: not a record's text. `version`: a newer format. `damaged`: a copying slip. `invalid`: whole, but not a record. */
+  /** `other`: not a record's text. `version`: another format than this one. `damaged`: a copying slip. `invalid`: whole, but not a record. */
   | { ok: false; reason: 'other' | 'version' | 'damaged' | 'invalid' };
 
 /** Reads a record's text back. Spaces and line breaks that a mail program added are ignored. */
@@ -466,11 +493,6 @@ const METHOD: Record<BallotKind, Phrase> = {
   approval: { textKey: 'pilot.reflect.record.approvalBallot', text: 'Approval ballot' },
   quadratic: { textKey: 'pilot.reflect.record.quadraticBallot', text: 'Quadratic ballot' },
 };
-const DEVICE: Record<ResearchRecord['device'], Phrase> = {
-  phone: { textKey: 'pilot.reflect.record.phone', text: 'Phone' },
-  tablet: { textKey: 'pilot.reflect.record.tablet', text: 'Tablet' },
-  desktop: { textKey: 'pilot.reflect.record.desktop', text: 'Computer' },
-};
 const ORDER: Record<BallotOrder, Phrase> = {
   'approval-first': { textKey: 'pilot.reflect.record.approvalThenQuadratic', text: 'Approval, then quadratic' },
   'quadratic-first': { textKey: 'pilot.reflect.record.quadraticThenApproval', text: 'Quadratic, then approval' },
@@ -490,7 +512,6 @@ export function recordLines(record: ResearchRecord, titles: Record<number, strin
     { id: 'code', label: { textKey: 'pilot.reflect.record.code', text: 'Your code' }, values: [{ raw: showCode(record.code) }] },
     { id: 'round', label: { textKey: 'pilot.reflect.record.round', text: 'This round’s address' }, values: [{ raw: record.round }] },
     { id: 'lang', label: { textKey: 'pilot.reflect.record.lang', text: 'Language of the app' }, values: [{ raw: record.lang }] },
-    { id: 'device', label: { textKey: 'pilot.reflect.record.device', text: 'Kind of device' }, values: [DEVICE[record.device]] },
     { id: 'order', label: { textKey: 'pilot.reflect.record.order', text: 'Order of your two ballots' }, values: [ORDER[record.order]] },
   ];
   const { ballots, survey } = record;
@@ -507,16 +528,18 @@ export function recordLines(record: ResearchRecord, titles: Record<number, strin
     );
     for (const kind of KINDS) {
       const time = ballots.time[kind];
-      const changes = ballots.changes[kind];
+      const returns = ballots.returns[kind];
+      const edited = ballots.edited[kind];
       lines.push(
         { id: `ballots.time.${kind}`, label: { textKey: 'pilot.reflect.record.time', text: 'Rough time on this ballot' }, about: METHOD[kind], values: [time ? BUCKET[time] : NOT_RECORDED] },
-        { id: `ballots.changes.${kind}`, label: { textKey: 'pilot.reflect.record.changes', text: 'Times you changed a choice' }, about: METHOD[kind], values: [changes === undefined ? NOT_RECORDED : { raw: String(changes) }] },
+        { id: `ballots.returns.${kind}`, label: { textKey: 'pilot.reflect.record.returns', text: 'Times you came back to this ballot from the check' }, about: METHOD[kind], values: [returns === undefined ? NOT_RECORDED : { raw: String(returns) }] },
+        { id: `ballots.edited.${kind}`, label: { textKey: 'pilot.reflect.record.edited', text: 'You changed a choice after seeing both ballots' }, about: METHOD[kind], values: [edited === undefined ? NOT_RECORDED : yesNo(edited)] },
       );
     }
     lines.push({
       id: 'ballots.explainerOpened',
       label: { textKey: 'pilot.reflect.record.explainer', text: 'You opened the explanation of quadratic voting' },
-      values: [ballots.changes.quadratic === undefined && !ballots.explainerOpened ? NOT_RECORDED : yesNo(ballots.explainerOpened)],
+      values: [ballots.returns.quadratic === undefined && !ballots.explainerOpened ? NOT_RECORDED : yesNo(ballots.explainerOpened)],
     });
   }
   const surveyLabel: Phrase = { textKey: 'pilot.reflect.record.survey', text: 'Your survey answers' };
@@ -525,19 +548,17 @@ export function recordLines(record: ResearchRecord, titles: Record<number, strin
   else {
     for (const item of allItems(record.surveyVersion)) {
       if (!Object.hasOwn(survey, item.id)) continue;
-      const choice = item.type === 'scale5'
-        ? SCALE5.find((o) => o.value === survey[item.id])
-        : item.options?.find((o) => o.value === survey[item.id]);
+      const value = survey[item.id];
+      const words = item.type === 'scale' ? SCALES[item.scale!][Number(value) - 1] : item.options?.find((o) => o.value === value);
       lines.push({
         id: `survey.${item.id}`,
         label: { textKey: item.textKey, text: item.text },
         ...(item.about ? { about: METHOD[item.about] } : {}),
-        values: [choice ? { textKey: choice.textKey, text: choice.text } : { raw: String(survey[item.id]) }],
+        values: [words ? { textKey: words.textKey, text: words.text } : { raw: item.type === 'draft' ? draft(Number(value)) : String(value) }],
       });
     }
   }
   lines.push(
-    { id: 'interview', label: { textKey: 'pilot.reflect.record.interview', text: 'The researchers may ask you for an interview' }, values: [yesNo(record.interview)] },
     { id: 'consentVersion', label: { textKey: 'pilot.reflect.record.consentVersion', text: 'Version of the information you agreed to' }, values: [{ raw: record.consentVersion }] },
     { id: 'surveyVersion', label: { textKey: 'pilot.reflect.record.surveyVersion', text: 'Version of the survey' }, values: [{ raw: record.surveyVersion }] },
     { id: 'v', label: { textKey: 'pilot.reflect.record.format', text: 'Format of this record' }, values: [{ raw: String(record.v) }] },

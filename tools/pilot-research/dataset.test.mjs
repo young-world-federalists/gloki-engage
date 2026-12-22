@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { DEMO_RECORD, DEMO_ROUND, record as demoRecord, setDemoPhase, twoBallots } from '../../src/services/demo/pilot/index.ts';
 import { PEOPLE } from '../../src/services/demo/pilot/people.ts';
 import { parseRecordText, recordAsText, showCode } from '../../src/services/pilot/researchCore.ts';
-import { buildDataset, exportProblems } from './dataset.mjs';
+import { MISSING, buildDataset, exportProblems } from './dataset.mjs';
 import { makeSample } from './sample.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -53,12 +53,13 @@ const round = (over = {}) => ({
 });
 
 const record = (code, over = {}) => ({
-  v: 1, code, round: '0x12AB', consentVersion: 'approved-1', surveyVersion: 'draft-1', lang: 'fr', device: 'phone', order: 'approval-first', interview: true,
-  ballots: { approval: [3, 7], quadratic: { 3: 4, 7: 3 }, time: { approval: 'under-30s', quadratic: '2m-5m' }, changes: { approval: 2, quadratic: 0 }, explainerOpened: false },
-  survey: { understood_approval: 5, prefer_method: 'none' },
+  v: 2, code, round: '0x12AB', consentVersion: 'approved-1', surveyVersion: 'draft-2', lang: 'fr', order: 'approval-first',
+  ballots: { approval: [3, 7], quadratic: { 3: 4, 7: 3 }, time: { approval: 'under-30s', quadratic: '2m-5m' }, returns: { approval: 2, quadratic: 0 }, edited: { approval: true, quadratic: false }, explainerOpened: false },
+  survey: { knows_approval: 'one', knows_quadratic: 'six', express_approval: 5, prefer_method: 'none', most_wanted: 7 },
   ...over,
 });
-const lines = (...texts) => texts.map((text, i) => ({ where: `r, line ${i + 1}`, text }));
+const lines = (...texts) => [{ name: 'r', text: texts.join('\n') }];
+const codesOf = (files) => readCsv(files['paired.csv']).map((r) => r.code);
 const A = 'CDFGHJKM', B = 'NPQRTVWX', C = '34679CDF';
 
 test('the tables hold the totals, ranks and winner of the rules', () => {
@@ -69,7 +70,7 @@ test('the tables hold the totals, ranks and winner of the rules', () => {
   assert.deepEqual([r.synthetic, r.approval_cast, r.approval_counted, r.winner_draft_id, r.tie_broken_by, r.records], ['FALSE', '4', '3', '7', 'comparison', '0']);
   const p = readCsv(files['proposals.csv']);
   assert.deepEqual(p.map((d) => [d.draft_id, d.written_order, d.approval_total, d.approval_rank, d.quadratic_total, d.quadratic_rank, d.won, d.text]),
-    [['3', '1', '2', '1', '4', '2', 'FALSE', 'NA'], ['7', '2', '2', '1', '8', '1', 'TRUE', 'One.\n\n"Two."']]);
+    [['3', '1', '2', '1', '4', '2', 'FALSE', 'not_recorded'], ['7', '2', '2', '1', '8', '1', 'TRUE', 'One.\n\n"Two."']]);
 });
 
 test('ballots are numbered by content, so the order in the export leaves no trace', () => {
@@ -83,17 +84,75 @@ test('ballots are numbered by content, so the order in the export leaves no trac
   assert.deepEqual(rows.filter((b) => b.method === 'quadratic').map((b) => [b.ballot, b.draft_id, b.value]), [['1', '3', '4'], ['1', '7', '3'], ['2', '3', '0'], ['2', '7', '5']]);
 });
 
-test('a record becomes one row, and what is not known is NA', () => {
+test('a record becomes one row, and a missing value says why', () => {
   const { files } = buildDataset(round(), lines(
-    recordAsText(record(B, { survey: undefined, ballots: { approval: [], quadratic: null, time: {}, changes: {}, explainerOpened: false } })),
+    recordAsText(record(B, { survey: undefined, ballots: { approval: [], quadratic: null, time: {}, returns: {}, edited: {}, explainerOpened: false } })),
     `my code: ${recordAsText(record(A))}`,
+    recordAsText(record(C, { ballots: undefined })),
     '',
   ));
-  const [a, b] = readCsv(files['paired.csv']);
-  assert.deepEqual([a.code, a.approval_draft_3, a.quadratic_draft_7, a.time_quadratic, a.changes_quadratic, a.explainer_opened, a.understood_approval, a.app_easy, a.prefer_method, a.interview],
-    ['CDFG-HJKM', '1', '3', '2m-5m', '0', 'FALSE', '5', 'NA', 'none', 'TRUE']);
-  assert.deepEqual([b.shared_ballots, b.shared_survey, b.approval_draft_3, b.quadratic_draft_3, b.time_approval, b.explainer_opened, b.understood_approval],
-    ['TRUE', 'FALSE', '0', 'NA', 'NA', 'NA', 'NA']);
+  const [c, a, b] = readCsv(files['paired.csv']);
+  assert.deepEqual([a.code, a.approval_draft_3, a.quadratic_draft_7, a.time_quadratic, a.returns_approval, a.edited_approval, a.edited_quadratic, a.explainer_opened, a.express_approval, a.app_easy, a.prefer_method, a.most_wanted],
+    ['CDFG-HJKM', '1', '3', '2m-5m', '2', 'TRUE', 'FALSE', 'FALSE', '5', 'not_answered', 'none', '7']);
+  assert.deepEqual([a.knows_approval, a.knows_approval_right, a.knows_quadratic, a.knows_quadratic_right, c.accept_outcome], ['one', 'TRUE', 'six', 'FALSE', 'not_answered']);
+  assert.deepEqual([b.shared_ballots, b.shared_survey, b.approval_draft_3, b.quadratic_draft_3, b.time_approval, b.edited_approval, b.explainer_opened, b.express_approval, b.knows_approval_right],
+    ['TRUE', 'FALSE', '0', 'not_applicable', 'not_recorded', 'not_recorded', 'not_recorded', 'not_shared', 'not_shared']);
+  assert.deepEqual([c.shared_ballots, c.approval_draft_3, c.quadratic_draft_3, c.time_approval, c.returns_approval, c.explainer_opened], ['FALSE', ...Array(5).fill('not_shared')]);
+  for (const col of ['device', 'interview']) assert.ok(!(col in a), col);
+});
+
+const text = (code) => recordAsText(record(code));
+const wrap = (value, width) => value.match(new RegExp(`.{1,${width}}`, 'g'));
+/** What survey tools, spreadsheets and mail programs make of a text. */
+const EXPORTS = {
+  'a CSV with other columns, quoted': `"id","submitted","record"\r\n"1","2027-05-30 10:00","${text(A)}"\r\n"2","2027-05-30, late","${text(B)}"\r\n`,
+  'a CSV with other columns, unquoted': `id,record,submitted\n1,${text(A)},2027-05-30\n2,${text(B)},2027-05-31\n`,
+  'a CSV with semicolons': `id;record;submitted\r\n1;${text(A)};x\r\n2;"${text(B)}";y\r\n`,
+  'tabs': `id\trecord\tsubmitted\n1\t${text(A)}\tx\n2\t${text(B)}\ty\n`,
+  'two records on one line': `${text(A)},${text(B)}`,
+  'texts wrapped over lines': `${wrap(text(A), 76).join('\n')}\n\n${wrap(text(B), 60).join('\r\n')}\n`,
+  'a wrapped text in a quoted cell': `id,record\n1,"${wrap(text(A), 70).join('\n')}"\n2,"${wrap(text(B), 70).join('\n')}"\n`,
+  'a mail, quoted and wrapped': `> ${wrap(text(A), 70).join('\n> ')}\n>\n${wrap(text(B), 74).join('=\r\n')}`,
+  'texts cut into quoted pieces': `"${wrap(text(A), 100).join('"\n"')}"\n"${wrap(text(B), 100).join('" "')}"`,
+  'spaces where the breaks were': `${wrap(text(A), 72).join(' ')}\n${wrap(text(B), 72).join('  ')}`,
+};
+for (const [name, source] of Object.entries(EXPORTS)) {
+  test(`records are read from ${name}`, () => {
+    const { files, report } = buildDataset(round(), [{ name: 'export', text: source }]);
+    assert.deepEqual(codesOf(files), [showCode(A), showCode(B)]);
+    assert.ok(report.every((l) => l.includes('no record text')), report.join('\n'));
+  });
+}
+
+test('a cut or changed record is reported with its code, and never lost in silence', () => {
+  const whole = text(A);
+  const cuts = {
+    'the end is missing': whole.slice(0, -20),
+    'a cell of 255 characters': whole.slice(0, 255),
+    'one letter changed': whole.replace(/.(?=\.[0-9a-f]{8}$)/, (c) => (c === 'A' ? 'B' : 'A')),
+  };
+  for (const [name, cut] of Object.entries(cuts)) {
+    const { records, report } = buildDataset(round(), [{ name: 'e.csv', text: `id,record\n1,"${cut}"\n2,"${text(B)}"\n` }]);
+    assert.equal(records, 1, name);
+    const line = report.find((l) => l.startsWith('e.csv, line 2:'));
+    assert.ok(line?.includes('damaged') && line.includes(showCode(A)), `${name}: ${report.join('\n')}`);
+  }
+  // Nothing readable but the name of the format: still a line in the report, and in the codebook.
+  const { report, files } = buildDataset(round(), lines('GLOKI-RECORD.2.eyJ'));
+  assert.match(report.join(), /r, line 1: left out: damaged/);
+  assert.match(files['codebook.md'], /\| Records received \| 1 \|\n\| Left out: damaged/);
+});
+
+test('the codebook names the reason codes and every column for a program too', () => {
+  const { files } = makeSample();
+  const rows = readCsv(files['codebook.csv']);
+  const cols = Object.entries(files).filter(([n]) => n.endsWith('.csv') && n !== 'codebook.csv').flatMap(([n, t]) => Object.keys(readCsv(t)[0]).map((c) => `${n}/${c}`));
+  assert.deepEqual(rows.map((r) => `${r.table}/${r.column}`), cols);
+  const item = rows.find((r) => r.column === 'effort_quadratic');
+  assert.ok(item.question_en && item.question_fr && item.question_sw && item.source);
+  assert.match(item.answers_en, /^1 = .*; 9 = /);
+  assert.match(rows.find((r) => r.column === 'knows_quadratic').right_answer, /\S/);
+  for (const word of Object.keys(MISSING)) assert.ok(files['codebook.md'].includes(`| \`${word}\` |`), word);
 });
 
 test('records that cannot be used are left out and reported', () => {
@@ -106,14 +165,16 @@ test('records that cannot be used are left out and reported', () => {
     recordAsText(record('4679CDFG', { consentVersion: 'draft-1' })),
     recordAsText(record('679CDFGH', { ballots: { ...record(A).ballots, quadratic: { 3: 5, 7: 1 } } })), // 26 credits of 25
     recordAsText(record('79CDFGHJ', { ballots: { ...record(A).ballots, approval: [4] } })), // no such draft
+    recordAsText(record('9CDFGHJK', { survey: { most_wanted: 4 } })), // nor here
     good.slice(0, -1),
     'hello',
   ));
   assert.equal(records, 1);
-  assert.equal(report.length, 9);
-  for (const [i, why] of [[2, 'the same record again'], [3, 'different content'], [4, 'different content'], [5, 'another round'], [6, 'draft of the consent'], [7, 'do not fit'], [8, 'do not fit'], [9, 'damaged'], [10, 'no record text']]) {
+  assert.equal(report.length, 10);
+  for (const [i, why] of [[2, 'the same record again'], [3, 'different content'], [4, 'different content'], [5, 'another round'], [6, 'draft of the consent'], [7, 'do not fit'], [8, 'do not fit'], [9, 'do not fit'], [10, 'damaged']]) {
     assert.ok(report.some((l) => l.startsWith(`r, line ${i}:`) && l.includes(why)), `line ${i}: ${why}`);
   }
+  assert.ok(report.includes('r: no record text on line 11'));
 });
 
 test('withdrawn codes are honoured as people type them', () => {
@@ -126,9 +187,9 @@ test('withdrawn codes are honoured as people type them', () => {
   assert.ok(report.some((l) => l.startsWith('w, line 3') && l.includes('not a code')));
 });
 
-test('a method nobody used gives NA, not zero', () => {
+test('a method nobody used gives a reason, not zero', () => {
   const { files } = buildDataset(round({ ballots: { approval: [[1, 0]], quadratic: [] } }), []);
-  assert.deepEqual(readCsv(files['proposals.csv']).map((p) => [p.quadratic_total, p.quadratic_rank]), [['NA', 'NA'], ['NA', 'NA']]);
+  assert.deepEqual(readCsv(files['proposals.csv']).map((p) => [p.quadratic_total, p.quadratic_rank]), [Array(2).fill('not_applicable'), Array(2).fill('not_applicable')]);
 });
 
 test('a wrong export is refused in words', () => {
@@ -154,7 +215,7 @@ test('the sample is marked synthetic everywhere and has the promised size', () =
   assert.deepEqual(report, []);
   assert.deepEqual([data.round.eligible, data.ballots.approval.length, data.ballots.quadratic.length], [21, 19, 18]);
   assert.equal(readCsv(files['paired.csv']).length, 14);
-  for (const name of Object.keys(files).filter((n) => n.endsWith('.csv'))) {
+  for (const name of Object.keys(files).filter((n) => n.endsWith('.csv') && n !== 'codebook.csv')) {
     for (const row of readCsv(files[name])) assert.equal(row.synthetic, 'TRUE');
   }
   assert.match(files['codebook.md'].split('\n')[2], /SYNTHETIC DATA/);
@@ -206,7 +267,8 @@ test('the command reads a folder of records and a withdrawal list', () => {
     mkdirSync(join(dir, 'records'));
     writeFileSync(join(dir, 'export.json'), JSON.stringify(round()));
     writeFileSync(join(dir, 'records', 'a.txt'), `${recordAsText(record(A))}\r\n`);
-    writeFileSync(join(dir, 'records', 'b.txt'), recordAsText(record(B)));
+    // As a spreadsheet saves "Unicode text".
+    writeFileSync(join(dir, 'records', 'b.txt'), Buffer.from(`\ufeffid\trecord\r\n1\t${recordAsText(record(B))}\r\n`, 'utf16le'));
     writeFileSync(join(dir, 'withdrawn.txt'), `${showCode(A)}\n`);
     const script = join(here, 'build-dataset.mjs');
     const said = execFileSync(process.execPath, [script, join(dir, 'export.json'), join(dir, 'records'), join(dir, 'out'), join(dir, 'withdrawn.txt')], { encoding: 'utf8' });
@@ -220,7 +282,7 @@ test('the command reads a folder of records and a withdrawal list', () => {
 });
 
 test('README and codebook keep to the pilot’s words', () => {
-  const texts = [readFileSync(join(here, 'README.md'), 'utf8'), makeSample().files['codebook.md']];
+  const texts = [readFileSync(join(here, 'README.md'), 'utf8'), makeSample().files['codebook.md'], makeSample().files['codebook.csv']];
   for (const text of texts) {
     assert.doesNotMatch(text.replace(/(approval|quadratic)-first/g, ''), /\b(mandates?|DAO|blockchain|secure|anonym\w*|verified humans|first|GDPR)\b|[–—]| - (?!`)/i);
   }
