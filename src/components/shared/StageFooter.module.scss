@@ -110,6 +110,12 @@
     :global(:root):has(:global(#root) > .footer) {
       --gloki-footer-clearance: #{$spacing-xl};
       --gloki-rail: min(#{$rail-width}, 25vw);
+      // One shell beside the rail (22 Dec 2026): the header bar is this wide on
+      // every page and every page column starts at its left edge, so the logo, the
+      // back arrow and the menu button stand still from page to page.
+      --gloki-shell-col: #{$shell-col};
+      --gloki-col-start: max(0px, calc((100% - #{$shell-col}) / 2));
+      --gloki-fixed-col-start: max(0px, calc((100vw - var(--gloki-rail) - #{$shell-col}) / 2));
     }
 
     .footer {

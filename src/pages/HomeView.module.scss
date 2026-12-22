@@ -297,7 +297,7 @@
 // bar and the title block share it.
 @media (min-width: $breakpoint-lg) {
   .wide {
-    --page-col: 1000px;
+    --page-col: #{$shell-col};
   }
 
   .home {

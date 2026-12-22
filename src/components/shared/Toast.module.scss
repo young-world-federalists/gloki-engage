@@ -11,6 +11,8 @@
   align-items: stretch;
   pointer-events: none;
   @include page-column;
+  // A fixed box measures from the window, not from the content area.
+  margin-inline-start: var(--gloki-fixed-col-start, auto);
 }
 
 // Two live stacks share the region: polite messages, then errors (role="alert").

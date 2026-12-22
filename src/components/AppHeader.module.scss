@@ -43,6 +43,9 @@
 
 .bar {
   @include page-column; // back/brand/bell constrain + centre with content on desktop
+  // Beside the desktop rail the bar has one width on every page, whatever the
+  // page's own column: the brand and the menu button do not move between pages.
+  max-width: var(--gloki-shell-col, var(--page-col, #{$content-max-width}));
   display: flex;
   align-items: center;
   gap: $spacing-sm;
@@ -193,6 +196,11 @@
   // more lines and shows in full; it is never cut off.
   overflow-wrap: anywhere;
   text-wrap: balance;
+
+  // It takes focus after a page change (AppHeader.tsx) but is not a control: no ring.
+  &:focus {
+    outline: none;
+  }
 }
 
 // On paper there is no app bar: the page's own title block stays.

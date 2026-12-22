@@ -26,7 +26,7 @@
 
 @media (min-width: $breakpoint-xl) {
   .wide {
-    --page-col: 1040px;
+    --page-col: #{$shell-col}; // the shell's width, so the page lines up with the header bar
   }
 
   .page {
