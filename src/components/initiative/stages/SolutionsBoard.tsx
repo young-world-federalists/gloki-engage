@@ -679,7 +679,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
         </p>
       )}
       {!closed && publicKey && !isOrganization && known && isMember && !mayTakePart && (
-        <StageGate communityId={communityId} stage="proposals">{null}</StageGate>
+        <StageGate communityId={communityId} stage="proposals" pathway>{null}</StageGate>
       )}
 
       <AddSolutionForm

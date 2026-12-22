@@ -67,7 +67,7 @@ const VoteEngage: React.FC<VoteEngageProps> = ({ initiativeId, communityId, comm
           {msgText(t, tn, BOX.join(communityName))}
         </Banner>
       ) : (
-        <StageGate communityId={communityId} stage="vote" voteMode={secretSaid ? 'secret' : 'open'}>
+        <StageGate communityId={communityId} stage="vote" voteMode={secretSaid ? 'secret' : 'open'} pathway>
           <VoteStage initiativeId={initiativeId} communityMemberCount={communityMemberCount} communityId={communityId} onSecretFacts={onSecretFacts} onDemoWrote={onDemoWrote} />
         </StageGate>
       )}

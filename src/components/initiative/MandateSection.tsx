@@ -143,7 +143,7 @@ const SectionBacking: React.FC<Omit<MandateSectionProps, 'onRecord'>> = ({ issue
       {!demo && backing && <p className={styles.body}>{msgText(t, tn, BACKERS(backing.count))}</p>}
       {!demo && <p className={styles.note}>{msgText(t, tn, BACKING_RULE())}</p>}
       <ErrorBoundary fallbackMessage={t('mandate.stakeError', 'Backing did not load. This error does not change what you saved before.')}>
-        <StageGate communityId={communityId} stage="mandate">
+        <StageGate communityId={communityId} stage="mandate" pathway>
           <ConvictionStaking
             instanceId={`${issueId}_conviction`}
             parentContractId={issueId}

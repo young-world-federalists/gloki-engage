@@ -19,6 +19,12 @@ interface Props {
    * verified reads (PLAN.md 5.5.1). Left out, the general line.
    */
   voteMode?: 'open' | 'secret';
+  /**
+   * On the issue page (DESIGN_SYSTEM.md, "Pathway screens"): no title, since the body already
+   * says who may take part, and the action as a secondary button, so the gate brings no type
+   * style of its own (no Atkinson 600, no white label). Elsewhere the gate keeps its look.
+   */
+  pathway?: boolean;
 }
 
 /**
@@ -28,7 +34,7 @@ interface Props {
  * The hook's canCurrentUserParticipate already encodes membership + trust, so the
  * gate only needs the rule + the user's vouch count to word the message.
  */
-const StageGate: React.FC<Props> = ({ communityId, stage, children, voteMode }) => {
+const StageGate: React.FC<Props> = ({ communityId, stage, children, voteMode, pathway = false }) => {
   const { t, tn } = useI18n();
   const navigate = useNavigate();
   const { canCurrentUserParticipate, ruleFor, isMember, currentUserVouchCount, isReady } = useCommunityTrust(communityId);
@@ -47,9 +53,9 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children, voteMode }) 
     return (
       <Banner
         tone="info"
-        title={t('gate.org.title', 'Organisations don’t take part here')}
+        title={pathway ? undefined : t('gate.org.title', 'Organisations don’t take part here')}
         action={
-          <Button size="sm" onClick={() => navigate('/organization')}>
+          <Button size="sm" variant={pathway ? 'secondary' : 'primary'} onClick={() => navigate('/organization')}>
             {t('gate.org.action', 'See finished mandates')}
           </Button>
         }
@@ -90,9 +96,9 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children, voteMode }) 
     return (
       <Banner
         tone="warning"
-        title={t('gate.verified.title', 'Verified members only')}
+        title={pathway ? undefined : t('gate.verified.title', 'Verified members only')}
         action={
-          <Button size="sm" onClick={() => navigate('/identity/verification')}>
+          <Button size="sm" variant={pathway ? 'secondary' : 'primary'} onClick={() => navigate('/identity/verification')}>
             {t('gate.getVerified', 'Get verified')}
           </Button>
         }
@@ -106,9 +112,9 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children, voteMode }) 
   return (
     <Banner
       tone="info"
-      title={t('gate.members.title', 'Members only')}
+      title={pathway ? undefined : t('gate.members.title', 'Members only')}
       action={
-        <Button size="sm" onClick={() => navigate('/welcome')}>
+        <Button size="sm" variant={pathway ? 'secondary' : 'primary'} onClick={() => navigate('/welcome')}>
           {t('gate.join', 'Join in')}
         </Button>
       }
