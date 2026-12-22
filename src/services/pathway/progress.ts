@@ -1,0 +1,257 @@
+// The issue box's content (PLAN.md 5.5.1): for one person at one step, the
+// heading, one "you" sentence, one action, one status line (what is true so
+// far, then what comes next and who starts it) and, for the people who move the
+// issue on, their row. Pure: no React, no reads, no clock (the time is
+// `input.now`). W1-B's box is a view over this.
+//
+// Who is reading (`input.person`):
+//   'author'       the person who started the issue (with `isMover`);
+//   'member'       a member who can act (a co-author is a 'member' with `isMover`);
+//   'unverified'   a member who is not verified yet. Under a Vote rule of
+//                  "verified" they cannot vote or back the mandate; with
+//                  "members" they read what a member reads;
+//   'notOnList'    a member who is not on a secret vote's voter list (as a
+//                  member everywhere else);
+//   'nonMember'    signed in, not a member of an open community;
+//   'organisation' an organisation's account.
+// `isMover` adds the author row. `me.vouches` and `me.vouchesNeeded` are the
+// registry's numbers (`requiredVouches`); 0 needed means "not known".
+// `plannedUntil` is the plan's date only when the plan's step is the issue's
+// step; `vote.lastChange.by` is shown as given, so pass a name.
+//
+// A view has at most four parts for anyone who does not move the issue on:
+// heading, `you`, `action`, and the status part (`status`, then `verifyLine`
+// in the same block, with a "Get verified" text button after it).
+import type { ActionId, AuthorTool, Msg, ProgressInput, ProgressView } from '../../types/pathway';
+import { BOX, MOVING, englishFormat, type PathwayFormat } from './progressMessages.ts';
+import { CO_AUTHORS, coAuthorsOn } from './decisions.ts';
+import { everyoneVoted, isPast, moveRefusal, nextMove, nextStep, voteClosedNow } from './moveEffects.ts';
+
+interface StepContent {
+  heading: Msg;
+  you: Msg | null;
+  action: ActionId | null;
+  /** What is true so far. */
+  count: Msg[];
+  /** What comes next and who starts it, for people who do not move it on. */
+  next: Msg[];
+  /** The dates the people who move it on read in place of `next`. */
+  moverNext: Msg[];
+  /** The issue looks ready for its next step. */
+  ready: boolean;
+}
+
+/** "Next: …" with a planned date for Causes and Solutions, and the movers' dates. */
+function planLines(input: ProgressInput, format: PathwayFormat, nextName: string): { next: Msg; moverNext: Msg[]; past: boolean } {
+  const until = input.plannedUntil && !Number.isNaN(Date.parse(input.plannedUntil)) ? input.plannedUntil : null;
+  if (!until) return { next: MOVING.nextWaiting(nextName, input.movers), moverNext: [], past: false };
+  const date = format.day(until);
+  const past = isPast(until, input.now);
+  return past
+    ? { next: BOX.nextPlannedPast(nextName, date, input.movers), moverNext: [BOX.plannedPast(date)], past }
+    : { next: BOX.nextPlanned(nextName, date, input.movers), moverNext: [BOX.planned(date)], past };
+}
+
+function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
+  const { counts, vote, rules, me } = input;
+  const mover = input.movers;
+  const next = nextStep(input.stage);
+  const nextName = next ? format.stage(next) : '';
+
+  switch (input.stage) {
+    case 'problem': {
+      const met = counts.seconds >= counts.needed;
+      return {
+        heading: BOX.problemHeading(),
+        you: me.seconded === 'up' ? BOX.problemYouSeconded() : me.seconded === 'down' ? BOX.problemYouNotForMe() : BOX.problemYou(),
+        action: 'second',
+        count: [met ? BOX.problemSecondedMet(counts.seconds, counts.members) : BOX.problemSeconded(counts.seconds, counts.members, counts.needed)],
+        next: [met ? MOVING.nextReady(nextName, mover) : MOVING.nextWaiting(nextName, mover)],
+        moverNext: [],
+        ready: met,
+      };
+    }
+
+    case 'discussion': {
+      const plan = planLines(input, format, nextName);
+      return {
+        heading: BOX.causesHeading(),
+        you: BOX.causesYou(),
+        action: 'addCause',
+        count: counts.causes === null ? [] : [counts.causes === 0 ? BOX.causesNone() : BOX.causesCount(counts.causes)],
+        next: [plan.next],
+        moverNext: plan.moverNext,
+        ready: plan.past,
+      };
+    }
+
+    case 'proposals': {
+      const plan = planLines(input, format, nextName);
+      const count: Msg[] = [];
+      if (counts.solutions !== null) count.push(BOX.solutionsCount(counts.solutions));
+      if (rules.needsBacker && counts.onBallot !== null) count.push(BOX.onBallot(counts.onBallot));
+      return {
+        heading: BOX.solutionsHeading(),
+        you: rules.needsBacker ? BOX.solutionsYouBallot() : BOX.solutionsYou(),
+        action: 'addSolution',
+        count,
+        next: [plan.next, BOX.solutionsThenClosed()],
+        moverNext: plan.moverNext,
+        ready: plan.past,
+      };
+    }
+
+    case 'vote': {
+      const secret = vote.mode === 'secret';
+      const closed = voteClosedNow(input);
+      const when = vote.closesAt ? format.time(vote.closesAt) : null;
+
+      let you: Msg | null;
+      let action: ActionId | null = null;
+      if (me.voted) {
+        if (closed) you = BOX.voteYouVoted();
+        else if (secret) you = when ? BOX.voteYouVotedSecret(when) : BOX.voteYouVoted();
+        else you = rules.resultsAfterVoting ? BOX.voteYouVotedResults() : BOX.voteYouVoted();
+      } else if (closed) {
+        you = null;
+      } else {
+        you = BOX.voteYou();
+        action = 'toBallot';
+      }
+
+      const count: Msg[] = [];
+      if (secret && counts.voters !== null && counts.roll !== null) count.push(BOX.voteVotedRoll(counts.voters, counts.roll));
+      if (!secret && counts.voters !== null && counts.canVote !== null) count.push(BOX.voteVoted(counts.voters, counts.canVote));
+
+      const nextLines: Msg[] = [];
+      const moverNext: Msg[] = [];
+      if (secret) {
+        if (when) moverNext.push(closed ? BOX.voteClosed(when) : BOX.voteCloses(when));
+        if (vote.counted && when) nextLines.push(BOX.voteFixedPast(when, mover));
+        else {
+          if (when) nextLines.push(closed ? BOX.voteClosed(when) : BOX.voteCloses(when));
+          nextLines.push(BOX.voteAfterCount(mover));
+        }
+      } else if (vote.close === 'fixed' && when) {
+        nextLines.push(closed ? BOX.voteFixedPast(when, mover) : BOX.voteFixed(when, mover));
+        moverNext.push(closed ? BOX.voteClosed(when) : BOX.voteCloses(when));
+        if (vote.lastChange) {
+          const moved = BOX.closeMoved(format.time(vote.lastChange.closesAt), vote.lastChange.by);
+          nextLines.push(moved);
+          moverNext.push(moved);
+        }
+      } else if (vote.close === 'advisory' && when) {
+        nextLines.push(BOX.voteAdvisory(when, mover));
+        moverNext.push(isPast(vote.closesAt, input.now) ? MOVING.warnPlannedClose(when) : BOX.votePlannedClose(when));
+      } else {
+        nextLines.push(BOX.voteNoClose(mover));
+        moverNext.push(BOX.voteNoCloseSet());
+      }
+
+      const ready = secret
+        ? vote.counted
+        : closed || everyoneVoted(input) || (vote.close === 'advisory' && isPast(vote.closesAt, input.now));
+      return { heading: BOX.voteHeading(), you, action, count, next: nextLines, moverNext, ready };
+    }
+
+    default: {
+      // The Mandate: the last step.
+      const status = vote.outcome === 'winner' ? BOX.mandateStatus() : vote.outcome ? BOX.mandateStatusNone() : BOX.lastStep();
+      const base = { count: [], next: [status], moverNext: [status], ready: false };
+      if (vote.outcome === 'winner') return { ...base, heading: BOX.mandateHeading(), you: BOX.mandateYou(), action: 'backMandate' };
+      const noWinner = vote.outcome === 'tied' || vote.outcome === 'empty';
+      return {
+        ...base,
+        heading: vote.outcome === 'tied' ? BOX.mandateHeadingTied() : vote.outcome === 'empty' ? BOX.mandateHeadingEmpty() : BOX.mandateHeadingUnknown(),
+        you: null,
+        action: noWinner && input.isMover ? 'newIssueFrom' : null,
+      };
+    }
+  }
+}
+
+/** The "More for authors" sheet's entries at this step, in order. */
+function authorTools(input: ProgressInput, coAuthors: 'A' | 'B' | 'C'): AuthorTool[] {
+  const tools: AuthorTool[] = [];
+  const { stage, vote } = input;
+  if (stage === 'discussion' || stage === 'proposals') tools.push('planDate');
+  if (stage === 'vote' && vote.mode !== 'secret' && vote.close === 'fixed' && !voteClosedNow(input)) tools.push('changeClose');
+  // Edit only until someone other than an author has answered: W1-F's sheet keeps that rule.
+  if (stage === 'problem') tools.push('editProblem');
+  if (stage !== 'mandate' && input.person === 'author' && coAuthorsOn(coAuthors)) tools.push('addMover');
+  tools.push('tellMembers');
+  return tools;
+}
+
+/**
+ * The box for this person at this step. `format` gives step names, dates and
+ * quotes in the reader's language (`pathwayFormat(locale, (s) => t(\`stage.${s}\`))`);
+ * `coAuthors` is Decision 2's letter (`CO_AUTHORS` unless a test says otherwise).
+ */
+export function progress(
+  input: ProgressInput,
+  format: PathwayFormat = englishFormat(),
+  coAuthors: 'A' | 'B' | 'C' = CO_AUTHORS,
+): ProgressView {
+  const content = stepContent(input, format);
+  const { stage, person, me, vote } = input;
+  let { you, action } = content;
+  let verifyLine: Msg[] | null = null;
+
+  const blocked = person === 'unverified' && input.voteRule === 'verified';
+  const secretVote = stage === 'vote' && vote.mode === 'secret';
+  const lacksVouches = me.vouchesNeeded > 0 && me.vouches < me.vouchesNeeded;
+
+  if (person === 'nonMember') {
+    you = BOX.join(input.community);
+    action = 'join';
+  } else if (person === 'organisation') {
+    you = BOX.organisation();
+    action = null;
+  } else if (secretVote && (person === 'notOnList' || blocked)) {
+    you = blocked || lacksVouches ? BOX.notOnListUnverified() : BOX.notOnList();
+    action = null;
+  } else if (blocked && stage === 'proposals') {
+    verifyLine = [me.vouchesNeeded > 0 ? BOX.verifyToVote(me.vouchesNeeded, me.vouches) : BOX.verifyToVoteNoCount()];
+    if (input.secretOffered) verifyLine.push(BOX.verifySecretList());
+  } else if (blocked && stage === 'vote') {
+    // Main content at the Vote, while one can still be verified in time.
+    if (voteClosedNow(input)) {
+      you = null;
+      action = null;
+    } else {
+      you = me.vouchesNeeded > 0 ? BOX.verifyVote(me.vouchesNeeded, me.vouches) : BOX.verifyVoteNoCount();
+      action = 'getVerified';
+    }
+  } else if (blocked && stage === 'mandate' && vote.outcome === 'winner') {
+    you = me.vouchesNeeded > 0 ? BOX.verifyMandate(me.vouchesNeeded, me.vouches) : BOX.verifyMandateNoCount();
+    action = 'getVerified';
+  }
+
+  const mover = input.isMover;
+  const move = mover ? nextMove(input) : null;
+  const authorRow: ProgressView['authorRow'] = mover
+    ? {
+        sentence:
+          stage === 'mandate'
+            ? BOX.tellResult()
+            : input.otherMovers
+              ? MOVING.youAndOthersMove(input.otherMovers)
+              : MOVING.youMove(),
+        move,
+        disabledReason: move ? moveRefusal(move, input, {}, format) : null,
+        more: authorTools(input, coAuthors),
+      }
+    : null;
+
+  return {
+    heading: content.heading,
+    you,
+    action,
+    // The author row replaces "who starts it next" for the people who move it on.
+    status: [...content.count, ...(mover ? content.moverNext : content.next)],
+    remind: !mover && person !== 'nonMember' && person !== 'organisation' && content.ready,
+    verifyLine,
+    authorRow,
+  };
+}

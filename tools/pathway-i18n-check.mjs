@@ -8,6 +8,12 @@
 // English is the inline default at the call:
 //   t('pathway.vote.send', 'Send my vote')
 //   tn('pathway.vote.count', n, { one: '{n} solution', other: '{n} solutions' })
+// or in a message object (`Msg`, src/services/pathway/progressMessages.ts):
+//   msg('pathway.box.causesHeading', 'What causes this problem?')
+//   msgN('pathway.box.voteVoted', v, { one: '…{v} member…', other: '…{v} members…' }, { n, v })
+// A key is counted (fr and sw need `.one` and `.other`) when it is the first
+// argument of `tn(` or `msgN(`, or the `key` of an object literal that also has
+// a `count` field, such as { key: 'pathway.x.y', en: '…', count: n }.
 // French and Swahili are src/i18n/pathway/fr.<area>.ts and sw.<area>.ts, one
 // entry per line. Exit status 1 on any FAIL line. Unused entries are a warning.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -28,9 +34,15 @@ const STRING = String.raw`'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|` + '`(?:[^`\\
 const KEY = String.raw`pathway\.[A-Za-z]+\.[A-Za-z0-9_.-]+`;
 // A key anywhere in a source file: a call's first argument, a branch of one, a table of keys.
 const KEY_RE = new RegExp(String.raw`['"\`](${KEY})['"\`]`, 'g');
-const TN_RE = new RegExp(String.raw`\btn\(\s*['"\`](${KEY})['"\`]`, 'g');
-// t('key', 'English'), to compare the {tokens}.
-const DEFAULT_RE = new RegExp(String.raw`\bt\(\s*['"\`](${KEY})['"\`]\s*,\s*(${STRING})`, 'g');
+const TN_RE = new RegExp(String.raw`\b(?:tn|msgN)\(\s*['"\`](${KEY})['"\`]`, 'g');
+// A Msg literal with a `count`: `key` and `count` in one object (nested braces one level deep).
+const BODY = String.raw`(?:[^{}]|\{[^{}]*\})*?`;
+const MSG_COUNT_RES = [
+  new RegExp(String.raw`\{${BODY}\bkey\s*:\s*['"\`](${KEY})['"\`]${BODY}\bcount\b\s*[:,}]`, 'g'),
+  new RegExp(String.raw`\{${BODY}\bcount\b\s*[:,]${BODY}\bkey\s*:\s*['"\`](${KEY})['"\`]`, 'g'),
+];
+// t('key', 'English') or msg('key', 'English'), to compare the {tokens}.
+const DEFAULT_RE = new RegExp(String.raw`\b(?:t|msg)\(\s*['"\`](${KEY})['"\`]\s*,\s*(${STRING})`, 'g');
 const ENTRY_RE = /'([^']+)':\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")/g;
 const LOOKS_LIKE_ENTRY_RE = /^\s*['"][^'"]+['"]\s*:/;
 
@@ -57,6 +69,7 @@ for (const file of files(src)) {
     if (!used.has(m[1])) used.set(m[1], { file: relative(root, file), counted: false, defaults: new Set() });
   }
   for (const m of text.matchAll(TN_RE)) used.get(m[1]).counted = true;
+  for (const re of MSG_COUNT_RES) for (const m of text.matchAll(re)) used.get(m[1]).counted = true;
   for (const m of text.matchAll(DEFAULT_RE)) used.get(m[1]).defaults.add(m[2].slice(1, -1));
 }
 
