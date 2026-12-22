@@ -294,7 +294,8 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
             {initiatives.map((item) => {
               const stage = initiativeStages[item.id] || 'problem';
               const authorProfile = item.author ? profiles[item.author] : undefined;
-              const authorName = item.author ? displayNameFor(authorProfile, item.author) : '';
+              // Inside "Started by {name}": a person with no public name reads "a member".
+              const authorName = item.author ? displayNameFor(authorProfile, item.author, { midSentence: true }) : '';
               const hostServer = item.hostServer || serverUrl || 'local';
               const hostAgent = item.hostAgent || publicKey || 'local';
 

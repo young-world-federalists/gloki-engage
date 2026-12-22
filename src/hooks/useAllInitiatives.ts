@@ -10,6 +10,7 @@ import {
 import { useContractSyncMany } from '../components/collaboration/flows/shared/useContractSync';
 import { communitiesForMode, isDemoDataMode } from '../services/dataMode';
 import { displayNameFor } from '../utils/displayName';
+import { useI18n } from '../i18n';
 import type { Collaboration } from '../services/contracts/community';
 
 export interface InitiativeWithMeta extends Collaboration {
@@ -96,6 +97,7 @@ export function useAllInitiatives(): UseAllInitiativesResult {
   ]);
 
   // Collect all initiatives across communities, newest first.
+  const { locale } = useI18n();
   const baseInitiatives: InitiativeWithMeta[] = useMemo(() => {
     const result: InitiativeWithMeta[] = [];
     for (const c of communityContracts) {
@@ -109,13 +111,13 @@ export function useAllInitiatives(): UseAllInitiativesResult {
           // reimplementing first+last concatenation here (as this used to)
           // rendered literally "undefined undefined" for every real author.
           const authorProfile = collab.author ? profiles[collab.author] : undefined;
-          const authorName = collab.author ? displayNameFor(authorProfile, collab.author) : undefined;
+          const authorName = collab.author ? displayNameFor(authorProfile, collab.author, { locale, midSentence: true }) : undefined;
           result.push({ ...collab, communityId: c.id, communityName: name, authorName });
         }
       }
     }
     return result.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  }, [communityContracts, communityCollaborations, communityProperties, profiles]);
+  }, [communityContracts, communityCollaborations, communityProperties, profiles, locale]);
 
   // Resolve each initiative's pipeline stage into the SAME Redux slot
   // StageAdvanceBar writes on advance — one source of truth, not a separate

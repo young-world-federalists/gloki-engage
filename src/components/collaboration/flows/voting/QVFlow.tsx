@@ -208,7 +208,8 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // at all, so handleSubmitAllocation below falls back to a direct refetch.
   useContractSync(contractId, fetchData);
   // The same events say when the issue's authors make its vote a secret one.
-  useContractSync(contractId, secret.refresh);
+  // The secret ballot's reads keep their rhythm: one per event, no debounce (W0-4).
+  useContractSync(contractId, secret.refresh, { debounceMs: 0 });
 
   // ── Build the ballot: join qv (mechanics) + approval (spine), reviewed-only ──
   const qvList = Object.values(qvProposals).sort(
