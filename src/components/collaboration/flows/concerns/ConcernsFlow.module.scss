@@ -135,28 +135,18 @@
   gap: $spacing-sm;
   padding: $spacing-md;
   background: $surface;
-  border: 1.5px solid $gray-200;
-  border-left-width: 4px;
-  border-left-color: $gray-200;
+  // One edge all round (22 Dec 2026): the severity letter carries the weight,
+  // not a coloured bar down the side.
+  border: 1px solid $line;
   border-radius: $radius-md;
-  box-shadow: $shadow-sm;
-  transition: box-shadow $transition-base;
-
-  &:hover { box-shadow: $shadow-base; }
-}
-
-.card_active {
-  // border-left color is set dynamically via inline style
 }
 
 .card_resolved {
   opacity: 0.75;
-  border-left-color: rgba($success, 0.5) !important;
 }
 
 .card_rejected {
   opacity: 0.65;
-  border-left-color: $gray-300 !important;
 }
 
 // ─── Weight badge ─────────────────────────────────────────────────────────────
@@ -184,11 +174,6 @@
   .sevHigh   { background: $error-surface-dark;   color: $dark-text; }
   .sevMedium { background: $warning-surface-dark; color: $dark-text; }
 }
-
-// Card left-border accent, matching the severity hue (solid line, bears no text).
-.cardSevHigh   { border-left-color: $error; }
-.cardSevMedium { border-left-color: $warning; }
-.cardSevLow    { border-left-color: $gray-400; }
 
 // ─── Card body ────────────────────────────────────────────────────────────────
 .cardBody {
@@ -369,11 +354,10 @@
 
 .resolution {
   font-size: $text-xs;
-  color: $gray-600;
+  color: $text; // follows the theme on the field well
   padding: $spacing-xs $spacing-sm;
-  background: $gray-50;
+  background: $field; // a quiet well under the concern, no bar
   border-radius: $radius-sm;
-  border-left: 2px solid $success;
 }
 
 .resolutionText {
@@ -382,7 +366,7 @@
 
 .resolutionAuthor {
   display: block;
-  color: $gray-500;
+  color: $text-soft;
   margin-top: 2px;
 }
 

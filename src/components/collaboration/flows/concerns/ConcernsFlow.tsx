@@ -15,7 +15,6 @@ const concernsContractCode = '';import styles from './ConcernsFlow.module.scss';
 // border-accent classes. Replaces the old inline rgba ladder: de-hardcoded and
 // AA-legible (tinted surface + on-surface text instead of white-on-pale-red).
 const SEV_BADGE: Record<string, string> = { high: styles.sevHigh, medium: styles.sevMedium, low: styles.sevLow };
-const SEV_BORDER: Record<string, string> = { high: styles.cardSevHigh, medium: styles.cardSevMedium, low: styles.cardSevLow };
 
 // ---------------------------------------------------------------------------
 // Add concern form
@@ -107,7 +106,6 @@ const ConcernCard: React.FC<{
 
   const sevLabel = t(`concerns.severity.${concern.severity}`, concern.severity);
   const badgeClass = SEV_BADGE[concern.severity] ?? styles.sevLow;
-  const borderClass = SEV_BORDER[concern.severity] ?? styles.cardSevLow;
 
   const handleSubmitResolution = async () => {
     if (!resText.trim()) return;
@@ -122,7 +120,7 @@ const ConcernCard: React.FC<{
 
   return (
     <div
-      className={`${styles.card} ${concern.resolved ? styles.card_resolved : `${styles.card_active} ${borderClass}`}`}
+      className={concern.resolved ? `${styles.card} ${styles.card_resolved}` : styles.card}
     >
       {/* Severity badge */}
       {!concern.resolved && (

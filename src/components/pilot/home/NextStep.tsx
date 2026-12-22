@@ -50,7 +50,8 @@ const StepCard: React.FC<CardProps> = ({ title, children, label, section, waitin
   useEffect(() => say(title), [say, title]);
   return (
     <Card as="section" className={styles.next} aria-labelledby={id}>
-      <p className={styles.nextLabel}>
+      {/* Said, not shown: a label over the title would be a kicker; the card and its button say it. */}
+      <p className={styles.srOnly}>
         {waiting ? t('pilot.home.next.waiting', 'Nothing to do right now') : t('pilot.home.next.label', 'Your next step')}
       </p>
       <h2 id={id} className={styles.nextTitle}>{title}</h2>

@@ -142,13 +142,15 @@
   line-height: 1.5;
   color: $text-soft;
 }
-// What other people, and whoever runs the node, can see. Said before Continue.
+// What other people, and whoever runs the node, can see. Said before Continue,
+// on the field tint (no rule down the side).
 .know {
   display: flex;
   flex-direction: column;
   gap: $spacing-xs;
-  padding-left: $spacing-md;
-  border-left: 3px solid $text;
+  padding: $spacing-md;
+  border-radius: $radius-md;
+  background: $field;
 
   p {
     margin: 0;

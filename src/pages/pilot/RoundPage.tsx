@@ -227,7 +227,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
 
   return (
     <RoundContext.Provider value={value}>
-      <RoundHeader title={round.title} eyebrow={round.communityName} />
+      <RoundHeader title={round.title} subtitle={round.communityName} />
       <main id="main" tabIndex={-1} className={styles.main}>
         <div className={styles.steps}>
           <RoundSteps roundRef={ref} phase={phase} />

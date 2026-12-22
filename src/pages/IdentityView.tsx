@@ -24,27 +24,27 @@ const IdentityView: React.FC = () => {
   const t = useT();
 
   // D3 page-title standard: the sub-route's title renders in the AppHeader's
-  // title block (the page's single <h1>), not as an in-content heading.
-  const accountEyebrow = t('identity.eyebrow', 'Account');
-  const verificationEyebrow = t('verification.eyebrow', 'Verification');
-  const titles: Record<string, { title: string; eyebrow?: string }> = {
-    communities: { title: t('communities.title', 'Your communities'), eyebrow: accountEyebrow },
-    hidden: { title: t('communities.hiddenTitle', 'Hidden communities'), eyebrow: accountEyebrow },
-    profile: { title: t('profile.title', 'Profile'), eyebrow: accountEyebrow },
-    join: { title: t('join.title', 'Join a community'), eyebrow: accountEyebrow },
+  // title block (the page's single <h1>), not as an in-content heading. The
+  // title stands alone: no "Account" or "Verification" label above it
+  // (22 Dec 2026, no eyebrows above headings). The i18n keys `identity.eyebrow`
+  // and `verification.eyebrow` stay in the dictionaries, now unused.
+  const titles: Record<string, { title: string }> = {
+    communities: { title: t('communities.title', 'Your communities') },
+    hidden: { title: t('communities.hiddenTitle', 'Hidden communities') },
+    profile: { title: t('profile.title', 'Profile') },
+    join: { title: t('join.title', 'Join a community') },
     about: { title: t('about.title', 'About Gloki') },
     contact: { title: t('contact.title', 'Contact Gloki') },
-    // S43 (critique): "Verification" over "Get verified" says it twice; beta drops the eyebrow.
-    verification: { title: t('verification.title', 'Get verified'), eyebrow: isBeta ? undefined : verificationEyebrow },
-    notifications: { title: t('notifications.title', 'Notifications'), eyebrow: accountEyebrow },
+    verification: { title: t('verification.title', 'Get verified') },
+    notifications: { title: t('notifications.title', 'Notifications') },
   };
   // S36 — verification sub-pages (D9: nested here, no new top-level route).
-  const verificationTitles: Record<string, { title: string; eyebrow?: string }> = {
-    request: { title: t('verification.request.title', 'Ask someone to vouch for you'), eyebrow: verificationEyebrow },
-    approve: { title: t('verification.approve.title', 'People asking you to vouch'), eyebrow: verificationEyebrow },
-    invite: { title: t('verification.invite.title', 'Invitations'), eyebrow: verificationEyebrow },
-    call: { title: t('verification.call.title', 'Verification call'), eyebrow: verificationEyebrow },
-    daily: { title: t('verification.daily.title', 'Daily verification'), eyebrow: verificationEyebrow },
+  const verificationTitles: Record<string, { title: string }> = {
+    request: { title: t('verification.request.title', 'Ask someone to vouch for you') },
+    approve: { title: t('verification.approve.title', 'People asking you to vouch') },
+    invite: { title: t('verification.invite.title', 'Invitations') },
+    call: { title: t('verification.call.title', 'Verification call') },
+    daily: { title: t('verification.daily.title', 'Daily verification') },
   };
   const [, , sub = 'communities', leaf] = pathname.split('/');
   const isVerification = sub === 'verification';
@@ -63,7 +63,6 @@ const IdentityView: React.FC = () => {
     <div className={styles.container}>
       <AppHeader
         title={head.title}
-        eyebrow={head.eyebrow}
         // One back control on every sub page, in the header. The list of
         // communities is the full app's account home and has none.
         showBack={sub !== 'communities'}

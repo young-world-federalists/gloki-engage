@@ -21,22 +21,34 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   }
 }
 
+// The step's title first; which ballot and how far along go on one line under it.
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.stepMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs $spacing-md;
+}
+
 .progress {
-  margin: 0 0 $spacing-xs;
+  margin: 0;
   font-size: $text-sm;
   color: $ink-soft;
 }
 
-.kicker {
+.ballotName {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: $spacing-xs $spacing-sm;
-  margin-bottom: $spacing-xs;
-  font-family: $font-display;
-  font-size: $text-base;
-  font-weight: $font-semibold;
-  line-height: 1.3;
+  font-size: $text-sm;
+  font-weight: $font-medium;
+  line-height: 1.4;
   color: $text;
 }
 
@@ -184,6 +196,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   line-height: 1.3;
   color: $text;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .reveal,
@@ -636,7 +649,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
 
 @include dark {
   .title,
-  .kicker,
+  .ballotName,
   .lastMinutes,
   .lead,
   .prose,

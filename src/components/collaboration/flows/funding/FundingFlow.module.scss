@@ -108,14 +108,14 @@
 .fundName {
   font-size: $text-xl;
   font-weight: $font-bold;
-  color: $link;
+  color: $text; // blue is for links and for people who are in, not for a heading
   margin: 0 0 $spacing-xs;
 }
 
+// The fund's own words: a field panel, no border and no bar (22 Dec 2026).
 .descriptionCard {
-  padding: $spacing-lg $spacing-xl;
-  background: $field-wash;
-  border-left: 4px solid $text;
+  padding: $spacing-lg;
+  background: $field;
   border-radius: $radius-md;
 }
 
@@ -141,16 +141,17 @@
   align-items: center;
   gap: $spacing-xs;
   padding: $spacing-lg $spacing-md;
-  background: $surface;
-  border: 1px solid $gray-200;
+  // The fund sits inside the funds card: its figures are field panels, not a
+  // second row of bordered cards (22 Dec 2026).
+  background: $field;
   border-radius: $radius-lg;
-  box-shadow: $shadow-sm;
   text-align: center;
 }
 
+// Your own figure: a deeper tint than the others ($field-wash was almost the
+// same as $field, so it no longer stood out once the cards lost their border).
 .statCardMe {
-  border-color: $hairline-wash;
-  background: $field-wash;
+  background: $state-press;
 }
 
 .statIcon {
@@ -231,11 +232,9 @@
   display: flex;
   flex-direction: column;
   gap: $spacing-md;
-  padding: $spacing-xl;
-  background: $surface;
-  border: 1px solid $gray-200;
+  padding: $spacing-lg;
+  background: $field; // a panel in the funds card, not a card inside it
   border-radius: $radius-lg;
-  box-shadow: $shadow-sm;
 }
 
 .cardTitle {
@@ -283,11 +282,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: $spacing-md $spacing-lg;
-  background: $surface;
-  border: 1px solid $hairline;
-  border-radius: $radius-md;
-  box-shadow: $shadow-sm;
+  // A list row with a hairline under it, not a card (22 Dec 2026).
+  padding: $spacing-md 0;
+  border-bottom: 1px solid $line;
 }
 
 .contributorInfo {
@@ -402,9 +399,9 @@
   align-items: baseline;
   gap: $spacing-sm;
   padding: $spacing-md $spacing-lg;
-  background: $gray-50;
+  background: $field; // a field line, not a bordered box inside the card
+  border: 1px solid transparent; // over or exact budget colours the whole edge
   border-radius: $radius-md;
-  border: 1px solid $gray-200;
   font-size: $text-sm;
   flex-wrap: wrap;
 }
@@ -490,11 +487,8 @@
   display: flex;
   align-items: center;
   gap: $spacing-lg;
-  padding: $spacing-md $spacing-lg;
-  background: $surface;
-  border: 1px solid $gray-200;
-  border-radius: $radius-md;
-  box-shadow: $shadow-sm;
+  padding: $spacing-md 0;
+  border-bottom: 1px solid $line; // a list row, not a card
 }
 
 .itemInfo {
@@ -579,11 +573,8 @@
   display: flex;
   align-items: center;
   gap: $spacing-md;
-  padding: $spacing-md $spacing-lg;
-  background: $surface;
-  border: 1px solid $gray-200;
-  border-radius: $radius-md;
-  box-shadow: $shadow-sm;
+  padding: $spacing-md 0;
+  border-bottom: 1px solid $line; // a list row, not a card
 }
 
 .resultRank {
@@ -716,15 +707,6 @@
     &::placeholder { color: $dark-text-secondary; }
   }
 
-  .statCard,
-  .contributeCard,
-  .contributionRow,
-  .itemRow,
-  .resultRow {
-    background: $dark-bg;
-    border-color: $dark-border;
-  }
-
   .cardTitle,
   .description,
   .contributorName,
@@ -735,11 +717,6 @@
   .raised,
   .pointsUsed,
   .resultAmountValue { color: $dark-text; }
-
-  .pointsCounter {
-    background: $dark-bg;
-    border-color: $dark-border;
-  }
 
   .avatar {
     background: $dark-border;

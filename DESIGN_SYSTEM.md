@@ -252,6 +252,18 @@ monospace.
 positive `letter-spacing`. Strings stay as written; a string that is typed in capitals in an
 i18n file is a copy question, not a style one.
 
+**No AI design tells (22 Dec 2026).** Eston asked for the stock marks of generated interfaces to
+go, in the app and the pilot. Never add: a coloured or ink bar down one side of a box, row, notice,
+quote or current item (`border-left`/`inline-start` wider than 1px, an inset side shadow, a
+pseudo-element bar), or a thick top edge on a rounded card; a small label on its own line above a
+heading (kicker or eyebrow; put the words in the heading or the line under it); an icon in its own
+tile stacked above a heading; a box inside a box; decorative gradients, glows or pulsing dots.
+Instead: a notice is `@include notice-box(tone)`; a current row is `@include selected-row`; a quote
+or a document's text is set off by spacing and the reading font, no bar; a note panel is a `$field`
+ground with no border; rows inside a card are divided by a hairline. Check a change with the
+Impeccable detector (`npx impeccable detect --json <files>`, and a rendered page with `--viewport
+390x844 <url>`); it cannot read SCSS variables, so grep for side borders too.
+
 **The scale (21 Dec 2026).** Sizes are rem, so text follows the reader's browser setting. **No px
 font sizes, and nothing under 12 px.**
 
@@ -533,8 +545,9 @@ for screen readers), `className`. It is `role="status"`. No shimmer: the sheet i
 Use `<ErrorState>` (21 Dec 2026) for every failed load or save. Props: `title?: string` (default
 `common.errorTitle`), `message?: string` (plain words; never a raw exception text), `onRetry?`
 (shows a secondary button), `retryLabel?` (default `common.retry`), `compact?` (inline in a card: no
-border, no padding), `className`. Left aligned, `role="alert"`, a card with a 3px `$error-text` bar
-on its start edge.
+border, no padding), `className`. Left aligned, `role="alert"`, the error notice box
+(`@include notice-box(error)`: a 1px edge all round and the error surface; 22 Dec 2026), the same
+look as `<Banner tone="error">`.
 
 **A page that could not be read is not "Page not found" (22 Dec 2026).** When an issue or a
 mandate cannot be reached (the network, the node, a signed-out session), the route shows
@@ -831,7 +844,7 @@ scratch** — they already encode the tokens above.
 | `ContextCard` | Presentational title + body panel showing the item a sub-page acts on (discussion, suggest-to-author) — the context-header pattern (§5 rule 11). See the primitives subsection. |
 | `Modal` | Centered overlay dialog (header → body → footer). The mandatory shell for EVERY dialog — see Components → Modals for the S22 law. |
 | `ProgressBar` | Canonical determinate bar (see Progress Bars). |
-| `Banner` | Inline full-width message; pair with a semantic surface (info / success / warning / error). Bakes in `role` — `alert` for the error tone, `status` otherwise. |
+| `Banner` | Inline full-width message; every tone is `@include notice-box(tone)` from `styles/_notice.scss`: a 1px edge in the tone's colour on all four sides and the tone's surface (22 Dec 2026). Bakes in `role` — `alert` for the error tone, `status` otherwise. |
 | `InfoDisclosure` | The `(i)` → focus-trapped `Modal` disclosure standard (prose behind the `(i)`, numbers stay inline). See **App shell, disclosure & pipeline primitives**. |
 | `StageStrip` | Read-only `<ol>` of the five steps (Problem, Causes, Solutions, Vote, Mandate), all ink; default `aria-label` `pathway.feed.stripLabel`. See the primitives subsection. |
 | `InitiativeStageStrip` | Where this issue stands: the five steps atop the expanded `InitiativeStageCard`, the current one marked (`aria-current="step"`), a passed one read out as "{label}, done". Nothing in it navigates. It wraps to a second row when the labels do not fit (large text). See the primitives subsection. |
@@ -848,7 +861,7 @@ scratch** — they already encode the tokens above.
 | `ErrorBoundary` | Wraps a subtree to catch render errors. |
 | `SearchableSelect` | Searchable dropdown. Props: `options`, `value`, `onChange`, `placeholder?`, `disabled?`, and since 21 Dec 2026 `id?` (on the trigger, for a `<label htmlFor>`), `ariaLabelledBy?` (id of the visible label; pass this where there is one), `ariaLabel?` (when there is none), `invalid?`. The trigger is a button with `aria-haspopup="listbox"` and `aria-expanded`; the list is a `listbox` of `option`s. Keys: Enter opens, type to search, ArrowDown and ArrowUp move, Enter chooses, Escape closes; focus returns to the trigger. |
 | `Stepper` | Multi-step progress indicator, for onboarding and create-initiative only, not stage views. A completed step that can be pressed is named "{label}, done" (`stepper.done`), the current one by its label; a step button's target is 44px. |
-| `ToastProvider` / `useToast` | The one transient message. One look for every tone (21 Dec 2026): it inverts against the page (`$action` ground, `$on-action` words), the icon tells the tone, an error adds a 3px `$error` bar. `show({ message, tone?: 'info' \| 'success' \| 'error', durationMs? })`; it stays 4 s, an error 8 s; errors are announced as `role="alert"`, the rest as `role="status"`. It sits above the stage bar, and beside the rail on a wide screen. While a toast shows on a page that scrolls, the page gets room under its last line (`--gloki-toast-room`), so the toast never covers the last control for good. Dismiss is a 44px target. |
+| `ToastProvider` / `useToast` | The one transient message. One look for every tone (21 Dec 2026): it inverts against the page (`$action` ground, `$on-action` words), the icon tells the tone, an error adds a 1px `$error` edge all round and a red icon (22 Dec 2026). `show({ message, tone?: 'info' \| 'success' \| 'error', durationMs? })`; it stays 4 s, an error 8 s; errors are announced as `role="alert"`, the rest as `role="status"`. It sits above the stage bar, and beside the rail on a wide screen. While a toast shows on a page that scrolls, the page gets room under its last line (`--gloki-toast-room`), so the toast never covers the last control for good. Dismiss is a 44px target. |
 | `StageFooter` | Global fixed **"Browse by stage"** nav: a bottom bar on phones and tablets, a left rail from 1024px (see Desktop: the stage rail). Cross-community discovery (4 browseable stages: Problem/Solutions/Vote/Mandate; Discussion is per-post), never next-step nav for the open initiative (that is `InitiativeStageStrip`). |
 | `SlideOutMenu` | The one slide-out menu. The whole panel scrolls (header kept at the top, the footer rows after the items), so every row can be reached on a short screen and at large text. Items are a list; an item with `current: true` gets `aria-current="page"` and the selected-row look. `variant: 'danger'` still exists for a destructive row; log out does not use it. |
 | `DemoNotice` | The slim strip at the top of every demo page (a shorter sentence on a phone). Above the header it is a full strip and starts with its own "Skip to content" link; inside a page's `main` it is a bordered box with `$spacing-lg` under it. On paper the sentence stays and the link goes. `leaveTo`: where its link goes when the page does not exist outside the demo. |
@@ -917,7 +930,7 @@ interactive component defines all of these.
 | Hover (a row, an option, an icon button) | `@include pressable-row`: `$state-hover` ground, only where the device can hover |
 | Pressed (the same) | `pressable-row` again: `$state-press` ground |
 | Hover and pressed (a whole-card target) | `@include pressable-card`: `$state-line` border on hover; pressed adds the `$state-hover` ground |
-| Selected / current (`aria-current`, `aria-selected`) | `@include selected-row`: `$field` ground, a 3px `$text` bar on the inline start, `$text` words. Distinct from hover |
+| Selected / current (`aria-current`, `aria-selected`) | `@include selected-row`: `$state-press` ground (deeper than hover) and a semibold label, `$text` words, no bar (22 Dec 2026). Distinct from hover |
 | Disabled | `@include disabled-control`: emits `&:disabled, &[aria-disabled='true']` with `$disabled-bg`, `$disabled-text`, a `$line` edge, no opacity, `cursor: not-allowed` |
 | Focus-visible | The global 3px `$focus-ring` (`$word-blue`; `$primary-on-dark` on dark), 2px offset, on **every** focusable element. `@include focus-ring` only where the global rule is overridden. Never remove the outline without replacing it |
 | Loading | `<LoadingState>`, or Button's `loading` (the slab stays, `aria-busy`); disable interaction; keep layout stable |

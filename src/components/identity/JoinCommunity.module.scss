@@ -34,7 +34,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 1px dashed $control-border;
+    // A tinted well inside the panel, not a second bordered box.
     border-radius: $radius-md;
     background-color: $field;
     padding: $spacing-lg;
@@ -142,11 +142,11 @@
   color: $text-soft;
 }
 
-// The message a person sends back to be let in, shown whole.
+// The message a person sends back to be let in, shown whole: on the field tint
+// inside the card, with no border of its own (no box in a box).
 .message {
   margin: 0;
   padding: $spacing-md;
-  border: 1px solid $line;
   border-radius: $radius-md;
   background: $field;
   font-size: $text-sm;

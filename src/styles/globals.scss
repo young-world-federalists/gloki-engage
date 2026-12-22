@@ -1,6 +1,7 @@
 // globals.scss
 // Global utility classes and reusable components
 @use './variables' as *;
+@use './notice' as *;
 
 /* Headings speak in Jost; everything read in sentences stays in Atkinson
    Hyperlegible (the body font). Sizes and weights stay with their component
@@ -25,7 +26,7 @@ h1, h2, h3, h4, h5, h6 {
   width: 40px;
   height: 40px;
   border: 3px solid $gray-200;
-  border-top: 3px solid currentColor;
+  border-top-color: currentColor;
   border-radius: $radius-full;
   animation: spin 1s linear infinite;
 }
@@ -34,7 +35,7 @@ h1, h2, h3, h4, h5, h6 {
   width: 20px;
   height: 20px;
   border: 2px solid $gray-200;
-  border-top: 2px solid currentColor;
+  border-top-color: currentColor;
   border-radius: $radius-full;
   animation: spin 1s linear infinite;
 }
@@ -133,15 +134,13 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
-/* Messages */
+/* Messages: the notice box (_notice.scss) */
 .success-message {
   display: flex;
   align-items: center;
   gap: $spacing-lg;
   padding: $spacing-lg;
-  background-color: $success-surface;
-  color: $success-on-surface;
-  border-radius: $radius-md;
+  @include notice-box(success);
   margin: $spacing-lg 0;
 
   h4 {
@@ -154,9 +153,7 @@ h1, h2, h3, h4, h5, h6 {
   align-items: center;
   gap: $spacing-lg;
   padding: $spacing-lg;
-  background-color: $error-surface;
-  color: $error-on-surface;
-  border-radius: $radius-md;
+  @include notice-box(error);
   margin: $spacing-lg 0;
 
   h4 {
@@ -205,12 +202,12 @@ h1, h2, h3, h4, h5, h6 {
 @include dark {
   .loading-spinner {
     border: 3px solid $dark-border;
-    border-top: 3px solid currentColor;
+    border-top-color: currentColor;
   }
 
   .loading-spinner-small {
     border: 2px solid $dark-border;
-    border-top: 2px solid currentColor;
+    border-top-color: currentColor;
   }
 
   .form-group label {

@@ -24,6 +24,7 @@
 
 .title {
   @include section-heading;
+  text-wrap: balance;
 }
 
 // Inside a card the title is often a whole sentence: card-title size, not 20px.
