@@ -34,20 +34,51 @@ The app runs on two data layers, chosen **per page** by the URL ([docs/DEMO_MODE
 
 ## App Structure
 
-**Navigation**: Global footer (`StageFooter.tsx`) — fixed bottom "Browse by stage" bar with the **4 browseable stage icons** (Problem, Solutions, Vote, Mandate), navigates to `/stage/:stageId`, appears on all authenticated pages. **Discussion is a function, not a pipeline step** (S16): it has no stage feed; each issue carries a persistent Discussion button (`DiscussionPill`) beside its five-step strip (Problem, Causes, Solutions, Vote, Mandate; the browse bar stays four), reachable at every stage. `HomepageMenu` (slide-out) provides access to Profile, Communities, Join, Create, About, Contact.
+**Navigation**: Global footer (`StageFooter.tsx`) — fixed bottom "Browse by stage" bar with the **4 browseable stage icons** (Problem, Solutions, Vote, Mandate), navigates to `/stage/:stageId`, appears on all authenticated pages. **An issue has five steps** (Problem, Causes, Solutions, Vote, Mandate; 22 Dec 2026) and its own page; the browse bar stays four, so Causes (the `discussion` data stage) has no stage feed. On the issue page the bar is hidden under 1024 px, and the rail from 1024 px is headed "All issues, by stage". `HomepageMenu` (slide-out) provides access to Profile, Communities, Join, Create, About, Contact.
 
-**Stage Feed Mini-Apps** (`StageFeedView.tsx`): Per-stage browse surfaces behind the footer (the app lands on **HomeView at `/`**; first-run users redirect to `/welcome`). Each stage is a purpose-built participation interface. Problem: inline up/down voting with optimistic UI + threshold bars. Proposals ("Solutions" in the UI): inline `ApprovalFlow` with approve/withdraw per card. Vote: inline `QVFlow` with credit allocation per card. Mandate: inline `ConvictionStaking` with conviction staking per card. Sample data shown as empty-state fallback only.
+**Feeds** (community page, `StageFeedView.tsx`, `HomeView.tsx`): every issue is one `IssueCard`, a single link to its page, with no control inside (22 Dec 2026). The app lands on **HomeView at `/`**; first-run users redirect to `/welcome`. Back from an issue returns to the same card (`IssueCard.scroll.ts`), and old links open the issue page (`useOldIssueLinks`). Sample data is shown as an empty-state fallback only.
 
 **Community** (`CommunityView.tsx`): Dark header with name, description, member count. No inline tab bar — all navigation through slide-out hamburger menu (Home, Create Initiative, Collab, Chat, Currency, Members, Identity & Trust, Share, Invite, Leave). Default view is the activity feed with "Community Activity" section header showing initiatives with stage badges.
 
-**Initiative Dashboard** (`InitiativeDashboard.tsx`): Full 5-stage overview when clicking an initiative. Progress bar (green=completed, blue=active, grey=locked). Vertically stacked stage cards:
-- Completed stages: metrics summary, "Completed" badge
-- Active voting stages (Problem, Proposals, Vote, Mandate): interactive flows rendered inline
-- Active Discussion: summary + "Join Discussion" button → dedicated `DiscussionStageView`
-- Locked stages: greyed out, "Awaiting earlier stages"
-- Advance bar at bottom with threshold checks and confirm/cancel
-- All stage flows use shared contracts via `parentContractId={collaborationId}`
-- `ConvictionStaking` flow for mandate stage: time-weighted staking with duration multipliers (1w=1x to 1y=12x), country breakdown
+### The issue page (22 Dec 2026)
+
+`InitiativeView` → `pages/collaboration/IssuePage.tsx`, at `/initiative/:host/:agent/:communityId/:initiativeId` (`/discussion` is the same page, landing on the Causes heading). It replaced the cards that expanded in the feed, the dashboard and the separate discussion view. No contract changed.
+
+**Before it mounts** (`IssuePage.access.ts`): where the issue is kept comes from the community's list, else the link. A members-only community's reader pass goes only to an issue the community lists; a stranger gets a members-only screen and nothing more is read. Nothing here joins or enters anything.
+
+**Top to bottom on a phone:** app bar; the title (the only `h1`) with "{community} · Issue"; who started it; the problem text (two lines from Causes on); the five steps; the box; facts; this step's section; the earlier steps' rows. From a 56rem column the box and "About this issue" move to a 320 px side column. The page asks for a member's ballot paper (`BallotPaperNotice`), so someone who only ever opens issue links is on the next secret roll.
+
+**Parts.** The page owns the frame; `IssuePage.slots.tsx` (`useIssueSlots`) places the rest.
+
+| Part | Component | What it does |
+|---|---|---|
+| Steps | `IssueSteps` | "Step 2 of 5 · Causes"; opens to the five steps |
+| Box | `initiative/nowNext/NowNextBox` | What this person can do now, what is true so far, what comes next and who moves it on. A view over `services/pathway/progress.ts`. For those who move it on: the move button with its warnings (`moveEffects.ts`, `MoveOnPanel`), dates, "Start the vote" (`StartVoteSheet`), share messages |
+| Facts | `IssueFacts`, `nowNext/MoversLine` | What the issue is about; who can move it on |
+| Problem | `stages/ProblemEngage` | Second it / Not for me, seconders named, the threshold in numbers; "Edit the problem" (`EditIssueSheet`) until someone other than an author answers |
+| Causes | `CausesSection` | Add a cause; Agree / Disagree with both counts; net order; closed from the Vote on. Cause text cannot be edited |
+| Solutions | `TopCausesPanel` ("Main causes"), `SolutionsSection` (`stages/SolutionsBoard`) | Add in a full-screen sheet; back; "Check its effects" |
+| Vote | the ballot flow (`QVFlow`, `VoteBar`) | See below |
+| Mandate | `MandateSection` | The decision, and backing as a plain count |
+
+Earlier steps are context rows (`IssueSection` with `contextRow`), read-only: "This step is closed. You can still read it."
+
+**What changed in the flows** (rules in `services/pathway/`, choices in `decisions.ts`):
+- **Moving on** is a step at a time, with a passkey, from the box. Those who cannot move it see who can. The starter can name others who also can (`add_co_author`, a passkey each time, cannot be undone).
+- **Vote.** Starting it writes `vote_plan`: the rules in force, the closing time (5 days by default, at least 24 hours) and the ballot, frozen. Under Eston's answer A a solution needs a backer other than its writer; the vote closes at its time, can be moved later, and ends early only when everyone who can vote has; results show after a person votes. A vote with nothing on the ballot cannot start. A vote started without a plan (the running TEST vote) behaves as before (`legacyBallot`). "Send my vote" sits in one bar; who can see an open vote is said once above it.
+- **Mandate.** A record: how it was decided, how many could vote and did, "not binding". The counts are written in `stage_log` when the vote ends.
+- **Secret ballot:** the protocol and its reads are unchanged; only words and layout around it.
+
+### Live updates, drafts and new items
+
+- **One snapshot per issue** (`hooks/useIssueSnapshot.ts`): words, stage, roles, tally and properties, shared by the page and the box. A spinner only on the first load; a failed read keeps the last good values and says when they were read.
+- **Debounce:** `useContractSync` calls once, 300 ms after a burst of writes (`services/liveSync.ts`).
+- **Catch-up** (`catchUp: true`, for lists that must see others' new items): the event stream reopens, the tab returns after 30 s or more hidden, the browser comes back `online`, or the 60 s re-read. Never set it for a secret ballot's read, which keeps its own rhythm (`useSecretVote`).
+- **Readers who hold nothing** get no events. The issue page on screen re-reads every 60 s while visible, and stops once the reader's node holds the issue. Nothing joins to get updates, which would tell the issue's node who reads.
+- **A new stage** shows in the box at once ("Just now: … moved this issue to …") while the content below stays until the reader taps "Show {stage}".
+- **New items wait** (`useHeldBack`, `NewItemsPill`): other people's new causes and solutions sit behind "New causes: 2 · Show"; your own show at once.
+- **Drafts** (`useDraft`, `services/drafts.ts`): a form's text is kept in `sessionStorage` under `gloki.draft.{issueId}.{form}` across a remount or reload in the same tab, and forgotten once sent. Closing a form that holds text asks first (`DiscardDraftDialog`).
+- **One status region** per page speaks live changes politely, one message per burst.
 
 **Identity** (`IdentityView.tsx`): At `/identity/*`, default `/identity/communities`. Communities list (two states: the real list, `Communities.tsx`; the seeded demo communities at `?demo=true`, `Communities.demo.tsx`) with "Your Communities" title/description, single-column cards with description, member count (Users icon), mandate count (ScrollText icon), star/hide controls (high-contrast buttons), and "Create a community" dashed card linking to `/create-community`. Profile page with identity info hints. Join page with tutorial text. About, Contact pages.
 
@@ -83,20 +114,20 @@ The app runs on two data layers, chosen **per page** by the URL ([docs/DEMO_MODE
 
 ## Architecture Learnings
 
-- **Flow components are reusable across contexts**: `ApprovalFlow`, `QVFlow`, `ProblemVoteFlow`, and `ConvictionStaking` work both in the Initiative Dashboard (expanded) and in StageFeedView cards (compact). The `compact` prop on `ConvictionStaking` controls density. Other flows adapt naturally.
+- **Flow components are reusable across contexts**: `QVFlow`, `ProblemVoteFlow` and `ConvictionStaking` are placed by the issue page's sections. Feed cards hold no flow: they link to the page (22 Dec 2026).
 - **Shared contract mode is the standard for initiative flows**: All initiative stage flows use `parentContractId={collaborationId}` + `stageKey` to share one contract per stage across all community members. Per-user mode is only for Collab workspaces.
 - **Community-hosted sub-contracts**: `community_contract.py` exposes generic `register_stage_contract(stage_key, contract_id, address, agent)` + `get_stage_contract(stage_key)` so communities host arbitrary sub-contracts without needing the community contract to know about them in advance. Used by Chat and (from initiative parents) Discussion. No allowlist — any `stage_key` is accepted.
 - **Read-only sub-contract access**: `resolveInitiativeStageContract` (in `services/contracts/initiative.ts`) is generic despite the name — it calls `get_stage_contract` on any parent. Use it when you want to *read* a sub-contract without triggering the full `useFlowContract` deploy path (e.g., `ActivityHub` chat preview).
 - **Gloki contracts re-run `__init__` on every invocation AND disallow writes during read calls**: never do `if not self.counter.exists(): self.counter['x'] = 0` in `__init__` — it will 500 on the first read. Prefer `timestamp()`-keyed IDs over counters (pattern: `discussion_contract.py`, `chat_contract.py`, `concerns_contract.py`).
 - **`deployContract` return value handling**: Returns either `{ id: string }` object or a plain string. Pattern: `const id = (response as { id?: string }).id || (response as string)`.
 - **Optimistic UI pattern**: Snapshot state before async write, update UI immediately, rollback on error. Used in ProblemVoteFlow, StageFeedView inline voting, and ChatTopic message send.
-- **Route sub-views via pathname check**: `InitiativeView` checks `location.pathname.endsWith('/discussion')` to render `DiscussionStageView` vs `InitiativeDashboard` — no extra route entries needed since the parent route uses `/*` wildcard.
+- **Route sub-views via pathname check**: `InitiativeView` checks the path for `/discussion` (the issue page, at Causes), `/suggest` and `/collaboration` (demo only) — no extra route entries needed since the parent route uses `/*` wildcard.
 
 ## Known Limitations
 
 - **Collab contracts are per-user** — need shared mode (like Pipeline) to be truly collaborative
 - **Collab Document / Taskboard / Q&A / Roles / Scheduling** — still in-memory; ephemeral on refresh, not shared across users. Migrate to on-chain using the Chat/Discussion template (`useFlowContract` shared mode + stage_contracts registration).
-- **Completed stage metrics** — Initiative Dashboard only shows problem tally for completed stages; discussion/proposals/vote completed summaries not yet fetched
+- **The issue page cannot enforce its rules**: any author can rewrite `vote_plan`; the contract takes ballots at Vote whatever the closing time says; it does not know who is a member. See `docs/FOR_OURI_seam.md`, the 22 Dec pathway section.
 - **Test data seeding** — auto-seeds 5 initiatives in communities with "test" in name on first load
 - **Top 3 carry-over** from Proposals → Vote not yet implemented
 - **Old communities can't host Chat/Discussion sub-contracts** — any community deployed before `register_stage_contract` was added silently no-ops. The `useFlowContract` shared mode shows the "feature isn't available on this community" error card in those cases. Fresh communities work.

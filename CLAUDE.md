@@ -139,6 +139,15 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
 - Auth at `state.user.serverUrl`/`publicKey`
   > **IBC-GO (2026-11-19):** `publicKey` now holds the user's agent id (a checksummed `0x…` address), and
   > `serverUrl` holds their node. The profile map is keyed by the same id.
+- **Issue pathway** (22 Dec 2026): an issue has one page (`pages/collaboration/IssuePage.tsx`) with five
+  steps (Problem, Causes, Solutions, Vote, Mandate; the browse bar stays four) and a box saying what a person
+  can do now, what comes next and who moves it on; feed cards only link to it. Eston's two answers, both A,
+  are in `services/pathway/decisions.ts`: a solution needs a backer besides its writer, voting closes at a
+  set time (later only, early only if all have voted) with results after you vote; and the starter may name
+  co-authors who can move it on (passkey, cannot be undone). A vote records its rules and frozen ballot in the
+  issue property `vote_plan`; **an issue without `vote_plan` keeps today's ballot**. Code:
+  `services/pathway/` (rules and words), `services/contracts/issuePlan.ts`, `components/initiative/`,
+  `hooks/useIssueSnapshot.ts`, `i18n/pathway/`. See `ARCHITECTURE.md` and `docs/FOR_OURI_seam.md`.
 - Country utilities: `src/utils/countries.ts` — 197 countries (ISO 3166-1), `getCountryByCode()`, `getCountryColor()`, `getCountryName()`, `getCountryFlag()`
 - `SearchableSelect` (`components/shared/SearchableSelect.tsx`): reusable searchable dropdown
 
@@ -150,8 +159,7 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
 /identity/* → IdentityView (communities, hidden, profile, join, verification/*, notifications, about, contact)
 /create-community → CreateCommunityPage (full onboarding page)
 /community/:communityId/* → CommunityView (feed, collab, collab/:collabId, chat, chat/:topicId, currency, members, identity, create-initiative)
-/initiative/:host/:agent/:communityId/:initiativeId/* → InitiativeView → InitiativeDashboard
-/initiative/:host/:agent/:communityId/:initiativeId/discussion → DiscussionStageView
+/initiative/:host/:agent/:communityId/:initiativeId/* → InitiativeView → IssuePage (/discussion: the same page at Causes; /suggest, /collaboration: demo only)
 /mandate/:communityId/:mandateId/* → MandatePage
 /rounds → PilotLanding (the pilot build's /) · /invite?i=… → InvitePage · /create-round/:communityId → CreateRoundPage
 /round/:host/:agent/:communityId/:roundId/* → RoundPage (write, draft/:draftId, talk, vote, result, thanks, organize)

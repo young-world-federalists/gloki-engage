@@ -197,7 +197,8 @@ unrelated UI elements.
 
 **Since 18 Dec 2026 all five stages are ink** (on dark: `$stage-on-dark`). The icon and the
 label carry the stage. Strip markers are ink rings around an ink icon, no fill. The current
-stage is shown by weight and an ink underline, never by colour (StageFooter, InitiativeStageStrip).
+stage is shown by weight and an ink underline, never by colour (StageFooter; `IssueSteps` uses weight
+and ink without an underline, so the step names do not read as tabs).
 Every stage name chip is `<Badge tone="stage">` (21 Dec 2026): ink on the field tint with a line
 edge, in both themes. `stageMeta.ts` holds the icon and label only.
 
@@ -344,6 +345,27 @@ sentence is a Note in `$warning-text`; a boxed notice is `@include notice-box(to
 - **A backdrop never discards.** A dialog or sheet that holds typed text passes
   `closeOnBackdrop={false}`. Closing it any other way with text in it asks before discarding.
 
+### The desktop shell (22 Dec 2026)
+
+From 1024px the issue page takes the 1000px shell (`--page-col: $shell-col`), so the header bar, title
+and content share it. Once its own column is 56rem wide (a container query on the page) it is a main
+column (616px) and a 320px (`20rem`) side column, 2rem apart. The side column holds the box, then
+"About this issue" (shown only here), and is sticky when the window is at least 40rem tall. The box does
+not stick by itself. Below that width it is one column, box after the steps. In print nothing sticks.
+
+### Pathway components
+
+| Component | Rules |
+|-----------|-------|
+| `IssueSteps` | The five steps. Narrow: one 44px row, "Step 2 of 5 · Causes", five segments and a chevron, opening the five lines in place. From 36rem: "Step 4 of 5" and the five names, the current one in ink and the Label role, with no underline. Segments are decorative. Nothing navigates |
+| `IssueSection` | A section (`h2`, one control on the right such as the sort or the pill) or, with `contextRow`, one 48px row "Causes (4) · Show" that opens a past step's list in place. The heading id is `{id}-heading` |
+| `IssueCard` | An issue in a feed: **one link**, no control inside. Step line with five short bars, title (`h3`), two lines of text, one meta line (community, author, one count, time), then the reader's line on a `$field` row. A sample card has a dashed edge and is no link |
+| `NowNextBox` | One per page, on a `$field` ground (not a card in a card). Heading, one sentence for this person, one primary action, one status paragraph; authors add the move button and "More for authors" after a hairline. At most one strip above the heading (a stage change, else live updates off, else "since you last looked") |
+| `NowNextLine` | The card's last line, words only: "Your turn: …" or what comes next. No frame, no control |
+| `VoteBar` | "Points: {used} of {pool}", "Not secret. You cannot change it after.", "Send my vote". The one sticky bottom bar of a pathway screen, open ballots only; static in a window under 35em, hidden while a field has focus. Where `VoteSendSlot` is laid out (the desktop box) the row moves there. The full sentence about who can see stays once above it (`describedBy`) |
+| `NewItemsPill` | "New causes: 2 · Show", in the flow above the list's first item: a 1px `$control-border` pill, 44px, no shadow or motion. A rise in the count is said once through the status region |
+| `DiscardDraftDialog` | "Discard what you wrote?". "Keep writing" has focus and is what Escape, the close button and the backdrop do. Only "Discard" loses the text |
+
 ## Spacing
 
 Use the spacing scale from variables. No ad-hoc pixel values.
@@ -366,7 +388,7 @@ horizontal padding** — a mobile media query may tighten *vertical* padding onl
 re-specify the horizontal gutter. (Root cause of the "every subpage header hangs left
 of its content" complaint: the header title block sat at 12px while bodies ran 12–24px.
 S24.) Where an inner content wrapper is nested inside a column that already provides the
-gutter (e.g. `DiscussionStageView .main` inside `Container .content`), the inner wrapper
+gutter (a view's `.main` inside `Container .content`), the inner wrapper
 adds **zero** horizontal padding — the outer column is the sole gutter.
 
 **Canonical page column** (`@mixin page-column` in `variables.scss`, S24/W1b). The gutter
@@ -399,11 +421,8 @@ scale (**`$spacing-xs`**, 4px) — never a raw `2px`.
 - Inset variant: `$field` ground
 - Hover (interactive cards): `@include pressable-card`: the border turns `$state-line`, transition
   `$transition-fast`; pressed adds the `$state-hover` ground
-- **Feed cards** (`InitiativeStageCard`): the issue's short title (`card-title`), then up to three
-  lines of the problem statement in `$text-soft`, then the byline and time. Home and the stage feed
-  put the community name above the title. The status chip (for example "Converging") sits at the
-  start of its row with the stage chip, the open and close arrow at the end; the button's spoken
-  name is the whole card, title, status, text and byline.
+- **Feed cards** (`IssueCard`, 22 Dec 2026): padding 12/16, gaps 4, 12px between cards. The whole card
+  is one link; hover underlines the title. See *Pathway components*.
 - **A card with more than one control** (a community on "Your communities"): the card is a plain
   box, its title is the button that opens it (`::after` stretched over the card so a tap anywhere
   opens it), and the other controls (Star, Hide) sit above that with `position: relative; z-index: 1`.
@@ -411,62 +430,22 @@ scale (**`$spacing-xs`**, 4px) — never a raw `2px`.
 
 ### Card chin / footer
 
-Any card that ends in a **DiscussionPill + open-action row** renders it as a `.chin` — a footer,
-not another content block (S25, campaign §4):
-
-- **Separator (always):** `border-top: 1px solid $footer-border` (dark: `$footer-border-dark`).
-- **Recessed fill (full-bleed chins only):** `background: $footer-surface` (dark:
-  `$footer-surface-dark`) when the chin is the terminal child of an `overflow: hidden` card so the
-  radius clips its corners; if a full-bleed host lacks `overflow: hidden`, add
-  `border-bottom-{left,right}-radius: $radius-lg`. Two-tone footer: `$gray-50` engage well →
-  `$gray-100` chin.
-- **Universal fill — feed cards tint, hero cards don't (S30 A-5.2, reverses ui-polish-campaign
-  §1.3):** BOTH feed-card chins carry the two-tone fill now — the community card
-  (`InitiativeStageCard`) *and* the stage feed (`FeedEngagePanel`). The old "inset host → rule
-  only" carve-out is gone: the stage-feed host was restructured to the InitiativeStageCard model
-  (card `padding: 0; overflow: hidden`, an inset `.summary` + `.body` owning the padding, the chin
-  a full-width sibling) so the fill bleeds edge-to-edge and clips to the radius instead of floating
-  as a boxed rectangle. **No negative-margin full-bleed hacks** *(engage chins)* — sections own
-  their padding; the chin spans the panel. (The **provenance / utility chin** below is the one
-  documented exception, for uniformly-padded cards that keep their inset.) The published-mandate
-  `MandateCard` is a **hero**, not a feed card: it keeps its `.actions` row, no chin.
-- **Padding (full-bleed chins):** `$spacing-md $content-gutter`; mobile tightens to `$spacing-md`.
-- **Tokens are the one home:** `$footer-surface(-dark)` / `$footer-border(-dark)` — never
-  re-hardcode `$gray-100`/`$gray-200` for a card footer. Distinct from the global StageFooter's
-  `$footer-height`/`$footer-clearance` layout tokens.
-- **One interaction grammar per chin (S30 D4)** *(engage chins — the provenance/utility chin below
-  carries non-pill controls):* every interactive control in an engage chin is an outlined
-  `$radius-full` pill — DiscussionPill, the Problem card's "Suggest" pill, the stage-feed
-  "Open in community" (no more quiet text link). Pills carrying the brand action colour use
-  `$primary-dark` (light) / `$primary-on-dark` (dark) — plain `$primary` fails AA on white
-  (3.68:1) and on `$footer-surface` (3.36:1).
-- **Extra controls (`chinExtras` slot):** stage-specific chin controls (the Problem card's Suggest
-  pill + copyable code chip) pass through `InitiativeStageCard`'s `chinExtras` prop, or render
-  directly in `FeedEngagePanel`'s chin — shared via `ProblemChinExtras`. The chin is
-  `justify-content: flex-start; flex-wrap: wrap`; a full-width member (the code chip via
-  `flex-basis: 100%`) takes its own row.
-- **Dark-authoring rule applies:** a chin that sets a background re-declares background AND
-  border in `@include dark`. `$footer-surface-dark` must stay the `.06` tint
-  (`$dark-tint-subtle`): `$dark-text-secondary` on the composited strip is ≈4.76:1 — the sibling
-  `.08`/`.10` tints drop chin text below AA.
-
-Implemented: `InitiativeStageCard` (community cards) and `FeedEngagePanel` (stage feed) — both the
-full two-tone chin (S30 unified them). `MandateCard` hero keeps a plain `.actions` row (exempt).
+Since 22 Dec 2026 no feed card has an engage row: `IssueCard` is one link, and its last line
+(`NowNextLine`) is words on a `$field` ground under a `$line` rule, 44px tall. What remains of the chin
+is the provenance chin below. Its tokens are the one home for a card footer: `$footer-surface(-dark)` and
+`$footer-border(-dark)`, never a re-hardcoded gray. A chin that sets a background re-declares background
+and border in `@include dark`; `$footer-surface-dark` stays the `.06` tint (`$dark-tint-subtle`), the
+sibling `.08`/`.10` tints drop text below AA. The `MandateCard` hero keeps a plain `.actions` row.
 
 #### Provenance / utility chin (S32)
 
-A second kind of chin: a card's **terminal footer strip that carries provenance or utility content
+A card's **terminal footer strip that carries provenance or utility content
 rather than an engage row**. Same two-tone vocabulary (`$footer-surface(-dark)` fill, `$footer-
-border(-dark)` hairline top rule, dark-authoring re-declaration), two differences from the engage
-chin above:
+border(-dark)` hairline top rule, dark-authoring re-declaration), with two points of its own:
 
-- **Content carve-out:** a provenance/utility chin MAY carry non-action content — a short
-  provenance line, a disclosure `(i)`, a view toggle. The **"one interaction grammar per chin →
-  every control is an outlined pill"** rule is specific to **engage chins** (DiscussionPill +
-  open-action). Don't force a `SegmentedControl` or an `(i)` into a pill.
-- **Padded-card bleed variant (the documented exception to "no negative-margin hacks"):** engage
-  chins avoid negative margins because their host is restructured to `padding: 0; overflow: hidden`.
-  A card that deliberately keeps a **uniform inset** (e.g. the mandate document card's `$spacing-lg`,
+- **Content:** it MAY carry non-action content — a short provenance line, a disclosure `(i)`, a view
+  toggle. Don't force a `SegmentedControl` or an `(i)` into a pill.
+- **Padded-card bleed variant (the one exception to "no negative-margin hacks"):** a card that deliberately keeps a **uniform inset** (e.g. the mandate document card's `$spacing-lg`,
   kept per W4 4.5) instead bleeds its terminal chin to the card edges with
   `margin: 0 (-$inset) (-$inset)` + its own `padding: $spacing-md $content-gutter` + matching
   `border-bottom-{left,right}-radius: $radius-lg`. The flex `gap` above still supplies the top
@@ -519,11 +498,10 @@ design:
   sizes are pills (fixed height + horizontal padding), not squares.
 - **List-row / indicator buttons** — e.g. CollabList's collab rows, ChatTopicList's topic
   rows, the `Stepper` step dots. These are navigation rows and step indicators, not actions.
-- **No-matching-variant subtle/link controls** (W5) — the stage-feed `openLink` (since S30 D4 an
-  outlined `$radius-full` chin pill with AA-tuned `$primary-dark`/`$primary-on-dark`, matching
-  DiscussionPill's grammar) and `MandateDocument`'s `copyBtn` (a subtle `$primary-dark`-on-tint pill).
-  No `<Button>` variant reproduces these without a contrast regression (`secondary` is bordered
-  `$primary` at 3.68:1, `ghost` is gray). They stay bespoke; W5 fixed only their 44px + 8px floors.
+- **No-matching-variant subtle/link controls** (W5) — `MandateDocument`'s `copyBtn` (a subtle
+  `$primary-dark`-on-tint pill). No `<Button>` variant reproduces it without a contrast regression
+  (`secondary` is bordered `$primary` at 3.68:1, `ghost` is gray). It stays bespoke; W5 fixed only its
+  44px + 8px floors.
   **When a bespoke control is a `$token`-on-tint text (createBtn, copyBtn), it MUST carry a dark
   override** (`$x-on-dark`) — `$primary-dark` alone drops to ~3.4:1 on the dark tint (DS §241).
 
@@ -694,72 +672,28 @@ stage marks: since 18 Dec 2026 an ink ring around an ink icon, no fill. Default 
 below so no two share an accessible name. Used on the task-first create + login screens. Props:
 `ariaLabel`, `className`.
 
-**`InitiativeStageStrip`** (`src/components/initiative/InitiativeStageStrip.tsx`) — the
-**follow-this-initiative** marker rendered atop the expanded `InitiativeStageCard` panel (P1):
-the five steps of an issue (Problem, Causes, Solutions, Vote, Mandate; 22 Dec 2026), **highlighting the initiative's current step** (`aria-current="step"`).
-A **pure progress indicator — nothing here navigates** (S19 W2, Eston): stage browsing lives in
-the global StageFooter, discussion on the adjacent DiscussionPill, and a published mandate is
-linked from mandate-stage card content. The stage rides a small ink **dot**; the current stage is
-carried by an ink **semibold, underlined label** (18 Dec 2026) beside its dot. **No pill fill or border**
-(S30 A-2/D2: the old tinted+bordered current pill read as an interactive button, borrowing
-DiscussionPill's grammar). An initiative whose data stage is `discussion` has Causes current.
-It wraps to a second row where the five do not fit. `aria-label` =
-`stage.initiativeStripLabel` ("Stages of this issue"). Distinct from the global **"Browse by
-stage"** `StageFooter` (cross-community discovery, 4 stages, demoted) — never conflate the two as
-one nav. **Gutter (S30 A-1):** the strip's row (`.stageNavRow` in `InitiativeStageCard`) insets to
-`$content-gutter` (mobile `$spacing-md`) like every sibling content row — never flush to the card
-edge. Props: `current`, `className`.
-
-**`DiscussionPill`** (`src/components/initiative/DiscussionPill.tsx`, S16) — the
-persistent per-initiative **Discussion** button rendered under the strip in the
-`InitiativeStageCard` panel: discussion is reachable at EVERY stage. ≥44px target,
-live comment count (read-only `resolveInitiativeStageContract` + `get_comments` —
-NEVER `useFlowContract`, which deploys). The label is **always the neutral
-"Discussion"** — the live count, not a stage-styled skin, signals activity (W3;
-see *Causes is step 2 of an issue* below). Props: `initiativeId`,
-`communityId`, `hostServer`, `hostAgent`, `className`.
-
-**Causes is step 2 of an issue; discussion is also a function** (22 Dec 2026, amends W3 /
-campaign §5 rule 10). Issue cards, the issue's step strip and the stage badges show **five**
-steps: Problem, Causes, Solutions, Vote, Mandate, and so does the read-only `StageStrip`. The
-**browse bar and the rail stay four** (locked); discussion remains a per-post capability available at every
-stage, never a place to browse. Enforced rules — a component must not:
-- render the **banned status wordlist** ("In discussion") anywhere a user reads it — a
-  collapsed card summary (e.g. `StageFeedView`) carries exactly **one** discussion
-  signal, the five-band Causes status pill (S35, ruling D6), never a comment count
-  or an "In discussion" label;
+**Causes is step 2 of an issue** (22 Dec 2026, replaces the discussion button of W3 / campaign §5
+rule 10). Issue cards, the issue page's steps and the stage badges show **five** steps: Problem,
+Causes, Solutions, Vote, Mandate, and so does the read-only `StageStrip`. The **browse bar and the rail
+stay four** (locked). Causes are a section of the issue page, never a place to browse; `…/discussion`
+opens the page at that section. Enforced rules — a component must not:
+- render the **banned status wordlist** ("In discussion") anywhere a user reads it;
 - give the discussion step any name but **Causes** (`STAGE_META.discussion`,
   `stage.discussion`), or add it to the browse bar or the rail;
 - surface a **Discussion admin-permission row** (`CommunitySettings` renders the four
   other stages only; the stored rule round-trips untouched) or a **"discussion"
   sample-feed stage** (sample constants use `problem`);
-- add a duplicate discussion control — the card-chin `DiscussionPill` is the single
-  entry (no peer "Discuss this problem" button, no second blue open action).
-The `discussion` **data** stage also drives the StageAdvanceBar order, FeedEngagePanel's
-pill-only engage and the journey copy in HowGlokiWorks/CreateInitiativePage.
+- add a discussion button or a second way into the causes on a card: the card is one link.
 
-**Discussion status** (`src/utils/discussionStatus.ts` + `src/components/initiative/DiscussionStatusPill.tsx`,
-S35 D6/F3–F5) — a five-band read of how much agreement a problem's Causes discussion
-has reached: **New → Contested → Divided → Converging → Consensus**
-(`neutral` / `warning` / `info` / `primary` / `success`). Computed over **root**
-comments only (replies aren't votable, D4). Sample = the ≤10 root comments with
-the most total votes; `agreement = Σ|up−down| / Σ(up+down)` over that sample,
-banded at `0.25 / 0.5 / 0.75`. **Floors** below which the band is always `open`
-("New"), regardless of agreement: fewer than 10 total votes, fewer than 3
-voted-on root comments, or fewer than 3 distinct voters. And because `agreement`
-is sign-blind (`Σ|up−down|`), a sample whose **net** score is not positive
-is capped at `Divided` — a unanimously *rejected* causes list must never read
-"Consensus" (F4). `DiscussionStatusBadge` is the presentational half
-(renders from an already-computed `DiscussionStatus`, for surfaces that already
-hold comments+votes); `DiscussionStatusPill` wraps it with the same read-only
-`resolveInitiativeStageContract` + fetch pattern as `DiscussionPill` — it
-renders **nothing** while loading or before a discussion contract exists (never
-shows "New" for an undiscussed problem). Width guard (F5): the status word caps
-at 12ch and is **never ellipsized** — on overflow the word is hidden off-screen
-(sr-only) and the Badge's leading dot + accessible name alone carry the status.
-Off-app contexts (the aria/tooltip) use a scoped sentence naming the community —
-`t('causes.status.scoped', 'Consensus among {n} Gloki participants in {community}')`
-on Consensus, `t('causes.status.aria', 'Causes discussion: {word}')` otherwise.
+**Discussion status** (`src/utils/discussionStatus.ts`, S35 D6/F3–F5) — a five-band read of how much
+agreement a problem's causes have reached: **New → Contested → Divided → Converging → Consensus**.
+Computed over **root** comments only (replies aren't votable, D4). Sample = the ≤10 root comments with
+the most total votes; `agreement = Σ|up−down| / Σ(up+down)` over that sample, banded at
+`0.25 / 0.5 / 0.75`. **Floors** below which the band is always `open` ("New"): fewer than 10 total
+votes, fewer than 3 voted-on root comments, or fewer than 3 distinct voters. And because `agreement`
+is sign-blind, a sample whose **net** score is not positive is capped at `Divided` — a unanimously
+*rejected* causes list must never read "Consensus" (F4). Since 22 Dec 2026 real pages show no band; the
+Causes section hands it up on demo pages only (`onStatus`).
 
 **`CountryMultiSelect`** (`src/components/shared/CountryMultiSelect.tsx`) — removable
 selected chips + a search over **all 197 countries** (composes `SearchableSelect`,
@@ -778,7 +712,7 @@ nouns render canonical-English (only the chrome is `t()`-wired). Props: `value`
     (48px) tall and 3.5rem wide, with 12px labels (was about 57×37 with 10px labels).
   - Inline links in running text and card meta lines (source chips, community/initiative
     name links): the WCAG inline exception applies; meta-line links additionally keep a
-    ≥24px min-height floor (`InitiativeStageCard .metaItem`).
+    ≥24px min-height floor. A feed card holds no link of its own: the card is the link.
 - **Primary actions:** bottom-anchored when possible (thumb zone). Not on pathway screens, where
   the vote bar is the only sticky bottom bar and no form submits from a fixed bar
 - **Content padding:** 16px from screen edges
@@ -904,7 +838,11 @@ scratch** — they already encode the tokens above.
 | `Banner` | Inline full-width message; every tone is `@include notice-box(tone)` from `styles/_notice.scss`: a 1px edge in the tone's colour on all four sides and the tone's surface (22 Dec 2026). Bakes in `role` — `alert` for the error tone, `status` otherwise. |
 | `InfoDisclosure` | The `(i)` → focus-trapped `Modal` disclosure standard (prose behind the `(i)`, numbers stay inline). See **App shell, disclosure & pipeline primitives**. |
 | `StageStrip` | Read-only `<ol>` of the five steps (Problem, Causes, Solutions, Vote, Mandate), all ink; default `aria-label` `pathway.feed.stripLabel`. See the primitives subsection. |
-| `InitiativeStageStrip` | Where this issue stands: the five steps atop the expanded `InitiativeStageCard`, the current one marked (`aria-current="step"`), a passed one read out as "{label}, done". Nothing in it navigates. It wraps to a second row when the labels do not fit (large text). See the primitives subsection. |
+| `IssueSteps` / `IssueSection` | The issue page's five steps and its sections. See *Pathway components*. |
+| `IssueCard` | An issue in a feed, one link. See *Pathway components*. |
+| `NowNextBox` / `NowNextLine` | The issue's box and a card's line (`initiative/nowNext/`). See *Pathway components*. |
+| `VoteBar` | The send row of an open ballot (`components/initiative`). See *Pathway components*. |
+| `NewItemsPill` / `DiscardDraftDialog` | Others' new items wait; ask before losing typed text. See *Pathway components*. |
 | `UserIdentity` | Inline person identity: `[flag] Name [verified person]`. A verified member gets a small blue `PersonFigure` after the name (blue means in; it replaced the green shield on 21 Dec 2026), named "Verified" for screen readers. Use in feed/card bylines and author lines. Props: `name`, `countryCode`, `trustState`, `size` (`sm`/`md`). |
 | `TrustBadge` | A member's trust state as a quiet `stage` pill with a figure and a word: solid blue figure for verified, an outline for vouched and unverified. On the verification pages. |
 | `PersonFigure` | One person, the parent site's figure. Props: `state?: 'in' \| 'counted' \| 'notYet'` (solid blue, solid `$text`, outline; default `counted`), `size?: number` (width in px, default 12; height is 2 x size; use 8, 10, 12, 14, 18, 20 or 28), `hue?: 'member' \| 'carrier'` (carrier is `$carrier-ochre`, a person carrying a mandate), `className`. Always `aria-hidden`. See the figure rules below. |
@@ -913,13 +851,12 @@ scratch** — they already encode the tokens above.
 | `ErrorState` / `LoadingState` | The one error look and the one loading look. See Components. |
 | `CountryMultiSelect` | Chips + search over all 197 countries. Use instead of hardcoded country chips. |
 | `Badge` | Small status or count label. Tones: neutral, primary, success, warning, error, info, and `stage` (the quiet field pill for every stage name chip and the trust pills). |
-| `DiscussionStatusPill` | Five-band Causes status (New / Contested / Divided / Converging / Consensus → neutral / warning / info / primary / success), `Badge dot size="sm"`; overflow at 360px degrades to dot + accessible name, never ellipsis. Off-app surfaces use the scoped "Consensus among {n} Gloki participants in {community}". Rules in S34 decision record D6/F3–F5. |
 | `EmptyState` | Icon + heading + message + CTA for empty lists/feeds. Left aligned; the title is a real heading. |
 | `ErrorBoundary` | Wraps a subtree to catch render errors. |
 | `SearchableSelect` | Searchable dropdown. Props: `options`, `value`, `onChange`, `placeholder?`, `disabled?`, and since 21 Dec 2026 `id?` (on the trigger, for a `<label htmlFor>`), `ariaLabelledBy?` (id of the visible label; pass this where there is one), `ariaLabel?` (when there is none), `invalid?`. The trigger is a button with `aria-haspopup="listbox"` and `aria-expanded`; the list is a `listbox` of `option`s. Keys: Enter opens, type to search, ArrowDown and ArrowUp move, Enter chooses, Escape closes; focus returns to the trigger. |
 | `Stepper` | Multi-step progress indicator, for onboarding and create-initiative only, not stage views. A completed step that can be pressed is named "{label}, done" (`stepper.done`), the current one by its label; a step button's target is 44px. |
 | `ToastProvider` / `useToast` | The one transient message. One look for every tone (21 Dec 2026): it inverts against the page (`$action` ground, `$on-action` words), the icon tells the tone, an error adds a 1px `$error` edge all round and a red icon (22 Dec 2026). `show({ message, tone?: 'info' \| 'success' \| 'error', durationMs? })`; it stays 4 s, an error 8 s; errors are announced as `role="alert"`, the rest as `role="status"`. It sits above the stage bar, and beside the rail on a wide screen. While a toast shows on a page that scrolls, the page gets room under its last line (`--gloki-toast-room`), so the toast never covers the last control for good. Dismiss is a 44px target. |
-| `StageFooter` | Global fixed **"Browse by stage"** nav: a bottom bar on phones and tablets, a left rail from 1024px (see Desktop: the stage rail). Cross-community discovery (4 browseable stages: Problem/Solutions/Vote/Mandate; Discussion is per-post); not shown on the issue page under 1024px (see Pathway screens). Never next-step nav for the open initiative (that is `InitiativeStageStrip`). |
+| `StageFooter` | Global fixed **"Browse by stage"** nav: a bottom bar on phones and tablets, a left rail from 1024px (see Desktop: the stage rail). Cross-community discovery (4 browseable stages: Problem/Solutions/Vote/Mandate; Discussion is per-post); not shown on the issue page under 1024px (see Pathway screens). Never next-step nav for the open issue (that is `IssueSteps` and the box); on the issue page the rail is headed "All issues, by stage" and marks no item. |
 | `SlideOutMenu` | The one slide-out menu. The whole panel scrolls (header kept at the top, the footer rows after the items), so every row can be reached on a short screen and at large text. Items are a list; an item with `current: true` gets `aria-current="page"` and the selected-row look. `variant: 'danger'` still exists for a destructive row; log out does not use it. |
 | `DemoNotice` | The slim strip at the top of every demo page (a shorter sentence on a phone). Above the header it is a full strip and starts with its own "Skip to content" link; inside a page's `main` it is a bordered box with `$spacing-lg` under it. On paper the sentence stays and the link goes. `leaveTo`: where its link goes when the page does not exist outside the demo. |
 | `LanguageSwitcher` | i18n language picker. |
@@ -944,38 +881,42 @@ Subfolders: `connectivity/`, `presence/`.
 
 ### Vote card (QVFlow pattern)
 
-Quadratic voting pattern used in the Vote stage (`src/components/collaboration/flows/voting/QVFlow.tsx`). Reads ballot mechanics from a `quadratic_vote` contract and the commitment/metrics spine from an `approval_voting` (proposals) contract, joined by proposal ID.
+Quadratic voting at the Vote step (`src/components/collaboration/flows/voting/QVFlow.tsx`). The ballot is
+the one frozen in the issue's `vote_plan`; an issue without a plan keeps the ballot it had before (22 Dec
+2026; `docs/FOR_OURI_seam.md`).
 
-**Dual interface:** votable until the user submits, then auto-switches to hard-locked results display (no toggle; gated on `hasVoted`, derived client-side from non-empty `get_my_allocation`).
+**Dual interface:** votable until the person sends their vote, then the results (no toggle). Under
+`resultsAfterVoting` nobody sees totals before voting or before the end. An open vote is "voted" from
+`get_my_allocation`; a secret one from this device's own receipts.
 
 **Votable state:**
-- Hearts on top (quadratic cost: *h* hearts cost *h*² credits from a shared pool)
-- Solution text + author (via `UserIdentity`)
-- Collapsible commitment detail card (if commitments exist)
-- Collapsible metrics detail card (if expert reviews with metrics exist; reviewed-only, with graceful fallback to all proposals if none are marked reviewed)
-- Progress bar tracking pool usage (blue fill on gray track)
-- "Cast my votes" primary CTA (disabled until ≥1 heart allocated)
-- Turnout at the bottom: `PeopleCount` (one figure per member, solid for those who voted) up to 100 members, a plain bar above that; the denominator is the `communityMemberCount` prop
-- The plus and minus are `$surface` with a 1px `$text` edge while live, and the pale disabled slot when they cannot be pressed: the two never look the same
+- A header block: "Voting open · {n} solutions", the closing time when there is one, the points bar,
+  "{left} of {pool} points left" and a folded "How hearts work"
+- Hearts on each solution (quadratic cost: *h* hearts cost *h*² points from a shared pool), named "Add a
+  heart to: …" / "Take a heart from: …"
+- Solution text and author, its cause line, and folded measures, metrics and impact assessments
+- The plus and minus are `$surface` with a 1px `$text` edge while live, and the pale disabled slot when
+  they cannot be pressed: the two never look the same
+- "Who can see this" once, above **"Send my vote"** (open vote: in `VoteBar`; secret: a button after the
+  ballot)
+- Turnout: `PeopleCount` (one figure per person who can vote, solid for those who voted) up to 100, a
+  plain bar above that, over people who can vote (the voter list for a secret vote)
 
-**Results state (after vote cast):**
-- Solutions sorted by vote count descending. The words compare the numbers as shown (whole hearts): two solutions that show the same number are "tied for first", never one "ahead"; region counts are whole and add up to the total
-- Focus moves to the "You've voted" heading after the cast
-- "Your vote" indicator (hearts or "—" if you didn't back it)
-- Region-coloured horizontal bar chart showing vote distribution (`regbar` element; one segment per region with non-zero votes; `backgroundColor` set via `regionColorVar()`)
-- Region key below all solutions (grid of region swatches + labels)
-- Same collapsible commitments & metrics card
-- 75% community-turnout footer (turnout only updates on re-fetch post-cast, since demo seam emits no write events)
-
-**Props:**
-- Extends `FlowProps` (standard flow properties: `instanceId`, `parentContractId`, `stageKey`)
-- `communityMemberCount?: number` — active member count; used to calculate turnout ÷ denominator (optional, defaults to 0; when omitted, turnout shows as "0%")
+**Results state:**
+- Sorted by total, compared as the whole numbers shown: equal numbers are "tied", never one "ahead";
+  region counts are whole and add up to the total. A solution keeps its ballot number after sorting
+- Focus moves to the "You've voted" heading after sending
+- "Your vote" (hearts, or "—")
+- Region-coloured horizontal bar per solution (`regbar`, `regionColorVar()`), with a folded region key
 
 **Rules:**
 - Region key is always rendered so colour is never the only signal for vote distribution.
 - Heart icons stay filled/empty in both votable and results states (no state-dependent icon swap).
-- No "voting open/closed" contract-status check in the UI — the contract's `allocate` method either succeeds (vote cast) or fails (already voted or voting closed server-side).
-- i18n keys: `mechanisms.qv.*` namespace.
+- A fixed closing time removes the ballot at that moment on a page left open. Otherwise the contract's
+  `allocate` decides (already voted, or voting not open).
+- A plan the app cannot read shows no ballot, never a guess. A vote planned as secret shows no open
+  ballot while it is set up.
+- i18n keys: `mechanisms.qv.*`, `pathway.vote.*`.
 
 ## Component states
 
