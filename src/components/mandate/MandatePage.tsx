@@ -18,7 +18,8 @@ import ErrorState from '../shared/ErrorState';
 import { useT } from '../../i18n';
 import { useDemoMode } from '../../hooks/useDemoMode';
 import { errorText } from '../../services/errorText';
-import { useAppSelector } from '../../store/hooks';
+import { useAppDispatch, useAppSelector } from '../../store/hooks';
+import { fetchInitiativeStage } from '../../store/slices/communitiesSlice';
 import cs from '../../pages/Container.module.scss';
 import styles from './MandatePage.module.scss';
 
@@ -114,6 +115,28 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
   ) as string | undefined;
   const backingRef = React.useRef<HTMLDivElement>(null);
 
+  // Real layer: has the issue's vote ended? Read once when the page opens (the store may hold
+  // a stage from before the author ended the vote). An empty result is "no mandate yet" while
+  // the vote is on, and "no winner" once it has ended.
+  const dispatch = useAppDispatch();
+  const serverUrl = useAppSelector((s) => s.user.serverUrl);
+  const publicKey = useAppSelector((s) => s.user.publicKey);
+  const stage = useAppSelector((s) => s.communities.initiativeStages[mandateId ?? '']);
+  const [stageRead, setStageRead] = React.useState(false);
+  React.useEffect(() => {
+    if (demo || !mandateId || !serverUrl || !publicKey) return;
+    let cancelled = false;
+    void dispatch(fetchInitiativeStage({ serverUrl, publicKey, initiativeId: mandateId })).then(() => {
+      if (!cancelled) setStageRead(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [demo, mandateId, serverUrl, publicKey, dispatch]);
+  // A tie is read as a result, so it needs no stage; an empty result does.
+  const noWinner = !demo && ((state === 'ready' && voteTied) || (state === 'noResult' && stageRead && stage === 'mandate'));
+  const waitForStage = !demo && state === 'noResult' && !stageRead;
+
   // A saved PDF takes its name from the tab title. (After AppHeader's own effect, which runs first.)
   React.useEffect(() => {
     if (!mandate.title) return;
@@ -142,14 +165,35 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
     });
   };
 
+  // A vote that ended with no winner published no mandate: say so plainly, in the recap's words.
+  // Nothing to back, nothing to ratify.
+  if (noWinner) {
+    const tie = voteTied && tiedWith.length > 1
+      ? t('mandate.tied', 'Tied: {a} and {b}', { a: tiedWith.slice(0, -1).join(', '), b: tiedWith[tiedWith.length - 1] })
+      : '';
+    const why = voteTied
+      ? `${t('pathway.mandate.recapTied', 'The vote was tied, so there is no mandate.')}${tie ? ` ${tie}` : ''}`
+      : mandate.provenance.voters === 0
+        ? t('pathway.mandate.recapEmpty', 'Nobody voted, so there is no mandate.')
+        : t('pathway.mandate.recapNoWinner', 'No solution won, so there is no mandate.');
+    return (
+      <div className={cs.container}>
+        <AppHeader showBack onBack={() => navigate(-1)} title={mandate.title || undefined} />
+        <main id="main" tabIndex={-1} className={cs.content}>
+          <EmptyState title={t('pathway.mandate.noWinnerTitle', 'The vote ended with no winner')} message={why} />
+        </main>
+      </div>
+    );
+  }
+
   // A real page with nothing to show yet says so. It never fills the gap with a sample.
   if (state === 'loading' || state === 'noResult' || state === 'error') {
     return (
       <div className={cs.container}>
         <AppHeader showBack onBack={() => navigate(-1)} title={mandate.title || undefined} />
         <main id="main" tabIndex={-1} className={cs.content}>
-          {state === 'loading' && <LoadingState className={styles.loading} />}
-          {state === 'noResult' && (
+          {(state === 'loading' || waitForStage) && <LoadingState className={styles.loading} />}
+          {state === 'noResult' && !waitForStage && (
             <EmptyState
               title={t('mandate.real.noResultTitle', 'No mandate yet')}
               message={t('mandate.real.noResult', 'This issue has no result yet. The mandate shows here after the vote.')}

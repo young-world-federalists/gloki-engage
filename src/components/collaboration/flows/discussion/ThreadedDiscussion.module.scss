@@ -90,8 +90,9 @@
   @include dark { color: $dark-text-secondary; }
 }
 
-/* Toolbar: count + sort toggle */
-.toolbar { display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm; }
+/* Toolbar: count + sort toggle. With large text or a narrow phone the sort control goes under
+   the count, and its labels wrap (SegmentedControl `wrap`), so no choice leaves the screen. */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: $spacing-sm; }
 .count {
   font-size: $text-xs;
   color: $gray-500;
@@ -276,6 +277,18 @@
   font-size: $text-sm;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+
+  // For someone who cannot take part the counts are still something to read: full contrast,
+  // no outline (it is not a control for them), no hover. The locked line says why.
+  &[aria-disabled='true'] {
+    cursor: default;
+    border-color: transparent;
+    &:hover:not(.voteOn) { color: $gray-600; }
+    @include dark {
+      border-color: transparent;
+      &:hover:not(.voteOn) { color: $dark-text-secondary; }
+    }
+  }
 }
 /* "Your cause is added.", under the composer; takes no room while empty. */
 .addedStatus {

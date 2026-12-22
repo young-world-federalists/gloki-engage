@@ -6,6 +6,7 @@ import {
 import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT, useTn } from '../../../../i18n';
 import { useCommunityTrust } from '../../../../hooks/useCommunityTrust';
+import { useOrganization } from '../../../../hooks/useOrganization';
 import type { StageRule, TrustState } from '../../../../services/trust';
 import { EmptyState, ErrorState, SegmentedControl, UserIdentity, SourceLinks, SourcesInput, Banner } from '../../../shared';
 import { useAlert } from '../../../shared/useAlert';
@@ -24,6 +25,9 @@ import { isDemoDataMode } from '../../../../services/dataMode';
 import styles from './ThreadedDiscussion.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
 import { errorText } from '../../../../services/errorText';
+
+// How long "Your cause is added." stays under the Causes composer.
+const STATUS_SHOWN_MS = 6000;
 
 // Indent levels 0..DEPTH_CAP render inline; at the cap a node with children
 // collapses behind "Continue this thread →" (re-roots locally — no route).
@@ -225,7 +229,8 @@ const CommentItem: React.FC<{
       setVoteFailed(true);
     }
   };
-  const deletedText = causesPage ? t('pathway.causes.deleted', 'Deleted by its writer') : '[deleted]';
+  // The forum keeps its own wording; every causes list (the Causes page and the other threads) says it in words.
+  const deletedText = votable ? t('pathway.causes.deleted', 'Deleted by its writer') : '[deleted]';
 
   return (
     <div
@@ -264,16 +269,17 @@ const CommentItem: React.FC<{
 
         {!node.deleted && (
           <div className={styles.commentActions}>
+            {/* Counts stay readable for someone who cannot take part: aria-disabled, not disabled (faded). */}
             {causesPage ? (!node.parentId && (
               <div className={styles.reactGroup} role="group" aria-label={t('pathway.causes.group', 'Agree or disagree with this cause')}>
                 <button type="button" className={`${styles.reactBtn} ${mine === 'up' ? styles.voteOn : ''}`}
-                  aria-pressed={mine === 'up'} disabled={!canParticipate} aria-describedby={lockedId}
-                  onClick={() => { void react('up'); }}>
+                  aria-pressed={mine === 'up'} aria-disabled={!canParticipate || undefined} aria-describedby={lockedId}
+                  onClick={() => { if (canParticipate) void react('up'); }}>
                   <ThumbsUp size={16} aria-hidden /> {t('pathway.causes.agreeCount', 'Agree · {n}', { n: nodeTally.up })}
                 </button>
                 <button type="button" className={`${styles.reactBtn} ${mine === 'down' ? styles.voteOn : ''}`}
-                  aria-pressed={mine === 'down'} disabled={!canParticipate} aria-describedby={lockedId}
-                  onClick={() => { void react('down'); }}>
+                  aria-pressed={mine === 'down'} aria-disabled={!canParticipate || undefined} aria-describedby={lockedId}
+                  onClick={() => { if (canParticipate) void react('down'); }}>
                   <ThumbsDown size={16} aria-hidden /> {t('pathway.causes.disagreeCount', 'Disagree · {n}', { n: nodeTally.down })}
                 </button>
               </div>
@@ -433,6 +439,7 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
   const currentUserKey = publicKey || '';
   const { showAlert, showConfirm, alertElement } = useAlert();
   const trust = useCommunityTrust(communityId);
+  const { isOrganization } = useOrganization();
 
   const [flat, setFlat] = useState<Comment[]>([]);
   const [votes, setVotes] = useState<CommentVote[]>([]);
@@ -538,6 +545,8 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
       setPostedStatus(onCausesPage
         ? t('pathway.causes.added', 'Your cause is added.')
         : votable ? t('deliberation.thread.posted', 'Comment posted') : t('beta.forum.posted', 'Posted'));
+      // On the Causes page the line is visible: it goes again after a few seconds.
+      if (onCausesPage) announceTimer.current = setTimeout(() => setPostedStatus(''), STATUS_SHOWN_MS);
     }, 60);
   }, [serverUrl, publicKey, contractId, refresh, t, votable, onCausesPage]);
 
@@ -576,7 +585,7 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
     } catch (err) {
       if (!onCausesPage) throw err;
       console.error('[ThreadedDiscussion] Failed to delete:', err);
-      void showAlert(t('pathway.causes.voteFailed', 'That did not work. Try again.'));
+      void showAlert(t('pathway.causes.deleteFailed', 'It was not deleted. Try again.'));
       return;
     }
     if (isDemoDataMode()) await refresh();
@@ -676,8 +685,11 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
         />
       ) : (
         <p id={lockedId} className={styles.lockedNote}>
+          {/* The reason that applies: under "anyone" only an organisation is kept out. */}
           {causesPage
-            ? (causesPage.rule === 'verified'
+            ? (isOrganization || causesPage.rule === 'anyone'
+              ? t('gate.org.title', 'Organisations don’t take part here')
+              : causesPage.rule === 'verified'
               ? t('pathway.causes.lockedVerified', 'Only verified members of this community can add causes and agree or disagree with them.')
               : t('pathway.causes.lockedMembers', 'Only members of this community can add causes and agree or disagree with them.'))
             : votable
@@ -707,6 +719,7 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
             ]}
             value={sort}
             onChange={setSort}
+            wrap
             ariaLabel={onCausesPage ? t('pathway.causes.sortLabel', 'Sort causes') : votable ? t('deliberation.thread.sortLabel', 'Sort comments') : t('beta.forum.sortLabel', 'Sort posts')}
           />
         )}
