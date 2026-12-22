@@ -48,9 +48,9 @@ export interface Moment {
 export interface ResearchSettings {
   /** The approved consent text's version; empty until the researchers' ethics text exists. */
   consentVersion: string;
-  /** Which set of survey items to show (`src/services/pilot/survey.ts`). */
+  /** Kept for older rounds and not read: the consent text's own configuration names the survey (`consentText.ts`). */
   surveyVersion: string;
-  /** Where a participant pastes their record: the researchers' own tool, an https link, or empty. */
+  /** Kept for older rounds and not read: the researchers' form comes from the build (`consentText.ts`), never from an organizer. */
   handover: string;
 }
 
@@ -553,8 +553,6 @@ export interface ResearchConsent {
   ballots: boolean;
   /** Share my survey answers. */
   survey: boolean;
-  /** The researchers may contact me for an interview (arranged outside the record). */
-  interview: boolean;
   /** When they last decided; null when never asked. */
   decidedAt: number | null;
 }
@@ -571,24 +569,31 @@ export interface TimingEvent {
   kind?: BallotKind;
 }
 
+/** The answer scales of the survey (`SCALES` in `survey.ts`); an answer is the point's number, from 1. */
+export type ScaleId = 'agree5' | 'agree7' | 'effort9';
+
 /** A survey item. The wording is draft content until the researchers approve it. */
 export interface SurveyItem {
   /** Stable id, also the column name in the dataset. */
   id: string;
   /** When it is asked. */
   moment: 'after-sending' | 'after-result';
-  /** `scale5`: 1 (strongly disagree) to 5 (strongly agree). `choice`: one of `options`. */
-  type: 'scale5' | 'choice';
+  /** `scale`: a point of `scale`. `choice`: one of `options`. `draft`: a draft on the ballot by its id, or one of `options`. */
+  type: 'scale' | 'choice' | 'draft';
+  /** For `scale`: which one. */
+  scale?: ScaleId;
   /** The method it is about, when asked once per method. */
   about?: BallotKind;
   /** i18n key (`pilot.reflect.…`). */
   textKey: string;
   /** English wording. */
   text: string;
-  /** For `choice`: the options, each with its key and English wording. */
+  /** For `choice` and `draft`: the options, each with its key and English wording. */
   options?: { value: string; textKey: string; text: string }[];
-  /** The published scale it comes from, for the codebook. */
-  source?: string;
+  /** For a question with a right answer: its value among `options`. The dataset scores it. */
+  correct?: string;
+  /** The published scale it comes from, or that it is an own item and untested. For the codebook. */
+  source: string;
 }
 
 /** Answers by item id. */
@@ -600,7 +605,8 @@ export type SurveyAnswers = Record<string, number | string>;
  * text, no demographics, no clock times (docs/PILOT.md, decisions 11 and 12).
  */
 export interface ResearchRecord {
-  v: 1;
+  /** 2 since the device class and the interview answer were dropped and taps gave way to returns. */
+  v: 2;
   /** A random code made on the device; also typed into the researchers' own tool. */
   code: string;
   /** The round's issue id (public). */
@@ -611,9 +617,7 @@ export interface ResearchRecord {
   surveyVersion: string;
   /** Interface language. */
   lang: string;
-  /** Device class. */
-  device: 'phone' | 'tablet' | 'desktop';
-  /** Order condition. */
+  /** Order condition: which ballot came before the other. Reading the drafts falls into the time of that one. */
   order: BallotOrder;
   /** Present only with consent to share ballots. */
   ballots?: {
@@ -621,15 +625,15 @@ export interface ResearchRecord {
     quadratic: Record<number, number> | null;
     /** Rough time on each ballot. */
     time: Partial<Record<BallotKind, DurationBucket>>;
-    /** Times a choice was changed on each ballot. */
-    changes: Partial<Record<BallotKind, number>>;
+    /** Times the person went back to each ballot from the review step. Absent when the ballot was not watched. */
+    returns: Partial<Record<BallotKind, number>>;
+    /** Whether a choice was changed on a ballot the person came back to after seeing both. Absent as above. */
+    edited: Partial<Record<BallotKind, boolean>>;
     /** Whether the quadratic explainer was opened. */
     explainerOpened: boolean;
   };
   /** Present only with consent to share survey answers. */
   survey?: SurveyAnswers;
-  /** Whether they agreed to be contacted (how is arranged outside this record). */
-  interview: boolean;
 }
 
 // ─── Invite ─────────────────────────────────────────────────────────────────

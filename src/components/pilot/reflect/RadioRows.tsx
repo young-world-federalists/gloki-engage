@@ -18,7 +18,7 @@ function RadioRows<T extends string>({ legend, hideLegend, options, value, onCha
   const id = useId();
   return (
     <fieldset className={styles.rows} disabled={disabled}>
-      <legend className={hideLegend ? styles.srOnly : styles.legend}>{legend}</legend>
+      <legend className={hideLegend ? styles.srOnly : styles.legend} tabIndex={-1} data-question>{legend}</legend>
       {options.map((option) => (
         <label key={option.value} className={clsx(styles.row, value === option.value && styles.chosen)}>
           <input

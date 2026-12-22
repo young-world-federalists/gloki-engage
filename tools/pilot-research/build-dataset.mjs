@@ -11,15 +11,21 @@ if (!exportPath || !recordsPath || !outDir) {
   process.exit(1);
 }
 
-const linesOf = (path) => readFileSync(path, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)
+/** A file's text; a spreadsheet's "Unicode text" is UTF-16. */
+function textOf(path) {
+  const bytes = readFileSync(path);
+  const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
+  return new TextDecoder(encoding).decode(bytes); // drops the mark at the start
+}
+const linesOf = (path) => textOf(path).split(/\r?\n/)
   .map((text, i) => ({ where: `${basename(path)}, line ${i + 1}`, text }));
 
 try {
   const files = statSync(recordsPath).isDirectory()
     ? readdirSync(recordsPath).filter((n) => !n.startsWith('.')).sort().map((n) => join(recordsPath, n)).filter((p) => statSync(p).isFile())
     : [recordsPath];
-  const data = JSON.parse(readFileSync(exportPath, 'utf8').replace(/^\uFEFF/, ''));
-  const { files: made, report, records } = buildDataset(data, files.flatMap(linesOf), withdrawnPath ? linesOf(withdrawnPath) : []);
+  const data = JSON.parse(textOf(exportPath));
+  const { files: made, report, records } = buildDataset(data, files.map((path) => ({ name: basename(path), text: textOf(path) })), withdrawnPath ? linesOf(withdrawnPath) : []);
   mkdirSync(outDir, { recursive: true });
   for (const [name, text] of Object.entries(made)) writeFileSync(join(outDir, name), text);
   for (const line of report) console.log(line);

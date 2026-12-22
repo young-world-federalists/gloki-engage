@@ -1,23 +1,26 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Banner, Button, useToast } from '../../shared';
-import { LoadState, Section, errorText, useLoad, whenText } from '../shared';
+import { LoadState, Section, errorText, useLoad } from '../shared';
 import { useI18n } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { listCredits, listMembers, rules, setCredit, type CreditChoice } from '../../../services/pilot';
 import { useAppSelector } from '../../../store/hooks';
 import CreditEntry from './CreditEntry';
+import NameStays from './NameStays';
 import { creditFor } from './creditFor';
+import { focusHeading } from './focusHeading';
 import PublishedAs from './PublishedAs';
 import RadioRows from './RadioRows';
 import styles from './reflect.module.scss';
 
-/** "How do you want to be named?" Open from the result until the organizer publishes; after that, how they are named. */
+/** "How do you want to be named?" Open from the moment voting opens until the organizer publishes; after that, how they are named. */
 const CreditSection: React.FC = () => {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const toast = useToast();
   const { ref, round, phase } = useRound();
   const agent = useAppSelector((s) => s.user.publicKey);
-  const open = phase === 'result' && !round.record;
+  const open = phase !== 'writing' && !round.record;
+  const block = useRef<HTMLDivElement>(null);
 
   // The members' list holds the names the published record is made from.
   const state = useLoad(async () => {
@@ -42,9 +45,7 @@ const CreditSection: React.FC = () => {
     return (
       <Section title={title}>
         <p className={styles.text}>
-          {phase === 'counting'
-            ? t('pilot.reflect.credit.counting', 'The ballots are being counted. You can choose here once the result is in.')
-            : t('pilot.reflect.credit.later', 'You are a co-author of what this round decides. You can choose here once the result is in. Voting closes {when}.', { when: whenText(round.settings.voteCloses, locale) })}
+          {t('pilot.reflect.credit.later', 'You are a co-author of what this round decides. You can choose here from the moment voting opens until the result is published.')}
         </p>
       </Section>
     );
@@ -64,6 +65,8 @@ const CreditSection: React.FC = () => {
     try {
       await setCredit(ref, choice);
       setSavedNow(choice);
+      // The button goes away once the choice is saved.
+      focusHeading(block.current);
       toast.show({ message: t('pilot.reflect.credit.done', 'Your choice is saved'), tone: 'success' });
     } catch (e) {
       console.error('[Pilot] could not save the credit choice', e);
@@ -80,7 +83,7 @@ const CreditSection: React.FC = () => {
           const saved = savedNow ?? data?.choice ?? null;
           const value = picked ?? saved;
           return (
-            <div className={styles.stack}>
+            <div ref={block} className={styles.stack}>
               <p className={styles.text}>
                 {t('pilot.reflect.credit.intro', 'You are a co-author. The public result page and the resolution document name you the way you choose here, and no other way.')}
               </p>
@@ -104,6 +107,7 @@ const CreditSection: React.FC = () => {
               <p className={styles.note}>
                 {t('pilot.reflect.credit.also', 'If you are listed and wrote a draft on the ballot, the page says so. The page also counts all members by country or region, without names.')}
               </p>
+              <NameStays />
               <p className={styles.text} role="status">
                 {saved
                   ? t('pilot.reflect.credit.current', 'Your saved choice: {choice}. You can change it until the organizer publishes the result.', { choice: labels[saved] })

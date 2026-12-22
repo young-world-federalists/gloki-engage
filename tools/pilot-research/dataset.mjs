@@ -1,13 +1,14 @@
 // Turns a finished round and the records people handed over into four tables
-// and a codebook (README.md here). Pure functions: no files, no clock.
+// and a codebook, for people and for programs (README.md here). Pure functions: no files, no clock.
 // The record format and the survey wording come from the app's own code, so
 // the tools can never read a record differently from the way it was written.
-import { parseRecordText, readCode, showCode } from '../../src/services/pilot/researchCore.ts';
+import { readCode, showCode } from '../../src/services/pilot/researchCore.ts';
 import { methodResult, resultOf, quadraticProblem } from '../../src/services/pilot/rules.ts';
-import { SCALE5, SURVEY_VERSION, surveyIsDraft, surveyItems } from '../../src/services/pilot/survey.ts';
-import { consentText } from '../../src/services/pilot/consentText.ts';
+import { SCALES, SURVEY_VERSION, surveyIsDraft, surveyItems } from '../../src/services/pilot/survey.ts';
+import { consentIsDraft } from '../../src/services/pilot/consentText.ts';
 import fr from '../../src/i18n/pilot/fr.reflect.ts';
 import sw from '../../src/i18n/pilot/sw.reflect.ts';
+import { findRecords } from './records.mjs';
 
 /**
  * The input, `RoundExport` (JSON).
@@ -18,8 +19,9 @@ import sw from '../../src/i18n/pilot/sw.reflect.ts';
  * @property {boolean} synthetic  true for made-up data: every table is then marked
  * @property {{id: string, title: string, decides: 'approval'|'quadratic', credits: number, eligible: number, closesAt: string}} round
  *   `id` is the round's issue contract, as in the records; `closesAt` is ISO 8601
- * @property {{id: number, title: string, cosigners: number, text?: string}[]} drafts
- *   in ballot order, which is the order in which they were written
+ * @property {{id: number, title: string, cosigners: number|null, text?: string}[]} drafts
+ *   in ballot order, which is the order in which they were written; `cosigners`
+ *   is null when the export does not know it: the public record does not say
  * @property {{approval: number[][], quadratic: number[][]}} ballots
  *   every counted ballot of each method, no names; one value per draft, in the
  *   order of `drafts`: 0 or 1 for approval, votes from 0 for quadratic
@@ -28,6 +30,7 @@ import sw from '../../src/i18n/pilot/sw.reflect.ts';
  */
 
 const METHODS = ['approval', 'quadratic'];
+const allItems = (version) => [...surveyItems(version, 'after-sending'), ...surveyItems(version, 'after-result')];
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const whole = (v, least = 0) => Number.isSafeInteger(v) && v >= least;
 
@@ -49,8 +52,8 @@ export function exportProblems(value) {
   }
   if (need(Array.isArray(drafts) && drafts.length > 0, '`drafts` must be a list with at least one draft.')) {
     drafts.forEach((d, i) => {
-      need(isObject(d) && whole(d.id, 1) && typeof d.title === 'string' && whole(d.cosigners)
-        && (d.text === undefined || typeof d.text === 'string'), `Draft ${i + 1} needs a whole \`id\` from 1, a \`title\` and a whole \`cosigners\`.`);
+      need(isObject(d) && whole(d.id, 1) && typeof d.title === 'string' && (d.cosigners === null || whole(d.cosigners))
+        && (d.text === undefined || typeof d.text === 'string'), `Draft ${i + 1} needs a whole \`id\` from 1, a \`title\` and \`cosigners\` (a whole number, or null when not known).`);
     });
     need(new Set(drafts.map((d) => d?.id)).size === drafts.length, 'Two drafts have the same `id`.');
   }
@@ -75,9 +78,22 @@ export function exportProblems(value) {
 
 // ─── CSV ────────────────────────────────────────────────────────────────────
 
-/** One field. Missing is NA and truth is TRUE or FALSE, as R's read.csv reads them. */
+/**
+ * Why a value is missing. Each stands in its cell in place of a value; R reads
+ * them all as NA when it is given the list (README.md).
+ */
+export const MISSING = {
+  not_shared: 'The person did not agree to share this part.',
+  not_answered: 'The person agreed to share survey answers and left this question out.',
+  not_applicable: 'There is nothing to give: no such ballot was sent or counted, or the question was not in the survey this person saw.',
+  not_recorded: 'It was not noted: the person agreed only after filling in the ballot, or the round export does not hold it.',
+};
+const lacks = (reason) => ({ missing: reason });
+
+/** One field. Truth is TRUE or FALSE, as R's read.csv reads them. A missing value must say why. */
 function field(value) {
-  if (value === null || value === undefined) return 'NA';
+  if (isObject(value) && Object.hasOwn(MISSING, value.missing)) return value.missing;
+  if (value === null || value === undefined) throw new Error('pilot research: a missing value without a reason');
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
   const text = String(value);
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -90,19 +106,26 @@ const csv = (columns, rows) =>
 // ─── Records ────────────────────────────────────────────────────────────────
 
 const WHY = {
-  other: 'no record text found on this line',
-  version: 'made by a newer version of the app than these tools',
+  version: 'made by another version of the app than these tools',
   damaged: 'damaged in copying (ask for it again)',
   invalid: 'whole, but it is not a record these tools know',
 };
 
+/** Line numbers for a person: 1 to 4, 7. */
+const spans = (lines) => lines.reduce((out, n) => {
+  const last = out.at(-1);
+  if (last && last[1] === n - 1) last[1] = n;
+  else out.push([n, n]);
+  return out;
+}, []).map(([a, b]) => (a === b ? `${a}` : `${a} to ${b}`)).join(', ');
+
 /**
  * Reads the handed-over texts and sorts out what cannot be used.
  * @param {RoundExport} round
- * @param {{where: string, text: string}[]} lines
+ * @param {{name: string, text: string}[]} sources  the whole texts of the files the records came in
  * @param {{where: string, text: string}[]} withdrawals
  */
-export function readRecords(round, lines, withdrawals = []) {
+export function readRecords(round, sources, withdrawals = []) {
   const report = [];
   const leftOut = {};
   const leave = (where, reason, code) => {
@@ -120,28 +143,34 @@ export function readRecords(round, lines, withdrawals = []) {
   const ids = round.drafts.map((d) => d.id);
   const found = new Map(); // code -> [{ where, record }]
   const seen = new Set();
-  let read = 0;
-  for (const { where, text } of lines) {
-    if (!text.trim()) continue;
-    read++;
-    // People paste a word or two around it.
-    const parsed = parseRecordText(/GLOKI-RECORD\.\S+/.exec(text)?.[0] ?? text);
-    if (!parsed.ok) { leave(where, WHY[parsed.reason]); continue; }
-    const { record } = parsed;
+  const { found: texts, empty } = findRecords(sources);
+  for (const one of texts) {
+    const { where } = one;
+    if (!one.ok) {
+      if (one.code) seen.add(one.code);
+      if (one.code && withdrawn.has(one.code)) leave(where, 'withdrawn', one.code);
+      else leave(where, WHY[one.reason], one.code);
+      continue;
+    }
+    const { record } = one;
     seen.add(record.code);
     // The person's wish comes before every other check.
     if (withdrawn.has(record.code)) { leave(where, 'withdrawn', record.code); continue; }
-    if (record.round !== round.round.id) { leave(where, 'made for another round', record.code); continue; }
-    if (!round.synthetic && consentText(record.consentVersion).version === record.consentVersion && consentText(record.consentVersion).status === 'draft') {
+    if (record.round.toLowerCase() !== round.round.id.toLowerCase()) { leave(where, 'made for another round', record.code); continue; }
+    if (!round.synthetic && consentIsDraft(record.consentVersion)) {
       leave(where, 'agreed to a draft of the consent text', record.code);
       continue;
     }
     const { approval, quadratic } = record.ballots ?? {};
-    if ((approval && !approval.every((id) => ids.includes(id))) || (quadratic && quadraticProblem(quadratic, round.round.credits, ids))) {
-      leave(where, 'its ballots do not fit the ballot of this round', record.code);
+    if ((approval && !approval.every((id) => ids.includes(id))) || (quadratic && quadraticProblem(quadratic, round.round.credits, ids))
+      || allItems(record.surveyVersion).some((i) => i.type === 'draft' && typeof record.survey?.[i.id] === 'number' && !ids.includes(record.survey[i.id]))) {
+      leave(where, 'its choices do not fit the ballot of this round', record.code);
       continue;
     }
     found.set(record.code, [...(found.get(record.code) ?? []), { where, record }]);
+  }
+  for (const { name, lines, all } of empty) {
+    report.push(all ? `${name}: no record text found in this file` : `${name}: no record text on ${lines.length === 1 ? 'line' : 'lines'} ${spans(lines)}`);
   }
   for (const [code, where] of withdrawn) if (!seen.has(code)) report.push(`${where}: no record has the withdrawn code ${showCode(code)}`);
 
@@ -162,12 +191,13 @@ export function readRecords(round, lines, withdrawals = []) {
   }
   // By code, which is random: the order in which people handed in is not kept.
   records.sort((a, b) => (a.code < b.code ? -1 : 1));
-  return { records, report, read, leftOut };
+  return { records, report, read: texts.length, leftOut };
 }
 
 // ─── The tables ─────────────────────────────────────────────────────────────
 
-const column = (name, type, values, about, value) => ({ name, type, values, about, value });
+/** `item`: the survey item a column holds, for the codebooks. */
+const column = (name, type, values, about, value, item) => ({ name, type, values, about, value, item });
 const whether = (synthetic) => column('synthetic', 'TRUE/FALSE', 'TRUE, FALSE', 'TRUE when the data is made up. Never report rows marked TRUE as a finding.', () => synthetic);
 
 function roundTable(data, results, records) {
@@ -186,7 +216,7 @@ function roundTable(data, results, records) {
       column(`${m}_cast`, 'whole number', '0 and up', `Ballots cast by the ${m} method.`, () => cast?.[m] ?? ballots[m].length),
       column(`${m}_counted`, 'whole number', '0 and up', `Ballots counted by the ${m} method. All totals rest on these.`, () => ballots[m].length),
     ]),
-    column('winner_draft_id', 'whole number', 'a draft_id', 'The draft that won under the deciding method and the tie rule. NA when no deciding ballot was counted.', () => results.result.winner),
+    column('winner_draft_id', 'whole number', 'a draft_id', 'The draft that won under the deciding method and the tie rule. Missing when no deciding ballot was counted.', () => results.result.winner ?? lacks('not_applicable')),
     column('tie_broken_by', 'text', 'none, comparison, earlier', '`none`: no tie at the top. `comparison`: the other method’s totals broke it. `earlier`: the draft written earlier won.', () => results.result.tie.brokenBy),
     column('records', 'whole number', '0 and up', 'Rows in paired.csv.', () => records.length),
   ];
@@ -194,19 +224,19 @@ function roundTable(data, results, records) {
 }
 
 function proposalsTable(data, results) {
-  const of = (m, what) => (d) => (results[m].counted > 0 ? results[m][what][d.id] : null);
+  const of = (m, what) => (d) => (results[m].counted > 0 ? results[m][what][d.id] : lacks('not_applicable'));
   const columns = [
     whether(data.synthetic),
     column('draft_id', 'whole number', '1 and up', 'The draft. The same number is used in every table.', (d) => d.id),
     column('written_order', 'whole number', '1 and up', 'Its place on the ballot, which is the order in which the drafts were begun. A revised draft keeps its place and gets a new, higher number.', (d) => data.drafts.indexOf(d) + 1),
     column('title', 'text', 'any', 'Its title.', (d) => d.title),
-    column('cosigners', 'whole number', '0 and up', 'People who co-signed it, its author not counted.', (d) => d.cosigners),
-    column('approval_total', 'whole number', '0 and up', 'Approvals it got. NA when no approval ballot was counted.', of('approval', 'totals')),
+    column('cosigners', 'whole number', '0 and up', 'People who co-signed it, its author not counted. The public record does not hold it, so it is missing unless it was filled in from the organizer’s page.', (d) => d.cosigners ?? lacks('not_recorded')),
+    column('approval_total', 'whole number', '0 and up', 'Approvals it got.', of('approval', 'totals')),
     column('approval_rank', 'whole number', '1 and up', 'Its rank by approvals; 1 is the highest. Equal totals share a rank.', of('approval', 'rank')),
-    column('quadratic_total', 'whole number', '0 and up', 'Votes it got on the quadratic ballots, added up. NA when none was counted.', of('quadratic', 'totals')),
+    column('quadratic_total', 'whole number', '0 and up', 'Votes it got on the quadratic ballots, added up.', of('quadratic', 'totals')),
     column('quadratic_rank', 'whole number', '1 and up', 'Its rank by quadratic votes; 1 is the highest. Equal totals share a rank.', of('quadratic', 'rank')),
     column('won', 'TRUE/FALSE', 'TRUE, FALSE', 'Whether it won the round.', (d) => d.id === results.result.winner),
-    column('text', 'text', 'any', 'Its full text. NA when the export holds no texts.', (d) => d.text),
+    column('text', 'text', 'any', 'Its full text.', (d) => d.text ?? lacks('not_recorded')),
   ];
   return { columns, rows: data.drafts };
 }
@@ -227,38 +257,53 @@ function ballotsTable(data) {
   return { columns, rows };
 }
 
-const allItems = (version) => [...surveyItems(version, 'after-sending'), ...surveyItems(version, 'after-result')];
-
 function pairedTable(data, records) {
   const versions = [...new Set(records.map((r) => r.surveyVersion))].sort();
   if (versions.length === 0) versions.push(SURVEY_VERSION);
   const items = [...new Map(versions.flatMap(allItems).map((item) => [item.id, item])).values()];
   const buckets = 'under-30s, 30s-2m, 2m-5m, over-5m';
-  const measuredNote = 'NA when ballots were not shared, or when the person agreed only after filling in the ballot.';
+  // Of a ballot that was shared: what was noted, or why it was not.
+  const measured = (of) => (r) => {
+    if (!r.ballots) return lacks('not_shared');
+    return of(r.ballots) ?? lacks('not_recorded');
+  };
+  const choice = (method, of) => (r) => {
+    if (!r.ballots) return lacks('not_shared');
+    return r.ballots[method] ? of(r.ballots[method]) : lacks('not_applicable');
+  };
+  const answer = (item, of = (v) => v) => (r) => {
+    if (!r.survey) return lacks('not_shared');
+    if (!allItems(r.surveyVersion).some((i) => i.id === item.id)) return lacks('not_applicable');
+    return r.survey[item.id] === undefined ? lacks('not_answered') : of(r.survey[item.id]);
+  };
   const columns = [
     whether(data.synthetic),
     column('code', 'text', '8 characters in two groups', 'Random code made on the person’s device. It is the handle for withdrawing the record.', (r) => showCode(r.code)),
     column('consent_version', 'text', 'a version', 'The consent text the person agreed to.', (r) => r.consentVersion),
     column('survey_version', 'text', 'a version', 'The survey wording the person saw.', (r) => r.surveyVersion),
-    column('ballot_order', 'text', 'approval-first, quadratic-first', 'Which ballot the person was shown before the other. Drawn at random on the device.', (r) => r.order),
-    column('device', 'text', 'phone, tablet, desktop', 'Kind of device, from the size of its window.', (r) => r.device),
+    column('ballot_order', 'text', 'approval-first, quadratic-first', 'Which ballot the person was shown before the other. Drawn at random on the device. The time of that ballot also holds the time spent reading the drafts.', (r) => r.order),
     column('language', 'text', 'en, fr, sw', 'Language of the app when the record was made.', (r) => r.lang),
     column('shared_ballots', 'TRUE/FALSE', 'TRUE, FALSE', 'Whether the person agreed to share both ballots.', (r) => !!r.ballots),
     column('shared_survey', 'TRUE/FALSE', 'TRUE, FALSE', 'Whether the person agreed to share survey answers.', (r) => !!r.survey),
-    ...data.drafts.map((d) => column(`approval_draft_${d.id}`, 'whole number', '0, 1', `Approval ballot: 1 when draft ${d.id} was approved. NA when not shared or not sent.`,
-      (r) => (r.ballots?.approval ? Number(r.ballots.approval.includes(d.id)) : null))),
-    ...data.drafts.map((d) => column(`quadratic_draft_${d.id}`, 'whole number', '0 and up', `Quadratic ballot: votes given to draft ${d.id}. NA when not shared or not sent.`,
-      (r) => (r.ballots?.quadratic ? r.ballots.quadratic[d.id] ?? 0 : null))),
-    ...METHODS.map((m) => column(`time_${m}`, 'text', buckets, `Rough time spent on the ${m} ballot. ${measuredNote}`, (r) => r.ballots?.time[m])),
-    ...METHODS.map((m) => column(`changes_${m}`, 'whole number', '0 and up', `Times a choice was changed on the ${m} ballot, as the ballot screen counts them. ${measuredNote}`, (r) => r.ballots?.changes[m])),
-    column('explainer_opened', 'TRUE/FALSE', 'TRUE, FALSE', `Whether the explanation of quadratic voting was opened. ${measuredNote}`,
-      // Without a count of changes the ballot was never watched, so "not opened" is not known.
-      (r) => (r.ballots && (r.ballots.explainerOpened || r.ballots.changes.quadratic !== undefined) ? r.ballots.explainerOpened : null)),
-    ...items.map((item) => column(item.id, item.type === 'scale5' ? 'whole number' : 'text',
-      item.type === 'scale5' ? '1 to 5' : item.options.map((o) => o.value).join(', '),
-      `Survey: “${item.text}”${item.about ? ` Asked about the ${item.about} ballot.` : ''} NA when not shared or not answered.`,
-      (r) => r.survey?.[item.id])),
-    column('interview', 'TRUE/FALSE', 'TRUE, FALSE', 'Whether the researchers may ask this person for an interview. How to reach them is not in this data.', (r) => r.interview),
+    ...data.drafts.map((d) => column(`approval_draft_${d.id}`, 'whole number', '0, 1', `Approval ballot: 1 when draft ${d.id} was approved.`,
+      choice('approval', (approved) => Number(approved.includes(d.id))))),
+    ...data.drafts.map((d) => column(`quadratic_draft_${d.id}`, 'whole number', '0 and up', `Quadratic ballot: votes given to draft ${d.id}.`,
+      choice('quadratic', (votes) => votes[d.id] ?? 0))),
+    ...METHODS.map((m) => column(`time_${m}`, 'text', buckets, `Rough time spent on the ${m} ballot. When this ballot came before the other (ballot_order), it includes reading the drafts, so compare only ballots in the same place.`, measured((b) => b.time[m]))),
+    ...METHODS.map((m) => column(`returns_${m}`, 'whole number', '0 and up', `Times the person went back to the ${m} ballot from the last check before sending.`, measured((b) => b.returns[m]))),
+    ...METHODS.map((m) => column(`edited_${m}`, 'TRUE/FALSE', 'TRUE, FALSE', `Whether the person changed a choice on the ${m} ballot when they came back to it after seeing both ballots. The choices in this table are the final ones; the earlier ones are not recorded.`, measured((b) => b.edited[m]))),
+    column('explainer_opened', 'TRUE/FALSE', 'TRUE, FALSE', 'Whether the explanation of quadratic voting was opened.',
+      // Without a count of returns the ballot was never watched, so "not opened" is not known.
+      measured((b) => (b.explainerOpened || b.returns.quadratic !== undefined ? b.explainerOpened : null))),
+    ...items.flatMap((item) => {
+      const values = item.type === 'scale' ? `1 to ${SCALES[item.scale].length}`
+        : [...(item.type === 'draft' ? ['a draft_id'] : []), ...item.options.map((o) => o.value)].join(', ');
+      const about = `Survey: “${item.text}”${item.about ? ` Asked about the ${item.about} ballot.` : ''}${item.moment === 'after-result' ? ' Asked after the result.' : ''}`;
+      return [
+        column(item.id, item.type === 'scale' ? 'whole number' : 'text', values, about, answer(item), item),
+        ...(item.correct ? [column(`${item.id}_right`, 'TRUE/FALSE', 'TRUE, FALSE', `Whether ${item.id} is the right answer, \`${item.correct}\`. “I am not sure” counts as FALSE.`, answer(item, (v) => v === item.correct))] : []),
+      ];
+    }),
   ];
   return { columns, rows: records, versions };
 }
@@ -283,7 +328,9 @@ function codebook(data, tables, records, read, leftOut) {
     `Round: ${cell(round.title)}`,
     '## What is in this folder',
     mdTable(['Table', 'Rows', 'What it holds'], Object.entries(rows).map(([name, about]) => [`\`${name}\``, tables[name].rows.length, about])),
-    'The files are CSV as in RFC 4180, in UTF-8. A missing value is `NA`. Truth values are `TRUE` and `FALSE`. R’s `read.csv` needs no options.',
+    'The files are CSV as in RFC 4180, in UTF-8. Truth values are `TRUE` and `FALSE`. `codebook.csv` holds this codebook’s columns and survey items for a program to read.',
+    'A missing value is a word that says why it is missing. In R, name these words in `na.strings` (README.md), and every column reads as the type given here.',
+    mdTable(['Word', 'Why the value is missing'], Object.entries(MISSING).map(([word, why]) => [`\`${word}\``, why])),
     '## How many people',
     mdTable(['', 'Number'], [
       ['People who could vote', round.eligible],
@@ -301,7 +348,8 @@ function codebook(data, tables, records, read, leftOut) {
       '- **paired.csv is pseudonymous.** No name is attached, but a pattern of choices can be matched to two unnamed ballots, and in a small group one more detail can then point at a person. Treat the table as data about people. Do not publish it or pass it on without the consent text and the data policy allowing it.',
       '- **Do not try to find out who is who**, and do not join ballots.csv across methods. The ballot numbers are not linked.',
       '- **One method decided and the other did not.** People knew which. Their care may differ between the two.',
-      '- **Times and changes are rough.** They describe use of the screens, not thought.',
+      '- **Times are rough, and reading comes with whichever ballot is shown before the other.** They describe use of the screens, not thought.',
+      '- **The survey is untested.** The source of each item says whether it comes from a published scale. The order of the questions and answers is fixed, not drawn at random.',
     ].join('\n'),
     '**This data can support** a description of this one round: whether the two methods ranked the drafts alike, how credits were spent, whether people’s approvals agree with their own quadratic votes, how many people completed each ballot, and which method they say they prefer.',
     '**This data cannot support** claims about the effect of the order of the ballots, about differences between countries, languages or devices, about causes, or about any group other than this one.',
@@ -313,7 +361,7 @@ function codebook(data, tables, records, read, leftOut) {
   out.push('## The drafts', mdTable(['draft_id', 'Title'], data.drafts.map((d) => [d.id, d.title])));
   out.push('## The survey');
   if (drafts.length > 0) out.push(`Version ${drafts.join(', ')} is a draft. The researchers have not approved its wording. The Swahili has not been read by a native speaker.`);
-  out.push(`Answers from 1 to 5 mean: ${SCALE5.map((o) => `${o.value} ${o.text.toLowerCase()}`).join(', ')}. Every item could be skipped.`);
+  out.push(`Every item could be skipped. The scales:\n\n${Object.entries(SCALES).map(([id, points]) => `- \`${id}\`: ${points.map((p, i) => `${i + 1} ${p.text.toLowerCase()}`).join('; ')}`).join('\n')}`);
   for (const version of tables['paired.csv'].versions) {
     out.push(`### Version ${version}`);
     for (const item of allItems(version)) {
@@ -323,25 +371,54 @@ function codebook(data, tables, records, read, leftOut) {
         `- English: ${item.text}`,
         `- French: ${fr[item.textKey]}`,
         `- Swahili: ${sw[item.textKey]}`,
-        ...(item.options ? [`- Answers: ${item.options.map((o) => `\`${o.value}\` ${o.text}`).join('; ')}`] : []),
-        `- Source: ${item.source ?? 'not stated'}`,
+        ...(item.scale ? [`- Answers: scale \`${item.scale}\``] : [`- Answers: ${[...(item.type === 'draft' ? ['the `draft_id` of a draft on the ballot'] : []), ...item.options.map((o) => `\`${o.value}\` ${o.text}`)].join('; ')}`]),
+        ...(item.correct ? [`- Right answer: \`${item.correct}\``] : []),
+        `- Source: ${item.source}`,
       ].join('\n'));
     }
   }
   return `${out.join('\n\n')}\n`;
 }
 
+/** The columns, the missing-value words and the survey items as a table, one row a column. */
+function codebookTable(tables) {
+  const words = (item) => (item.scale
+    ? SCALES[item.scale].map((p, i) => [i + 1, p])
+    : (item.options ?? []).map((o) => [o.value, o]));
+  const labels = (item, of) => words(item).map(([value, p]) => `${value} = ${of(p)}`).join('; ');
+  const survey = (of) => ({ item }) => (item ? of(item) : '');
+  const columns = [
+    column('table', '', '', '', (r) => r.table),
+    column('column', '', '', '', (r) => r.name),
+    column('type', '', '', '', (r) => r.type),
+    column('values', '', '', '', (r) => r.values),
+    column('meaning', '', '', '', (r) => r.about),
+    column('missing', '', '', '', () => Object.keys(MISSING).join('; ')),
+    column('asked', '', '', '', survey((i) => i.moment)),
+    column('about_ballot', '', '', '', survey((i) => i.about ?? '')),
+    column('question_en', '', '', '', survey((i) => i.text)),
+    column('question_fr', '', '', '', survey((i) => fr[i.textKey])),
+    column('question_sw', '', '', '', survey((i) => sw[i.textKey])),
+    column('answers_en', '', '', '', survey((i) => labels(i, (p) => p.text))),
+    column('answers_fr', '', '', '', survey((i) => labels(i, (p) => fr[p.textKey]))),
+    column('answers_sw', '', '', '', survey((i) => labels(i, (p) => sw[p.textKey]))),
+    column('right_answer', '', '', '', survey((i) => i.correct ?? '')),
+    column('source', '', '', '', survey((i) => i.source)),
+  ];
+  return csv(columns, Object.entries(tables).flatMap(([table, t]) => t.columns.map((c) => ({ ...c, table }))));
+}
+
 /**
  * The whole dataset.
  * @param {RoundExport} data
- * @param {{where: string, text: string}[]} lines  one record text each
+ * @param {{name: string, text: string}[]} sources  the files the records came in, whole
  * @param {{where: string, text: string}[]} [withdrawals]  one code each
  * @returns {{files: Record<string, string>, report: string[], records: number}}
  */
-export function buildDataset(data, lines, withdrawals = []) {
+export function buildDataset(data, sources, withdrawals = []) {
   const problems = exportProblems(data);
   if (problems.length > 0) throw new Error(`The round export cannot be used:\n${problems.join('\n')}`);
-  const { records, report, read, leftOut } = readRecords(data, lines, withdrawals);
+  const { records, report, read, leftOut } = readRecords(data, sources, withdrawals);
 
   const ids = data.drafts.map((d) => d.id);
   const count = (m) => {
@@ -360,6 +437,7 @@ export function buildDataset(data, lines, withdrawals = []) {
     'paired.csv': pairedTable(data, records),
   };
   const files = Object.fromEntries(Object.entries(tables).map(([name, t]) => [name, csv(t.columns, t.rows)]));
+  files['codebook.csv'] = codebookTable(tables);
   files['codebook.md'] = codebook(data, tables, records, read, leftOut);
   return { files, report, records: records.length };
 }

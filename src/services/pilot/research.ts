@@ -8,16 +8,15 @@
 // never mix.
 import { isDemoDataMode } from '../dataMode';
 import { currentAgent } from '../ibc';
-import { consentIsApproved, consentText } from './consentText';
-import { deviceClass, researchDevice, type RecordRefusal, type RecordRequest, type Store } from './researchCore';
-import { SURVEY_VERSION } from './survey';
+import { consentIsApproved, consentText, formLink, type FormLink } from './consentText';
+import { recordAsText, researchDevice, type RecordRefusal, type RecordRequest, type Store } from './researchCore';
 import type {
-  BallotOrder, BallotReceipt, ResearchConsent, ResearchRecord, Round, RoundRef, SurveyAnswers, TimingEvent,
+  BallotOrder, BallotReceipt, ResearchConsent, ResearchRecord, Round, RoundRef, SurveyAnswers, SurveyItem, TimingEvent,
 } from './types';
 
 export { parseRecordText, recordAsText, recordLines, showCode } from './researchCore';
 export type { ParsedRecord, Phrase, RecordLine, RecordRefusal, RecordValue } from './researchCore';
-export { SCALE5, surveyIsDraft } from './survey';
+export { SCALES, surveyIsDraft } from './survey';
 
 /** The browser's storage; a page that may not use it keeps things until it is closed. */
 function browserStore(open: () => Storage): Store {
@@ -62,6 +61,20 @@ export function consentVersionOf(round: Pick<Round, 'settings'>): string {
   return consentText(round.settings.research.consentVersion).version;
 }
 
+/** The survey a round asks. The consent text names it, not the round's settings: an organizer cannot swap the questions. */
+export function surveyVersionOf(round: Pick<Round, 'settings'>): string {
+  return consentText(round.settings.research.consentVersion).surveyVersion;
+}
+
+/**
+ * The researchers' own form with this record filled in where the form takes
+ * it, or null when the build names none. The address comes from the consent
+ * text's configuration, never from the round's settings.
+ */
+export function researchForm(round: Pick<Round, 'settings'>, record: ResearchRecord): FormLink | null {
+  return formLink(consentText(round.settings.research.consentVersion).form, recordAsText(record));
+}
+
 /**
  * A person's choices for a round; all false until they decide. When `version`
  * is not `consentVersionOf(round)` the text has changed: ask again.
@@ -103,39 +116,49 @@ export function saveSurveyAnswers(ref: RoundRef, answers: SurveyAnswers): boolea
   return device.saveSurveyAnswers(ref, answers);
 }
 
+/** Says that the person saved or skipped one part of the survey. The record waits for the part after the result. */
+export function closeSurvey(ref: RoundRef, moment: SurveyItem['moment']): boolean {
+  return device.closeSurvey(ref, moment);
+}
+
+/** Whether they did. */
+export function surveyClosed(ref: RoundRef, moment: SurveyItem['moment']): boolean {
+  return device.surveyClosed(ref, moment);
+}
+
 /** The answers kept so far. */
 export function surveyAnswers(ref: RoundRef): SurveyAnswers {
   return device.surveyAnswers(ref);
 }
 
-function request(round: Round, receipts: BallotReceipt[], lang: string, closed: boolean): RecordRequest {
+function request(round: Round, receipts: BallotReceipt[], lang: string, counted: boolean): RecordRequest {
   return {
     round: round.ref.round,
     ref: round.ref,
     enabled: researchEnabled(round),
-    closed,
+    counted,
     voteCloses: round.settings.voteCloses,
     consentVersion: consentVersionOf(round),
-    surveyVersion: round.settings.research.surveyVersion || SURVEY_VERSION,
+    surveyVersion: surveyVersionOf(round),
     receipts,
     lang,
-    device: deviceClass(window.innerWidth, window.innerHeight),
   };
 }
 
 /**
  * The record this person would hand over, exactly: null without any consent.
- * `closed` must be true (the vote has closed); a record is never built before,
- * and in the real layer the device's clock must be past the close as well.
+ * `counted` must be true (the result is known), and the questions after the
+ * result answered or skipped, because handing over fixes the answers. In the
+ * real layer the device's clock must be past the close as well.
  * After `markHandedOver` it answers the record that was handed over.
  */
-export function buildRecord(round: Round, receipts: BallotReceipt[], lang: string, closed: boolean): ResearchRecord | null {
-  return device.buildRecord(request(round, receipts, lang, closed));
+export function buildRecord(round: Round, receipts: BallotReceipt[], lang: string, counted: boolean): ResearchRecord | null {
+  return device.buildRecord(request(round, receipts, lang, counted));
 }
 
 /** Why `buildRecord` answers null, or null when it would give a record. */
-export function recordRefusal(round: Round, closed: boolean): RecordRefusal | null {
-  return device.recordRefusal(request(round, [], '', closed));
+export function recordRefusal(round: Round, counted: boolean): RecordRefusal | null {
+  return device.recordRefusal(request(round, [], '', counted));
 }
 
 /** The person says they handed the record over: from now on choices and answers are fixed. */

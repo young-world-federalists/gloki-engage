@@ -39,7 +39,6 @@ const ResearchChoiceCard: React.FC<{ compact?: boolean }> = ({ compact }) => {
   const yes = [
     kept.ballots && t('pilot.reflect.choice.short.ballots', 'your two ballots'),
     kept.survey && t('pilot.reflect.choice.short.survey', 'your survey answers'),
-    kept.interview && t('pilot.reflect.choice.short.interview', 'an interview'),
   ].filter((part): part is string => !!part);
   const said = yes.length > 0
     ? t('pilot.reflect.choice.saidYes', 'You said yes to the research for: {list}.', { list: yes.join(', ') })
@@ -97,7 +96,7 @@ const ResearchChoiceCard: React.FC<{ compact?: boolean }> = ({ compact }) => {
             <>
               <p className={styles.text}>{said}</p>
               <p className={styles.note}>
-                {handedOver ? fixed : t('pilot.reflect.choice.untilHandover', 'You can change this until you hand over your record. You can say no to everything and still take full part.')}
+                {handedOver ? fixed : t('pilot.reflect.choice.untilHandover', 'You can change this until you hand over your record. You can say no to both and still take full part.')}
               </p>
             </>
           )}

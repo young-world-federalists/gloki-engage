@@ -5,8 +5,9 @@ import { Banner, Button, Modal } from '../../shared';
 import { CopyBox, LoadState, Section, useLoad, whenText } from '../shared';
 import { useI18n } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
-import { listDrafts, myReceipts, research, type ResearchRecord } from '../../../services/pilot';
+import { listDrafts, myReceipts, research, consentText, type ResearchRecord } from '../../../services/pilot';
 import ResearchChoiceCard from './ResearchChoiceCard';
+import { focusHeading } from './focusHeading';
 import { keptChanged, useKept } from './kept';
 import styles from './reflect.module.scss';
 
@@ -43,30 +44,87 @@ const Code: React.FC<{ record: ResearchRecord }> = ({ record }) => {
   );
 };
 
+/**
+ * The way to the researchers: their form with the record in it, or the text to
+ * copy. The form's address comes from the build, never from the organizer.
+ */
+const HandOver: React.FC<{ record: ResearchRecord }> = ({ record }) => {
+  const { t } = useI18n();
+  const { round } = useRound();
+  const form = research.researchForm(round, record);
+  const example = consentText(research.consentVersionOf(round)).status === 'draft';
+  const text = (
+    <>
+      <p className={styles.text}>
+        {t('pilot.reflect.hand.copy', 'This text holds the list above and nothing else. Copy it, and give it to nobody but the researchers.')}
+      </p>
+      <CopyBox text={research.recordAsText(record)} label={t('pilot.reflect.hand.textLabel', 'Your record as text')} noShare />
+    </>
+  );
+  if (!form) {
+    return (
+      <>
+        {text}
+        <p className={styles.text}>
+          {t('pilot.reflect.hand.noForm', 'The researchers’ form is not linked here yet. Your record stays on this device, so you can come back for it.')}
+        </p>
+      </>
+    );
+  }
+  return (
+    <>
+      {!form.filled && text}
+      <p className={styles.text}>
+        {form.filled
+          ? t('pilot.reflect.hand.filled', 'This opens the researchers’ own form with your record filled in. Opening it already sends the record to that form’s address. Send the form there to finish.')
+          : t('pilot.reflect.hand.paste', 'Then open the researchers’ own form and paste the text there.')}
+      </p>
+      <div className={styles.formRow}>
+        <a href={form.href} target="_blank" rel="noopener noreferrer" className={styles.formButton}>
+          {t('pilot.reflect.hand.form', 'Open the researchers’ form (new tab)')}
+          <ExternalLink size={16} aria-hidden />
+        </a>
+        <span className={styles.note}>{t('pilot.reflect.hand.host', 'The form is at {host}', { host: form.host })}</span>
+      </div>
+      {example && (
+        <p className={styles.note}>{t('pilot.reflect.hand.example', 'This address is an example and leads nowhere. The researchers have not given one yet.')}</p>
+      )}
+      {form.filled && (
+        <>
+          <p className={styles.note}>
+            {t('pilot.reflect.hand.history', 'The address of that page holds your record. If others use this device, remove it from the browser’s history afterwards.')}
+          </p>
+          <details>
+            <summary className={styles.summary}>{t('pilot.reflect.hand.copyInstead', 'If the form is empty, copy the record yourself')}</summary>
+            <div className={styles.stack}>{text}</div>
+          </details>
+        </>
+      )}
+    </>
+  );
+};
+
 /** "Your research record": shown to a person who said yes to at least one choice. */
 const ResearchRecordSection: React.FC<{ onForgotten: () => void }> = ({ onForgotten }) => {
   const { t, locale } = useI18n();
   const { ref, round, phase } = useRound();
-  const closed = phase === 'counting' || phase === 'result';
+  const counted = phase === 'result';
   const consent = useKept(() => research.getConsent(ref));
   const answers = useKept(() => research.surveyAnswers(ref));
   const handedOver = useKept(() => research.handedOver(ref));
-  const refusal = useKept(() => research.recordRefusal(round, closed));
+  const refusal = useKept(() => research.recordRefusal(round, counted));
   const [removing, setRemoving] = useState(false);
   const stay = useCallback(() => setRemoving(false), []);
 
   const state = useLoad(async () => {
     if (handedOver) return handedOver;
     if (refusal) return null;
-    return research.buildRecord(round, await myReceipts(ref), locale, closed);
-  }, [ref, closed, locale, consent, answers, handedOver, refusal]);
+    return research.buildRecord(round, await myReceipts(ref), locale, counted);
+  }, [ref, counted, locale, consent, answers, handedOver, refusal]);
 
   // A list that cannot be read leaves the drafts' numbers in the record; the code must show without it.
   const drafts = useLoad(() => listDrafts(ref), [ref]);
   const titles = Object.fromEntries((drafts.data ?? []).map((draft) => [draft.id, draft.title]));
-
-  const { handover } = round.settings.research;
-  const form = /^https:\/\//i.test(handover) ? handover : null;
 
   const title = t('pilot.reflect.hand.title', 'Your research record');
 
@@ -74,9 +132,16 @@ const ResearchRecordSection: React.FC<{ onForgotten: () => void }> = ({ onForgot
     return (
       <Section title={title}>
         <ResearchChoiceCard compact />
-        {refusal === 'not-closed' && (
+        {refusal === 'no-result' && (
           <p className={styles.text}>
-            {t('pilot.reflect.hand.notClosed', 'Your record can only be made after voting has closed ({when}). Until then nothing leaves this device.', { when: whenText(round.settings.voteCloses, locale) })}
+            {phase === 'counting'
+              ? t('pilot.reflect.hand.counting', 'The ballots are being counted. You can hand over your record here once the result is in. Until then nothing leaves this device.')
+              : t('pilot.reflect.hand.notClosed', 'You can hand over your record here once the result is in. Voting closes {when}. Until then nothing leaves this device.', { when: whenText(round.settings.voteCloses, locale) })}
+          </p>
+        )}
+        {refusal === 'questions-open' && (
+          <p className={styles.text}>
+            {t('pilot.reflect.hand.questionsOpen', 'Answer or skip the questions about the result above. After that you can hand over your record here.')}
           </p>
         )}
         {refusal === 'no-order' && (
@@ -175,31 +240,17 @@ const ResearchRecordSection: React.FC<{ onForgotten: () => void }> = ({ onForgot
                 <Code record={record} />
               </Section>
               <Section level={3} title={t('pilot.reflect.hand.over', 'Hand it over')}>
-                <p className={styles.text}>
-                  {t('pilot.reflect.hand.copy', 'This text holds the list above and nothing else. Copy it, and give it to nobody but the researchers.')}
-                </p>
-                <CopyBox text={research.recordAsText(record)} label={t('pilot.reflect.hand.textLabel', 'Your record as text')} noShare />
-                {form ? (
-                  <div>
-                    <a href={form} target="_blank" rel="noopener noreferrer" className={styles.link}>
-                      {t('pilot.reflect.hand.form', 'Open the researchers’ form (new tab)')}
-                      <ExternalLink size={16} aria-hidden />
-                    </a>
-                    <p className={styles.text}>{t('pilot.reflect.hand.paste', 'Paste the text there.')}</p>
-                  </div>
-                ) : (
-                  <p className={styles.text}>
-                    {t('pilot.reflect.hand.noForm', 'The researchers’ form is not linked here yet. Your record stays on this device, so you can come back for it.')}
-                  </p>
-                )}
+                <HandOver record={record} />
                 <p className={styles.note}>
-                  {t('pilot.reflect.hand.final', 'Tap the button only when you have pasted it. After that, your research choices and answers can no longer be changed here.')}
+                  {t('pilot.reflect.hand.final', 'Tap this button only when you have sent the form. After that, your research choices and answers can no longer be changed here.')}
                 </p>
                 <div className={styles.actions}>
                   <Button
                     variant="secondary"
-                    onClick={() => {
+                    onClick={(e) => {
+                      const button = e.currentTarget;
                       research.markHandedOver(ref, record);
+                      focusHeading(button.closest('section')?.parentElement ?? null);
                       keptChanged();
                     }}
                   >

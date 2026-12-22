@@ -35,6 +35,59 @@
   overflow-wrap: anywhere;
 }
 
+.warning {
+  padding-left: $spacing-md;
+  border-left: $spacing-xs solid $ink;
+  font-weight: $font-semibold;
+}
+
+.problem {
+  color: $error-dark;
+}
+
+.folds {
+  border-top: 1px solid $hairline;
+
+  details {
+    border-bottom: 1px solid $hairline;
+  }
+}
+
+.fold {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  padding-bottom: $spacing-lg;
+}
+
+// The page's last part, kept as far from the block above it as sections are.
+.part:not(:empty) {
+  margin-top: $spacing-2xl;
+}
+
+.formRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-sm $spacing-md;
+}
+
+.formButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-sm;
+  min-height: $touch-target-min;
+  box-sizing: border-box;
+  padding: $spacing-sm $spacing-lg;
+  border-radius: $radius-md;
+  background: $action;
+  color: $on-action;
+  font-size: $text-base;
+  font-weight: $font-semibold;
+  text-decoration: none;
+}
+
 .heading {
   margin: 0;
   font-size: $text-base;
@@ -163,7 +216,17 @@
   }
 
   .lines,
-  .line {
+  .line,
+  .folds,
+  .folds details {
     border-color: $dark-border;
+  }
+
+  .warning {
+    border-color: $dark-text;
+  }
+
+  .problem {
+    color: $error-on-dark;
   }
 }
