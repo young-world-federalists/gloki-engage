@@ -17,8 +17,15 @@
 // stranger filling its room, or by the other box, to make a group of one real
 // ballot and two of its own. So each sealed ballot comes with a ticket: a
 // second proof from the same roll, for a scope of its own, bound to the
-// sealed texts. A carrier keeps one sealed ballot per ticket, and a ticket's
-// serial number cannot be tied to the ballot's.
+// sealed text it comes with. A carrier keeps one sealed ballot per ticket, and
+// a ticket's serial number cannot be tied to the ballot's.
+//
+// A ticket names the one sealed text its carrier takes, and no other
+// (ticketsFor). The carrier gets the ticket from the voter's own address, and
+// it is also the box the voter's OTHER sealed text is sealed to: that text
+// reaches it later through the other box. A ticket that named both texts
+// would tell the carrier which arriving text belongs to which address, and it
+// can open that one. So a device makes one ticket per carrier.
 //
 // And the boxes and the device must be talking about the same vote. The
 // device reads the vote from the organizer's node, and so do the boxes; a
@@ -72,16 +79,17 @@ export interface PassedBallot {
 }
 
 /**
- * Proof that a sealed ballot comes from someone on the roll, one per voter and
- * poll: a membership proof for the poll's ticket scope (ticketScope), bound to
- * the hashes of every sealed text the voter made for this ballot (one per
- * carrier). It says nothing the ballot's own proof says.
+ * Proof that a sealed ballot comes from someone on the roll, one per voter,
+ * poll and carrier: a membership proof for the poll's ticket scope
+ * (ticketScope), bound to the hash of the sealed text this carrier takes. It
+ * says nothing the ballot's own proof says, and nothing about the text the
+ * voter gave the other carrier (ticketsFor).
  */
 export interface HandinTicket {
   root: string;
   nullifier: string;
   points: string[];
-  /** keccak256 of each sealed text (envelopeHash), in the order the device made them. */
+  /** keccak256 of the sealed text the ticket is for (envelopeHash). A list, as boxes read it; a device names one. */
   envelopes: string[];
 }
 
@@ -97,6 +105,35 @@ export const envelopeHash = (sealed: string): string => toHex(keccak(utf8(sealed
 
 /** The value a ticket's proof is bound to: the sealed texts it covers. */
 export const ticketMessage = (envelopes: readonly string[]): bigint => fromWord(keccak(concat(...envelopes.map((h) => fromHex(h)))));
+
+/** What a ticket's proof gives: a membership proof for `message` under the poll's ticket scope. */
+export interface TicketProof {
+  root: bigint;
+  nullifier: bigint;
+  points: readonly bigint[];
+}
+
+/**
+ * The tickets for a ballot's sealed texts, one per carrier: each names the
+ * text that carrier takes and nothing else. `sealed` maps a carrier to what
+ * it is handed; `prove` makes the membership proof for a message under the
+ * poll's ticket scope. Never one ticket for all: the text handed to one
+ * carrier is sealed to another, and a carrier that knew the hash of the text
+ * sealed to itself could tie it, when it arrives, to the address its ticket
+ * came from.
+ */
+export async function ticketsFor<C extends string>(
+  sealed: Readonly<Record<C, PassedBallot>>,
+  prove: (message: bigint) => Promise<TicketProof>,
+): Promise<Record<C, PassedBallot>> {
+  const out = {} as Record<C, PassedBallot>;
+  for (const carrier of Object.keys(sealed) as C[]) {
+    const envelopes = [envelopeHash(sealed[carrier].sealed)];
+    const proof = await prove(ticketMessage(envelopes));
+    out[carrier] = { ...sealed[carrier], ticket: { root: proof.root.toString(), nullifier: proof.nullifier.toString(), points: proof.points.map(String), envelopes } };
+  }
+  return out;
+}
 
 const decimal = (v: unknown): v is string => typeof v === 'string' && /^(0|[1-9][0-9]{0,77})$/.test(v) && BigInt(v) < SNARK_FIELD;
 

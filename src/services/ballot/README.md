@@ -64,7 +64,11 @@ vote goes by the paper they had.
    one box (HPKE, X-Wing) and gives it to the other, once each way round. The box that receives it
    cannot read it and keeps no address or time of arrival. **Each sealed ballot carries a ticket:**
    a second Semaphore proof, on the same roll, under a scope of its own (`ticketScope`), whose
-   message names the sealed envelopes it covers. The carrying box checks the ticket, keeps one
+   message names the one sealed envelope that box carries. One ticket per box (`ticketsFor`), never
+   one for both: the envelope a box carries is sealed to the other box, and the envelope sealed to
+   itself reaches it through the other box, so a ticket that named both would let it tie that
+   envelope to the address the ticket came from. (Until 22 December 2026 a device made one ticket
+   naming both; a ballot made before then keeps its ticket.) The carrying box checks the ticket, keeps one
    envelope per ticket and poll (and remembers the ticket until the close, so an envelope it has
    passed on cannot come back to be carried again), and never passes the ticket on. So a box cannot pad its
    partner's group with junk of its own making, and nobody can fill a box with junk to crowd real

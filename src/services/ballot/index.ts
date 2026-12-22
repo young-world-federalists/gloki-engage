@@ -68,9 +68,11 @@ export {
   shuffled,
   ticketMessage,
   ticketScope,
+  ticketsFor,
   trimBoxUrl,
   voteDigest,
   type HandinRules,
   type HandinTicket,
   type PassedBallot,
+  type TicketProof,
 } from './handin.ts';

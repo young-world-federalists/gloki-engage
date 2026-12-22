@@ -684,9 +684,10 @@ export const BOXES_DIFFER = 'BallotBoxesDiffer';
 /** The name of the error when the boxes could not say how they read the vote: no ballot is made yet. */
 export const BOXES_UNCHECKED = 'BallotBoxesUnchecked';
 
+// Remembered by the digest of the vote as this device read it: a reading that differs in anything a
+// ballot is made for (the roll's order, the options, the times) is asked about again.
 const checked = new Map<string, Promise<'agree' | 'differ' | 'unknown'>>();
-const checkKey = (link: BallotLink, state: SecretBallotState, poll: SecretPoll): string =>
-  `${link.contract} ${link.poll} ${state.commitments.length} ${poll.poll.scope}`.toLowerCase();
+const checkKey = (link: BallotLink, digest: string): string => `${link.contract} ${link.poll} ${digest}`.toLowerCase();
 
 /**
  * How the ballot boxes read this vote, against this device's reading
@@ -699,20 +700,22 @@ const checkKey = (link: BallotLink, state: SecretBallotState, poll: SecretPoll):
 export function checkWithBoxes(state: SecretBallotState): Promise<'agree' | 'differ' | 'unknown'> {
   const { link, poll } = state;
   if (!poll) return Promise.resolve('unknown');
-  const key = checkKey(link, state, poll);
-  const known = checked.get(key);
-  if (known) return known;
-  const answer = (async () => {
+  return (async () => {
     const B = await lib();
-    const { boxes } = await ballotNetwork();
-    // A box that has not been told about this ballot yet has nothing to compare: asked first.
-    await askBoxesToServe(link, boxes, SERVE_TIMEOUT_MS);
     const mine = B.voteDigest(link.contract, poll.poll, B.rollOf(state.commitments).root, state.subject);
-    return B.agreement(await B.boxDigests(boxes, link.contract, link.poll), mine);
+    const key = checkKey(link, mine);
+    const known = checked.get(key);
+    if (known) return known;
+    const answer = (async () => {
+      const { boxes } = await ballotNetwork();
+      // A box that has not been told about this ballot yet has nothing to compare: asked first.
+      await askBoxesToServe(link, boxes, SERVE_TIMEOUT_MS);
+      return B.agreement(await B.boxDigests(boxes, link.contract, link.poll), mine);
+    })().catch(() => 'unknown' as const);
+    checked.set(key, answer);
+    void answer.then((a) => { if (a === 'unknown') checked.delete(key); });
+    return answer;
   })().catch(() => 'unknown' as const);
-  checked.set(key, answer);
-  void answer.then((a) => { if (a === 'unknown') checked.delete(key); });
-  return answer;
 }
 
 /** What this device itself works out from a reading of a vote. */
@@ -755,7 +758,7 @@ export async function checkWithEveryBox(states: readonly SecretBallotState[]): P
     if (!state.poll || !mine) return 'unreachable';
     const said = await boxDigests(boxes, state.link.contract, state.link.poll);
     const answer = said.some((d) => d !== null && d !== mine.digest) ? 'differ' : said.length > 0 && said.every((d) => d === mine.digest) ? 'agree' : 'unreachable';
-    const key = checkKey(state.link, state, state.poll);
+    const key = checkKey(state.link, mine.digest);
     if (answer === 'agree') checked.set(key, Promise.resolve(answer));
     else checked.delete(key);
     return answer;
@@ -853,14 +856,16 @@ export async function castSecretVote(
     code = encodeBallotCode(link.contract, ballot);
     // Sealed once for each box it goes through, and kept: a second try sends the same texts, so a box that
     // has one already does not count it as another ballot. With a ticket (handin.ts): a carrier takes no
-    // sealed text that does not show it comes from someone on the roll, one per voter.
+    // sealed text that does not show it comes from someone on the roll, one per voter. One ticket per
+    // carrier, for its own text alone (ticketsFor): a ticket naming both texts would let a box tie the
+    // ballot sealed to it, which arrives through the other box, to the address that sent the ticket.
     let sealed: Record<string, PassedBallot> | undefined;
     if (openers.length >= 2) {
-      sealed = Object.fromEntries(openers.map((carrier) => [carrier, sealedPast(carrier, code!)]));
-      const envelopes = openers.map((carrier) => B.envelopeHash(sealed![carrier].sealed));
-      const proof = await B.proveMembership({ identity, roll, message: B.ticketMessage(envelopes), scope: B.ticketScope(poll.poll.scope), artifacts: artifacts() });
-      const ticket = { root: proof.root.toString(), nullifier: proof.nullifier.toString(), points: proof.points.map(String), envelopes };
-      for (const carrier of openers) sealed[carrier] = { ...sealed[carrier], ticket };
+      const scope = B.ticketScope(poll.poll.scope);
+      sealed = await B.ticketsFor(
+        Object.fromEntries(openers.map((carrier) => [carrier, sealedPast(carrier, code!)])),
+        (message) => B.proveMembership({ identity, roll, message, scope, artifacts: artifacts() }),
+      );
     }
     // For handing in by hand: one of them, for the page of the box that passes it on and cannot read it.
     const passAt = sealed ? openers[Math.floor(Math.random() * openers.length)] : undefined;

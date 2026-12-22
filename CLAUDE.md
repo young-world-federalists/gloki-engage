@@ -70,7 +70,9 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   (`voteDigest`, box route `GET /vote/<contract>/<poll>`) matches its own reading, asked when the
   page shows the open vote (`checkWithBoxes`), never at the moment of voting; a poll's scope
   is derived by the contract from subject and poll number (`pollScope`); a sealed ballot between
-  boxes travels with a ticket proof (`ticketScope`, one envelope per ticket and poll); ballots keep
+  boxes travels with a ticket proof (`ticketScope`, one envelope per ticket and poll; since 2026-12-22 one
+  ticket per box, naming only the text that box carries, `ticketsFor`: a ticket naming both let one box
+  tie a ballot to an address); ballots keep
   their proofs and each device counts a finished vote again (`recount`). Keep all four.
 - **Members-only communities** (2026-12-13; `docs/FOR_OURI_seam.md` has the contract changes and the
   limits): a community is created "Members only" or "Anyone", for good. A members-only community is

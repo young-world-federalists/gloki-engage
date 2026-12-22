@@ -111,11 +111,13 @@ say('the vote is open and both boxes agree with this device');
 async function makeOne(identity, { poll, roll }, numbers) {
   const { ballot } = await B.makeBallot({ identity, roll, poll, choices: numbers.map(BigInt), artifacts: ARTIFACTS, rules, singleThread: true });
   const code = B.encodeBallotCode(id, ballot);
-  const envelopes = [1, 0].map((opener) => B.sealForBox(id, poll.id, boxes[opener], keys[opener], code));
-  const hashes = envelopes.map((e) => B.envelopeHash(e.sealed));
-  const p = await B.proveMembership({ identity, roll, message: B.ticketMessage(hashes), scope: B.ticketScope(poll.scope), artifacts: ARTIFACTS, singleThread: true });
-  const ticket = { root: p.root.toString(), nullifier: p.nullifier.toString(), points: p.points.map(String), envelopes: hashes };
-  return { ballot, ticket, sealed: envelopes.map((e) => ({ ...e, ticket })) };
+  // One ticket per box, for the text that box carries and no other (handin.ts, ticketsFor).
+  const scope = B.ticketScope(poll.scope);
+  const made = await B.ticketsFor(
+    Object.fromEntries([1, 0].map((opener, carrier) => [carrier, B.sealForBox(id, poll.id, boxes[opener], keys[opener], code)])),
+    (message) => B.proveMembership({ identity, roll, message, scope, artifacts: ARTIFACTS, singleThread: true }),
+  );
+  return { ballot, sealed: [made[0], made[1]] };
 }
 const handIn = (made) => Promise.all(made.sealed.map((e, i) => B.passBallot(boxes[i], e)));
 const bothHold = (answers) => eq(answers.map((a) => [a.ok, a.message]), [[true, 'held'], [true, 'held']]);
@@ -146,7 +148,7 @@ for (const [i, choices] of votes.entries()) {
 }
 must(sent[4], 'five people\'s ballots');
 await ok('one person\'s two ballots, and their two tickets, share no serial number', async () => {
-  const serials = sent[0].flatMap((m) => [m.ballot.nullifier.toString(), m.ticket.nullifier]);
+  const serials = sent[0].flatMap((m) => [m.ballot.nullifier.toString(), m.sealed[0].ticket.nullifier]);
   eq(new Set(serials).size, 4);
 });
 await ok('the same ballot sent again is held as before', async () => bothHold(await handIn(sent[0][1])));
