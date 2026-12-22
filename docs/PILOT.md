@@ -227,8 +227,7 @@ Written 22 December 2026. Screens and the consent draft must not promise more th
   apart, and in the last ten minutes before the close each lands on the ledger at once. This links neither to
   a name. The screens and the consent draft say so.
 - The two box stewards together can open ballots before the close. Say "sealed until voting closes", never
-  "nobody can see". Two strings still say more than that (2026-12-22): `pilot.organize.voting.late`
-  (`organize/VotingNow.tsx`) and `pilot.result.before.hidden` (`result/RoundResult.tsx`).
+  "nobody can see". The result page before the close and the organizer's page say so.
 - The recount in the browser proves the count of the ballots the organizer's server serves, against the list
   of voters that server serves. It cannot tell who was on the list, that each person holds one paper, or that
   every ballot sent is there.

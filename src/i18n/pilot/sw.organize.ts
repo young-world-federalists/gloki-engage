@@ -172,7 +172,7 @@ const sw: Dictionary = {
   'pilot.organize.voting.closes': "Upigaji kura unafungwa",
   'pilot.organize.voting.closesAt': "Muda kamili ni {when}. Hauwezi kubadilishwa.",
   'pilot.organize.voting.in': "Kura zilizofika hadi sasa",
-  'pilot.organize.voting.late': "Kura hufika kwa vikundi, kwa hiyo idadi hii inaweza kuwa nyuma kidogo. Hakuna jina linaloambatishwa na kura, na hakuna sanduku la kura linaloweza kufungua kura peke yake kabla upigaji kura haujafungwa.",
+  'pilot.organize.voting.late': "Kura hufika kwa vikundi, kwa hiyo idadi hii inaweza kuwa nyuma kidogo. Hakuna jina linaloambatanishwa na kura. Kabla upigaji kura haujafungwa, hakuna sanduku la kura linaloweza kufungua kura peke yake. Ni watu wawili wanaotunza masanduku pekee, wakishirikiana, wangeweza.",
   'pilot.organize.voting.few': "Kura zikiwa chini ya tano, watu wanaweza kukisia chaguo za wengine. Wakumbushe watu kupiga kura.",
   'pilot.organize.voting.fewResearch': "Zungumza na watafiti kabla upigaji kura haujafungwa ikiwa idadi itabaki ndogo hivi.",
   'pilot.organize.voting.boxTitle': "Ikiwa sanduku la kura halijibu",

@@ -166,7 +166,7 @@ const Before: React.FC = () => {
       <p className={styles.winnerTitle}>
         <Countdown to={opensAt} prefix={t('pilot.result.before.opens', 'It opens')} onDone={() => { if (ballots) void reloadBallots(); }} />
       </p>
-      <p className={styles.line}>{t('pilot.result.before.hidden', 'Until then the ballots stay sealed, and the organizer cannot see the result either. Neither ballot box can open a ballot alone.')}</p>
+      <p className={styles.line}>{t('pilot.result.before.hidden', 'Until then the ballots stay sealed, for the organizer too. Neither ballot box can open one alone. Only the two people who keep the boxes, acting together, could do that early.')}</p>
       {phase === 'voting' && cast !== null && (
         <p className={styles.line}>
           {cast === 1

@@ -84,7 +84,7 @@ export const VotingOpen: React.FC = () => {
       {polls.length > 0 ? (
         <Section level={3} title={t('pilot.organize.voting.in', 'Ballots in so far')}>
           <ul className={styles.list}>{polls.map((p) => <PollLine key={p.kind} poll={p} roll={ballots?.rollSize ?? 0} />)}</ul>
-          <p className={styles.note}>{t('pilot.organize.voting.late', 'Ballots arrive in groups, so this number can be behind. No name is attached to a ballot, and neither ballot box can open one alone before the close.')}</p>
+          <p className={styles.note}>{t('pilot.organize.voting.late', 'Ballots arrive in groups, so this number can be behind. No name is attached to a ballot. Before the close, neither ballot box can open one alone. Only the two people who keep the boxes, acting together, could.')}</p>
           {few && (
             <p className={styles.note}>
               {t('pilot.organize.voting.few', 'With fewer than five ballots people can guess each other’s choices. Remind people to vote.')}

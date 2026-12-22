@@ -74,7 +74,7 @@ const sw: Dictionary = {
   'pilot.result.missing.none': "Hakuna kura zilizohesabiwa kwa njia nyingine, kwa hiyo hakuna cha kulinganisha.",
   'pilot.result.before.title': "Matokeo yatatangazwa {when}",
   'pilot.result.before.opens': "Yatatangazwa",
-  'pilot.result.before.hidden': "Hadi wakati huo kura hubaki zimefungwa, na mwandaaji pia haoni matokeo. Hakuna sanduku la kura linaloweza kufungua kura peke yake.",
+  'pilot.result.before.hidden': "Hadi wakati huo kura hubaki zimefungwa, hata kwa mwandaaji. Hakuna sanduku la kura linaloweza kufungua kura peke yake. Ni watu wawili wanaotunza masanduku pekee, wakishirikiana, wangeweza kufanya hivyo mapema.",
   'pilot.result.before.castOne': "Kura 1 inayoamua iko kwenye sanduku. Hakuna jina lililoambatishwa nayo.",
   'pilot.result.before.cast': "Kura {n} zinazoamua ziko kwenye sanduku. Hakuna jina linaloambatishwa na kura.",
   'pilot.result.before.voted': "Yako ni mojawapo. Huna la kufanya tena hadi matokeo yatangazwe.",
