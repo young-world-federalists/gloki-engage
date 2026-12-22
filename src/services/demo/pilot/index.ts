@@ -9,5 +9,7 @@
 export * as round from './round.ts';
 export * as twoBallots from './twoBallots.ts';
 export * as record from './record.ts';
-export { DEMO_PHASES, DEMO_RECORD, DEMO_ROUND, getDemoPhase, resetDemoRound, setDemoPhase } from './state.ts';
+export { DEMO_PHASES, DEMO_RECORD, DEMO_ROUND, getDemoPhase, jumpToPhase, resetDemoRound, setDemoPhase, setDemoVisitor } from './state.ts';
+export { VIEWER_NAME } from './people.ts';
+export { VISITOR_USER } from './visitor.ts';
 export type { DemoPhase } from './state.ts';

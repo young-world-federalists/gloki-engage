@@ -59,7 +59,9 @@ A separate demo variant lives next to its page in a **`*.demo.tsx`** file (e.g.
 **The flag sticks to in-app navigation.** Once a page is shown in demo mode, every link — in the page
 or in the menu — keeps demo mode, and the next page's URL gets `?demo=true`. Demo mode ends only on
 purpose: "Show real data" on the demo banner, "Leave demo mode" on a real-only page, or `?demo=false`.
-A fresh page load starts from the URL alone. (So no link needs to carry the flag by hand.)
+The page then starts afresh, so nothing invented stays on screen; a pilot round or result, whose address
+holds a demo id, leads to the pilot's start page instead (`leaveTo` on `TwoStatePage`). A fresh page load
+starts from the URL alone. (So no link needs to carry the flag by hand.)
 
 Pages that depend on the URL's sub-path decide per sub-page: the community page (`CommunityView`) uses
 the real layer for its real-only sub-pages (Identity & Trust, Start an initiative) and the flag for the
@@ -135,12 +137,19 @@ list only their own layer through `communitiesForMode`.
 ## The pilot's sample round
 
 `/rounds?demo=true` opens one seeded round ([PILOT.md](./PILOT.md)); the code is `src/services/demo/pilot/`.
-The signed-in person is its organizer. It is kept in localStorage under `gloki.pilot.demo.round` with its own
+The signed-in person is its organizer. Someone who is not signed in can open it too (`/?demo=true` in the pilot
+build, `/rounds?demo=true` and the round's own demo address), as the invented member Sam Holm: `SampleOrSignIn`
+in `App.tsx` mounts `components/pilot/demo/DemoVisitor.demo.tsx`, which gives the pages a store of its own with an
+id that starts with `demo-`, no node, and no way to change. The app's own store and `localStorage` `user` stay
+empty, so no real page and no real call ever sees that person. Without the flag the same addresses are the
+sign-in page. The round is kept in localStorage under `gloki.pilot.demo.round` with its own
 version, apart from `DEMO_VERSION`. After 20 hours its dates move to the present again.
 
 - **Steps.** A switch on the page, shown only in demo mode, moves the round through `writing`, `voting`, `voted`,
   `counting`, `result` (counted, not published) and `published`, and starts it over. Going back to `writing` or
-  `voting` drops the viewer's own ballots.
+  `voting` drops the viewer's own ballots; a jump past voting without having voted fills them in, and draws the
+  order they are shown in, so the receipt, the thank-you page and the research record all have something to show.
+  Starting over also forgets the research choices.
 - **Ballot paper.** localStorage `gloki.pilot.demo.paper` = `elsewhere` or `none` shows the round as someone whose
   paper is in another browser, or who has none. Taking a paper on the page removes it.
 - **Failing once.** localStorage `gloki.pilot.demo.failOnce` = `1` makes the next Send fail for both ballots,

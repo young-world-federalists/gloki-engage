@@ -54,7 +54,7 @@ interface StoredComment {
   about: number | null;
 }
 
-/** A ballot the viewer sent (or that the jump to `voted` made for them). */
+/** A ballot the viewer sent (or that a jump past voting made for them). */
 export interface ViewerBallot<T> {
   choice: T;
   at: number;
@@ -123,15 +123,17 @@ function phaseTime(s: DemoState, phase: DemoPhase): number {
     case 'writing': return Math.min(3.2 * DAY, joinBy / 2);
     case 'voting':
     case 'voted': return joinBy + (closes - joinBy) * 0.4;
-    case 'counting': return closes + 10 * MINUTE;
+    // The page says that counting takes about a minute.
+    case 'counting': return closes + MINUTE;
     case 'result': return closes + 20 * HOUR;
     case 'published': return closes + 28 * HOUR;
   }
 }
 
-/** Moves the round so that now is `roundTime`, with the kickoff on a full hour. */
+/** Moves the round so that now is `roundTime`, with the kickoff on a full hour, or on a full minute while counting, which is soon over. */
 function anchor(s: DemoState, roundTime: number, now: number): void {
-  s.start = Math.floor((now - roundTime) / HOUR) * HOUR;
+  const step = s.phase === 'counting' ? MINUTE : HOUR;
+  s.start = Math.floor((now - roundTime) / step) * step;
   s.since = now;
   // Moving back in time never leaves the publishing in the future.
   if (s.published !== null) s.published = Math.min(s.published, now - s.start);
@@ -239,23 +241,23 @@ function enter(s: DemoState, phase: DemoPhase, now: number): void {
   else s.ballot ??= ballotList(draftsOfState(s), s.settings).map((d) => d.id);
   if (phase === 'writing' || phase === 'voting') s.mine = { approval: null, quadratic: null };
   anchor(s, phaseTime(s, phase), now);
-  if (phase === 'voted') {
-    // Sent long enough ago to be on the ledger.
-    const at = now - s.start - 10 * MINUTE;
-    const { approval, quadratic } = s.mine;
-    if (approval) approval.at = Math.min(approval.at, at);
-    if (quadratic) quadratic.at = Math.min(quadratic.at, at);
-    if (!approval && !quadratic) {
-      // The presenter skipped the ballot: the model fills one in for them.
-      const ballots = ballotsOf(0, modelDrafts(s), s.settings.decides, s.settings.credits);
-      if (ballots.approval) s.mine.approval = { choice: ballots.approval, at, code: newCode() };
-      if (ballots.quadratic) {
-        const given = Object.entries(ballots.quadratic).filter(([, votes]) => votes > 0);
-        s.mine.quadratic = { choice: Object.fromEntries(given), at, code: newCode() };
-      }
-    }
-  }
   s.published = phase === 'published' ? closesOf(s) + 25 * HOUR : null;
+}
+
+/** The viewer's ballots after a jump past voting: their own, or the model's when the presenter skipped the vote. */
+function fillMine(s: DemoState, now: number): void {
+  // Sent before the close, and long enough ago to be on the ledger.
+  const at = Math.min(now - s.start, closesOf(s)) - 10 * MINUTE;
+  const { approval, quadratic } = s.mine;
+  if (approval) approval.at = Math.min(approval.at, at);
+  if (quadratic) quadratic.at = Math.min(quadratic.at, at);
+  if (approval || quadratic) return;
+  const ballots = ballotsOf(0, modelDrafts(s), s.settings.decides, s.settings.credits);
+  if (ballots.approval) s.mine.approval = { choice: ballots.approval, at, code: newCode() };
+  if (ballots.quadratic) {
+    const given = Object.entries(ballots.quadratic).filter(([, votes]) => votes > 0);
+    s.mine.quadratic = { choice: Object.fromEntries(given), at, code: newCode() };
+  }
 }
 
 /** A receipt code in the real layer's form. Random, so it says nothing about the choices. */
@@ -268,12 +270,30 @@ export function getDemoPhase(): DemoPhase {
 }
 
 /**
- * Jumps to a phase. Going back to `writing` or `voting` drops the viewer's
+ * Moves to a phase. Going back to `writing` or `voting` drops the viewer's
  * ballots, and going back from `published` takes the record away; drafts,
- * co-signatures, comments and the credit choice stay.
+ * co-signatures, comments and the credit choice stay. Only `voted` gives a
+ * viewer without ballots some: a later phase counts the sample members alone,
+ * which is the round of the sample dataset (tools/pilot-research).
  */
 export function setDemoPhase(phase: DemoPhase): void {
-  update((s, now) => enter(s, phase, now));
+  update((s, now) => {
+    enter(s, phase, now);
+    if (phase === 'voted') fillMine(s, now);
+  });
+}
+
+/**
+ * The step switch's jump. Past voting it leaves the viewer as someone who
+ * voted, so the receipt, the thank-you page and the research record have
+ * something to show: `drawOrder` draws the order the two ballots are shown in,
+ * as the ballot screens do (research.ts).
+ */
+export function jumpToPhase(phase: DemoPhase, drawOrder: () => unknown): void {
+  setDemoPhase(phase);
+  if (phase === 'writing' || phase === 'voting') return;
+  update(fillMine);
+  drawOrder();
 }
 
 /** Starts the sample round again from its first content, in the writing week. */
@@ -291,8 +311,20 @@ export function openVote(s: DemoState, draftIds: number[], closesAt: number, now
 
 // ─── People ─────────────────────────────────────────────────────────────────
 
+let visitor = false;
+
+/**
+ * Whether the page is shown to someone who is not signed in (visitor.ts). They
+ * are VIEWER, also when this browser still holds the id of a session that
+ * could not be resumed.
+ */
+export function setDemoVisitor(on: boolean): void {
+  visitor = on;
+}
+
 /** The signed-in person's id, read only; the placeholder when nobody is signed in. */
 function me(): string {
+  if (visitor) return VIEWER;
   try {
     const user = JSON.parse(localStorage.getItem('user') ?? 'null') as { publicKey?: unknown } | null;
     if (typeof user?.publicKey === 'string' && user.publicKey) return user.publicKey;

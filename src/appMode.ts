@@ -79,6 +79,9 @@ export const isPilot = APP_MODE === 'pilot';
 /** True where the pilot's routes exist: the pilot build and the full app, never the beta. */
 export const HAS_PILOT_ROUTES = !isBeta;
 
+/** Where the pilot starts, for links that go back to it: the pilot build's `/`, `/rounds` in the full app. */
+export const PILOT_HOME = isPilot ? '/' : '/rounds';
+
 /**
  * S43 — the language switcher is hidden in the beta (Eston, 2026-10-23: "drop the
  * languages for now"). English only in the test; fr/sw stay in the bundle and the

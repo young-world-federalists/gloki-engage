@@ -4,7 +4,9 @@
 import type { Dictionary } from '../types';
 
 const sw: Dictionary = {
-  'pilot.demo.title': "Raundi ya mfano: nenda kwenye",
+  'pilot.demo.now': "Raundi ya mfano: {phase}",
+  'pilot.demo.jump': "Nenda kwenye hatua nyingine",
+  'pilot.demo.who': "Unaiona kama {name}, mwanachama wa kubuni ambaye pia ni mwandaaji wa raundi. Nenda kwenye hatua nyingine:",
   'pilot.demo.phase.writing': "Kuandika",
   'pilot.demo.phase.voting': "Kupiga kura",
   'pilot.demo.phase.voted': "Kura imetumwa",
@@ -12,6 +14,7 @@ const sw: Dictionary = {
   'pilot.demo.phase.result': "Matokeo",
   'pilot.demo.phase.published': "Yamechapishwa",
   'pilot.demo.reset': "Anza upya",
+  'pilot.demo.pdf': "Mfano: raundi hii, watu wake na kura zake ni za kubuni.",
 };
 
 export default sw;

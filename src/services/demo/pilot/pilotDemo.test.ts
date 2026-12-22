@@ -5,7 +5,9 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TITLE_LIMIT, ballotList, checkLabel, currentDrafts, cosignersBesidesAuthor, draftsOf, joinDraftText, placeCounts, quadraticCost, phaseOf, quadraticProblem, resultOf } from '../../pilot/rules.ts';
-import { DEMO_PHASES, DEMO_RECORD, DEMO_ROUND, getDemoPhase, record, resetDemoRound, round, setDemoPhase, twoBallots } from './index.ts';
+import { DEMO_PHASES, DEMO_RECORD, DEMO_ROUND, getDemoPhase, jumpToPhase, record, resetDemoRound, round, setDemoPhase, twoBallots } from './index.ts';
+import { consentText } from '../../pilot/consentText.ts';
+import { researchDevice } from '../../pilot/researchCore.ts';
 import { COMMENTS, PROPOSALS } from './content.ts';
 import { FIRST_SEED, SEED, count } from './model.ts';
 import { PEOPLE, VIEWER } from './people.ts';
@@ -96,6 +98,8 @@ test('each phase shows a round in that phase', async () => {
     const closes = Date.parse(r.settings.voteCloses);
     assert.equal(joinBy > now, phase === 'writing');
     assert.equal(closes > now, phase === 'writing' || phase === 'voting' || phase === 'voted');
+    // Long after the close the page would say that the count is late.
+    if (phase === 'counting') assert.ok(Date.now() - closes < 2.1 * 60_000);
     assert.equal(r.settings.moments.length, 4);
     assert.ok((await round.listDrafts(R)).every((d) => d.at <= Date.now()));
     const comments = (await round.listComments(R)).length;
@@ -115,6 +119,49 @@ test('each phase shows a round in that phase', async () => {
 test('an untouched finished round is the sample dataset’s round', async () => {
   setDemoPhase('result');
   assert.deepEqual(await twoBallots.readResult(R), sampleResult());
+});
+
+test('a jump straight past voting leaves what every later page needs', async () => {
+  for (const [i, phase] of (['voted', 'counting', 'result', 'published'] as const).entries()) {
+    resetDemoRound();
+    const kept = new Map<string, string>();
+    const store = { get: (k: string) => kept.get(k) ?? null, set: (k: string, v: string) => { kept.set(k, v); }, remove: (k: string) => { kept.delete(k); } };
+    const device = researchDevice({
+      local: store, session: store, demo: () => true, person: () => 'demo', now: () => Date.now(),
+      random: (count) => new Uint8Array(count).fill(i), approved: () => false,
+    });
+    jumpToPhase(phase, () => device.ballotOrder(R));
+
+    // The receipt: both ballots, sent before the close, on the ledger.
+    const { settings } = await round.readRound(R);
+    const receipts = await twoBallots.myReceipts(R);
+    assert.deepEqual(receipts.map((r) => r.kind), ['approval', 'quadratic'], phase);
+    for (const r of receipts) {
+      assert.ok(r.onLedger && r.receiptCode && r.sentAt < Date.now() && r.sentAt < Date.parse(settings.voteCloses), phase);
+      assert.ok(r.sentAt > Date.parse(settings.joinBy), phase);
+    }
+
+    // The research record, for someone who says yes after the jump and answers the questions after the result.
+    const consentVersion = settings.research.consentVersion;
+    assert.ok(device.setConsent(R, { version: consentVersion, ballots: true, survey: true, decidedAt: null }));
+    const counted = phase === 'result' || phase === 'published';
+    const request = { round: R.round, ref: R, enabled: true, counted, voteCloses: settings.voteCloses, consentVersion, surveyVersion: consentText(consentVersion).surveyVersion, receipts, lang: 'en' };
+    assert.equal(device.recordRefusal(request), counted ? 'questions-open' : 'no-result', phase);
+    device.closeSurvey(R, 'after-result');
+    const handed = device.buildRecord(request);
+    assert.equal(handed !== null, counted, phase);
+    if (handed) assert.deepEqual(handed.ballots?.approval, [...receipts[0].approval!].sort((a, b) => a - b));
+    // How to be named is not chosen by a jump, whenever that choice is offered.
+    assert.ok((await round.listCredits(R)).every((c) => c.agent !== VIEWER));
+  }
+});
+
+test('stepping back to writing or voting draws no order and drops the ballots', async () => {
+  setDemoPhase('published');
+  for (const phase of ['voting', 'writing'] as const) {
+    jumpToPhase(phase, () => assert.fail('no ballot was shown'));
+    assert.deepEqual(await twoBallots.myReceipts(R), []);
+  }
 });
 
 test('writing follows the rules and refuses with their codes', async () => {

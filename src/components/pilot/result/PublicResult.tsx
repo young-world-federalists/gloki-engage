@@ -335,16 +335,17 @@ const HowToCheck: React.FC<{ record: PublicRecord }> = ({ record }) => {
 
 const DownloadPdf: React.FC<{ data: PublicResultData; link: string; credit: string }> = ({ data, link, credit }) => {
   const { t, locale } = useI18n();
+  const sample = useDemoMode();
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
 
   const download = async () => {
     setState('busy');
     try {
       const { resolutionPdf } = await import('./resolutionPdf');
-      const url = URL.createObjectURL(await resolutionPdf(data, { link, credit }, t, locale));
+      const url = URL.createObjectURL(await resolutionPdf(data, { link, credit, sample }, t, locale));
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'draft-resolution.pdf';
+      a.download = sample ? 'sample-draft-resolution.pdf' : 'draft-resolution.pdf';
       a.click();
       // The browser reads the address after the click.
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);

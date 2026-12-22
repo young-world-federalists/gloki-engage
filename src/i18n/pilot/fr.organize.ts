@@ -26,7 +26,7 @@ const fr: Dictionary = {
   'pilot.organize.invite.link': "Votre lien d’invitation",
   'pilot.organize.invite.show': "Montrer le lien quand même",
   'pilot.organize.invite.what': "La personne l’ouvre sur le téléphone avec lequel elle votera, se connecte, donne un nom et un pays, puis vous envoie une demande. Vous la faites entrer ici.",
-  'pilot.organize.invite.demo': "Ceci est un tour d’exemple, son lien d’invitation ne mène donc nulle part.",
+  'pilot.organize.invite.demo': "Ceci est un tour d’exemple : son lien ouvre l’exemple, et non une invitation.",
   'pilot.organize.letIn.busy': "Entrée en cours. Votre serveur demande votre clé d’accès (passkey).",
   'pilot.organize.letIn.doneTitle': "Cette personne peut entrer",
   'pilot.organize.letIn.done': "Dites-lui de revenir à la page qu’elle avait ouverte. Elle pourra alors rejoindre le tour.",

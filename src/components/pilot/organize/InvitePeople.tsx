@@ -1,8 +1,8 @@
 import React from 'react';
-import { useDemoMode } from '../../../hooks/useDemoMode';
+import { useDemoMode, withDemo } from '../../../hooks/useDemoMode';
 import { useI18n } from '../../../i18n';
 import { useAppSelector } from '../../../store/hooks';
-import { invite, rules, type Member } from '../../../services/pilot';
+import { invite, paths, rules, type Member } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner } from '../../shared';
 import { CopyBox, LoadState, Section, whenText, type Loaded } from '../shared';
@@ -21,7 +21,8 @@ const InvitePeople: React.FC<{ members: Loaded<Member[]> }> = ({ members }) => {
   const joinBy = whenText(round.settings.joinBy, locale);
   const ended = usePassed(Date.parse(round.settings.joinBy));
 
-  const link = invite.makeInviteLink({
+  // An invite to the sample round would only open an error: its link opens the sample itself.
+  const link = demo ? paths.absoluteLink(withDemo(paths.roundPath(ref)), window.location.origin, import.meta.env.BASE_URL) : invite.makeInviteLink({
     server: ref.server, agent: ref.agent, community: ref.community, round: ref.round,
     communityName: round.communityName, roundTitle: round.title, inviterName: myName,
     joinBy: round.settings.joinBy, voteCloses: round.settings.voteCloses,
@@ -51,7 +52,7 @@ const InvitePeople: React.FC<{ members: Loaded<Member[]> }> = ({ members }) => {
           {t('pilot.organize.invite.what', 'They open it on the phone they will vote from, sign in, give a name and a country, and send you a request. You let them in here.')}
         </p>
       )}
-      {demo && <p className={styles.note}>{t('pilot.organize.invite.demo', 'This is a sample round, so its invite link leads nowhere.')}</p>}
+      {demo && <p className={styles.note}>{t('pilot.organize.invite.demo', 'This is a sample round, so its link opens the sample and not an invite.')}</p>}
     </Section>
   );
 };
