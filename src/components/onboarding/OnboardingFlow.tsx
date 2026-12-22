@@ -4,7 +4,7 @@ import { Stepper, Button, Card } from '../shared';
 import AppHeader from '../AppHeader';
 import { useT } from '../../i18n';
 import { isBeta, isPilot } from '../../appMode';
-import { invite as pilotInvites } from '../../services/pilot';
+import * as pilotInvites from '../../services/pilot/invite';
 import { useDigitalAgent } from '../identity/agent/useDigitalAgent';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { saveDigitalAgentProfile, type DigitalAgentProfileFields } from '../identity/agent/digitalAgentContract';
