@@ -5,8 +5,9 @@
 // row (MoveOnPanel).
 //
 // Above the heading, only when there is something to say: the live notice,
-// else "Live updates are off". The catch-up line ("Since you last looked")
-// comes after the status, so the action keeps its place on a first visit.
+// else "Live updates are off". The catch-up words ("Since you last looked")
+// open the status line, so the action keeps its place on a first visit and the
+// box no taller than its budget.
 // While the box changes height, what the reader works on below it stays put.
 //
 // The page passes what it knows better (`facts`: a secret vote's numbers from
@@ -180,6 +181,17 @@ function statusOf(view: ProgressView): ProgressView['status'] {
   const date = view.authorRow?.disabledReason?.params?.date;
   if (date === undefined) return view.status;
   return view.status.filter((m) => !(CLOSE_LINES.has(m.key) && m.params?.date === date));
+}
+
+/**
+ * The status line on a visit that opens with news ("Since you last looked: It
+ * moved to Mandate."): at the Mandate the news takes the place of "Not binding:
+ * it says what the voters want done.", which the record says right under the
+ * decision, so the box keeps to its height and the decision to its place.
+ */
+function statusWithNews(status: ProgressView['status'], news: boolean): ProgressView['status'] {
+  if (!news) return status;
+  return status.map((m) => (m.key === 'pathway.box.mandateStatus' ? BOX.lastStep() : m));
 }
 
 /** The box's view, with no guess about a vote whose plan cannot be read. */
@@ -375,7 +387,9 @@ export default function NowNextBox({
   };
 
   const action = view.action ? renderAction(view.action) : null;
-  const status = statusOf(view);
+  const status = statusWithNews(statusOf(view), !!news.text);
+  // One paragraph for the news and the status (no second line with its own gap).
+  const statusLine = status.length > 0 || !!news.text;
   // "Read the mandate" ends the status line, as "Remind" does at the other steps.
   const readMandate = view.action === 'backMandate' && !actionSlot?.backMandate && onAction ? (
     <button type="button" className={styles.inlineButton} onClick={() => go(`/mandate/${communityId}/${issueId}`)}>
@@ -434,10 +448,11 @@ export default function NowNextBox({
         {view.you && <p className={styles.you}>{msgText(t, tn, view.you)}</p>}
         {action && <div className={styles.action}>{action}</div>}
 
-        {(status.length > 0 || view.verifyLine) && (
+        {(statusLine || view.verifyLine) && (
           <div className={styles.statusBlock}>
-            {status.length > 0 && (
+            {statusLine && (
               <p className={styles.status}>
+                <CatchUpLine text={news.text} />
                 {msgsText(t, tn, status)}
                 {/* "Remind {name}" ends the status line, unless "Get verified" follows it. */}
                 {remind && !view.verifyLine && <> {remind}</>}
@@ -452,12 +467,10 @@ export default function NowNextBox({
                 </button>
               </>
             )}
-            {remind && (view.verifyLine || status.length === 0) && remind}
+            {remind && (view.verifyLine || !statusLine) && remind}
           </div>
         )}
-        {readMandate && status.length === 0 && readMandate}
-
-        <CatchUpLine text={news.text} />
+        {readMandate && !statusLine && readMandate}
 
         {extra}
 

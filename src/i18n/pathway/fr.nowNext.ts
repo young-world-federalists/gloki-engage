@@ -89,7 +89,7 @@ const fr: Dictionary = {
   'pathway.nowNext.share': "Partager",
   'pathway.nowNext.showStage': "Afficher {stage}",
   'pathway.nowNext.sinceCauses': "Nouvelles causes : {c}.",
-  'pathway.nowNext.sinceLast': "Depuis votre dernière visite :",
+  'pathway.nowNext.sinceLast': "Depuis la dernière fois :",
   'pathway.nowNext.sinceMoved': "Il est passé à l'étape {stage}.",
   'pathway.nowNext.sinceSolutions': "Nouvelles solutions : {s}.",
   'pathway.nowNext.tellMembers': "Prévenir les membres",
