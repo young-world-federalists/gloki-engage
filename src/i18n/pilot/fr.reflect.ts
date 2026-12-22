@@ -118,7 +118,7 @@ const fr: Dictionary = {
   'pilot.reflect.thanks.result': "Voir le résultat",
   'pilot.reflect.thanks.round': "Aller au tour",
   'pilot.reflect.credit.title': "Comment votre nom doit-il apparaître\u00a0?",
-  'pilot.reflect.credit.later': "Vous participez à l’écriture de ce que ce tour décide. Vous pourrez choisir ici dès l’ouverture du vote et jusqu’à la publication du résultat.",
+  'pilot.reflect.credit.later': "Vous participez à l’écriture de ce que ce tour décide. Vous pourrez choisir ici une fois le vote terminé, jusqu’à la publication du résultat.",
   'pilot.reflect.credit.full': "Nom complet et pays",
   'pilot.reflect.credit.first': "Prénom et pays",
   'pilot.reflect.credit.country': "Pays seulement",

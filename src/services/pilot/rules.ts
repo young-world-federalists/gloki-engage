@@ -223,13 +223,27 @@ export function phaseOf(round: Pick<Round, 'phase' | 'record'>, ballots: TwoBall
 
 /**
  * Why a member cannot choose now how they are named, as an error code, or null
- * when they can: from the moment voting opens until the record is published
- * (docs/PILOT.md, decision 18). Screens and services ask the same question.
+ * when they can: from the close of voting until the record is published
+ * (docs/PILOT.md, decision 18). Not while voting is open: a choice is a signed
+ * comment with a time that every member's app receives, and one made just after
+ * a ballot arrived would point at the person who sent it. Screens and services
+ * ask the same question.
  */
-export function creditProblem(phase: RoundPhase, published: boolean): 'already-published' | 'voting-not-open' | null {
+export function creditProblem(phase: RoundPhase, published: boolean): 'already-published' | 'voting-not-closed' | null {
   if (published) return 'already-published';
-  return phase === 'writing' ? 'voting-not-open' : null;
+  return phase === 'writing' || phase === 'voting' ? 'voting-not-closed' : null;
 }
+
+// ─── When an open page reads again ──────────────────────────────────────────
+// The same for every member: these take the phase and nothing about the person
+// (not a receipt, not whether their ballot is due), because the organizer's
+// node sees each read. Keep it so.
+
+/** How often an open round page reads the round again while it is looked at, in milliseconds. */
+export const ROUND_READ_MS = 60_000;
+
+/** How often it also reads the two polls, in milliseconds: only between the close and the result. Null for never. */
+export const pollReadMs = (phase: RoundPhase): number | null => (phase === 'counting' ? 25_000 : null);
 
 // ─── Counting ───────────────────────────────────────────────────────────────
 

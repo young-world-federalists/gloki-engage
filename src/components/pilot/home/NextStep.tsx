@@ -87,7 +87,7 @@ const NextStep: React.FC<NextStepProps> = (props) => {
 const Step: React.FC<NextStepProps> = (props) => {
   const { phase } = useRound();
   if (phase === 'writing') return <WritingStep {...props} />;
-  if (phase === 'voting') return <VotingStep me={props.me} noPaper={props.noPaper} />;
+  if (phase === 'voting') return <VotingStep noPaper={props.noPaper} />;
   if (phase === 'counting') return <CountingStep />;
   return <ResultStep me={props.me} demo={props.demo} />;
 };
@@ -184,7 +184,7 @@ const WritingChoice: React.FC<Pick<NextStepProps, 'me' | 'opened' | 'onOpenDraft
   );
 };
 
-const VotingStep: React.FC<{ me: string; noPaper: boolean }> = ({ me, noPaper }) => {
+const VotingStep: React.FC<{ noPaper: boolean }> = ({ noPaper }) => {
   const t = useT();
   const { ref, round, ballots, reload, reloadBallots } = useRound();
   const closes = ballots?.approval?.closesAt ?? round.settings.voteCloses;
@@ -222,7 +222,7 @@ const VotingStep: React.FC<{ me: string; noPaper: boolean }> = ({ me, noPaper })
       </StepCard>
     );
   }
-  if (sent > 0) return <SentStep me={me} both={sent === 2} closes={closes} onClosed={recheck} />;
+  if (sent > 0) return <SentStep both={sent === 2} closes={closes} onClosed={recheck} />;
   if (ballots?.onRoll === false || (noPaper && ballots?.onRoll !== true)) {
     return (
       <StepCard waiting title={t('pilot.home.next.offRoll.title', 'You cannot vote from here')} label={t('pilot.home.next.soon.go', 'Read the drafts')} section="write">
@@ -238,28 +238,24 @@ const VotingStep: React.FC<{ me: string; noPaper: boolean }> = ({ me, noPaper })
   );
 };
 
-/** After voting: the one thing left is how the person is named on the result. */
-const SentStep: React.FC<{ me: string; both: boolean; closes: number | string; onClosed: () => void }> = ({ me, both, closes, onClosed }) => {
+/**
+ * After sending: nothing to do until the close. This card reads nothing and
+ * offers nothing that is written to the round, because only people who voted
+ * see it: a request or a signed comment from here would tell who they are.
+ */
+const SentStep: React.FC<{ both: boolean; closes: number | string; onClosed: () => void }> = ({ both, closes, onClosed }) => {
   const t = useT();
-  const { ref } = useRound();
-  const credits = useLoad(() => listCredits(ref), [ref]);
-  const inBox = both
-    ? t('pilot.home.next.sent.title', 'Your ballots are in the box')
-    : t('pilot.home.next.sent.titleOne', 'Your ballot is in the box');
-  const opens = <p><Countdown to={closes} prefix={t('pilot.home.opens', 'The result opens')} onDone={onClosed} className={styles.strong} /></p>;
-
-  if (credits.loading && !credits.data) return <LoadState state={credits}>{null}</LoadState>;
-  if (credits.data?.some((c) => rules.sameAgent(c.agent, me))) {
-    return (
-      <StepCard waiting title={inBox} label={t('pilot.home.next.ready.go', 'Open the discussion')} section="talk">
-        {opens}
-      </StepCard>
-    );
-  }
   return (
-    <StepCard title={t('pilot.home.next.named.title', 'Choose how you are named on the result')} label={t('pilot.home.next.credit.go', 'Choose my name')} section="thanks">
-      <p>{inBox}. {t('pilot.home.next.named.body', 'While you wait for the result, say how your name appears beside it, or that it does not.')}</p>
-      {opens}
+    <StepCard
+      waiting
+      title={both
+        ? t('pilot.home.next.sent.title', 'Your ballots are in the box')
+        : t('pilot.home.next.sent.titleOne', 'Your ballot is in the box')}
+      label={t('pilot.home.next.ready.go', 'Open the discussion')}
+      section="talk"
+    >
+      <p><Countdown to={closes} prefix={t('pilot.home.opens', 'The result opens')} onDone={onClosed} className={styles.strong} /></p>
+      <p>{t('pilot.home.next.sent.after', 'Once voting has closed, you can choose how you are named on the result.')}</p>
     </StepCard>
   );
 };
@@ -267,7 +263,7 @@ const SentStep: React.FC<{ me: string; both: boolean; closes: number | string; o
 const CountingStep: React.FC = () => {
   const t = useT();
   return (
-    <StepCard waiting title={t('pilot.home.next.counting.title', 'The result opens soon')} label={t('pilot.home.next.counting.go', 'Go to the result page')} section="result">
+    <StepCard waiting title={t('pilot.home.next.counting.title', 'The result opens soon')} label={t('pilot.home.next.counting.go', 'Go to the result page')} section="result" second={{ label: t('pilot.home.next.credit.go', 'Choose my name'), section: 'thanks' }}>
       <p>{t('pilot.home.next.counting.body', 'Voting has closed and the ballots are being counted. This usually takes about a minute.')}</p>
     </StepCard>
   );

@@ -132,6 +132,8 @@ const fr: Dictionary = {
   'pilot.vote.keepOpen': "Gardez cet onglet ouvert jusqu’à l’envoi de vos deux bulletins. D’ici là, vos choix ne sont conservés nulle part ailleurs.",
   'pilot.vote.keepOpenOne': "Gardez cet onglet ouvert jusqu’à l’envoi de ce bulletin. D’ici là, vos choix ne sont conservés nulle part ailleurs.",
   'pilot.vote.start.together': "Vos deux bulletins voyagent ensemble : une personne qui étudie le registre public pourrait donc deviner qu’ils viennent d’une seule personne.",
+  'pilot.vote.start.seen': "Les personnes qui gèrent les urnes peuvent voir que vous avez voté, et à quel moment.",
+  'pilot.vote.start.fewAtOnce': "Si peu de personnes votent à peu près en même temps que vous, l’une des personnes qui gèrent les urnes pourrait réussir à savoir quel bulletin est le vôtre, et le lire après la fin du vote.",
   'pilot.vote.start.absentOne': "1 membre qui a un bulletin de vote n’est pas sur la liste des votants.",
   'pilot.vote.start.absent': "{n} membres qui ont un bulletin de vote ne sont pas sur la liste des votants.",
   'pilot.vote.start.absentWhy': "Les personnes arrivées après l’ouverture du vote n’y sont pas. Si une personne arrivée plus tôt ne peut pas voter, prévenez la personne qui organise.",

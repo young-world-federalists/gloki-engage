@@ -167,6 +167,19 @@ export function statusOf(deciding: Count, comparison: Count, now: number): Exclu
 export const isFinal = (deciding: Count, comparison: Count, now: number): boolean =>
   [deciding, comparison].every((p) => now >= p.opensAt && p.counted + p.spoiled >= p.cast);
 
+/** How long, in seconds, a page that pressed Send asks the organizer's node nothing about the vote. */
+export const QUIET_SECONDS = 120;
+
+/**
+ * Whether a page answers from its last reading of the vote instead of asking
+ * the organizer's node again: during the short quiet after its own Send
+ * (never past the close), and once nothing can change any more. Times in
+ * seconds. Everyone else's page reads whenever it opens, so whether this
+ * device holds a ballot, or when that is due on the ledger, must not count here.
+ */
+export const keepsReading = (deciding: Count, comparison: Count, readAt: number, quietUntil: number, now: number): boolean =>
+  (now < deciding.closesAt && now < quietUntil) || isFinal(deciding, comparison, readAt);
+
 /** One answer for two polls: the worst of the two. */
 export function mergeChecks(a: BoxCheck, b: BoxCheck): BoxCheck {
   for (const worst of ['differ', 'unreachable', 'checking', 'unknown'] as const) if (a === worst || b === worst) return worst;

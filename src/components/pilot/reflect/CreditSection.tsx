@@ -13,7 +13,7 @@ import PublishedAs from './PublishedAs';
 import RadioRows from './RadioRows';
 import styles from './reflect.module.scss';
 
-/** "How do you want to be named?" Open from the moment voting opens until the organizer publishes; after that, how they are named. */
+/** "How do you want to be named?" Open from the close of voting until the organizer publishes, for everyone alike; after that, how they are named. */
 const CreditSection: React.FC = () => {
   const { t } = useI18n();
   const toast = useToast();
@@ -45,7 +45,7 @@ const CreditSection: React.FC = () => {
     return (
       <Section title={title}>
         <p className={styles.text}>
-          {t('pilot.reflect.credit.later', 'You are a co-author of what this round decides. You can choose here from the moment voting opens until the result is published.')}
+          {t('pilot.reflect.credit.later', 'You are a co-author of what this round decides. You can choose here once voting has closed, until the result is published.')}
         </p>
       </Section>
     );

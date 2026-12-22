@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { isPilot } from '../appMode';
 import { useAppSelector } from '../store/hooks';
+import { isDemoDataMode } from '../services/dataMode';
 import { eventStreamService } from '../services/eventStream';
 import {
   canRegister,
@@ -29,6 +31,19 @@ import {
 // isVerified, the questions of one moment go out as one read, and the answers
 // are kept and asked again whenever the contract changes. Everything here is
 // one person's: it is dropped when another person signs in.
+//
+// The contract is on the real network. The header stands on every page, so its
+// reads follow the page's data layer (services/dataMode.ts): none on a demo
+// page. In the pilot build no demo page reads it at all, and the header reads
+// it once in a visit, whatever the member does: a read each time they leave a
+// page would mark, at the contract's node, the moment they left the vote page
+// (docs/PILOT.md, "For every screen").
+
+/** True around the header's own readers (AppHeader): they show a dot, and no page waits for them. */
+export const HeaderReader = createContext(false);
+
+/** Whether nothing may be read here now: a demo page of the pilot build. */
+const offNetwork = (): boolean => isPilot && isDemoDataMode();
 
 interface Snapshot {
   status: RegistryStatus | null;
@@ -43,6 +58,8 @@ let snapshot: Snapshot = { status: null, error: null, answers: 0 };
 let inFlight: Promise<void> | null = null;
 let registering = false;
 let identity: RegistryIdentity | null = null;
+/** Whether the contract was asked for the person who is signed in, in this visit. */
+let asked = false;
 const listeners = new Set<() => void>();
 
 const others = new Map<string, boolean>();
@@ -54,6 +71,10 @@ const ASK_TOGETHER_MS = 50;
 
 async function askAbout(agents: string[]): Promise<void> {
   if (agents.length === 0) return;
+  if (offNetwork()) {
+    for (const a of agents) pending.delete(a.toLowerCase());
+    return;
+  }
   const asker = identity?.publicKey;
   try {
     const answers = await trustOfAgents(agents);
@@ -128,7 +149,9 @@ eventStreamService.addEventListener('contract_write', (event) => {
 });
 
 function refreshVerificationRegistry(): Promise<void> {
+  if (offNetwork()) return Promise.resolve();
   if (inFlight) return inFlight;
+  asked = true;
   const reader = identity?.publicKey;
   // A read made for the person who was signed in is dropped, not shown.
   const current = () => identity?.publicKey === reader;
@@ -156,6 +179,7 @@ function refreshVerificationRegistry(): Promise<void> {
 /** Another person signed in, or this one signed out: nothing read for the last one stays. */
 function changeReader(me: RegistryIdentity | null): void {
   identity = me;
+  asked = false;
   forgetOthers();
   forgetReader();
   inFlight = null;
@@ -180,7 +204,9 @@ export interface VerificationRegistry {
   refresh: () => Promise<void>;
 }
 
-export function useVerificationRegistry({ live = false }: { live?: boolean } = {}): VerificationRegistry {
+export function useVerificationRegistry({ live = false, header = false }: { live?: boolean; header?: boolean } = {}): VerificationRegistry {
+  const forHeader = useContext(HeaderReader) || header;
+  const demo = isDemoDataMode();
   const { serverUrl, publicKey, digitalAgentContractId } = useAppSelector((s) => s.user);
   const { status, error, answers } = useSyncExternalStore(subscribe, () => snapshot);
 
@@ -193,12 +219,12 @@ export function useVerificationRegistry({ live = false }: { live?: boolean } = {
     // Before the read below, so it is made as this person.
     if (identity?.publicKey !== me?.publicKey) changeReader(me);
     else identity = me;
-    if (!me) return;
+    if (!me || (forHeader && (demo || (isPilot && asked)))) return;
     void refreshVerificationRegistry();
     if (!live) return;
     const id = setInterval(() => void refreshVerificationRegistry(), POLL_MS);
     return () => clearInterval(id);
-  }, [me, live]);
+  }, [me, live, forHeader, demo]);
 
   const verifiedKeys = useMemo(() => new Set((status?.verified ?? []).map((v) => v.key)), [status]);
   const whole = status?.whole ?? false;

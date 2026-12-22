@@ -9,9 +9,9 @@
 //   - checkBoxes asks the boxes, never the organizer's node. The page calls it
 //     when it shows the open vote, for every member, voter or not.
 //   - sendBallots asks the organizer's node nothing: it votes on the reading
-//     the page already has. After it, readTwoBallots answers from that same
-//     reading until the ballots are due on the ledger, so no request to that
-//     node stands next to a ballot's arrival.
+//     the page already has. For two minutes after it, readTwoBallots answers
+//     from that same reading, so no request that Send set off stands next to a
+//     ballot's arrival. Then this page reads like every other member's.
 //
 // Every failure leaves with a code (`pilot/<code>: …`), as in round.ts.
 import { contractRead, contractWrite } from '../../api';
@@ -32,7 +32,7 @@ import type {
   TwoBallotChoices, TwoBallotSetup, TwoBallotState,
 } from '../types';
 import {
-  SHORTEST_VOTE, choiceProblem, choicesFrom, closingProblem, draftIdsOf, isCounted, isFinal, linkVerdict, mergeChecks, numbersFor, onLedger,
+  QUIET_SECONDS, SHORTEST_VOTE, choiceProblem, choicesFrom, closingProblem, draftIdsOf, isCounted, keepsReading, linkVerdict, mergeChecks, numbersFor, onLedger,
   otherKind, pairProblem, parseLink, parseNoted, receiptCodeOf, rollProblem, roundResult, sameChoices, sameLink, sendPlan, statusOf, type Expected,
   type NotedPolls, type PollCount, type PollFacts,
 } from './twoBallotsCore';
@@ -41,8 +41,6 @@ const BALLOT_PROPERTY = 'pilot_ballot';
 const SETTINGS_PROPERTY = 'pilot_round';
 /** What a round's ballot is called. It is public, so the round's own words stay with its members. */
 const BALLOT_TITLE = 'Vote';
-/** The organizer's node is left alone at least this long after a Send, in seconds: also when no box confirmed it (one may hold the ballot all the same) or named a time. */
-const QUIET_AT_LEAST = 120;
 /** The contract's MAX_OPTIONS. */
 const MOST_DRAFTS = 64;
 
@@ -130,7 +128,7 @@ interface Vote extends Pair {
 type Look = { vote: Vote } | { state: TwoBallotState };
 
 const votes = new Map<string, Vote>();
-/** Until when, in seconds, a round is not read again: this page handed in a ballot for it. */
+/** Until when, in seconds, a round is not read again: Send was pressed on this page. */
 const quiet = new Map<string, number>();
 /** The boxes' last answer, by the digest of the vote it was about. */
 const checks = new Map<string, BoxCheck>();
@@ -183,7 +181,7 @@ async function look(ref: RoundRef): Promise<Look> {
   const key = pageKey(ref.round, agent);
   const last = votes.get(key);
   const now = seconds();
-  if (last && ((now < last.deciding.poll.closesAt && now < (quiet.get(key) ?? 0)) || isFinal(last.deciding.facts, last.comparison.facts, last.readAt))) return { vote: last };
+  if (last && keepsReading(last.deciding.facts, last.comparison.facts, last.readAt, quiet.get(key) ?? 0, now)) return { vote: last };
 
   const props = await properties(ref, agent);
   const verdict = linkVerdict(props[BALLOT_PROPERTY], firstLink(ref.round), secretVoteAvailable());
@@ -366,6 +364,29 @@ const oneAtATime = <T>(name: string, run: () => Promise<T>): Promise<T> =>
 
 const sending = new Map<string, Promise<SendOutcome>>();
 
+/**
+ * Runs a Send with the organizer's node left alone while it lasts and for
+ * QUIET_SECONDS after it, however it ended: a Send that is refused before
+ * anything is made must not read the polls at once either, since nobody else's
+ * page does at that moment.
+ *
+ * Why any quiet remains: the page looks at the vote again right after a Send,
+ * and the person usually leaves the vote page then. A read set off by that
+ * would reach the node seconds after the boxes took the ballot, and in the
+ * last minutes before the close next to its arrival on the ledger. The price:
+ * someone who opens another page of the round in this tab within these two
+ * minutes is not seen to read the polls, where a member who has not voted
+ * would be. It must stay short, and never follow the time a ballot is due.
+ */
+async function quietly<T>(key: string, run: () => Promise<T>): Promise<T> {
+  quiet.set(key, Infinity);
+  try {
+    return await run();
+  } finally {
+    quiet.set(key, seconds() + QUIET_SECONDS);
+  }
+}
+
 export function sendBallots(
   ref: RoundRef,
   choices: TwoBallotChoices,
@@ -380,7 +401,7 @@ export function sendBallots(
   // A second tap joins the Send that is running.
   let going = sending.get(key);
   if (!going) {
-    going = oneAtATime(key, () => send(ref, vote, agent, choices, onProgress, options))
+    going = oneAtATime(key, () => quietly(key, () => send(ref, vote, agent, choices, onProgress, options)))
       .finally(() => sending.delete(key));
     sending.set(key, going);
   }
@@ -388,7 +409,6 @@ export function sendBallots(
 }
 
 async function send(ref: RoundRef, vote: Vote, agent: string, choices: TwoBallotChoices, onProgress: (progress: SendProgress) => void, options: SendOptions): Promise<SendOutcome> {
-  const key = pageKey(ref.round, agent);
   const kinds: BallotKind[] = options.decidingOnly ? [vote.decides] : [vote.decides, otherKind(vote.decides)];
   const failed: Failure[] = [];
   const code = (kind: BallotKind): Pick<Failure, 'pasteCode'> => {
@@ -435,44 +455,36 @@ async function send(ref: RoundRef, vote: Vote, agent: string, choices: TwoBallot
   for (const kind of refused ? todo : unasked) failed.push({ kind, reason: refused ? 'refused' : 'box', ...(open ? code(kind) : {}) });
   todo = refused ? [] : todo.filter((kind) => !unasked.includes(kind));
   if (todo.length === 0) return outcome();
-  // From here until the ballots are due on the ledger, this page asks the organizer's node nothing about the round's vote.
-  const before = quiet.get(key) ?? 0;
-  quiet.set(key, Infinity);
-  try {
-    // Every ballot is made and kept first, then all are handed in. castSecretVote claims the poll's scope before it
-    // makes one, keeps it before anything is sent, and hands a kept one in as it is.
-    for (const [i, kind] of [...todo].entries()) {
-      const plan = planOf(kind);
-      if (plan === 'other-choices') {
-        failed.push({ kind, reason: 'refused' });
-        continue;
-      }
-      if (plan !== 'make') continue;
-      progress('proving', 0.1 + (0.6 * i) / todo.length, kind);
-      try {
-        await castSecretVote(byKind(vote, kind).state, ref.community, asked(kind), undefined, false, { sealedOnly: true });
-      } catch (err) {
-        console.error(`Failed to make the ${kind} ballot:`, err);
-        failed.push({ kind, reason: reasonOf(err), ...code(kind) });
-      }
+  // Every ballot is made and kept first, then all are handed in. castSecretVote claims the poll's scope before it
+  // makes one, keeps it before anything is sent, and hands a kept one in as it is.
+  for (const [i, kind] of [...todo].entries()) {
+    const plan = planOf(kind);
+    if (plan === 'other-choices') {
+      failed.push({ kind, reason: 'refused' });
+      continue;
     }
-    todo = todo.filter((kind) => !failed.some((f) => f.kind === kind));
-    progress('sealing', 0.7);
-    for (const [i, kind] of todo.entries()) {
-      progress('sending', 0.75 + (0.25 * i) / todo.length, kind);
-      try {
-        const how = await castSecretVote(byKind(vote, kind).state, ref.community, asked(kind), undefined, true, { sealedOnly: true });
-        if (how === 'sent') continue;
-        const refused = how === 'used' || seconds() >= vote.deciding.poll.closesAt;
-        failed.push({ kind, reason: refused ? 'refused' : navigator.onLine === false ? 'network' : 'box', ...(refused ? {} : code(kind)) });
-      } catch (err) {
-        console.error(`Failed to hand in the ${kind} ballot:`, err);
-        failed.push({ kind, reason: reasonOf(err), ...code(kind) });
-      }
+    if (plan !== 'make') continue;
+    progress('proving', 0.1 + (0.6 * i) / todo.length, kind);
+    try {
+      await castSecretVote(byKind(vote, kind).state, ref.community, asked(kind), undefined, false, { sealedOnly: true });
+    } catch (err) {
+      console.error(`Failed to make the ${kind} ballot:`, err);
+      failed.push({ kind, reason: reasonOf(err), ...code(kind) });
     }
-  } finally {
-    const due = Math.max(before, ...kinds.map((kind) => keptOf(byKind(vote, kind), agent)?.by ?? 0));
-    quiet.set(key, Math.max(due, seconds() + QUIET_AT_LEAST));
+  }
+  todo = todo.filter((kind) => !failed.some((f) => f.kind === kind));
+  progress('sealing', 0.7);
+  for (const [i, kind] of todo.entries()) {
+    progress('sending', 0.75 + (0.25 * i) / todo.length, kind);
+    try {
+      const how = await castSecretVote(byKind(vote, kind).state, ref.community, asked(kind), undefined, true, { sealedOnly: true });
+      if (how === 'sent') continue;
+      const refused = how === 'used' || seconds() >= vote.deciding.poll.closesAt;
+      failed.push({ kind, reason: refused ? 'refused' : navigator.onLine === false ? 'network' : 'box', ...(refused ? {} : code(kind)) });
+    } catch (err) {
+      console.error(`Failed to hand in the ${kind} ballot:`, err);
+      failed.push({ kind, reason: reasonOf(err), ...code(kind) });
+    }
   }
   if (failed.length === 0) progress('done', 1);
   return outcome();

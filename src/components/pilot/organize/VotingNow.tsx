@@ -81,6 +81,9 @@ export const VotingOpen: React.FC = () => {
         <Countdown to={closesAt} prefix={t('pilot.organize.voting.closes', 'Voting closes')} onDone={() => void reloadBallots()} />.{' '}
         {t('pilot.organize.voting.closesAt', 'The time is {when}. It cannot be moved.', { when: whenBoth(t, closesAt, locale) })}
       </p>
+      <p className={styles.note}>
+        {t('pilot.organize.voting.sameHours', 'Ask members to vote within the same few hours. Ballots that come in together are harder to match to a person, also for the people who run the ballot boxes.')}
+      </p>
       {polls.length > 0 ? (
         <Section level={3} title={t('pilot.organize.voting.in', 'Ballots in so far')}>
           <ul className={styles.list}>{polls.map((p) => <PollLine key={p.kind} poll={p} roll={ballots?.rollSize ?? 0} />)}</ul>

@@ -119,7 +119,7 @@ const sw: Dictionary = {
   'pilot.reflect.thanks.result': "Tazama matokeo",
   'pilot.reflect.thanks.round': "Nenda kwenye raundi",
   'pilot.reflect.credit.title': "Ungependa kutajwa vipi?",
-  'pilot.reflect.credit.later': "Wewe ni mwandishi mwenza wa uamuzi wa raundi hii. Unaweza kuchagua hapa kuanzia upigaji kura unapofunguliwa hadi matokeo yachapishwe.",
+  'pilot.reflect.credit.later': "Wewe ni mwandishi mwenza wa uamuzi wa raundi hii. Utaweza kuchagua hapa baada ya upigaji kura kufungwa, hadi matokeo yachapishwe.",
   'pilot.reflect.credit.full': "Jina kamili na nchi",
   'pilot.reflect.credit.first': "Jina la kwanza na nchi",
   'pilot.reflect.credit.country': "Nchi pekee",

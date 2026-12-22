@@ -30,7 +30,7 @@ One round, four steps: **Write, Vote, Result, Thank you.**
    methods side by side, turnout, the recount this device just made. A public page shows the same
    to anyone without an account, and a resolution document names co-authors as each one chose.
 5. **Thank you.** Each person chooses how they are credited (full name and country, first name and
-   country, country only, not listed), from the moment voting opens until the organizer publishes. Then
+   country, country only, not listed), from the close of voting until the organizer publishes. Then
    they may answer a short survey and, if they opted in, hand
    a research record to the researchers.
 
@@ -60,6 +60,8 @@ One round, four steps: **Write, Vote, Result, Thank you.**
    and refuses any other. Every ballot rule in CLAUDE.md holds: digest check with the boxes when
    the page shows the open vote, never at the moment of voting; one scope per poll claimed before
    a ballot is made; ticket per poll; recount on each device.
+   The boxes pass ballots on in groups where they can; what a group does not hide is under
+   "Known limits".
 7. **Tie rule.** A tie under the deciding method is broken by the other method's totals, then by
    the earlier draft.
    For the SDU round the default is: approval decides, quadratic breaks a tie, and both results
@@ -116,14 +118,19 @@ One round, four steps: **Write, Vote, Result, Thank you.**
     build without two boxes that have hand-in keys offers no pilot vote.
 17. **When writing closes (2026-12-22).** At `settings.joinBy`, or as soon as the round has a ballot. Drafts,
     revisions, co-signing, withdrawing a co-signature and comments are then refused with
-    `pilot/writing-closed`. The naming choice opens with the vote (decision 18). `joinBy` is enforced by the app and the device's clock,
+    `pilot/writing-closed`. The naming choice opens when voting closes (decision 18). `joinBy` is enforced by the app and the device's clock,
     not by the contract.
 18. **How people are named (2026-12-22).** `rules.publishedCredits` makes the list. A name keeps its country,
     as the person chose. A person listed without a name gets the place the members' count shows: the country
     when at least three members come from it, else the region when that is shown (`PublishedCredit.region`),
-    else no place. No choice counts as "not listed". The choice is open from the moment voting opens until the
-    record is published (`rules.creditProblem`). Outside that time `setCredit` is refused in both layers, before
-    with `pilot/voting-not-open`, after with `pilot/already-published`. The contract refuses neither.
+    else no place. No choice counts as "not listed". The choice is open from the close of voting until the
+    record is published (`rules.creditProblem`), for people who voted and people who did not alike. Outside that
+    time `setCredit` is refused in both layers, before with `pilot/voting-not-closed`, after with
+    `pilot/already-published`. The contract refuses neither. It opened with the vote at first; that was wrong,
+    because a choice is a signed comment with a time that every member's app receives, and one made just after a
+    ballot arrived pointed at its voter. For the same reason the home page offers nothing to write, and reads
+    nothing more, to someone who has sent a ballot. The organizer leaves people about a day between the close
+    and publishing; the publishing page says so.
 19. **What a device refuses (2026-12-22).** A ballot whose voters' list holds papers the community does not
     (the vote is `unusable`); a second ballot link after it saw one; two polls that do not match each other or
     the round's settings. It shows how many members with a paper are absent from the list. A published record
@@ -131,7 +138,10 @@ One round, four steps: **Write, Vote, Result, Thank you.**
     `recordMatchesBallot` lets a member's page refuse a record that names another ballot.
 20. **A ballot paper lives in one browser.** `paperPlace(ref)` answers `here`, `elsewhere` or `none`.
     `takePaperHere(ref)` takes one on this device until voting opens; after that it is refused with
-    `pilot/voters-fixed`, and after too many replacements with `pilot/no-more-papers`.
+    `pilot/voters-fixed`, and after too many replacements with `pilot/no-more-papers`. A paper in another browser
+    is not replaced while any secret vote of the community is open, here or in the full app
+    (`secretVoteOpenIn`, `pilot/other-vote-open`): that would leave the voters of the open vote fewer others to
+    stand among. The app refuses it, the contract does not.
 
 ## Data model
 
@@ -226,6 +236,18 @@ Written 22 December 2026. Screens and the consent draft must not promise more th
 - One person's two ballots can be linked to each other by timing: both reach each box from one address seconds
   apart, and in the last ten minutes before the close each lands on the ledger at once. This links neither to
   a name. The screens and the consent draft say so.
+- The boxes pass ballots on in groups, but a group is not promised. Collections are an hour apart, counted
+  back from ten minutes before the close, and take a vote's ballots only when at least three are waiting. At the
+  last collection whatever is left goes, however few, also a single ballot sent days before. After it each
+  ballot goes at once, by itself. (`HANDIN_RULES`, `services/ballot/handin.ts`.)
+- Whoever runs a ballot box can see who voted and when. This holds above all for node1, where one of the boxes
+  and members' accounts share a server: its operator can put a box visit next to the same address's signed
+  traffic, and so a name to a time. That logs are not kept is a promise, not a barrier.
+- That person may work out whose ballot is whose when few people voted around the same time, and read it once
+  voting has closed. A steward who also votes, or knows how others voted, narrows a group further: three
+  ballots leave two. A group that all voted alike gives everyone's choice away. The page before the ballots
+  says this, and the organizer's page asks for members to vote within the same few hours. That helps; it is
+  not a guarantee.
 - The two box stewards together can open ballots before the close. Say "sealed until voting closes", never
   "nobody can see". The result page before the close and the organizer's page say so.
 - The recount in the browser proves the count of the ballots the organizer's server serves, against the list
@@ -327,9 +349,9 @@ The services refuse with an error whose message starts `pilot/<code>:`. The sent
 | About | Codes |
 |---|---|
 | Who you are | `signed-out`, `not-a-member`, `not-let-in`, `not-organizer`, `bad-agent`, `no-profile` |
-| The round | `not-a-round`, `open-community`, `bad-settings`, `voting-open`, `voting-not-open`, `round-unfinished`, `older-version`, `unreachable` |
+| The round | `not-a-round`, `open-community`, `bad-settings`, `voting-open`, `voting-not-closed`, `round-unfinished`, `older-version`, `unreachable` |
 | Writing | `writing-closed`, `too-many-drafts`, `no-title`, `title-too-long`, `no-body`, `text-too-long`, `text-missing`, `own-draft`, `not-your-draft`, `draft-revised`, `no-such-draft`, `empty-comment`, `no-such-comment` |
-| Ballot papers | `no-paper`, `voters-fixed`, `no-more-papers` |
+| Ballot papers | `no-paper`, `voters-fixed`, `other-vote-open`, `no-more-papers` |
 | Opening voting | `no-boxes`, `box-refused`, `already-open`, `no-drafts`, `ballot-too-long`, `closes-in-the-past`, `closes-too-soon`, `settings-changed`, `too-few-voters` |
 | The vote and the record | `no-ballot`, `bad-ballot-link`, `not-counted`, `not-published`, `not-a-record`, `text-mismatch`, `names-unread`, `bad-credit`, `already-published` |
 | The node's approval window | `approval-closed`, `approval-blocked` |
@@ -367,7 +389,12 @@ waiting invite or to `/`.
   reads the round again every 60 seconds while the page is visible, and when it becomes visible. It reads the
   polls when the ballot appears, on `reloadBallots()`, and every 25 seconds only while ballots are being
   counted. These timers are the same for every member, so they tell the organizer's node nothing about one of
-  them. Keep it so, and never read because someone voted.
+  them (`rules.ROUND_READ_MS`, `rules.pollReadMs`). Keep it so, and never read because someone voted. The one
+  exception: for two minutes after Send, whether it worked or was refused, that tab answers from its last
+  reading of the polls (`QUIET_SECONDS`, `twoBallotsCore.ts`), so that no read stands next to a ballot's
+  arrival.
+- The header's dot for waiting vouch requests reads the verification contract once in a visit in the pilot
+  build, not at each change of page, and a demo page never reads it (`useVerificationRegistry.ts`).
 - The round's title is the page's one `<h1>` (the header's). A screen's own headings start at
   `<h2>`. The two signed-out pages use `PublicFrame` and own their `<h1>`.
 - Links are built with `paths.*`, never by hand. `useDemoLink` is not needed: the demo flag

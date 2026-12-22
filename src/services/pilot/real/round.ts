@@ -26,6 +26,7 @@ import { createInitiativeOnChain, registerInitiativeHost } from '../../contracts
 import {
   ensureBallotPaper, paperPlace as placeOfPaper, readPapers, secretVoteAvailable, takeBallotPaper,
 } from '../../contracts/secretBallot';
+import { secretVoteOpenIn } from '../../openSecretVotes';
 import { findDigitalAgentContract, readDigitalAgentProfile } from '../../../components/identity/agent/digitalAgentContract';
 import { agentInRequest } from '../../../utils/joinRequest';
 import type { IContract, IPartner } from '../../interfaces';
@@ -557,6 +558,8 @@ export function takePaperHere(ref: RoundRef): Promise<void> {
     if (!secretVoteAvailable()) throw pilotError('no-boxes', 'this app was built without ballot boxes');
     try {
       const place = await placeOfPaper(await readPapers(ref.community, true), me);
+      // Another round's voter list may hold the paper this would replace.
+      if (place === 'elsewhere' && (await secretVoteOpenIn(ref.community))) throw pilotError('other-vote-open', 'another secret vote of the community is open');
       if (place !== 'here') await takeBallotPaper(ref.community, place === 'elsewhere');
     } catch (err) {
       if (err instanceof Error && err.name === NO_BALLOT_PAPERS) throw pilotError('older-version', 'the community was made with an earlier version of the app', err);
@@ -745,14 +748,14 @@ export function addComment(ref: RoundRef, comment: NewComment): Promise<number> 
   });
 }
 
-/** Stored as a comment, and not writing: people still choose how they are named after writing has closed. */
+/** Stored as a comment, and not writing: people choose how they are named once voting has closed (`creditProblem`). */
 export function setCredit(ref: RoundRef, choice: CreditChoice): Promise<void> {
   return coded(async () => {
     if (!CREDIT_CHOICES.includes(choice)) throw pilotError('bad-credit', 'this is not one of the choices');
     const issue = await roundIssue(ref);
     const state = await readIssue(issue);
     const problem = creditProblem(phaseFrom(state, settingsOf(state)), recordRefOf(parsed(state.properties[RECORD_PROPERTY])) !== null);
-    if (problem) throw pilotError(problem, 'names are chosen from the moment voting opens until the record is published');
+    if (problem) throw pilotError(problem, 'names are chosen from the close of voting until the record is published');
     await issue.write({ name: 'add_comment', values: { text: choice, parent_id: 0, category: CREDIT_CATEGORY } });
   });
 }

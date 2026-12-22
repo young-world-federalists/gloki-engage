@@ -7,11 +7,13 @@ import NotificationsBell from './shared/NotificationsBell';
 import HomepageMenu from './identity/HomepageMenu';
 import { useT } from '../i18n';
 import { isPilot } from '../appMode';
-import { useVerificationRegistry } from '../hooks/useVerificationRegistry';
+import { isDemoDataMode } from '../services/dataMode';
+import { HeaderReader, useVerificationRegistry } from '../hooks/useVerificationRegistry';
 import styles from './AppHeader.module.scss';
 
 // Requests to vouch arrive while a person moves around the app: the shared
-// snapshot is read again on a page change, at most once a minute.
+// snapshot is read again on a page change, at most once a minute. Not in the
+// pilot build (one read a visit, useVerificationRegistry.ts), nor on a demo page.
 const REQUESTS_FRESH_MS = 60_000;
 let requestsReadAt = 0;
 
@@ -70,7 +72,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
   const [menuOpen, setMenuOpen] = useState(false);
   // A red dot on the menu while someone waits for this person's vouch (Eston,
   // 22 Dec 2026: a request was "buried on the page"). Only verified people receive requests.
-  const registry = useVerificationRegistry();
+  const registry = useVerificationRegistry({ header: true });
   const me = registry.me?.publicKey ?? '';
   const waitingVouches = me && registry.isVerified(me)
     ? (registry.status?.requests ?? []).filter((r) => r.approver === me && r.status === 'pending').length
@@ -93,7 +95,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
   const { pathname } = useLocation();
   const refreshRegistry = registry.refresh;
   useEffect(() => {
-    if (!me || Date.now() - requestsReadAt < REQUESTS_FRESH_MS) return;
+    if (isPilot || isDemoDataMode() || !me || Date.now() - requestsReadAt < REQUESTS_FRESH_MS) return;
     requestsReadAt = Date.now();
     void refreshRegistry().catch(() => undefined);
   }, [pathname, me, refreshRegistry]);
@@ -179,12 +181,14 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
         </div>
       )}
 
-      <HomepageMenu
-        isOpen={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        onNavigate={handleNavigate}
-        onLogout={handleLogout}
-      />
+      <HeaderReader.Provider value>
+        <HomepageMenu
+          isOpen={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          onNavigate={handleNavigate}
+          onLogout={handleLogout}
+        />
+      </HeaderReader.Provider>
     </>
   );
 };
