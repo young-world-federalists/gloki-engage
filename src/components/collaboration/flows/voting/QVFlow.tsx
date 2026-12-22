@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Heart, Plus, Minus, ChevronDown } from 'lucide-react';
+import { Heart, Plus, Minus, ChevronDown, Eye } from 'lucide-react';
 import type { FlowProps } from '../types';
 import { useFlowContract } from '../shared/useFlowContract';
 import { useContractSync } from '../shared/useContractSync';
@@ -527,6 +527,17 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
           })}
           </ul>
 
+          {/* The plain truth at the button, before casting (22 Dec 2026). The button is described by it. */}
+          <div id={`${instanceId}-castnote`} className={styles.castNote}>
+            {!sv && (
+              <p>
+                <Eye size={16} aria-hidden="true" /> <strong>{t('mechanisms.qv.castNote.notSecret', 'This vote is not secret.')}</strong>{' '}
+                {t('mechanisms.qv.castNote.recorded', 'Your hearts are recorded under your account. Anyone who can read this issue can look them up.')}
+              </p>
+            )}
+            <p>{t('mechanisms.qv.castNote.final', 'You cannot change your vote after you cast it.')}</p>
+            {spent === 0 && <p>{t('mechanisms.qv.castNote.none', 'Give at least one heart to vote.')}</p>}
+          </div>
           <Button
             variant="primary"
             size="lg"
@@ -534,6 +545,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             onClick={sv ? () => void handleSecretCast(true) : handleSubmitAllocation}
             loading={submitting}
             disabled={spent === 0 || !canCast}
+            aria-describedby={`${instanceId}-castnote`}
           >
             {t('mechanisms.qv.cast', 'Cast my votes')}
           </Button>

@@ -111,6 +111,15 @@
 // A secret vote has no regions to show: one bar, relative to the leading solution.
 .plainBar { background: $primary; }
 
+// ─── The truth at the Cast button ──────────────────────────────────────
+.castNote {
+  margin: 0; padding-top: $spacing-lg; border-top: 1px solid $line;
+  font-size: $text-sm; line-height: 1.5; color: $text;
+  p { margin: 0 0 $spacing-xs; max-width: 66ch; }
+  p:last-child { margin-bottom: 0; }
+  svg { vertical-align: -2px; }
+}
+
 // ─── Secret vote: progress and the make-without-sending choice ─────────
 .secretCast { display: flex; flex-direction: column; align-items: center; gap: $spacing-xs; text-align: center; }
 .castStep { margin: 0; font-size: $text-sm; color: $gray-700; }
