@@ -1,0 +1,170 @@
+// When a page reads again what it shows (PLAN.md 5.1, W0-4): the timing rules
+// behind useContractSync and useIssueSnapshot, with no React, no browser and no
+// node, so Node's test runner can check them (liveSync.test.ts).
+//
+// - A subscriber is called once for a burst of writes: 300 ms after the last.
+// - Events sent while the stream was not open are lost, so a page catches up
+//   when the stream is open again after `reconnecting` (or after `closed`,
+//   once it had been open), when a tab comes back after 30 s or more hidden,
+//   and when the browser is `online` again.
+// - A reader whose node holds nothing gets no events: the issue page on
+//   screen reads again every 60 s while it is visible.
+
+/** How long a subscriber waits after the last event of a burst. */
+export const DEBOUNCE_MS = 300;
+/** A tab hidden at least this long reads again when it comes back. */
+export const HIDDEN_CATCH_UP_MS = 30_000;
+/** The issue page's re-read for a reader whose node holds nothing. */
+export const POLL_MS = 60_000;
+
+/** The event stream's states, as `@ouripoupko/ibc` names them. */
+export type StreamState = 'connecting' | 'open' | 'reconnecting' | 'closed';
+
+/** Time, for the rules here: the browser's in the app, a hand-moved one in tests. */
+export interface Clock {
+  now(): number;
+  later(run: () => void, ms: number): unknown;
+  cancel(handle: unknown): void;
+}
+
+const realClock: Clock = {
+  now: () => Date.now(),
+  later: (run, ms) => setTimeout(run, ms),
+  cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
+
+export interface Debounced {
+  /** Something changed: call `run` once the burst is over (`ms` 0: at once). */
+  poke(): void;
+  /** Forget a call still waiting (the page went away). */
+  cancel(): void;
+}
+
+/**
+ * Calls `run` once, `ms` after the last of a burst of pokes. With `ms` 0 or
+ * less every poke calls `run` at once, as pages did before.
+ */
+export function debounce(run: () => void, ms: number, clock: Clock = realClock): Debounced {
+  let waiting: unknown = null;
+  return {
+    poke() {
+      if (ms <= 0) {
+        run();
+        return;
+      }
+      if (waiting !== null) clock.cancel(waiting);
+      waiting = clock.later(() => {
+        waiting = null;
+        run();
+      }, ms);
+    },
+    cancel() {
+      if (waiting !== null) clock.cancel(waiting);
+      waiting = null;
+    },
+  };
+}
+
+/**
+ * Follows the stream's states and says when one calls for a catch-up: `open`
+ * after `reconnecting`, or after `closed` once it had been open (a stream
+ * turned back on). Not the first `open`: the page has just read everything.
+ */
+export function streamCatchUp(): (state: StreamState) => boolean {
+  let wasOpen = false;
+  let lost = false;
+  return (state) => {
+    if (state === 'open') {
+      const catchUp = wasOpen && lost;
+      wasOpen = true;
+      lost = false;
+      return catchUp;
+    }
+    if (state === 'reconnecting' || (state === 'closed' && wasOpen)) lost = true;
+    return false;
+  };
+}
+
+/**
+ * Follows the tab's visibility and says when it calls for a catch-up: the
+ * tab comes back after at least `HIDDEN_CATCH_UP_MS` hidden.
+ */
+export function visibilityCatchUp(clock: Clock = realClock, hiddenNow = false): (visible: boolean) => boolean {
+  let hiddenAt: number | null = hiddenNow ? clock.now() : null;
+  return (visible) => {
+    if (!visible) {
+      hiddenAt ??= clock.now();
+      return false;
+    }
+    const catchUp = hiddenAt !== null && clock.now() - hiddenAt >= HIDDEN_CATCH_UP_MS;
+    hiddenAt = null;
+    return catchUp;
+  };
+}
+
+// ─── The page's one polite status region (PLAN.md 5.5.4) ────────────────────
+//
+// The pill, the live notice, the threshold-met line and the points line speak
+// through one region (components/shared/LiveStatus.tsx), politely, at most one
+// message per burst: what is said is the last message once the page has been
+// quiet for a second (or after three seconds of steady change). The catch-up
+// line is never said; a failed write is said by its own assertive alert.
+
+/** Quiet time that ends a burst of messages. */
+export const SAY_BURST_MS = 1000;
+/** The longest a message waits while messages keep coming. */
+export const SAY_MAX_WAIT_MS = 3000;
+// Emptied this long before the same words are said again, so a screen reader reads them again.
+const SAY_AGAIN_GAP_MS = 100;
+
+export interface StatusVoice {
+  /** Asks for `message` to be said; within a burst only the last one is. */
+  say(message: string): void;
+  /** What the region holds now. */
+  current(): string;
+  /** Called whenever `current()` changes. Returns a function that stops it. */
+  subscribe(listener: () => void): () => void;
+}
+
+export function statusVoice(clock: Clock = realClock): StatusVoice {
+  let said = '';
+  let next: string | null = null;
+  let timer: unknown = null;
+  let burstFrom = 0;
+  const listeners = new Set<() => void>();
+  const tell = (text: string) => {
+    said = text;
+    for (const listener of [...listeners]) listener();
+  };
+  const speak = () => {
+    timer = null;
+    const message = next;
+    next = null;
+    if (!message) return;
+    if (message !== said) {
+      tell(message);
+      return;
+    }
+    tell('');
+    clock.later(() => tell(message), SAY_AGAIN_GAP_MS);
+  };
+  return {
+    say(message) {
+      next = message;
+      const now = clock.now();
+      if (timer === null) burstFrom = now;
+      else clock.cancel(timer);
+      timer = clock.later(speak, Math.max(0, Math.min(SAY_BURST_MS, burstFrom + SAY_MAX_WAIT_MS - now)));
+    },
+    current: () => said,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+/** The page's region: what LiveStatusRegion shows and every live message goes through. */
+export const pageStatus: StatusVoice = statusVoice();

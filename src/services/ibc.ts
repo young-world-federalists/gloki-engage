@@ -26,6 +26,7 @@ import {
   type ContractSummary,
   type IbcEvent,
   type Sources,
+  type StreamStatus,
 } from '@ouripoupko/ibc';
 import { TRUSTED_SOURCES } from './contractSources';
 import { coded, errorCode } from './errorText';
@@ -172,6 +173,29 @@ function attachStream(a: IbcApp): void {
     if (event.action === 'contract_write' && event.contract) writeCounts.set(event.contract, writesSeen(event.contract) + 1);
     for (const listener of eventListeners) listener(event);
   });
+  watchStreamStatus(a);
+}
+
+// The stream's state, told to whoever asks (onStreamStatus). The app whose
+// state is told stays watched until another takes its place, so closing it
+// (signing out, another node) is told too.
+const statusListeners = new Set<(status: StreamStatus) => void>();
+let streamStatus: StreamStatus = 'closed';
+let statusOf: IbcApp | null = null;
+let unwatchStatus: (() => void) | null = null;
+
+function tellStatus(status: StreamStatus): void {
+  if (status === streamStatus) return;
+  streamStatus = status;
+  for (const listener of statusListeners) listener(status);
+}
+
+function watchStreamStatus(a: IbcApp): void {
+  if (statusOf === a) return;
+  unwatchStatus?.();
+  statusOf = a;
+  unwatchStatus = a.onStatus((status) => tellStatus(status));
+  tellStatus(a.streamStatus);
 }
 
 // ─── Session ────────────────────────────────────────────────────────────────
@@ -265,6 +289,16 @@ async function holdings(refresh = false): Promise<Map<string, ContractSummary>> 
 
 async function holds(contract: string): Promise<boolean> {
   return (await holdings()).has(contract);
+}
+
+/**
+ * Whether the user's node holds `contract` (as a partner or a guest), so that
+ * its events reach this page. False when no one is signed in; throws when the
+ * node cannot be asked. Never joins anything.
+ */
+export async function holdsContract(contract: string): Promise<boolean> {
+  if (!app?.ibc || !app.agent) return false;
+  return holds(contract);
 }
 
 // ─── Calls ──────────────────────────────────────────────────────────────────
@@ -558,4 +592,18 @@ export function onEvent(listener: (event: IbcEvent) => void): () => void {
   return () => eventListeners.delete(listener);
 }
 
-export type { IbcEvent };
+/**
+ * The state of the event stream (see StreamStatus): told at once, then on
+ * each change. `closed` while no one is signed in. Events sent while it was
+ * not open are lost, so a page reads again once it is `open` after
+ * `reconnecting`. Returns a function that stops listening.
+ */
+export function onStreamStatus(listener: (status: StreamStatus) => void): () => void {
+  statusListeners.add(listener);
+  listener(streamStatus);
+  return () => {
+    statusListeners.delete(listener);
+  };
+}
+
+export type { IbcEvent, StreamStatus };
