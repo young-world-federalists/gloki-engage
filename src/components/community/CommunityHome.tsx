@@ -114,8 +114,8 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   }, [communityCollaborations, communityId]);
 
   // Fetch each initiative's current stage into Redux (not local state): the
-  // same initiativeStages slot is written by StageAdvanceBar on a successful
-  // advance (set_stage), so keeping the read here on Redux too means an
+  // same initiativeStages slot is written by the issue page on a successful
+  // move (MoveOnPanel, StartVoteSheet), so keeping the read here on Redux too means an
   // advance updates every card showing this initiative immediately, instead
   // of leaving a locally-cached stage stuck at its pre-advance value.
   useEffect(() => {
@@ -128,8 +128,8 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
 
   // Re-read an initiative's stage whenever ANY write lands on it — including
   // a stage advance from someone else's client, which nothing else here would
-  // otherwise ever notice (StageAdvanceBar only updates Redux for its OWN
-  // advance). Never a direct refetch after our own action — purely reacting
+  // otherwise ever notice (the issue page only updates Redux for its OWN
+  // move). Never a direct refetch after our own action — purely reacting
   // to the contract_write SSE event, same principle as useContractSync.
   const initiativeIds = useMemo(() => initiatives.map((item) => item.id), [initiatives]);
   useContractSyncMany(initiativeIds, (changedId) => {

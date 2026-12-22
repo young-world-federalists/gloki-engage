@@ -128,7 +128,7 @@ export function useAllInitiatives(): UseAllInitiativesResult {
   }, [communityContracts, communityCollaborations, communityProperties, profiles, locale]);
 
   // Resolve each initiative's pipeline stage into the SAME Redux slot
-  // StageAdvanceBar writes on advance — one source of truth, not a separate
+  // the issue page writes on a move (MoveOnPanel, StartVoteSheet) — one source of truth, not a separate
   // local cache. Fetched once per id on mount (page load); refreshed after
   // that only in reaction to a contract_write SSE event (below), never by
   // directly refetching after our own action.
