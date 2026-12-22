@@ -26,7 +26,7 @@ const ApprovePage: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
   const toast = useToast();
-  const { ctx, state, refetch, trust } = useVerification();
+  const { ctx, state, refetch, trust, error: loadFailed } = useVerification();
   const registry = useVerificationRegistry();
   const byKey = useRequesterSummaries();
   // All three hold a request id, so a list that is read again cannot replay them on another card.
@@ -98,7 +98,7 @@ const ApprovePage: React.FC = () => {
   if (state === null) {
     return (
       <div className={pages.page}>
-        {registry.error || waitedLong ? (
+        {registry.error || loadFailed || waitedLong ? (
           <ErrorState
             message={t('verification.approve.loadFailed', 'We could not load the requests. Nothing you did caused this.')}
             onRetry={retryLoad}

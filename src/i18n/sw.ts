@@ -1915,7 +1915,7 @@ const sw: Dictionary = {
   'mechanisms.approval.failed': 'Hilo halikuhifadhiwa. {detail}',
   'chat.sendFailed': 'Ujumbe wako haukutumwa. Maandishi yako bado yapo hapa. {detail}',
   'onboarding.profileFailed': 'Wasifu wako haukuhifadhiwa. {detail}',
-  'feed.loadFailed': 'Baadhi ya jumuiya hazikupakia. {detail}',
+  'feed.loadFailed': 'Baadhi ya jumuiya hazikupakia.',
   'deliberation.thread.loadFailed': 'Machapisho hayakupakia. {detail}',
   'verification.loadFailed': 'Maombi hayakupakia. {detail}',
   'settings.saveFailed': 'Kanuni haikubadilishwa. {detail}',

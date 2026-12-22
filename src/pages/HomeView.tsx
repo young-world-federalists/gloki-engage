@@ -5,7 +5,7 @@ import { useAppSelector } from '../store/hooks';
 import { useAllInitiatives } from '../hooks/useAllInitiatives';
 import { formatTimeAgo } from '../utils/formatTimeAgo';
 import AppHeader from '../components/AppHeader';
-import { UserIdentity, EmptyState } from '../components/shared';
+import { UserIdentity, EmptyState, ErrorState } from '../components/shared';
 import { useCommunityTrust } from '../hooks/useCommunityTrust';
 import { useT } from '../i18n';
 import styles from './HomeView.module.scss';
@@ -103,7 +103,7 @@ const HomeView: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
   const { starred } = useAppSelector((s) => s.preferences);
-  const { initiatives, isLoading } = useAllInitiatives();
+  const { initiatives, isLoading, hasError, retry } = useAllInitiatives();
 
   const isStarred = useCallback(
     (communityId?: string) => !!communityId && starred.includes(communityId),
@@ -181,12 +181,20 @@ const HomeView: React.FC = () => {
       />
 
       <main id="main" tabIndex={-1} className={styles.home}>
+        {hasError && !isLoading && (
+          <ErrorState
+            compact
+            className={styles.fullRow}
+            title={t('feed.loadFailed', 'Some communities did not load.')}
+            onRetry={retry}
+          />
+        )}
         {isLoading ? (
           <div className={styles.feedLoading}>
             <div className="loading-spinner-small" />
             <p>{t('home.loading', 'Loading what your communities are working on…')}</p>
           </div>
-        ) : isEmpty ? (
+        ) : isEmpty && hasError ? null : isEmpty ? (
           <EmptyState
             className={styles.fullRow}
             icon={<Megaphone size={32} aria-hidden />}

@@ -7,7 +7,7 @@ import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT } from '../../../../i18n';
 import { useCommunityTrust } from '../../../../hooks/useCommunityTrust';
 import type { TrustState } from '../../../../services/trust';
-import { EmptyState, SegmentedControl, UserIdentity, SourceLinks, SourcesInput, Banner } from '../../../shared';
+import { EmptyState, ErrorState, SegmentedControl, UserIdentity, SourceLinks, SourcesInput, Banner } from '../../../shared';
 import { useAlert } from '../../../shared/useAlert';
 import { displayNameFor } from '../../../../utils/displayName';
 import { formatDateTime } from '../../../../utils/formatDateTime';
@@ -23,6 +23,7 @@ import { useContractSync } from '../shared/useContractSync';
 import { isDemoDataMode } from '../../../../services/dataMode';
 import styles from './ThreadedDiscussion.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
+import { errorText } from '../../../../services/errorText';
 
 // Indent levels 0..DEPTH_CAP render inline; at the cap a node with children
 // collapses behind "Continue this thread →" (re-roots locally — no route).
@@ -393,6 +394,9 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
   // would compute a status off zero comments/votes and flash "New" in a host
   // header's subtitle before the first real fetch lands.
   const [loaded, setLoaded] = useState(false);
+  // The first read failed: say so with a retry, never "No posts yet" (that is for a read that
+  // answered with none).
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [sort, setSort] = useState<SortMode>('top');
   const [showVoteHint, setShowVoteHint] = useState(() => !getHintSeen('causesVoteHint'));
   const [focusRootId, setFocusRootId] = useState<string | null>(null);
@@ -420,8 +424,10 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
       setFlat(list);
       setVotes(v);
       setLoaded(true);
+      setLoadError(null);
     } catch (err) {
       console.error('[ThreadedDiscussion] Failed to fetch comments:', err);
+      setLoadError(err);
     }
   }, [serverUrl, publicKey, contractId]);
 
@@ -633,7 +639,13 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
         </Banner>
       )}
 
-      {visibleRoots.length === 0 ? (
+      {loadError && !loaded ? (
+        <ErrorState
+          compact
+          message={t('deliberation.thread.loadFailed', 'The posts did not load. {detail}', { detail: errorText(loadError, t) })}
+          onRetry={() => { void refresh(); }}
+        />
+      ) : visibleRoots.length === 0 ? (
         <EmptyState
           compact
           icon={<MessageSquare size={28} aria-hidden />}

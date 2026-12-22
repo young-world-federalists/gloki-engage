@@ -1917,7 +1917,7 @@ const fr: Dictionary = {
   'mechanisms.approval.failed': 'Cela n’a pas été enregistré. {detail}',
   'chat.sendFailed': 'Votre message n’a pas été envoyé. Votre texte est toujours là. {detail}',
   'onboarding.profileFailed': 'Votre profil n’a pas été enregistré. {detail}',
-  'feed.loadFailed': 'Certaines communautés ne se sont pas chargées. {detail}',
+  'feed.loadFailed': 'Certaines communautés ne se sont pas chargées.',
   'deliberation.thread.loadFailed': 'Les messages ne se sont pas chargés. {detail}',
   'verification.loadFailed': 'Les demandes ne se sont pas chargées. {detail}',
   'settings.saveFailed': 'La règle n’a pas été modifiée. {detail}',

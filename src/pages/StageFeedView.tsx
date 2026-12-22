@@ -7,7 +7,7 @@ import { useAllInitiatives, type InitiativeWithMeta } from '../hooks/useAllIniti
 import { formatTimeAgo } from '../utils/formatTimeAgo';
 import type { PipelineStage } from '../types/initiative';
 import AppHeader from '../components/AppHeader';
-import { UserIdentity, Banner, EmptyState } from '../components/shared';
+import { UserIdentity, Banner, EmptyState, ErrorState } from '../components/shared';
 import FeedEngagePanel from '../components/initiative/FeedEngagePanel';
 import { DiscussionStatusPill } from '../components/initiative/DiscussionStatusPill';
 import { useCommunityTrust } from '../hooks/useCommunityTrust';
@@ -149,7 +149,7 @@ const StageFeedView: React.FC = () => {
 
   // Cross-community aggregation + per-initiative stage resolution lives in one
   // shared hook (also powers the cross-community Home).
-  const { initiatives, isLoading } = useAllInitiatives();
+  const { initiatives, isLoading, hasError, retry } = useAllInitiatives();
 
   // Filter initiatives to the current stage (excludes unresolved / _unknown).
   // Discussion-stage initiatives surface in the Problem feed (Eston,
@@ -226,7 +226,15 @@ const StageFeedView: React.FC = () => {
           </div>
         )}
 
-        {isEmpty && (
+        {hasError && !isLoading && (
+          <ErrorState
+            compact
+            title={t('feed.loadFailed', 'Some communities did not load.')}
+            onRetry={retry}
+          />
+        )}
+
+        {isEmpty && !hasError && (
           <EmptyState
             icon={<StageIcon size={32} />}
             title={t('stagefeed.empty.title', 'No issues at this stage')}
