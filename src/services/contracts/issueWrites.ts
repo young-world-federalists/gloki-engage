@@ -11,8 +11,9 @@
 //
 // Only what the contract makes certain is listed:
 // - Solutions and Decision keep their own state; no view of one reads the other's.
-// - Their views read the root only for the pass (`set_up` sets it) and, for
-//   Decision's `get_config`, the stage (`set_stage`): those two change every part.
+// - Their views read the root only for the pass (`set_up` sets it: every part
+//   changes) and, for Decision's `get_config`, the stage (`set_stage` changes
+//   the root and Decision, not Solutions).
 // - No root view reads Solutions or Decision.
 // A write whose function is not listed here (another source, a function added
 // later) changes every read, as before. The answer is the same for every
@@ -22,7 +23,7 @@ import { selectorOf } from '@ouripoupko/ibc';
 /** The issue's three contracts, as the adapter (glokiEngageInitiative.ts) names them. */
 export type IssuePart = 'root' | 'solutions' | 'decision';
 
-/** The root's writes, but `set_up` and `set_stage`, which every part reads. */
+/** The root's writes, but `set_up` and `set_stage`, which other parts read. */
 export const ROOT_WRITES = [
   'enter(bytes32)',
   'set_details(string,string,string[],string[])',
@@ -40,8 +41,9 @@ export const ROOT_WRITES = [
   'set_property(string,string)',
 ] as const;
 
-/** The writes every part's reads depend on. */
-export const SHARED_WRITES = ['set_up(bytes32,string,string,string[],string[])', 'set_stage(string)'] as const;
+/** The writes other parts' reads depend on: the pass (every part) and the stage (Decision's `get_config`). */
+export const PASS_WRITE = 'set_up(bytes32,string,string,string[],string[])';
+export const STAGE_WRITE = 'set_stage(string)';
 
 export const SOLUTIONS_WRITES = [
   'add_proposal(string,string[],string[],string,string[],string)',
@@ -65,7 +67,7 @@ const selectors = (signatures: readonly string[]): ReadonlySet<string> => new Se
 
 const UNCHANGED_BY: Record<IssuePart, ReadonlySet<string>> = {
   root: selectors([...SOLUTIONS_WRITES, ...DECISION_WRITES]),
-  solutions: selectors([...ROOT_WRITES, ...DECISION_WRITES]),
+  solutions: selectors([...ROOT_WRITES, STAGE_WRITE, ...DECISION_WRITES]),
   decision: selectors([...ROOT_WRITES, ...SOLUTIONS_WRITES]),
 };
 
