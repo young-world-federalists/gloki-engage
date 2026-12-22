@@ -27,7 +27,6 @@ const en: Dictionary = {
 
   // App shell — session loader, error boundary, 404 (rendered by App.tsx /
   // ErrorBoundary). Title + retry reuse common.errorTitle / common.retry.
-  'app.title': 'Gloki',
   'app.validatingSession': 'Signing you in…',
   'errorBoundary.message': 'This part of the page did not load. What you sent before is not affected.',
   'errorBoundary.appMessage': 'Gloki stopped working on this page. Reload the page to carry on. What you sent before is not affected.',
