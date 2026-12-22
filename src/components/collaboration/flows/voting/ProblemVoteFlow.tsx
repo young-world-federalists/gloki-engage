@@ -128,7 +128,9 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   // Real contracts: no refetch after the write below. This listener refreshes
   // for the write's own confirmation event, as for anyone else's. Demo
   // contracts send no events, so handleVote reads again itself there.
-  useContractSync(contractId, fetchData);
+  // It also catches up when events may have been lost, and with the issue page's
+  // re-read for a reader whose node holds nothing (it reads no ballot).
+  useContractSync(contractId, fetchData, { catchUp: true });
 
   // Who seconded, by name: the reader first ("you"), people with no name to
   // show counted among the others.
