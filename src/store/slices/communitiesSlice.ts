@@ -131,7 +131,13 @@ export const fetchMemberProfile = createAsyncThunk(
 // every ref is read in parallel rather than one at a time. Mapped into the
 // same Collaboration shape the demo path already produces, so ActivityCard
 // and everything downstream of it need no changes at all.
-async function fetchGlokiEngageCollaborations(contractId: string): Promise<Collaboration[]> {
+// An issue the community lists but that does not answer this time keeps the
+// entry `previous` holds for it: a re-read (any community write triggers one)
+// must not take a card away from under someone typing in it.
+async function fetchGlokiEngageCollaborations(
+  contractId: string,
+  previous: () => Collaboration[] | undefined,
+): Promise<Collaboration[]> {
   const refs = await getInitiativeRefs(contractId);
   // An initiative lives on its creator's node: reads go to the creator's
   // public copy, and a member's first write joins it as a guest.
@@ -139,6 +145,7 @@ async function fetchGlokiEngageCollaborations(contractId: string): Promise<Colla
 
   const items = await Promise.all(
     refs.map(async (ref): Promise<Collaboration | null> => {
+      const kept = () => previous()?.find((c) => c.id === ref.contract) ?? null;
       try {
         const [details, roles] = await Promise.all([
           contractRead({
@@ -154,7 +161,7 @@ async function fetchGlokiEngageCollaborations(contractId: string): Promise<Colla
             method: { name: 'get_roles', values: {} } as IMethod,
           }),
         ]);
-        if (!details) return null;
+        if (!details) return kept();
         // "title"/"description" here are the Collaboration/ActivityCard
         // field names — they map onto the contract's own description
         // (short label) / explanation (long body), matching the field
@@ -170,7 +177,7 @@ async function fetchGlokiEngageCollaborations(contractId: string): Promise<Colla
           hostAgent: ref.agent,
         };
       } catch {
-        return null;
+        return kept();
       }
     }),
   );
@@ -186,7 +193,10 @@ export const fetchCollaborations = createAsyncThunk(
 
     let collaborations: Collaboration[];
     if (community && isGlokiEngageCommunityContract(community)) {
-      collaborations = await fetchGlokiEngageCollaborations(contractId);
+      collaborations = await fetchGlokiEngageCollaborations(
+        contractId,
+        () => (getState() as RootState).communities.communityCollaborations[contractId],
+      );
     } else {
       const result = await getCollaborations(serverUrl, publicKey, contractId);
       collaborations = Array.isArray(result) ? result : [];
