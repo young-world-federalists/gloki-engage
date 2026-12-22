@@ -380,7 +380,7 @@ Two codes have a second name: `unknown-draft` reads as `no-such-draft`, `not-cur
 | `…/thanks` | `reflect/ThankYou` | |
 | `…/organize` | `organize/OrganizePage` | |
 | `/create-round/:communityId` | `organize/CreateRoundPage` | real only; outside the round layout, so it renders its own `AppHeader` |
-| `/rounds` | `pages/pilot/PilotLanding` | "Your rounds"; the pilot build's `/` |
+| `/rounds` | `pages/pilot/PilotLanding` | "Your rounds"; the pilot build's `/`. In the pilot build a person with no invite is told the pilot is by invitation, on the sign-in page, here and on an empty list of communities (`components/pilot/join/InviteOnlyNote`), with the sample round and the project's site to go to |
 
 None of these exist in the beta build. In the pilot build (`isPilot`) the stage feeds, issue,
 mandate and organization routes go back to `/`; the stage footer, the bell, the stage strip and

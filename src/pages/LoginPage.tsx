@@ -13,6 +13,7 @@ import ProvenanceLine from '../components/identity/ProvenanceLine';
 import SignedOutTop from '../components/identity/SignedOutTop';
 import { openNode } from '../services/ibc';
 import { pilotSignIn } from '../components/pilot/join/signIn';
+import InviteOnlyNote from '../components/pilot/join/InviteOnlyNote';
 import { APPLICATION_SERVER_URL } from '../services/applicationServer';
 import { CONTACT_EMAIL } from '../components/identity/projectLinks';
 import { INVITE_PARAM, parseInvite } from '../utils/inviteMessage';
@@ -479,6 +480,8 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
               </h1>
               {problemAtTop && problemBlock}
               <p className={styles.lead}>{pilot.lead}</p>
+              {/* No invite waiting: say what this site is before an account is made. */}
+              {!pilot.invited && <InviteOnlyNote signedOut />}
             </>
           ) : isBeta ? (
             <>
