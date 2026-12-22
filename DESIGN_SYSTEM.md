@@ -23,12 +23,15 @@ from scratch. All user-facing strings go through the i18n layer (`src/i18n/`, `t
 Since 18 December 2026 the app wears the look of its parent site (the gloki-site `DESIGN.md`,
 "One figure, one person"). Eston approved it. In short:
 
-- **A white sheet.** Paper ground (`$paper`, #ffffff), ink text (`$ink`, #111418), soft ink for
-  secondary text (`$ink-soft`, #3b424b), a 1px hairline (`$hairline`, #d5dae1) for borders, and one
-  cool field tint (`$field`, #f1f5fb) for tinted panels and for selected and hover grounds.
+- **A white sheet.** The page (`$ground`, #ffffff), things on it (`$surface`, #ffffff), ink words
+  (`$text`, #111418), soft ink for secondary words (`$text-soft`, #3b424b), a 1px line (`$line`,
+  #d5dae1) for borders, and one cool field tint (`$field`, #f1f5fb) for tinted panels and selected
+  grounds. Since 21 Dec 2026 these six names follow the theme by themselves (see Colors).
+- **Dark has three layers:** page #111418, things on it #1b2027, fields #262d37.
 - **Flat.** No box-shadows, no gradients, no blur. Depth comes from the 1px hairline, the field tint
   and ink rules. The `$shadow-*` tokens still exist so old uses compile, but each is `none`.
-- **One corner.** 6px for buttons, inputs, cards and modals. Pills stay pills.
+- **One corner.** 6px for buttons, inputs, cards and modals, and 4px (`$radius-sm`) for small chips
+  and the focus outline. Pills stay pills.
 - **Two typefaces.** Jost (500, 600) speaks: headings, buttons, nav and tab labels, the wordmark.
   Atkinson Hyperlegible (400, 700) is for everything read in sentences. Both are self-hosted.
 - **Ink buttons.** The primary button is an ink slab with a white label (see Buttons).
@@ -39,14 +42,64 @@ Since 18 December 2026 the app wears the look of its parent site (the gloki-site
 
 Use SCSS tokens from `src/styles/variables.scss`. Never hardcode hex values.
 
+### Theme-following tokens (21 Dec 2026)
+
+The neutral colours are CSS custom properties, set in `src/styles/index.scss` `:root` and flipped
+there for dark. **A rule that uses only theme-following tokens needs no dark block.** Use these in
+every new rule.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `$text` | #111418 | #f1f5f9 | words, icons, strong 1px or 2px lines |
+| `$text-soft` | #3b424b | #a9b3c1 | secondary words, meta, captions |
+| `$line` | #d5dae1 | #4a525e | card borders, separators |
+| `$ground` | #ffffff | #111418 | the page |
+| `$surface` | #ffffff | #1b2027 | anything that sits on the page: card, sheet, bar, modal |
+| `$field` | #f1f5fb | #262d37 | tinted panel, well, selected ground |
+| `$control-border` | #7b8591 | #737d8d | edge of inputs, selects, checkboxes, off tracks (3:1 on every ground) |
+| `$track` | #d5dae1 | #343c47 | the empty part of a bar or meter |
+| `$error-text` | #b91c1c | #f87171 | red words on `$ground`, `$surface` or `$field` |
+| `$success-text` | #065f46 | #34d399 | green words on those grounds |
+| `$warning-text` | #92400e | #fbbf24 | amber words on those grounds |
+| `$state-hover` | #f1f5fb | rgba(255,255,255,.06) | hover ground of a row |
+| `$state-press` | #dfe7f4 | rgba(255,255,255,.14) | pressed ground |
+| `$state-line` | #111418 | #a9b3c1 | border of a hovered card |
+| `$disabled-bg` | = `$field` | | ground of a disabled control |
+| `$disabled-text` | = `$text-soft` | | label of a disabled control |
+| `$carrier-ochre` | #b97a08 | same | a constant; only for `PersonFigure hue="carrier"` |
+
+Old names keep working and follow the theme too: `$ink-soft` = `$text-soft`; `$hairline` = `$line`;
+`$gray-50` = `$ground`; `$gray-100` = `$field`; `$gray-200`, `$gray-300` = `$line`; `$gray-500`,
+`$gray-600` = `$text-soft`; `$gray-700`, `$gray-800`, `$gray-900` = `$text`; `$info-surface` =
+`$field`; `$info-on-surface` = `$text`; `$stage-problem` to `$stage-mandate` = `$text`.
+
+Constants that do NOT follow the theme: `$paper`, `$ink`, `$ink-hover`, `$primary`, `$word-blue`,
+`$success`, `$warning`, `$error`, `$error-dark`, every `*-surface` and `*-on-surface` status pair,
+every `$dark-*` token, `$gray-400`. `$paper` and `$ink` are for fixed grounds only. For Sass colour
+functions there are three raw constants: `$ink-soft-raw` #3b424b, `$hairline-raw` #d5dae1,
+`$field-raw` #f1f5fb.
+
+**Four rules for new CSS:**
+
+1. Words: `$text` or `$text-soft`. Never `color: $ink` unless the ground is a fixed light colour (a
+   status surface, `$warning`, a QR code).
+2. Grounds: `$surface` for a thing, `$ground` for the page, `$field` for a tint. Never
+   `background: $paper` except under a QR code.
+3. Never pass a theme-following token to `rgba()`, `color.adjust()`, `mix()` or `darken()`. Sass lets
+   `rgba($text, .2)` through and the browser then drops the whole declaration. Use `rgba($ink, .2)`
+   and add a dark rule, or use a state token.
+4. Existing `@include dark` blocks still win and may stay. Do not add new ones for neutrals.
+
+### Other colour tokens
+
 | Token | Usage |
 |-------|-------|
-| `$paper` | Page, card and control ground |
-| `$ink` | Headings, body text, the primary button ground, rules that must be seen |
-| `$ink-soft` | Secondary text: captions, meta lines, helper text (10.2:1 on paper) |
+| `$paper` | A constant white, for fixed grounds (under a QR code). Not the page: that is `$ground` |
+| `$ink` | A constant ink, for fixed light grounds and for Sass colour functions. Words use `$text` |
+| `$ink-soft` | Old name of `$text-soft` |
 | `$ink-hover` | Hover ground of ink buttons |
-| `$hairline` | 1px borders of cards, inputs and list separators |
-| `$field` | Tinted ground: info panels, the inset card, selected and hover grounds |
+| `$hairline` | Old name of `$line` |
+| `$field` | Tinted ground: info panels, the inset card, selected grounds (follows the theme) |
 | `$field-wash` / `$hairline-wash` | The same two as translucent values, for grounds that must also read on the dark theme without their own dark rule |
 | `$action` / `$action-hover` / `$on-action` | The primary button: ink ground, paper label. Custom properties that flip to a light slab with an ink label in dark mode, so a button needs no dark rule of its own. Never pass them to Sass colour functions |
 | `$word-blue` | Blue WORDS: links, text buttons, the focus ring, selection (6.7:1 on paper, 6.1:1 on the field). `$primary-dark` now has the same value |
@@ -55,7 +108,7 @@ Use SCSS tokens from `src/styles/variables.scss`. Never hardcode hex values.
 | `$success` | Positive outcomes, thresholds met, completion |
 | `$warning` | Caution states, unresolved concerns, pending actions |
 | `$error` | Destructive actions, failures, blocking errors |
-| `$gray-50` … `$gray-900` | Mapped onto the sheet since 18 Dec 2026: 50 = paper, 100 = field, 200 and 300 = hairline, 500 and 600 = soft ink, 700 to 900 = ink. `$gray-400` stays a mid grey for decoration and placeholders only |
+| `$gray-50` … `$gray-900` | Old names, mapped onto the theme-following tokens (see above): 50 = ground, 100 = field, 200 and 300 = line, 500 and 600 = soft text, 700 to 900 = text. `$gray-400` stays a constant mid grey for decoration only |
 | `$dark-tint-subtle/-raised/-strong` | White-alpha hover/raised surfaces on dark backgrounds (S22) |
 | `$overlay-bg` / `$scrim-light` | Modal backdrop / lighter sheet-dimmer scrim |
 
@@ -77,7 +130,11 @@ cascade behaves exactly like a raw media query. For blocks whose subject IS the
 root element (`:root` custom-property overrides) use `dark-self`. Forced themes
 also override `color-scheme` on `:root` (`index.scss`) so native widgets follow.
 
-Component modules layer their dark treatments using these tokens:
+**The `$dark-*` tokens below are for the dark blocks that already exist and for things that are
+dark on purpose in both themes (21 Dec 2026).** New work uses the theme-following names and writes
+no dark block for neutrals; a dark block is still right for a status surface pair or a fixed colour.
+
+Existing component modules layer their dark treatments using these tokens:
 
 | Token | Usage |
 |-------|-------|
@@ -108,7 +165,8 @@ how the vote buttons shipped ≈1.9–2.3:1 (`.voteBtn` got `$dark-bg` while `.u
 ### Semantic surfaces
 
 Tinted background + readable text pairs for badges, banners, and inline messages. Use these
-instead of hardcoding tinted hex. Dark variants pair with `$dark-text`.
+instead of hardcoding tinted hex. Dark variants pair with `$dark-text`. `$warning-surface-dark` is a
+quiet dark amber (#3a2a12 since 21 Dec 2026); give it a 1px `$warning-dark` edge.
 
 | Surface | Text | Dark surface | Meaning |
 |---------|------|--------------|---------|
@@ -131,17 +189,17 @@ unrelated UI elements.
 
 | Token | Value | Stage |
 |-------|-------|-------|
-| `$stage-problem` | `$ink` | Problem |
-| `$stage-discussion` | `$ink` | Discussion |
-| `$stage-solutions` | `$ink` | Solutions |
-| `$stage-vote` | `$ink` | Vote |
-| `$stage-mandate` | `$ink` | Mandate |
+| `$stage-problem` | `$text` | Problem |
+| `$stage-discussion` | `$text` | Discussion |
+| `$stage-solutions` | `$text` | Solutions |
+| `$stage-vote` | `$text` | Vote |
+| `$stage-mandate` | `$text` | Mandate |
 
 **Since 18 Dec 2026 all five stages are ink** (on dark: `$stage-on-dark`). The icon and the
 label carry the stage. Strip markers are ink rings around an ink icon, no fill. The current
 stage is shown by weight and an ink underline, never by colour (StageFooter, InitiativeStageStrip).
-Stage badges on cards read in ink on the field tint; their tone still comes from `stageMeta.ts`
-and is neutralised in the card styles.
+Every stage name chip is `<Badge tone="stage">` (21 Dec 2026): ink on the field tint with a line
+edge, in both themes. `stageMeta.ts` holds the icon and label only.
 
 `$warning-dark` (`#d97706`) was added alongside this set to complete the `-dark`
 companion pattern (`$primary-dark`, `$success-dark`, `$error-dark`).
@@ -179,7 +237,12 @@ and use root paths that Vite prefixes with the build's base path.
 - **`$font-display`: Jost** (500, 600). Headings (every `h1` to `h6`, set in `globals.scss`),
   buttons, nav and menu labels, tab and segment labels, the stage labels, the "Gloki" wordmark.
 - **`$font-body`: Atkinson Hyperlegible** (400, 700). Everything read in sentences. Never set a
-  paragraph in Jost. Weights between map to the nearest face (500 renders as 400, 600 as 700).
+  paragraph in Jost.
+
+**500 and 600 exist only in Jost; reading text is 400 or 700** (21 Dec 2026). A weight of 500 on the
+reading font renders as 400, so never write a bare `font-weight: $font-medium`: a label that wants
+it uses `@include control-label` (Jost 500). `$body-strong` (700) is the only bold of the reading
+font. Links inherit their weight; a raw `<button>` is 400.
 
 Jost has no 700, so a 700 heading renders at 600. Intentional code and identifier text may use
 monospace.
@@ -189,12 +252,32 @@ monospace.
 positive `letter-spacing`. Strings stay as written; a string that is typed in capitals in an
 i18n file is a copy question, not a style one.
 
-| Level | Token | Weight | Use |
-|-------|-------|--------|-----|
-| Page title | `$page-title-size` (= `$text-2xl`, 24px) | `$page-title-weight` (600, Jost) | Every in-content page `<h1>`, with `$heading-gap` (8px) below it (S16 normalisation). Sanctioned exceptions: the AppHeader bar title (18px/600), onboarding step heroes (`$text-2xl` centered), the MandateCard document title. |
-| Section header | `$text-lg` (18px) | `$font-medium` | Section dividers within a page |
-| Body | `$text-sm` (14px) | `$font-normal` | Default text, form labels |
-| Caption | `$text-xs` (12px) | `$font-normal` | Metadata, timestamps, helper text. Use **`$gray-500`** (now `$ink-soft`, 10.2:1 on white). **Do not use `$gray-400` for text** — it is `#9ca3af` = **2.54:1 on white**, below the AA floor; reserve it for non-text/decorative use only. |
+**The scale (21 Dec 2026).** Sizes are rem, so text follows the reader's browser setting. **No px
+font sizes, and nothing under 12 px.**
+
+| Token | Value | px | Use |
+|---|---|---|---|
+| `$text-2xs` | 0.75rem | 12 | smallest allowed: stage tab labels, a badge count |
+| `$text-xs` | 0.8125rem | 13 | captions, meta, timestamps |
+| `$text-sm` | 0.9375rem | 15 | labels, secondary lines, dense lists |
+| `$text-base` | 1.0625rem | 17 | reading text, inputs |
+| `$text-lg` | 1.25rem | 20 | section headings, card titles on a detail page |
+| `$text-xl` | 1.25rem | 20 | alias of `$text-lg`; do not use in new rules |
+| `$text-2xl` | 1.75rem | 28 | page title on a phone, large numerals |
+| `$text-3xl` | 2.125rem | 34 | page title from 768 px, hero numerals |
+
+Line heights: `$leading-title` 1.15 (page titles), `$leading-heading` 1.25 (headings, card titles),
+`$leading-ui` 1.4 (controls, labels, captions), `$leading-read` 1.55 (reading text; the body default).
+
+| Level | How | Use |
+|-------|-----|-----|
+| Page title | `$page-title-size` (= `$text-2xl`, 28px; `$text-3xl`, 34px, from 768px) at `$page-title-weight` (600, Jost), `$leading-title` | Every page `<h1>` (the AppHeader title block), with `$heading-gap` (8px) below it. It wraps; it is never cut off. Sanctioned exceptions: onboarding step heroes, the MandateCard document title. |
+| Section heading | `@include section-heading` (Jost 600, `$text-lg`, `$leading-heading`, `$text`, margin 0) | Section dividers within a page, the EmptyState title |
+| Card title | `@include card-title` (Jost 600, `$text-base`, `$leading-heading`, `$text`) | The title of a card or a row |
+| Control label | `@include control-label` (Jost 500) | Labels of controls, tabs, chips, nav rows, kickers. Set the size yourself |
+| Body | `$text-base` (17px), 400, `$leading-read` | Reading text. This is the body default |
+| Secondary | `$text-sm` (15px), 400 | Labels, secondary lines, dense lists |
+| Caption | `@include caption` (reading font 400, `$text-xs`, `$leading-ui`, `$text-soft`) | Metadata, timestamps, helper text. **Do not use `$gray-400` for text**: it is `#9ca3af`, 2.54:1 on white. |
 
 ## Spacing
 
@@ -322,9 +405,9 @@ plain/spec `SegmentedControl` at the document card's foot — S32 F4/F5, D7).
 | Variant | Background | Text | Border |
 |---------|-----------|------|--------|
 | Primary | `$action` (ink #111418; hover `$action-hover` #2a3038) | `$on-action` (white) | none |
-| Secondary | `$paper` (hover `$field`) | `$ink` | 1px `$ink` |
+| Secondary | `$surface` (hover `$field-wash`) | `$text` | 1px `$text` |
 | Destructive | `$error-dark` | white | none |
-| Ghost | transparent | `$gray-600` (soft ink) | none |
+| Ghost | transparent (hover `$state-hover`) | `$text-soft` | none |
 
 Labels are Jost 600. In dark mode the primary button inverts: a light slab (`$action-dark`,
 #e8ecf1) with an ink label (15.6:1); the secondary becomes a `$dark-text` outline. Bespoke buttons
@@ -334,7 +417,17 @@ that used white on `$primary` now use `$action` / `$on-action` too, and so inver
 accepted deviation of white labels on brand blue (3.68:1). `$primary` keeps its value; it is no
 longer a button ground.
 
-Sizes: sm (32px height), md (**44px** — meets the touch floor), lg (48px). Border radius: `$radius-md`.
+Sizes: sm (32px tall, one line), md (at least **44px**, the touch floor), lg (at least 48px). Border
+radius: `$radius-md`.
+
+**Labels wrap (21 Dec 2026).** A long label (French, Swahili, large text) wraps inside the button;
+`md` and `lg` grow taller, `sm` stays one line. In a row of buttons add `align-items: stretch` where
+unequal heights show.
+
+**Disabled is a pale slot, not a faded slab:** `$disabled-bg` ground, `$disabled-text` label
+(9.3:1 in light, 6.5:1 in dark), a `$line` edge, `cursor: not-allowed`, no opacity. A `loading`
+button keeps the ink slab with its spinner (`aria-busy`). Under a disabled primary action, say in
+words what is missing.
 
 **When to reach for `<Button>` vs. keep a bespoke `<button>`.** `<Button>` is the canonical
 *action* button — use it for standard CTAs and dialog actions (and prefer Button's `loading`
@@ -382,15 +475,26 @@ overflow — measure in the live preview per the width law.
 exceptions listed above are intentional departures, not remnants of these removed classes.
 
 ### Form Inputs
-- Height: 40px
-- Border: 1px solid `$gray-200`
-- Border radius: `$radius-md`
-- Focus: the shared 3px `$focus-ring` outline; the border turns `$ink`
-- Padding: `$spacing-sm` horizontal
+
+One look for every input, textarea and select (21 Dec 2026), through three mixins in
+`variables.scss`:
+
+- `@include text-field`: full width, at least 44px tall, `$spacing-sm $spacing-md` padding, the
+  reading font at `$text-base` (17px), `$text` on `$surface`, a 1px `$control-border` edge (3:1 on
+  every ground, both themes), `$radius-md`. Hover darkens the edge to `$text-soft`; focus turns it
+  `$text` under the shared 3px focus ring; `aria-invalid="true"` gives a 2px `$error-text` edge;
+  disabled is `$disabled-bg` with `$disabled-text` and a `$line` edge.
+- `@include field-label`: the label above a field (`control-label`, `$text-sm`, `$text`, block,
+  `$spacing-xs` below).
+- `@include field-hint`: help text under a field (`caption`, `$spacing-xs` above).
+
+`index.scss` makes every `input`, `textarea` and `select` inherit the reading font at 17px, and
+sets `::placeholder` to `$text-soft`. Cards and separators stay on `$line`; only controls take
+`$control-border`. The global `.input-field` class is the same mixin.
 
 ### Modals
 - Centered overlay on the flat `$overlay-bg` dimmer (no blur since 18 Dec 2026)
-- Background: `$paper` / `$dark-surface`, 1px `$hairline` / `$dark-border` border, no shadow
+- Background: `$surface`, 1px `$line` border, no shadow; at most the visible height (`100dvh`) minus `$spacing-2xl`
 - Border radius: `$radius-xl`
 - Padding: `$spacing-xl`
 - Max width: 480px
@@ -403,22 +507,27 @@ exceptions listed above are intentional departures, not remnants of these remove
   dimmed with `$scrim-light`.)
 
 ### Loading States
-- Centered in container
-- Spinner + message text in `$gray-500` (`$gray-400` fails AA on light — see Typography → Caption)
-- Padding: `$spacing-xl`
-- Font size: `$text-sm`
+
+Use `<LoadingState>` (21 Dec 2026), the one loading look. Props: `variant?: 'inline' | 'cards'`
+(inline is a small spinner and the label on one line; cards is `count` quiet card outlines),
+`count?: number` (cards only, default 3), `label?: string` (default `common.loading`; always present
+for screen readers), `className`. It is `role="status"`. No shimmer: the sheet is flat.
 
 ### Error States
-- Same container as loading
-- Error icon (AlertCircle) in `$error`
-- Message text
-- Retry button (secondary variant)
-- Padding: `$spacing-xl`
+
+Use `<ErrorState>` (21 Dec 2026) for every failed load or save. Props: `title?: string` (default
+`common.errorTitle`), `message?: string` (plain words; never a raw exception text), `onRetry?`
+(shows a secondary button), `retryLabel?` (default `common.retry`), `compact?` (inline in a card: no
+border, no padding), `className`. Left aligned, `role="alert"`, a card with a 3px `$error-text` bar
+on its start edge.
 
 ### Empty States
-- Centered icon (relevant lucide icon) in `$gray-300`, 48px
-- Message in `$gray-500`, `$text-sm` (`$gray-400` fails AA on light; reserve it for the decorative icon above)
-- CTA button (primary, sm) below
+
+Use `<EmptyState>`. Left aligned by default since 21 Dec 2026 (a hero that wants it centred passes
+a `className`); the title is a real heading (`headingLevel?: 2 | 3`, default 2) set with
+`section-heading`; the message is `$text-sm` in `$text-soft`, at most 36ch wide; the icon is
+`$text-soft` (32px recommended). Other props as before: `icon`, `title`, `message`, `action`,
+`compact`, `className`.
 
 ### App shell, disclosure & pipeline primitives
 
@@ -578,9 +687,8 @@ nouns render canonical-English (only the chrome is `t()`-wired). Props: `value`
 - **Touch targets:** minimum 44x44px (Apple HIG). Compact controls reach it with an
   invisible `::after` hit-area extension (`MandateCard .linkBtn`, HomeView `.seeAll`) or
   a real 44×44 box (AppHeader icon buttons). **Sanctioned exceptions (S17):**
-  - `StageFooter` tabs (~57×37): the fixed global bar is density-deliberate at 360px —
-    forcing 44px-tall tabs adds ~10px of chrome to every screen. Passes the WCAG 2.5.8 AA
-    24px floor with honest whole-tab hit areas; do not "fix" without a new product decision.
+  - `StageFooter` tabs: no longer an exception. Since 21 Dec 2026 each tab is at least 3rem
+    (48px) tall and 3.5rem wide, with 12px labels (was about 57×37 with 10px labels).
   - Inline links in running text and card meta lines (source chips, community/initiative
     name links): the WCAG inline exception applies; meta-line links additionally keep a
     ≥24px min-height floor (`InitiativeStageCard .metaItem`).
@@ -588,6 +696,23 @@ nouns render canonical-English (only the chrome is `t()`-wired). Props: `value`
 - **Content padding:** 16px from screen edges
 - **No hover-only interactions:** everything must be tap-accessible
 - **Swipe:** only where already implemented (community tabs, pipeline stages). No new swipe gestures.
+
+## Desktop: the stage rail (21 Dec 2026)
+
+From `$breakpoint-lg` (1024px) the stage footer stands as a rail on the left, `$rail-width` (13rem)
+wide: the same four stage links, the same `<nav>`, moved by CSS only
+(`StageFooter.module.scss`, behind `@supports selector(:has(*))`; older browsers keep the bottom
+bar). While the footer is a child of `#root`, `#root` gets `padding-left: $rail-width` and
+`--gloki-footer-clearance` shrinks to `$spacing-xl`, so `padding-bottom: $footer-clearance` needs no
+change. The same rule sets `--gloki-rail` to the rail's width; a fixed element that must line up with
+the content column uses `left: var(--gloki-rail, 0px)` (the toast region does). Pages without the
+footer (first run, the beta build) have no rail and no padding. It is not
+a second menu and not the left drawer that was removed. Do not position anything against the
+viewport's left edge. A phone on its side lays each tab out icon beside label.
+
+To widen one page, set `--page-col` on an element that wraps both `<AppHeader>` and `<main>`:
+`page-column` reads `max-width: var(--page-col, #{$content-max-width})`, so the header bar, the
+title block and the content share the new width.
 
 ## Progress Bars
 
@@ -600,8 +725,8 @@ threshold bars (`size="sm"`, side-by-side) and `IdentityTrust`'s verify bar
 - `fillPct` overrides the visual fill when it differs from value/max
   (e.g. QV turnout fills progress toward the interim target)
 - Sizes: `sm` 6px (default), `md` 8px; radius `$radius-full`
-- Track: `$gray-100`, dark `$dark-border`
-- Variants: `primary`, `success`, `neutral` ($gray-500); callers flip
+- Track: `$track` (21 Dec 2026; it follows the theme, so there is no dark rule)
+- Variants: `primary`, `success`, `neutral` (`$text-soft`); callers flip
   `primary → success` on completion and the background transition animates it
 - Transition: width/background `$transition-base`; reduced-motion aware
 - Sanctioned exceptions (S22 review): QVFlow's `.regbar` stacked results strip
@@ -622,7 +747,7 @@ The remaining scales, for completeness. Use the token, not the value.
 | `$radius-lg` | 6px (cards) |
 | `$radius-xl` | 6px (modals, sheets) |
 
-Since 18 Dec 2026 there is one corner, 6px. The tokens stay separate so a component keeps its role.
+Since 18 Dec 2026 there is one corner, 6px, and 4px for small chips and the focus outline. The tokens stay separate so a component keeps its role.
 | `$radius-full` | pill / circle |
 
 ### Shadows
@@ -649,11 +774,13 @@ Mobile-first. The flagship target is a **360px-wide** Android; every layout must
 ### Layout
 | Token | Value | Use |
 |-------|-------|-----|
-| `$footer-height` | 64px | Global `StageFooter`; pad the bottom of scroll regions by this so content clears the bar |
+| `$footer-height` | 4rem | Global `StageFooter` on phones and tablets, in rem so it grows with the text |
+| `$rail-width` | 13rem (208px) | The stage rail from 1024px (see Desktop: the stage rail) |
 | `$content-max-width` | 640px | Single-column content column, centred on wider screens |
 | `$content-gutter` | 16px (`$spacing-lg`) | THE app-wide horizontal content edge — see the header-gutter law under Spacing |
-| `$footer-clearance` | 80px (`$footer-height` + `$spacing-lg`) | Unified bottom pad for any scroll region so content clears the fixed StageFooter (no 64/72/80 drift) |
-| `@mixin page-column` | — | `max-width: $content-max-width` + `margin-inline: auto` + `padding-inline: $content-gutter`; the AppHeader `.bar`/`.titleBlock` + every outer scroll wrapper `@include` it (canonical centred column on desktop) |
+| `$footer-clearance` | `var(--gloki-footer-clearance, calc(4rem + 1rem))` | Unified bottom pad for any scroll region so content clears the fixed StageFooter. A custom property: it becomes `$spacing-xl` by itself beside the rail. Never use it in Sass arithmetic |
+| `$sticky-scroll-offset` | 76px | Scroll margin for anything scrolled to under the sticky header; `html` and `body` have `scroll-padding-block: $sticky-scroll-offset $footer-clearance`, so a control reached by Tab stops clear of the header and the stage bar |
+| `@mixin page-column` | | `max-width: var(--page-col, $content-max-width)` + `margin-inline: auto` + `padding-inline: $content-gutter`; the AppHeader `.bar`/`.titleBlock` + every outer scroll wrapper `@include` it (canonical centred column on desktop) |
 
 ## Shared component inventory
 
@@ -663,7 +790,7 @@ scratch** — they already encode the tokens above.
 | Component | Use |
 |-----------|-----|
 | `Button` | The canonical *action* button. Variants: primary / secondary / destructive / ghost; sizes sm / md / lg. Use for CTAs and dialog actions; a few themed / icon-only / list-row buttons stay bespoke — see Buttons → "When to reach for `<Button>`". |
-| `SegmentedControl` | Single-select toggle between a few views (e.g. Proposals / Results). Active segment reads like a primary button; AA-readable in light + dark. Use instead of hand-rolled tabs. WAI-ARIA radio-group semantics (S22): one tab stop, arrow keys move selection, `aria-checked`. |
+| `SegmentedControl` | Single-select toggle between a few views (e.g. Proposals / Results). Active segment reads like a primary button; AA-readable in light + dark. Use instead of hand-rolled tabs. WAI-ARIA radio-group semantics (S22): one tab stop, arrow keys move selection, `aria-checked`. Since 21 Dec 2026 the track is `$field`; in dark the selected segment is a raised grey (`$track`) with a 1px `$dark-text-secondary` edge, not a white slab; a `fullWidth` control lets long labels wrap and, below 400px, puts an icon above its label. |
 | `Card` | Content container (padding, radius, shadow per the Cards spec). |
 | `ContextCard` | Presentational title + body panel showing the item a sub-page acts on (discussion, suggest-to-author) — the context-header pattern (§5 rule 11). See the primitives subsection. |
 | `Modal` | Centered overlay dialog (header → body → footer). The mandatory shell for EVERY dialog — see Components → Modals for the S22 law. |
@@ -672,15 +799,23 @@ scratch** — they already encode the tokens above.
 | `InfoDisclosure` | The `(i)` → focus-trapped `Modal` disclosure standard (prose behind the `(i)`, numbers stay inline). See **App shell, disclosure & pipeline primitives**. |
 | `StageStrip` | Read-only `<ol>` of the 5 governance stages; token rainbow; default `aria-label` `stage.pipelineOverview`. See the primitives subsection. |
 | `InitiativeStageStrip` | Router-aware sibling of `StageStrip`: the follow-this-initiative control atop the expanded `InitiativeStageCard`. Highlights the current stage; tappable only for Discussion/Mandate. See the primitives subsection. |
-| `UserIdentity` | Inline person identity — `[flag] Name [verified-shield]`. The verified-only shield renders as an exponent (small, raised, `$success` tint). Use in feed/card bylines and author lines. Replaces the text-based `TrustBadge` in those contexts. `TrustBadge` remains on the dedicated verification page (`IdentityTrust`). Props: `publicKey`, `size` (`sm`/`md`). |
+| `UserIdentity` | Inline person identity: `[flag] Name [verified person]`. A verified member gets a small blue `PersonFigure` after the name (blue means in; it replaced the green shield on 21 Dec 2026), named "Verified" for screen readers. Use in feed/card bylines and author lines. Props: `name`, `countryCode`, `trustState`, `size` (`sm`/`md`). |
+| `TrustBadge` | A member's trust state as a quiet `stage` pill with a figure and a word: solid blue figure for verified, an outline for vouched and unverified. On the verification pages. |
+| `PersonFigure` | One person, the parent site's figure. Props: `state?: 'in' \| 'counted' \| 'notYet'` (solid blue, solid `$text`, outline; default `counted`), `size?: number` (width in px, default 12; height is 2 x size; use 8, 10, 12, 14, 18, 20 or 28), `hue?: 'member' \| 'carrier'` (carrier is `$carrier-ochre`, a person carrying a mandate), `className`. Always `aria-hidden`. See the figure rules below. |
+| `PeopleCount` | A counted crowd, one figure per person, twenty to a row with a wider gap after the tenth. Props: `total`, `solid` (how many are counted; includes you when `youState` is `in`), `youState?: 'in' \| 'notYet'` (the first figure is you, in blue), `size?: 10 \| 12` (12 on a page, 10 in a card), `label?` (the full translated sentence; with it the crowd is `role="img"`, without it `aria-hidden` and the same fact must be in text beside it), `className`. Above 100 people it draws nothing: show the number. |
+| `VouchFigure` | You in the middle, up to four people around you, a blue line from each one who has vouched. Props: `received` (0 to 4, real data only), `required?` (default 1, true today), `verified?` (default `received >= required`), `label?` (as in PeopleCount), `className`. |
+| `ErrorState` / `LoadingState` | The one error look and the one loading look. See Components. |
 | `CountryMultiSelect` | Chips + search over all 197 countries. Use instead of hardcoded country chips. |
-| `Badge` | Small status or count label. |
+| `Badge` | Small status or count label. Tones: neutral, primary, success, warning, error, info, and `stage` (the quiet field pill for every stage name chip and the trust pills). |
 | `DiscussionStatusPill` | Five-band Causes status (New / Contested / Divided / Converging / Consensus → neutral / warning / info / primary / success), `Badge dot size="sm"`; overflow at 360px degrades to dot + accessible name, never ellipsis. Off-app surfaces use the scoped "Consensus among {n} Gloki participants in {community}". Rules in S34 decision record D6/F3–F5. |
-| `EmptyState` | Centered icon + message + CTA for empty lists/feeds. |
+| `EmptyState` | Icon + heading + message + CTA for empty lists/feeds. Left aligned; the title is a real heading. |
 | `ErrorBoundary` | Wraps a subtree to catch render errors. |
-| `SearchableSelect` | Searchable dropdown. |
-| `Stepper` | Multi-step progress indicator — **onboarding / create-initiative only**, not stage views. |
-| `StageFooter` | Global fixed **"Browse by stage"** bottom nav — cross-community discovery (4 browseable stages: Problem/Solutions/Vote/Mandate; Discussion is per-post). Visually demoted (caption eyebrow + light weight) so it never reads as next-step nav for the open initiative — that's `InitiativeStageStrip`. |
+| `SearchableSelect` | Searchable dropdown. Props: `options`, `value`, `onChange`, `placeholder?`, `disabled?`, and since 21 Dec 2026 `id?` (on the trigger, for a `<label htmlFor>`), `ariaLabelledBy?` (id of the visible label; pass this where there is one), `ariaLabel?` (when there is none), `invalid?`. The trigger is a button with `aria-haspopup="listbox"` and `aria-expanded`; the list is a `listbox` of `option`s. Keys: Enter opens, type to search, ArrowDown and ArrowUp move, Enter chooses, Escape closes; focus returns to the trigger. |
+| `Stepper` | Multi-step progress indicator, for onboarding and create-initiative only, not stage views. A completed step that can be pressed is named "{label}, done" (`stepper.done`). |
+| `ToastProvider` / `useToast` | The one transient message. One look for every tone (21 Dec 2026): it inverts against the page (`$action` ground, `$on-action` words), the icon tells the tone, an error adds a 3px `$error` bar. `show({ message, tone?: 'info' \| 'success' \| 'error', durationMs? })`; it stays 4 s, an error 8 s; errors are announced as `role="alert"`, the rest as `role="status"`. It sits above the stage bar, and beside the rail on a wide screen. |
+| `StageFooter` | Global fixed **"Browse by stage"** nav: a bottom bar on phones and tablets, a left rail from 1024px (see Desktop: the stage rail). Cross-community discovery (4 browseable stages: Problem/Solutions/Vote/Mandate; Discussion is per-post), never next-step nav for the open initiative (that is `InitiativeStageStrip`). |
+| `SlideOutMenu` | The one slide-out menu. Items are a list; an item with `current: true` gets `aria-current="page"` and the selected-row look. `variant: 'danger'` still exists for a destructive row; log out does not use it. |
+| `DemoNotice` | The slim strip at the top of every demo page (a shorter sentence on a phone). No props. |
 | `LanguageSwitcher` | i18n language picker. |
 | `NotificationsBell` | Notifications indicator. |
 | `CountryFlag` / `CountryPresence` | Country flag glyph / presence display. |
@@ -690,6 +825,16 @@ scratch** — they already encode the tokens above.
 | `AITools` | `ShowInMyLanguage` (seeded translations, demo). |
 
 Subfolders: `connectivity/`, `presence/`.
+
+### The figure rules (21 Dec 2026)
+
+- **Figures count people only.** Never a figure for a vote, a credit, a community or a thing.
+- **One figure is one person.** Never scale a crowd (no "one figure = ten people").
+- **Blue only for people who are in:** you, a verified person, a person who has acted. Everyone
+  else who is counted is ink.
+- **No grey figures.** A person is either there (solid) or an open place (an outline).
+- **Above 100 people, show the number.** `PeopleCount` draws nothing there.
+- The numbers a figure row shows must come from the same data as the sentence beside it.
 
 ### Vote card (QVFlow pattern)
 
@@ -726,17 +871,21 @@ Quadratic voting pattern used in the Vote stage (`src/components/collaboration/f
 
 ## Component states
 
-Every interactive component must define all of these (don't ship hover-only or focus-less controls):
+One state system (21 Dec 2026): tokens in `variables.scss`, applied through mixins. Every
+interactive component defines all of these.
 
-| State | Treatment |
-|-------|-----------|
-| Default | Resting token styles (see Components). |
-| Hover | Subtle shift via `$transition-base` — darken/raise; **must keep text readable** (no light-on-light). |
-| Active / pressed | Brief depress via `$transition-fast` (e.g. slight scale or darker fill). |
-| Focus-visible | 3px `$focus-ring` (`$word-blue`; `$primary-on-dark` on dark), 2px offset, on **every** focusable element. Never remove the outline without replacing it. |
-| Disabled | Reduced contrast (`$gray-*`), `cursor: not-allowed`, no hover/active response. |
-| Loading | Spinner or skeleton; disable interaction; keep layout stable (no content jump). |
-| Selected / active-tab | Distinct from hover — use fill or weight change, not just an underline that can be missed. |
+| State | How |
+|-------|-----|
+| Hover (a row, an option, an icon button) | `@include pressable-row`: `$state-hover` ground, only where the device can hover |
+| Pressed (the same) | `pressable-row` again: `$state-press` ground |
+| Hover and pressed (a whole-card target) | `@include pressable-card`: `$state-line` border on hover; pressed adds the `$state-hover` ground |
+| Selected / current (`aria-current`, `aria-selected`) | `@include selected-row`: `$field` ground, a 3px `$text` bar on the inline start, `$text` words. Distinct from hover |
+| Disabled | `@include disabled-control`: emits `&:disabled, &[aria-disabled='true']` with `$disabled-bg`, `$disabled-text`, a `$line` edge, no opacity, `cursor: not-allowed` |
+| Focus-visible | The global 3px `$focus-ring` (`$word-blue`; `$primary-on-dark` on dark), 2px offset, on **every** focusable element. `@include focus-ring` only where the global rule is overridden. Never remove the outline without replacing it |
+| Loading | `<LoadingState>`, or Button's `loading` (the slab stays, `aria-busy`); disable interaction; keep layout stable |
+
+**A hover rule may not use `$shadow-*`, `$gray-50` or `$gray-300`: they draw nothing.** Modules
+that still fade a disabled control with `opacity` keep it until they adopt `disabled-control`.
 
 ## Accessibility
 
@@ -749,3 +898,17 @@ Target **WCAG 2.1 AA**:
 - **Focus:** visible focus ring on all interactive elements (see Component states).
 - **Touch targets:** ≥ 44×44px (see Mobile Patterns).
 - **Labels:** every icon-only control needs an `aria-label`; inputs need associated labels.
+- **Focus traps (21 Dec 2026):** a dialog's trap counts only controls Tab can land on
+  (`el.tabIndex >= 0 && el.offsetParent !== null`). A roving `tabindex="-1"` (the radio buttons of a
+  `SegmentedControl`) must not be the trap edge, or Tab leaves the dialog. `Modal` and `SlideOutMenu`
+  do this; a new trap must too.
+- **Page titles:** `AppHeader` sets `document.title` to `"<page title> | Gloki"`, so the browser tab
+  names the page in the reader's language. Pages without it show the static "Gloki".
+- **Full-height boxes** write `100vh` and then the same line with `100dvh`, so a phone whose
+  browser bar collapses does not cut off the bottom button.
+- **Zoom and reflow:** text sizes are rem, `body` has no minimum width, button labels and page
+  titles wrap. A page must hold at 320px wide (400% zoom of a 1280px window) with no sideways scroll.
+- **Contrast gates the token sweep is measured by** (the `check.cjs` script of the 21 Dec 2026
+  foundations work): no Sass colour function on a custom property; dark text at 4.5:1 or more on a
+  card where no dark rule exists; no pale word on a pale ground and no dark word on a dark ground
+  inside one rule; a control edge at 3:1 (`$control-border`).
