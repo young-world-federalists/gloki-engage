@@ -16,6 +16,9 @@ interface Props {
   onConsentNudge: () => void;
   /** S42 — beta only: "Get verified" becomes the primary action and `onExplore` opens the forum. */
   onVerify?: () => void;
+  /** The person came from an invitation: going back to it is the next step. Named by `joinName` when the invitation names its community. */
+  onJoin?: () => void;
+  joinName?: string;
   /** Where the profile save stands. The step says "saved" only when the node has it. */
   saveState: 'saving' | 'saved' | 'failed';
   /** Sends the profile again. Called inside the click, so the node's window may open. */
@@ -23,7 +26,7 @@ interface Props {
   headingRef: React.RefObject<HTMLHeadingElement | null>;
 }
 
-const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, onConsentNudge, onVerify, saveState, onRetry, headingRef }) => {
+const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, onConsentNudge, onVerify, onJoin, joinName, saveState, onRetry, headingRef }) => {
   const t = useT();
   const name = agent?.displayName?.trim();
   const saving = saveState === 'saving';
@@ -88,7 +91,7 @@ const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, 
         </Banner>
       )}
       {/* S43 (critique): the unaided run ends on one named ask, not a wall of pathways. */}
-      {onVerify && saved && (
+      {onVerify && !onJoin && saved && (
         <p className={styles.lead}>
           {t('beta.ready.next', 'Next: people who know you vouch for you. Start by asking one.')}
         </p>
@@ -99,7 +102,19 @@ const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, 
             {t('common.retry', 'Try again')}
           </Button>
         )}
-        {onVerify ? (
+        {onJoin ? (
+          <>
+            {/* The member list shows members by name, so joining waits for the save. */}
+            <Button fullWidth size="lg" variant={failed ? 'secondary' : 'primary'} onClick={onJoin} disabled={!saved}>
+              {joinName
+                ? t('onboarding.ready.joinNamed', 'Continue to {name}', { name: joinName })
+                : t('onboarding.ready.join', 'Continue to the community')}
+            </Button>
+            <Button variant="secondary" fullWidth onClick={onViewAgent} disabled={!saved}>
+              {t('onboarding.cta.viewAgent', 'View my profile')}
+            </Button>
+          </>
+        ) : onVerify ? (
           <>
             {/* The person asked must see a name, so asking waits for the save. */}
             <Button fullWidth size="lg" variant={failed ? 'secondary' : 'primary'} onClick={onVerify} disabled={!saved}>

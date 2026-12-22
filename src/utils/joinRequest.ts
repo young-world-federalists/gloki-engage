@@ -6,15 +6,36 @@ const LET_IN_PARAM = 'letIn';
 // Forty hex digits, not all zero: the zero address is no one's.
 const AGENT = /^0x(?!0{40}$)[0-9a-fA-F]{40}$/;
 
+// The person's name rides along for the member's page to show. It is their own word,
+// shown as plain text only; the agent id alone decides who is let in.
+const NAME_PARAM = 'name';
+const NAME_LIMIT = 60;
+
 /** The link a person sends a member to be let into a community. */
-export function joinRequestLink(communityId: string, agent: string): string {
+export function joinRequestLink(communityId: string, agent: string, name = ''): string {
   const base = `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}`;
-  return `${base}/community/${communityId}/members?${LET_IN_PARAM}=${agent}`;
+  const named = cleanName(name);
+  return `${base}/community/${communityId}/members?${LET_IN_PARAM}=${agent}${named ? `&${NAME_PARAM}=${encodeURIComponent(named)}` : ''}`;
 }
 
 /** The request a member page was opened with, if any. */
 export function requestInParams(params: URLSearchParams): string {
   return params.get(LET_IN_PARAM) ?? '';
+}
+
+/** The name the person gave in their request link, as one short line of plain text. */
+export function nameInParams(params: URLSearchParams): string {
+  return cleanName(params.get(NAME_PARAM) ?? '');
+}
+
+function cleanName(value: string): string {
+  const line = value
+    .slice(0, NAME_LIMIT * 4)
+    .replace(/[\u202A-\u202E\u2066-\u2069]/g, '')
+    .replace(/[\s\p{Cc}]+/gu, ' ')
+    .replace(/\p{Surrogate}/gu, '')
+    .trim();
+  return [...line].slice(0, NAME_LIMIT).join('').trim();
 }
 
 /**

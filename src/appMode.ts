@@ -24,9 +24,31 @@ const BUILT_AS_PILOT = import.meta.env.VITE_APP_MODE === 'pilot';
  */
 const FULL_APP_KEY = 'gloki.fullApp';
 
+/**
+ * A link someone sent from the full app: an invitation to a community, a
+ * member's page with a request to be let in, a community or an issue. The beta
+ * hides all of these, so such a link turns this browser to the full app
+ * (Eston and Ouri, 22 Dec 2026: an invited person could not see the community
+ * until they ran a line in the browser's console).
+ */
+function openedFullAppLink(): boolean {
+  try {
+    const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+    const path = window.location.pathname.slice(base.length);
+    if (path.startsWith('/identity/join') && new URLSearchParams(window.location.search).has('invite')) return true;
+    return /^\/(community|initiative|mandate)\//.test(path);
+  } catch {
+    return false;
+  }
+}
+
 function fullAppOverride(): boolean {
   if (!BUILT_AS_BETA) return false;
   try {
+    if (openedFullAppLink()) {
+      localStorage.setItem(FULL_APP_KEY, 'true');
+      return true;
+    }
     const value = localStorage.getItem(FULL_APP_KEY);
     if (value === null) {
       localStorage.setItem(FULL_APP_KEY, 'false');

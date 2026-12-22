@@ -1,37 +1,130 @@
 import type { TFunction } from '../i18n';
 
 /** What a person needs to join a community: the sharer's node and id, and the community's id. */
-export interface InviteCode {
+interface InviteCode {
   server: string;
   agent: string;
   contract: string;
 }
 
-/** The address of the page where an invitation is pasted. */
-export function joinPageUrl(): string {
-  return `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/identity/join`;
+/**
+ * An invitation as a link carries a few words to show before the community can be read (a
+ * members-only one answers nobody who is not let in): its name and the inviter's name. They are
+ * the inviter's word, shown as plain text only, and they let nobody in.
+ */
+export interface Invite extends InviteCode {
+  /** The community's name, as the inviter's app knew it. */
+  name: string;
+  /** The inviter's first name, as their profile gave it. */
+  by: string;
+}
+
+/** The query parameter of the join page that holds a link's invitation. */
+export const INVITE_PARAM = 'invite';
+
+const AGENT = /^0x[0-9a-fA-F]{40}$/;
+/** A contract's id on an ibc-go node: 32 bytes as hex. */
+const CONTRACT = /^0x[0-9a-fA-F]{64}$/;
+const NAME_LIMIT = 80;
+/** No honest invitation is longer; anything above is not read at all. */
+const CODE_LIMIT = 2000;
+
+function base(): string {
+  return `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}`;
+}
+
+/** The address of the page where an invitation is opened or pasted. */
+function joinPageUrl(): string {
+  return `${base()}/identity/join`;
+}
+
+function toBase64Url(text: string): string {
+  let binary = '';
+  for (const b of new TextEncoder().encode(text)) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(code: string): string {
+  const padded = code.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (code.length % 4)) % 4);
+  const binary = atob(padded);
+  return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
 }
 
 /**
- * The invitation as a message a person can read: what to do, then the code on its own lines.
- * The join page reads the code back out of the whole message (`inviteFromText`), so the person
- * who receives it pastes all of it.
+ * A person's free words as one line of plain text: no control characters, no marks that turn
+ * the reading direction around (they can make a name read as something else), cut to a length.
  */
-export function inviteMessage(t: TFunction, name: string, code: InviteCode): string {
-  const words = t(
-    'community.inviteMessage',
-    'Join {name} on Gloki. 1. Open {url} and sign in. 2. Paste this whole message. 3. Press Join community.',
-    { name, url: joinPageUrl() },
-  );
-  return `${words}\n\n${JSON.stringify(code, null, 2)}`;
+function plainWords(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const line = value
+    .slice(0, NAME_LIMIT * 4)
+    .replace(/[\u202A-\u202E\u2066-\u2069]/g, '')
+    .replace(/[\s\p{Cc}]+/gu, ' ')
+    .replace(/\p{Surrogate}/gu, '')
+    .trim();
+  return [...line].slice(0, NAME_LIMIT).join('').trim();
+}
+
+/** A node's address as a bare origin; empty unless https (http only on this machine, for development). */
+function nodeOrigin(value: unknown): string {
+  if (typeof value !== 'string' || value.length > 200 || /[\s\p{Cc}\\]/u.test(value)) return '';
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return '';
+  }
+  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return '';
+  if (url.username || url.password || url.search || url.hash || !/^\/?$/.test(url.pathname)) return '';
+  return url.origin;
+}
+
+/** The invitation as one query value: base64url of compact JSON. */
+export function encodeInvite(invite: Invite): string {
+  return toBase64Url(JSON.stringify([1, invite.server, invite.agent, invite.contract, plainWords(invite.name), plainWords(invite.by)]));
+}
+
+/** Reads an invitation code; null when it is not one. A garbled or cut-short code gives null, never a throw. */
+export function parseInvite(code: string | null | undefined): Invite | null {
+  if (typeof code !== 'string' || !code || code.length > CODE_LIMIT || !/^[\w-]+$/.test(code)) return null;
+  let parts: unknown;
+  try {
+    parts = JSON.parse(fromBase64Url(code));
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parts) || parts[0] !== 1 || parts.length < 4) return null;
+  const [, server, agent, contract, name, by] = parts as unknown[];
+  const origin = nodeOrigin(server);
+  if (!origin || typeof agent !== 'string' || !AGENT.test(agent) || typeof contract !== 'string' || !CONTRACT.test(contract)) return null;
+  return { server: origin, agent, contract, name: plainWords(name), by: plainWords(by) };
+}
+
+/** The link to send: the join page, with the invitation in it. */
+function inviteLink(invite: Invite): string {
+  return `${joinPageUrl()}?${INVITE_PARAM}=${encodeInvite(invite)}`;
 }
 
 /**
- * The code inside a pasted invitation. The code is one flat object, so it runs from the last "{"
- * to the last "}": words before it, a community name with a brace in it included, do not matter.
- * Null when there is none.
+ * The invitation as a message a person can read: who invites them where, then one link. Opening
+ * the link is all they do; the page takes them through signing in and back to joining.
  */
-export function inviteFromText(text: string): InviteCode | null {
+export function inviteMessage(t: TFunction, invite: Invite): string {
+  const link = inviteLink(invite);
+  return invite.name
+    ? t('community.inviteLinkMessage', 'Join {name} on Gloki. Open this link and press Join: {link}', { name: invite.name, link })
+    : t('community.inviteLinkMessageUnnamed', 'Join my community on Gloki. Open this link and press Join: {link}', { link });
+}
+
+/**
+ * The code inside a pasted invitation: an invitation link, or an older invitation, whose code is
+ * one flat JSON object at its end (so it runs from the last "{" to the last "}", and words before
+ * it, a community name with a brace in it included, do not matter). Null when there is none.
+ */
+export function inviteFromText(text: string): Invite | null {
+  const link = /[?&]invite=([\w-]+)/.exec(text);
+  if (link) return parseInvite(link[1]);
   const to = text.lastIndexOf('}');
   const from = text.lastIndexOf('{', to);
   if (from < 0 || to <= from) return null;
@@ -41,8 +134,74 @@ export function inviteFromText(text: string): InviteCode | null {
     const { server, agent, contract } = parsed as Record<string, unknown>;
     if (typeof server !== 'string' || typeof agent !== 'string' || typeof contract !== 'string') return null;
     if (!server || !agent || !contract) return null;
-    return { server, agent, contract };
+    return { server, agent, contract, name: '', by: '' };
   } catch {
     return null;
+  }
+}
+
+// ─── Kept on this device between opening the link and joining ──────────────
+// A newcomer signs in and gives their name before they can join; the invite
+// they opened waits here so the welcome steps can bring them back to it.
+
+const PENDING_KEY = 'gloki.pendingInvite';
+
+/** Keeps an opened invitation while the person signs in and gives their name. */
+export function rememberInvite(code: string): void {
+  try {
+    if (parseInvite(code)) localStorage.setItem(PENDING_KEY, code);
+  } catch {
+    /* storage blocked: the address still carries the invitation */
+  }
+}
+
+/** The invitation waiting to be finished, as its code; '' when none. */
+export function pendingInvite(): string {
+  try {
+    const code = localStorage.getItem(PENDING_KEY) ?? '';
+    return parseInvite(code) ? code : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Forgets the waiting invitation: the person joined. */
+export function forgetInvite(): void {
+  try {
+    localStorage.removeItem(PENDING_KEY);
+  } catch {
+    /* nothing to forget */
+  }
+}
+
+// ─── Communities this person asked to join on this device ──────────────────
+// A members-only community refuses a person no member has let in yet. Once
+// they have pressed Join, the page tries again by itself, without opening the
+// node's page, until a member has let them in. Nobody is joined who did not ask.
+
+const ASKED_KEY = 'gloki.askedToJoin';
+
+function askedList(): string[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(ASKED_KEY) ?? '[]');
+    return Array.isArray(list) ? list.filter((e): e is string => typeof e === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+const askKey = (me: string, contract: string) => `${me} ${contract}`.toLowerCase();
+
+export function hasAskedToJoin(me: string, contract: string): boolean {
+  return askedList().includes(askKey(me, contract));
+}
+
+export function noteAskedToJoin(me: string, contract: string, asked: boolean): void {
+  const key = askKey(me, contract);
+  const rest = askedList().filter((k) => k !== key);
+  try {
+    localStorage.setItem(ASKED_KEY, JSON.stringify(asked ? [...rest, key].slice(-20) : rest));
+  } catch {
+    /* storage blocked: the person presses Join again */
   }
 }

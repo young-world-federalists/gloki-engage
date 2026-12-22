@@ -173,7 +173,9 @@ docs/DEMO_MODE.md).
 - The beta trim is a build mode (`VITE_APP_MODE=beta`, `npm run dev:beta` / `build:beta`), separate
   from `?demo=true`. On a beta build, localStorage `gloki.fullApp` = `'true'` turns the whole app into the
   full app in that browser (the beta writes the key as `'false'` on first load; reload after changing
-  it). A private switch, not access control (`src/appMode.ts`).
+  it). A private switch, not access control (`src/appMode.ts`). Since 22 Dec 2026 a link from the full app
+  (an invitation `/identity/join?invite=`, or any `/community/`, `/initiative/` or `/mandate/` address) sets it
+  to `'true'` in that browser, so an invited person sees the community without the console.
 - `public/404.html` handles SPA deep-link routing
 - **Production build runs `tsc -b`** — fix all TS errors before pushing
 - Contracts are immutable after deploy — new methods only reach contracts deployed afterwards
