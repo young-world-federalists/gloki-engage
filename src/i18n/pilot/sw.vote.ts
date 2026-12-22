@@ -132,6 +132,8 @@ const sw: Dictionary = {
   'pilot.vote.keepOpen': "Acha kichupo hiki wazi hadi utume kura zote mbili. Kabla ya hapo chaguo zako hazihifadhiwi mahali pengine popote.",
   'pilot.vote.keepOpenOne': "Acha kichupo hiki wazi hadi utume kura hii. Kabla ya hapo chaguo zako hazihifadhiwi mahali pengine popote.",
   'pilot.vote.start.together': "Kura zako mbili husafiri pamoja, kwa hiyo mtu anayechunguza daftari la umma anaweza kutambua kwamba zimetumwa na mtu mmoja.",
+  'pilot.vote.start.seen': "Watu wanaosimamia masanduku ya kura wanaweza kuona kwamba umepiga kura, na wakati gani.",
+  'pilot.vote.start.fewAtOnce': "Wakiwa wachache wanaopiga kura karibu na wakati wako, mmoja wa watu wanaosimamia masanduku anaweza kutambua kura ipi ni yako, na kuisoma baada ya upigaji kura kufungwa.",
   'pilot.vote.start.absentOne': "Mwanachama 1 mwenye karatasi ya kura hayumo kwenye orodha ya wapiga kura.",
   'pilot.vote.start.absent': "Wanachama {n} wenye karatasi ya kura hawamo kwenye orodha ya wapiga kura.",
   'pilot.vote.start.absentWhy': "Waliojiunga baada ya upigaji kura kufunguliwa hawamo. Kama kuna aliyejiunga mapema na hawezi kupiga kura, mwambie mwandaaji.",

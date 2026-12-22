@@ -60,6 +60,8 @@ One round, four steps: **Write, Vote, Result, Thank you.**
    and refuses any other. Every ballot rule in CLAUDE.md holds: digest check with the boxes when
    the page shows the open vote, never at the moment of voting; one scope per poll claimed before
    a ballot is made; ticket per poll; recount on each device.
+   The boxes pass ballots on in groups where they can; what a group does not hide is under
+   "Known limits".
 7. **Tie rule.** A tie under the deciding method is broken by the other method's totals, then by
    the earlier draft.
    For the SDU round the default is: approval decides, quadratic breaks a tie, and both results
@@ -234,6 +236,18 @@ Written 22 December 2026. Screens and the consent draft must not promise more th
 - One person's two ballots can be linked to each other by timing: both reach each box from one address seconds
   apart, and in the last ten minutes before the close each lands on the ledger at once. This links neither to
   a name. The screens and the consent draft say so.
+- The boxes pass ballots on in groups, but a group is not promised. Collections are an hour apart, counted
+  back from ten minutes before the close, and take a vote's ballots only when at least three are waiting. At the
+  last collection whatever is left goes, however few, also a single ballot sent days before. After it each
+  ballot goes at once, by itself. (`HANDIN_RULES`, `services/ballot/handin.ts`.)
+- Whoever runs a ballot box can see who voted and when. This holds above all for node1, where one of the boxes
+  and members' accounts share a server: its operator can put a box visit next to the same address's signed
+  traffic, and so a name to a time. That logs are not kept is a promise, not a barrier.
+- That person may work out whose ballot is whose when few people voted around the same time, and read it once
+  voting has closed. A steward who also votes, or knows how others voted, narrows a group further: three
+  ballots leave two. A group that all voted alike gives everyone's choice away. The page before the ballots
+  says this, and the organizer's page asks for members to vote within the same few hours. That helps; it is
+  not a guarantee.
 - The two box stewards together can open ballots before the close. Say "sealed until voting closes", never
   "nobody can see". The result page before the close and the organizer's page say so.
 - The recount in the browser proves the count of the ballots the organizer's server serves, against the list
