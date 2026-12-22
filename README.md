@@ -1,9 +1,11 @@
 # Gloki
 
-Global direct-democracy platform — communities surface problems, deliberate, propose,
-vote, and turn decisions into mandates. One app on a real decentralized network (IBC nodes);
-any page can also be opened as a **demo variant** on sample data by adding `?demo=true` to its
-URL — see [docs/DEMO_MODE.md](./docs/DEMO_MODE.md).
+A pilot app for community decisions: members raise issues, discuss them, propose solutions,
+vote, and turn the result into a mandate. One app on a real network of IBC nodes. Each person
+signs in through a node. The project team runs the servers today, so the network is not yet
+decentralized in practice, and the app has not been audited. Any page can also be opened as a
+**demo variant** on sample data by adding `?demo=true` to its URL: see
+[docs/DEMO_MODE.md](./docs/DEMO_MODE.md).
 
 ## Run
 
