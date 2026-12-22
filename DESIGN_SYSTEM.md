@@ -143,7 +143,7 @@ Existing component modules layer their dark treatments using these tokens:
 | `$dark-border` | Borders/dividers on dark |
 | `$dark-text` | Primary text on dark |
 | `$dark-text-secondary` | Muted text on dark |
-| `$primary-on-dark` | Blue TEXT in dark mode (links, eyebrows). `$primary-dark` is a light-mode hover tone — as dark-scheme text it measured 2.8–3.5:1 (S16); this blue-400 clears AA on both dark surfaces. |
+| `$primary-on-dark` | Blue TEXT in dark mode (links). `$primary-dark` is a light-mode hover tone — as dark-scheme text it measured 2.8–3.5:1 (S16); this blue-400 clears AA on both dark surfaces. |
 | `$success-on-dark` | Green TEXT on a plain dark surface (the vote "second it" button) — green-400 `#34d399` ≈7.6:1 on `$dark-bg`. |
 | `$warning-on-dark` | Amber TEXT on a plain dark surface — amber-400 `#fbbf24`. |
 | `$error-on-dark` | Red / destructive TEXT on a plain dark surface (Leave/Logout, the vote "oppose" button) — red-400 `#f87171`, AA on both dark surfaces. |
@@ -278,6 +278,9 @@ font sizes, and nothing under 12 px.**
 | `$text-2xl` | 1.75rem | 28 | page title on a phone, large numerals |
 | `$text-3xl` | 2.125rem | 34 | page title from 768 px, hero numerals |
 
+**Two sets of roles.** The table below is the app's. Pathway screens (the issue page) use six roles
+of their own and no others: see *Pathway screens*.
+
 Line heights: `$leading-title` 1.15 (page titles), `$leading-heading` 1.25 (headings, card titles),
 `$leading-ui` 1.4 (controls, labels, captions), `$leading-read` 1.55 (reading text). `body` sets the
 line height but no font size: text with no size of its own is the browser's 16 px, so give reading text
@@ -285,13 +288,61 @@ line height but no font size: text with no size of its own is the browser's 16 p
 
 | Level | How | Use |
 |-------|-----|-----|
-| Page title | `$page-title-size` (= `$text-2xl`, 28px; `$text-3xl`, 34px, from 768px) at `$page-title-weight` (600, Jost), `$leading-title` | Every page `<h1>` (the AppHeader title block), with `$heading-gap` (8px) below it. It wraps; it is never cut off. Sanctioned exceptions: onboarding step heroes, the MandateCard document title. |
+| Page title | `$page-title-size` (= `$text-2xl`, 28px; `$text-3xl`, 34px, from 768px) at `$page-title-weight` (600, Jost), `$leading-title` | Every page `<h1>` (the AppHeader title block), with `$heading-gap` (8px) below it. It wraps; it is never cut off. Sanctioned exceptions: onboarding step heroes, the MandateCard document title, and the item title below. |
+| Item title | `$text-lg` (20px) under 768px, `$text-2xl` (28px) from 768px, Jost 600 (`type-title`) | Only an item page's `<h1>` when it is text a person wrote (an issue's title): at 28px it takes three or four lines on a phone. It wraps; it is never cut off. |
 | Section heading | `@include section-heading` (Jost 600, `$text-lg`, `$leading-heading`, `$text`, margin 0) | Section dividers within a page, the EmptyState title |
 | Card title | `@include card-title` (Jost 600, `$text-base`, `$leading-heading`, `$text`) | The title of a card or a row |
 | Control label | `@include control-label` (Jost 500) | Labels of controls, tabs, chips, nav rows, kickers. Set the size yourself |
 | Body | `$text-base` (17px), 400, `$leading-read` | Reading text. This is the body default |
 | Secondary | `$text-sm` (15px), 400 | Labels, secondary lines, dense lists |
 | Caption | `@include caption` (reading font 400, `$text-xs`, `$leading-ui`, `$text-soft`) | Metadata, timestamps, helper text. **Do not use `$gray-400` for text**: it is `#9ca3af`, 2.54:1 on white. |
+
+## Pathway screens (22 Dec 2026)
+
+The issue page, its cards in the community and stage feeds, and the sheets and confirmations it
+opens. The mandate document page, the community header and the create flows are not pathway
+screens and keep their styles.
+
+### Six type roles
+
+Each is a mixin in `variables.scss`. Include one per text element; the computed family, size and
+weight inside `<main>` then come to six at most, on every screen at 360, 390 and 1280px wide.
+
+| Role | Mixin | Set in | Colour | Use |
+|------|-------|--------|--------|-----|
+| Title | `@include type-title` | Jost 600, `$text-lg` (20px), `$text-2xl` (28px) from 768px | `$text` | the issue's `<h1>` only |
+| Heading | `@include type-heading` | Jost 600, `$text-base` (17px) | `$text` | every `h2` and `h3` (section headings are this size, not 20px, so the title stays largest), card titles, a large number that stands alone |
+| Label | `@include type-label` | Jost 600, `$text-sm` (15px) | the control's own | buttons, pills, text buttons, the step row, field labels, disclosure rows |
+| Body | `@include type-body` | Atkinson 400, `$text-base` (17px), `$leading-read` | `$text` | the problem, causes, solutions, ballot options, the decision |
+| Note | `@include type-note` | Atkinson 400, `$text-sm` (15px) | `$text-soft`; `$text` inside the now-and-next box; `$warning-text` or `$error-text` for a warning or an error | any sentence that explains: rules, counts in a sentence, errors |
+| Meta | `@include type-meta` | Atkinson 400, `$text-xs` (13px) | `$text-soft`; `$link` for a link | fragments only (a name, a time, the title's caption), never a sentence |
+
+A colour override goes after the `@include`. A shared component that would bring a seventh style
+(an `EmptyState` title at 20px, say) gets an opt-in prop for these screens. Never restyle it for
+the whole app: the pilot and other pages use it too.
+
+**Not used on pathway screens:** 12px (`$text-2xs`), except the browse bar's tab labels; Atkinson
+700 (`$body-strong`), and bold for emphasis (use word order, or a heading); Jost 500 inside
+`<main>` (`control-label`); px font sizes; uppercase; letter spacing; monospace.
+
+*No AI design tells* (under Typography) applies in full: no bar down the side of the decision
+text or of a live notice, and no label on its own line above the title. A warning that is one
+sentence is a Note in `$warning-text`; a boxed notice is `@include notice-box(tone)`.
+
+### The issue page
+
+- **Five steps.** The page shows where the issue stands among five: Problem, Causes, Solutions,
+  Vote, Mandate ("Step 2 of 5 · Causes"). The browse bar and the rail stay four.
+- **No browse bar under 1024px.** The bar browses every community by stage; on one issue it reads
+  as that issue's steps. From 1024px the rail stays.
+- **One sticky bottom bar: the vote bar.** It shows only at the Vote step, to a person who can vote
+  and has not sent a vote. Nothing else is stuck to the bottom of a pathway screen.
+- **No submit in a fixed bar.** A form's submit button follows its last field. The vote bar sends
+  the ballot, which has no text field, and it hides while any field has focus.
+- **Long forms are full-height sheets** (`Modal` with `fullScreen`: the whole height under 640px,
+  its own scroll, a "Cancel" word button at the top left).
+- **A backdrop never discards.** A dialog or sheet that holds typed text passes
+  `closeOnBackdrop={false}`. Closing it any other way with text in it asks before discarding.
 
 ## Spacing
 
@@ -329,12 +380,13 @@ one **centred 640px column**; at 360px the `max-width` is a cap and nothing chan
 - **The sticky brand bar's background + rule stay full-width;** only its `.bar` *content* is
   constrained + centred, so the bar reads edge-to-edge while its controls align to the column.
 - **Scroll regions clear the fixed StageFooter with `$footer-clearance`** (one value; no
-  64/72/80 drift). A bespoke bottom is only for a page's own sticky action (e.g. CreateCommunity).
+  64/72/80 drift). A bespoke bottom is only for a page's own sticky action (e.g. CreateCommunity;
+  on pathway screens only the vote bar, see *Pathway screens*).
 
 **Title-block vertical rhythm** (`AppHeader.module.scss` `.titleBlock`): top air
 **`$spacing-lg` (16px)**, bottom **`$heading-gap` (8px)** so the `<h1>` clears the
-content it introduces, and the eyebrow→h1→subtitle gap on the spacing scale
-(**`$spacing-xs`**, 4px) — never a raw `2px`.
+content it introduces, and the gap between the `<h1>`, its caption and the subtitle on the spacing
+scale (**`$spacing-xs`**, 4px) — never a raw `2px`.
 
 ## Components
 
@@ -526,6 +578,9 @@ sets `::placeholder` to `$text-soft`. Cards and separators stay on `$line`; only
 - Padding: `$spacing-xl`
 - Max width: 480px
 - Structure: header (title + close) → body → footer (actions, right-aligned)
+- Long forms: `fullScreen` (opt-in) makes a full-height sheet under 640px, with its own scroll and a
+  "Cancel" word button at the top left. No other dialog changes
+- A backdrop never discards: a dialog holding typed text passes `closeOnBackdrop={false}`
 - **Law (S22): every dialog uses the shared `<Modal>`** — no hand-rolled
   overlays. It carries the focus trap, Escape, focus-restore, body-scroll lock,
   `aria-modal`, `aria-labelledby` (from `title`), and the `$overlay-bg`
@@ -577,8 +632,9 @@ wordmark (rendered once), the notifications bell, and the account menu. Props:
 `showBack`/`onBack` (icon back button; `onBack` defaults to `navigate(-1)`),
 `title` (the page's single `<h1>` — **omit** on top-level pages and standalone
 artifact pages like the published mandate, where an in-content heading is the `<h1>`),
-`eyebrow` (a quiet line above the title, e.g. the stage name), `subtitle` (the page's
-intro line, inside the same title block directly under the `<h1>` — S23). **The
+`caption` (a short line under the title, in the Meta or Note role, that can carry a link, e.g. to
+the community; never a kicker above the title), `subtitle` (the page's
+intro line, inside the same title block under the `<h1>` — S23). **The
 subtitle law (S23):** a page's intro/description renders in the AppHeader title
 block via `subtitle`, never as a floating paragraph or info card at the top of the
 content. **No page-CTA prop by design** — primary actions live in content / the
@@ -723,7 +779,8 @@ nouns render canonical-English (only the chrome is `t()`-wired). Props: `value`
   - Inline links in running text and card meta lines (source chips, community/initiative
     name links): the WCAG inline exception applies; meta-line links additionally keep a
     ≥24px min-height floor (`InitiativeStageCard .metaItem`).
-- **Primary actions:** bottom-anchored when possible (thumb zone)
+- **Primary actions:** bottom-anchored when possible (thumb zone). Not on pathway screens, where
+  the vote bar is the only sticky bottom bar and no form submits from a fixed bar
 - **Content padding:** 16px from screen edges
 - **No hover-only interactions:** everything must be tap-accessible
 - **Swipe:** only where already implemented (community tabs, pipeline stages). No new swipe gestures.
@@ -862,7 +919,7 @@ scratch** — they already encode the tokens above.
 | `SearchableSelect` | Searchable dropdown. Props: `options`, `value`, `onChange`, `placeholder?`, `disabled?`, and since 21 Dec 2026 `id?` (on the trigger, for a `<label htmlFor>`), `ariaLabelledBy?` (id of the visible label; pass this where there is one), `ariaLabel?` (when there is none), `invalid?`. The trigger is a button with `aria-haspopup="listbox"` and `aria-expanded`; the list is a `listbox` of `option`s. Keys: Enter opens, type to search, ArrowDown and ArrowUp move, Enter chooses, Escape closes; focus returns to the trigger. |
 | `Stepper` | Multi-step progress indicator, for onboarding and create-initiative only, not stage views. A completed step that can be pressed is named "{label}, done" (`stepper.done`), the current one by its label; a step button's target is 44px. |
 | `ToastProvider` / `useToast` | The one transient message. One look for every tone (21 Dec 2026): it inverts against the page (`$action` ground, `$on-action` words), the icon tells the tone, an error adds a 1px `$error` edge all round and a red icon (22 Dec 2026). `show({ message, tone?: 'info' \| 'success' \| 'error', durationMs? })`; it stays 4 s, an error 8 s; errors are announced as `role="alert"`, the rest as `role="status"`. It sits above the stage bar, and beside the rail on a wide screen. While a toast shows on a page that scrolls, the page gets room under its last line (`--gloki-toast-room`), so the toast never covers the last control for good. Dismiss is a 44px target. |
-| `StageFooter` | Global fixed **"Browse by stage"** nav: a bottom bar on phones and tablets, a left rail from 1024px (see Desktop: the stage rail). Cross-community discovery (4 browseable stages: Problem/Solutions/Vote/Mandate; Discussion is per-post), never next-step nav for the open initiative (that is `InitiativeStageStrip`). |
+| `StageFooter` | Global fixed **"Browse by stage"** nav: a bottom bar on phones and tablets, a left rail from 1024px (see Desktop: the stage rail). Cross-community discovery (4 browseable stages: Problem/Solutions/Vote/Mandate; Discussion is per-post); not shown on the issue page under 1024px (see Pathway screens). Never next-step nav for the open initiative (that is `InitiativeStageStrip`). |
 | `SlideOutMenu` | The one slide-out menu. The whole panel scrolls (header kept at the top, the footer rows after the items), so every row can be reached on a short screen and at large text. Items are a list; an item with `current: true` gets `aria-current="page"` and the selected-row look. `variant: 'danger'` still exists for a destructive row; log out does not use it. |
 | `DemoNotice` | The slim strip at the top of every demo page (a shorter sentence on a phone). Above the header it is a full strip and starts with its own "Skip to content" link; inside a page's `main` it is a bordered box with `$spacing-lg` under it. On paper the sentence stays and the link goes. `leaveTo`: where its link goes when the page does not exist outside the demo. |
 | `LanguageSwitcher` | i18n language picker. |
