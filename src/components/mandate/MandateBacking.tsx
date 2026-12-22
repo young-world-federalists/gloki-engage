@@ -13,7 +13,8 @@ interface MandateBackingProps {
   /** Owning community — needed to apply the same stage permissions the community page applies. */
   communityId: string;
   /** How many people are backing this — the LIVE count, resolved by the page. */
-  backers: number;
+  /** Left out when no count is known yet: the line is then not shown. */
+  backers?: number;
   expanded: boolean;
   onToggle: () => void;
 }
@@ -56,9 +57,11 @@ const MandateBacking: React.FC<MandateBackingProps> = ({ mandateId, communityId,
             </h2>
           </div>
         </header>
+        {typeof backers === 'number' && (
         <p className={styles.summary}>
           {t('mandate.backing.count', 'People backing this mandate: {n}', { n: backers.toLocaleString(locale) })}
         </p>
+        )}
         <p className={styles.orgNote}>
           {t(
             'mandate.backing.orgNote',
@@ -88,11 +91,13 @@ const MandateBacking: React.FC<MandateBackingProps> = ({ mandateId, communityId,
 
       {/* The number stays visible while the control folds (DESIGN_SYSTEM
           disclosure rule: prose folds, numbers don't). */}
+      {typeof backers === 'number' && (
       <p className={styles.summary}>
         {t('mandate.backing.count', 'People backing this mandate: {n}', {
           n: backers.toLocaleString(locale),
         })}
       </p>
+      )}
 
       <button
         type="button"

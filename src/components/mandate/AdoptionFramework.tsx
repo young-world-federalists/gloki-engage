@@ -53,7 +53,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
   const { organization } = useOrganization();
   // Adopting is designed, not built: only the demo page has the list and the form.
   const isDemo = useDemoMode();
-  const [adopters, setAdopters] = useState<MandateAdopter[]>(() => getAdopters(mandateId));
+  const [adopters, setAdopters] = useState<MandateAdopter[]>(() => getAdopters(mandateId, isDemo));
   const [modalOpen, setModalOpen] = useState(false);
   const [justAddedName, setJustAddedName] = useState<string | null>(null);
   const [showAdopters, setShowAdopters] = useState(false);
@@ -62,7 +62,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
   const [adoptersFor, setAdoptersFor] = useState(mandateId);
   if (mandateId !== adoptersFor) {
     setAdoptersFor(mandateId);
-    setAdopters(getAdopters(mandateId));
+    setAdopters(getAdopters(mandateId, isDemo));
   }
 
   const summary = useMemo(() => {
@@ -73,6 +73,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
   }, [adopters]);
 
   const handleSubmit = (input: EndorsementInput) => {
+    if (!isDemo) return; // the form is not on a real page; nothing real records an endorsement
     const added = addEndorsement(mandateId, input);
     setAdopters((prev) => [added, ...prev]);
     setJustAddedName(added.name);

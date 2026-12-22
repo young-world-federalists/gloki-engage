@@ -12,6 +12,11 @@ import { useInitiativeHostReady } from '../../hooks/useInitiativeHostReady';
 import { useInitiativeFound } from '../../hooks/useInitiativeFound';
 import NotFound from '../../pages/NotFound';
 import LoadingState from '../shared/LoadingState';
+import EmptyState from '../shared/EmptyState';
+import ErrorState from '../shared/ErrorState';
+import { useT } from '../../i18n';
+import { useDemoMode } from '../../hooks/useDemoMode';
+import { errorText } from '../../services/errorText';
 import { useAppSelector } from '../../store/hooks';
 import cs from '../../pages/Container.module.scss';
 import styles from './MandatePage.module.scss';
@@ -59,12 +64,21 @@ const MandateIfFound: React.FC<{ communityId?: string; mandateId?: string }> = (
 const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }> = ({ communityId, mandateId }) => {
   const navigate = useNavigate();
   const [ratifyToken, setRatifyToken] = React.useState(0);
-  const { mandate } = useMandate(mandateId, communityId, ratifyToken);
+  const t = useT();
+  const demo = useDemoMode();
+  const { mandate: read, state, voteTied, tiedWith, error } = useMandate(mandateId, communityId, ratifyToken);
+  // A tie has no winner: the decision row says so and names the solutions that share first place.
+  const mandate = React.useMemo(() => {
+    if (!voteTied || tiedWith.length < 2) return read;
+    const tie = t('mandate.tied', 'Tied: {a} and {b}', { a: tiedWith.slice(0, -1).join(', '), b: tiedWith[tiedWith.length - 1] });
+    return { ...read, provenance: { ...read.provenance, voteWinner: tie } };
+  }, [read, voteTied, tiedWith, t]);
   const [backingOpen, setBackingOpen] = React.useState(false);
   // One live read, shared by the hero card and the backing panel below it, so
   // the page can never show two different backer counts (S33 review).
   const liveBackers = useLiveBackers(mandateId, backingOpen ? 1 : 0);
-  const backers = liveBackers ?? mandate.provenance.convictionBackers;
+  // The sample's own figure only on a demo page: a real page shows the live count or no row.
+  const backers = liveBackers ?? (demo ? mandate.provenance.convictionBackers : undefined);
   // The community's name, from what the store already holds (no read of its own):
   // its properties, else the name on the signed-in person's own list.
   const communityName = useAppSelector(
@@ -121,6 +135,30 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
     });
   };
 
+  // A real page with nothing to show yet says so. It never fills the gap with a sample.
+  if (state === 'loading' || state === 'noResult' || state === 'error') {
+    return (
+      <div className={cs.container}>
+        <AppHeader showBack onBack={() => navigate(-1)} title={mandate.title || undefined} />
+        <main id="main" tabIndex={-1} className={cs.content}>
+          {state === 'loading' && <LoadingState className={styles.loading} />}
+          {state === 'noResult' && (
+            <EmptyState
+              title={t('mandate.real.noResultTitle', 'No mandate yet')}
+              message={t('mandate.real.noResult', 'This issue has no result yet. The mandate shows here after the vote.')}
+            />
+          )}
+          {state === 'error' && (
+            <ErrorState
+              message={t('mandate.real.loadFailed', 'The mandate did not load. {detail}', { detail: errorText(error, t) })}
+              onRetry={() => setRatifyToken((n) => n + 1)}
+            />
+          )}
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className={`${cs.container} ${styles.wide}`}>
       <AppHeader showBack onBack={() => navigate(-1)} />
@@ -153,7 +191,7 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
             <div id={MANDATE_DOC_ANCHOR_ID} className={styles.docAnchor}>
               <MandateDocument mandate={mandate} />
             </div>
-            <AdoptionFramework mandateId={mandate.id} />
+            <AdoptionFramework mandateId={demo ? mandate.id : (mandateId ?? '')} />
             </div>
           </div>
         </div>

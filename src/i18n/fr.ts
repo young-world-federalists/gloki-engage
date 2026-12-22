@@ -247,8 +247,8 @@ const fr: Dictionary = {
   'login.error.connection': 'Nous n’avons pas pu joindre votre nœud',
   'login.error.generic': 'La connexion n’a pas abouti',
   'login.error.invalidServer': 'Cette adresse n’est pas un nœud Gloki',
-  'login.help.node': 'Un nœud est un petit serveur qui garde votre compte. Il n’y a pas de mot de passe : vous vous connectez avec une clé d’accès (passkey) gardée sur votre appareil. Votre nœud demande une seule fois si vous faites confiance à Gloki. Ensuite, Gloki peut publier, rejoindre et commenter pour vous. Votre vote final, un parrainage, le soutien à un mandat, le passage d’un sujet à l’étape suivante et quelques autres actes demandent votre clé d’accès à chaque fois.',
-  'login.trust.note': 'Ensuite, une page s’ouvre sur votre nœud, le petit serveur qui garde votre compte. Elle vous demande une seule fois si vous faites confiance à Gloki. Gloki peut alors publier et rejoindre pour vous. Votre vote final, un parrainage, le soutien à un mandat et quelques autres actes demandent votre clé d’accès (passkey) à chaque fois.',
+  'login.help.node': 'Un nœud est un petit serveur qui garde votre compte. Il n’y a pas de mot de passe : vous vous connectez avec une clé d’accès (passkey) gardée sur votre appareil. Votre nœud demande une seule fois si vous faites confiance à Gloki. Ensuite, Gloki peut publier, rejoindre et commenter pour vous. Votre vote final, le fait de vous porter garant, le soutien à un mandat, le passage d’un sujet à l’étape suivante et quelques autres actes demandent votre clé d’accès à chaque fois.',
+  'login.trust.note': 'Ensuite, une page s’ouvre sur votre nœud, le petit serveur qui garde votre compte. Elle vous demande une seule fois si vous faites confiance à Gloki. Gloki peut alors publier et rejoindre pour vous. Votre vote final, le fait de vous porter garant, le soutien à un mandat et quelques autres actes demandent votre clé d’accès (passkey) à chaque fois.',
   'login.node.label': 'Adresse de votre nœud',
   'login.node.hint': 'La plupart des gens n’ont jamais besoin de le changer.',
   'login.connect': 'Se connecter',
@@ -1928,6 +1928,8 @@ const fr: Dictionary = {
   'mandate.real.loadFailed': 'Le mandat ne s’est pas chargé. {detail}',
   'mandate.real.adoptionNote': 'Les organisations ne peuvent pas encore approuver un mandat sur le réseau réel. Vous pouvez l’essayer dans la démo.',
   'trust.scanLocalNote': 'Cela vérifie seulement la carte. Cela n’ajoute pas de garant.',
+  'mandate.real.noResultTitle': 'Pas encore de mandat',
+  'mandate.tied': 'Égalité : {a} et {b}',
 };
 
 export default fr;

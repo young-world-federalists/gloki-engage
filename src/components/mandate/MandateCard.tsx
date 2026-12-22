@@ -159,7 +159,7 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
 
         {countries.length > 0 && (
         <div className={styles.row}>
-          <dt className={styles.rowLabel}>{t('mandate.card.jurisdictionLabel', 'Jurisdiction')}</dt>
+          <dt className={styles.rowLabel}>{t('mandate.card.jurisdictionLabel', 'Countries concerned')}</dt>
           <dd className={styles.rowValue}>
             <ul className={styles.countries}>
               {shown.map((c) => (

@@ -433,7 +433,7 @@ const sw: Dictionary = {
   'mandate.card.reachValue': 'Watu {people} katika nchi {countries}',
   'mandate.card.reachNote': 'walishiriki njiani',
   'mandate.card.mandateLabel': 'Agizo',
-  'mandate.card.jurisdictionLabel': 'Mamlaka',
+  'mandate.card.jurisdictionLabel': 'Nchi zinazohusika',
   'mandate.card.viewAll': 'Tazama zote',
   'mandate.card.viewLess': 'Tazama chache',
   'mandate.card.convictionLabel': 'Uungaji mkono',
@@ -1926,6 +1926,8 @@ const sw: Dictionary = {
   'mandate.real.loadFailed': 'Agizo halikupakia. {detail}',
   'mandate.real.adoptionNote': 'Mashirika bado hayawezi kuunga mkono agizo kwenye mtandao halisi. Unaweza kujaribu kwenye demo.',
   'trust.scanLocalNote': 'Hii inakagua kadi tu. Haiongezi mdhamini.',
+  'mandate.real.noResultTitle': 'Bado hakuna agizo',
+  'mandate.tied': 'Sare: {a} na {b}',
 };
 
 export default sw;

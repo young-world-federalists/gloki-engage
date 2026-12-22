@@ -33,7 +33,8 @@ function buildSpec(mandate: PublishedMandate) {
     title: mandate.title,
     version: mandate.specVersion,
     status: mandate.status,
-    ratified_on: mandate.ratifiedOn,
+    // Only what is known: an empty date or a zero is left out, never printed.
+    ...(mandate.ratifiedOn ? { ratified_on: mandate.ratifiedOn } : {}),
     jurisdictions: mandate.countries,
     articles: mandate.articles.map((a) => ({ id: a.id, title: a.title, commitment: a.body })),
     indicators: mandate.indicators.map((i) => ({
@@ -43,16 +44,20 @@ function buildSpec(mandate: PublishedMandate) {
       cadence: i.cadence ?? '',
     })),
     provenance: {
-      participants: mandate.provenance.participants,
-      countries: mandate.provenance.countries,
-      deliberation_months: mandate.provenance.deliberationMonths,
+      ...(mandate.provenance.participants > 0 ? { participants: mandate.provenance.participants } : {}),
+      ...(mandate.provenance.countries > 0 ? { countries: mandate.provenance.countries } : {}),
+      ...(mandate.provenance.deliberationMonths > 0 ? { deliberation_months: mandate.provenance.deliberationMonths } : {}),
       vote_winner: mandate.provenance.voteWinner,
-      conviction_backers: mandate.provenance.convictionBackers,
-      turnout: {
-        voters: mandate.provenance.voters,
-        eligible: mandate.provenance.eligible,
-        percent: turnoutPct(mandate.provenance.voters, mandate.provenance.eligible),
-      },
+      ...(mandate.provenance.convictionBackers > 0 ? { conviction_backers: mandate.provenance.convictionBackers } : {}),
+      ...(mandate.provenance.eligible > 0
+        ? {
+            turnout: {
+              voters: mandate.provenance.voters,
+              eligible: mandate.provenance.eligible,
+              percent: turnoutPct(mandate.provenance.voters, mandate.provenance.eligible),
+            },
+          }
+        : {}),
       verification: VERIFICATION_STATEMENT,
     },
     adoption: {
@@ -130,6 +135,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
         <div className={styles.plain}>
           {mandate.preamble?.trim() && <p className={styles.preamble}>{mandate.preamble}</p>}
 
+          {mandate.articles.length > 0 && (
           <section className={styles.section} aria-labelledby="mandate-commitments">
             <h2 id="mandate-commitments" className={styles.sectionTitle}>
               {t('mandate.commitmentsTitle', 'What we commit to')}
@@ -143,7 +149,9 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
               ))}
             </ol>
           </section>
+          )}
 
+          {mandate.indicators.length > 0 && (
           <section className={styles.section} aria-labelledby="mandate-indicators">
             <h2 id="mandate-indicators" className={styles.sectionTitle}>
               <button
@@ -196,6 +204,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
               </dl>
             </div>
           </section>
+          )}
         </div>
       )}
 
@@ -234,6 +243,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
       <section className={styles.decided} aria-labelledby="mandate-how-decided">
         <h2 id="mandate-how-decided" className={styles.sectionTitle}>{t('mandate.howDecided', 'How this was decided')}</h2>
         <div className={styles.turnout}>
+          {mandate.provenance.eligible > 0 && (
           <p className={styles.turnoutLine}>
             {t('mandate.turnoutLine', '{voters} of {eligible} members voted ({pct}%)', {
               voters: mandate.provenance.voters.toLocaleString(locale),
@@ -241,6 +251,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
               pct: turnoutPct(mandate.provenance.voters, mandate.provenance.eligible),
             })}
           </p>
+          )}
           <InfoDisclosure
             label={t('mandate.verification.title', 'How we keep the vote real')}
             className={styles.verifyInfo}
