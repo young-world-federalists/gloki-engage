@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { Camera } from 'lucide-react';
 import { useT } from '../../i18n';
+import { safePhoto } from '../../utils/safePhoto';
 import styles from './PhotoPicker.module.scss';
 
 interface PhotoPickerProps {
@@ -47,6 +48,8 @@ function resizeImage(file: File): Promise<string> {
 const PhotoPicker: React.FC<PhotoPickerProps> = ({ value, onChange, label, size = 'lg' }) => {
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
+  // Only a picture held in the profile is shown, never a web address (utils/safePhoto.ts).
+  const shown = safePhoto(value);
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -62,12 +65,12 @@ const PhotoPicker: React.FC<PhotoPickerProps> = ({ value, onChange, label, size 
     <div className={`${styles.picker} ${styles[size]}`}>
       <button
         type="button"
-        className={`${styles.avatar} ${value ? '' : styles.empty}`}
+        className={`${styles.avatar} ${shown ? '' : styles.empty}`}
         onClick={() => inputRef.current?.click()}
         aria-label={label}
       >
-        {value ? (
-          <img src={value} alt="" />
+        {shown ? (
+          <img src={shown} alt="" />
         ) : (
           <span className={styles.prompt} aria-hidden>
             <Camera size={size === 'md' ? 22 : 28} />
@@ -77,7 +80,7 @@ const PhotoPicker: React.FC<PhotoPickerProps> = ({ value, onChange, label, size 
       </button>
       {/* Corner "change photo" badge — sibling of the button so the avatar's
           overflow:hidden never clips it. Decorative; clicks fall through to the button. */}
-      {value && (
+      {shown && (
         <span className={styles.badge} aria-hidden>
           <Camera size={16} />
         </span>

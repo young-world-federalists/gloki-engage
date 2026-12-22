@@ -5,6 +5,7 @@ import { deploy, read, write } from '../../../services/ibc';
 import { DIGITAL_AGENT } from '../../../services/contractSources';
 import type { AccountKind, IContract } from '../../../services/interfaces';
 import { ACCOUNT_KINDS } from '../../onboarding/accountKinds';
+import { safePhoto } from '../../../utils/safePhoto';
 
 // The deploy's label: how this app tells its profile from other apps' contracts of the same source.
 const DIGITAL_AGENT_CONTRACT_NAME = 'unique-gloki-engage-digital-agent-contract';
@@ -37,7 +38,7 @@ export async function saveDigitalAgentProfile({
 }): Promise<string> {
   const profile = {
     display_name: fields.displayName,
-    photo: fields.photo,
+    photo: safePhoto(fields.photo),
     country: fields.country,
     languages: fields.languages,
   };
@@ -70,7 +71,8 @@ export async function readDigitalAgentProfile({
   const kind = result.accountKind as AccountKind;
   return {
     displayName: String(result.displayName ?? ''),
-    photo: String(result.photo ?? ''),
+    // Another person's node answers this: only a picture is passed on (utils/safePhoto.ts).
+    photo: safePhoto(result.photo),
     country: String(result.country ?? ''),
     languages: Array.isArray(result.languages) ? (result.languages as string[]) : [],
     ...(ACCOUNT_KINDS.includes(kind) ? { accountKind: kind } : {}),
