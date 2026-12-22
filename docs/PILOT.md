@@ -30,7 +30,7 @@ One round, four steps: **Write, Vote, Result, Thank you.**
    methods side by side, turnout, the recount this device just made. A public page shows the same
    to anyone without an account, and a resolution document names co-authors as each one chose.
 5. **Thank you.** Each person chooses how they are credited (full name and country, first name and
-   country, country only, not listed), from the moment voting opens until the organizer publishes. Then
+   country, country only, not listed), from the close of voting until the organizer publishes. Then
    they may answer a short survey and, if they opted in, hand
    a research record to the researchers.
 
@@ -116,14 +116,19 @@ One round, four steps: **Write, Vote, Result, Thank you.**
     build without two boxes that have hand-in keys offers no pilot vote.
 17. **When writing closes (2026-12-22).** At `settings.joinBy`, or as soon as the round has a ballot. Drafts,
     revisions, co-signing, withdrawing a co-signature and comments are then refused with
-    `pilot/writing-closed`. The naming choice opens with the vote (decision 18). `joinBy` is enforced by the app and the device's clock,
+    `pilot/writing-closed`. The naming choice opens when voting closes (decision 18). `joinBy` is enforced by the app and the device's clock,
     not by the contract.
 18. **How people are named (2026-12-22).** `rules.publishedCredits` makes the list. A name keeps its country,
     as the person chose. A person listed without a name gets the place the members' count shows: the country
     when at least three members come from it, else the region when that is shown (`PublishedCredit.region`),
-    else no place. No choice counts as "not listed". The choice is open from the moment voting opens until the
-    record is published (`rules.creditProblem`). Outside that time `setCredit` is refused in both layers, before
-    with `pilot/voting-not-open`, after with `pilot/already-published`. The contract refuses neither.
+    else no place. No choice counts as "not listed". The choice is open from the close of voting until the
+    record is published (`rules.creditProblem`), for people who voted and people who did not alike. Outside that
+    time `setCredit` is refused in both layers, before with `pilot/voting-not-closed`, after with
+    `pilot/already-published`. The contract refuses neither. It opened with the vote at first; that was wrong,
+    because a choice is a signed comment with a time that every member's app receives, and one made just after a
+    ballot arrived pointed at its voter. For the same reason the home page offers nothing to write, and reads
+    nothing more, to someone who has sent a ballot. The organizer leaves people about a day between the close
+    and publishing; the publishing page says so.
 19. **What a device refuses (2026-12-22).** A ballot whose voters' list holds papers the community does not
     (the vote is `unusable`); a second ballot link after it saw one; two polls that do not match each other or
     the round's settings. It shows how many members with a paper are absent from the list. A published record
@@ -327,7 +332,7 @@ The services refuse with an error whose message starts `pilot/<code>:`. The sent
 | About | Codes |
 |---|---|
 | Who you are | `signed-out`, `not-a-member`, `not-let-in`, `not-organizer`, `bad-agent`, `no-profile` |
-| The round | `not-a-round`, `open-community`, `bad-settings`, `voting-open`, `voting-not-open`, `round-unfinished`, `older-version`, `unreachable` |
+| The round | `not-a-round`, `open-community`, `bad-settings`, `voting-open`, `voting-not-closed`, `round-unfinished`, `older-version`, `unreachable` |
 | Writing | `writing-closed`, `too-many-drafts`, `no-title`, `title-too-long`, `no-body`, `text-too-long`, `text-missing`, `own-draft`, `not-your-draft`, `draft-revised`, `no-such-draft`, `empty-comment`, `no-such-comment` |
 | Ballot papers | `no-paper`, `voters-fixed`, `no-more-papers` |
 | Opening voting | `no-boxes`, `box-refused`, `already-open`, `no-drafts`, `ballot-too-long`, `closes-in-the-past`, `closes-too-soon`, `settings-changed`, `too-few-voters` |

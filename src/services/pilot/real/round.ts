@@ -745,14 +745,14 @@ export function addComment(ref: RoundRef, comment: NewComment): Promise<number> 
   });
 }
 
-/** Stored as a comment, and not writing: people still choose how they are named after writing has closed. */
+/** Stored as a comment, and not writing: people choose how they are named once voting has closed (`creditProblem`). */
 export function setCredit(ref: RoundRef, choice: CreditChoice): Promise<void> {
   return coded(async () => {
     if (!CREDIT_CHOICES.includes(choice)) throw pilotError('bad-credit', 'this is not one of the choices');
     const issue = await roundIssue(ref);
     const state = await readIssue(issue);
     const problem = creditProblem(phaseFrom(state, settingsOf(state)), recordRefOf(parsed(state.properties[RECORD_PROPERTY])) !== null);
-    if (problem) throw pilotError(problem, 'names are chosen from the moment voting opens until the record is published');
+    if (problem) throw pilotError(problem, 'names are chosen from the close of voting until the record is published');
     await issue.write({ name: 'add_comment', values: { text: choice, parent_id: 0, category: CREDIT_CATEGORY } });
   });
 }

@@ -286,8 +286,8 @@ test('without usable ballots the phase is the issue’s own', () => {
 });
 
 test('names are chosen from the moment voting opens until the record is published', () => {
-  assert.equal(creditProblem('writing', false), 'voting-not-open');
-  for (const phase of ['voting', 'counting', 'result'] as const) assert.equal(creditProblem(phase, false), null);
+  for (const phase of ['writing', 'voting'] as const) assert.equal(creditProblem(phase, false), 'voting-not-closed');
+  for (const phase of ['counting', 'result'] as const) assert.equal(creditProblem(phase, false), null);
   for (const phase of ['writing', 'voting', 'counting', 'result'] as const) assert.equal(creditProblem(phase, true), 'already-published');
 });
 

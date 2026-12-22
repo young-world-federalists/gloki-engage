@@ -110,7 +110,7 @@ const sw: Dictionary = {
   'pilot.shared.page.letIn': "Mruhusu mtu aingie",
   'pilot.shared.field.required': "(lazima)",
   'pilot.shared.error.already-published': "Matokeo yamechapishwa pamoja na machaguo yaliyofanywa kabla yake, kwa hiyo hili haliwezi kubadilishwa tena.",
-  'pilot.shared.error.voting-not-open': "Upigaji kura bado haujafunguliwa. Utaweza kufanya hivi mara tu utakapofunguliwa.",
+  'pilot.shared.error.voting-not-closed': "Upigaji kura bado haujafungwa. Utaweza kufanya hivi mara tu utakapofungwa.",
 };
 
 export default sw;

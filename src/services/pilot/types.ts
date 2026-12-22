@@ -695,8 +695,8 @@ export interface RoundApi {
   /** Refused with `pilot/writing-closed` from `joinBy` on, and once the round has a ballot, as drafts and co-signatures are. */
   addComment(ref: RoundRef, comment: NewComment): Promise<number>;
   /**
-   * Records how the signed-in person wants to be named. Refused with `pilot/voting-not-open` while the round is
-   * in its writing phase, and with `pilot/already-published` once the record is there (`creditProblem`, rules.ts).
+   * Records how the signed-in person wants to be named. Refused with `pilot/voting-not-closed` until voting
+   * has closed, and with `pilot/already-published` once the record is there (`creditProblem`, rules.ts).
    */
   setCredit(ref: RoundRef, choice: CreditChoice): Promise<void>;
   /** Everyone's newest credit choice. */
