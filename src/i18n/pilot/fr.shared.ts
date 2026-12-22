@@ -111,6 +111,12 @@ const fr: Dictionary = {
   'pilot.shared.field.required': "(obligatoire)",
   'pilot.shared.error.already-published': "Le résultat est publié avec les choix faits avant sa publication, cela ne peut donc plus être modifié.",
   'pilot.shared.error.voting-not-open': "Le vote n’est pas encore ouvert. Vous pourrez faire cela dès son ouverture.",
+  'pilot.shared.community.members': "Seuls les membres peuvent lire les projets et les commentaires et voir qui est membre. Une personne peut rejoindre la communauté quand un membre l’a acceptée. Les personnes qui gèrent les serveurs des membres peuvent aussi tout lire.",
+  'pilot.shared.community.open': "Toute personne qui a un lien peut lire ce qui s’y trouve et voir qui est membre. On ne peut pas y lancer de tour.",
+  'pilot.shared.verify.vouched': "Des personnes qui vous connaissent se sont portées garantes de vous.",
+  'pilot.shared.verify.notNeeded': "Ce n’est pas nécessaire pour écrire ou voter dans un tour.",
+  'pilot.shared.vouchHelp': "Portez-vous garant·e seulement si vous connaissez cette personne et que ce compte est bien le sien.",
+  'pilot.shared.joinVouch': "En rejoignant la communauté, vous demandez aussi à {by} de confirmer qu’il s’agit bien de vous. Ce n’est pas nécessaire pour écrire ou voter dans un tour.",
 };
 
 export default fr;
