@@ -15,6 +15,7 @@ import { joinRequestLink } from '../../utils/joinRequest';
 import { secretVoteOffered } from '../../services/secretVote';
 import { ensureBallotPaper } from '../../services/contracts/secretBallot';
 import { errorKind, errorText, reportError } from '../../services/errorText';
+import { inviteFromText } from '../../utils/inviteMessage';
 
 // No longer using CommunityInvite type; use plain object with server, agent, contract
 const JoinCommunity: React.FC = () => {
@@ -145,16 +146,8 @@ const JoinCommunity: React.FC = () => {
   const handleManualInput = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = event.target.value;
     setDecodedData(value);
-    try {
-      const parsed = JSON.parse(value);
-      if (parsed.server && parsed.agent && parsed.contract) {
-        setParsedInvite(parsed);
-      } else {
-        setParsedInvite(null);
-      }
-    } catch {
-      setParsedInvite(null);
-    }
+    // The whole message a member sent is accepted: the code is read out of the words around it.
+    setParsedInvite(inviteFromText(value));
   };
 
   return (

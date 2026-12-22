@@ -30,6 +30,7 @@ const CreateInitiativePage = lazy(() => import('./CreateInitiativePage'));
 const CommunitySettings = lazy(() => import('../components/community/CommunitySettings'));
 const WriteTogetherPage = lazy(() => import('../components/community/writeTogether/WriteTogetherPage'));
 import CommunityHome from '../components/community/CommunityHome';
+import { inviteMessage } from '../utils/inviteMessage';
 
 // ─── Collab page wrapper ────────────────────
 const CollabPage: React.FC<{ communityId: string }> = ({ communityId }) => {
@@ -275,7 +276,7 @@ const CommunityView: React.FC = () => {
       contract: communityId,
     };
     try {
-      await navigator.clipboard.writeText(JSON.stringify(credentials, null, 2));
+      await navigator.clipboard.writeText(inviteMessage(t, props?.name ?? '', credentials));
       showAlert(
         t('community.joinCopiedBody', 'Paste it in WhatsApp or an email to the person you want to invite. They paste it on the page “Join a community”.'),
         { title: t('community.joinCopiedTitle', 'Invitation copied') },
