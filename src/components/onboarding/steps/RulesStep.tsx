@@ -33,9 +33,9 @@ const RulesStep: React.FC<Props> = ({ onAgree, onBack, headingRef }) => {
     t('onboarding.consent.collect.votes', "What you post, and how you vote. If a vote is not secret, anyone who can read the issue can see yours. In a secret vote your ballot carries no name"),
     // Said only of a build that has the boxes: the pair by name, or boxes that take ballots directly.
     ...(sealedBoxCount() >= 2
-      ? [t('onboarding.consent.collect.boxes', "Secret votes pass through two ballot boxes, one run by Eston McKeague and one by Ouri Poupko. Neither can tell alone who cast which ballot; the two together could")]
+      ? [t('onboarding.consent.collect.boxes', "Secret votes pass through two ballot boxes, one run by Eston McKeague and one by Ouri Poupko. Neither can tell alone who sent which ballot; the two together could")]
       : ballotBoxesNamed()
-        ? [t('onboarding.consent.collect.boxesDirect', 'Secret votes pass through a ballot box. Whoever runs it may be able to tell who cast which ballot')]
+        ? [t('onboarding.consent.collect.boxesDirect', 'Secret votes pass through a ballot box. Whoever runs it may be able to tell who sent which ballot')]
         : []),
     t('onboarding.consent.collect.server', 'The address of the node your community runs on'),
   ];

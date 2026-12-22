@@ -1168,7 +1168,7 @@ const fr: Dictionary = {
   'mechanisms.secret.keyToggle': 'Apporter ma clé de bulletin ici',
   'mechanisms.secret.keyUse': 'Utiliser cette clé',
   'mechanisms.secret.keyWrong': 'Cette clé n’est pas celle de votre bulletin dans cette communauté.',
-  'mechanisms.secret.lostBody': 'Une urne l’a pris, mais il n’apparaît pas parmi les bulletins déposés. Renvoyez-le, ou déposez-le vous-même avant le {date}.',
+  'mechanisms.secret.lostBody': 'Une urne l’a pris, mais il n’apparaît pas parmi les bulletins enregistrés pour ce vote. Renvoyez-le, ou déposez-le vous-même avant le {date}.',
   'mechanisms.secret.lostTitle': 'Votre bulletin n’est pas encore arrivé',
   'mechanisms.secret.makeOnly': 'Préparer mon bulletin sans l’envoyer',
   'mechanisms.secret.makeOnlyHint': 'Pour le déposer vous-même, par exemple avec Tor Browser.',
