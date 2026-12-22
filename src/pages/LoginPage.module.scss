@@ -4,6 +4,7 @@
 // a passkey is, what happens next, which node, what to know, then the button.
 // Theme-following tokens only, so the page needs no dark block.
 @use '../styles/variables' as *;
+@use '../styles/notice' as *;
 
 .page {
   min-height: 100vh;
@@ -389,23 +390,18 @@
   }
 }
 
-// A failed sign-in, in plain words: a box with a 1px red edge all round on the
-// error tone's light ground, an icon, a title, one paragraph, and the raw
-// message folded away. No stripe down one side.
+// A failed sign-in, in plain words: the error notice box (styles/_notice.scss,
+// the same edge and ground as <Banner tone="error"> and <ErrorState>), an icon,
+// a title, one paragraph, and the raw message folded away. No stripe down one
+// side. The title and the paragraph keep ink words (set below).
 .problem {
+  @include notice-box(error);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: $spacing-md;
   align-items: start;
   padding: $spacing-lg;
-  border: 1px solid $error-text;
-  border-radius: $radius-md;
-  background: $error-surface;
   text-align: left;
-
-  @include dark {
-    background: $error-surface-dark;
-  }
 }
 
 .problemIcon {

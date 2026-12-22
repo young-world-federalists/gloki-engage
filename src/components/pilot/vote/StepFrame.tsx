@@ -25,7 +25,7 @@ const StepFrame: React.FC<StepFrameProps> = ({ title, progress, ballot, arrive, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <section ref={frame} tabIndex={-1} aria-labelledby={ballot ? `${id}-ballot ${id}` : id} className={styles.step}>
+    <section ref={frame} tabIndex={-1} aria-labelledby={ballot ? `${id} ${id}-ballot` : id} className={styles.step}>
       <div className={styles.head}>
         <h2 id={id} className={styles.title}>{title}</h2>
         {(ballot || progress) && (

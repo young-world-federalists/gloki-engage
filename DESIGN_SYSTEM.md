@@ -934,7 +934,7 @@ interactive component defines all of these.
 | Hover (a row, an option, an icon button) | `@include pressable-row`: `$state-hover` ground, only where the device can hover |
 | Pressed (the same) | `pressable-row` again: `$state-press` ground |
 | Hover and pressed (a whole-card target) | `@include pressable-card`: `$state-line` border on hover; pressed adds the `$state-hover` ground |
-| Selected / current (`aria-current`, `aria-selected`) | `@include selected-row`: `$field` ground and a semibold label, `$text` words, no bar (22 Dec 2026). Distinct from hover |
+| Selected / current (`aria-current`, `aria-selected`) | `@include selected-row`: `$state-press` ground (deeper than hover) and a semibold label, `$text` words, no bar (22 Dec 2026). Distinct from hover |
 | Disabled | `@include disabled-control`: emits `&:disabled, &[aria-disabled='true']` with `$disabled-bg`, `$disabled-text`, a `$line` edge, no opacity, `cursor: not-allowed` |
 | Focus-visible | The global 3px `$focus-ring` (`$word-blue`; `$primary-on-dark` on dark), 2px offset, on **every** focusable element. `@include focus-ring` only where the global rule is overridden. Never remove the outline without replacing it |
 | Loading | `<LoadingState>`, or Button's `loading` (the slab stays, `aria-busy`); disable interaction; keep layout stable |

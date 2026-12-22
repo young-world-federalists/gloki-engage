@@ -148,8 +148,10 @@
   text-align: center;
 }
 
+// Your own figure: a deeper tint than the others ($field-wash was almost the
+// same as $field, so it no longer stood out once the cards lost their border).
 .statCardMe {
-  background: $field-wash;
+  background: $state-press;
 }
 
 .statIcon {
