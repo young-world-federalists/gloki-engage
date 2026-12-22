@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '../../../../store/hooks';
-import { useT, useTn } from '../../../../i18n';
+import { useI18n, useT, useTn } from '../../../../i18n';
 import { Banner, Button } from '../../../shared';
 import { useCommunityTrust } from '../../../../hooks/useCommunityTrust';
 import { canParticipate } from '../../../../services/trustModel';
@@ -8,6 +8,10 @@ import { getInitiativeRoles, isAuthorOrCoAuthor } from '../../../../services/ini
 import { startSecretVote } from '../../../../services/secretVote';
 import { MIN_VOTERS, papersFor, readPapers, type SetupStep } from '../../../../services/contracts/secretBallot';
 import { NO_BALLOT_PAPERS } from '../../../../services/contracts/glokiEngageCommunity';
+import { saveOpenVote } from '../../../../services/contracts/issuePlan';
+import { closingTime } from '../../../../services/pathway/plan';
+import { BOX, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
+import type { VotePlanV1 } from '../../../../types/pathway';
 import styles from './SecretVote.module.scss';
 
 interface SecretVoteOrganizerProps {
@@ -20,6 +24,13 @@ interface SecretVoteOrganizerProps {
   /** Each voter's credits, as the open vote would give them. */
   credits: number;
   onChanged: () => Promise<void> | void;
+  /**
+   * A vote started as secret (`vote_plan`, PLAN.md W1-E): its authors finish the set-up here, with
+   * the plan's ballot and closing time. Absent or null: the old offer, for an issue with no plan.
+   */
+  plan?: VotePlanV1 | null;
+  /** Open ballots already on the issue. With a plan, any at all means the vote can only be open now. */
+  openBallots?: number;
 }
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -37,15 +48,17 @@ const localInput = (date: Date): string => {
  * a secret vote up, as long as nobody has voted. Renders nothing for anyone
  * else, and nothing once the vote is set up: its voter list is fixed then.
  */
-const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId, communityId, canSetUp, solutionIds, credits, onChanged }) => {
+const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId, communityId, canSetUp, solutionIds, credits, onChanged, plan = null, openBallots = 0 }) => {
   const t = useT();
   const tn = useTn();
+  const { locale } = useI18n();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
   const { ruleFor, trustOf, trustKnown, isReady } = useCommunityTrust(communityId);
   const [isAuthor, setIsAuthor] = useState(false);
-  const [open, setOpen] = useState(false);
+  // A vote planned as secret needs its set-up: the card is open from the start.
+  const [open, setOpen] = useState(!!plan);
   const [shownAt] = useState(() => Date.now());
   const [closes, setCloses] = useState(() => localInput(new Date(Date.now() + 7 * DAY_MS)));
   const [step, setStep] = useState<SetupStep | null>(null);
@@ -55,6 +68,11 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
   const [noPapers, setNoPapers] = useState(false);
   const [papersFailed, setPapersFailed] = useState(false);
   const [papersAsked, setPapersAsked] = useState(0);
+  // Planned set-up only: someone voted openly before the secret vote was ready (an app from before plans).
+  const [votedFirst, setVotedFirst] = useState(false);
+  const [openFailed, setOpenFailed] = useState(false);
+  const [openAsked, setOpenAsked] = useState(0);
+  const makingOpen = useRef(-1);
 
   useEffect(() => {
     if (!serverUrl || !publicKey) return;
@@ -95,14 +113,54 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
     return () => { cancelled = true; };
   }, [open, isAuthor, settled, communityId, voters, papersAsked]);
 
+  // A planned secret vote that someone voted on openly can only be open now: the plan's mode is
+  // rewritten to open (issuePlan.ts), once per try, by an author's app. Their ballot is not set aside.
+  const gap = !!plan && (openBallots > 0 || votedFirst);
+  useEffect(() => {
+    if (!gap || !isAuthor || !serverUrl || !publicKey || makingOpen.current === openAsked) return undefined;
+    makingOpen.current = openAsked;
+    let cancelled = false;
+    (async () => {
+      try {
+        await saveOpenVote(serverUrl, publicKey, initiativeId);
+        if (!cancelled) await onChanged();
+      } catch (err) {
+        console.error('Failed to make the vote open:', err);
+        if (!cancelled) setOpenFailed(true);
+      }
+    })();
+    return () => { cancelled = true; };
+    // onChanged is the caller's refresh: a new function each render, not a reason to write again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gap, isAuthor, serverUrl, publicKey, initiativeId, openAsked]);
+
   if (!isAuthor || !serverUrl || !publicKey) return null;
 
-  if (!canSetUp) return null;
+  if (gap) {
+    return (
+      <Banner tone="warning">
+        {t('pathway.voteSetup.openedFirst', 'Someone voted openly before the secret vote was ready, so this vote can only be open now.')}
+        {openFailed && (
+          <div className={styles.below}>
+            <p className={styles.refused}>{t('pathway.voteSetup.makeOpenFailed', 'The vote could not be changed to an open vote just now.')}</p>
+            <Button size="sm" variant="secondary" onClick={() => { setOpenFailed(false); setOpenAsked((n) => n + 1); }}>{t('common.retry', 'Try again')}</Button>
+          </div>
+        )}
+      </Banner>
+    );
+  }
 
-  const closesAt = Math.floor(new Date(closes).getTime() / 1000);
+  if (!plan && !canSetUp) return null;
+
+  // A planned vote closes when its plan says, if that still leaves time to vote; otherwise the author picks.
+  const plannedClose = plan ? closingTime(plan) : null;
+  const plannedSeconds = plannedClose ? Math.floor(Date.parse(plannedClose) / 1000) : Number.NaN;
+  const plannedFits = Number.isFinite(plannedSeconds) && plannedSeconds > shownAt / 1000 + MIN_OPEN_SECONDS;
+  const closesAt = plannedFits ? plannedSeconds : Math.floor(new Date(closes).getTime() / 1000);
+  const labels = plan ? plan.ballot : solutionIds;
   const enough = withPaper !== null && withPaper >= MIN_VOTERS;
   const timeFits = Number.isFinite(closesAt) && closesAt > shownAt / 1000 + MIN_OPEN_SECONDS;
-  const valid = timeFits && enough && solutionIds.length > 0;
+  const valid = timeFits && enough && labels.length > 0;
   const without = withPaper === null ? 0 : voters.length - withPaper;
 
   const stepText: Record<SetupStep, string> = {
@@ -121,7 +179,7 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
         initiativeId,
         communityId,
         voters,
-        labels: solutionIds,
+        labels,
         credits,
         closesAt,
         onStep: setStep,
@@ -129,6 +187,8 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
       await onChanged();
     } catch (err) {
       console.error('Failed to set up the secret vote:', err);
+      // With a plan, an open ballot that came first makes this an open vote (see `gap`).
+      if (plan && err instanceof Error && /voted in the open/i.test(err.message)) { setVotedFirst(true); return; }
       setFailed(t('mechanisms.secret.setupFailed', 'The secret vote could not be set up. Nothing about this issue has changed. Try again.'));
     } finally {
       setStep(null);
@@ -148,7 +208,16 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
 
   return (
     <div className={styles.card}>
-      <p className={styles.cardTitle}>{t('mechanisms.secret.setupTitle', 'Set up a secret vote')}</p>
+      <p className={styles.cardTitle}>
+        {plan
+          ? t('pathway.voteSetup.plannedTitle', 'Finish setting up the secret vote')
+          : t('mechanisms.secret.setupTitle', 'Set up a secret vote')}
+      </p>
+      {plan && (
+        <p className={styles.cardText}>
+          {t('pathway.voteSetup.plannedBody', 'This vote was started as a secret vote. Members cannot vote until an author sets it up here.')}
+        </p>
+      )}
       <p className={styles.cardText}>
         {t('pathway.voteSetup.line1', 'No name is attached to a ballot. But if there are few voters, or they all make the same choice, the result can still show how people voted.')}
       </p>
@@ -158,6 +227,9 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
       <p className={styles.cardText}>
         {t('pathway.voteSetup.line3', 'Results show after the closing time. You cannot end the vote early, change the closing time or undo this.')}
       </p>
+      {plannedFits ? (
+        <p className={styles.cardText}>{msgText(t, tn, BOX.voteCloses(pathwayFormat(locale).time(new Date(plannedSeconds * 1000).toISOString())))}</p>
+      ) : (
       <label className={styles.field}>
         <span className={styles.label}>{t('mechanisms.secret.closesLabel', 'Voting closes')}</span>
         <input
@@ -169,6 +241,7 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
           disabled={step !== null}
         />
       </label>
+      )}
       {Number.isFinite(closesAt) && !timeFits && (
         <p className={styles.refused}>
           {t('mechanisms.secret.timesRefused', 'Leave at least 10 minutes for voting.')}
@@ -219,9 +292,11 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
       <Button fullWidth loading={step !== null} disabled={!valid} onClick={() => void setUp()}>
         {t('mechanisms.secret.setup', 'Set up the secret vote')}
       </Button>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(false)} disabled={step !== null}>
-        {t('common.cancel', 'Cancel')}
-      </Button>
+      {!plan && (
+        <Button variant="ghost" size="sm" onClick={() => setOpen(false)} disabled={step !== null}>
+          {t('common.cancel', 'Cancel')}
+        </Button>
+      )}
     </div>
   );
 };

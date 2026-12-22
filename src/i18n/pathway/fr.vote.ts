@@ -8,10 +8,6 @@ const fr: Dictionary = {
   'pathway.vote.statusOpen.other': "Vote ouvert · {n} solutions",
   'pathway.vote.secretStatusOpen.one': "Vote secret ouvert · {n} solution",
   'pathway.vote.secretStatusOpen.other': "Vote secret ouvert · {n} solutions",
-  'pathway.vote.turnoutMembers.one': "{n} membre sur {m} a voté ({pct} %)",
-  'pathway.vote.turnoutMembers.other': "{n} membres sur {m} ont voté ({pct} %)",
-  'pathway.vote.turnoutList.one': "{n} personne sur les {m} de la liste électorale a voté ({pct} %)",
-  'pathway.vote.turnoutList.other': "{n} personnes sur les {m} de la liste électorale ont voté ({pct} %)",
   'pathway.vote.youGaveHearts': "Solutions auxquelles vous avez donné des cœurs : {n} sur {total}.",
   'pathway.vote.send': "Envoyer mon vote",
   'pathway.vote.final': "Vous ne pourrez plus modifier votre vote après l'avoir envoyé.",
@@ -23,6 +19,14 @@ const fr: Dictionary = {
   'pathway.vote.takeHeartFrom': "Retirer un cœur à : {start}",
   'pathway.vote.previewHead': "Voici le bulletin de vote, en lecture seule.",
   'pathway.vote.teaser': "Envoyez votre vote",
+  'pathway.vote.barPoints': "Points : {used} sur {pool}",
+  'pathway.vote.barNote': "Pas secret. Vous ne pourrez plus le modifier.",
+  'pathway.vote.disclosure': "Ce vote n'est pas secret. Toute personne qui peut lire ce sujet peut voir qui a donné des cœurs à quoi. Vous ne pourrez plus modifier votre vote après l'avoir envoyé.",
+  'pathway.vote.settingUp': "Le vote secret est en cours de préparation. Vous pourrez voter dès qu'il sera ouvert.",
+  'pathway.vote.planUnreadable': "Nous n'avons pas pu lire comment ce vote a été organisé, donc aucun bulletin n'est affiché. Réessayez ou rechargez la page.",
+  'pathway.vote.planMismatch': "Ce bulletin laisse de côté une solution qui remplissait la règle.",
+  'pathway.vote.closedUnsent': "Vos cœurs n'ont pas été envoyés avant la clôture du vote.",
+  'pathway.vote.unknownChoice': "Cette application n'a pas pu charger cette solution. Elle reste sur le bulletin.",
 };
 
 export default fr;
