@@ -110,7 +110,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
         {/* The date only exists once ratification has happened — showing it next to a
             "Pending ratification" badge contradicted the badge (S17). Now on its own line
             under the title; the status badge sits top-right in the eyebrow row (S32 F3). */}
-        {mandate.status === 'ratified' && (
+        {mandate.status === 'ratified' && mandate.ratifiedOn && (
           <span className={styles.ratified}>
             <CalendarCheck size={14} aria-hidden />
             {t('mandate.ratifiedOn', 'Ratified {date}', { date: ratified })}
@@ -120,7 +120,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
 
       {view === 'plain' && (
         <div className={styles.plain}>
-          <p className={styles.preamble}>{mandate.preamble}</p>
+          {mandate.preamble?.trim() && <p className={styles.preamble}>{mandate.preamble}</p>}
 
           <section className={styles.section} aria-labelledby="mandate-commitments">
             <h2 id="mandate-commitments" className={styles.sectionTitle}>

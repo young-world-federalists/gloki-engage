@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { HeartHandshake, Globe, Plus, ShieldCheck, ChevronDown } from 'lucide-react';
 import { Badge, Banner, Button, CountryFlag, Modal, ProgressBar } from '../shared';
 import { useI18n } from '../../i18n';
 import { useOrganization } from '../../hooks/useOrganization';
+import { useDemoMode } from '../../hooks/useDemoMode';
 import type { TFunction } from '../../i18n';
 import {
   getAdopters,
@@ -49,6 +51,8 @@ interface AdoptionFrameworkProps {
 const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
   const { t, locale } = useI18n();
   const { organization } = useOrganization();
+  // Adopting is designed, not built: only the demo page has the list and the form.
+  const isDemo = useDemoMode();
   const [adopters, setAdopters] = useState<MandateAdopter[]>(() => getAdopters(mandateId));
   const [modalOpen, setModalOpen] = useState(false);
   const [justAddedName, setJustAddedName] = useState<string | null>(null);
@@ -84,21 +88,32 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
             {t('mandate.adoptionTitle', 'From mandate to action')}
           </h2>
         </div>
-        <p className={styles.intro}>
-          {t(
-            'mandate.adoptionIntro',
-            'Organizations endorse the mandate, subscribe to act on it, and report their progress back to the community.',
-          )}
-        </p>
+        {isDemo && (
+          <p className={styles.intro}>
+            {t(
+              'mandate.adoptionIntro',
+              'Organizations endorse the mandate, subscribe to act on it, and report their progress back to the community.',
+            )}
+          </p>
+        )}
       </header>
 
+      {!isDemo ? (
+        <p className={styles.notYet}>
+          {t('mandate.adoptionNotYet', 'Organizations cannot adopt a mandate in the app yet. To respond, write to the community or contact us.')}{' '}
+          <Link to="/identity/contact">{t('contact.title', 'Contact Gloki')}</Link>
+        </p>
+      ) : (
+      <>
       <div className={styles.summary}>
         <p className={styles.summaryHeadline}>
-          {t('mandate.adoptionCount', '{n} organizations have adopted this mandate', {
-            n: summary.total,
-          })}
+          {summary.total === 0
+            ? t('mandate.adoptionNone', 'No organization has responded yet.')
+            : t('mandate.adoptionCount', '{n} organizations have adopted this mandate', {
+                n: summary.total,
+              })}
         </p>
-        <p className={styles.summaryBreakdown}>
+        <p className={styles.summaryBreakdown} hidden={summary.total === 0}>
           {t(
             'mandate.adoptionBreakdown',
             '{endorsed} endorsing · {subscribed} subscribed and reporting · across {countries} {countryWord}',
@@ -142,6 +157,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
 
       {/* The summary above already states the count + breakdown, so the full
           list is one tap away rather than a standing wall (W4 4.7). */}
+      {adopters.length > 0 && (
       <button
         type="button"
         className={styles.discloseToggle}
@@ -158,6 +174,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
           className={`${styles.chevron}${showAdopters ? ` ${styles.chevronOpen}` : ''}`}
         />
       </button>
+      )}
 
       <ul id="adopters-panel" className={styles.list} hidden={!showAdopters}>
         {adopters.map((a) => (
@@ -174,6 +191,8 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
         presetType={organization?.type}
         presetCountry={organization?.country}
       />
+      </>
+      )}
     </section>
   );
 };

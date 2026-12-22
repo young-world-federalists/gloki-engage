@@ -144,6 +144,8 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
           </div>
         )}
 
+        {/* Rows show only what there is to show: no reach or jurisdiction line for a mandate that has none. */}
+        {provenance.participants > 0 && provenance.countries > 0 && (
         <div className={styles.row}>
           <dt className={styles.rowLabel}>{t('mandate.card.reachLabel', 'Reach')}</dt>
           <dd className={styles.rowValue}>
@@ -153,7 +155,9 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
             })}
           </dd>
         </div>
+        )}
 
+        {countries.length > 0 && (
         <div className={styles.row}>
           <dt className={styles.rowLabel}>{t('mandate.card.jurisdictionLabel', 'Jurisdiction')}</dt>
           <dd className={styles.rowValue}>
@@ -175,6 +179,7 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
             )}
           </dd>
         </div>
+        )}
 
         {typeof backers === 'number' && (
           <div className={styles.row}>
