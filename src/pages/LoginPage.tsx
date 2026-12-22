@@ -170,7 +170,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
         return t('login.server.errorProtocol', 'The address must start with https:// or http://.');
       return null;
     } catch {
-      return t('login.server.errorInvalid', 'Enter a full address, like https://your-node.org.');
+      return pilot?.nodeAddressInvalid ?? t('login.server.errorInvalid', 'Enter a full address, like https://your-node.org.');
     }
   };
 
@@ -244,19 +244,19 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const problemWords: Record<SignInProblemKind, [string, string]> = {
     closed: [
       t('signin.error.closed.title', 'You closed the window before finishing'),
-      t('signin.error.closed.body', 'You are not signed in. You can try again. If the window showed an error, the node may be down. Try again in a few minutes.'),
+      pilot?.closedBody ?? t('signin.error.closed.body', 'You are not signed in. You can try again. If the window showed an error, the node may be down. Try again in a few minutes.'),
     ],
     blocked: [
       t('signin.error.blocked.title', 'Your browser blocked the second window'),
       t('signin.error.blocked.body', 'Allow pop-ups for this page, then try again.'),
     ],
     unreachable: [
-      t('signin.error.unreachable.title', 'We cannot reach the node'),
+      pilot?.unreachableTitle ?? t('signin.error.unreachable.title', 'We cannot reach the node'),
       t('signin.error.unreachable.body', 'This is on our side or your connection, not something you did. Try again in a few minutes. If it goes on, write to {email}.', { email: CONTACT_EMAIL }),
     ],
     refused: [
-      t('signin.error.refused.title', 'The node did not sign you in'),
-      t('signin.error.refused.body', 'Try again. If you chose a different node, check its address.'),
+      pilot?.refusedTitle ?? t('signin.error.refused.title', 'The node did not sign you in'),
+      pilot?.refusedBody ?? t('signin.error.refused.body', 'Try again. If you chose a different node, check its address.'),
     ],
     declined: [
       t('signin.error.declined.title', 'You did not approve in the other window'),
@@ -308,10 +308,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
 
   const nodeRow = (
     <div className={styles.nodeRow}>
-      <span className={styles.nodeLabel}>{t('beta.node.host.label', 'Your node')}</span>
+      <span className={styles.nodeLabel}>{pilot?.nodeLabel ?? t('beta.node.host.label', 'Your node')}</span>
       <span className={styles.nodeHost}>{hostOf(nodeUrl)}</span>
       {isDefaultNode(nodeUrl) && (
-        <span className={styles.nodeNote}>{t('beta.node.host.default', 'The Gloki team runs this node.')}</span>
+        <span className={styles.nodeNote}>{pilot?.nodeDefault ?? t('beta.node.host.default', 'The Gloki team runs this node.')}</span>
       )}
     </div>
   );
@@ -324,7 +324,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
         {t('beta.node.know.title', 'Before you start')}
       </h2>
       <p className={styles.know}>
-        {t('beta.node.know.read', 'Whoever runs your node can read what you store on it. It is not encrypted yet.')}
+        {pilot?.nodeReads ?? t('beta.node.know.read', 'Whoever runs your node can read what you store on it. It is not encrypted yet.')}
       </p>
       {(newcomer || !isBeta) && (
         <p className={styles.know}>
@@ -338,7 +338,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     <div className={styles.inputGroup}>
       <label htmlFor="serverUrl" className={styles.fieldLabel}>
         <Server size={18} aria-hidden />
-        {isBeta ? t('login.node.address', 'Node address') : t('login.node.label', 'Address of your node')}
+        {pilot ? pilot.nodeAddress : isBeta ? t('login.node.address', 'Node address') : t('login.node.label', 'Address of your node')}
       </label>
       <p id="serverUrl-hint" className={styles.fieldHint}>
         {t('login.node.hint', 'Most people never need to change this.')}

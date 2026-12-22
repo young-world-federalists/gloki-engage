@@ -114,7 +114,7 @@ const InviteWelcome: React.FC<{ invite: Invite; member?: boolean; onContinue: ()
         )}
         {!ended && !member && (
           <p className={styles.small}>
-            {t('pilot.join.seen', 'The round’s members see your name, your country, and every draft, co-signature and comment of yours. Drafts on the ballot are published with the result. What is written to the round’s record stays there and cannot be deleted.')}
+            {t('pilot.join.seen', 'The round’s members see your name, your country, and every draft, co-signature and comment of yours. Drafts on the ballot are published with the result. What you post in the round stays there and cannot be deleted.')}
           </p>
         )}
         <p className={styles.small}>

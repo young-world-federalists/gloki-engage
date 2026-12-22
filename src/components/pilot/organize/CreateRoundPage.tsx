@@ -162,7 +162,7 @@ const CreateRoundForm: React.FC<{ community: string }> = ({ community }) => {
             </Button>
             {saving && (
               <p className={styles.note} role="status">
-                {t('pilot.organize.create.saving', 'This takes several seconds. Your node may ask you to approve it. Keep this page open.')}
+                {t('pilot.organize.create.saving', 'This takes several seconds. Your server may ask you to approve it. Keep this page open.')}
               </p>
             )}
           </div>

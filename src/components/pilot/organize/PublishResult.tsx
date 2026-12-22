@@ -168,7 +168,7 @@ const Preview: React.FC<{ frozen: Draft[]; missing: boolean; members: Member[]; 
       <Button size="lg" fullWidth loading={busy} disabled={!agreed || missing} onClick={() => void publish()}>
         {t('pilot.organize.publish.button', 'Publish the result')}
       </Button>
-      {busy && <p className={styles.note} role="status">{t('pilot.organize.publish.busy', 'Publishing. This takes several seconds, and your node may ask you to approve it. Keep this page open.')}</p>}
+      {busy && <p className={styles.note} role="status">{t('pilot.organize.publish.busy', 'Publishing. This takes several seconds, and your server may ask you to approve it. Keep this page open.')}</p>}
     </>
   );
 };

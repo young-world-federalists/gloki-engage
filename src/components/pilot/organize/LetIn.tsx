@@ -5,6 +5,7 @@ import { useT } from '../../../i18n';
 import { letIn, rules, type Member } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { errorText, Field, Section } from '../shared';
+import Fold from './Fold';
 import styles from './organize.module.scss';
 
 const AGENT = /^0x[0-9a-fA-F]{40}$/;
@@ -19,8 +20,6 @@ function agentIn(text: string): string {
     return '';
   }
 }
-
-const shortId = (agent: string): string => (agent.length > 14 ? `${agent.slice(0, 6)}…${agent.slice(-4)}` : agent);
 
 type Outcome = { state: 'idle' | 'busy' | 'done' } | { state: 'failed'; message: string };
 
@@ -46,7 +45,7 @@ function useLetIn() {
 const OutcomeLine: React.FC<{ outcome: Outcome }> = ({ outcome }) => {
   const t = useT();
   if (outcome.state === 'busy') {
-    return <p className={styles.note} role="status">{t('pilot.organize.letIn.busy', 'Letting them in. Your node asks for your passkey.')}</p>;
+    return <p className={styles.note} role="status">{t('pilot.organize.letIn.busy', 'Letting them in. Your server asks for your passkey.')}</p>;
   }
   if (outcome.state === 'done') {
     return (
@@ -86,8 +85,11 @@ const Request: React.FC<{ agent: string; members: Member[] | undefined }> = ({ a
           : t('pilot.organize.letIn.means', 'They join {community}, can read and write in this round, and can vote.', { community: round.communityName })}
       </p>
       <p className={styles.note}>
-        {t('pilot.organize.letIn.check', 'Say yes only if you know who sent you this link. The page cannot tell you their name yet. Their id is {id}.', { id: shortId(agent) })}
+        {t('pilot.organize.letIn.check', 'Say yes only if you know who sent you this link. The page cannot tell you their name yet.')}
       </p>
+      <Fold title={t('pilot.organize.letIn.details', 'Technical details')}>
+        <p className={styles.text}>{t('pilot.organize.letIn.id', 'Their id: {id}', { id: agent })}</p>
+      </Fold>
       {outcome.state !== 'done' && (
         <Button fullWidth loading={outcome.state === 'busy'} onClick={() => void run(agent)}>
           {outcome.state === 'failed' ? t('pilot.organize.letIn.again', 'Try again') : t('pilot.organize.letIn.yes', 'Let them in')}
