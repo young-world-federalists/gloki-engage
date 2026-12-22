@@ -8,6 +8,7 @@ const sw: Dictionary = {
   'pathway.feed.createMovesOn': 'Hakuna anayeweza kununua kura zaidi. Tatizo linaweza kusonga mbele angalau nusu ya wanachama wakishaliunga mkono.',
   'pathway.feed.problemInfo': 'Tatizo linaweza kusonga mbele angalau nusu ya wanachama wa jumuiya yake wakishaliunga mkono.',
   'pathway.feed.proposalsInfo': 'Ongeza masuluhisho na uunge mkono unayoyapenda. Aliyeanzisha suala ndiye anayeanzisha kura.',
+  'pathway.feed.stripLabel': 'Hatua tano',
   'pathway.feed.featureName': 'Hatua tano zilizo wazi',
   'pathway.feed.featureDesc': 'Tatizo, sababu, suluhisho, kura, agizo.',
 };

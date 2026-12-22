@@ -8,6 +8,7 @@ const fr: Dictionary = {
   'pathway.feed.createMovesOn': "Personne ne peut acheter plus de voix. Un problème peut avancer dès qu'au moins la moitié des membres l'ont appuyé.",
   'pathway.feed.problemInfo': "Un problème peut avancer dès qu'au moins la moitié des membres de sa communauté l'ont appuyé.",
   'pathway.feed.proposalsInfo': 'Ajoutez des solutions et soutenez celles qui vous conviennent. La personne qui a lancé le sujet lance le vote.',
+  'pathway.feed.stripLabel': 'Les cinq étapes',
   'pathway.feed.featureName': 'Cinq étapes claires',
   'pathway.feed.featureDesc': 'Problème, causes, solutions, vote, mandat.',
 };

@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Banner, Button } from '../shared';
 import { useI18n } from '../../i18n';
+import { useAppSelector } from '../../store/hooks';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { useOrganization } from '../../hooks/useOrganization';
@@ -24,8 +25,9 @@ interface Props {
 const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
   const { t, tn } = useI18n();
   const navigate = useNavigate();
-  const { canCurrentUserParticipate, ruleFor, currentUserVouchCount, isReady } = useCommunityTrust(communityId);
+  const { canCurrentUserParticipate, ruleFor, isMember, currentUserVouchCount, isReady } = useCommunityTrust(communityId);
   const { isOrganization } = useOrganization();
+  const me = useAppSelector((s) => s.user.publicKey);
   // Vouches needed now, from the verification contract (fewer than four while the network is small).
   const { required, phase } = useVerificationRegistry();
 
@@ -55,7 +57,8 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
   // While loading, don't flash a block — show the flow (reads are harmless in the mock).
   if (!isReady || canCurrentUserParticipate(stage)) return <>{children}</>;
 
-  if (ruleFor(stage) === 'verified') {
+  // Membership first: someone who has not joined needs to join, however many vouches they have.
+  if (ruleFor(stage) === 'verified' && isMember(me ?? '')) {
     return (
       <Banner
         tone="warning"
@@ -76,7 +79,7 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
     );
   }
 
-  // rule === 'members' and the user isn't a member ('anyone' never blocks)
+  // The user isn't a member, under 'members' or 'verified' ('anyone' never blocks)
   return (
     <Banner
       tone="info"
