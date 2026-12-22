@@ -7,12 +7,18 @@ import { useCommunityTrust } from '../../hooks/useCommunityTrust';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { useOrganization } from '../../hooks/useOrganization';
 import type { PipelineStage } from '../../services/trust';
+import { BOX, msgText } from '../../services/pathway/progressMessages';
 
 interface Props {
   communityId: string;
   stage: PipelineStage;
   /** The participation flow to gate. Always-visible read-only content stays OUTSIDE this. */
   children: React.ReactNode;
+  /**
+   * The Vote stage only: whether its vote is open or secret, for the line a member who is not
+   * verified reads (PLAN.md 5.5.1). Left out, the general line.
+   */
+  voteMode?: 'open' | 'secret';
 }
 
 /**
@@ -22,7 +28,7 @@ interface Props {
  * The hook's canCurrentUserParticipate already encodes membership + trust, so the
  * gate only needs the rule + the user's vouch count to word the message.
  */
-const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
+const StageGate: React.FC<Props> = ({ communityId, stage, children, voteMode }) => {
   const { t, tn } = useI18n();
   const navigate = useNavigate();
   const { canCurrentUserParticipate, ruleFor, isMember, currentUserVouchCount, isReady } = useCommunityTrust(communityId);
@@ -68,6 +74,19 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
 
   // Membership first: someone who has not joined needs to join, however many vouches they have.
   if (ruleFor(stage) === 'verified' && isMember(me ?? '')) {
+    const counted = required > 0 && phase !== 'founder';
+    const have = Math.min(currentUserVouchCount, required);
+    const body = stage === 'vote' && voteMode === 'secret'
+      // A secret vote's list was fixed when it started: getting verified counts for the next one.
+      ? msgText(t, tn, BOX.notOnListUnverified())
+      : stage === 'vote' && voteMode === 'open'
+        ? msgText(t, tn, counted ? BOX.verifyVote(required, have) : BOX.verifyVoteNoCount())
+        : counted
+          ? tn('pathway.verify.gateBody', required, {
+              one: 'Only verified members can take part here. You need 1 vouch from a verified person; you have {n}. Ask people who know you.',
+              other: 'Only verified members can take part here. You need {r} vouches from verified people; you have {n}. Ask people who know you.',
+            }, { r: required, n: have })
+          : t('pathway.verify.gateBodyNoCount', 'Only verified members can take part here. Ask people who know you to vouch for you.');
     return (
       <Banner
         tone="warning"
@@ -78,12 +97,7 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
           </Button>
         }
       >
-        {required > 0 && phase !== 'founder'
-          ? tn('pathway.verify.gateBody', required, {
-              one: 'Only verified members can take part here. You need 1 vouch from a verified person; you have {n}. Ask people who know you.',
-              other: 'Only verified members can take part here. You need {r} vouches from verified people; you have {n}. Ask people who know you.',
-            }, { r: required, n: Math.min(currentUserVouchCount, required) })
-          : t('pathway.verify.gateBodyNoCount', 'Only verified members can take part here. Ask people who know you to vouch for you.')}
+        {body}
       </Banner>
     );
   }

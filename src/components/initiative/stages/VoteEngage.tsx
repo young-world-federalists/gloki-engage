@@ -1,9 +1,16 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import StageGate from '../../community/StageGate';
 import VoteStage from '../../stages/VoteStage';
 import VoteExplainer from './VoteExplainer';
 import VotePreview from './VotePreview';
 import { useCommunityTrust } from '../../../hooks/useCommunityTrust';
+import { useOrganization } from '../../../hooks/useOrganization';
+import { useAppSelector } from '../../../store/hooks';
+import { useI18n } from '../../../i18n';
+import { Banner, Button } from '../../shared';
+import { BOX, msgText } from '../../../services/pathway/progressMessages';
+import { useVotePlan } from '../../collaboration/flows/voting/QVFlow.plan';
 import styles from './VoteEngage.module.scss';
 
 interface VoteEngageProps {
@@ -26,20 +33,43 @@ interface VoteEngageProps {
  * The preview does pure reads, so no write path leaks past the gate.
  */
 const VoteEngage: React.FC<VoteEngageProps> = ({ initiativeId, communityId, communityMemberCount }) => {
-  const { canCurrentUserParticipate, isReady } = useCommunityTrust(communityId);
+  const { t, tn } = useI18n();
+  const navigate = useNavigate();
+  const { canCurrentUserParticipate, isReady, isMember, ruleFor } = useCommunityTrust(communityId);
+  const { isOrganization } = useOrganization();
+  const me = useAppSelector((s) => s.user.publicKey);
+  const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
+  const nameRead: unknown = useAppSelector((s) => s.communities.communityProperties[communityId]?.name);
+  const communityName = typeof nameRead === 'string' ? nameRead : '';
+  // Whether the vote is (or is about to be) secret, from the issue's shared reading: the gate's
+  // line for a member who is not verified differs. Nothing here reads the ballot.
+  const { secretSaid } = useVotePlan(initiativeId);
   // Mirror StageGate's loading grace (reads are harmless in the mock): assume
   // participation while permissions load, so we don't flash the preview.
   const canVote = !isReady || canCurrentUserParticipate('vote');
+  // The people who cannot act (PLAN.md 5.5.1): an organisation, and someone who has not joined.
+  const notMember = isReady && !isOrganization && Array.isArray(members) && !!me && !isMember(me) && ruleFor('vote') !== 'anyone';
 
   return (
     <div className={styles.engage}>
-      <StageGate communityId={communityId} stage="vote">
-        <VoteStage initiativeId={initiativeId} communityMemberCount={communityMemberCount} communityId={communityId} />
-      </StageGate>
+      {isOrganization ? (
+        <Banner tone="info">{msgText(t, tn, BOX.organisation())}</Banner>
+      ) : notMember && communityName ? (
+        <Banner
+          tone="info"
+          action={<Button size="sm" onClick={() => navigate('/welcome')}>{t('gate.join', 'Join in')}</Button>}
+        >
+          {msgText(t, tn, BOX.join(communityName))}
+        </Banner>
+      ) : (
+        <StageGate communityId={communityId} stage="vote" voteMode={secretSaid ? 'secret' : 'open'}>
+          <VoteStage initiativeId={initiativeId} communityMemberCount={communityMemberCount} communityId={communityId} />
+        </StageGate>
+      )}
       {!canVote && (
         <>
           <VoteExplainer />
-          <VotePreview initiativeId={initiativeId} communityMemberCount={communityMemberCount} />
+          <VotePreview initiativeId={initiativeId} communityMemberCount={communityMemberCount} communityId={communityId} />
         </>
       )}
     </div>

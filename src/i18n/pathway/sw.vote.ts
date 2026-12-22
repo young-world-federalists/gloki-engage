@@ -8,10 +8,6 @@ const sw: Dictionary = {
   'pathway.vote.statusOpen.other': "Kura iko wazi · suluhisho {n}",
   'pathway.vote.secretStatusOpen.one': "Kura ya siri iko wazi · suluhisho {n}",
   'pathway.vote.secretStatusOpen.other': "Kura ya siri iko wazi · suluhisho {n}",
-  'pathway.vote.turnoutMembers.one': "Mwanachama {n} kati ya {m} amepiga kura ({pct}%)",
-  'pathway.vote.turnoutMembers.other': "Wanachama {n} kati ya {m} wamepiga kura ({pct}%)",
-  'pathway.vote.turnoutList.one': "Mtu {n} kati ya {m} walio kwenye orodha ya wapiga kura amepiga kura ({pct}%)",
-  'pathway.vote.turnoutList.other': "Watu {n} kati ya {m} walio kwenye orodha ya wapiga kura wamepiga kura ({pct}%)",
   'pathway.vote.youGaveHearts': "Masuluhisho uliyoyapa mioyo: {n} kati ya {total}.",
   'pathway.vote.send': "Tuma kura yangu",
   'pathway.vote.final': "Huwezi kubadilisha kura yako baada ya kuituma.",
@@ -23,6 +19,14 @@ const sw: Dictionary = {
   'pathway.vote.takeHeartFrom': "Ondoa moyo kutoka: {start}",
   'pathway.vote.previewHead': "Hii ndiyo karatasi ya kura, ya kusoma tu.",
   'pathway.vote.teaser': "Tuma kura yako",
+  'pathway.vote.barPoints': "Pointi: {used} kati ya {pool}",
+  'pathway.vote.barNote': "Si ya siri. Huwezi kuibadilisha baadaye.",
+  'pathway.vote.disclosure': "Kura hii si ya siri. Yeyote anayeweza kusoma suala hili anaweza kuona nani alitoa mioyo kwa nini. Huwezi kubadilisha kura yako baada ya kuituma.",
+  'pathway.vote.settingUp': "Kura ya siri inaandaliwa. Utaweza kupiga kura itakapofunguliwa.",
+  'pathway.vote.planUnreadable': "Hatukuweza kusoma jinsi kura hii ilivyoandaliwa, kwa hiyo hakuna karatasi ya kura inayoonyeshwa. Jaribu tena, au pakia upya ukurasa.",
+  'pathway.vote.planMismatch': "Karatasi hii ya kura inaacha nje suluhisho lililotimiza kanuni.",
+  'pathway.vote.closedUnsent': "Mioyo yako haikutumwa kabla kura kufungwa.",
+  'pathway.vote.unknownChoice': "Programu hii haikuweza kupakia suluhisho hili. Bado liko kwenye karatasi ya kura.",
 };
 
 export default sw;
