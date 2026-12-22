@@ -1333,6 +1333,10 @@ const fr: Dictionary = {
   'connectivity.viaUssd': 'via USSD',
   'connectivity.offlineBanner.title': 'Vous êtes hors ligne',
   'connectivity.offlineBanner.body': 'Certains contenus peuvent ne pas se charger tant que vous n’êtes pas reconnecté.',
+  // A publish while the page is open (services/appUpdate.ts)
+  'update.title': 'Gloki a été mis à jour pendant que cette page était ouverte',
+  'update.body': 'Des parties de cette page ne se chargent plus. Copiez le texte que vous n’avez pas encore envoyé, puis rechargez la page. Ce que vous avez envoyé avant n’est pas touché.',
+  'update.reload': 'Recharger la page',
 
   // ── Transnational presence motifs ──────────────────────────────────────
   'presence.participantsFrom': '{people} participants de {countries} pays',
