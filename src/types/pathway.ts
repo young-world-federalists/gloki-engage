@@ -1,0 +1,192 @@
+// Shared shapes of the issue pathway redesign (PLAN.md section 5.1, W0-0).
+// Names are fixed once wave 0 merges: fields may be added, never renamed.
+import type { ReactNode } from 'react';
+import type { InitiativeRoles } from '../services/initiativeRoles';
+import type { VoteRules } from '../services/pathway/decisions';
+
+export type { VoteRules };
+
+export type Step = 'problem' | 'discussion' | 'proposals' | 'vote' | 'mandate';
+
+/** Who is reading, as far as the box is concerned. */
+export type Person = 'author' | 'member' | 'unverified' | 'notOnList' | 'nonMember' | 'organisation';
+
+/** A message to show: its key, English default, and what fills it. `count` picks a plural form. */
+export interface Msg {
+  key: string;
+  en: string;
+  params?: Record<string, string | number>;
+  count?: number;
+}
+
+export type ActionId = 'second' | 'addCause' | 'addSolution' | 'toBallot' | 'backMandate' | 'getVerified' | 'join' | 'newIssueFrom';
+export type MoveId = 'toCauses' | 'toSolutions' | 'startVote' | 'endVote' | 'publish';
+export type AuthorTool = 'planDate' | 'changeClose' | 'editProblem' | 'addMover' | 'tellMembers';
+
+export interface VoteChange {
+  at: string;
+  by: string;
+  closesAt: string;
+}
+
+export interface ProgressInput {
+  stage: Step;
+  person: Person;
+  isMover: boolean;
+  /** The movers' names, ready for a sentence ("Amina Wanjiru and Ben Otieno"). */
+  movers: string;
+  firstMover: string;
+  me: { seconded: 'up' | 'down' | null; voted: boolean; vouches: number; vouchesNeeded: number };
+  counts: {
+    members: number;
+    seconds: number;
+    needed: number;
+    causes: number | null;
+    solutions: number | null;
+    onBallot: number | null;
+    voters: number | null;
+    canVote: number | null;
+    roll: number | null;
+  };
+  vote: {
+    mode: 'open' | 'secret' | null;
+    closesAt: string | null;
+    close: 'fixed' | 'advisory' | 'none';
+    closed: boolean;
+    counted: boolean;
+    outcome: 'winner' | 'tied' | 'empty' | null;
+    lastChange: VoteChange | null;
+  };
+  plannedUntil: string | null;
+  rules: VoteRules;
+  voteRule: 'members' | 'verified';
+  secretOffered: boolean;
+  community: string;
+  now: string;
+}
+
+export interface ProgressView {
+  heading: Msg;
+  you: Msg | null;
+  action: ActionId | null;
+  status: Msg[];
+  remind: boolean;
+  verifyLine: Msg[] | null;
+  authorRow: { sentence: Msg; move: MoveId | null; disabledReason: Msg | null; more: AuthorTool[] } | null;
+}
+
+export interface MoveEffects {
+  does: Msg[];
+  warnings: Msg[];
+  refusal: Msg | null;
+  ballot: { on: string[]; off: { id: string; why: 'merged' | 'noBacker' }[] } | null;
+}
+
+/** Stored in the issue's `vote_plan` property when a vote starts. Holds nothing about members. */
+export interface VotePlanV1 {
+  v: 1;
+  mode: 'open' | 'secret';
+  rules: VoteRules;
+  closesAt: string | null;
+  setAt: string;
+  setBy: string;
+  ballot: string[];
+  leftOff: { id: string; why: 'merged' | 'noBacker' }[];
+  ballotAt?: string;
+  changes: VoteChange[];
+}
+
+/** A step's planned end, set by a mover ("planned until"). */
+export interface StagePlanV1 {
+  v: 1;
+  stage: Step;
+  until: string | null;
+}
+
+export interface StageLogEntry {
+  stage: Step;
+  at: string;
+  by: string;
+  eligible?: number;
+  voters?: number;
+  nonVerifiedBallots?: number;
+  offBallotBallots?: number;
+  ended?: 'atClose' | 'allVoted' | 'byMover';
+}
+
+/** What an issue says about itself (W0-5 `useIssueDetails`). No fallback words. */
+export interface IssueDetails {
+  title: string;
+  text: string;
+  sources: { url: string; title?: string }[];
+  countries: string[];
+  author: string;
+  createdAt: string | null;
+}
+
+export interface IssueSnapshot {
+  loadState: 'loading' | 'ready' | 'error';
+  /** The stage on the network now. */
+  liveStage: Step;
+  /** The stage the page shows: held at the old one until the person chooses to see the new. */
+  shownStage: Step;
+  show(): void;
+  details: IssueDetails | null;
+  roles: InitiativeRoles | null;
+  tally: { up: number; down: number } | null;
+  properties: Record<string, string>;
+  stream: 'open' | 'reconnecting' | 'closed';
+  checkedAt: string | null;
+  stageChange: { from: Step; to: Step; at: string } | null;
+}
+
+// Component props: wave 1 builds the components against these.
+export interface NowNextLineProps {
+  issueId: string;
+  communityId: string;
+}
+
+export interface IssueSectionProps {
+  id: string;
+  heading: string;
+  count?: number;
+  right?: ReactNode;
+  contextRow?: boolean;
+  open?: boolean;
+  onToggle?: () => void;
+  children: ReactNode;
+}
+
+export interface VoteBarProps {
+  used: number;
+  pool: number;
+  canSend: boolean;
+  sending: boolean;
+  onSend: () => void;
+}
+
+export interface ShareMessageButtonProps {
+  kind: 'tellMembers' | 'remindMover' | 'remindPeople' | 'askBackers';
+  issueId: string;
+  communityId: string;
+  stage: Step;
+}
+
+export interface IssueCardProps {
+  issueId: string;
+  communityId: string;
+  host: string;
+  agent: string;
+  title: string;
+  text: string;
+  stage: Step;
+  meta: string;
+  nowLine?: ReactNode;
+}
+
+export interface StartVoteSheetProps {
+  issueId: string;
+  communityId: string;
+  onDone: () => void;
+  secretChoice?: ReactNode;
+}
