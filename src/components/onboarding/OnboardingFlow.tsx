@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Stepper, Button, Card } from '../shared';
 import AppHeader from '../AppHeader';
 import { useT } from '../../i18n';
-import { isBeta } from '../../appMode';
+import { isBeta, isPilot } from '../../appMode';
+import * as pilotInvites from '../../services/pilot/invite';
 import { useDigitalAgent } from '../identity/agent/useDigitalAgent';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { saveDigitalAgentProfile, type DigitalAgentProfileFields } from '../identity/agent/digitalAgentContract';
@@ -27,6 +28,9 @@ import styles from './OnboardingFlow.module.scss';
 type OnboardingStepKey = 'agent' | 'rules' | 'ready' | 'kind';
 const DIRECT_STEPS: OnboardingStepKey[] = ['agent', 'rules', 'ready'];
 const BETA_STEPS: OnboardingStepKey[] = ['kind', 'agent', 'ready'];
+// Pilot (docs/PILOT.md): one step, a name and a country, then straight to the
+// invite that brought the person here, or to their round.
+const PILOT_STEPS: OnboardingStepKey[] = ['agent'];
 
 const STEP_LABELS: Record<OnboardingStepKey, [string, string]> = {
   agent: ['onboarding.step.agent', 'You'],
@@ -53,7 +57,7 @@ const OnboardingFlow: React.FC = () => {
   const { agent, saveAgent } = useDigitalAgent();
   const { serverUrl, publicKey, digitalAgentProfile, digitalAgentContractId } = useAppSelector((s) => s.user);
 
-  const stepKeys = isBeta ? BETA_STEPS : DIRECT_STEPS;
+  const stepKeys = isPilot ? PILOT_STEPS : isBeta ? BETA_STEPS : DIRECT_STEPS;
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
   const [index, setIndex] = useState(0);
@@ -92,6 +96,8 @@ const OnboardingFlow: React.FC = () => {
   const saving = useRef(false);
   const waiting = useRef<DigitalAgentProfileFields | null>(null);
   const contractIdRef = useRef(digitalAgentContractId);
+  // Pilot: what to do once the node has the profile (go on to the invite).
+  const afterSave = useRef<(() => void) | null>(null);
   useEffect(() => {
     contractIdRef.current = digitalAgentContractId;
   }, [digitalAgentContractId]);
@@ -113,8 +119,12 @@ const OnboardingFlow: React.FC = () => {
         saving.current = false;
         const nextFields = waiting.current;
         waiting.current = null;
-        if (nextFields) runSave(nextFields);
-        else setSaveState(ok ? 'saved' : 'failed');
+        if (nextFields) {
+          runSave(nextFields);
+          return;
+        }
+        setSaveState(ok ? 'saved' : 'failed');
+        if (ok) afterSave.current?.();
       });
   };
 
@@ -131,9 +141,14 @@ const OnboardingFlow: React.FC = () => {
     }
     runSave(fields);
   };
+  // Pilot: where the one step leads. The invite page finishes the joining.
+  const pilotNext = () => {
+    const pending = pilotInvites.pendingInvite();
+    return pending ? `/invite?${pilotInvites.INVITE_PARAM}=${pending}` : '/';
+  };
   const next = () => go(Math.min(index + 1, stepKeys.length - 1));
   const back = () => go(Math.max(index - 1, 0));
-  const exploreTo = isBeta ? '/forum' : '/stage/problem';
+  const exploreTo = isPilot ? pilotNext() : isBeta ? '/forum' : '/stage/problem';
   // An invitation the person opened before they had a profile: the last step takes them back to it.
   const [inviteCode] = useState(() => pendingInvite());
   const invite = parseInvite(inviteCode);
@@ -214,7 +229,17 @@ const OnboardingFlow: React.FC = () => {
               headingRef={headingRef}
               agent={agent}
               onBack={index > 0 ? () => go(index - 1) : undefined}
+              // Pilot: the profile must be on the node before the person joins (a
+              // join made earlier enrolls an empty name), so this one step waits
+              // for the save, and a failed save keeps them here to press again.
+              saving={isPilot && saveState === 'saving'}
+              failed={isPilot && saveState === 'failed'}
               onContinue={(fields) => {
+                if (isPilot) {
+                  afterSave.current = () => navigate(pilotNext());
+                  submitProfile(fields);
+                  return;
+                }
                 submitProfile(fields);
                 go(index + 1);
               }}

@@ -1,0 +1,26 @@
+@use '../../../styles/variables' as *;
+
+.person {
+  display: inline-flex;
+  align-items: baseline;
+  gap: $spacing-xs;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.flag {
+  flex-shrink: 0;
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sm {
+  font-size: $text-sm;
+}
+
+.md {
+  font-size: $text-base;
+}

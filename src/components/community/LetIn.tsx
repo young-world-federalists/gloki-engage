@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Banner, Button } from '../shared';
 import { useT } from '../../i18n';
+import { isPilot } from '../../appMode';
 import { communityAccess, letIn } from '../../services/contracts/glokiEngageCommunity';
 import { agentInRequest, nameInParams, requestInParams } from '../../utils/joinRequest';
 import styles from './LetIn.module.scss';
@@ -179,7 +180,9 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
               : t('members.letIn.vouchTitle', 'Vouch for them?')}
           </h3>
           <p className={styles.help}>
-            {t('members.letIn.vouchHelp', 'Vouch only if you know this person and that this account is theirs. Voting needs people others have vouched for.')}
+            {isPilot
+              ? t('pilot.shared.vouchHelp', 'Vouch only if you know this person and that this account is theirs.')
+              : t('members.letIn.vouchHelp', 'Vouch only if you know this person and that this account is theirs. Voting needs people others have vouched for.')}
           </p>
           {vouchOutcome?.tone !== 'success' && (
             <Button variant="primary" loading={vouching} onClick={handleVouch}>

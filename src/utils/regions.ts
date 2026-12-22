@@ -41,7 +41,7 @@ const ASIA_PACIFIC = new Set([
 const AFRICA = new Set([
   'AO','BJ','BW','BF','BI','CV','CM','CF','TD','KM','CD','CG','CI','DJ','GQ','ER','SZ','ET','GA','GM','GH',
   'GN','GW','KE','LS','LR','MG','MW','ML','MR','MU','MZ','NA','NE','NG','RW','ST','SN','SC','SL','SS',
-  'TZ','TG','UG','ZM','ZW','SO',
+  'TZ','TG','UG','ZA','ZM','ZW','SO',
 ]);
 
 export function regionOf(countryCode: string | undefined): RegionId {

@@ -1,0 +1,420 @@
+@use '../../../styles/variables' as *;
+
+// ─── Words ──────────────────────────────────────────────────────────────────
+
+.meta,
+.when {
+  margin: 0;
+  font-size: $text-sm;
+  color: $ink-soft;
+}
+
+.ask {
+  margin: 0;
+  font-size: $text-base;
+  line-height: 1.5;
+
+  & + & {
+    margin-top: $spacing-md;
+  }
+}
+
+.when {
+  font-size: $text-xs;
+}
+
+.strong {
+  font-weight: $font-bold;
+  color: $text;
+}
+
+// A link on a line of its own.
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+}
+
+// In a banner the ground is tinted, so the link takes the banner's own colour.
+.bannerLink {
+  composes: link;
+  color: inherit;
+
+  &:hover {
+    color: inherit;
+  }
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-height: $touch-target-min;
+  margin-bottom: $spacing-sm;
+  font-size: $text-sm;
+
+  // The kit spaces a section from what is above it; here the link is its heading's neighbour.
+  & + section {
+    margin-top: 0;
+  }
+}
+
+// ─── The list ───────────────────────────────────────────────────────────────
+
+.intro,
+.together {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+
+  p {
+    margin: 0;
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-sm;
+}
+
+.cardTitle {
+  width: 100%;
+  margin: 0;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+// The whole card opens the draft; the title is its one link.
+.cardLink {
+  display: flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  color: $text;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  &:hover {
+    color: $text;
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    &::after {
+      border-radius: $radius-lg;
+      outline: $focus-ring-width solid $focus-ring;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.by,
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-xs $spacing-sm;
+  max-width: 100%;
+  margin: 0;
+}
+
+.names {
+  column-gap: $spacing-md;
+}
+
+.preview {
+  display: -webkit-box;
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.standing {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  margin: 0;
+  font-size: $text-sm;
+  font-weight: $font-bold;
+  line-height: 1.4;
+}
+
+.standingIcon,
+.mine {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+// Brand blue marks what is the reader's own.
+.mine {
+  color: $primary;
+}
+
+.again {
+  margin: 0;
+  font-size: $text-sm;
+}
+
+.talk {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  min-height: $touch-target-min;
+  padding: $spacing-sm $spacing-lg;
+  border: 1px solid $hairline;
+  border-radius: $radius-lg;
+  background: $field;
+  color: $text;
+
+  &:hover {
+    border-color: $text;
+    color: $text;
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+  }
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+.talkWords {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chevron {
+  color: $ink-soft;
+}
+
+// ─── A draft ────────────────────────────────────────────────────────────────
+
+.draft {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-md;
+
+  * + & {
+    margin-top: $spacing-lg;
+  }
+
+  .back + & {
+    margin-top: 0;
+  }
+}
+
+.draftTitle {
+  width: 100%;
+  margin: 0;
+  font-size: $text-2xl;
+  font-weight: $font-semibold;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.byline {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+// As typed, line breaks kept; each paragraph takes the direction of its own script.
+.text,
+.words {
+  width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+  unicode-bidi: plaintext;
+  white-space: pre-wrap;
+}
+
+.text {
+  padding-block: $spacing-md;
+  border-block: 1px solid $hairline;
+  line-height: 1.65;
+}
+
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm $spacing-xl;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plainList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nowReading {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: $spacing-xs;
+  min-height: $touch-target-min;
+}
+
+// ─── Writing ────────────────────────────────────────────────────────────────
+
+.advice {
+  padding: $spacing-md $spacing-lg;
+  border-radius: $radius-lg;
+  background: $field;
+  font-size: $text-sm;
+
+  p {
+    margin: 0 0 $spacing-xs;
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-xs;
+    margin: 0;
+    padding-inline-start: $spacing-lg;
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+.bannerButton {
+  margin-top: $spacing-sm;
+}
+
+// ─── Comments ───────────────────────────────────────────────────────────────
+
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.comment {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.commentHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 $spacing-md;
+  margin: 0;
+}
+
+.about {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.4;
+
+  // The tap area reaches into the gaps, so one line and two look alike.
+  .link {
+    margin-block: (-$spacing-xs);
+  }
+}
+
+.replies {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  margin: 0;
+  padding: 0;
+  padding-inline-start: $spacing-md;
+  border-inline-start: 2px solid $hairline;
+  list-style: none;
+}
+
+.replyButton {
+  align-self: flex-start;
+  margin-block: (-$spacing-xs);
+  margin-inline-start: (-$spacing-lg);
+}
+
+@include dark {
+  .meta,
+  .when,
+  .chevron {
+    color: $dark-text-secondary;
+  }
+
+  .strong,
+  .cardLink,
+  .cardLink:hover {
+    color: $dark-text;
+  }
+
+  .talk,
+  .advice {
+    background: $dark-bg;
+    color: $dark-text;
+  }
+
+  .talk {
+    border-color: $dark-border;
+
+    &:hover {
+      border-color: $dark-text-secondary;
+      color: $dark-text;
+    }
+  }
+
+  .text,
+  .replies {
+    border-color: $dark-border;
+  }
+}

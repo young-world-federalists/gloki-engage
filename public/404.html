@@ -5,14 +5,17 @@
     <title>Gloki</title>
     <script type="text/javascript">
       // GitHub Pages SPA redirect
-      // Converts the path after /gloki-engage/ into a query parameter
-      // so that index.html can restore the correct route on load
+      // Converts the path after the site's base into a query parameter
+      // so that index.html can restore the correct route on load.
+      // Under <organization>.github.io the site lives in a folder (/gloki-engage/), which is kept.
+      // On a domain of its own (the pilot, docs/PILOT_HOSTING.md) the site is at the root.
       var l = window.location;
       var segments = l.pathname.slice(1).split('/');
+      var keep = /\.github\.io$/.test(l.hostname) ? 1 : 0;
       l.replace(
         l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
-        '/' + segments[0] + '/?/' +
-        segments.slice(1).join('/').replace(/&/g, '~and~') +
+        '/' + segments.slice(0, keep).map(function (s) { return s + '/'; }).join('') + '?/' +
+        segments.slice(keep).join('/').replace(/&/g, '~and~') +
         (l.search ? '&' + l.search.slice(1).replace(/&/g, '~and~') : '') +
         l.hash
       );

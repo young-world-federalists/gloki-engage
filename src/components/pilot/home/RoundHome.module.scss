@@ -1,0 +1,362 @@
+@use '../../../styles/variables' as *;
+
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xl;
+
+  // The column's gap separates the sections already.
+  > section {
+    margin-top: 0;
+  }
+}
+
+// ─── The next step ───
+
+.next {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  border-color: $text;
+}
+
+.nextLabel {
+  margin: 0;
+  font-size: $text-sm;
+  color: $ink-soft;
+}
+
+.nextTitle {
+  margin: 0;
+  font-size: $text-xl;
+  font-weight: $font-semibold;
+  line-height: 1.3;
+  color: $text;
+  overflow-wrap: anywhere;
+}
+
+.nextBody {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  margin-bottom: $spacing-sm;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text;
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0;
+  }
+}
+
+.strong {
+  font-weight: $font-bold;
+}
+
+// ─── Lines and rows ───
+
+.paper,
+.organizer {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-md;
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink-soft;
+}
+
+.organizer {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-xs $spacing-sm;
+}
+
+.paperIcon {
+  flex-shrink: 0;
+}
+
+.bannerWords {
+  margin: 0 0 $spacing-md;
+  line-height: 1.5;
+}
+
+.bannerLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  font-weight: $font-bold;
+  color: inherit;
+}
+
+.quiet,
+.question,
+.brief {
+  margin: 0;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text;
+  overflow-wrap: anywhere;
+}
+
+.quiet {
+  color: $ink-soft;
+}
+
+.question {
+  font-weight: $font-bold;
+}
+
+.reading {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  min-height: $touch-target-min;
+  font-size: $text-sm;
+  color: $ink-soft;
+
+  > :first-child {
+    flex-shrink: 0;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.news {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  a {
+    display: block;
+    padding-block: $spacing-md;
+    border-top: 1px solid $hairline;
+    font-size: $text-base;
+    line-height: 1.5;
+    color: $word-blue;
+    overflow-wrap: anywhere;
+  }
+
+  li:last-child a {
+    border-bottom: 1px solid $hairline;
+  }
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cardTitle {
+  margin: 0 0 $spacing-md;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+  line-height: 1.35;
+  color: $text;
+  overflow-wrap: anywhere;
+}
+
+.changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  a,
+  span {
+    display: inline-flex;
+    align-items: center;
+    min-height: $touch-target-min;
+    box-sizing: border-box;
+    padding-inline: $spacing-lg;
+    border: 1px solid $hairline;
+    border-radius: $radius-full;
+    font-size: $text-sm;
+    color: $text;
+    text-decoration: none;
+  }
+
+  a {
+    color: $word-blue;
+    font-weight: $font-bold;
+
+    &:hover {
+      border-color: $text;
+    }
+  }
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  padding-block: $spacing-md;
+  border-top: 1px solid $hairline;
+
+  &:last-child {
+    border-bottom: 1px solid $hairline;
+  }
+}
+
+.rowTitle {
+  margin: 0;
+  font-size: $text-base;
+  font-weight: $font-semibold;
+  line-height: 1.4;
+  color: $text;
+}
+
+.rowMeta {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink-soft;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+// A link that looks like the secondary button: it leaves the app.
+.call {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-height: $touch-target-min;
+  box-sizing: border-box;
+  padding-inline: $spacing-md;
+  border: 1px solid $text;
+  border-radius: $radius-md;
+  font-family: $font-display;
+  font-size: $text-sm;
+  font-weight: $font-semibold;
+  color: $text;
+  text-decoration: none;
+
+  &:hover {
+    background: $field-wash;
+  }
+}
+
+.calendar {
+  padding-inline: $spacing-xs;
+}
+
+// ─── The round's other pages ───
+
+.links {
+  display: flex;
+  flex-direction: column;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  min-height: $spacing-3xl;
+  padding-block: $spacing-xs;
+  border-top: 1px solid $hairline;
+  color: $text;
+  text-decoration: none;
+
+  &:last-child {
+    border-bottom: 1px solid $hairline;
+  }
+
+  &:hover {
+    background: $field-wash;
+  }
+}
+
+.linkLabel {
+  flex: 1;
+  min-width: 0;
+  font-family: $font-display;
+  font-size: $text-base;
+  font-weight: $font-semibold;
+}
+
+.linkCount {
+  @include tabular-nums;
+  font-size: $text-sm;
+  color: $ink-soft;
+}
+
+@include dark {
+  .next {
+    border-color: $dark-text-secondary;
+  }
+
+  .nextTitle,
+  .nextBody,
+  .question,
+  .brief,
+  .cardTitle,
+  .rowTitle {
+    color: $dark-text;
+  }
+
+  .nextLabel,
+  .paper,
+  .organizer,
+  .quiet,
+  .reading,
+  .rowMeta,
+  .linkCount {
+    color: $dark-text-secondary;
+  }
+
+  .news a {
+    border-color: $dark-border;
+    color: $primary-on-dark;
+  }
+
+  .changes {
+    a,
+    span {
+      border-color: $dark-border;
+      color: $dark-text;
+    }
+
+    a {
+      color: $primary-on-dark;
+    }
+  }
+
+  .row,
+  .link {
+    border-color: $dark-border;
+  }
+
+  .link {
+    color: $dark-text;
+  }
+
+  .call {
+    border-color: $dark-text;
+    color: $dark-text;
+  }
+}

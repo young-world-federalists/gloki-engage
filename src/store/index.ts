@@ -6,16 +6,16 @@ import flowContractsReducer from '../components/collaboration/flows/shared/flowC
 import preferencesReducer from './slices/preferencesSlice';
 import notificationsReducer from './slices/notificationsSlice';
 
-export const store = configureStore({
-  reducer: {
-    communities: communitiesReducer,
-    user: userReducer,
-    currency: currencyReducer,
-    flowContracts: flowContractsReducer,
-    preferences: preferencesReducer,
-    notifications: notificationsReducer,
-  },
-});
+export const reducer = {
+  communities: communitiesReducer,
+  user: userReducer,
+  currency: currencyReducer,
+  flowContracts: flowContractsReducer,
+  preferences: preferencesReducer,
+  notifications: notificationsReducer,
+};
+
+export const store = configureStore({ reducer });
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

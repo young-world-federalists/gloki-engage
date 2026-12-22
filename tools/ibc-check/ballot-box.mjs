@@ -249,12 +249,14 @@ const ticketFor = async (i, list) => {
   const proof = await B.proveMembership({ identity: ids2[i], roll: roll2, message: B.ticketMessage(envelopesHashed), scope: B.ticketScope(poll2.scope), artifacts: ARTIFACTS, singleThread: true });
   return { root: proof.root.toString(), nullifier: proof.nullifier.toString(), points: proof.points.map(String), envelopes: envelopesHashed };
 };
-// Sealed once per ballot and box, as a device does, with one ticket for both: a second try sends the same texts.
+// Sealed once per ballot and box, as a device does, with one ticket per box for its own text alone
+// (handin.ts, ticketsFor): a second try sends the same texts.
 const envelopes = [];
 for (const i of codes2.keys()) {
   const pairOf = [sealedFor(i, 1), sealedFor(i, 0)];
-  const ticket = await ticketFor(i, pairOf);
-  envelopes.push(pairOf.map((e) => ({ ...e, ticket })));
+  const made = [];
+  for (const e of pairOf) made.push({ ...e, ticket: await ticketFor(i, [e]) });
+  envelopes.push(made);
 }
 const through = (i) => Promise.all([B.passBallot(at[0], envelopes[i][0]), B.passBallot(at[1], envelopes[i][1])]);
 const fileOf = async (dir, name) => JSON.parse(await readFile(join(dir, name), 'utf8'));

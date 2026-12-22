@@ -1,0 +1,353 @@
+{
+  "format": "pilot-round-export",
+  "v": 1,
+  "synthetic": true,
+  "round": {
+    "id": "demo-pilot-round",
+    "title": "Which resolution do we take to the World Federalist Movement Congress?",
+    "decides": "approval",
+    "credits": 100,
+    "eligible": 21,
+    "closesAt": "2027-05-28T16:00:00Z"
+  },
+  "drafts": [
+    {
+      "id": 6,
+      "title": "A Parliamentary Assembly at the United Nations",
+      "cosigners": 4,
+      "text": "Noting that the United Nations speaks for governments, and that no body in it is chosen by the people of the world;\n\nNoting that parliaments and citizens in many countries have supported a parliamentary body at the United Nations for decades;\n\nNoting that such an assembly can begin as an advisory body under Article 22 of the Charter, without changing the Charter itself;\n\nThe Congress calls on:\n\n1. All member states to support a United Nations Parliamentary Assembly, set up by a vote of the General Assembly.\n\n2. The General Assembly to give this body the right to question senior officials, to give advice on the budget and to propose items for debate.\n\n3. National parliaments to send members who reflect all parties, with equal numbers of women and men, and at least one member under thirty five from each country.\n\n4. The assembly to give small states a fair voice and large populations a fair weight, and to publish how seats are shared.\n\n5. The assembly to prepare a plan for direct elections within ten years, beginning with the countries that are ready."
+    },
+    {
+      "id": 2,
+      "title": "A seat for future generations",
+      "cosigners": 2,
+      "text": "Noting that decisions made today on climate, debt and technology will bind people who are not yet born and cannot vote;\n\nNoting that states adopted a Declaration on Future Generations in 2024, and that a declaration alone gives nobody the duty to speak up when it is ignored;\n\nNoting that several countries and regions have tried an ombudsperson or commissioner for future generations, and that we can learn from what worked and what was closed down;\n\nThe Congress calls on:\n\n1. The Secretary-General to appoint a High Representative for Future Generations with a fixed term and an independent office.\n\n2. The General Assembly to give this person the right to speak in every main committee and to publish an opinion on any draft resolution with effects beyond thirty years.\n\n3. Member states to choose the candidate through an open process, with hearings that include young people from every region.\n\n4. Our member organizations to propose the same office in their own countries, and to report to the next Congress on what they achieved."
+    },
+    {
+      "id": 9,
+      "title": "Limit the veto in the Security Council",
+      "cosigners": 3,
+      "text": "Noting that any one of five states can stop the Security Council from acting, even when mass atrocities are under way;\n\nNoting that since 2022 the General Assembly meets within ten working days whenever a veto is cast, and that this has made each veto more visible without making it harder to use;\n\nNoting that ending the veto needs a change to the Charter, which the five permanent members can block, while a promise not to use it needs nobody’s permission;\n\nThe Congress calls on:\n\n1. The five permanent members to give up the veto in cases of genocide, crimes against humanity and war crimes, and to say so in writing.\n\n2. The Secretary-General to tell the Council when a case meets this test, so that the states involved do not judge themselves.\n\n3. The General Assembly to recommend action of its own whenever a veto blocks the Council in such a case.\n\n4. Candidates for elected seats on the Council to say in public whether they support this limit.\n\n5. Our member organizations to publish, once a year, a short list of every veto cast and what it stopped."
+    },
+    {
+      "id": 4,
+      "title": "A global citizens’ initiative",
+      "cosigners": 3,
+      "text": "Noting that a person can petition a town council or a parliament in many countries, and has no formal way to put a question to the United Nations;\n\nNoting that the European Union already lets one million citizens ask for a new law, and that this shows both the promise of such a tool and its limits when institutions may ignore the answer;\n\nNoting that people without steady internet access or an identity document are the ones most easily left out of online petitions;\n\nThe Congress calls on:\n\n1. The General Assembly to place a proposal on its agenda when it is signed by five million people from at least ten countries in every world region.\n\n2. The United Nations to offer signing on paper and by basic phone as well as online, in all official languages.\n\n3. Member states to protect everyone who signs or collects signatures from pressure and punishment.\n\n4. The General Assembly to give a public answer within one year, with reasons, whether or not it agrees.\n\n5. Our member organizations to run a trial initiative on one question before the next Congress."
+    },
+    {
+      "id": 5,
+      "title": "An international anti-corruption court",
+      "cosigners": 3,
+      "text": "Noting that when leaders steal public money, the courts of their own country are often the least able to judge them;\n\nNoting that almost every state has joined the United Nations Convention against Corruption, and that no international court can act when a state does not keep its promise;\n\nNoting that stolen money usually crosses several borders, and that the countries where it is hidden share the responsibility;\n\nThe Congress calls on:\n\n1. A group of willing states from every region to begin talks on a treaty for an international anti-corruption court.\n\n2. These states to give the court power over heads of state and senior officials when national courts are unwilling or unable to act.\n\n3. The treaty to return recovered money to the people it was taken from, under public oversight, and never through the same officials.\n\n4. The treaty to protect witnesses, journalists and whistleblowers, including help to move to another country.\n\n5. Our member organizations to ask their governments for a clear yes or no before the next Congress."
+    },
+    {
+      "id": 7,
+      "title": "Binding global rules for advanced AI",
+      "cosigners": 2,
+      "text": "Noting that the most powerful AI systems are built by a few companies in a few countries, while their effects reach everyone;\n\nNoting that states have agreed on principles for AI many times, and that principles without inspection depend on the good will of those who are being asked to slow down;\n\nNoting that many countries have little computing power of their own and are at risk of being only a market and a source of data;\n\nThe Congress calls on:\n\n1. Member states to begin talks on a binding treaty for the most capable AI systems, open to every state on equal terms.\n\n2. The treaty to create an international agency that can inspect large training runs and publish what it finds.\n\n3. The treaty to ban weapons that choose and attack human targets without meaningful human control.\n\n4. States and companies to pay into a shared fund, so that researchers in every region can study these systems and use them for public good.\n\n5. Our member organizations to bring workers, students and people affected by automated decisions into the talks."
+    }
+  ],
+  "ballots": {
+    "approval": [
+      [
+        1,
+        0,
+        0,
+        1,
+        0,
+        1
+      ],
+      [
+        1,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        1,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      [
+        1,
+        1,
+        1,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        1,
+        1
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ]
+    ],
+    "quadratic": [
+      [
+        3,
+        7,
+        2,
+        1,
+        3,
+        5
+      ],
+      [
+        3,
+        3,
+        4,
+        2,
+        6,
+        5
+      ],
+      [
+        6,
+        2,
+        2,
+        5,
+        2,
+        5
+      ],
+      [
+        5,
+        7,
+        2,
+        3,
+        3,
+        1
+      ],
+      [
+        5,
+        5,
+        4,
+        2,
+        5,
+        2
+      ],
+      [
+        6,
+        3,
+        1,
+        3,
+        3,
+        6
+      ],
+      [
+        3,
+        6,
+        6,
+        4,
+        1,
+        1
+      ],
+      [
+        2,
+        3,
+        6,
+        3,
+        5,
+        4
+      ],
+      [
+        6,
+        4,
+        3,
+        5,
+        2,
+        3
+      ],
+      [
+        7,
+        3,
+        4,
+        1,
+        4,
+        3
+      ],
+      [
+        5,
+        5,
+        3,
+        4,
+        3,
+        4
+      ],
+      [
+        3,
+        2,
+        7,
+        3,
+        3,
+        4
+      ],
+      [
+        4,
+        7,
+        3,
+        2,
+        2,
+        4
+      ],
+      [
+        4,
+        2,
+        3,
+        5,
+        6,
+        3
+      ],
+      [
+        5,
+        2,
+        4,
+        5,
+        5,
+        1
+      ],
+      [
+        6,
+        2,
+        3,
+        4,
+        3,
+        5
+      ],
+      [
+        6,
+        5,
+        3,
+        2,
+        4,
+        3
+      ],
+      [
+        5,
+        3,
+        5,
+        4,
+        3,
+        4
+      ]
+    ]
+  }
+}

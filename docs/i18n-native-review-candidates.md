@@ -3020,3 +3020,43 @@ Rules applied to every string: no long dash, no exclamation mark, sentence case,
 
 **Removed** (no code reads these keys any more; rows for them in older sections no longer apply):
 `about.closing`, `app.title`, `beta.doors.groupLabel`, `beta.doors.lead1`, `beta.doors.lead2`, `beta.doors.title`, `beta.node.door.contributor`, `beta.node.door.organisation`, `beta.node.door.person`, `join.scannerPlaceholder`, `login.error.connection`, `login.error.generic`, `login.error.invalidServer`, `mandate.card.reachNote`, `mandate.statusRatified`, `mandate.viewPlain`, `mandate.viewSpec`, `mandate.viewToggle`, `mechanisms.qv.leading`, `mechanisms.qv.supportUsedPct`, `mechanisms.qv.turnoutValue`, `onboarding.consent.dataLink`, `onboarding.consent.placeholder`, `onboarding.consent.privacyLink`, `onboarding.ready.title`, `onboarding.step.how`, `onboarding.step.invite`, `onboarding.step.vouch`, `verification.approve.emptyVerified`, `verification.approve.intro`, `verification.request.intro`
+
+## Pilot round wording pass (2026-12-22)
+
+Written or changed by a language model; no native speaker has read them. The strings are in `src/i18n/pilot/`.
+
+**Read these first (new or reworded, French and Swahili):** `pilot.join.who`, `pilot.join.what`, `pilot.join.seen`,
+`pilot.join.signin.server*`, `pilot.join.signin.closed`, `pilot.join.signin.unreachable`, `pilot.join.signin.refused*`,
+`pilot.reflect.credit.stays`, `pilot.reflect.credit.staysPublished`, `pilot.organize.publish.what`,
+`pilot.shared.community.*`, `pilot.shared.verify.*`, `pilot.shared.vouchHelp`, `pilot.shared.joinVouch`, and the
+`pilot.result.*` strings that now say "result" where they said "record" (fr "résultat" for "dossier", sw "matokeo" for
+"kumbukumbu").
+
+**French, questions**
+
+| Key | Now | Question |
+|---|---|---|
+| `pilot.vote.sending.sealing`, `.sealingOne` | Fermeture des bulletins / du bulletin | Replaces "Mise sous scellés" (what the police do). Is the link with "scellés" elsewhere still clear? |
+| `pilot.join.who` | un projet bénévole accueilli par | Is "accueilli par" right for "hosted by" an organization? |
+| the word "tour" | tour | It makes a reader think of the first or second round of an election. Is there a better word for the whole pilot? |
+| `pilot.shared.vouchHelp` | garant·e | Other strings use doublets ("coauteur ou coautrice"). Which one for the pilot? |
+
+**Swahili, proposed and not applied**
+
+| Key | Now | Proposed |
+|---|---|---|
+| `pilot.vote.toReview` and the other "chaguo zako / zangu / zilezile" strings in `sw.vote.ts` and `sw.reflect.ts` | chaguo zako | machaguo yako, with the verb changed too (yamehifadhiwa) |
+| `pilot.vote.kind.quadratic`, `pilot.result.method.quadratic*`, `pilot.organize.method.quadratic`, `pilot.result.votesNotPeople` | Kura ya quadratic | Kura ya pointi, first use "kura ya pointi (quadratic)" |
+| `pilot.vote.start.secret`, `pilot.vote.receipt.secret` | zimefungwa (both "closed" and "sealed") | zimefungwa kwa lakiri |
+| `pilot.join.paper.*` and the other strings about the ballot paper | Karatasi ya kura | Kadi ya mpiga kura (only if English changes to "voter card" too) |
+| `pilot.home.next.sent.title`, `.titleOne` | ziko / iko kwenye sanduku | zimo / imo kwenye sanduku |
+| `pilot.organize.kit.title`, `pilot.result.published.kit` | Jumbe za kukumbusha | Ujumbe wa kukumbusha |
+| `src/services/pilot/moments.ts`, the result message | Tafadhali washirikishe wengine | Tafadhali wasambazie wengine |
+| `pilot.join.waiting.now` | Nimeruhusiwa, angalia sasa | Nimeruhusiwa kuingia, angalia sasa |
+| "tia saini" for "co-sign" | tia saini | Does it sound more binding than "this deserves a place on the ballot"? |
+
+**Consent text and survey: for the researchers, not changed here.** French `pilot.reflect.consent.holds.ballots` has
+"revenu(e)" (proposed "le nombre de retours à un bulletin depuis la dernière vérification"). Swahili
+`pilot.reflect.scale.somewhatDisagree` / `somewhatAgree` (proposed "Sikubali kwa kiasi fulani" / "Nakubali kwa kiasi
+fulani"), `pilot.reflect.effort.1` / `.9` (proposed "Juhudi ndogo sana sana" / "Juhudi kubwa sana sana") and
+`pilot.reflect.consent.link.pseudonymous` (English word left in the sentence).

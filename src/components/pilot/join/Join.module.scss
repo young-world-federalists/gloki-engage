@@ -1,0 +1,216 @@
+@use '../../../styles/variables' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xl;
+}
+
+// A short state with little on it: progress, arrival.
+.moment {
+  composes: page;
+  padding-top: $spacing-3xl;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.title {
+  margin: 0;
+  font-size: $page-title-size;
+  font-weight: $page-title-weight;
+  line-height: 1.25;
+  color: $text;
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  margin: 0;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $ink-soft;
+  overflow-wrap: anywhere;
+}
+
+.small {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink-soft;
+}
+
+.behind {
+  margin-top: $spacing-md;
+}
+
+.question {
+  margin: $spacing-md 0 0;
+  padding: $spacing-lg;
+  border: 1px solid $hairline;
+  border-radius: $radius-lg;
+  background: $field;
+  font-family: $font-display;
+  font-size: $text-xl;
+  font-weight: $font-semibold;
+  line-height: 1.35;
+  color: $text;
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  margin: 0 0 $spacing-md;
+  line-height: 1.5;
+}
+
+.copy,
+.send {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.copyText,
+.message {
+  margin: 0;
+  padding: $spacing-md;
+  border: 1px solid $hairline;
+  border-radius: $radius-md;
+  background: $field;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+// A link that looks like the primary button: it leaves the app.
+.sendButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-sm;
+  min-height: $spacing-3xl;
+  border-radius: $radius-md;
+  background: $action;
+  font-family: $font-display;
+  font-size: $text-base;
+  font-weight: $font-semibold;
+  color: $on-action;
+  text-decoration: none;
+
+  &:hover {
+    background: $action-hover;
+  }
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-md;
+}
+
+.stepIcon {
+  display: flex;
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: $text;
+}
+
+.stepWords {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stepTitle {
+  font-size: $text-base;
+  font-weight: $font-bold;
+  line-height: 1.5;
+  color: $text;
+}
+
+.stepWhen {
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink-soft;
+}
+
+.go {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.device {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-md;
+  margin: 0;
+  padding-top: $spacing-lg;
+  border-top: 1px solid $hairline;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text;
+}
+
+.deviceIcon {
+  flex-shrink: 0;
+}
+
+.progress {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-md;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink-soft;
+
+  > :first-child {
+    flex-shrink: 0;
+  }
+}
+
+// The flags come a moment later: their room is kept, so the button stays put.
+.people {
+  min-height: $spacing-3xl;
+}
+
+@include dark {
+  .title,
+  .stepTitle,
+  .stepIcon {
+    color: $dark-text;
+  }
+
+  .lead,
+  .small,
+  .stepWhen,
+  .progress {
+    color: $dark-text-secondary;
+  }
+
+  .question,
+  .copyText,
+  .message {
+    background: $dark-tint-subtle;
+    border-color: $dark-border;
+    color: $dark-text;
+  }
+
+  .device {
+    border-top-color: $dark-border;
+    color: $dark-text;
+  }
+}

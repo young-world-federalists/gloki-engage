@@ -208,7 +208,9 @@ What this does and does not give:
   before then, or to hand in through Tor.
 - "Three or more" counts sealed texts, which a box cannot read, so each
   sealed text comes with a **ticket**: a second membership proof on the vote's
-  roll, under a scope of its own, that names the sealed texts it covers. The
+  roll, under a scope of its own, that names the one sealed text this box
+  carries (a device makes a ticket per box; one that also named the text
+  sealed to this box would let it tie that text to an address). The
   carrying box checks the ticket, keeps one sealed text per ticket and poll,
   remembers the ticket until the poll closes (`tickets.json`: ticket
   numbers only, in sorted order), and does not pass the ticket on. Made-up texts need a real voter's ticket,

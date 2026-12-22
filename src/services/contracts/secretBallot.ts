@@ -98,6 +98,16 @@ function ballotNetwork(): Promise<BallotNetwork> {
   return network;
 }
 
+/**
+ * Whether this build can hand a ballot in sealed: two boxes or more with
+ * hand-in keys, so that the box a ballot goes through never reads it.
+ */
+export const sealedHandinAvailable = async (): Promise<boolean> => {
+  if (!secretVoteAvailable()) return false;
+  const { boxes, keys } = await ballotNetwork();
+  return boxes.filter((url) => keys[url]).length >= 2;
+};
+
 /** The ballot boxes' own pages, where a ballot code can be pasted in by hand. */
 export const ballotBoxPages = async (): Promise<string[]> => (await ballotNetwork()).boxes;
 
@@ -637,6 +647,9 @@ export function myChoices(link: BallotLink, agent: string): number[] | null {
   return receipts(agent)[receiptKey(link)]?.choices.map(Number) ?? null;
 }
 
+/** The commitment of the ballot this device made for the link's poll, or null. Public once the ballot is on the ledger, and it names the ballot: never show it. */
+export const myBallotCommitment = (link: BallotLink, agent: string): string | null => receipts(agent)[receiptKey(link)]?.commitment ?? null;
+
 // ─── Voting ─────────────────────────────────────────────────────────────────
 
 const SERVE_TIMEOUT_MS = 30_000;
@@ -671,7 +684,10 @@ export const BOXES_DIFFER = 'BallotBoxesDiffer';
 /** The name of the error when the boxes could not say how they read the vote: no ballot is made yet. */
 export const BOXES_UNCHECKED = 'BallotBoxesUnchecked';
 
+// Remembered by the digest of the vote as this device read it: a reading that differs in anything a
+// ballot is made for (the roll's order, the options, the times) is asked about again.
 const checked = new Map<string, Promise<'agree' | 'differ' | 'unknown'>>();
+const checkKey = (link: BallotLink, digest: string): string => `${link.contract} ${link.poll} ${digest}`.toLowerCase();
 
 /**
  * How the ballot boxes read this vote, against this device's reading
@@ -684,20 +700,69 @@ const checked = new Map<string, Promise<'agree' | 'differ' | 'unknown'>>();
 export function checkWithBoxes(state: SecretBallotState): Promise<'agree' | 'differ' | 'unknown'> {
   const { link, poll } = state;
   if (!poll) return Promise.resolve('unknown');
-  const key = `${link.contract} ${link.poll} ${state.commitments.length} ${poll.poll.scope}`.toLowerCase();
-  const known = checked.get(key);
-  if (known) return known;
-  const answer = (async () => {
+  return (async () => {
     const B = await lib();
-    const { boxes } = await ballotNetwork();
-    // A box that has not been told about this ballot yet has nothing to compare: asked first.
-    await askBoxesToServe(link, boxes, SERVE_TIMEOUT_MS);
     const mine = B.voteDigest(link.contract, poll.poll, B.rollOf(state.commitments).root, state.subject);
-    return B.agreement(await B.boxDigests(boxes, link.contract, link.poll), mine);
+    const key = checkKey(link, mine);
+    const known = checked.get(key);
+    if (known) return known;
+    const answer = (async () => {
+      const { boxes } = await ballotNetwork();
+      // A box that has not been told about this ballot yet has nothing to compare: asked first.
+      await askBoxesToServe(link, boxes, SERVE_TIMEOUT_MS);
+      return B.agreement(await B.boxDigests(boxes, link.contract, link.poll), mine);
+    })().catch(() => 'unknown' as const);
+    checked.set(key, answer);
+    void answer.then((a) => { if (a === 'unknown') checked.delete(key); });
+    return answer;
   })().catch(() => 'unknown' as const);
-  checked.set(key, answer);
-  void answer.then((a) => { if (a === 'unknown') checked.delete(key); });
-  return answer;
+}
+
+/** What this device itself works out from a reading of a vote. */
+export interface OwnReading {
+  /** The vote's digest (handin.ts, voteDigest): two readings of one vote have the same one. */
+  digest: string;
+  /** The scope the poll must have, from its subject and number. */
+  scope: bigint;
+}
+
+/** This device's own digest and scope for a reading. Asks nobody. Null for a poll this app cannot read. */
+export async function ownReading(state: SecretBallotState): Promise<OwnReading | null> {
+  if (!state.poll) return null;
+  const { pollScope, rollOf, voteDigest } = await lib();
+  return {
+    digest: voteDigest(state.link.contract, state.poll.poll, rollOf(state.commitments).root, state.subject),
+    scope: pollScope(state.subject, state.link.poll),
+  };
+}
+
+/** What every box said of one poll: `unreachable` when any of them did not say. */
+export type EveryBoxAnswer = 'agree' | 'differ' | 'unreachable';
+
+/**
+ * Asks every ballot box how it reads each of these polls of one ballot
+ * contract, for the pilot round. Stricter than checkWithBoxes: that one is
+ * content with a single box that answers, this one says `agree` only when
+ * every box of the build answered with this device's own digest. As there, it
+ * is for the moment a page shows an open vote, never for the moment of
+ * voting. An `agree` is noted for castSecretVote, which then asks no box again;
+ * any other answer takes back what was noted before.
+ */
+export async function checkWithEveryBox(states: readonly SecretBallotState[]): Promise<EveryBoxAnswer[]> {
+  if (states.length === 0) return [];
+  const [{ boxDigests }, { boxes }] = await Promise.all([lib(), ballotNetwork()]);
+  // A box that has not been told about this ballot yet has nothing to compare: asked first, once for the contract.
+  await askBoxesToServe(states[0].link, boxes, SERVE_TIMEOUT_MS);
+  return Promise.all(states.map(async (state): Promise<EveryBoxAnswer> => {
+    const mine = await ownReading(state);
+    if (!state.poll || !mine) return 'unreachable';
+    const said = await boxDigests(boxes, state.link.contract, state.link.poll);
+    const answer = said.some((d) => d !== null && d !== mine.digest) ? 'differ' : said.length > 0 && said.every((d) => d === mine.digest) ? 'agree' : 'unreachable';
+    const key = checkKey(state.link, mine.digest);
+    if (answer === 'agree') checked.set(key, Promise.resolve(answer));
+    else checked.delete(key);
+    return answer;
+  }));
 }
 
 /**
@@ -706,6 +771,17 @@ export function checkWithBoxes(state: SecretBallotState): Promise<'agree' | 'dif
  * or `used` (the ballot paper had already been used from another device).
  */
 export type CastOutcome = 'sent' | 'kept' | 'failed' | 'used';
+
+export interface CastOptions {
+  /**
+   * The ballot leaves this device sealed or not at all (the pilot round).
+   * When a box is away or refuses its part, the hand-in is `failed`, and the
+   * same sealed texts go again at the next try, also for a ballot sent
+   * before. Fails before anything is made in a build without two boxes that
+   * have hand-in keys.
+   */
+  sealedOnly?: boolean;
+}
 
 /**
  * Makes this member's ballot for the issue's poll and hands it to the ballot
@@ -734,6 +810,7 @@ export type CastOutcome = 'sent' | 'kept' | 'failed' | 'used';
  * (the page offers that once the promised time has passed without it), the
  * ballot also goes to every box unsealed, as it would without hand-in keys:
  * the vote counts for more than hiding this device's address from one box.
+ * With `sealedOnly` it never does (CastOptions).
  */
 export async function castSecretVote(
   state: SecretBallotState,
@@ -741,6 +818,7 @@ export async function castSecretVote(
   choices: readonly number[],
   onStep?: (step: VoteStep) => void,
   send = true,
+  { sealedOnly = false }: CastOptions = {},
 ): Promise<CastOutcome> {
   const agent = currentAgent();
   if (!agent) throw new Error('Not signed in to a node');
@@ -751,6 +829,7 @@ export async function castSecretVote(
   const { makeBallot, encodeBallotCode, encodePassCode, passBallot, rollOf, sealForBox, voterIdentityFromKey, submitBallotCode, toHex } = B;
   const { boxes, keys } = await ballotNetwork();
   const openers = boxes.filter((url) => keys[url]);
+  if (sealedOnly && openers.length < 2) throw new Error('This build has no two ballot boxes to seal a ballot between');
   /** The ballot sealed to the box after `carrier` among those with a key. */
   const sealedPast = (carrier: string, text: string) => {
     const to = openers[(openers.indexOf(carrier) + 1) % openers.length];
@@ -777,14 +856,16 @@ export async function castSecretVote(
     code = encodeBallotCode(link.contract, ballot);
     // Sealed once for each box it goes through, and kept: a second try sends the same texts, so a box that
     // has one already does not count it as another ballot. With a ticket (handin.ts): a carrier takes no
-    // sealed text that does not show it comes from someone on the roll, one per voter.
+    // sealed text that does not show it comes from someone on the roll, one per voter. One ticket per
+    // carrier, for its own text alone (ticketsFor): a ticket naming both texts would let a box tie the
+    // ballot sealed to it, which arrives through the other box, to the address that sent the ticket.
     let sealed: Record<string, PassedBallot> | undefined;
     if (openers.length >= 2) {
-      sealed = Object.fromEntries(openers.map((carrier) => [carrier, sealedPast(carrier, code!)]));
-      const envelopes = openers.map((carrier) => B.envelopeHash(sealed![carrier].sealed));
-      const proof = await B.proveMembership({ identity, roll, message: B.ticketMessage(envelopes), scope: B.ticketScope(poll.poll.scope), artifacts: artifacts() });
-      const ticket = { root: proof.root.toString(), nullifier: proof.nullifier.toString(), points: proof.points.map(String), envelopes };
-      for (const carrier of openers) sealed[carrier] = { ...sealed[carrier], ticket };
+      const scope = B.ticketScope(poll.poll.scope);
+      sealed = await B.ticketsFor(
+        Object.fromEntries(openers.map((carrier) => [carrier, sealedPast(carrier, code!)])),
+        (message) => B.proveMembership({ identity, roll, message, scope, artifacts: artifacts() }),
+      );
     }
     // For handing in by hand: one of them, for the page of the box that passes it on and cannot read it.
     const passAt = sealed ? openers[Math.floor(Math.random() * openers.length)] : undefined;
@@ -798,7 +879,7 @@ export async function castSecretVote(
   onStep?.('sending');
   await askBoxesToServe(link, boxes, SERVE_TIMEOUT_MS);
   // Two boxes with keys or more: through each, sealed to the next. Otherwise straight to every box, as a box without a key expects.
-  const sealedWay = openers.length >= 2 && !(kept && (kept.sentAt ?? 0) > 0);
+  const sealedWay = openers.length >= 2 && (sealedOnly || !(kept && (kept.sentAt ?? 0) > 0));
   const envelopes = receipts(agent)[receiptKey(link)]?.sealed ?? {};
   const answers = sealedWay
     ? await Promise.all(openers.map((carrier) => passBallot(carrier, envelopes[carrier] ?? sealedPast(carrier, code!))))
@@ -808,6 +889,9 @@ export async function castSecretVote(
   // make a box busy, and must not be able to make devices give up the sealed way by that.
   const away = (a: BoxAnswer) => !a.ok && a.status !== 429 && !/already voted|closed/i.test(a.message);
   if (sealedWay && answers.some(away)) {
+    // One box alone could otherwise get a ballot unsealed by refusing its part. A box that did take its part
+    // keeps it, so the ballot may yet arrive; sending the same texts again changes nothing there.
+    if (sealedOnly) return 'failed';
     answers.push(...(await submitBallotCode(boxes, code!)));
   }
   const now = receipts(agent)[receiptKey(link)];
@@ -905,6 +989,34 @@ export function recountPoll(state: SecretBallotState): Promise<Recount> {
   return going;
 }
 
+/** A finished poll's count, made from its ballots alone. */
+export interface HereCount {
+  /** One total per label. */
+  totals: number[];
+  cast: number;
+  counted: number;
+  spoiled: number;
+}
+
+/**
+ * Opens every ballot of a poll on this device and counts them, whatever the
+ * ledger says of its own count. Unsigned reads only: works with no session.
+ * Fails (`too-early`) before the poll's round is out. Whether the ballots'
+ * proofs hold and the ledger agrees is recountPoll's to say.
+ */
+export async function countHere(state: SecretBallotState): Promise<HereCount> {
+  const { link, poll } = state;
+  if (!poll) throw new Error('This ballot has no poll this app can read');
+  const { countOpenings, fetchRoundSignature, openBallots } = await lib();
+  const { sources } = await ballotNetwork();
+  const signature = await fetchRoundSignature({ ...poll.poll.timelock, sources });
+  // As if none were opened yet: each is opened here.
+  const ballots = (await ledgerBallots(link, poll.id)).map((b) => ({ ...b, state: 0 }));
+  const { openings } = await openBallots(poll.poll, ballots, signature);
+  const { totals, counted, spoiled } = countOpenings(poll.poll, openings);
+  return { totals: totals.map(Number), cast: ballots.length, counted, spoiled };
+}
+
 // ─── Organizing ─────────────────────────────────────────────────────────────
 
 /** How long after a poll's round its ballots can still be opened. Until every ballot is counted, the result waits for this. */
@@ -983,4 +1095,66 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
   const serving = await askBoxesToServe(link, boxes, FIRST_SERVE_TIMEOUT_MS);
   if (!serving.some(Boolean)) throw new Error('No ballot box agreed to carry this vote. Ask a box steward to allow you as an organizer, then try again.');
   return link;
+}
+
+export interface TwoPollSetup {
+  /** What the ballot is about: the round's issue. */
+  subject: string;
+  /** The community the issue belongs to: its members' ballot papers make the roll. */
+  communityId: string;
+  title: string;
+  /** Who may vote: a round takes every member with a ballot paper. */
+  voters: readonly string[];
+  /** The choices, the same on both polls. */
+  labels: readonly string[];
+  /** The two polls' methods, in order: poll 1, then poll 2. */
+  kinds: readonly ['approval', 'quadratic'] | readonly ['quadratic', 'approval'];
+  /** For the quadratic poll. */
+  credits: number;
+  /** Seconds: both polls close then. */
+  closesAt: number;
+}
+
+/**
+ * Sets up a pilot round's ballot on the organizer's own node: one contract,
+ * one roll (as setUpSecretVote writes it) and two polls on the same labels,
+ * opened back to back with one closing time and one round to seal to.
+ * Resolves with the contract's id once both are open and every ballot box
+ * serves it: a device votes only when all of them agree with it. The caller
+ * then links it from the issue, so a setup that failed half-way is never linked.
+ */
+export async function setUpTwoPolls(setup: TwoPollSetup, serverUrl: string): Promise<string> {
+  const agent = currentAgent();
+  if (!agent) throw new Error('Not signed in to a node');
+  const { firstRoundFrom, roundTime, SEAL_MARGIN_SECONDS } = await lib();
+  const { chain, sources, boxes } = await ballotNetwork();
+  if (setup.labels.length === 0) throw new Error('There is nothing to vote on yet');
+  const roll = papersFor(await readPapers(setup.communityId, true), setup.voters);
+  if (roll.length < MIN_VOTERS) throw new Error(`A secret vote needs at least ${MIN_VOTERS} voters with a ballot paper`);
+
+  const contract = await deploy({ ...SECRET_BALLOT, name: setup.title, args: { title_: setup.title, subject_: setup.subject } });
+  for (let i = 0; i < roll.length; i += ROLL_BATCH) {
+    const batch = roll.slice(i, i + ROLL_BATCH);
+    await write(contract, 'add_voters', { key_xs: batch.map((p) => p.x.toString()), key_ys: batch.map((p) => p.y.toString()) });
+  }
+
+  const round = firstRoundFrom(chain, setup.closesAt + SEAL_MARGIN_SECONDS);
+  const times = [setup.closesAt, roundTime(chain, round) + OPENING_SECONDS];
+  const timelock = JSON.stringify({ chain, round, sources, boxes });
+  for (const [i, kind] of setup.kinds.entries()) {
+    const poll = Number(await write(contract, 'open_poll', {
+      question: setup.title,
+      kind,
+      labels: [...setup.labels],
+      credits: kind === 'quadratic' ? setup.credits : 0,
+      min_roll: MIN_VOTERS,
+      times,
+      timelock,
+    }));
+    if (poll !== i + 1) throw new Error('The node did not open the round\'s two polls in order');
+  }
+
+  const serving = await askBoxesToServe({ contract, server: serverUrl, agent, poll: 1 }, boxes, FIRST_SERVE_TIMEOUT_MS);
+  if (!serving.every(Boolean)) throw new Error('Not every ballot box agreed to carry this vote. Ask the box stewards to allow you as an organizer, then try again.');
+  return contract;
 }

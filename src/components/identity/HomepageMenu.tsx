@@ -6,7 +6,8 @@ import {
 } from 'lucide-react';
 import { useAppSelector } from '../../store/hooks';
 import { useT } from '../../i18n';
-import { isBeta } from '../../appMode';
+import { isBeta, isPilot } from '../../appMode';
+import { createRoundPath } from '../../services/pilot/paths';
 import { MenuSettings, SlideOutMenu, type SlideOutMenuItem } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { useAlert } from '../shared/useAlert';
@@ -76,7 +77,15 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   const communityId = matchPath({ path: '/community/:communityId', end: false }, location.pathname)
     ?.params.communityId;
 
-  const communityNav: SlideOutMenuItem[] = communityId
+  // Pilot: a community is where members are let in and vouch; the sections
+  // that are demo-only, and the issue pathway, are not offered.
+  const communityNav: SlideOutMenuItem[] = communityId && isPilot
+    ? [
+        { key: 'c-create-round', icon: PlusCircle, label: t('pilot.home.start.go', 'Start a round'), onClick: close(() => navigate(createRoundPath(communityId))) },
+        { key: 'c-members', icon: Users, label: t('community.menu.members', 'Members'), onClick: close(() => navigate(`/community/${communityId}/members`)), current: at(`/community/${communityId}/members`) },
+        { key: 'c-identity', icon: Shield, label: t('community.menu.identity', 'Who is verified'), onClick: close(() => navigate(`/community/${communityId}/identity`)), current: at(`/community/${communityId}/identity`) },
+      ]
+    : communityId
     ? [
         { key: 'c-create-initiative', icon: PlusCircle, label: t('initiative.start', 'Start an issue'), onClick: close(() => navigate(`/community/${communityId}/create-initiative`)), current: at(`/community/${communityId}/create-initiative`) },
         { key: 'c-write-together', icon: PenLine, label: t('community.menu.writeTogether', 'Write together'), onClick: close(() => navigate(`/community/${communityId}/write-together`)), current: at(`/community/${communityId}/write-together`) },
@@ -97,14 +106,21 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   ];
   const communityItems: SlideOutMenuItem[] = [
     { key: 'communities', icon: LayoutGrid, label: t('menu.communities', 'Communities'), onClick: close(() => onNavigate('communities')), current: at('/identity/communities') },
-    { key: 'join', icon: QrCode, label: t('menu.join', 'Join a community'), onClick: close(() => onNavigate('join')), current: at('/identity/join') },
+    // Pilot: people join from an invite link, so the QR and paste page is not offered.
+    ...(isPilot
+      ? []
+      : [{ key: 'join', icon: QrCode, label: t('menu.join', 'Join a community'), onClick: close(() => onNavigate('join')), current: at('/identity/join') } as SlideOutMenuItem]),
     { key: 'create', icon: Plus, label: t('menu.createCommunity', 'Create a community'), onClick: close(() => navigate('/create-community')), current: at('/create-community') },
   ];
 
   const globalItems: SlideOutMenuItem[] = [
     // Divide the community group from the global group (only when both are shown).
-    { key: 'welcome', icon: Sparkles, label: t('onboarding.menuEntry', 'Welcome guide'), onClick: close(() => navigate('/welcome')), dividerBefore: communityNav.length > 0, current: at('/welcome') },
+    // Pilot: the round is home; the welcome guide is one profile step, reached from Profile.
+    isPilot
+      ? { key: 'round', icon: Sparkles, label: t('pilot.shared.menu.round', 'Your round'), onClick: close(() => navigate('/')), dividerBefore: communityNav.length > 0, current: at('/') }
+      : { key: 'welcome', icon: Sparkles, label: t('onboarding.menuEntry', 'Welcome guide'), onClick: close(() => navigate('/welcome')), dividerBefore: communityNav.length > 0, current: at('/welcome') },
     ...(isBeta ? betaItems : []),
+    ...(isPilot && !communityId ? [{ key: 'start-round', icon: PlusCircle, label: t('pilot.home.start.go', 'Start a round'), onClick: close(() => navigate('/rounds?start=1')) } as SlideOutMenuItem] : []),
     { key: 'profile', icon: User, label: t('menu.profile', 'Profile'), onClick: close(() => onNavigate('profile')), current: at('/identity/profile') },
     // The hub serves everyone: getting verified, and, once verified,
     // answering requests to vouch (the badge) and the steward's tools.
@@ -112,10 +128,11 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
       ? []
       : [{ key: 'verification', icon: ShieldCheck, label: t('menu.verification', 'Get verified'), onClick: close(() => onNavigate('verification')), badge: vouchRequests, current: at('/identity/verification') } as SlideOutMenuItem]),
     ...(isBeta ? [] : communityItems),
-    ...(isBeta
+    ...(isBeta || isPilot
       ? []
       : [{ key: 'hidden', icon: EyeOff, label: t('menu.hidden', 'Hidden communities'), onClick: close(() => onNavigate('hidden')), badge: hiddenCount, dividerBefore: true, current: at('/identity/hidden') } as SlideOutMenuItem]),
-    { key: 'about', icon: Info, label: t('menu.about', 'About'), onClick: close(() => onNavigate('about')), dividerBefore: isBeta, current: at('/identity/about') },
+    // Pilot: the About text describes the whole pathway, which this build does not have.
+    ...(isPilot ? [] : [{ key: 'about', icon: Info, label: t('menu.about', 'About'), onClick: close(() => onNavigate('about')), dividerBefore: isBeta, current: at('/identity/about') } as SlideOutMenuItem]),
     { key: 'contact', icon: Mail, label: t('menu.contact', 'Contact'), onClick: close(() => onNavigate('contact')), current: at('/identity/contact') },
     ...(import.meta.env.DEV
       ? [{ key: 'demo-verification', icon: FlaskConical, label: t('demo.verification.menu', 'Demo: verification state'), onClick: close(() => setDemoOpen(true)), dividerBefore: true } as SlideOutMenuItem]

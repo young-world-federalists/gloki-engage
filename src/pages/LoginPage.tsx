@@ -6,12 +6,13 @@ import { Button, InfoDisclosure, StageStrip } from '../components/shared';
 import OrganizationSignIn, { type OrganizationSignInInput } from '../components/organization/OrganizationSignIn';
 import { saveOrganization, clearOrganization } from '../services/organizationActor';
 import { notifyOrganizationChanged } from '../hooks/useOrganization';
-import { isBeta } from '../appMode';
+import { isBeta, isPilot } from '../appMode';
 import { getBetaDoor } from '../components/onboarding/betaDoor';
 import { accountKindLabel } from '../components/onboarding/accountKinds';
 import ProvenanceLine from '../components/identity/ProvenanceLine';
 import SignedOutTop from '../components/identity/SignedOutTop';
 import { openNode } from '../services/ibc';
+import { pilotSignIn } from '../components/pilot/join/signIn';
 import { APPLICATION_SERVER_URL } from '../services/applicationServer';
 import { CONTACT_EMAIL } from '../components/identity/projectLinks';
 import { INVITE_PARAM, parseInvite } from '../utils/inviteMessage';
@@ -95,8 +96,10 @@ interface LoginPageProps {
 const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const { login, isSigningIn } = useAuth();
   const t = useT();
+  // Pilot only: the words of this page, and the node the waiting invite names.
+  const pilot = isPilot ? pilotSignIn(t) : null;
   const [invite] = useState(openedInvite);
-  const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER_URL);
+  const [serverUrl, setServerUrl] = useState(pilot?.node ?? DEFAULT_SERVER_URL);
   const [serverUrlHistory, setServerUrlHistory] = useState<string[]>(() => {
     const history = localStorage.getItem('serverUrlHistory');
     let historyArray: string[] = [];
@@ -125,7 +128,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   // node moves behind a disclosure.
   const door = isBeta ? getBetaDoor() : null;
   const newcomer = door !== null;
-  const [showServer, setShowServer] = useState(!isBeta);
+  const [showServer, setShowServer] = useState(!isBeta && !isPilot);
   // "I use a different node" is replaced by the field it opens: focus goes to the field.
   const focusServerField = useRef(false);
   useEffect(() => {
@@ -138,7 +141,9 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   // The tab names the screen, and a screen change by the person's own choice
   // moves focus to its heading.
   const headingRef = useRef<HTMLHeadingElement | null>(null);
-  const headingText = isBeta
+  const headingText = pilot
+    ? pilot.title
+    : isBeta
     ? newcomer ? t('beta.node.title', 'Create your account') : t('beta.node.titleReturning', 'Welcome back')
     : t('login.title', 'Welcome to Gloki');
   useEffect(() => {
@@ -165,7 +170,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
         return t('login.server.errorProtocol', 'The address must start with https:// or http://.');
       return null;
     } catch {
-      return t('login.server.errorInvalid', 'Enter a full address, like https://your-node.org.');
+      return pilot?.nodeAddressInvalid ?? t('login.server.errorInvalid', 'Enter a full address, like https://your-node.org.');
     }
   };
 
@@ -239,19 +244,19 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const problemWords: Record<SignInProblemKind, [string, string]> = {
     closed: [
       t('signin.error.closed.title', 'You closed the window before finishing'),
-      t('signin.error.closed.body', 'You are not signed in. You can try again. If the window showed an error, the node may be down. Try again in a few minutes.'),
+      pilot?.closedBody ?? t('signin.error.closed.body', 'You are not signed in. You can try again. If the window showed an error, the node may be down. Try again in a few minutes.'),
     ],
     blocked: [
       t('signin.error.blocked.title', 'Your browser blocked the second window'),
       t('signin.error.blocked.body', 'Allow pop-ups for this page, then try again.'),
     ],
     unreachable: [
-      t('signin.error.unreachable.title', 'We cannot reach the node'),
+      pilot?.unreachableTitle ?? t('signin.error.unreachable.title', 'We cannot reach the node'),
       t('signin.error.unreachable.body', 'This is on our side or your connection, not something you did. Try again in a few minutes. If it goes on, write to {email}.', { email: CONTACT_EMAIL }),
     ],
     refused: [
-      t('signin.error.refused.title', 'The node did not sign you in'),
-      t('signin.error.refused.body', 'Try again. If you chose a different node, check its address.'),
+      pilot?.refusedTitle ?? t('signin.error.refused.title', 'The node did not sign you in'),
+      pilot?.refusedBody ?? t('signin.error.refused.body', 'Try again. If you chose a different node, check its address.'),
     ],
     declined: [
       t('signin.error.declined.title', 'You did not approve in the other window'),
@@ -303,10 +308,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
 
   const nodeRow = (
     <div className={styles.nodeRow}>
-      <span className={styles.nodeLabel}>{t('beta.node.host.label', 'Your node')}</span>
+      <span className={styles.nodeLabel}>{pilot?.nodeLabel ?? t('beta.node.host.label', 'Your node')}</span>
       <span className={styles.nodeHost}>{hostOf(nodeUrl)}</span>
       {isDefaultNode(nodeUrl) && (
-        <span className={styles.nodeNote}>{t('beta.node.host.default', 'The Gloki team runs this node.')}</span>
+        <span className={styles.nodeNote}>{pilot?.nodeDefault ?? t('beta.node.host.default', 'The Gloki team runs this node.')}</span>
       )}
     </div>
   );
@@ -319,7 +324,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
         {t('beta.node.know.title', 'Before you start')}
       </h2>
       <p className={styles.know}>
-        {t('beta.node.know.read', 'Whoever runs your node can read what you store on it. It is not encrypted yet.')}
+        {pilot?.nodeReads ?? t('beta.node.know.read', 'Whoever runs your node can read what you store on it. It is not encrypted yet.')}
       </p>
       {(newcomer || !isBeta) && (
         <p className={styles.know}>
@@ -333,7 +338,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     <div className={styles.inputGroup}>
       <label htmlFor="serverUrl" className={styles.fieldLabel}>
         <Server size={18} aria-hidden />
-        {isBeta ? t('login.node.address', 'Node address') : t('login.node.label', 'Address of your node')}
+        {pilot ? pilot.nodeAddress : isBeta ? t('login.node.address', 'Node address') : t('login.node.label', 'Address of your node')}
       </label>
       <p id="serverUrl-hint" className={styles.fieldHint}>
         {t('login.node.hint', 'Most people never need to change this.')}
@@ -427,6 +432,8 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
 
   const mainLabel = isSigningIn
     ? t('beta.node.waiting.button', 'Waiting for the other window…')
+    : pilot
+      ? pilot.go
     : isBeta
       ? newcomer
         ? t('beta.node.create', 'Create my account')
@@ -464,7 +471,16 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
         )}
 
         <div className={styles.explain}>
-          {isBeta ? (
+          {pilot ? (
+            // Pilot: the invite's own words, and nothing about the pathway.
+            <>
+              <h1 className={styles.h1} tabIndex={-1} ref={headingRef}>
+                {headingText}
+              </h1>
+              {problemAtTop && problemBlock}
+              <p className={styles.lead}>{pilot.lead}</p>
+            </>
+          ) : isBeta ? (
             <>
               <h1 className={styles.h1} tabIndex={-1} ref={headingRef}>
                 {headingText}
@@ -514,13 +530,13 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
         </div>
 
         <div className={styles.act}>
-          {isBeta ? nodeRow : serverField}
+          {isBeta || isPilot ? nodeRow : serverField}
           {knowBlock}
           {!problemAtTop && problemBlock}
           {waitingBlock}
           {mainButton}
 
-          {isBeta &&
+          {(isBeta || isPilot) &&
             (showServer ? (
               serverField
             ) : (
@@ -533,7 +549,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
                 }}
                 disabled={isSigningIn}
               >
-                {t('beta.node.serverToggle', 'I use a different node')}
+                {pilot?.otherNode ?? t('beta.node.serverToggle', 'I use a different node')}
               </button>
             ))}
 
@@ -541,7 +557,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
               vote; they respond to mandates communities have already decided.
               Kept as a quiet secondary path so the person flow stays primary.
               S42: hidden in the beta — "organisation" is one of its doors. */}
-          {!isBeta && (
+          {!isBeta && !isPilot && (
             <div className={styles.orgRow}>
               <span className={styles.orgDivider}>{t('login.or', 'or')}</span>
               <button type="button" className={styles.orgButton} onClick={() => setOrgOpen(true)} disabled={isSigningIn}>

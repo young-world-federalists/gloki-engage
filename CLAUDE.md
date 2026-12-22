@@ -70,7 +70,9 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   (`voteDigest`, box route `GET /vote/<contract>/<poll>`) matches its own reading, asked when the
   page shows the open vote (`checkWithBoxes`), never at the moment of voting; a poll's scope
   is derived by the contract from subject and poll number (`pollScope`); a sealed ballot between
-  boxes travels with a ticket proof (`ticketScope`, one envelope per ticket and poll); ballots keep
+  boxes travels with a ticket proof (`ticketScope`, one envelope per ticket and poll; since 2026-12-22 one
+  ticket per box, naming only the text that box carries, `ticketsFor`: a ticket naming both let one box
+  tie a ballot to an address); ballots keep
   their proofs and each device counts a finished vote again (`recount`). Keep all four.
 - **Members-only communities** (2026-12-13; `docs/FOR_OURI_seam.md` has the contract changes and the
   limits): a community is created "Members only" or "Anyone", for good. A members-only community is
@@ -87,6 +89,22 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
 - **A contract used through guests alone defines `approve_partner` and answers false.** ibc-go lets
   anyone join as a partner otherwise, and a partner is sent the whole ledger and can stop the
   contract by going offline. Only communities have partners.
+- **Pilot round** (2026-12-22; `docs/PILOT.md` is the source of truth, with its limits;
+  `docs/PILOT_HOSTING.md` for running one): 15 to 25 members write, co-sign and choose one resolution with
+  two secret ballots, approval and quadratic. A build mode, `VITE_APP_MODE=pilot` (`npm run dev:pilot`,
+  `build:pilot`); its routes are in the full app too, never in the beta. Code: `src/services/pilot/` (screens
+  import only its `index.ts`), `src/services/demo/pilot/`, `src/components/pilot/`, `src/pages/pilot/`,
+  `src/i18n/pilot/`, `tools/pilot-research/`. Checks: `npm run test:pilot`, `npm run check:pilot-i18n`; on a
+  node, `tools/ibc-check/pilot.mjs` and `pilot-ballot.mjs`. Not audited, not deployed. Keep these rules:
+  a round is an ordinary issue, no new Solidity. A ballot goes sealed or is not sent (`sealedOnly`), so both
+  boxes are needed. No request to the organizer's node may tell members apart: the round page's timed
+  re-reads are the same for every member, and nothing is read because someone voted. Research stays off on
+  the real layer until an approved consent text is in the build, and its form's address never comes from a
+  round's settings. Its own site is `pilot2027.globaldemocracyinitiative.org`, published from a repository of
+  its own with `VITE_BASE_PATH=/` (`tools/pilot-site/publish.yml`); `deploy.yml` stays the beta's.
+  Every string in English, French and Swahili (`src/i18n/pilot/`). Never write "mandate",
+  "DAO", "blockchain", "secure", "verified humans" or "first" about the pilot, nor that nobody can see a
+  ballot: say "sealed until voting closes".
 - **Design system**: `DESIGN_SYSTEM.md` — component patterns, spacing, typography, mobile standards. Reference when building UI.
 
 ## Key Patterns
@@ -122,6 +140,9 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
 /initiative/:host/:agent/:communityId/:initiativeId/* → InitiativeView → InitiativeDashboard
 /initiative/:host/:agent/:communityId/:initiativeId/discussion → DiscussionStageView
 /mandate/:communityId/:mandateId/* → MandatePage
+/rounds → PilotLanding (the pilot build's /) · /invite?i=… → InvitePage · /create-round/:communityId → CreateRoundPage
+/round/:host/:agent/:communityId/:roundId/* → RoundPage (write, draft/:draftId, talk, vote, result, thanks, organize)
+/result/* → PublicResultPage (no sign-in; the pilot routes are not in the beta build)
 /welcome/* → OnboardingFlow · /organization → OrganizationHome · /forum → ForumPage (beta build only)
 ```
 
