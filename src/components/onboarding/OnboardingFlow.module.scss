@@ -60,7 +60,7 @@
 }
 
 .doneCard {
-  text-align: center;
+  text-align: left;
   display: flex;
   flex-direction: column;
   gap: $spacing-md;
@@ -73,14 +73,35 @@
 }
 .doneLead {
   margin: 0;
-  font-size: $text-sm;
-  color: $gray-500;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text-soft;
 }
 .doneActions {
   margin-top: $spacing-md;
   display: flex;
   flex-direction: column;
   gap: $spacing-sm;
+}
+// The third choice, as a text button: look at the guide again.
+.doneAgain {
+  align-self: flex-start;
+  min-height: $touch-target-min;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $text;
+  font-family: $font-display;
+  font-weight: $font-medium;
+  font-size: $text-base;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
 }
 
 @include dark {
@@ -89,8 +110,5 @@
   }
   .doneTitle {
     color: $dark-text;
-  }
-  .doneLead {
-    color: $dark-text-secondary;
   }
 }

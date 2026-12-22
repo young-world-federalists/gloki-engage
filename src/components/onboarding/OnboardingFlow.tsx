@@ -5,6 +5,7 @@ import AppHeader from '../AppHeader';
 import { useT } from '../../i18n';
 import { isBeta } from '../../appMode';
 import { useDigitalAgent } from '../identity/agent/useDigitalAgent';
+import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { saveDigitalAgentProfile, type DigitalAgentProfileFields } from '../identity/agent/digitalAgentContract';
 import { setDigitalAgentProfile } from '../../store/slices/userSlice';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
@@ -131,6 +132,9 @@ const OnboardingFlow: React.FC = () => {
   const next = () => go(Math.min(index + 1, stepKeys.length - 1));
   const back = () => go(Math.max(index - 1, 0));
   const exploreTo = isBeta ? '/forum' : '/stage/problem';
+  // The shared verification snapshot (the menu reads the same one). Unknown counts as "do not offer".
+  const registry = useVerificationRegistry();
+  const notVerifiedYet = !!registry.status && !!publicKey && !registry.isVerified(publicKey);
 
   // Return state: already onboarded when this page loaded (a real profile
   // contract already existed) → compact "all set" with Start over.
@@ -152,9 +156,15 @@ const OnboardingFlow: React.FC = () => {
               <Button fullWidth onClick={() => navigate(exploreTo)}>
                 {isBeta ? t('beta.forum.open', 'Open the forum') : t('onboarding.cta.explore', 'Explore Gloki')}
               </Button>
-              <Button variant="ghost" fullWidth onClick={() => { setAlreadyOnboarded(false); setIndex(0); }}>
+              {notVerifiedYet && (
+                <Button variant="secondary" fullWidth onClick={() => navigate('/identity/verification')}>
+                  {t('gate.getVerified', 'Get verified')}
+                </Button>
+              )}
+              {/* Walks the guide again. It deletes nothing (the label is D's to reword). */}
+              <button type="button" className={styles.doneAgain} onClick={() => { setAlreadyOnboarded(false); setIndex(0); }}>
                 {t('onboarding.cta.startOver', 'Start over')}
-              </Button>
+              </button>
             </div>
           </Card>
         </main>
