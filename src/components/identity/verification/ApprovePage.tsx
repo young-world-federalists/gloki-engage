@@ -16,7 +16,7 @@ const LEAVE_MS = 300; // matches $transition-slow
 const LOAD_PATIENCE_MS = 12_000;
 
 /**
- * /identity/verification/approve — requests waiting on the user. A vouch is
+ * /identity/verification/approve: requests waiting on the user. A vouch is
  * written to the verification contract first; only when the node has taken it
  * does the card slide out and the page say so. If the write fails the card
  * stays and says the answer was not saved. Requests only reach verified

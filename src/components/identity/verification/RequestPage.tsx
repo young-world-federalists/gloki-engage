@@ -9,7 +9,7 @@ import SequentialVerification from './SequentialVerification';
 import pages from './VerificationPages.module.scss';
 
 /**
- * /identity/verification/request — ask verified people to vouch. The list of
+ * /identity/verification/request: ask verified people to vouch. The list of
  * verified people is not public, so a person names who they ask with the
  * link or code that person gave them (the how-to card holds the field); the
  * people they asked show below, each "Requested" until they answer. Their
