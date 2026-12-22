@@ -117,7 +117,6 @@ body {
   margin: 0;
   display: flex;
   place-items: center;
-  min-width: 320px;
   min-height: 100vh;
 }
 
@@ -251,5 +250,20 @@ p {
     --region-north-america: #a78bfa;
     --region-mena: #3fb86c;
     --region-other: #a0a6b2;
+  }
+}
+
+// Print: the app shell is a fixed-height flex box on screen; on paper it must
+// flow, or a long page (a mandate) is cut off after the first sheet.
+@media print {
+  html,
+  body,
+  #root {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  body {
+    display: block;
   }
 }

@@ -3,6 +3,7 @@
 .banner {
   display: flex;
   align-items: flex-start;
+  flex-wrap: wrap; // the action drops under long text instead of squeezing it
   gap: $spacing-sm;
   padding: $spacing-md $spacing-lg;
   border-radius: $radius-md;
@@ -17,7 +18,7 @@
 }
 
 .content {
-  flex: 1;
+  flex: 1 1 11rem; // keeps the dismiss button on the first line at 320px
   min-width: 0;
 }
 
@@ -37,6 +38,7 @@
 .action {
   flex-shrink: 0;
   align-self: center;
+  margin-left: auto;
 }
 
 .dismiss {
@@ -45,6 +47,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  margin-left: auto;
   width: 24px;
   height: 24px;
   padding: 0;
@@ -72,7 +75,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid currentColor;
+    outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
     opacity: 1;
   }

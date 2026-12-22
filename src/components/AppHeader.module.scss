@@ -178,7 +178,7 @@
   display: flex;
   flex-direction: column;
   gap: $spacing-xs; // eyebrow→h1→subtitle rhythm on the spacing scale (was raw 2px)
-  min-width: 0; // allow the h1 to truncate instead of pushing the row
+  min-width: 0; // let the h1 wrap instead of pushing the row
   @include page-column; // centre + gutter with content on desktop
   // Header vertical rhythm: top air $spacing-lg (16px), bottom $heading-gap (8px)
   // so the title clears the content it introduces (horizontal gutter from the mixin).
@@ -220,7 +220,7 @@
 }
 
 // The page intro, inside the same title block as the h1 (S23) — one box,
-// tight spacing; wraps freely (unlike the single-line h1).
+// tight spacing; wraps freely, as the h1 does.
 .subtitle {
   margin: 0;
   font-size: $text-sm;
@@ -246,11 +246,10 @@
     font-size: $text-3xl;
   }
 
-  // Single line — a long community/initiative name (or the longer fr/sw string)
-  // truncates rather than wrapping or pushing the controls off a 360px screen.
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  // A long community or issue name (or the longer fr/sw string) wraps onto
+  // more lines and shows in full; it is never cut off.
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 
   @include dark {
     color: $dark-text;
