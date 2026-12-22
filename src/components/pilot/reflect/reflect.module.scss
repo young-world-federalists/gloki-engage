@@ -1,0 +1,152 @@
+@use '../../../styles/variables' as *;
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  min-width: 0;
+
+  &:focus {
+    outline: none; // takes the focus after a save, it is not a control
+  }
+}
+
+.wide {
+  gap: $spacing-xl;
+}
+
+.inDialog {
+  padding-bottom: $spacing-xl;
+}
+
+.text {
+  margin: 0;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $ink;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink-soft;
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  margin: 0;
+  font-size: $text-base;
+  font-weight: $font-semibold;
+  line-height: 1.4;
+  color: $ink;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.summary {
+  min-height: $touch-target-min;
+  align-content: center;
+  color: $link;
+  cursor: pointer;
+}
+
+// One quiet line with a text button at its end.
+.quiet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.quietButton {
+  flex-shrink: 0;
+}
+
+.answer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  min-height: $touch-target-min;
+}
+
+.preview {
+  font-size: $text-sm;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-xs $spacing-sm;
+}
+
+.lines {
+  margin: 0;
+  border-top: 1px solid $hairline;
+}
+
+.line {
+  padding: $spacing-sm 0;
+  border-bottom: 1px solid $hairline;
+
+  dt {
+    font-size: $text-sm;
+    line-height: 1.5;
+    color: $ink-soft;
+  }
+
+  dd {
+    margin: 0;
+    font-size: $text-base;
+    line-height: 1.5;
+    color: $ink;
+    overflow-wrap: anywhere;
+  }
+}
+
+.code {
+  margin: 0;
+  font-family: $font-display;
+  font-size: $text-3xl;
+  font-weight: $font-semibold;
+  line-height: 1.3;
+  color: $ink;
+  user-select: all;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-height: $touch-target-min;
+  font-size: $text-base;
+  color: $link;
+}
+
+@include dark {
+  .text,
+  .heading,
+  .code,
+  .line dd {
+    color: $dark-text;
+  }
+
+  .note,
+  .line dt {
+    color: $dark-text-secondary;
+  }
+
+  .lines,
+  .line {
+    border-color: $dark-border;
+  }
+}
