@@ -17,9 +17,9 @@ const REQUIRED_ENV = ['VITE_APPLICATION_SERVER_URL', 'VITE_APPLICATION_AGENT', '
 // carries the beta's sentence. `siteUrl` is the pilot site's own address (VITE_SITE_URL); without it
 // the preview names no address.
 const PILOT_DESCRIPTION =
-  'A pilot round on Gloki, the app of the Global Democracy Initiative, a project of Young World Federalists. Members write draft resolutions together and choose one with two ballots that stay sealed until voting closes. The ballot software has not yet been checked by an outside party.';
+  'A pilot round on Gloki, the app of the Global Democracy Initiative, a project of Young World Federalists. Members write draft resolutions together and choose one with two ballots that stay sealed until voting closes.';
 const PILOT_CARD =
-  'Members write draft resolutions together and choose one. Ballots stay sealed until voting closes. A pilot from the Global Democracy Initiative. Not yet audited.';
+  'Members write draft resolutions together and choose one. Ballots stay sealed until voting closes. A pilot from the Global Democracy Initiative.';
 
 function pilotPreview(siteUrl: string | undefined): Plugin {
   const meta = (html: string, attr: string, name: string, content: string | null) => {
