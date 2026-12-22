@@ -456,8 +456,10 @@ export interface Credit {
 export interface PublishedCredit {
   /** The name to print, or null for `country` only. */
   name: string | null;
-  /** Alpha-2, or null when the person chose not to show it or it would single them out. */
+  /** Alpha-2, or null when there is none or, for a person listed without a name, it would single them out. */
   country: string | null;
+  /** A region id (`src/utils/regions.ts`) for a person listed without a name whose country is not shown; else null. */
+  region: string | null;
   /** Whether they wrote or revised a draft on the ballot (else a co-signer or member). */
   wrote: boolean;
 }

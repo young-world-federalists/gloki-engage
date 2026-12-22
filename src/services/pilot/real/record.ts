@@ -14,40 +14,21 @@
 import { deploy, publicRead, read, write } from '../../ibc';
 import { INITIATIVE } from '../../contractSources';
 import { NO_PASS } from '../../contracts/glokiEngageCommunity';
-import { checkLabel, draftIdOfLabel, joinDraftText, placeCounts, sameAgent, splitDraftText } from '../rules';
+import { REGIONS } from '../../../utils/regions';
+import { checkLabel, draftIdOfLabel, joinDraftText, placeCounts, publishedCredits, sameAgent, splitDraftText } from '../rules';
 import type {
-  CreditChoice, PlaceCount, PublicRecord, PublicResult, PublishedCredit, PublishedText, RecordRef, RecountVerdict, RoundRef,
+  PlaceCount, PublicRecord, PublicResult, PublishedText, RecordRef, RecountVerdict, RoundRef,
 } from '../types';
 import {
   RECORD_PROPERTY, ballotLinkOf, coded, listCredits, listDrafts, peopleOf, pilotError, readRound, roundIssue, signedIn, myNode,
-  type Person,
 } from './round';
 import { publicCount, publicLabels, publicRecount } from './twoBallots';
 
 const PUBLIC_PROPERTY = 'pilot_public';
-/** A country shown beside a listed name is shared by at least this many listed people. */
-const SMALLEST_COUNTRY = 3;
 /** Ballots can be opened for a day after the boxes' round; past this a count is as complete as it gets. */
 const OPENING_ENDS_MS = 25 * 3600_000;
 
 // ─── Publishing ─────────────────────────────────────────────────────────────
-
-/** The credits as each person chose. Someone who chose nothing is not listed. */
-function creditsOf(people: Person[], choices: Map<string, CreditChoice>, authors: string[]): { credits: PublishedCredit[]; unlisted: number } {
-  const listed = people.flatMap((p) => {
-    const choice = choices.get(p.agent.toLowerCase()) ?? 'none';
-    if (choice === 'none') return [];
-    const name = choice === 'full' ? p.name : choice === 'first' ? p.name.split(/\s+/)[0] : '';
-    return [{ name: name || null, country: p.country || null, wrote: authors.some((a) => sameAgent(a, p.agent)) }];
-  });
-  const sharing = new Map<string, number>();
-  for (const { country } of listed) if (country) sharing.set(country, (sharing.get(country) ?? 0) + 1);
-  const credits = listed.map((c) => ({ ...c, country: c.country && sharing.get(c.country)! >= SMALLEST_COUNTRY ? c.country : null }));
-  // By name, not in the order people joined, which would tell who the unnamed ones are.
-  const order = (c: PublishedCredit) => `${c.wrote ? 0 : 1}${c.name === null ? 1 : 0}${c.name ?? c.country ?? ''}`;
-  credits.sort((a, b) => order(a).localeCompare(order(b)));
-  return { credits, unlisted: people.length - listed.length };
-}
 
 export function publishRecord(ref: RoundRef): Promise<RecordRef> {
   return coded(async () => {
@@ -92,7 +73,10 @@ export function publishRecord(ref: RoundRef): Promise<RecordRef> {
     const value = {
       v: 1, title: round.title, brief: round.brief, communityName: round.communityName, ballot, decides, closedAt,
       publishedAt: Date.now(), texts, places: placeCounts(people.map((p) => p.country)),
-      ...creditsOf(people, choices, frozen.map((d) => d.author)),
+      ...publishedCredits(people.map((p) => ({
+        name: p.name, country: p.country, choice: choices.get(p.agent.toLowerCase()),
+        wrote: frozen.some((d) => sameAgent(d.author, p.agent)),
+      }))),
     };
     await write(record, 'set_property', { key: PUBLIC_PROPERTY, value: JSON.stringify(value) });
 
@@ -170,7 +154,10 @@ export function readPublicRecord(ref: RecordRef): Promise<PublicRecord> {
       closedAt: count(v.closedAt),
       publishedAt: count(v.publishedAt),
       texts: textsOf(v.texts, proposals, ref.agent),
-      credits: list(v.credits).map((c) => ({ name: text(c.name) || null, country: isCountry(c.country) ? c.country : null, wrote: c.wrote === true })),
+      credits: list(v.credits).map((c) => ({
+        name: text(c.name) || null, country: isCountry(c.country) ? c.country : null,
+        region: REGIONS.find((r) => r.id === c.region)?.id ?? null, wrote: c.wrote === true,
+      })),
       places: list(v.places).flatMap(placeOf),
       unlisted: count(v.unlisted),
     };

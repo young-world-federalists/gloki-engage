@@ -209,9 +209,9 @@ test('the public record names people as they asked, and no ids', async () => {
 
   // Everyone is listed or counted as not listed; nobody is in both.
   assert.equal(r.credits.length + r.unlisted, 21);
-  assert.equal(r.places.reduce((sum, p) => sum + p.count, 0), r.credits.length);
-  const listed = PEOPLE.filter((p) => p.key === VIEWER || (p.credit && p.credit !== 'none'));
-  assert.deepEqual(r.places, placeCounts(listed.map((p) => p.country)));
+  // The places count every member, listed or not.
+  assert.equal(r.places.reduce((sum, p) => sum + p.count, 0), PEOPLE.length);
+  assert.deepEqual(r.places, placeCounts(PEOPLE.map((p) => p.country)));
   for (const p of r.places) assert.ok(p.count >= 3 || p.code === 'other', `${p.code}: ${p.count}`);
   assert.ok(r.places.some((p) => p.kind === 'region'));
   const shown = new Set(r.places.filter((p) => p.kind === 'country').map((p) => p.code));

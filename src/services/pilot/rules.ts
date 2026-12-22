@@ -23,8 +23,8 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { regionOf } from '../../utils/regions.ts';
 import { httpsLink, parseIsoTime } from './moments.ts';
 import type {
-  Agreement, BallotKind, Draft, DraftText, MethodResult, Moment, PlaceCount, Round, RoundPhase, RoundResult, RoundSettings,
-  TwoBallotState,
+  Agreement, BallotKind, CreditChoice, Draft, DraftText, MethodResult, Moment, PlaceCount, PublishedCredit, Round, RoundPhase,
+  RoundResult, RoundSettings, TwoBallotState,
 } from './types.ts';
 
 // ─── Draft text ─────────────────────────────────────────────────────────────
@@ -376,6 +376,53 @@ export function placeCounts(countries: string[], smallest = SMALLEST_PLACE_GROUP
   }
   if (other > 0) out.push({ kind: 'region', code: 'other', count: other });
   return out;
+}
+
+// ─── Credits ────────────────────────────────────────────────────────────────
+
+/** One member, as the credits are made from. */
+export interface CreditInput {
+  /** The name on their profile. */
+  name: string;
+  /** Their first name, when the profile keeps it apart; else the name's first word. */
+  first?: string;
+  /** Alpha-2, or empty. */
+  country: string;
+  /** Their newest choice; none yet is `undefined` and is not listed. */
+  choice: CreditChoice | undefined;
+  /** Whether they wrote or revised a draft on the ballot. */
+  wrote: boolean;
+}
+
+/**
+ * The names on a published result, one rule for the real record, the sample
+ * round and every preview. Pass every member, also those who are not listed.
+ * - `full`, `first`: the name and the country, as the person asked.
+ * - `country`: no name. The place is the one the members' count
+ *   (`placeCounts`) shows for that person: their country when at least three
+ *   members share it, else their region when that is shown, else no place. A
+ *   lone member from a country is not pointed at by a line of their own.
+ * - A person with no name on their profile is listed like `country`.
+ * - `none`, or no choice: not listed, counted in `unlisted`.
+ * Sorted by who wrote, then name, never in joining order, which would tell
+ * who the unnamed are.
+ */
+export function publishedCredits(people: CreditInput[]): { credits: PublishedCredit[]; unlisted: number } {
+  const places = placeCounts(people.map((p) => p.country));
+  const shown = (kind: PlaceCount['kind'], code: string) => places.some((p) => p.kind === kind && p.code === code);
+  const credits = people.flatMap((p): PublishedCredit[] => {
+    const choice = p.choice ?? 'none';
+    if (choice === 'none') return [];
+    const code = (p.country || '').trim().toUpperCase();
+    const name = choice === 'country' ? '' : (choice === 'first' ? p.first ?? p.name.trim().split(/\s+/)[0] ?? '' : p.name).trim();
+    if (name) return [{ name, country: regionFor(code) === 'other' ? null : code, region: null, wrote: p.wrote }];
+    const country = shown('country', code) ? code : null;
+    const region = !country && regionFor(code) !== 'other' && shown('region', regionFor(code)) ? regionFor(code) : null;
+    return [{ name: null, country, region, wrote: p.wrote }];
+  });
+  const order = (c: PublishedCredit) => `${c.wrote ? 0 : 1}${c.name === null ? 1 : 0}${c.name ?? c.country ?? c.region ?? '~'}`;
+  credits.sort((a, b) => (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0));
+  return { credits, unlisted: people.length - credits.length };
 }
 
 // ─── Settings ───────────────────────────────────────────────────────────────

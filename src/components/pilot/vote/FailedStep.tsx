@@ -74,7 +74,7 @@ const FailedStep: React.FC<FailedStepProps> = ({ roundRef, missing, arrived, onA
                       ? t('pilot.vote.failed.paste', 'Copy this code, open the ballot box’s own page, paste the code there and hand it in. Give the code to nobody else.')
                       : t('pilot.vote.failed.pasteNoPage', 'Copy this code, ask the organizer for the address of the ballot box’s page, paste the code there yourself and hand it in. Give the code to nobody else.')}
                   </p>
-                  <CopyBox text={pasteCode!} label={t('pilot.vote.failed.code', 'Code for the ballot box: {ballot}', { ballot: ballotName(t, kind) })} />
+                  <CopyBox text={pasteCode!} label={t('pilot.vote.failed.code', 'Code for the ballot box: {ballot}', { ballot: ballotName(t, kind) })} noShare />
                   {page && /^https?:\/\//.test(page) && (
                     <a className={styles.link} href={page} target="_blank" rel="noopener noreferrer">
                       {t('pilot.vote.failed.open', 'Open the ballot box’s page')}

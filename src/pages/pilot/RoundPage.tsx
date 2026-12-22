@@ -1,5 +1,5 @@
 import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { CircleAlert } from 'lucide-react';
 import AppHeader from '../../components/AppHeader';
 import { Button, EmptyState } from '../../components/shared';
@@ -27,6 +27,8 @@ const OrganizePage = lazy(() => import('../../components/pilot/organize/Organize
 
 /** How often an open round page reads the round again while it is visible. */
 const REFRESH_MS = 60_000;
+/** How often it reads the polls again between the close of the vote and the result. */
+const COUNTING_MS = 25_000;
 
 /** Reads the route and shows the round it names; a new round starts the layout afresh. */
 const RoundPage: React.FC = () => {
@@ -116,6 +118,39 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
       .catch((error) => console.error('[Pilot] could not read the two ballots', error));
     return () => { current = false; };
   }, [ref, hasBallot]);
+
+  // The clock moves the page from voting to counting without a reload.
+  const closesAt = Math.max(ballots?.approval?.closesAt ?? 0, ballots?.quadratic?.closesAt ?? 0);
+  useEffect(() => {
+    if (!closesAt) return;
+    const wait = closesAt - Date.now();
+    if (wait <= 0 || wait > 2 ** 31 - 1) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), wait + 500);
+    return () => window.clearTimeout(timer);
+  }, [closesAt]);
+
+  // Between the close and the result nobody has anything to press, so the page
+  // asks by itself. The same question at the same pace for every member, and
+  // only while the page is looked at.
+  const phaseNow = round ? rules.phaseOf(round, ballots, now) : null;
+  useEffect(() => {
+    if (phaseNow !== 'counting') return;
+    const again = () => {
+      if (document.visibilityState !== 'visible') return;
+      void reloadBallots();
+      void reload();
+    };
+    again();
+    const timer = window.setInterval(again, COUNTING_MS);
+    return () => window.clearInterval(timer);
+  }, [phaseNow, reload, reloadBallots]);
+
+  // Each page of the round starts at its top.
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.getElementById('main')?.scrollTo?.(0, 0);
+  }, [pathname]);
 
   if (!ref || failed) {
     return (

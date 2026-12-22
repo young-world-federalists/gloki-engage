@@ -164,7 +164,7 @@ The skeleton (22 December 2026) type-checks and runs with every screen a placeho
 service call a stub that throws `pilot: not built yet: <name>`. Seven packages fill it in parallel.
 A package edits only its own files. Everything else is shared and changed only by the chair:
 `src/App.tsx`, `src/appMode.ts`, every existing screen, `src/services/pilot/types.ts`, `index.ts`
-(the facade), `paths.ts`, `notBuilt.ts`, `src/pages/pilot/RoundPage.tsx`, `RoundContext.ts`,
+(the facade), `paths.ts`, `src/pages/pilot/RoundPage.tsx`, `RoundContext.ts`,
 `PilotLanding.tsx`, `PublicResultPage.tsx`, `src/components/pilot/shared/*`,
 `src/i18n/pilot/index.ts`, `fr.shared.ts`, `sw.shared.ts`, `tools/pilot-i18n-check.mjs`,
 `package.json`. A package that needs a change there asks for it in its hand-back.

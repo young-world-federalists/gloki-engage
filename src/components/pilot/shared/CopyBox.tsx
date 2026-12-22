@@ -11,16 +11,18 @@ interface CopyBoxProps {
   label: string;
   /** The title handed to the phone's share sheet. */
   shareTitle?: string;
+  /** Copy only: for a text that must not pass through the phone's share sheet. */
+  noShare?: boolean;
   className?: string;
 }
 
 /** A read-only text to copy or, where the device can, to share. */
-const CopyBox: React.FC<CopyBoxProps> = ({ text, label, shareTitle, className }) => {
+const CopyBox: React.FC<CopyBoxProps> = ({ text, label, shareTitle, noShare, className }) => {
   const t = useT();
   const toast = useToast();
   const block = useRef<HTMLDivElement>(null);
   const [refused, setRefused] = useState(false);
-  const canShare = typeof navigator.share === 'function';
+  const canShare = !noShare && typeof navigator.share === 'function';
 
   const selectText = () => {
     if (!block.current) return;

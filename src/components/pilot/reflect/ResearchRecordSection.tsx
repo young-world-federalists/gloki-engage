@@ -151,7 +151,7 @@ const ResearchRecordSection: React.FC<{ onForgotten: () => void }> = ({ onForgot
                   <summary className={styles.summary}>{t('pilot.reflect.hand.seeAgain', 'See what you shared')}</summary>
                   <div className={styles.stack}>
                     <RecordList record={record} titles={titles} />
-                    <CopyBox text={research.recordAsText(record)} label={t('pilot.reflect.hand.textLabel', 'Your record as text')} />
+                    <CopyBox text={research.recordAsText(record)} label={t('pilot.reflect.hand.textLabel', 'Your record as text')} noShare />
                   </div>
                 </details>
                 {removal(record)}
@@ -178,7 +178,7 @@ const ResearchRecordSection: React.FC<{ onForgotten: () => void }> = ({ onForgot
                 <p className={styles.text}>
                   {t('pilot.reflect.hand.copy', 'This text holds the list above and nothing else. Copy it, and give it to nobody but the researchers.')}
                 </p>
-                <CopyBox text={research.recordAsText(record)} label={t('pilot.reflect.hand.textLabel', 'Your record as text')} />
+                <CopyBox text={research.recordAsText(record)} label={t('pilot.reflect.hand.textLabel', 'Your record as text')} noShare />
                 {form ? (
                   <div>
                     <a href={form} target="_blank" rel="noopener noreferrer" className={styles.link}>

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
   agreementOf, ballotList, checkLabel, cleanDraftText, cosignersBesidesAuthor, currentDrafts, defaultSettings, draftIdOfLabel, draftProblem,
-  joinDraftText, labelFor, linkRevisions, mayAddDraft, methodResult, parseSettings, phaseOf, placeCounts, quadraticCost, quadraticProblem,
+  joinDraftText, labelFor, linkRevisions, mayAddDraft, methodResult, parseSettings, phaseOf, placeCounts, publishedCredits, quadraticCost, quadraticProblem,
   rankCorrelation, replacesIn, replacesMark, resultOf, settingsProblem, splitDraftText, type UnlinkedDraft,
 } from './rules.ts';
 import type { PollState, TwoBallotState } from './types.ts';
@@ -372,4 +372,35 @@ test('moments and research keep only what is safe', () => {
   assert.equal(read({ research: { handover: 'https://survey.example/x' } })?.research.handover, 'https://survey.example/x');
   assert.equal(read({ moments: Array.from({ length: 50 }, () => ({ key: 'k', at })) })?.moments.length, 12);
   assert.deepEqual(read({ moments: 'none', research: 'none' })?.moments, []);
+});
+
+test('credits: names keep their country, a member listed without a name is never pointed at', () => {
+  const member = (name: string, country: string, choice: 'full' | 'first' | 'country' | 'none' | undefined, wrote = false) => ({ name, country, choice, wrote });
+  const { credits, unlisted } = publishedCredits([
+    member('Amina Odhiambo', 'KE', 'full', true),
+    member('Brian Mwangi', 'KE', 'country'),
+    member('Carol Wanjiru', 'KE', 'none'),
+    member('Dele Okafor', 'NG', 'country'),
+    member('Efua Mensah', 'GH', 'first'),
+    member('Farah Tembo', 'MW', undefined),
+    member('Greta Lind', 'SE', 'country'),
+    member('Hana Novak', 'CZ', 'none'),
+    member('Ivo Rossi', 'IT', undefined),
+    member('Jo Park', '', 'country'),
+    member('', 'KE', 'full'),
+  ]);
+  assert.equal(unlisted, 4);
+  assert.deepEqual(credits, [
+    { name: 'Amina Odhiambo', country: 'KE', region: null, wrote: true },
+    { name: 'Efua', country: 'GH', region: null, wrote: false },
+    // Four members from Kenya: the country is in the members' count, so it is shown.
+    { name: null, country: 'KE', region: null, wrote: false },
+    { name: null, country: 'KE', region: null, wrote: false },
+    // One from Nigeria: the region the count shows (three members).
+    { name: null, country: null, region: 'africa', wrote: false },
+    // One from Sweden: the count folds Europe's three into "elsewhere" with the member who
+    // has no country, so no place. And one with no country on the profile.
+    { name: null, country: null, region: null, wrote: false },
+    { name: null, country: null, region: null, wrote: false },
+  ]);
 });
