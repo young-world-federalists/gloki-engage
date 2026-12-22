@@ -62,8 +62,10 @@ export function logEntry(
   }
   if (state.canVoteIds) entry.eligible = state.canVoteIds.length;
   if (allocations) {
-    const voters = Object.keys(allocations);
-    // Of the people who could vote (as `eligible`); every ballot when they are not known.
+    // Of the people who could vote (as `eligible`); every ballot when they are not known. The
+    // non-verified count is taken from the same people, so it never exceeds `voters`.
+    const eligible = state.canVoteIds ? new Set(state.canVoteIds.map((id) => id.toLowerCase())) : null;
+    const voters = Object.keys(allocations).filter((v) => !eligible || eligible.has(v.toLowerCase()));
     entry.voters = votersAmong(allocations, state.canVoteIds) ?? voters.length;
     const { trustKnown, trustOf } = state.trust;
     if (voters.every((v) => trustKnown(v))) {

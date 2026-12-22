@@ -155,18 +155,22 @@ export function planOnRecord(plan: VotePlanV1, properties: Properties): boolean 
 }
 
 /**
- * Whether a plan counts at the Vote: on record, or written less than PLAN_UNRECORDED_MS before
- * `now`. A plan neither is stale: written by a try whose move failed, while the issue reached
- * the Vote another way. It must not block that vote (a secret plan with no ballot, a closing
- * time from the failed try), so the vote goes on as one without a plan.
+ * Whether a plan counts at the Vote. A secret plan always counts: time never turns a vote planned
+ * secret into an open one (a device's clock may be wrong, and the set-up may simply be late); a
+ * secret plan stuck without its ballot is finished by an author ("Finish setting up the secret
+ * vote"). An open plan counts when on record, or when written less than PLAN_UNRECORDED_MS before
+ * `now`; one that is neither is stale (written by a try whose move failed, while the issue reached
+ * the Vote another way), and the vote goes on as one without a plan rather than take a closing
+ * time from the failed try.
  */
 function planCounts(plan: VotePlanV1, properties: Properties, now: number): boolean {
+  if (plan.mode === 'secret') return true;
   return planOnRecord(plan, properties) || now - ms(plan.setAt) < PLAN_UNRECORDED_MS;
 }
 
 /**
  * The vote plan that counts for an issue: none unless the issue is in Vote or Mandate, and none
- * when it is stale (`planOnRecord`). An issue in Vote with no plan votes as before
+ * when it is an open plan gone stale (`planCounts`; a secret plan never goes stale). An issue in Vote with no plan votes as before
  * (`legacyBallot`, today's tally, no closing time). `now` in ms (the clock by default).
  */
 export function votePlanFor(properties: Properties, stage: Step | null | undefined, now: number = Date.now()): VotePlanRead {
@@ -188,7 +192,7 @@ export function plannedMode(raw: unknown): 'open' | 'secret' | null {
 /**
  * The issue's `vote_plan` names a secret vote that counts, for the guards that refuse an open
  * ballot while a secret vote is set up: read leniently (a value this app cannot read in full
- * but that names "secret" counts), except a readable plan that is stale (`votePlanFor`).
+ * but that names "secret" counts). A secret plan never goes stale (`planCounts`).
  */
 export function plannedSecret(properties: Properties, now: number = Date.now()): boolean {
   const raw = properties?.[VOTE_PLAN_PROPERTY];

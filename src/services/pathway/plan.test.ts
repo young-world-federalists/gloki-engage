@@ -97,22 +97,29 @@ test('a vote plan counts only while the issue is in Vote or Mandate', () => {
   assert.equal(votePlanFor({ [VOTE_PLAN_PROPERTY]: '[]' }, 'vote', SOON_AFTER).kind, 'unreadable');
 });
 
-test('a vote plan counts for the move it was written for; a stale one stops counting', () => {
+test('an open plan counts for the move it was written for; a stale one stops counting', () => {
   const secret = made({ mode: 'secret' });
   const plan = { [VOTE_PLAN_PROPERTY]: votePlanValue(secret) };
+  const openPlan = { [VOTE_PLAN_PROPERTY]: votePlanValue(made()) };
   const later = Date.parse(T0) + PLAN_UNRECORDED_MS;
   const log = (stage: Step, at: string) => ({ [STAGE_LOG_PROPERTY]: stageLogValue([{ stage, at, by: AMINA }]) });
 
-  // Written, and the move not on record yet: it counts for a day (the move and its record follow).
+  // Written, and the move not on record yet: it counts (the move and its record follow).
   assert.equal(planOnRecord(secret, plan), false);
   assert.equal(votePlanFor(plan, 'vote', SOON_AFTER).kind, 'plan');
+  assert.equal(votePlanFor(openPlan, 'vote', SOON_AFTER).kind, 'plan');
   assert.equal(plannedSecret(plan, SOON_AFTER), true);
-  // The move failed and an older app moved the issue on: a day later the plan blocks nothing.
-  assert.equal(votePlanFor(plan, 'vote', later).kind, 'none');
-  assert.equal(plannedSecret(plan, later), false);
+  // The move failed and an older app moved the issue on: a day later an open plan blocks nothing.
+  assert.equal(votePlanFor(openPlan, 'vote', later).kind, 'none');
   // A move to Solutions logged before the plan says nothing about the plan.
-  assert.equal(votePlanFor({ ...plan, ...log('proposals', iso(-5)) }, 'vote', later).kind, 'none');
-  assert.equal(votePlanFor({ ...plan, ...log('vote', iso(-1)) }, 'vote', later).kind, 'none');
+  assert.equal(votePlanFor({ ...openPlan, ...log('proposals', iso(-5)) }, 'vote', later).kind, 'none');
+  assert.equal(votePlanFor({ ...openPlan, ...log('vote', iso(-1)) }, 'vote', later).kind, 'none');
+  // Time never turns a secret plan into an open vote (a late set-up, a device clock a day ahead):
+  // it keeps counting, and an author finishes the set-up.
+  for (const when of [later, later + 25 * 3600 * 1000, later * 2]) {
+    assert.equal(votePlanFor(plan, 'vote', when).kind, 'plan');
+    assert.equal(plannedSecret(plan, when), true);
+  }
 
   // On record: the move to Vote logged at or after the plan (a record saved again keeps its time),
   // the end of the vote logged, the ballot checked after the move, a moved close, a linked ballot.
