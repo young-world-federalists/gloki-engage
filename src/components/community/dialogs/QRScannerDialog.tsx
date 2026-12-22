@@ -4,6 +4,7 @@ import { Scanner } from '@yudiel/react-qr-scanner';
 import { decodeCommunityInvitation } from '../../../services/encodeDecode';
 import { useAppSelector } from '../../../store/hooks';
 import { addUserVouch } from '../../../services/trust';
+import { isDemoDataMode } from '../../../services/dataMode';
 import { displayNameFor } from '../../../utils/displayName';
 import { useT } from '../../../i18n';
 import { Button, Modal } from '../../shared';
@@ -37,6 +38,8 @@ const QRScannerDialog: React.FC<QRScannerDialogProps> = ({
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const t = useT();
+  // The page's data layer, read while rendering.
+  const demo = isDemoDataMode();
 
   const { communityMembers, profiles } = useAppSelector(state => state.communities);
   const { contracts } = useAppSelector(state => state.user);
@@ -73,10 +76,11 @@ const QRScannerDialog: React.FC<QRScannerDialogProps> = ({
         const isMember = communityMembersList.includes(agent);
         const isAuthenticatedMember = isMember && contractMatches;
 
-        // A confirmed scan of a real community member strengthens the web of
-        // trust — record their vouch (addUserVouch dedups, so re-scanning the
-        // same member is a no-op).
-        if (isAuthenticatedMember) {
+        // A scan checks a card; it is not a vouch. Real vouches live in the
+        // verification registry and are asked for on the Get verified page, so a
+        // real page records nothing here. The demo keeps its local vouch (kept in
+        // this browser only), so its walkthrough does not change.
+        if (isAuthenticatedMember && demo) {
           addUserVouch(agent);
         }
 
@@ -189,6 +193,7 @@ const QRScannerDialog: React.FC<QRScannerDialogProps> = ({
               </div>
               <p className={styles.vouchConfirm}>
                 {t('trust.vouchAdded', 'This card belongs to a member of this community.')}
+                {!demo && <> {t('trust.scanLocalNote', 'This only checks the card. It does not add a vouch.')}</>}
               </p>
             </div>
           ) : (
