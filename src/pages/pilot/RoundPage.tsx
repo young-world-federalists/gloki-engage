@@ -27,11 +27,6 @@ const RoundResult = lazy(() => import('../../components/pilot/result/RoundResult
 const ThankYou = lazy(() => import('../../components/pilot/reflect/ThankYou'));
 const OrganizePage = lazy(() => import('../../components/pilot/organize/OrganizePage'));
 
-/** How often an open round page reads the round again while it is visible. */
-const REFRESH_MS = 60_000;
-/** How often it reads the polls again between the close of the vote and the result. */
-const COUNTING_MS = 25_000;
-
 /** What a page of the round is called in the browser's title. `path` is what follows the round's address. */
 function pageName(t: TFunction, path: string, isOrganizer: boolean): string {
   const [section, draft] = path.split('/').filter(Boolean);
@@ -116,7 +111,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
     };
     read();
     const again = () => { if (document.visibilityState === 'visible') read(); };
-    const timer = window.setInterval(again, REFRESH_MS);
+    const timer = window.setInterval(again, rules.ROUND_READ_MS);
     document.addEventListener('visibilitychange', again);
     return () => {
       current = false;
@@ -150,17 +145,18 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
   // asks by itself. The same question at the same pace for every member, and
   // only while the page is looked at.
   const phaseNow = round ? rules.phaseOf(round, ballots, now) : null;
+  const pollsEvery = phaseNow && rules.pollReadMs(phaseNow);
   useEffect(() => {
-    if (phaseNow !== 'counting') return;
+    if (!pollsEvery) return;
     const again = () => {
       if (document.visibilityState !== 'visible') return;
       void reloadBallots();
       void reload();
     };
     again();
-    const timer = window.setInterval(again, COUNTING_MS);
+    const timer = window.setInterval(again, pollsEvery);
     return () => window.clearInterval(timer);
-  }, [phaseNow, reload, reloadBallots]);
+  }, [pollsEvery, reload, reloadBallots]);
 
   // Each page of the round starts at its top, with focus there and a title of
   // its own. Not on the first load, where the browser starts at the top itself.

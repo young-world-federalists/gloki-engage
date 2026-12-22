@@ -372,7 +372,10 @@ waiting invite or to `/`.
   reads the round again every 60 seconds while the page is visible, and when it becomes visible. It reads the
   polls when the ballot appears, on `reloadBallots()`, and every 25 seconds only while ballots are being
   counted. These timers are the same for every member, so they tell the organizer's node nothing about one of
-  them. Keep it so, and never read because someone voted.
+  them (`rules.ROUND_READ_MS`, `rules.pollReadMs`). Keep it so, and never read because someone voted. The one
+  exception: for two minutes after Send, whether it worked or was refused, that tab answers from its last
+  reading of the polls (`QUIET_SECONDS`, `twoBallotsCore.ts`), so that no read stands next to a ballot's
+  arrival.
 - The round's title is the page's one `<h1>` (the header's). A screen's own headings start at
   `<h2>`. The two signed-out pages use `PublicFrame` and own their `<h1>`.
 - Links are built with `paths.*`, never by hand. `useDemoLink` is not needed: the demo flag
