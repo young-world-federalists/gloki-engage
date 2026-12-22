@@ -179,12 +179,16 @@ export interface KeptBallot {
  */
 export type SendPlan = 'make' | 'send' | 'again' | 'sent' | 'other-choices';
 
+/** Whether a ballot already made holds exactly these choices. */
+export const sameChoices = (kept: Pick<KeptBallot, 'choices'>, asked: readonly number[]): boolean =>
+  kept.choices.length === asked.length && kept.choices.every((v, i) => v === asked[i]);
+
 export function sendPlan(kept: KeptBallot | null, asked: readonly number[], readAt: number): SendPlan {
   if (!kept) return 'make';
   if (kept.recorded) return 'sent';
   const late = kept.by > 0 && readAt > kept.by;
   if (kept.sentAt > 0 && !late) return 'sent';
-  if (kept.choices.length !== asked.length || kept.choices.some((v, i) => v !== asked[i])) return 'other-choices';
+  if (!sameChoices(kept, asked)) return 'other-choices';
   return kept.sentAt > 0 ? 'again' : 'send';
 }
 

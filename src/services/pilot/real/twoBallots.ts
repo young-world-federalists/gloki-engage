@@ -30,7 +30,7 @@ import type {
 } from '../types';
 import {
   choiceProblem, choicesFrom, draftIdsOf, isCounted, isFinal, linkVerdict, mergeChecks, numbersFor, onLedger, otherKind, pairProblem,
-  parseLink, receiptCodeOf, roundResult, sendPlan, statusOf, type Expected, type PollCount, type PollFacts,
+  parseLink, receiptCodeOf, roundResult, sameChoices, sendPlan, statusOf, type Expected, type PollCount, type PollFacts,
 } from './twoBallotsCore';
 
 const BALLOT_PROPERTY = 'pilot_ballot';
@@ -368,18 +368,24 @@ async function send(ref: RoundRef, vote: Vote, agent: string, choices: TwoBallot
     const p = byKind(vote, kind);
     return sendPlan(keptOf(p, agent), asked(kind), p.state.readAt);
   };
-  // A ballot a box already has is left alone.
+  // A ballot a box already has is left alone. Asked for with other choices (a second tab, an old page), it is refused:
+  // answered as sent, the person would take their new choices for the ones that count.
   let todo = kinds.filter((kind) => planOf(kind) !== 'sent');
+  for (const kind of kinds) {
+    if (!todo.includes(kind) && !sameChoices(keptOf(byKind(vote, kind), agent)!, asked(kind))) failed.push({ kind, reason: 'refused' });
+  }
   if (todo.length === 0) {
-    progress('done', 1);
+    if (failed.length === 0) progress('done', 1);
     return outcome();
   }
   const open = seconds() < vote.deciding.poll.closesAt;
   // The boxes' answer is the one the page got when it showed the vote: nobody is asked now.
-  const agreed = todo.every((kind) => checkOf(byKind(vote, kind)) === 'agree');
+  const answers = todo.map((kind) => checkOf(byKind(vote, kind)));
   const valid = todo.every((kind) => choiceProblem(kind, choices, vote.draftIds, byKind(vote, kind).poll.credits) === null);
-  if (!open || !agreed || !valid || !vote.onRoll || crowdProblem(vote)) {
-    for (const kind of todo) failed.push({ kind, reason: 'refused', ...(open ? code(kind) : {}) });
+  const refused = !open || !valid || !vote.onRoll || !!crowdProblem(vote) || answers.includes('differ');
+  if (refused || answers.some((a) => a !== 'agree')) {
+    // Without the boxes' answer nothing goes either, but that is no refusal: they are away, and it can be tried again.
+    for (const kind of todo) failed.push({ kind, reason: refused ? 'refused' : 'box', ...(open ? code(kind) : {}) });
     return outcome();
   }
   // From here until the ballots are due on the ledger, this page asks the organizer's node nothing about the round's vote.

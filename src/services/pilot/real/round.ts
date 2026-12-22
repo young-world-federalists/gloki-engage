@@ -55,7 +55,8 @@ const messageOf = (err: unknown): string => (err instanceof Error ? err.message 
 
 /** What the node, the contracts and the approval page say, as codes. The first match counts. */
 const KNOWN: [RegExp, string, string][] = [
-  [/approval window was closed/i, 'approval-closed', 'the approval on your node was closed'],
+  // Closed, or answered with "Not now" on the node's page.
+  [/approval window was closed|the user denied|did not approve/i, 'approval-closed', 'the approval on your node was closed'],
   [/blocked the approval window/i, 'approval-blocked', 'your browser blocked the approval window of your node'],
   [/not signed in/i, 'signed-out', 'you are not signed in'],
   [/no such contract|members only|only members|enter this issue/i, 'not-a-member', 'only members of the community can do this'],

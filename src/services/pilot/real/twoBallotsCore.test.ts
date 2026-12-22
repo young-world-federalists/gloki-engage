@@ -6,7 +6,7 @@ import { labelFor } from '../rules.ts';
 import type { BallotLink, TwoBallotChoices } from '../types.ts';
 import {
   choiceProblem, choicesFrom, draftIdsOf, isCounted, isFinal, linkVerdict, mergeChecks, numbersFor, onLedger, pairProblem, parseLink,
-  receiptCodeOf, roundResult, sendPlan, statusOf, type PollFacts,
+  receiptCodeOf, roundResult, sameChoices, sendPlan, statusOf, type PollFacts,
 } from './twoBallotsCore.ts';
 
 const link: BallotLink = { v: 1, contract: `0x${'1'.repeat(64)}`, server: 'http://node.test', agent: `0x${'Ab'.repeat(20)}`, deciding: 1, comparison: 2 };
@@ -126,6 +126,9 @@ test('Send makes one ballot per poll, ever', () => {
   assert.equal(sendPlan(sent, [1, 0, 1], 301), 'again'); // promised, and not there
   assert.equal(sendPlan(sent, [0, 0, 0], 301), 'other-choices');
   assert.equal(sendPlan({ ...sent, recorded: true }, [0, 0, 0], 301), 'sent');
+  assert.equal(sameChoices(sent, [1, 0, 1]), true);
+  assert.equal(sameChoices(sent, [0, 0, 0]), false); // sent, but not these choices: Send refuses them
+  assert.equal(sameChoices(sent, [1, 0]), false);
 });
 
 test('a reading from before the hand-in does not say a ballot is missing', () => {
