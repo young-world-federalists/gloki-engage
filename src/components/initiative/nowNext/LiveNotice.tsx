@@ -3,8 +3,10 @@
 // was on until they choose "Show {stage}" (useIssueSnapshot holds it), so
 // nothing they were writing goes. Said once through the page's status region.
 // A move this page made itself is no news: nothing shows or is said (the
-// panel that made it shows the step and its success row). A move the reader
-// made elsewhere (another tab) says "you".
+// panel that made it shows the step and its success row), as long as the
+// move's record names the reader or nobody yet; a record that names someone
+// else wins over the page's own mark. A move the reader made elsewhere
+// (another tab) says "you".
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../../../i18n';
 import { useAppSelector } from '../../../store/hooks';
@@ -45,9 +47,10 @@ export default function LiveNotice({ state, onShown }: LiveNoticeProps) {
   const { snapshot, format } = state;
   const change = snapshot.stageChange;
   const to = snapshot.liveStage;
-  const held = snapshot.loadState === 'ready' && to !== snapshot.shownStage && !isOwnMove(state.issueId, to);
-  const by = held ? logEntryFor(state.log, to)?.by : undefined;
+  const moved = snapshot.loadState === 'ready' && to !== snapshot.shownStage;
+  const by = moved ? logEntryFor(state.log, to)?.by : undefined;
   const byMe = !!by && !!me && by.toLowerCase() === me.toLowerCase();
+  const held = moved && !((!by || byMe) && isOwnMove(state.issueId, to));
   const stageName = format.stage(to);
   const text = byMe
     ? t('pathway.nowNext.justMovedByYou', 'Just now: you moved this issue to {stage}.', { stage: stageName })

@@ -91,7 +91,15 @@ export function markOwnMove(issueId: string, stage: Step): void {
   ownMoves.set(issueId, { stage, at: Date.now() });
 }
 
-/** Whether `stage` is a step this page itself moved the issue to a moment ago. */
+/** Forgets the mark: the move failed, or someone else moved the issue first. */
+export function clearOwnMove(issueId: string): void {
+  ownMoves.delete(issueId);
+}
+
+/**
+ * Whether `stage` is a step this page itself moved the issue to a moment ago.
+ * Only a hint: the live notice also asks the move's record who made it.
+ */
 export function isOwnMove(issueId: string, stage: Step): boolean {
   const own = ownMoves.get(issueId);
   return !!own && own.stage === stage && Date.now() - own.at < OWN_MOVE_MS;
