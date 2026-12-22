@@ -278,6 +278,10 @@ p {
 
 // Print: the app shell is a fixed-height flex box on screen; on paper it must
 // flow, or a long page (a mandate) is cut off after the first sheet.
+@page {
+  margin: 18mm 16mm;
+}
+
 @media print {
   html,
   body,

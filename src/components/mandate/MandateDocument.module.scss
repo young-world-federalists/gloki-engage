@@ -42,6 +42,20 @@
   text-wrap: balance;
 }
 
+// Beside the summary (from 1280px) and on paper the summary's title is already
+// in view, so the document's own is kept for screen readers and leads with the preamble.
+@media (min-width: $breakpoint-xl) {
+  .title {
+    @include visually-hidden;
+  }
+}
+
+@media print {
+  .title {
+    @include visually-hidden;
+  }
+}
+
 .ratified {
   display: inline-flex;
   align-items: center;
