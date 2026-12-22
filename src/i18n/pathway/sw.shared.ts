@@ -7,6 +7,10 @@ const sw: Dictionary = {
   'pathway.shared.coAuthorFallback': "mwandishi mwenza",
   'pathway.shared.andOthers.one': "{names} na mwingine 1",
   'pathway.shared.andOthers.other': "{names} na wengine {n}",
+  'pathway.shared.aMember': "Mwanachama",
+  'pathway.shared.aMemberInline': "mwanachama",
+  'pathway.shared.you': "Wewe",
+  'pathway.shared.youInline': "wewe",
 };
 
 export default sw;
