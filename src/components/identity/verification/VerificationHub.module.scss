@@ -9,21 +9,26 @@
   gap: $spacing-lg;
 }
 
-// The picture on the left, the words on the right.
+// The picture on the left, the words on the right. With large text on a
+// narrow screen the words no longer fit beside it and go under it.
 .status {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: $spacing-lg;
-  align-items: start;
+  align-items: flex-start;
 }
 
-// VouchFigure is 84 by 177 as built; a little smaller on a narrow phone.
+// VouchFigure is 84 by 177 as built; a little smaller on a narrow phone. A
+// picture does not need to grow with the text size, so it has a ceiling.
 .figure {
+  flex: 0 0 auto;
   width: 4.5rem;
+  max-width: 84px;
   height: auto;
 
   @media (min-width: 400px) {
     width: 5.25rem;
+    max-width: 96px;
   }
 }
 
@@ -87,6 +92,7 @@
 }
 
 .statusWords {
+  flex: 1 1 10rem;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -200,8 +206,9 @@
 // Row to another page: a navigation row, not an action button (DS: list-row buttons stay bespoke).
 .requestsRow {
   display: flex;
+  flex-wrap: wrap; // large text on a narrow screen: the count goes under the label
   align-items: center;
-  gap: $spacing-md;
+  gap: $spacing-sm $spacing-md;
   width: 100%;
   min-height: 3rem;
   padding: $spacing-md $spacing-lg;

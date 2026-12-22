@@ -52,13 +52,14 @@
 }
 
 .input {
-  height: 44px;
+  min-height: 48px;
   width: 100%;
   padding: 0 $spacing-md;
   border: 1px solid $control-border;
   border-radius: $radius-md;
   background: $surface;
-  color: $gray-900;
+  color: $text;
+  font-family: inherit;
   font-size: $text-base;
   box-sizing: border-box;
 
@@ -67,10 +68,9 @@
     outline-offset: 2px;
   }
 
-  @include dark {
-    background: $dark-bg;
-    border-color: $dark-border;
-    color: $dark-text;
+  &[aria-invalid='true'] {
+    border-color: $error-text;
+    border-width: 2px;
   }
 }
 
