@@ -25,8 +25,8 @@ export interface PeopleCountProps {
 const PEOPLE_COUNT_MAX = 100;
 
 /**
- * A counted crowd, one figure per person, twenty to a row with a wider gap after
- * the tenth. Order: you first (when youState is given), then the others who are
+ * A counted crowd, one figure per person, in groups of ten: two groups to a row
+ * where there is room, one where there is not. Order: you first (when youState is given), then the others who are
  * counted, then open places. Never scaled: above 100 people it renders nothing.
  */
 const PeopleCount: React.FC<PeopleCountProps> = ({ total, solid, youState, size = 12, label, className }) => {
@@ -52,12 +52,24 @@ const PeopleCount: React.FC<PeopleCountProps> = ({ total, solid, youState, size 
     figures.push(<PersonFigure key={i} state={i < solidOthers ? 'counted' : 'notYet'} size={size} />);
   }
 
+  // Groups of ten, so a narrow row breaks between tens and not inside one.
+  const tens: React.ReactNode[] = [];
+  for (let i = 0; i < figures.length; i += 10) {
+    tens.push(
+      <span key={i} className={styles.ten}>
+        {figures.slice(i, i + 10)}
+      </span>,
+    );
+  }
+
   return (
     <div
       className={clsx(styles.crowd, className)}
+      // Two tens to a row at most: 20 figures, 18 gaps of 4px, one of 10px.
+      style={{ maxWidth: 20 * size + 82 }}
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
     >
-      {figures}
+      {tens}
     </div>
   );
 };
