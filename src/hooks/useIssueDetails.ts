@@ -6,6 +6,7 @@ import { useContractSync } from '../components/collaboration/flows/shared/useCon
 import { getInitiative } from '../services/contracts/initiative';
 import { isDemoDataMode } from '../services/dataMode';
 import { useAppSelector } from '../store/hooks';
+import { useIssueSnapshot } from './useIssueSnapshot';
 import type { IssueDetails } from '../types/pathway';
 import { normalizeSources } from '../utils/sources';
 
@@ -41,6 +42,12 @@ export function useIssueDetails(issueId: string): IssueDetails | null {
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const [read, setRead] = useState<{ id: string; details: IssueDetails | null } | null>(null);
   const [writes, setWrites] = useState(0);
+  // Demo issues send no events. A screen that writes one reads its snapshot again
+  // (snapshot.refresh()); its words, a new object after each of those reads, are the
+  // cue to read again here too. The same snapshot the issue page already holds: no
+  // read of its own. Never on the real layer, where the events say it.
+  const { details: snapshotWords } = useIssueSnapshot(issueId);
+  const demoCue = isDemoDataMode() ? snapshotWords : null;
 
   useEffect(() => {
     if (!serverUrl || !publicKey || !issueId) return;
@@ -51,7 +58,7 @@ export function useIssueDetails(issueId: string): IssueDetails | null {
       })
       .catch((err) => console.error('Failed to read the issue:', err));
     return () => { cancelled = true; };
-  }, [serverUrl, publicKey, issueId, writes]);
+  }, [serverUrl, publicKey, issueId, writes, demoCue]);
 
   // Demo issues send no events.
   useContractSync(isDemoDataMode() ? null : issueId, () => setWrites((n) => n + 1));
