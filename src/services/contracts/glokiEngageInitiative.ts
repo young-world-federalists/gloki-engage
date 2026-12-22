@@ -19,6 +19,7 @@ import { isDemoContract } from '../demo/demoRegistry';
 import { currentAgent, deploy, read, write, writesSeen, type ContractHost, type ContractSource } from '../ibc';
 import { INITIATIVE } from '../contractSources';
 import type { IMethod } from '../interfaces';
+import { VOTE_PLAN_PROPERTY, plannedMode } from '../pathway/plan';
 import {
   SECRET_BALLOT_PROPERTY,
   SECRET_VOTE_NOT_COUNTED,
@@ -453,10 +454,16 @@ function initiativeAdapter(
     },
     async write(method: IMethod): Promise<unknown> {
       // An open ballot on an issue that votes in secret would show how its voter voted, and count for nothing.
-      if (method.name === 'allocate' && (await ballotLink()) !== 'open') {
-        const err = new Error('This issue votes by secret ballot');
-        err.name = SECRET_BALLOT_REQUIRED;
-        throw err;
+      // So would one sent while a vote planned as secret is being set up, before its ballot's link is stored
+      // (`vote_plan`, services/pathway/plan.ts; read leniently, so a plan this app cannot read in full still counts).
+      if (method.name === 'allocate') {
+        const properties = (await readers.get_properties()) as Record<string, string>;
+        const link = issueBallotLink(contractId, properties[SECRET_BALLOT_PROPERTY], secretVoteAvailable());
+        if (link !== 'open' || plannedMode(properties[VOTE_PLAN_PROPERTY]) === 'secret') {
+          const err = new Error('This issue votes by secret ballot');
+          err.name = SECRET_BALLOT_REQUIRED;
+          throw err;
+        }
       }
       // Once an issue points to its ballot, this app does not move or remove that link: ballots cast there would be set aside.
       if (method.name === 'set_property' && method.values?.key === SECRET_BALLOT_PROPERTY && (await ballotLink()) !== 'open') {
