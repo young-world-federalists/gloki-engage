@@ -21,6 +21,11 @@
  *   (nothing)              only if EVERY issue is a demo page: a pretend session. The dev server's
  *                          src/services/ibc.ts is rewritten in the browser so that resuming succeeds,
  *                          and all node calls are blocked. No node is needed. Dev server only.
+ *                          The verification list is read from the network even on demo pages, so
+ *                          src/services/verificationRegistry.ts is rewritten too: it answers as a
+ *                          network with no verification contract yet (nobody verified). Without it
+ *                          the box waits for the reader's trust and stays grey where the community's
+ *                          Vote rule is "verified" (the Problem and Mandate demo issues).
  *   --storage-state <f>    a Playwright storageState file. It cannot hold the app's signing key (a
  *                          non-extractable key in IndexedDB), so on a real node use one of these:
  *   --profile <dir>        a Chromium user-data folder in which a person has signed in
@@ -52,6 +57,10 @@
  * column says which was used: "hook", "today" or "-" (not found).
  *
  * What is checked (y is the top of the element with nothing scrolled)
+ *   On a demo page every y is measured from the bottom of the demo notice ("Demo: sample data…",
+ *   DemoNotice) above the app bar, as if it were not there: a real page has no notice, and the
+ *   budgets are a real page's. The fold stays the window's bottom. The "demo" column gives the
+ *   height taken off (0 on a real page).
  *   every page     one visible h1; at most 6 family+size+weight combinations of visible text in
  *                  `main`, at most 10 counting colour too
  *   390x844        h1 100, steps 290, box top 340, box action 440, first item: cause 600, solution
@@ -188,6 +197,16 @@ async function openContext(browser, width, height, lang) {
       if (patched === source) die('The pretend session no longer fits src/services/ibc.ts.');
       await route.fulfill({ response, body: patched });
     });
+    await context.route(/\/src\/services\/verificationRegistry\.ts(\?|$)/, async (route) => {
+      const response = await route.fetch();
+      const source = await response.text();
+      const patched = source
+        .replace(/export function getRegistryStatus\(\)[^{]*\{/, (m) => `${m} return Promise.resolve(EMPTY_STATUS);`);
+      if (patched === source || !/const EMPTY_STATUS\b/.test(source)) {
+        die('The pretend session no longer fits src/services/verificationRegistry.ts.');
+      }
+      await route.fulfill({ response, body: patched });
+    });
   }
   const page = context.pages()[0] ?? (await context.newPage());
   if (args.setup) {
@@ -240,6 +259,10 @@ function measure({ stage, fallbacks, parts }) {
 
   const main = document.querySelector('main') ?? document.body;
   const scope = main.querySelector('[class*="_cardWrap_"][tabindex="-1"]') ?? main;
+  // The demo notice above the app bar: positions are taken from its bottom (see the README).
+  const notice = [...document.querySelectorAll('aside[role="note"][class*="_demo_"]')]
+    .find((el) => !main.contains(el) && el.getBoundingClientRect().top <= 0.5);
+  const offset = notice ? Math.round(notice.getBoundingClientRect().bottom) : 0;
   const visible = (el) => {
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     const r = el.getBoundingClientRect();
@@ -276,8 +299,8 @@ function measure({ stage, fallbacks, parts }) {
     const r = el.getBoundingClientRect();
     found[part] = {
       from,
-      top: Math.round(r.top),
-      bottom: Math.round(r.bottom),
+      top: Math.round(r.top) - offset,
+      bottom: Math.round(r.bottom) - offset,
       height: Math.round(r.height),
       text: clean(el.innerText).slice(0, 60),
     };
@@ -328,6 +351,7 @@ function measure({ stage, fallbacks, parts }) {
 
   return {
     parts: found,
+    demoOffset: offset,
     person: elements.box?.dataset.person ?? null,
     h1s,
     h1Lines,
@@ -383,12 +407,12 @@ function check(issue, width, lang, m) {
 }
 
 function table(rows) {
-  const head = ['page', 'size', 'lang', 'h1#', 'h1', 'steps', 'box', 'box end', 'action', 'first', 'styles', '+colour', 'h1 ln', 'from', 'broken'];
+  const head = ['page', 'size', 'lang', 'demo', 'h1#', 'h1', 'steps', 'box', 'box end', 'action', 'first', 'styles', '+colour', 'h1 ln', 'from', 'broken'];
   const cell = (v) => (v === undefined || v === null ? '-' : String(v));
   const lines = rows.map((r) => (r.error
-    ? [r.name, r.size, r.lang, ...Array(11).fill('-'), `ERROR ${r.error}`]
+    ? [r.name, r.size, r.lang, ...Array(12).fill('-'), `ERROR ${r.error}`]
     : [
-      r.name, r.size, r.lang, r.h1s.length,
+      r.name, r.size, r.lang, r.demoOffset, r.h1s.length,
       r.parts.h1.top, r.parts.steps.top, r.parts.box.top, r.parts.box.bottom,
       r.parts['box-action'].top, r.parts['first-item'].top,
       r.styles, r.stylesWithColour, r.h1Lines,
