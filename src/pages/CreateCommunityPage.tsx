@@ -1,34 +1,23 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GitBranch, Coins, Users2, Shield, Globe, AlertCircle } from 'lucide-react';
+import { GitBranch, Shield, Globe, AlertCircle } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { createCommunityOnChain } from '../services/contracts/glokiEngageCommunity';
 import { fetchContracts } from '../store/slices/userSlice';
 import { useT } from '../i18n';
-import { Button, InfoDisclosure, SegmentedControl, StageStrip } from '../components/shared';
+import { Button, InfoDisclosure, StageStrip } from '../components/shared';
 import AppHeader from '../components/AppHeader';
 import styles from './CreateCommunityPage.module.scss';
 
 // English here is the source copy; the render wires each field through t()
-// (createCommunity.feature.{id}.*).
+// (createCommunity.feature.{id}.*). Only what a real community has today: the
+// currency and the collaboration tools are demo pages, so they are not listed.
 const FEATURES = [
   {
     id: 'governance',
     name: 'Governance Pipeline',
     icon: GitBranch,
     description: 'Staged democratic process from problem recognition to mandated action',
-  },
-  {
-    id: 'currency',
-    name: 'Community Currency',
-    icon: Coins,
-    description: 'Mint, send, and manage a currency owned by your community',
-  },
-  {
-    id: 'collab',
-    name: 'Collaboration Tools',
-    icon: Users2,
-    description: 'Shared workspaces for documents, tasks, scheduling, and roles',
   },
   {
     id: 'trust',
@@ -204,26 +193,29 @@ const CreateCommunityPage: React.FC = () => {
           <p className={styles.hint}>{t('createCommunity.form.descHint', 'A good description helps attract the right members.')}</p>
         </div>
 
-        <div className={styles.formGroup}>
-          <span className={styles.label} aria-hidden="true">{t('createCommunity.form.accessLabel', 'Who can read it')}</span>
-          <SegmentedControl
-            fullWidth
-            ariaLabel={t('createCommunity.form.accessLabel', 'Who can read it')}
-            value={access}
-            onChange={setAccess}
-            options={[
-              { value: 'members', label: t('createCommunity.form.access.members', 'Members only') },
-              { value: 'open', label: t('createCommunity.form.access.open', 'Anyone') },
-            ]}
-          />
-          <p className={styles.hint} aria-live="polite">
-            {access === 'members'
-              ? t('createCommunity.form.accessHint.members', 'Only members can read its problems, solutions and comments, and see who its members are. A person can join once a member has let them in.')
-              : t('createCommunity.form.accessHint.open', 'Anyone who has a link can read its problems, solutions and comments, and see who its members are. Anyone who is given an invite can join.')}
-            {' '}
-            {t('createCommunity.form.accessHint.forGood', 'You cannot change this later.')}
-          </p>
-        </div>
+        {/* The one choice that is for good: both answers are explained at once,
+            and the permanent line sits directly under the question. */}
+        <fieldset className={`${styles.formGroup} ${styles.accessGroup}`} disabled={isSubmitting}>
+          <legend className={styles.label}>{t('createCommunity.form.accessLabel', 'Who can read it')}</legend>
+          <p className={styles.permanent}>{t('createCommunity.form.accessHint.forGood', 'You cannot change this later.')}</p>
+          {(['members', 'open'] as const).map((v) => (
+            <label key={v} className={styles.accessRow}>
+              <input type="radio" name="communityAccess" value={v} checked={access === v} onChange={() => setAccess(v)} />
+              <span>
+                <span className={styles.accessName}>
+                  {v === 'members'
+                    ? t('createCommunity.form.access.members', 'Members only')
+                    : t('createCommunity.form.access.open', 'Anyone')}
+                </span>
+                <span className={styles.accessWhat}>
+                  {v === 'members'
+                    ? t('createCommunity.form.accessHint.members', 'Only members can read its problems, solutions and comments, and see who its members are. A person can join once a member has let them in.')
+                    : t('createCommunity.form.accessHint.open', 'Anyone who has a link can read its problems, solutions and comments, and see who its members are. Anyone who is given an invite can join.')}
+                </span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
 
         {error && (
           <div className={styles.errorMessage} role="alert">
