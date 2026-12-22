@@ -24,7 +24,7 @@ const sw: Dictionary = {
   'pathway.issue.doneSolutions.other': "Imekamilika. Masuluhisho {n} yameongezwa.",
   'pathway.issue.doneVoted.one': "Imekamilika. {n} kati ya mwanachama {v} aliyeweza kupiga kura amepiga kura.",
   'pathway.issue.doneVoted.other': "Imekamilika. {n} kati ya wanachama {v} walioweza kupiga kura wamepiga kura.",
-  'pathway.issue.onlyMover': "Ni {mover} pekee anayeweza kupeleka suala kwenye hatua inayofuata. Haliwezi kurudi hatua iliyopita.",
+  'pathway.issue.onlyMover': "Suala linaweza kupelekwa kwenye hatua inayofuata na {mover} pekee. Haliwezi kurudi hatua iliyopita.",
   'pathway.issue.show': "Onyesha",
   'pathway.issue.hide': "Ficha",
   'pathway.issue.word': "Suala",

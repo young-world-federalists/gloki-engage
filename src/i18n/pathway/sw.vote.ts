@@ -11,7 +11,7 @@ const sw: Dictionary = {
   'pathway.vote.youGaveHearts': "Masuluhisho uliyoyapa mioyo: {n} kati ya {total}.",
   'pathway.vote.send': "Tuma kura yangu",
   'pathway.vote.final': "Huwezi kubadilisha kura yako baada ya kuituma.",
-  'pathway.vote.noClose': "Ni {mover} pekee anayeweza kufunga kura. Hakuna muda wa kufunga uliowekwa.",
+  'pathway.vote.noClose': "Kura inaweza kufungwa na {mover} pekee. Hakuna muda wa kufunga uliowekwa.",
   'pathway.vote.noCloseYou': "Ni wewe pekee unayeweza kufunga kura. Hakuna muda wa kufunga uliowekwa.",
   'pathway.vote.noCloseYouAndOthers': "Ni wewe na {names} pekee mnaoweza kufunga kura. Hakuna muda wa kufunga uliowekwa.",
   'pathway.vote.madeSecret': "Mioyo yako haikutumwa: kura hii imefanywa ya siri sasa hivi. Iweke tena kwenye karatasi ya kura ya siri.",

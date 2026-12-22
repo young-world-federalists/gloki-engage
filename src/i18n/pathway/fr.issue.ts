@@ -24,7 +24,7 @@ const fr: Dictionary = {
   'pathway.issue.doneSolutions.other': "Terminé. {n} solutions ajoutées.",
   'pathway.issue.doneVoted.one': "Terminé. Participation : {n} sur {v} membre pouvant voter.",
   'pathway.issue.doneVoted.other': "Terminé. Participation : {n} sur {v} membres pouvant voter.",
-  'pathway.issue.onlyMover': "Il n'y a que {mover} qui puisse faire passer le sujet à l'étape suivante. Le sujet ne peut pas revenir en arrière.",
+  'pathway.issue.onlyMover': "Le sujet ne peut passer à l'étape suivante que par {mover}. Il ne peut pas revenir en arrière.",
   'pathway.issue.show': "Afficher",
   'pathway.issue.hide': "Masquer",
   'pathway.issue.word': "Sujet",
