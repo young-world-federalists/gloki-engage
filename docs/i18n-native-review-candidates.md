@@ -25,7 +25,7 @@ auto-checked against HEAD: every key the worklist still asks you to review **exi
 *except* the small set of keys retired since this doc was first written — those are now struck through and
 labelled **[removed]** / **[relocated]** inline so you don't hunt for them.
 
-**Where to spend your time (highest signal first):**
+**Where to spend your time (highest signal first):** start with the Issue pathway section below, then:
 
 1. **The two cross-cutting decisions** (bottom of this doc) are the most leveraged — decide each *once*,
    then apply consistently:
@@ -53,6 +53,9 @@ labelled **[removed]** / **[relocated]** inline so you don't hunt for them.
 | `country.quickAdd` | **[removed]** — only `country.add` / `country.remove` / `country.other` remain |
 | `region.*` (africa/asia/americas/europe/oceania) | **[relocated]** — continent labels now live in `src/utils/regions.ts` as data, not i18n keys; the only live region-label key is `mechanisms.qv.regionOther` |
 | `discussionFlow.category.solutions` | **[superseded]** — review `deliberation.category.solutions` instead (= fr *Idées* / sw *Mawazo* / en *Ideas*); it still exists and carries the "Ideas" category |
+| `card.teaserDiscussion`, `card.suggestToAuthor`, `card.suggestToAuthorShort`, `deliberation.discussion.teaser`, `deliberation.empty.{title,body}`, `deliberation.error`, `causes.status.*`, `community.startedBy`, `stagefeed.openInCommunity`, `stage.discussionPill`, `stage.discussionPillCount`, `stage.initiativeStripLabel`, `header.section.discussion` | **[removed]** 2026-12-22: the old issue screens are gone; see the Issue pathway section |
+| `dashboard.advance.{confirm,failed}`, `dashboard.readiness.upvotes.*`, `mandate.recapChoseData`, `mandate.recapDelibGeneric`, `mandate.recapVoteData`, `mandate.tied`, `problems.scope*`, `writeTogether.problemCodeLabel` | **[removed]** 2026-12-22 |
+| `mechanisms.secret.{inBoxBody,disclosure,disclosure.direct}` | **[removed]** 2026-12-22: review `pathway.vote.{inBoxBody,secretDisclosure,secretDisclosureDirect}` |
 
 > To re-verify parity after any edit, run the scanner (recreate it per Ground rule 4 if missing) and confirm
 > `RESULT: PARITY OK`.
@@ -78,6 +81,58 @@ labelled **[removed]** / **[relocated]** inline so you don't hunt for them.
    entries from `en/fr/sw.ts`, diffs the fr↔sw key sets, and compares the `{var}` set per shared key.)
 5. **Then layout-check** the touched screens at 360px in `fr` and `sw` (`localStorage.setItem('gloki.locale','fr')`,
    reload). Longer strings must not clip or overflow buttons.
+
+---
+
+## Issue pathway (December 2026): review first, before the federalist round
+
+The issue pages were rebuilt: problem, causes, solutions, vote and mandate. Their French and Swahili do
+**not** live in `fr.ts` / `sw.ts`. There is one pair of files per area, `src/i18n/pathway/fr.<area>.ts` and
+`sw.<area>.ts`, with keys `pathway.<area>.*`. All of them are model drafts that no native reader has seen.
+English is inline in the components, so to see the English for a key, search `src/` for the key.
+After an edit run `npm run check:pathway-i18n` (it checks that both languages have every key, the same
+`{var}` tokens, and `.one` and `.other` forms for counted keys). This is needed before the federalist round,
+not for the pilot, which has its own strings in `src/i18n/pilot/`.
+
+### Words to settle first
+
+Decide each once, then apply it in every area.
+
+| Question | Now | What to check |
+|---|---|---|
+| Swahili verbs for four different acts: second a problem, agree with a cause, back a solution, back a mandate | second "Liunge mkono", agree "Nakubali", back a solution "Unga mkono", back a mandate "Unga mkono agizo hili" | A reader must be able to tell the four apart. Today "kuunga mkono" serves seconding and both kinds of backing |
+| Swahili "agizo" for mandate, beside "not binding" | "agizo" next to "Si la lazima" (`mandate.notBinding`) and "Halilazimishi" (`box.mandateStatus`) | "Agizo" reads as "order", which sounds binding. Must be settled before the spring. Also pick one of the two ways of saying "not binding" |
+| French "appuyer" | used for seconding a problem only; "Soutenir" for backing solutions and mandates; "Touchez" for taps (`problem.undo`) | Keep "appuyer" for seconding, so it is never read as "press" |
+| French "bulletin" | "bulletin de vote" / "bulletin" for both the ballot paper (the list of choices, or what a member takes before a secret vote) and a sent ballot | Is it clear which is meant? Any change to secret vote wording goes to Ouri too |
+| Swahili "suluhisho" agreement and plural | "masuluhisho" in most places, but "Suluhisho" as a plural in `solutions.count.other`, `box.solutionsCount`, `box.voteYou`, `nowNext.sinceSolutions`, `nowNext.turnVote`, `vote.statusOpen.other` and others | One plural form, with matching agreement (li- and ya-). Also `solutions.signsLabel` has "imefanikiwa" where `solutions.howWeKnow` has "limefanikiwa" |
+| Hearts, points, the five step names | "cœurs, points" and "mioyo, pointi"; Problème, Causes, Solutions, Vote, Mandat and Tatizo, Sababu, Suluhisho, Kura, Agizo | The same word for the same thing on every screen |
+| Buttons that move an issue on (`moving.*`) | "Passer aux causes", "Lancer le vote", "Clore le vote et publier", "Publier le résultat"; "Hamia Sababu", "Anzisha kura", "Funga kura na uchapishe", "Chapisha matokeo" | Natural as buttons, and each clearly a different act. They must fit one full-width button at 360px |
+
+### By area
+
+Counts are keys per language on 2026-12-22.
+
+| Area (file suffix) | Keys | Where it shows | What a native reader should check |
+|---|---|---|---|
+| `shared` | 8 | Stand-ins for names: "the person who started it", "a member", "you", "and others" | They are dropped into other sentences. Read them inside those sentences, for capital letters and agreement |
+| `issue` | 46 | The issue page frame: step names, one line per step, what each finished step did, "about this issue", members only | Counted lines in the `.one` and `.other` forms. Swahili agreement with "suala" (li-) |
+| `nowNext` | 99 | The box that says where the issue stands and whose turn it is, its sheets (dates, co-authors, start and end of the vote), live updates | Short lines that start "Your turn" read as an invitation, not an order. The warning about adding a co-author (`moverMeans`) must be exact, since it cannot be undone |
+| `box` | 64 | Headings and person lines in that box for each step, including members who are not verified or not on the voter list | The question headings read as questions. "vouch" and "verified" wording (garant, mdhamini) is the same as in `verify` |
+| `moving` | 45 | Confirmation sheets before an issue moves to the next step, with warnings and refusals | A person must understand what cannot be undone. In French, check "C'est {mover} qui ..." when `{mover}` is "vous" or more than one name |
+| `problem` | 46 | Creating and editing a problem, seconding, sources and countries | "Second it" and "Not for me" sit side by side at 360px. Swahili agreement with "tatizo" |
+| `causes` | 45 | Causes: add, agree, disagree, reply, delete | Agree and Disagree are clearly opposite. The line saying who can see a cause and that history keeps a deleted one must be exact |
+| `solutions` | 86 | Solutions: cards, backing, the add form, "Check its effects", the ballot rule | The rule for getting on the ballot (backed by someone other than the writer). The form questions are plain and fit older readers. "Check its effects" reads as a button, not an exam |
+| `vote` | 26 | The ballot, hearts and points, the secret vote disclosure | `secretDisclosure`, `secretDisclosureDirect` and `inBoxBody` are claims about secrecy: meaning must match the English exactly, no stronger and no weaker. Never say that nobody can see a ballot. Changes go to Ouri |
+| `voteSetup` | 16 | An author setting up a secret vote: voter list, closing time | Plain words for "voter list". What cannot be changed afterwards is clear |
+| `verify` | 3 | The notice that only verified members take part | "Vouch" (se porter garant, mdhamini) is understood |
+| `mandate` | 76 | The mandate page and record: who decided, how it was counted, how the vote ended, backing it, the line to quote it | Sentences with many numbers (`decidedBy`, `quote`, `audit*`) in both count forms. "Back this mandate" means "I still agree", not "I pay for it" |
+| `feed` | 21 | Issue cards in lists and the "five steps" explanations | Card lines fit one or two rows at 360px |
+| `share` | 29 | Messages a person sends by WhatsApp to tell or remind others | Read them as a message from a friend: greeting, register, length. The `Mo` variants leave the issue title out on purpose |
+| `live` | 6 | New causes or solutions arriving while a person reads, and throwing away a draft | "Discard" (Effacer, Futa) is not read as deleting something already sent |
+
+Outside the pathway files, two secret vote notices (`mechanisms.secret.keyOutBody`,
+`mechanisms.secret.lostBody`) and two sign-up lines about ballot boxes (`onboarding.consent.collect.boxes`,
+`.boxesDirect`) were reworded on 2026-12-22. They are in `fr.ts` / `sw.ts`; check them with `vote`.
 
 ---
 
