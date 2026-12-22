@@ -7,6 +7,7 @@
   max-width: 100%;
   margin: 0 auto;
   min-height: 100vh;
+  min-height: 100dvh; // the visible height where the browser bar collapses
   background-color: $gray-50;
 
   .content {

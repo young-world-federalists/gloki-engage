@@ -105,6 +105,9 @@ html,
 body {
   height: 100%;
   overflow-x: hidden;
+  // A control reached by Tab or by a link to an id stops clear of the sticky
+  // header and of the stage bar (which browser scrolls, html or body, differs).
+  scroll-padding-block: $sticky-scroll-offset $footer-clearance;
 }
 
 body {
@@ -118,6 +121,7 @@ body {
   display: flex;
   place-items: center;
   min-height: 100vh;
+  min-height: 100dvh; // the visible height where the browser bar collapses
 }
 
 #root {

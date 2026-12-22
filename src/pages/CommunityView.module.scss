@@ -4,6 +4,7 @@
 // ─── Page layout ─────────────────────────────
 .page {
   min-height: 100vh;
+  min-height: 100dvh; // the visible height where the browser bar collapses
   display: flex;
   flex-direction: column;
   background: $gray-50;

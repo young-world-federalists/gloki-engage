@@ -4,6 +4,7 @@
 // (18 Dec 2026), so the doors and the keys screen feel like one place.
 .page {
   min-height: 100vh;
+  min-height: 100dvh; // the visible height where the browser bar collapses
   display: flex;
   align-items: center;
   justify-content: center;
