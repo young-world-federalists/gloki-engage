@@ -179,6 +179,12 @@
 .sevMedium { background: $warning-surface; color: $warning-on-surface; }
 .sevLow    { background: $gray-100;        color: $gray-600; }
 
+// Dark: the pale fills glare on a dark card; the dark pairs keep the hue.
+@include dark {
+  .sevHigh   { background: $error-surface-dark;   color: $dark-text; }
+  .sevMedium { background: $warning-surface-dark; color: $dark-text; }
+}
+
 // Card left-border accent, matching the severity hue (solid line, bears no text).
 .cardSevHigh   { border-left-color: $error; }
 .cardSevMedium { border-left-color: $warning; }

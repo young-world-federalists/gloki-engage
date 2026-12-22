@@ -91,15 +91,16 @@
 
 .btnConfirm {
   padding: $spacing-xs $spacing-md;
-  background: $warning;
-  color: $paper;
+  // White on amber was 2.1:1. The confirm is an ordinary primary action.
+  background: $action;
+  color: $on-action;
   border: none;
   border-radius: $radius-sm;
   font-size: $text-xs;
   @include control-label;
   cursor: pointer;
   transition: background $transition-base;
-  &:hover { background: color.adjust($warning, $lightness: -8%); }
+  &:hover { background: $action-hover; }
 }
 
 .btnCancel {

@@ -257,12 +257,13 @@
   }
 }
 
+// White on green was 2.5:1. Accept is the primary action of the pair.
 .acceptBtn {
-  color: $paper;
-  background: $success;
+  color: $on-action;
+  background: $action;
 
   &:hover:not(:disabled) {
-    background: color.adjust($success, $lightness: -8%);
+    background: $action-hover;
   }
 }
 

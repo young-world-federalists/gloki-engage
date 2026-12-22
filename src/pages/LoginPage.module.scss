@@ -285,6 +285,21 @@
   .container {
     background: $dark-surface;
 
+    // The pale error boxes glare on the dark page: dark pairs with an edge.
+    .card .form .errorMessage {
+      &.generalError {
+        background-color: $error-surface-dark;
+        border-color: $error-on-dark;
+        color: $dark-text;
+      }
+
+      &.serverError {
+        background-color: $warning-surface-dark;
+        border-color: $warning-dark;
+        color: $dark-text;
+      }
+    }
+
     .card {
       background-color: $dark-surface;
 
