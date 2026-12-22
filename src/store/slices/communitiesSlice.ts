@@ -21,6 +21,7 @@ import {
 import { registerInitiativeHost } from '../../services/contracts/glokiEngageInitiative';
 import { readDigitalAgentProfile } from '../../components/identity/agent/digitalAgentContract';
 import { isDemoDataMode } from '../../services/dataMode';
+import { safePhoto } from '../../utils/safePhoto';
 import type { RootState } from '../index';
 
 // Gloki's `timestamp()` returns a packed digit string: YYYYMMDDHHMMSS +
@@ -107,7 +108,7 @@ export const fetchMemberProfile = createAsyncThunk(
         contractId: memberContractId,
       });
       const profile: IProfile = real
-        ? { ...NO_PROFILE, displayName: real.displayName, userPhoto: real.photo, country: real.country, ...(real.accountKind ? { accountKind: real.accountKind } : {}) }
+        ? { ...NO_PROFILE, displayName: real.displayName, userPhoto: safePhoto(real.photo), country: real.country, ...(real.accountKind ? { accountKind: real.accountKind } : {}) }
         : NO_PROFILE;
       return { memberAgent, profile };
     }
@@ -118,7 +119,9 @@ export const fetchMemberProfile = createAsyncThunk(
       memberContractId,
     );
 
-    return { memberAgent, profile: (profile ?? NO_PROFILE) as IProfile };
+    // The same photo rule on the demo layer: a picture held in the profile, never a web address.
+    const shown = (profile ?? NO_PROFILE) as IProfile;
+    return { memberAgent, profile: { ...shown, userPhoto: safePhoto(shown.userPhoto) } };
   }
 );
 

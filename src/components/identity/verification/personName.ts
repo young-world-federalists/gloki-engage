@@ -1,7 +1,7 @@
-// A person's name on the verification pages. The registry answers the first
-// eight characters of an id when a person has no profile to read a name from
-// (personSummary). A piece of an id is not a name: these pages say so in words
-// and show the id as an id.
+// A person's name on the verification pages. The registry answers an empty
+// name when a person has no profile to read a name from (personSummary; it
+// used to answer the first eight characters of the id). A piece of an id is
+// not a name: these pages say so in words and show the id as an id.
 
 /** The person's name, or null when all that is known of them is their id. */
 export function nameOrNull(summary: { name: string } | undefined, key: string): string | null {

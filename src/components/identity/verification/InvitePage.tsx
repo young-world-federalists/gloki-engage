@@ -53,7 +53,7 @@ const InvitePage: React.FC = () => {
     } finally {
       setRequesting(null);
     }
-    toast.show({ tone: 'success', message: t('verification.invite.requestedToast', 'Invitation request sent to {name}', { name: member.name }) });
+    toast.show({ tone: 'success', message: t('verification.invite.requestedToast', 'Invitation request sent to {name}', { name: member.name || t('verification.approve.noName', 'Someone without a name yet') }) });
   };
 
   const actionFor = (member: MemberSummary): React.ReactNode =>

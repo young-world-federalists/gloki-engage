@@ -370,11 +370,11 @@ export function resetCandidate(): Promise<void> {
 
 const summaryCache = new Map<string, Promise<PersonSummary>>();
 
-/** Name + country from the person's public profile contract; falls back to a short key. */
+/** Name + country from the person's public profile contract. The name is empty when there is none to read: a piece of an id is not a name, and each screen says so in words. */
 export function personSummary(person: { key: string; address: string; profile: string }): Promise<PersonSummary> {
   const cached = summaryCache.get(person.key);
   if (cached) return cached;
-  const fallback: PersonSummary = { publicKey: person.key, name: person.key.slice(0, 8), country: '' };
+  const fallback: PersonSummary = { publicKey: person.key, name: '', country: '' };
   if (!person.address || !person.profile) return Promise.resolve(fallback);
   const promise = (async (): Promise<PersonSummary> => {
     const profile = await readDigitalAgentProfile({ serverUrl: person.address, publicKey: person.key, contractId: person.profile });

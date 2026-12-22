@@ -60,7 +60,7 @@ const MemberList: React.FC<MemberListProps> = ({
         <MemberCard
           as="li"
           key={member.publicKey}
-          name={member.name}
+          name={member.name || t('verification.approve.noName', 'Someone without a name yet')}
           countryCode={member.country}
           online={member.online}
           onlineLabel={onlineLabel ?? t('verification.member.online', 'Online')}

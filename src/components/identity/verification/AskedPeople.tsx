@@ -33,7 +33,7 @@ const AskedPeople: React.FC<AskedPeopleProps> = ({ ctx, state, members, loading,
     setInFlight((prev) => new Set(prev).add(member.publicKey));
     try {
       await requestVouch(ctx, member.publicKey);
-      toast.show({ tone: 'success', message: t('verification.request.sentToast', 'Request sent to {name}', { name: member.name }) });
+      toast.show({ tone: 'success', message: t('verification.request.sentToast', 'Request sent to {name}', { name: member.name || t('verification.approve.noName', 'Someone without a name yet') }) });
     } catch {
       // Plain words, never the node's own error text.
       toast.show({ tone: 'error', message: t('verification.ask.failed', 'Your request was not sent. Check your connection and try again.') });
