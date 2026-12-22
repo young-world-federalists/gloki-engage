@@ -88,3 +88,8 @@
     color: $dark-text;
   }
 }
+
+// Read out, not shown: what a press on the code chip does.
+.spoken {
+  @include visually-hidden;
+}

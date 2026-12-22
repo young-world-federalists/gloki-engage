@@ -91,3 +91,8 @@
   .stage_vote .dot,
   .stage_mandate .dot { color: $stage-on-dark; }
 }
+
+// Read out, not shown: "Problem, done" for a step already passed.
+.spoken {
+  @include visually-hidden;
+}
