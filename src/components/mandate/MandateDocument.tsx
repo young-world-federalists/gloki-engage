@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Code2, Copy, Check, CalendarCheck, ChevronDown } from 'lucide-react';
 import { InfoDisclosure } from '../shared';
 import { useI18n } from '../../i18n';
@@ -81,6 +82,14 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
   const [copied, setCopied] = useState(false);
   // Open on load: the measures are part of the text, and print needs them in the page.
   const [showIndicators, setShowIndicators] = useState(true);
+  // The moment named on the printed sheet: set as the print starts (and in the
+  // page before the browser takes its picture of it).
+  const [printedAt, setPrintedAt] = useState(() => Date.now());
+  useEffect(() => {
+    const stamp = () => flushSync(() => setPrintedAt(Date.now()));
+    window.addEventListener('beforeprint', stamp);
+    return () => window.removeEventListener('beforeprint', stamp);
+  }, []);
 
   const specJson = useMemo(() => JSON.stringify(buildSpec(mandate), null, 2), [mandate]);
 
@@ -260,7 +269,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
       {/* Only on paper: where and when this copy was made. */}
       <p className={styles.printOnly}>
         {t('mandate.printedLine', 'Printed on {date} from {url}. Numbers can change after this date.', {
-          date: formatDateTime(Date.now(), locale),
+          date: formatDateTime(printedAt, locale),
           url: window.location.href,
         })}
       </p>
