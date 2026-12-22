@@ -5,12 +5,17 @@ import { useCountdown } from '../../../hooks/useCountdown';
 import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useI18n } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
-import { listDrafts, openBallots, paths, readResult, rules } from '../../../services/pilot';
+import {
+  listDrafts, openBallots, paths, readResult, rules, type Draft, type RecordRef, type RoundResult as Result,
+} from '../../../services/pilot';
+import { useAppSelector } from '../../../store/hooks';
 import PublishedAs from '../reflect/PublishedAs';
-import { ballotCheckText, CopyBox, Countdown, LoadState, Section, errorText, useLoad, whenText } from '../shared';
+import { ballotCheckText, CopyBox, Countdown, LoadState, Person, Section, errorText, useLoad, whenText } from '../shared';
+import Compare from './Compare';
+import DraftText from './DraftText';
+import { decidedText, supportText, tieText, turnoutText } from './facts';
 import { publicLink } from './publicLink';
 import RecountLine from './RecountLine';
-import Reveal from './Reveal';
 import styles from './Result.module.scss';
 
 /** How long the boxes get to open the ballots before a member is offered to do it. */
@@ -19,7 +24,7 @@ const PATIENCE_MS = 3 * 60_000;
 /** The result for members: the wait, the opening of the ballots, then the reveal. */
 const RoundResult: React.FC = () => {
   const { t } = useI18n();
-  const { ref, phase, ballots } = useRound();
+  const { ref, round, phase, ballots } = useRound();
   const closed = phase === 'counting' || phase === 'result';
   // The deciding ballots can be counted while the others are still being opened, so counting asks too.
   const state = useLoad(async () => {
@@ -41,23 +46,77 @@ const RoundResult: React.FC = () => {
         }));
         return (
           <>
-            <Reveal
+            <Winner data={data} textMatches={textMatches} />
+            {data.result.winner !== null && round.record && <PassOn record={round.record} drafts={data.drafts} />}
+            <Section title={t('pilot.result.check.title', 'What was checked')}>
+              <RecountLine roundRef={ref} />
+              <p className={styles.note}>{ballotCheckText(t)}</p>
+            </Section>
+            <Compare
               result={data.result}
               drafts={data.drafts}
-              textMatches={textMatches}
-              heading={t('pilot.result.weChose', 'Together, we chose')}
               missing={waiting
                 ? t('pilot.result.missing.waiting', 'The other ballots are still being opened. Both ways of counting will stand side by side here.')
                 : t('pilot.result.missing.none', 'There are no counted ballots for the other method, so there is nothing to compare.')}
-            >
-              <RecountLine roundRef={ref} />
-            </Reveal>
+            />
             {waiting && <Counting onOpened={state.reload} />}
             <Next />
           </>
         );
       }}
     </LoadState>
+  );
+};
+
+/** The moment itself: what was chosen, by how many, its words, and the people who wrote and co-signed it. */
+const Winner: React.FC<{ data: { result: Result; drafts: Draft[] }; textMatches: Record<number, boolean> }> = ({ data: { result, drafts }, textMatches }) => {
+  const { t } = useI18n();
+  const { winner } = result;
+  if (winner === null) return <Banner tone="info">{t('pilot.result.noWinner', 'No ballot was counted, so no draft was chosen.')}</Banner>;
+  const chosen = drafts.find((d) => d.id === winner);
+  const tie = tieText(t, result);
+  const cosigners = chosen ? chosen.cosigners.filter((c) => !rules.sameAgent(c.agent, chosen.author)) : [];
+  return (
+    <section className={styles.reveal} aria-labelledby="pilot-result-winner">
+      <h2 id="pilot-result-winner" className={styles.revealTitle}>
+        <span className={styles.revealWe}>{t('pilot.result.weChose', 'Together, we chose')}</span>{' '}
+        <span className={styles.headlineTitle} dir="auto">{chosen?.title || t('pilot.result.untitled', 'Draft {n}', { n: winner })}</span>
+      </h2>
+      {chosen && (
+        <div className={styles.stack}>
+          <p className={styles.line}>{t('pilot.result.by.wrote', 'Written by')} <Person name={chosen.authorName} country={chosen.country} /></p>
+          {cosigners.length > 0 && (
+            <div className={styles.creditGroup}>
+              <p className={styles.line}>{t('pilot.result.by.cosigned', 'Co-signed by')}</p>
+              <ul className={styles.people}>
+                {cosigners.map((c) => <li key={c.agent}><Person name={c.name} country={c.country} /></li>)}
+              </ul>
+            </div>
+          )}
+          <p className={styles.note}>{t('pilot.result.by.membersOnly', 'Members see these names here. The public page names each person only the way they choose.')}</p>
+        </div>
+      )}
+      <p className={styles.line}>
+        {turnoutText(t, result.deciding, result.eligible)}. {supportText(t, result.deciding, winner)} {decidedText(t, result)}{tie && ` ${tie}`}
+      </p>
+      <DraftText label={t('pilot.result.readText', 'Read the full text')} body={chosen?.body ?? ''} matches={textMatches[winner]} />
+    </section>
+  );
+};
+
+/** Once it is public: a member's own words and the link, to send to anyone. */
+const PassOn: React.FC<{ record: RecordRef; drafts: Draft[] }> = ({ record, drafts }) => {
+  const { t } = useI18n();
+  const demo = useDemoMode();
+  const { round } = useRound();
+  const me = useAppSelector((s) => s.user.publicKey);
+  const wrote = drafts.some((d) => rules.sameAgent(d.author, me) || d.cosigners.some((c) => rules.sameAgent(c.agent, me)));
+  const words = wrote ? t('pilot.result.share.wrote', 'I helped write this:') : t('pilot.result.share.tookPart', 'I took part in this:');
+  return (
+    <Section title={t('pilot.result.share.title', 'Show it to someone')}>
+      <p className={styles.line}>{t('pilot.result.public.body', 'Anyone with this link can read the result and count the ballots again. They need no account.')}</p>
+      <CopyBox text={`${words} ${publicLink(record, demo)}`} label={t('pilot.result.share.label', 'Message with the public link')} shareTitle={round.title} />
+    </Section>
   );
 };
 
@@ -128,7 +187,7 @@ const Counting: React.FC<{ onOpened: () => void }> = ({ onOpened }) => {
 
   return (
     <Section title={t('pilot.result.counting.title', 'The ballots are being opened')}>
-      <p className={styles.line}>{t('pilot.result.counting.body', 'Voting has closed. Opening and counting the ballots takes about a minute.')}</p>
+      <p className={styles.line}>{t('pilot.result.counting.body', 'Voting has closed. Opening and counting the ballots takes about a minute.')} {t('pilot.result.counting.stay', 'The result will appear here by itself.')}</p>
       {late && <p className={styles.line}>{t('pilot.result.counting.late', 'It is taking longer than usual. Any member can open the ballots, and so can you. It changes nothing in them.')}</p>}
       {problem !== null && <Banner tone="error">{errorText(t, problem)}</Banner>}
       <div className={styles.actions}>
@@ -193,19 +252,16 @@ const Next: React.FC = () => {
           </Button>
         </div>
       </Section>
-      <Section title={t('pilot.result.public.title', 'The public page')}>
-        <p className={styles.line}>
-          {round.record
-            ? t('pilot.result.public.body', 'Anyone with this link can read the result and count the ballots again. They need no account.')
-            : t('pilot.result.public.waiting', 'The organizer publishes the result on a page that anyone can open. Its link will be here.')}
-        </p>
-        <PublicPage />
-        {!round.record && isOrganizer && (
-          <div className={styles.actions}>
-            <Button variant="secondary" onClick={() => navigate(paths.roundPath(ref, 'organize'))}>{t('pilot.result.public.organize', 'Go to the organizer’s page')}</Button>
-          </div>
-        )}
-      </Section>
+      {!round.record && (
+        <Section title={t('pilot.result.public.title', 'The public page')}>
+          <p className={styles.line}>{t('pilot.result.public.waiting', 'The organizer publishes the result on a page that anyone can open. Its link will be here.')}</p>
+          {isOrganizer && (
+            <div className={styles.actions}>
+              <Button variant="secondary" onClick={() => navigate(paths.roundPath(ref, 'organize'))}>{t('pilot.result.public.organize', 'Go to the organizer’s page')}</Button>
+            </div>
+          )}
+        </Section>
+      )}
     </>
   );
 };

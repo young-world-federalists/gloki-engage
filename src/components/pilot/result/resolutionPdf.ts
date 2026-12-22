@@ -1,9 +1,13 @@
 import type { TFunction } from '../../../i18n';
 import type { PublicResult } from '../../../services/pilot';
-import { aboutTexts, creditLines, decidedText, orderText, otherWinnerText, recordDate, tieText, turnoutText } from './facts';
+import {
+  aboutTexts, bothSupportText, cannotTellText, countriesText, creditLines, decidedText, limitTexts, orderText, otherWinnerText, recordDate,
+  tieText, turnoutText, whoWroteText,
+} from './facts';
 
-// The resolution as a document: black on white, one or two pages of A4, made in
-// the browser.
+// The chosen draft as a document that stands alone: what it is, the date, who
+// chose it and how, and where to check. Black on white, two pages or so of A4,
+// made in the browser, and only from a count this browser has confirmed.
 //
 // The fonts built into a PDF know Western European letters only: French and
 // Swahili, but not Polish or Turkish names, Arabic or Hindi. jsPDF prints other
@@ -53,14 +57,28 @@ interface Look {
   bold?: boolean;
   /** Space under the paragraph, in points. */
   after?: number;
+  /** An address the lines lead to. */
+  href?: string;
 }
 
-export async function resolutionPdf({ record, result }: PublicResult, link: string, t: TFunction, lang: string): Promise<Blob> {
+export interface PdfWords {
+  /** The public result's address. */
+  link: string;
+  /** This site's own sentence on who ran the round, or empty. */
+  credit: string;
+}
+
+/** Only for a record of a publisher this site knows, with `recount.state` `matches`. */
+export async function resolutionPdf({ record, result, recount }: PublicResult, { link, credit }: PdfWords, t: TFunction, lang: string): Promise<Blob> {
+  if (recount.state !== 'matches') throw new Error('this browser has not confirmed the count');
   const chosen = record.texts.find((d) => d.id === result.winner);
   if (!chosen) throw new Error('the record holds no text for the chosen draft');
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
-  doc.setProperties({ title: chosen.title, author: record.communityName });
+  doc.setProperties({ title: chosen.title, subject: t('pilot.result.pdf.kind', 'Draft resolution'), author: record.communityName });
+  // What a screen reader needs to read it aloud in the right language.
+  if (lang === 'fr' || lang === 'sw') doc.setLanguage(lang);
+  else doc.setLanguage('en-GB');
 
   const pen = document.createElement('canvas').getContext('2d');
   let y = PAGE.margin;
@@ -86,7 +104,7 @@ export async function resolutionPdf({ record, result }: PublicResult, link: stri
     doc.addImage(canvas, 'PNG', PAGE.margin, y, WIDTH, leading, undefined, 'FAST');
   };
 
-  const write = (text: string, { size = 10.5, bold = false, after = 8 }: Look = {}) => {
+  const write = (text: string, { size = 10.5, bold = false, after = 8, href }: Look = {}) => {
     const leading = size * 1.4;
     for (const paragraph of clean(text).split('\n')) {
       if (!paragraph.trim()) {
@@ -98,7 +116,8 @@ export async function resolutionPdf({ record, result }: PublicResult, link: stri
         doc.setFontSize(size);
         for (const line of wrap(paragraph, (s) => doc.getTextWidth(s))) {
           room(leading);
-          doc.text(line, PAGE.margin, y + size);
+          if (href) doc.textWithLink(line, PAGE.margin, y + size, { url: href });
+          else doc.text(line, PAGE.margin, y + size);
           y += leading;
         }
       } else {
@@ -114,33 +133,55 @@ export async function resolutionPdf({ record, result }: PublicResult, link: stri
     }
     y += after;
   };
-  const heading = (text: string) => {
+  /** `keep`: the height that must follow on the same page, so that no heading stands alone at its foot. */
+  const heading = (text: string, keep = 60) => {
     y += 10;
-    // Never a heading alone at the foot of a page.
-    room(60);
+    room(keep);
     write(text, { size: 13, bold: true, after: 4 });
   };
 
+  const rule = () => {
+    y += 4;
+    doc.setLineWidth(0.5);
+    doc.line(PAGE.margin, y, PAGE.width - PAGE.margin, y);
+    y += 16;
+  };
+
   const titleOf = (id: number) => record.texts.find((d) => d.id === id)?.title ?? '';
-  write(record.communityName, { size: 10, after: 6 });
-  write(chosen.title, { size: 20, bold: true, after: 12 });
+  const sentences = (...parts: (string | null | false)[]) => parts.filter(Boolean).join(' ');
+
+  // What it is, whose, and when.
+  write(t('pilot.result.pdf.kind', 'Draft resolution'), { size: 13, bold: true, after: 4 });
+  write(t('pilot.result.pdf.chosenBy', 'Chosen by members of {community}. Voting closed on {when}.', {
+    community: record.communityName, when: recordDate(record.closedAt, lang),
+  }), { after: 4 });
+  write(record.title, { bold: true, after: 2 });
+  if (record.brief) write(record.brief, { after: 4 });
+  rule();
+
+  write(chosen.title, { size: 20, bold: true, after: 10 });
   write(chosen.body);
 
-  heading(t('pilot.result.pdf.result', 'The result'));
-  write(`${turnoutText(t, result.deciding, result.eligible)}. ${t('pilot.result.fact.closed', 'Voting closed on {when}.', { when: recordDate(record.closedAt, lang) })}`, { after: 2 });
-  write([decidedText(t, result), tieText(t, result)].filter(Boolean).join(' '), { after: 2 });
+  heading(t('pilot.result.pdf.how', 'How this text was chosen'));
+  write(sentences(`${turnoutText(t, result.deciding, result.eligible)}.`, countriesText(t, record, result.eligible)), { after: 2 });
+  write(sentences(decidedText(t, result), tieText(t, result)), { after: 2 });
+  write(bothSupportText(t, result), { after: 2 });
   write(otherWinnerText(t, result, titleOf) ?? orderText(t, result)
     ?? t('pilot.result.missing.none', 'There are no counted ballots for the other method, so there is nothing to compare.'));
 
-  heading(t('pilot.result.fact.people', 'Who made it'));
+  heading(t('pilot.result.people.title', 'The people who made it'));
+  write(sentences(t('pilot.result.pdf.writtenBy', 'Written by members of the round.'), whoWroteText(t)), { after: 4 });
   for (const line of creditLines(t, record, lang)) write(line, { after: 2 });
 
   heading(t('pilot.result.fact.about', 'What this is'));
-  write(aboutTexts(t).join(' '));
-  // The address stays with the line that names it.
-  room(80);
-  write(t('pilot.result.pdf.published', 'Published on {when}. Anyone can read the full record and count the ballots again here:', { when: recordDate(record.publishedAt, lang) }), { after: 2 });
-  write(link);
+  for (const line of aboutTexts(t, record, credit)) write(line, { after: 2 });
+  write(sentences(t('pilot.result.pdf.checked', 'The browser that made this document counted the ballots again and got these totals.'), cannotTellText(t)), { after: 2 });
+  write(limitTexts(t, true).join(' '));
+
+  // The sentence and the address it announces are never on two pages.
+  heading(t('pilot.result.pdf.where', 'Read and check it on the web'), 120);
+  write(t('pilot.result.pdf.web', 'Published on {when}. The web page holds every draft and the full count, and is the accessible version of this document:', { when: recordDate(record.publishedAt, lang) }), { after: 2 });
+  write(link, { size: 8.5, href: link });
 
   return doc.output('blob');
 }

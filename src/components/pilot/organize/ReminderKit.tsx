@@ -5,6 +5,7 @@ import { useI18n, type Locale } from '../../../i18n';
 import { moments, paths, type Moment } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Button, SegmentedControl } from '../../shared';
+import { publicLink } from '../result/publicLink';
 import { CopyBox, Section, whenText } from '../shared';
 import Fold from './Fold';
 import styles from './organize.module.scss';
@@ -43,6 +44,8 @@ const ReminderKit: React.FC = () => {
   const link = paths.absoluteLink(demo ? withDemo(path) : path, window.location.origin, import.meta.env.BASE_URL);
   const kit = moments.reminderKit(round, link, undefined, { phrases });
   const next = kit.find((m) => Date.parse(m.sendAt) > openedAt);
+  // Once the result is public there is one more message, and it is the one to send now.
+  const out = round.record && moments.resultMessage(round, publicLink(round.record, demo), undefined, { phrases });
 
   const momentFor = (key: string): Moment =>
     round.settings.moments.find((m) => m.key === key)
@@ -61,13 +64,18 @@ const ReminderKit: React.FC = () => {
         options={LANGUAGES}
       />
       <div className={styles.stack}>
+        {out && (
+          <Fold title={out.title} open note={t('pilot.result.kit.now', 'Send it now, to the members and then to everyone else')}>
+            <CopyBox text={out.text} label={out.title} shareTitle={out.title} />
+          </Fold>
+        )}
         {kit.map((message) => {
           const when = whenText(message.sendAt, locale);
           return (
             <Fold
               key={message.key}
               title={message.title}
-              open={message === next}
+              open={!out && message === next}
               note={Date.parse(message.sendAt) > openedAt
                 ? t('pilot.organize.kit.send', 'Send around {when}', { when })
                 : t('pilot.organize.kit.past', 'Was due {when}', { when })}

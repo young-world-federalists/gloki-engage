@@ -2,7 +2,7 @@
 //   npm run test:pilot
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENGLISH, FRENCH, PHRASES, SWAHILI, httpsLink, icsFor, momentTitle, momentsOf, nextMoment, parseIsoTime, reminderKit } from './moments.ts';
+import { ENGLISH, FRENCH, PHRASES, SWAHILI, httpsLink, icsFor, momentTitle, momentsOf, nextMoment, parseIsoTime, reminderKit, resultMessage } from './moments.ts';
 import { defaultSettings } from './rules.ts';
 import type { Moment, Round } from './types.ts';
 
@@ -135,6 +135,19 @@ test('every message in every language is under 500 characters and carries the wh
     const short = reminderKit(round, 'https://example.org/r/1', undefined, { phrases: PHRASES[lang] })[0].text;
     assert.ok(short.includes(call) && short.includes(round.title), short);
   }
+});
+
+test('the message that the result is out carries the whole public link, in every language', () => {
+  const page = link.replace('/round/', '/result/');
+  for (const lang of ['en', 'fr', 'sw'] as const) {
+    const phrases = PHRASES[lang];
+    const { key, title, text } = resultMessage(round, page, undefined, { phrases });
+    assert.deepEqual([key, title], ['resultOut', phrases.resultOut]);
+    assert.ok(text.includes(round.title) && text.endsWith(page), text);
+    const long = resultMessage({ title: `${round.title} `.repeat(9) }, page, undefined, { phrases }).text;
+    assert.ok(long.length < 500 && long.endsWith(page) && !/\{\w+\}/.test(long), long);
+  }
+  assert.equal(resultMessage(round, page, (k) => `[${k}]`).title, '[pilot.moments.resultOut]');
 });
 
 test('the three languages have the same phrases with the same tokens, and no dash as punctuation', () => {

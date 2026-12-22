@@ -11,11 +11,12 @@ import { paths } from '../../services/pilot';
  * The public result of a round (docs/PILOT.md, decision 10), at
  * /result/:host/:agent/:recordId. Mounted before the sign-in gate and again
  * inside the signed-in app: the same page either way, with no menu and no
- * session. Shared file: W5 builds `PublicResult`, not this frame.
+ * session. Reads the address from a `/result/*` route as well, where one whose
+ * slashes a mail tool decoded (`/result/https://…`) still arrives here.
  */
 const PublicResultPage: React.FC = () => {
   const t = useT();
-  const record = paths.recordRefFromParams(useParams<{ host: string; agent: string; recordId: string }>());
+  const record = paths.recordRefFromParams(useParams());
   return (
     <PublicFrame>
       {record ? (

@@ -17,6 +17,16 @@
   display: flex;
   flex-wrap: wrap;
   gap: $spacing-sm;
+
+  // A long label breaks at large text sizes instead of leaving the page.
+  button {
+    max-width: 100%;
+    height: auto;
+    min-height: $touch-target-min;
+    padding-block: $spacing-xs;
+    line-height: 1.2;
+    white-space: normal;
+  }
 }
 
 .status {
@@ -43,15 +53,54 @@
   white-space: nowrap;
 }
 
+.link {
+  color: $link;
+  overflow-wrap: anywhere;
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+  }
+}
+
 // ─── The chosen draft ───────────────────────────────────────────────────────
 
-.winner {
+.stack {
   display: flex;
   flex-direction: column;
   gap: $spacing-md;
-  padding: $spacing-lg;
-  border: 1px solid $ink;
-  border-radius: $radius-lg;
+}
+
+.reveal {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  padding-block: $spacing-lg;
+  border-block: $focus-ring-width solid $ink;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: reveal 0.6s ease-out;
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY($spacing-md);
+  }
+}
+
+.revealTitle {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin: 0;
+}
+
+.revealWe {
+  font-size: $text-xl;
+  font-weight: $font-medium;
+  line-height: 1.3;
 }
 
 .winnerTitle {
@@ -128,6 +177,19 @@
   transition: transform $transition-base;
 }
 
+.chosenText {
+  margin-top: $spacing-xl;
+  padding-top: $spacing-lg;
+  border-top: 1px solid $ink;
+}
+
+.chosenBody {
+  padding-bottom: $spacing-md;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .draftBody {
   padding-block: $spacing-sm $spacing-lg;
   line-height: 1.6;
@@ -158,6 +220,8 @@
 }
 
 .methodName {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: $font-display;
   font-size: $text-lg;
   font-weight: $font-semibold;
@@ -212,7 +276,7 @@
   display: block;
   height: 100%;
   border-radius: $radius-sm;
-  background: $gray-400;
+  background: $ink-soft;
 }
 
 .barDeciding {
@@ -271,30 +335,24 @@
   overflow-wrap: anywhere;
 }
 
-.facts {
-  display: flex;
-  flex-direction: column;
-  margin: $spacing-xl 0 0;
+.lead {
+  margin: $spacing-md 0 0;
+  font-size: $text-lg;
+  line-height: 1.4;
 }
 
-.fact {
-  padding-block: $spacing-md;
-  border-top: 1px solid $hairline;
+.publisher {
+  margin-bottom: $spacing-xl;
+}
 
-  dt {
-    margin-bottom: $spacing-xs;
-    font-size: $text-sm;
-    font-weight: $font-bold;
-  }
+.bannerAction {
+  margin-top: $spacing-sm;
+}
 
-  dd {
-    display: flex;
-    flex-direction: column;
-    gap: $spacing-sm;
-    margin: 0;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-  }
+.creditGroup {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
 }
 
 .people {
@@ -306,8 +364,13 @@
   list-style: none;
 }
 
-.howTo {
-  margin-top: $spacing-2xl;
+.limits {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin: 0;
+  padding-left: $spacing-lg;
+  line-height: 1.5;
 }
 
 .checks {
@@ -333,13 +396,20 @@
     color: $success-on-dark;
   }
 
-  .winner {
-    border-color: $dark-text;
+  .reveal {
+    border-block-color: $dark-text;
   }
 
-  .draft,
-  .fact {
+  .draft {
     border-top-color: $dark-border;
+  }
+
+  .chosenText {
+    border-top-color: $dark-text;
+  }
+
+  .bar {
+    background: $gray-400;
   }
 
   .mismatch {

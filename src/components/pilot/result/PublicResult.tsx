@@ -1,14 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronDown, CircleCheck, Download } from 'lucide-react';
 import { Banner, Button } from '../../shared';
 import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useI18n } from '../../../i18n';
 import { readPublicResult, type PublicRecord, type PublicResult as PublicResultData, type RecordRef } from '../../../services/pilot';
 import { CopyBox, Person, Section, errorCode, errorText, useLoad } from '../shared';
+import ChosenText from './ChosenText';
+import Compare from './Compare';
 import DraftText from './DraftText';
-import { aboutTexts, creditGroup, decidedText, headlineText, noCountryText, orderText, otherWinnerText, placesText, recordDate, tieText, tookPartLabel, turnoutText, twoEachText, unlistedText, wroteLabel } from './facts';
+import {
+  aboutTexts, bothSupportText, cannotTellText, checkedText, countriesText, creditGroup, decidedText, headlineText, limitTexts, noCountryText, placesText,
+  recordDate, supportText, tieText, tookPartLabel, turnoutText, twoEachText, unlistedText, whoWroteText, wroteLabel,
+} from './facts';
 import { publicLink } from './publicLink';
-import Reveal from './Reveal';
+import { contact, creditLine, sourceUrl, standingOf, type Standing } from './site';
 import styles from './Result.module.scss';
 
 /**
@@ -20,7 +25,7 @@ const PublicResult: React.FC<{ record: RecordRef }> = ({ record }) => {
   const { t } = useI18n();
   const { data, error, loading, reload } = useLoad(() => readPublicResult(record), [record.server, record.agent, record.record]);
 
-  if (data) return <Page data={data} />;
+  if (data) return <Page data={data} at={record} checking={loading} onCheckAgain={reload} />;
   if (loading) {
     return (
       <Notice title={t('pilot.result.open.title', 'Opening the result')}>
@@ -67,113 +72,198 @@ const Retry: React.FC<{ onClick: () => void }> = ({ onClick }) => {
   return <div className={styles.actions}><Button onClick={onClick}>{t('pilot.shared.tryAgain', 'Try again')}</Button></div>;
 };
 
-const Page: React.FC<{ data: PublicResultData }> = ({ data }) => {
+interface PageProps {
+  data: PublicResultData;
+  /** The address the page was opened at: who published the record, as far as anyone can tell. */
+  at: RecordRef;
+  checking: boolean;
+  onCheckAgain: () => void;
+}
+
+const Page: React.FC<PageProps> = ({ data, at, checking, onCheckAgain }) => {
   const { t, locale } = useI18n();
   const demo = useDemoMode();
   const { record, result, textMatches, recount } = data;
+  const standing = standingOf(at, demo);
   const link = publicLink(record.ref, demo);
-  const titleOf = (id: number) => record.texts.find((d) => d.id === id)?.title || t('pilot.result.untitled', 'Draft {n}', { n: id });
-  const chosen = record.texts.find((d) => d.id === result.winner);
-  const badTexts = Object.values(textMatches).some((ok) => !ok);
-  const sound = recount.state !== 'differs' && !badTexts;
-  const noOther = t('pilot.result.missing.none', 'There are no counted ballots for the other method, so there is nothing to compare.');
+  const textsHold = Object.values(textMatches).every(Boolean);
+  // A record that fails a check gets no winner from this page: its totals are shown, and nothing is called chosen.
+  const sound = recount.state !== 'differs' && textsHold;
+  const counted = recount.state === 'matches';
+  const winner = sound ? result.winner : null;
+  const chosen = record.texts.find((d) => d.id === winner);
+  const countries = countriesText(t, record, result.eligible);
   const places = placesText(t, record, locale);
+  const noCountry = noCountryText(t, record);
+  usePageTitle(t('pilot.result.docTitle', '{title}: the result', { title: record.title }));
 
   return (
     <>
+      <PublisherNotice standing={standing} />
       <p className={styles.context} dir="auto">
         {record.communityName}. {record.title}
       </p>
       <h1 className={styles.headline}>
-        {result.winner === null ? t('pilot.result.noWinner', 'No ballot was counted, so no draft was chosen.') : (
-          <>
-            <span>{headlineText(t, record, result.eligible)}</span>{' '}
-            <span className={styles.headlineTitle} dir="auto">{titleOf(result.winner)}</span>
-          </>
-        )}
+        {!sound ? t('pilot.result.headline.unsound', 'This result cannot be relied on')
+          : winner === null ? t('pilot.result.noWinner', 'No ballot was counted, so no draft was chosen.') : (
+            <>
+              <span>{headlineText(t, result)}</span>{' '}
+              <span className={styles.headlineTitle} dir="auto">{chosen?.title || t('pilot.result.untitled', 'Draft {n}', { n: winner })}</span>
+            </>
+          )}
       </h1>
+      {winner !== null && (
+        <p className={styles.lead}>{[supportText(t, result.deciding, winner), countries].filter(Boolean).join(' ')}</p>
+      )}
       {recount.state === 'differs' && (
         <Banner tone="error" className={styles.alarm} title={t('pilot.result.public.differs.title', 'The count made here does not match')}>
           {t('pilot.result.public.differs.body', 'Your browser counted the ballots again and got other totals than the ones on record. Do not rely on this result.')}
         </Banner>
       )}
-      {badTexts && (
+      {!textsHold && (
         <Banner tone="error" className={styles.alarm} title={t('pilot.result.public.texts.title', 'A text here is not the one people voted on')}>
           {t('pilot.result.public.texts.body', 'It is marked below. Do not rely on this page until the organizer has explained it.')}
         </Banner>
       )}
+      {recount.state !== 'differs' && !counted && (
+        <Banner
+          tone="warning"
+          className={styles.alarm}
+          title={t('pilot.result.public.unavailable.title', 'This browser could not count the ballots again')}
+        >
+          <p className={styles.line}>{t('pilot.result.public.unavailable.body', 'So it has not confirmed the result shown here.')}</p>
+          <div className={styles.bannerAction}>
+            <Button variant="secondary" loading={checking} onClick={onCheckAgain}>{t('pilot.shared.tryAgain', 'Try again')}</Button>
+          </div>
+        </Banner>
+      )}
 
-      <dl className={styles.facts}>
-        <Fact label={t('pilot.result.fact.vote', 'The vote')}>
-          <span>{turnoutText(t, result.deciding, result.eligible)}. {t('pilot.result.fact.closed', 'Voting closed on {when}.', { when: recordDate(record.closedAt, locale) })}</span>
-        </Fact>
-        {result.winner !== null && (
-          <Fact label={t('pilot.result.fact.decided', 'How it was decided')}>
-            <span>
-              {[decidedText(t, result), tieText(t, result), otherWinnerText(t, result, titleOf) ?? orderText(t, result) ?? noOther].filter(Boolean).join(' ')}
-            </span>
-          </Fact>
-        )}
-        <Fact label={t('pilot.result.fact.check', 'The count')}>
-          {recount.state === 'matches' ? (
-            <span className={styles.status}>
-              <CircleCheck size={18} aria-hidden className={styles.statusIcon} />
-              <span>{t('pilot.result.public.matches', 'Counted again in your browser just now: it matches. {n} ballots, both kinds together.', { n: recount.ballots ?? 0 })} {twoEachText(t)}</span>
-            </span>
-          ) : recount.state === 'differs' ? (
-            <span>{t('pilot.result.public.differs.short', 'Counted again in your browser: it does not match.')}</span>
-          ) : (
-            <span>{t('pilot.result.public.unchecked', 'The totals were counted in your browser, but they could not be compared with the ones on record just now. Open the page again later to check.')}</span>
-          )}
-        </Fact>
-        <Fact label={t('pilot.result.fact.people', 'Who made it')}>
-          <Credits record={record} />
-          {places && (
-            <span>
-              {t('pilot.result.places.line', 'Where members live: {places}.', { places })}{' '}
-              {t('pilot.result.places.small', 'Smaller groups are counted with their region.')}
-            </span>
-          )}
-        </Fact>
-        <Fact label={t('pilot.result.fact.about', 'What this is')}>
-          <span>{aboutTexts(t).join(' ')}</span>
-        </Fact>
-      </dl>
+      {chosen && <ChosenText body={chosen.body} matches={textMatches[chosen.id]} />}
 
-      <Reveal
-        result={result}
-        drafts={record.texts}
-        textMatches={textMatches}
-        heading={t('pilot.result.chosenDraft', 'The chosen draft')}
-        missing={noOther}
-      />
+      <Section title={t('pilot.result.people.title', 'The people who made it')}>
+        <Credits record={record} />
+        <p className={styles.note}>{whoWroteText(t)}</p>
+      </Section>
+
+      {record.brief && (
+        <Section title={t('pilot.result.brief.title', 'What it was for, and what comes next')}>
+          <p className={styles.note}>{t('pilot.result.brief.whose', 'In the organizer’s words:')}</p>
+          <p className={styles.line} dir="auto">{record.brief}</p>
+        </Section>
+      )}
+
+      <Section title={t('pilot.result.fact.about', 'What this is')}>
+        {aboutTexts(t, record, creditLine(standing)).map((line) => <p key={line} className={styles.line}>{line}</p>)}
+        <p className={styles.line}>
+          {standing === 'listed'
+            ? t('pilot.result.about.listed', 'The round’s organizer published it from their own server. This site knows that publisher.')
+            : t('pilot.result.about.published', 'It was published by the account {agent} on {server}.', { agent: at.agent, server: at.server })}
+        </p>
+        <Section level={3} title={t('pilot.result.check.title', 'What was checked')}>
+          <Checked data={data} textsHold={textsHold} />
+          <p className={styles.line}>{cannotTellText(t)}</p>
+        </Section>
+        <Section level={3} title={t('pilot.result.limits.title', 'What to keep in mind')}>
+          <ul className={styles.limits}>
+            {limitTexts(t, standing === 'listed').map((line) => <li key={line}>{line}</li>)}
+          </ul>
+        </Section>
+        <HowToCheck record={record} />
+        <Source />
+        <Contact />
+      </Section>
 
       <Section title={t('pilot.result.keep.title', 'Keep it or pass it on')}>
-        {chosen && sound && <DownloadPdf data={data} link={link} />}
-        {!sound && <p className={styles.line}>{t('pilot.result.pdf.withheld', 'The document is not offered while a check on this page fails.')}</p>}
+        {chosen && counted && standing === 'listed' && <DownloadPdf data={data} link={link} credit={creditLine(standing)} />}
+        {(!sound || !counted) && (
+          <p className={styles.note}>{t('pilot.result.pdf.needsCount', 'The resolution as a document is offered once every check on this page has passed.')}</p>
+        )}
+        {sound && counted && standing !== 'listed' && (
+          <p className={styles.note}>{t('pilot.result.pdf.needsPublisher', 'The resolution as a document is offered only for publishers this site knows.')}</p>
+        )}
         <CopyBox text={link} label={t('pilot.result.public.label', 'Link to the public result')} shareTitle={record.title} />
       </Section>
 
+      <Section title={t('pilot.result.fact.decided', 'How it was decided')}>
+        <p className={styles.line}>
+          {turnoutText(t, result.deciding, result.eligible)}. {t('pilot.result.fact.closed', 'Voting closed on {when}.', { when: recordDate(record.closedAt, locale) })}
+        </p>
+        <p className={styles.line}>{[decidedText(t, result), sound && tieText(t, result)].filter(Boolean).join(' ')}</p>
+        {winner !== null && result.comparison && <p className={styles.line}>{bothSupportText(t, result)}</p>}
+      </Section>
+
+      <Compare
+        result={result}
+        drafts={record.texts}
+        noWinner={!sound}
+        missing={t('pilot.result.missing.none', 'There are no counted ballots for the other method, so there is nothing to compare.')}
+      />
+
       <Section title={t('pilot.result.texts.title', 'Every draft on the ballot')}>
-        {record.brief && <p className={styles.line} dir="auto">{record.brief}</p>}
         <div>
           {record.texts.map((d) => <DraftText key={d.id} label={d.title} body={d.body} matches={textMatches[d.id]} />)}
         </div>
       </Section>
 
-      <div className={styles.howTo}>
-        <HowToCheck record={record} />
-      </div>
+      {places && (
+        <Section title={t('pilot.result.places.title', 'Where members live')}>
+          <p className={styles.line}>{places}.</p>
+          <p className={styles.note}>{t('pilot.result.places.small', 'Smaller groups are counted with their region.')} {noCountry}</p>
+        </Section>
+      )}
     </>
   );
 };
 
-const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <div className={styles.fact}>
-    <dt>{label}</dt>
-    <dd>{children}</dd>
-  </div>
-);
+/** The page's title in the browser tab, and in a link's preview when a person saves it. */
+function usePageTitle(title: string): void {
+  useEffect(() => {
+    const before = document.title;
+    // After the app has set its own title, which it does again when the language changes.
+    const timer = window.setTimeout(() => { document.title = title; });
+    return () => {
+      window.clearTimeout(timer);
+      document.title = before;
+    };
+  }, [title]);
+}
+
+/** On top of everything: whether the people who run this site stand behind the publisher. */
+const PublisherNotice: React.FC<{ standing: Standing }> = ({ standing }) => {
+  const { t } = useI18n();
+  if (standing === 'listed') return null;
+  if (standing === 'unknown') {
+    return (
+      <Banner tone="info" className={styles.publisher}>
+        {t('pilot.result.publisher.unknown', 'Anyone can publish a record here, and this site does not say who published this one. Treat it as its publisher’s claim.')}
+      </Banner>
+    );
+  }
+  return (
+    <Banner tone="warning" className={styles.publisher} title={t('pilot.result.publisher.other.title', 'This result was not published by the people who run this site.')}>
+      {t('pilot.result.publisher.other.body', 'Anyone can publish a record here; treat it as their claim.')}
+    </Banner>
+  );
+};
+
+/** What this browser checked, no more than it did. */
+const Checked: React.FC<{ data: PublicResultData; textsHold: boolean }> = ({ data: { recount }, textsHold }) => {
+  const { t } = useI18n();
+  if (recount.state === 'differs') return <p className={styles.line}>{t('pilot.result.public.differs.short', 'Counted again in your browser: it does not match.')}</p>;
+  if (recount.state !== 'matches') return <p className={styles.line}>{t('pilot.result.check.none', 'Your browser could not check the ballots this time.')}</p>;
+  return (
+    <>
+      <p className={styles.status}>
+        <CircleCheck size={18} aria-hidden className={styles.statusIcon} />
+        <span>
+          {checkedText(t, recount.ballots ?? 0)}
+          {textsHold && <> {t('pilot.result.check.texts', 'Each text is the one on the ballot.')}</>}
+        </span>
+      </p>
+      <p className={styles.note}>{twoEachText(t)}</p>
+    </>
+  );
+};
 
 /** The people behind the result, exactly as each chose to be named. */
 const Credits: React.FC<{ record: PublicRecord }> = ({ record }) => {
@@ -183,21 +273,45 @@ const Credits: React.FC<{ record: PublicRecord }> = ({ record }) => {
     { label: tookPartLabel(t), ...creditGroup(t, record, false, locale) },
   ].filter((g) => g.named.length + g.unnamed.length > 0);
   const unlisted = unlistedText(t, record);
-  const noCountry = noCountryText(t, record);
   return (
     <>
       {groups.map(({ label, named, unnamed }) => (
-        <div key={label}>
-          <span>{label}</span>
+        <div key={label} className={styles.creditGroup}>
+          <p className={styles.line}>{label}</p>
           <ul className={styles.people}>
             {named.map((c, i) => <li key={i}><Person name={c.name} country={c.country} /></li>)}
             {unnamed.map((words) => <li key={words}>{words}</li>)}
           </ul>
         </div>
       ))}
-      {unlisted && <span>{unlisted}</span>}
-      {noCountry && <span className={styles.note}>{noCountry}</span>}
+      {unlisted && <p className={styles.line}>{unlisted}</p>}
     </>
+  );
+};
+
+/** Where the code of this site can be read, when the people who run it say so. */
+const Source: React.FC = () => {
+  const { t } = useI18n();
+  const source = sourceUrl();
+  if (!source) return null;
+  return (
+    <p className={styles.line}>
+      {t('pilot.result.source', 'The source code of this site, with the code that checks and counts:')}{' '}
+      <a className={styles.link} href={source}>{source}</a>
+    </p>
+  );
+};
+
+/** Where to write to, when the people who run this site say so. */
+const Contact: React.FC = () => {
+  const { t } = useI18n();
+  const to = contact();
+  if (!to) return null;
+  return (
+    <p className={styles.line}>
+      {t('pilot.result.contact', 'For a question, or to ask that a name be removed:')}{' '}
+      {to.href ? <a className={styles.link} href={to.href}>{to.text}</a> : to.text}
+    </p>
   );
 };
 
@@ -210,16 +324,16 @@ const HowToCheck: React.FC<{ record: PublicRecord }> = ({ record }) => {
         <ChevronDown size={20} aria-hidden className={styles.chevron} />
       </summary>
       <ol className={styles.checks}>
-        <li>{t('pilot.result.how.count', 'Open this page again on any device. Each time, your own browser opens the ballots, counts them, and compares the totals with the ones on record.')}</li>
+        <li>{t('pilot.result.how.count', 'Open this page on another device. Its browser reads the ballots from the server, checks and counts them itself, and compares the totals with the ones on record.')}</li>
         <li>{t('pilot.result.how.texts', 'Each draft was given a fingerprint on the ballot before voting opened. Your browser makes the fingerprint again from the text here and compares.')}</li>
-        <li>{t('pilot.result.how.trust', 'Some things are the organizer’s word: who was on the voting list, the names, the places and the dates. Your browser cannot check those.')}</li>
+        <li>{t('pilot.result.how.trust', 'Some things are the organizer’s word: who was on the voters’ list, the names, the places and the dates. And the check itself is made by this site’s own code.')}</li>
         <li>{t('pilot.result.how.address', 'To check without this page, ask someone who reads code to look up ballot {contract} on {server}. No name is attached to a ballot.', { contract: record.ballot.contract, server: record.ballot.server })}</li>
       </ol>
     </details>
   );
 };
 
-const DownloadPdf: React.FC<{ data: PublicResultData; link: string }> = ({ data, link }) => {
+const DownloadPdf: React.FC<{ data: PublicResultData; link: string; credit: string }> = ({ data, link, credit }) => {
   const { t, locale } = useI18n();
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
 
@@ -227,10 +341,10 @@ const DownloadPdf: React.FC<{ data: PublicResultData; link: string }> = ({ data,
     setState('busy');
     try {
       const { resolutionPdf } = await import('./resolutionPdf');
-      const url = URL.createObjectURL(await resolutionPdf(data, link, t, locale));
+      const url = URL.createObjectURL(await resolutionPdf(data, { link, credit }, t, locale));
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'resolution.pdf';
+      a.download = 'draft-resolution.pdf';
       a.click();
       // The browser reads the address after the click.
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
@@ -245,7 +359,7 @@ const DownloadPdf: React.FC<{ data: PublicResultData; link: string }> = ({ data,
     <>
       <div className={styles.actions}>
         <Button leftIcon={<Download size={16} />} loading={state === 'busy'} onClick={() => void download()}>
-          {t('pilot.result.pdf.download', 'Download the resolution (PDF)')}
+          {t('pilot.result.pdf.download', 'Download the draft resolution (PDF)')}
         </Button>
       </div>
       {state === 'failed' && <Banner tone="error">{t('pilot.result.pdf.failed', 'The document could not be made. Check your connection and try again.')}</Banner>}
