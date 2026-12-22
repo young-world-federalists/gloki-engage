@@ -49,6 +49,7 @@ const fr: Dictionary = {
   'pathway.problem.ruleCount.other': "{up} membres sur {m} l'ont appuyé. Il en faut {needed} : la moitié des membres.",
   'pathway.problem.ruleMet.one': "{up} membre sur {m} l'a appuyé. Assez de membres partagent ce problème.",
   'pathway.problem.ruleMet.other': "{up} membres sur {m} l'ont appuyé. Assez de membres partagent ce problème.",
+  'pathway.problem.suggest': "Envoyer une suggestion à l'auteur",
 };
 
 export default fr;
