@@ -240,18 +240,22 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
 
   // The community: its members, how many are active (the Problem's count), its name. The member
   // list counts as known only once a read of it has ended (before the first read runs, "not
-  // loading" says nothing); "Try again" asks for it again after a failed read (`membersTurn`).
+  // loading" says nothing): this screen's own read, or one seen on its way (another screen's).
+  // "Try again" asks for it again after a failed read (`membersTurn`).
   const [membersTurn, setMembersTurn] = useState(0);
   const [membersTried, setMembersTried] = useState('');
   const askKey = serverUrl && publicKey && communityId ? `${serverUrl} ${publicKey} ${communityId} ${membersTurn}` : '';
+  const [sawMembersRead, setSawMembersRead] = useState('');
+  if (membersLoading && askKey && sawMembersRead !== askKey) setSawMembersRead(askKey);
   const asked = useRef('');
   useEffect(() => {
     if (!askKey || !serverUrl || !publicKey || outsider || asked.current === askKey) return;
-    // A read of the list on its way (the page's): wait for its answer, then look again.
-    if (!Array.isArray(membersRaw) && membersLoading) return;
     asked.current = askKey;
     const args = { serverUrl, publicKey, contractId: communityId };
-    if (!Array.isArray(membersRaw)) void dispatch(fetchCommunityMembers(args)).then(() => setMembersTried(askKey));
+    // A read on its way (another screen's) is not asked again: its end is seen above.
+    if (!Array.isArray(membersRaw) && !membersLoading) {
+      void dispatch(fetchCommunityMembers(args)).then(() => setMembersTried(askKey));
+    }
     if (activeCount === undefined) void dispatch(fetchCommunityActiveMembers(args));
     if (!hasCommunityProps) void dispatch(fetchCommunityProperties(args));
   }, [askKey, serverUrl, publicKey, communityId, outsider, membersRaw, membersLoading, activeCount, hasCommunityProps, dispatch]);
@@ -299,7 +303,8 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   const shown = counts?.key === countsKey ? counts : null;
   const members = useMemo(() => (Array.isArray(membersRaw) ? membersRaw : []), [membersRaw]);
   // The read of the list ended without one (it failed).
-  const membersFailed = !Array.isArray(membersRaw) && !membersLoading && askKey !== '' && membersTried === askKey;
+  const membersFailed = !Array.isArray(membersRaw) && !membersLoading && askKey !== ''
+    && (membersTried === askKey || sawMembersRead === askKey);
   const membersKnown = outsider || Array.isArray(membersRaw) || membersFailed;
   // Whether the reader is a member is known: from the page when it says, else from the list.
   const membershipKnown = pageMember !== undefined ? pageMember !== null || membersFailed : membersKnown;
