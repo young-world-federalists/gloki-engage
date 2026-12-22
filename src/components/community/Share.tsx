@@ -3,8 +3,10 @@ import { Copy, Download } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import styles from './Share.module.scss';
 import { useAppSelector } from '../../store/hooks';
+import { useT } from '../../i18n';
 
 import { encodeCommunityInvitation } from '../../services/encodeDecode';
+import { inviteMessage } from '../../utils/inviteMessage';
 
 interface ShareProps {
   communityId: string;
@@ -12,6 +14,8 @@ interface ShareProps {
 
 const Share: React.FC<ShareProps> = ({ communityId }) => {
   const qrSectionRef = useRef<HTMLDivElement>(null);
+  const t = useT();
+  const name = useAppSelector((state) => state.communities.communityProperties[communityId]?.name) ?? '';
   
   // Get community contract info from Redux
   const { contracts } = useAppSelector(state => state.user);
@@ -32,7 +36,7 @@ const Share: React.FC<ShareProps> = ({ communityId }) => {
   const qrData = encodeCommunityInvitation(server, agent, contract);
 
   const handleCopyCredentials = () => {
-    navigator.clipboard.writeText(JSON.stringify(credentials, null, 2));
+    navigator.clipboard.writeText(inviteMessage(t, name, credentials));
   };
 
   const handleDownloadQR = () => {
@@ -99,7 +103,7 @@ const Share: React.FC<ShareProps> = ({ communityId }) => {
       ctx.fillStyle = '#1f2937';
       ctx.font = '500 16px system-ui, Avenir, Helvetica, Arial, sans-serif'; // Smaller font
       ctx.textAlign = 'center';
-      ctx.fillText('Community QR Code', 132, 25); // Centered in 264px width, closer to top
+      ctx.fillText(name || t('share.qrTitle', 'QR code for this community'), 132, 25, 248); // Centered in 264px width, closer to top
       
       // Draw QR code container background - frame only around QR code (keep same size)
       const qrSize = 200; // QR code size (keep same)
@@ -127,7 +131,7 @@ const Share: React.FC<ShareProps> = ({ communityId }) => {
         ctx.fillStyle = '#6b7280';
         ctx.font = '12px system-ui, Avenir, Helvetica, Arial, sans-serif'; // Smaller font
         ctx.textAlign = 'center';
-        ctx.fillText('Scan this QR code to join the community', 132, frameY + frameSize + 20); // Centered in 264px width
+        ctx.fillText(t('share.qrHint', 'Scan this QR code to join the community'), 132, frameY + frameSize + 20, 248); // Centered in 264px width
         
         // Create download link
         const link = document.createElement('a');
@@ -146,13 +150,13 @@ const Share: React.FC<ShareProps> = ({ communityId }) => {
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <h2>Share Community</h2>
-        <p>Share this community with others via QR code</p>
+        <h2>{t('share.title', 'Invite people')}</h2>
+        <p>{t('share.lead', 'Show this QR code or send the invitation.')}</p>
       </div>
 
       <div className={styles.content}>
         <div className={styles.qrSection} ref={qrSectionRef}>
-          <h3>Community QR Code</h3>
+          <h3>{t('share.qrTitle', 'QR code for this community')}</h3>
           <div className={styles.qrCodeContainer}>
             <QRCodeSVG
               value={qrData}
@@ -162,12 +166,12 @@ const Share: React.FC<ShareProps> = ({ communityId }) => {
             />
           </div>
           <p className={styles.qrDescription}>
-            Scan this QR code to join the community
+            {t('share.qrHint', 'Scan this QR code to join the community')}
           </p>
         </div>
 
         <div className={styles.communityInfoSection}>
-          <h3>Community Credentials</h3>
+          <h3>{t('join.credentialsLabel', 'Invitation text')}</h3>
           <div className={styles.communityDetails}>
             <pre className={styles.scrollXNoWrap}>
               {JSON.stringify(credentials, null, 2)}
@@ -179,11 +183,11 @@ const Share: React.FC<ShareProps> = ({ communityId }) => {
           <div className={styles.actionButtons}>
             <button onClick={handleCopyCredentials} className={styles.actionButton}>
               <Copy size={20} />
-              Copy Credentials
+              {t('share.copy', 'Copy the invitation')}
             </button>
             <button onClick={handleDownloadQR} className={styles.actionButton}>
               <Download size={20} />
-              Download QR Code
+              {t('share.download', 'Download the QR code')}
             </button>
           </div>
         </div>
