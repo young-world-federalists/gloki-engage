@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { CalendarClock, Inbox, ChevronRight } from 'lucide-react';
 import { Card, Button, Badge, ErrorState, LoadingState, TrustBadge, VouchFigure, useToast } from '../../shared';
 import { useT } from '../../../i18n';
-import { isBeta } from '../../../appMode';
+import { isBeta, isPilot } from '../../../appMode';
 import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useVerification, useVerifiedMembers } from '../../../hooks/useVerification';
 import { useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
@@ -68,6 +68,9 @@ const VerificationHub: React.FC = () => {
     }
   };
 
+  // Pilot: vouching is a mark of trust and never a gate (docs/PILOT.md, decision 8). Said in every state of this page.
+  const pilotNote = isPilot ? t('pilot.shared.verify.notNeeded', 'You do not need this to write or vote in a round.') : '';
+
   if (!registry.status) {
     return (
       <div className={pages.page}>
@@ -97,6 +100,7 @@ const VerificationHub: React.FC = () => {
                   'The first verified person is someone from the project team. Come back once they have started. Then you can ask someone who knows you to vouch for you.',
                 )}
               </p>
+              {pilotNote && <p className={styles.statusBody}>{pilotNote}</p>}
             </div>
           </div>
         </Card>
@@ -123,6 +127,7 @@ const VerificationHub: React.FC = () => {
   if (!verified && registry.phase === 'sequential') {
     return (
       <div className={pages.page}>
+        {pilotNote && <p className={styles.statusBody}>{pilotNote}</p>}
         <SequentialVerification />
       </div>
     );
@@ -161,6 +166,9 @@ const VerificationHub: React.FC = () => {
                     ? verifiedEarly
                       ? t('beta.verification.verifiedEarlyBody', 'You are one of the first verified people on Gloki. Others can now ask you to vouch for them.')
                       : t('beta.verification.verifiedBody', 'People who know you have vouched that you are a real person.')
+                    : isPilot
+                      // The first verified people were not vouched for by others.
+                      ? !verifiedEarly && t('pilot.shared.verify.vouched', 'People who know you have vouched for you.')
                     : t('verification.hub.verifiedBody', 'Verified members can vote and back mandates in every community they join.'))
                 : (isBeta
                     ? t('beta.verification.explain', 'People who know you vouch that you are a real person. That makes you verified everywhere on Gloki. No ID papers, no face scans.')
@@ -168,6 +176,7 @@ const VerificationHub: React.FC = () => {
                         'verification.hub.explain',
                         'People who know you vouch that you are a real person. That makes you verified everywhere on Gloki. No ID papers, no face scans.',
                       ))}
+              {pilotNote && ` ${pilotNote}`}
             </p>
             {verified && (
               <p className={styles.note}>

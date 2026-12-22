@@ -1,0 +1,147 @@
+@use '../../../styles/variables' as *;
+
+.scale {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.legend {
+  margin: 0 0 $spacing-sm;
+  padding: 0;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text;
+
+  &:focus {
+    outline: none; // takes the focus after "Clear", it is not a control
+  }
+}
+
+.row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax($touch-target-min, 1fr);
+  gap: $spacing-sm;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
+.point {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-md;
+  min-height: $spacing-3xl;
+  box-sizing: border-box;
+  border: 1px solid $ink-soft;
+  border-radius: $radius-md;
+  background: $surface;
+  color: $text;
+  font-size: $text-base;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background-color $transition-base, border-color $transition-base;
+
+  &:hover {
+    background: $field;
+  }
+
+  &:has(:focus-visible) {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+    z-index: 1;
+  }
+}
+
+.list .point {
+  justify-content: flex-start;
+  min-height: $touch-target-min;
+  padding: 0 $spacing-md;
+}
+
+.number {
+  font-family: $font-display;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+}
+
+// Seven or more points touch each other: at 360 px there is no room for gaps beside a full tap target.
+.close {
+  gap: 0;
+
+  .point {
+    border-radius: 0;
+  }
+
+  &.row .point + .point {
+    margin-left: -1px;
+  }
+
+  &.list .point + .point {
+    margin-top: -1px;
+  }
+}
+
+// The native radio covers its box unseen, so a tap and a screen reader both land on it.
+.radio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.chosen,
+.chosen:hover {
+  background: $action;
+  border-color: $action;
+  color: $on-action;
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-lg;
+  margin-top: $spacing-sm;
+  font-size: $text-xs;
+  color: $ink-soft;
+}
+
+.high {
+  text-align: end;
+}
+
+@include dark {
+  .legend {
+    color: $dark-text;
+  }
+
+  .point {
+    background: $dark-bg;
+    border-color: $dark-text-secondary;
+    color: $dark-text;
+
+    &:hover {
+      background: $info-surface-dark;
+    }
+  }
+
+  .chosen,
+  .chosen:hover {
+    background: $action;
+    border-color: $action;
+    color: $on-action;
+  }
+
+  .ends {
+    color: $dark-text-secondary;
+  }
+}

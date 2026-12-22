@@ -1,0 +1,242 @@
+@use '../../../styles/variables' as *;
+
+.page {
+  @include page-column;
+  padding-block: $spacing-xl $spacing-3xl;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: $spacing-md;
+  min-width: 0;
+}
+
+// Takes focus when what was pressed to get there has gone. Not a control.
+.target:focus {
+  outline: none;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  min-width: 0;
+}
+
+.text,
+.note {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.text {
+  font-size: $text-base;
+  color: $text;
+}
+
+.note {
+  font-size: $text-sm;
+  color: $ink-soft;
+}
+
+// Text inside a banner keeps the banner's own colour.
+.plain {
+  margin: 0;
+  line-height: 1.5;
+
+  & + & {
+    margin-top: $spacing-sm;
+  }
+}
+
+.strong {
+  margin: 0;
+  font-weight: $font-bold;
+}
+
+// A date said back in words, close under its field.
+.echo {
+  margin: $spacing-xs 0 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink-soft;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+  min-height: $touch-target-min;
+  padding-block: $spacing-xs;
+  border-bottom: 1px solid $hairline;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.rowMain {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rowSide {
+  flex-shrink: 0;
+  max-width: 45%;
+}
+
+.rowTitle {
+  font-size: $text-base;
+  line-height: 1.4;
+}
+
+.numbered {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin: 0;
+  padding-inline-start: $spacing-xl;
+  font-size: $text-base;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: $spacing-sm $spacing-md;
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+
+  dt {
+    color: $ink-soft;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.fold {
+  border: 1px solid $hairline;
+  border-radius: $radius-md;
+  background: $surface;
+  min-width: 0;
+}
+
+.foldHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+  min-height: $touch-target-min;
+  box-sizing: border-box;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-md;
+  cursor: pointer;
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 1px;
+  }
+}
+
+.foldWords {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.foldTitle {
+  font-size: $text-base;
+  line-height: 1.4;
+}
+
+.foldNote {
+  font-size: $text-sm;
+  line-height: 1.4;
+  color: $ink-soft;
+}
+
+.foldArrow {
+  flex-shrink: 0;
+  transition: transform $transition-base;
+
+  .fold[open] > .foldHead & {
+    transform: rotate(180deg);
+  }
+}
+
+.foldBody {
+  padding: $spacing-xs $spacing-md $spacing-md;
+}
+
+.draftText {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gap {
+  margin-top: $spacing-2xl;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .foldArrow {
+    transition: none;
+  }
+}
+
+@include dark {
+  .text {
+    color: $dark-text;
+  }
+
+  .note,
+  .echo,
+  .foldNote,
+  .facts dt {
+    color: $dark-text-secondary;
+  }
+
+  .row {
+    border-bottom-color: $dark-border;
+  }
+
+  .fold {
+    background: $dark-bg;
+    border-color: $dark-border;
+  }
+}

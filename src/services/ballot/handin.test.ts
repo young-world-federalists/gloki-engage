@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   HANDIN_RULES, collectionFor, decodePassCode, encodePassCode, handinPublicKey, isHandinKey, isPassCode, isPassedBallot,
-  agreement, envelopeHash, lastCollection, newHandinKey, onLedgerBy, openPassed, openerTurn, sealForBox, shuffled, ticketMessage, ticketScope, voteDigest,
+  agreement, envelopeHash, lastCollection, newHandinKey, onLedgerBy, openPassed, openerTurn, sealForBox, shuffled, ticketMessage, ticketScope, ticketsFor, voteDigest,
 } from './handin.ts';
 import { fromBase64Url, pollScope, toBase64Url } from './encoding.ts';
 import type { Poll } from './ballot.ts';
+import type { PassedBallot } from './handin.ts';
 
 const CONTRACT = `0x${'ab'.repeat(32)}`;
 const CODE = `gloki-ballot-2.${'x'.repeat(2171)}`;
@@ -142,6 +143,39 @@ test('a ticket has a scope of its own and covers exactly the sealed texts it nam
   const h2 = envelopeHash('bbb');
   assert.notEqual(ticketMessage([h1, h2]), ticketMessage([h2, h1]));
   assert.notEqual(ticketMessage([h1]), ticketMessage([h1, h2]));
+});
+
+test('a device makes one ticket per box, and none names the text sealed to the box that gets it', async () => {
+  // Two boxes, as a device seals: the text box A carries is sealed to B, and the text B carries is sealed to A.
+  const a = newHandinKey();
+  const b = newHandinKey();
+  const A = 'https://box-a.example';
+  const B = 'https://box-b.example';
+  const sealed: Record<string, PassedBallot> = {
+    [A]: sealForBox(CONTRACT, 1, B, b.publicKey, CODE),
+    [B]: sealForBox(CONTRACT, 1, A, a.publicKey, CODE),
+  };
+  const messages: bigint[] = [];
+  const out = await ticketsFor(sealed, async (message) => {
+    messages.push(message);
+    return { root: 1n, nullifier: 2n, points: Array(8).fill(3n) };
+  });
+  for (const [carrier, other] of [[A, B], [B, A]]) {
+    const ticket = out[carrier].ticket!;
+    // The carrier's own text, alone: what the box checks (box.mjs, pass).
+    assert.deepEqual(ticket.envelopes, [envelopeHash(sealed[carrier].sealed)]);
+    // What the carrier will see arrive through the other box, sealed to itself, is not in its ticket:
+    // it cannot tie that text to the address this ticket came from.
+    assert.ok(!ticket.envelopes.includes(envelopeHash(sealed[other].sealed)));
+    assert.ok(isPassedBallot(out[carrier]));
+    assert.equal(out[carrier].sealed, sealed[carrier].sealed);
+  }
+  // One proof per carrier, each bound to that carrier's text alone.
+  assert.deepEqual(messages, [A, B].map((c) => ticketMessage([envelopeHash(sealed[c].sealed)])));
+  assert.notEqual(messages[0], messages[1]);
+  // And the box that opens a text still can: the fix changes tickets, not seals.
+  assert.equal(openPassed(a.secretKey, out[B]), CODE);
+  assert.equal(openPassed(b.secretKey, out[B]), null);
 });
 
 test('a sealed ballot carries its ticket through a pass code; a malformed ticket is refused', () => {

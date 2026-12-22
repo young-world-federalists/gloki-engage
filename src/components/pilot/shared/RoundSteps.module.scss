@@ -1,0 +1,147 @@
+@use '../../../styles/variables' as *;
+
+// The look of components/shared/Stepper, with circle and word in one target.
+$marker: 32px;
+
+.steps {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.target {
+  position: relative; // above the connector
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-sm;
+  min-width: $touch-target-min;
+  min-height: $touch-target-min;
+  border-radius: $radius-md;
+  text-align: center;
+
+  &:hover {
+    text-decoration: none;
+  }
+}
+
+.marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: $marker;
+  height: $marker;
+  border: 2px solid $gray-200;
+  border-radius: $radius-full;
+  background: $gray-100;
+  color: $gray-600;
+  font-size: $text-sm;
+  font-weight: $font-semibold;
+}
+
+.label {
+  max-width: 100%;
+  font-size: $text-sm;
+  font-weight: $font-medium;
+  color: $gray-700;
+  overflow-wrap: anywhere;
+}
+
+.connector {
+  position: absolute;
+  inset-block-start: calc($marker / 2 - 1px);
+  inset-inline-start: 50%;
+  width: 100%;
+  height: 2px;
+  background: $gray-200;
+}
+
+.done {
+  .marker {
+    background: $action;
+    border-color: $action;
+    color: $on-action;
+  }
+
+  .connector {
+    background: $text;
+  }
+}
+
+.now {
+  .marker {
+    background: $surface;
+    border-color: $text;
+    color: $text;
+  }
+
+  .label {
+    color: $gray-900;
+  }
+}
+
+a.target:hover .label {
+  text-decoration: underline;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@include dark {
+  .marker {
+    background: $dark-bg;
+    border-color: $dark-border;
+    color: $dark-text-secondary;
+  }
+
+  .label {
+    color: $dark-text-secondary;
+  }
+
+  .connector {
+    background: $dark-border;
+  }
+
+  .done {
+    .marker {
+      background: $action;
+      border-color: $action;
+      color: $on-action;
+    }
+
+    .label {
+      color: $dark-text;
+    }
+
+    .connector {
+      background: $dark-text;
+    }
+  }
+
+  .now {
+    .marker {
+      background: $dark-surface;
+      border-color: $dark-text;
+      color: $dark-text;
+    }
+
+    .label {
+      color: $dark-text;
+    }
+  }
+}

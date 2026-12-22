@@ -1,0 +1,51 @@
+@use '../../../styles/variables' as *;
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.words {
+  margin: 0;
+  font-size: $text-base;
+  color: $text;
+}
+
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.more {
+  font-size: $text-xs;
+  color: $ink-soft;
+}
+
+.compact {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: $spacing-xs $spacing-sm;
+
+  .words {
+    font-size: $text-sm;
+    color: $ink-soft;
+  }
+
+  .flags {
+    gap: $spacing-xs;
+  }
+}
+
+@include dark {
+  .words {
+    color: $dark-text;
+  }
+
+  .more,
+  .compact .words {
+    color: $dark-text-secondary;
+  }
+}

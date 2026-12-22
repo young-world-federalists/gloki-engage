@@ -1,0 +1,115 @@
+name: Publish the pilot app
+
+# The pilot round's own site, https://pilot2027.globaldemocracyinitiative.org (docs/PILOT_HOSTING.md in
+# gloki-engage). This file belongs in the pilot site's repository, as .github/workflows/publish.yml.
+# That repository holds nothing else: it takes the app's source from gloki-engage at the commit named
+# when the workflow is started, builds the pilot, and publishes it to its own Pages.
+#
+# Started by hand only (Actions -> Publish the pilot app -> Run workflow). Never during a round.
+# The build settings are variables of THIS repository (Settings -> Secrets and variables -> Actions ->
+# Variables), not gloki-engage's. They are not secrets: every one of them ships to every browser.
+# The build runs other people's packages, so it holds no right to publish. Publishing is a job of its
+# own, in the `github-pages` environment (allow it to deploy from `main` only; a required reviewer
+# there makes each publish wait for an approval).
+# Actions are pinned to commits: a tag can be moved. The comment names the version.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: main, or a tag or full commit of gloki-engage that is already in main
+        required: true
+        default: main
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: young-world-federalists/gloki-engage
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check that the commit is in gloki-engage's main
+        # GitHub also serves commits that exist only in someone's fork. Those must never be published.
+        run: |
+          commit=$(git rev-parse HEAD)
+          if ! git merge-base --is-ancestor "$commit" refs/remotes/origin/main; then
+            echo "::error::$commit is not in gloki-engage's main. Merge it first."; exit 1
+          fi
+          echo "PILOT_COMMIT=$commit" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Build the pilot (site root)
+        # The first three are required: gloki-engage's .env names another node. The rest are exported
+        # only when set.
+        env:
+          APPLICATION_SERVER_URL: ${{ vars.VITE_APPLICATION_SERVER_URL }}
+          APPLICATION_AGENT: ${{ vars.VITE_APPLICATION_AGENT }}
+          APPLICATION_SETTINGS_CONTRACT: ${{ vars.VITE_APPLICATION_SETTINGS_CONTRACT }}
+          BALLOT_NETWORK: ${{ vars.VITE_BALLOT_NETWORK }}
+          BALLOT_CHECK: ${{ vars.VITE_BALLOT_CHECK }}
+          PILOT_PUBLISHERS: ${{ vars.VITE_PILOT_PUBLISHERS }}
+          PILOT_CREDIT_LINE: ${{ vars.VITE_PILOT_CREDIT_LINE }}
+          PILOT_CONTACT: ${{ vars.VITE_PILOT_CONTACT }}
+          PILOT_SOURCE_URL: ${{ vars.VITE_PILOT_SOURCE_URL }}
+        run: |
+          for name in APPLICATION_SERVER_URL APPLICATION_AGENT APPLICATION_SETTINGS_CONTRACT; do
+            if [ -z "${!name}" ]; then echo "::error::VITE_$name is not set among this repository's variables."; exit 1; fi
+          done
+          for name in APPLICATION_SERVER_URL APPLICATION_AGENT APPLICATION_SETTINGS_CONTRACT BALLOT_NETWORK BALLOT_CHECK PILOT_PUBLISHERS PILOT_CREDIT_LINE PILOT_CONTACT PILOT_SOURCE_URL; do
+            if [ -n "${!name}" ]; then export "VITE_$name=${!name}"; else echo "::warning::VITE_$name is not set."; fi
+          done
+          # The site is at the root of a domain of its own, and says so in its link preview.
+          export VITE_BASE_PATH=/
+          export VITE_SITE_URL=https://pilot2027.globaldemocracyinitiative.org
+          npm ci --ignore-scripts
+          npm run build:pilot
+
+      - name: Say what was built
+        # /version.txt on the site: the source commit, and the SHA-256 of every file. The same text is in
+        # the run's summary, which the site itself cannot change, so the two can be compared.
+        run: |
+          {
+            echo "source https://github.com/young-world-federalists/gloki-engage/commit/$PILOT_COMMIT"
+            echo "run https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            (cd dist && find . -type f ! -name version.txt -print0 | LC_ALL=C sort -z | xargs -0 sha256sum)
+          } > "$RUNNER_TEMP/version.txt"
+          mv "$RUNNER_TEMP/version.txt" dist/version.txt
+          { echo '```'; cat dist/version.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+          # Long enough to publish this same build again (Re-run jobs -> deploy) without building.
+          retention-days: 30
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

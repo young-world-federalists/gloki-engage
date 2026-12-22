@@ -1,0 +1,89 @@
+@use '../../styles/variables' as *;
+
+.main {
+  @include page-column;
+  padding-block: $spacing-md $spacing-3xl;
+
+  // What gets focus scrolls clear of the sticky header (the bar's 44px, its padding and rule).
+  * {
+    scroll-margin-top: calc($touch-target-min + $spacing-xl);
+  }
+
+  // A field brings its label and hint along.
+  input,
+  textarea {
+    scroll-margin-top: calc($touch-target-min + $spacing-xl + $spacing-3xl);
+  }
+}
+
+.steps {
+  margin-bottom: $spacing-lg;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: $spacing-sm;
+}
+
+.landing {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xl;
+
+  > section {
+    margin-top: 0;
+  }
+}
+
+.invite {
+  border-color: $text;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+.bannerWords {
+  margin: 0 0 $spacing-md;
+}
+
+.words {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listTitle {
+  margin: 0 0 $spacing-xs;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+  overflow-wrap: anywhere;
+}
+
+.listMeta {
+  margin: 0 0 $spacing-md;
+  font-size: $text-sm;
+  color: $gray-500;
+}
+
+@include dark {
+  .invite {
+    border-color: $dark-text-secondary;
+  }
+
+  .listMeta {
+    color: $dark-text-secondary;
+  }
+}

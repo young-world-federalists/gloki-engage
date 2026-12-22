@@ -4,6 +4,7 @@ import { Home, Users2, MessageSquare, Users, Coins, Share2, UserPlus, ArrowLeft,
 import { SlideOutMenu, Button, type SlideOutMenuItem } from '../components/shared';
 import AppHeader from '../components/AppHeader';
 import { useT } from '../i18n';
+import { isPilot } from '../appMode';
 import { communitiesForMode, setDemoDataMode } from '../services/dataMode';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { useInvitation } from '../hooks/useInvitation';
@@ -367,6 +368,8 @@ const CommunityView: React.FC = () => {
     setShowMenu(false);
   };
 
+  // Pilot: only what works on the network and belongs to a round's community.
+  const PILOT_HIDDEN = new Set(['create-initiative', 'write-together', 'collab', 'chat', 'currency', 'settings', 'share-demo', 'reset-demo']);
   const menuItems = ([
     { key: 'home', icon: Home, label: t('community.menu.home', 'Problems'), onClick: closeAfter(() => navigate('/')) },
     { key: 'create-initiative', icon: PlusCircle, label: t('initiative.start', 'Start an issue'), onClick: closeAfter(() => navigate(`/community/${communityId}/create-initiative`)) },
@@ -386,7 +389,7 @@ const CommunityView: React.FC = () => {
         ]
       : []),
     { key: 'leave', icon: ArrowLeft, label: t('community.menu.leave', 'Back to my communities'), onClick: closeAfter(() => navigate('/identity/communities')) },
-  ] as SlideOutMenuItem[]).filter((item) => isDemo || !DEMO_ONLY_MENU_KEYS.has(item.key));
+  ] as SlideOutMenuItem[]).filter((item) => (isDemo || !DEMO_ONLY_MENU_KEYS.has(item.key)) && !(isPilot && PILOT_HIDDEN.has(item.key)));
 
   // S23 — universal back for the community area: pop in-app history when it
   // exists (matches the hardware back), else fall back one level up the hierarchy.

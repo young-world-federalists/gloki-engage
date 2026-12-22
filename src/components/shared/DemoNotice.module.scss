@@ -11,19 +11,18 @@
   @include page-column;
   display: flex;
   gap: $spacing-sm;
-  align-items: flex-start;
-  padding-block: $spacing-sm;
+  align-items: center;
+  padding-block: $spacing-xs;
 }
 
 .icon {
   flex-shrink: 0;
-  margin-top: 2px;
 }
 
 .text {
   min-width: 0;
   margin: 0;
-  font-size: $text-xs;
+  font-size: $text-sm;
   line-height: $leading-ui;
 }
 
@@ -32,7 +31,12 @@
   text-decoration: underline;
   font-weight: $body-strong;
   white-space: nowrap;
-  padding-block: $spacing-xs;
+  font-size: $text-sm;
+  // The whole height of a thumb, beside the sentence.
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: $touch-target-min;
 }
 
 // The phone sentence. Both are in the markup; only one is shown (and read).
@@ -43,6 +47,8 @@
 @media (max-width: #{$breakpoint-sm - 1px}) {
   .link {
     white-space: normal; // large text on a small phone: the link wraps, it is not cut
+    flex-shrink: 1;
+    max-width: 40%;
   }
 
   .long {

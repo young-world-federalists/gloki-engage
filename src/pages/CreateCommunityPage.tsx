@@ -9,6 +9,7 @@ import { Button, InfoDisclosure, StageStrip } from '../components/shared';
 import AppHeader from '../components/AppHeader';
 import styles from './CreateCommunityPage.module.scss';
 import { errorText } from '../services/errorText';
+import { isPilot } from '../appMode';
 
 // English here is the source copy; the render wires each field through t()
 // (createCommunity.feature.{id}.*). Only what a real community has today: the
@@ -93,7 +94,8 @@ const CreateCommunityPage: React.FC = () => {
           AppHeader block (D3) and back lives in the bar. */}
       <AppHeader showBack onBack={() => navigate('/identity/communities')} title={t('createCommunity.title', 'Create a community')} />
       <main id="main" tabIndex={-1} className={styles.page}>
-      <div className={styles.header}>
+      {/* The pilot build has rounds, not the stage pathway: neither the explainer nor the strip is true there. */}
+      {!isPilot && <div className={styles.header}>
         {/* Task-first: the "what is a community / why / features" explainer
             prose lives behind the (i); the form below is the primary content. */}
         <span className={styles.infoLabel}>{t('createCommunity.howItWorks', 'How communities work')}</span>
@@ -157,11 +159,11 @@ const CreateCommunityPage: React.FC = () => {
             </section>
           </div>
         </InfoDisclosure>
-      </div>
+      </div>}
 
       {/* Compact, read-only pipeline strip — the governance context stays
           visible even though the explainer prose is now behind the (i). */}
-      <StageStrip />
+      {!isPilot && <StageStrip />}
 
       {/* Form */}
       <div className={styles.card}>
@@ -211,7 +213,11 @@ const CreateCommunityPage: React.FC = () => {
                     : t('createCommunity.form.access.open', 'Anyone')}
                 </span>
                 <span className={styles.accessWhat}>
-                  {v === 'members'
+                  {isPilot
+                    ? v === 'members'
+                      ? t('pilot.shared.community.members', 'Only members can read its drafts and comments and see who its members are. A person can join once a member has let them in. The people who run the members’ servers can read it too.')
+                      : t('pilot.shared.community.open', 'Anyone who has a link can read what is in it and see who its members are. A round cannot be started in it.')
+                    : v === 'members'
                     ? t('createCommunity.form.accessHint.members', 'Only members can read its problems, solutions and comments, and see who its members are. A person can join once a member has let them in. The people who run the members’ nodes can read it too.')
                     : t('createCommunity.form.accessHint.open', 'Anyone who has a link can read its problems, solutions and comments, and see who its members are. Anyone who is given an invite can join.')}
                 </span>

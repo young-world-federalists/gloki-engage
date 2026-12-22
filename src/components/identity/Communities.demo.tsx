@@ -9,6 +9,7 @@ import { useEventStream } from '../../hooks/useEventStream';
 import { useDemoLink } from '../../hooks/useDemoMode';
 import { communitiesForMode } from '../../services/dataMode';
 import { useI18n } from '../../i18n';
+import { isPilot } from '../../appMode';
 import { Button, EmptyState } from '../shared';
 import styles from './Communities.module.scss';
 
@@ -247,13 +248,14 @@ const CommunitiesDemo: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
               {description && <p className={styles.cardDescription}>{description}</p>}
               <div className={styles.cardMeta}>
                 <span className={styles.metaItem}><Users size={12} /> {memberCount === 1 ? t('community.members.one', '1 member') : t('community.members.many', '{n} members', { n: memberCount })}</span>
-                <span
+                {/* Not in the pilot build: its rounds end in a result. */}
+                {!isPilot && <span
                   className={styles.metaItem}
                   title={unresolvedCount > 0 ? (unresolvedCount === 1 ? t('communities.unresolvedTitle.one', "1 issue did not load and is not counted") : t('communities.unresolvedTitle.many', "{n} issues did not load and are not counted", { n: unresolvedCount })) : undefined}
                 >
                   <ScrollText size={12} /> {mandateCount === 1 ? t('communities.mandates.one', '1 mandate') : t('communities.mandates.many', '{n} mandates', { n: mandateCount })}
                   {unresolvedCount > 0 && <span className={styles.metaItemHint}> · {t('communities.unresolved', '{n} not loaded', { n: unresolvedCount })}</span>}
-                </span>
+                </span>}
                 {createdDate && (
                   <span className={styles.metaItem}><Calendar size={12} /> {createdDate}</span>
                 )}

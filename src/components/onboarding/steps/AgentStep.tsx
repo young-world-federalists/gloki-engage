@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Button, SearchableSelect } from '../../shared';
 import { useI18n } from '../../../i18n';
-import { isBeta } from '../../../appMode';
+import { isBeta, isPilot } from '../../../appMode';
 import PhotoPicker from '../../identity/PhotoPicker';
 import { type DigitalAgent } from '../../identity/agent/digitalAgentStore';
 import { COUNTRIES, OTHER_COUNTRY, getCountryName } from '../../../utils/countries';
@@ -20,6 +20,10 @@ interface Props {
   onContinue: (fields: AgentFields) => void;
   /** Omitted when this is the flow's first step (direct entry, no invite). */
   onBack?: () => void;
+  /** Pilot: the flow waits on this step until the node has the profile. */
+  saving?: boolean;
+  /** Pilot: the last save did not reach the node. */
+  failed?: boolean;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
 }
 
@@ -32,21 +36,25 @@ function browserLanguage(): string {
 // No "Skip for now" here: "already onboarded" is decided by the real profile
 // contract (userSlice.ts's fetchContracts), and skipping writes none, so a
 // skipper was sent back to /welcome on every later sign-in (S46).
-const AgentStep: React.FC<Props> = ({ agent, onContinue, onBack, headingRef }) => {
+const AgentStep: React.FC<Props> = ({ agent, onContinue, onBack, saving, failed, headingRef }) => {
   const { t, locale } = useI18n();
   const [displayName, setDisplayName] = useState(agent?.displayName ?? '');
   const [photo, setPhoto] = useState(agent?.photo ?? '');
   const [country, setCountry] = useState(agent?.country ?? '');
   // Single primary language (legacy multi-language agents collapse to their first).
   // The default is the browser's language when it is one of the options, never a sample person's.
-  const [language, setLanguage] = useState(() => agent?.languages?.[0] || browserLanguage());
+  // Pilot: the language the person is reading the app in comes first.
+  const [language, setLanguage] = useState(
+    () => agent?.languages?.[0] || (isPilot && LANGUAGE_OPTIONS.some((o) => o.value === locale) ? locale : browserLanguage()),
+  );
 
   // S42 — an organisation account's name is the organisation's, not a person's.
   const isOrganisation = agent?.accountKind === 'organisation';
 
   // In the beta the person asked to vouch must see a name, so a name is needed
-  // (any name people know you by). The full app keeps it optional.
-  const nameNeeded = isBeta;
+  // (any name people know you by). The pilot needs one too: drafts and
+  // co-signatures are read by name. The full app keeps it optional.
+  const nameNeeded = isBeta || isPilot;
   const noName = nameNeeded && !displayName.trim();
   const noCountry = !country;
   const missing = noName && noCountry
@@ -56,7 +64,7 @@ const AgentStep: React.FC<Props> = ({ agent, onContinue, onBack, headingRef }) =
       : noCountry
         ? t('onboarding.agent.missingCountry', 'Choose your country to continue.')
         : '';
-  const needed = <span className={styles.requiredWord}>{t('onboarding.agent.requiredWord', '(needed)')}</span>;
+  const needed = <span className={styles.requiredWord}>{isPilot ? t('pilot.shared.field.required', '(required)') : t('onboarding.agent.requiredWord', '(needed)')}</span>;
 
   const submit = () =>
     onContinue({ displayName: displayName.trim(), photo, country, languages: language ? [language] : [] });
@@ -148,10 +156,15 @@ const AgentStep: React.FC<Props> = ({ agent, onContinue, onBack, headingRef }) =
       </div>
 
       <div className={styles.actions}>
-        <Button fullWidth size="lg" onClick={submit} disabled={noName || noCountry} aria-describedby={missing ? 'agent-missing' : undefined}>
+        <Button fullWidth size="lg" onClick={submit} loading={saving} disabled={noName || noCountry} aria-describedby={missing ? 'agent-missing' : undefined}>
           {t('common.continue', 'Continue')}
         </Button>
         {missing && <p id="agent-missing" className={styles.missing}>{missing}</p>}
+        {failed && !saving && (
+          <p className={styles.missing} role="alert">
+            {t('onboarding.ready.failed', 'Your profile was not saved. Check your connection and try again.')}
+          </p>
+        )}
         {onBack && (
           <div className={styles.secondaryActions}>
             <Button variant="ghost" onClick={onBack}>

@@ -1220,6 +1220,7 @@ const fr: Dictionary = {
   'mechanisms.secret.recountDiffers': 'Cet appareil a recompté les bulletins et obtient un autre résultat que celui affiché ici. Ne vous y fiez pas. Prévenez la personne qui organise le vote et les gardiens des urnes.',
   'mechanisms.secret.listNote': 'Sur la liste électorale : {n} des {m} membres autorisés à voter.',
   'mechanisms.secret.newPaperNoMore': 'Vous avez pris un nouveau bulletin autant de fois qu’une communauté le permet. Apportez plutôt ici la clé du dernier.',
+  'mechanisms.secret.newPaperVoteOpen': 'Un vote secret est ouvert dans cette communauté, et sa liste électorale est fixée. Si vous remplaciez votre bulletin maintenant, ceux des autres seraient moins bien cachés. Vous pourrez en prendre un nouveau une fois ce vote terminé.',
   'mechanisms.secret.papersFailed': 'Les bulletins de cette communauté n’ont pas pu être lus.',
   'mechanisms.secret.elsewhereTitle': 'Votre bulletin est dans un autre navigateur',
   'mechanisms.secret.inBoxBody': 'Personne ne peut le lire avant la clôture, et rien n’indique qu’il est le vôtre. Les résultats paraîtront après le {date}.',

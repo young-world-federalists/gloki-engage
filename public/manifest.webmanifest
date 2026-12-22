@@ -1,0 +1,12 @@
+{
+  "name": "Gloki",
+  "short_name": "Gloki",
+  "start_url": ".",
+  "scope": ".",
+  "display": "browser",
+  "theme_color": "#ffffff",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "gloki-icon.png", "sizes": "650x650", "type": "image/png", "purpose": "any" }
+  ]
+}

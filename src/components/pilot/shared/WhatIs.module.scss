@@ -1,0 +1,59 @@
+@use '../../../styles/variables' as *;
+
+.box {
+  min-width: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  text-align: start;
+}
+
+.question {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-height: $touch-target-min;
+  padding-block: $spacing-xs;
+  color: $link;
+  cursor: pointer;
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+}
+
+.chevron {
+  flex-shrink: 0;
+  transition: transform $transition-base;
+
+  .box[open] & {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  padding-bottom: $spacing-sm;
+  color: $text;
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0;
+  }
+}
+
+@include dark {
+  .question {
+    color: $primary-on-dark;
+  }
+
+  .answer {
+    color: $dark-text;
+  }
+}

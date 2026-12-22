@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Megaphone } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useUrlExpandedSet } from '../../hooks/useUrlExpandedSet';
@@ -11,6 +11,8 @@ import { isDemoDataMode } from '../../services/dataMode';
 import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
 import { useT } from '../../i18n';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
+import { isPilot } from '../../appMode';
+import { createRoundPath } from '../../services/pilot/paths';
 import { Card, Badge, Banner, Button, EmptyState } from '../shared';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
@@ -19,6 +21,8 @@ import BallotPaperNotice from './BallotPaperNotice';
 import { STAGE_META } from './stageMeta';
 import ActivityCard from './ActivityCard';
 import styles from './CommunityHome.module.scss';
+
+const CommunityRounds = lazy(() => import('../pilot/home/CommunityRounds'));
 
 interface SampleItem {
   id: string;
@@ -96,7 +100,8 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   };
   const registry = useVerificationRegistry();
   const meKey = registry.me?.publicKey ?? '';
-  const needsVerifying = !!meKey && !!registry.status?.contractId && !registry.isVerified(meKey);
+  // In a pilot round vouching is never a gate (docs/PILOT.md, decision 8), so nobody is told that voting needs it.
+  const needsVerifying = !isPilot && !!meKey && !!registry.status?.contractId && !registry.isVerified(meKey);
   useEffect(() => {
     // Don't re-show on refresh. Only the router's own `usr` is cleared: wiping the whole
     // entry lost React Router's `idx`, and Back on later pages then went to Home.
@@ -225,11 +230,12 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
         participation={participation}
         isDemo={isDemo}
         access={access?.id === communityId ? access.value : undefined}
-        onStartInitiative={() => navigate(`/community/${communityId}/create-initiative`)}
+        onStartInitiative={() => navigate(isPilot ? createRoundPath(communityId) : `/community/${communityId}/create-initiative`)}
         onOpenMenu={onOpenMenu}
       />
 
-      <div className={styles.feed}>
+      {/* The pilot build has rounds, and no pathway for a feed of issues. */}
+      {isPilot ? <Suspense fallback={null}><CommunityRounds communityId={communityId} /></Suspense> : <div className={styles.feed}>
         {!isDemo && <BallotPaperNotice communityId={communityId} isMember={isMember} />}
         {showJoined && (
           <Banner
@@ -365,7 +371,7 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
             )}
           </>
         )}
-      </div>
+      </div>}
     </div>
   );
 };

@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** S42 — `beta` selects the beta trim (src/appMode.ts). Unset = demo. */
+  /** S42 — `beta` selects the beta trim, `pilot` the pilot round's trim (src/appMode.ts). Unset = demo. */
   readonly VITE_APP_MODE?: string;
   /** The application account's node, also the node the login suggests (src/services/applicationServer.ts). */
   readonly VITE_APPLICATION_SERVER_URL?: string;
@@ -15,6 +15,28 @@ interface ImportMetaEnv {
    * the app offers no secret vote.
    */
   readonly VITE_BALLOT_NETWORK?: string;
+  /**
+   * Pilot: who checked the ballot software and when, in plain words, shown on
+   * result pages (docs/PILOT.md, decision 9). Unset or empty: the page says it
+   * has not yet been checked by an outside party.
+   */
+  readonly VITE_BALLOT_CHECK?: string;
+  /**
+   * Pilot: who may publish a result under this site's name, as comma-separated
+   * `<server origin>|<agent id>` pairs. Unset: the result page vouches for
+   * nobody and offers no document (src/components/pilot/result/site.ts, as the next three).
+   */
+  readonly VITE_PILOT_PUBLISHERS?: string;
+  /** Pilot: one sentence on who ran the round, in the words they agreed. Shown for a listed publisher only. */
+  readonly VITE_PILOT_CREDIT_LINE?: string;
+  /** Pilot: an email address or https link for questions about a result. */
+  readonly VITE_PILOT_CONTACT?: string;
+  /** Pilot: the https address of this site's source code. */
+  readonly VITE_PILOT_SOURCE_URL?: string;
+  /** Read by vite.config.ts only: the path the site is served under ("/" on a domain of its own). */
+  readonly VITE_BASE_PATH?: string;
+  /** Read by vite.config.ts only: the pilot site's address, for its link preview. */
+  readonly VITE_SITE_URL?: string;
 }
 
 interface ImportMeta {

@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useAppSelector } from '../../../../store/hooks';
 import { useT } from '../../../../i18n';
 import { Banner, Button } from '../../../shared';
 import { importBallotKey, NO_MORE_PAPERS, takeBallotPaper, type CommunityPapers, type PaperPlace } from '../../../../services/contracts/secretBallot';
+import { secretVoteOpenIn } from '../../../../services/openSecretVotes';
 import styles from './SecretVote.module.scss';
 
 interface BallotPaperElsewhereProps {
@@ -19,7 +20,9 @@ interface BallotPaperElsewhereProps {
 
 /**
  * For a member whose ballot paper is kept in another browser: bring its key
- * here, or take a new paper in this browser when the other one is gone.
+ * here, or take a new paper in this browser when the other one is gone. Not
+ * while a secret vote of the community is open: its voter list is fixed, and a
+ * replaced paper leaves the others fewer to stand among (secretVoteOpenIn).
  */
 const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, place, inVote = false, onChanged }) => {
   const t = useT();
@@ -27,7 +30,7 @@ const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, pla
   const [keyText, setKeyText] = useState('');
   const [keyRefused, setKeyRefused] = useState<'' | 'not-a-key' | 'wrong'>('');
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<false | 'failed' | 'no-more'>(false);
+  const [failed, setFailed] = useState<false | 'failed' | 'no-more' | 'vote-open'>(false);
 
   const takeKey = async () => {
     if (!publicKey) return;
@@ -45,10 +48,27 @@ const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, pla
     await onChanged();
   };
 
+  // Asked when the fold is opened, so that the button does not wait for it: the node's approval window
+  // has to follow the press closely, or a phone's browser blocks it.
+  const voteRuns = useRef<Promise<boolean> | null>(null);
+  const lookForVote = () => {
+    setFailed(false);
+    const asked = secretVoteOpenIn(papers.communityId).catch((err: unknown) => {
+      console.warn('Could not read the community\'s issues:', err);
+      return false;
+    });
+    voteRuns.current = asked;
+    void asked.then((runs) => { if (runs && voteRuns.current === asked) setFailed('vote-open'); });
+  };
+
   const takeNew = async () => {
     setBusy(true);
     setFailed(false);
     try {
+      if (await voteRuns.current) {
+        setFailed('vote-open');
+        return;
+      }
       await takeBallotPaper(papers.communityId, true);
       await onChanged();
     } catch (err) {
@@ -58,6 +78,8 @@ const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, pla
       setBusy(false);
     }
   };
+
+  const voteOpen = t('mechanisms.secret.newPaperVoteOpen', 'A secret vote is open in this community, and its voter list is fixed. If you replaced your ballot paper now, the ballots of the others would be less well hidden. You can take a new one once that vote has closed.');
 
   return (
     <div className={styles.stack}>
@@ -93,21 +115,22 @@ const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, pla
         </div>
       </details>
       {place === 'elsewhere' && (
-        <details className={styles.fold}>
+        <details className={styles.fold} onToggle={(e) => { if (e.currentTarget.open && !inVote) lookForVote(); }}>
           <summary className={styles.foldSummary}>
             <span>{t('mechanisms.secret.newPaperToggle', 'I cannot get to that browser')}</span>
             <ChevronDown size={16} className={styles.chev} aria-hidden />
           </summary>
-          <div className={styles.foldBody}>
+          {inVote ? <div className={styles.foldBody}><p className={styles.small}>{voteOpen}</p></div> : <div className={styles.foldBody}>
             <p className={styles.small}>
               {t('mechanisms.secret.newPaperBody', 'Take a new ballot paper in this browser. Your node asks you to confirm. It counts for every vote set up from now on. A vote that is already running still goes by the old one.')}
             </p>
             {failed === 'failed' && <p className={styles.refused}>{t('mechanisms.secret.newPaperFailed', 'The new ballot paper could not be taken. Try again.')}</p>}
             {failed === 'no-more' && <p className={styles.refused}>{t('mechanisms.secret.newPaperNoMore', 'You have taken a new ballot paper as often as a community allows. Bring the key of your last one here instead.')}</p>}
-            <Button variant="secondary" size="sm" loading={busy} onClick={() => void takeNew()}>
+            {failed === 'vote-open' && <p className={styles.refused} role="alert">{voteOpen}</p>}
+            <Button variant="secondary" size="sm" loading={busy} disabled={failed === 'vote-open'} onClick={() => void takeNew()}>
               {t('mechanisms.secret.newPaper', 'Take a new ballot paper here')}
             </Button>
-          </div>
+          </div>}
         </details>
       )}
     </div>

@@ -1,0 +1,232 @@
+@use '../../../styles/variables' as *;
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  min-width: 0;
+
+  &:focus {
+    outline: none; // takes the focus after a save, it is not a control
+  }
+}
+
+.wide {
+  gap: $spacing-xl;
+}
+
+.inDialog {
+  padding-bottom: $spacing-xl;
+}
+
+.text {
+  margin: 0;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink-soft;
+  overflow-wrap: anywhere;
+}
+
+.warning {
+  padding-left: $spacing-md;
+  border-left: $spacing-xs solid $text;
+  font-weight: $font-semibold;
+}
+
+.problem {
+  color: $error-dark;
+}
+
+.folds {
+  border-top: 1px solid $hairline;
+
+  details {
+    border-bottom: 1px solid $hairline;
+  }
+}
+
+.fold {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  padding-bottom: $spacing-lg;
+}
+
+// The page's last part, kept as far from the block above it as sections are.
+.part:not(:empty) {
+  margin-top: $spacing-2xl;
+}
+
+.formRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-sm $spacing-md;
+}
+
+.formButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-sm;
+  min-height: $touch-target-min;
+  box-sizing: border-box;
+  padding: $spacing-sm $spacing-lg;
+  border-radius: $radius-md;
+  background: $action;
+  color: $on-action;
+  font-size: $text-base;
+  font-weight: $font-semibold;
+  text-decoration: none;
+}
+
+.heading {
+  margin: 0;
+  font-size: $text-base;
+  font-weight: $font-semibold;
+  line-height: 1.4;
+  color: $text;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.summary {
+  min-height: $touch-target-min;
+  align-content: center;
+  color: $link;
+  cursor: pointer;
+}
+
+// One quiet line with a text button at its end.
+.quiet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.quietButton {
+  flex-shrink: 0;
+}
+
+.answer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  min-height: $touch-target-min;
+}
+
+.preview {
+  font-size: $text-sm;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-xs $spacing-sm;
+}
+
+// A phrase from the middle of a sentence, standing alone.
+.phrase {
+  display: inline-block;
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: $touch-target-min;
+  color: $link;
+}
+
+.lines {
+  margin: 0;
+  border-top: 1px solid $hairline;
+}
+
+.line {
+  padding: $spacing-sm 0;
+  border-bottom: 1px solid $hairline;
+
+  dt {
+    font-size: $text-sm;
+    line-height: 1.5;
+    color: $ink-soft;
+  }
+
+  dd {
+    margin: 0;
+    font-size: $text-base;
+    line-height: 1.5;
+    color: $text;
+    overflow-wrap: anywhere;
+  }
+}
+
+.code {
+  margin: 0;
+  font-family: $font-display;
+  font-size: $text-3xl;
+  font-weight: $font-semibold;
+  line-height: 1.3;
+  color: $text;
+  user-select: all;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-height: $touch-target-min;
+  font-size: $text-base;
+  color: $link;
+}
+
+@include dark {
+  .text,
+  .heading,
+  .code,
+  .line dd {
+    color: $dark-text;
+  }
+
+  .note,
+  .line dt {
+    color: $dark-text-secondary;
+  }
+
+  .lines,
+  .line,
+  .folds,
+  .folds details {
+    border-color: $dark-border;
+  }
+
+  .warning {
+    border-color: $dark-text;
+  }
+
+  .problem {
+    color: $error-on-dark;
+  }
+}
