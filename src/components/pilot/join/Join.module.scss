@@ -1,0 +1,166 @@
+@use '../../../styles/variables' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xl;
+}
+
+// A short state with little on it: progress, arrival.
+.moment {
+  composes: page;
+  padding-top: $spacing-3xl;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.title {
+  margin: 0;
+  font-size: $page-title-size;
+  font-weight: $page-title-weight;
+  line-height: 1.25;
+  color: $ink;
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  margin: 0;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $ink-soft;
+  overflow-wrap: anywhere;
+}
+
+.question {
+  margin: $spacing-md 0 0;
+  padding: $spacing-lg;
+  border: 1px solid $hairline;
+  border-radius: $radius-lg;
+  background: $field;
+  font-family: $font-display;
+  font-size: $text-xl;
+  font-weight: $font-semibold;
+  line-height: 1.35;
+  color: $ink;
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  margin: 0 0 $spacing-md;
+  line-height: 1.5;
+}
+
+// The link is long and nobody reads it: a few lines show what is copied.
+.shortLink > [role='group'] {
+  max-height: $spacing-3xl * 2;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-md;
+}
+
+.stepIcon {
+  display: flex;
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: $ink;
+}
+
+.stepWords {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stepTitle {
+  font-size: $text-base;
+  font-weight: $font-bold;
+  line-height: 1.5;
+  color: $ink;
+}
+
+.stepWhen {
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink-soft;
+}
+
+.go {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.device {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-md;
+  margin: 0;
+  padding-top: $spacing-lg;
+  border-top: 1px solid $hairline;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink;
+}
+
+.deviceIcon {
+  flex-shrink: 0;
+}
+
+.progress {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-md;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink-soft;
+
+  > :first-child {
+    flex-shrink: 0;
+  }
+}
+
+// The flags come a moment later: their room is kept, so the button stays put.
+.people {
+  min-height: $spacing-3xl;
+}
+
+@include dark {
+  .title,
+  .stepTitle,
+  .stepIcon {
+    color: $dark-text;
+  }
+
+  .lead,
+  .stepWhen,
+  .progress {
+    color: $dark-text-secondary;
+  }
+
+  .question {
+    background: $dark-tint-subtle;
+    border-color: $dark-border;
+    color: $dark-text;
+  }
+
+  .device {
+    border-top-color: $dark-border;
+    color: $dark-text;
+  }
+}
