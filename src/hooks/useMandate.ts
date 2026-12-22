@@ -9,6 +9,8 @@ import { rankCauses, type CauseRank } from '../utils/causes';
 import { getRatification } from '../services/mandateRatification';
 import { getInitiative } from '../services/contracts/initiative';
 import { isDemoDataMode } from '../services/dataMode';
+import { contractRead } from '../services/api';
+import type { IMethod } from '../services/interfaces';
 import { fetchCommunityMembers, fetchCommunityActiveMembers } from '../store/slices/communitiesSlice';
 import { useAppSelector, useAppDispatch } from '../store/hooks';
 import { reportError } from '../services/errorText';
@@ -128,6 +130,9 @@ export function useMandate(
   const [details, setDetails] = useState<{ title?: string; description?: string; countries?: string[] } | null>(null);
   const [readFailed, setReadFailed] = useState(false);
   const [readError, setReadError] = useState<unknown>(null);
+  // Real layer only: the stage the issue is in ('mandate' once its vote has closed).
+  // null: not read yet, or the issue could not say.
+  const [stage, setStage] = useState<string | null>(null);
 
   // Clear derived state the instant the initiative changes so the memo falls back
   // to the new id's fixture rather than flashing the previous mandate's spine
@@ -142,6 +147,7 @@ export function useMandate(
     setCauses([]);
     setAssessments([]);
     setDetails(null);
+    setStage(null);
     setReadFailed(false);
   }
 
@@ -163,7 +169,7 @@ export function useMandate(
     if (!voteReady || !voteContractId || !proposalsReady || !proposalsContractId) return;
     (async () => {
       try {
-        const [r, p, allocs, ratif, ia, det] = await Promise.all([
+        const [r, p, allocs, ratif, ia, det, stg] = await Promise.all([
           qvApi.getResults(serverUrl, publicKey, voteContractId),
           approvalApi.getProposals(serverUrl, publicKey, proposalsContractId),
           qvApi.getAllocations(serverUrl, publicKey, voteContractId),
@@ -171,10 +177,15 @@ export function useMandate(
           approvalApi.getImpactAssessments(serverUrl, publicKey, proposalsContractId).catch(() => []),
           // A real page takes its title and problem text from the issue itself.
           demo ? Promise.resolve(null) : getInitiative(serverUrl, publicKey, initiativeId).catch(() => null),
+          // And its stage: a vote that is still open has hearts but no mandate yet.
+          demo
+            ? Promise.resolve(null)
+            : contractRead({ serverUrl, publicKey, contractId: initiativeId, method: { name: 'get_stage', values: {} } as IMethod }).catch(() => null),
         ]);
         if (cancelled) return;
         setReadFailed(false);
         setDetails(det && typeof det === 'object' ? (det as { title?: string; description?: string; countries?: string[] }) : null);
+        setStage(typeof stg === 'string' ? stg : null);
         setResults((r as Record<string, number>) || {});
         setProposals((p as Record<string, ApprovalProposal>) || {});
         setVoters(Object.keys((allocs as Record<string, unknown>) || {}).length);
@@ -283,6 +294,9 @@ export function useMandate(
   if (demo) state = mandate === fixture ? 'sample' : 'ready';
   else if (readFailed) state = 'error';
   else if (!results || !proposals) state = 'loading';
+  // The vote is still open (or has not started): leading is not winning. The page
+  // keeps its "no mandate yet" words until the issue itself is in the mandate stage.
+  else if (stage !== null && stage !== 'mandate') state = 'noResult';
   else if (voteTied || (ranked[0]?.[1] ?? 0) > 0) state = 'ready';
   else state = 'noResult';
 
