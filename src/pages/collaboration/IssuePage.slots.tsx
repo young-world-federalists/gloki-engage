@@ -37,6 +37,7 @@ import { VoteSendSlot } from '../../components/initiative/VoteBar';
 import ProblemEngage from '../../components/initiative/stages/ProblemEngage';
 import VoteEngage from '../../components/initiative/stages/VoteEngage';
 import { NowNextBox, ShareMessageButton, type BoxFacts } from '../../components/initiative/nowNext';
+import { useJoinPath } from '../../components/initiative/nowNext/join';
 import type { ProblemAnswer } from '../../components/collaboration/flows/voting/ProblemVoteFlow';
 import { useI18n } from '../../i18n';
 import { useAppSelector } from '../../store/hooks';
@@ -65,6 +66,8 @@ export interface IssueSlotContext {
   snapshot: LiveIssueSnapshot;
   /** The reader is on the community's member list; null while that list is read (and for a reader who does not hold the community: false). */
   isMember: boolean | null;
+  /** The reader's node holds the community: where "Join" goes (`joinPath`). */
+  holdsCommunity: boolean;
   /** The community is for its members only. */
   membersOnly: boolean;
   /** The community's name as the page knows it ('' while unknown); for a non-member, from its public copy. */
@@ -113,10 +116,12 @@ function land(id: string, control = false): void {
 
 /** The slots' contents. A hook, so a slot may read what it needs (a count, a list) through its own hooks. */
 export function useIssueSlots(context: IssueSlotContext): IssueSlots {
-  const { issueId, communityId, host, agent, stage, snapshot, isMember, openComposer, composerOpened, trust, communityName: pageName } = context;
+  const { issueId, communityId, host, agent, stage, snapshot, isMember, holdsCommunity, openComposer, composerOpened, trust, communityName: pageName } = context;
   const { t } = useI18n();
   const navigate = useNavigate();
   const demoLink = useDemoLink();
+  // Every "Join" on the page goes here: the box's, the ballot's, the Causes and Solutions notes'.
+  const joinTo = useJoinPath(communityId, holdsCommunity);
   const ready = snapshot.loadState === 'ready';
   const liveStage = ready ? snapshot.liveStage : undefined;
   const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
@@ -198,8 +203,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
           navigate(demoLink('/identity/verification'));
           return;
         case 'join':
-          // Joining takes an invitation (a link, or one pasted or scanned there).
-          navigate(demoLink('/identity/join'));
+          navigate(joinTo);
           return;
         case 'newIssueFrom':
           navigate(demoLink(`/community/${communityId}/create-initiative?from=${encodeURIComponent(issueId)}`));
@@ -208,7 +212,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
           return;
       }
     },
-    [problem, navigate, demoLink, communityId, issueId],
+    [problem, navigate, demoLink, joinTo, communityId, issueId],
   );
 
   // "Edit the problem": for the people who move the issue on, at the Problem, while no one else answered.
@@ -315,6 +319,9 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
       sort={stage === 'discussion' ? causeSort : undefined}
       onCounts={onCauseCounts}
       onWrote={demoWrote}
+      member={isMember}
+      holdsCommunity={holdsCommunity}
+      communityName={communityName || pageName}
     />
   );
   const solutions = (
@@ -322,10 +329,12 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
       issueId={issueId}
       communityId={communityId}
       stage={stage}
-      communityName={communityName}
+      communityName={communityName || pageName}
       askBackers={<ShareMessageButton kind="askBackers" issueId={issueId} communityId={communityId} stage={stage} />}
       openAdd={addSolution || undefined}
       onWrote={demoWrote}
+      member={isMember}
+      holdsCommunity={holdsCommunity}
     />
   );
 
@@ -369,7 +378,15 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
     case 'vote':
       stageSlot = (
         <IssueSection id={BALLOT_ID} heading={t('pathway.issue.ballotHeading', 'The ballot')}>
-          <VoteEngage initiativeId={issueId} communityId={communityId} onSecretFacts={setSecretFacts} onDemoWrote={demoWrote} />
+          <VoteEngage
+            initiativeId={issueId}
+            communityId={communityId}
+            member={isMember}
+            holdsCommunity={holdsCommunity}
+            communityName={communityName || pageName}
+            onSecretFacts={setSecretFacts}
+            onDemoWrote={demoWrote}
+          />
         </IssueSection>
       );
       break;

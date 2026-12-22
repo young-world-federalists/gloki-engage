@@ -20,6 +20,10 @@ interface SolutionsSectionProps {
   openAdd?: number;
   /** After each of the reader's own writes that went through: on a demo page, read the issue again. */
   onWrote?: () => void;
+  /** The issue page's answer on membership (false: a reader who has not joined; null while it is read). */
+  member?: boolean | null;
+  /** The reader's node holds the community: where "Join" goes. */
+  holdsCommunity?: boolean;
 }
 
 /**
@@ -29,7 +33,9 @@ interface SolutionsSectionProps {
  * their backing, "Check its effects" and their details, the add sheet, the
  * pill for others' new solutions. It renders no page frame and no heading.
  */
-const SolutionsSection: React.FC<SolutionsSectionProps> = ({ issueId, communityId, stage, communityName, askBackers, openAdd, onWrote }) => {
+const SolutionsSection: React.FC<SolutionsSectionProps> = ({
+  issueId, communityId, stage, communityName, askBackers, openAdd, onWrote, member, holdsCommunity,
+}) => {
   const t = useT();
   return (
     <ErrorBoundary fallbackMessage={t('deliberation.proposals.error', 'The solutions did not load. This error does not change what you saved before.')}>
@@ -41,6 +47,8 @@ const SolutionsSection: React.FC<SolutionsSectionProps> = ({ issueId, communityI
         askBackers={askBackers}
         openAdd={openAdd}
         onWrote={onWrote}
+        member={member}
+        holdsCommunity={holdsCommunity}
       />
     </ErrorBoundary>
   );

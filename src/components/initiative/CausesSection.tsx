@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Plus, Reply, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
@@ -28,6 +28,8 @@ import { causeCounts, myVote, orderCauses, repliesByCause, tallyVotes, type Caus
 import { computeDiscussionStatus, type DiscussionStatus } from '../../utils/discussionStatus';
 import { formatDateTime } from '../../utils/formatDateTime';
 import { normalizeSources, type SourceLink } from '../../utils/sources';
+import { BOX, msgText } from '../../services/pathway/progressMessages';
+import { useJoinPath } from './nowNext/join';
 import styles from './CausesSection.module.scss';
 
 // How long "Your cause is added." stays on screen under the button.
@@ -407,6 +409,8 @@ interface CausesListProps {
   mode?: CausesMode;
   /** False while the reader's membership or verification is still being read: no button and no "only members" line yet. */
   accessKnown?: boolean;
+  /** A reader who has not joined: the line that says so and where "Join" goes, in place of the rule's line. */
+  join?: { text: string; to: string };
   /** Open the composer on the first render (`?add=1`). */
   openComposer?: boolean;
   /** Each new value opens the composer and moves focus to it (the box's "Add a cause"). */
@@ -434,7 +438,7 @@ interface CausesListProps {
  * Used by {@link CausesSection} on the issue page.
  */
 const CausesList: React.FC<CausesListProps> = ({
-  contractId, draftKey, communityId, canParticipate, rule, mode = 'open', accessKnown = true, openComposer = false, addSignal, sort: sortGiven, onCounts, onStatus, onWrote,
+  contractId, draftKey, communityId, canParticipate, rule, mode = 'open', accessKnown = true, join, openComposer = false, addSignal, sort: sortGiven, onCounts, onStatus, onWrote,
 }) => {
   const { t, tn } = useI18n();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
@@ -703,9 +707,14 @@ const CausesList: React.FC<CausesListProps> = ({
             onClose={closeComposer}
           />
         )
-      ) : mode === 'open' && (
+      ) : mode === 'open' && (join ? (
+        <p id={whyId} className={styles.note}>
+          {join.text}{' '}
+          <Link className={styles.inlineLink} to={join.to}>{t('members.join', 'Join')}</Link>
+        </p>
+      ) : (
         <p id={whyId} className={styles.note}>{lockedText}</p>
-      ))}
+      )))}
 
       {keptText && hasText(keptText) && (
         <div className={styles.kept}>
@@ -839,6 +848,16 @@ interface CausesSectionProps {
   onCounts?: (counts: CauseCounts) => void;
   /** After each of the reader's own writes that worked: on a demo page, call the snapshot's `refresh()`. */
   onWrote?: () => void;
+  /**
+   * The issue page's answer on membership, as the box takes it: false is a reader who has not
+   * joined (whose node cannot read the member list), null while the page reads it. Left out, the
+   * community's rule and member list decide.
+   */
+  member?: boolean | null;
+  /** The reader's node holds the community: where "Join" goes (`joinPath`). Default true. */
+  holdsCommunity?: boolean;
+  /** The community's name as the page knows it, for "To take part, join {community}.". */
+  communityName?: string;
 }
 
 /**
@@ -847,8 +866,10 @@ interface CausesSectionProps {
  * link with `?add=1` opens the composer. Open at Causes and Solutions; from the
  * Vote on the causes are read only, so the mandate cites a fixed list.
  */
-const CausesSection: React.FC<CausesSectionProps> = ({ issueId, communityId, stage, liveStage, addSignal, sort, onCounts, onWrote }) => {
-  const { t } = useI18n();
+const CausesSection: React.FC<CausesSectionProps> = ({
+  issueId, communityId, stage, liveStage, addSignal, sort, onCounts, onWrote, member, holdsCommunity = true, communityName,
+}) => {
+  const { t, tn } = useI18n();
   const dispatch = useAppDispatch();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
@@ -868,11 +889,18 @@ const CausesSection: React.FC<CausesSectionProps> = ({ issueId, communityId, sta
   }, [serverUrl, publicKey, communityId, members, membersLoading, dispatch]);
 
   const rule = trust.ruleFor('discussion');
-  const canParticipate = trust.canCurrentUserParticipate('discussion');
+  // The page's answer first, as the box takes it: a reader it says has not joined (whose own read
+  // of the member list fails, which says nothing) is told how to join, unless the step is open to anyone.
+  const outsider = member === false && trust.isReady && rule !== 'anyone';
+  const joinTo = useJoinPath(communityId, holdsCommunity);
+  const join = outsider
+    ? { text: msgText(t, tn, communityName ? BOX.join(communityName) : BOX.joinThis()), to: joinTo }
+    : undefined;
+  const canParticipate = !outsider && trust.canCurrentUserParticipate('discussion');
   // Until the answers the rule needs are in, offer nothing and say nothing (StageGate's wait).
-  const accessKnown = trust.isReady
+  const accessKnown = outsider || (trust.isReady
     && (rule === 'anyone' || Array.isArray(members) || membersLoading === false)
-    && (rule !== 'verified' || !!registryStatus || !!registryError);
+    && (rule !== 'verified' || !!registryStatus || !!registryError));
 
   const writable = stage === 'discussion' || stage === 'proposals';
   const mode: CausesMode = stepAt(stage) >= stepAt('vote')
@@ -892,6 +920,7 @@ const CausesSection: React.FC<CausesSectionProps> = ({ issueId, communityId, sta
       rule={rule}
       mode={mode}
       accessKnown={accessKnown}
+      join={join}
       openComposer={addFromLink}
       addSignal={addSignal}
       sort={sort}

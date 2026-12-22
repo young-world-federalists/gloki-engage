@@ -29,6 +29,7 @@ import { ruleBallot, legacyBallot, type Backings } from '../../../services/pathw
 import { votePlanFor } from '../../../services/pathway/plan';
 import { BOX, msgText } from '../../../services/pathway/progressMessages';
 import { pageStatus } from '../../../services/liveSync';
+import { useJoinPath } from '../nowNext/join';
 import type { Step } from '../../../types/pathway';
 import SolutionAuthorPanel from './SolutionAuthorPanel';
 import TopCausesPanel from '../TopCausesPanel';
@@ -61,6 +62,14 @@ interface SolutionsBoardProps {
   openAdd?: number;
   /** After each of the reader's own writes that went through (a demo page reads its issue again). */
   onWrote?: () => void;
+  /**
+   * The issue page's answer on membership, as the box takes it: false is a reader who has not
+   * joined (a reader whose node does not hold the community cannot read its member list), null
+   * while the page reads it. Left out, the board's own read of the list decides.
+   */
+  member?: boolean | null;
+  /** The reader's node holds the community: where "Join" goes (`joinPath`). Default true. */
+  holdsCommunity?: boolean;
 }
 
 interface ExpertReview { expert: string; metrics: string[]; note?: string; assessment?: string; credentials?: string; sources?: SourceLink[]; timestamp: number }
@@ -226,7 +235,9 @@ const SolutionDetails: React.FC<{
  * community read it with a line on how to join. Expert review and members'
  * merge suggestions are demo only.
  */
-const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, communityId, communityName, stage, askBackers, openAdd, onWrote }) => {
+const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
+  initiativeId, communityId, communityName, stage, askBackers, openAdd, onWrote, member, holdsCommunity = true,
+}) => {
   const { t, tn } = useI18n();
   // Real pages ask for no expert and suggest no merge: an "expert" is a title anyone can give
   // themselves, and a members' merge suggestion changed nothing. Demo keeps both.
@@ -278,10 +289,17 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
   const trust = useCommunityTrust(communityId);
   const { trustOf } = trust;
   const { isOrganization } = useOrganization();
+  const joinTo = useJoinPath(communityId, holdsCommunity);
+  // The page's answer first, as the box takes it: a reader it says has not joined (whose own read
+  // of the member list fails, which says nothing) gets the join note and no controls, unless the
+  // step is open to anyone. Nothing is offered to them before the rules are read.
+  const notJoined = member === false;
+  const outsider = notJoined && trust.isReady && trust.ruleFor('proposals') !== 'anyone';
   // Until the rules and the member list are read, the controls show (members are the usual reader).
-  const known = trust.isReady && membersLoaded && !!publicKey && trust.trustKnown(publicKey);
-  const isMember = !!publicKey && trust.isMember(publicKey);
-  const mayTakePart = !isOrganization && (!known || trust.canCurrentUserParticipate('proposals'));
+  const known = outsider || (trust.isReady && membersLoaded && !!publicKey && trust.trustKnown(publicKey));
+  const isMember = !notJoined && !!publicKey && trust.isMember(publicKey);
+  const waiting = notJoined && !trust.isReady;
+  const mayTakePart = !isOrganization && !outsider && !waiting && (!known || trust.canCurrentUserParticipate('proposals'));
   const canAct = !!publicKey && mayTakePart && !closed;
   // Shown (disabled) when the step has closed; never shown to someone who could not take part.
   const showWrites = !!publicKey && mayTakePart;
@@ -672,10 +690,10 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
 
       {/* Who cannot take part here, and why: never a dead end. */}
       {!closed && publicKey && isOrganization && <p className={styles.note}>{msgText(t, tn, BOX.organisation())}</p>}
-      {!closed && publicKey && !isOrganization && known && !isMember && (
+      {!closed && publicKey && !isOrganization && known && !isMember && !mayTakePart && (
         <p className={styles.note}>
           {msgText(t, tn, BOX.join(community))}{' '}
-          <Link className={styles.inlineLink} to={`/community/${communityId}/members`}>{t('members.join', 'Join')}</Link>
+          <Link className={styles.inlineLink} to={joinTo}>{t('members.join', 'Join')}</Link>
         </p>
       )}
       {!closed && publicKey && !isOrganization && known && isMember && !mayTakePart && (
@@ -751,7 +769,11 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       <NewItemsPill kind="solutions" count={held.pending} onShow={() => focusCard(held.showAll())} />
 
       {topLevel.length === 0 ? (
-        <p className={styles.note}>{t('pathway.solutions.empty', 'No solutions yet. Write the first one.')}</p>
+        <p className={styles.note}>
+          {canAct
+            ? t('pathway.solutions.empty', 'No solutions yet. Write the first one.')
+            : t('pathway.solutions.emptyRead', 'No solutions yet.')}
+        </p>
       ) : (
         <ul className={styles.list}>
           {held.visible.map((p, index) => {

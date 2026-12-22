@@ -17,6 +17,7 @@ const sw: Dictionary = {
   'pathway.solutions.loading': "Inapakia masuluhisho…",
   'pathway.solutions.loadFailed': "Masuluhisho hayakupakia. Angalia muunganisho wako kisha ujaribu tena.",
   'pathway.solutions.empty': "Bado hakuna suluhisho. Andika la kwanza.",
+  'pathway.solutions.emptyRead': "Bado hakuna suluhisho.",
   'pathway.solutions.add': "Ongeza suluhisho",
   'pathway.solutions.continue': "Endelea na suluhisho lako",
   'pathway.solutions.added': "Suluhisho lako limeongezwa. Waombe watu waliunge mkono.",
