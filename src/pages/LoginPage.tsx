@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/useAuth';
-import { Server, ArrowRight, Building2 } from 'lucide-react';
+import { Server, ArrowRight, Building2, AlertCircle, X } from 'lucide-react';
 import { useT } from '../i18n';
 import { Button, InfoDisclosure, LanguageSwitcher, StageStrip } from '../components/shared';
 import OrganizationSignIn, { type OrganizationSignInInput } from '../components/organization/OrganizationSignIn';
@@ -10,10 +10,46 @@ import { isBeta, SHOW_LANGUAGES } from '../appMode';
 import { getBetaDoor } from '../components/onboarding/betaDoor';
 import { openNode } from '../services/ibc';
 import { APPLICATION_SERVER_URL } from '../services/applicationServer';
+import { CONTACT_EMAIL } from '../components/identity/projectLinks';
 import styles from './LoginPage.module.scss';
 
 // The node the login suggests: the application account's own node.
 const DEFAULT_SERVER_URL = APPLICATION_SERVER_URL;
+
+/** Why a sign-in did not work, in the few kinds the page can explain. */
+type SignInProblemKind = 'closed' | 'blocked' | 'unreachable' | 'refused' | 'declined' | 'again' | 'generic';
+interface SignInProblem {
+  kind: SignInProblemKind;
+  /** The raw message, shown only under "Technical details". */
+  detail?: string;
+}
+
+/**
+ * Sorts a failed sign-in into a kind the page has plain words for. The node
+ * client and services/ibc.ts report in English sentences, so this matches on
+ * them; anything unknown is 'generic' and keeps its text for the details.
+ */
+function signInProblem(error: unknown): SignInProblem {
+  const detail = error instanceof Error ? error.message : String(error ?? '');
+  const text = detail.toLowerCase();
+  if (text.includes('approval window was closed')) return { kind: 'closed' };
+  if (text.includes('approval window was blocked') || text.includes('blocked the approval window')) return { kind: 'blocked' };
+  if (text.includes('did not approve')) return { kind: 'declined' };
+  if (text.includes('did not sign you in')) return { kind: 'refused' };
+  if (error instanceof TypeError || /failed to fetch|networkerror|load failed|timed? ?out/.test(text)) {
+    return { kind: 'unreachable', detail };
+  }
+  return { kind: 'generic', detail };
+}
+
+/** The reason a session ended on its own (AuthContext leaves it in localStorage), read once. */
+function storedProblem(): SignInProblem | null {
+  const stored = localStorage.getItem('loginError');
+  if (stored === null) return null;
+  const problem = signInProblem(stored);
+  // A stored session that could not resume: the person only has to sign in again.
+  return problem.kind === 'generic' ? { kind: 'again' } : problem;
+}
 
 interface LoginPageProps {
   /** S42 — beta only: the doors page renders this as its sign-in screen and owns "Back". */
@@ -21,7 +57,7 @@ interface LoginPageProps {
 }
 
 const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
-  const { login, isLoading } = useAuth();
+  const { login, isSigningIn } = useAuth();
   const t = useT();
   const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER_URL);
   const [serverUrlHistory, setServerUrlHistory] = useState<string[]>(() => {
@@ -41,7 +77,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
       : [DEFAULT_SERVER_URL, ...historyArray];
   });
   const [showHistory, setShowHistory] = useState(false);
-  const [loginError, setLoginError] = useState<string | null>(() => localStorage.getItem('loginError'));
+  const [problem, setProblem] = useState<SignInProblem | null>(storedProblem);
   const [serverUrlError, setServerUrlError] = useState<string | null>(null);
   const [orgOpen, setOrgOpen] = useState(false);
   // S43 (critique P1) — beta newcomer path. A door recorded on the doors page
@@ -93,7 +129,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
    */
   const handleOrgLogin = async (input: OrganizationSignInInput) => {
     try {
-      setLoginError(null);
+      setProblem(null);
       const url = serverUrl || DEFAULT_SERVER_URL;
       // Save the org record only AFTER login resolves. Writing it first meant a
       // reload or closed tab mid-init left `gloki.organization` with no `user`,
@@ -105,13 +141,13 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
       // Don't strand a half-made organization session on a failed login.
       clearOrganization();
       notifyOrganizationChanged();
-      setLoginError(error instanceof Error ? error.message : 'Login failed. Please try again.');
+      setProblem(signInProblem(error));
     }
   };
 
   const signIn = async () => {
     try {
-      setLoginError(null);
+      setProblem(null);
       // Signing in as a person clears any organization record left behind by
       // an abandoned org sign-in — otherwise this person would silently be
       // treated as an organization and find every stage blocked.
@@ -125,12 +161,43 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
 
       await login(serverUrl);
     } catch (error) {
-      setLoginError(error instanceof Error ? error.message : 'Login failed. Please try again.');
+      setProblem(signInProblem(error));
     }
   };
 
   const handleLogin = async () => {
     if (isValid) await signIn();
+  };
+
+  const problemWords: Record<SignInProblemKind, [string, string]> = {
+    closed: [
+      t('signin.error.closed.title', 'You closed the window before finishing'),
+      t('signin.error.closed.body', 'You are not signed in. You can try again. If the window showed an error, the node may be down. Try again in a few minutes.'),
+    ],
+    blocked: [
+      t('signin.error.blocked.title', 'Your browser blocked the second window'),
+      t('signin.error.blocked.body', 'Allow pop-ups for this page, then try again.'),
+    ],
+    unreachable: [
+      t('signin.error.unreachable.title', 'We cannot reach the node'),
+      t('signin.error.unreachable.body', 'This is on our side or your connection, not something you did. Try again in a few minutes. If it goes on, write to {email}.', { email: CONTACT_EMAIL }),
+    ],
+    refused: [
+      t('signin.error.refused.title', 'The node did not sign you in'),
+      t('signin.error.refused.body', 'Try again. If you chose a different node, check its address.'),
+    ],
+    declined: [
+      t('signin.error.declined.title', 'You did not approve in the other window'),
+      t('signin.error.declined.body', 'You are not signed in. You can try again.'),
+    ],
+    again: [
+      t('signin.error.again.title', 'Please sign in again'),
+      t('signin.error.again.body', 'Your session on this device ended.'),
+    ],
+    generic: [
+      t('signin.error.generic.title', 'Sign-in did not work'),
+      t('signin.error.generic.body', 'Try again. If it goes on, write to {email} and include the details below.', { email: CONTACT_EMAIL }),
+    ],
   };
 
   const doorLead: Record<string, string> = {
@@ -182,7 +249,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
 
         <div className={styles.form}>
           {isBeta && !showServer && (
-            <Button type="button" variant="ghost" fullWidth onClick={() => setShowServer(true)} disabled={isLoading}>
+            <Button type="button" variant="ghost" fullWidth onClick={() => setShowServer(true)} disabled={isSigningIn}>
               {t('beta.node.serverToggle', 'Use a different node')}
             </Button>
           )}
@@ -216,6 +283,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
                 placeholder={t('login.server.placeholder', 'https://your-server.com')}
                 className="input-field"
                 autoComplete="off"
+                disabled={isSigningIn}
               />
               {showHistory && serverUrlHistory.length > 0 && (
                 <div className={styles.historyDropdown}>
@@ -238,24 +306,27 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
             {serverUrlError && <div className={styles.fieldError} role="alert">{serverUrlError}</div>}
           </div>}
 
-          {loginError && (
-            <div className={`${styles.errorMessage} ${loginError.includes('server') ? styles.serverError : styles.generalError}`} role="alert">
-              <div className={styles.errorIcon} aria-hidden="true">⚠️</div>
-              <div className={styles.errorContent}>
-                <div className={styles.errorTitle}>
-                  {loginError.includes('connect to the server') || loginError.includes('unreachable') ? t('login.error.connection', 'Connection Error') :
-                   loginError.includes('recognize the API') || loginError.includes('incorrect') ? t('login.error.invalidServer', 'Invalid Server') : t('login.error.generic', 'Login Error')}
-                </div>
-                <div className={styles.errorDescription}>{loginError}</div>
-                {(loginError.includes('unreachable') || loginError.includes('connection')) && (
-                  <button
-                    onClick={() => setLoginError(null)}
-                    className={styles.retryButton}
-                  >
-                    {t('common.retry', 'Try again')}
-                  </button>
+          {problem && !isSigningIn && (
+            <div className={styles.problem} role="alert">
+              <AlertCircle size={24} aria-hidden className={styles.problemIcon} />
+              <div className={styles.problemWords}>
+                <p className={styles.problemTitle}>{problemWords[problem.kind][0]}</p>
+                <p className={styles.problemBody}>{problemWords[problem.kind][1]}</p>
+                {problem.detail && (
+                  <details className={styles.problemDetails}>
+                    <summary>{t('signin.error.details', 'Technical details')}</summary>
+                    <code>{problem.detail}</code>
+                  </details>
                 )}
               </div>
+              <button
+                type="button"
+                className={styles.problemDismiss}
+                onClick={() => setProblem(null)}
+                aria-label={t('common.dismiss', 'Dismiss')}
+              >
+                <X size={18} aria-hidden />
+              </button>
             </div>
           )}
 
@@ -271,21 +342,29 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
             size="lg"
             fullWidth
             onClick={handleLogin}
-            disabled={!isValid}
-            loading={isLoading}
-            rightIcon={!isLoading ? <ArrowRight size={20} /> : undefined}
+            disabled={!isValid || isSigningIn}
+            rightIcon={!isSigningIn ? <ArrowRight size={20} /> : undefined}
             className={styles.loginButton}
           >
-            {isLoading
-              ? t('login.connecting', 'Connecting…')
+            {isSigningIn
+              ? t('beta.node.waiting.button', 'Waiting for the other window…')
               : newcomer
                 ? t('beta.node.create', 'Create my identity on my node')
                 : t('login.connect', 'Sign in with my node')}
           </Button>
 
+          {isSigningIn && (
+            <div className={styles.waiting} role="status">
+              <p className={styles.waitingTitle}>{t('beta.node.waiting.title', 'Finish in the other window')}</p>
+              <p className={styles.waitingBody}>
+                {t('beta.node.waiting.body', 'Gloki opened a second window. Approve there with your passkey, then come back here. If you do not see it, look behind this window.')}
+              </p>
+            </div>
+          )}
+
           {/* S42 — beta: the doors page owns the way back. */}
           {onBack && (
-            <Button type="button" variant="ghost" fullWidth onClick={onBack} disabled={isLoading}>
+            <Button type="button" variant="ghost" fullWidth onClick={onBack} disabled={isSigningIn}>
               {t('common.back', 'Back')}
             </Button>
           )}
@@ -300,7 +379,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
               type="button"
               className={styles.orgButton}
               onClick={() => setOrgOpen(true)}
-              disabled={isLoading}
+              disabled={isSigningIn}
             >
               <Building2 size={18} aria-hidden />
               {t('login.orgCta', 'Sign in as an organization')}
@@ -316,7 +395,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
         isOpen={orgOpen}
         onClose={() => setOrgOpen(false)}
         onSubmit={handleOrgLogin}
-        submitting={isLoading}
+        submitting={isSigningIn}
       />
     </div>
   );

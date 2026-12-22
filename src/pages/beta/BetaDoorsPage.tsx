@@ -23,7 +23,11 @@ const DOOR_ICONS: Record<AccountKind, LucideIcon> = {
  */
 const BetaDoorsPage: React.FC = () => {
   const t = useT();
-  const [showKeys, setShowKeys] = useState(() => getBetaDoor() !== null);
+  // A session that ended on its own left its reason for the sign-in screen
+  // (AuthContext, `loginError`): open that screen, where the message shows.
+  const [showKeys, setShowKeys] = useState(
+    () => getBetaDoor() !== null || localStorage.getItem('loginError') !== null,
+  );
 
   const choose = (kind: AccountKind | null) => {
     setBetaDoor(kind);

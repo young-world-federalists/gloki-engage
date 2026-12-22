@@ -2,7 +2,10 @@ import { createContext, useContext } from 'react';
 
 export interface AuthContextType {
   isAuthenticated: boolean;
+  /** A stored session is being resumed on app load. */
   isLoading: boolean;
+  /** A click sign-in is waiting for the node's window. The signed-out page stays on screen. */
+  isSigningIn: boolean;
   /** From a click: signs in on the user's node (a popup there). */
   login: (serverUrl: string) => Promise<void>;
   logout: () => void;

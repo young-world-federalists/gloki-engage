@@ -32,7 +32,12 @@ interface AuthProviderProps {
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [storedUser] = useState(readStoredUser);
+  // True only while a stored session is being resumed on app load.
   const [isLoading, setIsLoading] = useState(storedUser !== null);
+  // True while a click sign-in waits for the node's window. It is separate from
+  // isLoading so the page that started the sign-in stays mounted (App.tsx swaps
+  // the page for a spinner on isLoading) and can say what went wrong.
+  const [isSigningIn, setIsSigningIn] = useState(false);
   const dispatch = useDispatch<AppDispatch>();
   const initializationRef = useRef(false);
   
@@ -92,16 +97,28 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   // From a click: the user signs in on their node's page (a popup), which
   // creates their identity there if they are new.
   const login = async (serverUrl: string) => {
+    // Until the node's window has answered, the signed-out page stays on screen
+    // and shows its own waiting and error states.
+    let signedIn = false;
     try {
-      setIsLoading(true);
+      setIsSigningIn(true);
       const publicKey = await signIn(serverUrl);
+      signedIn = true;
+      // Signed in. From here the app shows its loading screen while the account
+      // loads, as it does when a stored session resumes.
+      setIsLoading(true);
       dispatch(setCurrentUser({ publicKey, serverUrl }));
       await dispatch(initializeUser()).unwrap();
       localStorage.setItem('user', JSON.stringify({ publicKey, serverUrl }));
     } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      // After the node answered, the signed-out page has left the screen and
+      // mounts again now: leave it the reason, the way a failed resume does.
+      if (signedIn) localStorage.setItem('loginError', error.message);
       dispatch(setCurrentUser(null));
-      throw err instanceof Error ? err : new Error(String(err));
+      throw error;
     } finally {
+      setIsSigningIn(false);
       setIsLoading(false);
     }
   };
@@ -126,6 +143,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const value: AuthContextType = {
     isAuthenticated,
     isLoading,
+    isSigningIn,
     login,
     logout,
   };
