@@ -26,7 +26,7 @@ interface JourneyRecapProps {
 /** Single source of the five journey steps (icons + labels) for both variants. */
 const STEP_META = [
   { Icon: Users, labelKey: 'mandate.recapChoseTitle', labelDefault: 'Chosen together', shortKey: 'mandate.recapShortChose', shortDefault: 'Chosen' },
-  { Icon: MessagesSquare, labelKey: 'mandate.recapDelibTitle', labelDefault: 'Deliberated across borders', shortKey: 'mandate.recapShortDelib', shortDefault: 'Deliberated' },
+  { Icon: MessagesSquare, labelKey: 'mandate.recapDelibTitle', labelDefault: 'Discussed together', shortKey: 'mandate.recapShortDelib', shortDefault: 'Deliberated' },
   { Icon: Lightbulb, labelKey: 'mandate.recapProposeTitle', labelDefault: 'Proposed solutions', shortKey: 'mandate.recapShortPropose', shortDefault: 'Proposed' },
   { Icon: Vote, labelKey: 'mandate.recapVoteTitle', labelDefault: 'Voted', shortKey: 'mandate.recapShortVote', shortDefault: 'Voted' },
   { Icon: ScrollText, labelKey: 'mandate.recapMandateTitle', labelDefault: 'Published as a mandate', shortKey: 'mandate.recapShortMandate', shortDefault: 'Mandate' },
@@ -42,25 +42,24 @@ function stepTexts(
 ): string[] {
   return [
     problemUp > 0
-      ? t('mandate.recapChoseData', '{n} members agreed this is a shared problem.', { n: problemUp })
+      ? t('mandate.recapChoseData', 'Members who agreed this is a shared problem: {n}.', { n: problemUp })
       : t('mandate.recapChoseGeneric', 'The community agreed this was a shared problem worth taking on.'),
     discussion
-      ? t('mandate.recapDelibData', '{participants} people shared {comments} perspectives.', {
+      ? t('mandate.recapDelibData', 'People who took part: {participants}. Comments: {comments}.', {
           participants: discussion.participants,
           comments: discussion.comments,
         })
       : t('mandate.recapDelibGeneric', 'Members discussed the problem and its causes.'),
     proposals
-      ? proposals.topApprovedText
-        ? t('mandate.recapProposeData', '{n} solutions proposed, led by “{top}”.', {
-            n: proposals.proposals,
-            top: proposals.topApprovedText,
-          })
-        : t('mandate.recapProposeCount', '{n} solutions proposed and refined.', { n: proposals.proposals })
+      ? t('mandate.recapProposeCount', 'Solutions proposed: {n}.', { n: proposals.proposals })
       : t('mandate.recapProposeGeneric', 'Solutions were proposed, merged, and refined together.'),
     vote?.winnerText
       ? t('mandate.recapVoteData', '“{winner}” received the most hearts.', { winner: vote.winnerText })
-      : t('mandate.recapVoteGeneric', 'The community voted on the strongest solutions.'),
+      : vote && vote.tied.length > 1
+        ? t('mandate.recapVoteTied', 'The vote was a tie, so no solution won.')
+        : vote && vote.voters === 0
+          ? t('mandate.recapVoteNone', 'No votes were counted, so there is no result.')
+          : t('mandate.recapVoteGeneric', 'The community voted on the strongest solutions.'),
     t('mandate.recapMandateText', 'Published as a mandate. Members can back it for as long as they choose.'),
   ];
 }

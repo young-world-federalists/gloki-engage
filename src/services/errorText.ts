@@ -13,7 +13,7 @@ import type { TFunction } from '../i18n';
 export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'generic';
 
 /** The codes thrown errors carry (`coded` below). */
-export type ErrorCode = 'blocked' | 'closed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'forum-not-open';
+export type ErrorCode = 'blocked' | 'closed' | 'dismissed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'forum-not-open';
 
 /** An Error with a code a screen can act on. The message stays for the console. */
 export function coded(message: string, code: ErrorCode, cause?: unknown): Error & { code: ErrorCode } {
@@ -36,6 +36,7 @@ export function errorCode(err: unknown): string | undefined {
 const BY_CODE: Record<string, ErrorKind> = {
   blocked: 'popupBlocked',
   closed: 'windowClosed',
+  dismissed: 'declined',
   'signed-out': 'signedOut',
   'not-found': 'notFound',
   refused: 'refused',

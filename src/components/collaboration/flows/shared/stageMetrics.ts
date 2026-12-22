@@ -4,7 +4,16 @@ import { getProposalsAndCounts } from '../voting/approvalApi';
 import type { IMethod } from '../../../../services/interfaces';
 export interface DiscussionSummary { participants: number; comments: number; }
 export interface ProposalsSummary { proposals: number; topApprovedText: string | null; topApprovedCount: number; }
-export interface VoteSummary { winnerText: string | null; winnerCredits: number; voters: number; }
+/** `tied` holds the solutions that share first place (two or more); there is then no winner, so `winnerText` is null. */
+export interface VoteSummary { winnerText: string | null; winnerCredits: number; voters: number; tied: string[]; }
+
+/** The solutions that share first place, by name; empty when one leads alone or nobody has voted. */
+function sharedFirst(results: Record<string, number>, proposals: Record<string, { text?: string }>): string[] {
+  const hearts = Object.entries(results).map(([pid, n]) => ({ pid, n: Number(n ?? 0) }));
+  const most = Math.max(0, ...hearts.map((h) => h.n));
+  const first = most > 0 ? hearts.filter((h) => h.n === most) : [];
+  return first.length > 1 ? first.map((h) => String(proposals[h.pid]?.text ?? '')).filter(Boolean) : [];
+}
 
 async function readMethod(
   serverUrl: string,
@@ -110,18 +119,8 @@ export async function fetchVoteSummary(
     const stage = await resolveInitiativeStageContract(serverUrl, publicKey, initiativeId, 'voteContractId');
     if (!stage?.contractId) return null;
 
-    // Fresh contracts: single call.
-    const summaryRaw = await readMethod(serverUrl, publicKey, stage.contractId, 'get_summary').catch(() => null);
-    if (isPlainObject(summaryRaw) && 'voters' in summaryRaw) {
-      const winnerText = summaryRaw.winner_text;
-      return {
-        winnerText: typeof winnerText === 'string' && winnerText ? winnerText : null,
-        winnerCredits: Number(summaryRaw.winner_credits ?? 0),
-        voters: Number(summaryRaw.voters ?? 0),
-      };
-    }
-
-    // Old contracts: scan allocations/results/proposals.
+    // Read whole, not through the contract's own summary: that one names a
+    // winner even when two solutions share first place.
     const [proposalsRaw, resultsRaw, allocationsRaw] = await Promise.all([
       readMethod(serverUrl, publicKey, stage.contractId, 'get_proposals'),
       readMethod(serverUrl, publicKey, stage.contractId, 'get_results'),
@@ -140,8 +139,9 @@ export async function fetchVoteSummary(
         winnerId = pid;
       }
     }
-    const winnerText = winnerId && proposals[winnerId] ? String(proposals[winnerId]?.text ?? '') : null;
-    return { winnerText, winnerCredits, voters };
+    const tied = sharedFirst(results, proposals);
+    const winnerText = tied.length === 0 && winnerId && proposals[winnerId] ? String(proposals[winnerId]?.text ?? '') : null;
+    return { winnerText, winnerCredits, voters, tied };
   } catch {
     return null;
   }

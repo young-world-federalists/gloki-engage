@@ -44,6 +44,12 @@ const MandateEngage: React.FC<MandateEngageProps> = ({
   const t = useT();
   const { problemUp, discussion, proposals, vote } = useMandateJourney(initiativeId);
 
+  // A tie has no winner: name the solutions that share first place, as the mandate page does.
+  const tied = vote?.tied ?? [];
+  const result = tied.length > 1
+    ? t('mandate.tied', 'Tied: {a} and {b}', { a: tied.slice(0, -1).join(', '), b: tied[tied.length - 1] })
+    : vote?.winnerText;
+
   return (
     <div className={styles.engage}>
       {/* Mandate identity, mirroring the published-mandate hero (S23): the same
@@ -51,13 +57,13 @@ const MandateEngage: React.FC<MandateEngageProps> = ({
           here from the mandate page's "Back this mandate" clearly lands on the
           SAME mandate (the card headline shows the problem, not the mandate). The
           winner text comes from the read-only journey read — no extra contract. */}
-      {vote?.winnerText && (
+      {result && (
         <div className={styles.mandateSummary}>
           <span className={styles.brand}>
             <ShieldCheck size={14} aria-hidden />
             {t('mandate.card.brand', 'Mandate')}
           </span>
-          <p className={styles.mandateTitle}>{vote.winnerText}</p>
+          <p className={styles.mandateTitle}>{result}</p>
         </div>
       )}
 

@@ -9,6 +9,7 @@ import { contractWrite } from '../../services/api';
 import { getInitiativeRoles, isAuthorOrCoAuthor, type InitiativeRoles } from '../../services/initiativeRoles';
 import { SECRET_VOTE_NOT_COUNTED } from '../../services/contracts/secretBallot';
 import { secretVoteOffered } from '../../services/secretVote';
+import { fetchVoteSummary } from './flows/shared/stageMetrics';
 import type { IMethod } from '../../services/interfaces';
 import type { PipelineStage } from '../../types/initiative';
 import styles from './StageAdvanceBar.module.scss';
@@ -66,6 +67,8 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
   const [advancing, setAdvancing] = useState(false);
   const [confirmAdvance, setConfirmAdvance] = useState(false);
   const [advanceError, setAdvanceError] = useState<string | null>(null);
+  // Ending a vote is for good, and a tie or an empty vote then has no winner: say so while the author can still wait.
+  const [noWinner, setNoWinner] = useState<'tied' | 'empty' | null>(null);
 
   useEffect(() => {
     if (!serverUrl || !publicKey || !initiativeId) return;
@@ -89,6 +92,10 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
     if (!ready) return;
     if (!confirmAdvance) {
       setConfirmAdvance(true);
+      if (nextStage === 'mandate') {
+        setNoWinner(null);
+        void fetchVoteSummary(serverUrl, publicKey, initiativeId).then((v) => setNoWinner(!v ? null : v.tied.length > 1 ? 'tied' : v.voters === 0 ? 'empty' : null));
+      }
       return;
     }
     setAdvancing(true);
@@ -170,6 +177,8 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
                 {nextStage === 'vote' && <>{t('dashboard.advance.effect.vote', 'Voting starts at once, and anyone who can read this issue can see who voted for what.')} </>}
                 {nextStage === 'vote' && secretVoteOffered() && <>{t('dashboard.advance.effect.voteSecret', 'To make it secret, set that up before anyone votes.')} </>}
                 {nextStage === 'mandate' && <>{t('dashboard.advance.effect.mandate', 'Voting ends now. Nobody can vote after this.')} </>}
+                {nextStage === 'mandate' && noWinner === 'empty' && <strong>{t('dashboard.advance.effect.empty', 'No votes have been counted yet. If you end it now, no solution wins.')} </strong>}
+                {nextStage === 'mandate' && noWinner === 'tied' && <strong>{t('dashboard.advance.effect.tied', 'The vote is tied. If you end it now, no solution wins.')} </strong>}
                 <strong>{t('dashboard.advance.noReturn', 'You cannot go back.')}</strong>
               </span>
               <button className={styles.confirmYes} onClick={handleAdvance} disabled={advancing}>

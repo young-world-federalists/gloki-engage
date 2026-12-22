@@ -135,7 +135,8 @@ function approval<T>(open: () => Promise<T>, purpose?: ApprovalPurpose): Promise
     ask(
       approvedSinceClick,
       () => run().then(resolve, reject),
-      () => reject(coded('the approval window was closed', 'closed')),
+      // Nothing was opened, so nothing can have been sent.
+      () => reject(coded('the approval window was closed', 'dismissed')),
       purpose,
     );
   });
