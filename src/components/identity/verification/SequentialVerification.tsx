@@ -6,6 +6,8 @@ import { useVerificationRegistry } from '../../../hooks/useVerificationRegistry'
 import { requestVouch, type MemberSummary } from '../../../services/verification';
 import MemberList from './MemberList';
 import HowToGetVouched, { VouchingNotes } from './HowToGetVouched';
+import NeedProfileCard from './NeedProfileCard';
+import { useProfileState } from './useProfileState';
 import pages from './VerificationPages.module.scss';
 import styles from './VerificationHub.module.scss';
 
@@ -26,6 +28,8 @@ const SequentialVerification: React.FC = () => {
   const registry = useVerificationRegistry();
   const { members, loading } = useVerifiedMembers();
   const [inFlight, setInFlight] = useState<Set<string>>(() => new Set());
+  // The people asked see a name: a person with no profile makes one before asking.
+  const noProfile = useProfileState() === 'none';
 
   const me = registry.me?.publicKey ?? '';
   const candidate = registry.status?.candidate ?? '';
@@ -136,7 +140,9 @@ const SequentialVerification: React.FC = () => {
       {!seesAll && <HowToGetVouched ctx={ctx} asked={[...vouchedBy, ...sentTo.keys()]} onAsked={refetch} />}
 
       {/* Until one verified person has vouched, the list holds only the people asked: nothing to show while it is empty. */}
-      {(seesAll || loading || members.length > 0) && (
+      {seesAll && noProfile && <NeedProfileCard />}
+
+      {!(seesAll && noProfile) && (seesAll || loading || members.length > 0) && (
         <section aria-labelledby="verification-sequential-title">
           <h2 id="verification-sequential-title" className={pages.sectionTitle}>
             {t('verification.sequential.listTitle', 'Verified people')}

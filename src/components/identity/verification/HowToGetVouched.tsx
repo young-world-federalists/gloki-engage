@@ -1,9 +1,11 @@
 import React from 'react';
-import { Button, useToast } from '../../shared';
+import { Button, LoadingState, useToast } from '../../shared';
 import { useT } from '../../../i18n';
 import { useDemoMode } from '../../../hooks/useDemoMode';
 import type { VerificationCtx } from '../../../services/verification';
 import AskByLink from './AskByLink';
+import NeedProfileCard from './NeedProfileCard';
+import { useProfileState } from './useProfileState';
 import styles from './VerificationHub.module.scss';
 
 interface HowToGetVouchedProps {
@@ -45,6 +47,7 @@ export const VouchingNotes: React.FC = () => {
 const HowToGetVouched: React.FC<HowToGetVouchedProps> = ({ ctx, asked, onAsked }) => {
   const t = useT();
   const toast = useToast();
+  const profile = useProfileState();
   const steps = [
     t('verification.how.1', 'Think of someone you know who is already verified on Gloki.'),
     t('verification.how.2', 'Ask them to send you their Gloki link. Open it, or paste it below.'),
@@ -54,6 +57,11 @@ const HowToGetVouched: React.FC<HowToGetVouchedProps> = ({ ctx, asked, onAsked }
     'verification.how.message',
     'Hello. I am joining Gloki and I need someone who knows me to vouch that I am a real person. If you are verified on Gloki, could you send me your link? You find it in the menu under "Get verified".',
   );
+
+  // The person asked sees a name, so a profile comes before the ask field.
+  // While the node has not answered, show neither: never the field by mistake.
+  if (profile === 'checking') return <LoadingState variant="inline" label={t('verification.loading', 'Checking who has vouched for you…')} />;
+  if (profile === 'none') return <NeedProfileCard />;
 
   return (
     <section className={styles.howCard} aria-labelledby="verification-how-title">

@@ -4,6 +4,7 @@ import { Button, useToast } from '../../shared';
 import { useT } from '../../../i18n';
 import { requestVouch, type VerificationCtx } from '../../../services/verification';
 import { agentToAsk, askInParams } from '../../../utils/vouchRequest';
+import { clearPendingAsk, pendingAsk } from './pendingAsk';
 import pages from './VerificationPages.module.scss';
 
 interface AskByLinkProps {
@@ -23,10 +24,12 @@ const AskByLink: React.FC<AskByLinkProps> = ({ ctx, asked, onAsked }) => {
   const t = useT();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const [pasted, setPasted] = useState(() => askInParams(params));
+  // Prefilled from the link the page was opened with, or from the link the
+  // person opened before they had a profile (kept for this tab, see pendingAsk).
+  const [pasted, setPasted] = useState(() => askInParams(params) || pendingAsk());
   const [busy, setBusy] = useState(false);
   // A half-typed link is not called wrong while the person is still typing.
-  const [left, setLeft] = useState(() => !!askInParams(params));
+  const [left, setLeft] = useState(() => !!pasted);
 
   const agent = agentToAsk(pasted);
   const self = !!agent && agent.toLowerCase() === ctx?.publicKey.toLowerCase();
@@ -39,6 +42,7 @@ const AskByLink: React.FC<AskByLinkProps> = ({ ctx, asked, onAsked }) => {
     try {
       await requestVouch(ctx, agent);
       setPasted('');
+      clearPendingAsk();
       if (askInParams(params)) setParams({}, { replace: true });
       toast.show({ tone: 'success', message: t('verification.ask.sent', 'Your request is sent. They will see it under Requests to vouch.') });
     } catch (err) {

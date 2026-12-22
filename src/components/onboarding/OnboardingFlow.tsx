@@ -11,6 +11,7 @@ import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { getVoucher, defaultVouchers } from '../../services/demo/fixtures/identity';
 import { ONBOARDING_SEED } from '../../services/trustModel';
 import { getBetaDoor } from './betaDoor';
+import { pendingAsk } from '../identity/verification/pendingAsk';
 import InviteStep from './steps/InviteStep';
 import VouchStep from './steps/VouchStep';
 import HowItWorksStep from './steps/HowItWorksStep';
@@ -208,7 +209,13 @@ const OnboardingFlow: React.FC = () => {
               onConsentNudge={() => go(Math.max(stepKeys.indexOf('rules'), 0))}
               onExplore={() => navigate(exploreTo)}
               onViewAgent={() => navigate('/identity/profile')}
-              onVerify={isBeta ? () => navigate('/identity/verification') : undefined}
+              onVerify={isBeta
+                ? () => {
+                    // Back to the request the person came for, if a vouch link brought them here.
+                    const ask = pendingAsk();
+                    navigate(ask ? `/identity/verification/request?ask=${ask}` : '/identity/verification');
+                  }
+                : undefined}
             />
           )}
         </div>
