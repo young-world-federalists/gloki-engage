@@ -116,7 +116,6 @@ const fr: Dictionary = {
   'pilot.organize.publish.texts': "Les projets, mot pour mot ({n})",
   'pilot.organize.publish.missing': "Un projet soumis au vote ne peut pas être lu, ou n’est pas le texte sur lequel les membres ont voté. Le résultat ne peut pas être publié ainsi.",
   'pilot.organize.publish.names': "Les noms ({n})",
-  'pilot.organize.publish.namesHow': "Selon le choix de chaque personne. Un pays n’est affiché que si au moins trois personnes de la liste en viennent.",
   'pilot.organize.publish.namesShow': "Montrer les noms",
   'pilot.organize.publish.wrote': "A écrit un projet",
   'pilot.organize.publish.declined': "Ont choisi de ne pas figurer sur la liste",

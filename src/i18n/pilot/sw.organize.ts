@@ -116,7 +116,6 @@ const sw: Dictionary = {
   'pilot.organize.publish.texts': "Rasimu, neno kwa neno ({n})",
   'pilot.organize.publish.missing': "Rasimu moja iliyopigiwa kura haisomeki, au si maandishi yaliyopigiwa kura. Matokeo hayawezi kuchapishwa hivi.",
   'pilot.organize.publish.names': "Majina ({n})",
-  'pilot.organize.publish.namesHow': "Kama kila mtu alivyochagua. Nchi inaonyeshwa tu ikiwa angalau watu watatu walio kwenye orodha wanatoka huko.",
   'pilot.organize.publish.namesShow': "Onyesha majina",
   'pilot.organize.publish.wrote': "Aliandika rasimu",
   'pilot.organize.publish.declined': "Walichagua kutowekwa kwenye orodha",

@@ -103,11 +103,9 @@ const fr: Dictionary = {
   'pilot.reflect.credit.country': "Pays seulement",
   'pilot.reflect.credit.none': "Ne pas figurer sur la liste",
   'pilot.reflect.credit.none.preview': "Votre nom n’apparaît pas",
-  'pilot.reflect.credit.published': "Le résultat est publié, ce choix ne peut donc plus être modifié. Vous avez demandé que votre nom apparaisse ainsi\u00a0:",
   'pilot.reflect.credit.publishedNone': "Le résultat est publié. Vous avez demandé à ne pas figurer sur la liste, votre nom n’y est donc pas.",
   'pilot.reflect.credit.publishedUnset': "Le résultat est publié. Vous n’aviez pas choisi comment votre nom devait apparaître, il n’y est donc pas.",
   'pilot.reflect.credit.intro': "Vous êtes coauteur ou coautrice. La page publique du résultat et le document de la résolution vous nomment comme vous le choisissez ici, et pas autrement.",
-  'pilot.reflect.credit.rules': "Un pays n’est affiché que si au moins trois des personnes de la liste en viennent. Si vous figurez sur la liste et avez écrit un projet soumis au vote, la page l’indique. Elle compte aussi tous les membres par pays ou par région, sans noms.",
   'pilot.reflect.credit.current': "Votre choix enregistré\u00a0: {choice}. Vous pouvez le modifier jusqu’à la publication du résultat par la personne qui organise.",
   'pilot.reflect.credit.unset': "Vous n’avez pas encore choisi. Choisissez avant que la personne qui organise publie le résultat. Sans choix, vous ne figurez pas sur la liste.",
   'pilot.reflect.credit.done': "Votre choix est enregistré",
@@ -184,7 +182,7 @@ const fr: Dictionary = {
   'pilot.reflect.published.other': "Le résultat est publié, ce choix ne peut donc plus être modifié. La page garde les choix tels qu’ils étaient à la publication.",
   'pilot.reflect.published.open': "Ouvrir le résultat public",
   'pilot.reflect.credit.places': "Avec un nom, votre pays est toujours écrit à côté. Avec « Pays seulement », votre nom n’est pas donné, et votre pays n’est écrit que si au moins trois membres en viennent. Sinon, la page donne votre région, ou aucun lieu si trop peu de membres en viennent aussi.",
-  'pilot.reflect.credit.also': "Si vous figurez dans la liste et avez écrit un brouillon soumis au vote, la page l’indique. Elle compte aussi tous les membres par pays ou par région, sans noms.",
+  'pilot.reflect.credit.also': "Si vous figurez dans la liste et avez écrit un projet soumis au vote, la page l’indique. Elle compte aussi tous les membres par pays ou par région, sans noms.",
 };
 
 export default fr;

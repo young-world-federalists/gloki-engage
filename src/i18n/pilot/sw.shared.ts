@@ -16,7 +16,6 @@ const sw: Dictionary = {
   'pilot.shared.resultMissing.title': "Kiungo hiki cha matokeo hakijakamilika",
   'pilot.shared.resultMissing.body': "Mwombe aliyekutumia kiungo kamili.",
   'pilot.shared.inviteBroken.title': "Kiungo hiki cha mwaliko hakijakamilika",
-  'pilot.shared.inviteBroken.body': "Mwombe aliyekualika akutumie kiungo tena.",
   'pilot.shared.inviteContinue': "Endelea",
   'pilot.shared.rounds.title': "Raundi zako",
   'pilot.shared.rounds.loading': "Inatafuta raundi yako…",

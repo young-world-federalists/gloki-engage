@@ -98,7 +98,6 @@ const sw: Dictionary = {
   'pilot.result.unreadable.body': "Raundi imekwisha, lakini kura zake haziwezi kusomwa hapa. Jaribu tena, au muulize mwandaaji.",
   'pilot.result.public.label': "Kiungo cha matokeo ya umma",
   'pilot.result.next.title': "Wewe ni mmoja wa waandishi",
-  'pilot.result.next.published': "Angalia jinsi unavyotajwa. Ukurasa wa umma unabaki na chaguo zilizofanywa kabla haujachapishwa.",
   'pilot.result.next.body': "Matokeo yatawataja waliohusika, kila mtu kwa njia anayochagua. Tafadhali chagua kabla ukurasa wa umma haujatengenezwa.",
   'pilot.result.next.credit': "Chagua jinsi utakavyotajwa",
   'pilot.result.public.title': "Ukurasa wa umma",
