@@ -26,7 +26,8 @@ interface CauseLineProps {
 /**
  * Shared cause-alignment line (S35 F2) — one of the three cause states every
  * solution/ballot row/mandate carries:
- *  - no `causeId` → "proposed before any cause was ranked" badge only.
+ *  - no `causeId` → "proposed before any cause was ranked", as one grey
+ *    sentence (not a badge: on most ballots every row carries it).
  *  - `causeId` + resolvable `causeText` → the addressed-cause sentence
  *    (clamped to two lines) followed by "ranked #n" (still in the carried
  *    top N) or "no longer ranked".
@@ -42,7 +43,7 @@ const CauseLine: React.FC<CauseLineProps> = ({ causeId, causeText, causeRank, ca
   if (!causeId) {
     return (
       <div className={clsx(styles.causeLine, className)}>
-        <Badge tone="neutral" size="sm" className={styles.wrap}>{t('causes.beforeRank', 'Proposed before any cause was ranked')}</Badge>
+        <p className={styles.quiet}>{t('causes.beforeRank', 'Proposed before any cause was ranked')}</p>
       </div>
     );
   }
