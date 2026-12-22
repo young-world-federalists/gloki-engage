@@ -2,20 +2,60 @@
 
 // Dashed, so it reads as a presenter's tool and not as part of the round.
 .root {
-  padding: $spacing-sm $spacing-md;
   border: 1px dashed $gray-500;
   border-radius: $radius-md;
   margin-bottom: $spacing-lg;
 }
 
-.title {
+.line {
   display: flex;
   align-items: center;
-  gap: $spacing-xs;
+  gap: $spacing-sm;
+  width: 100%;
+  min-height: $touch-target-min;
+  padding: $spacing-xs $spacing-md;
+  background: transparent;
+  border: none;
+  border-radius: $radius-md;
+  color: $text;
+  font-size: $text-sm;
+  @include control-label;
+  text-align: start;
+  cursor: pointer;
+  @include pressable-row;
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+  }
+
+  > svg {
+    flex-shrink: 0;
+  }
+}
+
+.now {
+  flex: 1;
+  min-width: 0;
+}
+
+.chevron {
+  transition: transform $transition-base;
+
+  [aria-expanded='true'] > & {
+    transform: rotate(180deg);
+  }
+}
+
+.panel {
+  padding: $spacing-xs $spacing-md $spacing-sm;
+}
+
+.who {
   margin: 0;
   font-size: $text-sm;
-  font-weight: $font-medium;
-  color: $gray-700;
+  line-height: $leading-ui;
+  color: $text-soft;
 }
 
 .row {
@@ -27,10 +67,4 @@
 
 .phase {
   padding: 0 $spacing-md;
-}
-
-@include dark {
-  .title {
-    color: $dark-text-secondary;
-  }
 }

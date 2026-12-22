@@ -60,3 +60,6 @@ const byKey = new Map(PEOPLE.map((p) => [p.key, p]));
 export const personOf = (key: string): SamplePerson | undefined => byKey.get(key);
 export const keyOf = (index: number): string => PEOPLE[index].key;
 export const nameOf = (p: SamplePerson): string => `${p.firstName} ${p.lastName}`;
+
+/** The name of the member the demo is seen as. */
+export const VIEWER_NAME = nameOf(PEOPLE[0]);
