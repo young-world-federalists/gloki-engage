@@ -4,7 +4,7 @@
 // The issue's roles are read once and shared. A card asks for them in its move
 // bar, in the Problem step's next line and in the ballot's foot; a stage feed
 // shows twenty cards; and each read is two calls against the node's read limit.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useI18n, type TnFunction } from '../i18n';
 import { getInitiativeRoles, isAuthorOrCoAuthor, type InitiativeRoles } from '../services/initiativeRoles';
 import { isDemoDataMode } from '../services/dataMode';
@@ -37,6 +37,20 @@ const rolesRead = new Map<string, RolesRead>();
 const rolesKey = (serverUrl: string, publicKey: string, issueId: string): string =>
   [isDemoDataMode() ? 'demo' : 'real', serverUrl, publicKey, issueId].join(' ');
 
+// Bumped when the roles of an issue were read again on purpose
+// (refreshIssueRoles): every screen showing them takes the new answer.
+let rolesVersion = 0;
+const rolesListeners = new Set<() => void>();
+
+function subscribeRoles(listener: () => void): () => void {
+  rolesListeners.add(listener);
+  return () => {
+    rolesListeners.delete(listener);
+  };
+}
+
+const rolesVersionNow = (): number => rolesVersion;
+
 /** Every screen that asks while a read is on its way gets that read's answer. */
 function readRoles(key: string, serverUrl: string, publicKey: string, issueId: string): Promise<InitiativeRoles> {
   const entry = rolesRead.get(key) ?? { at: 0 };
@@ -59,12 +73,40 @@ function readRoles(key: string, serverUrl: string, publicKey: string, issueId: s
   return pending;
 }
 
+/**
+ * Reads an issue's roles again now, for every screen that shows them (a
+ * co-author was just added, so their name shows at once). Resolves once the
+ * screens have the new answer. A read already on its way is let finish
+ * first: it may have left before the change.
+ */
+export async function refreshIssueRoles(issueId: string): Promise<void> {
+  const reads: Promise<unknown>[] = [];
+  for (const [key, entry] of rolesRead) {
+    if (!key.endsWith(` ${issueId}`)) continue;
+    // The key is "layer serverUrl publicKey issueId"; none of the parts holds a space.
+    const [, serverUrl, publicKey] = key.split(' ');
+    reads.push(
+      Promise.resolve(entry.pending)
+        .catch(() => undefined)
+        .then(() => {
+          entry.at = 0;
+          return readRoles(key, serverUrl, publicKey, issueId);
+        }),
+    );
+  }
+  await Promise.all(reads);
+  rolesVersion++;
+  for (const listener of [...rolesListeners]) listener();
+}
+
 /** The issue's roles, shared with every other screen that asks. Null until read. */
 function useIssueRoles(issueId: string): InitiativeRoles | null {
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const key = serverUrl && publicKey && issueId ? rolesKey(serverUrl, publicKey, issueId) : '';
   const [read, setRead] = useState<{ key: string; roles: InitiativeRoles } | null>(null);
+  // A new answer read on purpose (refreshIssueRoles) is taken from the shared entry.
+  const version = useSyncExternalStore(subscribeRoles, rolesVersionNow);
 
   useEffect(() => {
     if (!key || !serverUrl || !publicKey) return;
@@ -73,7 +115,7 @@ function useIssueRoles(issueId: string): InitiativeRoles | null {
       if (!cancelled) setRead((was) => (was?.key === key && was.roles === roles ? was : { key, roles }));
     });
     return () => { cancelled = true; };
-  }, [key, serverUrl, publicKey, issueId]);
+  }, [key, serverUrl, publicKey, issueId, version]);
 
   // Roles read for another issue are not this one's. An answer an earlier
   // screen already has shows at once, so the line does not arrive late.

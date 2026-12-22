@@ -31,10 +31,17 @@ interface ModalProps {
   ariaLabel?: string;
 }
 
+// The modals open now, the last opened on top. Only the top one answers
+// Escape and keeps Tab inside it: a dialog opened over a sheet ("Discard what
+// you wrote?") closes alone, and its own buttons take Tab.
+const openModals: symbol[] = [];
+const isTopModal = (id: symbol): boolean => openModals[openModals.length - 1] === id;
+
 /**
  * Centered modal dialog: backdrop blur, Esc to close, body-scroll lock,
  * focus-on-open + Tab trap + focus-restore (same pattern as SlideOutMenu),
- * portal to <body>.
+ * portal to <body>. One opened over another is on top of it: only the top
+ * one answers Escape and traps Tab.
  */
 const Modal: React.FC<ModalProps> = ({
   isOpen,
@@ -54,6 +61,18 @@ const Modal: React.FC<ModalProps> = ({
   const overlayRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const t = useT();
+  const stackId = useRef<symbol>(Symbol('modal'));
+
+  // On the stack while open; a later modal goes above it.
+  useEffect(() => {
+    if (!isOpen) return;
+    const id = stackId.current;
+    openModals.push(id);
+    return () => {
+      const at = openModals.lastIndexOf(id);
+      if (at >= 0) openModals.splice(at, 1);
+    };
+  }, [isOpen]);
 
   // Move focus into the dialog on open; restore it to the trigger on close.
   useEffect(() => {
@@ -70,6 +89,8 @@ const Modal: React.FC<ModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
+      // A modal opened over this one answers for both.
+      if (!isTopModal(stackId.current)) return;
       if (e.key === 'Escape') {
         onClose();
         return;
