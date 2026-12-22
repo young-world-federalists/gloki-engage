@@ -117,7 +117,7 @@ export function useIssueMoverDetail(issueId: string): IssueMovers & { roles: Ini
   const nameOf = (id: string) =>
     displayNameFor(profiles[id])
     || (id === author
-      ? t('pathway.shared.starterFallback', 'the person who started it')
+      ? t('pathway.shared.starterFallback', "the issue's author")
       : t('pathway.shared.coAuthorFallback', 'a co-author'));
   const names = listPeople([author, ...coAuthors].map(nameOf), locale, tn);
   const isMover = roles ? isAuthorOrCoAuthor(roles, publicKey) : false;

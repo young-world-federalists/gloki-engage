@@ -11,6 +11,7 @@ import { SECRET_VOTE_NOT_COUNTED } from '../../services/contracts/secretBallot';
 import { secretVoteLinkOf, secretVoteOffered } from '../../services/secretVote';
 import { canParticipate } from '../../services/trustModel';
 import { isDemoDataMode } from '../../services/dataMode';
+import { errorKind, errorText } from '../../services/errorText';
 import { useIssueMoverDetail, useIssueMovers } from '../../hooks/useIssueMovers';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
 import { fetchDiscussionSummary, fetchVoteSummary, type VoteSummary } from './flows/shared/stageMetrics';
@@ -418,9 +419,14 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
       }, 150);
     } catch (err) {
       console.error('[StageAdvanceBar] set_stage failed:', err);
+      // A refusal in the node's window, a blocked window or a lost connection says so;
+      // only an answer we cannot read asks for a reload before trying again.
+      const kind = errorKind(err);
       setAdvanceError(err instanceof Error && err.name === SECRET_VOTE_NOT_COUNTED
         ? t('dashboard.advance.secretVoteOpen', 'This is a secret vote and the result is not out yet. The issue can move on once the votes are counted.')
-        : t('dashboard.advance.failed', "We could not confirm that the issue moved on. Reload the page to check before you try again."));
+        : kind === 'declined' || kind === 'popupBlocked' || kind === 'network' || kind === 'signedOut'
+          ? errorText(err, t)
+          : t('dashboard.advance.failed', "We could not confirm that the issue moved on. Reload the page to check before you try again."));
     } finally {
       setAdvancing(false);
     }
@@ -500,9 +506,18 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
 
       {memberLine && <NextLine>{memberLine}</NextLine>}
       {lineWaits && (
-        <p className={`${styles.nextLine} ${styles.reserve}`} aria-hidden="true">
-          {'\u00a0'}
-        </p>
+        // The likely sentence, unseen, so the kept height is the line's own (two lines
+        // on a phone at Solutions), not one line's.
+        <div className={styles.reserve} aria-hidden="true">
+          <NextLine>
+            {nextLineText(
+              t,
+              stage,
+              movers.loaded ? movers.names : t('pathway.shared.starterFallback', "the issue's author"),
+              stage === 'proposals' ? true : ready,
+            ) ?? '\u00a0'}
+          </NextLine>
+        </div>
       )}
 
       {canAdvance && (

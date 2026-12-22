@@ -3,7 +3,7 @@
 import type { Dictionary } from '../types';
 
 const sw: Dictionary = {
-  'pathway.shared.starterFallback': "aliyelianzisha",
+  'pathway.shared.starterFallback': "mwandishi wa suala hili",
   'pathway.shared.coAuthorFallback': "mwandishi mwenza",
   'pathway.shared.andOthers.one': "{names} na mwingine 1",
   'pathway.shared.andOthers.other': "{names} na wengine {n}",

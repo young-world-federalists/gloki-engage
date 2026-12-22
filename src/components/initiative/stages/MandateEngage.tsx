@@ -7,6 +7,7 @@ import JourneyRecap from '../../mandate/JourneyRecap';
 import { useMandateJourney, type UseMandateJourneyResult } from '../useMandateJourney';
 import { useT } from '../../../i18n';
 import styles from './MandateEngage.module.scss';
+import { bareTitle } from '../../../utils/bareTitle';
 
 interface MandateEngageProps {
   /** The initiative contract id — the shared parent contract. */
@@ -54,13 +55,14 @@ const MandateEngage: React.FC<MandateEngageProps> = ({
   const t = useT();
   // An empty id reads nothing: the caller's journey is used instead.
   const own = useMandateJourney(journey ? '' : initiativeId);
-  const { problemUp, discussion, proposals, vote } = journey ?? own;
+  const { problemUp, discussion, proposals, vote, loaded } = journey ?? own;
 
-  // Known only once the vote's summary is read: until then (or if it cannot be read) the
-  // backing shows as before.
+  // Known only once the vote's summary is read. Nothing to back shows before that; a
+  // summary that cannot be read leaves the backing as before.
   const noWinner = !!vote && !vote.winnerText;
+  const showBacking = loaded && !noWinner;
   // A tie has no winner: name the solutions that share first place, as the mandate page does.
-  const tied = vote?.tied ?? [];
+  const tied = (vote?.tied ?? []).map(bareTitle);
   const tieLine = tied.length > 1
     ? t('mandate.tied', 'Tied: {a} and {b}', { a: tied.slice(0, -1).join(', '), b: tied[tied.length - 1] })
     : null;
@@ -95,7 +97,7 @@ const MandateEngage: React.FC<MandateEngageProps> = ({
       />
 
       {/* No mandate, nothing to back. */}
-      {!noWinner && (
+      {showBacking && (
         <StageGate communityId={communityId} stage="mandate">
           <MandateStage initiativeId={initiativeId} variant="dashboard" />
         </StageGate>

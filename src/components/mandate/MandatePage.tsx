@@ -21,6 +21,7 @@ import { errorText } from '../../services/errorText';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { fetchInitiativeStage } from '../../store/slices/communitiesSlice';
 import cs from '../../pages/Container.module.scss';
+import { bareTitle } from '../../utils/bareTitle';
 import styles from './MandatePage.module.scss';
 
 /**
@@ -99,7 +100,7 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
   // A tie has no winner: the decision row says so and names the solutions that share first place.
   const mandate = React.useMemo(() => {
     if (!voteTied || tiedWith.length < 2) return read;
-    const tie = t('mandate.tied', 'Tied: {a} and {b}', { a: tiedWith.slice(0, -1).join(', '), b: tiedWith[tiedWith.length - 1] });
+    const tie = t('mandate.tied', 'Tied: {a} and {b}', { a: tiedWith.slice(0, -1).map(bareTitle).join(', '), b: bareTitle(tiedWith[tiedWith.length - 1]) });
     return { ...read, provenance: { ...read.provenance, voteWinner: tie } };
   }, [read, voteTied, tiedWith, t]);
   const [backingOpen, setBackingOpen] = React.useState(false);
@@ -169,7 +170,7 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
   // Nothing to back, nothing to ratify.
   if (noWinner) {
     const tie = voteTied && tiedWith.length > 1
-      ? t('mandate.tied', 'Tied: {a} and {b}', { a: tiedWith.slice(0, -1).join(', '), b: tiedWith[tiedWith.length - 1] })
+      ? t('mandate.tied', 'Tied: {a} and {b}', { a: tiedWith.slice(0, -1).map(bareTitle).join(', '), b: bareTitle(tiedWith[tiedWith.length - 1]) })
       : '';
     const why = voteTied
       ? `${t('pathway.mandate.recapTied', 'The vote was tied, so there is no mandate.')}${tie ? ` ${tie}` : ''}`

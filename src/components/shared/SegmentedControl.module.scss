@@ -82,13 +82,18 @@
 
 .wrap .segment {
   flex: 1 1 auto;
+  max-width: 100%;
   white-space: normal;
 }
 
+// A single word wider than the whole track (the bold selected Swahili label at 200%
+// text on a 320 px phone) breaks rather than sticking out of the track.
 .wrap .label {
   display: inline-block;
+  max-width: 100%;
   text-align: center;
   line-height: 1.2;
+  overflow-wrap: break-word;
 }
 
 // On a narrow phone an icon beside the label takes a fifth of the segment:

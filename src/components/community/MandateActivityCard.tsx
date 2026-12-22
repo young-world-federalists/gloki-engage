@@ -79,8 +79,9 @@ const MandateActivityCard: React.FC<MandateActivityCardProps> = ({
   // Read here, not in the panel, so the collapsed line knows how the vote ended. The panel
   // takes this one read (it reads nothing itself).
   const journey = useMandateJourney(item.id);
-  // Known once the vote's summary is read; until then the card reads as before.
+  // Known once the vote's summary is read. The link to a published mandate waits for it.
   const noWinner = !!journey.vote && !journey.vote.winnerText;
+  const showOpen = journey.loaded && !noWinner;
 
   const fullPost: StagePost = {
     stage: 'mandate',
@@ -105,8 +106,8 @@ const MandateActivityCard: React.FC<MandateActivityCardProps> = ({
       expanded={expanded}
       onToggle={onToggle}
       stageNav={{ communityId, initiativeId: item.id, hostServer, hostAgent }}
-      onOpen={noWinner ? undefined : openMandate}
-      openLabel={noWinner ? undefined : t('card.viewMandate', 'View the published mandate')}
+      onOpen={showOpen ? openMandate : undefined}
+      openLabel={showOpen ? t('card.viewMandate', 'View the published mandate') : undefined}
       collapsedTeaser={noWinner
         ? t('pathway.mandate.teaserNoWinner', 'The vote ended with no winner.')
         : t('card.teaserMandate', 'Community mandate')}

@@ -3,7 +3,7 @@
 import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
-  'pathway.shared.starterFallback': "la personne qui l'a lancé",
+  'pathway.shared.starterFallback': "l'auteur du sujet",
   'pathway.shared.coAuthorFallback': "un coauteur",
   'pathway.shared.andOthers.one': "{names} et 1 autre",
   'pathway.shared.andOthers.other': "{names} et {n} autres",

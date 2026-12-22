@@ -30,6 +30,7 @@ const fr: Dictionary = {
   'pathway.causes.deleteReplyTitle': 'Supprimer cette réponse ?',
   'pathway.causes.deleteBody': "Elle disparaît de la page pour tout le monde. L'historique du sujet la garde. Impossible d'annuler.",
   'pathway.causes.deleteFailed': "Rien n'a été supprimé. Réessayez.",
+  'pathway.causes.aMember': 'Un membre',
 };
 
 export default fr;

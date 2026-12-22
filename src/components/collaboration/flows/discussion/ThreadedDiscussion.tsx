@@ -206,7 +206,10 @@ const CommentItem: React.FC<{
   const [collapsed, setCollapsed] = useState(false);
 
   const isOwn = node.author === currentUserKey && !node.deleted;
-  const name = displayName(node.author, profiles, isOwn, t('deliberation.you', 'You'));
+  // The Causes page never shows an address for a writer with no public name.
+  const name = causesPage && !isOwn && !displayNameFor(profiles[node.author])
+    ? t('pathway.causes.aMember', 'A member')
+    : displayName(node.author, profiles, isOwn, t('deliberation.you', 'You'));
   const likeCount = node.likes.length;
   const liked = node.likes.includes(currentUserKey);
   const atCap = depth >= DEPTH_CAP;

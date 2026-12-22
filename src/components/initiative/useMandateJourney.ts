@@ -17,6 +17,8 @@ export interface UseMandateJourneyResult {
   discussion: DiscussionSummary | null;
   proposals: ProposalsSummary | null;
   vote: VoteSummary | null;
+  /** The summaries have been read (each may still be null). */
+  loaded: boolean;
 }
 
 /**
@@ -35,6 +37,7 @@ export function useMandateJourney(initiativeId: string): UseMandateJourneyResult
   const [discussion, setDiscussion] = useState<DiscussionSummary | null>(null);
   const [proposals, setProposals] = useState<ProposalsSummary | null>(null);
   const [vote, setVote] = useState<VoteSummary | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!serverUrl || !publicKey || !initiativeId) return;
@@ -69,6 +72,7 @@ export function useMandateJourney(initiativeId: string): UseMandateJourneyResult
       setDiscussion(d.status === 'fulfilled' ? d.value : null);
       setProposals(p.status === 'fulfilled' ? p.value : null);
       setVote(v.status === 'fulfilled' ? v.value : null);
+      setLoaded(true);
     });
 
     return () => {
@@ -76,5 +80,5 @@ export function useMandateJourney(initiativeId: string): UseMandateJourneyResult
     };
   }, [serverUrl, publicKey, initiativeId]);
 
-  return { problemUp, discussion, proposals, vote };
+  return { problemUp, discussion, proposals, vote, loaded };
 }

@@ -269,13 +269,17 @@
 }
 
 /* The Causes page: Agree and Disagree as worded, counted buttons (replies have neither). */
-.reactGroup { display: flex; flex-wrap: wrap; gap: $spacing-sm; }
+.reactGroup { display: flex; flex-wrap: wrap; gap: $spacing-sm; max-width: 100%; }
 .reactBtn {
   @extend .voteBtn;
   gap: $spacing-sm;
+  max-width: 100%;
   padding: 0 $spacing-md;
   font-size: $text-sm;
-  white-space: nowrap;
+  // One line where it fits; at 200% text on a 320 px phone "Pas d'accord · 2" wraps
+  // inside its button instead of running past the screen.
+  white-space: normal;
+  text-align: start;
   font-variant-numeric: tabular-nums;
 
   // For someone who cannot take part the counts are still something to read: full contrast,
