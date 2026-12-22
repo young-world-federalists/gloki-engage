@@ -302,6 +302,12 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   };
 
   const topTotal = Math.max(1, ...ballot.map((s) => results[s.id] || 0));
+  // Results that can be compared (22 Dec 2026): a solution keeps its ballot number after sorting,
+  // and equal totals (to one decimal) are a tie, never a leader picked by order.
+  const ballotNo = new Map(ballot.map((s, i) => [s.id, i + 1]));
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const top = Math.max(0, ...ballot.map((s) => r1(results[s.id] || 0)));
+  const leaders = top > 0 ? ballot.filter((s) => r1(results[s.id] || 0) === top).length : 0;
 
   const authorName = (key: string): string => displayNameFor(profiles[key], key);
 
@@ -605,15 +611,22 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
           )}
 
           <ul className={styles.ballot}>
-          {(showResults ? [...ballot].sort((a, b) => (results[b.id] || 0) - (results[a.id] || 0)) : ballot).map((s, idx) => {
+          {(showResults ? [...ballot].sort((a, b) => r1(results[b.id] || 0) - r1(results[a.id] || 0)) : ballot).map((s) => {
             const total = results[s.id] || 0;
             const breakdown = regionBreakdown(s.id);
-            const sumVotes = Object.values(breakdown).reduce((x, y) => x + (y || 0), 0) || 1;
             const myHearts = draft[s.id] || 0;
+            const people = Object.values(allAllocations).filter((a) => (a[s.id] || 0) > 0).length;
+            const place = top > 0 && r1(total) === top
+              ? leaders > 1
+                ? t('mechanisms.qv.tiedFirst', 'tied for first')
+                : sv?.phase === 'results' ? t('mechanisms.qv.mostHearts', 'most hearts') : t('mechanisms.qv.aheadSoFar', 'ahead so far')
+              : '';
+            const regionParts = [...REGIONS.map((rg) => ({ id: rg.id, label: rg.label })), { id: 'other' as RegionId, label: t('mechanisms.qv.regionOther', 'Other') }]
+              .filter((rg) => (breakdown[rg.id] || 0) > 0);
             return (
               <li key={s.id} className={styles.sol}>
                 <div className={styles.solHead}>
-                  <span className={styles.solNum}>{t('mechanisms.qv.solutionN', 'Solution {i} of {n}', { i: idx + 1, n: ballot.length })}</span>
+                  <span className={styles.solNum}>{t('mechanisms.qv.solutionN', 'Solution {i} of {n}', { i: ballotNo.get(s.id) ?? 0, n: ballot.length })}</span>
                   {s.reviewed && <span className={styles.reviewed}>{t('mechanisms.qv.expertReviewed', 'expert reviewed')}</span>}
                 </div>
                 <p className={styles.solText}>{s.text}</p>
@@ -629,26 +642,36 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                 )}
                 {showResults && (
                   <>
-                    <div className={styles.regbar} role="img" aria-label={t('mechanisms.qv.votesCount', '{n} votes', { n: Math.round(total) })}>
+                    <div className={styles.regbar} aria-hidden="true">
                       {sv ? (
                         // A secret ballot names no voter, so there is no breakdown by region: one plain bar.
                         <span className={styles.plainBar} style={{ width: `${(total / topTotal) * 100}%` }} />
                       ) : (
-                        <>
-                          {REGIONS.map((rg) => {
-                            const v = breakdown[rg.id] || 0;
-                            if (!v) return null;
-                            return <span key={rg.id} style={{ width: `${(v / sumVotes) * 100}%`, backgroundColor: regionColorVar(rg.id) }} title={`${rg.label}: ${Math.round(v)}`} />;
-                          })}
-                          {breakdown.other ? (
-                            <span style={{ width: `${(breakdown.other / sumVotes) * 100}%`, backgroundColor: regionColorVar('other') }} title={`${t('mechanisms.qv.regionOther', 'Other')}: ${Math.round(breakdown.other)}`} />
-                          ) : null}
-                        </>
+                        // The bar's length is this solution's hearts against the top result; regions share it.
+                        <span className={styles.regfill} style={{ width: `${(total / topTotal) * 100}%` }}>
+                          {regionParts.map((rg) => (
+                            <span key={rg.id} style={{ flexGrow: breakdown[rg.id] || 0, backgroundColor: regionColorVar(rg.id) }} />
+                          ))}
+                        </span>
                       )}
                     </div>
                     <div className={styles.rescount}>
-                      {t('mechanisms.qv.votesCount', '{n} votes', { n: Math.round(total) })}{idx === 0 && total > 0 ? ` · ${t('mechanisms.qv.leading', 'leading')}` : ''}
+                      {sv
+                        ? t('mechanisms.qv.votesCount', '{n} votes', { n: Math.round(total) })
+                        : t('mechanisms.qv.resultLine', 'Hearts: {hearts}. People: {people}.', { hearts: Math.round(total), people })}
+                      {place ? <> · <strong>{place}</strong></> : null}
                     </div>
+                    {!sv && regionParts.length > 0 && (
+                      <p className={styles.regline}>
+                        {t('mechanisms.qv.byRegion', 'By region:')}{' '}
+                        {regionParts.map((rg, k) => (
+                          <span key={rg.id} className={styles.regpart}>
+                            <span className={styles.regsw} style={{ backgroundColor: regionColorVar(rg.id) }} aria-hidden="true" />
+                            {rg.label} {Math.round(breakdown[rg.id] || 0)}{k < regionParts.length - 1 ? ' · ' : ''}
+                          </span>
+                        ))}
+                      </p>
+                    )}
                   </>
                 )}
                 <CauseLine

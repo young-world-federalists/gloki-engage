@@ -110,6 +110,11 @@
 // ─── Region results bar ────────────────────────────────────────────────
 .regbar { display: flex; height: 20px; border-radius: $radius-sm; overflow: hidden; background: $track; margin-bottom: $spacing-xs; }
 .regbar > span { height: 100%; display: block; }
+.regbar > .regfill { display: flex; gap: 2px; > span { flex-basis: 0; min-width: 2px; height: 100%; } }
+.rescount strong { font-family: $font-display; font-weight: $font-semibold; color: $text; }
+.regline { margin: $spacing-xs 0 0; font-size: $text-xs; line-height: 1.6; color: $text-soft; @include tabular-nums; }
+.regpart { white-space: nowrap; }
+.regsw { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 1px; }
 .rescount { font-size: $text-sm; color: $text-soft; @include tabular-nums; }
 // A secret vote has no regions to show: one bar, relative to the leading solution.
 .plainBar { background: $primary; }
