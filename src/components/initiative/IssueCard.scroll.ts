@@ -1,0 +1,80 @@
+// Back from an issue page lands on the feed where the person left it (W1-H).
+//
+// `<body>` is what scrolls in this app (html and body are 100% tall), so the
+// browser's own scroll restoration, which works on the window, does nothing.
+// A card notes, as it is opened, which card it was and where on the screen it
+// stood, under the feed's history entry; when that entry comes back (Back or
+// Forward, a POP) and the feed shows its list, the same card is put at the same
+// place and focused, so a keyboard or screen reader user goes on from it.
+// Kept in sessionStorage: per tab, and it survives a reload of the issue page.
+import { useLayoutEffect, useRef } from 'react';
+import { NavigationType, useLocation, useNavigationType } from 'react-router-dom';
+
+const STORE = 'gloki.feedSpots';
+const KEEP = 30;
+
+interface Spot {
+  issueId: string;
+  /** The card's top, from the top of the screen. */
+  top: number;
+  /** How far the page was scrolled, if the card is not found again. */
+  y: number;
+}
+
+/** The attribute a card carries (IssueCard), for finding it again. */
+const CARD_ATTRIBUTE = 'data-issue-card';
+
+const scrolled = (): number => document.body.scrollTop || document.documentElement.scrollTop || window.scrollY || 0;
+
+function scrollTo(y: number): void {
+  document.body.scrollTop = y;
+  document.documentElement.scrollTop = y;
+}
+
+function readSpots(): Record<string, Spot> {
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(STORE) ?? '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, Spot>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Called by a card as it is opened: notes it under the history entry being left. */
+export function rememberFeedSpot(issueId: string, card: Element): void {
+  // React Router keeps the entry's key in the history state; the first entry of a tab has none.
+  const key = (window.history.state as { key?: string } | null)?.key ?? 'default';
+  const spots = Object.entries(readSpots()).filter(([k]) => k !== key).slice(-(KEEP - 1));
+  spots.push([key, { issueId, top: card.getBoundingClientRect().top, y: scrolled() }]);
+  try {
+    sessionStorage.setItem(STORE, JSON.stringify(Object.fromEntries(spots)));
+  } catch {
+    // A browser that keeps nothing opens the feed at its top.
+  }
+}
+
+/**
+ * Puts the feed back where it was when the person comes back to it. `ready`:
+ * the list is on screen (a feed whose list is in the store shows it at once).
+ */
+export function useFeedReturn(ready: boolean): void {
+  const { key } = useLocation();
+  const navigationType = useNavigationType();
+  const restored = useRef('');
+
+  useLayoutEffect(() => {
+    if (!ready || navigationType !== NavigationType.Pop || restored.current === key) return;
+    restored.current = key;
+    const spot = readSpots()[key];
+    if (!spot) return;
+    const card = Array.from(document.querySelectorAll<HTMLElement>(`[${CARD_ATTRIBUTE}]`)).find(
+      (el) => el.getAttribute(CARD_ATTRIBUTE) === spot.issueId,
+    );
+    if (!card) {
+      scrollTo(spot.y);
+      return;
+    }
+    scrollTo(scrolled() + card.getBoundingClientRect().top - spot.top);
+    card.focus({ preventScroll: true });
+  }, [ready, navigationType, key]);
+}

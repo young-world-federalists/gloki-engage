@@ -177,13 +177,33 @@ export interface ShareMessageButtonProps {
 export interface IssueCardProps {
   issueId: string;
   communityId: string;
+  /** The issue's node and agent, for its page's address. */
   host: string;
   agent: string;
   title: string;
   text: string;
   stage: Step;
+  /**
+   * The meta line's person: the author's name as `displayNameFor(…, { midSentence: true })` gives it
+   * ('' when unknown). The card builds the line around it: community (if given), author, one count, time.
+   */
   meta: string;
+  /** The card's last row, for this reader (W1-B `NowNextLine`): words only, no frame and no control. Nothing rendered: no row. */
   nowLine?: ReactNode;
+  /** Shown first in the meta line (the stage feed, the home page). */
+  communityName?: string;
+  /** When the issue was started, ms since 1970: the meta line's time. */
+  createdAt?: number;
+  /** People who can vote, when the page knows it: the Vote count reads "7 of 12 voted" instead of "7 people voted". */
+  canVote?: number | null;
+  /** False while the list has not read the issue's stage: the step line waits, and nothing is read. Default true. */
+  stepKnown?: boolean;
+  /** An example card (demo sample feed): not a link, reads nothing. */
+  sample?: boolean;
+  /** The issue's community is starred (home page): a star before its name. */
+  starred?: boolean;
+  /** The title's heading level: 3 under a feed's h2 (default), 2 where the page has no h2 above the cards. */
+  headingLevel?: 2 | 3;
 }
 
 export interface StartVoteSheetProps {
