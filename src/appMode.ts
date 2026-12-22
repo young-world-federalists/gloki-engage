@@ -10,10 +10,19 @@
 // The pilot build is the app trimmed to one round (docs/PILOT.md): write,
 // vote, result. It is not the beta (it has communities) and not the full app
 // (it has no stage pathway). The pilot's routes also exist in the full app.
-type AppMode = 'demo' | 'beta' | 'pilot';
+//
+// Staging and main (Eston, 22 Dec 2026; docs/STAGING_AND_MAIN.md): two sites in
+// place of the beta trim and its per-browser switch. `build:staging` is the full
+// app, every part and the demo layer, with a line saying it is the staging site.
+// `build:main` is the full app with only the parts `src/features.ts` lets onto
+// the main site, on the real network only. The beta build stays buildable but
+// is no longer published.
+type AppMode = 'demo' | 'beta' | 'pilot' | 'staging' | 'main';
 
 const BUILT_AS_BETA = import.meta.env.VITE_APP_MODE === 'beta';
 const BUILT_AS_PILOT = import.meta.env.VITE_APP_MODE === 'pilot';
+const BUILT_AS_STAGING = import.meta.env.VITE_APP_MODE === 'staging';
+const BUILT_AS_MAIN = import.meta.env.VITE_APP_MODE === 'main';
 
 /**
  * A private switch to the full app on a beta build, for this browser only.
@@ -60,7 +69,13 @@ function fullAppOverride(): boolean {
   }
 }
 
-const APP_MODE: AppMode = BUILT_AS_PILOT ? 'pilot' : BUILT_AS_BETA && !fullAppOverride() ? 'beta' : 'demo';
+const APP_MODE: AppMode = BUILT_AS_PILOT
+  ? 'pilot'
+  : BUILT_AS_MAIN
+    ? 'main'
+    : BUILT_AS_STAGING
+      ? 'staging'
+      : BUILT_AS_BETA && !fullAppOverride() ? 'beta' : 'demo';
 
 if (BUILT_AS_BETA && APP_MODE === 'demo') {
   console.info(`[AppMode] beta build running as the full app (${FULL_APP_KEY} = true)`);
@@ -76,7 +91,19 @@ export const isBeta = APP_MODE === 'beta';
  */
 export const isPilot = APP_MODE === 'pilot';
 
-/** True where the pilot's routes exist: the pilot build and the full app, never the beta. */
+/**
+ * The main site (docs/STAGING_AND_MAIN.md): the full app with only the parts
+ * `src/features.ts` lets on, real network only. Never true with another mode.
+ */
+export const isMain = APP_MODE === 'main';
+
+/** The staging site: the full app, every part, with a line naming it (`StagingNotice`). */
+export const isStaging = APP_MODE === 'staging';
+
+/**
+ * True where the pilot's routes exist: the pilot build and the full app, never the beta.
+ * The main site leaves them out too (`pilotRounds` in src/features.ts).
+ */
 export const HAS_PILOT_ROUTES = !isBeta;
 
 /** Where the pilot starts, for links that go back to it: the pilot build's `/`, `/rounds` in the full app. */

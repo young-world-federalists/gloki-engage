@@ -5,6 +5,7 @@ import { SlideOutMenu, Button, type SlideOutMenuItem } from '../components/share
 import AppHeader from '../components/AppHeader';
 import { useT } from '../i18n';
 import { isPilot } from '../appMode';
+import { hasCommunitySection } from '../features';
 import { communitiesForMode, setDemoDataMode } from '../services/dataMode';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { useInvitation } from '../hooks/useInvitation';
@@ -116,6 +117,12 @@ const SECTION_HEADS: Record<string, { title: [string, string]; subtitle?: [strin
 
 // Menu items whose pages exist only as demo variants (DemoOnlyPage below). A
 // real community's menu leaves them out: they would open "not yet implemented".
+// A section the main site does not show (src/features.ts): its address leads to the community's home there.
+function Section({ name, children }: { name: string; children: React.ReactElement }) {
+  const { communityId } = useParams();
+  return hasCommunitySection(name) ? children : <Navigate to={`/community/${communityId}`} replace />;
+}
+
 const DEMO_ONLY_MENU_KEYS = new Set(['write-together', 'collab', 'chat', 'currency', 'settings']);
 
 // Community sub-pages that exist only on the real network (RealOnlyPage).
@@ -389,7 +396,7 @@ const CommunityView: React.FC = () => {
         ]
       : []),
     { key: 'leave', icon: ArrowLeft, label: t('community.menu.leave', 'Back to my communities'), onClick: closeAfter(() => navigate('/identity/communities')) },
-  ] as SlideOutMenuItem[]).filter((item) => (isDemo || !DEMO_ONLY_MENU_KEYS.has(item.key)) && !(isPilot && PILOT_HIDDEN.has(item.key)));
+  ] as SlideOutMenuItem[]).filter((item) => (isDemo || !DEMO_ONLY_MENU_KEYS.has(item.key)) && !(isPilot && PILOT_HIDDEN.has(item.key)) && hasCommunitySection(item.key));
 
   // S23 — universal back for the community area: pop in-app history when it
   // exists (matches the hardware back), else fall back one level up the hierarchy.
@@ -458,43 +465,49 @@ const CommunityView: React.FC = () => {
               <Route path="issues" element={<Navigate to={`/community/${communityId}`} replace />} />
               <Route path="collaborations" element={<Navigate to={`/community/${communityId}`} replace />} />
               <Route path="share" element={<Navigate to={`/community/${communityId}/members`} replace />} />
-              <Route path="collab" element={<DemoOnlyPage><CollabList communityId={communityId!} /></DemoOnlyPage>} />
+              <Route path="collab" element={<Section name="collab"><DemoOnlyPage><CollabList communityId={communityId!} /></DemoOnlyPage></Section>} />
               <Route
                 path="collab/:collabId"
                 element={
-                  <DemoOnlyPage>
-                    <ErrorBoundary fallbackMessage={sectionError}>
-                      <CollabPage communityId={communityId!} />
-                    </ErrorBoundary>
-                  </DemoOnlyPage>
+                  <Section name="collab">
+                    <DemoOnlyPage>
+                      <ErrorBoundary fallbackMessage={sectionError}>
+                        <CollabPage communityId={communityId!} />
+                      </ErrorBoundary>
+                    </DemoOnlyPage>
+                  </Section>
                 }
               />
               <Route
                 path="chat"
                 element={
-                  <DemoOnlyPage>
-                    <ErrorBoundary fallbackMessage={sectionError}>
-                      <ChatTopicList communityId={communityId!} />
-                    </ErrorBoundary>
-                  </DemoOnlyPage>
+                  <Section name="chat">
+                    <DemoOnlyPage>
+                      <ErrorBoundary fallbackMessage={sectionError}>
+                        <ChatTopicList communityId={communityId!} />
+                      </ErrorBoundary>
+                    </DemoOnlyPage>
+                  </Section>
                 }
               />
               <Route
                 path="chat/:topicId"
                 element={
-                  <DemoOnlyPage>
-                    <ErrorBoundary fallbackMessage={sectionError}>
-                      <ChatTopic />
-                    </ErrorBoundary>
-                  </DemoOnlyPage>
+                  <Section name="chat">
+                    <DemoOnlyPage>
+                      <ErrorBoundary fallbackMessage={sectionError}>
+                        <ChatTopic />
+                      </ErrorBoundary>
+                    </DemoOnlyPage>
+                  </Section>
                 }
               />
               <Route path="members" element={<TwoStatePage><Members communityId={communityId!} onShareInvite={() => void handleShareJoinCredentials()} /></TwoStatePage>} />
-              <Route path="currency" element={<DemoOnlyPage><Currency communityId={communityId!} /></DemoOnlyPage>} />
+              <Route path="currency" element={<Section name="currency"><DemoOnlyPage><Currency communityId={communityId!} /></DemoOnlyPage></Section>} />
               <Route path="identity" element={<RealOnlyPage><IdentityTrust communityId={communityId!} onShareInvite={() => void handleShareJoinCredentials()} /></RealOnlyPage>} />
-              <Route path="settings" element={<DemoOnlyPage><CommunitySettings communityId={communityId!} /></DemoOnlyPage>} />
+              <Route path="settings" element={<Section name="settings"><DemoOnlyPage><CommunitySettings communityId={communityId!} /></DemoOnlyPage></Section>} />
               <Route path="create-initiative" element={<RealOnlyPage><CreateInitiativePage /></RealOnlyPage>} />
-              <Route path="write-together" element={<DemoOnlyPage><WriteTogetherPage communityId={communityId!} /></DemoOnlyPage>} />
+              <Route path="write-together" element={<Section name="write-together"><DemoOnlyPage><WriteTogetherPage communityId={communityId!} /></DemoOnlyPage></Section>} />
               <Route path="*" element={<TwoStatePage><CommunityHome communityId={communityId!} onOpenMenu={() => setShowMenu(true)} isDemo={isDemo} /></TwoStatePage>} />
             </Routes>
           </ErrorBoundary>

@@ -8,6 +8,7 @@ import EmptyState from './EmptyState';
 import { useT } from '../../i18n';
 import { LEAVE_DEMO_STATE, useDemoMode, withDemo } from '../../hooks/useDemoMode';
 import { setDemoDataMode } from '../../services/dataMode';
+import { has } from '../../features';
 
 // Page wrappers for the two states of every URL (docs/DEMO_MODE.md). Each one
 // sets the data layer for the page while it renders — before any of the page's
@@ -76,6 +77,7 @@ export function RealOnlyPage({ children }: { children: React.ReactNode }) {
 /**
  * A page that exists only as a demo so far. With `?demo=true` it shows the demo
  * page; without it, a "not yet implemented" message with a link to the demo.
+ * On the main site, which has no demo layer, the message offers no demo.
  */
 export function DemoOnlyPage({ children }: { children: React.ReactNode }) {
   const t = useT();
@@ -89,6 +91,16 @@ export function DemoOnlyPage({ children }: { children: React.ReactNode }) {
         <DemoNotice />
         {children}
       </>
+    );
+  }
+  // The main site has no demo to offer (src/features.ts): say the part is not here yet.
+  if (!has('sampleData')) {
+    return (
+      <EmptyState
+        icon={<Construction size={48} aria-hidden />}
+        title={t('demoMode.notOnSiteTitle', 'This part is not here yet')}
+        message={t('demoMode.notOnSiteBody', 'It is still being built. It comes to this site when it is ready.')}
+      />
     );
   }
   return (

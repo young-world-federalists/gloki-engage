@@ -27,6 +27,9 @@ Two people work on the same code, on the same trunk:
 
 ## Every page is one of three kinds
 
+The main site (`build:main`, `docs/STAGING_AND_MAIN.md`) has no demo layer: it ignores `?demo=true`, and a
+demo-only page says the part is not there yet. Everything below holds on the staging site and in `npm run dev`.
+
 | Kind | Wrapper | Without the flag | With `?demo=true` |
 |---|---|---|---|
 | **Two states** | `TwoStatePage` | the real page | the demo version, with the demo notice at the top |

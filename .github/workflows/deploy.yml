@@ -1,10 +1,12 @@
-name: Deploy to GitHub Pages
+name: Deploy the staging site
 
-# One Pages site, one app (Ouri, 2026-10-29), deployed by hand: Actions -> Deploy
-# to GitHub Pages -> Run workflow, choosing the branch. Built as the beta trim, at
+# The staging site (docs/STAGING_AND_MAIN.md), deployed by hand: Actions -> Deploy
+# the staging site -> Run workflow, choosing the branch. Built as the full app,
+# every part and the demo layer (?demo=true, docs/DEMO_MODE.md), at
 # https://young-world-federalists.github.io/gloki-engage/
-# The full app is the same build: set localStorage 'gloki.fullApp' to 'true'
-# in a browser (src/appMode.ts). Any page also has ?demo=true (docs/DEMO_MODE.md).
+# Any branch may go here: this is where new work is tried. The main site is built
+# from `main` only, by its own repository (tools/main-site/publish.yml).
+# Until 22 Dec 2026 this workflow built the beta trim (npm run build:beta).
 
 on:
   workflow_dispatch:
@@ -31,7 +33,7 @@ jobs:
           node-version: 24
           cache: npm
 
-      - name: Build beta (site root)
+      - name: Build staging (site root)
         # Environment variables override the repo's .env at build time (Vite
         # bakes them into the bundle). Exported only when set, so an unset
         # variable leaves the .env value in place instead of blanking it.
@@ -41,13 +43,18 @@ jobs:
           APPLICATION_SETTINGS_CONTRACT: ${{ vars.VITE_APPLICATION_SETTINGS_CONTRACT }}
           # Optional: the ballot boxes and their beacon (JSON). Without it the build has no secret vote.
           BALLOT_NETWORK: ${{ vars.VITE_BALLOT_NETWORK }}
+          # Optional: the main site's address, which the staging line links to.
+          MAIN_SITE_URL: ${{ vars.VITE_MAIN_SITE_URL }}
         run: |
           if [ -n "$APPLICATION_SERVER_URL" ]; then export VITE_APPLICATION_SERVER_URL="$APPLICATION_SERVER_URL"; fi
           if [ -n "$APPLICATION_AGENT" ]; then export VITE_APPLICATION_AGENT="$APPLICATION_AGENT"; fi
           if [ -n "$APPLICATION_SETTINGS_CONTRACT" ]; then export VITE_APPLICATION_SETTINGS_CONTRACT="$APPLICATION_SETTINGS_CONTRACT"; fi
           if [ -n "$BALLOT_NETWORK" ]; then export VITE_BALLOT_NETWORK="$BALLOT_NETWORK"; fi
+          if [ -n "$MAIN_SITE_URL" ]; then export VITE_MAIN_SITE_URL="$MAIN_SITE_URL"; fi
+          # This site's own address, for its link preview.
+          export VITE_SITE_URL=https://young-world-federalists.github.io/gloki-engage/
           npm ci
-          npm run build:beta
+          npm run build:staging
 
       - uses: actions/upload-pages-artifact@v5
         with:
