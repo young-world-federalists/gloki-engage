@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { ThumbsUp, ThumbsDown } from 'lucide-react';
+import { ThumbsUp, ThumbsDown, Check } from 'lucide-react';
 import { useFlowContract } from '../shared/useFlowContract';
 import { useContractSync } from '../shared/useContractSync';
 import * as api from './problemVoteApi';
@@ -196,8 +196,9 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
             className={`${styles.voteBtn} ${styles.upBtn} ${myVote === 'up' ? styles.active : ''}`}
             onClick={() => handleVote('up')}
             disabled={voting}
+            aria-pressed={myVote === 'up'}
           >
-            <ThumbsUp size={18} />
+            {myVote === 'up' ? <Check size={18} aria-hidden="true" /> : <ThumbsUp size={18} aria-hidden="true" />}
             <span>{t('mechanisms.problem.second', 'Second it')}</span>
             <span className={styles.voteCount}>{tally.up}</span>
           </button>
@@ -205,12 +206,14 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
             className={`${styles.voteBtn} ${styles.downBtn} ${myVote === 'down' ? styles.active : ''}`}
             onClick={() => handleVote('down')}
             disabled={voting}
+            aria-pressed={myVote === 'down'}
           >
-            <ThumbsDown size={18} />
+            {myVote === 'down' ? <Check size={18} aria-hidden="true" /> : <ThumbsDown size={18} aria-hidden="true" />}
             <span>{t('mechanisms.problem.notForMe', 'Not for me')}</span>
             <span className={styles.voteCount}>{tally.down}</span>
           </button>
         </div>
+        <p className={styles.recorded}>{t('mechanisms.problem.recorded', 'Recorded under your account. Anyone who can read this issue can look it up. You can undo it.')}</p>
 
         {/* Threshold progress toward the 50%-agreement bar. S30 A-3: the shared
             ProgressBar kit — was a bespoke track with a redundant gray end-line

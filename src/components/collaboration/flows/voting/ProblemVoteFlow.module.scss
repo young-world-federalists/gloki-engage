@@ -99,25 +99,32 @@
   h4 {
     font-size: $text-base;
     font-weight: $font-semibold;
-    color: $gray-800;
-    margin-bottom: $spacing-lg;
+    color: $text;
+    margin-bottom: $spacing-md;
   }
 }
 
 .voteButtons {
   display: flex;
+  flex-wrap: wrap;
   gap: $spacing-md;
-  margin-bottom: $spacing-lg;
+  margin-bottom: $spacing-sm;
 }
 
+// Both answers look the same: neither is the "right" colour. The chosen one
+// takes the blue rule (you are in), a grey ground and a check mark, so it
+// reads without colour too.
 .voteBtn {
   display: flex;
   align-items: center;
   gap: $spacing-sm;
-  padding: $spacing-md $spacing-lg;
-  border: 1.5px solid $gray-300;
+  min-height: $touch-target-min;
+  padding: $spacing-sm $spacing-lg;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   background: $surface;
+  color: $text;
+  font-family: $font-display;
   font-size: $text-base;
   font-weight: $font-semibold;
   cursor: pointer;
@@ -136,6 +143,17 @@
     white-space: normal;
   }
 
+  &:hover:not(:disabled) {
+    border-color: $text;
+    background: $state-hover;
+  }
+
+  &.active {
+    border-color: $primary;
+    box-shadow: inset 0 0 0 1px $primary;
+    background: $field;
+  }
+
   &:disabled {
     opacity: 0.6;
     cursor: not-allowed;
@@ -151,37 +169,19 @@
   }
 }
 
-.upBtn {
-  color: $success-on-surface;
-
-  &:hover:not(:disabled) {
-    border-color: $success;
-    background: rgba($success, 0.05);
-  }
-
-  &.active {
-    border-color: $success;
-    background: rgba($success, 0.1);
-  }
-}
-
-.downBtn {
-  color: $error-text;
-
-  &:hover:not(:disabled) {
-    border-color: $error;
-    background: rgba($error, 0.05);
-  }
-
-  &.active {
-    border-color: $error;
-    background: rgba($error, 0.1);
-  }
-}
-
 .voteCount {
+  color: $text-soft;
   font-size: $text-base;
   font-weight: $font-semibold;
+  @include tabular-nums;
+}
+
+// What happens to the answer, said where it is given.
+.recorded {
+  margin: 0 0 $spacing-lg;
+  color: $text-soft;
+  font-size: $text-sm;
+  line-height: $leading-read;
 }
 
 .thresholdSection {
@@ -237,32 +237,6 @@
     background: $dark-border;
     color: $dark-text;
     border-color: transparent;
-  }
-
-  .votingSection h4 {
-    color: $dark-text;
-  }
-
-  .voteBtn {
-    background: $dark-bg;
-    border-color: $dark-border;
-  }
-
-  // The .voteBtn re-theme above swaps the surface but not the semantic text — so
-  // re-declare it (dark-authoring rule): $success/$error-on-surface are dark-green/
-  // dark-red for light chips (≈1.9:1 / ≈2.3:1 on $dark-bg). The -on-dark tints clear AA.
-  .upBtn,
-  .upBtn.active {
-    color: $success-on-dark;
-  }
-
-  .downBtn,
-  .downBtn.active {
-    color: $error-on-dark;
-  }
-
-  .voteCount {
-    color: inherit; // follow the parent button's on-dark colour
   }
 
   // Captions were $gray-500 (≈3.0:1 on the dark surface) with no dark override.
