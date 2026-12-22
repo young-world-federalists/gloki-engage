@@ -39,13 +39,11 @@
 
 .heading {
   margin: 0;
-  font-size: $text-xl;
-  font-weight: $font-bold;
-  color: $gray-900;
-
-  @include dark {
-    color: $dark-text;
-  }
+  font-family: $font-display;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+  line-height: $leading-title;
+  color: $text;
 }
 
 .intro {
