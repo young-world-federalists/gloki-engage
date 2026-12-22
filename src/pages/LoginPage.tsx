@@ -291,7 +291,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
         {t('beta.node.know.title', 'Before you start')}
       </h2>
       <p className={styles.know}>
-        {t('beta.node.know.read', 'This is a test version. Whoever runs your node can read what you store on it. Nothing is encrypted yet.')}
+        {t('beta.node.know.read', 'Whoever runs your node can read what you store on it. Nothing is encrypted yet.')}
       </p>
       {(newcomer || !isBeta) && (
         <p className={styles.know}>

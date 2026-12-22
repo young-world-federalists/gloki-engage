@@ -243,7 +243,7 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
         {currentUserInList && onShareInvite && (
           <div className={styles.inviteRow}>
             <Button variant="primary" leftIcon={<Share2 size={16} aria-hidden />} onClick={onShareInvite}>
-              {t('members.shareInvite', 'Share an invite')}
+              {t('members.shareInvite', 'Share an invitation')}
             </Button>
           </div>
         )}

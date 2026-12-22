@@ -100,7 +100,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
 
       {!isDemo ? (
         <p className={styles.notYet}>
-          {t('mandate.adoptionNotYet', 'Organizations cannot adopt a mandate in the app yet. To respond, write to the community or contact us.')}{' '}
+          {t('mandate.adoptionNotYet', 'Organisations cannot adopt a mandate in the app yet. To respond, write to the community or contact us.')}{' '}
           <Link to="/identity/contact">{t('contact.title', 'Contact Gloki')}</Link>
         </p>
       ) : (
@@ -108,7 +108,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
       <div className={styles.summary}>
         <p className={styles.summaryHeadline}>
           {summary.total === 0
-            ? t('mandate.adoptionNone', 'No organization has responded yet.')
+            ? t('mandate.adoptionNone', 'No organisation has responded yet.')
             : t('mandate.adoptionCount', 'Organisations that have responded: {n}', {
                 n: summary.total,
               })}

@@ -50,7 +50,7 @@ const RulesStep: React.FC<Props> = ({ onAgree, onBack, headingRef }) => {
 
       {/* Beside the promises, what is true of the software today. */}
       <div className={styles.know}>
-        <p>{t('beta.node.know.read', 'This is a test version. Whoever runs your node can read what you store on it. Nothing is encrypted yet.')}</p>
+        <p>{t('beta.node.know.read', 'Whoever runs your node can read what you store on it. Nothing is encrypted yet.')}</p>
       </div>
 
       <h2 className={styles.subheading}>{t('onboarding.consent.collectTitle', 'What we collect')}</h2>
