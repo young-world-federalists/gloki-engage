@@ -29,11 +29,11 @@ export interface WriterScore {
   firstAt: number;
 }
 
-export type EligibilityRung = 'strict' | 'no-floor' | 'top-25' | 'any-verified';
+type EligibilityRung = 'strict' | 'no-floor' | 'top-25' | 'any-verified';
 
 const TOP_WRITERS = 10;
 const WIDE_WRITERS = 25;
-export const ASSESSORS_PER_SOLUTION = 3;
+const ASSESSORS_PER_SOLUTION = 3;
 
 interface WriterAccumulator {
   causeScore: number;
