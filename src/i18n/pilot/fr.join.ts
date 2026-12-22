@@ -57,6 +57,8 @@ const fr: Dictionary = {
   'pilot.join.waiting.messageUnnamed': "Bonjour. Merci de me faire entrer dans le tour : {link}",
   'pilot.join.waiting.whatsapp': "Envoyer sur WhatsApp",
   'pilot.join.waiting.copy': "Copier le message",
+  'pilot.join.who': "Ceci est un pilote de Gloki, mené par la Global Democracy Initiative, un projet bénévole accueilli par Young World Federalists.",
+  'pilot.join.what': "Vous écrivez ou cosignez des projets avec les autres, en tant que coauteur ou coautrice, puis vous votez pour en choisir un.",
 };
 
 export default fr;

@@ -57,6 +57,8 @@ const sw: Dictionary = {
   'pilot.join.waiting.messageUnnamed': "Habari. Tafadhali niruhusu niingie kwenye raundi: {link}",
   'pilot.join.waiting.whatsapp': "Tuma kwa WhatsApp",
   'pilot.join.waiting.copy': "Nakili ujumbe",
+  'pilot.join.who': "Hili ni jaribio la Gloki linaloendeshwa na Global Democracy Initiative, mradi wa kujitolea ulio chini ya Young World Federalists.",
+  'pilot.join.what': "Ukiwa mwandishi mwenza, unaandika rasimu au kutia saini za wengine, kisha unapiga kura kuchagua moja.",
 };
 
 export default sw;
