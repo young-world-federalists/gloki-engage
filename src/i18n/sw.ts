@@ -1332,6 +1332,10 @@ const sw: Dictionary = {
   'connectivity.viaUssd': 'kupitia USSD',
   'connectivity.offlineBanner.title': 'Uko nje ya mtandao',
   'connectivity.offlineBanner.body': 'Baadhi ya maudhui yanaweza yasipakie hadi utakapounganishwa tena.',
+  // A publish while the page is open (services/appUpdate.ts)
+  'update.title': 'Gloki imesasishwa wakati ukurasa huu ulikuwa wazi',
+  'update.body': 'Sehemu za ukurasa huu hazipakii tena. Nakili maandishi ambayo bado hujatuma, kisha pakia ukurasa upya. Ulichotuma awali hakijaathirika.',
+  'update.reload': 'Pakia ukurasa upya',
 
   // ── Transnational presence motifs ──────────────────────────────────────
   'presence.participantsFrom': 'washiriki {people} kutoka nchi {countries}',

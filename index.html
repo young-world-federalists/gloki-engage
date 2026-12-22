@@ -77,6 +77,39 @@
         if (p && l === 'sw') p.textContent = 'Gloki inapakia…';
       })();
     </script>
+    <!-- A publish replaces every file of the app. A page opened in that minute, or
+         from a copy of this file the browser kept, asks for files that are gone or
+         not there yet, and would stay on "loading" for good. While the line above
+         is still on the page, a file of this site that fails to load reloads the
+         page once, after a moment; a second failure within five minutes says what
+         happened instead, so the page never reloads in a loop. Nothing was typed
+         yet at this point, so nothing is lost. Once the app is on the page,
+         src/services/appUpdate.ts takes over (same storage key, `RELOADED_KEY` there). -->
+    <script>
+      (function () {
+        var KEY = 'gloki.reloadedForUpdate', done = false;
+        function say() {
+          var p = document.getElementById('boot'), l = document.documentElement.lang;
+          if (!p) return;
+          p.textContent = l === 'fr' ? 'Gloki vient d’être mis à jour. Rechargez cette page dans une minute.'
+            : l === 'sw' ? 'Gloki imesasishwa sasa hivi. Pakia ukurasa huu upya baada ya dakika moja.'
+            : 'Gloki was just updated. Reload this page in a minute.';
+        }
+        window.addEventListener('error', function (e) {
+          var el = e.target;
+          if (done || !el || el === window || !el.tagName || !document.getElementById('boot')) return;
+          var url = el.tagName === 'SCRIPT' ? el.src : el.tagName === 'LINK' && el.rel === 'stylesheet' ? el.href : '';
+          if (!url || url.indexOf(location.origin + '/') !== 0) return;
+          done = true;
+          try {
+            var last = Number(sessionStorage.getItem(KEY)) || 0;
+            if (Date.now() - last < 300000) return say();
+            sessionStorage.setItem(KEY, String(Date.now()));
+          } catch (x) { return say(); } // storage blocked: a loop could not be stopped
+          setTimeout(function () { location.reload(); }, 3000);
+        }, true);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
