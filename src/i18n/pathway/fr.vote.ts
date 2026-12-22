@@ -18,7 +18,6 @@ const fr: Dictionary = {
   'pathway.vote.addHeartTo': "Ajouter un cœur à : {start}",
   'pathway.vote.takeHeartFrom': "Retirer un cœur à : {start}",
   'pathway.vote.previewHead': "Voici le bulletin de vote, en lecture seule.",
-  'pathway.vote.teaser': "Envoyez votre vote",
   'pathway.vote.barPoints': "Points : {used} sur {pool}",
   'pathway.vote.barNote': "Pas secret. Vous ne pourrez plus le modifier.",
   'pathway.vote.disclosure': "Ce vote n'est pas secret. Toute personne qui peut lire ce sujet peut voir qui a donné des cœurs à quoi. Vous ne pourrez plus modifier votre vote après l'avoir envoyé.",

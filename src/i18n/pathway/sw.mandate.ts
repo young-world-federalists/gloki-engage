@@ -3,15 +3,7 @@
 import type { Dictionary } from '../types';
 
 const sw: Dictionary = {
-  'pathway.mandate.recapWinner': "Imechapishwa kama agizo la jumuiya.",
-  'pathway.mandate.recapTied': "Kura zililingana, kwa hiyo hakuna agizo.",
-  'pathway.mandate.recapEmpty': "Hakuna aliyepiga kura, kwa hiyo hakuna agizo.",
   'pathway.mandate.recapNoWinner': 'Hakuna suluhisho lililoshinda, kwa hiyo hakuna agizo.',
-  'pathway.mandate.recapPeople.one': 'Mtu {n} alishiriki.',
-  'pathway.mandate.recapPeople.other': 'Watu {n} walishiriki.',
-  'pathway.mandate.recapCauses.one': 'Sababu au jibu {n} liliandikwa.',
-  'pathway.mandate.recapCauses.other': 'Sababu na majibu {n} yaliandikwa.',
-  'pathway.mandate.teaserNoWinner': 'Kura iliisha bila mshindi.',
   'pathway.mandate.noWinnerTitle': 'Kura iliisha bila mshindi',
   // The record (PLAN.md 5.2 W1-G, services/pathway/mandateRecord.ts).
   'pathway.mandate.notBinding': 'Si la lazima: linasema kile wapiga kura wanataka kifanyike.',
@@ -89,7 +81,6 @@ const sw: Dictionary = {
   'pathway.mandate.read': "Soma agizo",
   'pathway.mandate.readRecord': "Soma jinsi hili lilivyoamuliwa",
   'pathway.mandate.sectionFailed': "Matokeo hayakupakia. Pakia ukurasa upya ili ujaribu tena.",
-  'pathway.mandate.engageLine': "Agizo: {text}",
 };
 
 export default sw;

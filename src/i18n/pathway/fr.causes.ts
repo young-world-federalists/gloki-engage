@@ -3,7 +3,6 @@
 import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
-  'pathway.causes.rule': "Une cause monte quand quelqu'un est d'accord et descend quand quelqu'un n'est pas d'accord. Chaque nouvelle solution doit répondre à l'une des 5 premières.",
   'pathway.causes.group': "Dites si vous êtes d'accord avec cette cause",
   'pathway.causes.voteFailed': "Cela n'a pas marché. Réessayez.",
   'pathway.causes.lockedMembers': "Seuls les membres de cette communauté peuvent ajouter des causes et dire s'ils sont d'accord.",

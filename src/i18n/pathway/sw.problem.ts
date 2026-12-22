@@ -3,12 +3,7 @@
 import type { Dictionary } from '../types';
 
 const sw: Dictionary = {
-  'pathway.problem.moreNeeded.one': "Mwanachama {k} zaidi anahitajika kuliunga mkono.",
-  'pathway.problem.moreNeeded.other': "Wanachama {k} zaidi wanahitajika kuliunga mkono.",
   'pathway.problem.rule': "Linaweza kusonga mbele angalau nusu ya wanachama wakishaliunga mkono, akiwemo aliyelianzisha.",
-  'pathway.problem.met': "Wanachama wa kutosha wameunga mkono",
-  'pathway.problem.teaserCount.one': "Mwanachama {n} ameliunga mkono",
-  'pathway.problem.teaserCount.other': "Wanachama {n} wameliunga mkono",
   'pathway.problem.undo': "Gusa tena kutendua.",
   'pathway.problem.counter.one': "Herufi {n} kati ya {max}",
   'pathway.problem.counter.other': "Herufi {n} kati ya {max}",

@@ -4,7 +4,6 @@ import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
   'pathway.issue.loading': 'Chargement du sujet…',
-  'pathway.issue.problemAria': 'Le problème',
   'pathway.issue.stepsLabel': "Étapes de ce sujet",
   'pathway.issue.stepOf': "Étape {n} sur 5",
   'pathway.issue.stepDoneName': "{label}, terminée",

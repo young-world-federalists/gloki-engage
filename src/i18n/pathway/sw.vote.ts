@@ -18,7 +18,6 @@ const sw: Dictionary = {
   'pathway.vote.addHeartTo': "Ongeza moyo kwa: {start}",
   'pathway.vote.takeHeartFrom': "Ondoa moyo kutoka: {start}",
   'pathway.vote.previewHead': "Hii ndiyo karatasi ya kura, ya kusoma tu.",
-  'pathway.vote.teaser': "Tuma kura yako",
   'pathway.vote.barPoints': "Pointi: {used} kati ya {pool}",
   'pathway.vote.barNote': "Si ya siri. Huwezi kuibadilisha baadaye.",
   'pathway.vote.disclosure': "Kura hii si ya siri. Yeyote anayeweza kusoma suala hili anaweza kuona nani alitoa mioyo kwa nini. Huwezi kubadilisha kura yako baada ya kuituma.",

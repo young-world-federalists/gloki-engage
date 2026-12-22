@@ -3,12 +3,7 @@
 import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
-  'pathway.problem.moreNeeded.one': "Il faut encore {k} membre qui l'appuie.",
-  'pathway.problem.moreNeeded.other': "Il faut encore {k} membres qui l'appuient.",
   'pathway.problem.rule': "Il peut passer à l'étape suivante quand au moins la moitié des membres l'ont appuyé, y compris la personne qui l'a lancé.",
-  'pathway.problem.met': "Assez de membres l'ont appuyé",
-  'pathway.problem.teaserCount.one': "{n} membre l'a appuyé",
-  'pathway.problem.teaserCount.other': "{n} membres l'ont appuyé",
   'pathway.problem.undo': "Touchez de nouveau pour annuler.",
   'pathway.problem.counter.one': "{n} caractère sur {max}",
   'pathway.problem.counter.other': "{n} caractères sur {max}",

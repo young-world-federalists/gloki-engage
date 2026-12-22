@@ -4,7 +4,6 @@ import type { Dictionary } from '../types';
 
 const sw: Dictionary = {
   'pathway.issue.loading': 'Inapakia suala…',
-  'pathway.issue.problemAria': 'Tatizo',
   'pathway.issue.stepsLabel': "Hatua za suala hili",
   'pathway.issue.stepOf': "Hatua {n} kati ya 5",
   'pathway.issue.stepDoneName': "{label}, imekamilika",

@@ -3,7 +3,6 @@
 import type { Dictionary } from '../types';
 
 const sw: Dictionary = {
-  'pathway.causes.rule': 'Sababu hupanda mtu akikubaliana nayo na hushuka mtu asipokubaliana nayo. Kila suluhisho jipya lazima lijibu mojawapo ya sababu 5 za juu.',
   'pathway.causes.group': 'Kubali au kataa sababu hii',
   'pathway.causes.voteFailed': 'Haikufanikiwa. Jaribu tena.',
   'pathway.causes.lockedMembers': 'Wanachama wa jumuiya hii pekee ndio wanaoweza kuongeza sababu na kuzikubali au kuzikataa.',

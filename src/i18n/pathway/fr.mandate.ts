@@ -3,15 +3,7 @@
 import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
-  'pathway.mandate.recapWinner': "Publié comme mandat de la communauté.",
-  'pathway.mandate.recapTied': "Le vote est à égalité : il n'y a pas de mandat.",
-  'pathway.mandate.recapEmpty': "Personne n'a voté : il n'y a pas de mandat.",
   'pathway.mandate.recapNoWinner': "Aucune solution ne l'a emporté : il n'y a pas de mandat.",
-  'pathway.mandate.recapPeople.one': '{n} personne a participé.',
-  'pathway.mandate.recapPeople.other': '{n} personnes ont participé.',
-  'pathway.mandate.recapCauses.one': '{n} cause ou réponse a été écrite.',
-  'pathway.mandate.recapCauses.other': '{n} causes et réponses ont été écrites.',
-  'pathway.mandate.teaserNoWinner': 'Le vote s’est terminé sans gagnant.',
   'pathway.mandate.noWinnerTitle': 'Le vote s’est terminé sans gagnant',
   // The record (PLAN.md 5.2 W1-G, services/pathway/mandateRecord.ts).
   'pathway.mandate.notBinding': "Non contraignant : il dit ce que les votants veulent voir fait.",
@@ -89,7 +81,6 @@ const fr: Dictionary = {
   'pathway.mandate.read': "Lire le mandat",
   'pathway.mandate.readRecord': "Lire comment cela a été décidé",
   'pathway.mandate.sectionFailed': "Le résultat ne s'est pas chargé. Rechargez la page pour réessayer.",
-  'pathway.mandate.engageLine': "Mandat : {text}",
 };
 
 export default fr;
