@@ -30,7 +30,7 @@ import {
 } from '@ouripoupko/ibc';
 import { TRUSTED_SOURCES } from './contractSources';
 import { coded, errorCode } from './errorText';
-import { CLIENT_FIRST_DELAY_MS, reconnectPacer } from './liveSync';
+import { CLIENT_FIRST_DELAY_MS, reconnectPacer, visibilityCatchUp } from './liveSync';
 import { readGates } from './readGate';
 
 /** Where a contract lives: a node, and the agent there whose copy is read. */
@@ -200,8 +200,32 @@ function attachStream(a: IbcApp): void {
 // (signing out, another node) is told too.
 const statusListeners = new Set<(status: StreamStatus) => void>();
 let streamStatus: StreamStatus = 'closed';
-/** Bumped at each change of the stream's state: events may have been lost around it. */
+/**
+ * Bumped whenever events may have been lost: at each change of the stream's
+ * state, and at each catch-up (a tab back after a while hidden, the browser
+ * online again; eventsMayBeLost). No shared or kept answer outlives it.
+ */
 let streamBreaks = 0;
+
+/**
+ * Events may have been lost (a catch-up: the page is about to read again what
+ * it shows): no answer read before now is given again. A laptop that slept
+ * with its stream still "open" is caught here, by the tab's return or the
+ * network's. The same for every page, whatever its reader did.
+ */
+export function eventsMayBeLost(): void {
+  streamBreaks += 1;
+}
+
+// The catch-ups' own triggers (liveSync.ts), watched here too, so that a read
+// made after one is never answered from before it, whoever reads.
+if (typeof document !== 'undefined') {
+  const fromTab = visibilityCatchUp(undefined, document.visibilityState === 'hidden');
+  document.addEventListener('visibilitychange', () => {
+    if (fromTab(document.visibilityState !== 'hidden')) eventsMayBeLost();
+  });
+}
+if (typeof window !== 'undefined') window.addEventListener('online', eventsMayBeLost);
 let statusOf: IbcApp | null = null;
 let unwatchStatus: (() => void) | null = null;
 
@@ -386,15 +410,20 @@ const gated = readGates();
 //
 // A caller that knows which writes cannot change a read (`unchangedBy`, the
 // selectors of their functions: an issue's parts, contracts/issueWrites.ts)
-// keeps its answer through those writes, for up to 5 minutes and only while
-// the stream stayed open (no event lost). Who asks, and what they did, makes
-// no difference to what is shared: only the writes seen do.
+// keeps its answer through those writes, for up to 5 minutes: only an answer
+// asked while the stream was open, and only while it stayed open since (no
+// state change, no catch-up: `streamBreaks`). A stream that is closed for good
+// (refused, or waiting for a passkey) tells nothing, so nothing is kept then.
+// Even the 2-second share ends at a break. Who asks, and what they did, makes
+// no difference to what is shared: only the writes seen and the stream do.
 const OWN_READ_SHARE_MS = 2000;
 const UNCHANGED_KEEP_MS = 5 * 60_000;
 interface SharedRead {
   at: number;
   writes: number;
   breaks: number;
+  /** Asked while the stream was open: may be kept beyond the 2-second share. */
+  keepable: boolean;
   value: Promise<unknown>;
 }
 const recentOwnReads = new Map<string, SharedRead>();
@@ -411,15 +440,15 @@ function sharedOwnRead(
   const recent = recentOwnReads.get(key);
   const writes = writesThatMatter(contract, unchangedBy);
   const now = Date.now();
-  if (
-    recent && recent.writes === writes &&
-    (now - recent.at < OWN_READ_SHARE_MS || (!!unchangedBy && recent.breaks === streamBreaks && now - recent.at < UNCHANGED_KEEP_MS))
-  ) return recent.value;
+  if (recent && recent.writes === writes && recent.breaks === streamBreaks && (
+    now - recent.at < OWN_READ_SHARE_MS ||
+    (!!unchangedBy && recent.keepable && streamStatus === 'open' && now - recent.at < UNCHANGED_KEEP_MS)
+  )) return recent.value;
   if (recentOwnReads.size > 500) {
     for (const [k, r] of recentOwnReads) if (now - r.at >= UNCHANGED_KEEP_MS) recentOwnReads.delete(k);
   }
   const value = ownRead(contract, method, values, { at });
-  recentOwnReads.set(key, { at: now, writes, breaks: streamBreaks, value });
+  recentOwnReads.set(key, { at: now, writes, breaks: streamBreaks, keepable: streamStatus === 'open', value });
   value.catch(() => {
     if (recentOwnReads.get(key)?.value === value) recentOwnReads.delete(key);
   });
