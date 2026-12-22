@@ -150,7 +150,7 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
           <dt className={styles.rowLabel}>{t('mandate.card.reachLabel', 'Reach')}</dt>
           <dd className={styles.rowValue}>
             {t('mandate.card.reachValue', '{people} people across {countries} countries', {
-              people: provenance.participants.toLocaleString(),
+              people: provenance.participants.toLocaleString(locale),
               countries: provenance.countries,
             })}
           </dd>
@@ -185,7 +185,7 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
           <div className={styles.row}>
             <dt className={styles.rowLabel}>{t('mandate.card.convictionLabel', 'Conviction')}</dt>
             <dd className={styles.rowValue}>
-              {t('mandate.card.convictionValue', 'Backed by {n}', { n: backers.toLocaleString() })}
+              {t('mandate.card.convictionValue', 'Backed by {n}', { n: backers.toLocaleString(locale) })}
               <span className={styles.note}>{t('mandate.card.convictionNote', 'in sustained conviction')}</span>
             </dd>
           </div>

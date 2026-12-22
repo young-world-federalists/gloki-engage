@@ -229,8 +229,8 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
         <div className={styles.turnout}>
           <p className={styles.turnoutLine}>
             {t('mandate.turnoutLine', '{voters} of {eligible} eligible members voted ({pct}%)', {
-              voters: mandate.provenance.voters.toLocaleString(),
-              eligible: mandate.provenance.eligible.toLocaleString(),
+              voters: mandate.provenance.voters.toLocaleString(locale),
+              eligible: mandate.provenance.eligible.toLocaleString(locale),
               pct: turnoutPct(mandate.provenance.voters, mandate.provenance.eligible),
             })}
           </p>

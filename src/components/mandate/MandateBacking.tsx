@@ -3,7 +3,7 @@ import { Heart, ChevronDown } from 'lucide-react';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import ConvictionStaking from '../collaboration/flows/voting/ConvictionStaking';
 import StageGate from '../community/StageGate';
-import { useT } from '../../i18n';
+import { useI18n } from '../../i18n';
 import { useOrganization } from '../../hooks/useOrganization';
 import styles from './MandateBacking.module.scss';
 
@@ -38,7 +38,7 @@ interface MandateBackingProps {
  * has.
  */
 const MandateBacking: React.FC<MandateBackingProps> = ({ mandateId, communityId, backers, expanded, onToggle }) => {
-  const t = useT();
+  const { t, locale } = useI18n();
   const { isOrganization } = useOrganization();
   const panelId = 'mandate-backing-panel';
 
@@ -57,7 +57,7 @@ const MandateBacking: React.FC<MandateBackingProps> = ({ mandateId, communityId,
           </div>
         </header>
         <p className={styles.summary}>
-          {t('mandate.backing.count', '{n} people are backing this mandate', { n: backers.toLocaleString() })}
+          {t('mandate.backing.count', '{n} people are backing this mandate', { n: backers.toLocaleString(locale) })}
         </p>
         <p className={styles.orgNote}>
           {t(
@@ -90,7 +90,7 @@ const MandateBacking: React.FC<MandateBackingProps> = ({ mandateId, communityId,
           disclosure rule: prose folds, numbers don't). */}
       <p className={styles.summary}>
         {t('mandate.backing.count', '{n} people are backing this mandate', {
-          n: backers.toLocaleString(),
+          n: backers.toLocaleString(locale),
         })}
       </p>
 
