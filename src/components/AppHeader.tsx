@@ -56,6 +56,8 @@ interface AppHeaderProps {
    * name isn't duplicated on screen while one h1 per page is preserved.
    */
   titleVisuallyHidden?: boolean;
+  /** `data-pathway` on the h1: the issue pathway's layout checks find a page's parts by it. */
+  titleMark?: string;
 }
 
 /**
@@ -74,7 +76,7 @@ interface AppHeaderProps {
  * Also renders the app's "Skip to content" link (the first focusable element),
  * which targets the `<main id="main">` landmark each page wraps its content in.
  */
-const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, titleSize = 'page', caption, subtitle, titleVisuallyHidden }) => {
+const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, titleSize = 'page', caption, subtitle, titleVisuallyHidden, titleMark }) => {
   const navigate = useNavigate();
   const t = useT();
   const { logout } = useAuth();
@@ -191,6 +193,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
               className={titleSize === 'item' ? `${styles.title} ${styles.titleItem}` : styles.title}
               ref={h1Ref}
               tabIndex={-1}
+              data-pathway={titleMark}
             >
               {title}
             </h1>

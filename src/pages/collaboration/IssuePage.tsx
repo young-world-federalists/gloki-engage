@@ -278,12 +278,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
     );
   }, [ready, started, toast, t, location.key, location.state, location.pathname, location.search, location.hash, navigate]);
 
-  // The title is the page's only h1; the layout check finds it by this mark (AppHeader renders it).
-  const pageRef = useRef<HTMLDivElement>(null);
   const title = details?.title || t('community.untitled', 'Untitled issue');
-  useEffect(() => {
-    if (ready) pageRef.current?.querySelector('h1')?.setAttribute('data-pathway', 'h1');
-  }, [ready, title]);
 
   // `/discussion` lands on the Causes heading: under the app bar, with focus. Once per arrival;
   // the section may come a moment after the page.
@@ -355,12 +350,13 @@ const IssuePage: React.FC<IssuePageProps> = ({
   const [byBefore, byAfter = ''] = t('pathway.issue.startedBy', 'Started by {name}').split('{name}');
 
   return (
-    <div ref={pageRef} className={clsx(cs.container, styles.page)}>
+    <div className={clsx(cs.container, styles.page)}>
       <AppHeader
         showBack
         onBack={back}
         title={title}
         titleSize="item"
+        titleMark="h1"
         caption={<IssueCaption name={communityName} to={communityLink} />}
       />
       <main id="main" tabIndex={-1} className={styles.main}>
