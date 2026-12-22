@@ -17,68 +17,85 @@
   }
 }
 
-/* ----- Masthead ----- */
+/* ----- Masthead: the title, and under it whose mandate it is ----- */
 .masthead {
   display: flex;
   flex-direction: column;
-  gap: $spacing-sm;
+  gap: $spacing-xs;
 }
 
-.eyebrow {
-  margin: 0;
-  font-family: $font-display;
-  font-size: $text-sm;
-  font-weight: $font-medium;
-  color: $text;
-}
-
+// The page's h1, and the largest text on it. No clamp: a mandate's name is read whole.
 .title {
   margin: 0;
   font-family: $font-display;
-  font-size: $text-lg;
+  font-size: $text-3xl;
   font-weight: $font-semibold;
-  line-height: $leading-heading;
+  line-height: $leading-title;
   color: $text;
   text-wrap: balance;
-}
+  overflow-wrap: anywhere;
 
-// Beside the summary (from 1280px) and on paper the summary's title is already
-// in view, so the document's own is kept for screen readers and leads with the preamble.
-@media (min-width: $breakpoint-xl) {
-  .title {
-    @include visually-hidden;
+  @media (max-width: 479px) {
+    font-size: $text-2xl;
   }
 }
 
-@media print {
-  .title {
-    @include visually-hidden;
-  }
-}
-
-.ratified {
-  display: inline-flex;
-  align-items: center;
-  gap: $spacing-xs;
-  font-size: $text-xs;
+// A line under the title, never a label above it.
+.caption {
+  margin: 0;
+  font-size: $text-base;
+  line-height: $leading-ui;
   color: $text-soft;
 }
 
-/* ----- Plain-language view ----- */
-.plain {
+/* ----- Who decided it, of how many; that it binds nobody ----- */
+.lead {
   display: flex;
   flex-direction: column;
-  gap: $spacing-xl;
+  gap: $spacing-xs;
+  max-width: 66ch;
 }
 
-.preamble {
+.leadFirst,
+.decision {
   margin: 0;
-  padding-left: $spacing-md;
-  border-left: 2px solid $text;
   font-size: $text-base;
   line-height: 1.6;
   color: $text;
-  max-width: 66ch;
+  @include tabular-nums;
+}
+
+.leadNote {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text-soft;
+  @include tabular-nums;
+}
+
+.newIssue {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  margin-top: $spacing-sm;
+  font-size: $text-base;
+  color: $link;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+    border-radius: $radius-sm;
+  }
+}
+
+// Backing, sharing, printing: on screen only, never on paper.
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
 }
 
 .section {
@@ -97,6 +114,36 @@
   line-height: 1.5;
   color: $text-soft;
   @include tabular-nums;
+}
+
+.bodyText,
+.chosen {
+  margin: 0;
+  font-size: $text-base;
+  line-height: 1.6;
+  color: $text;
+  max-width: 66ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.chosen {
+  font-family: $font-display;
+  font-size: $text-lg;
+  font-weight: $font-medium;
+  line-height: $leading-heading;
+}
+
+.subTitle {
+  @include card-title;
+  margin: 0;
+}
+
+.assessments {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  padding-top: $spacing-sm;
 }
 
 .articles {
@@ -202,20 +249,40 @@
   border-top: 1px solid $text;
 }
 
-.turnout {
-  display: flex;
-  align-items: center;
-  gap: $spacing-sm;
-}
-
-.turnoutLine {
+.options,
+.dates {
   margin: 0;
-  font-family: $font-display;
-  font-size: $text-base;
-  font-weight: $font-medium;
-  line-height: $leading-ui;
+  padding-left: $spacing-lg;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  max-width: 66ch;
+  font-size: $text-sm;
+  line-height: 1.5;
   color: $text;
   @include tabular-nums;
+}
+
+.option {
+  overflow-wrap: anywhere;
+}
+
+.verifyRow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-xs;
+  margin-top: $spacing-sm;
+}
+
+// The line to quote the mandate by.
+.quote {
+  margin: 0;
+  max-width: 66ch;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text;
+  overflow-wrap: anywhere;
 }
 
 .decidedNote {
@@ -233,9 +300,7 @@
   }
 }
 
-/* The (i) explainer sits at the right end of the turnout line. */
 .verifyInfo {
-  margin-left: auto;
   flex: none;
 }
 
@@ -256,40 +321,6 @@
   &:hover {
     color: $text;
   }
-}
-
-/* Inline disclosure toggle used for a heading that collapses its own content
-   (indicators). Inherits the heading's type; chevron rotates on expand. */
-.discloseToggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: $spacing-sm;
-  width: 100%;
-  min-height: 44px;
-  padding: 0;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-
-  &:focus-visible {
-    outline: $focus-ring-width solid $focus-ring;
-    outline-offset: 2px;
-    border-radius: $radius-sm;
-  }
-}
-
-.chevron {
-  flex: none;
-  color: $text-soft;
-  transition: transform $transition-base;
-}
-
-.chevronOpen {
-  transform: rotate(180deg);
 }
 
 .printOnly {
@@ -417,17 +448,14 @@
 
   .dataLink,
   .verifyInfo,
-  .chevron,
+  .actions,
   .copyBtn {
     display: none;
   }
 
-  .indicatorsPanel[hidden] {
-    display: block !important;
-  }
-
   .article,
   .indicator,
+  .option,
   .decidedNote {
     break-inside: avoid;
   }

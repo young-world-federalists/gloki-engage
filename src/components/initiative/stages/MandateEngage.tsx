@@ -1,6 +1,5 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
 import StageGate from '../../community/StageGate';
 import MandateStage from '../../stages/MandateStage';
 import JourneyRecap from '../../mandate/JourneyRecap';
@@ -32,14 +31,10 @@ interface MandateEngageProps {
  * The Mandate stage's **Engage** slot, rendered inside the shared
  * `InitiativeStageCard`. Mandate is the LAST pipeline stage — there is no
  * "advance" control. It carries the journey recap (the whole arc culminating in
- * the published mandate, data via {@link useMandateJourney}) plus the real
- * mandate ACTION: time-weighted conviction staking ({@link MandateStage} →
- * `ConvictionStaking`), gated by the community's per-stage trust rule
- * ({@link StageGate}).
- *
- * NOTE (spec discrepancy): spec §3 calls Mandate "read-only", but the live
- * mandate participation is conviction/commitment staking. We KEEP it — dropping
- * it would remove the only commitment control. Flagged for the product owner.
+ * the published mandate, data via {@link useMandateJourney}) plus the mandate's
+ * one act: backing it ({@link MandateStage} → `ConvictionStaking`; a plain count of
+ * people on a real page, the conviction control in the demo), gated by the
+ * community's per-stage trust rule ({@link StageGate}).
  *
  * A vote that ended with no winner (a tie, nobody voted, no hearts given) publishes no
  * mandate: then there is nothing to back and no published mandate to open, and the recap
@@ -69,19 +64,12 @@ const MandateEngage: React.FC<MandateEngageProps> = ({
 
   return (
     <div className={styles.engage}>
-      {/* Mandate identity, mirroring the published-mandate hero (S23): the same
-          "Gloki Mandate" label + the winning solution as the title, so arriving
-          here from the mandate page's "Back this mandate" clearly lands on the
-          SAME mandate (the card headline shows the problem, not the mandate). The
-          winner text comes from the read-only journey read — no extra contract. */}
+      {/* The mandate in one line, in the page's words, so arriving from the mandate page lands on
+          the same mandate. The winner comes from the read-only journey read, no extra contract. */}
       {vote?.winnerText ? (
-        <div className={styles.mandateSummary}>
-          <span className={styles.brand}>
-            <ShieldCheck size={14} aria-hidden />
-            {t('mandate.card.brand', 'Mandate')}
-          </span>
-          <p className={styles.mandateTitle}>{vote.winnerText}</p>
-        </div>
+        <p className={styles.mandateTitle}>
+          {t('pathway.mandate.engageLine', 'Mandate: {text}', { text: vote.winnerText })}
+        </p>
       ) : tieLine && (
         <p className={styles.mandateTitle}>{tieLine}</p>
       )}

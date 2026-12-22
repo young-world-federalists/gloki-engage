@@ -1,4 +1,5 @@
 @use '../../../../styles/variables' as *;
+@use '../../../../styles/notice' as *;
 
 @keyframes spin {
   to { transform: rotate(360deg); }
@@ -78,16 +79,10 @@
 }
 
 // ─── Back-this form (time-only) ────────────────────────────────────────────
+// The picker sits on the page, not in a box of its own (no card inside the stage card).
 .stakeForm {
-  background: $gray-50;
-  border: 1px solid $gray-200;
-  border-radius: $radius-lg;
-  padding: $spacing-lg;
-
-  @include dark {
-    background: $dark-bg;
-    border-color: $dark-border;
-  }
+  display: flex;
+  flex-direction: column;
 }
 
 .intro {
@@ -102,21 +97,13 @@
 }
 
 .legacyNotice {
+  @include notice-box(info);
   font-size: $text-xs;
   line-height: 1.5;
   margin: 0 0 $spacing-lg 0;
   padding: $spacing-sm $spacing-md;
-  border-radius: $radius-md;
-  background: $info-surface;
-  color: $info-on-surface;
-
-  @include dark {
-    background: $info-surface-dark;
-    color: $dark-text;
-  }
 }
 
-// ─── Duration picker (the only lever) ──────────────────────────────────────
 .durationPicker {
   display: flex;
   flex-wrap: wrap;
@@ -222,18 +209,11 @@
 }
 
 // ─── Your commitment (post-back summary) ───────────────────────────────────
+// Your commitment: the field ground, no edge and no stripe down one side.
 .commitment {
-  background: rgba($success, 0.05);
-  border: 1px solid rgba($success, 0.25);
-  border-left: 3px solid $success;
+  background: $field;
   border-radius: $radius-lg;
   padding: $spacing-lg;
-
-  @include dark {
-    background: rgba($success, 0.08);
-    border-color: rgba($success, 0.3);
-    border-left-color: $success;
-  }
 }
 
 .commitmentLine {
@@ -460,4 +440,57 @@
   @include dark {
     color: $dark-text;
   }
+}
+
+/* ----- Backing on a real page: a plain count of people (the issue page's type roles) ----- */
+.plain {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.plainCount {
+  @include type-body;
+  margin: 0;
+  @include tabular-nums;
+}
+
+.plainRule {
+  @include type-note;
+  margin: 0;
+  max-width: 66ch;
+}
+
+.plainActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-sm $spacing-md;
+}
+
+.plainMine {
+  @include type-body;
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  margin: 0;
+}
+
+.plainCountries {
+  @include type-note;
+  color: $text;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.plainCountry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+  @include tabular-nums;
 }
