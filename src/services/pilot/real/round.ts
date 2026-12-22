@@ -23,7 +23,9 @@ import {
   getInitiativeRefs, isGlokiEngageCommunityContract, joinCommunity, letIn as letIntoCommunity,
 } from '../../contracts/glokiEngageCommunity';
 import { createInitiativeOnChain, registerInitiativeHost } from '../../contracts/glokiEngageInitiative';
-import { ensureBallotPaper, secretVoteAvailable } from '../../contracts/secretBallot';
+import {
+  ensureBallotPaper, paperPlace as placeOfPaper, readPapers, secretVoteAvailable, takeBallotPaper,
+} from '../../contracts/secretBallot';
 import { findDigitalAgentContract, readDigitalAgentProfile } from '../../../components/identity/agent/digitalAgentContract';
 import { agentInRequest } from '../../../utils/joinRequest';
 import type { IContract, IPartner } from '../../interfaces';
@@ -33,7 +35,7 @@ import {
   sameAgent, splitDraftText, type UnlinkedDraft,
 } from '../rules';
 import type {
-  BallotLink, Credit, CreditChoice, Draft, DraftText, Member, Membership, NewComment, NewRound, RecordRef, Round,
+  BallotLink, Credit, CreditChoice, Draft, DraftText, Member, Membership, NewComment, NewRound, PaperPlace, RecordRef, Round,
   RoundComment, RoundPhase, RoundRef, RoundSettings, RoundSummary, Signer,
 } from '../types';
 
@@ -63,6 +65,7 @@ const KNOWN: [RegExp, string, string][] = [
   [/solutions are closed/i, 'writing-closed', 'writing has closed'],
   [/unknown proposal/i, 'no-such-draft', 'there is no such draft'],
   [/unknown comment/i, 'no-such-comment', 'there is no such comment'],
+  [/as many ballot papers|replaced your ballot paper as often/i, 'no-more-papers', 'no more new ballot papers can be taken here'],
   [/only the author or a co-author/i, 'not-organizer', 'only the organizer can do this'],
 ];
 
@@ -189,7 +192,7 @@ function phaseFrom(state: IssueState, settings: RoundSettings): RoundPhase {
   return Date.now() < Date.parse(settings.voteCloses) ? 'voting' : 'counting';
 }
 
-/** The round's rules, when drafts may still be written, revised and co-signed. */
+/** The round's rules, while writing is open: drafts, revisions, co-signatures given and taken back, and comments. */
 async function openForWriting(issue: HostedContract): Promise<RoundSettings> {
   const state = await readIssue(issue);
   const settings = settingsOf(state);
@@ -528,6 +531,40 @@ export function joinRound(ref: RoundRef): Promise<void> {
   });
 }
 
+/** Where the signed-in member's ballot paper is, from their own copy of the community. */
+export function paperPlace(ref: RoundRef): Promise<PaperPlace> {
+  return coded(async () => {
+    const me = signedIn();
+    try {
+      return await placeOfPaper(await readPapers(ref.community, true), me);
+    } catch (err) {
+      if (err instanceof Error && err.name === NO_BALLOT_PAPERS) return 'none'; // from before ballot papers
+      throw err;
+    }
+  });
+}
+
+/**
+ * Takes a ballot paper on this device: the member's first, or a new one in
+ * place of the one another device holds. Refused once the round has its
+ * ballot: the list of voters is closed then, and goes by the paper before.
+ */
+export function takePaperHere(ref: RoundRef): Promise<void> {
+  return coded(async () => {
+    const me = signedIn();
+    const state = await readIssue(await roundIssue(ref));
+    if (phaseFrom(state, settingsOf(state)) !== 'writing') throw pilotError('voters-fixed', 'the list of voters is closed');
+    if (!secretVoteAvailable()) throw pilotError('no-boxes', 'this app was built without ballot boxes');
+    try {
+      const place = await placeOfPaper(await readPapers(ref.community, true), me);
+      if (place !== 'here') await takeBallotPaper(ref.community, place === 'elsewhere');
+    } catch (err) {
+      if (err instanceof Error && err.name === NO_BALLOT_PAPERS) throw pilotError('older-version', 'the community was made with an earlier version of the app', err);
+      throw err;
+    }
+  });
+}
+
 export function listMembers(ref: RoundRef): Promise<Member[]> {
   return coded(async () => {
     signedIn();
@@ -702,11 +739,13 @@ export function addComment(ref: RoundRef, comment: NewComment): Promise<number> 
     const text = comment.text.trim();
     if (!text) throw pilotError('empty-comment', 'the comment is empty');
     const issue = await roundIssue(ref);
+    await openForWriting(issue);
     const category = comment.about ? `draft:${comment.about}` : '';
     return newId(await issue.write({ name: 'add_comment', values: { text, parent_id: comment.parentId ?? 0, category } }));
   });
 }
 
+/** Stored as a comment, and not writing: people still choose how they are named after writing has closed. */
 export function setCredit(ref: RoundRef, choice: CreditChoice): Promise<void> {
   return coded(async () => {
     if (!CREDIT_CHOICES.includes(choice)) throw pilotError('bad-credit', 'this is not one of the choices');

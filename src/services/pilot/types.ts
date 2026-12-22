@@ -164,6 +164,19 @@ export type Membership =
   /** Not let in yet (or the community does not answer strangers). */
   | 'stranger';
 
+/**
+ * Where a member's ballot paper is. A vote goes by the last paper a member
+ * took before the list of voters closed, and only the browser that took it
+ * can vote with it.
+ */
+export type PaperPlace =
+  /** This browser holds it. */
+  | 'here'
+  /** They have one, and another phone or browser holds it. */
+  | 'elsewhere'
+  /** They have none yet. */
+  | 'none';
+
 // ─── Writing ────────────────────────────────────────────────────────────────
 
 /** A person shown beside a draft or a comment. */
@@ -272,7 +285,15 @@ export interface BallotReceipt {
   approval?: number[];
   /** Quadratic ballot: votes per draft id (a vote count costs its square). */
   quadratic?: Record<number, number>;
-  /** Whether the ballot is on the ledger yet; null when not known. */
+  /**
+   * Whether the ballot is on the public ledger, as this page last read it.
+   * `true`: it is there.
+   * `null`: not known, or not due yet. The boxes hold it and put ballots on
+   * the ledger together, by a time they named. Nothing is wrong and there is
+   * nothing to do.
+   * `false`: a reading made after that time does not show it. Only then
+   * offer to send it again; the same ballot goes, and it cannot count twice.
+   */
   onLedger: boolean | null;
 }
 
@@ -654,15 +675,34 @@ export interface RoundApi {
   withdrawCosign(ref: RoundRef, draftId: number): Promise<void>;
   /** The discussion thread, without the credit comments. */
   listComments(ref: RoundRef): Promise<RoundComment[]>;
+  /** Refused with `pilot/writing-closed` from `joinBy` on, and once the round has a ballot, as drafts and co-signatures are. */
   addComment(ref: RoundRef, comment: NewComment): Promise<number>;
-  /** Records how the signed-in person wants to be named. */
+  /** Records how the signed-in person wants to be named. Also after writing has closed. */
   setCredit(ref: RoundRef, choice: CreditChoice): Promise<void>;
   /** Everyone's newest credit choice. */
   listCredits(ref: RoundRef): Promise<Credit[]>;
 }
 
+/** The signed-in member's ballot paper in the round's community. */
+export interface PaperApi {
+  /** Where their paper is. Reads their own copy of the community alone. */
+  paperPlace(ref: RoundRef): Promise<PaperPlace>;
+  /**
+   * Takes a paper on this device: the first one, or a new one in place of the
+   * one on another device, which then no longer votes in this round. Does
+   * nothing when the paper is here. Call it from a click: replacing one asks
+   * for their passkey. Refused with `pilot/voters-fixed` once voting has
+   * opened, and with `pilot/no-more-papers` after too many.
+   */
+  takePaperHere(ref: RoundRef): Promise<void>;
+}
+
 export interface TwoBallotsApi {
-  /** Organizer: deploys the ballot, writes the roll, opens both polls, writes `pilot_ballot`. */
+  /**
+   * Organizer: deploys the ballot, writes the roll, opens both polls, writes
+   * `pilot_ballot`. `closesAt` must be the round's `voteCloses` (to a minute)
+   * and, except in a dev build, at least 30 minutes ahead.
+   */
   setUpTwoBallots(ref: RoundRef, setup: TwoBallotSetup): Promise<BallotLink>;
   /** The two polls' state for this device. Never throws for "no ballot yet". */
   readTwoBallots(ref: RoundRef): Promise<TwoBallotState>;

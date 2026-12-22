@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { labelFor } from '../rules.ts';
 import type { BallotLink, TwoBallotChoices } from '../types.ts';
 import {
-  choiceProblem, choicesFrom, draftIdsOf, isCounted, isFinal, linkVerdict, mergeChecks, numbersFor, onLedger, pairProblem, parseLink,
-  receiptCodeOf, roundResult, sameChoices, sendPlan, statusOf, type PollFacts,
+  choiceProblem, choicesFrom, closingProblem, draftIdsOf, isCounted, isFinal, linkVerdict, mergeChecks, numbersFor, onLedger, pairProblem, parseLink, parseNoted,
+  receiptCodeOf, roundResult, SHORTEST_VOTE, sameChoices, sendPlan, statusOf, type PollFacts,
 } from './twoBallotsCore.ts';
 
 const link: BallotLink = { v: 1, contract: `0x${'1'.repeat(64)}`, server: 'http://node.test', agent: `0x${'Ab'.repeat(20)}`, deciding: 1, comparison: 2 };
@@ -131,11 +131,35 @@ test('Send makes one ballot per poll, ever', () => {
   assert.equal(sameChoices(sent, [1, 0]), false);
 });
 
-test('a reading from before the hand-in does not say a ballot is missing', () => {
+test('a ballot is missing only when a reading made after it was due does not show it', () => {
   const sent = { choices: [], sentAt: 200, by: 300, recorded: false };
-  assert.equal(onLedger(sent, 100), null);
-  assert.equal(onLedger(sent, 250), false);
-  assert.equal(onLedger({ ...sent, recorded: true }, 250), true);
+  assert.equal(onLedger(sent, 100, 1000), null); // read before it was sent
+  assert.equal(onLedger(sent, 250, 1000), null); // with the boxes, not due yet
+  assert.equal(onLedger(sent, 300, 1000), null);
+  assert.equal(onLedger(sent, 301, 1000), false);
+  assert.equal(onLedger({ ...sent, by: 0 }, 999, 1000), null); // no time named: due by the close
+  assert.equal(onLedger({ ...sent, by: 0 }, 1001, 1000), false);
+  assert.equal(onLedger({ ...sent, recorded: true }, 250, 1000), true);
+});
+
+test('a vote closes when the round says, and not within half an hour', () => {
+  const now = 1_800_000_000_000;
+  const at = now + SHORTEST_VOTE;
+  assert.equal(closingProblem(at, at, now), null);
+  assert.equal(closingProblem(at + 60_000, at, now), null);
+  assert.equal(closingProblem(at + 60_001, at, now), 'settings-changed');
+  assert.equal(closingProblem(at, at + 60_001, now), 'settings-changed');
+  assert.equal(closingProblem(at - 1, at, now), 'closes-too-soon');
+  assert.equal(closingProblem(now + 1, now, now, 0), null); // a dev build
+  assert.equal(closingProblem(now, now, now, 0), 'closes-in-the-past');
+  for (const bad of [[NaN, at], [at, NaN]]) assert.equal(closingProblem(bad[0], bad[1], now), 'settings-changed');
+});
+
+test('the note beside the first link is read strictly, and the link with it', () => {
+  const noted = { decides: 'quadratic', draftIds: [7, 2, 11] };
+  assert.deepEqual(parseNoted({ ...link, ...noted }), noted);
+  assert.deepEqual(parseLink({ ...link, ...noted }), link);
+  for (const bad of [null, 'x', link, { ...noted, decides: 'x' }, { ...noted, draftIds: [] }, { ...noted, draftIds: ['7'] }]) assert.equal(parseNoted(bad), null);
 });
 
 test('a receipt code is eight characters, and needs this browser\'s key', () => {

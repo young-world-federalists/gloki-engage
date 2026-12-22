@@ -12,6 +12,8 @@
 //     the page already has. After it, readTwoBallots answers from that same
 //     reading until the ballots are due on the ledger, so no request to that
 //     node stands next to a ballot's arrival.
+//
+// Every failure leaves with a code (`pilot/<code>: …`), as in round.ts.
 import { contractRead, contractWrite } from '../../api';
 import { currentAgent } from '../../ibc';
 import { NO_BALLOT_PAPERS, getCommunityMembers, listsIssue } from '../../contracts/glokiEngageCommunity';
@@ -24,13 +26,15 @@ import {
 } from '../../contracts/secretBallot';
 import type { IMethod } from '../../interfaces';
 import { labelFor, parseSettings, sameAgent } from '../rules';
+import { coded, pilotError, signedIn } from './round';
 import type {
   BallotKind, BallotLink, BallotReceipt, BoxCheck, PollState, RecountVerdict, RoundRef, RoundResult, SendOptions, SendOutcome, SendProgress,
   TwoBallotChoices, TwoBallotSetup, TwoBallotState,
 } from '../types';
 import {
-  choiceProblem, choicesFrom, draftIdsOf, isCounted, isFinal, linkVerdict, mergeChecks, numbersFor, onLedger, otherKind, pairProblem,
-  parseLink, receiptCodeOf, roundResult, sameChoices, sendPlan, statusOf, type Expected, type PollCount, type PollFacts,
+  SHORTEST_VOTE, choiceProblem, choicesFrom, closingProblem, draftIdsOf, isCounted, isFinal, linkVerdict, mergeChecks, numbersFor, onLedger,
+  otherKind, pairProblem, parseLink, parseNoted, receiptCodeOf, roundResult, sameChoices, sameLink, sendPlan, statusOf, type Expected,
+  type NotedPolls, type PollCount, type PollFacts,
 } from './twoBallotsCore';
 
 const BALLOT_PROPERTY = 'pilot_ballot';
@@ -44,6 +48,30 @@ const MOST_DRAFTS = 64;
 
 const seconds = (): number => Date.now() / 1000;
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+// ─── Errors ─────────────────────────────────────────────────────────────────
+
+/** What secretBallot.ts says when a vote cannot be set up, as codes. */
+const SET_UP: [RegExp, string, string][] = [
+  [/without ballot boxes/i, 'no-boxes', 'this app was built without ballot boxes'],
+  [/voters with a ballot paper|no ballot papers/i, 'too-few-voters', 'too few members hold a ballot paper'],
+  [/ballot box agreed/i, 'box-refused', 'not every ballot box agreed to carry this vote'],
+];
+
+/** As `coded` in round.ts, with the ballots' own failures named first. */
+const codedVote = <T>(work: () => Promise<T>): Promise<T> => coded(async () => {
+  try {
+    return await work();
+  } catch (err) {
+    const message = messageOf(err);
+    if (message.startsWith('pilot/')) throw err;
+    // The boxes' round is not out: the ballots cannot be read yet, by anyone.
+    if ((err as { code?: unknown } | null)?.code === 'too-early') throw pilotError('not-counted', 'the ballots cannot be opened yet', err);
+    const known = err instanceof Error && err.name === NO_BALLOT_PAPERS ? SET_UP[1] : SET_UP.find(([pattern]) => pattern.test(message));
+    if (known) throw pilotError(known[1], known[2], err);
+    throw err;
+  }
+});
 
 // ─── The first link this device saw ─────────────────────────────────────────
 
@@ -60,10 +88,15 @@ function seenLinks(): Record<string, unknown> {
 
 const firstLink = (round: string): BallotLink | null => parseLink(seenLinks()[round]);
 
-/** Notes, on this device, the ballot a round votes by: the first one stays. */
-function rememberLink(round: string, link: BallotLink): void {
-  if (firstLink(round)) return;
-  localStorage.setItem(SEEN_NAME, JSON.stringify({ ...seenLinks(), [round]: link }));
+/**
+ * Notes, on this device, the ballot a round votes by: the first one stays.
+ * With it, which draft each number of a ballot is for (the same for everyone):
+ * unsentChoices reads it after a reload.
+ */
+function rememberLink(round: string, link: BallotLink, { decides, draftIds }: NotedPolls): void {
+  const first = firstLink(round);
+  if (first && (!sameLink(first, link) || parseNoted(seenLinks()[round]))) return;
+  localStorage.setItem(SEEN_NAME, JSON.stringify({ ...seenLinks(), [round]: { ...(first ?? link), decides, draftIds } }));
 }
 
 // ─── Reading ────────────────────────────────────────────────────────────────
@@ -134,12 +167,6 @@ async function readPair(link: BallotLink, expected: Expected): Promise<Pair | st
   return { link, deciding, comparison, draftIds, readAt: Math.min(deciding.state.readAt, comparison.state.readAt) };
 }
 
-function signedIn(): string {
-  const agent = currentAgent();
-  if (!agent) throw new Error('Not signed in to a node');
-  return agent;
-}
-
 async function properties(ref: RoundRef, agent: string): Promise<Record<string, string>> {
   registerInitiativeHost(ref.round, ref.server, ref.agent, ref.community);
   const values: unknown = await contractRead({
@@ -182,7 +209,7 @@ async function look(ref: RoundRef): Promise<Look> {
     if (err instanceof Error && err.name === NO_BALLOT_PAPERS) return without('unusable', link, 'this community has no ballot papers');
     throw err;
   }
-  rememberLink(ref.round, link);
+  rememberLink(ref.round, link, vote);
   // A ballot may have been handed in while this was being read: the page keeps what it voted on.
   if (seconds() < (quiet.get(key) ?? 0) && votes.has(key)) return { vote: votes.get(key)! };
   votes.set(key, vote);
@@ -217,7 +244,7 @@ function receiptOf(vote: Vote, p: PollReading, agent: string): BallotReceipt | n
     sentAt: Math.round((kept.sentAt || p.state.readAt) * 1000),
     receiptCode: receiptCodeOf(receiptKey(agent), commitment),
     ...choicesFrom(p.poll.kind, kept.choices, vote.draftIds),
-    onLedger: onLedger(kept, p.state.readAt),
+    onLedger: onLedger(kept, p.state.readAt, p.poll.closesAt),
   };
 }
 
@@ -232,37 +259,39 @@ function crowdProblem(vote: Vote): string | null {
   return `only ${vote.peers} members on the voter list hold the ballot paper it names; ${peersNeeded(vote)} are needed`;
 }
 
-export async function readTwoBallots(ref: RoundRef): Promise<TwoBallotState> {
-  const found = await look(ref);
-  if ('state' in found) return found.state;
-  const { vote } = found;
-  const agent = signedIn();
-  const now = seconds();
-  const status = statusOf(vote.deciding.facts, vote.comparison.facts, now);
-  // Someone who has voted still sees the vote when others have replaced their papers since.
-  const crowd = status === 'open' && receiptsOf(vote, agent).length === 0 ? crowdProblem(vote) : null;
-  if (crowd) return { status: 'unusable', reason: crowd, link: vote.link, rollSize: vote.deciding.state.commitments.length, onRoll: vote.onRoll, approval: null, quadratic: null };
-  const stateOf = (p: PollReading): PollState => ({
-    kind: p.poll.kind,
-    poll: p.poll.id,
-    deciding: p === vote.deciding,
-    draftIds: vote.draftIds,
-    labels: p.poll.labels,
-    credits: p.poll.kind === 'quadratic' ? p.poll.credits : 0,
-    closesAt: p.poll.closesAt * 1000,
-    cast: p.poll.cast,
-    counted: isCounted(p.facts, now),
-    myReceipt: receiptOf(vote, p, agent),
-    boxCheck: checkOf(p),
+export function readTwoBallots(ref: RoundRef): Promise<TwoBallotState> {
+  return codedVote(async () => {
+    const found = await look(ref);
+    if ('state' in found) return found.state;
+    const { vote } = found;
+    const agent = signedIn();
+    const now = seconds();
+    const status = statusOf(vote.deciding.facts, vote.comparison.facts, now);
+    // Someone who has voted still sees the vote when others have replaced their papers since.
+    const crowd = status === 'open' && receiptsOf(vote, agent).length === 0 ? crowdProblem(vote) : null;
+    if (crowd) return { status: 'unusable', reason: crowd, link: vote.link, rollSize: vote.deciding.state.commitments.length, onRoll: vote.onRoll, approval: null, quadratic: null };
+    const stateOf = (p: PollReading): PollState => ({
+      kind: p.poll.kind,
+      poll: p.poll.id,
+      deciding: p === vote.deciding,
+      draftIds: vote.draftIds,
+      labels: p.poll.labels,
+      credits: p.poll.kind === 'quadratic' ? p.poll.credits : 0,
+      closesAt: p.poll.closesAt * 1000,
+      cast: p.poll.cast,
+      counted: isCounted(p.facts, now),
+      myReceipt: receiptOf(vote, p, agent),
+      boxCheck: checkOf(p),
+    });
+    return {
+      status,
+      link: vote.link,
+      rollSize: vote.deciding.state.commitments.length,
+      onRoll: vote.onRoll,
+      approval: stateOf(byKind(vote, 'approval')),
+      quadratic: stateOf(byKind(vote, 'quadratic')),
+    };
   });
-  return {
-    status,
-    link: vote.link,
-    rollSize: vote.deciding.state.commitments.length,
-    onRoll: vote.onRoll,
-    approval: stateOf(byKind(vote, 'approval')),
-    quadratic: stateOf(byKind(vote, 'quadratic')),
-  };
 }
 
 /** The vote as this page last read it, without asking anyone; reads it only when the page has not yet. */
@@ -280,27 +309,29 @@ const checking = new Map<string, Promise<BoxCheck>>();
  * `agree`: stricter than the full app's vote, which is content with one. An
  * `agree` is not asked for again while the reading stays the same.
  */
-export async function checkBoxes(ref: RoundRef): Promise<BoxCheck> {
-  const vote = await shown(ref);
-  if (!vote || seconds() >= vote.deciding.poll.closesAt) return 'unknown';
-  const pair = polls(vote);
-  const merged = () => mergeChecks(checkOf(vote.deciding), checkOf(vote.comparison));
-  if (merged() === 'agree') return 'agree';
-  const key = pair.map((p) => p.digest).join(' ');
-  let going = checking.get(key);
-  if (!going) {
-    going = (async () => {
-      pair.forEach((p) => checks.set(p.digest, 'checking'));
-      const answers = await checkWithEveryBox(pair.map((p) => p.state)).catch((err: unknown) => {
-        console.error('Failed to ask the ballot boxes about the vote:', err);
-        return pair.map(() => 'unreachable' as const);
-      });
-      pair.forEach((p, i) => checks.set(p.digest, answers[i]));
-      return merged();
-    })().finally(() => checking.delete(key));
-    checking.set(key, going);
-  }
-  return going;
+export function checkBoxes(ref: RoundRef): Promise<BoxCheck> {
+  return codedVote(async () => {
+    const vote = await shown(ref);
+    if (!vote || seconds() >= vote.deciding.poll.closesAt) return 'unknown';
+    const pair = polls(vote);
+    const merged = () => mergeChecks(checkOf(vote.deciding), checkOf(vote.comparison));
+    if (merged() === 'agree') return 'agree';
+    const key = pair.map((p) => p.digest).join(' ');
+    let going = checking.get(key);
+    if (!going) {
+      going = (async () => {
+        pair.forEach((p) => checks.set(p.digest, 'checking'));
+        const answers = await checkWithEveryBox(pair.map((p) => p.state)).catch((err: unknown) => {
+          console.error('Failed to ask the ballot boxes about the vote:', err);
+          return pair.map(() => 'unreachable' as const);
+        });
+        pair.forEach((p, i) => checks.set(p.digest, answers[i]));
+        return merged();
+      })().finally(() => checking.delete(key));
+      checking.set(key, going);
+    }
+    return going;
+  });
 }
 
 type Failure = SendOutcome['failed'][number];
@@ -431,19 +462,23 @@ async function send(ref: RoundRef, vote: Vote, agent: string, choices: TwoBallot
   return outcome();
 }
 
-export async function myReceipts(ref: RoundRef): Promise<BallotReceipt[]> {
-  const vote = await shown(ref);
-  return vote ? receiptsOf(vote, signedIn()) : [];
+export function myReceipts(ref: RoundRef): Promise<BallotReceipt[]> {
+  return codedVote(async () => {
+    const vote = await shown(ref);
+    return vote ? receiptsOf(vote, signedIn()) : [];
+  });
 }
 
-export async function openBallots(ref: RoundRef): Promise<void> {
-  const found = await look(ref);
-  if ('state' in found) throw new Error(found.state.reason ?? 'This round has no ballot yet');
-  const { vote } = found;
-  if (seconds() < vote.deciding.poll.opensAt) throw new Error('The ballots cannot be opened yet');
-  for (const p of polls(vote)) {
-    if (p.poll.counted + p.poll.spoiled < p.poll.cast) await countPoll(p.state.link, p.poll);
-  }
+export function openBallots(ref: RoundRef): Promise<void> {
+  return codedVote(async () => {
+    const found = await look(ref);
+    if ('state' in found) throw found.state.status === 'none' ? pilotError('no-ballot', 'this round has no ballot yet') : pilotError('bad-ballot-link', found.state.reason ?? 'this round\'s ballot cannot be used here');
+    const { vote } = found;
+    if (seconds() < vote.deciding.poll.opensAt) throw pilotError('not-counted', 'the ballots cannot be opened yet');
+    for (const p of polls(vote)) {
+      if (p.poll.counted + p.poll.spoiled < p.poll.cast) await countPoll(p.state.link, p.poll);
+    }
+  });
 }
 
 const ledgerCount = (p: PollReading): PollCount => ({ totals: p.poll.totals, cast: p.poll.cast, counted: p.poll.counted, spoiled: p.poll.spoiled });
@@ -451,14 +486,16 @@ const ledgerCount = (p: PollReading): PollCount => ({ totals: p.poll.totals, cas
 /** A comparison nobody opened in the time for it is settled too: as not counted. */
 const isSettled = (p: PollReading, now: number): boolean => isCounted(p.facts, now) || now >= p.poll.openingEndsAt;
 
-export async function readResult(ref: RoundRef): Promise<RoundResult | null> {
-  const found = await look(ref);
-  if ('state' in found) return null;
-  const { vote } = found;
-  const now = seconds();
-  if (!isCounted(vote.deciding.facts, now)) return null;
-  const comparison = isSettled(vote.comparison, now) ? ledgerCount(vote.comparison) : null;
-  return roundResult(vote.decides, vote.draftIds, ledgerCount(vote.deciding), comparison, vote.deciding.state.commitments.length);
+export function readResult(ref: RoundRef): Promise<RoundResult | null> {
+  return codedVote(async () => {
+    const found = await look(ref);
+    if ('state' in found) return null;
+    const { vote } = found;
+    const now = seconds();
+    if (!isCounted(vote.deciding.facts, now)) return null;
+    const comparison = isSettled(vote.comparison, now) ? ledgerCount(vote.comparison) : null;
+    return roundResult(vote.decides, vote.draftIds, ledgerCount(vote.deciding), comparison, vote.deciding.state.commitments.length);
+  });
 }
 
 async function recountPair(pair: Pair): Promise<RecountVerdict> {
@@ -488,44 +525,52 @@ export async function recount(ref: RoundRef): Promise<RecountVerdict> {
   }
 }
 
-export async function setUpTwoBallots(ref: RoundRef, setup: TwoBallotSetup): Promise<BallotLink> {
-  const agent = signedIn();
-  // The ballot lives on the organizer's own node: a co-author elsewhere would link to a node that does not hold it.
-  if (!sameAgent(agent, ref.agent)) throw new Error('Only the round\'s organizer can open its ballots');
-  if (!secretVoteAvailable()) throw new Error('This app was built without ballot boxes');
-  const props = await properties(ref, agent);
-  const settings = parseSettings(props[SETTINGS_PROPERTY]);
-  if (!settings) throw new Error('The round\'s settings cannot be read');
-  // Two ballots about one issue share their scopes: a round has one, whichever way it was set up.
-  const taken = (p: Record<string, string>) => !!p[BALLOT_PROPERTY]?.trim() || !!p[SECRET_BALLOT_PROPERTY]?.trim();
-  if (taken(props) || firstLink(ref.round)) throw new Error('This round already has its ballots');
-  const labels = setup.drafts.map(labelFor);
-  if (!draftIdsOf(labels)) throw new Error('The ballot needs at least one draft, each listed once');
-  if (labels.length > MOST_DRAFTS) throw new Error(`A ballot holds at most ${MOST_DRAFTS} drafts`);
-  if (!(setup.closesAt > Date.now())) throw new Error('Voting must close in the future');
-  const members = await getCommunityMembers(ref.community);
-  const contract = await setUpTwoPolls({
-    subject: ref.round,
-    communityId: ref.community,
-    title: BALLOT_TITLE,
-    voters: members.map((m) => m.agent),
-    labels,
-    kinds: settings.decides === 'approval' ? ['approval', 'quadratic'] : ['quadratic', 'approval'],
-    credits: settings.credits,
-    closesAt: Math.floor(setup.closesAt / 1000),
-  }, ref.server);
-  // Setting up took a while: the round must still say what the polls were made for.
-  const after = await properties(ref, agent);
-  const still = parseSettings(after[SETTINGS_PROPERTY]);
-  if (taken(after)) throw new Error('This round already has its ballots');
-  if (still?.decides !== settings.decides || still.credits !== settings.credits) throw new Error('The round\'s settings changed while its ballots were being opened');
-  const link: BallotLink = { v: 1, contract, server: ref.server, agent, deciding: 1, comparison: 2 };
-  await contractWrite({
-    serverUrl: ref.server, publicKey: agent, contractId: ref.round,
-    method: { name: 'set_property', values: { key: BALLOT_PROPERTY, value: JSON.stringify(link) } } as IMethod,
+export function setUpTwoBallots(ref: RoundRef, setup: TwoBallotSetup): Promise<BallotLink> {
+  return codedVote(async () => {
+    const agent = signedIn();
+    // The ballot lives on the organizer's own node: a co-author elsewhere would link to a node that does not hold it.
+    if (!sameAgent(agent, ref.agent)) throw pilotError('not-organizer', 'only the round\'s organizer can open its ballots');
+    if (!secretVoteAvailable()) throw pilotError('no-boxes', 'this app was built without ballot boxes');
+    const props = await properties(ref, agent);
+    const settings = parseSettings(props[SETTINGS_PROPERTY]);
+    if (!settings) throw pilotError('not-a-round', 'the round\'s settings cannot be read');
+    // Two ballots about one issue share their scopes: a round has one, whichever way it was set up.
+    const taken = (p: Record<string, string>) => !!p[BALLOT_PROPERTY]?.trim() || !!p[SECRET_BALLOT_PROPERTY]?.trim();
+    if (taken(props) || firstLink(ref.round)) throw pilotError('already-open', 'this round already has its ballots');
+    const labels = setup.drafts.map(labelFor);
+    if (labels.length === 0) throw pilotError('no-drafts', 'the ballot needs at least one draft');
+    const draftIds = draftIdsOf(labels);
+    if (!draftIds) throw pilotError('failed', 'a draft is listed twice, or has no number');
+    if (labels.length > MOST_DRAFTS) throw pilotError('ballot-too-long', `a ballot holds at most ${MOST_DRAFTS} drafts`);
+    // Both polls close when the round says, and are open long enough for ballots to go on the ledger together. A dev build may try short votes.
+    const problem = closingProblem(setup.closesAt, Date.parse(settings.voteCloses), Date.now(), import.meta.env.DEV ? 0 : SHORTEST_VOTE);
+    if (problem) throw pilotError(problem, `voting cannot close at ${setup.closesAt} (the round says ${settings.voteCloses})`);
+    const members = await getCommunityMembers(ref.community);
+    const contract = await setUpTwoPolls({
+      subject: ref.round,
+      communityId: ref.community,
+      title: BALLOT_TITLE,
+      voters: members.map((m) => m.agent),
+      labels,
+      kinds: settings.decides === 'approval' ? ['approval', 'quadratic'] : ['quadratic', 'approval'],
+      credits: settings.credits,
+      closesAt: Math.floor(setup.closesAt / 1000),
+    }, ref.server);
+    // Setting up took a while: the round must still say what the polls were made for.
+    const after = await properties(ref, agent);
+    const still = parseSettings(after[SETTINGS_PROPERTY]);
+    if (taken(after)) throw pilotError('already-open', 'this round already has its ballots');
+    if (still?.decides !== settings.decides || still.credits !== settings.credits || still.voteCloses !== settings.voteCloses) {
+      throw pilotError('settings-changed', 'the round\'s settings changed while its ballots were being opened');
+    }
+    const link: BallotLink = { v: 1, contract, server: ref.server, agent, deciding: 1, comparison: 2 };
+    await contractWrite({
+      serverUrl: ref.server, publicKey: agent, contractId: ref.round,
+      method: { name: 'set_property', values: { key: BALLOT_PROPERTY, value: JSON.stringify(link) } } as IMethod,
+    });
+    rememberLink(ref.round, link, { decides: settings.decides, draftIds });
+    return link;
   });
-  rememberLink(ref.round, link);
-  return link;
 }
 
 // ─── Beyond TwoBallotsApi: for the ballot screen, if the chair wants them ───
@@ -533,14 +578,29 @@ export async function setUpTwoBallots(ref: RoundRef, setup: TwoBallotSetup): Pro
 /**
  * The ballots this device made that no box has taken, as choices by draft.
  * Send sends those same ballots, and refuses other choices: a page that was
- * reloaded after a failed Send needs them to offer "Send again". Asks nobody.
+ * reloaded after a failed Send needs them to offer "Send again". Asks nobody:
+ * before the page has read the vote, the answer comes from what this device
+ * kept. One handed in by hand at a box's page still shows until the vote is
+ * read: only the ledger says that it arrived.
  */
 export function unsentChoices(ref: RoundRef): Partial<TwoBallotChoices> {
   const agent = currentAgent();
-  const vote = agent ? votes.get(pageKey(ref.round, agent)) : undefined;
-  if (!agent || !vote) return {};
-  const waiting = polls(vote).map((p) => [p, keptOf(p, agent)] as const).filter(([, kept]) => kept && kept.sentAt === 0 && !kept.recorded && !kept.used);
-  return Object.assign({}, ...waiting.map(([p, kept]) => choicesFrom(p.poll.kind, kept!.choices, vote.draftIds))) as Partial<TwoBallotChoices>;
+  if (!agent) return {};
+  const waiting = (kept: MyBallot | null): kept is MyBallot => !!kept && kept.sentAt === 0 && !kept.recorded && !kept.used;
+  const vote = votes.get(pageKey(ref.round, agent));
+  if (vote) {
+    const kept = polls(vote).map((p) => [p.poll.kind, keptOf(p, agent)] as const);
+    return Object.assign({}, ...kept.map(([kind, k]) => (waiting(k) ? choicesFrom(kind, k.choices, vote.draftIds) : {}))) as Partial<TwoBallotChoices>;
+  }
+  const link = firstLink(ref.round);
+  const noted = parseNoted(seenLinks()[ref.round]);
+  if (!link || !noted) return {};
+  const unread = (poll: number): SecretBallotState => (
+    { link: { contract: link.contract, server: link.server, agent: link.agent, poll }, subject: '', commitments: [], poll: null, ballots: [], readAt: 0 });
+  return Object.assign({}, ...[[noted.decides, link.deciding] as const, [otherKind(noted.decides), link.comparison] as const].map(([kind, poll]) => {
+    const kept = myBallot(unread(poll), agent);
+    return waiting(kept) && kept.choices.length === noted.draftIds.length ? choicesFrom(kind, kept.choices, noted.draftIds) : {};
+  })) as Partial<TwoBallotChoices>;
 }
 
 /**
@@ -560,19 +620,21 @@ export function pastePage(ref: RoundRef, kind: BallotKind): string | null {
 
 async function publicPair(link: BallotLink, decides?: BallotKind): Promise<Pair> {
   const parsed = parseLink(link);
-  if (!parsed) throw new Error('This is not a round\'s ballot link');
+  if (!parsed) throw pilotError('bad-ballot-link', 'this is not a round\'s ballot link');
   const deciding = decides ?? (await readPoll(parsed, 1))?.poll.kind;
-  if (!deciding) throw new Error('The ballot does not hold two polls this app can read');
+  if (!deciding) throw pilotError('bad-ballot-link', 'the ballot does not hold two polls this app can read');
   const pair = await readPair(parsed, { decides: deciding });
-  if (typeof pair === 'string') throw new Error(`This ballot cannot be used: ${pair}`);
+  if (typeof pair === 'string') throw pilotError('bad-ballot-link', `this ballot cannot be used: ${pair}`);
   return pair;
 }
 
 /** The round's result, with every ballot opened and counted in this browser. Fails until the ballots can be opened. */
-export async function publicCount(link: BallotLink, decides: BallotKind): Promise<RoundResult> {
-  const pair = await publicPair(link, decides);
-  const [deciding, comparison] = await Promise.all(polls(pair).map((p) => countHere(p.state)));
-  return roundResult(decides, pair.draftIds, deciding, comparison, pair.deciding.state.commitments.length)!;
+export function publicCount(link: BallotLink, decides: BallotKind): Promise<RoundResult> {
+  return codedVote(async () => {
+    const pair = await publicPair(link, decides);
+    const [deciding, comparison] = await Promise.all(polls(pair).map((p) => countHere(p.state)));
+    return roundResult(decides, pair.draftIds, deciding, comparison, pair.deciding.state.commitments.length)!;
+  });
 }
 
 /** This browser's own recount of both polls against the ledger's totals, proofs included. */
@@ -585,9 +647,11 @@ export async function publicRecount(link: BallotLink): Promise<RecountVerdict> {
 }
 
 /** The deciding poll's labels, in ballot order. */
-export async function publicLabels(link: BallotLink): Promise<string[]> {
-  const parsed = parseLink(link);
-  const deciding = parsed && (await readPoll(parsed, parsed.deciding));
-  if (!deciding) throw new Error('The ballot does not hold a poll this app can read');
-  return deciding.poll.labels;
+export function publicLabels(link: BallotLink): Promise<string[]> {
+  return codedVote(async () => {
+    const parsed = parseLink(link);
+    const deciding = parsed && (await readPoll(parsed, parsed.deciding));
+    if (!deciding) throw pilotError('bad-ballot-link', 'the ballot does not hold a poll this app can read');
+    return deciding.poll.labels;
+  });
 }

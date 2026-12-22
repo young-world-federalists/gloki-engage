@@ -10,7 +10,7 @@ import * as realRound from './real/round';
 import * as realTwoBallots from './real/twoBallots';
 import * as realRecord from './real/record';
 import * as demo from '../demo/pilot';
-import type { BallotKind, RecordApi, RoundApi, RoundRef, TwoBallotChoices, TwoBallotsApi } from './types';
+import type { BallotKind, PaperApi, RecordApi, RoundApi, RoundRef, TwoBallotChoices, TwoBallotsApi } from './types';
 
 export type * from './types';
 export * as rules from './rules';
@@ -30,6 +30,10 @@ const REAL: { round: RoundApi; twoBallots: TwoBallotsApi; record: RecordApi } = 
 };
 const DEMO: typeof REAL = { round: demo.round, twoBallots: demo.twoBallots, record: demo.record };
 
+// In the demo layer the viewer's paper is always here, until that layer says otherwise.
+const DEMO_PAPER: PaperApi = { paperPlace: () => Promise.resolve('here'), takePaperHere: () => Promise.resolve() };
+const paper = (): PaperApi => (isDemoDataMode() ? DEMO_PAPER : realRound);
+
 const layer = () => (isDemoDataMode() ? DEMO : REAL);
 
 // ─── Round (real/round.ts · demo/pilot/round.ts) ────────────────────────────
@@ -42,6 +46,8 @@ export const requestLink: RoundApi['requestLink'] = (ref) => layer().round.reque
 export const letIn: RoundApi['letIn'] = (ref, agent) => layer().round.letIn(ref, agent);
 export const joinRound: RoundApi['joinRound'] = (ref) => layer().round.joinRound(ref);
 export const listMembers: RoundApi['listMembers'] = (ref) => layer().round.listMembers(ref);
+export const paperPlace: PaperApi['paperPlace'] = (ref) => paper().paperPlace(ref);
+export const takePaperHere: PaperApi['takePaperHere'] = (ref) => paper().takePaperHere(ref);
 export const listDrafts: RoundApi['listDrafts'] = (ref) => layer().round.listDrafts(ref);
 export const addDraft: RoundApi['addDraft'] = (ref, text) => layer().round.addDraft(ref, text);
 export const reviseDraft: RoundApi['reviseDraft'] = (ref, draftId, text) => layer().round.reviseDraft(ref, draftId, text);
@@ -65,7 +71,7 @@ export const recount: TwoBallotsApi['recount'] = (ref) => layer().twoBallots.rec
 /**
  * The ballots this device made that no box has taken yet, as choices. A made
  * ballot is final: after a reload the ballot screen offers "Send again" with
- * exactly these. Asks nobody. Empty in the demo layer.
+ * exactly these. Asks nobody, also before the vote was read. Empty in the demo layer.
  */
 export const unsentChoices = (ref: RoundRef): Partial<TwoBallotChoices> =>
   isDemoDataMode() ? {} : realTwoBallots.unsentChoices(ref);

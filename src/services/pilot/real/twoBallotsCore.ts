@@ -34,6 +34,19 @@ export const sameLink = (a: BallotLink, b: BallotLink): boolean =>
   a.contract === b.contract && trimmed(a.server) === trimmed(b.server) && a.agent.toLowerCase() === b.agent.toLowerCase() &&
   a.deciding === b.deciding && a.comparison === b.comparison;
 
+/** What a device noted of a round's vote when it first read it: which draft each number of a ballot is for. */
+export interface NotedPolls {
+  decides: BallotKind;
+  draftIds: number[];
+}
+
+/** The note kept beside the first link, or null when there is none this app can read. */
+export function parseNoted(value: unknown): NotedPolls | null {
+  const n = (value && typeof value === 'object' ? value : {}) as Partial<NotedPolls>;
+  const ids = Array.isArray(n.draftIds) && n.draftIds.length > 0 && n.draftIds.every((id) => Number.isSafeInteger(id) && id >= 1);
+  return ids && (n.decides === 'approval' || n.decides === 'quadratic') ? { decides: n.decides, draftIds: [...n.draftIds!] } : null;
+}
+
 export type LinkVerdict =
   | { status: 'none' }
   | { status: 'unusable'; reason: string; link: BallotLink | null }
@@ -53,6 +66,25 @@ export function linkVerdict(value: unknown, first: BallotLink | null, boxes: boo
   if (first && !sameLink(first, link)) return { status: 'unusable', reason: 'the round names another ballot than the one this device saw first', link: first };
   if (!boxes) return { status: 'unusable', reason: 'this build names no ballot boxes', link };
   return { status: 'ok', link };
+}
+
+// ─── The closing time ───────────────────────────────────────────────────────
+
+/**
+ * The shortest time a vote stays open, in milliseconds. The boxes put ballots
+ * on the ledger together until their hand-in margin before the close (600 s,
+ * HANDIN_RULES in services/ballot/handin.ts); after that each goes alone, with
+ * no others to stand among.
+ */
+export const SHORTEST_VOTE = 30 * 60_000;
+/** How far the polls' closing time may be from the round's, in milliseconds. */
+const SAME_TIME = 60_000;
+
+/** Why a vote cannot be set up to close at `closesAt`, as an error code, or null. All in milliseconds. */
+export function closingProblem(closesAt: number, roundCloses: number, now: number, shortest = SHORTEST_VOTE): 'settings-changed' | 'closes-in-the-past' | 'closes-too-soon' | null {
+  if (!(Math.abs(closesAt - roundCloses) <= SAME_TIME)) return 'settings-changed';
+  if (closesAt <= now) return 'closes-in-the-past';
+  return closesAt - now < shortest ? 'closes-too-soon' : null;
 }
 
 // ─── The two polls ──────────────────────────────────────────────────────────
@@ -192,9 +224,14 @@ export function sendPlan(kept: KeptBallot | null, asked: readonly number[], read
   return kept.sentAt > 0 ? 'again' : 'send';
 }
 
-/** Whether a ballot sent is on the ledger, as far as a reading made at `readAt` can say. */
-export const onLedger = (kept: KeptBallot, readAt: number): boolean | null =>
-  kept.recorded ? true : readAt <= kept.sentAt ? null : false;
+/**
+ * Whether a ballot sent is on the ledger, as far as a reading made at `readAt`
+ * can say. `null` while it is not due: the boxes hand ballots in together, and
+ * said by when (`by`; without a time of theirs, the close). `false` only when a
+ * reading made after that does not show it.
+ */
+export const onLedger = (kept: KeptBallot, readAt: number, closesAt: number): boolean | null =>
+  kept.recorded ? true : readAt > (kept.by > 0 ? kept.by : closesAt) ? false : null;
 
 const RECEIPT_LABEL = 'gloki-pilot-receipt-1';
 

@@ -5,7 +5,8 @@
 import { randomBytes } from 'node:crypto';
 import { agent, deploy, guestJoin, partnerJoin, ok, refused, eq, finish, Ibc, NODE } from './lib.mjs';
 import * as rules from '../../src/services/pilot/rules.ts';
-import { newVoterSecret, voterIdentityFor } from '../../src/services/ballot/identity.ts';
+import { commitmentOfKey, newVoterSecret, voterIdentityFor } from '../../src/services/ballot/identity.ts';
+import { rollFrom } from '../../src/services/ballot/crowd.ts';
 
 const C = 'GlokiEngageCommunity';
 const I = 'GlokiEngageInitiative';
@@ -186,6 +187,20 @@ async function comeInAfterJoin() {
   const [key_x, key_y] = voterIdentityFor(newVoterSecret(), com).publicKey.map(String);
   await newcomer.write(com, 'take_ballot_paper', { key_x, key_y });
 }
+
+console.log('-- a second phone');
+await ok('a new ballot paper takes the place of the one on the first phone, on the list a vote would go by', async () => {
+  const roll = async () => {
+    const [members, listed] = [await organizer.read(com, 'get_members'), await organizer.read(com, 'get_ballot_papers')];
+    const all = listed.map((p) => ({ agent: p.agent, x: BigInt(p.key_x), y: BigInt(p.key_y), commitment: commitmentOfKey(BigInt(p.key_x), BigInt(p.key_y)) }));
+    return rollFrom(all, members.map((m) => m.agent)).map((p) => [p.agent, p.x.toString()]);
+  };
+  const before = await soon(async () => { const r = await roll(); eq(r.length, 4); return r; });
+  const [key_x, key_y] = voterIdentityFor(newVoterSecret(), com).publicKey.map(String);
+  await ben.write(com, 'replace_ballot_paper', { key_x, key_y });
+  await soon(async () => eq(new Map(await roll()).get(ben.agent), key_x));
+  eq((await roll()).filter(([who]) => who !== ben.agent), before.filter(([who]) => who !== ben.agent));
+});
 
 console.log('-- strangers and the round');
 for (const [method, opt] of [['get_overview', {}], ['get_discussion', {}], ['get_properties', {}], ['get_proposals', sol], ['get_approvals', sol]]) {
