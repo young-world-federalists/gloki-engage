@@ -17,6 +17,86 @@ words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
 
+## 2026-12-22 (the issue pathway): three issue properties, no contract or node change
+
+An issue now has its own page and five steps. Nothing is deployed differently: the app writes three
+new keys with the issue's existing `set_property` (silent, authors only) and reads them in
+`get_properties` (part of `get_overview`). One function list changes (the passkey list, below). Shapes:
+`src/types/pathway.ts`; reading, checking and size limits: `src/services/pathway/plan.ts`; reads and
+writes: `src/services/contracts/issuePlan.ts`. Each value is a JSON string. Times are ISO 8601; `by` and
+`setBy` are agent ids. Nothing in them names members or the voter roll (`by`, `setBy` are the person
+who moved it on).
+
+**`stage_log`** (`StageLogEntry[]`): who moved the issue on, and when. Read fresh and appended after each
+move; at most 200 entries; an unreadable entry is skipped; a failed append never blocks the move.
+
+```ts
+{ stage: 'problem' | 'discussion' | 'proposals' | 'vote' | 'mandate', at: string, by: string,
+  // the 'mandate' entry only, counts only:
+  eligible?: number, voters?: number, nonVerifiedBallots?: number, offBallotBallots?: number,
+  ended?: 'atClose' | 'allVoted' | 'byMover' }
+```
+
+**`stage_plan`** (`StagePlanV1`): an advisory date for Causes or Solutions. It counts only while `stage`
+is the issue's stage.
+
+```ts
+{ v: 1, stage: 'discussion' | 'proposals', until: string | null }   // null: the date was taken away
+```
+
+**`vote_plan`** (`VotePlanV1`): the vote's record. It counts only in Vote or Mandate, so one left by a
+failed move is rewritten on the next try. Order: write it (silent), `set_stage('vote')` (passkey), work
+the ballot out again and, if backings changed in between, rewrite `ballot`, `leftOff` and `ballotAt`
+once, then append `stage_log`.
+
+```ts
+{ v: 1,
+  mode: 'open' | 'secret',
+  rules: { needsBacker: boolean, close: 'fixed' | 'advisory', resultsAfterVoting: boolean },
+  closesAt: string | null,      // required when close is 'fixed'; at least 24 h ahead when written
+  setAt: string, setBy: string,
+  ballot: string[],             // proposal ids, in creation order
+  leftOff: { id: string, why: 'merged' | 'noBacker' }[],
+  ballotAt?: string,            // set once, if the ballot was written again after the move
+  changes: { at: string, by: string, closesAt: string }[] }   // later closing times only, appended
+```
+
+The closing time is `closesAt` moved by the `changes` that hold (each later than the one before and made
+before it passed; open votes only). An issue at Vote with no `vote_plan` (the running TEST vote) behaves
+exactly as before. A `vote_plan` the app cannot read shows no open ballot. A planned vote counts hearts
+for the ids in `ballot` only; a secret vote's poll is built from `ballot`.
+
+**The adapter's guard.** `allocate` (`glokiEngageInitiative.ts`) is refused ("This issue votes by secret
+ballot") when the issue has a ballot link, and also while `vote_plan.mode` reads `secret` and no link
+exists yet: a vote planned as secret never takes an open ballot during its set-up.
+
+**Read rule.** No read may be added, skipped or changed because of what a device did with a ballot. While
+an issue says its vote is or is about to be secret, the page does not ask `get_my_allocation`. The box
+reads no secret ballot: its numbers come from the page's one `useSecretVote`.
+
+**Told, not asked: a re-read every 60 s.** A reader whose node does not hold the issue gets no events, so
+the issue page on screen reads again every 60 s while it is visible (`hooks/useIssueSnapshot.ts`). It
+stops once the reader's node holds the issue. Joining them to get events would tell the issue's node who
+reads, so nothing joins.
+
+**Passkey list (please agree).** `add_co_author` and `mark_merged_into` are now in `INITIATIVE.exclude`
+(`contractSources.ts`): a co-author can do everything the starter can, ending the vote too, for good.
+The app lets only the starter add one, from the members, after a warning. **Residual:** people who trusted
+the app before keep their old permissions until they approve again; the app's warning still guards them.
+
+**What the contract cannot enforce** (the app only makes it visible):
+- Any author or co-author can rewrite any property, `vote_plan` included, silently and at any time.
+- Ballots are taken at Vote whatever `closesAt` says; a ballot records no time.
+- The contract does not know members, so who backs and who counts is checked by each app.
+- A solution's co-authors are typed by its writer (`co_authors` in `add_proposal`).
+- A co-author can add further co-authors and cannot be removed; "only the starter adds" is the app's rule.
+
+**For the next contract version** (new issues only; nothing waits for it): `remove_co_author`;
+`set_stage` stamps its time; `decide_merge_suggestion` refused once the vote starts; `set_details`
+refused after another person has seconded; a close the contract keeps (ballots carry a time and late
+ones are refused); `ready()` and `unready()`; membership and verification checked on each act; expert
+naming that refuses yourself, or removed.
+
 ## 2026-12-22 (later) — Invitations that let a person in (`GlokiEngageCommunity.sol`, source changed)
 
 Making an invitation to a members-only community is now the member's approval of one person, given

@@ -65,8 +65,8 @@ starts from the URL alone. (So no link needs to carry the flag by hand.)
 
 Pages that depend on the URL's sub-path decide per sub-page: the community page (`CommunityView`) uses
 the real layer for its real-only sub-pages (Identity & Trust, Start an initiative) and the flag for the
-rest; the issue page (`InitiativeView`) has a two-state discussion and demo-only suggest/collaboration
-views.
+rest; the issue route (`InitiativeView`) has a two-state issue page and demo-only suggest/collaboration
+views (see [The issue page's two states](#the-issue-pages-two-states-22-dec-2026)).
 
 ## Rules
 
@@ -125,14 +125,35 @@ list only their own layer through `communitiesForMode`.
 | `/` (Home), `/stage/:stageId`, `/organization` | **two states** (same component; real vs demo communities) |
 | `/identity/communities`, `/identity/hidden` | **two states** (separate demo variant, `Communities.demo.tsx`) |
 | `/community/:communityId` (feed), `…/members` | **two states** (the community is looked up in the page's layer) |
-| `/initiative/…/:initiativeId/discussion`, `/mandate/:communityId/:mandateId` | **two states** (with "not found") |
-| `/initiative/…/:initiativeId` | redirects to the community feed |
+| `/initiative/…/:initiativeId` (the issue page), `…/discussion` (the same page, at its Causes heading), `/mandate/:communityId/:mandateId` | **two states** (with "not found") |
 | `/welcome/*`, `/identity/profile`, `/identity/join`, `/identity/verification`, `…/request`, `…/approve`, `/create-community`, `/community/:id/create-initiative`, `/community/:id/identity` | **real only** |
 | `/forum` (beta) | **two states** (the network's forum vs the seeded demo thread) |
 | `/community/:id/collab`, `collab/:collabId`, `chat`, `chat/:topicId`, `currency`, `settings`, `write-together`; `/identity/verification/invite`, `call`, `daily`; `/identity/notifications`; `…/:initiativeId/suggest`, `…/collaboration` | **demo only** |
 | `/rounds`, `/round/:host/:agent/:communityId/:roundId/*`, `/result/*` (pilot round; not in the beta) | **two states** |
 | `/invite`, `/create-round/:communityId` (pilot round; not in the beta) | **real only** |
 | `/identity/about`, `/identity/contact`, `/lab/presence`, not-found | no data |
+
+## The issue page's two states (22 Dec 2026)
+
+One page, `src/pages/collaboration/IssuePage.tsx`, in both states; the data layer is what changes.
+
+- **Real.** Before it reads an issue, the page finds where it is kept and whether this person may read it
+  (`IssuePage.access.ts`). Live updates come from the node, and a reader whose node holds nothing gets a
+  re-read every 60 s ([ARCHITECTURE.md](../ARCHITECTURE.md), "Live updates").
+- **Demo.** A demo issue lives in the demo layer, so nothing is looked up. The demo layer sends no
+  events: whatever writes there calls the snapshot's `refresh()` afterwards. The page asks for no ballot
+  paper.
+
+Four things stay on demo pages only, behind `isDemoDataMode()`. Real pages do not offer them:
+
+| Demo only | On real pages | Why |
+|---|---|---|
+| Expert review: ask an expert, add a review | No expert is asked and no review is added. An older review reads "Review by {name}" | Anyone can name anyone an expert, themselves included |
+| Members' "Suggest merge" on a solution | Not offered. The writer may still answer an older pending suggestion, during Solutions only, and an accepted one still keeps that solution off the ballot | It changed nothing and was a trap |
+| Conviction strength on a mandate (stake, duration, weight) | A plain count: "Back this mandate" | It read as unequal weight |
+| "Suggest" (a note to the author, `…/suggest`) | Not offered | It exists only as a demo |
+
+`…/suggest` and `…/collaboration` are `DemoOnlyPage`. Without the flag they say "not yet implemented".
 
 ## The pilot's sample round
 
