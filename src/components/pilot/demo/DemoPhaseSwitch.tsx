@@ -8,14 +8,14 @@ import styles from './DemoPhaseSwitch.module.scss';
 
 /**
  * Steps a presenter through the sample round (docs/PILOT.md; W3). Demo mode
- * only: the round's layout mounts it there and nowhere else. Moves the sample
+ * only (`result` is counted and not yet published): the round's layout mounts it there and nowhere else. Moves the sample
  * round in this browser, then has the layout read it again.
  */
 const DemoPhaseSwitch: React.FC = () => {
   const t = useT();
   const { reload, reloadBallots } = useRound();
   const [busy, setBusy] = useState(false);
-  // Read at each render: sending a ballot or opening the count moves it too.
+  // Read at each render: sending a ballot, opening the count or publishing moves it too.
   const current = getDemoPhase();
 
   const phases: { value: DemoPhase; label: string }[] = [
@@ -24,6 +24,7 @@ const DemoPhaseSwitch: React.FC = () => {
     { value: 'voted', label: t('pilot.demo.phase.voted', 'Voted') },
     { value: 'counting', label: t('pilot.demo.phase.counting', 'Counting') },
     { value: 'result', label: t('pilot.demo.phase.result', 'Result') },
+    { value: 'published', label: t('pilot.demo.phase.published', 'Published') },
   ];
 
   const move = async (change: () => void) => {

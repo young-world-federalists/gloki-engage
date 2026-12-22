@@ -1,7 +1,101 @@
 synthetic,draft_id,written_order,title,cosigners,approval_total,approval_rank,quadratic_total,quadratic_rank,won,text
-TRUE,1,1,Synthetic draft A,5,14,1,83,1,TRUE,Synthetic text of draft A. Nobody wrote this.
-TRUE,2,2,Synthetic draft B,1,9,4,51,4,FALSE,Synthetic text of draft B. Nobody wrote this.
-TRUE,4,3,Synthetic draft C,8,12,2,71,2,FALSE,Synthetic text of draft C. Nobody wrote this.
-TRUE,5,4,Synthetic draft D,5,7,5,38,5,FALSE,Synthetic text of draft D. Nobody wrote this.
-TRUE,7,5,Synthetic draft E,6,3,6,20,6,FALSE,Synthetic text of draft E. Nobody wrote this.
-TRUE,8,6,Synthetic draft F,6,12,2,65,3,FALSE,Synthetic text of draft F. Nobody wrote this.
+TRUE,6,1,A Parliamentary Assembly at the United Nations,4,10,1,84,1,TRUE,"Noting that the United Nations speaks for governments, and that no body in it is chosen by the people of the world;
+
+Noting that parliaments and citizens in many countries have supported a parliamentary body at the United Nations for decades;
+
+Noting that such an assembly can begin as an advisory body under Article 22 of the Charter, without changing the Charter itself;
+
+The Congress calls on:
+
+1. All member states to support a United Nations Parliamentary Assembly, set up by a vote of the General Assembly.
+
+2. The General Assembly to give this body the right to question senior officials, to give advice on the budget and to propose items for debate.
+
+3. National parliaments to send members who reflect all parties, with equal numbers of women and men, and at least one member under thirty five from each country.
+
+4. The assembly to give small states a fair voice and large populations a fair weight, and to publish how seats are shared.
+
+5. The assembly to prepare a plan for direct elections within ten years, beginning with the countries that are ready."
+TRUE,2,2,A seat for future generations,2,6,2,71,2,FALSE,"Noting that decisions made today on climate, debt and technology will bind people who are not yet born and cannot vote;
+
+Noting that states adopted a Declaration on Future Generations in 2024, and that a declaration alone gives nobody the duty to speak up when it is ignored;
+
+Noting that several countries and regions have tried an ombudsperson or commissioner for future generations, and that we can learn from what worked and what was closed down;
+
+The Congress calls on:
+
+1. The Secretary-General to appoint a High Representative for Future Generations with a fixed term and an independent office.
+
+2. The General Assembly to give this person the right to speak in every main committee and to publish an opinion on any draft resolution with effects beyond thirty years.
+
+3. Member states to choose the candidate through an open process, with hearings that include young people from every region.
+
+4. Our member organizations to propose the same office in their own countries, and to report to the next Congress on what they achieved."
+TRUE,9,3,Limit the veto in the Security Council,3,4,5,65,3,FALSE,"Noting that any one of five states can stop the Security Council from acting, even when mass atrocities are under way;
+
+Noting that since 2022 the General Assembly meets within ten working days whenever a veto is cast, and that this has made each veto more visible without making it harder to use;
+
+Noting that ending the veto needs a change to the Charter, which the five permanent members can block, while a promise not to use it needs nobody’s permission;
+
+The Congress calls on:
+
+1. The five permanent members to give up the veto in cases of genocide, crimes against humanity and war crimes, and to say so in writing.
+
+2. The Secretary-General to tell the Council when a case meets this test, so that the states involved do not judge themselves.
+
+3. The General Assembly to recommend action of its own whenever a veto blocks the Council in such a case.
+
+4. Candidates for elected seats on the Council to say in public whether they support this limit.
+
+5. Our member organizations to publish, once a year, a short list of every veto cast and what it stopped."
+TRUE,4,4,A global citizens’ initiative,3,4,5,58,6,FALSE,"Noting that a person can petition a town council or a parliament in many countries, and has no formal way to put a question to the United Nations;
+
+Noting that the European Union already lets one million citizens ask for a new law, and that this shows both the promise of such a tool and its limits when institutions may ignore the answer;
+
+Noting that people without steady internet access or an identity document are the ones most easily left out of online petitions;
+
+The Congress calls on:
+
+1. The General Assembly to place a proposal on its agenda when it is signed by five million people from at least ten countries in every world region.
+
+2. The United Nations to offer signing on paper and by basic phone as well as online, in all official languages.
+
+3. Member states to protect everyone who signs or collects signatures from pressure and punishment.
+
+4. The General Assembly to give a public answer within one year, with reasons, whether or not it agrees.
+
+5. Our member organizations to run a trial initiative on one question before the next Congress."
+TRUE,5,5,An international anti-corruption court,3,6,2,63,4,FALSE,"Noting that when leaders steal public money, the courts of their own country are often the least able to judge them;
+
+Noting that almost every state has joined the United Nations Convention against Corruption, and that no international court can act when a state does not keep its promise;
+
+Noting that stolen money usually crosses several borders, and that the countries where it is hidden share the responsibility;
+
+The Congress calls on:
+
+1. A group of willing states from every region to begin talks on a treaty for an international anti-corruption court.
+
+2. These states to give the court power over heads of state and senior officials when national courts are unwilling or unable to act.
+
+3. The treaty to return recovered money to the people it was taken from, under public oversight, and never through the same officials.
+
+4. The treaty to protect witnesses, journalists and whistleblowers, including help to move to another country.
+
+5. Our member organizations to ask their governments for a clear yes or no before the next Congress."
+TRUE,7,6,Binding global rules for advanced AI,2,6,2,63,4,FALSE,"Noting that the most powerful AI systems are built by a few companies in a few countries, while their effects reach everyone;
+
+Noting that states have agreed on principles for AI many times, and that principles without inspection depend on the good will of those who are being asked to slow down;
+
+Noting that many countries have little computing power of their own and are at risk of being only a market and a source of data;
+
+The Congress calls on:
+
+1. Member states to begin talks on a binding treaty for the most capable AI systems, open to every state on equal terms.
+
+2. The treaty to create an international agency that can inspect large training runs and publish what it finds.
+
+3. The treaty to ban weapons that choose and attack human targets without meaningful human control.
+
+4. States and companies to pay into a shared fund, so that researchers in every region can study these systems and use them for public good.
+
+5. Our member organizations to bring workers, students and people affected by automated decisions into the talks."

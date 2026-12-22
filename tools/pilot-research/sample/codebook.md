@@ -2,7 +2,7 @@
 
 > **SYNTHETIC DATA. Nobody voted, nobody answered.** A program made these numbers up to show the shape of the tables. Nothing here is a finding. Every row has `synthetic` set to TRUE.
 
-Round: SYNTHETIC: which made-up resolution goes forward?
+Round: Which resolution do we take to the World Federalist Movement Congress?
 
 ## What is in this folder
 
@@ -24,7 +24,7 @@ The files are CSV as in RFC 4180, in UTF-8. A missing value is `NA`. Truth value
 | Counted ballots, quadratic | 18 |
 | Records received | 14 |
 | Records in paired.csv | 14 |
-| Records with both ballots | 13 |
+| Records with both ballots | 12 |
 | Records with survey answers | 13 |
 
 ## What to keep in mind
@@ -70,7 +70,7 @@ One row for each draft on the ballot.
 | --- | --- | --- | --- |
 | `synthetic` | TRUE/FALSE | TRUE, FALSE | TRUE when the data is made up. Never report rows marked TRUE as a finding. |
 | `draft_id` | whole number | 1 and up | The draft. The same number is used in every table. |
-| `written_order` | whole number | 1 and up | Its place on the ballot, which is the order in which the drafts were written. |
+| `written_order` | whole number | 1 and up | Its place on the ballot, which is the order in which the drafts were begun. A revised draft keeps its place and gets a new, higher number. |
 | `title` | text | any | Its title. |
 | `cosigners` | whole number | 0 and up | People who co-signed it, its author not counted. |
 | `approval_total` | whole number | 0 and up | Approvals it got. NA when no approval ballot was counted. |
@@ -107,18 +107,18 @@ One row for each record a participant handed over. The rows are sorted by their 
 | `language` | text | en, fr, sw | Language of the app when the record was made. |
 | `shared_ballots` | TRUE/FALSE | TRUE, FALSE | Whether the person agreed to share both ballots. |
 | `shared_survey` | TRUE/FALSE | TRUE, FALSE | Whether the person agreed to share survey answers. |
-| `approval_draft_1` | whole number | 0, 1 | Approval ballot: 1 when draft 1 was approved. NA when not shared or not sent. |
+| `approval_draft_6` | whole number | 0, 1 | Approval ballot: 1 when draft 6 was approved. NA when not shared or not sent. |
 | `approval_draft_2` | whole number | 0, 1 | Approval ballot: 1 when draft 2 was approved. NA when not shared or not sent. |
+| `approval_draft_9` | whole number | 0, 1 | Approval ballot: 1 when draft 9 was approved. NA when not shared or not sent. |
 | `approval_draft_4` | whole number | 0, 1 | Approval ballot: 1 when draft 4 was approved. NA when not shared or not sent. |
 | `approval_draft_5` | whole number | 0, 1 | Approval ballot: 1 when draft 5 was approved. NA when not shared or not sent. |
 | `approval_draft_7` | whole number | 0, 1 | Approval ballot: 1 when draft 7 was approved. NA when not shared or not sent. |
-| `approval_draft_8` | whole number | 0, 1 | Approval ballot: 1 when draft 8 was approved. NA when not shared or not sent. |
-| `quadratic_draft_1` | whole number | 0 and up | Quadratic ballot: votes given to draft 1. NA when not shared or not sent. |
+| `quadratic_draft_6` | whole number | 0 and up | Quadratic ballot: votes given to draft 6. NA when not shared or not sent. |
 | `quadratic_draft_2` | whole number | 0 and up | Quadratic ballot: votes given to draft 2. NA when not shared or not sent. |
+| `quadratic_draft_9` | whole number | 0 and up | Quadratic ballot: votes given to draft 9. NA when not shared or not sent. |
 | `quadratic_draft_4` | whole number | 0 and up | Quadratic ballot: votes given to draft 4. NA when not shared or not sent. |
 | `quadratic_draft_5` | whole number | 0 and up | Quadratic ballot: votes given to draft 5. NA when not shared or not sent. |
 | `quadratic_draft_7` | whole number | 0 and up | Quadratic ballot: votes given to draft 7. NA when not shared or not sent. |
-| `quadratic_draft_8` | whole number | 0 and up | Quadratic ballot: votes given to draft 8. NA when not shared or not sent. |
 | `time_approval` | text | under-30s, 30s-2m, 2m-5m, over-5m | Rough time spent on the approval ballot. NA when ballots were not shared, or when the person agreed only after filling in the ballot. |
 | `time_quadratic` | text | under-30s, 30s-2m, 2m-5m, over-5m | Rough time spent on the quadratic ballot. NA when ballots were not shared, or when the person agreed only after filling in the ballot. |
 | `changes_approval` | whole number | 0 and up | Times a choice was changed on the approval ballot, as the ballot screen counts them. NA when ballots were not shared, or when the person agreed only after filling in the ballot. |
@@ -140,12 +140,12 @@ One row for each record a participant handed over. The rows are sorted by their 
 
 | draft_id | Title |
 | --- | --- |
-| 1 | Synthetic draft A |
-| 2 | Synthetic draft B |
-| 4 | Synthetic draft C |
-| 5 | Synthetic draft D |
-| 7 | Synthetic draft E |
-| 8 | Synthetic draft F |
+| 6 | A Parliamentary Assembly at the United Nations |
+| 2 | A seat for future generations |
+| 9 | Limit the veto in the Security Council |
+| 4 | A global citizens’ initiative |
+| 5 | An international anti-corruption court |
+| 7 | Binding global rules for advanced AI |
 
 ## The survey
 

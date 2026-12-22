@@ -6,7 +6,10 @@ part may and may not do is written in [docs/PILOT.md](../../docs/PILOT.md) (deci
 "Research dataset").
 
 **[sample/](./sample/) is made up.** Nobody voted. It shows the shape of the tables, so you can try
-your analysis before the round. Every row there has `synthetic` set to `TRUE`.
+your analysis before the round. Every row there has `synthetic` set to `TRUE`. It is the finished
+sample round the app shows at `?demo=true`: the same drafts, number of people and result
+(`demo-round.mjs` turns the one into the other). The records in it, with their survey answers and
+times, come from a seeded generator. A ballot you send in the demo yourself is not in the sample.
 
 ## The tables
 
@@ -43,10 +46,10 @@ with different content, all of its copies are left out, because nobody can tell 
 When a person withdraws, add the code to the list, run the script again, and delete the older tables.
 Delete the record from the records file as well: the script does not change your files.
 
-To make the sample again:
+To make the sample again, after any change to the demo's sample round:
 
 ```sh
-node tools/pilot-research/sample.mjs tools/pilot-research/sample
+node tools/pilot-research/sample.mjs
 ```
 
 To test the tools:

@@ -198,7 +198,7 @@ function proposalsTable(data, results) {
   const columns = [
     whether(data.synthetic),
     column('draft_id', 'whole number', '1 and up', 'The draft. The same number is used in every table.', (d) => d.id),
-    column('written_order', 'whole number', '1 and up', 'Its place on the ballot, which is the order in which the drafts were written.', (d) => data.drafts.indexOf(d) + 1),
+    column('written_order', 'whole number', '1 and up', 'Its place on the ballot, which is the order in which the drafts were begun. A revised draft keeps its place and gets a new, higher number.', (d) => data.drafts.indexOf(d) + 1),
     column('title', 'text', 'any', 'Its title.', (d) => d.title),
     column('cosigners', 'whole number', '0 and up', 'People who co-signed it, its author not counted.', (d) => d.cosigners),
     column('approval_total', 'whole number', '0 and up', 'Approvals it got. NA when no approval ballot was counted.', of('approval', 'totals')),

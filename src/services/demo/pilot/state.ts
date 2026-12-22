@@ -16,9 +16,13 @@ import { count, type PersonBallots } from './model.ts';
 import { PEOPLE, VIEWER, keyOf, nameOf, personOf } from './people.ts';
 import { ARRIVALS, EARLY_BALLOTS, SAMPLE_CREDITS, SAMPLE_DECIDES, SAMPLE_MIN_COSIGNERS, ballotsOf } from './sampleRound.ts';
 
-/** Where the presenter is in the sample round. Demo only. */
-export type DemoPhase = 'writing' | 'voting' | 'voted' | 'counting' | 'result';
-export const DEMO_PHASES: readonly DemoPhase[] = ['writing', 'voting', 'voted', 'counting', 'result'];
+/**
+ * Where the presenter is in the sample round. Demo only: `voted` is the round
+ * phase `voting`, and both `result` (counted, not published yet: people choose
+ * how they are named) and `published` are the round phase `result`.
+ */
+export type DemoPhase = 'writing' | 'voting' | 'voted' | 'counting' | 'result' | 'published';
+export const DEMO_PHASES: readonly DemoPhase[] = ['writing', 'voting', 'voted', 'counting', 'result', 'published'];
 
 // ─── Addresses ──────────────────────────────────────────────────────────────
 
@@ -79,13 +83,15 @@ export interface DemoState {
 }
 
 const KEY = 'gloki.pilot.demo.round';
-const VERSION = 1;
+const VERSION = 2;
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 export const DAY = 24 * HOUR;
 /** A phase set longer ago than this starts again from now, so an old demo still shows live countdowns. */
 const STALE_MS = 20 * HOUR;
+/** How long a ballot is with the boxes before it is on the ledger, in miniature. */
+const LEDGER_MS = 30_000;
 
 const isoAt = (ms: number) => new Date(ms).toISOString();
 
@@ -119,6 +125,7 @@ function phaseTime(s: DemoState, phase: DemoPhase): number {
     case 'voted': return joinBy + (closes - joinBy) * 0.4;
     case 'counting': return closes + 10 * MINUTE;
     case 'result': return closes + 20 * HOUR;
+    case 'published': return closes + 28 * HOUR;
   }
 }
 
@@ -126,6 +133,8 @@ function phaseTime(s: DemoState, phase: DemoPhase): number {
 function anchor(s: DemoState, roundTime: number, now: number): void {
   s.start = Math.floor((now - roundTime) / HOUR) * HOUR;
   s.since = now;
+  // Moving back in time never leaves the publishing in the future.
+  if (s.published !== null) s.published = Math.min(s.published, now - s.start);
 }
 
 function seed(now: number): DemoState {
@@ -217,7 +226,7 @@ export function update<T>(change: (s: DemoState, now: number) => T): T {
 export function loadPublic(now = Date.now()): DemoState {
   if (parse(readRaw())) return load(now);
   const s = seed(now);
-  enter(s, 'result', now);
+  enter(s, 'published', now);
   return s;
 }
 
@@ -230,14 +239,28 @@ function enter(s: DemoState, phase: DemoPhase, now: number): void {
   else s.ballot ??= ballotList(draftsOfState(s), s.settings).map((d) => d.id);
   if (phase === 'writing' || phase === 'voting') s.mine = { approval: null, quadratic: null };
   anchor(s, phaseTime(s, phase), now);
-  if (phase === 'voted' && !s.mine.approval && !s.mine.quadratic) {
-    // The presenter skipped the ballot: the model fills one in for them.
-    const ballots = ballotsOf(0, modelDrafts(s), s.settings.decides, s.settings.credits);
-    const at = now - s.start;
-    if (ballots.approval) s.mine.approval = { choice: ballots.approval, at, code: 'SAMP-LE01' };
-    if (ballots.quadratic) s.mine.quadratic = { choice: ballots.quadratic, at, code: 'SAMP-LE02' };
+  if (phase === 'voted') {
+    // Sent long enough ago to be on the ledger.
+    const at = now - s.start - 10 * MINUTE;
+    const { approval, quadratic } = s.mine;
+    if (approval) approval.at = Math.min(approval.at, at);
+    if (quadratic) quadratic.at = Math.min(quadratic.at, at);
+    if (!approval && !quadratic) {
+      // The presenter skipped the ballot: the model fills one in for them.
+      const ballots = ballotsOf(0, modelDrafts(s), s.settings.decides, s.settings.credits);
+      if (ballots.approval) s.mine.approval = { choice: ballots.approval, at, code: newCode() };
+      if (ballots.quadratic) {
+        const given = Object.entries(ballots.quadratic).filter(([, votes]) => votes > 0);
+        s.mine.quadratic = { choice: Object.fromEntries(given), at, code: newCode() };
+      }
+    }
   }
-  s.published = phase === 'result' ? closesOf(s) + 2 * HOUR : null;
+  s.published = phase === 'published' ? closesOf(s) + 25 * HOUR : null;
+}
+
+/** A receipt code in the real layer's form. Random, so it says nothing about the choices. */
+export function newCode(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
 }
 
 export function getDemoPhase(): DemoPhase {
@@ -246,7 +269,8 @@ export function getDemoPhase(): DemoPhase {
 
 /**
  * Jumps to a phase. Going back to `writing` or `voting` drops the viewer's
- * ballots; drafts, co-signatures, comments and the credit choice stay.
+ * ballots, and going back from `published` takes the record away; drafts,
+ * co-signatures, comments and the credit choice stay.
  */
 export function setDemoPhase(phase: DemoPhase): void {
   update((s, now) => enter(s, phase, now));
@@ -318,13 +342,22 @@ export const ballotLabels = (s: DemoState): string[] => ballotDrafts(s).map(labe
 
 export const isOpen = (s: DemoState): boolean => s.phase === 'voting' || s.phase === 'voted';
 
+/** The ballots are opened and counted, published or not. */
+export const isCounted = (s: DemoState): boolean => s.phase === 'result' || s.phase === 'published';
+
+/** Whether a ballot of the viewer's has reached the ledger: a little after it was sent, and always once voting closed. */
+export const landed = (s: DemoState, ballot: ViewerBallot<unknown>): boolean =>
+  !isOpen(s) || Date.now() >= s.start + ballot.at + LEDGER_MS;
+
+const onLedger = <T>(s: DemoState, ballot: ViewerBallot<T> | null): T | null => (ballot && landed(s, ballot) ? ballot.choice : null);
+
 /** Every ballot on the sample ledger: the model's, and the viewer's own. */
 function ballotsIn(s: DemoState): PersonBallots[] {
   const drafts = modelDrafts(s);
   const arrived = isOpen(s) ? ARRIVALS.slice(0, EARLY_BALLOTS) : ARRIVALS;
   return [
     ...arrived.map((person) => ballotsOf(person, drafts, s.settings.decides, s.settings.credits)),
-    { approval: s.mine.approval?.choice ?? null, quadratic: s.mine.quadratic?.choice ?? null },
+    { approval: onLedger(s, s.mine.approval), quadratic: onLedger(s, s.mine.quadratic) },
   ];
 }
 
@@ -335,7 +368,7 @@ export function countOf(s: DemoState, kind: BallotKind): MethodResult {
 
 /** The round's result under its rules; null until it is counted. */
 export function resultOfState(s: DemoState): RoundResult | null {
-  if (s.phase !== 'result') return null;
+  if (!isCounted(s)) return null;
   const { decides } = s.settings;
   return resultOf(countOf(s, decides), countOf(s, decides === 'approval' ? 'quadratic' : 'approval'), PEOPLE.length);
 }
@@ -343,6 +376,11 @@ export function resultOfState(s: DemoState): RoundResult | null {
 export const BALLOT_LINK: BallotLink = {
   v: 1, contract: 'demo-pilot-ballot', server: SERVER, agent: ORGANIZER, deciding: 1, comparison: 2,
 };
+
+export const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+
+/** What a write takes in the demo: long enough to see a button work, short enough to present. */
+export const WRITE_MS = 350;
 
 /** Refuses any address but the sample round's. */
 export function assertRound(ref: RoundRef): void {

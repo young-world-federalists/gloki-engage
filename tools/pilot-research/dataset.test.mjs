@@ -6,7 +6,9 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { recordAsText, showCode } from '../../src/services/pilot/researchCore.ts';
+import { DEMO_RECORD, DEMO_ROUND, record as demoRecord, setDemoPhase, twoBallots } from '../../src/services/demo/pilot/index.ts';
+import { PEOPLE } from '../../src/services/demo/pilot/people.ts';
+import { parseRecordText, recordAsText, showCode } from '../../src/services/pilot/researchCore.ts';
 import { buildDataset, exportProblems } from './dataset.mjs';
 import { makeSample } from './sample.mjs';
 
@@ -156,6 +158,40 @@ test('the sample is marked synthetic everywhere and has the promised size', () =
     for (const row of readCsv(files[name])) assert.equal(row.synthetic, 'TRUE');
   }
   assert.match(files['codebook.md'].split('\n')[2], /SYNTHETIC DATA/);
+});
+
+test('the sample is the round the demo shows: same drafts, same people, same result', async () => {
+  const { files, data } = makeSample();
+  setDemoPhase('published');
+  const shown = await twoBallots.readResult(DEMO_ROUND);
+  const { record } = await demoRecord.readPublicResult(DEMO_RECORD);
+  const [r] = readCsv(files['round.csv']);
+  assert.deepEqual([r.title, r.decides, r.eligible, r.winner_draft_id, r.tie_broken_by],
+    [record.title, record.decides, String(shown.eligible), String(shown.winner), shown.tie.brokenBy]);
+  assert.deepEqual([r.approval_counted, r.quadratic_counted], [String(shown.deciding.counted), String(shown.comparison.counted)]);
+  assert.deepEqual(data.drafts.map(({ id, title, text }) => ({ id, title, body: text })), record.texts);
+  for (const p of readCsv(files['proposals.csv'])) {
+    assert.deepEqual([p.approval_total, p.approval_rank, p.quadratic_total, p.quadratic_rank],
+      [shown.deciding.totals[p.draft_id], shown.deciding.rank[p.draft_id], shown.comparison.totals[p.draft_id], shown.comparison.rank[p.draft_id]].map(String));
+  }
+});
+
+test('no name and no id of a sample person is in the sample, records included', () => {
+  const { files, texts, data } = makeSample();
+  const records = texts.map((text) => {
+    const parsed = parseRecordText(text);
+    assert.ok(parsed.ok);
+    // Each record holds two ballots that are in the round.
+    const { approval, quadratic } = parsed.record.ballots ?? {};
+    const has = (method, row) => data.ballots[method].some((b) => JSON.stringify(b) === JSON.stringify(row));
+    if (approval) assert.ok(has('approval', data.drafts.map((d) => Number(approval.includes(d.id)))));
+    if (quadratic) assert.ok(has('quadratic', data.drafts.map((d) => quadratic[d.id] ?? 0)));
+    return JSON.stringify(parsed.record);
+  });
+  for (const text of [...Object.values(files), ...records]) {
+    assert.doesNotMatch(text, /demo-user|demo-pilot-(viewer|organizer)|0x[0-9a-f]{40}/i);
+    for (const p of PEOPLE) assert.ok(!new RegExp(`\\b(${p.firstName}|${p.lastName})\\b`).test(text), `${p.firstName} ${p.lastName}`);
+  }
 });
 
 test('the committed sample is what the generator makes', () => {
