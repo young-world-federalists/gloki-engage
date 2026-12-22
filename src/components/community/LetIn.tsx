@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Banner, Button } from '../shared';
 import { useT } from '../../i18n';
@@ -6,6 +6,8 @@ import { communityAccess, letIn } from '../../services/contracts/glokiEngageComm
 import { agentInRequest, requestInParams } from '../../utils/joinRequest';
 import styles from './LetIn.module.scss';
 import { errorText, reportError } from '../../services/errorText';
+import { useRequesterSummaries, useVerificationRegistry } from '../../hooks/useVerificationRegistry';
+import { vouch } from '../../services/verificationRegistry';
 
 interface LetInProps {
   communityId: string;
@@ -16,15 +18,25 @@ interface LetInProps {
 /**
  * On a members-only community's member page: says so, and lets a member name
  * a person who may join, from the link or code that person sent them. Renders
- * nothing for an open community.
+ * nothing for an open community. Opened from a person's link, it names them
+ * where it can, and, when they also asked this member to vouch for them, offers
+ * that vouch on the same page: a newcomer from an invitation asks for both.
  */
 const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
   const t = useT();
   const [params, setParams] = useSearchParams();
   const [membersOnly, setMembersOnly] = useState<{ id: string; yes: boolean } | null>(null);
   const [request, setRequest] = useState(() => requestInParams(params));
+  const fromLink = useRef(!!requestInParams(params));
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  // The person let in last, kept for the vouch that may follow.
+  const [admitted, setAdmitted] = useState('');
+  const [vouching, setVouching] = useState(false);
+  const [vouchOutcome, setVouchOutcome] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const registry = useVerificationRegistry();
+  const names = useRequesterSummaries();
 
   useEffect(() => {
     let cancelled = false;
@@ -40,20 +52,43 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
     };
   }, [communityId]);
 
-  if (membersOnly?.id !== communityId || !membersOnly.yes) return null;
+  const shown = membersOnly?.id === communityId && membersOnly.yes;
+  // Opened from a person's request link: the box is what the member came for.
+  useEffect(() => {
+    if (!shown || !fromLink.current) return;
+    fromLink.current = false;
+    sectionRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [shown]);
+
+  if (!shown) return null;
 
   const agent = agentInRequest(request, communityId);
   const already = !!agent && members.some((m) => m.toLowerCase() === agent.toLowerCase());
+  const me = registry.me?.publicKey ?? '';
+  // A request from this person to this member, still open: the vouch can follow the let in.
+  const asksVouch = (who: string) =>
+    !!who && !!me && registry.isVerified(me) &&
+    (registry.status?.requests ?? []).some((r) => r.requester.toLowerCase() === who.toLowerCase() && r.approver === me && r.status === 'pending');
+  const nameOf = (who: string) => names.get(who)?.name || names.get(who.toLowerCase())?.name || '';
+  const requesterName = agent ? nameOf(agent) : '';
+  const admittedName = admitted ? nameOf(admitted) : '';
 
   const handleLetIn = async () => {
     if (!agent || already) return;
     setBusy(true);
     setOutcome(null);
+    setVouchOutcome(null);
     try {
       await letIn(communityId, agent);
+      setAdmitted(agent);
       setRequest('');
       if (requestInParams(params)) setParams({}, { replace: true });
-      setOutcome({ tone: 'success', text: t('members.letIn.done', 'They can join now. Tell them to press Join again.') });
+      setOutcome({
+        tone: 'success',
+        text: requesterName
+          ? t('members.letIn.doneNamed', '{name} is let in. If their page is open, they join by themselves; if not, they open your invitation again.', { name: requesterName })
+          : t('members.letIn.doneAuto', 'They are let in. If their page is open, they join by themselves; if not, they open your invitation again.'),
+      });
     } catch (err) {
       reportError('LetIn', err);
       setOutcome({ tone: 'error', text: t('members.letIn.failed', "They were not let in. {error}", { error: errorText(err, t) }) });
@@ -62,12 +97,34 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
     }
   };
 
+  const handleVouch = async () => {
+    if (!admitted) return;
+    setVouching(true);
+    setVouchOutcome(null);
+    try {
+      await vouch(admitted);
+      await registry.refresh().catch(() => undefined);
+      setVouchOutcome({ tone: 'success', text: t('members.letIn.vouched', 'You vouched for them. They will see it on their Get verified page.') });
+    } catch (err) {
+      reportError('LetIn.vouch', err);
+      setVouchOutcome({ tone: 'error', text: t('members.letIn.vouchFailed', 'Your vouch was not recorded. {error}', { error: errorText(err, t) }) });
+    } finally {
+      setVouching(false);
+    }
+  };
+
+  const offerVouch = !!admitted && (asksVouch(admitted) || vouchOutcome !== null);
+
   return (
-    <section className={styles.letIn} aria-labelledby="letInTitle">
+    <section ref={sectionRef} className={styles.letIn} aria-labelledby="letInTitle">
       <p className={styles.note}>
         {t('members.membersOnlyNote', 'Only members can read this community: its problems, solutions and comments, and this list.')}
       </p>
-      <h2 id="letInTitle" className={styles.title}>{t('members.letIn.title', 'Let someone in')}</h2>
+      <h2 id="letInTitle" className={styles.title}>
+        {requesterName
+          ? t('members.letIn.titleNamed', '{name} asks to join', { name: requesterName })
+          : t('members.letIn.title', 'Let someone in')}
+      </h2>
       <p id="letInHelp" className={styles.help}>
         {t('members.letIn.help', 'A person who wants to join sends you a link or a code. Paste it here. Let in only someone you know, who sent it to you themselves. Once you let them in they can read everything in this community, and this cannot be undone.')}
       </p>
@@ -95,10 +152,37 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
         <p id="letInProblem" className={styles.problem} role="alert">{t('members.letIn.already', 'This person is already a member.')}</p>
       )}
       <Button variant="primary" loading={busy} disabled={!agent || already} onClick={handleLetIn} className={styles.cta}>
-        {t('members.letIn.cta', 'Let them in')}
+        {requesterName
+          ? t('members.letIn.ctaNamed', 'Let {name} in', { name: requesterName })
+          : t('members.letIn.cta', 'Let them in')}
       </Button>
+      {agent && !already && asksVouch(agent) && (
+        <p className={styles.help}>
+          {t('members.letIn.alsoVouch', 'They also asked you to vouch for them. You can do that right after letting them in.')}
+        </p>
+      )}
       {outcome && (
         <Banner tone={outcome.tone} className={styles.outcome}>{outcome.text}</Banner>
+      )}
+      {offerVouch && (
+        <div className={styles.vouch}>
+          <h3 className={styles.title}>
+            {admittedName
+              ? t('members.letIn.vouchTitleNamed', 'Vouch for {name}?', { name: admittedName })
+              : t('members.letIn.vouchTitle', 'Vouch for them?')}
+          </h3>
+          <p className={styles.help}>
+            {t('members.letIn.vouchHelp', 'Vouch only if you know this person and that this account is theirs. Voting needs people others have vouched for.')}
+          </p>
+          {vouchOutcome?.tone !== 'success' && (
+            <Button variant="primary" loading={vouching} onClick={handleVouch}>
+              {t('members.letIn.vouchCta', 'Yes, I know them: vouch')}
+            </Button>
+          )}
+          {vouchOutcome && (
+            <Banner tone={vouchOutcome.tone} className={styles.outcome}>{vouchOutcome.text}</Banner>
+          )}
+        </div>
       )}
     </section>
   );

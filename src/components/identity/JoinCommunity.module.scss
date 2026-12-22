@@ -113,3 +113,86 @@
   overflow-wrap: anywhere;
   margin: $spacing-sm 0;
 }
+
+// The page an invitation link opens: who invites, where, and one button.
+// Theme tokens: the same in light and dark.
+.inviteCard {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  background: $surface;
+  border: 1px solid $line;
+  border-radius: $radius-lg;
+  padding: $spacing-lg;
+}
+
+.inviteTitle {
+  margin: 0;
+  font-family: $font-display;
+  font-size: $text-lg;
+  line-height: 1.3;
+  color: $text;
+  overflow-wrap: anywhere;
+}
+
+.small {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text-soft;
+}
+
+// The message a person sends back to be let in, shown whole.
+.message {
+  margin: 0;
+  padding: $spacing-md;
+  border: 1px solid $line;
+  border-radius: $radius-md;
+  background: $field;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.sendRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+// A link that looks like the primary button: it leaves the app.
+.sendButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-sm;
+  min-height: 44px;
+  padding: 0 $spacing-lg;
+  border-radius: $radius-md;
+  background: $action;
+  font-family: $font-display;
+  font-size: $text-base;
+  font-weight: $font-semibold;
+  color: $on-action;
+  text-decoration: none;
+
+  &:hover {
+    background: $action-hover;
+  }
+}
+
+.progress {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-md;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text-soft;
+
+  > :first-child {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+}

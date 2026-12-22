@@ -53,3 +53,10 @@
 .outcome {
   margin-top: $spacing-md;
 }
+
+// The vouch offered right after a let in, when the person asked this member for both.
+.vouch {
+  margin-top: $spacing-lg;
+  padding-top: $spacing-lg;
+  border-top: 1px solid $line;
+}

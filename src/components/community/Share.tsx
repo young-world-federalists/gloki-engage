@@ -20,6 +20,7 @@ const Share: React.FC<ShareProps> = ({ communityId }) => {
   // Get community contract info from Redux
   const { contracts } = useAppSelector(state => state.user);
   const { publicKey, serverUrl } = useAppSelector(state => state.user);
+  const by = useAppSelector((state) => state.user.digitalAgentProfile?.displayName?.trim().split(/\s+/)[0] ?? '');
   const communityContract = contracts.find((c) => c.id === communityId);
   // The joiner joins through the sharer: their node and agent.
   const server = serverUrl || '';
@@ -36,7 +37,7 @@ const Share: React.FC<ShareProps> = ({ communityId }) => {
   const qrData = encodeCommunityInvitation(server, agent, contract);
 
   const handleCopyCredentials = () => {
-    navigator.clipboard.writeText(inviteMessage(t, name, credentials));
+    navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name, by }));
   };
 
   const handleDownloadQR = () => {

@@ -13,6 +13,7 @@ import { useT } from '../../i18n';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
 import { Card, Badge, Banner, Button, EmptyState } from '../shared';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
+import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import CommunityCard from './CommunityCard';
 import BallotPaperNotice from './BallotPaperNotice';
 import { STAGE_META } from './stageMeta';
@@ -79,11 +80,18 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   const [showCommunityCreated, setShowCommunityCreated] = useState(
     () => !!(location.state as { created?: boolean } | null)?.created,
   );
+  // And after joining (JoinCommunity), with what voting needs when the person is not verified yet.
+  const [showJoined, setShowJoined] = useState(
+    () => !!(location.state as { joined?: boolean } | null)?.joined,
+  );
+  const registry = useVerificationRegistry();
+  const meKey = registry.me?.publicKey ?? '';
+  const needsVerifying = !!meKey && !!registry.status?.contractId && !registry.isVerified(meKey);
   useEffect(() => {
     // Don't re-show on refresh. Only the router's own `usr` is cleared: wiping the whole
     // entry lost React Router's `idx`, and Back on later pages then went to Home.
-    if (showCreated || showCommunityCreated) window.history.replaceState({ ...window.history.state, usr: null }, '');
-  }, [showCreated, showCommunityCreated]);
+    if (showCreated || showCommunityCreated || showJoined) window.history.replaceState({ ...window.history.state, usr: null }, '');
+  }, [showCreated, showCommunityCreated, showJoined]);
 
   // Fetch collaborations if not already loaded. For a real gloki-engage
   // community, fetchCollaborations itself reads the community's own
@@ -213,6 +221,23 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
 
       <div className={styles.feed}>
         {!isDemo && <BallotPaperNotice communityId={communityId} isMember={isMember} />}
+        {showJoined && (
+          <Banner
+            tone="success"
+            title={t('community.joined.title', 'You are in')}
+            onDismiss={() => setShowJoined(false)}
+            dismissLabel={t('common.dismiss', 'Dismiss')}
+            action={needsVerifying ? (
+              <Button size="sm" variant="secondary" onClick={() => navigate('/identity/verification')}>
+                {t('gate.getVerified', 'Get verified')}
+              </Button>
+            ) : undefined}
+          >
+            {needsVerifying
+              ? t('community.joined.verify', 'You can read and write here now. To vote, you also need to be verified: people who know you vouch for you.')
+              : t('community.joined.body', 'You can read and write here now.')}
+          </Banner>
+        )}
         {showCommunityCreated && (
           <Banner
             tone="success"

@@ -125,6 +125,7 @@
 }
 
 .menuButton {
+  position: relative; // holds the dot of a waiting vouch request
   display: flex;
   align-items: center;
   justify-content: center;
@@ -143,6 +144,18 @@
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
+}
+
+// Someone waits for this person's vouch: a dot on the menu icon, ringed in the bar's ground.
+.menuDot {
+  position: absolute;
+  top: 8px;
+  right: 7px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: $error;
+  box-shadow: 0 0 0 2px $surface;
 }
 
 // The page-title block (the single <h1>) — a normal-flow sibling below the
