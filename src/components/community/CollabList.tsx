@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
-import { EmptyState } from '../shared';
+import { Button, EmptyState } from '../shared';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { fetchCollaborations } from '../../store/slices/communitiesSlice';
 import { addCollaboration, type Collaboration } from '../../services/contracts/community';
@@ -114,9 +114,9 @@ const CollabList: React.FC<CollabListProps> = ({ communityId }) => {
         </div>
       )}
 
-      <button className={styles.createBtn} onClick={() => setShowDialog(true)}>
+      <Button className={styles.createBtn} onClick={() => setShowDialog(true)}>
         {t('collab.start', 'Start a workspace')}
-      </button>
+      </Button>
 
       <CreateCollabDialog
         isVisible={showDialog}

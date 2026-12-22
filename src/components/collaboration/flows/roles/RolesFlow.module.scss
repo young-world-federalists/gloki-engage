@@ -186,7 +186,7 @@
 }
 
 .assignBtnJoin {
-  color: $warning;
+  color: $warning-text; // amber words on the pale amber ground were 2.05:1
   border-color: rgba($warning, 0.35);
   background: rgba($warning, 0.06);
 
@@ -254,5 +254,5 @@
 
 .chipMe {
   background: rgba($warning, 0.15);
-  color: color.adjust($warning, $lightness: -20%);
+  color: $warning-text; // follows the theme (the fixed dark amber was 2.56:1 in dark)
 }

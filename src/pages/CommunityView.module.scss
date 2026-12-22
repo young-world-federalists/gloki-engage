@@ -54,7 +54,7 @@
     transition: background $transition-base;
 
     &:hover {
-      background: $gray-50;
+      background: $state-hover;
     }
   }
 }

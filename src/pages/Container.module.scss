@@ -203,10 +203,8 @@
       &.active {
         background-color: $action;
         color: $on-action;
-
-        &::after {
-          background-color: $paper;
-        }
+        // The underline keeps the base rule's $surface (dark here): white on the
+        // pale active tab was 1.19:1.
       }
     }
 
