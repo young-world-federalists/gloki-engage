@@ -138,8 +138,9 @@ function entryFor(where: Where): Entry {
     refresh: () => read(entry),
   };
   entries.set(where.key, entry);
-  // The issue's own events, and the catch-ups (this is not a secret ballot's read).
-  entry.stopWatch = watchContract(entry.issueId, () => void read(entry), { catchUp: true });
+  // The issue's own events, and the catch-ups while an issue page shows it (this is not a
+  // secret ballot's read). A feed card does not catch up on its own.
+  entry.stopWatch = watchContract(entry.issueId, () => void read(entry), { catchUp: () => entry.pages > 0 });
   void read(entry);
   return entry;
 }

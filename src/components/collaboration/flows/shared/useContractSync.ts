@@ -16,11 +16,13 @@ import { DEBOUNCE_MS, debounce, streamCatchUp, visibilityCatchUp, type Debounced
  * on the issue page's 60 s re-read for a reader whose node holds nothing
  * (`refireContract`, from useIssueSnapshot). Never set it for a read of a
  * secret ballot: those keep their own rhythm (hooks/useSecretVote.ts), and
- * nothing may make them read more or less often.
+ * nothing may make them read more or less often. A function is asked at each
+ * catch-up: a subscriber shared by a page and its feed cards catches up only
+ * while the page wants it (a card does not catch up on its own).
  */
 export interface SyncOptions {
   debounceMs?: number;
-  catchUp?: boolean;
+  catchUp?: boolean | (() => boolean);
 }
 
 interface CatchUpWatcher {
@@ -91,10 +93,14 @@ function watchContracts(
     if (event.contract && ids().includes(event.contract)) callFor(event.contract).poke();
   };
   eventStreamService.addEventListener('contract_write', handler);
+  const wanted = (): boolean => (typeof catchUp === 'function' ? catchUp() : catchUp);
   const watcher: CatchUpWatcher = {
     watches: (contractId) => ids().includes(contractId),
-    poke: (contractId) => callFor(contractId).poke(),
+    poke: (contractId) => {
+      if (wanted()) callFor(contractId).poke();
+    },
     pokeAll: () => {
+      if (!wanted()) return;
       for (const contractId of ids()) callFor(contractId).poke();
     },
   };
