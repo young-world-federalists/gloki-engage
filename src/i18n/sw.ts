@@ -1892,6 +1892,16 @@ const sw: Dictionary = {
   'flow.error.timeout': 'Maandalizi yamechukua muda mrefu mno. Huenda mtandao ni wa polepole au haupatikani. Jaribu tena.',
   'flow.error.unavailable': 'Hili halikuweza kufunguliwa katika jumuiya hii. Jaribu tena. Likiendelea, huenda jumuiya hii imetoka katika toleo la zamani la programu.',
   'flow.error.setup': 'Maandalizi hayakufanikiwa. {detail}',
+  'time.minute.one': 'dakika 1 iliyopita',
+  'time.hour.one': 'saa 1 iliyopita',
+  'time.day.one': 'siku 1 iliyopita',
+  'community.inviteMessage': 'Jiunge na {name} kwenye Gloki. 1. Fungua {url} na uingie. 2. Bandika ujumbe huu wote. 3. Bonyeza Jiunge na jumuiya.',
+  'share.title': 'Alika watu',
+  'share.lead': 'Onyesha msimbo huu wa QR au tuma mwaliko.',
+  'share.qrTitle': 'Msimbo wa QR wa jumuiya hii',
+  'share.qrHint': 'Changanua msimbo huu wa QR ili kujiunga na jumuiya',
+  'share.copy': 'Nakili mwaliko',
+  'share.download': 'Pakua msimbo wa QR',
 };
 
 export default sw;
