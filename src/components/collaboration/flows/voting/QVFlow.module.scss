@@ -36,7 +36,7 @@
 .guideToggle {
   display: inline-flex; align-items: center; gap: $spacing-sm; // icon→label floor (W5)
   min-height: 44px; padding: 0 $spacing-xs; margin: -$spacing-sm 0; // full tap height without growing the row
-  background: none; border: none; cursor: pointer; flex: none; white-space: nowrap;
+  background: none; border: none; cursor: pointer; flex: 0 1 auto; white-space: normal; text-align: left; // a long label (French at large text) wraps inside the card
   font-size: $text-sm; @include control-label; color: $text; text-decoration: underline;
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; border-radius: $radius-sm; }
   .chev { transition: transform $transition-base; }
@@ -78,9 +78,11 @@
   padding: 0; // undo the global button reset (index.scss) — it crushes the fixed icon box (S18 W1)
   width: 44px; height: 44px; flex: 0 0 auto;
   display: flex; align-items: center; justify-content: center;
-  background: $gray-100; border: 1px solid $gray-200; border-radius: $radius-md; color: $gray-700; cursor: pointer;
+  // A live stepper is paper with an ink edge and an ink sign; the pale slot is
+  // kept for the one that cannot be pressed (disabled-control below).
+  background: $surface; border: 1px solid $text; border-radius: $radius-md; color: $text; cursor: pointer;
   transition: background-color $transition-base, color $transition-base, transform $transition-fast;
-  &:hover:not(:disabled):not([aria-disabled='true']) { background: $gray-200; color: $gray-900; }
+  &:hover:not(:disabled):not([aria-disabled='true']) { background: $state-hover; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
   &:active:not(:disabled):not([aria-disabled='true']) { transform: translateY(1px); }
   @include disabled-control; // also [aria-disabled='true']: the steppers stay focusable
@@ -150,19 +152,13 @@
 
 // ─── Turnout footer ────────────────────────────────────────────────────
 .turnout { display: flex; flex-direction: column; gap: 4px; padding-top: $spacing-lg; border-top: 1px solid $gray-200; }
-.turnoutHead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 $spacing-sm; font-size: $text-sm; color: $gray-600; @include tabular-nums; }
 .turnoutCount { font-family: $font-display; font-size: $text-lg; font-weight: $font-semibold; line-height: $leading-heading; color: $text; margin: 0 0 $spacing-sm; text-wrap: balance; @include tabular-nums; }
 .turnoutNote { font-size: $text-sm; line-height: 1.5; color: $text-soft; margin-top: 2px; }
 
 // ─── Dark mode ─────────────────────────────────────────────────────────
-// Words, rules and tracks follow the theme by themselves; only the stepper
-// grounds need a dark pair.
+// Words, rules, tracks and the steppers follow the theme by themselves.
 @include dark {
-  .loading, .turnoutHead, .keyitem { color: $dark-text-secondary; }
+  .loading, .keyitem { color: $dark-text-secondary; }
   .dsummary { color: $dark-text; }
-  .stepper {
-    background: $dark-surface; border-color: $dark-border; color: $dark-text;
-    &:hover:not(:disabled):not([aria-disabled='true']) { background: $dark-border; color: $dark-text; }
-  }
   .turnout { border-color: $dark-border; }
 }

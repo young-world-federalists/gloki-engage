@@ -265,12 +265,15 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     try {
       const credits: Record<string, number> = {};
       for (const [pid, h] of Object.entries(draft)) if (h > 0) credits[pid] = heartCost(h);
-      await api.allocate(serverUrl, publicKey, contractId, credits);
+      // Set before the write: on the real layer the contract's update can arrive
+      // before the call returns, and the focus effect must already know.
       castHere.current = true;
+      await api.allocate(serverUrl, publicKey, contractId, credits);
       // Demo seam emits no write events → refetch directly (flips to locked).
       // Real contracts rely on useContractSync above instead.
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
+      castHere.current = false;
       // The hearts stay as set and the button stays enabled: pressing it again is the retry.
       reportError('QVFlow', err);
       setOpenCastError(t('mechanisms.qv.castFailed', 'We could not confirm your vote. Your hearts are still here. {detail}', { detail: errorText(err, t) }));
@@ -321,9 +324,19 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
 
   const topTotal = Math.max(1, ...ballot.map((s) => results[s.id] || 0));
   // Results that can be compared (22 Dec 2026): a solution keeps its ballot number after sorting,
-  // and equal totals (to one decimal) are a tie, never a leader picked by order.
+  // and equal totals are a tie, never a leader picked by order. Totals are compared as they
+  // are shown, in whole hearts: "Hearts: 56" is never "ahead" of another "Hearts: 56".
   const ballotNo = new Map(ballot.map((s, i) => [s.id, i + 1]));
-  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const r1 = (x: number) => Math.round(x);
+  // Region counts in whole hearts that add up to the total shown (largest remainder).
+  const wholeParts = (parts: number[], sum: number): number[] => {
+    const out = parts.map(Math.floor);
+    let left = sum - out.reduce((a, b) => a + b, 0);
+    if (left < 0 || left > parts.length) return parts.map(Math.round);
+    const order = parts.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]);
+    for (const [, i] of order) { if (left-- <= 0) break; out[i] += 1; }
+    return out;
+  };
   const top = Math.max(0, ...ballot.map((s) => r1(results[s.id] || 0)));
   const leaders = top > 0 ? ballot.filter((s) => r1(results[s.id] || 0) === top).length : 0;
 
@@ -645,6 +658,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
               : '';
             const regionParts = [...REGIONS.map((rg) => ({ id: rg.id, label: rg.label })), { id: 'other' as RegionId, label: t('mechanisms.qv.regionOther', 'Other') }]
               .filter((rg) => (breakdown[rg.id] || 0) > 0);
+            const partShown = wholeParts(regionParts.map((rg) => breakdown[rg.id] || 0), Math.round(total));
             return (
               <li key={s.id} className={styles.sol}>
                 <div className={styles.solHead}>
@@ -691,7 +705,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                         {regionParts.map((rg, k) => (
                           <span key={rg.id} className={styles.regpart}>
                             <span className={styles.regsw} style={{ backgroundColor: regionColorVar(rg.id) }} aria-hidden="true" />
-                            {rg.label} {Math.round(breakdown[rg.id] || 0)}{k < regionParts.length - 1 ? ' ·' : ''}
+                            {rg.label} {partShown[k]}{k < regionParts.length - 1 ? ' ·' : ''}
                           </span>
                         )).flatMap((el, k) => (k === 0 ? [el] : [' ', el]))}
                       </p>
