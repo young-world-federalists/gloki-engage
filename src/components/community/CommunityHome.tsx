@@ -11,7 +11,7 @@ import { isDemoDataMode } from '../../services/dataMode';
 import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
 import { useT } from '../../i18n';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
-import { Card, Badge, Banner, EmptyState } from '../shared';
+import { Card, Badge, Banner, Button, EmptyState } from '../shared';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
 import CommunityCard from './CommunityCard';
 import BallotPaperNotice from './BallotPaperNotice';
@@ -75,9 +75,13 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   const [showCreated, setShowCreated] = useState(
     () => !!(location.state as { initiativeCreated?: boolean } | null)?.initiativeCreated,
   );
+  // The same one-shot note after the community itself was made (CreateCommunityPage).
+  const [showCommunityCreated, setShowCommunityCreated] = useState(
+    () => !!(location.state as { created?: boolean } | null)?.created,
+  );
   useEffect(() => {
-    if (showCreated) window.history.replaceState({}, ''); // don't re-show on refresh
-  }, [showCreated]);
+    if (showCreated || showCommunityCreated) window.history.replaceState({}, ''); // don't re-show on refresh
+  }, [showCreated, showCommunityCreated]);
 
   // Fetch collaborations if not already loaded. For a real gloki-engage
   // community, fetchCollaborations itself reads the community's own
@@ -205,6 +209,15 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
 
       <div className={styles.feed}>
         {!isDemo && <BallotPaperNotice communityId={communityId} isMember={isMember} />}
+        {showCommunityCreated && (
+          <Banner
+            tone="success"
+            onDismiss={() => setShowCommunityCreated(false)}
+            dismissLabel={t('common.dismiss', 'Dismiss')}
+          >
+            {t('community.created', 'Your community is ready. You are its first member.')}
+          </Banner>
+        )}
         {showCreated && (
           <Banner
             tone="success"
@@ -274,6 +287,13 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
                   'community.noInitiatives.body',
                   'Be the first to start one and bring your community together around it.',
                 )}
+                action={
+                  isMember ? (
+                    <Button variant="primary" onClick={() => navigate(`/community/${communityId}/create-initiative`)}>
+                      {t('initiative.start', 'Start an initiative')}
+                    </Button>
+                  ) : undefined
+                }
               />
             )}
 

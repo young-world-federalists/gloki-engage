@@ -63,7 +63,7 @@ const CreateCommunityPage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      await createCommunityOnChain({
+      const newId = await createCommunityOnChain({
         serverUrl,
         name: name.trim(),
         description: description.trim(),
@@ -74,7 +74,10 @@ const CreateCommunityPage: React.FC = () => {
       // Refresh the contracts list so the new community shows up.
       await dispatch(fetchContracts());
 
-      navigate('/identity/communities');
+      // Open the new community itself, with a one-shot "ready" note there.
+      // Without an id back, the list of communities as before.
+      if (newId) navigate(`/community/${newId}`, { state: { created: true } });
+      else navigate('/identity/communities');
     } catch (err) {
       console.error('[CreateCommunity] Deploy failed:', err);
       const detail = err instanceof Error ? err.message : String(err);
