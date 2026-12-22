@@ -154,9 +154,13 @@ const HomeView: React.FC = () => {
   const mandates = (source.mandate || []).slice(0, 4);
 
   const openInitiative = (card: HomeCard) => {
-    // The initiative roadmap lives inline on the community page now — link straight
-    // there (auto-expands the card) instead of via the /…/roadmap redirect hop.
-    navigate(`/community/${card.communityId}?initiative=${card.id}`);
+    // The issue page, at the node and agent that keep the issue. Without them
+    // (`_/_`) the page finds them in the community's list. The title goes along
+    // so the page can show it while the issue is read.
+    const host = card.hostServer && card.hostAgent
+      ? `${encodeURIComponent(card.hostServer)}/${encodeURIComponent(card.hostAgent)}`
+      : '_/_';
+    navigate(`/initiative/${host}/${card.communityId}/${card.id}`, { state: { title: card.title } });
   };
 
   const handleCommunityClick = (communityId: string) => {

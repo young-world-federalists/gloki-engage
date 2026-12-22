@@ -1,0 +1,119 @@
+@use '../../styles/variables' as *;
+
+// A section of the issue page (IssueSection.tsx). Heading role for the h2,
+// Label for the row's words. Lists inside are the section owner's: rows with
+// hairlines, no box around them.
+
+.section {
+  min-width: 0;
+}
+
+// The heading row: 36 px, the heading on the left, one control on the right.
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: $spacing-xs $spacing-sm;
+  min-height: 2.25rem;
+  margin-bottom: $spacing-xs;
+}
+
+.heading {
+  @include type-heading;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  // A link or the page lands here: clear the sticky app bar.
+  scroll-margin-top: $sticky-scroll-offset;
+
+  // Focused by the page (tabIndex -1), not a control: no ring.
+  &:focus {
+    outline: none;
+  }
+}
+
+// The control in the row is drawn small; its hit area is 44 px.
+.right {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+
+  > :is(button, a) {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: min(0px, calc((100% - #{$touch-target-min}) / 2)) -0.5rem;
+    }
+  }
+}
+
+// ─── Context row ────────────────────────────────────────────────────────────
+
+.context {
+  min-width: 0;
+}
+
+.contextHeading {
+  margin: 0;
+  scroll-margin-top: $sticky-scroll-offset;
+}
+
+.contextRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: $spacing-xs $spacing-md;
+  width: 100%;
+  min-height: 3rem;
+  padding: $spacing-xs $spacing-md;
+  background: $surface;
+  border: 1px solid $line;
+  border-radius: $radius-md;
+  color: $text;
+  text-align: left;
+  cursor: pointer;
+  @include pressable-row;
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+  }
+}
+
+.contextName {
+  @include type-label;
+  color: $text;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.contextAction {
+  @include type-label;
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  margin-left: auto;
+  color: $link;
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+.contextBody {
+  margin-top: $spacing-sm;
+}
+
+@media print {
+  .contextAction {
+    display: none;
+  }
+
+  .contextRow {
+    border: 0;
+    padding-inline: 0;
+  }
+}

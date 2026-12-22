@@ -24,14 +24,20 @@ const StageFooter: React.FC = () => {
   if (/^\/(round|rounds|invite|result|create-round)(\/|$)/.test(location.pathname)) return null;
 
   const activeStage = STAGES.find((s) => location.pathname.startsWith(s.path))?.id ?? null;
+  // An issue page shows its own five steps. There the tabs would read as those steps, so
+  // below 1024 px they are not shown (CSS), and the rail says it lists every issue.
+  const onIssue = location.pathname.startsWith('/initiative/');
+  const caption = onIssue
+    ? t('pathway.issue.railHeading', 'All issues, by stage')
+    : t('nav.browseByStage', 'Browse by stage');
 
   return (
-    <nav className={styles.footer} aria-label={t('nav.browseByStage', 'Browse by stage')}>
+    <nav className={`${styles.footer} ${onIssue ? styles.onIssue : ''}`} aria-label={caption}>
       {/* A discovery shelf — browse initiatives across communities by stage. NOT
           the next step for the initiative you're in (that's the per-initiative
           stage strip). The caption + lighter weight keep the two distinct. */}
       <span className={styles.caption} aria-hidden>
-        {t('nav.browseByStage', 'Browse by stage')}
+        {caption}
       </span>
       <div className={styles.tabs}>
         {STAGES.map((stage) => {

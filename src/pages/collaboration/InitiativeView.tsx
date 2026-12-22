@@ -1,32 +1,44 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useLocation, Navigate } from 'react-router-dom';
-import DiscussionStageView from '../../components/collaboration/DiscussionStageView';
+import { useParams, useLocation } from 'react-router-dom';
 import CollaborationFullView from '../../components/collaboration/CollaborationFullView';
 import SuggestionDmView from '../../components/collaboration/SuggestionDmView';
 import { useAppSelector } from '../../store/hooks';
 import { getInitiative } from '../../services/contracts/initiative';
 import { useT } from '../../i18n';
-import { registerInitiativeHost } from '../../services/contracts/glokiEngageInitiative';
+import { isDemoDataMode } from '../../services/dataMode';
 import type { InitiativeData } from '../../types/initiative';
 import { TwoStatePage, DemoOnlyPage } from '../../components/shared';
 import { useInitiativeFound } from '../../hooks/useInitiativeFound';
 import NotFound from '../NotFound';
 import PageUnreachable from '../PageUnreachable';
+import IssuePage, { IssueLoading, IssueMembersOnly } from './IssuePage';
+import { issueAccess, linkHost, type IssueAccess } from './IssuePage.access';
 
 /** Renders the page only once the initiative is found in the page's data layer. */
-const IfInitiativeFound: React.FC<{ initiativeId: string; children: React.ReactNode }> = ({ initiativeId, children }) => {
+const IfInitiativeFound: React.FC<{ initiativeId: string; loading?: React.ReactNode; children: React.ReactNode }> = ({
+  initiativeId,
+  loading,
+  children,
+}) => {
   // "Try again" starts the look-up over.
   const [attempt, setAttempt] = useState(0);
   return (
-    <FoundGate key={attempt} initiativeId={initiativeId} retried={attempt > 0} onRetry={() => setAttempt((n) => n + 1)}>
+    <FoundGate key={attempt} initiativeId={initiativeId} retried={attempt > 0} loading={loading} onRetry={() => setAttempt((n) => n + 1)}>
       {children}
     </FoundGate>
   );
 };
 
-const FoundGate: React.FC<{ initiativeId: string; retried: boolean; onRetry: () => void; children: React.ReactNode }> = ({
+const FoundGate: React.FC<{
+  initiativeId: string;
+  retried: boolean;
+  loading?: React.ReactNode;
+  onRetry: () => void;
+  children: React.ReactNode;
+}> = ({
   initiativeId,
   retried,
+  loading,
   onRetry,
   children,
 }) => {
@@ -38,7 +50,7 @@ const FoundGate: React.FC<{ initiativeId: string; retried: boolean; onRetry: () 
   if (found === 'missing') return <NotFound />;
   // The node did not answer: not "Page not found", and there is a way to try again.
   if (found === 'error') return <PageUnreachable error={error} onRetry={onRetry} />;
-  if (found === 'loading') return null;
+  if (found === 'loading') return <>{loading ?? null}</>;
   return <>{children}</>;
 };
 
@@ -77,65 +89,102 @@ const WithIssueWords: React.FC<{
   return <>{children(title, read?.description ?? from?.description ?? '')}</>;
 };
 
+/**
+ * The issue page at its address: first who may read the issue and where it is
+ * kept (IssuePage.access.ts: the community's list, then the link), then that it
+ * exists, then the page. A stranger to a members-only community gets the
+ * members-only screen; anyone may read an open community's issue.
+ */
+const IssueRoute: React.FC<{
+  communityId: string;
+  issueId: string;
+  linkServer: string;
+  linkAgent: string;
+  focus?: 'causes';
+  titleHint?: string;
+}> = ({ communityId, issueId, linkServer, linkAgent, focus, titleHint }) => {
+  // TwoStatePage has set the page's data layer.
+  const demo = isDemoDataMode();
+  const publicKey = useAppSelector((s) => s.user.publicKey);
+  const [attempt, setAttempt] = useState(0);
+  const [answer, setAnswer] = useState<{ key: string; access: IssueAccess } | null>(null);
+  const key = [attempt, publicKey, communityId, issueId, linkServer, linkAgent].join(' ');
+
+  useEffect(() => {
+    if (demo || !publicKey) return undefined;
+    let cancelled = false;
+    void issueAccess(publicKey, communityId, issueId, linkHost(linkServer, linkAgent)).then((access) => {
+      if (!cancelled) setAnswer({ key, access });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [demo, publicKey, communityId, issueId, linkServer, linkAgent, key]);
+
+  // A demo issue lives in the demo layer: nothing to look up.
+  const access: IssueAccess | null = demo
+    ? { kind: 'open', host: { server: linkServer, agent: linkAgent }, holdsCommunity: true, membersOnly: false }
+    : answer?.key === key ? answer.access : null;
+
+  if (!access) return <IssueLoading communityId={communityId} />;
+  if (access.kind === 'membersOnly') return <IssueMembersOnly communityId={communityId} />;
+  if (access.kind === 'missing') return <NotFound />;
+  if (access.kind === 'unreachable') return <PageUnreachable error={access.error} onRetry={() => setAttempt((n) => n + 1)} />;
+  return (
+    <IfInitiativeFound
+      initiativeId={issueId}
+      loading={<IssueLoading communityId={communityId} title={titleHint} communityName={access.communityName} />}
+    >
+      <IssuePage
+        issueId={issueId}
+        communityId={communityId}
+        host={access.host.server}
+        agent={access.host.agent}
+        holdsCommunity={access.holdsCommunity}
+        membersOnly={access.membersOnly}
+        communityName={access.communityName}
+        focus={focus}
+        titleHint={titleHint}
+      />
+    </IfInitiativeFound>
+  );
+};
+
 const InitiativeView: React.FC = () => {
-  const { communityId, initiativeId, initiativeHostServer, initiativeHostAgent } = useParams<{
+  const { communityId = '', initiativeId = '', initiativeHostServer = '', initiativeHostAgent = '' } = useParams<{
     initiativeHostServer: string;
     initiativeHostAgent: string;
     communityId: string;
     initiativeId: string;
   }>();
-  // Before any child reads the initiative: route every call to it through its
-  // creator's node and agent (members don't join it). Idempotent, so safe in render.
-  if (initiativeId && initiativeHostServer && initiativeHostAgent) {
-    registerInitiativeHost(initiativeId, initiativeHostServer, initiativeHostAgent, communityId);
-  }
   const location = useLocation();
-  const initiative = (location.state as { initiative?: InitiativeData })?.initiative;
+  const state = location.state as { initiative?: InitiativeData; title?: string } | null;
+  const initiative = state?.initiative;
 
   // Check if we're on a sub-route
-  const isDiscussion = location.pathname.endsWith('/discussion');
+  const isDiscussion = /\/discussion\/?$/.test(location.pathname);
   const isSuggest = location.pathname.endsWith('/suggest');
   const isCollaboration = location.pathname.endsWith('/collaboration');
 
-  // Two states per URL (docs/DEMO_MODE.md): the discussion has both; suggest
+  // Two states per URL (docs/DEMO_MODE.md): the issue page has both; suggest
   // and collaboration exist only as demos so far.
   if (isSuggest) {
     return (
       <DemoOnlyPage>
-        <SuggestionDmView communityId={communityId!} initiativeId={initiativeId!} />
+        <SuggestionDmView communityId={communityId} initiativeId={initiativeId} />
       </DemoOnlyPage>
-    );
-  }
-
-  if (isDiscussion) {
-    return (
-      <TwoStatePage>
-        <IfInitiativeFound initiativeId={initiativeId!}>
-          <WithIssueWords initiativeId={initiativeId!} from={initiative}>
-            {(title, description) => (
-              <DiscussionStageView
-                key={initiativeId}
-                title={title}
-                description={description}
-                communityId={communityId!}
-                initiativeId={initiativeId!}
-              />
-            )}
-          </WithIssueWords>
-        </IfInitiativeFound>
-      </TwoStatePage>
     );
   }
 
   if (isCollaboration) {
     return (
       <DemoOnlyPage>
-        <WithIssueWords initiativeId={initiativeId!} from={initiative}>
+        <WithIssueWords initiativeId={initiativeId} from={initiative}>
           {(title) => (
             <CollaborationFullView
               title={title}
-              collaborationId={initiativeId!}
-              communityId={communityId!}
+              collaborationId={initiativeId}
+              communityId={communityId}
             />
           )}
         </WithIssueWords>
@@ -143,12 +192,19 @@ const InitiativeView: React.FC = () => {
     );
   }
 
-  // Default / roadmap route → community page with card auto-expanded
+  // The issue page; `/discussion` is the same page, landing on the Causes heading.
   return (
-    <Navigate
-      to={`/community/${communityId}?initiative=${initiativeId}`}
-      replace
-    />
+    <TwoStatePage>
+      <IssueRoute
+        key={`${communityId} ${initiativeId}`}
+        communityId={communityId}
+        issueId={initiativeId}
+        linkServer={initiativeHostServer}
+        linkAgent={initiativeHostAgent}
+        focus={isDiscussion ? 'causes' : undefined}
+        titleHint={state?.title || initiative?.title || undefined}
+      />
+    </TwoStatePage>
   );
 };
 

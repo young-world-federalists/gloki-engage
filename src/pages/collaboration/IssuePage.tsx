@@ -1,0 +1,435 @@
+// The issue page (PLAN.md 5.2 W1-A; O1-layout 2.1 to 2.5; WAVE1.md).
+//
+// /initiative/:host/:agent/:communityId/:initiativeId, and /discussion, which
+// is the same page landing on the Causes heading. Top to bottom on a phone:
+// the app bar; the title (the only h1) with "{community} · Issue" under it;
+// the byline; the problem text; the five steps; the box; the facts; the step's
+// own section; the earlier steps' rows. From a 56rem column: the title across,
+// then a 616 px main column and a 320 px side column with the box and "About
+// this issue". The box, the facts, the sections and the rows are slots that
+// wave 2 fills (IssuePage.slots.tsx).
+//
+// InitiativeView decides who may read the issue and where it is kept before
+// this page mounts (IssuePage.access.ts), and that it exists.
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import clsx from 'clsx';
+import { Share2 } from 'lucide-react';
+import AppHeader from '../../components/AppHeader';
+import { Banner, Button, LoadingState } from '../../components/shared';
+import LiveStatusRegion from '../../components/shared/LiveStatus';
+import CountryFlag from '../../components/shared/CountryFlag';
+import { useToast } from '../../components/shared/useToast';
+import BallotPaperNotice from '../../components/community/BallotPaperNotice';
+import { STAGE_META, stepNumberOf } from '../../components/community/stageMeta';
+import IssueSteps from '../../components/initiative/IssueSteps';
+import { useI18n, useT } from '../../i18n';
+import { useIssueSnapshot } from '../../hooks/useIssueSnapshot';
+import { useIssueMovers } from '../../hooks/useIssueMovers';
+import { usePersonNames } from '../../hooks/usePersonNames';
+import { useCommunityTrust } from '../../hooks/useCommunityTrust';
+import { useAppDispatch, useAppSelector } from '../../store/hooks';
+import {
+  fetchCommunityMembers,
+  fetchCommunityProperties,
+  fetchGlokiEngageCommunityDetails,
+} from '../../store/slices/communitiesSlice';
+import { isDemoDataMode } from '../../services/dataMode';
+import { formatTimeAgo } from '../../utils/formatTimeAgo';
+import PageUnreachable from '../PageUnreachable';
+import { useIssueSlots } from './IssuePage.slots';
+import cs from '../Container.module.scss';
+import styles from './IssuePage.module.scss';
+
+const NO_IDS: readonly string[] = [];
+// The Causes section's heading (IssueSection with id "causes": its heading id is `{id}-heading`).
+const CAUSES_HEADING = 'causes-heading';
+// How long `/discussion` waits for the Causes section to appear.
+const FIND_CAUSES_MS = 15_000;
+
+/** Back: the page before, or the community when the issue was opened from outside the app. */
+function useIssueBack(communityId: string, toCommunity: boolean): () => void {
+  const navigate = useNavigate();
+  const location = useLocation();
+  return useCallback(() => {
+    if (location.key !== 'default') navigate(-1);
+    else navigate(toCommunity ? `/community/${communityId}` : '/');
+  }, [location.key, navigate, communityId, toCommunity]);
+}
+
+/** "{community} · Issue", the name a link to the community; "Issue" alone while the name is not known. */
+const IssueCaption: React.FC<{ name?: string; to?: string }> = ({ name, to }) => {
+  const t = useT();
+  const word = t('pathway.issue.word', 'Issue');
+  if (!name) return <>{word}</>;
+  return (
+    <>
+      {to ? <Link to={to}>{name}</Link> : name}
+      <span aria-hidden="true"> · </span>
+      {word}
+    </>
+  );
+};
+
+/** The page while the issue is read: the caption, "Loading the issue…" (or the title the link carried), three card shapes. */
+export const IssueLoading: React.FC<{ communityId: string; title?: string; communityName?: string }> = ({
+  communityId,
+  title,
+  communityName,
+}) => {
+  const t = useT();
+  const back = useIssueBack(communityId, true);
+  const loading = t('pathway.issue.loading', 'Loading the issue…');
+  return (
+    <div className={clsx(cs.container, styles.page)}>
+      <AppHeader showBack onBack={back} title={title || loading} titleSize="item" caption={<IssueCaption name={communityName} />} />
+      <main id="main" tabIndex={-1} className={styles.main} aria-busy="true">
+        <div className={styles.narrow}>
+          <LoadingState variant="cards" count={3} label={loading} />
+        </div>
+      </main>
+    </div>
+  );
+};
+
+/** A members-only community's issue, for a person who is not its member: nothing of it is read or shown. */
+export const IssueMembersOnly: React.FC<{ communityId: string }> = ({ communityId }) => {
+  const t = useT();
+  const navigate = useNavigate();
+  const back = useIssueBack(communityId, false);
+  return (
+    <div className={clsx(cs.container, styles.page)}>
+      <AppHeader
+        showBack
+        onBack={back}
+        title={t('pathway.issue.membersOnlyTitle', 'Members only')}
+        titleSize="item"
+        caption={<IssueCaption />}
+      />
+      <main id="main" tabIndex={-1} className={styles.main}>
+        <div className={styles.narrow}>
+          <Banner
+            tone="info"
+            action={(
+              <Button size="sm" variant="secondary" onClick={() => navigate('/identity/communities')}>
+                {t('community.notFound.back', 'Go to your communities')}
+              </Button>
+            )}
+          >
+            {t('pathway.issue.membersOnlyBody', 'Only members of this community can read its issues. If you know a member, ask them to invite you.')}
+          </Banner>
+        </div>
+      </main>
+    </div>
+  );
+};
+
+/** The problem: in full at the Problem step; two lines with "Show all" / "Show less" from Causes on. */
+const ProblemText: React.FC<{ text: string; clamp: boolean }> = ({ text, clamp }) => {
+  const t = useT();
+  const id = useId();
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const clamped = clamp && !expanded;
+
+  // Whether two lines hide anything: "Show all" only when they do.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !clamped || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => setOverflows(el.scrollHeight > el.clientHeight + 1));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [clamped, text]);
+
+  if (!text) return null;
+  return (
+    <div className={styles.problem}>
+      <p ref={ref} id={id} className={clsx(styles.problemText, clamped && styles.clamped)}>
+        {text}
+      </p>
+      {clamp && (expanded || overflows) && (
+        <button
+          type="button"
+          className={styles.showAll}
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={() => setExpanded((was) => !was)}
+        >
+          {expanded ? t('pathway.issue.showLess', 'Show less') : t('pathway.issue.showAll', 'Show all')}
+        </button>
+      )}
+    </div>
+  );
+};
+
+interface IssuePageProps {
+  issueId: string;
+  communityId: string;
+  /** Where the issue is kept (its creator's node and agent), as InitiativeView resolved it. */
+  host: string;
+  agent: string;
+  /** The reader's node holds the community. */
+  holdsCommunity: boolean;
+  membersOnly: boolean;
+  /** The community's name when the reader's node does not hold it (its public copy said). */
+  communityName?: string;
+  /** `/discussion`: land on the Causes heading. */
+  focus?: 'causes';
+  /** The title the link that led here carried (router state), shown while the issue is read. */
+  titleHint?: string;
+}
+
+const IssuePage: React.FC<IssuePageProps> = ({
+  issueId,
+  communityId,
+  host,
+  agent,
+  holdsCommunity,
+  membersOnly,
+  communityName: givenName,
+  focus,
+  titleHint,
+}) => {
+  const { t, tn } = useI18n();
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const toast = useToast();
+  const demo = isDemoDataMode();
+  const serverUrl = useAppSelector((s) => s.user.serverUrl);
+  const publicKey = useAppSelector((s) => s.user.publicKey);
+  const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
+  const membersLoading = useAppSelector((s) => s.communities.membersLoading[communityId]);
+  const communityProps = useAppSelector((s) => s.communities.communityProperties[communityId]);
+  const listedName = useAppSelector((s) => s.user.contracts?.find((c) => c.id === communityId)?.name);
+  const profiles = useAppSelector((s) => s.communities.profiles);
+
+  const snapshot = useIssueSnapshot(issueId, { page: true });
+  const ready = snapshot.loadState === 'ready';
+  const details = snapshot.details;
+  const stage = snapshot.shownStage;
+  const { names: movers } = useIssueMovers(issueId);
+  const trust = useCommunityTrust(holdsCommunity ? communityId : undefined);
+  const author = details?.author ?? '';
+  const nameOf = usePersonNames(author ? [author] : NO_IDS, holdsCommunity ? communityId : undefined);
+  const back = useIssueBack(communityId, holdsCommunity);
+  const aboutId = useId();
+
+  // The community's name and member list, once per community, for a reader whose node holds it.
+  const asked = useRef('');
+  useEffect(() => {
+    if (!holdsCommunity || !serverUrl || !publicKey || asked.current === communityId) return;
+    asked.current = communityId;
+    const args = { serverUrl, publicKey, contractId: communityId };
+    if (!members && !membersLoading) void dispatch(fetchCommunityMembers(args));
+    if (!communityProps) void dispatch(demo ? fetchCommunityProperties(args) : fetchGlokiEngageCommunityDetails(args));
+  }, [holdsCommunity, serverUrl, publicKey, communityId, members, membersLoading, communityProps, demo, dispatch]);
+
+  const communityName = String(givenName || communityProps?.name || listedName || '');
+  const communityLink = holdsCommunity ? `/community/${communityId}` : undefined;
+  const isMember = !holdsCommunity
+    ? false
+    : Array.isArray(members) && publicKey
+      ? members.some((m) => m.toLowerCase() === publicKey.toLowerCase())
+      : null;
+
+  // `/discussion?add=1`: the cause composer opens once (wave 2 wires it), then the address forgets it.
+  const [openComposer, setOpenComposer] = useState(
+    () => focus === 'causes' && new URLSearchParams(location.search).get('add') === '1',
+  );
+  const composerOpened = useCallback(() => {
+    setOpenComposer(false);
+    const params = new URLSearchParams(location.search);
+    if (!params.has('add')) return;
+    params.delete('add');
+    const search = params.toString();
+    navigate({ pathname: location.pathname, search: search ? `?${search}` : '', hash: location.hash }, { replace: true, state: location.state });
+  }, [location.search, location.pathname, location.hash, location.state, navigate]);
+
+  const slots = useIssueSlots({
+    issueId,
+    communityId,
+    host,
+    agent,
+    stage,
+    snapshot,
+    isMember,
+    membersOnly,
+    openComposer,
+    composerOpened,
+  });
+
+  // The title is the page's only h1; the layout check finds it by this mark (AppHeader renders it).
+  const pageRef = useRef<HTMLDivElement>(null);
+  const title = details?.title || t('community.untitled', 'Untitled issue');
+  useEffect(() => {
+    if (ready) pageRef.current?.querySelector('h1')?.setAttribute('data-pathway', 'h1');
+  }, [ready, title]);
+
+  // `/discussion` lands on the Causes heading: under the app bar, with focus. Once per arrival;
+  // the section may come a moment after the page.
+  const landedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (focus !== 'causes' || !ready || landedFor.current === location.key) return undefined;
+    const land = (): boolean => {
+      const heading = document.getElementById(CAUSES_HEADING);
+      if (!heading) return false;
+      landedFor.current = location.key;
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      heading.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+      // A context row's heading holds its button; a section's heading takes focus itself.
+      (heading.querySelector<HTMLElement>('button') ?? heading).focus({ preventScroll: true });
+      return true;
+    };
+    if (land()) return undefined;
+    const root = document.getElementById('main') ?? document.body;
+    const observer = new MutationObserver(() => {
+      if (land()) observer.disconnect();
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    const stop = window.setTimeout(() => observer.disconnect(), FIND_CAUSES_MS);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(stop);
+    };
+  }, [focus, ready, location.key]);
+
+  const share = useCallback(async () => {
+    const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+    // The address names the issue's node and agent, never anything the reader wrote.
+    const url = `${window.location.origin}${base}/initiative/${encodeURIComponent(host)}/${encodeURIComponent(agent)}/${communityId}/${issueId}${demo ? '?demo=true' : ''}`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ url });
+      } catch {
+        /* the person closed the share sheet */
+      }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.show({ message: t('pathway.issue.linkCopied', 'The link to this issue is copied.'), tone: 'success' });
+    } catch {
+      toast.show({ message: t('pathway.issue.linkNotCopied', 'The link was not copied. Copy it from the address bar.'), tone: 'error' });
+    }
+  }, [host, agent, communityId, issueId, demo, toast, t]);
+
+  const createdMs = details?.createdAt ? Date.parse(details.createdAt) : NaN;
+  const time = Number.isFinite(createdMs) ? formatTimeAgo(t, createdMs) : '';
+  const country = author ? profiles[author]?.country : undefined;
+  const stageName = t(STAGE_META[stage].labelKey, STAGE_META[stage].labelDefault);
+
+  const memberCount = holdsCommunity && Array.isArray(members) ? members.length : null;
+  const countries = useMemo(() => {
+    if (!Array.isArray(members)) return 0;
+    return new Set(members.map((m) => profiles[m]?.country).filter((c): c is string => !!c)).size;
+  }, [members, profiles]);
+
+  if (snapshot.loadState === 'error' && !details) {
+    return <PageUnreachable onRetry={() => void snapshot.refresh()} />;
+  }
+  if (!ready || !details) {
+    return <IssueLoading communityId={communityId} title={titleHint} communityName={communityName} />;
+  }
+
+  const counts = { seconded: snapshot.tally?.up ?? null, ...slots.counts };
+  const [byBefore, byAfter = ''] = t('pathway.issue.startedBy', 'Started by {name}').split('{name}');
+
+  return (
+    <div ref={pageRef} className={clsx(cs.container, styles.page)}>
+      <AppHeader
+        showBack
+        onBack={back}
+        title={title}
+        titleSize="item"
+        caption={<IssueCaption name={communityName} to={communityLink} />}
+      />
+      <main id="main" tabIndex={-1} className={styles.main}>
+        <LiveStatusRegion />
+        <div className={styles.layout}>
+          {author && (
+            <p className={styles.byline}>
+              {byBefore}
+              <span className={styles.person}>
+                {country && <CountryFlag code={country} size="sm" className={styles.flag} />}
+                {nameOf(author, { midSentence: true })}
+              </span>
+              {byAfter}
+              {time && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  {time}
+                </>
+              )}
+            </p>
+          )}
+          <div className={styles.body}>
+            <div className={styles.problemArea}>
+              <ProblemText text={details.text} clamp={stage !== 'problem'} />
+            </div>
+            <IssueSteps
+              className={styles.steps}
+              stage={stage}
+              movers={movers}
+              voteRule={trust.ruleFor('vote') === 'verified' ? 'verified' : 'members'}
+              counts={counts}
+            />
+            <div className={styles.side}>
+              {slots.box && <div className={styles.box}>{slots.box}</div>}
+              <section className={styles.about} aria-labelledby={aboutId}>
+                <h2 id={aboutId} className={styles.aboutHeading}>
+                  {t('pathway.issue.about', 'About this issue')}
+                </h2>
+                <dl className={styles.aboutList}>
+                  {communityName && (
+                    <div>
+                      <dt>{t('pathway.issue.aboutCommunity', 'Community')}</dt>
+                      <dd>{communityLink ? <Link to={communityLink}>{communityName}</Link> : communityName}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>{t('pathway.issue.aboutStartedBy', 'Started by')}</dt>
+                    <dd>
+                      {time
+                        ? t('pathway.issue.aboutStartedValue', '{name}, {time}', { name: nameOf(author), time })
+                        : nameOf(author)}
+                    </dd>
+                  </div>
+                  {memberCount !== null && (
+                    <div>
+                      <dt>{t('pathway.issue.aboutMembers', 'Members')}</dt>
+                      <dd>
+                        {countries > 0
+                          ? tn('pathway.issue.aboutMembersValue', countries, { one: '{n}, in 1 country', other: '{n}, in {c} countries' }, { n: memberCount, c: countries })
+                          : memberCount}
+                      </dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>{t('pathway.issue.aboutStep', 'Step')}</dt>
+                    <dd>{t('pathway.issue.aboutStepValue', '{n} of 5, {stage}', { n: stepNumberOf(stage), stage: stageName })}</dd>
+                  </div>
+                </dl>
+                <button type="button" className={styles.share} onClick={() => void share()}>
+                  <Share2 size={18} aria-hidden="true" />
+                  {t('pathway.issue.share', 'Share this issue')}
+                </button>
+              </section>
+            </div>
+            {slots.facts && <div className={styles.facts}>{slots.facts}</div>}
+            {!demo && isMember && (
+              <div className={styles.notice}>
+                <BallotPaperNotice communityId={communityId} isMember />
+              </div>
+            )}
+            {slots.stage && <div className={styles.stage}>{slots.stage}</div>}
+            {slots.context && <div className={styles.context}>{slots.context}</div>}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default IssuePage;
