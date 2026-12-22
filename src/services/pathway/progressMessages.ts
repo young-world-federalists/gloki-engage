@@ -175,11 +175,11 @@ export const BOX = {
     }, { r, n }),
   verifyMandateNoCount: () => msg('pathway.box.verifyMandateNoCount', 'Only verified members can back the mandate.'),
   notOnList: () =>
-    msg('pathway.box.notOnList', "You are not on this vote's voter list. It was fixed when the vote started. You can follow the result."),
+    msg('pathway.box.notOnList', "You are not on this vote's voter list. It was fixed when the secret vote was set up. You can follow the result."),
   notOnListUnverified: () =>
     msg(
       'pathway.box.notOnListUnverified',
-      "You are not on this vote's voter list. It was fixed when the vote started. You can follow the result. Getting verified now lets you vote next time.",
+      "You are not on this vote's voter list. It was fixed when the secret vote was set up. You can follow the result. Getting verified now lets you vote next time.",
     ),
 
   // The line under the status for a member who is not verified yet, from Solutions on.
@@ -189,7 +189,7 @@ export const BOX = {
       other: 'To vote on this issue you need {r} vouches from verified people. You have {n}.',
     }, { r, n }),
   verifyToVoteNoCount: () => msg('pathway.box.verifyToVoteNoCount', 'To vote on this issue you need to be verified.'),
-  verifySecretList: () => msg('pathway.box.verifySecretList', "A secret vote's voter list is fixed when the vote starts."),
+  verifySecretList: () => msg('pathway.box.verifySecretList', "A secret vote's voter list is fixed when an author sets the vote up. Nobody can be added later."),
 
   // Status: what is true so far.
   problemSeconded: (up: number, m: number, needed: number) =>

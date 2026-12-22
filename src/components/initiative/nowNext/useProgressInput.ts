@@ -368,6 +368,7 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
       },
       vote: {
         mode: atVote ? (secret ? 'secret' : 'open') : null,
+        listMade: ballotLink !== 'open',
         closesAt: secret ? (facts.closesAt ?? plan?.closesAt ?? null) : plan ? closingTime(plan) : null,
         close: plan ? plan.rules.close : 'none',
         closed: stage === 'mandate' || facts.closed === true,
@@ -384,7 +385,7 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
     };
   }, [
     status, publicKey, members, trust.currentUserTrust, trust.currentUserVouchCount, voteRule, isOrganization, movers,
-    secret, stage, facts.onList, facts.seconded, facts.voted, facts.voters, facts.roll, facts.closesAt, facts.closed,
+    secret, ballotLink, stage, facts.onList, facts.seconded, facts.voted, facts.voters, facts.roll, facts.closesAt, facts.closed,
     facts.counted, facts.outcome, isStarter, atVote, activeCount, plan, shown, starterFirst, registry.required,
     snapshot.tally, canVoteIds, nameOf, properties, communityName, now,
   ]);

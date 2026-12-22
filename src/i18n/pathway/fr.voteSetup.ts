@@ -14,7 +14,7 @@ const fr: Dictionary = {
   'pathway.voteSetup.noPaper.one': "{p} autre membre ne peut pas y figurer : il n'a pas ouvert la communauté depuis l'arrivée des votes secrets.",
   'pathway.voteSetup.noPaper.other': "{p} autres membres ne peuvent pas y figurer : ils n'ont pas ouvert la communauté depuis l'arrivée des votes secrets.",
   'pathway.voteSetup.counting': "Décompte des personnes qui seraient sur la liste électorale…",
-  'pathway.voteSetup.line2Start': "La liste électorale est faite au début du vote, à partir des membres comptés ci-dessus.",
+  'pathway.voteSetup.line2Start': "La liste électorale est faite quand un auteur met en place le vote secret, à partir des membres qui peuvent y figurer à ce moment-là.",
   'pathway.voteSetup.plannedTitle': "Terminer la préparation du vote secret",
   'pathway.voteSetup.plannedBody': "Ce vote a été lancé comme vote secret. Les membres ne peuvent pas voter tant qu'un auteur ne l'a pas préparé ici.",
   'pathway.voteSetup.openedFirst': "Quelqu'un a voté ouvertement avant que le vote secret soit prêt : ce vote ne peut donc plus être qu'ouvert.",

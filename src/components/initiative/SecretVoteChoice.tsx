@@ -33,7 +33,7 @@ interface SecretVoteChoiceProps {
  * What the start sheet shows for a secret vote (its `secretChoice` slot, W1-B; wired by W2-1):
  * who would be on the voter list, counted now from the author's own copy of the community (counts
  * only, never names: the verified list is not public), and the three lines about what a secret
- * vote is and is not. The list itself is made when the vote starts (SecretVoteOrganizer). Reads
+ * vote is and is not. The list itself is made at an author's set-up (SecretVoteOrganizer). Reads
  * the same as the old set-up card did, and writes nothing.
  */
 const SecretVoteChoice: React.FC<SecretVoteChoiceProps> = ({ communityId, onChange }) => {
@@ -150,7 +150,7 @@ const SecretVoteChoice: React.FC<SecretVoteChoiceProps> = ({ communityId, onChan
         {t('pathway.voteSetup.line1', 'No name is attached to a ballot. But if there are few voters, or they all make the same choice, the result can still show how people voted.')}
       </p>
       <p className={styles.line}>
-        {t('pathway.voteSetup.line2Start', 'The voter list is made when the vote starts, from the members counted above.')}
+        {t('pathway.voteSetup.line2Start', 'The voter list is made when an author sets up the secret vote, from the members who can be on it then.')}
       </p>
       <p className={styles.line}>
         {t('pathway.voteSetup.line3', 'Results show after the closing time. You cannot end the vote early, change the closing time or undo this.')}

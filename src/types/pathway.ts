@@ -52,6 +52,8 @@ export interface ProgressInput {
   };
   vote: {
     mode: 'open' | 'secret' | null;
+    /** Secret vote: false until an author has set it up, so no voter list exists yet. Left out: it does. */
+    listMade?: boolean;
     closesAt: string | null;
     close: 'fixed' | 'advisory' | 'none';
     closed: boolean;

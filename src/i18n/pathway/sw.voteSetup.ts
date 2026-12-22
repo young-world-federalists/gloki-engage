@@ -14,7 +14,7 @@ const sw: Dictionary = {
   'pathway.voteSetup.noPaper.one': "Mwanachama mwingine {p} hawezi kuwa kwenye orodha: hajafungua jumuiya tangu kura za siri zianze.",
   'pathway.voteSetup.noPaper.other': "Wanachama wengine {p} hawawezi kuwa kwenye orodha: hawajafungua jumuiya tangu kura za siri zianze.",
   'pathway.voteSetup.counting': "Tunahesabu watakaokuwa kwenye orodha ya wapiga kura…",
-  'pathway.voteSetup.line2Start': "Orodha ya wapiga kura inaandaliwa kura inapoanza, kutoka kwa wanachama waliohesabiwa hapo juu.",
+  'pathway.voteSetup.line2Start': "Orodha ya wapiga kura inaandaliwa mwandishi anapoandaa kura ya siri, kutoka kwa wanachama wanaoweza kuwemo wakati huo.",
   'pathway.voteSetup.plannedTitle': "Maliza kuandaa kura ya siri",
   'pathway.voteSetup.plannedBody': "Kura hii ilianzishwa kama kura ya siri. Wanachama hawawezi kupiga kura hadi mwandishi aiandae hapa.",
   'pathway.voteSetup.openedFirst': "Mtu alipiga kura kwa wazi kabla kura ya siri haijawa tayari, kwa hiyo kura hii inaweza kuwa ya wazi tu sasa.",
