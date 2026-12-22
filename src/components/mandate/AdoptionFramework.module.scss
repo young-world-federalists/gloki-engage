@@ -482,3 +482,32 @@
     color: $dark-text-secondary;
   }
 }
+
+// On paper: the list stays (it is part of the record), the buttons go.
+@media print {
+  .adoption {
+    break-before: page; // the responses are an annex: they start on their own sheet
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+  }
+
+  .summary button,
+  .discloseToggle {
+    display: none;
+  }
+
+  .summary {
+    padding: 0;
+    background: none;
+    break-inside: avoid;
+  }
+
+  .list[hidden] {
+    display: flex !important;
+  }
+
+  .card {
+    break-inside: avoid;
+  }
+}

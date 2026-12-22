@@ -194,3 +194,11 @@
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
+
+// On paper there is no app bar: the page's own title block stays.
+@media print {
+  .header,
+  .skipLink {
+    display: none;
+  }
+}

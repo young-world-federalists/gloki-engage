@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Code2, Copy, Check, CalendarCheck, ChevronDown } from 'lucide-react';
 import { InfoDisclosure } from '../shared';
 import { useI18n } from '../../i18n';
+import { formatDateTime } from '../../utils/formatDateTime';
 import type { PublishedMandate } from '../../services/demo/fixtures/mandate';
 import styles from './MandateDocument.module.scss';
 
@@ -255,6 +256,14 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
       <button type="button" className={styles.dataLink} onClick={() => setView(view === 'plain' ? 'spec' : 'plain')}>
         {view === 'plain' ? t('mandate.showData', 'Show as data (JSON)') : t('mandate.showText', 'Show as text')}
       </button>
+
+      {/* Only on paper: where and when this copy was made. */}
+      <p className={styles.printOnly}>
+        {t('mandate.printedLine', 'Printed on {date} from {url}. Numbers can change after this date.', {
+          date: formatDateTime(Date.now(), locale),
+          url: window.location.href,
+        })}
+      </p>
     </article>
   );
 };

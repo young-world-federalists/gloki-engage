@@ -70,6 +70,38 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
   ) as string | undefined;
   const backingRef = React.useRef<HTMLDivElement>(null);
 
+  // A saved PDF takes its name from the tab title. (After AppHeader's own effect, which runs first.)
+  React.useEffect(() => {
+    if (!mandate.title) return;
+    document.title = `${mandate.title} | Gloki`;
+    return () => {
+      document.title = 'Gloki';
+    };
+  }, [mandate.title]);
+
+  // Paper is light: print in the light theme whatever the app's theme, then put it back.
+  React.useEffect(() => {
+    const root = document.documentElement;
+    let before: string | null | undefined;
+    const toLight = () => {
+      before = root.getAttribute('data-theme');
+      root.setAttribute('data-theme', 'light');
+    };
+    const restore = () => {
+      if (before === undefined) return;
+      if (before === null) root.removeAttribute('data-theme');
+      else root.setAttribute('data-theme', before);
+      before = undefined;
+    };
+    window.addEventListener('beforeprint', toLight);
+    window.addEventListener('afterprint', restore);
+    return () => {
+      window.removeEventListener('beforeprint', toLight);
+      window.removeEventListener('afterprint', restore);
+      restore();
+    };
+  }, []);
+
   const onViewFull = () => {
     const el = document.getElementById(MANDATE_DOC_ANCHOR_ID);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });

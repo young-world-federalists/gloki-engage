@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Heart, Share2, ArrowRight } from 'lucide-react';
+import { Heart, Share2, ArrowRight, Printer } from 'lucide-react';
 import { Button, Badge, PeopleCount } from '../shared';
 import { useI18n } from '../../i18n';
 import { useOrganization } from '../../hooks/useOrganization';
@@ -213,6 +213,9 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
           {copied ? t('mandate.copied', 'Copied') : t('mandate.card.share', 'Share')}
         </Button>
       </div>
+      <button type="button" className={`${styles.linkBtn} ${styles.printBtn}`} onClick={() => window.print()}>
+        <Printer size={16} aria-hidden="true" /> {t('mandate.print', 'Print or save as PDF')}
+      </button>
       <span className={styles.srStatus} role="status" aria-live="polite">
         {copied ? t('mandate.card.copiedStatus', 'Link copied to clipboard') : ''}
       </span>

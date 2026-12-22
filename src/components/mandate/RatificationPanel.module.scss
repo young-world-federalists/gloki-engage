@@ -156,3 +156,10 @@
     transform: rotate(360deg);
   }
 }
+
+// A control panel, not part of the text: it stays off paper.
+@media print {
+  .panel {
+    display: none;
+  }
+}

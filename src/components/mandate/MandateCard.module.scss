@@ -201,6 +201,11 @@
   }
 }
 
+.printBtn {
+  align-self: flex-start;
+  color: $text-soft;
+}
+
 // "Why we expected this to work" (Task 14) — the winning solution's impact
 // assessments, shown only when at least one exists. Sits after the provenance
 // rows, before the primary actions.
@@ -227,4 +232,27 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+// On paper: no buttons, no box, a black rule on top.
+@media print {
+  .actions,
+  .linkBtn {
+    display: none;
+  }
+
+  .card {
+    border: 0;
+    border-top: 2pt solid #000;
+    border-radius: 0;
+    padding: 12pt 0 0;
+  }
+
+  .row {
+    break-inside: avoid;
+  }
+
+  .title {
+    break-after: avoid;
+  }
 }

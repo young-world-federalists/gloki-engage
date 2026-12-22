@@ -130,3 +130,10 @@
     color: $dark-text-secondary;
   }
 }
+
+// A control panel, not part of the text: it stays off paper.
+@media print {
+  .backing {
+    display: none;
+  }
+}
