@@ -249,21 +249,23 @@ Written 22 December 2026. Screens and the consent draft must not promise more th
 - Members are let in by members. Nothing proves that each member is a different person.
 - Receipts keep a person's choices on the device, so whoever borrows the phone can see them. Choices not yet
   sent live in the browser tab and go with it.
-- The site's address `young-world-federalists.github.io/gloki-engage/` is an origin shared with every other
-  Pages project of that organization. Any of them can read this app's browser storage: the ballot paper key,
-  the receipts with choices, the research record. An own domain must be chosen before anyone is invited,
-  because moving later loses every ballot paper (`docs/PILOT_HOSTING.md`).
+- The pilot gets a site of its own, `https://pilot2027.globaldemocracyinitiative.org` (chosen 22 December 2026;
+  not set up yet, steps in `docs/PILOT_HOSTING.md`). The beta's address
+  `young-world-federalists.github.io/gloki-engage/` must not be used for a round: it is an origin shared with
+  every other Pages project of that organization, and any of them could read this app's browser storage (the
+  ballot paper key, the receipts with choices, the research record). The address cannot change after the first
+  invite, because moving loses every ballot paper.
 
 **Not tried**
 
 - Nothing has run on a real phone. No screen reader was used; accessibility was measured in a desktop browser.
 - French and Swahili were read by a language model, not by native speakers.
 - `tools/pilot-research/export-round.mjs` and the R snippet have never run on real data.
-- A public link pasted into a chat app shows the app's generic title and no image of the result
-  (`index.html`). On the day the result opens, a static page on the organization's own site should carry the
-  story.
-- `.github/workflows/deploy.yml` still builds the beta. A pilot build would replace the live beta at the same
-  address, so the change is left to a person (`docs/PILOT_HOSTING.md`).
+- A public link pasted into a chat app shows the pilot build's general words and no image of the result
+  (`vite.config.ts`, `pilotPreview`). On the day the result opens, a static page on the organization's own site
+  should carry the story.
+- `.github/workflows/deploy.yml` builds the beta and stays so. The pilot's site is published from a repository
+  of its own with `tools/pilot-site/publish.yml`, which nobody has run yet (`docs/PILOT_HOSTING.md`).
 
 ## Build settings
 
@@ -279,6 +281,8 @@ All are read when the app is built and are public in it. `docs/PILOT_HOSTING.md`
 | `VITE_PILOT_CREDIT_LINE` | the organization line on a listed record | no line | `result/site.ts` |
 | `VITE_PILOT_CONTACT` | whom to write to, an email or https link; also for taking a name off | no contact; people are told to ask the organizer | `result/site.ts`, `reflect/NameStays.tsx` |
 | `VITE_PILOT_SOURCE_URL` | https link to the source code | no link | `result/site.ts` |
+| `VITE_BASE_PATH` | the path the site is served under; `/` for the pilot's own domain | `/gloki-engage/` in a production build | `vite.config.ts` |
+| `VITE_SITE_URL` | the site's address, for the link preview of the pilot build | the preview names no address | `vite.config.ts` |
 
 **Before real people are invited**, all of these must be set except `VITE_BALLOT_CHECK`, which stays empty until
 an outside check has happened. The publishers' value needs the organizer's agent id; the organizer's

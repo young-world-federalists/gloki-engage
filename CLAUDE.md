@@ -98,7 +98,9 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   boxes are needed. No request to the organizer's node may tell members apart: the round page's timed
   re-reads are the same for every member, and nothing is read because someone voted. Research stays off on
   the real layer until an approved consent text is in the build, and its form's address never comes from a
-  round's settings. Every string in English, French and Swahili (`src/i18n/pilot/`). Never write "mandate",
+  round's settings. Its own site is `pilot2027.globaldemocracyinitiative.org`, published from a repository of
+  its own with `VITE_BASE_PATH=/` (`tools/pilot-site/publish.yml`); `deploy.yml` stays the beta's.
+  Every string in English, French and Swahili (`src/i18n/pilot/`). Never write "mandate",
   "DAO", "blockchain", "secure", "verified humans" or "first" about the pilot, nor that nobody can see a
   ballot: say "sealed until voting closes".
 - **Design system**: `DESIGN_SYSTEM.md` — component patterns, spacing, typography, mobile standards. Reference when building UI.

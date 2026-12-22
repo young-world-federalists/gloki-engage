@@ -61,45 +61,49 @@ A classroom, an office or a focus group on one Wi-Fi shares one address. The che
 - Or say it in the consent text, in one sentence: "One of the two ballot boxes is on a server in [country],
   outside the EU; it sees your network address and a sealed ballot it cannot open alone."
 
-## The build that must go live
+## The pilot's own site
 
-The live site is the **beta** build. The round needs the **pilot** build. `.github/workflows/deploy.yml` today
-runs `npm run build:beta` and passes on four settings. It passes on none of the pilot's own five. Nobody has made
-this change yet; it is left for a person to make by hand. A developer must:
+**The address is `https://pilot2027.globaldemocracyinitiative.org`** (chosen 22 December 2026). It goes into
+every invite link and every result link, so it never changes after the first invite.
 
-1. Change `npm run build:beta` to `npm run build:pilot` (this sets `VITE_APP_MODE=pilot`).
-2. Under `env:` add
+Why an address of its own: the beta is at `young-world-federalists.github.io/gloki-engage/`, and a browser keeps
+one storage for everything under `young-world-federalists.github.io`. Every other Pages project of that
+organization could read what this app keeps on a person's device: the key of their ballot paper, their receipts
+with their choices, and their research record. A browser gives `pilot2027.globaldemocracyinitiative.org` a
+storage of its own, which the organization's main site cannot read either. Moving later loses every ballot paper,
+because browser storage does not move with a site.
 
-   ```yaml
-   BALLOT_CHECK: ${{ vars.VITE_BALLOT_CHECK }}
-   PILOT_PUBLISHERS: ${{ vars.VITE_PILOT_PUBLISHERS }}
-   PILOT_CREDIT_LINE: ${{ vars.VITE_PILOT_CREDIT_LINE }}
-   PILOT_CONTACT: ${{ vars.VITE_PILOT_CONTACT }}
-   PILOT_SOURCE_URL: ${{ vars.VITE_PILOT_SOURCE_URL }}
-   ```
+The beta stays where it is, on the beta build. The pilot is a second site: GitHub gives a repository one Pages
+site, so the pilot is published from a small repository of its own that holds one workflow and no code. Nobody
+has set this up yet. The steps, once:
 
-3. Under `run:`, before `npm ci`, add
+1. **The repository.** In the organization, make a public repository named `gloki-pilot` with a README. (On the
+   free plan Pages needs a public repository. It will hold one file.)
+2. **The workflow.** Copy `tools/pilot-site/publish.yml` from this repository to
+   `.github/workflows/publish.yml` in `gloki-pilot`. It takes the app's source from `gloki-engage` at the branch
+   you name, builds the pilot for the root of the domain, and publishes it. Nobody has run it yet.
+3. **Pages.** In `gloki-pilot`: Settings, Pages, Source "GitHub Actions". Then Custom domain
+   `pilot2027.globaldemocracyinitiative.org`.
+4. **The name.** Where the domain's names are kept, add one record: type `CNAME`, name `pilot2027`, target
+   `young-world-federalists.github.io`. If the service offers to pass traffic through itself ("proxy"), switch
+   that off for this record: GitHub must see the name to give the site its certificate. When the certificate is
+   there (minutes to an hour), tick "Enforce HTTPS" in the Pages settings.
+5. **The variables.** In `gloki-pilot`: Settings, Environments, `github-pages` (it appears with step 3), the
+   variables of the table below. They are this site's own; the beta's stay in `gloki-engage`.
+6. **Publish.** Actions, "Publish the pilot app", Run workflow, naming the branch (`main` once the pilot is
+   merged). Open the address on a phone that is not signed in. Then open a link to an inner page, such as
+   `/rounds`: it must arrive there and not at an error page.
 
-   ```sh
-   if [ -n "$BALLOT_CHECK" ]; then export VITE_BALLOT_CHECK="$BALLOT_CHECK"; fi
-   if [ -n "$PILOT_PUBLISHERS" ]; then export VITE_PILOT_PUBLISHERS="$PILOT_PUBLISHERS"; fi
-   if [ -n "$PILOT_CREDIT_LINE" ]; then export VITE_PILOT_CREDIT_LINE="$PILOT_CREDIT_LINE"; fi
-   if [ -n "$PILOT_CONTACT" ]; then export VITE_PILOT_CONTACT="$PILOT_CONTACT"; fi
-   if [ -n "$PILOT_SOURCE_URL" ]; then export VITE_PILOT_SOURCE_URL="$PILOT_SOURCE_URL"; fi
-   ```
+Good to do once: verify the domain for the organization (the organization's Settings, Pages, "Add a domain"), so
+that nobody else on GitHub can claim one of its names.
 
-There is one site, so this replaces the beta for everyone. Decide first whether that is fine, or whether the
-pilot gets an address of its own. The address goes into every invite link, so it must not change later.
+Two settings are fixed in that workflow and not in the table: `VITE_BASE_PATH=/` (the site is at the root of its
+domain; without it the build is made for `/gloki-engage/`) and `VITE_SITE_URL` (the address a pasted link shows).
+The pilot build has words of its own for a pasted link, and no picture.
 
-**Choose the address before anyone is invited.** Today the site is at
-`young-world-federalists.github.io/gloki-engage/`. A browser keeps one storage for everything under
-`young-world-federalists.github.io`, so every other Pages project of that organization can read what this app keeps
-on a person's device: the key of their ballot paper, their receipts with their choices, and their research record.
-A domain used by nothing else prevents that. Moving later loses every ballot paper, because browser storage does not
-move with the site. An own domain also needs a developer: `vite.config.ts` builds the site for the path
-`/gloki-engage/`.
+Not tried, for the dry run: that sign-in on node1 works from this address as it does from the beta's.
 
-Then set these variables in GitHub (Settings, Environments, `github-pages`):
+The variables (in `gloki-pilot`, Settings, Environments, `github-pages`):
 
 | Variable | Value |
 |---|---|
@@ -114,7 +118,7 @@ Then set these variables in GitHub (Settings, Environments, `github-pages`):
 
 All of them except `VITE_BALLOT_CHECK` must be set before real people are invited.
 
-A push does not publish the site. Someone starts the workflow by hand (Actions, "Deploy to GitHub Pages").
+A push does not publish the site. Someone starts the workflow by hand (Actions, "Publish the pilot app"), and never during a round.
 
 ## 1 March 2027: the date to decide
 
@@ -127,8 +131,7 @@ building time. Write the decision down and tell the researchers.
 - [ ] The 1 March decision is made and written down.
 - [ ] Box 2's country is confirmed. The consent text says the truth about it.
 - [ ] Both stewards have a copy of their own key share off the server, each in their own safe place, never in a shared drive.
-- [ ] The address is chosen, on a domain nothing else uses. Nobody is invited before this.
-- [ ] The workflow is changed and the variables are set. The pilot build is live at its final address.
+- [ ] The pilot's own site is set up ("The pilot's own site", steps 1 to 6) and the variables are set. The pilot build is live at its final address. Nobody is invited before this.
 - [ ] The node reports v0.2.0. Its version is pinned, so a restart cannot bring a newer one.
 - [ ] The daily copy runs, and one copy has been restored on a spare machine.
 - [ ] An outside uptime check watches the node and both boxes (`/health` on each box), and alerts two people by phone.
