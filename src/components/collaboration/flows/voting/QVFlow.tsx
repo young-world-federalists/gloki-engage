@@ -456,7 +456,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             />
             <div className={styles.guideMeta}>
               <span className={styles.hint}>
-                {t('mechanisms.qv.supportUsedPct', '{pct}% of your support used', { pct: Math.round(poolUsedPct) })}
+                {t('mechanisms.qv.pointsLeft', '{left} of {pool} points left', { left: pool - spent, pool })}
               </span>
               <button
                 type="button"
@@ -480,6 +480,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                 </p>
               </div>
             )}
+            {!sv && reviewedList.length > 0 && merged.length > reviewedList.length && <p className={styles.hint}>{t('mechanisms.qv.notOnBallot', 'Solutions left off this ballot because no expert has reviewed them: {n}.', { n: merged.length - reviewedList.length })}</p>}
           </div>
 
           <ul className={styles.ballot}>
@@ -518,6 +519,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                     <Plus size={16} />
                   </button>
                 </div>
+                <p className={styles.nextHeart}>{t('mechanisms.qv.nextHeart', 'Points for the next heart: {n}', { n: 2 * hearts + 1 })}</p>
                 {capRow === s.id && <p className={styles.capNote}>{t('mechanisms.qv.noMorePoints', 'Not enough points left for another heart here.')}</p>}
                 <p className={styles.solText} id={`${instanceId}-t-${s.id}`}>{s.text}</p>
                 <div className={styles.solByline}>
