@@ -5,7 +5,7 @@ export type ToastTone = 'info' | 'success' | 'error';
 export interface ToastOptions {
   message: string;
   tone?: ToastTone;
-  /** Auto-dismiss after this many ms. Default 4000. */
+  /** Auto-dismiss after this many ms. Default 4000, and 8000 for an error. */
   durationMs?: number;
 }
 

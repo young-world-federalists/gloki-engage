@@ -9,9 +9,20 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: $spacing-sm;
   pointer-events: none;
   @include page-column;
+}
+
+// Two live stacks share the region: polite messages, then errors (role="alert").
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: $spacing-sm;
+
+  & + &:not(:empty) {
+    margin-top: $spacing-sm;
+  }
 }
 
 .toast {
@@ -20,8 +31,13 @@
   gap: $spacing-sm;
   padding: $spacing-md $spacing-lg;
   border-radius: $radius-md;
-  box-shadow: $shadow-lg;
+  // One look for every tone (21 Dec 2026): the toast inverts against the page,
+  // an ink slab in light and a light slab in dark, so it is seen over any
+  // content. The icon tells the tone; an error adds a red bar.
+  background: $action;
+  color: $on-action;
   font-size: $text-sm;
+  line-height: $leading-ui;
   pointer-events: auto;
   animation: toastIn $transition-slow ease;
 }
@@ -49,7 +65,6 @@
   border-radius: $radius-sm;
   background: transparent;
   color: inherit;
-  opacity: 0.7;
   cursor: pointer;
 
   // ≥44px hit area without enlarging the icon (WCAG 2.5.5).
@@ -63,47 +78,15 @@
     transform: translate(-50%, -50%);
   }
 
-  &:hover,
+  // The blue ring would be lost on the ink slab: the ring takes the label colour.
   &:focus-visible {
-    opacity: 1;
+    @include focus-ring;
+    outline-color: currentColor;
   }
-
-  &:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
-  }
-}
-
-.info {
-  background: $info-surface;
-  color: $info-on-surface;
-}
-
-.success {
-  background: $success-surface;
-  color: $success-on-surface;
 }
 
 .error {
-  background: $error-surface;
-  color: $error-on-surface;
-}
-
-@include dark {
-  .info {
-    background: $info-surface-dark;
-    color: $dark-text;
-  }
-
-  .success {
-    background: $success-surface-dark;
-    color: $dark-text;
-  }
-
-  .error {
-    background: $error-surface-dark;
-    color: $dark-text;
-  }
+  border-inline-start: 3px solid $error;
 }
 
 @keyframes toastIn {
