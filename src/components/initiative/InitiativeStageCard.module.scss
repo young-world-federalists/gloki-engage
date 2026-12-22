@@ -27,9 +27,18 @@
 .badgeRow {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start; // stage chip, then the status chip beside it; the arrow goes to the far end
   gap: $spacing-sm;
   color: $gray-500;
+
+  > svg:last-child {
+    margin-left: auto;
+  }
+}
+
+// The cause status in words, for a screen reader (the chip itself is decorative).
+.statusSpoken {
+  @include visually-hidden;
 }
 
 .badgeInner {

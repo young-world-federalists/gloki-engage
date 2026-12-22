@@ -398,6 +398,20 @@ $sticky-scroll-offset: 76px;
   margin-top: $spacing-xs;
 }
 
+// For words a screen reader must hear and the eye does not need (", done",
+// a status the picture already shows). Never for a control.
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 // States (21 Dec 2026). One system for hover, pressed, selected, disabled and
 // focus. A hover rule may not use $shadow-*, $gray-50 or $gray-300: they draw nothing.
 // Hover and pressed grounds for a row, an option, an icon button.

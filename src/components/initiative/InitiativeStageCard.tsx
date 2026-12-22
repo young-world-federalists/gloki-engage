@@ -15,12 +15,11 @@ import styles from './InitiativeStageCard.module.scss';
 /** The read-zone data for one initiative card, independent of stage. */
 export type StagePost = {
   stage: PipelineStage;
-  /** The content shown as the headline — e.g. a problem statement, not a topic title. */
+  /** The text under the title: up to three lines of the problem statement. */
   headline: string;
-  /** The initiative's name, shown above the headline where recognising WHICH
-   *  initiative matters (the vote card — S17 N4, Eston 2026-07-03). Hidden when
-   *  it equals the headline (the fallback case). Other stages omit it:
-   *  content-as-headline stays the card model. */
+  /** The issue's short title, shown above the text on every feed card (since the
+   *  21 Dec 2026 build; DESIGN_SYSTEM.md, Cards). Hidden when it equals the
+   *  headline (the fallback case). */
   title?: string;
   /** e.g. "Started by Mei Chen". */
   byline?: string;
@@ -99,13 +98,10 @@ const InitiativeStageCard: React.FC<InitiativeStageCardProps> = ({
   const panelId = useId();
   const showTitle = !!post.title && post.title !== post.headline;
   const [discussionStatus, setDiscussionStatus] = useState<DiscussionStatus | null>(null);
-  // The toggle button's own accessible name (S35 fix-round F4): the badge
-  // rendered inside it is `decorative`, so the status word is folded in here
-  // instead of being announced a second time.
-  const toggleBaseName = post.title || post.headline;
-  const toggleAriaLabel = discussionStatus
-    ? `${toggleBaseName.replace(/[.!?]+$/, '')}. ${statusAccessibleName(t, discussionStatus, communityName)}`
-    : undefined;
+  // The toggle button is named by what it shows (stage, title, text, byline).
+  // The status chip inside it is `decorative`; its meaning is added once as
+  // hidden words. (An aria-label here used to replace the stage and the text.)
+  const statusSpoken = discussionStatus ? statusAccessibleName(t, discussionStatus, communityName) : null;
 
   return (
     <Card as="article" className={styles.card}>
@@ -114,7 +110,6 @@ const InitiativeStageCard: React.FC<InitiativeStageCardProps> = ({
         className={styles.summary}
         aria-expanded={expanded}
         aria-controls={panelId}
-        aria-label={toggleAriaLabel}
         onClick={onToggle}
       >
         <span className={styles.badgeRow}>
@@ -128,9 +123,8 @@ const InitiativeStageCard: React.FC<InitiativeStageCardProps> = ({
               discussion sub-contract — renders nothing until one exists.
               `communityName` is passed through when the call site has one in
               scope (S35 fix-round F4); otherwise the off-app scoped Consensus
-              sentence falls back to an unscoped one. Rendered `decorative`
-              because the toggle button's own aria-label (above) already folds
-              the status name in — otherwise it would be announced twice. */}
+              sentence falls back to an unscoped one. Rendered `decorative`:
+              the hidden words after it say the status once. */}
           {stageNav && (
             <DiscussionStatusPill
               initiativeId={stageNav.initiativeId}
@@ -139,6 +133,7 @@ const InitiativeStageCard: React.FC<InitiativeStageCardProps> = ({
               onStatus={setDiscussionStatus}
             />
           )}
+          {statusSpoken && <span className={styles.statusSpoken}>{statusSpoken}.</span>}
           {expanded ? <ChevronUp size={18} aria-hidden /> : <ChevronDown size={18} aria-hidden />}
         </span>
 
