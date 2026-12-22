@@ -13,33 +13,31 @@
 .guide {
   display: flex; flex-direction: column; gap: $spacing-sm;
   padding: $spacing-md; border-radius: $radius-md;
-  background: $field-wash; border: 1px solid $hairline-wash;
+  background: $field-wash; border: 0; // one tinted panel, no box in a box
 }
 .status {
   display: flex; align-items: center; gap: $spacing-sm;
-  font-size: $text-sm; font-weight: $font-normal;
-  color: $info-on-surface; // on the tinted box — $primary itself sits at ~3.5:1 here
+  font-family: $font-display; font-size: $text-base; font-weight: $font-semibold;
+  color: $text;
 }
 .dot { width: 8px; height: 8px; border-radius: $radius-full; background: $primary; flex: 0 0 auto; }
 .dotDone { background: $success; }
 .votedHead { display: flex; flex-direction: column; gap: $spacing-xs; }
-.votedHead .status { color: $gray-700; }
-.statusSub { font-size: $text-xs; color: $gray-600; margin: 0; }
+.statusSub { font-size: $text-sm; line-height: 1.5; color: $text-soft; margin: 0; }
 
-.guideMeta { display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm; }
-.hint { font-size: $text-xs; color: $gray-600; }
+.guideMeta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: $spacing-xs $spacing-sm; }
+.hint { font-size: $text-sm; line-height: 1.5; color: $text-soft; @include tabular-nums; }
 .guideToggle {
   display: inline-flex; align-items: center; gap: $spacing-sm; // icon→label floor (W5)
   min-height: 44px; padding: 0 $spacing-xs; margin: -$spacing-sm 0; // full tap height without growing the row
-  background: none; border: none; cursor: pointer;
-  font-size: $text-xs; @include control-label; color: $info-on-surface;
+  background: none; border: none; cursor: pointer; flex: none; white-space: nowrap;
+  font-size: $text-sm; @include control-label; color: $text; text-decoration: underline;
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; border-radius: $radius-sm; }
   .chev { transition: transform $transition-base; }
   &[aria-expanded='true'] .chev { transform: rotate(180deg); }
 }
 .guideBody { display: flex; flex-direction: column; gap: $spacing-xs; }
-.guideText { margin: 0; font-size: $text-sm; line-height: 1.5; color: $gray-700; }
-.guidePrivacy { margin: 0; font-size: $text-xs; line-height: 1.5; color: $gray-600; }
+.guideText, .guidePrivacy { margin: 0; font-size: $text-sm; line-height: 1.5; color: $text-soft; }
 
 // Progress bars live in the shared <ProgressBar> kit (S22 m6 extraction).
 @media (prefers-reduced-motion: reduce) {
@@ -47,16 +45,17 @@
 }
 
 // ─── Ballot list + solution card ───────────────────────────────────────
+// Solutions are separated by one hairline each: no card inside the card.
 .ballot {
-  display: flex; flex-direction: column; gap: $spacing-md;
+  display: flex; flex-direction: column; gap: 0;
   margin: 0; padding: 0; list-style: none;
 }
-.sol { border: 1.5px solid $gray-200; border-radius: $radius-md; padding: $spacing-md; background: $surface; }
+.sol { border: 0; border-top: 1px solid $line; border-radius: 0; padding: $spacing-lg 0; background: none; }
 .solHead { display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm; margin-bottom: $spacing-sm; }
-.solNum { font-size: $text-xs; font-weight: $font-bold; color: $gray-500; }
-.reviewed { font-size: $text-xs; font-weight: $font-normal; color: $success-on-surface; } // AA on the white sol card (S16: $success was 2.54:1)
+.solNum { font-size: $text-xs; font-weight: $font-normal; color: $text-soft; @include tabular-nums; }
+.reviewed { font-size: $text-xs; font-weight: $font-normal; color: $text-soft; } // a plain note, not a green seal
 
-.solText { margin: 0 0 $spacing-sm; font-size: $text-sm; line-height: 1.5; color: $gray-800; }
+.solText { margin: 0 0 $spacing-sm; font-size: $text-base; line-height: 1.5; color: $text; max-width: 66ch; }
 .solByline { display: flex; align-items: center; gap: $spacing-sm; }
 
 // Cause alignment line (S35 F2, Task 11) — always the first evidence item,
@@ -75,14 +74,14 @@
   display: flex; align-items: center; justify-content: center;
   background: $gray-100; border: 1px solid $gray-200; border-radius: $radius-md; color: $gray-700; cursor: pointer;
   transition: background-color $transition-base, color $transition-base, transform $transition-fast;
-  &:hover:not(:disabled) { background: $gray-200; color: $gray-900; }
+  &:hover:not(:disabled):not([aria-disabled='true']) { background: $gray-200; color: $gray-900; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
-  &:active:not(:disabled) { transform: translateY(1px); }
-  &:disabled { opacity: 0.4; cursor: not-allowed; }
+  &:active:not(:disabled):not([aria-disabled='true']) { transform: translateY(1px); }
+  @include disabled-control; // also [aria-disabled='true']: the steppers stay focusable
 }
 .hearts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: $spacing-xs; flex: 1; min-height: 24px; }
 .heartFilled { color: $primary; }
-.heartEmpty { color: $gray-500; opacity: 0.5; }
+.heartEmpty { color: $text-soft; opacity: 1; } // an outline against the filled blue: shape carries the state
 
 // ─── Inline content fold (commitments & metrics / region key) ──────────
 // Flush row + chevron — the S15 fold vocabulary; the bordered box went (depth).
@@ -98,17 +97,17 @@
 .dcard[open] > .dsummary .chev { transform: rotate(180deg); }
 .dinner { padding: 0 0 $spacing-sm; }
 .dinner ul { margin: 0; padding-left: $spacing-lg; }
-.dinner li { font-size: $text-xs; line-height: 1.6; color: $gray-600; }
+.dinner li { font-size: $text-sm; line-height: 1.5; color: $text-soft; }
 
 // ─── Your vote (locked) — flush line, no third box ──────────────────────
 .yourVote { display: flex; align-items: center; gap: $spacing-sm; margin-bottom: $spacing-sm; }
-.yourVoteLbl { font-size: $text-xs; font-weight: $font-bold; color: $gray-700; }
+.yourVoteLbl { font-family: $font-display; font-size: $text-xs; font-weight: $font-medium; color: $text-soft; }
 .yourVoteHearts { display: flex; align-items: center; gap: 2px; color: $primary; }
 
 // ─── Region results bar ────────────────────────────────────────────────
-.regbar { display: flex; height: 20px; border-radius: $radius-sm; overflow: hidden; background: $gray-100; margin-bottom: $spacing-xs; }
+.regbar { display: flex; height: 20px; border-radius: $radius-sm; overflow: hidden; background: $track; margin-bottom: $spacing-xs; }
 .regbar > span { height: 100%; display: block; }
-.rescount { font-size: $text-xs; color: $gray-500; }
+.rescount { font-size: $text-sm; color: $text-soft; @include tabular-nums; }
 // A secret vote has no regions to show: one bar, relative to the leading solution.
 .plainBar { background: $primary; }
 
@@ -126,25 +125,18 @@
 
 // ─── Turnout footer ────────────────────────────────────────────────────
 .turnout { display: flex; flex-direction: column; gap: 4px; padding-top: $spacing-md; border-top: 1px solid $gray-200; }
-.turnoutHead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 $spacing-sm; font-size: $text-sm; color: $gray-600; }
-.turnoutNote { font-size: $text-xs; color: $gray-500; margin-top: 2px; }
+.turnoutHead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 $spacing-sm; font-size: $text-sm; color: $gray-600; @include tabular-nums; }
+.turnoutNote { font-size: $text-sm; line-height: 1.5; color: $text-soft; margin-top: 2px; }
 
 // ─── Dark mode ─────────────────────────────────────────────────────────
+// Words, rules and tracks follow the theme by themselves; only the stepper
+// grounds need a dark pair.
 @include dark {
-  .loading, .statusSub, .hint, .guidePrivacy, .turnoutHead, .turnoutNote, .rescount, .keyitem, .dinner li { color: $dark-text-secondary; }
-  .guideText, .solText { color: $dark-text; }
-  .status { color: $dark-text; }
-  .votedHead .status { color: $dark-text; }
-  .guideToggle { color: $primary-on-dark; }
-  .solNum { color: $dark-text-secondary; }
-  .regbar { background: $dark-border; }
-  .sol { background: $dark-bg; border-color: $dark-border; }
+  .loading, .turnoutHead, .keyitem { color: $dark-text-secondary; }
   .dsummary { color: $dark-text; }
-  .reviewed { color: $success; } // the light green IS the AA choice on dark cards
   .stepper {
     background: $dark-surface; border-color: $dark-border; color: $dark-text;
-    &:hover:not(:disabled) { background: $dark-border; color: $dark-text; }
+    &:hover:not(:disabled):not([aria-disabled='true']) { background: $dark-border; color: $dark-text; }
   }
   .turnout { border-color: $dark-border; }
-  .yourVoteLbl { color: $dark-text; }
 }
