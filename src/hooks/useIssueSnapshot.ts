@@ -21,6 +21,10 @@
 //   issue. Nothing here joins anything.
 // - A new stage shows in `liveStage` at once; `shownStage` stays until the
 //   person calls `show()` (the box's "Show {stage}").
+// - After the page's own move, `settle(stage)` waits for the read the move's
+//   own event brings (every page reads on it): the mover's page reads once per
+//   move, not once more after its write. Only if no read brought the new stage
+//   within 3 s does it read itself.
 // - `propertiesKnown`: the properties were read at least once. A first read
 //   whose properties failed is still 'ready' (the words and the stage are
 //   there), but its empty properties say nothing about a vote plan.
@@ -41,6 +45,13 @@ import type { IssueDetails, IssueSnapshot, Step } from '../types/pathway';
 export interface LiveIssueSnapshot extends IssueSnapshot {
   /** Reads the issue again now; resolves once that read is applied. */
   refresh(): Promise<void>;
+  /**
+   * After this page moved the issue to `stage`: resolves once the snapshot has
+   * read it there. The read is the one the move's own event brings; a read is
+   * made here only if none came within a few seconds (demo pages, which have
+   * no events, read at once). Resolves after that read whatever it found.
+   */
+  settle(stage: Step): Promise<void>;
 }
 
 export interface IssueSnapshotOptions {
@@ -59,12 +70,14 @@ const stepOf = (value: unknown): Step | null =>
 // A screen that remounts within this long (a route inside the page, a
 // development double mount) keeps the snapshot and what it shows.
 const KEEP_MS = 2000;
+// After the page's own move: how long its event has to bring the new stage before the page reads itself.
+const SETTLE_FALLBACK_MS = 3000;
 
 type Values = Pick<
   IssueSnapshot,
   'loadState' | 'liveStage' | 'shownStage' | 'details' | 'tally' | 'properties' | 'propertiesKnown' | 'checkedAt' | 'stageChange'
 >;
-type View = Values & Pick<LiveIssueSnapshot, 'show' | 'refresh'>;
+type View = Values & Pick<LiveIssueSnapshot, 'show' | 'refresh' | 'settle'>;
 
 const FIRST: Values = {
   loadState: 'loading',
@@ -79,7 +92,7 @@ const FIRST: Values = {
   stageChange: null,
 };
 
-const NOTHING: View = { ...FIRST, show: () => {}, refresh: () => Promise.resolve() };
+const NOTHING: View = { ...FIRST, show: () => {}, refresh: () => Promise.resolve(), settle: () => Promise.resolve() };
 
 interface Where {
   key: string;
@@ -104,14 +117,41 @@ interface Entry extends Where {
   held: boolean;
   stopWatch: (() => void) | null;
   dropTimer: ReturnType<typeof setTimeout> | null;
+  /** Asked after each applied read: settle()'s waits. */
+  settling: Set<() => void>;
 }
 
 const entries = new Map<string, Entry>();
 
 function set(entry: Entry, next: Partial<Values>): void {
   entry.values = { ...entry.values, ...next };
-  entry.view = { ...entry.values, show: entry.view.show, refresh: entry.view.refresh };
+  entry.view = { ...entry.values, show: entry.view.show, refresh: entry.view.refresh, settle: entry.view.settle };
   for (const listener of [...entry.listeners]) listener();
+  for (const check of [...entry.settling]) check();
+}
+
+/** Resolves once the snapshot reads the issue at `stage`: on the move's own event, or by a read of its own after a few seconds. */
+function settle(entry: Entry, stage: Step): Promise<void> {
+  // Demo issues send no events: read now, as before.
+  if (entry.demo) return read(entry);
+  const there = () => entry.stageKnown && entry.values.loadState === 'ready' && entry.values.liveStage === stage;
+  if (there()) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      entry.settling.delete(check);
+      resolve();
+    };
+    const check = () => {
+      if (there()) done();
+    };
+    entry.settling.add(check);
+    // No event brought it (the stream was down, or is slow): one read of its own.
+    const timer = setTimeout(() => {
+      entry.settling.delete(check);
+      void read(entry).finally(done);
+    }, SETTLE_FALLBACK_MS);
+  });
 }
 
 function entryFor(where: Where): Entry {
@@ -135,6 +175,7 @@ function entryFor(where: Where): Entry {
     held: false,
     stopWatch: null,
     dropTimer: null,
+    settling: new Set(),
   };
   entry.view = {
     ...FIRST,
@@ -143,6 +184,7 @@ function entryFor(where: Where): Entry {
       if (v.shownStage !== v.liveStage || v.stageChange) set(entry, { shownStage: v.liveStage, stageChange: null });
     },
     refresh: () => read(entry),
+    settle: (stage) => settle(entry, stage),
   };
   entries.set(where.key, entry);
   // The issue's own events, and the catch-ups while an issue page shows it (this is not a

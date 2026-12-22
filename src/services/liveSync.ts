@@ -10,6 +10,9 @@
 //   tried again at least every 3 s (reconnectPacer).
 // - A reader whose node holds nothing gets no events: the issue page on
 //   screen reads again every 60 s while it is visible.
+// - A page's own action of several writes (an author's move) holds the
+//   contract's debounced subscribers on that page until it is done: they read
+//   once (contractHolds).
 
 /** How long a subscriber waits after the last event of a burst. */
 export const DEBOUNCE_MS = 300;
@@ -39,6 +42,8 @@ export interface Debounced {
   poke(): void;
   /** Forget a call still waiting (the page went away). */
   cancel(): void;
+  /** A call is waiting. */
+  pending(): boolean;
 }
 
 /**
@@ -63,6 +68,7 @@ export function debounce(run: () => void, ms: number, clock: Clock = realClock):
       if (waiting !== null) clock.cancel(waiting);
       waiting = null;
     },
+    pending: () => waiting !== null,
   };
 }
 
@@ -85,6 +91,65 @@ export function streamCatchUp(): (state: StreamState) => boolean {
     return false;
   };
 }
+
+// ─── Holding a contract's reads during a page's own action ──────────────────
+//
+// An author's move is several writes in a row (the move, then its record and
+// its planned date), each told by its own event. The page that makes them
+// holds the contract's debounced subscribers until the last one is written,
+// then each reads once: one read per move, from the move's own events. Other
+// pages read as they always do. A subscriber called at once on every write
+// (`debounceMs` 0: a secret ballot's read) is never held. A hold ends by
+// itself after `HOLD_MAX_MS`, so a page never stops following a contract.
+
+/** The longest a page holds a contract's reads. */
+export const HOLD_MAX_MS = 30_000;
+
+export interface ContractHolds {
+  /** Holds `contractId`'s debounced calls on this page; call the result to let them go (once is enough). */
+  hold(contractId: string, maxMs?: number): () => void;
+  held(contractId: string): boolean;
+  /** Told when a contract starts being held, and when the last hold on it ends. Returns a function that stops it. */
+  watch(onHold: (contractId: string) => void, onRelease: (contractId: string) => void): () => void;
+}
+
+export function contractHolds(clock: Clock = realClock): ContractHolds {
+  const counts = new Map<string, number>();
+  const watchers = new Set<{ onHold: (id: string) => void; onRelease: (id: string) => void }>();
+  return {
+    hold(contractId, maxMs = HOLD_MAX_MS) {
+      const first = !counts.has(contractId);
+      counts.set(contractId, (counts.get(contractId) ?? 0) + 1);
+      if (first) for (const w of [...watchers]) w.onHold(contractId);
+      let done = false;
+      const release = () => {
+        if (done) return;
+        done = true;
+        clock.cancel(timer);
+        const left = (counts.get(contractId) ?? 1) - 1;
+        if (left > 0) {
+          counts.set(contractId, left);
+          return;
+        }
+        counts.delete(contractId);
+        for (const w of [...watchers]) w.onRelease(contractId);
+      };
+      const timer = clock.later(release, maxMs);
+      return release;
+    },
+    held: (contractId) => counts.has(contractId),
+    watch(onHold, onRelease) {
+      const w = { onHold, onRelease };
+      watchers.add(w);
+      return () => {
+        watchers.delete(w);
+      };
+    },
+  };
+}
+
+/** This page's holds (useContractSync follows them). */
+export const pageHolds: ContractHolds = contractHolds();
 
 // ─── Reconnecting the stream ────────────────────────────────────────────────
 //

@@ -4,10 +4,12 @@ import {
   CLIENT_FIRST_DELAY_MS,
   DEBOUNCE_MS,
   HIDDEN_CATCH_UP_MS,
+  HOLD_MAX_MS,
   RECONNECT_MAX_MS,
   RECONNECT_SHORT_FOR_MS,
   SAY_BURST_MS,
   SAY_MAX_WAIT_MS,
+  contractHolds,
   debounce,
   reconnectDelay,
   reconnectPacer,
@@ -255,4 +257,85 @@ test('the stream: down for ten minutes, the client takes its own back-off again'
   }
   assert.equal(base, CLIENT_FIRST_DELAY_MS);
   assert.equal(clientWait(base, failures), 30_000);
+});
+
+test('a debounce says whether a call waits', () => {
+  const { clock, advance } = handClock();
+  const d = debounce(() => {}, DEBOUNCE_MS, clock);
+  assert.equal(d.pending(), false);
+  d.poke();
+  assert.equal(d.pending(), true);
+  advance(DEBOUNCE_MS);
+  assert.equal(d.pending(), false);
+});
+
+test('a hold is told when it starts and when its last holder lets go, once', () => {
+  const { clock } = handClock();
+  const holds = contractHolds(clock);
+  const told: string[] = [];
+  holds.watch((id) => told.push(`hold ${id}`), (id) => told.push(`release ${id}`));
+  const a = holds.hold('x');
+  const b = holds.hold('x');
+  assert.equal(holds.held('x'), true);
+  a();
+  a();
+  assert.equal(holds.held('x'), true);
+  b();
+  assert.equal(holds.held('x'), false);
+  assert.deepEqual(told, ['hold x', 'release x']);
+});
+
+test('a hold ends by itself after 30 s', () => {
+  const { clock, advance } = handClock();
+  const holds = contractHolds(clock);
+  let released = 0;
+  holds.watch(() => {}, () => released++);
+  const release = holds.hold('x');
+  advance(HOLD_MAX_MS - 1);
+  assert.equal(holds.held('x'), true);
+  advance(1);
+  assert.equal(holds.held('x'), false);
+  assert.equal(released, 1);
+  release();
+  assert.equal(released, 1);
+});
+
+test('a subscriber held through a burst of writes reads once when the hold ends', () => {
+  // The rule useContractSync follows: a poke while held waits; a call already waiting when the
+  // hold starts waits too; each waits once, whatever the number of pokes.
+  const { clock, advance } = handClock();
+  const holds = contractHolds(clock);
+  let reads = 0;
+  const call = debounce(() => reads++, DEBOUNCE_MS, clock);
+  let waiting = false;
+  const poke = () => {
+    if (holds.held('x')) waiting = true;
+    else call.poke();
+  };
+  holds.watch(
+    () => {
+      if (call.pending()) {
+        call.cancel();
+        waiting = true;
+      }
+    },
+    () => {
+      if (waiting) {
+        waiting = false;
+        call.poke();
+      }
+    },
+  );
+  poke(); // an event just before the page's own move
+  const release = holds.hold('x');
+  advance(DEBOUNCE_MS * 3);
+  poke();
+  advance(800);
+  poke();
+  poke();
+  advance(DEBOUNCE_MS * 3);
+  assert.equal(reads, 0);
+  release();
+  advance(DEBOUNCE_MS);
+  assert.equal(reads, 1);
 });

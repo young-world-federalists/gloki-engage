@@ -7,10 +7,16 @@
 //   4. the ballot again: if backings changed in between, rewrite it once;
 //   5. append `stage_log` (a failure never undoes the move; the panel says so).
 // A secret vote's poll is built afterwards by W1-E's organizer from the plan.
+//
+// Reads after the writes: the page holds the issue's reads from the plan to the
+// log, then reads once on their events (snapshot.settle reads itself only if
+// no event came). Step 4 reads the backings again with the members of step 1:
+// only the backings can have changed in between.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../../i18n';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { fetchCommunityMembers, setInitiativeStage } from '../../../store/slices/communitiesSlice';
+import { holdContract } from '../../collaboration/flows/shared/useContractSync';
 import { appendStageLog, readIssuePlans, saveBallotOnce, saveVotePlan } from '../../../services/contracts/issuePlan';
 import { secretVoteOffered } from '../../../services/secretVote';
 import { pageStatus } from '../../../services/liveSync';
@@ -52,6 +58,8 @@ const HOUR_MS = 60 * 60 * 1000;
 interface Fresh {
   ballot: BallotResult;
   labels: Record<string, string>;
+  /** The members it was ruled with. */
+  members: string[];
 }
 
 async function freshBallot(
@@ -69,7 +77,7 @@ async function freshBallot(
     const texts = await readSolutionTexts(serverUrl, publicKey, solutions.contractId);
     labels = Object.fromEntries(Object.entries(texts).map(([id, text]) => [id, shortWords(text)]));
   }
-  return { ballot, labels };
+  return { ballot, labels, members };
 }
 
 function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, secretReady, state }: Omit<StartVoteSheetFullProps, 'open'>) {
@@ -149,29 +157,37 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
   const pending = useRef<{ first: Fresh; plan: VotePlanV1 } | null>(null);
   const [otherMoved, setOtherMoved] = useState(false);
 
-  /** Steps 4 and 5, once the issue is at the Vote by this mover's hand. */
-  const finish = async (first: Fresh, made: VotePlanV1) => {
+  /**
+   * Steps 4 and 5, once the issue is at the Vote by this mover's hand. `held` lets go of the
+   * issue's reads held since the plan was written; without it they are held from here.
+   */
+  const finish = async (first: Fresh, made: VotePlanV1, held?: () => void) => {
     if (!serverUrl || !publicKey) return;
+    const release = held ?? holdContract(issueId);
     dispatch(setInitiativeStage({ initiativeId: issueId, stage: 'vote' }));
     let plan = made;
-    try {
-      const second = await freshBallot(readMembers, serverUrl, publicKey, issueId, false);
-      if (!sameBallot(first.ballot, second.ballot)) {
-        plan = await saveBallotOnce(serverUrl, publicKey, issueId, second.ballot, new Date().toISOString());
-      }
-    } catch (err) {
-      // Every app checks the left-off solutions again (checkPlan) and flags one that met the rule.
-      console.error('[NowNext] ballot check after the move failed:', err);
-    }
     let logSaved = true;
     try {
-      await appendStageLog(serverUrl, publicKey, issueId, { stage: 'vote', at: new Date().toISOString(), by: publicKey });
-    } catch (err) {
-      console.error('[NowNext] stage log append failed:', err);
-      logSaved = false;
+      try {
+        const second = await freshBallot(() => Promise.resolve(first.members), serverUrl, publicKey, issueId, false);
+        if (!sameBallot(first.ballot, second.ballot)) {
+          plan = await saveBallotOnce(serverUrl, publicKey, issueId, second.ballot, new Date().toISOString());
+        }
+      } catch (err) {
+        // Every app checks the left-off solutions again (checkPlan) and flags one that met the rule.
+        console.error('[NowNext] ballot check after the move failed:', err);
+      }
+      try {
+        await appendStageLog(serverUrl, publicKey, issueId, { stage: 'vote', at: new Date().toISOString(), by: publicKey });
+      } catch (err) {
+        console.error('[NowNext] stage log append failed:', err);
+        logSaved = false;
+      }
+    } finally {
+      release();
     }
     pending.current = null;
-    await state.snapshot.refresh();
+    await state.snapshot.settle('vote');
     state.snapshot.show();
     onStarted?.({ plan, logSaved });
     onDone();
@@ -182,6 +198,8 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
     setBusy(true);
     setFailure(null);
     setRefused(null);
+    // From the plan to the log, the issue's reads wait on this page: it reads once, after them.
+    let release: (() => void) | null = null;
     try {
       // 1. The ballot, members read fresh.
       let first: Fresh;
@@ -200,6 +218,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
         return;
       }
       // 2. The plan, silently; a plan left by a failed move is rewritten on the next try.
+      release = holdContract(issueId);
       try {
         await saveVotePlan(serverUrl, publicKey, issueId, made.plan);
       } catch (err) {
@@ -217,8 +236,9 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
         return;
       }
       // 4 and 5.
-      await finish(first, made.plan);
+      await finish(first, made.plan, release);
     } finally {
+      release?.();
       setBusy(false);
     }
   };

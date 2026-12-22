@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent } from 'react';
 import { eventStreamService } from '../../../../services/eventStream';
 import type { BlockchainEvent } from '../../../../services/eventStream';
-import { onStreamStatus } from '../../../../services/ibc';
-import { DEBOUNCE_MS, debounce, streamCatchUp, visibilityCatchUp, type Debounced } from '../../../../services/liveSync';
+import { eventsMayBeLost, onStreamStatus } from '../../../../services/ibc';
+import { DEBOUNCE_MS, debounce, pageHolds, streamCatchUp, visibilityCatchUp, type Debounced } from '../../../../services/liveSync';
 
 /**
  * How a subscriber is called.
@@ -36,6 +36,8 @@ interface CatchUpWatcher {
 const catchUpWatchers = new Set<CatchUpWatcher>();
 
 function catchUpAll(): void {
+  // What is read now must not be answered from before (services/ibc.ts keeps some answers).
+  eventsMayBeLost();
   for (const watcher of [...catchUpWatchers]) watcher.pokeAll();
 }
 
@@ -89,19 +91,44 @@ function watchContracts(
     }
     return call;
   };
+  // While this page holds a contract (its own move, liveSync.ts contractHolds), a debounced
+  // call waits for the hold to end and is made once then. A call made at once on every
+  // write (`debounceMs` 0: a secret ballot's read) is never held.
+  const holdable = debounceMs > 0;
+  const waiting = new Set<string>();
+  const poke = (contractId: string) => {
+    if (holdable && pageHolds.held(contractId)) {
+      waiting.add(contractId);
+      return;
+    }
+    callFor(contractId).poke();
+  };
+  const stopHolds = holdable
+    ? pageHolds.watch(
+      (contractId) => {
+        const call = calls.get(contractId);
+        if (!call?.pending()) return;
+        call.cancel();
+        waiting.add(contractId);
+      },
+      (contractId) => {
+        if (waiting.delete(contractId)) callFor(contractId).poke();
+      },
+    )
+    : () => {};
   const handler = (event: BlockchainEvent) => {
-    if (event.contract && ids().includes(event.contract)) callFor(event.contract).poke();
+    if (event.contract && ids().includes(event.contract)) poke(event.contract);
   };
   eventStreamService.addEventListener('contract_write', handler);
   const wanted = (): boolean => (typeof catchUp === 'function' ? catchUp() : catchUp);
   const watcher: CatchUpWatcher = {
     watches: (contractId) => ids().includes(contractId),
     poke: (contractId) => {
-      if (wanted()) callFor(contractId).poke();
+      if (wanted()) poke(contractId);
     },
     pokeAll: () => {
       if (!wanted()) return;
-      for (const contractId of ids()) callFor(contractId).poke();
+      for (const contractId of ids()) poke(contractId);
     },
   };
   if (catchUp) {
@@ -111,9 +138,21 @@ function watchContracts(
   return () => {
     eventStreamService.removeEventListener('contract_write', handler);
     catchUpWatchers.delete(watcher);
+    stopHolds();
+    waiting.clear();
     for (const call of calls.values()) call.cancel();
     calls.clear();
   };
+}
+
+/**
+ * Holds this page's debounced subscribers of `contractId` while the page makes
+ * several writes of its own in a row (an author's move): each reads once when
+ * the returned function is called, from the writes' own events (liveSync.ts
+ * contractHolds). Ends by itself after 30 s. Never for a ballot.
+ */
+export function holdContract(contractId: string): () => void {
+  return pageHolds.hold(contractId);
 }
 
 /**

@@ -14,10 +14,17 @@
 // vote on (SecretVoteNotCounted). After a move: the issue shows its new step,
 // focus goes to the success row, then `stage_log` is appended (a failed append
 // never undoes the move, and says so).
+//
+// Reads after the move: none of its own. The page holds the issue's reads
+// while it writes (the move, its record, its planned date), then reads once
+// on their events, as every page does; only if no event brought the new step
+// within a few seconds does it read itself (snapshot.settle).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../../i18n';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { setInitiativeStage } from '../../../store/slices/communitiesSlice';
+import { holdContract } from '../../collaboration/flows/shared/useContractSync';
+import { isDemoDataMode } from '../../../services/dataMode';
 import { appendStageLog, readIssuePlans, saveStagePlan } from '../../../services/contracts/issuePlan';
 import { pageStatus } from '../../../services/liveSync';
 import { closingTime, logEntryFor, makeStagePlan } from '../../../services/pathway/plan';
@@ -230,8 +237,12 @@ export default function MoveOnPanel({
     focusNext.current = 'button';
   };
 
-  /** After the issue is at `to`: the record, the planned date, the new step on screen, focus on the success row. */
-  const afterMove = async (to: Step, allocations: Allocations | null, skipLog: boolean) => {
+  /**
+   * After the issue is at `to`: the record, the planned date, the new step on screen, focus on
+   * the success row. `release` lets go of the issue's reads, held since before the move
+   * (holdContract): once the writes are done, the page reads once on their events.
+   */
+  const afterMove = async (to: Step, allocations: Allocations | null, skipLog: boolean, release: () => void) => {
     if (!serverUrl || !publicKey) return;
     dispatch(setInitiativeStage({ initiativeId: state.issueId, stage: to }));
     const entry = logEntry(to, publicKey, new Date().toISOString(), input, state, allocations, facts);
@@ -255,7 +266,8 @@ export default function MoveOnPanel({
         planLeft = plan;
       }
     }
-    await state.snapshot.refresh();
+    release();
+    await state.snapshot.settle(to);
     state.snapshot.show();
     setConfirm(null);
     setDone({ stage: to, close: null, entry: entryLeft, plan: planLeft });
@@ -267,6 +279,8 @@ export default function MoveOnPanel({
     if (!confirm || !next || !serverUrl || !publicKey || moving) return;
     setMoving(true);
     setFailure(null);
+    // The move and its record are written in a row: the page reads once, after them.
+    const release = holdContract(state.issueId);
     try {
       try {
         markOwnMove(state.issueId, next);
@@ -275,8 +289,9 @@ export default function MoveOnPanel({
         setFailure(moveFailure(err, t));
         return;
       }
-      await afterMove(next, confirm.allocations, false);
+      await afterMove(next, confirm.allocations, false, release);
     } finally {
+      release();
       setMoving(false);
     }
   };
@@ -289,7 +304,12 @@ export default function MoveOnPanel({
       const plans = await readIssuePlans(serverUrl, publicKey, state.issueId);
       if (plans.stage === next) {
         setFailure(null);
-        await afterMove(next, confirm?.allocations ?? null, logEntryFor(plans.log, next) !== null);
+        const release = holdContract(state.issueId);
+        try {
+          await afterMove(next, confirm?.allocations ?? null, logEntryFor(plans.log, next) !== null, release);
+        } finally {
+          release();
+        }
       } else if (isLater(plans.stage, next)) {
         setFailure(null);
         setConfirm(null);
@@ -323,7 +343,8 @@ export default function MoveOnPanel({
     setRetrying(true);
     try {
       await saveStagePlan(serverUrl, publicKey, state.issueId, done.plan);
-      await state.snapshot.refresh();
+      // The write's event brings the read on a real issue; the demo layer sends none.
+      if (isDemoDataMode()) await state.snapshot.refresh();
       setDone({ ...done, plan: null });
     } catch (err) {
       console.error('[NowNext] planned date not saved again:', err);
