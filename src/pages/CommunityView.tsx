@@ -416,7 +416,7 @@ const CommunityView: React.FC = () => {
                   </DemoOnlyPage>
                 }
               />
-              <Route path="members" element={<TwoStatePage><Members communityId={communityId!} /></TwoStatePage>} />
+              <Route path="members" element={<TwoStatePage><Members communityId={communityId!} onShareInvite={() => void handleShareJoinCredentials()} /></TwoStatePage>} />
               <Route path="currency" element={<DemoOnlyPage><Currency communityId={communityId!} /></DemoOnlyPage>} />
               <Route path="identity" element={<RealOnlyPage><IdentityTrust communityId={communityId!} /></RealOnlyPage>} />
               <Route path="settings" element={<DemoOnlyPage><CommunitySettings communityId={communityId!} /></DemoOnlyPage>} />
