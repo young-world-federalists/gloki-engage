@@ -222,6 +222,7 @@ export async function openNode(node: string): Promise<void> {
   detach = null;
   app?.ibc?.close();
   held = null;
+  forgetSharedReads();
   app = await IbcApp.open(origin, { name: APP_NAME });
 }
 
@@ -269,6 +270,7 @@ export async function signOut(): Promise<void> {
   app?.ibc?.close();
   app = null;
   held = null;
+  forgetSharedReads();
   await new Promise<void>((resolve) => {
     const req = indexedDB.deleteDatabase('ibc-app');
     req.onsuccess = req.onerror = req.onblocked = () => resolve();
@@ -321,7 +323,7 @@ export async function read(
   { at, host }: CallOptions & { host?: ContractHost } = {},
 ): Promise<unknown> {
   try {
-    if (await holds(contract)) return await ownRead(contract, method, values, { at });
+    if (await holds(contract)) return await sharedOwnRead(contract, method, values, { at });
     if (host) return await politePublicRead(host, contract, method, values, { at });
   } catch (err) {
     throw contractError(err);
@@ -352,6 +354,36 @@ async function ownRead(contract: string, method: string, values: Record<string, 
 const PUBLIC_READ_SHARE_MS = 2000;
 const recentPublicReads = new Map<string, { at: number; writes: number; value: Promise<unknown> }>();
 const gated = readGates();
+
+// Reads of the user's own copy are shared the same way: after a write, every
+// screen that shows a part of the contract reads again at the same moment,
+// and several of them ask the same thing. An answer is shared only while no
+// write to the contract has been seen since it was asked (writesSeen), so a
+// read that follows a write is never given an older answer. Who asks, and
+// what they did, makes no difference to what is shared.
+const OWN_READ_SHARE_MS = 2000;
+const recentOwnReads = new Map<string, { at: number; writes: number; value: Promise<unknown> }>();
+
+function sharedOwnRead(contract: string, method: string, values: Record<string, unknown>, { at }: CallOptions): Promise<unknown> {
+  const key = JSON.stringify([contract, at ?? '', method, values]);
+  const recent = recentOwnReads.get(key);
+  const writes = writesSeen(contract);
+  if (recent && recent.writes === writes && Date.now() - recent.at < OWN_READ_SHARE_MS) return recent.value;
+  const value = ownRead(contract, method, values, { at });
+  recentOwnReads.set(key, { at: Date.now(), writes, value });
+  value.catch(() => {
+    if (recentOwnReads.get(key)?.value === value) recentOwnReads.delete(key);
+  });
+  return value;
+}
+
+/** Forgets every shared answer: another session, or a write of the user's own to `contract`. */
+function forgetSharedReads(contract?: string): void {
+  for (const shared of [recentPublicReads, recentOwnReads]) {
+    if (!contract) shared.clear();
+    else for (const key of shared.keys()) if (key.includes(`"${contract}"`)) shared.delete(key);
+  }
+}
 
 function politePublicRead(
   host: ContractHost,
@@ -417,7 +449,7 @@ export async function write(
   } catch (err) {
     throw contractError(err);
   } finally {
-    for (const key of recentPublicReads.keys()) if (key.includes(`"${contract}"`)) recentPublicReads.delete(key);
+    forgetSharedReads(contract);
   }
 }
 
