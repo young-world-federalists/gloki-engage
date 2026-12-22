@@ -160,7 +160,9 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   }, [communityId, demoLayer]);
 
   const props = communityProperties[communityId] || {};
-  const fixture = DEMO_COMMUNITIES.find((c) => c.name === props.name);
+  // A sample community's mission and countries belong to the demo layer only: a real
+  // community that happens to carry a sample's name borrows nothing from it.
+  const fixture = demoLayer ? DEMO_COMMUNITIES.find((c) => c.name === props.name) : undefined;
   const members = Array.isArray(communityMembers[communityId]) ? communityMembers[communityId] : NO_MEMBERS;
   const memberCount = members.length;
   const isMember = !!publicKey && members.some((m) => m.toLowerCase() === publicKey.toLowerCase());

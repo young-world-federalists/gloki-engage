@@ -4,6 +4,7 @@ import { getInitiative, resolveInitiativeStageContract } from '../../services/co
 import { getTally } from '../collaboration/flows/voting/problemVoteApi';
 import { sanitizeExternalUrl } from '../../utils/urlSafety';
 import { getProblemFraming } from '../stages/ProblemStage.demo';
+import { isDemoDataMode } from '../../services/dataMode';
 import type { StagePost } from './InitiativeStageCard';
 
 interface InitiativeDetails {
@@ -101,9 +102,12 @@ export function useInitiativePost(
     };
   }, [serverUrl, publicKey, initiativeId, request]);
 
+  // The sample framing (description, who is affected, countries) is for demo
+  // issues only. A real issue whose title matches a sample shows its own words.
+  const demo = isDemoDataMode();
   const framing = useMemo(
-    () => getProblemFraming(initiativeId, details?.title ?? fallbackTitle),
-    [initiativeId, details?.title, fallbackTitle],
+    () => (demo ? getProblemFraming(initiativeId, details?.title ?? fallbackTitle) : undefined),
+    [demo, initiativeId, details?.title, fallbackTitle],
   );
 
   const post = useMemo<Partial<StagePost>>(() => {
