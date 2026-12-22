@@ -38,12 +38,7 @@
   z-index: 100;
   padding: $spacing-sm 0; // full-width sticky bg + rule; the .bar row owns the gutter
   background-color: $surface;
-  border-bottom: 1px solid $hairline; // the full-width bar↔page rule (D3)
-
-  @include dark {
-    background-color: $dark-bg;
-    border-bottom-color: $dark-border;
-  }
+  border-bottom: 1px solid $line; // the full-width bar↔page rule (D3)
 }
 
 .bar {
@@ -63,16 +58,12 @@
   background: none;
   border: none;
   cursor: pointer;
-  color: $gray-900;
+  color: $text;
   border-radius: $radius-sm;
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
-  }
-
-  @include dark {
-    color: $dark-text;
   }
 }
 
@@ -91,31 +82,16 @@
   height: 44px;
   flex-shrink: 0;
   padding: 0;
-  background: none;
-  border: 1px solid $gray-200;
+  background: transparent;
+  border: none; // no box round the icon: the bar is quiet, the icon is the button
   border-radius: $radius-md;
-  color: $gray-700;
+  color: $text;
   cursor: pointer;
-  transition: background-color $transition-base, color $transition-base, border-color $transition-base;
-
-  &:hover {
-    background-color: $gray-100;
-    color: $gray-900;
-  }
+  @include pressable-row;
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
-  }
-
-  @include dark {
-    border-color: $dark-border;
-    color: $dark-text;
-
-    &:hover {
-      background-color: $dark-surface;
-      color: $dark-text;
-    }
   }
 }
 
@@ -135,40 +111,17 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  background: none;
-  border: 1px solid $gray-200;
+  background: transparent;
+  border: none; // no box round the icon: the bar is quiet, the icon is the button
   border-radius: $radius-md;
-  color: $gray-700;
+  color: $text;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color $transition-base, color $transition-base, border-color $transition-base;
-
-  &:hover {
-    background-color: $gray-100;
-    color: $gray-900;
-  }
-
-  &:active {
-    background-color: $gray-200;
-  }
+  @include pressable-row;
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
-  }
-
-  @include dark {
-    border-color: $dark-border;
-    color: $dark-text;
-
-    &:hover {
-      background-color: $dark-surface;
-      color: $dark-text;
-    }
-
-    &:active {
-      background-color: $dark-border;
-    }
   }
 }
 
@@ -185,12 +138,10 @@
   padding-block: $spacing-lg $heading-gap;
 }
 // The band carries the ground full-bleed; the block above caps and centres the text.
+// It is the page ground in both themes: in dark the bar is a thing on the page
+// (#1b2027) and the title belongs to the page under it (#111418).
 .titleBand {
-  background-color: $surface;
-
-  @include dark {
-    background-color: $dark-bg;
-  }
+  background-color: $ground;
 }
 
 // Keep the <h1> for assistive tech but hide it on screen — for pages whose
@@ -212,11 +163,7 @@
   font-size: $text-xs;
   @include control-label;
   line-height: 1.2;
-  color: $gray-500;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
+  color: $text-soft;
 }
 
 // The page intro, inside the same title block as the h1 (S23) — one box,
@@ -225,11 +172,7 @@
   margin: 0;
   font-size: $text-sm;
   line-height: $leading-ui;
-  color: $gray-600;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
+  color: $text-soft;
 }
 
 .title {
@@ -250,8 +193,4 @@
   // more lines and shows in full; it is never cut off.
   overflow-wrap: anywhere;
   text-wrap: balance;
-
-  @include dark {
-    color: $dark-text;
-  }
 }

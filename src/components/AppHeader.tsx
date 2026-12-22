@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Menu } from 'lucide-react';
 import { useAuth } from '../contexts/useAuth';
@@ -36,7 +36,7 @@ interface AppHeaderProps {
 }
 
 /**
- * The single, global, light app header. One banner landmark per screen:
+ * The single, global app header. One banner landmark per screen:
  * a constant brand anchor (the wordmark renders exactly once), an optional back
  * button, and the always-present notifications bell + account menu. The page
  * title (the page's only `<h1>`, with its quiet eyebrow) renders as a separate
@@ -56,6 +56,16 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
   const t = useT();
   const { logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // The browser tab names the page (WCAG 2.4.2): "<page title> | Gloki". The
+  // title is already translated, so the tab follows the language too. A page
+  // without a title, and any page left behind, falls back to "Gloki".
+  useEffect(() => {
+    document.title = typeof title === 'string' && title ? `${title} | Gloki` : 'Gloki';
+    return () => {
+      document.title = 'Gloki';
+    };
+  }, [title]);
 
   const handleNavigate = (path: string) => navigate(`/identity/${path}`);
   const handleLogout = () => {
@@ -83,9 +93,12 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
           )}
 
           <button
+            type="button"
             className={styles.brand}
             onClick={() => navigate('/')}
-            aria-label={t('nav.home', 'Home')}
+            // The accessible name starts with the visible word, so voice control
+            // ("click Gloki") finds it.
+            aria-label={t('nav.brandHome', 'Gloki, home')}
           >
             <GlokiMark size={28} />
             <span className={styles.wordmark}>Gloki</span>
