@@ -9,18 +9,30 @@ pragma solidity ^0.8.24;
 //
 // A community is open, or for its members only: its founder chooses when
 // creating it, for good. In a members-only community
-//   - a person joins only once a member has let them in by their agent id
-//     (let_in): the contract refuses every other join, as a partner or a guest;
+//   - a person joins once a member has let them in: by their agent id (let_in),
+//     or with an invitation the member made for them before knowing it (invite);
 //   - every read answers members alone, so a public copy tells a stranger
 //     nothing;
 //   - members get the reader pass (get_access), which opens the community's
 //     issues (GlokiEngageInitiative.sol), each on its creator's node.
 // This keeps strangers out. It hides nothing from the nodes of the members,
-// who all hold the contract. The pass is part of the deploy, which a node
-// receives on joining: so a person who was let in and has joined holds it for
-// good, enrolled or not. There is one pass for all the community's issues, it
-// never changes, and no one is removed. keep_out helps only before the person
-// joins.
+// who all hold the contract. A person who was let in and has joined can read
+// the pass, enrolled or not, and keep it. There is one pass for all the
+// community's issues, it never changes, and no one is removed. keep_out helps
+// only before the person joins.
+//
+// Invitations. A member's invitation is their word, given ahead, that whoever
+// holds it may come in: one person, until a date. The link carries a secret
+// key made for it alone; the contract knows only its address (the ticket). The
+// newcomer signs their own agent id with that key (accept_invitation), so
+// neither a node that passes the call on nor anyone who reads the record can
+// use the invitation for someone else. A join tells the contract who asks and
+// nothing more, so while an invitation is open, anyone may join as a guest: a
+// guest who shows no invitation reads nothing and does nothing here. Their
+// node is sent the deploy, though, which anyone holding the community's id
+// can then read, and hears that something was called and when. So the deploy
+// of a members-only community says its name and nothing else: its description,
+// its founder's node and profile and the reader pass come after, in set_up.
 //
 // Ballot papers. A member registers the public key of a Semaphore identity
 // here, once, when they join: their ballot paper for every secret vote of the
@@ -74,18 +86,40 @@ contract GlokiEngageCommunity {
     bytes32 private readerPass; // what a member shows to read the community's issues
     mapping(address => bool) private letIn;
 
-    constructor(
-        string memory name,
-        string memory description,
-        string memory node,
-        string memory profile,
-        bool members_only,
-        bytes32 reader_pass
-    ) {
-        require(members_only == (reader_pass != bytes32(0)), "A members-only community needs a reader pass, an open one has none");
+    struct Invitation {
+        address by; // the member who made it
+        address ticket; // the address of the key the invitation link carries
+        uint256 until;
+        address used_by; // the person who came in with it; zero while it is open
+        bool taken_back;
+    }
+
+    uint256 private constant LONGEST_INVITATION = 30 days;
+    Invitation[] private invitations;
+    mapping(address => uint256) private invitationIndex; // by ticket, 1-based
+    uint256[] private waiting; // the invitations that may still be open; the others leave at the next invite
+
+    constructor(string memory name, string memory description, string memory node, string memory profile, bool members_only) {
         details = Details(name, description, msg.sender, block.timestamp);
         membersOnly = members_only;
+        if (members_only) {
+            require(
+                bytes(description).length == 0 && bytes(node).length == 0 && bytes(profile).length == 0,
+                "A members-only community gets the rest in set_up"
+            );
+        } else {
+            _enroll(msg.sender, node, profile);
+        }
+    }
+
+    // The rest of a members-only community, which its deploy must not show. Until then no one is in it.
+    function set_up(bytes32 reader_pass, string memory description, string memory node, string memory profile) external {
+        require(msg.sender == details.createdBy, "Only the founder sets the community up");
+        require(membersOnly, "An open community needs no set-up");
+        require(readerPass == bytes32(0), "This community is already set up");
+        require(reader_pass != bytes32(0), "A members-only community needs a reader pass");
         readerPass = reader_pass;
+        details.description = description;
         _enroll(msg.sender, node, profile);
     }
 
@@ -95,8 +129,11 @@ contract GlokiEngageCommunity {
         return _welcome(who);
     }
 
+    // While an invitation is open, anyone: a guest shows theirs in accept_invitation.
     function approve_guest(address who) external view returns (bool) {
-        return _welcome(who);
+        if (_welcome(who)) return true;
+        for (uint256 i = 0; i < waiting.length; i++) if (_isOpen(waiting[i])) return true;
+        return false;
     }
 
     modifier insiders() {
@@ -126,6 +163,67 @@ contract GlokiEngageCommunity {
     // Takes back a let_in the person has not used yet. No one removes a member.
     function keep_out(address who) external onlyMembers("Only members can take this back") {
         letIn[who] = false;
+    }
+
+    // ─── Invitations ────────────────────────────────────────────────────────
+
+    // Lets in, ahead, the one person who comes with the key of `ticket` within `valid_for` seconds.
+    function invite(address ticket, uint256 valid_for) external onlyMembers("Only members can invite") {
+        require(membersOnly, "Anyone can join this community");
+        require(ticket != address(0) && invitationIndex[ticket] == 0, "This invitation cannot be used");
+        require(valid_for > 0 && valid_for <= LONGEST_INVITATION, "An invitation lasts up to 30 days");
+        uint256 until = block.timestamp + valid_for;
+        invitations.push(Invitation(msg.sender, ticket, until, address(0), false));
+        invitationIndex[ticket] = invitations.length;
+        for (uint256 i = waiting.length; i > 0; i--) {
+            if (_isOpen(waiting[i - 1])) continue;
+            waiting[i - 1] = waiting[waiting.length - 1];
+            waiting.pop();
+        }
+        waiting.push(invitations.length - 1);
+    }
+
+    // Closes an invitation no one has used yet.
+    function take_back_invitation(address ticket) external {
+        uint256 i = invitationIndex[ticket];
+        require(i != 0 && invitations[i - 1].by == msg.sender, "This is not your invitation");
+        Invitation storage it = invitations[i - 1];
+        require(it.used_by == address(0), "Someone has used this invitation");
+        require(!it.taken_back, "This invitation is already taken back");
+        it.taken_back = true;
+    }
+
+    // Uses an invitation: (v, r, s) is its key's signature of invitation_message(the sender).
+    function accept_invitation(address ticket, uint8 v, bytes32 r, bytes32 s) external {
+        if (_welcome(msg.sender)) return; // in already: the invitation stays for someone else
+        uint256 i = invitationIndex[ticket];
+        require(i != 0, "This invitation is not known here");
+        Invitation storage it = invitations[i - 1];
+        require(it.used_by == address(0), "This invitation was used by someone else");
+        require(!it.taken_back, "This invitation was taken back");
+        require(block.timestamp < it.until, "This invitation has ended");
+        require(ecrecover(invitation_message(msg.sender), v, r, s) == ticket, "This invitation is not known here");
+        it.used_by = msg.sender;
+        letIn[msg.sender] = true;
+    }
+
+    function _isOpen(uint256 id) private view returns (bool) {
+        Invitation storage it = invitations[id];
+        return it.used_by == address(0) && !it.taken_back && block.timestamp < it.until;
+    }
+
+    // What an invitation's key signs for the person who uses it.
+    function invitation_message(address who) public pure returns (bytes32) {
+        return keccak256(abi.encode("Gloki community invitation", who));
+    }
+
+    // The invitations this member made: no one else is shown who invited whom.
+    function get_my_invitations() external view insiders returns (Invitation[] memory mine) {
+        uint256 n = 0;
+        for (uint256 i = 0; i < invitations.length; i++) if (invitations[i].by == msg.sender) n++;
+        mine = new Invitation[](n);
+        n = 0;
+        for (uint256 i = 0; i < invitations.length; i++) if (invitations[i].by == msg.sender) mine[n++] = invitations[i];
     }
 
     function is_let_in(address who) external view insiders returns (bool) {

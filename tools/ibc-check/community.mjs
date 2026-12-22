@@ -2,7 +2,7 @@ import { agent, deploy, guestJoin, partnerJoin, ok, refused, eq, finish, NODE } 
 const C = 'GlokiEngageCommunity';
 console.log('GlokiEngageCommunity');
 const a = await agent();
-const id = await deploy(a, C, { name: 'Climate', description: 'd', node: NODE, profile: 'pa', members_only: false, reader_pass: `0x${'00'.repeat(32)}` });
+const id = await deploy(a, C, { name: 'Climate', description: 'd', node: NODE, profile: 'pa', members_only: false });
 await ok('details', async () => { const d = await a.read(id, 'get_details'); eq(d.name, 'Climate'); eq(d.createdBy, a.agent); });
 await ok('founder is a member', async () => eq((await a.read(id, 'get_members')).map((m) => m.agent), [a.agent]));
 const b = await agent();

@@ -17,6 +17,35 @@ words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
 
+## 2026-12-22 (later) — Invitations that let a person in (`GlokiEngageCommunity.sol`, source changed)
+
+Making an invitation to a members-only community is now the member's approval of one person, given
+ahead. No node change.
+
+- `invite(ticket, valid_for)`: members only; asks for the passkey each time. `ticket` is the address
+  of a key made for this invitation; the link carries the key after its `#`. 30 days at most (the app
+  uses 7). `take_back_invitation(ticket)`: its maker, while unused. `get_my_invitations()`: its maker's own.
+- `accept_invitation(ticket, v, r, s)`: the key's signature of `invitation_message(msg.sender)`, so
+  neither the node that passes the call on nor a reader of the ledger can use it for someone else. One
+  person per invitation. It sets `letIn`.
+- A join carries nothing the contract can see but the agent, so the newcomer first joins as a guest.
+  `approve_guest` answers true to anyone while at least one invitation is open. The newcomer accepts,
+  leaves as a guest, joins as a partner and enrolls. On one node: about 5 to 8 seconds.
+- What a stranger who knows the community's id gets while an invitation is open: the deploy, and the
+  outcomes of calls (not their arguments). So a members-only deploy now holds only the name
+  (`constructor(name, description, node, profile, members_only)`, the middle three empty), and
+  `set_up(reader_pass, description, node, profile)` follows, once, by the founder. Every read still
+  answers members alone. A guest who came in the open window stays one: nobody removes a guest.
+- A node lets a person join only with the source a contract was deployed from, so the app keeps the
+  earlier source (`sol/earlier/`) for communities made before; those use doors. Invitation codes start
+  with 2 for communities of the new source, 1 for earlier ones.
+
+Seen on the way, on ibc-go 0.2.0: an app that calls `leave_contract` for a contract its user is a guest
+of gets no outcome on its stream; the app watches the contract list instead (`leave` in
+`services/ibc.ts`). And every refused join is a transaction the community keeps: about 1,500 of them
+(eight pages waiting an hour) kept a test node busy for many minutes, so the join page now tries less
+and less often. Checked: `tools/ibc-check/invitations.mjs` (38, also with the newcomer on a second node).
+
 ## 2026-12-22 — Doors: a newcomer knocks instead of sending a link (`CommunityDoor.sol`)
 
 A members-only community refuses a join from anyone no member has let in, before the newcomer can

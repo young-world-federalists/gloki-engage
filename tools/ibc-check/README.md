@@ -12,6 +12,7 @@ users would — including the calls it must refuse — and prints `ok` or `FAIL`
 | `initiative.mjs` | `GlokiEngageInitiative.sol` (every stage and its guards) |
 | `forum.mjs` | `Forum.sol` |
 | `members-only.mjs` | A members-only community and one of its issues: who gets in, who reads, who acts, what a stranger is left with |
+| `invitations.mjs` | Invitations to a members-only community: one person each, with an end, taken back, nothing for a stranger (`IBC_URL_2` puts the invited person on another node) |
 | `door.mjs` | A person's door: anyone with an invitation knocks as a guest, only the owner reads the knocks, nothing public |
 | `ballot.mjs` | `ballot/SecretBallot.sol`: roll, polls, ballots, the count |
 | `ballot-box.mjs` | The same contract through two ballot boxes (`tools/ballot-box/box.mjs`) over HTTP |

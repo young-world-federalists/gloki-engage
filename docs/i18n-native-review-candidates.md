@@ -3042,3 +3042,21 @@ A newcomer who presses Join on an invitation now "knocks": the inviter sees them
 | `join.knocked.checking` (new) | Waiting to be let in. | En attente de votre entrée. | Unasubiri kuruhusiwa kuingia. |
 | `join.knocked.fallback` (new) | Taking long? Send {by} a message | Cela prend du temps ? Envoyez un message à {by} | Inachukua muda? Mtumie {by} ujumbe |
 | `join.knocked.fallbackUnnamed` (new) | Taking long? Send the member a message | Cela prend du temps ? Envoyez un message au membre | Inachukua muda? Mtumie mwanachama ujumbe |
+
+## An invitation that lets a person in (22 December 2026, later still)
+
+Making an invitation to a members-only community is now the inviter's approval of one person: that person presses Join and is in. A link that was used, taken back or is older than 7 days falls back to knocking. Model-translated, no native read. "Taken back" is "reprise" in French and "umerudishwa" (returned) in Swahili: is there a plainer word for cancelling an invitation? Swahili "utakuwa ndani" (you will be inside) is close to the English "you are in".
+
+| Key | English | French | Swahili |
+| --- | --- | --- | --- |
+| `community.inviteFailed` (new) | The invitation was not made. {error} | L’invitation n’a pas été créée. {error} | Mwaliko haukutengenezwa. {error} |
+| `community.inviteKeyBody` (new) | This invitation lets in one person, who joins without waiting for you. Send it only to them. It works for {n} days. Make a new one for each person. | Cette invitation fait entrer une seule personne, qui rejoint sans vous attendre. Envoyez-la uniquement à cette personne. Elle est valable {n} jours. Créez-en une nouvelle pour chaque personne. | Mwaliko huu unamruhusu mtu mmoja kuingia, naye anajiunga bila kukusubiri. Mtumie yeye tu. Unafanya kazi kwa siku {n}. Tengeneza mpya kwa kila mtu. |
+| `join.link.leadKey` (new) | Press Join and you are in. This invitation is for you: it lets in one person. | Appuyez sur Rejoindre et vous y êtes. Cette invitation est pour vous : elle fait entrer une seule personne. | Bonyeza Jiunge na utakuwa ndani. Mwaliko huu ni wako: unamruhusu mtu mmoja kuingia. |
+| `join.spent` (new) | This invitation no longer lets anyone in by itself: it was already used, taken back, or is too old. | Cette invitation ne fait plus entrer personne d’elle-même : elle a déjà été utilisée, a été reprise ou est trop ancienne. | Mwaliko huu haumruhusu tena mtu yeyote kuingia wenyewe: umeshatumika, umerudishwa, au ni wa zamani mno. |
+| `members.invites.title` (new) | Your open invitations | Vos invitations ouvertes | Mialiko yako iliyo wazi |
+| `members.invites.one` (new) | One invitation you made has not been used. Whoever has that link can still join. | Une invitation que vous avez créée n’a pas été utilisée. Toute personne qui a ce lien peut encore rejoindre. | Mwaliko mmoja uliotengeneza haujatumika. Yeyote aliye na kiungo hicho bado anaweza kujiunga. |
+| `members.invites.many` (new) | {n} invitations you made have not been used. Whoever has one of those links can still join. | {n} invitations que vous avez créées n’ont pas été utilisées. Toute personne qui a l’un de ces liens peut encore rejoindre. | Mialiko {n} uliyotengeneza haijatumika. Yeyote aliye na mojawapo ya viungo hivyo bado anaweza kujiunga. |
+| `members.invites.takeBackOne` (new) | Take it back | La reprendre | Urudishe |
+| `members.invites.takeBackMany` (new) | Take them back | Les reprendre | Irudishe |
+| `members.invites.takenBack` (new) | Taken back. Those links no longer let anyone in. | C’est repris. Ces liens ne font plus entrer personne. | Imerudishwa. Viungo hivyo havimruhusu tena mtu yeyote kuingia. |
+| `members.invites.failed` (new) | Not every invitation was taken back. {error} | Toutes les invitations n’ont pas été reprises. {error} | Si mialiko yote iliyorudishwa. {error} |

@@ -7,11 +7,13 @@
 // A community is open, or for its members only, as its founder chose when
 // creating it. A members-only community is not made public and answers its
 // members alone; a person joins it once a member has let them in by their
-// agent id; and its members get a reader pass, which opens its issues on
+// agent id, or with an invitation a member made for one person; and its members get a reader pass, which opens its issues on
 // their creators' nodes. The pass goes only to an issue the community itself
 // lists, at the node it lists it on (issuePass): a link can name any node.
-import { deploy, join, myContracts, read, write, type ContractHost } from '../ibc';
-import { COMMUNITY } from '../contractSources';
+import { currentAgent, deploy, join, leave, myContracts, read, write, type ContractHost } from '../ibc';
+import { COMMUNITY, COMMUNITY_BEFORE } from '../contractSources';
+import { coded } from '../errorText';
+import { newInvitationKey, signInvitation, ticketOf } from '../../utils/invitationKey';
 import type { IContract, IPartner } from '../interfaces';
 
 // How a node lists a contract of this source (its root contract, "path:Name").
@@ -57,19 +59,28 @@ export async function createCommunityOnChain({
   profile?: string;
   membersOnly: boolean;
 }): Promise<string> {
-  return deploy({
+  const rest = { description, node: serverUrl, profile: profile ?? '' };
+  if (!membersOnly) return deploy({ ...COMMUNITY, isPublic: true, name, args: { name, ...rest, members_only: false } });
+  // While an invitation is open anyone may be a guest, and a guest's node is sent the deploy:
+  // so it says the name alone, and the rest follows in a transaction, which guests are not sent.
+  const id = await deploy({
     ...COMMUNITY,
-    isPublic: !membersOnly,
+    isPublic: false,
     name,
-    args: {
-      name,
-      description,
-      node: serverUrl,
-      profile: profile ?? '',
-      members_only: membersOnly,
-      reader_pass: membersOnly ? newPass() : NO_PASS,
-    },
+    args: { name, description: '', node: '', profile: '', members_only: true },
   });
+  const pass = newPass();
+  for (let tries = 0; ; tries++) {
+    try {
+      await write(id, 'set_up', { reader_pass: pass, ...rest });
+      return id;
+    } catch (err) {
+      // An answer that was lost: the first try did get through.
+      if (/already set up/i.test(err instanceof Error ? err.message : '')) return id;
+      if (tries === 2) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+  }
 }
 
 // A community's access never changes, so it is asked once. Only its members
@@ -153,6 +164,76 @@ export async function letIn(communityId: string, agent: string): Promise<void> {
   await write(communityId, 'let_in', { who: [agent] });
 }
 
+// ─── Invitations ────────────────────────────────────────────────────────────
+// A member approves one person ahead, with their passkey, when they make the
+// invitation; the person who opens it comes in with no one at the other end.
+
+/** Which source a community is of: 2 takes invitations that let a person in, 1 is from before them. */
+export type CommunityEdition = 1 | 2;
+
+/** The edition of a community the user holds. */
+export async function communityEdition(contractId: string): Promise<CommunityEdition> {
+  const it = (await myContracts()).find((c) => c.id === contractId);
+  if (!it) throw coded('no such contract', 'not-found');
+  const abi = (it.abis?.[it.contract ?? ''] ?? []) as { name?: string }[];
+  return abi.some((f) => f.name === 'accept_invitation') ? 2 : 1;
+}
+
+const DAY = 86_400;
+/** How long an invitation lets its person in. */
+export const INVITATION_DAYS = 7;
+
+/**
+ * Makes an invitation for one person: the member's node asks them about it,
+ * opening its page inside the click that calls this. Resolves with the key the
+ * link carries.
+ */
+export async function makeInvitation(communityId: string): Promise<string> {
+  const key = newInvitationKey();
+  await write(communityId, 'invite', { ticket: ticketOf(key), valid_for: INVITATION_DAYS * DAY }, { ask: true });
+  return key;
+}
+
+/** The tickets of the member's own invitations that would still let someone in. */
+export async function myOpenInvitations(communityId: string): Promise<string[]> {
+  const mine = (await read(communityId, 'get_my_invitations')) as { ticket: string; until: string; used_by: string; taken_back: boolean }[];
+  return (mine ?? [])
+    .filter((i) => !i.taken_back && /^0x0+$/.test(i.used_by) && Number(i.until) * 1000 > Date.now())
+    .map((i) => i.ticket);
+}
+
+/** Closes an invitation of the member's that no one has used. */
+export async function takeBackInvitation(communityId: string, ticket: string): Promise<void> {
+  await write(communityId, 'take_back_invitation', { ticket });
+}
+
+/** Closes an invitation by the key it was made with: one the member decided not to send. */
+export async function withdrawInvitation(communityId: string, key: string): Promise<void> {
+  await takeBackInvitation(communityId, ticketOf(key));
+}
+
+/**
+ * Comes in with an invitation's key: as a guest, who may only show it, then
+ * out again, so that the join as a partner can follow. Each step may be done
+ * already, by a try that was cut short. An invitation that no longer lets
+ * anyone in (used, ended, taken back) reads as a refused join.
+ */
+async function comeInWith(key: string, contractId: string, host: ContractHost, quiet: boolean): Promise<void> {
+  const me = currentAgent();
+  if (!me) throw coded('Not signed in to a node', 'signed-out');
+  if (!(await myContracts()).some((c) => c.id === contractId)) {
+    await join(contractId, host, COMMUNITY, { guest: true, quiet }); // refused when no invitation is open here at all
+  }
+  let closed: unknown = null;
+  try {
+    await write(contractId, 'accept_invitation', { ticket: ticketOf(key), ...signInvitation(key, me) });
+  } catch (err) {
+    if (!/this invitation/i.test(err instanceof Error ? err.message : '')) throw err;
+    closed = err;
+  }
+  await leave(contractId, { quiet });
+  if (closed) throw coded('The join was refused: this invitation is closed', 'refused', closed);
+}
 
 /** The community's details: from the user's copy, or from `host`'s public copy for a community the user hasn't joined. */
 export async function getCommunityDetails({
@@ -177,23 +258,42 @@ export async function getCommunityMembers(contractId: string): Promise<IPartner[
   return (members ?? []).map((m) => ({ address: m.node, agent: m.agent, profile: m.profile }));
 }
 
-/** Joins a community through a member's node (unless already holding it), then enrolls in its member list. */
+/**
+ * Joins a community through a member's node (unless already holding it), then
+ * enrolls in its member list. `key`: the invitation's own, which lets its
+ * person into a members-only community.
+ */
 export async function joinCommunity({
   contractId,
   host,
   serverUrl,
   profile,
+  edition,
+  key = '',
   quiet = false,
 }: {
   contractId: string;
   host: ContractHost;
   serverUrl: string;
   profile: string;
+  edition: CommunityEdition;
+  key?: string;
   /** Never open the node's page: for a try again with no click behind it. Throws when the join needs the person. */
   quiet?: boolean;
 }): Promise<void> {
-  if (!(await myContracts()).some((c) => c.id === contractId)) await join(contractId, host, COMMUNITY, { quiet });
-  await write(contractId, 'enroll', { node: serverUrl, profile });
+  const mine = (await myContracts()).find((c) => c.id === contractId);
+  if (key && mine?.role !== 'partner') await comeInWith(key, contractId, host, quiet);
+  if (!mine || (key && mine.role !== 'partner')) await join(contractId, host, edition === 2 ? COMMUNITY : COMMUNITY_BEFORE, { quiet });
+  for (let tries = 0; ; tries++) {
+    try {
+      await write(contractId, 'enroll', { node: serverUrl, profile });
+      return;
+    } catch (err) {
+      // A node that has just joined may not have caught up with the let-in yet.
+      if (tries === 9 || !/for its members only/i.test(err instanceof Error ? err.message : '')) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
 }
 
 /**

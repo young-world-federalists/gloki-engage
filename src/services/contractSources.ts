@@ -8,7 +8,7 @@
 // lists the functions the node still asks the user about each time, with their
 // passkey: the acts that commit them (a ballot, a stake, a stage change, a
 // vouch, a registration, replacing a ballot paper, letting a person into a
-// members-only community), and the calls that would
+// members-only community or inviting one there), and the calls that would
 // undo one of those (changing or withdrawing a stake, resetting a candidate). Still silent, on purpose for
 // now: `add_co_author` and `mark_merged_into`. A co-author may change the
 // stage, so the stage prompt can be got around; but the merge and suggestion
@@ -23,6 +23,7 @@ import digitalAgentSol from '../assets/contracts/sol/DigitalAgent.sol?raw';
 import settingsSol from '../assets/contracts/sol/ApplicationSettings.sol?raw';
 import verificationSol from '../assets/contracts/sol/GlokiVerification.sol?raw';
 import communitySol from '../assets/contracts/sol/GlokiEngageCommunity.sol?raw';
+import communityBeforeSol from '../assets/contracts/sol/earlier/GlokiEngageCommunity.sol?raw';
 import initiativeSol from '../assets/contracts/sol/GlokiEngageInitiative.sol?raw';
 import forumSol from '../assets/contracts/sol/Forum.sol?raw';
 import doorSol from '../assets/contracts/sol/CommunityDoor.sol?raw';
@@ -51,12 +52,24 @@ export const VERIFICATION: ContractSource = {
 };
 
 // `let_in` opens a members-only community to a person, so the node asks its
-// member about it each time. So it does for `replace_ballot_paper`: a new
+// member about it each time; `invite` does the same ahead, for whoever holds
+// the invitation, so making one is the approval. So it does for `replace_ballot_paper`: a new
 // ballot paper takes the place of the one the member votes with. Their first
 // one (`take_ballot_paper`) comes with joining, silently. A members-only community is deployed without
 // making it public (glokiEngageCommunity.ts), whatever `isPublic` proposes.
 export const COMMUNITY: ContractSource = {
   source: { 'GlokiEngageCommunity.sol': communitySol },
+  contractName: 'GlokiEngageCommunity',
+  isPublic: true,
+  exclude: ['let_in', 'invite', 'replace_ballot_paper'],
+};
+
+// The community as it was before invitations could let a person in (deployed
+// up to 22 Dec 2026). A node lets someone join a contract only with the very
+// source it was deployed from, so the app keeps this one, unchanged, for as
+// long as such communities take new members. New ones are never made from it.
+export const COMMUNITY_BEFORE: ContractSource = {
+  source: { 'GlokiEngageCommunity.sol': communityBeforeSol },
   contractName: 'GlokiEngageCommunity',
   isPublic: true,
   exclude: ['let_in', 'replace_ballot_paper'],
@@ -111,6 +124,7 @@ export const TRUSTED_SOURCES: readonly ContractSource[] = [
   SETTINGS,
   VERIFICATION,
   COMMUNITY,
+  COMMUNITY_BEFORE,
   INITIATIVE,
   FORUM,
   DOOR,

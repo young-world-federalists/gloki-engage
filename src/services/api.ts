@@ -38,6 +38,7 @@ function delay<T>(ms: number, value: T): Promise<T> {
 export async function getContracts({ publicKey }: { publicKey: string }): Promise<IContract[]> {
   const real = (await myContracts(true)).map((c) => ({
     id: c.id,
+    role: c.role,
     name: c.name ?? '',
     contract: c.contract ?? '',
     code: '',

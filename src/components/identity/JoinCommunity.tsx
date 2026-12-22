@@ -17,7 +17,6 @@ import { ensureBallotPaper } from '../../services/contracts/secretBallot';
 import { errorKind, errorText, reportError } from '../../services/errorText';
 import {
   INVITE_PARAM,
-  encodeInvite,
   forgetInvite,
   hasAskedToJoin,
   inviteFromText,
@@ -31,8 +30,14 @@ import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { requestVouch } from '../../services/verificationRegistry';
 import { knock } from '../../services/contracts/communityDoor';
 
-/** Between two quiet tries to join while a member has not let the person in yet. */
-const CHECK_MS = 12_000;
+/**
+ * Between two quiet tries to join while a member has not let the person in yet. Each try is a
+ * transaction the community keeps for good, refused or not, so a page left open tries ever less
+ * often; looking at it again tries at once.
+ */
+const checkDelay = (tries: number): number => (tries < 10 ? 12_000 : tries < 20 ? 60_000 : 300_000);
+/** Coming back to the page tries again at once, but not more often than this. */
+const LOOK_AGAIN_MS = 10_000;
 
 /**
  * Joining a community. Opened from an invitation link (`?invite=`), it names
@@ -54,7 +59,7 @@ const JoinCommunity: React.FC = () => {
   const [params] = useSearchParams();
   const linkCode = params.get(INVITE_PARAM) ?? '';
   // The invitation the page was opened with, or the one the person opened before they had a profile.
-  const [linked] = useState<Invite | null>(() => parseInvite(linkCode) ?? parseInvite(pendingInvite()));
+  const [linked] = useState<Invite | null>(() => parseInvite(linkCode, window.location.hash) ?? pendingInvite());
   const brokenLink = !!linkCode && !parseInvite(linkCode);
   const [scannedData, setScannedData] = useState<string>('');
   const [parsedInvite, setParsedInvite] = useState<Invite | null>(linked);
@@ -65,7 +70,8 @@ const JoinCommunity: React.FC = () => {
   const [decodedData, setDecodedData] = useState('');
   // A members-only community refused the join: the request a member needs, to let this person in.
   // `knocked`: the inviter was told at their door, so the person has nothing to send.
-  const [askIn, setAskIn] = useState<{ link: string; copied: boolean; knocked: boolean } | null>(null);
+  // `spent`: the invitation was to let them in by itself, and no longer does.
+  const [askIn, setAskIn] = useState<{ link: string; copied: boolean; knocked: boolean; spent: boolean } | null>(null);
   const [missedCheck, setMissedCheck] = useState(false);
   const registry = useVerificationRegistry();
   const me = registry.me;
@@ -74,7 +80,7 @@ const JoinCommunity: React.FC = () => {
   // bring them back here with the invitation.
   useEffect(() => {
     if (!linked || !digitalAgentProfileChecked || digitalAgentProfile) return;
-    rememberInvite(encodeInvite(linked));
+    rememberInvite(linked);
     navigate('/welcome', { replace: true });
   }, [linked, digitalAgentProfileChecked, digitalAgentProfile, navigate]);
 
@@ -113,8 +119,9 @@ const JoinCommunity: React.FC = () => {
     navigate(`/community/${contract}`, { replace: true, state: { joined: true } });
   }, [dispatch, navigate, publicKey, serverUrl]);
 
-  // Already a member: the invitation has nothing left to do.
-  const holdsLinked = !!linked && contracts.some((c) => c.id.toLowerCase() === linked.contract.toLowerCase());
+  // Already a member: the invitation has nothing left to do. A guest is not in yet: a join with an
+  // invitation's key passes through being one, and may have been cut short there.
+  const holdsLinked = !!linked && contracts.some((c) => c.id.toLowerCase() === linked.contract.toLowerCase() && c.role !== 'guest');
 
   const handleScanQR = () => {
     setShowScanner(true);
@@ -127,7 +134,7 @@ const JoinCommunity: React.FC = () => {
       // An invitation link in the QR code, or the older packed code.
       const decoded = inviteFromText(result) ?? (() => {
         const old = decodeCommunityInvitation(result);
-        return old ? { ...old, name: '', by: '', door: '' } : null;
+        return old ? { ...old, name: '', by: '', door: '', edition: 1 as const, key: '' } : null;
       })();
       setParsedInvite(decoded);
       setDecodedData(decoded ? JSON.stringify({ server: decoded.server, agent: decoded.agent, contract: decoded.contract }, null, 2) : '');
@@ -157,6 +164,8 @@ const JoinCommunity: React.FC = () => {
     if (!server || !agent || !contract) return;
     setIsJoining(true);
     setAskIn(null);
+    // Their node lists the community before the join is finished: this press finishes it.
+    finishing.current = true;
     try {
       // The user approves the join on their node; once their node holds the
       // community, they enroll in its member list.
@@ -165,9 +174,13 @@ const JoinCommunity: React.FC = () => {
         host: { server, agent },
         serverUrl,
         profile: digitalAgentContractId || '',
+        edition: parsedInvite.edition,
+        key: parsedInvite.key,
       });
+      askInviterToVouch(parsedInvite);
       await finishJoin(contract);
     } catch (error) {
+      finishing.current = false;
       const message = error instanceof Error ? error.message : String(error);
       // Whether the community is open says what a refusal means; a node that cannot say leaves it unknown.
       const open = /refused/i.test(message) ? await answersVisitors(contract, { server, agent }).catch(() => null) : null;
@@ -186,6 +199,7 @@ const JoinCommunity: React.FC = () => {
         setIsJoining(false);
         noteAskedToJoin(publicKey, contract, true);
         askInviterToVouch(parsedInvite);
+        keyShown.current = true;
         const link = joinRequestLink(contract, publicKey, digitalAgentProfile?.displayName ?? '');
         // The inviter's door, when the invitation names one: their app shows them who knocked.
         // Without it (an older invitation, or the knock did not get through) the person sends the link.
@@ -201,16 +215,16 @@ const JoinCommunity: React.FC = () => {
           });
           setIsJoining(false);
         }
-        setAskIn({ link, copied: false, knocked });
+        setAskIn({ link, copied: false, knocked, spent: !!parsedInvite.key });
         startWaiting();
       }
     }
   };
 
   // Opened again after asking (the link, or a reload): the page waits for the member as before.
-  const resumed = !askIn && !!linked && !!publicKey && !!digitalAgentProfile && !holdsLinked && hasAskedToJoin(publicKey, linked.contract);
+  const resumed = !askIn && !isJoining && !!linked && !!publicKey && !!digitalAgentProfile && !holdsLinked && hasAskedToJoin(publicKey, linked.contract);
   const waiting = askIn ?? (resumed && linked && publicKey
-    ? { link: joinRequestLink(linked.contract, publicKey, digitalAgentProfile?.displayName ?? ''), copied: false, knocked: !!linked.door }
+    ? { link: joinRequestLink(linked.contract, publicKey, digitalAgentProfile?.displayName ?? ''), copied: false, knocked: !!linked.door, spent: false }
     : null);
 
   // While a member has not let the person in, try the join again now and then, quietly: it never
@@ -223,10 +237,12 @@ const JoinCommunity: React.FC = () => {
   useEffect(() => {
     latest.current = { invite: parsedInvite, serverUrl, profile: digitalAgentContractId || '', finishJoin };
   });
-  const loop = useRef<{ timer: number; seen: () => void; trying: boolean } | null>(null);
+  // The key is shown once here: an invitation that did not let the person in will not the next time.
+  const keyShown = useRef(false);
+  const loop = useRef<{ timer: number; seen: () => void; trying: boolean; tries: number; last: number } | null>(null);
   const stopWaiting = useCallback(() => {
     if (!loop.current) return;
-    window.clearInterval(loop.current.timer);
+    window.clearTimeout(loop.current.timer);
     document.removeEventListener('visibilitychange', loop.current.seen);
     loop.current = null;
   }, []);
@@ -235,14 +251,19 @@ const JoinCommunity: React.FC = () => {
     const tryAgain = async () => {
       const state = loop.current;
       const now = latest.current;
-      if (!state || state.trying || document.visibilityState !== 'visible' || !now.invite || !now.serverUrl) return;
+      if (!state || state.trying || finishing.current || document.visibilityState !== 'visible' || !now.invite || !now.serverUrl) return;
       state.trying = true;
+      state.last = Date.now();
+      const key = keyShown.current ? '' : now.invite.key;
+      keyShown.current = true;
       try {
         await joinCommunity({
           contractId: now.invite.contract,
           host: { server: now.invite.server, agent: now.invite.agent },
           serverUrl: now.serverUrl,
           profile: now.profile,
+          edition: now.invite.edition,
+          key,
           quiet: true,
         });
         if (loop.current === state) {
@@ -257,8 +278,20 @@ const JoinCommunity: React.FC = () => {
         state.trying = false;
       }
     };
-    const seen = () => void tryAgain();
-    loop.current = { timer: window.setInterval(seen, CHECK_MS), seen, trying: false };
+    const seen = () => {
+      if (loop.current && Date.now() - loop.current.last > LOOK_AGAIN_MS) void tryAgain();
+    };
+    const again = () => {
+      const state = loop.current;
+      if (!state) return;
+      state.timer = window.setTimeout(() => {
+        state.tries += 1;
+        void tryAgain();
+        if (loop.current === state) again();
+      }, checkDelay(state.tries));
+    };
+    loop.current = { timer: 0, seen, trying: false, tries: 0, last: 0 };
+    again();
     document.addEventListener('visibilitychange', seen);
     if (now) seen();
   }, [stopWaiting]);
@@ -273,7 +306,7 @@ const JoinCommunity: React.FC = () => {
   // before this page has finished. Anyone else is simply taken there.
   useEffect(() => {
     if (!holdsLinked || !linked || finishing.current) return;
-    if (publicKey && hasAskedToJoin(publicKey, linked.contract)) {
+    if (publicKey && (linked.key || hasAskedToJoin(publicKey, linked.contract))) {
       startWaiting(true);
       return;
     }
@@ -322,7 +355,9 @@ const JoinCommunity: React.FC = () => {
                   : t('join.link.title', 'You are invited to a community')}
             </h2>
             <p className={styles.introLine}>
-              {t('join.link.lead', 'Press Join. If the community is for members only, the person who invited you lets you in, and this page finishes by itself.')}
+              {linked.key
+                ? t('join.link.leadKey', 'Press Join and you are in. This invitation is for you: it lets in one person.')
+                : t('join.link.lead', 'Press Join. If the community is for members only, the person who invited you lets you in, and this page finishes by itself.')}
             </p>
             {notVerified && linked.by && (
               <p className={styles.small}>
@@ -391,6 +426,11 @@ const JoinCommunity: React.FC = () => {
                   ? t('join.knocked.title', '{by} has been asked to let you in', { by: parsedInvite.by })
                   : t('join.knocked.titleUnnamed', 'The member who invited you has been asked to let you in')}
             </h2>
+            {waiting.spent && (
+              <p className={styles.introLine}>
+                {t('join.spent', 'This invitation no longer lets anyone in by itself: it was already used, taken back, or is too old.')}
+              </p>
+            )}
             <p className={styles.introLine}>
               {waiting.knocked
                 ? t('join.knocked.body', 'You do not need to send anything. Once you are let in, this page joins by itself. You can also close it and open the invitation again later.')

@@ -1,5 +1,7 @@
 export interface IContract {
     id: string;
+    /** How the user's node holds it: a guest uses it through a member's node. */
+    role?: 'partner' | 'guest';
     name: string;
     contract: string;
     code: string;

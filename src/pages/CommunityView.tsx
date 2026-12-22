@@ -6,7 +6,7 @@ import AppHeader from '../components/AppHeader';
 import { useT } from '../i18n';
 import { communitiesForMode, setDemoDataMode } from '../services/dataMode';
 import { useDemoMode } from '../hooks/useDemoMode';
-import { useInvitationDoor } from '../hooks/useInvitationDoor';
+import { useInvitation } from '../hooks/useInvitation';
 import { TwoStatePage, RealOnlyPage, DemoOnlyPage } from '../components/shared';
 import { isGlokiEngageCommunityContract } from '../services/contracts/glokiEngageCommunity';
 import { resetDemoCommunity } from '../services/demo/seedDemoCommunity';
@@ -32,6 +32,8 @@ const CommunitySettings = lazy(() => import('../components/community/CommunitySe
 const WriteTogetherPage = lazy(() => import('../components/community/writeTogether/WriteTogetherPage'));
 import CommunityHome from '../components/community/CommunityHome';
 import { inviteMessage } from '../utils/inviteMessage';
+import { INVITATION_DAYS, withdrawInvitation } from '../services/contracts/glokiEngageCommunity';
+import { errorKind, errorText, reportError } from '../services/errorText';
 
 // ─── Collab page wrapper ────────────────────
 const CollabPage: React.FC<{ communityId: string }> = ({ communityId }) => {
@@ -139,7 +141,7 @@ const CommunityView: React.FC = () => {
   const flag = useDemoMode();
   const isDemo = flag && !REAL_ONLY_SUB_PAGES.has(subPage);
   setDemoDataMode(isDemo);
-  const invitationDoor = useInvitationDoor(communityId ?? '', !isDemo && !!publicKey);
+  const invitation = useInvitation(communityId ?? '', !isDemo && !!publicKey);
   const contract = useMemo(
     () => communitiesForMode(contracts, isDemo).find((c) => c.id === communityId),
     [contracts, communityId, isDemo],
@@ -299,24 +301,37 @@ const CommunityView: React.FC = () => {
       agent: publicKey || '',
       contract: communityId,
     };
-    let door = invitationDoor.door;
-    if (invitationDoor.needsDoor) {
-      // The first invitation to a members-only community makes this person's door, where the
-      // people they invite knock. Their node may ask them once; then the copy needs a fresh press.
-      door = await invitationDoor.prepare().catch((err) => {
-        console.warn('[CommunityView] no door for the invitation:', err);
-        return '';
-      });
-      const copy = await showConfirm(
-        door
-          ? t('community.inviteReadyBody', 'Your invitation is ready. People who open it and press Join will show up in your menu for you to let in.')
-          : t('community.inviteNoDoorBody', 'Your invitation is ready. The people you invite will send you a link to be let in.'),
-        { title: t('community.inviteReadyTitle', 'Invitation ready'), confirmLabel: t('share.copy', 'Copy the invitation') },
-      );
-      if (!copy) return;
+    let extras = invitation.ready;
+    if (!extras) {
+      // A members-only community: the invitation is this member's approval of one person, so their
+      // node asks them now. Then the copy needs a fresh press.
+      try {
+        extras = await invitation.prepare();
+      } catch (err) {
+        // Closing the node's window is a choice, not a failure.
+        if (['declined', 'windowClosed'].includes(errorKind(err))) return;
+        reportError('CommunityView.invite', err);
+        showAlert(t('community.inviteFailed', 'The invitation was not made. {error}', { error: errorText(err, t) }));
+        return;
+      }
+      if (extras.key || extras.edition === 1) {
+        const copy = await showConfirm(
+          extras.key
+            ? t('community.inviteKeyBody', 'This invitation lets in one person, who joins without waiting for you. Send it only to them. It works for {n} days. Make a new one for each person.', { n: INVITATION_DAYS })
+            : extras.door
+              ? t('community.inviteReadyBody', 'Your invitation is ready. People who open it and press Join will show up in your menu for you to let in.')
+              : t('community.inviteNoDoorBody', 'Your invitation is ready. The people you invite will send you a link to be let in.'),
+          { title: t('community.inviteReadyTitle', 'Invitation ready'), confirmLabel: t('share.copy', 'Copy the invitation') },
+        );
+        if (!copy) {
+          // Nobody has this link, so nothing should answer to it.
+          if (extras.key) void withdrawInvitation(communityId, extras.key).catch((err) => console.warn('[CommunityView] unused invitation left open:', err));
+          return;
+        }
+      }
     }
     try {
-      await navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName, door }));
+      await navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName, ...extras }));
       showAlert(
         t('community.joinLinkCopiedBody', 'Paste it in WhatsApp or an email to the person you want to invite. They open the link and press Join.'),
         { title: t('community.joinCopiedTitle', 'Invitation copied') },
@@ -470,7 +485,7 @@ const CommunityView: React.FC = () => {
               />
               <Route path="members" element={<TwoStatePage><Members communityId={communityId!} onShareInvite={() => void handleShareJoinCredentials()} /></TwoStatePage>} />
               <Route path="currency" element={<DemoOnlyPage><Currency communityId={communityId!} /></DemoOnlyPage>} />
-              <Route path="identity" element={<RealOnlyPage><IdentityTrust communityId={communityId!} /></RealOnlyPage>} />
+              <Route path="identity" element={<RealOnlyPage><IdentityTrust communityId={communityId!} onShareInvite={() => void handleShareJoinCredentials()} /></RealOnlyPage>} />
               <Route path="settings" element={<DemoOnlyPage><CommunitySettings communityId={communityId!} /></DemoOnlyPage>} />
               <Route path="create-initiative" element={<RealOnlyPage><CreateInitiativePage /></RealOnlyPage>} />
               <Route path="write-together" element={<DemoOnlyPage><WriteTogetherPage communityId={communityId!} /></DemoOnlyPage>} />

@@ -350,15 +350,22 @@ export async function write(
   contract: string,
   method: string,
   values: Record<string, unknown> = {},
-  { at, guest, purpose }: CallOptions & { guest?: { host: ContractHost } & ContractSource; purpose?: ApprovalPurpose } = {},
+  { at, guest, purpose, ask = false }: CallOptions & {
+    guest?: { host: ContractHost } & ContractSource;
+    purpose?: ApprovalPurpose;
+    /** The node is known to ask about this function: open its page at once, inside the click that called this. */
+    ask?: boolean;
+  } = {},
 ): Promise<unknown> {
   const a = connected();
   if (guest && !(await holds(contract))) await join(contract, guest.host, guest, { guest: true });
   try {
-    try {
-      return await a.ibc!.writeSilently(contract, method, values, { at });
-    } catch (err) {
-      if (!needsApproval(err)) throw err;
+    if (!ask) {
+      try {
+        return await a.ibc!.writeSilently(contract, method, values, { at });
+      } catch (err) {
+        if (!needsApproval(err)) throw err;
+      }
     }
     const { reply, error } = await askNode(a, { type: 'call', contract, method, values, ...(at ? { at } : {}) }, purpose);
     if (typeof error === 'string' && error) throw new Error(error);
@@ -473,6 +480,43 @@ export async function join(
     if (outcome && outcome.reply !== true) throw coded(outcome.reason || 'The join was refused', 'refused');
   } finally {
     off();
+    held = null;
+  }
+}
+
+const LEAVE_LOOK_MS = 700;
+
+/**
+ * Leaves a contract: silently if the user trusts the app with its source,
+ * otherwise approved on their node's page (never with `quiet`, which throws).
+ * A guest leaves before joining as a partner. The node does not tell an app
+ * the outcome of leaving a contract it was a guest of (ibc-go 0.2.0: the
+ * contract is gone from its list by then), so that list settles it.
+ */
+export async function leave(contract: string, { quiet = false }: { quiet?: boolean } = {}): Promise<void> {
+  const a = connected();
+  try {
+    let looking: ReturnType<typeof setInterval> | undefined;
+    try {
+      const gone = new Promise<void>((resolve) => {
+        looking = setInterval(() => {
+          void a.ibc!.contracts().then((list) => { if (!list.some((c) => c.id === contract)) resolve(); }, () => {});
+        }, LEAVE_LOOK_MS);
+      });
+      const told = a.ibc!.leaveSilently(contract);
+      told.catch(() => undefined); // answered by the list first: its own wait then ends unheard
+      await Promise.race([told, gone]);
+      return;
+    } catch (err) {
+      if (!needsApproval(err)) throw err;
+      if (quiet) throw new Error('Leaving needs the user', { cause: err });
+    } finally {
+      clearInterval(looking);
+    }
+    await askNode(a, { type: 'leave', contract });
+  } catch (err) {
+    throw contractError(err);
+  } finally {
     held = null;
   }
 }

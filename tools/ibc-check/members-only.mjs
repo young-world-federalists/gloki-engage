@@ -14,9 +14,13 @@ const breath = () => new Promise((r) => setTimeout(r, 120));
 
 console.log('A members-only community');
 const founder = await agent();
-await refused('members-only needs a pass', 'needs a reader pass', () => deploy(founder, C, { name: 'x', description: '', node: NODE, profile: '', members_only: true, reader_pass: ZERO }));
-await refused('an open community takes none', 'needs a reader pass', () => deploy(founder, C, { name: 'x', description: '', node: NODE, profile: '', members_only: false, reader_pass: PASS }));
-const com = await deploy(founder, C, { name: 'Pilot', description: 'd', node: NODE, profile: 'pf', members_only: true, reader_pass: PASS });
+const bareDeploy = { name: 'Pilot', description: '', node: '', profile: '', members_only: true };
+await refused('its deploy, which strangers may see, takes only a name', 'gets the rest in set_up', () => deploy(founder, C, { ...bareDeploy, description: 'd' }));
+const com = await deploy(founder, C, bareDeploy);
+await refused('before it is set up, no one reads it', ONLY, () => founder.read(com, 'get_details'));
+await refused('it needs a pass', 'needs a reader pass', () => founder.write(com, 'set_up', { reader_pass: ZERO, description: 'd', node: NODE, profile: 'pf' }));
+await ok('its founder sets it up', () => founder.write(com, 'set_up', { reader_pass: PASS, description: 'd', node: NODE, profile: 'pf' }));
+await refused('once', 'already set up', () => founder.write(com, 'set_up', { reader_pass: WRONG, description: 'x', node: NODE, profile: 'pf' }));
 await ok('the founder reads it, and its pass', async () => { eq((await founder.read(com, 'get_details')).name, 'Pilot'); eq(await founder.read(com, 'get_access'), [true, PASS]); });
 
 const member = await agent(), stranger = await agent();
@@ -56,7 +60,6 @@ await ok('a guest who was let in can enroll too', async () => { await founder.wr
 
 console.log('-- there is no taking back once the person has joined');
 const once = await agent();
-// Their node was sent the deploy, which holds the pass (the node's database, not its API, shows that).
 await ok('a person let in who joined reads the pass, enrolled or not', async () => {
   await founder.write(com, 'let_in', { who: [once.agent] });
   eq((await guestJoin(once, founder, com, C)).reply, true);
