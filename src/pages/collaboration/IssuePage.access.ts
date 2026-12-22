@@ -49,9 +49,16 @@ export function linkHost(server: string | undefined, agent: string | undefined):
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
-// Asked once per person, community, issue and link while the app is open; an
-// answer that was not one (a node that did not answer) is asked again.
+// Asked once per person, community, issue and link while the app is open, as
+// long as the person's node holds the community. An answer that was not one (a
+// node that did not answer) is asked again, and so is every answer given to a
+// person whose node does not hold it (members-only, missing, or open as a
+// visitor): they may be let in or join while the app is open, and the next
+// visit to the issue must see it. A read on its way is shared all the same.
 const resolved = new Map<string, Promise<IssueAccess>>();
+
+/** The answer may change while the app is open (membership, a node that did not answer): not kept. */
+const mayChange = (answer: IssueAccess): boolean => answer.kind !== 'open' || !answer.holdsCommunity;
 
 /** Whether an issue says it belongs to a members-only community. Issues from before the choice do not say: open. */
 async function issueIsMembersOnly(issueId: string): Promise<boolean> {
@@ -124,7 +131,7 @@ export function issueAccess(
   let known = resolved.get(key);
   if (!known) {
     known = resolve(communityId, issueId, link).then((answer) => {
-      if (answer.kind === 'unreachable') resolved.delete(key);
+      if (mayChange(answer)) resolved.delete(key);
       return answer;
     });
     resolved.set(key, known);
