@@ -1,0 +1,337 @@
+// An issue's plans (PLAN.md 1.1 row 6, 5.5.3): three issue properties, written
+// with the issue's silent `set_property`, read from `get_properties`. Pure: no
+// React, no reads (services/contracts/issuePlan.ts reads and writes them).
+//
+// - `vote_plan` (VotePlanV1): the vote's record, written when the vote starts:
+//   mode, the rules in force, closing time, who set it and when, the frozen
+//   ballot and what was left off, and the later closing times. It counts only
+//   while the issue is in Vote or Mandate: one left by a failed move is
+//   rewritten on the next try. Never anything about members or the roll.
+// - `stage_plan` (StagePlanV1): an advisory date for Causes or Solutions. It
+//   counts only while its step is the issue's step, and never touches `vote_plan`.
+// - `stage_log` (StageLogEntry[]): when the issue moved on, and by whom; the
+//   entry for `mandate` carries the vote's counts (counts only, never names).
+//
+// The contract checks none of this: any author can rewrite a property at any
+// time, silently. What is checked here is what every honest app agrees to read.
+import type { StageLogEntry, StagePlanV1, Step, VoteChange, VotePlanV1, VoteRules } from '../../types/pathway';
+import type { BallotResult } from './ballotRule.ts';
+import { VOTE_MIN_HOURS } from './decisions.ts';
+
+export const VOTE_PLAN_PROPERTY = 'vote_plan';
+export const STAGE_PLAN_PROPERTY = 'stage_plan';
+export const STAGE_LOG_PROPERTY = 'stage_log';
+
+const STEPS: readonly Step[] = ['problem', 'discussion', 'proposals', 'vote', 'mandate'];
+/** The steps a vote plan counts in. */
+const PLANNED_VOTE_STEPS: readonly Step[] = ['vote', 'mandate'];
+/** The steps a mover may give a planned date (Causes, Solutions). */
+export const PLANNABLE_STEPS: readonly Step[] = ['discussion', 'proposals'];
+
+const MAX_IDS = 1000;
+const MAX_CHANGES = 200;
+const MAX_LOG = 200;
+const HOUR = 60 * 60 * 1000;
+
+// ─── Checks of single values ───────────────────────────────────────────────
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+const isTime = (v: unknown): v is string => typeof v === 'string' && ISO.test(v) && Number.isFinite(Date.parse(v));
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f]/;
+/** A solution or agent id: a short string with no control characters. */
+const isId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 200 && !CONTROL.test(v);
+const isStep = (v: unknown): v is Step => typeof v === 'string' && (STEPS as readonly string[]).includes(v);
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+const ms = (time: string): number => Date.parse(time);
+
+function parseJson(raw: unknown): unknown {
+  if (typeof raw !== 'string') return undefined;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
+function rulesOf(v: unknown): VoteRules | null {
+  if (!isObj(v)) return null;
+  const { needsBacker, close, resultsAfterVoting } = v;
+  if (typeof needsBacker !== 'boolean' || typeof resultsAfterVoting !== 'boolean') return null;
+  if (close !== 'fixed' && close !== 'advisory') return null;
+  return { needsBacker, close, resultsAfterVoting };
+}
+
+function changeOf(v: unknown): VoteChange | null {
+  if (!isObj(v) || !isTime(v.at) || !isId(v.by) || !isTime(v.closesAt)) return null;
+  return { at: v.at, by: v.by, closesAt: v.closesAt };
+}
+
+function idsOf(v: unknown): string[] | null {
+  if (!Array.isArray(v) || v.length > MAX_IDS || !v.every(isId)) return null;
+  return new Set(v).size === v.length ? [...v] : null;
+}
+
+// ─── vote_plan ─────────────────────────────────────────────────────────────
+
+/** What an issue's `vote_plan` says: nothing, a plan, or a value this app cannot read. */
+export type VotePlanRead = { kind: 'none' } | { kind: 'plan'; plan: VotePlanV1 } | { kind: 'unreadable' };
+
+const NONE: VotePlanRead = { kind: 'none' };
+const UNREADABLE: VotePlanRead = { kind: 'unreadable' };
+
+/**
+ * The plan in a value, as a clean copy holding only VotePlanV1's fields (anything else a value
+ * carries is dropped, so nothing else is ever written back), or null when it is not one.
+ */
+function votePlanOf(v: unknown): VotePlanV1 | null {
+  if (!isObj(v) || v.v !== 1) return null;
+  const rules = rulesOf(v.rules);
+  if (!rules || (v.mode !== 'open' && v.mode !== 'secret')) return null;
+  if (v.closesAt !== null && !isTime(v.closesAt)) return null;
+  // A fixed close needs its time.
+  if (rules.close === 'fixed' && v.closesAt === null) return null;
+  if (!isTime(v.setAt) || !isId(v.setBy)) return null;
+  if (v.ballotAt !== undefined && !isTime(v.ballotAt)) return null;
+  const ballot = idsOf(v.ballot);
+  if (!ballot || !Array.isArray(v.leftOff) || v.leftOff.length > MAX_IDS) return null;
+  const leftOff: VotePlanV1['leftOff'] = [];
+  const seen = new Set(ballot);
+  for (const o of v.leftOff) {
+    if (!isObj(o) || !isId(o.id) || seen.has(o.id) || (o.why !== 'merged' && o.why !== 'noBacker')) return null;
+    seen.add(o.id);
+    leftOff.push({ id: o.id, why: o.why });
+  }
+  if (!Array.isArray(v.changes) || v.changes.length > MAX_CHANGES) return null;
+  const changes = v.changes.map(changeOf);
+  if (changes.some((c) => c === null)) return null;
+  return {
+    v: 1,
+    mode: v.mode,
+    rules,
+    closesAt: v.closesAt,
+    setAt: v.setAt,
+    setBy: v.setBy,
+    ballot,
+    leftOff,
+    ...(v.ballotAt !== undefined ? { ballotAt: v.ballotAt } : {}),
+    changes: changes as VoteChange[],
+  };
+}
+
+/** Reads a `vote_plan` value (the property's string), whatever the issue's step. */
+export function parseVotePlan(raw: unknown): VotePlanRead {
+  if (raw === undefined || raw === null || raw === '') return NONE;
+  const plan = votePlanOf(parseJson(raw));
+  return plan ? { kind: 'plan', plan } : UNREADABLE;
+}
+
+/**
+ * The vote plan that counts for an issue: none unless the issue is in Vote or Mandate.
+ * An issue in Vote with no plan votes as before (`legacyBallot`, today's tally, no closing time).
+ */
+export function votePlanFor(properties: Readonly<Record<string, string>> | null | undefined, stage: Step | null | undefined): VotePlanRead {
+  if (!stage || !PLANNED_VOTE_STEPS.includes(stage)) return NONE;
+  return parseVotePlan(properties?.[VOTE_PLAN_PROPERTY]);
+}
+
+/**
+ * The mode a `vote_plan` value names, read leniently: any JSON object with `mode` "secret" or
+ * "open", whatever else it holds or lacks (a later version, a damaged value). For the guard that
+ * refuses an open ballot while a secret vote is being set up: it errs toward secret.
+ */
+export function plannedMode(raw: unknown): 'open' | 'secret' | null {
+  const v = parseJson(raw);
+  return isObj(v) && (v.mode === 'open' || v.mode === 'secret') ? v.mode : null;
+}
+
+/** The property value for a plan. Throws on a value that is not a VotePlanV1 (a bug in the caller). */
+export function votePlanValue(plan: VotePlanV1): string {
+  const clean = votePlanOf(plan);
+  if (!clean) throw new Error('Not a valid vote plan');
+  return JSON.stringify(clean);
+}
+
+export type MakeVotePlanRefusal = 'emptyBallot' | 'noClose' | 'tooSoon' | 'closeBeforeStart';
+
+export interface MakeVotePlanInput {
+  mode: 'open' | 'secret';
+  /** The rules in force now (`voteRules()`): the vote keeps them whatever changes later. */
+  rules: VoteRules;
+  /** ISO time. Required with a fixed close, at least VOTE_MIN_HOURS after `setAt`; optional when advisory. */
+  closesAt: string | null;
+  /** ISO time the plan is written. */
+  setAt: string;
+  /** The mover's agent id. */
+  setBy: string;
+  /** `ruleBallot(…, rules)`. */
+  ballot: BallotResult;
+}
+
+/** A new vote plan, or why the vote cannot start with it. A vote with nothing on its ballot never starts. */
+export function makeVotePlan(input: MakeVotePlanInput): { ok: true; plan: VotePlanV1 } | { ok: false; why: MakeVotePlanRefusal } {
+  const { mode, rules, closesAt, setAt, setBy, ballot } = input;
+  if (ballot.ballot.length === 0) return { ok: false, why: 'emptyBallot' };
+  if (rules.close === 'fixed') {
+    if (!closesAt) return { ok: false, why: 'noClose' };
+    if (ms(closesAt) - ms(setAt) < VOTE_MIN_HOURS * HOUR) return { ok: false, why: 'tooSoon' };
+  } else if (closesAt && ms(closesAt) <= ms(setAt)) {
+    return { ok: false, why: 'closeBeforeStart' };
+  }
+  const plan: VotePlanV1 = {
+    v: 1,
+    mode,
+    rules: { ...rules },
+    closesAt,
+    setAt,
+    setBy,
+    ballot: [...ballot.ballot],
+    leftOff: ballot.leftOff.map((o) => ({ ...o })),
+    changes: [],
+  };
+  if (!votePlanOf(plan)) throw new Error('Not a valid vote plan');
+  return { ok: true, plan };
+}
+
+/**
+ * The ballot computed again after the stage moved, written once (`ballotAt`): backings could
+ * change between the plan's write and the move, never after it.
+ */
+export function withBallot(plan: VotePlanV1, ballot: BallotResult, at: string): { ok: true; plan: VotePlanV1 } | { ok: false; why: 'alreadyRewritten' } {
+  if (plan.ballotAt) return { ok: false, why: 'alreadyRewritten' };
+  return { ok: true, plan: { ...plan, ballot: [...ballot.ballot], leftOff: ballot.leftOff.map((o) => ({ ...o })), ballotAt: at } };
+}
+
+/** A secret plan made open: the set-up failed because someone voted openly before the secret ballot was ready. */
+export function asOpenVote(plan: VotePlanV1): VotePlanV1 {
+  return plan.mode === 'open' ? plan : { ...plan, mode: 'open' };
+}
+
+/**
+ * The closing changes that hold, in order: a fixed close of an open vote only, each later than
+ * the close before it and made before that close had passed. Any other entry (an earlier time,
+ * a reopened vote) is not read.
+ */
+function heldChanges(plan: VotePlanV1): VoteChange[] {
+  if (plan.rules.close !== 'fixed' || plan.mode !== 'open' || !plan.closesAt) return [];
+  const held: VoteChange[] = [];
+  let close = ms(plan.closesAt);
+  for (const change of plan.changes) {
+    if (ms(change.at) < close && ms(change.closesAt) > close) {
+      held.push(change);
+      close = ms(change.closesAt);
+    }
+  }
+  return held;
+}
+
+/** When the vote closes now: the plan's time, moved by the changes that hold. Null when no time was set. */
+export function closingTime(plan: VotePlanV1): string | null {
+  return heldChanges(plan).at(-1)?.closesAt ?? plan.closesAt;
+}
+
+/** The last change of the closing time that holds, for "Closing time moved to {date} by {name}.". */
+export function lastChange(plan: VotePlanV1): VoteChange | null {
+  return heldChanges(plan).at(-1) ?? null;
+}
+
+/** Whether a planned vote's closing time has passed. False when no time was set. */
+export function hasClosed(plan: VotePlanV1, now: number): boolean {
+  const close = closingTime(plan);
+  return close !== null && now >= ms(close);
+}
+
+export type ExtendRefusal = 'notFixed' | 'secret' | 'noClose' | 'closed' | 'notLater';
+
+/**
+ * Moves a fixed close of an open vote later: appended to `changes`, the first time kept.
+ * Never earlier, never after it has passed, never for a secret vote (its poll's time is fixed).
+ */
+export function extendClose(plan: VotePlanV1, change: VoteChange): { ok: true; plan: VotePlanV1 } | { ok: false; why: ExtendRefusal } {
+  if (plan.rules.close !== 'fixed') return { ok: false, why: 'notFixed' };
+  if (plan.mode !== 'open') return { ok: false, why: 'secret' };
+  const close = closingTime(plan);
+  if (!close) return { ok: false, why: 'noClose' };
+  if (!isTime(change.at) || ms(change.at) >= ms(close)) return { ok: false, why: 'closed' };
+  if (!isTime(change.closesAt) || ms(change.closesAt) <= ms(close)) return { ok: false, why: 'notLater' };
+  if (plan.changes.length >= MAX_CHANGES) return { ok: false, why: 'notLater' };
+  return { ok: true, plan: { ...plan, changes: [...plan.changes, { at: change.at, by: change.by, closesAt: change.closesAt }] } };
+}
+
+// ─── stage_plan ────────────────────────────────────────────────────────────
+
+/** A `stage_plan` value, or null when there is none or it cannot be read (it is only advice). */
+export function parseStagePlan(raw: unknown): StagePlanV1 | null {
+  const v = parseJson(raw);
+  if (!isObj(v) || v.v !== 1 || !isStep(v.stage) || !PLANNABLE_STEPS.includes(v.stage)) return null;
+  if (v.until !== null && !isTime(v.until)) return null;
+  return { v: 1, stage: v.stage, until: v.until };
+}
+
+/** The planned date that counts: only while its step is the issue's step. */
+export function stagePlanFor(properties: Readonly<Record<string, string>> | null | undefined, stage: Step | null | undefined): StagePlanV1 | null {
+  const plan = parseStagePlan(properties?.[STAGE_PLAN_PROPERTY]);
+  return plan && plan.stage === stage ? plan : null;
+}
+
+/** "Planned: {date}" for the box (ProgressInput.plannedUntil): the date that counts now, or null. */
+export function plannedUntil(properties: Readonly<Record<string, string>> | null | undefined, stage: Step | null | undefined): string | null {
+  return stagePlanFor(properties, stage)?.until ?? null;
+}
+
+/** A planned date for Causes or Solutions; `until` null takes the date away. Throws for another step. */
+export function makeStagePlan(stage: Step, until: string | null): StagePlanV1 {
+  if (!PLANNABLE_STEPS.includes(stage)) throw new Error('Only Causes and Solutions take a planned date');
+  if (until !== null && !isTime(until)) throw new Error('Not a time');
+  return { v: 1, stage, until };
+}
+
+export function stagePlanValue(plan: StagePlanV1): string {
+  return JSON.stringify(makeStagePlan(plan.stage, plan.until));
+}
+
+// ─── stage_log ─────────────────────────────────────────────────────────────
+
+const ENDINGS = ['atClose', 'allVoted', 'byMover'] as const;
+
+function logEntryOf(v: unknown): StageLogEntry | null {
+  if (!isObj(v) || !isStep(v.stage) || !isTime(v.at) || !isId(v.by)) return null;
+  const entry: StageLogEntry = { stage: v.stage, at: v.at, by: v.by };
+  for (const field of ['eligible', 'voters', 'nonVerifiedBallots', 'offBallotBallots'] as const) {
+    const value = v[field];
+    if (value === undefined) continue;
+    if (!isCount(value)) return null;
+    entry[field] = value;
+  }
+  if (v.ended !== undefined) {
+    if (!(ENDINGS as readonly unknown[]).includes(v.ended)) return null;
+    entry.ended = v.ended as StageLogEntry['ended'];
+  }
+  return entry;
+}
+
+/** A `stage_log` value: its readable entries, in order. An entry that cannot be read is left out. */
+export function parseStageLog(raw: unknown): StageLogEntry[] {
+  const v = parseJson(raw);
+  if (!Array.isArray(v)) return [];
+  return v.map(logEntryOf).filter((e): e is StageLogEntry => e !== null);
+}
+
+/** The log with one more entry (the oldest dropped past MAX_LOG). Throws on an entry that is not one. */
+export function withLogEntry(log: readonly StageLogEntry[], entry: StageLogEntry): StageLogEntry[] {
+  const clean = logEntryOf(entry);
+  if (!clean) throw new Error('Not a valid stage log entry');
+  return [...log, clean].slice(-MAX_LOG);
+}
+
+export function stageLogValue(log: readonly StageLogEntry[]): string {
+  return JSON.stringify(log.map(logEntryOf).filter((e): e is StageLogEntry => e !== null));
+}
+
+/** The last entry for a step: when (and by whom) the issue last moved to it. */
+export function logEntryFor(log: readonly StageLogEntry[], stage: Step): StageLogEntry | null {
+  for (let i = log.length - 1; i >= 0; i--) if (log[i].stage === stage) return log[i];
+  return null;
+}
