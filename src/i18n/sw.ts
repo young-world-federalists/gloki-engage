@@ -267,7 +267,7 @@ const sw: Dictionary = {
   'onboarding.consent.collectTitle': 'Tunachokusanya',
   'onboarding.consent.collect.key': 'Kitambulisho chako cha mtandao, kinachotambulisha akaunti yako',
   'onboarding.consent.collect.profile': 'Wasifu wako: jina la kuonyesha, picha, nchi, lugha',
-  'onboarding.consent.collect.votes': 'Unachochapisha, na jinsi unavyopiga kura: jumuiya yako huona katika kura ya wazi. Katika kura ya siri, kura yako haina jina',
+  'onboarding.consent.collect.votes': 'Unachochapisha, na jinsi unavyopiga kura. Kura isipokuwa ya siri, yeyote anayeweza kusoma suala anaweza kuiona kura yako. Katika kura ya siri, kura yako haina jina',
   'onboarding.consent.collect.boxes': 'Kura za siri hupitia masanduku mawili ya kura, moja linaendeshwa na Eston McKeague na jingine na Ouri Poupko. Hakuna sanduku linaloweza peke yake kujua nani alipiga kura ipi; yakiwa pamoja yangeweza',
   'onboarding.consent.collect.server': 'Anwani ya nodi ya jumuiya yako',
   'onboarding.consent.pilotNote': 'Hili ni jaribio la mwanzo. Unachoshiriki huhifadhiwa kwenye nodi za jumuiya yako. Wanaoziendesha wanaweza kukisoma.',
@@ -277,7 +277,7 @@ const sw: Dictionary = {
   'onboarding.agent.name': 'Jina lako',
   'onboarding.agent.namePlaceholder': 'Tukuite nani?',
   'profile.displayName.label': 'Jina la kuonyesha',
-  'profile.displayName.hint': 'Kila mtu huona jina hili kwenye machapisho na kura zako za wazi. Si lazima liwe jina lako halisi.',
+  'profile.displayName.hint': 'Kila mtu huona jina hili kwenye machapisho yako na kwenye kura zako zisizo za siri. Si lazima liwe jina lako halisi.',
   'profile.kind.label': 'Aina ya akaunti',
   'profile.kind.unset': 'Haijatajwa',
   'onboarding.agent.country': 'Nchi yako',
@@ -1129,7 +1129,7 @@ const sw: Dictionary = {
   'mechanisms.secret.count': 'Hesabu kura',
   'mechanisms.secret.countFailed': 'Kura hazikuweza kuhesabiwa kutoka hapa. Jaribu tena baada ya dakika moja.',
   'mechanisms.secret.countingBody': 'Kura {done} kati ya {cast} zimehesabiwa. Nyingine bado hazijaweza kufunguliwa. Hali hiyo ikiendelea, matokeo yatakuwa ya mwisho kuanzia {date}.',
-  'mechanisms.secret.disclosure': 'Kura hii ni ya siri. Kura yako haina jina na hubaki imefungwa hadi upigaji kura ufungwe. Walio kwenye orodha ya wapiga kura wanaweza kuonekana. Masanduku mawili ya kura hubeba kura. Hakuna sanduku linaloweza peke yake kujua nani alipiga kura ipi. Yote mawili kwa pamoja yangeweza. Mfumo huu haujakaguliwa.',
+  'mechanisms.secret.disclosure': 'Kura hii ni ya siri. Kura yako haina jina na hubaki imefungwa hadi upigaji kura ufungwe. Walio kwenye orodha ya wapiga kura wanaweza kuonekana. Masanduku ya kura hubeba kura. Kwa kawaida masanduku mawili hugawana kazi, na hakuna moja linaloweza peke yake kujua nani alipiga kura ipi. Sanduku moja lisipopatikana, au katika dakika za mwisho za kura, sanduku moja linaweza kujua. Yote mawili kwa pamoja yangeweza wakati wowote. Mfumo huu haujakaguliwa.',
   'mechanisms.secret.elsewhereBody': 'Piga kura kutoka kwenye kifaa na kivinjari ulipoichukulia, au leta ufunguo wake wa kura hapa.',
   'mechanisms.secret.elsewhereCommunity': 'Kura za siri katika jumuiya hii zinaitegemea. Piga kura kutoka kwenye kifaa na kivinjari ulipoichukulia, au leta ufunguo wake wa kura hapa.',
   'mechanisms.secret.leftOutTitle': 'Humo kwenye orodha ya wapiga kura ya kura hii',
@@ -1904,6 +1904,8 @@ const sw: Dictionary = {
   'share.download': 'Pakua msimbo wa QR',
   'beta.forum.count.one': 'Chapisho 1',
   'beta.forum.count.many': 'Machapisho {n}',
+  'mechanisms.secret.disclosure.direct': 'Kura hii ni ya siri. Kura yako haina jina na hubaki imefungwa hadi upigaji kura ufungwe. Walio kwenye orodha ya wapiga kura wanaweza kuonekana. Masanduku ya kura hubeba kura. Katika toleo hili, sanduku linaweza kujua nani alipiga kura ipi. Mfumo huu haujakaguliwa.',
+  'onboarding.consent.collect.boxesDirect': 'Kura za siri hupitia sanduku la kura. Anayeliendesha anaweza kujua nani alipiga kura ipi',
 };
 
 export default sw;

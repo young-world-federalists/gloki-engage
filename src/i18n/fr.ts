@@ -268,7 +268,7 @@ const fr: Dictionary = {
   'onboarding.consent.collectTitle': 'Ce que nous collectons',
   'onboarding.consent.collect.key': 'Votre identifiant réseau, qui identifie votre compte',
   'onboarding.consent.collect.profile': 'Votre profil : nom affiché, photo, pays, langue',
-  'onboarding.consent.collect.votes': 'Ce que vous publiez, et comment vous votez : votre communauté le voit lors d’un vote ouvert. Lors d’un vote secret, votre bulletin ne porte aucun nom',
+  'onboarding.consent.collect.votes': 'Ce que vous publiez, et comment vous votez. Si le vote n’est pas secret, toute personne qui peut lire le sujet voit votre vote. Si le vote est secret, votre bulletin ne porte aucun nom',
   'onboarding.consent.collect.boxes': 'Les votes secrets passent par deux urnes, l’une gérée par Eston McKeague, l’autre par Ouri Poupko. Aucune des deux ne peut savoir seule qui a déposé quel bulletin ; les deux ensemble le pourraient',
   'onboarding.consent.collect.server': 'L’adresse du nœud de votre communauté',
   'onboarding.consent.pilotNote': 'C’est un premier pilote. Ce que vous partagez est gardé sur les nœuds de votre communauté. Les personnes qui les gèrent peuvent le lire.',
@@ -278,7 +278,7 @@ const fr: Dictionary = {
   'onboarding.agent.name': 'Votre nom',
   'onboarding.agent.namePlaceholder': 'Comment devons-nous vous appeler ?',
   'profile.displayName.label': 'Nom affiché',
-  'profile.displayName.hint': 'Tout le monde voit ce nom sur vos messages et vos votes ouverts. Ce n’est pas forcément votre vrai nom.',
+  'profile.displayName.hint': 'Tout le monde voit ce nom sur vos messages et vos votes non secrets. Ce n’est pas forcément votre vrai nom.',
   'profile.kind.label': 'Type de compte',
   'profile.kind.unset': 'Non précisé',
   'onboarding.agent.country': 'Votre pays',
@@ -1130,7 +1130,7 @@ const fr: Dictionary = {
   'mechanisms.secret.count': 'Dépouiller les bulletins',
   'mechanisms.secret.countFailed': 'Le dépouillement n’a pas pu se faire d’ici. Réessayez dans une minute.',
   'mechanisms.secret.countingBody': '{done} bulletins comptés sur {cast}. Les autres n’ont pas encore pu être ouverts. Si cela ne change pas, le résultat sera acquis le {date}.',
-  'mechanisms.secret.disclosure': 'Ce vote est secret. Votre bulletin ne porte aucun nom et reste scellé jusqu’à la clôture du vote. On peut voir qui est sur la liste électorale. Deux urnes transportent les bulletins. Aucune ne peut savoir seule qui a déposé quel bulletin. Les deux ensemble le pourraient. Ce système n’a pas été audité.',
+  'mechanisms.secret.disclosure': 'Ce vote est secret. Votre bulletin ne porte aucun nom et reste scellé jusqu’à la clôture du vote. On peut voir qui est sur la liste électorale. Des urnes transportent les bulletins. Normalement, deux urnes se partagent ce travail et aucune ne peut savoir seule qui a déposé quel bulletin. Si une urne est absente, ou dans les dernières minutes du vote, une seule urne pourrait le savoir. Les deux ensemble le pourraient toujours. Ce système n’a pas été audité.',
   'mechanisms.secret.elsewhereBody': 'Votez depuis l’appareil et le navigateur où vous l’avez pris, ou apportez ici sa clé de bulletin.',
   'mechanisms.secret.elsewhereCommunity': 'Les votes secrets de cette communauté s’appuient sur lui. Votez depuis l’appareil et le navigateur où vous l’avez pris, ou apportez ici sa clé de bulletin.',
   'mechanisms.secret.leftOutTitle': 'Vous n’êtes pas sur la liste électorale de ce vote',
@@ -1906,6 +1906,8 @@ const fr: Dictionary = {
   'share.download': 'Télécharger le QR code',
   'beta.forum.count.one': '1 message',
   'beta.forum.count.many': '{n} messages',
+  'mechanisms.secret.disclosure.direct': 'Ce vote est secret. Votre bulletin ne porte aucun nom et reste scellé jusqu’à la clôture du vote. On peut voir qui est sur la liste électorale. Des urnes transportent les bulletins. Dans cette version, une urne pourrait savoir qui a déposé quel bulletin. Ce système n’a pas été audité.',
+  'onboarding.consent.collect.boxesDirect': 'Les votes secrets passent par une urne. La personne qui la gère pourrait savoir qui a déposé quel bulletin',
 };
 
 export default fr;

@@ -14,6 +14,7 @@ import ImpactAssessmentCard from '../ImpactAssessmentCard';
 import styles from './VotePreview.module.scss';
 import { useLoadWhenReady } from '../../../hooks/useLoadWhenReady';
 import { secretVoteLinkOf } from '../../../services/secretVote';
+import { secretDisclosure } from '../../../utils/secretDisclosure';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
 interface ApprovalProposal {
@@ -118,7 +119,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
       <p className={styles.previewHead}>{t('mechanisms.qv.preview.header', 'This is a preview. Sign in and get verified to take part.')}</p>
       <p className={styles.disclosure}>
         {secret
-          ? t('mechanisms.secret.disclosure', 'This vote is secret. Your ballot carries no name and stays sealed until the vote closes. Who is on the voter list can be seen. Two ballot boxes carry the ballots. Neither can tell alone who cast which one. The two together could. This has not been audited.')
+          ? secretDisclosure(t)
           : t('mechanisms.qv.disclosure', 'This vote is not secret. Your hearts are recorded under your account, and anyone who can read this issue can look them up.')}
       </p>
       {!secret && reviewed.length > 0 && merged.length > reviewed.length && (

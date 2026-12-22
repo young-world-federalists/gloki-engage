@@ -212,7 +212,7 @@ const Profile: React.FC = () => {
             </label>
             <input id="edit-name" className={styles.input} type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} aria-describedby="edit-name-hint" />
             <p id="edit-name-hint" className={styles.fieldHint}>
-              {t('profile.displayName.hint', 'Everyone can see this name on your posts and open votes. It does not have to be your real name.')}
+              {t('profile.displayName.hint', 'Everyone can see this name on your posts and on your votes when a vote is not secret. It does not have to be your real name.')}
             </p>
           </div>
           <div className={styles.field}>
