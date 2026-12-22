@@ -13,8 +13,13 @@
 // - Solutions and Decision keep their own state; no view of one reads the other's.
 // - Their views read the root only for the pass (`set_up` sets it: every part
 //   changes) and, for Decision's `get_config`, the stage (`set_stage` changes
-//   the root and Decision, not Solutions).
+//   the root and Decision's `get_config`, not Solutions, not the ballots or
+//   the backings).
 // - No root view reads Solutions or Decision.
+// - Within the root, the discussion (comments and their votes) changes only by
+//   its own writes, and the problem's seconds only by theirs: a move, a
+//   property, a co-author leave both as they were. The overview (words, stage,
+//   roles, tally, properties) is all the rest, and never the discussion.
 // A write whose function is not listed here (another source, a function added
 // later) changes every read, as before. The answer is the same for every
 // reader: it depends on the writes seen, never on who wrote or what.
@@ -22,6 +27,17 @@ import { selectorOf } from '@ouripoupko/ibc';
 
 /** The issue's three contracts, as the adapter (glokiEngageInitiative.ts) names them. */
 export type IssuePart = 'root' | 'solutions' | 'decision';
+
+/** The root's writes to its discussion: the causes, their replies, likes and agreements. */
+export const COMMENT_WRITES = [
+  'add_comment(string,uint256,string,string)',
+  'delete_comment(uint256)',
+  'like_comment(uint256)',
+  'vote_comment(uint256,string)',
+] as const;
+
+/** The root's writes to the problem's seconds. */
+export const SECOND_WRITES = ['upvote()', 'downvote()', 'remove_vote()'] as const;
 
 /** The root's writes, but `set_up` and `set_stage`, which other parts read. */
 export const ROOT_WRITES = [
@@ -64,6 +80,7 @@ export const DECISION_WRITES = [
 ] as const;
 
 const selectors = (signatures: readonly string[]): ReadonlySet<string> => new Set(signatures.map((s) => selectorOf(s)));
+const without = (list: readonly string[], left: readonly string[]): string[] => list.filter((w) => !left.includes(w));
 
 const UNCHANGED_BY: Record<IssuePart, ReadonlySet<string>> = {
   root: selectors([...SOLUTIONS_WRITES, ...DECISION_WRITES]),
@@ -71,5 +88,38 @@ const UNCHANGED_BY: Record<IssuePart, ReadonlySet<string>> = {
   decision: selectors([...ROOT_WRITES, ...SOLUTIONS_WRITES]),
 };
 
-/** The selectors of the writes that cannot change a read of `part`. */
-export const unchangedBy = (part: IssuePart): ReadonlySet<string> => UNCHANGED_BY[part];
+const OTHER_PARTS = [...SOLUTIONS_WRITES, ...DECISION_WRITES];
+const DISCUSSION = selectors([...without(ROOT_WRITES, COMMENT_WRITES), STAGE_WRITE, ...OTHER_PARTS]);
+const SECONDS = selectors([...without(ROOT_WRITES, SECOND_WRITES), STAGE_WRITE, ...OTHER_PARTS]);
+// `enter` only lets a member act: no view but `has_entered` reads it.
+const OVERVIEW = selectors([...COMMENT_WRITES, 'enter(bytes32)', ...OTHER_PARTS]);
+const BALLOTS = selectors([...ROOT_WRITES, STAGE_WRITE, ...SOLUTIONS_WRITES]);
+
+/** Views (the Solidity functions the adapter calls) that fewer writes can change than the rest of their part. */
+const BY_VIEW: Record<string, { part: IssuePart; unchangedBy: ReadonlySet<string> }> = {
+  get_discussion: { part: 'root', unchangedBy: DISCUSSION },
+  get_comments: { part: 'root', unchangedBy: DISCUSSION },
+  get_comment_votes: { part: 'root', unchangedBy: DISCUSSION },
+  get_votes: { part: 'root', unchangedBy: SECONDS },
+  get_my_vote: { part: 'root', unchangedBy: SECONDS },
+  get_overview: { part: 'root', unchangedBy: OVERVIEW },
+  get_details: { part: 'root', unchangedBy: OVERVIEW },
+  get_roles: { part: 'root', unchangedBy: OVERVIEW },
+  get_tally: { part: 'root', unchangedBy: OVERVIEW },
+  get_properties: { part: 'root', unchangedBy: OVERVIEW },
+  get_stage: { part: 'root', unchangedBy: OVERVIEW },
+  get_allocations: { part: 'decision', unchangedBy: BALLOTS },
+  get_my_allocation: { part: 'decision', unchangedBy: BALLOTS },
+  get_stakes: { part: 'decision', unchangedBy: BALLOTS },
+  get_my_stake: { part: 'decision', unchangedBy: BALLOTS },
+};
+
+/**
+ * The selectors of the writes that cannot change a read of `part`: of its
+ * view `method` when given (the Solidity function's name), else of any view
+ * of the part.
+ */
+export function unchangedBy(part: IssuePart, method?: string): ReadonlySet<string> {
+  const view = method !== undefined && Object.hasOwn(BY_VIEW, method) ? BY_VIEW[method] : null;
+  return view && view.part === part ? view.unchangedBy : UNCHANGED_BY[part];
+}

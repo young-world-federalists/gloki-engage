@@ -247,8 +247,8 @@ function initiativeAdapter(
   const here = `${contractId} ${nodeOf(host.server)} ${host.agent}`.toLowerCase();
   let passless = source !== INITIATIVE || kept(NO_PASS_READS).includes(here);
   const call = async (method: string, values: Row = {}): Promise<unknown> => {
-    // An issue's read keeps its answer through writes to its other parts (issueWrites.ts).
-    const where = { host, at: await at(partOf(method)), ...(source === INITIATIVE ? { unchangedBy: unchangedBy(partOf(method)) } : {}) };
+    // An issue's read keeps its answer through the writes that cannot change it (issueWrites.ts).
+    const where = { host, at: await at(partOf(method)), ...(source === INITIATIVE ? { unchangedBy: unchangedBy(partOf(method), method) } : {}) };
     if (passless || PASSLESS.has(method)) return read(contractId, method, values, where);
     try {
       return await read(contractId, method, { ...values, pass: await pass() }, where);
