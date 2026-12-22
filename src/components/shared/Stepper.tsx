@@ -40,11 +40,11 @@ const Stepper: React.FC<StepperProps> = ({ steps, current, orientation = 'horizo
                   className={styles.marker}
                   onClick={() => onStepClick?.(i)}
                   aria-current={state === 'active' ? 'step' : undefined}
-                  // A tick alone names nothing: say which step and that it is done.
+                  // A tick or a number alone names nothing: say which step, and when it is done.
                   aria-label={
                     state === 'complete'
                       ? t('stepper.done', '{label}, done', { label: step.label })
-                      : undefined
+                      : step.label
                   }
                 >
                   {marker}

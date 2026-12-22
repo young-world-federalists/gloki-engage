@@ -53,30 +53,21 @@
 }
 
 .dismiss {
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
+  // A real 44px target (it was a 24px box with an invisible halo). The negative
+  // margins keep the toast the height its text needs.
+  width: 44px;
+  height: 44px;
+  margin: -10px -12px -10px 0;
   padding: 0;
   border: none;
-  border-radius: $radius-sm;
+  border-radius: $radius-md;
   background: transparent;
   color: inherit;
   cursor: pointer;
-
-  // ≥44px hit area without enlarging the icon (WCAG 2.5.5).
-  &::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 44px;
-    height: 44px;
-    transform: translate(-50%, -50%);
-  }
 
   // The blue ring would be lost on the ink slab: the ring takes the label colour.
   &:focus-visible {
