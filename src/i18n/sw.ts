@@ -86,6 +86,12 @@ const sw: Dictionary = {
   'menu.about': 'Kuhusu',
   'menu.contact': 'Wasiliana nasi',
   'menu.logout': 'Toka',
+  // 21 Dec 2026 (design foundations): new keys.
+  'menu.logoutConfirmTitle': 'Utoke?',
+  'menu.logoutConfirmBody': 'Utahitaji ufunguo wako wa siri au ufunguo uliohifadhiwa kwenye kifaa hiki ili kuingia tena. Gloki haiwezi kuurejesha kwa niaba yako.',
+  'nav.brandHome': 'Gloki, nyumbani',
+  'stepper.done': '{label}, imekamilika',
+  'demoMode.noticeShort': 'Onyesho: data ya mfano. Hakuna kinachofika kwenye mtandao.',
   'menu.theme': 'Mandhari',
   'menu.themeAuto': 'Otomatiki',
   'menu.themeLight': 'Mwangaza',

@@ -33,7 +33,8 @@ interface HomepageMenuProps {
  * community's section-nav (mirroring CommunityView's menu, reusing the same
  * `community.menu.*` keys) so every mini-app is reachable from every section page
  * — the reachability guarantee that avoids a second header or a left drawer
- * (both deleted + locked). The community menu's stateful actions (Share / Invite /
+ * (both deleted + locked; the desktop stage rail of 21 Dec 2026 is the stage
+ * footer in another place, not a drawer). The community menu's stateful actions (Share / Invite /
  * Leave / demo reset) stay exclusive to the community menu opened from its home.
  */
 const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate, onLogout }) => {
@@ -50,16 +51,18 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
     : 0;
   const [demoOpen, setDemoOpen] = useState(false);
   const { showConfirm, alertElement } = useAlert();
-  // S43 (critique): in the beta a key-only account has no "forgot password"; one
-  // mis-tap on Logout must not end it silently. The demo keeps its one-tap logout.
-  const logout = isBeta
-    ? () => {
-        void showConfirm(
-          t('beta.logout.body', 'You will need your saved key to sign in again. Gloki cannot recover it for you.'),
-          { title: t('beta.logout.title', 'Log out?'), confirmLabel: t('menu.logout', 'Logout'), destructive: true },
-        ).then((ok) => { if (ok) onLogout(); });
-      }
-    : onLogout;
+  // A key-only account has no "forgot password": one mis-tap on Logout must not
+  // end it silently. Asked in both builds since 21 Dec 2026 (was beta only).
+  const logout = () => {
+    void showConfirm(
+      t('menu.logoutConfirmBody', 'You will need your passkey or saved key on this device to sign in again. Gloki cannot recover it for you.'),
+      { title: t('menu.logoutConfirmTitle', 'Log out?'), confirmLabel: t('menu.logout', 'Logout'), destructive: true },
+    ).then((ok) => { if (ok) onLogout(); });
+  };
+
+  // The row that leads to the page the person is on is marked aria-current.
+  const here = location.pathname;
+  const at = (path: string) => here === path || here.startsWith(`${path}/`);
 
   // Each entry runs its action then closes the menu.
   const close = (fn: () => void) => () => {
@@ -73,49 +76,51 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
 
   const communityNav: SlideOutMenuItem[] = communityId
     ? [
-        { key: 'c-create-initiative', icon: PlusCircle, label: t('initiative.start', 'Start an initiative'), onClick: close(() => navigate(`/community/${communityId}/create-initiative`)) },
-        { key: 'c-write-together', icon: PenLine, label: t('community.menu.writeTogether', 'Write together'), onClick: close(() => navigate(`/community/${communityId}/write-together`)) },
-        { key: 'c-collab', icon: Users2, label: t('community.menu.collab', 'Collab'), onClick: close(() => navigate(`/community/${communityId}/collab`)) },
-        { key: 'c-chat', icon: MessageSquare, label: t('community.menu.chat', 'Chat'), onClick: close(() => navigate(`/community/${communityId}/chat`)) },
-        { key: 'c-currency', icon: Coins, label: t('community.menu.funds', 'Community Funds'), onClick: close(() => navigate(`/community/${communityId}/currency`)) },
-        { key: 'c-members', icon: Users, label: t('community.menu.members', 'Members'), onClick: close(() => navigate(`/community/${communityId}/members`)) },
-        { key: 'c-identity', icon: Shield, label: t('community.menu.identity', 'Identity & Trust'), onClick: close(() => navigate(`/community/${communityId}/identity`)) },
-        { key: 'c-settings', icon: Settings, label: t('community.menu.settings', 'Settings'), onClick: close(() => navigate(`/community/${communityId}/settings`)) },
+        { key: 'c-create-initiative', icon: PlusCircle, label: t('initiative.start', 'Start an initiative'), onClick: close(() => navigate(`/community/${communityId}/create-initiative`)), current: at(`/community/${communityId}/create-initiative`) },
+        { key: 'c-write-together', icon: PenLine, label: t('community.menu.writeTogether', 'Write together'), onClick: close(() => navigate(`/community/${communityId}/write-together`)), current: at(`/community/${communityId}/write-together`) },
+        { key: 'c-collab', icon: Users2, label: t('community.menu.collab', 'Collab'), onClick: close(() => navigate(`/community/${communityId}/collab`)), current: at(`/community/${communityId}/collab`) },
+        { key: 'c-chat', icon: MessageSquare, label: t('community.menu.chat', 'Chat'), onClick: close(() => navigate(`/community/${communityId}/chat`)), current: at(`/community/${communityId}/chat`) },
+        { key: 'c-currency', icon: Coins, label: t('community.menu.funds', 'Community Funds'), onClick: close(() => navigate(`/community/${communityId}/currency`)), current: at(`/community/${communityId}/currency`) },
+        { key: 'c-members', icon: Users, label: t('community.menu.members', 'Members'), onClick: close(() => navigate(`/community/${communityId}/members`)), current: at(`/community/${communityId}/members`) },
+        { key: 'c-identity', icon: Shield, label: t('community.menu.identity', 'Identity & Trust'), onClick: close(() => navigate(`/community/${communityId}/identity`)), current: at(`/community/${communityId}/identity`) },
+        { key: 'c-settings', icon: Settings, label: t('community.menu.settings', 'Settings'), onClick: close(() => navigate(`/community/${communityId}/settings`)), current: at(`/community/${communityId}/settings`) },
       ]
     : [];
 
   // S42 — the beta menu: forum, verification, profile. Community entries are
   // hidden by the flag, not removed.
   const betaItems: SlideOutMenuItem[] = [
-    { key: 'forum', icon: MessageSquare, label: t('beta.menu.forum', 'Forum'), onClick: close(() => navigate('/forum')) },
-    { key: 'verification', icon: ShieldCheck, label: t('beta.menu.verification', 'Get verified'), onClick: close(() => onNavigate('verification')), badge: vouchRequests },
+    { key: 'forum', icon: MessageSquare, label: t('beta.menu.forum', 'Forum'), onClick: close(() => navigate('/forum')), current: at('/forum') },
+    { key: 'verification', icon: ShieldCheck, label: t('beta.menu.verification', 'Get verified'), onClick: close(() => onNavigate('verification')), badge: vouchRequests, current: at('/identity/verification') },
   ];
   const communityItems: SlideOutMenuItem[] = [
-    { key: 'communities', icon: LayoutGrid, label: t('menu.communities', 'Communities'), onClick: close(() => onNavigate('communities')) },
-    { key: 'join', icon: QrCode, label: t('menu.join', 'Join Community'), onClick: close(() => onNavigate('join')) },
-    { key: 'create', icon: Plus, label: t('menu.createCommunity', 'Create Community'), onClick: close(() => navigate('/create-community')) },
+    { key: 'communities', icon: LayoutGrid, label: t('menu.communities', 'Communities'), onClick: close(() => onNavigate('communities')), current: at('/identity/communities') },
+    { key: 'join', icon: QrCode, label: t('menu.join', 'Join Community'), onClick: close(() => onNavigate('join')), current: at('/identity/join') },
+    { key: 'create', icon: Plus, label: t('menu.createCommunity', 'Create Community'), onClick: close(() => navigate('/create-community')), current: at('/create-community') },
   ];
 
   const globalItems: SlideOutMenuItem[] = [
     // Divide the community group from the global group (only when both are shown).
-    { key: 'welcome', icon: Sparkles, label: t('onboarding.menuEntry', 'Welcome guide'), onClick: close(() => navigate('/welcome')), dividerBefore: communityNav.length > 0 },
+    { key: 'welcome', icon: Sparkles, label: t('onboarding.menuEntry', 'Welcome guide'), onClick: close(() => navigate('/welcome')), dividerBefore: communityNav.length > 0, current: at('/welcome') },
     ...(isBeta ? betaItems : []),
-    { key: 'profile', icon: User, label: t('menu.profile', 'Profile'), onClick: close(() => onNavigate('profile')) },
+    { key: 'profile', icon: User, label: t('menu.profile', 'Profile'), onClick: close(() => onNavigate('profile')), current: at('/identity/profile') },
     // The hub serves everyone: getting verified, and, once verified,
     // answering requests to vouch (the badge) and the steward's tools.
     ...(isBeta
       ? []
-      : [{ key: 'verification', icon: ShieldCheck, label: t('menu.verification', 'Verification'), onClick: close(() => onNavigate('verification')), badge: vouchRequests } as SlideOutMenuItem]),
+      : [{ key: 'verification', icon: ShieldCheck, label: t('menu.verification', 'Verification'), onClick: close(() => onNavigate('verification')), badge: vouchRequests, current: at('/identity/verification') } as SlideOutMenuItem]),
     ...(isBeta ? [] : communityItems),
-    { key: 'logout', icon: LogOut, label: t('menu.logout', 'Logout'), onClick: close(logout), variant: 'danger' },
     ...(isBeta
       ? []
-      : [{ key: 'hidden', icon: EyeOff, label: t('menu.hidden', 'Hidden Communities'), onClick: close(() => onNavigate('hidden')), badge: hiddenCount, dividerBefore: true } as SlideOutMenuItem]),
-    { key: 'about', icon: Info, label: t('menu.about', 'About'), onClick: close(() => onNavigate('about')), dividerBefore: isBeta },
-    { key: 'contact', icon: Mail, label: t('menu.contact', 'Contact'), onClick: close(() => onNavigate('contact')) },
+      : [{ key: 'hidden', icon: EyeOff, label: t('menu.hidden', 'Hidden Communities'), onClick: close(() => onNavigate('hidden')), badge: hiddenCount, dividerBefore: true, current: at('/identity/hidden') } as SlideOutMenuItem]),
+    { key: 'about', icon: Info, label: t('menu.about', 'About'), onClick: close(() => onNavigate('about')), dividerBefore: isBeta, current: at('/identity/about') },
+    { key: 'contact', icon: Mail, label: t('menu.contact', 'Contact'), onClick: close(() => onNavigate('contact')), current: at('/identity/contact') },
     ...(import.meta.env.DEV
       ? [{ key: 'demo-verification', icon: FlaskConical, label: t('demo.verification.menu', 'Demo: verification state'), onClick: close(() => setDemoOpen(true)), dividerBefore: true } as SlideOutMenuItem]
       : []),
+    // Last, under a rule, in ink (not red): leaving is a choice, not an alarm.
+    // The confirm that follows carries the warning.
+    { key: 'logout', icon: LogOut, label: t('menu.logout', 'Logout'), onClick: close(logout), dividerBefore: true },
   ];
 
   const items: SlideOutMenuItem[] = [...communityNav, ...globalItems];

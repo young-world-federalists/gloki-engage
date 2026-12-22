@@ -87,6 +87,12 @@ const fr: Dictionary = {
   'menu.about': 'À propos',
   'menu.contact': 'Contact',
   'menu.logout': 'Se déconnecter',
+  // 21 Dec 2026 (design foundations): new keys.
+  'menu.logoutConfirmTitle': 'Se déconnecter ?',
+  'menu.logoutConfirmBody': 'Il vous faudra votre clé d’accès ou votre clé enregistrée sur cet appareil pour vous reconnecter. Gloki ne peut pas la récupérer pour vous.',
+  'nav.brandHome': 'Gloki, accueil',
+  'stepper.done': '{label}, terminé',
+  'demoMode.noticeShort': 'Démo : données d’exemple. Rien ici n’atteint le réseau.',
   'menu.theme': 'Thème',
   'menu.themeAuto': 'Auto',
   'menu.themeLight': 'Clair',

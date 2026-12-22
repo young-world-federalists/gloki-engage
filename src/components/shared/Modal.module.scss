@@ -15,9 +15,10 @@
 .modal {
   background: $surface;
   border-radius: $radius-xl;
-  border: 1px solid $hairline;
+  border: 1px solid $line;
   width: 100%;
   max-height: calc(100vh - #{$spacing-2xl});
+  max-height: calc(100dvh - #{$spacing-2xl}); // the visible height on a phone with a collapsing address bar
   display: flex;
   flex-direction: column;
   animation: pop $transition-base ease;
@@ -105,15 +106,6 @@
 }
 
 @include dark {
-  .modal {
-    background: $dark-surface;
-    border-color: $dark-border;
-  }
-
-  .title {
-    color: $dark-text;
-  }
-
   .body {
     color: $dark-text-secondary;
   }

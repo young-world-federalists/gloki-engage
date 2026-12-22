@@ -15,10 +15,8 @@
   position: fixed;
   top: 0;
   bottom: 0;
-  width: 280px;
-  max-width: 85vw;
+  width: min(20rem, 85vw);
   background-color: $surface;
-  box-shadow: $shadow-lg;
   display: flex;
   flex-direction: column;
   z-index: 101;
@@ -40,15 +38,15 @@
   justify-content: space-between;
   align-items: center;
   gap: $spacing-md;
-  padding: $spacing-xl;
-  border-bottom: 1px solid $gray-200;
+  padding: $spacing-md $spacing-xl;
+  border-bottom: 1px solid $line;
 }
 
 .panelTitle {
   font-family: $font-display;
   font-size: $text-lg;
   font-weight: $font-semibold;
-  color: $gray-800;
+  color: $text;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -81,8 +79,27 @@
 
 .menuItems {
   flex: 1;
+  margin: 0;
   padding: $spacing-md 0;
+  list-style: none;
   overflow-y: auto;
+}
+
+// A rule above an item that starts a new group.
+.divided {
+  position: relative;
+  margin-top: $spacing-md;
+  padding-top: $spacing-md;
+
+  // The rule is inset from the panel edges; the row under it spans the panel.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: $spacing-xl;
+    right: $spacing-xl;
+    border-top: 1px solid $line;
+  }
 }
 
 .menuItem {
@@ -90,14 +107,14 @@
   align-items: center;
   gap: $spacing-md;
   width: 100%;
-  min-height: 44px;
+  min-height: 3rem;
   padding: $spacing-md $spacing-xl;
   background: transparent;
   border: none;
-  color: $gray-700;
-  font-family: $font-display; // nav labels speak in Jost
+  border-radius: 0;
+  color: $text;
+  @include control-label; // nav labels speak in Jost
   font-size: $text-base;
-  font-weight: $font-medium;
   text-align: left;
   cursor: pointer;
   @include pressable-row;
@@ -117,41 +134,51 @@
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
-    outline-offset: -2px;
+    outline-offset: -$focus-ring-width;
+  }
+
+  // The page the person is on.
+  &[aria-current='page'] {
+    @include selected-row;
+
+    svg {
+      color: $text;
+    }
   }
 }
 
+// Kept for callers that need a destructive row (Leave community). Red words
+// only; hover and press are the same neutral grounds as every other row.
 .menuItemDanger {
   color: $error-text;
 
-  svg {
+  svg,
+  &:hover svg {
     color: $error-text;
   }
-
-  &:hover {
-    background-color: $error-surface;
-    color: $error-text;
-
-    svg {
-      color: $error-text;
-    }
-  }
-
-  &:active {
-    background-color: $error-surface;
-  }
-}
-
-.divider {
-  height: 1px;
-  background-color: $gray-200;
-  margin: $spacing-md $spacing-xl;
 }
 
 .footer {
   flex-shrink: 0;
-  border-top: 1px solid $gray-200;
+  border-top: 1px solid $line;
   padding: $spacing-lg $spacing-xl;
+}
+
+// A short screen (a phone on its side): the whole panel scrolls, so the theme
+// and language controls in the footer can be reached.
+@media (max-height: 32.5rem) {
+  .panel {
+    overflow-y: auto;
+  }
+
+  .menuItems {
+    flex: none;
+    overflow: visible;
+  }
+
+  .footer {
+    flex-shrink: 0;
+  }
 }
 
 .badge {
@@ -161,8 +188,9 @@
   min-width: 22px;
   height: 22px;
   padding: 0 $spacing-sm;
-  background-color: $gray-200;
-  color: $gray-600;
+  background-color: $field;
+  border: 1px solid $line;
+  color: $text;
   border-radius: $radius-full;
   font-size: $text-xs;
   font-weight: $font-semibold;
@@ -181,52 +209,4 @@
 @keyframes slideOutMenuInLeft {
   from { transform: translateX(-100%); }
   to { transform: translateX(0); }
-}
-
-@include dark {
-  .panel {
-    background-color: $dark-bg;
-  }
-
-  .panelHeader {
-    border-color: $dark-border;
-  }
-
-  .panelTitle {
-    color: $dark-text;
-  }
-
-  .menuItemDanger {
-    color: $error-on-dark;
-
-    svg {
-      color: $error-on-dark;
-    }
-
-    &:hover {
-      background-color: rgba($error, 0.15);
-      color: $error-on-dark;
-
-      svg {
-        color: $error-on-dark;
-      }
-    }
-
-    &:active {
-      background-color: rgba($error, 0.22);
-    }
-  }
-
-  .divider {
-    background-color: $dark-border;
-  }
-
-  .footer {
-    border-color: $dark-border;
-  }
-
-  .badge {
-    background-color: $dark-border;
-    color: $dark-text;
-  }
 }
