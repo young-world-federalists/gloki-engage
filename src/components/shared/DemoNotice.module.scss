@@ -54,6 +54,41 @@
   }
 }
 
+// The way past, first in the tab order; shown only while it has focus (as in AppHeader).
+.skip {
+  position: absolute;
+  top: $spacing-sm;
+  left: $spacing-sm;
+  z-index: 200;
+  padding: $spacing-sm $spacing-md;
+  background-color: $action;
+  color: $on-action;
+  font-size: $text-sm;
+  @include control-label;
+  border-radius: $radius-md;
+  text-decoration: none;
+  transform: translateY(-150%);
+  transition: transform $transition-base;
+
+  &:focus,
+  &:focus-visible {
+    transform: translateY(0);
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+  }
+}
+
+// Inside main the header's own skip link has already come first.
+:global(main) .skip {
+  display: none;
+}
+
+@media print {
+  .skip {
+    display: none;
+  }
+}
+
 // Inside a page's main (a nested route) the notice is a box of its own, with
 // room under it. Above the header it stays a full strip.
 :global(main) .demo {

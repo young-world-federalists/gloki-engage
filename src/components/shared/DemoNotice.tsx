@@ -24,6 +24,11 @@ const DemoNotice: React.FC = () => {
 
   return (
     <aside className={styles.demo} role="note">
+      {/* Where the notice stands above the header, its link would be the first stop:
+          the way past comes first. Hidden where the notice sits inside main. */}
+      <a className={styles.skip} href="#main">
+        {t('nav.skipToContent', 'Skip to content')}
+      </a>
       <div className={styles.inner}>
         <FlaskConical size={16} aria-hidden className={styles.icon} />
         <p className={styles.text}>
