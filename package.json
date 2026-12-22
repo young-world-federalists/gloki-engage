@@ -19,6 +19,7 @@
     "check:pilot-i18n": "node tools/pilot-i18n-check.mjs",
     "test:i18n": "node --test \"src/i18n/**/*.test.ts\"",
     "check:pathway-i18n": "node tools/pathway-i18n-check.mjs",
+    "test:pathway": "node --test \"src/services/pathway/**/*.test.ts\"",
     "test:ballot": "node tools/ballot-box/fetch-artifacts.mjs && node --test \"src/services/ballot/**/*.test.ts\"",
     "preview": "vite preview",
     "preview:prod": "vite preview --mode production"

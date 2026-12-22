@@ -36,6 +36,8 @@ export interface ProgressInput {
   /** The movers' names, ready for a sentence ("Amina Wanjiru and Ben Otieno"). */
   movers: string;
   firstMover: string;
+  /** For a mover: the other movers' names ("Only you and {names} can …"); '' or absent when they move it alone. */
+  otherMovers?: string;
   me: { seconded: 'up' | 'down' | null; voted: boolean; vouches: number; vouchesNeeded: number };
   counts: {
     members: number;
