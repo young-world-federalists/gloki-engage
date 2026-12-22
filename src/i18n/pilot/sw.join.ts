@@ -4,14 +4,14 @@
 import type { Dictionary } from '../types';
 
 const sw: Dictionary = {
-  'pilot.join.step.write': "Andika rasimu, au unga mkono moja",
+  'pilot.join.step.write': "Andika rasimu ya azimio, au utie saini moja",
   'pilot.join.step.writeBy': "Jiunge na uandike kabla ya {when}",
   'pilot.join.step.vote': "Pigia kura rasimu",
   'pilot.join.step.voteBy': "Upigaji kura unafungwa {when}",
-  'pilot.join.step.result': "Tuone matokeo pamoja",
-  'pilot.join.step.resultAt': "Yanafunguliwa upigaji kura ukifungwa",
+  'pilot.join.step.result': "Tazameni matokeo pamoja",
+  'pilot.join.step.resultAt': "Yatatangazwa upigaji kura ukifungwa",
   'pilot.join.inApp.title': "Fungua ukurasa huu katika Chrome au Safari",
-  'pilot.join.inApp.body': "Uko ndani ya kivinjari cha programu ya gumzo, ambako kuingia kwa ufunguo wa siri mara nyingi hushindwa. Nakili kiungo, kisha ukibandike katika Chrome au Safari.",
+  'pilot.join.inApp.body': "Uko ndani ya kivinjari cha programu ya gumzo, ambako kuingia kwa ufunguo wa kuingia (passkey) mara nyingi hushindikana. Nakili kiungo, kisha ukibandike katika Chrome au Safari.",
   'pilot.join.inApp.link': "Kiungo chako cha mwaliko",
   'pilot.join.title': "{name} anakualika",
   'pilot.join.titleUnnamed': "Umealikwa",
@@ -22,7 +22,7 @@ const sw: Dictionary = {
   'pilot.join.ended.body': "Mwombe aliyekualika kiungo cha matokeo.",
   'pilot.join.late.title': "Muda wa kujiunga umepita",
   'pilot.join.late.body': "Wanaojiunga sasa hawawezi kupiga kura katika raundi hii. Muulize aliyekualika kabla ya kuendelea.",
-  'pilot.join.device': "Utapiga kura kwa kifaa hiki na kivinjari hiki, kwa hiyo jiunge kwa kile utakachotumia.",
+  'pilot.join.device': "Utapiga kura kwa kifaa hiki na kivinjari hiki, kwa hiyo jiunge kwa kifaa na kivinjari utakavyotumia kupiga kura.",
   'pilot.join.goAnyway': "Jiunge hapa hata hivyo",
   'pilot.join.go': "Jiunge na raundi",
   'pilot.join.failed.title': "Bado hujaingia",
@@ -30,7 +30,7 @@ const sw: Dictionary = {
   'pilot.join.joining.title': "Tunakuingiza",
   'pilot.join.joining.slow': "Bado inaendelea. Inaweza kuchukua dakika moja, tafadhali acha ukurasa huu wazi.",
   'pilot.join.joining.body': "Unajiunga, na karatasi yako ya kura inaandaliwa…",
-  'pilot.join.waiting.title': "Hatua moja imebaki: mwanachama akuruhusu uingie",
+  'pilot.join.waiting.title': "Hatua moja imebaki: mwanachama akuruhusu kuingia",
   'pilot.join.waiting.send': "Tuma kiungo hiki kwa {name}, au kwenye kikundi chenu cha gumzo. Mwanachama yeyote anaweza kukifungua na kukuruhusu uingie.",
   'pilot.join.waiting.sendUnnamed': "Tuma kiungo hiki kwa aliyekualika, au kwenye kikundi chenu cha gumzo. Mwanachama yeyote anaweza kukifungua na kukuruhusu uingie.",
   'pilot.join.waiting.link': "Kiungo chako cha ombi",
@@ -40,7 +40,7 @@ const sw: Dictionary = {
   'pilot.join.arrived.title': "Umeingia",
   'pilot.join.arrived.body': "Hawa ndio utakaoamua nao.",
   'pilot.join.arrived.go': "Nenda kwenye raundi",
-  'pilot.join.broken.body': "Sehemu yake inakosekana, jambo linalotokea kiungo kinaponakiliwa au kutumwa tena. Mwombe aliyekualika kiungo kipya, kisha ukiguse.",
+  'pilot.join.broken.body': "Sehemu yake haipo, jambo linalotokea kiungo kinaponakiliwa au kutumwa tena. Mwombe aliyekualika kiungo kipya, kisha ukiguse.",
   'pilot.join.profile': "Inatafuta wasifu wako…",
 };
 

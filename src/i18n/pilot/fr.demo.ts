@@ -4,7 +4,7 @@
 import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
-  'pilot.demo.title': "Tour d’exemple : aller à",
+  'pilot.demo.title': "Tour d’exemple : aller à",
   'pilot.demo.phase.writing': "Écriture",
   'pilot.demo.phase.voting': "Vote",
   'pilot.demo.phase.voted': "Vote envoyé",
