@@ -95,7 +95,7 @@ const SECTION_HEADS: Record<string, { title: [string, string]; subtitle?: [strin
   },
   identity: {
     title: ['identityTrust.title', 'Who is verified'],
-    subtitle: ['identityTrust.intro', "Members who know you confirm that you are a real person. This is called vouching. It needs no ID papers and no face scan."],
+    subtitle: ['identityTrust.intro', "Verified people who know you confirm that you are a real person. This is called vouching. It needs no ID papers and no face scan."],
   },
   settings: {
     title: ['settings.title', 'Community settings'],

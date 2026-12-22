@@ -69,7 +69,7 @@ const ChatTopicList: React.FC<ChatTopicListProps> = ({ communityId }) => {
       await refresh();
     } catch (err) {
       // The title stays in the box, so pressing the button again is the retry.
-      fail('ChatTopicList', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
+      fail('ChatTopicList', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setCreating(false);
     }

@@ -114,7 +114,7 @@ const ApprovePage: React.FC = () => {
     <div className={pages.page}>
       <div className={styles.words}>
         <p className={styles.ask}>
-          {t('verification.approve.ask', 'Only vouch for people you know. You are saying: I know this person and they are who they say they are.')}
+          {t('verification.approve.ask', 'Only vouch for people you know. You are saying: I know this person and they are who they say they are. You cannot take a vouch back.')}
         </p>
         <p className={pages.intro}>
           {t('verification.noMoney', 'Vouching only says: I know this person and they are real. There is no money and no debt.')}

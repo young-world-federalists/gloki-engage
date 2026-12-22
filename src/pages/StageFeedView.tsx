@@ -213,7 +213,7 @@ const StageFeedView: React.FC = () => {
           >
             {t(
               'howGloki.pointer.body',
-              'Every issue goes through four stages: problem, solutions, vote, mandate. This page shows the ones at {stage}.',
+              'Every issue moves from a problem and its causes to solutions, a vote and a mandate. This page shows the ones at {stage}.',
               { stage: t(`nav.${stage}`, config.label) },
             )}
           </Banner>

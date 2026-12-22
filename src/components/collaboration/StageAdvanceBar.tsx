@@ -108,7 +108,7 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
       console.error('[StageAdvanceBar] set_stage failed:', err);
       setAdvanceError(err instanceof Error && err.name === SECRET_VOTE_NOT_COUNTED
         ? t('dashboard.advance.secretVoteOpen', 'This is a secret vote and the result is not out yet. The issue can move on once the votes are counted.')
-        : t('dashboard.advance.failed', "The issue did not move on. Nothing has changed. Try again."));
+        : t('dashboard.advance.failed', "We could not confirm that the issue moved on. Reload the page to check before you try again."));
     } finally {
       setAdvancing(false);
     }

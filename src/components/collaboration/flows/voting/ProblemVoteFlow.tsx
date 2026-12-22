@@ -128,7 +128,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
       // Rollback on failure
       setTally(prevTally);
       setMyVote(prevVote);
-      fail('ProblemVoteFlow', err, 'mechanisms.problem.voteFailed', 'Your answer was not saved. {detail}');
+      fail('ProblemVoteFlow', err, 'mechanisms.problem.voteFailed', 'We could not confirm your answer. {detail}');
     } finally {
       setVoting(false);
     }

@@ -24,7 +24,7 @@ const FEATURES = [
     id: 'trust',
     name: 'People you know are real',
     icon: Shield,
-    description: 'Members who know a person vouch that they are real. The aim is four vouches each.',
+    description: 'Verified people who know a person vouch that they are real. The aim is four vouches each.',
   },
   {
     id: 'translation',
@@ -81,7 +81,7 @@ const CreateCommunityPage: React.FC = () => {
       else navigate('/identity/communities');
     } catch (err) {
       console.error('[CreateCommunity] Deploy failed:', err);
-      setError(t('createCommunity.error.failed', 'The community was not created. {detail}', { detail: errorText(err, t) }));
+      setError(t('createCommunity.error.failed', 'We could not confirm that the community was created. {detail}', { detail: errorText(err, t) }));
     } finally {
       setIsSubmitting(false);
     }
@@ -124,7 +124,7 @@ const CreateCommunityPage: React.FC = () => {
               <h3>{t('createCommunity.whyTitle', 'What it is good for')}</h3>
               <p>
                 <strong>{t('createCommunity.why.democracy.lead', 'Any group can use it.')}</strong>{' '}
-                {t('createCommunity.why.democracy.body', "A neighbourhood, a student union, a team at work or a campaign. Everyone can see how a decision was made.")}
+                {t('createCommunity.why.democracy.body', "A neighbourhood, a student union, a team at work or a campaign. Members can see how a result was reached.")}
               </p>
               <p>
                 <strong>{t('createCommunity.why.voice.lead', 'Everyone has the same say.')}</strong>{' '}
@@ -212,7 +212,7 @@ const CreateCommunityPage: React.FC = () => {
                 </span>
                 <span className={styles.accessWhat}>
                   {v === 'members'
-                    ? t('createCommunity.form.accessHint.members', 'Only members can read its problems, solutions and comments, and see who its members are. A person can join once a member has let them in.')
+                    ? t('createCommunity.form.accessHint.members', 'Only members can read its problems, solutions and comments, and see who its members are. A person can join once a member has let them in. The people who run the members’ nodes can read it too.')
                     : t('createCommunity.form.accessHint.open', 'Anyone who has a link can read its problems, solutions and comments, and see who its members are. Anyone who is given an invite can join.')}
                 </span>
               </span>

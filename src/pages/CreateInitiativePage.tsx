@@ -49,7 +49,7 @@ const STAGES = [
     id: 'vote',
     name: 'Vote',
     icon: Vote,
-    description: 'Everyone gets the same set of hearts and shares them between the solutions. Putting many hearts on one solution costs more than spreading them.',
+    description: 'Everyone gets the same number of points and spends them on hearts for the solutions. Many hearts on one solution cost more than spreading them.',
   },
   {
     id: 'mandate',
@@ -156,7 +156,7 @@ const CreateInitiativePage: React.FC = () => {
       navigate(`/community/${communityId}`, { state: { initiativeCreated: true } });
     } catch (err) {
       console.error('[CreateInitiative] Submit failed:', err);
-      setError(t('initiative.error.submitFailed', 'Your issue was not posted. What you wrote is still here. {detail}', { detail: errorText(err, t) }));
+      setError(t('initiative.error.submitFailed', 'We could not confirm that your issue was posted. What you wrote is still here. {detail}', { detail: errorText(err, t) }));
     } finally {
       setIsSubmitting(false);
     }
@@ -174,13 +174,13 @@ const CreateInitiativePage: React.FC = () => {
           title={t('gate.org.title', 'Organisations don’t take part here')}
           action={
             <Button size="sm" onClick={() => navigate('/organization')}>
-              {t('gate.org.action', 'See mandates to endorse')}
+              {t('gate.org.action', 'See finished mandates')}
             </Button>
           }
         >
           {t(
             'gate.org.body',
-            'Discussing and voting are for people, each with the same say. Organisations can read everything here, and respond once a mandate is finished.',
+            'Discussing and voting are for people, each with an equal say. Organisations can read the communities that are open to anyone.',
           )}
         </Banner>
       </div>

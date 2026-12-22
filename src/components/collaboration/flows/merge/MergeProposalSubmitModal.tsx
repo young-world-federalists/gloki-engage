@@ -87,7 +87,7 @@ const MergeProposalSubmitModal: React.FC<MergeProposalSubmitModalProps> = ({
       if (onSubmitted) onSubmitted();
       onClose();
     } catch (err) {
-      setError(t('deliberation.merge.submit.failed', 'Your suggestion was not sent. {detail}', { detail: errorText(err, t) }));
+      setError(t('deliberation.merge.submit.failed', 'We could not confirm that your suggestion was sent. {detail}', { detail: errorText(err, t) }));
     } finally {
       setSubmitting(false);
     }

@@ -138,9 +138,9 @@ const AgentStep: React.FC<Props> = ({ agent, onContinue, onBack, headingRef }) =
       </div>
 
       <div className={styles.know}>
-        <p>{t('onboarding.agent.visible', 'Other people on Gloki can see your name, photo and country.')}</p>
+        <p>{t('onboarding.agent.visible', 'Anyone can see your name, photo and country.')}</p>
         {isBeta && (
-          <p>{t('beta.node.know.read', 'Whoever runs your node can read what you store on it. Nothing is encrypted yet.')}</p>
+          <p>{t('beta.node.know.read', 'Whoever runs your node can read what you store on it. It is not encrypted yet.')}</p>
         )}
       </div>
 

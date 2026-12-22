@@ -106,7 +106,7 @@ const VerificationHub: React.FC = () => {
           <summary>{t('verification.founder.team', 'For the project team')}</summary>
           <div className={styles.teamBody}>
             <p className={styles.statusBody}>
-              {t('verification.founder.body', 'If you are one of the two people starting this network, you can verify yourself here.')}
+              {t('verification.founder.body', 'If you are the first person on this network, you can verify yourself here.')}
             </p>
             <div>
               <Button variant="secondary" disabled={busy || !registry.me} onClick={() => void run(() => becomeFounder(registry.me!))}>

@@ -10,7 +10,7 @@
 // put on what they throw, and falls back to the wording of older throws.
 import type { TFunction } from '../i18n';
 
-export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'refused' | 'generic';
+export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'refused' | 'generic';
 
 /** The codes thrown errors carry (`coded` below). */
 export type ErrorCode = 'blocked' | 'closed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'forum-not-open';
@@ -43,10 +43,12 @@ const BY_CODE: Record<string, ErrorKind> = {
 };
 
 export function errorKind(err: unknown): ErrorKind {
+  const message = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  // A vote that is already in is final: "try again" can never work, so it has its own sentence.
+  if (/already voted/i.test(message)) return 'alreadyVoted';
   const code = errorCode(err);
   if (code && BY_CODE[code]) return BY_CODE[code];
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'network';
-  const message = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
   if (err instanceof TypeError && /fetch|network|load failed/i.test(message)) return 'network';
   if (/timed out|in time|unreachable|Failed to fetch|NetworkError|Load failed/i.test(message)) return 'network';
   if (/approval window was closed/i.test(message)) return 'windowClosed';
@@ -63,15 +65,17 @@ export function errorText(err: unknown, t: TFunction): string {
     case 'network':
       return t('error.network', 'Check your connection and try again.');
     case 'windowClosed':
-      return t('error.windowClosed', 'The window on your node was closed before it finished. Nothing was sent. Try again.');
+      return t('error.windowClosed', 'The window on your node was closed before we got an answer. We do not know if it went through. Reload the page to check before you try again.');
     case 'popupBlocked':
       return t('error.popupBlocked', 'Your browser blocked the window from your node. Press the button again.');
     case 'signedOut':
       return t('error.signedOut', 'You are signed out. Sign in again, then try once more.');
     case 'notFound':
       return t('error.notFound', 'This was not found on the network. It may come from an older version of the app.');
+    case 'alreadyVoted':
+      return t('error.alreadyVoted', 'Your vote is already recorded. You cannot vote again.');
     case 'refused':
-      return t('error.refused', 'The network did not accept this. Try again in a moment.');
+      return t('error.refused', 'The network did not accept this. Reload the page to see where it stands.');
     default:
       return t('error.generic', 'That did not go through. Try again.');
   }

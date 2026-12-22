@@ -37,13 +37,13 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
         title={t('gate.org.title', 'Organisations don’t take part here')}
         action={
           <Button size="sm" onClick={() => navigate('/organization')}>
-            {t('gate.org.action', 'See mandates to endorse')}
+            {t('gate.org.action', 'See finished mandates')}
           </Button>
         }
       >
         {t(
           'gate.org.body',
-          'Discussing and voting are for people, each with the same say. Organisations can read everything here, and respond once a mandate is finished.',
+          'Discussing and voting are for people, each with an equal say. Organisations can read the communities that are open to anyone.',
         )}
       </Banner>
     );

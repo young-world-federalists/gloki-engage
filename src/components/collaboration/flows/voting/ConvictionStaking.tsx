@@ -138,7 +138,7 @@ const ConvictionStaking: React.FC<ConvictionStakingProps> = ({
       if (isDemoDataMode()) await fetchData();
       setEditing(false);
     } catch (err) {
-      fail('ConvictionStaking', err, 'mechanisms.conviction.failed', 'Your backing was not saved. {detail}');
+      fail('ConvictionStaking', err, 'mechanisms.conviction.failed', 'We could not confirm your backing. {detail}');
     } finally {
       setSubmitting(false);
     }
@@ -152,7 +152,7 @@ const ConvictionStaking: React.FC<ConvictionStakingProps> = ({
       if (isDemoDataMode()) await fetchData();
       setEditing(false);
     } catch (err) {
-      fail('ConvictionStaking', err, 'mechanisms.conviction.failed', 'Your backing was not saved. {detail}');
+      fail('ConvictionStaking', err, 'mechanisms.conviction.failed', 'We could not confirm your backing. {detail}');
     } finally {
       setSubmitting(false);
     }

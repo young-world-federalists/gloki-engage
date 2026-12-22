@@ -143,7 +143,7 @@ const ChatTopic: React.FC = () => {
       await addMessage(serverUrl, publicKey, contractId, topicId, trimmed);
       await refreshMessages();
     } catch (err) {
-      fail('ChatTopic', err, 'chat.sendFailed', 'Your message was not sent. Your text is still here. {detail}');
+      fail('ChatTopic', err, 'chat.sendFailed', 'We could not confirm that your message was sent. Your text is still here. {detail}');
       // Rollback: the message leaves the list and the text goes back into the box.
       setMessages(snapshot);
       setInputText((now) => now || trimmed);

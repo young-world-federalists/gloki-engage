@@ -380,7 +380,7 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
   const votable = variant !== 'forum';
   const disclosure = votable
     ? undefined
-    : t('beta.forum.disclosure', 'Everyone on Gloki can read your post.');
+    : t('beta.forum.disclosure', 'Anyone can read your post, even without an account.');
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const profiles = (useAppSelector((s) => s.communities.profiles) || {}) as ProfileMap;

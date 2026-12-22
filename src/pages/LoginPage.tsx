@@ -247,7 +247,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     ? [
         t('beta.node.steps.1', 'A second window opens. It belongs to your node, the small server that keeps your account.'),
         t('beta.node.steps.2', 'Your device asks for your fingerprint, face or PIN. That creates your passkey.'),
-        t('beta.node.steps.3', 'The window asks if Gloki may use your account. Approve, and you come back here.'),
+        t('beta.node.steps.3', 'The window asks if Gloki may use your account. If you approve, Gloki can post and comment for you without asking again. Then you come back here.'),
       ]
     : [
         t('beta.node.steps.1', 'A second window opens. It belongs to your node, the small server that keeps your account.'),
@@ -291,7 +291,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
         {t('beta.node.know.title', 'Before you start')}
       </h2>
       <p className={styles.know}>
-        {t('beta.node.know.read', 'Whoever runs your node can read what you store on it. Nothing is encrypted yet.')}
+        {t('beta.node.know.read', 'Whoever runs your node can read what you store on it. It is not encrypted yet.')}
       </p>
       {(newcomer || !isBeta) && (
         <p className={styles.know}>
@@ -457,7 +457,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
                 <h1 className={styles.h1} tabIndex={-1} ref={headingRef}>{headingText}</h1>
                 <InfoDisclosure className={styles.infoTrigger} size="md" label={t('login.help.title', 'How Gloki works')}>
                   <div className={styles.helpBody}>
-                    <p>{t('login.help.node', 'A node is a small server that keeps your account. There is no password: you sign in with a passkey, a key kept on your device. Your node asks once if you trust Gloki. After that, Gloki can post, join and comment for you. Some acts ask for your passkey every time: your final vote, a vouch, backing a mandate and moving an issue on.')}</p>
+                    <p>{t('login.help.node', 'A node is a small server that keeps your account. There is no password: you sign in with a passkey, a key kept on your device. Your node asks once if you trust Gloki. After that, Gloki can post, join communities and comment for you. Some acts ask for your passkey every time: your vote when the vote is not secret, a vouch, backing a mandate and moving an issue on.')}</p>
                     <p>{t('login.help.server', 'Most people use the node already chosen here. Change it only if you have an account on another one.')}</p>
                   </div>
                 </InfoDisclosure>
@@ -470,7 +470,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
               {/* One-click trust (ibc 0.2.0): this click is also the one approval that
                   lets the node sign for the person, so say it before the click. */}
               <p className={styles.trustNote}>
-                {t('login.trust.note', 'Next, a page opens on your node, the small server that keeps your account. It asks once if you trust Gloki. After that, Gloki can post and join for you. Your final vote, a vouch, backing a mandate and a few other acts ask for your passkey every time.')}
+                {t('login.trust.note', 'Next, a page opens on your node, the small server that keeps your account. It asks once if you trust Gloki. After that, Gloki can post and join communities for you. Your vote when the vote is not secret, a vouch, backing a mandate and a few other acts ask for your passkey every time.')}
               </p>
             </>
           )}
@@ -504,7 +504,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
                 {t('login.orgCta', 'Sign in as an organisation')}
               </button>
               <p className={styles.orgHint}>
-                {t('login.orgHint', 'For organisations that want to respond to finished mandates. They do not vote.')}
+                {t('login.orgHint', 'For organisations that want to read finished mandates. Answering one works in the demo only for now. They do not vote.')}
               </p>
             </div>
           )}

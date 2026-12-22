@@ -21,7 +21,7 @@ interface ProposalsStageProps {
 const ProposalsStage: React.FC<ProposalsStageProps> = ({ initiativeId, communityId, communityMemberCount, communityName }) => {
   const t = useT();
   return (
-    <ErrorBoundary fallbackMessage={t('deliberation.proposals.error', 'The solutions did not load. Nothing you added before is lost.')}>
+    <ErrorBoundary fallbackMessage={t('deliberation.proposals.error', 'The solutions did not load. This error does not change what you saved before.')}>
       <SolutionsBoard
         initiativeId={initiativeId}
         communityId={communityId}

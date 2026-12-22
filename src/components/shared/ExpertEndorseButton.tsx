@@ -35,7 +35,7 @@ const ExpertEndorseButton: React.FC<ExpertEndorseButtonProps> = ({
       }
       if (onChange) onChange();
     } catch (err) {
-      fail('ExpertEndorseButton', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
+      fail('ExpertEndorseButton', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setBusy(false);
     }

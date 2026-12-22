@@ -123,7 +123,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
           : t('mechanisms.qv.disclosure', 'This vote is not secret. Your hearts are recorded under your account, and anyone who can read this issue can look them up.')}
       </p>
       {!secret && reviewed.length > 0 && merged.length > reviewed.length && (
-        <p className={styles.disclosure}>{t('mechanisms.qv.notOnBallot', 'Solutions left off this ballot because no expert has reviewed them: {n}.', { n: merged.length - reviewed.length })}</p>
+        <p className={styles.disclosure}>{t('mechanisms.qv.notOnBallot', 'Solutions left off this ballot because no expert has reviewed them: {n}. An expert here is someone at least one person has named as one. Nobody checks it.', { n: merged.length - reviewed.length })}</p>
       )}
       {ballot.map((s, i) => (
         <div key={s.id} className={styles.sol}>

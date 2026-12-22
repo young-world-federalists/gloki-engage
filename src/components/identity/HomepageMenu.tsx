@@ -57,7 +57,7 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   // end it silently. Asked in both builds since 21 Dec 2026 (was beta only).
   const logout = () => {
     void showConfirm(
-      t('menu.logoutConfirmBody', 'You will need your passkey on this device to sign in again. Gloki cannot recover it for you.'),
+      t('menu.logoutConfirmBody', 'You will need your passkey to sign in again. Gloki cannot recover it for you.'),
       { title: t('menu.logoutConfirmTitle', 'Log out?'), confirmLabel: t('menu.logout', 'Log out'), destructive: true },
     ).then((ok) => { if (ok) onLogout(); });
   };

@@ -20,7 +20,7 @@ function formatRatifiedDate(iso: string, locale: string): string {
  *  the on-screen copy is i18n'd — see mandate.verification.* keys). Mirrors the
  *  web-of-trust / one-person-one-vote copy in IdentityTrust + VoteExplainer. */
 const VERIFICATION_STATEMENT =
-  'The aim is one person, one vote. A person is verified when people who know them vouch that they are real. Gloki asks for no ID papers and no face scan. Every voter gets the same number of voting points, and nobody can buy more.';
+  'The aim is one person, one vote. A person is verified when people who know them vouch that they are real. Gloki asks for no ID papers and no face scan. Every voter gets the same number of voting points, and nobody can buy more. Where a community lets only verified people vote, the app checks this before it shows the ballot. The vote record itself does not check it yet.';
 
 function turnoutPct(voters: number, eligible: number): number {
   return eligible > 0 ? Math.round((voters / eligible) * 100) : 0;
@@ -253,7 +253,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
           </p>
           )}
           <InfoDisclosure
-            label={t('mandate.verification.title', 'How we keep the vote real')}
+            label={t('mandate.verification.title', 'How people are verified')}
             className={styles.verifyInfo}
           >
             <p>{t('mandate.verification.body', VERIFICATION_STATEMENT)}</p>

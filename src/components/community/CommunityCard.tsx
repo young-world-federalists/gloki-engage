@@ -49,7 +49,7 @@ const CommunityCard: React.FC<CommunityCardProps> = ({
           {access && (
             <span className={styles.metaItem}>
               {access === 'members'
-                ? t('community.card.accessMembers', 'Only members can read')
+                ? t('community.card.accessMembers', 'Members only')
                 : t('community.card.accessOpen', 'Anyone with a link can read')}
             </span>
           )}

@@ -38,13 +38,14 @@ const RatificationPanel: React.FC<RatificationPanelProps> = ({ initiativeId, man
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState(false);
 
-  // Gate: host, co-author, or endorsed expert of this initiative.
+  // Gate: the issue's author or a co-author, the only people the contract lets save
+  // (set_property is onlyAuthors). An expert's save would be refused.
   useEffect(() => {
     let cancelled = false;
     if (!serverUrl || !publicKey || !initiativeId) return;
     getInitiativeRoles(serverUrl, publicKey, initiativeId).then((roles) => {
       if (cancelled) return;
-      const allowed = isAuthorOrCoAuthor(roles, publicKey) || roles.experts.includes(publicKey);
+      const allowed = isAuthorOrCoAuthor(roles, publicKey);
       setCanEdit(allowed);
     });
     return () => { cancelled = true; };
@@ -91,7 +92,7 @@ const RatificationPanel: React.FC<RatificationPanelProps> = ({ initiativeId, man
       onSaved();
     } catch (err) {
       // The form stays as it is, so pressing Save again is the retry.
-      fail('RatificationPanel', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
+      fail('RatificationPanel', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setSaving(false);
     }
@@ -106,7 +107,7 @@ const RatificationPanel: React.FC<RatificationPanelProps> = ({ initiativeId, man
         </h2>
       </header>
       <p className={styles.intro}>
-        {t('mandate.ratify.intro', 'As a host or expert, set each indicator’s target, today’s baseline and how often it is measured. The mandate shows “Targets set” once every indicator is complete.')}
+        {t('mandate.ratify.intro', 'As an author of this issue, set each indicator’s target, today’s baseline and how often it is measured. The mandate shows “Targets set” once every indicator is complete and saved.')}
       </p>
 
       <ul className={styles.rows}>
@@ -144,7 +145,7 @@ const RatificationPanel: React.FC<RatificationPanelProps> = ({ initiativeId, man
       <div className={styles.footer}>
         <p className={styles.status}>
           {allComplete
-            ? t('mandate.ratify.ready', 'Every indicator has a target, a baseline and a schedule. This mandate now shows “Targets set”.')
+            ? t('mandate.ratify.ready', 'Every field is filled in. Once you save, the mandate shows “Targets set”.')
             : t('mandate.ratify.incomplete', 'Fill in every field to finish. You can save now and fill in the rest later.')}
         </p>
         <Button

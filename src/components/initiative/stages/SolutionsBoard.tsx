@@ -361,7 +361,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       await api.decideMergeSuggestion(serverUrl, publicKey, contractId, sourceId, targetId, decision);
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setDecidingMerge(null);
     }
@@ -387,7 +387,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       resetReview();
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setReviewSubmitting(false);
     }
@@ -419,7 +419,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       // proposal" or "one per author") must keep the modal open with the
       // message visible, not silently discard the user's input.
       reportError('SolutionsBoard', err);
-      setAssessError(t('mechanisms.approval.failed', 'That was not saved. {detail}', { detail: errorText(err, t) }));
+      setAssessError(t('mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}', { detail: errorText(err, t) }));
     } finally {
       setAssessSubmitting(false);
     }
@@ -448,7 +448,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       resetAdd();
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setSubmitting(false);
     }
@@ -506,7 +506,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       // Revert the optimistic change on error.
       setMyApprovals((prev) => ({ ...prev, [proposalId]: wasApproved }));
       setApprovalCounts((prev) => ({ ...prev, [proposalId]: prevCount }));
-      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setTogglingId(null);
     }
@@ -519,7 +519,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       await api.requestExpertReview(serverUrl, publicKey, contractId, proposalId);
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setRequestingId(null);
     }
@@ -532,7 +532,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       setMergeSource(null);
       if (isDemoDataMode()) await fetchData();
     } catch (err) {
-      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
       setMergeSource(null);
     }
   };
@@ -623,7 +623,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
           label={t('mechanisms.approval.helpShow', 'How backing a solution works')}
           title={t('mechanisms.approval.helpShow', 'How backing a solution works')}
         >
-          <p>{t('mechanisms.approval.helpBody', 'Add a solution and say who needs to do what. Back the ones you support. You can ask for an expert, or suggest that two are merged.')}</p>
+          <p>{t('mechanisms.approval.helpBody', 'Add a solution and say who needs to do what. Back the ones you support. You can ask for an expert, or suggest that two are merged. An expert here is someone at least one person has named as one. Nobody checks it.')}</p>
         </InfoDisclosure>
       </div>
 

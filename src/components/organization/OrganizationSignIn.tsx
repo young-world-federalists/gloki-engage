@@ -76,12 +76,12 @@ const OrganizationSignIn: React.FC<OrganizationSignInProps> = ({ isOpen, onClose
         <p className={styles.intro}>
           {t(
             'org.signIn.intro',
-            'Organisations use Gloki to respond to finished mandates. You can endorse a mandate, or subscribe to act on it. Discussing and voting are for people.',
+            'Organisations can read finished mandates here. Endorsing a mandate or signing up to act on it is planned. For now it works in the demo only. Discussing and voting are for people.',
           )}
         </p>
 
         <p className={styles.declared}>
-          {t('org.signIn.declared', 'Nobody checks this yet. Other people see what you declare here.')}
+          {t('org.signIn.declared', 'Nobody checks this. It is kept only in this browser, and other people do not see it.')}
         </p>
 
         <label className={styles.field}>

@@ -489,7 +489,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                 </p>
               </div>
             )}
-            {!sv && reviewedList.length > 0 && merged.length > reviewedList.length && <p className={styles.hint}>{t('mechanisms.qv.notOnBallot', 'Solutions left off this ballot because no expert has reviewed them: {n}.', { n: merged.length - reviewedList.length })}</p>}
+            {!sv && reviewedList.length > 0 && merged.length > reviewedList.length && <p className={styles.hint}>{t('mechanisms.qv.notOnBallot', 'Solutions left off this ballot because no expert has reviewed them: {n}. An expert here is someone at least one person has named as one. Nobody checks it.', { n: merged.length - reviewedList.length })}</p>}
           </div>
 
           <ul className={styles.ballot}>

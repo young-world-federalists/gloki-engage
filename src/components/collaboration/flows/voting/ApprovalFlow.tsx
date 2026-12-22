@@ -139,7 +139,7 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
       setNewText('');
       await fetchData();
     } catch (err) {
-      fail('ApprovalFlow', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
+      fail('ApprovalFlow', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setSubmitting(false);
     }
@@ -157,7 +157,7 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
       }
       await fetchData();
     } catch (err) {
-      fail('ApprovalFlow', err, 'mechanisms.approval.failed', 'That was not saved. {detail}');
+      fail('ApprovalFlow', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setTogglingId(null);
     }
@@ -216,7 +216,7 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
           label={t('mechanisms.approval.helpShow', 'How backing a solution works')}
           title={t('mechanisms.approval.helpShow', 'How backing a solution works')}
         >
-          <p>{t('mechanisms.approval.helpBody', 'Add a solution and say who needs to do what. Back the ones you support. You can ask for an expert, or suggest that two are merged.')}</p>
+          <p>{t('mechanisms.approval.helpBody', 'Add a solution and say who needs to do what. Back the ones you support. You can ask for an expert, or suggest that two are merged. An expert here is someone at least one person has named as one. Nobody checks it.')}</p>
         </InfoDisclosure>
       </div>
 

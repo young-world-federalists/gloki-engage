@@ -76,7 +76,7 @@ const CommunitySettings: React.FC<Props> = ({ communityId }) => {
       setSaved(true);
     } catch (err) {
       setPerms(prev); // rollback (optimistic pattern)
-      fail('CommunitySettings', err, 'settings.saveFailed', 'The rule was not changed. {detail}');
+      fail('CommunitySettings', err, 'settings.saveFailed', 'We could not confirm that the rule was changed. {detail}');
     }
   };
 

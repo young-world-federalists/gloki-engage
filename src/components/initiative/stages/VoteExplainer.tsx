@@ -21,7 +21,7 @@ const VoteExplainer: React.FC = () => {
         title={t('mechanisms.qv.explainer.title', 'How this vote works')}
         size="md"
       >
-        <p>{t('mechanisms.qv.explainer.equalSay', 'Everyone here gets the same set of hearts. Nobody can buy more.')}</p>
+        <p>{t('mechanisms.qv.explainer.equalSay', 'Everyone here gets the same number of voting points. Nobody can buy more.')}</p>
         <p>{t('mechanisms.qv.explainer.cost', 'You spread those hearts across the solutions you care about. Piling them onto one costs more than sharing them out: 1 heart costs 1 point, 2 hearts cost 4, 3 hearts cost 9. So backing several things you believe in goes further than shouting for just one.')}</p>
         <p>{t('mechanisms.qv.explainer.conviction', 'After the vote, people can keep backing the result on the mandate page.')}</p>
       </InfoDisclosure>

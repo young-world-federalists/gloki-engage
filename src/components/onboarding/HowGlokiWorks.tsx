@@ -50,7 +50,7 @@ const HowGlokiWorks: React.FC<HowGlokiWorksProps> = ({ variant, vouchCount }) =>
     return t(g.labelKey, g.labelDefault);
   };
   const listJoin = (items: string[]): string =>
-    items.length <= 1 ? items[0] ?? '' : `${items.slice(0, -1).join(', ')} & ${items[items.length - 1]}`;
+    items.length <= 1 ? items[0] ?? '' : `${items.slice(0, -1).join(', ')} ${t('common.and', 'and')} ${items[items.length - 1]}`;
 
   const open = listJoin(PIPELINE_STAGES.filter((s) => DEFAULT_STAGE_PERMISSIONS[s] !== 'verified').map(nameOf));
   const gated = listJoin(PIPELINE_STAGES.filter((s) => DEFAULT_STAGE_PERMISSIONS[s] === 'verified').map(nameOf));
@@ -88,13 +88,13 @@ const HowGlokiWorks: React.FC<HowGlokiWorksProps> = ({ variant, vouchCount }) =>
             {t('howGloki.state.unverified', 'No vouches yet: you can read, and take part in communities you join.')}
           </li>
           <li className={styles.state}>
-            {t('howGloki.state.vouched', '1 to {max} vouches: members can take part in {open}.', {
+            {t('howGloki.state.vouched', 'Not verified yet: members can take part in {open}, with or without vouches.', {
               max: VERIFIED_THRESHOLD - 1,
               open,
             })}
           </li>
           <li className={clsx(styles.state, styles.stateVerified)}>
-            {t('howGloki.state.verified', 'Verified ({threshold} vouches or more): you can also take part in {gated}.', {
+            {t('howGloki.state.verified', 'Verified ({threshold} vouches, fewer while the network is small): you can also take part in {gated}.', {
               threshold: VERIFIED_THRESHOLD,
               gated,
             })}
@@ -104,7 +104,7 @@ const HowGlokiWorks: React.FC<HowGlokiWorksProps> = ({ variant, vouchCount }) =>
         <p className={styles.trustLine}>
           {t(
             'howGloki.trust.compact',
-            'Vouches so far: {count}. You can take part in {open}. With {threshold} vouches you can also take part in {gated}.',
+            'Vouches so far: {count}. In communities you join, you can take part in {open}. Once you are verified, you can also take part in {gated}.',
             { count: vouchCount ?? ONBOARDING_SEED, open, threshold: VERIFIED_THRESHOLD, gated },
           )}
         </p>

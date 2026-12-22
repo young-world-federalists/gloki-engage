@@ -50,10 +50,10 @@ const OrganizationHome: React.FC = () => {
   return (
     <div className={cs.container}>
       <AppHeader
-        title={t('org.home.title', 'Mandates to act on')}
+        title={t('org.home.title', 'Finished mandates')}
         subtitle={t(
           'org.home.subtitle',
-          'Communities have decided these. Endorse the ones you stand behind, or subscribe to act on one and report your progress.',
+          'Results of votes in communities. You can read them here. Answering in the app works in the demo only for now.',
         )}
       />
 
@@ -91,7 +91,7 @@ const OrganizationHome: React.FC = () => {
                   ? undefined
                   : t(
                       'org.home.emptyBody',
-                      'When a community finishes a mandate, it shows here. You can then endorse it.',
+                      'When a community finishes a mandate, it shows here.',
                     )
               }
             />
@@ -111,7 +111,7 @@ const OrganizationHome: React.FC = () => {
                     <span className={styles.cardTitle}>{m.title}</span>
                     {m.description && <span className={styles.cardBody}>{m.description}</span>}
                     <span className={styles.cardCta}>
-                      {t('org.home.openMandate', 'Read it and respond')}
+                      {t('org.home.openMandate', 'Read it')}
                       <ArrowRight size={16} aria-hidden />
                     </span>
                   </button>
@@ -123,7 +123,7 @@ const OrganizationHome: React.FC = () => {
           <p className={styles.footnote}>
             {t(
               'org.home.footnote',
-              'You can read everything and respond to finished mandates. Discussing and voting are for people.',
+              'You can read the communities that are open to anyone. Discussing and voting are for people.',
             )}
           </p>
           <p className={styles.footnote} lang={locale}>

@@ -65,7 +65,7 @@ const MandateBacking: React.FC<MandateBackingProps> = ({ mandateId, communityId,
         <p className={styles.orgNote}>
           {t(
             'mandate.backing.orgNote',
-            'Backing is how individual people sustain a mandate. Your organisation stands behind it by endorsing or subscribing below.',
+            'Backing is for people. An organisation’s answer to a mandate works in the demo only for now.',
           )}
         </p>
       </section>
@@ -84,7 +84,7 @@ const MandateBacking: React.FC<MandateBackingProps> = ({ mandateId, communityId,
         <p className={styles.intro}>
           {t(
             'mandate.backing.intro',
-            'Backing is how people keep standing behind a mandate after the vote. The longer you commit, the more your support counts.',
+            'Backing is how people keep standing behind a mandate after the vote. The longer you keep backing it, the more your support counts, up to a limit.',
           )}
         </p>
       </header>
@@ -123,7 +123,7 @@ const MandateBacking: React.FC<MandateBackingProps> = ({ mandateId, communityId,
             the mandate stage defaults to 'verified'. Without this, opening the
             published mandate would be an ungated route to a gated action. */}
         {expanded && (
-          <ErrorBoundary fallbackMessage={t('mandate.stakeError', 'Backing did not load. Your earlier backing is kept.')}>
+          <ErrorBoundary fallbackMessage={t('mandate.stakeError', 'Backing did not load. This error does not change what you saved before.')}>
             <StageGate communityId={communityId} stage="mandate">
               <ConvictionStaking
                 instanceId={`${mandateId}_conviction`}
