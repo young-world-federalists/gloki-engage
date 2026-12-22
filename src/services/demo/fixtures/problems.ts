@@ -7,16 +7,16 @@
 // orchestrator groups by it. Per-initiative proposals live in deliberation.ts and
 // conviction config in mandate.ts, joined by `key`.
 //
-// The framing extras (`whoWhy`, `sdg`, `voices`) are read by ProblemStage; the
-// seed orchestrator ignores them.
+// The framing extras (`whoWhy`, `sdg`, `voices`) were read by the old problem
+// card; nothing reads them now, and the seed orchestrator ignores them.
 
 import type { PipelineStage } from '../../../types/initiative';
 
 /** Whether a problem is framed as global in reach or specific to one community. */
-export type ProblemScope = 'global' | 'community';
+type ProblemScope = 'global' | 'community';
 
 /** A light, optional UN Sustainable Development Goal tag for an issue. */
-export interface SdgTag {
+interface SdgTag {
   id: number;
   label: string;
 }
@@ -46,19 +46,6 @@ export interface SeedInitiative {
   sdg?: SdgTag;
   /** A few short voices shown in the "why this matters" reveal. */
   voices?: SeedVoice[];
-}
-
-/** What ProblemStage consumes to frame a candidate issue. */
-export interface ProblemFraming {
-  title: string;
-  /** Global-reach vs single-community problem (drives the card scope badge). */
-  scope: ProblemScope;
-  description: string;
-  countries: string[];
-  evidence: string[];
-  whoWhy?: string;
-  sdg?: SdgTag;
-  voices: SeedVoice[];
 }
 
 export const INITIATIVES: SeedInitiative[] = [
@@ -191,16 +178,3 @@ export const INITIATIVES: SeedInitiative[] = [
   },
 ];
 
-/** Build the framing record ProblemStage renders from a seed entry. */
-export function toProblemFraming(seed: SeedInitiative): ProblemFraming {
-  return {
-    title: seed.title,
-    scope: seed.scope,
-    description: seed.description,
-    countries: seed.countries,
-    evidence: seed.evidence,
-    whoWhy: seed.whoWhy,
-    sdg: seed.sdg,
-    voices: seed.voices ?? [],
-  };
-}

@@ -147,7 +147,7 @@ const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCas
 const TICK_MS = 30_000;
 
 /** Names, dates and quotes in the reader's language (one per locale). */
-export function usePathwayFormat(): PathwayFormat {
+function usePathwayFormat(): PathwayFormat {
   const { locale, t } = useI18n();
   return useMemo(() => pathwayFormat(locale, (s) => t(`stage.${s}`)), [locale, t]);
 }

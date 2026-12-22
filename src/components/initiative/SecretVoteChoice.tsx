@@ -23,7 +23,7 @@ export interface SecretChoiceState {
   roll: number | null;
 }
 
-export interface SecretVoteChoiceProps {
+interface SecretVoteChoiceProps {
   communityId: string;
   /** Told whenever the state changes, so the sheet can offer "Secret" or say why not. */
   onChange?: (state: SecretChoiceState) => void;

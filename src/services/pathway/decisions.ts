@@ -19,7 +19,7 @@
 //      services/contractSources.ts) for this reason.
 //   B  no, only the starter, as before.  C  later, with a contract that can remove one.
 
-export const VOTE_ENDING: 'A' | 'B' | 'C' = 'A';
+const VOTE_ENDING: 'A' | 'B' | 'C' = 'A';
 export const CO_AUTHORS: 'A' | 'B' | 'C' = 'A';
 
 export interface VoteRules {

@@ -3,7 +3,7 @@ import { useT } from '../../i18n';
 import { pageStatus } from '../../services/liveSync';
 import styles from './NewItemsPill.module.scss';
 
-export interface NewItemsPillProps {
+interface NewItemsPillProps {
   /** The list the new items belong to. */
   kind: 'causes' | 'solutions';
   /** Other people's new items waiting (useHeldBack's `pending`). Nothing shows at 0. */

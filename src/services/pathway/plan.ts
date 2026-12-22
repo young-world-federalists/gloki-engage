@@ -26,7 +26,7 @@ const STEPS: readonly Step[] = ['problem', 'discussion', 'proposals', 'vote', 'm
 /** The steps a vote plan counts in. */
 const PLANNED_VOTE_STEPS: readonly Step[] = ['vote', 'mandate'];
 /** The steps a mover may give a planned date (Causes, Solutions). */
-export const PLANNABLE_STEPS: readonly Step[] = ['discussion', 'proposals'];
+const PLANNABLE_STEPS: readonly Step[] = ['discussion', 'proposals'];
 
 const MAX_IDS = 1000;
 const MAX_CHANGES = 200;

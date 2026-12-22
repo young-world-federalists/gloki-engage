@@ -35,7 +35,7 @@ export interface NewSolution {
   causeId: string;
 }
 
-export interface AddSolutionFormProps {
+interface AddSolutionFormProps {
   isOpen: boolean;
   /** Closes the sheet. What was written stays (Cancel, X and Escape all keep it). */
   onClose: () => void;

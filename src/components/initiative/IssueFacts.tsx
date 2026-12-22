@@ -8,7 +8,7 @@ import { pathwayFormat } from '../../services/pathway/progressMessages';
 import { getCountryByCode, getCountryName } from '../../utils/countries';
 import styles from './IssueFacts.module.scss';
 
-export interface IssueFactsProps {
+interface IssueFactsProps {
   issueId: string;
   /** "Started {date}". Default true; off where the byline already says when. */
   showStarted?: boolean;

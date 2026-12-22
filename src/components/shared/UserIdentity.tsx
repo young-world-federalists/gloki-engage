@@ -6,7 +6,7 @@ import PersonFigure from './PersonFigure';
 import type { TrustState } from '../../services/trustModel';
 import styles from './UserIdentity.module.scss';
 
-export interface UserIdentityProps {
+interface UserIdentityProps {
   /** Display name, already composed + translated (e.g. "Mei Chen"). */
   name: string;
   /** ISO 3166-1 alpha-2 code; renders a flag BEFORE the name when present. */

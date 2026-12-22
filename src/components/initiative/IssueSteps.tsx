@@ -25,7 +25,7 @@ export interface IssueStepCounts {
   voted?: { voters: number; couldVote: number } | null;
 }
 
-export interface IssueStepsProps {
+interface IssueStepsProps {
   /** The step the page shows (the snapshot's `shownStage`). */
   stage: Step;
   /** Who can move the issue on, ready for a sentence ("Amina Wanjiru and Ben Otieno"); '' until known. */

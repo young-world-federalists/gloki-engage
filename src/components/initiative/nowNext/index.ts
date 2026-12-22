@@ -1,6 +1,5 @@
-// The issue box and moving on (PLAN.md 5.2 W1-B). W2-1 places these.
-export { default as NowNextBox, type NowNextBoxProps } from './NowNextBox';
-export { default as MoversLine, type MoversLineProps } from './MoversLine';
-export { default as ShareMessageButton, type ShareMessageButtonFullProps } from './ShareMessageButton';
-export { default as StartVoteSheet, type StartVoteSheetFullProps, type VoteStarted } from './StartVoteSheet';
-export type { BoxFacts, NowNextState } from './useProgressInput';
+// The issue box and what the issue page places beside it (PLAN.md 5.2 W1-B).
+export { default as NowNextBox } from './NowNextBox';
+export { default as MoversLine } from './MoversLine';
+export { default as ShareMessageButton } from './ShareMessageButton';
+export type { BoxFacts } from './useProgressInput';

@@ -72,7 +72,6 @@ export { default as VouchFigure } from './VouchFigure';
 export type { VouchFigureProps } from './VouchFigure';
 
 export { default as UserIdentity } from './UserIdentity';
-export type { UserIdentityProps } from './UserIdentity';
 
 export { default as SourceLinks } from './SourceLinks';
 ;
@@ -107,6 +106,4 @@ export { default as LanguageSwitcher } from './LanguageSwitcher';
 
 // Live lists and drafts (W0-4): others' new items wait behind the pill; closing a form with text asks.
 export { default as NewItemsPill } from './NewItemsPill';
-export type { NewItemsPillProps } from './NewItemsPill';
 export { default as DiscardDraftDialog } from './DiscardDraftDialog';
-export type { DiscardDraftDialogProps } from './DiscardDraftDialog';

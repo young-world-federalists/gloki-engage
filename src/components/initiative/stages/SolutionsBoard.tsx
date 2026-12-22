@@ -42,7 +42,7 @@ import { errorText, reportError } from '../../../services/errorText';
 import { useFailure } from '../../../hooks/useFailure';
 import { useLoadWhenReady } from '../../../hooks/useLoadWhenReady';
 
-export interface SolutionsBoardProps {
+interface SolutionsBoardProps {
   /** The issue. */
   initiativeId: string;
   communityId: string;

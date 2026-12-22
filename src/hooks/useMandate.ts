@@ -32,7 +32,7 @@ import type { IssueDetails, Step } from '../types/pathway';
 export type MandateState = 'sample' | 'loading' | 'noResult' | 'ready' | 'error';
 
 /** The winning solution's cause: its words, deleted by its writer, or not known. */
-export type WinnerCause = { kind: 'text'; text: string } | { kind: 'deleted' } | null;
+type WinnerCause = { kind: 'text'; text: string } | { kind: 'deleted' } | null;
 
 export interface UseMandateResult {
   /** The mandate's words, in the shape the document and its data view use. */

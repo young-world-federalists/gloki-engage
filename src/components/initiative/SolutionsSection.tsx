@@ -4,7 +4,7 @@ import SolutionsBoard from './stages/SolutionsBoard';
 import { useT } from '../../i18n';
 import type { Step } from '../../types/pathway';
 
-export interface SolutionsSectionProps {
+interface SolutionsSectionProps {
   issueId: string;
   communityId: string;
   /** The step the issue page shows (`shownStage`). From the Vote on, the solutions are read-only. */

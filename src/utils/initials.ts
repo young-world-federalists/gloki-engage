@@ -15,16 +15,3 @@ export function initialsOf(label: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-/**
- * Initials from profile fields, falling back to the first characters of a
- * public key (or "?") when no name is set.
- */
-export function initialsFromProfile(
-  firstName?: string,
-  lastName?: string,
-  key?: string,
-): string {
-  const label = [firstName, lastName].filter(Boolean).join(' ').trim();
-  if (label) return initialsOf(label);
-  return (key || '?').slice(0, 2).toUpperCase();
-}

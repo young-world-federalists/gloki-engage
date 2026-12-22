@@ -10,7 +10,7 @@ import { communityAccess } from '../../../services/contracts/glokiEngageCommunit
 const ISSUE_PATH = /\/initiative\/([^/]+)\/([^/]+)\/([^/]+)\/([^/?#]+)/;
 
 /** The issue page's full address, from the host given, else the page's own route. */
-export function issueLink(issueId: string, communityId: string, host: { server?: string; agent?: string } | null, pathname: string): string {
+function issueLink(issueId: string, communityId: string, host: { server?: string; agent?: string } | null, pathname: string): string {
   const base = `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}`;
   let server = host?.server;
   let agent = host?.agent;

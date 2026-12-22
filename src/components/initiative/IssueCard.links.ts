@@ -37,11 +37,6 @@ export interface IssueLinkTarget {
   createdAt?: number;
 }
 
-// An old link sent here again at once (a page that sends people back to the
-// feed with `?initiative=`) shows the feed instead of going round in circles.
-const sentRecently = new Map<string, number>();
-const AGAIN_MS = 3000;
-
 /**
  * Sends an old feed link on to the issue page. `find` looks the named issue up
  * in the feed's list; `settled` says the list has loaded, so an issue it lacks
@@ -58,10 +53,8 @@ export function useOldIssueLinks(find: (issueId: string) => IssueLinkTarget | nu
 
   useEffect(() => {
     if (!named || done.current === named) return;
-    const sentAt = sentRecently.get(named) ?? 0;
-    if (target && Date.now() - sentAt > AGAIN_MS) {
+    if (target) {
       done.current = named;
-      sentRecently.set(named, Date.now());
       navigate(issuePath(target.host, target.agent, target.communityId, target.issueId), {
         replace: true,
         state: issueLinkState(target.issueId, target.title, target.text, target.createdAt),

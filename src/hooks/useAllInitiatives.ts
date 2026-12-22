@@ -16,7 +16,7 @@ import type { Collaboration } from '../services/contracts/community';
 // Who has seen every list load once (person and data layer): their feeds never spin again.
 const loadedOnce = new Set<string>();
 
-export interface InitiativeWithMeta extends Collaboration {
+interface InitiativeWithMeta extends Collaboration {
   communityId: string;
   communityName: string;
   authorName?: string;

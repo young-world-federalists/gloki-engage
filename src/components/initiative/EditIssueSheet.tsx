@@ -21,7 +21,7 @@ import {
 import type { IssueDetails } from '../../types/pathway';
 import styles from './EditIssueSheet.module.scss';
 
-export interface EditIssueSheetProps {
+interface EditIssueSheetProps {
   /** Shown while true. Opened from the authors' sheet ("Edit the problem"). */
   open: boolean;
   /** Closes it; focus goes back to the button that opened it. */

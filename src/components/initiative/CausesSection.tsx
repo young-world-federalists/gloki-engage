@@ -54,7 +54,7 @@ export interface CauseCounts {
  *   when the vote started.", the counts as words.
  * - `readOnly`: no buttons and no line (an issue still at Problem).
  */
-export type CausesMode = 'open' | 'closedStep' | 'closedVote' | 'readOnly';
+type CausesMode = 'open' | 'closedStep' | 'closedVote' | 'readOnly';
 
 interface DraftForm {
   text: string;
@@ -797,7 +797,7 @@ const ReadOnlyCauses: React.FC<FoundProps> = ({ issueId, children }) => {
 
 // ─── The section ─────────────────────────────────────────────────────────────
 
-export interface CausesSectionProps {
+interface CausesSectionProps {
   issueId: string;
   communityId: string;
   /** The step the page shows (the snapshot's `shownStage`). */

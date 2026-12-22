@@ -16,7 +16,7 @@
 import type { VotePlanV1, VoteRules } from '../../types/pathway';
 
 /** Why a solution is not on a planned ballot. */
-export type LeftOffWhy = 'merged' | 'noBacker';
+type LeftOffWhy = 'merged' | 'noBacker';
 
 /** A planned ballot: what goes on it, in creation order, and what is left off and why. */
 export interface BallotResult {

@@ -16,7 +16,7 @@ import type { Step } from '../../../types/pathway';
 type StageKey = 'problemVoteContractId' | 'discussionContractId' | 'proposalsContractId' | 'voteContractId';
 
 /** The contract that holds a stage's part of the issue: the issue itself, or (demo) its sub-contract. */
-export async function partOf(serverUrl: string, publicKey: string, issueId: string, key: StageKey): Promise<string | null> {
+async function partOf(serverUrl: string, publicKey: string, issueId: string, key: StageKey): Promise<string | null> {
   const part = await resolveInitiativeStageContract(serverUrl, publicKey, issueId, key);
   return part?.contractId ?? null;
 }

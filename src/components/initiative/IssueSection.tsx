@@ -15,7 +15,6 @@ import { useT } from '../../i18n';
 import type { IssueSectionProps } from '../../types/pathway';
 import styles from './IssueSection.module.scss';
 
-export type { IssueSectionProps };
 
 const IssueSection: React.FC<IssueSectionProps & { className?: string }> = ({
   id,

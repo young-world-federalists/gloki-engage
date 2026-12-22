@@ -6,10 +6,8 @@
 // A members-only community's message never carries the issue's title or text:
 // "an issue" stands in for the title, and nothing else of the issue is said.
 import type { TFunction, TnFunction } from '../../i18n';
-import type { ShareMessageButtonProps, Step } from '../../types/pathway';
+import type { Step } from '../../types/pathway';
 import { bareTitle } from '../../utils/bareTitle.ts';
-
-export type ShareKind = ShareMessageButtonProps['kind'];
 
 /** The sender's translate functions (`useI18n()`). */
 export interface Translator {

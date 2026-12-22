@@ -53,9 +53,9 @@ export interface MandateRecordInput {
 }
 
 /** How the vote ended. 'none': people voted and nobody gave a heart. Only 'winner' makes a mandate. */
-export type RecordOutcome = 'winner' | 'tied' | 'empty' | 'none';
+type RecordOutcome = 'winner' | 'tied' | 'empty' | 'none';
 
-export interface RecordOption {
+interface RecordOption {
   id: string;
   /** The solution's words; '' when the solution could not be read. */
   text: string;
@@ -65,7 +65,7 @@ export interface RecordOption {
   people: number | null;
 }
 
-export interface CloseChange {
+interface CloseChange {
   from: string;
   to: string;
   by: string;

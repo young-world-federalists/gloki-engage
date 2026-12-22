@@ -114,38 +114,6 @@ export async function getMyApprovals(
   });
 }
 
-// Fetch proposals and approval counts together. get_approval_counts only
-// includes a proposal id once it has at least one approval, so counts having
-// FEWER entries than proposals is normal, not a mismatch. Warns only when
-// counts references a proposal id that doesn't exist in proposals at all —
-// that would mean actual truncation/corruption somewhere between server and
-// client, which the size check alone couldn't tell apart from "not approved
-// yet".
-export async function getProposalsAndCounts(
-  serverUrl: string,
-  publicKey: string,
-  contractId: string,
-): Promise<{ proposals: Record<string, unknown>; counts: Record<string, number> }> {
-  const [proposalsRaw, countsRaw] = await Promise.all([
-    getProposals(serverUrl, publicKey, contractId),
-    getApprovalCounts(serverUrl, publicKey, contractId),
-  ]);
-  const proposals = (proposalsRaw && typeof proposalsRaw === 'object' && !Array.isArray(proposalsRaw)
-    ? proposalsRaw
-    : {}) as Record<string, unknown>;
-  const counts = (countsRaw && typeof countsRaw === 'object' && !Array.isArray(countsRaw)
-    ? countsRaw
-    : {}) as Record<string, number>;
-  const orphanIds = Object.keys(counts).filter((id) => !(id in proposals));
-  if (orphanIds.length > 0) {
-    console.warn('[approvalApi] Approval counts reference unknown proposal ids — partial response?', {
-      orphanIds,
-      contractId,
-    });
-  }
-  return { proposals, counts };
-}
-
 export async function requestExpertReview(
   serverUrl: string,
   publicKey: string,

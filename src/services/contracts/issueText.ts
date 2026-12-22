@@ -39,7 +39,7 @@ const refusal = (result: unknown): string | null =>
  * for me"). A real issue holds them itself; a demo issue in its problem-vote
  * part, which does not exist until someone first opens the vote (then: none).
  */
-export async function readProblemVotes(serverUrl: string, publicKey: string, issueId: string): Promise<Record<string, string>> {
+async function readProblemVotes(serverUrl: string, publicKey: string, issueId: string): Promise<Record<string, string>> {
   let contractId = issueId;
   if (isDemoDataMode()) {
     const part = await resolveInitiativeStageContract(serverUrl, publicKey, issueId, 'problemVoteContractId');

@@ -8,7 +8,7 @@ import { useContractSync } from '../collaboration/flows/shared/useContractSync';
 import { causeCounts, TOP_CAUSES_ALIGN, rankCauses, type CauseRank } from '../../utils/causes';
 import styles from './TopCausesPanel.module.scss';
 
-export interface MainCausesProps {
+interface MainCausesProps {
   /** The issue. */
   initiativeId: string;
   /**

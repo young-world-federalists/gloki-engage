@@ -23,7 +23,7 @@ import styles from './VoteBar.module.scss';
  * sentence about who can see the hearts stays on the page above the row once
  * (`describedBy` points the button at it); the bar's own line is a reminder, not a replacement.
  */
-export interface VoteBarExtraProps {
+interface VoteBarExtraProps {
   /** The id of the full disclosure above the row, which describes the button. */
   describedBy?: string;
 }
