@@ -17,7 +17,7 @@
 //   not started  founder     the first person deploys it and becomes steward
 //   V 1..3       sequential  one candidate at a time, vouched by everyone verified
 //   V >= 4       open        four vouches from verified people
-import { closeToVisitorsQuietly, currentAgent, deploy, holdsOrJoinsQuietly, myContracts, publicRead, read, write, type ContractHost } from './ibc';
+import { closeToVisitorsQuietly, currentAgent, deploy, holdsOrJoinsQuietly, myContracts, publicRead, read, write, type ApprovalPurpose, type ContractHost } from './ibc';
 import { getVerificationLocation, registerVerificationHost } from './applicationSettings';
 import { VERIFICATION } from './contractSources';
 import { readDigitalAgentProfile } from '../components/identity/agent/digitalAgentContract';
@@ -305,10 +305,10 @@ export async function trustOfAgents(agents: string[]): Promise<Map<string, boole
 
 // ── Writes ──────────────────────────────────────────────────────────────────
 
-async function act(method: string, values: Record<string, unknown>): Promise<void> {
+async function act(method: string, values: Record<string, unknown>, purpose?: ApprovalPurpose): Promise<void> {
   const target = await findVerification();
   if (!target) throw new Error('Verification has not started');
-  await write(target.contractId, method, values, { guest: { host: target.host, ...VERIFICATION } });
+  await write(target.contractId, method, values, { guest: { host: target.host, ...VERIFICATION }, purpose });
   unsigned = null;
 }
 
@@ -358,7 +358,7 @@ export function declineVouch(requester: string): Promise<void> {
 
 /** Adds the signed-in person to the verified list with the vouches collected; the contract re-checks every one. */
 export function register(me: RegistryIdentity, vouchers: string[]): Promise<void> {
-  return act('register', { vouchers, node: me.address, profile: me.profile });
+  return act('register', { vouchers, node: me.address, profile: me.profile }, 'finishVerification');
 }
 
 /** The steward frees the sequential phase's candidate slot. */

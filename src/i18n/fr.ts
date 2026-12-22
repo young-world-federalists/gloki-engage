@@ -14,6 +14,8 @@ const fr: Dictionary = {
   'approval.prompt.againTitle': 'Confirmez encore une fois',
   'approval.prompt.againBody': 'Cette étape demande votre clé d’accès (passkey) une deuxième fois. Il n’y a pas d’erreur.',
   'approval.prompt.go': 'Continuer',
+  'approval.prompt.verifyTitle': 'Vous avez vos garants',
+  'approval.prompt.verifyBody': 'Il reste une étape. Confirmez avec votre clé d’accès (passkey) et votre compte sera vérifié.',
   'common.cancel': 'Annuler',
   'common.save': 'Enregistrer',
   'common.confirm': 'Confirmer',
@@ -524,6 +526,7 @@ const fr: Dictionary = {
   'community.members.one': '1 membre',
   'community.members.many': '{n} membres',
   'community.countries': '{n} pays',
+  'community.countries.one': '1 pays',
 
   // ── Communities (identity list / dashboard view) ───────────────────────
   'communities.loading': 'Chargement des communautés…',
@@ -1731,7 +1734,7 @@ const fr: Dictionary = {
   'signin.error.details': 'Détails techniques',
   'beta.node.waiting.button': 'En attente de l’autre fenêtre…',
   'beta.node.waiting.title': 'Terminez dans l’autre fenêtre',
-  'beta.node.waiting.body': 'Gloki a ouvert une seconde fenêtre. Approuvez-y avec votre clé d’accès (passkey), puis revenez ici. Si vous ne la voyez pas, regardez derrière cette fenêtre.',
+  'beta.node.waiting.body': 'Gloki a ouvert une seconde fenêtre. Approuvez-y avec votre clé d’accès (passkey), puis revenez ici. Si vous ne la voyez pas, regardez derrière cette fenêtre. Il faut parfois attendre jusqu’à une demi-minute avant de pouvoir approuver.',
   'beta.doors.h1': 'Vous entrez quand des personnes qui vous connaissent se portent garantes de vous.',
   'beta.doors.aim': 'Notre but : que chaque personne sur Terre ait une voix égale sur les problèmes qu’aucun pays ne peut résoudre seul.',
   'beta.doors.today': 'Ceci est une version de test. Aujourd’hui, vous pouvez créer un compte, obtenir des garants et discuter dans un forum commun. Il n’y a pas encore de vote.',
@@ -1875,6 +1878,7 @@ const fr: Dictionary = {
   'error.popupBlocked': 'Votre navigateur a bloqué la fenêtre de votre nœud. Appuyez de nouveau sur le bouton.',
   'error.signedOut': 'Votre session est fermée. Reconnectez-vous, puis réessayez.',
   'error.notFound': 'Introuvable sur le réseau. Cela vient peut-être d’une version plus ancienne de l’application.',
+  'error.declined': 'Vous n’avez pas approuvé dans la fenêtre de votre nœud. Rien n’a donc été envoyé.',
   'error.refused': 'Le réseau n’a pas accepté cette action. Rechargez la page pour voir où elle en est.',
   'error.generic': 'Cela n’a pas fonctionné. Réessayez.',
   'mechanisms.qv.castFailed': 'Nous n’avons pas pu confirmer votre vote. Vos cœurs sont toujours là. {detail}',

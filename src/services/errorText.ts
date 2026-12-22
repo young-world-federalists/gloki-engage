@@ -10,7 +10,7 @@
 // put on what they throw, and falls back to the wording of older throws.
 import type { TFunction } from '../i18n';
 
-export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'refused' | 'generic';
+export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'generic';
 
 /** The codes thrown errors carry (`coded` below). */
 export type ErrorCode = 'blocked' | 'closed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'forum-not-open';
@@ -54,6 +54,8 @@ export function errorKind(err: unknown): ErrorKind {
   if (/approval window was closed/i.test(message)) return 'windowClosed';
   if (/blocked the approval window|approval window was blocked/i.test(message)) return 'popupBlocked';
   if (/Not signed in|did not sign you in/i.test(message)) return 'signedOut';
+  // "Not now" in the node's window: the person's own choice, not a refusal by the network.
+  if (/user denied|did not approve/i.test(message)) return 'declined';
   if (/no such contract/i.test(message)) return 'notFound';
   if (/refused|revert|denied|did not deploy|did not send/i.test(message)) return 'refused';
   return 'generic';
@@ -74,6 +76,8 @@ export function errorText(err: unknown, t: TFunction): string {
       return t('error.notFound', 'This was not found on the network. It may come from an older version of the app.');
     case 'alreadyVoted':
       return t('error.alreadyVoted', 'Your vote is already recorded. You cannot vote again.');
+    case 'declined':
+      return t('error.declined', 'You did not approve this in the window from your node, so it was not sent.');
     case 'refused':
       return t('error.refused', 'The network did not accept this. Reload the page to see where it stands.');
     default:

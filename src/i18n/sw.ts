@@ -13,6 +13,8 @@ const sw: Dictionary = {
   'approval.prompt.againTitle': 'Thibitisha mara moja zaidi',
   'approval.prompt.againBody': 'Hatua hii inahitaji ufunguo wako wa kuingia (passkey) mara ya pili. Hakuna hitilafu.',
   'approval.prompt.go': 'Endelea',
+  'approval.prompt.verifyTitle': 'Umepata wadhamini wako',
+  'approval.prompt.verifyBody': 'Imebaki hatua moja. Thibitisha kwa ufunguo wako wa kuingia (passkey) na utakuwa umethibitishwa.',
   'common.cancel': 'Ghairi',
   'common.save': 'Hifadhi',
   'common.confirm': 'Thibitisha',
@@ -523,6 +525,7 @@ const sw: Dictionary = {
   'community.members.one': 'Mwanachama 1',
   'community.members.many': 'Wanachama {n}',
   'community.countries': 'nchi {n}',
+  'community.countries.one': 'nchi 1',
 
   // ── Communities (identity list / dashboard view) ───────────────────────
   'communities.loading': 'Inapakia jumuiya…',
@@ -1729,7 +1732,7 @@ const sw: Dictionary = {
   'signin.error.details': 'Maelezo ya kiufundi',
   'beta.node.waiting.button': 'Inasubiri dirisha lingine…',
   'beta.node.waiting.title': 'Maliza kwenye dirisha lingine',
-  'beta.node.waiting.body': 'Gloki imefungua dirisha la pili. Kubali humo kwa ufunguo wako wa kuingia (passkey), kisha urudi hapa. Usipoliona, angalia nyuma ya dirisha hili.',
+  'beta.node.waiting.body': 'Gloki imefungua dirisha la pili. Kubali humo kwa ufunguo wako wa kuingia (passkey), kisha urudi hapa. Usipoliona, angalia nyuma ya dirisha hili. Huenda ukasubiri hadi nusu dakika kabla ya kuweza kukubali.',
   'beta.doors.h1': 'Unaingia watu wanaokujua wakisema wewe ni mtu halisi.',
   'beta.doors.aim': 'Lengo letu ni kwamba kila mtu duniani awe na sauti sawa katika matatizo ambayo hakuna nchi inayoweza kuyatatua peke yake.',
   'beta.doors.today': 'Hili ni toleo la majaribio. Leo unaweza kufungua akaunti, kudhaminiwa na kuzungumza katika jukwaa moja la pamoja. Bado hakuna kupiga kura.',
@@ -1873,6 +1876,7 @@ const sw: Dictionary = {
   'error.popupBlocked': 'Kivinjari chako kimezuia dirisha la nodi yako. Bonyeza kitufe tena.',
   'error.signedOut': 'Umetoka. Ingia tena, kisha ujaribu tena.',
   'error.notFound': 'Hiki hakikupatikana kwenye mtandao. Huenda kinatoka kwenye toleo la zamani la programu.',
+  'error.declined': 'Hukukubali kwenye dirisha la nodi yako, kwa hiyo haikutumwa.',
   'error.refused': 'Mtandao haukukubali hili. Pakia ukurasa upya uone hali ilivyo.',
   'error.generic': 'Hilo halikufanikiwa. Jaribu tena.',
   'mechanisms.qv.castFailed': 'Hatukuweza kuthibitisha kura yako. Mioyo yako bado ipo hapa. {detail}',

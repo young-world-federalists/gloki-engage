@@ -55,7 +55,7 @@ function signInProblem(error: unknown): SignInProblem {
   const text = detail.toLowerCase();
   if (text.includes('approval window was closed')) return { kind: 'closed' };
   if (text.includes('approval window was blocked') || text.includes('blocked the approval window')) return { kind: 'blocked' };
-  if (text.includes('did not approve')) return { kind: 'declined' };
+  if (text.includes('did not approve') || text.includes('user denied')) return { kind: 'declined' };
   if (text.includes('did not sign you in')) return { kind: 'refused' };
   if (error instanceof TypeError || /failed to fetch|networkerror|load failed|timed? ?out/.test(text)) {
     return { kind: 'unreachable', detail };
@@ -408,7 +408,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     <div className={styles.waiting} role="status">
       <p className={styles.waitingTitle}>{t('beta.node.waiting.title', 'Finish in the other window')}</p>
       <p className={styles.waitingBody}>
-        {t('beta.node.waiting.body', 'Gloki opened a second window. Approve there with your passkey, then come back here. If you do not see it, look behind this window.')}
+        {t('beta.node.waiting.body', 'Gloki opened a second window. Approve there with your passkey, then come back here. If you do not see it, look behind this window. It can take up to half a minute before you can approve.')}
       </p>
     </div>
   );

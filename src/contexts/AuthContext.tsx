@@ -11,6 +11,7 @@ import { resume, signIn, signOut } from '../services/ibc';
 import { clearOrganization } from '../services/organizationActor';
 import { notifyOrganizationChanged } from '../hooks/useOrganization';
 import { clearPendingAsk } from '../components/identity/verification/pendingAsk';
+import { setBetaDoor } from '../components/onboarding/betaDoor';
 import { startNotificationRuntime } from '../services/notifications';
 import { AuthContext, type AuthContextType } from './useAuth';
 import { getStoredLocale, translate } from '../i18n';
@@ -96,6 +97,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         if (!unreachable) localStorage.removeItem('user');
         localStorage.setItem('loginError', message);
         localStorage.removeItem('loginErrorFrom');
+        // They have an account: the sign-in page must not offer to create one.
+        setBetaDoor(null);
         dispatch(setCurrentUser(null));
       })
       .finally(() => setIsLoading(false));
@@ -138,6 +141,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     localStorage.removeItem('user');
     // The person a newcomer came to ask is kept for the tab: not for the next person.
     clearPendingAsk();
+    // The door they joined through is spent. Left behind, it would open "Create
+    // your account" for someone who has one, and they would make a second.
+    setBetaDoor(null);
 
     // S33: the organization record outlives `user` unless we drop it here —
     // the next person to sign in on this device would inherit the org session
