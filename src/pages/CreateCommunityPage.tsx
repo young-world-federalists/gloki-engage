@@ -8,6 +8,7 @@ import { useT } from '../i18n';
 import { Button, InfoDisclosure, StageStrip } from '../components/shared';
 import AppHeader from '../components/AppHeader';
 import styles from './CreateCommunityPage.module.scss';
+import { errorText } from '../services/errorText';
 
 // English here is the source copy; the render wires each field through t()
 // (createCommunity.feature.{id}.*). Only what a real community has today: the
@@ -80,8 +81,7 @@ const CreateCommunityPage: React.FC = () => {
       else navigate('/identity/communities');
     } catch (err) {
       console.error('[CreateCommunity] Deploy failed:', err);
-      const detail = err instanceof Error ? err.message : String(err);
-      setError(t('createCommunity.error.failed', 'The community was not created. {detail}', { detail }));
+      setError(t('createCommunity.error.failed', 'The community was not created. {detail}', { detail: errorText(err, t) }));
     } finally {
       setIsSubmitting(false);
     }

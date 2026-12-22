@@ -7,6 +7,7 @@ import { Button, Modal } from '../../../shared';
 import * as api from './fundingApi';
 import styles from './FundingFlow.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
+import { reportError } from '../../../../services/errorText';
 
 // This component is rendered by the Community Funds page (Currency.tsx), not by
 // the flow registry — so its props are what the page can supply, and every
@@ -213,7 +214,8 @@ const ContributeForm: React.FC<{
       } else if (msg === 'NO_COMMUNITY') {
         setError(t('funds.contributeNoCommunity', 'Your points were not moved: the community did not load. Try again.'));
       } else {
-        setError(msg || t('funds.contributeFailed', 'Your contribution was not recorded. Try again.'));
+        reportError('FundingFlow', e);
+        setError(t('funds.contributeFailed', 'Your contribution was not recorded. Try again.'));
       }
     } finally {
       setSubmitting(false);
@@ -329,7 +331,8 @@ const AllocationTab: React.FC<{
       if (reload) await reload();
       setInputText('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('funds.addItemFailed', 'Failed to add item.'));
+      reportError('FundingFlow', e);
+      setError(t('funds.addItemFailed', 'Failed to add item.'));
     } finally {
       setAdding(false);
     }
@@ -507,7 +510,8 @@ const FundingFlow: React.FC<FundingFlowProps> = ({ fundContractId, communityId, 
       const mine = budget.allocations.find((a) => a.participantId === currentUser)?.allocation ?? {};
       setDraft((prev) => (prev?.fundId === fundContractId ? prev : { fundId: fundContractId, values: mine }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('funds.loadFailed', 'Failed to load funding data.'));
+      reportError('FundingFlow', e);
+      setError(t('funds.loadFailed', 'Failed to load funding data.'));
     } finally {
       setLoading(false);
     }

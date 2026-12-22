@@ -11,6 +11,7 @@ import { useT } from '../i18n';
 import { Banner, Button, CountryMultiSelect, InfoDisclosure, StageStrip } from '../components/shared';
 import { useOrganization } from '../hooks/useOrganization';
 import styles from './CreateInitiativePage.module.scss';
+import { errorText } from '../services/errorText';
 
 // ─── Vocabulary decision (Gloki product voice, confirmed with Eston, Batch 3 C7)
 // An *initiative* is the whole effort that travels the 5-stage pipeline
@@ -155,8 +156,7 @@ const CreateInitiativePage: React.FC = () => {
       navigate(`/community/${communityId}`, { state: { initiativeCreated: true } });
     } catch (err) {
       console.error('[CreateInitiative] Submit failed:', err);
-      const detail = err instanceof Error ? err.message : String(err);
-      setError(t('initiative.error.submitFailed', 'Your issue was not posted. What you wrote is still here. {detail}', { detail }));
+      setError(t('initiative.error.submitFailed', 'Your issue was not posted. What you wrote is still here. {detail}', { detail: errorText(err, t) }));
     } finally {
       setIsSubmitting(false);
     }

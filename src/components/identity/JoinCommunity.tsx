@@ -14,6 +14,7 @@ import { Banner, Button } from '../shared';
 import { joinRequestLink } from '../../utils/joinRequest';
 import { secretVoteOffered } from '../../services/secretVote';
 import { ensureBallotPaper } from '../../services/contracts/secretBallot';
+import { errorKind, errorText, reportError } from '../../services/errorText';
 
 // No longer using CommunityInvite type; use plain object with server, agent, contract
 const JoinCommunity: React.FC = () => {
@@ -123,7 +124,10 @@ const JoinCommunity: React.FC = () => {
       // Whether the community is open says what a refusal means; a node that cannot say leaves it unknown.
       const open = /refused/i.test(message) ? await answersVisitors(contract, { server, agent }).catch(() => null) : null;
       if (!/refused/i.test(message)) {
-        failJoin(message);
+        reportError('JoinCommunity', error);
+        failJoin(errorKind(error) === 'network'
+          ? t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.')
+          : t('members.joinFailed', 'You have not joined yet: something went wrong. Try again.') + ' ' + errorText(error, t));
       } else if (open === null) {
         failJoin(t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.'));
       } else if (open) {

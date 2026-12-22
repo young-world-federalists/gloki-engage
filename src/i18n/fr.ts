@@ -1930,6 +1930,9 @@ const fr: Dictionary = {
   'trust.scanLocalNote': 'Cela vérifie seulement la carte. Cela n’ajoute pas de garant.',
   'mandate.real.noResultTitle': 'Pas encore de mandat',
   'mandate.tied': 'Égalité : {a} et {b}',
+  'flow.error.timeout': 'La préparation a pris trop de temps. Le réseau est peut-être lent ou hors ligne. Réessayez.',
+  'flow.error.unavailable': 'Impossible d’ouvrir ceci dans cette communauté. Réessayez. Si cela continue, la communauté vient peut-être d’une ancienne version de l’application.',
+  'flow.error.setup': 'La préparation n’a pas abouti. {detail}',
 };
 
 export default fr;

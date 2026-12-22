@@ -5,6 +5,10 @@ import { deployContract, joinContract, contractWrite, contractRead } from '../..
 import { normalizeStageContract } from '../../../../services/contracts/initiative';
 import { isDemoDataMode } from '../../../../services/dataMode';
 import type { IMethod } from '../../../../services/interfaces';
+import { useT } from '../../../../i18n';
+import { errorText } from '../../../../services/errorText';
+
+type FlowFailure = { kind: 'timeout' | 'unavailable' | 'setup'; err?: unknown };
 
 interface UseFlowContractResult {
   contractId: string | null;
@@ -37,8 +41,9 @@ export function useFlowContract(
   const attempted = useRef(false);
   const failed = useRef(false);
   const [hasError, setHasError] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [statusMessage, setStatusMessage] = useState('');
+  // What went wrong, kept as a kind so the sentence follows the page's language.
+  const [failure, setFailure] = useState<FlowFailure | null>(null);
+  const t = useT();
 
   const isShared = !!parentContractId && !!stageKey;
   // On a real page the parent contract implements every stage's methods on
@@ -52,8 +57,7 @@ export function useFlowContract(
     failed.current = false;
     attempted.current = false;
     setHasError(false);
-    setErrorMessage('');
-    setStatusMessage('');
+    setFailure(null);
   }, []);
 
   // ── Stale deploying recovery ────────────────────────────────────────────────
@@ -92,8 +96,7 @@ export function useFlowContract(
         console.warn(`[FlowContract] TIMEOUT: Deploy of ${contractName} for ${instanceId} did not complete within ${DEPLOY_TIMEOUT_MS / 1000}s`);
         failed.current = true;
         setHasError(true);
-        setErrorMessage('Setup timed out. The server may be slow or offline. Try again later.');
-        setStatusMessage('');
+        setFailure({ kind: 'timeout' });
         dispatch(clearDeploying({ instanceId }));
       }
     }, DEPLOY_TIMEOUT_MS);
@@ -109,7 +112,6 @@ export function useFlowContract(
         clearTimeout(timeoutId);
         if (failed.current) return;
         const id = (response as { id?: string }).id || (response as string);
-        setStatusMessage('');
         dispatch(setContract({ instanceId, contractId: id }));
       })
       .catch((err) => {
@@ -118,8 +120,7 @@ export function useFlowContract(
         console.error(`[FlowContract] ERROR deploying ${contractName} for ${instanceId}:`, err);
         failed.current = true;
         setHasError(true);
-        setErrorMessage(`Failed to deploy: ${err instanceof Error ? err.message : 'Unknown error'}. Check your server connection.`);
-        setStatusMessage('');
+        setFailure({ kind: 'setup', err });
         dispatch(clearDeploying({ instanceId }));
       });
 
@@ -143,8 +144,7 @@ export function useFlowContract(
         console.warn(`[FlowContract] TIMEOUT: Shared setup of ${contractName} for ${instanceId} did not complete within ${DEPLOY_TIMEOUT_MS / 1000}s`);
         failed.current = true;
         setHasError(true);
-        setErrorMessage('Setup timed out. The server may be slow or offline. Try again later.');
-        setStatusMessage('');
+        setFailure({ kind: 'timeout' });
         dispatch(clearDeploying({ instanceId }));
       }
     }, DEPLOY_TIMEOUT_MS);
@@ -172,8 +172,7 @@ export function useFlowContract(
           console.warn(`[FlowContract] Parent ${parentContractId} does not expose get_stage_contract for ${stageKey} — unsupported:`, err);
           failed.current = true;
           setHasError(true);
-          setErrorMessage("This feature isn't available on this community — it was created before this feature was added. New communities support it.");
-          setStatusMessage('');
+          setFailure({ kind: 'unavailable' });
           dispatch(clearDeploying({ instanceId }));
           return;
         }
@@ -183,7 +182,6 @@ export function useFlowContract(
 
         if (existing?.contractId) {
           if (existing.address && existing.agent) {
-            setStatusMessage('Joining shared contract...');
             // Sub-contract exists → join it
             try {
               await joinContract();
@@ -192,10 +190,8 @@ export function useFlowContract(
             }
           }
           if (failed.current) return;
-          setStatusMessage('');
           dispatch(setContract({ instanceId, contractId: existing.contractId }));
         } else {
-          setStatusMessage('No existing contract found — deploying new one...');
           // No sub-contract yet → deploy and store info on parent
           const response = await deployContract({
             serverUrl,
@@ -207,7 +203,6 @@ export function useFlowContract(
           if (failed.current) return;
 
           const newId = (response as { id?: string }).id || (response as string);
-          setStatusMessage('Registering contract with community...');
 
           // Register once via a dedicated contract method so generic detail writes cannot overwrite it.
           const registration = await contractWrite({
@@ -236,8 +231,7 @@ export function useFlowContract(
             console.warn(`[FlowContract] Registration rejected for ${stageKey} on ${parentContractId}:`, registrationObj.error);
             failed.current = true;
             setHasError(true);
-            setErrorMessage(`This feature isn't available on this community or initiative. ${registrationObj.error}`);
-            setStatusMessage('');
+            setFailure({ kind: 'unavailable' });
             dispatch(clearDeploying({ instanceId }));
             return;
           }
@@ -253,8 +247,7 @@ export function useFlowContract(
             console.warn(`[FlowContract] Registration missing contractId for ${stageKey} on ${parentContractId}. Old community?`, registrationObj);
             failed.current = true;
             setHasError(true);
-            setErrorMessage("This feature isn't available on this community — it was created before this feature was added. New communities support it.");
-            setStatusMessage('');
+            setFailure({ kind: 'unavailable' });
             dispatch(clearDeploying({ instanceId }));
             return;
           }
@@ -263,7 +256,6 @@ export function useFlowContract(
           const finalContractId = registeredContractId;
 
           if (registered?.contractId && registered.contractId !== newId && registered.address && registered.agent) {
-            setStatusMessage('Joining shared contract...');
             try {
               await joinContract();
             } catch {
@@ -271,7 +263,6 @@ export function useFlowContract(
             }
           }
 
-          setStatusMessage('');
           dispatch(setContract({ instanceId, contractId: finalContractId }));
         }
         clearTimeout(timeoutId);
@@ -281,8 +272,7 @@ export function useFlowContract(
         console.error(`[FlowContract] ERROR setting up shared contract for ${instanceId}:`, err);
         failed.current = true;
         setHasError(true);
-        setErrorMessage(`Failed to set up: ${err instanceof Error ? err.message : 'Unknown error'}. Check your server connection.`);
-        setStatusMessage('');
+        setFailure({ kind: 'setup', err });
         dispatch(clearDeploying({ instanceId }));
       }
     })();
@@ -290,15 +280,23 @@ export function useFlowContract(
     return () => { clearTimeout(timeoutId); };
   }, [isShared, isSingleContract, instanceId, contractId, isDeploying, serverUrl, publicKey, parentContractId, stageKey, contractName, contractFileName, contractCode, dispatch, hasError, scopeReady]);
 
+  const errorMessage = !failure
+    ? ''
+    : failure.kind === 'timeout'
+      ? t('flow.error.timeout', 'Setting this up took too long. The network may be slow or offline. Try again.')
+      : failure.kind === 'unavailable'
+        ? t('flow.error.unavailable', 'This could not be opened in this community. Try again. If it keeps happening, the community may come from an older version of the app.')
+        : t('flow.error.setup', 'This could not be set up. {detail}', { detail: errorText(failure.err, t) });
+
   return {
     contractId,
     isReady: contractId !== null,
     isDeploying,
     hasError,
     errorMessage,
-    // A deploy starts with its mode's first step; later steps set their own message.
-    statusMessage: statusMessage
-      || (isDeploying ? (isShared ? 'Looking up existing contract...' : 'Deploying contract to the network...') : ''),
+    // Always empty: each flow shows its own translated "Setting up…" line. The steps are in the
+    // console, under [FlowContract].
+    statusMessage: '',
     retry,
   };
 }

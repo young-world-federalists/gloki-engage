@@ -6,6 +6,7 @@ import { proposeMerge } from './mergeApi';
 import { useT } from '../../../../i18n';
 import { Banner, Button, Modal } from '../../../shared';
 import styles from './MergeProposalSubmitModal.module.scss';
+import { errorText } from '../../../../services/errorText';
 
 interface MergeProposalSubmitModalProps {
   targetInitiativeId: string;
@@ -86,7 +87,7 @@ const MergeProposalSubmitModal: React.FC<MergeProposalSubmitModalProps> = ({
       if (onSubmitted) onSubmitted();
       onClose();
     } catch (err) {
-      setError(t('deliberation.merge.submit.failed', 'Your suggestion was not sent. {detail}', { detail: err instanceof Error ? err.message : 'unknown error' }));
+      setError(t('deliberation.merge.submit.failed', 'Your suggestion was not sent. {detail}', { detail: errorText(err, t) }));
     } finally {
       setSubmitting(false);
     }

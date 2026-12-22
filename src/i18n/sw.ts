@@ -1928,6 +1928,9 @@ const sw: Dictionary = {
   'trust.scanLocalNote': 'Hii inakagua kadi tu. Haiongezi mdhamini.',
   'mandate.real.noResultTitle': 'Bado hakuna agizo',
   'mandate.tied': 'Sare: {a} na {b}',
+  'flow.error.timeout': 'Maandalizi yamechukua muda mrefu mno. Huenda mtandao ni wa polepole au haupatikani. Jaribu tena.',
+  'flow.error.unavailable': 'Hili halikuweza kufunguliwa katika jumuiya hii. Jaribu tena. Likiendelea, huenda jumuiya hii imetoka katika toleo la zamani la programu.',
+  'flow.error.setup': 'Maandalizi hayakufanikiwa. {detail}',
 };
 
 export default sw;

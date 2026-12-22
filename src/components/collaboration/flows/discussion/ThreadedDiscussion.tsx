@@ -114,7 +114,7 @@ const Composer: React.FC<{
       setShowSources(false);
     } catch (err) {
       console.error('[ThreadedDiscussion] Failed to post comment:', err);
-      setError(err instanceof Error ? err.message : t('deliberation.thread.postFailed', "Your post was not sent. Your text is still here. Try again."));
+      setError(t('deliberation.thread.postFailed', "Your post was not sent. Your text is still here. Try again."));
     } finally {
       setSubmitting(false);
     }

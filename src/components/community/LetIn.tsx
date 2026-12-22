@@ -5,6 +5,7 @@ import { useT } from '../../i18n';
 import { communityAccess, letIn } from '../../services/contracts/glokiEngageCommunity';
 import { agentInRequest, requestInParams } from '../../utils/joinRequest';
 import styles from './LetIn.module.scss';
+import { errorText, reportError } from '../../services/errorText';
 
 interface LetInProps {
   communityId: string;
@@ -54,8 +55,8 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
       if (requestInParams(params)) setParams({}, { replace: true });
       setOutcome({ tone: 'success', text: t('members.letIn.done', 'They can join now. Tell them to press Join again.') });
     } catch (err) {
-      const error = err instanceof Error ? err.message : String(err);
-      setOutcome({ tone: 'error', text: t('members.letIn.failed', "They were not let in. {error}", { error }) });
+      reportError('LetIn', err);
+      setOutcome({ tone: 'error', text: t('members.letIn.failed', "They were not let in. {error}", { error: errorText(err, t) }) });
     } finally {
       setBusy(false);
     }
