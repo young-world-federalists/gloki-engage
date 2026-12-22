@@ -2,13 +2,14 @@ import { useEffect, useEffectEvent } from 'react';
 import { eventStreamService } from '../../../../services/eventStream';
 import type { BlockchainEvent } from '../../../../services/eventStream';
 import { eventsMayBeLost, onStreamStatus } from '../../../../services/ibc';
-import { DEBOUNCE_MS, debounce, pageHolds, streamCatchUp, visibilityCatchUp, type Debounced } from '../../../../services/liveSync';
+import { DEBOUNCE_MS, READ_GAP_MS, debounce, pageHolds, streamCatchUp, visibilityCatchUp, type Debounced } from '../../../../services/liveSync';
 
 /**
  * How a subscriber is called.
  *
  * `debounceMs` (default 300): one call for a burst of writes, this long after
- * the last; 0 calls at once on every write, as before W0-4.
+ * the last, and never two within a second (READ_GAP_MS); 0 calls at once on
+ * every write, as before W0-4.
  *
  * `catchUp` (default false): also call when events may have been lost: the
  * stream is open again after reconnecting (or after it was turned back on), the
@@ -86,7 +87,7 @@ function watchContracts(
   const callFor = (contractId: string): Debounced => {
     let call = calls.get(contractId);
     if (!call) {
-      call = debounce(() => onChange(contractId), debounceMs);
+      call = debounce(() => onChange(contractId), debounceMs, undefined, READ_GAP_MS);
       calls.set(contractId, call);
     }
     return call;

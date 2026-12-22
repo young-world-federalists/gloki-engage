@@ -2,7 +2,10 @@
 // behind useContractSync and useIssueSnapshot, with no React, no browser and no
 // node, so Node's test runner can check them (liveSync.test.ts).
 //
-// - A subscriber is called once for a burst of writes: 300 ms after the last.
+// - A subscriber is called once for a burst of writes: 300 ms after the last,
+//   and never twice within a second (READ_GAP_MS): a page reads each part at
+//   most once a second, however the writes come (a vote's plan, then its move
+//   a moment later).
 // - Events sent while the stream was not open are lost, so a page catches up
 //   when the stream is open again after `reconnecting` (or after `closed`,
 //   once it had been open), when a tab comes back after 30 s or more hidden,
@@ -16,6 +19,8 @@
 
 /** How long a subscriber waits after the last event of a burst. */
 export const DEBOUNCE_MS = 300;
+/** The least time between two calls of one subscriber. */
+export const READ_GAP_MS = 1000;
 /** A tab hidden at least this long reads again when it comes back. */
 export const HIDDEN_CATCH_UP_MS = 30_000;
 /** The issue page's re-read for a reader whose node holds nothing. */
@@ -47,11 +52,23 @@ export interface Debounced {
 }
 
 /**
- * Calls `run` once, `ms` after the last of a burst of pokes. With `ms` 0 or
- * less every poke calls `run` at once, as pages did before.
+ * Calls `run` once, `ms` after the last of a burst of pokes, and at least
+ * `gapMs` after its previous call (a burst that comes sooner waits for it).
+ * With `ms` 0 or less every poke calls `run` at once, as pages did before.
  */
-export function debounce(run: () => void, ms: number, clock: Clock = realClock): Debounced {
+export function debounce(run: () => void, ms: number, clock: Clock = realClock, gapMs = 0): Debounced {
   let waiting: unknown = null;
+  let lastRun = Number.NEGATIVE_INFINITY;
+  const fire = () => {
+    const wait = lastRun + gapMs - clock.now();
+    if (wait > 0) {
+      waiting = clock.later(fire, wait);
+      return;
+    }
+    waiting = null;
+    lastRun = clock.now();
+    run();
+  };
   return {
     poke() {
       if (ms <= 0) {
@@ -59,10 +76,7 @@ export function debounce(run: () => void, ms: number, clock: Clock = realClock):
         return;
       }
       if (waiting !== null) clock.cancel(waiting);
-      waiting = clock.later(() => {
-        waiting = null;
-        run();
-      }, ms);
+      waiting = clock.later(fire, ms);
     },
     cancel() {
       if (waiting !== null) clock.cancel(waiting);

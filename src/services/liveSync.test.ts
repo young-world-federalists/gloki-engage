@@ -5,6 +5,7 @@ import {
   DEBOUNCE_MS,
   HIDDEN_CATCH_UP_MS,
   HOLD_MAX_MS,
+  READ_GAP_MS,
   RECONNECT_MAX_MS,
   RECONNECT_SHORT_FOR_MS,
   SAY_BURST_MS,
@@ -338,4 +339,24 @@ test('a subscriber held through a burst of writes reads once when the hold ends'
   release();
   advance(DEBOUNCE_MS);
   assert.equal(reads, 1);
+});
+
+test('a subscriber is never called twice within a second: a burst soon after waits for the gap', () => {
+  const { clock, advance } = handClock();
+  const at: number[] = [];
+  const d = debounce(() => at.push(clock.now()), DEBOUNCE_MS, clock, READ_GAP_MS);
+  d.poke(); // the vote's plan
+  advance(DEBOUNCE_MS);
+  assert.deepEqual(at, [300]);
+  advance(400);
+  d.poke(); // its move, 700 ms after the first event
+  advance(DEBOUNCE_MS);
+  assert.deepEqual(at, [300], 'waits for the gap');
+  assert.equal(d.pending(), true);
+  advance(DEBOUNCE_MS);
+  assert.deepEqual(at, [300, 1300]);
+  advance(3000);
+  d.poke(); // a later write: no wait beyond the debounce
+  advance(DEBOUNCE_MS);
+  assert.deepEqual(at, [300, 1300, 4600]);
 });
