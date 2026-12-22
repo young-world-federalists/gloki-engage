@@ -14,33 +14,6 @@ $doors-wide: $breakpoint-lg; // two columns from here, as on the site
   color: $text;
 }
 
-// Brand row: the site's header (mark, wordmark, a hairline under it).
-.top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: $spacing-lg;
-  width: 100%;
-  max-width: 34rem;
-  margin: 0 auto;
-  padding: $spacing-sm $spacing-lg;
-  min-height: 3.75rem;
-  border-bottom: 1px solid $line;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.625rem;
-  margin: 0;
-  min-height: $touch-target-min;
-  font-family: $font-display;
-  font-weight: $font-semibold;
-  font-size: $text-lg;
-  line-height: 1;
-  color: $text;
-}
-
 .wrap {
   width: 100%;
   max-width: 34rem;
@@ -210,11 +183,6 @@ $doors-wide: $breakpoint-lg; // two columns from here, as on the site
 // Two columns, as on the site: the words and the doors on the left, the
 // picture on the right with its caption in Jost.
 @media (min-width: $doors-wide) {
-  .top {
-    max-width: 72rem;
-    padding-inline: $spacing-xl;
-  }
-
   .wrap {
     max-width: 72rem;
     display: grid;

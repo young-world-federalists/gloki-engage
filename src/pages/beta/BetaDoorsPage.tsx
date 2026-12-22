@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { ArrowRight, Building2, ChevronRight } from 'lucide-react';
-import { Banner, Button, GlokiMark, LanguageSwitcher, PersonFigure, VouchFigure } from '../../components/shared';
+import { Banner, Button, PersonFigure, VouchFigure } from '../../components/shared';
 import ProvenanceLine from '../../components/identity/ProvenanceLine';
-import { SHOW_LANGUAGES } from '../../appMode';
+import SignedOutTop from '../../components/identity/SignedOutTop';
 import { useT } from '../../i18n';
 import type { AccountKind } from '../../services/interfaces';
 import { getBetaDoor, setBetaDoor } from '../../components/onboarding/betaDoor';
@@ -48,14 +48,7 @@ const BetaDoorsPage: React.FC = () => {
 
   return (
     <div className={styles.page}>
-      <header className={styles.top}>
-        <p className={styles.brand}>
-          <GlokiMark size={32} />
-          <span>{t('beta.doors.title', 'Gloki')}</span>
-        </p>
-        {/* English only in the test (Eston, 2026-10-23); the switcher stays in the bundle. */}
-        {SHOW_LANGUAGES && <LanguageSwitcher />}
-      </header>
+      <SignedOutTop wide />
 
       <main id="main" className={styles.wrap}>
         {hasAsk && (
