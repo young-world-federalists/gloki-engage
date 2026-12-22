@@ -23,9 +23,9 @@
 .inputField {
   width: 100%;
   padding: $spacing-md;
-  border: 1px solid $gray-300;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   transition: border-color $transition-base, box-shadow $transition-base;
   box-sizing: border-box;
   background: $surface;

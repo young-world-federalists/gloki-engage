@@ -176,6 +176,21 @@ button {
   }
 }
 
+// Form controls: browsers give inputs their own small system font. They take the
+// reading font at reading size instead (17px also stops iOS zooming on focus).
+input,
+textarea,
+select {
+  font-family: inherit;
+  font-size: $text-base;
+  line-height: $leading-ui;
+  color: inherit;
+}
+::placeholder {
+  color: $text-soft;
+  opacity: 1;
+}
+
 // Dark mode: theme the app shell so every page inherits a dark surface.
 // Component modules layer their own dark treatments on top of this.
 @include dark {
@@ -190,11 +205,6 @@ button {
   ::selection {
     background: $primary-on-dark;
     color: $ink;
-  }
-  // S43 (critique, detector): browser-default placeholder grey sits at 3.2:1 on dark fields.
-  ::placeholder {
-    color: $dark-text-secondary;
-    opacity: 1;
   }
 }
 

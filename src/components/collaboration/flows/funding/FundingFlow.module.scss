@@ -45,7 +45,7 @@
   width: 100%;
   min-height: 44px;
   padding: $spacing-md $spacing-lg;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   font-size: $text-base;
   font-family: inherit;
@@ -64,7 +64,7 @@
   width: 100%;
   min-height: 44px;
   padding: $spacing-md $spacing-lg;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   font-size: $text-base;
   color: $gray-800;
@@ -462,9 +462,9 @@
   min-width: 0;
   min-height: 44px;
   padding: $spacing-md $spacing-lg;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   color: $gray-800;
   outline: none;
   transition: border-color $transition-base;
@@ -540,7 +540,7 @@
   width: 72px;
   min-height: 44px;
   padding: $spacing-xs $spacing-sm;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-sm;
   font-size: $text-sm;
   font-weight: $font-semibold;
@@ -711,7 +711,7 @@
   .addInput,
   .ptsField {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
     &::placeholder { color: $dark-text-secondary; }
   }

@@ -322,10 +322,10 @@
   width: 100%;
   padding: $spacing-sm $spacing-md;
   font: inherit;
-  font-size: $text-sm;
+  font-size: $text-base;
   color: $gray-900;
   background: $surface;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   box-sizing: border-box;
 
@@ -351,7 +351,7 @@
 }
 
 .formInput {
-  height: 40px;
+  min-height: $touch-target-min;
 }
 
 .formTextarea {

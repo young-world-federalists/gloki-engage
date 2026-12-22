@@ -18,9 +18,9 @@
 .composeTextarea {
   width: 100%;
   padding: $spacing-md $spacing-lg;
-  border: 1.5px solid $gray-300;
+  border: 1.5px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   font-family: inherit;
   color: $gray-800;
   background-color: $surface;
@@ -204,7 +204,7 @@
   .composeTextarea {
     background: $dark-bg;
     color: $dark-text;
-    border-color: $dark-border;
+    border-color: $control-border;
     &::placeholder { color: $dark-text-secondary; }
   }
 

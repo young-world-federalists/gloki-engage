@@ -345,6 +345,52 @@ $sticky-scroll-offset: 76px;
   color: $text-soft;
 }
 
+// Form fields (21 Dec 2026). One look for every input, textarea and select: the
+// edge is $control-border (3:1 on every ground), 44px tall at least, 17px text.
+// The global :focus-visible ring is added on top of the darker focus edge.
+@mixin text-field {
+  width: 100%;
+  min-height: $touch-target-min;
+  padding: $spacing-sm $spacing-md;
+  font-family: $font-body;
+  font-size: $text-base;
+  line-height: $leading-ui;
+  color: $text;
+  background: $surface;
+  border: 1px solid $control-border;
+  border-radius: $radius-md;
+
+  &:hover:not(:disabled):not(:focus) {
+    border-color: $text-soft;
+  }
+  &:focus {
+    border-color: $text;
+  }
+  &[aria-invalid='true'] {
+    border-color: $error-text;
+    border-width: 2px;
+  }
+  &:disabled {
+    background: $disabled-bg;
+    color: $disabled-text;
+    border-color: $line;
+    cursor: not-allowed;
+  }
+}
+// Label above a field.
+@mixin field-label {
+  @include control-label;
+  display: block;
+  font-size: $text-sm;
+  color: $text;
+  margin-bottom: $spacing-xs;
+}
+// Help text under a field.
+@mixin field-hint {
+  @include caption;
+  margin-top: $spacing-xs;
+}
+
 // Figures that sit in a column, update in place, or get compared to each other
 // (tallies, counts, percentages, strengths) render with fixed-width digits, so a
 // number doesn't jitter sideways when it changes and columns of numbers line up.

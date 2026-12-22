@@ -121,9 +121,9 @@
 .textarea {
   flex: 1;
   padding: $spacing-md $spacing-lg;
-  border: 1.5px solid $gray-300;
+  border: 1.5px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   font-family: inherit;
   color: $gray-800;
   resize: none;
@@ -212,7 +212,7 @@
 
   .textarea {
     background: $dark-bg;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
 
     &::placeholder {

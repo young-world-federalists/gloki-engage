@@ -61,9 +61,9 @@
 .descInput {
   width: 100%;
   padding: $spacing-xs $spacing-sm;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-sm;
-  font-size: $text-sm;
+  font-size: $text-base;
   color: $gray-800;
   outline: none;
   box-sizing: border-box;
@@ -74,7 +74,7 @@
 }
 
 .descInput {
-  font-size: $text-xs;
+  font-size: $text-base;
   color: $gray-600;
 }
 

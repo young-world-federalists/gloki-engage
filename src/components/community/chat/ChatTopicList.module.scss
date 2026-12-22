@@ -17,9 +17,9 @@
   min-height: 44px; // touch-target floor (W5)
   box-sizing: border-box;
   padding: $spacing-md $spacing-lg;
-  border: 1.5px solid $gray-300;
+  border: 1.5px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   font-family: inherit;
   color: $gray-800;
   outline: none;
@@ -126,7 +126,7 @@
 @include dark {
   .titleInput {
     background: $dark-bg;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
 
     &::placeholder {

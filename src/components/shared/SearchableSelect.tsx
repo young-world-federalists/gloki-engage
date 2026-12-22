@@ -63,7 +63,7 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
     <div className={styles.container} ref={containerRef}>
       <button
         type="button"
-        className={`${styles.trigger} ${disabled ? styles.disabled : ''}`}
+        className={styles.trigger}
         onClick={() => !disabled && setIsOpen(!isOpen)}
         disabled={disabled}
       >

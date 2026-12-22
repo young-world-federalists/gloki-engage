@@ -89,7 +89,7 @@
 }
 .input {
   height: 44px;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   padding: 0 $spacing-md;
   font-size: $text-base;
@@ -119,7 +119,7 @@
   }
   .input {
     background: $dark-bg;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
   }
   .fieldLabel {

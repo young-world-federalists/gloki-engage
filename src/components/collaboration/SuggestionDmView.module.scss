@@ -59,11 +59,11 @@
   min-height: 88px; // ~3 lines — the composer is this page's primary act (S18 W1)
   padding: $spacing-sm $spacing-md;
   font: inherit;
-  font-size: $text-sm;
+  font-size: $text-base;
   line-height: 1.4;
   color: $gray-900;
   background: $surface;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   resize: none;
 

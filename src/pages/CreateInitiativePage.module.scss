@@ -183,9 +183,9 @@
 .inputField {
   width: 100%;
   padding: $spacing-md;
-  border: 1px solid $gray-300;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   color: $gray-800;
   background: $surface;
   transition: border-color $transition-base;
@@ -305,7 +305,7 @@
 
   .inputField {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
 
     &:focus {

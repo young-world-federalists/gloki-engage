@@ -55,7 +55,7 @@
 .fieldSelect {
   display: flex;
   gap: $spacing-lg;
-  font-size: $text-sm;
+  font-size: $text-base;
   color: $gray-600;
 
   label {
@@ -73,8 +73,8 @@
 .textarea {
   width: 100%;
   padding: $spacing-sm;
-  font-size: $text-sm;
-  border: 1px solid $gray-200;
+  font-size: $text-base;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   resize: vertical;
   font-family: inherit;
@@ -340,7 +340,7 @@
 
   .textarea {
     background: $dark-bg;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
   }
 

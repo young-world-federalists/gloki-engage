@@ -116,8 +116,8 @@
   color: $error-text;
 }
 .input {
-  height: 44px;
-  border: 1px solid $gray-200;
+  min-height: $touch-target-min;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   padding: 0 $spacing-md;
   font-size: $text-base;
@@ -258,6 +258,9 @@
     background: $dark-bg;
     border-color: $dark-border;
     color: $dark-text;
+  }
+  .input {
+    border-color: $control-border;
   }
 }
 

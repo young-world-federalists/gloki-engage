@@ -75,9 +75,9 @@
   width: 100%;
   min-height: 44px;
   padding: 0 $spacing-md;
-  border: 1px solid $gray-300;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   font-family: inherit;
   color: $gray-800;
   background: $surface;
@@ -121,9 +121,9 @@
   width: 100%;
   min-height: 44px;
   padding: $spacing-md;
-  border: 1px solid $gray-300;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   font-family: inherit;
   color: $gray-800;
   background: $surface;

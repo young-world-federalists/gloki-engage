@@ -27,11 +27,11 @@
   box-sizing: border-box;
   padding: $spacing-sm $spacing-md;
   font: inherit;
-  font-size: $text-sm;
+  font-size: $text-base;
   line-height: 1.5;
   color: $gray-900;
   background: $surface;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   resize: vertical;
 

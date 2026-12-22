@@ -38,7 +38,7 @@
 .addForm { display: flex; flex-direction: column; gap: $spacing-sm; }
 .addTextarea, .commitInput {
   width: 100%; box-sizing: border-box; padding: $spacing-sm $spacing-md;
-  border: 1px solid $gray-200; border-radius: $radius-md; font-size: $text-sm; color: $gray-800;
+  border: 1px solid $control-border; border-radius: $radius-md; font-size: $text-base; color: $gray-800;
   &:focus { border-color: $text; outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; }
   &::placeholder { color: $gray-500; }
 }
@@ -194,7 +194,7 @@
   .credentials { color: $dark-text-secondary; }
   .addBtn { border-color: $dark-border; color: $dark-text-secondary; &:hover { color: $dark-text; } }
   .addTextarea, .commitInput {
-    background: $dark-bg; border-color: $dark-border; color: $dark-text;
+    background: $dark-bg; border-color: $control-border; color: $dark-text;
     &::placeholder { color: $dark-text-secondary; }
   }
   .actionRow { border-top-color: $dark-border; }

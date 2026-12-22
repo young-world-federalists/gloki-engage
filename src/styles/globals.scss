@@ -45,27 +45,7 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Form Components */
 .input-field {
-  width: 100%;
-  padding: $spacing-md;
-  border: 1px solid $gray-300;
-  border-radius: $radius-md;
-  font-family: inherit;
-  font-size: $text-base;
-  transition: border-color $transition-base, box-shadow $transition-base;
-  background-color: $surface;
-  color: $text;
-
-  &:focus {
-    outline: $focus-ring-width solid $focus-ring;
-    outline-offset: 1px;
-    border-color: $text;
-  }
-
-  &:disabled {
-    background-color: $gray-100;
-    color: $gray-600;
-    cursor: not-allowed;
-  }
+  @include text-field;
 }
 
 .form-group {
@@ -230,21 +210,6 @@ h1, h2, h3, h4, h5, h6 {
   .loading-spinner-small {
     border: 2px solid $dark-border;
     border-top: 2px solid currentColor;
-  }
-
-  .input-field {
-    background-color: $dark-bg;
-    color: $dark-text;
-    border-color: $dark-border;
-
-    &:focus {
-      border-color: $dark-text;
-    }
-
-    &:disabled {
-      background-color: $dark-surface;
-      color: $dark-text-secondary;
-    }
   }
 
   .form-group label {
