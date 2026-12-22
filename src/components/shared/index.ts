@@ -104,3 +104,9 @@ export { default as SearchableSelect } from './SearchableSelect';
 export { default as StageFooter } from './StageFooter';
 export { default as LanguageSwitcher } from './LanguageSwitcher';
 ;
+
+// Live lists and drafts (W0-4): others' new items wait behind the pill; closing a form with text asks.
+export { default as NewItemsPill } from './NewItemsPill';
+export type { NewItemsPillProps } from './NewItemsPill';
+export { default as DiscardDraftDialog } from './DiscardDraftDialog';
+export type { DiscardDraftDialogProps } from './DiscardDraftDialog';
