@@ -606,4 +606,20 @@ export function onStreamStatus(listener: (status: StreamStatus) => void): () => 
   };
 }
 
+/**
+ * Opens the event stream again, from a click ("Turn them back on"): the
+ * client stops reconnecting when reopening needs the user's passkey, which
+ * only a click may ask for. Call it straight from the click handler.
+ * Resolves once the stream is open; rejects when nobody is signed in or the
+ * node refuses it. Its state is told through onStreamStatus.
+ */
+export function reconnectStream(): Promise<void> {
+  const a = app;
+  if (!a?.ibc || !a.agent) return Promise.reject(coded('Not signed in to a node', 'signed-out'));
+  watchStreamStatus(a);
+  return a.ibc.connect().catch((err: unknown) => {
+    throw contractError(err);
+  });
+}
+
 export type { IbcEvent, StreamStatus };
