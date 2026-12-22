@@ -2,6 +2,7 @@ import React from 'react';
 import { Button } from '../../shared';
 import { MessagesSquare, Scale, HeartHandshake, Lock } from 'lucide-react';
 import { useT } from '../../../i18n';
+import ProvenanceLine from '../../identity/ProvenanceLine';
 import styles from './steps.module.scss';
 
 interface Props {
@@ -13,8 +14,9 @@ interface Props {
 /**
  * Consent step (S11 P2). No longer skippable — core consent is required. Beyond
  * the four community promises it names what we collect (also who runs the
- * ballot boxes, since 2026-12-14) and links placeholder privacy/data terms. The
- * single primary action records consent. The beta build does not show it.
+ * ballot boxes, since 2026-12-14). There is no privacy notice to link to yet, so
+ * it links to none; the foot says who is behind the pilot. The single primary
+ * action records consent. The beta build does not show it.
  */
 const RulesStep: React.FC<Props> = ({ onAgree, onBack, headingRef }) => {
   const t = useT();
@@ -46,16 +48,17 @@ const RulesStep: React.FC<Props> = ({ onAgree, onBack, headingRef }) => {
         ))}
       </ul>
 
+      {/* Beside the promises, what is true of the software today. */}
+      <div className={styles.know}>
+        <p>{t('beta.node.know.read', 'This is a test version. Whoever runs your node can read what you store on it. Nothing is encrypted yet.')}</p>
+      </div>
+
       <h2 className={styles.subheading}>{t('onboarding.consent.collectTitle', 'What we collect')}</h2>
       <ul className={styles.collectList}>
         {collected.map((c, i) => <li key={i}>{c}</li>)}
       </ul>
       <p className={styles.consentNote}>
-        {t('onboarding.consent.pilotNote', 'This is an early pilot. What you share is kept on the servers your community runs on.')}{' '}
-        <a href="#privacy" className={styles.consentLink}>{t('onboarding.consent.privacyLink', 'Privacy notice')}</a>
-        {' · '}
-        <a href="#data" className={styles.consentLink}>{t('onboarding.consent.dataLink', 'How your data is used')}</a>
-        {' '}({t('onboarding.consent.placeholder', 'placeholders for the pilot')})
+        {t('onboarding.consent.pilotNote', 'This is an early pilot. What you share is kept on the servers your community runs on.')}
       </p>
 
       <div className={styles.actions}>
@@ -68,6 +71,8 @@ const RulesStep: React.FC<Props> = ({ onAgree, onBack, headingRef }) => {
           </Button>
         </div>
       </div>
+
+      <ProvenanceLine compact />
     </section>
   );
 };
