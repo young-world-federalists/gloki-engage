@@ -16,6 +16,25 @@ exactly** — `add_proposal`/`proposal_id`/`get_results`/`get_proposals` etc. Th
 words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
+
+## 2026-12-22 — Doors: a newcomer knocks instead of sending a link (`CommunityDoor.sol`)
+
+A members-only community refuses a join from anyone no member has let in, before the newcomer can
+say anything to it. Each member who invites now has one door, a small contract on their own node,
+and the invitation link names it. No change to the community or issue contracts, none to the node.
+
+- `CommunityDoor()` (no arguments), deployed by the inviter when they first copy an invitation to a
+  members-only community; found again by name in their node's contract list. Never public.
+- `approve_partner` answers false; `approve_guest(who)` answers true for anyone but the zero address.
+- `knock(community, node, profile, name)`: the newcomer, as a guest, after their join was refused.
+  One knock per (person, community), updated when repeated; 500 at most; strings capped.
+- `get_knocks()`: the owner only. Their app shows knocks for communities they belong to whose
+  knocker is not let in yet (`is_let_in`), in the menu, with the red dot.
+
+A knock lets no one in; `let_in` (with the passkey) still does. The guest receives the deploy (which
+holds nothing) and the outcome of its own calls; the knocks stay on the owner's node. Anyone holding
+an invitation can knock, so the owner may see names they do not know: the let-in page says to let in
+only people they know. Checked: `tools/ibc-check/door.mjs` (11) and a browser walk on a local node.
 ## 2026-12-14 (later) — Last review before the handover (`ballot/SecretBallot.sol`, ballot boxes)
 
 Three independent model reviews and a browser walk. What changed at the seam; the reasons are in

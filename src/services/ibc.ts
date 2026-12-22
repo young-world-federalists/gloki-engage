@@ -383,7 +383,8 @@ export async function deploy({
   args,
   isPublic = false,
   exclude,
-}: ContractSource & { name: string; args: Record<string, unknown> }): Promise<string> {
+  quiet = false,
+}: ContractSource & { name: string; args: Record<string, unknown>; quiet?: boolean }): Promise<string> {
   try {
     const a = connected();
     const request = { source, contract: contractName, name, constructor: args };
@@ -391,6 +392,8 @@ export async function deploy({
       return await a.ibc!.deploySilently({ ...request, ...(isPublic ? { public: true } : {}) });
     } catch (err) {
       if (!needsApproval(err)) throw err;
+      // `quiet`: never open the node's page, for a deploy with no click behind it.
+      if (quiet) throw new Error('The deploy needs the user', { cause: err });
     }
     const { contract } = await askNode(a, { type: 'deploy', ...request, public: isPublic, ...(exclude ? { exclude } : {}) });
     if (!contract) throw coded('Your node did not deploy the contract', 'refused');

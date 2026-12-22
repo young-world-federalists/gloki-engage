@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useState, useCallback, Suspense, lazy } from 'react';
+import React, { useMemo, useEffect, useRef, useState, useCallback, Suspense, lazy } from 'react';
 import { Routes, Route, useParams, useNavigate, Navigate, useLocation, matchPath } from 'react-router-dom';
 import { Home, Users2, MessageSquare, Users, Coins, Share2, UserPlus, ArrowLeft, PlusCircle, Shield, Link2, RotateCcw, Settings, PenLine } from 'lucide-react';
 import { SlideOutMenu, Button, type SlideOutMenuItem } from '../components/shared';
@@ -6,6 +6,7 @@ import AppHeader from '../components/AppHeader';
 import { useT } from '../i18n';
 import { communitiesForMode, setDemoDataMode } from '../services/dataMode';
 import { useDemoMode } from '../hooks/useDemoMode';
+import { useInvitationDoor } from '../hooks/useInvitationDoor';
 import { TwoStatePage, RealOnlyPage, DemoOnlyPage } from '../components/shared';
 import { isGlokiEngageCommunityContract } from '../services/contracts/glokiEngageCommunity';
 import { resetDemoCommunity } from '../services/demo/seedDemoCommunity';
@@ -138,6 +139,7 @@ const CommunityView: React.FC = () => {
   const flag = useDemoMode();
   const isDemo = flag && !REAL_ONLY_SUB_PAGES.has(subPage);
   setDemoDataMode(isDemo);
+  const invitationDoor = useInvitationDoor(communityId ?? '', !isDemo && !!publicKey);
   const contract = useMemo(
     () => communitiesForMode(contracts, isDemo).find((c) => c.id === communityId),
     [contracts, communityId, isDemo],
@@ -153,7 +155,17 @@ const CommunityView: React.FC = () => {
   // the page shows "Loading", after it (still missing) "not found".
   const needsProps = !!communityId && (!props || Object.keys(props).length === 0) && !!publicKey && !!serverUrl;
   const [propsReadFor, setPropsReadFor] = useState<string | null>(null);
-  const fetching = needsProps && propsReadFor !== communityId;
+  // Read again once the community shows up in the person's list: a page opened the moment they
+  // joined can come before the list has it, and that first read goes the wrong way. A refused read
+  // is tried a few more times: a node that has just joined answers from the history it has
+  // replayed so far, and may not have reached the let-in yet.
+  const [propsTry, setPropsTry] = useState(0);
+  const propsTries = useRef<{ id: string; n: number }>({ id: '', n: 0 });
+  const propsInFlight = useRef('');
+  const propsKey = `${communityId}|${contract ? 'listed' : 'unlisted'}|${propsTry}`;
+  // Opened by the join itself: the person's node can take half a minute to catch up.
+  const justJoined = !!(location.state as { joined?: boolean } | null)?.joined;
+  const fetching = needsProps && propsReadFor !== propsKey;
 
   const handleContractWrite = useCallback(
     (event: BlockchainEvent) => {
@@ -176,11 +188,22 @@ const CommunityView: React.FC = () => {
     // them correctly) — calling the demo-era fetchCommunityProperties on one
     // fails silently and leaves this page stuck on "Community not found"
     // forever, even though the community and its contract are both real.
-    if (fetching && publicKey && serverUrl) {
+    // One read per try: the effect runs again on other changes while a read is out.
+    if (fetching && publicKey && serverUrl && propsInFlight.current !== propsKey) {
+      propsInFlight.current = propsKey;
       const fetchProperties = contract && isGlokiEngageCommunityContract(contract)
         ? dispatch(fetchGlokiEngageCommunityDetails({ contractId: communityId, serverUrl, publicKey }))
         : dispatch(fetchCommunityProperties({ contractId: communityId, serverUrl, publicKey }));
-      fetchProperties.finally(() => setPropsReadFor(communityId));
+      void fetchProperties.then((result) => {
+        if (propsTries.current.id !== communityId) propsTries.current = { id: communityId, n: 0 };
+        const n = propsTries.current.n;
+        if (result.type.endsWith('/rejected') && n < (justJoined ? 14 : 2)) {
+          propsTries.current.n = n + 1;
+          window.setTimeout(() => setPropsTry((k) => k + 1), Math.min(1000 * (n + 1), 3000));
+          return;
+        }
+        setPropsReadFor(propsKey);
+      });
     }
 
     if (publicKey && serverUrl && communityId && !communityMembers[communityId]) {
@@ -191,7 +214,7 @@ const CommunityView: React.FC = () => {
     return () => {
       eventStreamService.removeEventListener('contract_write', handleContractWrite);
     };
-  }, [communityId, fetching, contract, dispatch, publicKey, serverUrl, communityMembers, handleContractWrite]);
+  }, [communityId, fetching, contract, propsKey, justJoined, dispatch, publicKey, serverUrl, communityMembers, handleContractWrite]);
 
   // Record user activity + fetch active-member count on community entry.
   // Old communities lack `record_activity` / `get_active_members`; both fall back silently.
@@ -276,8 +299,24 @@ const CommunityView: React.FC = () => {
       agent: publicKey || '',
       contract: communityId,
     };
+    let door = invitationDoor.door;
+    if (invitationDoor.needsDoor) {
+      // The first invitation to a members-only community makes this person's door, where the
+      // people they invite knock. Their node may ask them once; then the copy needs a fresh press.
+      door = await invitationDoor.prepare().catch((err) => {
+        console.warn('[CommunityView] no door for the invitation:', err);
+        return '';
+      });
+      const copy = await showConfirm(
+        door
+          ? t('community.inviteReadyBody', 'Your invitation is ready. People who open it and press Join will show up in your menu for you to let in.')
+          : t('community.inviteNoDoorBody', 'Your invitation is ready. The people you invite will send you a link to be let in.'),
+        { title: t('community.inviteReadyTitle', 'Invitation ready'), confirmLabel: t('share.copy', 'Copy the invitation') },
+      );
+      if (!copy) return;
+    }
     try {
-      await navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName }));
+      await navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName, door }));
       showAlert(
         t('community.joinLinkCopiedBody', 'Paste it in WhatsApp or an email to the person you want to invite. They open the link and press Join.'),
         { title: t('community.joinCopiedTitle', 'Invitation copied') },

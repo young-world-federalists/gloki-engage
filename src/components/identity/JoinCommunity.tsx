@@ -29,6 +29,7 @@ import {
 } from '../../utils/inviteMessage';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { requestVouch } from '../../services/verificationRegistry';
+import { knock } from '../../services/contracts/communityDoor';
 
 /** Between two quiet tries to join while a member has not let the person in yet. */
 const CHECK_MS = 12_000;
@@ -63,7 +64,8 @@ const JoinCommunity: React.FC = () => {
   // Store decoded data for display and editing
   const [decodedData, setDecodedData] = useState('');
   // A members-only community refused the join: the request a member needs, to let this person in.
-  const [askIn, setAskIn] = useState<{ link: string; copied: boolean } | null>(null);
+  // `knocked`: the inviter was told at their door, so the person has nothing to send.
+  const [askIn, setAskIn] = useState<{ link: string; copied: boolean; knocked: boolean } | null>(null);
   const [missedCheck, setMissedCheck] = useState(false);
   const registry = useVerificationRegistry();
   const me = registry.me;
@@ -113,11 +115,6 @@ const JoinCommunity: React.FC = () => {
 
   // Already a member: the invitation has nothing left to do.
   const holdsLinked = !!linked && contracts.some((c) => c.id.toLowerCase() === linked.contract.toLowerCase());
-  useEffect(() => {
-    if (!holdsLinked || !linked || finishing.current) return;
-    forgetInvite();
-    navigate(`/community/${linked.contract}`, { replace: true });
-  }, [holdsLinked, linked, navigate]);
 
   const handleScanQR = () => {
     setShowScanner(true);
@@ -130,7 +127,7 @@ const JoinCommunity: React.FC = () => {
       // An invitation link in the QR code, or the older packed code.
       const decoded = inviteFromText(result) ?? (() => {
         const old = decodeCommunityInvitation(result);
-        return old ? { ...old, name: '', by: '' } : null;
+        return old ? { ...old, name: '', by: '', door: '' } : null;
       })();
       setParsedInvite(decoded);
       setDecodedData(decoded ? JSON.stringify({ server: decoded.server, agent: decoded.agent, contract: decoded.contract }, null, 2) : '');
@@ -189,51 +186,100 @@ const JoinCommunity: React.FC = () => {
         setIsJoining(false);
         noteAskedToJoin(publicKey, contract, true);
         askInviterToVouch(parsedInvite);
-        setAskIn({ link: joinRequestLink(contract, publicKey, digitalAgentProfile?.displayName ?? ''), copied: false });
+        const link = joinRequestLink(contract, publicKey, digitalAgentProfile?.displayName ?? '');
+        // The inviter's door, when the invitation names one: their app shows them who knocked.
+        // Without it (an older invitation, or the knock did not get through) the person sends the link.
+        let knocked = false;
+        if (parsedInvite.door) {
+          setIsJoining(true);
+          knocked = await knock(
+            { door: parsedInvite.door, host: { server, agent }, community: contract },
+            { node: serverUrl, profile: digitalAgentContractId || '', name: digitalAgentProfile?.displayName?.trim() ?? '' },
+          ).then(() => true, (err) => {
+            console.warn('[Join] the knock did not get through:', err);
+            return false;
+          });
+          setIsJoining(false);
+        }
+        setAskIn({ link, copied: false, knocked });
+        startWaiting();
       }
     }
   };
 
   // Opened again after asking (the link, or a reload): the page waits for the member as before.
   const resumed = !askIn && !!linked && !!publicKey && !!digitalAgentProfile && !holdsLinked && hasAskedToJoin(publicKey, linked.contract);
-  const waiting = askIn ?? (resumed && linked && publicKey ? { link: joinRequestLink(linked.contract, publicKey, digitalAgentProfile?.displayName ?? ''), copied: false } : null);
+  const waiting = askIn ?? (resumed && linked && publicKey
+    ? { link: joinRequestLink(linked.contract, publicKey, digitalAgentProfile?.displayName ?? ''), copied: false, knocked: !!linked.door }
+    : null);
 
   // While a member has not let the person in, try the join again now and then, quietly: it never
   // opens the node's page, and only for a community this person asked to join.
   const waitingFor = waiting ? parsedInvite : null;
+  // The loop reads the latest values through a ref. It starts when the page starts waiting, from
+  // the Join press itself as well as from the render that shows the wait (a page opened again):
+  // a render effect alone was seen not to run after the press, and the page then never finished.
+  const latest = useRef({ invite: parsedInvite, serverUrl, profile: digitalAgentContractId || '', finishJoin });
   useEffect(() => {
-    if (!waitingFor || !serverUrl || !publicKey) return;
-    let current = true;
-    let trying = false;
+    latest.current = { invite: parsedInvite, serverUrl, profile: digitalAgentContractId || '', finishJoin };
+  });
+  const loop = useRef<{ timer: number; seen: () => void; trying: boolean } | null>(null);
+  const stopWaiting = useCallback(() => {
+    if (!loop.current) return;
+    window.clearInterval(loop.current.timer);
+    document.removeEventListener('visibilitychange', loop.current.seen);
+    loop.current = null;
+  }, []);
+  const startWaiting = useCallback((now = false) => {
+    if (loop.current) return;
     const tryAgain = async () => {
-      if (trying || document.visibilityState !== 'visible') return;
-      trying = true;
+      const state = loop.current;
+      const now = latest.current;
+      if (!state || state.trying || document.visibilityState !== 'visible' || !now.invite || !now.serverUrl) return;
+      state.trying = true;
       try {
         await joinCommunity({
-          contractId: waitingFor.contract,
-          host: { server: waitingFor.server, agent: waitingFor.agent },
-          serverUrl,
-          profile: digitalAgentContractId || '',
+          contractId: now.invite.contract,
+          host: { server: now.invite.server, agent: now.invite.agent },
+          serverUrl: now.serverUrl,
+          profile: now.profile,
           quiet: true,
         });
-        if (current) await finishJoin(waitingFor.contract);
+        if (loop.current === state) {
+          stopWaiting();
+          await latest.current.finishJoin(now.invite.contract);
+        }
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         // Still refused is the expected answer; anything else is said once, quietly.
-        if (current) setMissedCheck(!/refused/i.test(message));
+        if (loop.current === state) setMissedCheck(!/refused/i.test(message));
       } finally {
-        trying = false;
+        state.trying = false;
       }
     };
-    const timer = window.setInterval(() => void tryAgain(), CHECK_MS);
     const seen = () => void tryAgain();
+    loop.current = { timer: window.setInterval(seen, CHECK_MS), seen, trying: false };
     document.addEventListener('visibilitychange', seen);
-    return () => {
-      current = false;
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', seen);
-    };
-  }, [waitingFor, serverUrl, publicKey, digitalAgentContractId, finishJoin]);
+    if (now) seen();
+  }, [stopWaiting]);
+  const waitingKey = waitingFor && serverUrl && publicKey ? `${publicKey} ${waitingFor.contract}` : '';
+  useEffect(() => {
+    if (waitingKey) startWaiting();
+  }, [waitingKey, startWaiting]);
+  useEffect(() => stopWaiting, [stopWaiting]);
+
+  // The person's node holds the community. One who asked to join here still has to enroll, and the
+  // community opens with its "you are in" note: the node can report the join (and the list change)
+  // before this page has finished. Anyone else is simply taken there.
+  useEffect(() => {
+    if (!holdsLinked || !linked || finishing.current) return;
+    if (publicKey && hasAskedToJoin(publicKey, linked.contract)) {
+      startWaiting(true);
+      return;
+    }
+    forgetInvite();
+    navigate(`/community/${linked.contract}`, { replace: true });
+  }, [holdsLinked, linked, navigate, publicKey, startWaiting]);
 
   // When user manually enters data, treat it as decoded JSON with only the three fields
   const handleManualInput = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -305,51 +351,83 @@ const JoinCommunity: React.FC = () => {
   // Waiting for a member to let the person in.
   if (waiting) {
     const message = askMessage(waiting.link);
+    const sendBlock = (
+      <>
+        <blockquote className={styles.message} dir="auto">{message}</blockquote>
+        <div className={styles.sendRow}>
+          <a
+            className={styles.sendButton}
+            href={`https://wa.me/?text=${encodeURIComponent(message)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <MessageCircle size={18} aria-hidden />
+            {t('join.wait.whatsapp', 'Send on WhatsApp')}
+          </a>
+          <Button
+            variant="secondary"
+            leftIcon={<Copy size={16} />}
+            onClick={() => {
+              // Where the browser will not copy, the message stays on the page to copy by hand.
+              void navigator.clipboard?.writeText(message).then(
+                () => setAskIn({ ...waiting, copied: true }),
+                () => undefined,
+              );
+            }}
+          >
+            {waiting.copied ? t('join.askIn.copied', 'Copied') : t('join.wait.copy', 'Copy the message')}
+          </Button>
+        </div>
+      </>
+    );
     return (
       <div className={styles.container}>
         <div className={styles.content}>
           <section className={styles.inviteCard} aria-labelledby="waitTitle">
-            <h2 id="waitTitle" className={styles.inviteTitle}>
-              {t('join.wait.title', 'One step left: a member lets you in')}
+            <h2 id="waitTitle" className={styles.inviteTitle} dir="auto">
+              {!waiting.knocked
+                ? t('join.wait.title', 'One step left: a member lets you in')
+                : parsedInvite?.by
+                  ? t('join.knocked.title', '{by} has been asked to let you in', { by: parsedInvite.by })
+                  : t('join.knocked.titleUnnamed', 'The member who invited you has been asked to let you in')}
             </h2>
             <p className={styles.introLine}>
-              {parsedInvite?.by
-                ? t('join.wait.send', 'Send this message to {by}. When they open the link, they can let you in with one press.', { by: parsedInvite.by })
-                : t('join.wait.sendUnnamed', 'Send this message to the member who invited you. When they open the link, they can let you in with one press.')}
+              {waiting.knocked
+                ? t('join.knocked.body', 'You do not need to send anything. Once you are let in, this page joins by itself. You can also close it and open the invitation again later.')
+                : parsedInvite?.by
+                  ? t('join.wait.send', 'Send this message to {by}. When they open the link, they can let you in with one press.', { by: parsedInvite.by })
+                  : t('join.wait.sendUnnamed', 'Send this message to the member who invited you. When they open the link, they can let you in with one press.')}
             </p>
-            <blockquote className={styles.message} dir="auto">{message}</blockquote>
-            <div className={styles.sendRow}>
-              <a
-                className={styles.sendButton}
-                href={`https://wa.me/?text=${encodeURIComponent(message)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <MessageCircle size={18} aria-hidden />
-                {t('join.wait.whatsapp', 'Send on WhatsApp')}
-              </a>
-              <Button
-                variant="secondary"
-                leftIcon={<Copy size={16} />}
-                onClick={() => {
-                  // Where the browser will not copy, the message stays on the page to copy by hand.
-                  void navigator.clipboard?.writeText(message).then(
-                    () => setAskIn({ ...waiting, copied: true }),
-                    () => undefined,
-                  );
-                }}
-              >
-                {waiting.copied ? t('join.askIn.copied', 'Copied') : t('join.wait.copy', 'Copy the message')}
-              </Button>
-            </div>
-            <div className={styles.progress} role="status">
-              <span className="loading-spinner-small" aria-hidden />
-              <span>
-                {missedCheck
-                  ? t('join.wait.missed', 'The last check got no answer. This page will try again by itself.')
-                  : t('join.wait.checking', 'Once you are let in, this page joins by itself. Leave it open, or open the invitation again later.')}
-              </span>
-            </div>
+            {waiting.knocked && (
+              <div className={styles.progress} role="status">
+                <span className="loading-spinner-small" aria-hidden />
+                <span>
+                  {missedCheck
+                    ? t('join.wait.missed', 'The last check got no answer. This page will try again by itself.')
+                    : t('join.knocked.checking', 'Waiting to be let in.')}
+                </span>
+              </div>
+            )}
+            {waiting.knocked ? (
+              <details className={styles.fallback}>
+                <summary>
+                  {parsedInvite?.by
+                    ? t('join.knocked.fallback', 'Taking long? Send {by} a message', { by: parsedInvite.by })
+                    : t('join.knocked.fallbackUnnamed', 'Taking long? Send the member a message')}
+                </summary>
+                {sendBlock}
+              </details>
+            ) : sendBlock}
+            {!waiting.knocked && (
+              <div className={styles.progress} role="status">
+                <span className="loading-spinner-small" aria-hidden />
+                <span>
+                  {missedCheck
+                    ? t('join.wait.missed', 'The last check got no answer. This page will try again by itself.')
+                    : t('join.wait.checking', 'Once you are let in, this page joins by itself. Leave it open, or open the invitation again later.')}
+                </span>
+              </div>
+            )}
             <Button variant="ghost" loading={isJoining || isResetting} onClick={handleJoinCommunity}>
               {t('join.wait.now', 'I have been let in, join now')}
             </Button>

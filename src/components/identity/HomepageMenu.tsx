@@ -2,13 +2,15 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, matchPath } from 'react-router-dom';
 import {
   User, QrCode, Plus, LogOut, EyeOff, Info, Mail, LayoutGrid, Sparkles,
-  PlusCircle, PenLine, Users2, MessageSquare, Coins, Users, Shield, Settings, FlaskConical, ShieldCheck,
+  PlusCircle, PenLine, Users2, MessageSquare, Coins, Users, Shield, Settings, FlaskConical, ShieldCheck, UserPlus,
 } from 'lucide-react';
 import { useAppSelector } from '../../store/hooks';
 import { useT } from '../../i18n';
 import { isBeta } from '../../appMode';
 import { MenuSettings, SlideOutMenu, type SlideOutMenuItem } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
+import { useDoorKnocks } from '../../hooks/useDoorKnocks';
+import { letInPath } from '../../utils/joinRequest';
 import { useAlert } from '../shared/useAlert';
 import ProvenanceLine from './ProvenanceLine';
 import menuStyles from './HomepageMenu.module.scss';
@@ -51,6 +53,8 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   const vouchRequests = me && registry.isVerified(me)
     ? (registry.status?.requests ?? []).filter((r) => r.approver === me && r.status === 'pending').length
     : 0;
+  // People this person invited who knocked and wait to be let in: each row opens the page that lets them in.
+  const knocks = useDoorKnocks(me);
   const [demoOpen, setDemoOpen] = useState(false);
   const { showConfirm, alertElement } = useAlert();
   // A key-only account has no "forgot password": one mis-tap on Logout must not
@@ -89,6 +93,18 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
       ]
     : [];
 
+  // The newest few: the rest wait their turn (each row goes once the person is let in).
+  const knockRows: SlideOutMenuItem[] = knocks.slice(0, 5).map((k) => ({
+    key: `knock-${k.community}-${k.agent}`,
+    icon: UserPlus,
+    label: k.name && k.communityName
+      ? t('menu.knockNamed', '{name} asks to join {community}', { name: k.name, community: k.communityName })
+      : k.communityName
+        ? t('menu.knockUnnamed', 'Someone asks to join {community}', { community: k.communityName })
+        : t('menu.knock', 'Someone asks to join your community'),
+    onClick: close(() => navigate(letInPath(k.community, k.agent, k.name, true))),
+  }));
+
   // S42 — the beta menu: forum, verification, profile. Community entries are
   // hidden by the flag, not removed.
   const betaItems: SlideOutMenuItem[] = [
@@ -103,7 +119,7 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
 
   const globalItems: SlideOutMenuItem[] = [
     // Divide the community group from the global group (only when both are shown).
-    { key: 'welcome', icon: Sparkles, label: t('onboarding.menuEntry', 'Welcome guide'), onClick: close(() => navigate('/welcome')), dividerBefore: communityNav.length > 0, current: at('/welcome') },
+    { key: 'welcome', icon: Sparkles, label: t('onboarding.menuEntry', 'Welcome guide'), onClick: close(() => navigate('/welcome')), dividerBefore: communityNav.length > 0 || knockRows.length > 0, current: at('/welcome') },
     ...(isBeta ? betaItems : []),
     { key: 'profile', icon: User, label: t('menu.profile', 'Profile'), onClick: close(() => onNavigate('profile')), current: at('/identity/profile') },
     // The hub serves everyone: getting verified, and, once verified,
@@ -125,7 +141,12 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
     { key: 'logout', icon: LogOut, label: t('menu.logout', 'Log out'), onClick: close(logout), dividerBefore: true },
   ];
 
-  const items: SlideOutMenuItem[] = [...communityNav, ...globalItems];
+  // Knocks first: someone is waiting.
+  const items: SlideOutMenuItem[] = [
+    ...knockRows,
+    ...(knockRows.length ? communityNav.map((item, i) => (i === 0 ? { ...item, dividerBefore: true } : item)) : communityNav),
+    ...globalItems,
+  ];
 
   return (
     <>

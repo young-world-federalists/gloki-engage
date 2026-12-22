@@ -25,6 +25,7 @@ import verificationSol from '../assets/contracts/sol/GlokiVerification.sol?raw';
 import communitySol from '../assets/contracts/sol/GlokiEngageCommunity.sol?raw';
 import initiativeSol from '../assets/contracts/sol/GlokiEngageInitiative.sol?raw';
 import forumSol from '../assets/contracts/sol/Forum.sol?raw';
+import doorSol from '../assets/contracts/sol/CommunityDoor.sol?raw';
 import ballotSol from '../assets/contracts/sol/ballot/SecretBallot.sol?raw';
 import ballotVerifierSol from '../assets/contracts/sol/ballot/vendor/SemaphoreVerifier.sol?raw';
 import ballotVerifierKeysSol from '../assets/contracts/sol/ballot/vendor/SemaphoreVerifierKeyPts.sol?raw';
@@ -73,6 +74,14 @@ export const FORUM: ContractSource = {
   contractName: 'Forum',
 };
 
+// A person's door (services/contracts/communityDoor.ts): people they invited
+// knock there, and only they read the knocks. Never made public. A knock lets
+// no one in, so nothing here asks each time.
+export const DOOR: ContractSource = {
+  source: { 'CommunityDoor.sol': doorSol },
+  contractName: 'CommunityDoor',
+};
+
 // An issue's secret vote (services/contracts/secretBallot.ts). Its organizer
 // writes the roll and opens the poll. A voter writes nothing here: the ballot
 // is never signed by the member's node at all, a ballot box hands it in.
@@ -104,5 +113,6 @@ export const TRUSTED_SOURCES: readonly ContractSource[] = [
   COMMUNITY,
   INITIATIVE,
   FORUM,
+  DOOR,
   ...(import.meta.env.VITE_BALLOT_NETWORK ? [SECRET_BALLOT] : []),
 ];

@@ -3,11 +3,12 @@ import { useSearchParams } from 'react-router-dom';
 import { Banner, Button } from '../shared';
 import { useT } from '../../i18n';
 import { communityAccess, letIn } from '../../services/contracts/glokiEngageCommunity';
-import { agentInRequest, nameInParams, requestInParams } from '../../utils/joinRequest';
+import { agentInRequest, knockInParams, nameInParams, requestInParams } from '../../utils/joinRequest';
 import styles from './LetIn.module.scss';
 import { errorText, reportError } from '../../services/errorText';
 import { useRequesterSummaries, useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { vouch } from '../../services/verificationRegistry';
+import { refreshKnocks } from '../../hooks/useDoorKnocks';
 
 interface LetInProps {
   communityId: string;
@@ -31,6 +32,8 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
   const [opened] = useState(() => requestInParams(params));
   // The name the person put in their link: their own word, used only when the vouch request has none.
   const [openedName] = useState(() => nameInParams(params));
+  // Opened from the menu's row for a knock: the person pressed Join on this member's invitation.
+  const [knocked] = useState(() => knockInParams(params));
   const fromLink = useRef(!!requestInParams(params));
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
@@ -85,6 +88,7 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
     setVouchOutcome(null);
     try {
       await letIn(communityId, agent);
+      void refreshKnocks();
       setAdmitted(agent);
       setRequest('');
       if (requestInParams(params)) setParams({}, { replace: true });
@@ -131,7 +135,11 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
           : t('members.letIn.title', 'Let someone in')}
       </h2>
       <p id="letInHelp" className={styles.help}>
-        {opened && agent && request === opened
+        {opened && agent && request === opened && knocked
+          ? requesterName
+            ? t('members.letIn.helpFromKnockNamed', '{name} pressed Join on your invitation. Let them in only if you know them. Once in, they can read everything in this community, and this cannot be undone.', { name: requesterName })
+            : t('members.letIn.helpFromKnock', 'Someone pressed Join on your invitation. Let them in only if you know them. Once in, they can read everything in this community, and this cannot be undone.')
+          : opened && agent && request === opened
           ? t('members.letIn.helpFromLink', 'Let them in only if you know them and they sent you this link themselves. Once in, they can read everything in this community, and this cannot be undone.')
           : t('members.letIn.help', 'A person who wants to join sends you a link or a code. Paste it here. Let in only someone you know, who sent it to you themselves. Once you let them in they can read everything in this community, and this cannot be undone.')}
       </p>

@@ -7,6 +7,7 @@ import NotificationsBell from './shared/NotificationsBell';
 import HomepageMenu from './identity/HomepageMenu';
 import { useT } from '../i18n';
 import { useVerificationRegistry } from '../hooks/useVerificationRegistry';
+import { useDoorKnocks } from '../hooks/useDoorKnocks';
 import styles from './AppHeader.module.scss';
 
 // Requests to vouch arrive while a person moves around the app: the shared
@@ -90,6 +91,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
   // new page's title (or its <main>), so a keyboard or screen reader user starts
   // at the new page, not at the skip link again (WCAG 2.4.3).
   const { pathname } = useLocation();
+  // The same dot while someone this person invited waits to be let into a community.
+  const knocks = useDoorKnocks(me, pathname).length;
   const refreshRegistry = registry.refresh;
   useEffect(() => {
     if (!me || Date.now() - requestsReadAt < REQUESTS_FRESH_MS) return;
@@ -149,14 +152,16 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
               type="button"
               className={styles.menuButton}
               onClick={() => setMenuOpen(true)}
-              aria-label={waitingVouches
-                ? t('nav.openMenuVouch', 'Open menu. Someone is asking you to vouch for them.')
-                : t('nav.openMenu', 'Open menu')}
+              aria-label={knocks
+                ? t('nav.openMenuKnock', 'Open menu. Someone you invited is waiting to be let in.')
+                : waitingVouches
+                  ? t('nav.openMenuVouch', 'Open menu. Someone is asking you to vouch for them.')
+                  : t('nav.openMenu', 'Open menu')}
               aria-expanded={menuOpen}
               aria-haspopup="dialog"
             >
               <Menu size={22} strokeWidth={2.5} aria-hidden />
-              {waitingVouches > 0 && <span className={styles.menuDot} aria-hidden />}
+              {(waitingVouches > 0 || knocks > 0) && <span className={styles.menuDot} aria-hidden />}
             </button>
           </div>
         </div>

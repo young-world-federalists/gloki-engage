@@ -17,6 +17,11 @@ export interface Invite extends InviteCode {
   name: string;
   /** The inviter's first name, as their profile gave it. */
   by: string;
+  /**
+   * The inviter's door (CommunityDoor.sol) on their node, where the newcomer's app knocks so the
+   * inviter is asked to let them in; '' in an invitation made before doors.
+   */
+  door: string;
 }
 
 /** The query parameter of the join page that holds a link's invitation. */
@@ -82,7 +87,9 @@ function nodeOrigin(value: unknown): string {
 
 /** The invitation as one query value: base64url of compact JSON. */
 export function encodeInvite(invite: Invite): string {
-  return toBase64Url(JSON.stringify([1, invite.server, invite.agent, invite.contract, plainWords(invite.name), plainWords(invite.by)]));
+  const parts: unknown[] = [1, invite.server, invite.agent, invite.contract, plainWords(invite.name), plainWords(invite.by)];
+  if (CONTRACT.test(invite.door)) parts.push(invite.door);
+  return toBase64Url(JSON.stringify(parts));
 }
 
 /** Reads an invitation code; null when it is not one. A garbled or cut-short code gives null, never a throw. */
@@ -95,10 +102,12 @@ export function parseInvite(code: string | null | undefined): Invite | null {
     return null;
   }
   if (!Array.isArray(parts) || parts[0] !== 1 || parts.length < 4) return null;
-  const [, server, agent, contract, name, by] = parts as unknown[];
+  const [, server, agent, contract, name, by, door] = parts as unknown[];
   const origin = nodeOrigin(server);
   if (!origin || typeof agent !== 'string' || !AGENT.test(agent) || typeof contract !== 'string' || !CONTRACT.test(contract)) return null;
-  return { server: origin, agent, contract, name: plainWords(name), by: plainWords(by) };
+  // A door that is not a contract id is left out: the invitation still works, the old way.
+  const doorId = typeof door === 'string' && CONTRACT.test(door) ? door : '';
+  return { server: origin, agent, contract, name: plainWords(name), by: plainWords(by), door: doorId };
 }
 
 /** The link to send: the join page, with the invitation in it. */
@@ -134,7 +143,7 @@ export function inviteFromText(text: string): Invite | null {
     const { server, agent, contract } = parsed as Record<string, unknown>;
     if (typeof server !== 'string' || typeof agent !== 'string' || typeof contract !== 'string') return null;
     if (!server || !agent || !contract) return null;
-    return { server, agent, contract, name: '', by: '' };
+    return { server, agent, contract, name: '', by: '', door: '' };
   } catch {
     return null;
   }

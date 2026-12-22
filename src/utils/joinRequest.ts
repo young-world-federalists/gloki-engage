@@ -14,8 +14,23 @@ const NAME_LIMIT = 60;
 /** The link a person sends a member to be let into a community. */
 export function joinRequestLink(communityId: string, agent: string, name = ''): string {
   const base = `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}`;
+  return `${base}${letInPath(communityId, agent, name)}`;
+}
+
+/**
+ * The in-app path of the member page that lets this person in. `knocked`: the request came from a
+ * knock at the member's door (services/contracts/communityDoor.ts), not from a link the person sent.
+ */
+export function letInPath(communityId: string, agent: string, name = '', knocked = false): string {
   const named = cleanName(name);
-  return `${base}/community/${communityId}/members?${LET_IN_PARAM}=${agent}${named ? `&${NAME_PARAM}=${encodeURIComponent(named)}` : ''}`;
+  return `/community/${communityId}/members?${LET_IN_PARAM}=${agent}${named ? `&${NAME_PARAM}=${encodeURIComponent(named)}` : ''}${knocked ? `&${VIA_PARAM}=door` : ''}`;
+}
+
+const VIA_PARAM = 'via';
+
+/** Whether the member page was opened from a knock at the member's door. */
+export function knockInParams(params: URLSearchParams): boolean {
+  return params.get(VIA_PARAM) === 'door';
 }
 
 /** The request a member page was opened with, if any. */

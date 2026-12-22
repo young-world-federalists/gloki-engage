@@ -7,6 +7,7 @@ import { useT } from '../../i18n';
 
 import { encodeCommunityInvitation } from '../../services/encodeDecode';
 import { inviteMessage } from '../../utils/inviteMessage';
+import { useInvitationDoor } from '../../hooks/useInvitationDoor';
 
 interface ShareProps {
   communityId: string;
@@ -36,8 +37,11 @@ const Share: React.FC<ShareProps> = ({ communityId }) => {
 
   const qrData = encodeCommunityInvitation(server, agent, contract);
 
-  const handleCopyCredentials = () => {
-    navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name, by }));
+  // A members-only community's invitation names the inviter's door; the copy waits for it to be made.
+  const invitationDoor = useInvitationDoor(communityId, !!publicKey);
+  const handleCopyCredentials = async () => {
+    const door = invitationDoor.needsDoor ? await invitationDoor.prepare().catch(() => '') : invitationDoor.door;
+    void navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name, by, door })).catch(() => undefined);
   };
 
   const handleDownloadQR = () => {
@@ -185,7 +189,7 @@ const Share: React.FC<ShareProps> = ({ communityId }) => {
 
         <div className={styles.actionsSection}>
           <div className={styles.actionButtons}>
-            <button onClick={handleCopyCredentials} className={styles.actionButton}>
+            <button onClick={() => void handleCopyCredentials()} className={styles.actionButton}>
               <Copy size={20} />
               {t('share.copy', 'Copy the invitation')}
             </button>
