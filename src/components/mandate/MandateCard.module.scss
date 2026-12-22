@@ -12,6 +12,9 @@
   border: 1px solid $line;
   border-top: 2px solid $text;
   border-radius: $radius-md;
+  // The card is laid out by its own width, not the window's: it is a full
+  // column on a phone and a 360px side column beside the document on a desktop.
+  container-type: inline-size;
 
   @media (max-width: $breakpoint-sm) {
     padding: $spacing-lg;
@@ -49,6 +52,10 @@
   @media (max-width: 479px) {
     font-size: $text-2xl;
   }
+
+  @container (max-width: 430px) {
+    font-size: $text-2xl;
+  }
 }
 
 .rows {
@@ -57,7 +64,7 @@
   margin: 0;
 }
 
-// Label over value on a phone; label beside value from 640px.
+// Label over value in a narrow card; label beside value once the card is 500px wide.
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -65,7 +72,7 @@
   padding: $spacing-md 0;
   border-top: 1px solid $line;
 
-  @media (min-width: $breakpoint-sm) {
+  @container (min-width: 500px) {
     grid-template-columns: 9rem minmax(0, 1fr);
     gap: $spacing-lg;
   }
@@ -115,7 +122,7 @@
   justify-content: space-between;
   gap: $spacing-sm;
 
-  @media (min-width: $breakpoint-sm) {
+  @container (min-width: 500px) {
     flex-direction: column;
     justify-content: flex-start;
     gap: $spacing-xs;

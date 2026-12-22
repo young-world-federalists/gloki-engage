@@ -11,7 +11,7 @@ import { useLiveBackers } from '../../hooks/useLiveBackers';
 import { useInitiativeHostReady } from '../../hooks/useInitiativeHostReady';
 import { useInitiativeFound } from '../../hooks/useInitiativeFound';
 import NotFound from '../../pages/NotFound';
-import { useT } from '../../i18n';
+import LoadingState from '../shared/LoadingState';
 import { useAppSelector } from '../../store/hooks';
 import cs from '../../pages/Container.module.scss';
 import styles from './MandatePage.module.scss';
@@ -25,23 +25,25 @@ import styles from './MandatePage.module.scss';
  * initiative contract id; the derivation reads the same qv/approval contracts the
  * vote card uses (see useMandate).
  */
-const MandatePage: React.FC = () => {
+// The page while it waits: the header and one loading line, never a blank page.
+const MandateLoading: React.FC = () => {
   const navigate = useNavigate();
-  const t = useT();
+  return (
+    <div className={cs.container}>
+      <AppHeader showBack onBack={() => navigate(-1)} />
+      <main id="main" tabIndex={-1} className={cs.content}>
+        <LoadingState className={styles.loading} />
+      </main>
+    </div>
+  );
+};
+
+const MandatePage: React.FC = () => {
   const { communityId, mandateId } = useParams<{ communityId: string; mandateId: string }>();
   // The mandate is an initiative contract on its creator's node; learn where
   // before any read (the URL doesn't carry the host).
   const hostReady = useInitiativeHostReady(communityId, mandateId);
-  if (!hostReady) {
-    return (
-      <div className={cs.container}>
-        <AppHeader showBack onBack={() => navigate(-1)} />
-        <main id="main" tabIndex={-1} className={cs.content}>
-          <p>{t('common.loading', 'Loading…')}</p>
-        </main>
-      </div>
-    );
-  }
+  if (!hostReady) return <MandateLoading />;
   return <MandateIfFound communityId={communityId} mandateId={mandateId} />;
 };
 
@@ -50,7 +52,7 @@ const MandatePage: React.FC = () => {
 const MandateIfFound: React.FC<{ communityId?: string; mandateId?: string }> = ({ communityId, mandateId }) => {
   const found = useInitiativeFound(mandateId);
   if (found === 'missing') return <NotFound />;
-  if (found === 'loading') return null;
+  if (found === 'loading') return <MandateLoading />;
   return <MandatePageContent communityId={communityId} mandateId={mandateId} />;
 };
 
@@ -120,12 +122,13 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
   };
 
   return (
-    <div className={cs.container}>
+    <div className={`${cs.container} ${styles.wide}`}>
       <AppHeader showBack onBack={() => navigate(-1)} />
 
       <main id="main" tabIndex={-1} className={cs.content}>
         <div className={cs.main}>
           <div className={styles.page}>
+            <div className={styles.aside}>
             <MandateCard mandate={mandate} communityId={communityId ?? ''} mandateId={mandateId ?? ''} communityName={communityName || undefined} backers={backers} onShowSupport={onShowSupport} onViewFull={onViewFull} />
             {mandateId && (
               <div ref={backingRef} className={styles.backingAnchor}>
@@ -138,6 +141,8 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
                 />
               </div>
             )}
+            </div>
+            <div className={styles.body}>
             {mandateId && (
               <RatificationPanel
                 initiativeId={mandateId}
@@ -149,6 +154,7 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
               <MandateDocument mandate={mandate} />
             </div>
             <AdoptionFramework mandateId={mandate.id} />
+            </div>
           </div>
         </div>
       </main>
