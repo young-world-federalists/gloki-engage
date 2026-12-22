@@ -76,6 +76,7 @@ const MandateActivityCard: React.FC<MandateActivityCardProps> = ({
 
   const fullPost: StagePost = {
     stage: 'mandate',
+    title: item.title || undefined,
     headline: post.headline || item.title || t('community.untitled', 'Untitled Initiative'),
     byline: authorName ? t('community.startedBy', 'Started by {name}', { name: authorName }) : undefined,
     authorKey,

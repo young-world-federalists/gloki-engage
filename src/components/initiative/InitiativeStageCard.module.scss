@@ -40,25 +40,33 @@
 
 // The initiative name, when a stage needs identity above the content (vote card).
 .titleLine {
-  font-size: $text-base;
-  font-weight: $font-bold;
-  color: $gray-900;
-  line-height: 1.35;
+  @include card-title;
+  text-wrap: balance;
 }
 
+// With no title the statement is the title.
 .headline {
-  font-size: $text-base;
-  font-weight: $font-semibold;
-  color: $gray-800;
-  line-height: 1.4;
+  @include card-title;
 }
 
-// With a title line above it, the content demotes to supporting text.
+// With a title line above it, the statement is the excerpt: reading font, soft,
+// three lines while the card is closed (22 Dec 2026: one card anatomy on Home,
+// the stage feeds and here).
 .headlineWithTitle {
+  font-family: $font-body;
   font-size: $text-sm;
   font-weight: $font-normal;
-  color: $gray-700;
+  line-height: 1.5;
+  color: $text-soft;
   margin-top: -#{$spacing-xs}; // tighten the summary's $spacing-sm gap under the title
+}
+
+.summary[aria-expanded='false'] .headlineWithTitle {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .byline {
@@ -72,7 +80,10 @@
 
 .date {
   margin-left: auto;
+  flex: none;
+  white-space: nowrap;
   color: $gray-500;
+  @include tabular-nums;
 }
 
 // ─── Expanded panel ───────────────────────────────────────────────────────
@@ -121,7 +132,7 @@
   flex-direction: column;
   gap: $spacing-md;
   padding: $spacing-md $spacing-lg;
-  background: $gray-50;
+  background: $surface; // stage panels sit flat on the card, under a hairline
   border-top: 1px solid $hairline;
 }
 
@@ -153,41 +164,27 @@
 
 .teaser {
   padding: 0 $spacing-lg $spacing-md;
-  font-size: $text-xs;
-  color: $gray-500;
-  line-height: 1.6;
+  font-size: $text-sm;
+  color: $text-soft;
+  line-height: 1.5;
 }
 
-// CTA teasers ("Cast your vote") read as an affordance, not muted info.
+// CTA teasers ("Cast your vote") read as an affordance, not muted info. Ink,
+// not blue: blue is kept for "you".
 .teaserAction {
-  color: $link;
+  font-family: $font-display;
+  color: $text;
   font-weight: $font-semibold;
 }
 
 // ─── Dark mode ────────────────────────────────────────────────────────────
 @include dark {
-  .titleLine,
-  .headline {
-    color: $dark-text;
-  }
-
   .badgeRow,
   .byline,
   .date,
   .metaLine,
-  .metaItem,
-  .teaser,
-  .headlineWithTitle {
+  .metaItem {
     color: $dark-text-secondary;
-  }
-
-  .teaserAction {
-    color: $primary-on-dark;
-  }
-
-  .engage {
-    background: $dark-surface;
-    border-top-color: $dark-border;
   }
 
   .chin {

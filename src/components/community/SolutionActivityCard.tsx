@@ -73,6 +73,7 @@ const SolutionActivityCard: React.FC<SolutionActivityCardProps> = ({
 
   const fullPost: StagePost = {
     stage: 'proposals',
+    title: item.title || undefined,
     headline: post.headline || item.title || t('community.untitled', 'Untitled Initiative'),
     byline: authorName ? t('community.startedBy', 'Started by {name}', { name: authorName }) : undefined,
     authorKey,
