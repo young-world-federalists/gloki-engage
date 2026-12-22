@@ -14,7 +14,6 @@ import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { setInitiativeStage } from '../../../store/slices/communitiesSlice';
 import { appendStageLog, readIssuePlans, saveStagePlan } from '../../../services/contracts/issuePlan';
 import { pageStatus } from '../../../services/liveSync';
-import { isDemoDataMode } from '../../../services/dataMode';
 import { closingTime, logEntryFor, makeStagePlan } from '../../../services/pathway/plan';
 import { moveEffects, nextStep, type MoveFacts } from '../../../services/pathway/moveEffects';
 import { MOVING, msgText } from '../../../services/pathway/progressMessages';
@@ -344,9 +343,7 @@ export default function MoveOnPanel({
   };
 
   const effects = confirm ? moveEffects(confirm.move, input, confirm.facts, format) : null;
-  // The demo layer has no `add_co_author` yet: the entry would do nothing there.
-  const canAddMover = state.isStarter && !isDemoDataMode();
-  const tools = usableTools(row.more, { canEditProblem: !!onEditProblem, isStarter: canAddMover, canTell: !!tell.message });
+  const tools = usableTools(row.more, { canEditProblem: !!onEditProblem, isStarter: state.isStarter, canTell: !!tell.message });
 
   return (
     <div className={styles.authorRow}>
@@ -464,7 +461,7 @@ export default function MoveOnPanel({
         onPick={pickTool}
         hasPlan={!!input.plannedUntil}
         canEditProblem={!!onEditProblem}
-        isStarter={canAddMover}
+        isStarter={state.isStarter}
         canTell={!!tell.message}
       />
       <PlanDateSheet open={sheet === 'planDate'} onClose={() => setSheet(null)} state={state} />
