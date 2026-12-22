@@ -42,8 +42,19 @@
   }
 }
 
+// Declared, not checked: said before the first field, in ink.
+.declared {
+  margin: 0;
+  padding-left: $spacing-md;
+  border-left: 3px solid $text;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text;
+}
+
 .input {
-  min-height: 44px;
+  min-height: 48px;
+  font-family: inherit;
   padding: $spacing-sm $spacing-md;
   border: 1px solid $control-border;
   border-radius: $radius-md;

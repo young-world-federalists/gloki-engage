@@ -80,6 +80,10 @@ const OrganizationSignIn: React.FC<OrganizationSignInProps> = ({ isOpen, onClose
           )}
         </p>
 
+        <p className={styles.declared}>
+          {t('org.signIn.declared', 'Nobody checks this yet. Other people see what you declare here.')}
+        </p>
+
         <label className={styles.field}>
           <span className={styles.label}>{t('org.signIn.nameLabel', 'Organization name')}</span>
           <input
