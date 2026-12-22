@@ -35,8 +35,11 @@
   border-radius: $radius-md;
   // One look for every tone (21 Dec 2026): the toast inverts against the page,
   // an ink slab in light and a light slab in dark, so it is seen over any
-  // content. The icon tells the tone; an error adds a red bar.
+  // content. The icon tells the tone; an error adds a red edge all round and a
+  // red icon (22 Dec 2026: no bar down one side). $error holds 3.9:1 on the ink
+  // slab and 4:1 on the light one.
   background: $action;
+  border: 1px solid transparent;
   color: $on-action;
   font-size: $text-sm;
   line-height: $leading-ui;
@@ -79,7 +82,11 @@
 }
 
 .error {
-  border-inline-start: 3px solid $error;
+  border-color: $error;
+
+  .icon {
+    color: $error;
+  }
 }
 
 @keyframes toastIn {

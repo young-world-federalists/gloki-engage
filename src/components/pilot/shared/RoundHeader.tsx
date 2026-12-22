@@ -9,7 +9,8 @@ import { GlokiMark, LanguageSwitcher } from '../../shared';
 
 interface RoundHeaderProps {
   title?: string;
-  eyebrow?: string;
+  /** A line under the title (the community's name), never a label over it. */
+  subtitle?: string;
 }
 
 /**
@@ -20,7 +21,7 @@ interface RoundHeaderProps {
 const RoundHeader: React.FC<RoundHeaderProps> = (props) =>
   (useAuth().isAuthenticated ? <AppHeader {...props} /> : <VisitorHeader {...props} />);
 
-const VisitorHeader: React.FC<RoundHeaderProps> = ({ title, eyebrow }) => {
+const VisitorHeader: React.FC<RoundHeaderProps> = ({ title, subtitle }) => {
   const t = useT();
   const navigate = useNavigate();
   return (
@@ -38,8 +39,8 @@ const VisitorHeader: React.FC<RoundHeaderProps> = ({ title, eyebrow }) => {
       {title && (
         <div className={bar.titleBand}>
           <div className={bar.titleBlock}>
-            {eyebrow && <span className={bar.eyebrow}>{eyebrow}</span>}
             <h1 className={bar.title} tabIndex={-1}>{title}</h1>
+            {subtitle && <p className={bar.subtitle}>{subtitle}</p>}
           </div>
         </div>
       )}

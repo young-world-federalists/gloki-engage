@@ -11,9 +11,8 @@
   max-height: 40vh;
   overflow-y: auto;
   padding: $spacing-md;
-  border: 1px solid $hairline;
   border-radius: $radius-md;
-  background: $field;
+  background: $field; // a tinted well, no border: it often sits in a bordered fold
   color: $text;
   font-size: $text-sm;
   line-height: 1.5;
@@ -35,8 +34,7 @@
 
 @include dark {
   .text {
-    background: $dark-bg;
-    border-color: $dark-border;
+    background: $info-surface-dark;
     color: $dark-text;
   }
 }

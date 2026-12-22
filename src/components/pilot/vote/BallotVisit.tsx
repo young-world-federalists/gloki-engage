@@ -425,7 +425,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
       key={kind}
       arrive={moved}
       progress={progress(index + 2)}
-      kicker={<><span>{ballotName(t, kind)}</span> <BallotBadge decides={kind === decides} /></>}
+      ballot={<><span>{ballotName(t, kind)}</span> <BallotBadge decides={kind === decides} /></>}
       title={kind === 'approval'
         ? t('pilot.vote.approval.title', 'Approve every draft you could support')
         : t('pilot.vote.quadratic.title', 'Share out your {credits} credits', { credits })}

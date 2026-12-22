@@ -176,12 +176,12 @@ const Reading: React.FC<ReadingProps> = ({ draft, standing, drafts, open, onChan
         <Closed>{t('pilot.write.draftClosed', 'The text and its co-signers can no longer change.')}</Closed>
       )}
       <article className={styles.draft}>
-        {rules.sameAgent(draft.author, me) && <Badge tone="primary">{t('pilot.write.yours', 'Your draft')}</Badge>}
         <h2 className={styles.draftTitle} dir="auto">{draft.title}</h2>
         <div className={styles.byline}>
           <p className={styles.by}>
             <span className={styles.meta}>{t('pilot.write.by', 'Written by')}</span>
             <Signer agent={draft.author} name={draft.authorName} country={draft.country} />
+            {rules.sameAgent(draft.author, me) && <Badge tone="primary">{t('pilot.write.yours', 'Your draft')}</Badge>}
           </p>
           <p className={styles.meta}>
             <time dateTime={new Date(draft.at).toISOString()}>{whenText(draft.at, locale)}</time>

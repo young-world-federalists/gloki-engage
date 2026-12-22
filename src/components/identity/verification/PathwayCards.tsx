@@ -89,8 +89,11 @@ const PathwayCards: React.FC = () => {
     <ul className={styles.grid}>
       {pathways.map((p, i) => (
         <Card as="li" key={p.key} className={styles.card}>
-          <span className={styles.icon}>{p.icon}</span>
-          <h3 className={styles.title}>{p.title}</h3>
+          {/* The icon sits beside the title, in its line, not stacked above it. */}
+          <div className={styles.head}>
+            <span className={styles.icon}>{p.icon}</span>
+            <h3 className={styles.title}>{p.title}</h3>
+          </div>
           <p className={styles.body}>{p.body}</p>
           {p.extra}
           <Button size="md" variant={i === 0 && isBeta ? 'primary' : 'secondary'} fullWidth onClick={() => navigate(p.to)}>

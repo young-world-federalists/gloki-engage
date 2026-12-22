@@ -230,7 +230,7 @@
   @include tabular-nums;
 }
 
-// ─── Recent decisions: small mandate cards under an ink rule ────────────
+// ─── Recent decisions: small mandate cards (the section's ink rule is above them) ──
 .mandateStrip {
   display: flex;
   gap: $spacing-md;
@@ -250,8 +250,7 @@
   padding: $spacing-md;
   background: $surface;
   border: 1px solid $line;
-  border-top: 2px solid $text;
-  border-radius: $radius-md;
+  border-radius: $radius-lg; // the one card corner; no heavier top edge (22 Dec 2026)
   font: inherit;
   color: inherit;
   text-align: start;

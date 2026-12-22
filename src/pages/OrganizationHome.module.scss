@@ -80,19 +80,16 @@
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 
-.cardEyebrow {
-  display: flex;
-  align-items: center;
-  gap: $spacing-xs;
-  font-size: $text-xs;
-  @include control-label;
-  color: $text-soft;
-
-  svg { flex-shrink: 0; }
-}
-
 .cardTitle {
   @include card-title;
+}
+
+// The community the mandate comes from, right under the title.
+.cardCommunity {
+  margin-top: -$spacing-xs; // sits with the title, not a step away from it
+  font-size: $text-sm;
+  line-height: 1.4;
+  color: $text-soft;
 }
 
 .cardBody {

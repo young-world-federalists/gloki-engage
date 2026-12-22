@@ -26,10 +26,7 @@ const CommunityCard: React.FC<CommunityCardProps> = ({
   const blurb = mission || description;
   return (
     <section className={styles.card} aria-label={name}>
-      <div className={styles.eyebrowRow}>
-        <span className={styles.eyebrow}>{t('community.eyebrow', 'Community')}</span>
-        {isDemo && <span className={styles.demoPill}>{t('community.demo', 'Demo')}</span>}
-      </div>
+      {/* No "Community" label over the name (22 Dec 2026): the name starts the card. */}
       <h2 className={styles.name}>{name}</h2>
       {blurb && <p className={styles.mission}>{blurb}</p>}
 
@@ -56,6 +53,7 @@ const CommunityCard: React.FC<CommunityCardProps> = ({
                 : t('community.card.accessOpen', 'Anyone with a link can read')}
             </span>
           )}
+          {isDemo && <span className={styles.demoPill}>{t('community.demo', 'Demo')}</span>}
         </p>
       </div>
 

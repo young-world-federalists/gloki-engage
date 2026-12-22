@@ -31,8 +31,8 @@ interface CountdownTimerProps {
  * completion overlay (T7) announces the wait once instead; this component
  * only needs to be legible to sighted users as it counts down. The digit
  * uses the S33 tabular-figures mixin so it doesn't jitter sideways as it
- * shortens from "5" to "1", and its pulse is dropped under
- * `prefers-reduced-motion` — the number itself keeps counting either way.
+ * shortens from "5" to "1". It does not pulse (22 Dec 2026): the counting
+ * figure is the only movement.
  *
  * `label` is a formatter, not a static string — it's called with the live
  * `remaining` value every render so the caption can count down too (e.g.

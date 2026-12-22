@@ -1,0 +1,52 @@
+@use 'variables' as *;
+
+// The notice box (22 Dec 2026): one look for every notice, alert, error, warning
+// and success message. A full 1px edge in the tone's colour on all four sides,
+// the tone's light surface as ground, and a leading icon or a bold first word
+// for the tone. Never a bar down one side. Info is the field tint with a
+// hairline edge. Banner and ErrorState use it; another box that carries a
+// message can too:
+//
+//   @use '../../styles/notice' as *;
+//   .warn { @include notice-box(warning); padding: $spacing-md $spacing-lg; }
+//
+// It sets ground, words, edge and corner only; padding and layout stay yours.
+@mixin notice-box($tone: info) {
+  border: 1px solid $line;
+  border-radius: $radius-md;
+
+  @if $tone == info {
+    background-color: $info-surface; // the field tint, follows the theme
+    color: $info-on-surface;
+  } @else if $tone == success {
+    background-color: $success-surface;
+    border-color: $success-dark;
+    color: $success-on-surface;
+  } @else if $tone == warning {
+    background-color: $warning-surface;
+    border-color: $warning-dark;
+    color: $warning-on-surface;
+  } @else if $tone == error {
+    background-color: $error-surface;
+    border-color: $error-dark;
+    color: $error-on-surface;
+  } @else {
+    @error 'notice-box: unknown tone #{$tone}';
+  }
+
+  @if $tone != info {
+    @include dark {
+      color: $dark-text;
+      @if $tone == success {
+        background-color: $success-surface-dark;
+        border-color: $success-dark;
+      } @else if $tone == warning {
+        background-color: $warning-surface-dark;
+        border-color: $warning-dark;
+      } @else if $tone == error {
+        background-color: $error-surface-dark;
+        border-color: $error;
+      }
+    }
+  }
+}

@@ -374,8 +374,7 @@
   gap: $spacing-md;
   margin: 0;
   padding: 0;
-  padding-inline-start: $spacing-md;
-  border-inline-start: 2px solid $hairline;
+  padding-inline-start: $spacing-lg;
   list-style: none;
 }
 
@@ -413,8 +412,7 @@
     }
   }
 
-  .text,
-  .replies {
+  .text {
     border-color: $dark-border;
   }
 }

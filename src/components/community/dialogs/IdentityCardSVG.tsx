@@ -224,26 +224,8 @@ const IdentityCardSVG: React.FC<IdentityCardSVGProps> = ({
       viewBox={`0 0 ${cardWidth} ${cardHeight}`}
       xmlns="http://www.w3.org/2000/svg"
     >
-      {/* Card background - simplified design */}
-      <defs>
-        {/* Simple gradients that work well in both screen and PDF */}
-        <linearGradient id="cardGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="100%" stopColor="#f8fafc" />
-        </linearGradient>
-        
-        <linearGradient id="headerGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor={primaryColor} />
-          <stop offset="100%" stopColor={primaryDarkColor} />
-        </linearGradient>
-        
-        <linearGradient id="photoGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={primaryColor} />
-          <stop offset="100%" stopColor={primaryDarkColor} />
-        </linearGradient>
-      </defs>
 
-      {/* Card background */}
+      {/* Card background: flat, no gradients (22 Dec 2026) */}
       <rect
         x="0"
         y="0"
@@ -251,13 +233,13 @@ const IdentityCardSVG: React.FC<IdentityCardSVGProps> = ({
         height={cardHeight}
         rx="12"
         ry="12"
-        fill="url(#cardGradient)"
+        fill="#ffffff"
       />
 
       {/* Header */}
       <path
         d={`M 12 0 L ${cardWidth - 12} 0 Q ${cardWidth} 0 ${cardWidth} 12 L ${cardWidth} ${headerHeight} L 0 ${headerHeight} L 0 12 Q 0 0 12 0 Z`}
-        fill="url(#headerGradient)"
+        fill={primaryDarkColor}
       />
       
       {/* Header content */}
@@ -344,7 +326,7 @@ const IdentityCardSVG: React.FC<IdentityCardSVGProps> = ({
             height="74"
             rx="9"
             ry="9"
-            fill="url(#photoGradient)"
+            fill={primaryDarkColor}
           />
         )}
         

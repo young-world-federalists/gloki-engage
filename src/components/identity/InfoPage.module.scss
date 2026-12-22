@@ -56,11 +56,13 @@
   color: $text-soft;
 }
 
-// "The steps below are the plan": an ink rule at the left, so it is read first.
+// "The steps below are the plan": on the field tint, so it is read first and
+// stands apart from the steps it qualifies. No rule down the side.
 .planned {
   margin: 0;
-  padding-left: $spacing-md;
-  border-left: 3px solid $text;
+  padding: $spacing-md;
+  border-radius: $radius-md;
+  background: $field;
   font-size: $text-base;
   line-height: 1.5;
   color: $text;

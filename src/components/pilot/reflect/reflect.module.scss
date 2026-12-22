@@ -36,8 +36,9 @@
 }
 
 .warning {
-  padding-left: $spacing-md;
-  border-left: $spacing-xs solid $text;
+  padding: $spacing-md;
+  border-radius: $radius-md;
+  background: $field;
   font-weight: $font-semibold;
 }
 
@@ -223,7 +224,7 @@
   }
 
   .warning {
-    border-color: $dark-text;
+    background: $info-surface-dark;
   }
 
   .problem {
