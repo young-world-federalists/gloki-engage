@@ -1,0 +1,50 @@
+@use '../../styles/variables' as *;
+
+// A slim strip across the top of a demo page: field ground, one rule under it.
+.demo {
+  background: $field;
+  border-bottom: 1px solid $line;
+  color: $text;
+}
+
+.inner {
+  @include page-column;
+  display: flex;
+  gap: $spacing-sm;
+  align-items: flex-start;
+  padding-block: $spacing-sm;
+}
+
+.icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.text {
+  margin: 0;
+  font-size: $text-xs;
+  line-height: $leading-ui;
+}
+
+.link {
+  color: $link;
+  text-decoration: underline;
+  font-weight: $body-strong;
+  white-space: nowrap;
+  padding-block: $spacing-xs;
+}
+
+// The phone sentence. Both are in the markup; only one is shown (and read).
+.short {
+  display: none;
+}
+
+@media (max-width: #{$breakpoint-sm - 1px}) {
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}
