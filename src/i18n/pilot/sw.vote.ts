@@ -45,9 +45,9 @@ const sw: Dictionary = {
   'pilot.vote.start.title': "Kabla ya kuanza",
   'pilot.vote.start.two': "Utajaza kura mbili kuhusu rasimu zilezile {n} na kuzituma pamoja.",
   'pilot.vote.start.twoOne': "Utajaza kura mbili kuhusu rasimu ileile na kuzituma pamoja.",
-  'pilot.vote.start.approvalDecides': "Kura ya idhini ndiyo inayoamua. Kura ya quadratic inarekodiwa kwa kulinganisha, na huamua ikitokea sare.",
-  'pilot.vote.start.quadraticDecides': "Kura ya quadratic ndiyo inayoamua. Kura ya idhini inarekodiwa kwa kulinganisha, na huamua ikitokea sare.",
-  'pilot.vote.start.device': "Piga kura kwa kifaa hiki na kivinjari hiki. Inachukua kama dakika tano.",
+  'pilot.vote.start.approvalDecides': "Kura ya idhini ndiyo inayoamua. Kura ya quadratic ni ya kulinganisha, na huamua ikitokea sare.",
+  'pilot.vote.start.quadraticDecides': "Kura ya quadratic ndiyo inayoamua. Kura ya idhini ni ya kulinganisha, na huamua ikitokea sare.",
+  'pilot.vote.start.device': "Kama dakika tano, kwenye kifaa hiki na kivinjari hiki.",
   'pilot.vote.start.go': "Anza",
   'pilot.vote.draft.open': "Soma maandishi yote",
   'pilot.vote.draft.close': "Funga maandishi",
@@ -116,7 +116,7 @@ const sw: Dictionary = {
   'pilot.vote.receipt.add': "Ongeza kura ya kulinganisha",
   'pilot.vote.receipt.show': "Onyesha chaguo zangu kwenye kifaa hiki",
   'pilot.vote.receipt.hide': "Ficha chaguo zangu",
-  'pilot.vote.start.whyTwo': "Kwa nini mbili? Ili matokeo yaonyeshe kama njia nyingine ya kupiga kura ingechagua rasimu tofauti.",
+  'pilot.vote.start.whyTwo': "Mbili, ili matokeo yaonyeshe kama njia nyingine ya kupiga kura ingechagua rasimu tofauti.",
   'pilot.vote.start.secret': "Hakuna jina linaloambatanishwa na kura. Kura zinabaki zimefungwa hadi upigaji kura uishe, {when}. Baada ya hapo, mtu yeyote anaweza kukagua hesabu.",
   'pilot.vote.sending.where': "Kura zako zinaenda kwenye masanduku mawili ya kura, yaani kompyuta zinazopokea kura zilizofungwa, kisha kwenye daftari la umma, orodha ya wazi ya kura za raundi hii.",
   'pilot.vote.boxes.question': "Masanduku ya kura na daftari la umma ni nini?",
@@ -131,7 +131,7 @@ const sw: Dictionary = {
   'pilot.vote.lastMinutes': "Zimebaki chini ya dakika 15 kabla upigaji kura kufungwa.",
   'pilot.vote.keepOpen': "Acha kichupo hiki wazi hadi utume kura zote mbili. Kabla ya hapo chaguo zako hazihifadhiwi mahali pengine popote.",
   'pilot.vote.keepOpenOne': "Acha kichupo hiki wazi hadi utume kura hii. Kabla ya hapo chaguo zako hazihifadhiwi mahali pengine popote.",
-  'pilot.vote.start.together': "Kura zako mbili husafiri pamoja, kwa hiyo mtu anayechunguza daftari anaweza kutambua kwamba zimetumwa na mtu mmoja. Hakuna jina linaloambatanishwa na yoyote kati ya hizo.",
+  'pilot.vote.start.together': "Kura zako mbili husafiri pamoja, kwa hiyo mtu anayechunguza daftari la umma anaweza kutambua kwamba zimetumwa na mtu mmoja.",
   'pilot.vote.start.absentOne': "Mwanachama 1 mwenye karatasi ya kura hayumo kwenye orodha ya wapiga kura.",
   'pilot.vote.start.absent': "Wanachama {n} wenye karatasi ya kura hawamo kwenye orodha ya wapiga kura.",
   'pilot.vote.start.absentWhy': "Waliojiunga baada ya upigaji kura kufunguliwa hawamo. Kama kuna aliyejiunga mapema na hawezi kupiga kura, mwambie mwandaaji.",
@@ -143,6 +143,7 @@ const sw: Dictionary = {
   'pilot.vote.receipt.goneTitle': "Haijahesabiwa: {ballot}.",
   'pilot.vote.receipt.gone': "Sanduku la kura liliipokea, lakini haikufika kwenye daftari la umma kabla upigaji kura kufungwa. Tafadhali mwambie mwandaaji na umpe msimbo wa risiti {code}. Msimbo huu unaonyesha kwamba kifaa hiki kiliikabidhi kura. Hausemi lolote kuhusu chaguo zako.",
   'pilot.vote.receipt.stillAway': "Kutuma tena hakukufika kwenye masanduku yote mawili ya kura. Subiri dakika moja, kisha ujaribu tena. Haiwezi kuhesabiwa mara mbili.",
+  'pilot.vote.start.why': "Kwa nini kura mbili, na zinaenda wapi?",
 };
 
 export default sw;

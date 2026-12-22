@@ -141,7 +141,7 @@ const RoundHome: React.FC = () => {
 
       {paperHere && <BallotPaper paper={paper} />}
 
-      <ResearchChoiceCard compact />
+      <ResearchChoiceCard />
 
       <Section title={t('pilot.home.dates.title', 'Dates')}>
         <ul className={styles.rows}>

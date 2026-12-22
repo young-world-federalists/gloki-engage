@@ -1,9 +1,9 @@
 import React from 'react';
-import { EyeOff, Files, Scale, Smartphone, UserRoundX } from 'lucide-react';
+import { EyeOff, Files, UserRoundX } from 'lucide-react';
 import { Button } from '../../shared';
 import { useI18n } from '../../../i18n';
 import type { BallotKind } from '../../../services/pilot';
-import { ballotCheckText, whenText } from '../shared';
+import { ballotCheckText, WhatIs, whenText } from '../shared';
 import AloneWarning from './AloneWarning';
 import ResearchChoiceCard from '../reflect/ResearchChoiceCard';
 import styles from './vote.module.scss';
@@ -19,7 +19,11 @@ interface StartStepProps {
   onStart: () => void;
 }
 
-/** What is about to happen, then the optional research choice, before any ballot is shown. */
+/**
+ * What is about to happen, then the optional research choice, before any ballot
+ * is shown. Short enough that "Start" is near on a small phone: what a person
+ * must know stands open, the reasons are one tap away.
+ */
 const StartStep: React.FC<StartStepProps> = ({ drafts, decides, closesAt, absent, alone, onStart }) => {
   const { t, locale } = useI18n();
   return (
@@ -30,18 +34,10 @@ const StartStep: React.FC<StartStepProps> = ({ drafts, decides, closesAt, absent
           <span>
             {drafts === 1
               ? t('pilot.vote.start.twoOne', 'You fill in two ballots about the same draft and send them together.')
-              : t('pilot.vote.start.two', 'You fill in two ballots about the same {n} drafts and send them together.', { n: drafts })}
-          </span>
-        </li>
-        <li>
-          <Scale size={20} aria-hidden />
-          <span>
+              : t('pilot.vote.start.two', 'You fill in two ballots about the same {n} drafts and send them together.', { n: drafts })}{' '}
             {decides === 'approval'
-              ? t('pilot.vote.start.approvalDecides', 'The approval ballot decides. The quadratic ballot is recorded for comparison and breaks a tie.')
-              : t('pilot.vote.start.quadraticDecides', 'The quadratic ballot decides. The approval ballot is recorded for comparison and breaks a tie.')}
-            <span className={styles.aside}>
-              {t('pilot.vote.start.whyTwo', 'Why two? So that the result can show whether another way of voting would have chosen a different draft.')}
-            </span>
+              ? t('pilot.vote.start.approvalDecides', 'The approval ballot decides. The quadratic ballot is for comparison and breaks a tie.')
+              : t('pilot.vote.start.quadraticDecides', 'The quadratic ballot decides. The approval ballot is for comparison and breaks a tie.')}
           </span>
         </li>
         <li>
@@ -49,14 +45,10 @@ const StartStep: React.FC<StartStepProps> = ({ drafts, decides, closesAt, absent
           <span>
             {t('pilot.vote.start.secret', 'No name is attached to a ballot. Ballots stay sealed until voting closes, {when}. After that, anyone can check the count.', { when: whenText(closesAt, locale) })}
             <span className={styles.aside}>
-              {t('pilot.vote.start.together', 'Your two ballots travel together, so someone who studies the ledger may be able to tell that the same person sent both. No name is attached to either.')}
+              {t('pilot.vote.start.together', 'Your two ballots travel together, so someone who studies the public ledger may be able to tell that one person sent both.')}{' '}
+              {ballotCheckText(t)}
             </span>
-            <span className={styles.aside}>{ballotCheckText(t)}</span>
           </span>
-        </li>
-        <li>
-          <Smartphone size={20} aria-hidden />
-          <span>{t('pilot.vote.start.device', 'Vote from this device and this browser. It takes about five minutes.')}</span>
         </li>
         {absent > 0 && (
           <li>
@@ -73,9 +65,15 @@ const StartStep: React.FC<StartStepProps> = ({ drafts, decides, closesAt, absent
         )}
       </ul>
       {alone && <AloneWarning />}
+      <WhatIs question={t('pilot.vote.start.why', 'Why two ballots, and where do they go?')}>
+        <p>{t('pilot.vote.start.whyTwo', 'Two, so that the result can show whether another way of voting would have chosen a different draft.')}</p>
+        <p>{t('pilot.vote.boxes.box', 'A ballot box is a computer that takes in sealed ballots. There are two, kept by different people, and neither can open a ballot alone.')}</p>
+        <p>{t('pilot.vote.boxes.ledger', 'The boxes put the ballots on the public ledger, the round’s public record of ballots. Anyone can read it and, after voting closes, count the ballots there again.')}</p>
+      </WhatIs>
       <ResearchChoiceCard />
       <div className={styles.actions}>
         <Button size="lg" fullWidth onClick={onStart}>{t('pilot.vote.start.go', 'Start')}</Button>
+        <p className={styles.quiet}>{t('pilot.vote.start.device', 'About five minutes, on this device and in this browser.')}</p>
       </div>
     </>
   );

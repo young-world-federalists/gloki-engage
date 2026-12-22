@@ -131,7 +131,7 @@ const ResearchRecordSection: React.FC<{ onForgotten: () => void }> = ({ onForgot
   if (refusal && !handedOver) {
     return (
       <Section title={title}>
-        <ResearchChoiceCard compact />
+        <ResearchChoiceCard />
         {refusal === 'no-result' && (
           <p className={styles.text}>
             {phase === 'counting'
@@ -195,7 +195,7 @@ const ResearchRecordSection: React.FC<{ onForgotten: () => void }> = ({ onForgot
 
   return (
     <Section title={title}>
-      {!handedOver && <ResearchChoiceCard compact />}
+      {!handedOver && <ResearchChoiceCard />}
       <LoadState state={state}>
         {(record) => {
           if (!record) {

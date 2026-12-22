@@ -9,10 +9,10 @@ import styles from './reflect.module.scss';
 
 /**
  * The optional research choice (docs/PILOT.md, decision 11). Nothing when
- * research is off for the round. `compact`: a short row that opens the choice
- * in a dialog, and one quiet line once answered. Otherwise a card that opens in place.
+ * research is off for the round. A short card that opens the choice in a
+ * dialog, and one quiet line once answered.
  */
-const ResearchChoiceCard: React.FC<{ compact?: boolean }> = ({ compact }) => {
+const ResearchChoiceCard: React.FC = () => {
   const t = useT();
   const toast = useToast();
   const { ref, round } = useRound();
@@ -45,71 +45,38 @@ const ResearchChoiceCard: React.FC<{ compact?: boolean }> = ({ compact }) => {
     : t('pilot.reflect.choice.saidNo', 'You said no to the research. That is fine.');
   const fixed = t('pilot.reflect.choice.fixed', 'Your record is handed over, so this can no longer be changed.');
 
-  if (compact) {
-    const dialog = (
-      <Modal isOpen={open} onClose={close} title={title} closeOnBackdrop={false} closeLabel={t('pilot.reflect.close', 'Close')}>
-        <div className={styles.inDialog}><ResearchChoiceForm onSaved={onSaved} /></div>
-      </Modal>
-    );
-    if (answered) {
-      return (
-        <div ref={card} tabIndex={-1} className={styles.quiet}>
-          <p className={styles.note}>{said}{handedOver && ` ${fixed}`}</p>
-          {!handedOver && (
-            <Button variant="ghost" className={styles.quietButton} onClick={() => setOpen(true)}>
-              {t('pilot.reflect.choice.change', 'Change')}
-            </Button>
-          )}
-          {dialog}
-        </div>
-      );
-    }
+  const dialog = (
+    <Modal isOpen={open} onClose={close} title={title} closeOnBackdrop={false} closeLabel={t('pilot.reflect.close', 'Close')}>
+      <div className={styles.inDialog}><ResearchChoiceForm onSaved={onSaved} /></div>
+    </Modal>
+  );
+  if (answered) {
     return (
-      <div ref={card} tabIndex={-1} className={styles.stack}>
-        <Card>
-          <div className={styles.stack}>
-            <p className={styles.text}>{title}</p>
-            <p className={styles.note}>
-              {changed || t('pilot.reflect.choice.compactBody', 'Voting never depends on it.')}
-            </p>
-            <div className={styles.actions}>
-              <Button variant="secondary" onClick={() => setOpen(true)}>{t('pilot.reflect.choice.open', 'Read more and choose')}</Button>
-            </div>
-          </div>
-        </Card>
+      <div ref={card} tabIndex={-1} className={styles.quiet}>
+        <p className={styles.note}>{said}{handedOver && ` ${fixed}`}</p>
+        {!handedOver && (
+          <Button variant="ghost" className={styles.quietButton} onClick={() => setOpen(true)}>
+            {t('pilot.reflect.choice.change', 'Change')}
+          </Button>
+        )}
         {dialog}
       </div>
     );
   }
-
   return (
     <div ref={card} tabIndex={-1} className={styles.stack}>
-      <Card as="section">
+      <Card>
         <div className={styles.stack}>
-          <h2 className={styles.heading}>{title}</h2>
-          {!answered && (
-            <p className={styles.text}>
-              {changed || t('pilot.reflect.choice.body', 'University researchers want to learn how a group chooses between texts it wrote itself. It is your choice, and voting never depends on it.')}
-            </p>
-          )}
-          {answered && !open && (
-            <>
-              <p className={styles.text}>{said}</p>
-              <p className={styles.note}>
-                {handedOver ? fixed : t('pilot.reflect.choice.untilHandover', 'You can change this until you hand over your record. You can say no to both and still take full part.')}
-              </p>
-            </>
-          )}
-          {!handedOver && (
-            <div className={styles.actions}>
-              <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
-                {open ? t('pilot.reflect.close', 'Close') : answered ? t('pilot.reflect.choice.change', 'Change') : t('pilot.reflect.choice.open', 'Read more and choose')}
-              </Button>
-            </div>
-          )}
-          {open && !handedOver && <ResearchChoiceForm onSaved={onSaved} />}
+          <p className={styles.text}>{title}</p>
+          <p className={styles.note}>
+            {changed || t('pilot.reflect.choice.compactBody', 'Voting never depends on it.')}
+          </p>
+          <div className={styles.actions}>
+            <Button variant="secondary" onClick={() => setOpen(true)}>{t('pilot.reflect.choice.open', 'Read more and choose')}</Button>
+          </div>
         </div>
       </Card>
+      {dialog}
     </div>
   );
 };

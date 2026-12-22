@@ -45,9 +45,9 @@ const fr: Dictionary = {
   'pilot.vote.start.title': "Avant de commencer",
   'pilot.vote.start.two': "Vous remplissez deux bulletins sur les mêmes {n} projets et vous les envoyez ensemble.",
   'pilot.vote.start.twoOne': "Vous remplissez deux bulletins sur le même projet et vous les envoyez ensemble.",
-  'pilot.vote.start.approvalDecides': "Le bulletin par approbation décide. Le bulletin quadratique est enregistré pour comparer et départage en cas d’égalité.",
-  'pilot.vote.start.quadraticDecides': "Le bulletin quadratique décide. Le bulletin par approbation est enregistré pour comparer et départage en cas d’égalité.",
-  'pilot.vote.start.device': "Votez avec cet appareil et ce navigateur. Cela prend environ cinq minutes.",
+  'pilot.vote.start.approvalDecides': "Le bulletin par approbation décide. Le bulletin quadratique sert à comparer et départage en cas d’égalité.",
+  'pilot.vote.start.quadraticDecides': "Le bulletin quadratique décide. Le bulletin par approbation sert à comparer et départage en cas d’égalité.",
+  'pilot.vote.start.device': "Environ cinq minutes, sur cet appareil et dans ce navigateur.",
   'pilot.vote.start.go': "Commencer",
   'pilot.vote.draft.open': "Lire le texte complet",
   'pilot.vote.draft.close': "Fermer le texte",
@@ -116,7 +116,7 @@ const fr: Dictionary = {
   'pilot.vote.receipt.add': "Ajouter le bulletin de comparaison",
   'pilot.vote.receipt.show': "Montrer mes choix sur cet appareil",
   'pilot.vote.receipt.hide': "Cacher mes choix",
-  'pilot.vote.start.whyTwo': "Pourquoi deux ? Pour que le résultat montre si une autre façon de voter aurait choisi un autre projet.",
+  'pilot.vote.start.whyTwo': "Deux, pour que le résultat montre si une autre façon de voter aurait choisi un autre projet.",
   'pilot.vote.start.secret': "Aucun nom n’est attaché à un bulletin. Les bulletins restent scellés jusqu’à la fin du vote, {when}. Ensuite, chacun peut vérifier le comptage.",
   'pilot.vote.sending.where': "Vos bulletins vont dans les deux urnes, des ordinateurs qui reçoivent des bulletins scellés, puis au registre public, la liste publique des bulletins du tour.",
   'pilot.vote.boxes.question': "Que sont les urnes et le registre public ?",
@@ -131,7 +131,7 @@ const fr: Dictionary = {
   'pilot.vote.lastMinutes': "Le vote se termine dans moins de 15 minutes.",
   'pilot.vote.keepOpen': "Gardez cet onglet ouvert jusqu’à l’envoi de vos deux bulletins. D’ici là, vos choix ne sont conservés nulle part ailleurs.",
   'pilot.vote.keepOpenOne': "Gardez cet onglet ouvert jusqu’à l’envoi de ce bulletin. D’ici là, vos choix ne sont conservés nulle part ailleurs.",
-  'pilot.vote.start.together': "Vos deux bulletins voyagent ensemble : une personne qui étudie le registre pourrait donc deviner qu’ils viennent de la même personne. Aucun nom n’est attaché à l’un ni à l’autre.",
+  'pilot.vote.start.together': "Vos deux bulletins voyagent ensemble : une personne qui étudie le registre public pourrait donc deviner qu’ils viennent d’une seule personne.",
   'pilot.vote.start.absentOne': "1 membre qui a un bulletin de vote n’est pas sur la liste des votants.",
   'pilot.vote.start.absent': "{n} membres qui ont un bulletin de vote ne sont pas sur la liste des votants.",
   'pilot.vote.start.absentWhy': "Les personnes arrivées après l’ouverture du vote n’y sont pas. Si une personne arrivée plus tôt ne peut pas voter, prévenez la personne qui organise.",
@@ -143,6 +143,7 @@ const fr: Dictionary = {
   'pilot.vote.receipt.goneTitle': "Non compté : {ballot}.",
   'pilot.vote.receipt.gone': "Une urne l’a reçu, mais il n’est pas arrivé au registre public avant la fin du vote. Prévenez la personne qui organise et donnez-lui le code de reçu {code}. Ce code note que cet appareil a déposé le bulletin. Il ne dit rien de vos choix.",
   'pilot.vote.receipt.stillAway': "Le nouvel envoi n’est pas arrivé dans les deux urnes. Attendez une minute, puis réessayez. Le bulletin ne peut pas compter deux fois.",
+  'pilot.vote.start.why': "Pourquoi deux bulletins, et où vont-ils ?",
 };
 
 export default fr;
