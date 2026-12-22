@@ -168,6 +168,18 @@
   color: $text;
 }
 
+// In the section's heading row (36 px): drawn as tall as the row, each still a 44 px target.
+.sortInRow .sortBtn {
+  position: relative;
+  min-height: 2.25rem;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -0.25rem 0;
+  }
+}
+
 // ── The list ────────────────────────────────────────────────────────────────
 
 .list {

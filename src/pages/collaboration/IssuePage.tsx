@@ -3,11 +3,16 @@
 // /initiative/:host/:agent/:communityId/:initiativeId, and /discussion, which
 // is the same page landing on the Causes heading. Top to bottom on a phone:
 // the app bar; the title (the only h1) with "{community} · Issue" under it;
-// the byline; the problem text; the five steps; the box; the facts; the step's
-// own section; the earlier steps' rows. From a 56rem column: the title across,
-// then a 616 px main column and a 320 px side column with the box and "About
-// this issue". The box, the facts, the sections and the rows are slots that
-// wave 2 fills (IssuePage.slots.tsx).
+// the byline; the problem text and its facts (countries, sources), both folded
+// under "Show all" from Causes on; the five steps; the box; a notice about the
+// whole issue; the step's own section; the earlier steps' rows. From a 56rem
+// column: the title across, then a 616 px main column and a 320 px side column
+// with the box and "About this issue". The box, the facts, the notice, the
+// sections and the rows are slots that wave 2 fills (IssuePage.slots.tsx).
+//
+// The first screen of a phone holds the step's first item (PLAN.md section 7,
+// tools/ui-check/pathway-layout.mjs): nothing goes between the box and the
+// step's section that is not about the whole issue.
 //
 // InitiativeView decides who may read the issue and where it is kept before
 // this page mounts (IssuePage.access.ts), and that it exists.
@@ -36,6 +41,7 @@ import {
   fetchGlokiEngageCommunityDetails,
 } from '../../store/slices/communitiesSlice';
 import { isDemoDataMode } from '../../services/dataMode';
+import { TEXT_EDITED_PROPERTY } from '../../services/contracts/issueText';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
 import PageUnreachable from '../PageUnreachable';
 import { useIssueSlots } from './IssuePage.slots';
@@ -127,8 +133,17 @@ export const IssueMembersOnly: React.FC<{ communityId: string }> = ({ communityI
   );
 };
 
-/** The problem: in full at the Problem step; two lines with "Show all" / "Show less" from Causes on. */
-const ProblemText: React.FC<{ text: string; clamp: boolean }> = ({ text, clamp }) => {
+/**
+ * The problem: in full at the Problem step, with its facts under it; from Causes on two lines,
+ * and "Show all" / "Show less" opens the rest and the facts. The facts stay mounted while folded
+ * (their reads do not wait for a tap), and print in full.
+ */
+const ProblemText: React.FC<{ text: string; clamp: boolean; facts?: React.ReactNode; hasFacts: boolean }> = ({
+  text,
+  clamp,
+  facts,
+  hasFacts,
+}) => {
   const t = useT();
   const id = useId();
   const ref = useRef<HTMLParagraphElement>(null);
@@ -145,13 +160,18 @@ const ProblemText: React.FC<{ text: string; clamp: boolean }> = ({ text, clamp }
     return () => observer.disconnect();
   }, [clamped, text]);
 
-  if (!text) return null;
+  if (!text && !facts) return null;
   return (
     <div className={styles.problem}>
-      <p ref={ref} id={id} className={clsx(styles.problemText, clamped && styles.clamped)}>
-        {text}
-      </p>
-      {clamp && (expanded || overflows) && (
+      <div id={id} className={styles.problemBody}>
+        {text && (
+          <p ref={ref} className={clsx(styles.problemText, clamped && styles.clamped)}>
+            {text}
+          </p>
+        )}
+        {facts && <div className={clsx(styles.problemFacts, clamped && styles.folded)}>{facts}</div>}
+      </div>
+      {clamp && (expanded || overflows || hasFacts) && (
         <button
           type="button"
           className={styles.showAll}
@@ -361,6 +381,8 @@ const IssuePage: React.FC<IssuePageProps> = ({
   }
 
   const counts = { seconded: snapshot.tally?.up ?? null, ...slots.counts };
+  // Whether the facts hold anything ("Show all" opens them even when the text fits in two lines).
+  const hasFacts = details.countries.length > 0 || details.sources.length > 0 || !!snapshot.properties[TEXT_EDITED_PROPERTY];
   const [byBefore, byAfter = ''] = t('pathway.issue.startedBy', 'Started by {name}').split('{name}');
 
   return (
@@ -394,7 +416,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
           )}
           <div className={styles.body}>
             <div className={styles.problemArea}>
-              <ProblemText text={details.text} clamp={stage !== 'problem'} />
+              <ProblemText text={details.text} clamp={stage !== 'problem'} facts={slots.facts} hasFacts={hasFacts} />
             </div>
             <IssueSteps
               className={styles.steps}
@@ -446,7 +468,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
                 </button>
               </section>
             </div>
-            {slots.facts && <div className={styles.facts}>{slots.facts}</div>}
+            {slots.notice && <div className={styles.issueNotice}>{slots.notice}</div>}
             {!demo && isMember && (
               <div className={styles.notice}>
                 <BallotPaperNotice communityId={communityId} isMember />

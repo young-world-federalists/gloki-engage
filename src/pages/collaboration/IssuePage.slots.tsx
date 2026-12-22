@@ -2,7 +2,9 @@
 // Wave 2 (W2-1) fills them here, with the wave 1 components, and nowhere else:
 //
 //   box      W1-B NowNextBox (with its live notice, catch-up line and author row)
-//   facts    W1-F IssueFacts
+//   facts    W1-F IssueFacts: the page shows them with the problem text (folded
+//            with it from Causes on)
+//   notice   a notice about the whole issue (it was merged into another), after the box
 //   stage    the step's own section: Problem W1-F, Causes W1-C (CausesSection, with
 //            the section id "causes", so `/discussion` lands on its heading), Solutions
 //            W1-D, Vote W1-E, Mandate W1-G
@@ -27,7 +29,7 @@ import type { IssueStepCounts } from '../../components/initiative/IssueSteps';
 import IssueSection from '../../components/initiative/IssueSection';
 import IssueFacts from '../../components/initiative/IssueFacts';
 import EditIssueSheet from '../../components/initiative/EditIssueSheet';
-import CausesSection, { type CauseCounts } from '../../components/initiative/CausesSection';
+import CausesSection, { CauseSortControl, type CauseCounts } from '../../components/initiative/CausesSection';
 import SolutionsSection from '../../components/initiative/SolutionsSection';
 import MandateSection, { MANDATE_BACKING_ID } from '../../components/initiative/MandateSection';
 import SecretVoteChoice, { type SecretChoiceState } from '../../components/initiative/SecretVoteChoice';
@@ -46,6 +48,7 @@ import type { CommunityTrust } from '../../hooks/useCommunityTrust';
 import type { LiveIssueSnapshot } from '../../hooks/useIssueSnapshot';
 import { isDemoDataMode } from '../../services/dataMode';
 import type { MandateRecord } from '../../services/pathway/mandateRecord';
+import type { CauseSort } from '../../utils/causes';
 import type { ActionId, ProgressInput, Step } from '../../types/pathway';
 import styles from './IssuePage.module.scss';
 
@@ -74,6 +77,7 @@ export interface IssueSlotContext {
 export interface IssueSlots {
   box?: ReactNode;
   facts?: ReactNode;
+  notice?: ReactNode;
   stage?: ReactNode;
   context?: ReactNode;
   counts?: IssueStepCounts;
@@ -160,6 +164,10 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
     [learn, stage],
   );
   const onCauseCounts = useCallback((c: CauseCounts) => learn({ causes: c.causes }), [learn]);
+
+  // The Causes section's order, chosen in its heading row (the section's first cause then starts
+  // right under the heading).
+  const [causeSort, setCauseSort] = useState<CauseSort>('top');
 
   // The box's primary actions, done by the sections.
   const [addCause, setAddCause] = useState(0);
@@ -265,31 +273,27 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
     </>
   );
 
-  // An issue merged into another: say so above its facts, with the way there.
+  // An issue merged into another: say so after the box, with the way there.
   const mergedInto = roles?.status === 'merged_into' ? roles.mergedInto : null;
-  const factsSlot = (
-    <>
-      {mergedInto && (
-        <Banner
-          tone="warning"
-          title={t('dashboard.merged.title', 'This issue was merged into another one')}
-          action={(
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => navigate(demoLink(`/initiative/${encodeURIComponent(host)}/${encodeURIComponent(agent)}/${communityId}/${mergedInto}`))}
-            >
-              {t('dashboard.merged.cta', 'Go to that issue')}
-            </Button>
-          )}
+  const noticeSlot = mergedInto ? (
+    <Banner
+      tone="warning"
+      title={t('dashboard.merged.title', 'This issue was merged into another one')}
+      action={(
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => navigate(demoLink(`/initiative/${encodeURIComponent(host)}/${encodeURIComponent(agent)}/${communityId}/${mergedInto}`))}
         >
-          {t('dashboard.merged.body', 'The conversation carries on there.')}
-        </Banner>
+          {t('dashboard.merged.cta', 'Go to that issue')}
+        </Button>
       )}
-      {/* The byline already says when it started. */}
-      <IssueFacts issueId={issueId} showStarted={false} />
-    </>
-  );
+    >
+      {t('dashboard.merged.body', 'The conversation carries on there.')}
+    </Banner>
+  ) : null;
+  // The byline already says when it started.
+  const factsSlot = <IssueFacts issueId={issueId} showStarted={false} />;
 
   const secondedHeading = t('pathway.issue.secondedHeading', 'Who seconded it');
   const causesHeading = t('stage.discussion', 'Causes');
@@ -303,6 +307,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
       stage={stage}
       liveStage={liveStage}
       addSignal={addCause || undefined}
+      sort={stage === 'discussion' ? causeSort : undefined}
       onCounts={onCauseCounts}
       onWrote={demoWrote}
     />
@@ -338,7 +343,12 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
       break;
     case 'discussion':
       stageSlot = (
-        <IssueSection id="causes" heading={causesHeading} count={known.causes ?? undefined}>
+        <IssueSection
+          id="causes"
+          heading={causesHeading}
+          count={known.causes ?? undefined}
+          right={(known.causes ?? 0) >= 2 ? <CauseSortControl inRow sort={causeSort} onChange={setCauseSort} /> : undefined}
+        >
           {causes}
         </IssueSection>
       );
@@ -403,6 +413,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
   return {
     box,
     facts: factsSlot,
+    notice: noticeSlot,
     stage: stageSlot,
     context: rows.length > 0 ? rows : undefined,
     counts: { causes: known.causes, solutions: known.solutions, voted },

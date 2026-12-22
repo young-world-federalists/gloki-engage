@@ -51,11 +51,25 @@
   align-items: flex-start;
 }
 
+.problemBody {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  align-self: stretch;
+}
+
 .problemText {
   margin: 0;
   @include type-body;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+// The facts under the problem (nothing while the issue has none), folded with it
+// from Causes on: "Show all" opens both.
+.problemFacts:empty,
+.folded {
+  display: none;
 }
 
 .clamped {
@@ -122,7 +136,7 @@
   }
 }
 
-.facts,
+.issueNotice,
 .notice,
 .stage,
 .context {
@@ -236,7 +250,7 @@
     margin-top: $spacing-md;
   }
 
-  .facts {
+  .issueNotice {
     grid-column: 1;
     grid-row: 3;
   }
@@ -286,6 +300,10 @@
     -webkit-line-clamp: none;
     line-clamp: none;
     overflow: visible;
+  }
+
+  .folded {
+    display: block;
   }
 
   .showAll,

@@ -360,6 +360,39 @@ const CauseItem: React.FC<CauseItemProps> = ({
 
 // ─── The list ────────────────────────────────────────────────────────────────
 
+/**
+ * "Most agreed" / "Newest": in the list's own toolbar, or (`inRow`) in the Causes heading row of
+ * the issue page (CausesSection's `sort`), drawn as tall as that row with 44 px targets.
+ */
+export const CauseSortControl: React.FC<{ sort: CauseSort; onChange: (sort: CauseSort) => void; inRow?: boolean }> = ({
+  sort,
+  onChange,
+  inRow = false,
+}) => {
+  const { t } = useI18n();
+  const labelId = useId();
+  const options: { value: CauseSort; label: string }[] = [
+    { value: 'top', label: t('pathway.causes.sortTop', 'Most agreed') },
+    { value: 'newest', label: t('deliberation.thread.sortNewest', 'Newest') },
+  ];
+  return (
+    <div className={`${styles.sort} ${inRow ? styles.sortInRow : ''}`} role="group" aria-labelledby={labelId}>
+      <span id={labelId} className={styles.srOnly}>{t('pathway.causes.sortLabel', 'Sort causes')}</span>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          className={`${styles.sortBtn} ${sort === o.value ? styles.sortOn : ''}`}
+          aria-pressed={sort === o.value}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+};
+
 interface CausesListProps {
   /** The contract that holds the causes: the issue itself on a real page, its discussion part in demo. */
   contractId: string;
@@ -378,6 +411,11 @@ interface CausesListProps {
   openComposer?: boolean;
   /** Each new value opens the composer and moves focus to it (the box's "Add a cause"). */
   addSignal?: number;
+  /**
+   * The order, when the section's heading row holds the sort ({@link CauseSortControl}) and
+   * the count: the list then shows neither. Left out, the list keeps its own counts and sort.
+   */
+  sort?: CauseSort;
   /** The counts after each read, for the section's heading. */
   onCounts?: (counts: CauseCounts) => void;
   /** Demo only: the five-band causes status, for a header that shows it. */
@@ -396,7 +434,7 @@ interface CausesListProps {
  * Used by {@link CausesSection} on the issue page.
  */
 const CausesList: React.FC<CausesListProps> = ({
-  contractId, draftKey, communityId, canParticipate, rule, mode = 'open', accessKnown = true, openComposer = false, addSignal, onCounts, onStatus, onWrote,
+  contractId, draftKey, communityId, canParticipate, rule, mode = 'open', accessKnown = true, openComposer = false, addSignal, sort: sortGiven, onCounts, onStatus, onWrote,
 }) => {
   const { t, tn } = useI18n();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
@@ -411,7 +449,8 @@ const CausesList: React.FC<CausesListProps> = ({
   const [votes, setVotes] = useState<CommentVote[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [sort, setSort] = useState<CauseSort>('top');
+  const [ownSort, setSort] = useState<CauseSort>('top');
+  const sort = sortGiven ?? ownSort;
   const [composerOpen, setComposerOpen] = useState(() => openComposer || hasText(readDraft(draftKey, 'cause')));
   const [focusComposer, setFocusComposer] = useState(0);
   // The composer takes the focus when the reader opens it (or came by an "add" link), not when a kept draft reopens it.
@@ -421,7 +460,6 @@ const CausesList: React.FC<CausesListProps> = ({
   const addBtn = useRef<HTMLButtonElement>(null);
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const whyId = useId();
-  const sortLabelId = useId();
 
   useEffect(() => () => {
     if (addedTimer.current) clearTimeout(addedTimer.current);
@@ -588,10 +626,6 @@ const CausesList: React.FC<CausesListProps> = ({
     : t('pathway.causes.lockedMembers', 'Only members of this community can add causes and agree or disagree with them.');
   const keptText = mode === 'closedVote' && !keptGone ? readDraft<DraftForm>(draftKey, 'cause') : null;
 
-  const sortOptions: { value: CauseSort; label: string }[] = [
-    { value: 'top', label: t('pathway.causes.sortTop', 'Most agreed') },
-    { value: 'newest', label: t('deliberation.thread.sortNewest', 'Newest') },
-  ];
 
   let body: React.ReactNode;
   if (!loaded) {
@@ -652,7 +686,7 @@ const CausesList: React.FC<CausesListProps> = ({
       )}
 
       {controls && accessKnown && (canParticipate ? (
-        composerOpen ? (
+        composerOpen && (
           <Composer
             draftKey={draftKey}
             form="cause"
@@ -668,16 +702,6 @@ const CausesList: React.FC<CausesListProps> = ({
             onSubmit={addCause}
             onClose={closeComposer}
           />
-        ) : (
-          <button
-            ref={addBtn}
-            type="button"
-            className={styles.addBtn}
-            disabled={mode !== 'open'}
-            onClick={() => { setComposerByTap(true); setComposerOpen(true); }}
-          >
-            <Plus size={18} aria-hidden /> {t('pathway.causes.addCause', 'Add a cause')}
-          </button>
         )
       ) : mode === 'open' && (
         <p id={whyId} className={styles.note}>{lockedText}</p>
@@ -695,7 +719,7 @@ const CausesList: React.FC<CausesListProps> = ({
 
       {added && <p className={styles.added}>{t('pathway.causes.added', 'Your cause is added.')}</p>}
 
-      {loaded && held.visible.length > 0 && (
+      {loaded && held.visible.length > 0 && !sortGiven && (
         <div className={styles.toolbar}>
           <p className={styles.countLine}>
             <span>{tn('pathway.causes.count', counts.causes, { one: '{n} cause', other: '{n} causes' })}</span>
@@ -706,32 +730,31 @@ const CausesList: React.FC<CausesListProps> = ({
               </>
             )}
           </p>
-          {held.visible.length + held.pending >= 2 && (
-            <div className={styles.sort} role="group" aria-labelledby={sortLabelId}>
-              <span id={sortLabelId} className={styles.srOnly}>{t('pathway.causes.sortLabel', 'Sort causes')}</span>
-              {sortOptions.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  className={`${styles.sortBtn} ${sort === o.value ? styles.sortOn : ''}`}
-                  aria-pressed={sort === o.value}
-                  onClick={() => setSort(o.value)}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
-          )}
+          {held.visible.length + held.pending >= 2 && <CauseSortControl sort={sort} onChange={setSort} />}
         </div>
       )}
 
       <NewItemsPill kind="causes" count={held.pending} onShow={() => focusWhenShown(held.showAll())} />
 
       {body}
+
+      {/* The box holds the main "Add a cause"; this one waits after the last cause. The form opens above the list. */}
+      {controls && accessKnown && canParticipate && !composerOpen && (
+        <button
+          ref={addBtn}
+          type="button"
+          className={styles.addBtn}
+          disabled={mode !== 'open'}
+          onClick={() => { setComposerByTap(true); setComposerOpen(true); }}
+        >
+          <Plus size={18} aria-hidden /> {t('pathway.causes.addCause', 'Add a cause')}
+        </button>
+      )}
       {alertElement}
     </div>
   );
 };
+
 
 /** Three grey cause shapes while the first read is on its way (no spinner, no shimmer). */
 const CausesLoading: React.FC = () => {
@@ -810,6 +833,8 @@ interface CausesSectionProps {
   liveStage?: Step;
   /** Each new value opens the composer and focuses it: wire the box's "Add a cause" here. */
   addSignal?: number;
+  /** The order chosen in the section's heading row (`CauseSortControl`); left out, the list shows its own counts and sort. */
+  sort?: CauseSort;
   /** The counts after each read: "4 causes · 6 replies" for the section heading. */
   onCounts?: (counts: CauseCounts) => void;
   /** After each of the reader's own writes that worked: on a demo page, call the snapshot's `refresh()`. */
@@ -822,7 +847,7 @@ interface CausesSectionProps {
  * link with `?add=1` opens the composer. Open at Causes and Solutions; from the
  * Vote on the causes are read only, so the mandate cites a fixed list.
  */
-const CausesSection: React.FC<CausesSectionProps> = ({ issueId, communityId, stage, liveStage, addSignal, onCounts, onWrote }) => {
+const CausesSection: React.FC<CausesSectionProps> = ({ issueId, communityId, stage, liveStage, addSignal, sort, onCounts, onWrote }) => {
   const { t } = useI18n();
   const dispatch = useAppDispatch();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
@@ -869,6 +894,7 @@ const CausesSection: React.FC<CausesSectionProps> = ({ issueId, communityId, sta
       accessKnown={accessKnown}
       openComposer={addFromLink}
       addSignal={addSignal}
+      sort={sort}
       onCounts={onCounts}
       onWrote={onWrote}
     />
@@ -876,16 +902,17 @@ const CausesSection: React.FC<CausesSectionProps> = ({ issueId, communityId, sta
     <p className={styles.note}>{t('pathway.causes.noneAtAll', 'No causes were named.')}</p>
   );
 
+  // The rule comes after the list, so the first cause is on the first screen of a phone.
   return (
     <div className={styles.section}>
+      {writable
+        ? <WritableCauses issueId={issueId}>{list}</WritableCauses>
+        : <ReadOnlyCauses issueId={issueId}>{list}</ReadOnlyCauses>}
       {mode === 'open' && (
         <p className={styles.rule}>
           {t('pathway.causes.ruleLine', 'A cause moves up when someone agrees with it and down when someone disagrees. The top 5 are shown first to people writing a solution.')}
         </p>
       )}
-      {writable
-        ? <WritableCauses issueId={issueId}>{list}</WritableCauses>
-        : <ReadOnlyCauses issueId={issueId}>{list}</ReadOnlyCauses>}
     </div>
   );
 };
