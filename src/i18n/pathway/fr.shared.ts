@@ -7,6 +7,10 @@ const fr: Dictionary = {
   'pathway.shared.coAuthorFallback': "un coauteur",
   'pathway.shared.andOthers.one': "{names} et 1 autre",
   'pathway.shared.andOthers.other': "{names} et {n} autres",
+  'pathway.shared.aMember': "Un membre",
+  'pathway.shared.aMemberInline': "un membre",
+  'pathway.shared.you': "Vous",
+  'pathway.shared.youInline': "vous",
 };
 
 export default fr;

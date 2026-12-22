@@ -9,7 +9,7 @@ import { useI18n, type TnFunction } from '../i18n';
 import { getInitiativeRoles, isAuthorOrCoAuthor, type InitiativeRoles } from '../services/initiativeRoles';
 import { isDemoDataMode } from '../services/dataMode';
 import { useAppSelector } from '../store/hooks';
-import { displayNameFor } from '../utils/displayName';
+import { publicNameFor } from '../utils/displayName';
 
 const NAMED = 2;
 // How long one answer serves the screens that open after it. Roles change
@@ -112,13 +112,15 @@ export function useIssueMoverDetail(issueId: string): IssueMovers & { roles: Ini
 
   const author = roles?.author ?? '';
   const coAuthors = [...new Set(roles?.coAuthors ?? [])].filter((id) => id !== author);
-  // `displayNameFor` without an id: a chosen public name, else "First Last",
-  // else nothing, so that a person with no profile is never shown as an id.
+  // Never an id. A mover with no public name is called by their part in the
+  // issue, which says more than "a member"; the reader is "you".
   const nameOf = (id: string) =>
-    displayNameFor(profiles[id])
-    || (id === author
-      ? t('pathway.shared.starterFallback', "the issue's author")
-      : t('pathway.shared.coAuthorFallback', 'a co-author'));
+    publicNameFor(profiles[id])
+    || (id === publicKey
+      ? t('pathway.shared.youInline', 'you')
+      : id === author
+        ? t('pathway.shared.starterFallback', "the issue's author")
+        : t('pathway.shared.coAuthorFallback', 'a co-author'));
   const names = listPeople([author, ...coAuthors].map(nameOf), locale, tn);
   const isMover = roles ? isAuthorOrCoAuthor(roles, publicKey) : false;
   const otherIds = isMover ? [author, ...coAuthors].filter((id) => !!id && id !== publicKey) : [];
