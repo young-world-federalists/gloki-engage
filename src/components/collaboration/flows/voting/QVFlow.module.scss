@@ -136,8 +136,9 @@
 .sw { width: 12px; height: 12px; border-radius: $radius-sm; flex: 0 0 auto; }
 
 // ─── Turnout footer ────────────────────────────────────────────────────
-.turnout { display: flex; flex-direction: column; gap: 4px; padding-top: $spacing-md; border-top: 1px solid $gray-200; }
+.turnout { display: flex; flex-direction: column; gap: 4px; padding-top: $spacing-lg; border-top: 1px solid $gray-200; }
 .turnoutHead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 $spacing-sm; font-size: $text-sm; color: $gray-600; @include tabular-nums; }
+.turnoutCount { font-family: $font-display; font-size: $text-lg; font-weight: $font-semibold; line-height: $leading-heading; color: $text; margin: 0 0 $spacing-sm; @include tabular-nums; }
 .turnoutNote { font-size: $text-sm; line-height: 1.5; color: $text-soft; margin-top: 2px; }
 
 // ─── Dark mode ─────────────────────────────────────────────────────────

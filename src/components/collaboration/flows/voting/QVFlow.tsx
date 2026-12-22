@@ -9,7 +9,7 @@ import * as api from './qvApi';
 import * as approvalApi from './approvalApi';
 import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT } from '../../../../i18n';
-import { Banner, Button, ProgressBar, UserIdentity } from '../../../shared';
+import { Banner, Button, PeopleCount, ProgressBar, UserIdentity } from '../../../shared';
 import { displayNameFor } from '../../../../utils/displayName';
 import { formatDateTime } from '../../../../utils/formatDateTime';
 import { REGIONS, regionOf, regionColorVar, type RegionId } from '../../../../utils/regions';
@@ -288,7 +288,6 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // A secret vote's voters are the people on its list, fixed when it was set up; an open vote's are the members.
   const voterCount = sv ? sv.state.commitments.length : communityMemberCount;
   const turnoutPct = voterCount > 0 ? Math.round((allocators / voterCount) * 100) : 0;
-  const turnoutFillPct = Math.min((turnoutPct / TURNOUT_TARGET) * 100, 100);
 
   // ── Region breakdown of a solution's votes (sqrt(credits) = whole votes) ──
   const regionBreakdown = (id: string): Partial<Record<RegionId, number>> => {
@@ -316,18 +315,25 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
 
   const turnoutFooter = (
     <div className={styles.turnout}>
-      <div className={styles.turnoutHead}>
-        <span>{t('mechanisms.qv.turnoutLabel', 'Community turnout')}</span>
-        {/* Plain language (S17): the turnoutNote below owns the {target}% explanation. */}
-        <span>{t('mechanisms.qv.turnoutValue', '{pct}% have voted', { pct: turnoutPct })}</span>
-      </div>
-      <ProgressBar
-        size="md"
-        variant="neutral"
-        value={turnoutPct}
-        fillPct={turnoutFillPct}
-        label={t('mechanisms.qv.turnoutLabel', 'Community turnout')}
-      />
+      {/* Turnout counted in people (22 Dec 2026): one figure per member up to 100, a true bar above that.
+          A secret vote passes no youState: the row of figures must say nothing about any one person. */}
+      {voterCount > 0 && (
+        <p className={styles.turnoutCount}>
+          {sv
+            ? t('mechanisms.qv.turnoutList', '{n} of the {m} people on the voter list have voted ({pct}%)', { n: allocators, m: voterCount, pct: turnoutPct })
+            : t('mechanisms.qv.turnoutPeople', '{n} of {m} members have voted ({pct}%)', { n: allocators, m: voterCount, pct: turnoutPct })}
+        </p>
+      )}
+      {voterCount > 0 && voterCount <= 100 ? (
+        <PeopleCount
+          total={voterCount}
+          solid={Math.min(allocators, voterCount)}
+          size={10}
+          youState={!sv && (hasVoted || canCast) ? (hasVoted ? 'in' : 'notYet') : undefined}
+        />
+      ) : voterCount > 100 ? (
+        <ProgressBar size="md" variant="neutral" value={turnoutPct} label={t('mechanisms.qv.turnoutLabel', 'Community turnout')} />
+      ) : null}
       <div className={styles.turnoutNote}>
         {sv
           ? sv.phase === 'open'
