@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
-import { Key, Server, ChevronDown, ChevronUp, UserPlus } from 'lucide-react';
-import { Button, Card, Modal, EmptyState, Banner, SearchableSelect } from '../shared';
+import { Key, Server, ChevronDown, ChevronUp, UserPlus, Copy } from 'lucide-react';
+import { Button, Card, Modal, EmptyState, Banner, SearchableSelect, useToast } from '../shared';
 import { DataSaverToggle } from '../shared/connectivity';
 import { useT, useI18n } from '../../i18n';
 import DigitalAgentCard from './DigitalAgentCard';
 import PhotoPicker from './PhotoPicker';
 import { useDigitalAgent } from './agent/useDigitalAgent';
+import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { saveDigitalAgentProfile } from './agent/digitalAgentContract';
 import { setDigitalAgentProfile } from '../../store/slices/userSlice';
 import { ACCOUNT_KINDS, accountKindLabel } from '../onboarding/accountKinds';
@@ -25,7 +26,14 @@ const Profile: React.FC = () => {
   const dispatch = useAppDispatch();
   const { agent, hasAgent, isOnboarded, saveAgent } = useDigitalAgent();
 
+  const toast = useToast();
+  // The shared verification snapshot (the menu reads the same one): no extra request.
+  const registry = useVerificationRegistry();
+  const verified = !!user.publicKey && registry.isVerified(user.publicKey);
+
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [showIdentity, setShowIdentity] = useState(false);
 
   // Edit-form local state (seeded from the stored agent on open).
@@ -43,7 +51,16 @@ const Profile: React.FC = () => {
     setCountry(agent?.country ?? '');
     setLanguage(agent?.languages?.[0] ?? '');
     setKind(agent?.accountKind ?? '');
+    setSaveFailed(false);
     setEditing(true);
+  };
+
+  const copy = (value: string) => {
+    // Where the browser will not copy, nothing is claimed: the value stays on the page.
+    void navigator.clipboard?.writeText(value).then(
+      () => toast.show({ tone: 'success', message: t('join.askIn.copied', 'Copied') }),
+      () => undefined,
+    );
   };
 
   const saveEdit = () => {
@@ -58,16 +75,24 @@ const Profile: React.FC = () => {
     // local cache, which is all a profile deployed before that method has
     // (docs/FOR_OURI_seam.md, S46).
     if (kind) saveAgent({ accountKind: kind });
-    if (user.serverUrl && user.publicKey) {
-      saveDigitalAgentProfile({ existingContractId: user.digitalAgentContractId, fields })
-        .then((contractId) => {
-          dispatch(setDigitalAgentProfile({ profile: fields, contractId }));
-        })
-        .catch((err) => {
-          console.error('[Profile] Failed to save digital agent profile contract:', err);
-        });
+    if (!user.serverUrl || !user.publicKey) {
+      setEditing(false);
+      return;
     }
-    setEditing(false);
+    // The form stays open until the node has taken the change: a failed save
+    // says so in the form and keeps what was typed.
+    setSaving(true);
+    setSaveFailed(false);
+    saveDigitalAgentProfile({ existingContractId: user.digitalAgentContractId, fields })
+      .then((contractId) => {
+        dispatch(setDigitalAgentProfile({ profile: fields, contractId }));
+        setEditing(false);
+      })
+      .catch((err) => {
+        console.error('[Profile] Failed to save digital agent profile contract:', err);
+        setSaveFailed(true);
+      })
+      .finally(() => setSaving(false));
   };
 
   return (
@@ -112,14 +137,43 @@ const Profile: React.FC = () => {
             <span className={styles.infoLabel}>
               <Key size={14} /> {t('agent.publicKey', 'Public key')}
             </span>
-            <code className={styles.infoValue}>{user.publicKey || '—'}</code>
+            <div className={styles.infoRow}>
+              <code className={styles.infoValue}>{user.publicKey || t('profile.noValue', 'Not known')}</code>
+              {user.publicKey && (
+                <button
+                  type="button"
+                  className={styles.copyBtn}
+                  onClick={() => copy(user.publicKey!)}
+                  aria-label={t('profile.copyValue', 'Copy {label}', { label: t('agent.publicKey', 'Public key') })}
+                >
+                  <Copy size={18} aria-hidden />
+                </button>
+              )}
+            </div>
           </div>
           <div className={styles.infoItem}>
             <span className={styles.infoLabel}>
               <Server size={14} /> {t('agent.serverUrl', 'Server')}
             </span>
-            <code className={styles.infoValue}>{user.serverUrl || '—'}</code>
+            <div className={styles.infoRow}>
+              <code className={styles.infoValue}>{user.serverUrl || t('profile.noValue', 'Not known')}</code>
+              {user.serverUrl && (
+                <button
+                  type="button"
+                  className={styles.copyBtn}
+                  onClick={() => copy(user.serverUrl!)}
+                  aria-label={t('profile.copyValue', 'Copy {label}', { label: t('agent.serverUrl', 'Server') })}
+                >
+                  <Copy size={18} aria-hidden />
+                </button>
+              )}
+            </div>
           </div>
+          {verified && (
+            <p className={styles.meaning}>
+              {t('verification.meaning', 'Verified means people on Gloki have vouched that this is a real person. Nobody checked ID papers.')}
+            </p>
+          )}
         </Card>
       )}
 
@@ -131,19 +185,24 @@ const Profile: React.FC = () => {
       {/* Edit modal */}
       <Modal
         isOpen={editing}
-        onClose={() => setEditing(false)}
+        onClose={() => { if (!saving) setEditing(false); }}
         title={t('agent.edit.title', 'Edit profile')}
         closeLabel={t('common.close', 'Close')}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setEditing(false)}>
+            <Button variant="ghost" onClick={() => setEditing(false)} disabled={saving}>
               {t('common.cancel', 'Cancel')}
             </Button>
-            <Button onClick={saveEdit}>{t('common.save', 'Save')}</Button>
+            <Button onClick={saveEdit} loading={saving}>{t('common.save', 'Save')}</Button>
           </>
         }
       >
         <div className={styles.editForm}>
+          {saveFailed && (
+            <Banner tone="error">
+              {t('profile.saveFailed', 'Your changes were not saved. Check your connection and try again.')}
+            </Banner>
+          )}
           <div className={styles.photoRow}>
             <PhotoPicker value={photo} onChange={setPhoto} label={t('onboarding.agent.photo', 'Add a photo (optional)')} />
           </div>
@@ -161,6 +220,7 @@ const Profile: React.FC = () => {
               {t('onboarding.agent.country', 'Your country')}
             </label>
             <SearchableSelect
+              id="edit-country"
               options={[
                 ...COUNTRIES.map((c) => ({ value: c.code, label: getCountryName(c.code, locale), icon: c.flag })),
                 { value: OTHER_COUNTRY.code, label: OTHER_COUNTRY.name, icon: OTHER_COUNTRY.flag },
@@ -175,6 +235,7 @@ const Profile: React.FC = () => {
               {isBeta ? t('beta.agent.language', 'Language you speak') : t('onboarding.agent.language', 'Your language')}
             </label>
             <SearchableSelect
+              id="edit-language"
               options={LANGUAGE_OPTIONS}
               value={language}
               onChange={setLanguage}
