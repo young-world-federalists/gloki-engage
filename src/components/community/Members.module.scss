@@ -1,161 +1,107 @@
 // Members.module.scss
-// Hierarchical SCSS structure for Members component
+// A list of people: one ruled row each, not a stack of cards. Theme tokens
+// throughout, so there is no dark block.
 @use '../../styles/variables' as *;
 
 .container {
   // fills the canonical page column (the parent under the AppHeader owns width + gutter)
+}
 
-  .memberCount {
-    font-size: $text-xs;
-    color: $gray-500;
-    margin-bottom: $spacing-lg;
-  }
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin: $spacing-lg 0;
+}
 
-  .joinSection {
-    margin-bottom: $spacing-2xl;
-    display: flex;
-    justify-content: flex-start;
-  }
+.memberCount {
+  margin: 0;
+  font-size: $text-sm;
+  color: $text-soft;
+  @include tabular-nums;
+}
 
+.inviteRow,
+.joinSection {
+  margin-bottom: $spacing-xl;
+  display: flex;
+  justify-content: flex-start;
+}
 
-  .list {
-    display: flex;
-    flex-direction: column;
-    gap: $spacing-lg;
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid $line;
+}
 
-    .memberCard {
-      display: flex;
-      align-items: center; // Center both columns vertically
-      gap: $spacing-lg;
-      background: $paper;
-      border-radius: $radius-lg;
-      padding: $spacing-xl $spacing-lg;
-      box-shadow: $shadow-base;
-      border: 1px solid $gray-200;
-      transition: box-shadow 0.2s ease;
-      min-height: 80px; // Reduced card height
+.memberCard {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  min-height: 64px;
+  padding: $spacing-md 0;
+  border-top: 1px solid $line;
+}
 
-      &:hover {
-        box-shadow: $shadow-lg;
-      }
+.memberAvatar {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: $radius-full;
+  background-color: $field;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: $text-soft;
+  flex-shrink: 0;
+  overflow: hidden;
+}
 
-      .memberAvatar {
-        position: relative;
-        width: 56px;
-        height: 56px;
-        border-radius: $radius-full;
-        background-color: $gray-100;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: $gray-500;
-        flex-shrink: 0;
-        overflow: hidden;
+.avatarImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: $radius-full;
+}
 
-        .avatarImage {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          border-radius: $radius-full;
-        }
+.defaultAvatar {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
-        .defaultAvatar {
-          width: 100%;
-          height: 100%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background-color: $gray-100;
-          color: $gray-500;
-        }
-      }
+.memberInfo {
+  flex: 1;
+  min-width: 0; // allow the id to truncate
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
 
-      .memberInfo {
-        flex: 1;
-        min-width: 0; // Allow text to truncate properly
-        display: flex;
-        flex-direction: column;
-        gap: $spacing-sm; // Reduced gap - halved from $spacing-lg
+.nameRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: $spacing-xs $spacing-sm;
 
-        .nameRow {
-          display: flex;
-          align-items: center; // Center name and button vertically
-          justify-content: space-between;
-          gap: $spacing-sm;
-          min-height: 40px; // Reduced height to match smaller card
-        }
-
-        .publicKey {
-          font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
-          font-size: $text-sm;
-          color: $gray-500;
-          line-height: 1.3;
-          margin: 0;
-          // Truncate long keys
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-      }
-    }
+  > button {
+    margin-left: auto;
   }
 }
 
-// Responsive Design
-@media (max-width: $breakpoint-md) {
-  .container {
-    .list {
-      .memberCard {
-        padding: $spacing-lg $spacing-md;
-        gap: $spacing-md;
-        min-height: 75px; // Reduced mobile height
-
-        .memberAvatar {
-          width: 48px;
-          height: 48px;
-        }
-
-        .memberInfo {
-          .publicKey {
-            font-size: $text-xs;
-          }
-
-        }
-      }
-    }
-  }
+.publicKey {
+  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
+  font-size: $text-xs;
+  color: $text-soft;
+  line-height: 1.3;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-
-// Dark mode support
-@include dark {
-  .container {
-    .memberCount {
-      color: $dark-text-secondary;
-    }
-
-    .list {
-      .memberCard {
-        background-color: $dark-bg;
-        border-color: $dark-border;
-
-        .memberAvatar {
-          background-color: $dark-surface;
-
-          .defaultAvatar {
-            background-color: $dark-surface;
-            color: $dark-text-secondary;
-          }
-        }
-
-        .memberInfo {
-          .publicKey {
-            color: $dark-text-secondary;
-          }
-
-        }
-      }
-    }
-  }
-}
-

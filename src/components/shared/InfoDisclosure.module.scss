@@ -10,24 +10,12 @@
   padding: 0;
   border: none;
   background: transparent;
-  color: $gray-500;
+  color: $text-soft;
   border-radius: $radius-full;
   cursor: pointer;
-  transition: color $transition-base, background $transition-base;
+  @include pressable-row;
 
   &:hover {
-    color: $link;
-    background: $gray-100;
-  }
-}
-
-@include dark {
-  .trigger {
-    color: $dark-text-secondary;
-
-    &:hover {
-      color: $primary-on-dark;
-      background: $dark-bg;
-    }
+    color: $text;
   }
 }

@@ -73,15 +73,15 @@ $marker: 32px;
   }
 
   .connector {
-    background: $ink;
+    background: $text;
   }
 }
 
 .now {
   .marker {
-    background: $paper;
-    border-color: $ink;
-    color: $ink;
+    background: $surface;
+    border-color: $text;
+    color: $text;
   }
 
   .label {

@@ -8,7 +8,7 @@
   flex-direction: column;
   gap: $spacing-lg;
   padding: $spacing-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -39,13 +39,11 @@
 
 .heading {
   margin: 0;
-  font-size: $text-xl;
-  font-weight: $font-bold;
-  color: $gray-900;
-
-  @include dark {
-    color: $dark-text;
-  }
+  font-family: $font-display;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+  line-height: $leading-title;
+  color: $text;
 }
 
 .intro {
@@ -76,12 +74,23 @@
 
 .summaryHeadline {
   margin: 0;
+  font-family: $font-display;
   font-size: $text-base;
   font-weight: $font-semibold;
-  color: $info-on-surface;
+  color: $text;
+  @include tabular-nums;
+}
 
-  @include dark {
-    color: $dark-text;
+// Real pages: adopting is not built yet, and the page says so.
+.notYet {
+  margin: 0;
+  max-width: 66ch;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text;
+
+  a {
+    color: $link;
   }
 }
 
@@ -210,11 +219,11 @@
 }
 
 .orgType {
-  font-weight: $font-medium;
+  font-weight: $font-normal;
 }
 
 .dot {
-  color: $gray-300;
+  color: $text-soft;
 }
 
 .orgLoc {
@@ -247,7 +256,7 @@
   @include tabular-nums;
   flex-shrink: 0;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-500;
 
   @include dark {
@@ -322,10 +331,10 @@
   width: 100%;
   padding: $spacing-sm $spacing-md;
   font: inherit;
-  font-size: $text-sm;
+  font-size: $text-base;
   color: $gray-900;
-  background: $paper;
-  border: 1px solid $gray-200;
+  background: $surface;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   box-sizing: border-box;
 
@@ -336,13 +345,13 @@
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $ink;
+    border-color: $text;
   }
 
   @include dark {
     color: $dark-text;
     background: $dark-bg;
-    border-color: $dark-border;
+    border-color: $control-border;
 
     &::placeholder {
       color: $dark-text-secondary;
@@ -351,7 +360,7 @@
 }
 
 .formInput {
-  height: 40px;
+  min-height: $touch-target-min;
 }
 
 .formTextarea {
@@ -372,7 +381,7 @@
   min-height: 40px;
   padding: $spacing-xs $spacing-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
   background: $gray-50;
   border: 1px solid $gray-200;
@@ -392,23 +401,18 @@
   @include dark {
     color: $dark-text;
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
   }
 }
 
 .chipSelected {
-  color: $link;
-  background: $field-wash;
-  border-color: $primary;
-
-  &:hover {
-    border-color: $ink;
-  }
+  color: $text;
+  background: $field;
+  border-color: $text;
 
   @include dark {
-    color: $dark-text;
-    background: $dark-tint-raised;
-    border-color: $primary;
+    background: $field;
+    border-color: $text;
   }
 }
 
@@ -443,21 +447,17 @@
 
   @include dark {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
   }
 }
 
 .levelSelected {
-  background: $field-wash;
-  border-color: $primary;
-
-  &:hover {
-    border-color: $ink;
-  }
+  background: $field;
+  border-color: $text;
 
   @include dark {
-    background: $dark-tint-raised;
-    border-color: $primary;
+    background: $field;
+    border-color: $text;
   }
 }
 
@@ -478,5 +478,38 @@
 
   @include dark {
     color: $dark-text-secondary;
+  }
+}
+
+// On paper: the list stays (it is part of the record), the buttons go.
+@media print {
+  .adoption {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+  }
+
+  .summary button,
+  .discloseToggle {
+    display: none;
+  }
+
+  // The responses follow the text on the same sheet; one organisation is never split.
+  .card {
+    break-inside: avoid;
+  }
+
+  .summary {
+    padding: 0;
+    background: none;
+    break-inside: avoid;
+  }
+
+  .list[hidden] {
+    display: flex !important;
+  }
+
+  .card {
+    break-inside: avoid;
   }
 }

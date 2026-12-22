@@ -7,6 +7,7 @@
   max-width: 100%;
   margin: 0 auto;
   min-height: 100vh;
+  min-height: 100dvh; // the visible height where the browser bar collapses
   background-color: $gray-50;
 
   .content {
@@ -19,7 +20,7 @@
     .nav {
       display: flex;
       justify-content: center;
-      background: $paper;
+      background: $surface;
       border-radius: $radius-lg;
       box-shadow: $shadow-sm;
       padding: $spacing-md $spacing-sm;
@@ -36,7 +37,7 @@
         min-width: 0;
         flex: 1;
         color: $gray-600;
-        font-weight: $font-medium;
+        @include control-label;
         font-size: $text-sm;
         background: transparent;
         border: none;
@@ -92,7 +93,7 @@
             transform: translateX(-50%);
             width: 60%;
             height: 3px;
-            background-color: $paper;
+            background-color: $surface;
             border-radius: $radius-full;
           }
 
@@ -141,7 +142,7 @@
   }
 
   .errorState h2 {
-    color: $error;
+    color: $error-text;
   }
 }
 
@@ -202,10 +203,8 @@
       &.active {
         background-color: $action;
         color: $on-action;
-
-        &::after {
-          background-color: $paper;
-        }
+        // The underline keeps the base rule's $surface (dark here): white on the
+        // pale active tab was 1.19:1.
       }
     }
 
@@ -227,3 +226,16 @@
   }
 }
 
+
+// On paper the page is as tall as its content, on white.
+@media print {
+  .container {
+    min-height: 0;
+    background: none;
+
+    .content {
+      max-width: none;
+      padding-bottom: 0;
+    }
+  }
+}

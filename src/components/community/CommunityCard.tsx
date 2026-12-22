@@ -1,6 +1,6 @@
 import React from 'react';
-import { Plus, Menu as MenuIcon, Users, Flag } from 'lucide-react';
-import { Button } from '../shared';
+import { Plus, MoreHorizontal } from 'lucide-react';
+import { Button, PeopleCount } from '../shared';
 import { useT } from '../../i18n';
 import { isPilot } from '../../appMode';
 import styles from './CommunityCard.module.scss';
@@ -12,13 +12,15 @@ interface CommunityCardProps {
   memberCount: number;
   participation: { code: string; participants: number }[];
   isDemo?: boolean;
+  /** Who can read the community, when the page could learn it. Left out, no line shows. */
+  access?: 'members' | 'open';
   onStartInitiative: () => void;
   onOpenMenu: () => void;
 }
 
 const CommunityCard: React.FC<CommunityCardProps> = ({
   name, description, mission, memberCount, participation,
-  isDemo, onStartInitiative, onOpenMenu,
+  isDemo, access, onStartInitiative, onOpenMenu,
 }) => {
   const t = useT();
   const blurb = mission || description;
@@ -31,29 +33,38 @@ const CommunityCard: React.FC<CommunityCardProps> = ({
       <h2 className={styles.name}>{name}</h2>
       {blurb && <p className={styles.mission}>{blurb}</p>}
 
-      <div className={styles.meta}>
-        <span className={styles.metaItem}>
-          <Users size={15} aria-hidden />
-          {memberCount === 1
-            ? t('community.members.one', '1 member')
-            : t('community.members.many', '{n} members', { n: memberCount })}
-        </span>
-        {participation.length > 0 && (
+      {/* The members, counted as people (one figure each, up to 100), then the same count in words. */}
+      <div className={styles.people}>
+        <PeopleCount total={memberCount} solid={memberCount} size={10} />
+        <p className={styles.meta}>
           <span className={styles.metaItem}>
-            <Flag size={15} aria-hidden />
-            {t('community.countries', '{n} countries', { n: participation.length })}
+            {memberCount === 1
+              ? t('community.members.one', '1 member')
+              : t('community.members.many', '{n} members', { n: memberCount })}
           </span>
-        )}
+          {participation.length > 0 && (
+            <span className={styles.metaItem}>
+              {t('community.countries', '{n} countries', { n: participation.length })}
+            </span>
+          )}
+          {access && (
+            <span className={styles.metaItem}>
+              {access === 'members'
+                ? t('community.card.accessMembers', 'Members only')
+                : t('community.card.accessOpen', 'Anyone with a link can read')}
+            </span>
+          )}
+        </p>
       </div>
 
       <div className={styles.actions}>
         <Button variant="primary" leftIcon={<Plus size={18} />} onClick={onStartInitiative} className={styles.startBtn}>
-          {isPilot ? t('pilot.home.start.go', 'Start a round') : t('initiative.start', 'Start an initiative')}
+          {isPilot ? t('pilot.home.start.go', 'Start a round') : t('initiative.start', 'Start an issue')}
         </Button>
         <div className={styles.optionsWrap}>
           <Button
             variant="secondary"
-            leftIcon={<MenuIcon size={20} />}
+            leftIcon={<MoreHorizontal size={20} />}
             onClick={onOpenMenu}
             aria-haspopup="dialog"
             aria-label={t('community.menuButton', 'Community options')}

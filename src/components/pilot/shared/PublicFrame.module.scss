@@ -2,8 +2,8 @@
 
 .frame {
   min-height: 100vh;
-  background: $paper;
-  color: $ink;
+  background: $ground;
+  color: $text;
 }
 
 .bar {
@@ -46,13 +46,3 @@
   padding-block: $spacing-lg $spacing-3xl;
 }
 
-@include dark {
-  .frame {
-    background: $dark-bg;
-    color: $dark-text;
-  }
-
-  .bar {
-    border-bottom-color: $dark-border;
-  }
-}

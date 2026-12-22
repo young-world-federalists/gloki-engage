@@ -48,7 +48,7 @@
   border: none;
   border-radius: $radius-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   transition: opacity $transition-base;
 
@@ -131,16 +131,16 @@
   padding: $spacing-sm $spacing-md;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
   cursor: pointer;
   transition: all $transition-base;
   text-align: center;
 
-  &:hover:not(:disabled) { border-color: $ink; }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  &:hover:not(:disabled) { border-color: $text; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
   @include dark {
@@ -213,7 +213,7 @@
   transition: opacity $transition-base;
 
   &:hover:not(:disabled) { opacity: 0.88; }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
@@ -284,17 +284,17 @@
   padding: $spacing-sm $spacing-md;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
   cursor: pointer;
   transition: border-color $transition-base;
 
   svg { flex-shrink: 0; }
 
-  &:hover:not(:disabled) { border-color: $ink; }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  &:hover:not(:disabled) { border-color: $text; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
   @include dark {
@@ -317,8 +317,8 @@
   cursor: pointer;
   text-decoration: underline;
 
-  &:hover:not(:disabled) { color: $error-dark; }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  &:hover:not(:disabled) { color: $error-text; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
   @include dark {
@@ -345,15 +345,15 @@
   padding: $spacing-sm $spacing-lg;
   border: 1.5px solid $gray-200;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
   cursor: pointer;
   white-space: nowrap;
 
-  &:hover:not(:disabled) { border-color: $ink; }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  &:hover:not(:disabled) { border-color: $text; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
   @include dark {
@@ -392,7 +392,7 @@
 .statLabel {
   font-size: $text-xs;
   color: $gray-500;
-  font-weight: $font-medium;
+  @include control-label;
 
   @include dark {
     color: $dark-text-secondary;

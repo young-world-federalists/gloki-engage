@@ -1,0 +1,44 @@
+@use '../../styles/variables' as *;
+
+// Who is behind it: a quiet foot note under a hairline. Theme-following tokens
+// only, so it needs no dark block.
+.line {
+  margin: 0;
+  padding-top: $spacing-md;
+  border-top: 1px solid $line;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text-soft;
+
+  p {
+    margin: 0;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: $touch-target-min;
+    color: $text;
+    font-family: $font-display;
+    font-weight: $font-medium;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+
+    &:hover {
+      text-decoration-thickness: 2px;
+    }
+
+    &:focus-visible {
+      outline: $focus-ring-width solid $focus-ring;
+      outline-offset: 2px;
+      border-radius: $radius-sm;
+    }
+  }
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: $spacing-xl;
+}

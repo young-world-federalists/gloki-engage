@@ -23,7 +23,7 @@
   color: $paper;
   font-family: inherit;
   font-size: $text-base;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   transition: background-color $transition-base ease;
 

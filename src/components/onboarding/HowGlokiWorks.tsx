@@ -29,11 +29,11 @@ interface StageGuide {
 // Icons mirror StageFooter's stage iconography (StageFooter stays untouched);
 // stage NAMES stay single-source via the already-localized `nav.*` keys.
 const STAGE_GUIDE: StageGuide[] = [
-  { stage: 'problem', icon: AlertCircle, labelKey: 'nav.problem', labelDefault: 'Problem', descKey: 'howGloki.problem.desc', descDefault: 'Name a shared problem and rally support behind it.' },
-  { stage: 'discussion', icon: MessageCircle, labelKey: 'nav.discussion', labelDefault: 'Discuss', descKey: 'howGloki.discussion.desc', descDefault: 'Co-author the community’s shared understanding of it.' },
-  { stage: 'proposals', icon: Lightbulb, labelKey: 'nav.proposals', labelDefault: 'Solutions', descKey: 'howGloki.proposals.desc', descDefault: 'Put forward concrete solutions to weigh.' },
-  { stage: 'vote', icon: Vote, labelKey: 'nav.vote', labelDefault: 'Vote', descKey: 'howGloki.vote.desc', descDefault: 'Decide together — one person, one vote.' },
-  { stage: 'mandate', icon: ScrollText, labelKey: 'nav.mandate', labelDefault: 'Mandate', descKey: 'howGloki.mandate.desc', descDefault: 'Turn the decision into a shared mandate for action.' },
+  { stage: 'problem', icon: AlertCircle, labelKey: 'nav.problem', labelDefault: 'Problem', descKey: 'howGloki.problem.desc', descDefault: 'Name a problem and see who shares it.' },
+  { stage: 'discussion', icon: MessageCircle, labelKey: 'nav.discussion', labelDefault: 'Causes', descKey: 'howGloki.discussion.desc', descDefault: 'Say what causes it and vote on the causes. This happens before solutions.' },
+  { stage: 'proposals', icon: Lightbulb, labelKey: 'nav.proposals', labelDefault: 'Solutions', descKey: 'howGloki.proposals.desc', descDefault: 'Suggest solutions and back the ones you support.' },
+  { stage: 'vote', icon: Vote, labelKey: 'nav.vote', labelDefault: 'Vote', descKey: 'howGloki.vote.desc', descDefault: 'Everyone gets the same say.' },
+  { stage: 'mandate', icon: ScrollText, labelKey: 'nav.mandate', labelDefault: 'Mandate', descKey: 'howGloki.mandate.desc', descDefault: 'The winning solution is published. Organisations can take it up.' },
 ];
 
 /**
@@ -50,7 +50,7 @@ const HowGlokiWorks: React.FC<HowGlokiWorksProps> = ({ variant, vouchCount }) =>
     return t(g.labelKey, g.labelDefault);
   };
   const listJoin = (items: string[]): string =>
-    items.length <= 1 ? items[0] ?? '' : `${items.slice(0, -1).join(', ')} & ${items[items.length - 1]}`;
+    items.length <= 1 ? items[0] ?? '' : `${items.slice(0, -1).join(', ')} ${t('common.and', 'and')} ${items[items.length - 1]}`;
 
   const open = listJoin(PIPELINE_STAGES.filter((s) => DEFAULT_STAGE_PERMISSIONS[s] !== 'verified').map(nameOf));
   const gated = listJoin(PIPELINE_STAGES.filter((s) => DEFAULT_STAGE_PERMISSIONS[s] === 'verified').map(nameOf));
@@ -59,11 +59,11 @@ const HowGlokiWorks: React.FC<HowGlokiWorksProps> = ({ variant, vouchCount }) =>
     <section className={clsx(styles.root, isFull ? styles.full : styles.compact)}>
       {isFull && (
         <p className={styles.intro}>
-          {t('howGloki.intro', 'Gloki is global direct democracy — communities decide what to do, together.')}
+          {t('howGloki.intro', 'Gloki is a tool for communities to decide together. The aim is that this works across borders.')}
         </p>
       )}
 
-      <h2 className={styles.sectionTitle}>{t('howGloki.pipelineTitle', 'How an idea travels')}</h2>
+      <h2 className={styles.sectionTitle}>{t('howGloki.pipelineTitle', 'How an issue moves')}</h2>
       <ol className={styles.pipeline}>
         {STAGE_GUIDE.map((g) => {
           const Icon = g.icon;
@@ -85,16 +85,16 @@ const HowGlokiWorks: React.FC<HowGlokiWorksProps> = ({ variant, vouchCount }) =>
       {isFull ? (
         <ul className={styles.states}>
           <li className={styles.state}>
-            {t('howGloki.state.unverified', 'Unverified (0 vouches) — you can read everything.')}
+            {t('howGloki.state.unverified', 'No vouches yet: you can read, and take part in communities you join.')}
           </li>
           <li className={styles.state}>
-            {t('howGloki.state.vouched', 'Vouched (1–{max}) — take part in {open}.', {
+            {t('howGloki.state.vouched', 'Not verified yet: members can take part in {open}, with or without vouches.', {
               max: VERIFIED_THRESHOLD - 1,
               open,
             })}
           </li>
           <li className={clsx(styles.state, styles.stateVerified)}>
-            {t('howGloki.state.verified', 'Verified ({threshold}+) — you can take part in {gated}.', {
+            {t('howGloki.state.verified', 'Verified ({threshold} vouches, fewer while the network is small): you can also take part in {gated}.', {
               threshold: VERIFIED_THRESHOLD,
               gated,
             })}
@@ -104,7 +104,7 @@ const HowGlokiWorks: React.FC<HowGlokiWorksProps> = ({ variant, vouchCount }) =>
         <p className={styles.trustLine}>
           {t(
             'howGloki.trust.compact',
-            'You’re vouched by {count}. {open} are open to you now — reach {threshold} vouches to unlock {gated}.',
+            'Vouches so far: {count}. In communities you join, you can take part in {open}. Once you are verified, you can also take part in {gated}.',
             { count: vouchCount ?? ONBOARDING_SEED, open, threshold: VERIFIED_THRESHOLD, gated },
           )}
         </p>
@@ -112,7 +112,7 @@ const HowGlokiWorks: React.FC<HowGlokiWorksProps> = ({ variant, vouchCount }) =>
 
       <p className={styles.onePerson}>
         <ShieldCheck size={16} aria-hidden="true" />
-        <span>{t('howGloki.onePersonOneVote', 'One person, one vote — always. No one can buy more say.')}</span>
+        <span>{t('howGloki.onePersonOneVote', 'The goal is one person, one vote. Nobody should be able to buy more say.')}</span>
       </p>
     </section>
   );

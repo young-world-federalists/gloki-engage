@@ -72,22 +72,22 @@ const CollaborationFullView: React.FC<CollaborationFullViewProps> = ({
   if (isMerged && mergedInto) {
     return (
       <div className={cs.container}>
-        <AppHeader showBack onBack={() => navigate(-1)} title={communityName} eyebrow={t('header.section.collaboration', 'Collaboration')} />
+        <AppHeader showBack onBack={() => navigate(-1)} title={communityName} eyebrow={t('header.section.collaboration', 'Issue')} />
         <main id="main" tabIndex={-1} className={cs.content}>
           <div className={cs.main}>
             <div className={styles.mergedBanner}>
               <strong className={styles.mergedTitle}>
-                {t('collab.mergedTitle', 'This initiative merged into another one.')}
+                {t('collab.mergedTitle', 'This issue was merged into another one')}
               </strong>
               <p className={styles.mergedBody}>
-                {t('collab.mergedBody', 'Continue the conversation on the surviving initiative.')}
+                {t('collab.mergedBody', 'The conversation carries on there.')}
               </p>
               <Button
                 variant="primary"
                 rightIcon={<ArrowRight size={16} />}
                 onClick={() => navigate(`/initiative/${encodeURIComponent(initiativeHostServer)}/${encodeURIComponent(initiativeHostAgent)}/${communityId}/${mergedInto}`)}
               >
-                {t('collab.mergedCta', 'Go to merged initiative')}
+                {t('collab.mergedCta', 'Go to that issue')}
               </Button>
             </div>
           </div>
@@ -98,7 +98,7 @@ const CollaborationFullView: React.FC<CollaborationFullViewProps> = ({
 
   return (
     <div className={cs.container}>
-      <AppHeader showBack onBack={() => navigate(-1)} title={communityName} eyebrow={t('header.section.collaboration', 'Collaboration')} />
+      <AppHeader showBack onBack={() => navigate(-1)} title={communityName} eyebrow={t('header.section.collaboration', 'Issue')} />
       <main id="main" tabIndex={-1} className={cs.content}>
         <div className={cs.main}>
           <SegmentedControl<Tab>
@@ -110,12 +110,12 @@ const CollaborationFullView: React.FC<CollaborationFullViewProps> = ({
             options={[
               {
                 value: 'suggestions',
-                label: t('collab.tabSuggestions', 'Edit Suggestions'),
+                label: t('collab.tabSuggestions', 'Suggested edits'),
                 icon: <FilePen size={16} />,
               },
               {
                 value: 'merges',
-                label: t('collab.tabMerges', 'Merge Proposals · {n}', { n: mergeCount }),
+                label: t('collab.tabMerges', 'Suggested merges · {n}', { n: mergeCount }),
                 icon: <GitMerge size={16} />,
               },
             ]}

@@ -1,0 +1,17 @@
+@use '../../styles/variables' as *;
+
+// Who is behind it, at the foot of the menu, under the settings.
+.provenance {
+  margin-top: $spacing-lg;
+
+  // A short screen: the list above needs the room, so only the two links stay.
+  @media (max-height: 700px) {
+    margin-top: $spacing-sm;
+    padding-top: 0;
+    border-top: 0;
+
+    > p:first-child {
+      display: none;
+    }
+  }
+}

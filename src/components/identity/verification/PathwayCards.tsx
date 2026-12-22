@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CalendarClock, UserCheck, Mail, Video } from 'lucide-react';
 import { Card, Button } from '../../shared';
 import { useT } from '../../../i18n';
-import { isBeta, isPilot } from '../../../appMode';
+import { isBeta } from '../../../appMode';
+import { useDemoMode } from '../../../hooks/useDemoMode';
 import styles from './PathwayCards.module.scss';
 
 interface Pathway {
@@ -18,25 +19,23 @@ interface Pathway {
 }
 
 /**
- * The ways to collect approvals (spec §3.3, E3). Wave 1 shipped the two
- * text-first pathways; Wave 2 (Task 8) adds the call. The daily-session card
- * stays out (Wave 3). Non-video pathways stay first (F10 ordering) — the
- * call card goes last, not because it's newest, but because F10 requires it.
+ * The ways to collect approvals (spec §3.3, E3), for the demo walk-through.
+ * Three of the four (invitation, call, daily session) exist only as demo pages,
+ * so the cards render in demo mode only: a real page never offers a route that
+ * ends on "Not yet implemented". On real pages the hub's how-to card
+ * (HowToGetVouched) is the one way in. Non-video pathways stay first (F10).
  */
 const PathwayCards: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
-  // S43 (critique P1): in the beta "Ask a member" is the one recommended path;
-  // the other three stay reachable under a disclosure. Demo: four equal cards.
-  // Pilot: the three other paths are demo-only, so only the real one is offered.
-  const [showOthers, setShowOthers] = useState(!isBeta && !isPilot);
+  const isDemo = useDemoMode();
   const pathways: Pathway[] = [
     {
       key: 'request',
       icon: <UserCheck size={24} aria-hidden />,
       title: isBeta ? t('beta.verification.request.title', 'Ask someone who knows you') : t('verification.pathway.request.title', 'Ask a member'),
       body: isBeta
-        ? t('beta.verification.request.body', 'Ask people who know you for their link, then ask them to vouch. Four approvals make you verified; the first is the hard one.')
+        ? t('beta.verification.request.body', 'Ask someone who is verified and knows you for their link. Then ask them to vouch. The aim is four people.')
         : t('verification.pathway.request.body', 'Ask verified members who know you for their link, then ask them to vouch.'),
       cta: isBeta ? t('beta.verification.request.cta', 'Ask someone') : t('verification.pathway.request.cta', 'Ask a member'),
       to: '/identity/verification/request',
@@ -45,7 +44,7 @@ const PathwayCards: React.FC = () => {
       key: 'invite',
       icon: <Mail size={24} aria-hidden />,
       title: t('verification.pathway.invite.title', 'Invitations'),
-      body: t('verification.pathway.invite.body', 'Get invited by a verified member — or, once verified, invite people you know.'),
+      body: t('verification.pathway.invite.body', 'A verified person can invite you. Once you are verified, you can invite people you know.'),
       cta: t('verification.pathway.invite.cta', 'Invitations'),
       to: '/identity/verification/invite',
     },
@@ -71,7 +70,7 @@ const PathwayCards: React.FC = () => {
       key: 'daily',
       icon: <CalendarClock size={24} aria-hidden />,
       title: t('verification.pathway.daily.title', 'Daily verification'),
-      body: t('verification.pathway.daily.body', 'Join the scheduled daily group and receive approvals from selected verified volunteers.'),
+      body: t('verification.pathway.daily.body', 'Join the daily group call. Verified volunteers can vouch for you there.'),
       cta: t('verification.pathway.daily.cta', 'View daily session'),
       to: '/identity/verification/daily',
       // Beta: the camera/data line is said once, on the call card.
@@ -85,36 +84,21 @@ const PathwayCards: React.FC = () => {
       ),
     },
   ];
-  const [primary, ...others] = pathways;
-  const renderCard = (p: Pathway, isPrimary: boolean) => (
-    <Card as="li" key={p.key} className={styles.card}>
-      <span className={styles.icon}>{p.icon}</span>
-      <h3 className={styles.title}>{p.title}</h3>
-      <p className={styles.body}>{p.body}</p>
-      {p.extra}
-      <Button size="md" variant={isPrimary ? 'primary' : 'secondary'} fullWidth onClick={() => navigate(p.to)}>
-        {p.cta}
-      </Button>
-    </Card>
-  );
+  if (!isDemo) return null;
   return (
-    <>
-      <ul className={styles.grid}>
-        {renderCard(primary, isBeta)}
-        {showOthers && others.map((p) => renderCard(p, false))}
-      </ul>
-      {!showOthers && (
-        <Button
-          variant="ghost"
-          fullWidth
-          className={styles.othersToggle}
-          onClick={() => setShowOthers(true)}
-          aria-expanded={false}
-        >
-          {t('beta.verification.otherWays', 'Other ways to get approvals ({n})', { n: others.length })}
-        </Button>
-      )}
-    </>
+    <ul className={styles.grid}>
+      {pathways.map((p, i) => (
+        <Card as="li" key={p.key} className={styles.card}>
+          <span className={styles.icon}>{p.icon}</span>
+          <h3 className={styles.title}>{p.title}</h3>
+          <p className={styles.body}>{p.body}</p>
+          {p.extra}
+          <Button size="md" variant={i === 0 && isBeta ? 'primary' : 'secondary'} fullWidth onClick={() => navigate(p.to)}>
+            {p.cta}
+          </Button>
+        </Card>
+      ))}
+    </ul>
   );
 };
 

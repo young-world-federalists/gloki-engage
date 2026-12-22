@@ -1,0 +1,47 @@
+@use '../../styles/variables' as *;
+
+// The parent site's header: mark, wordmark, a hairline under the row.
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-lg;
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: $spacing-sm $spacing-lg;
+  min-height: 3.75rem;
+  position: relative;
+
+  // The hairline runs the whole width of the window, as on the app's own header
+  // and the parent site; the row above it keeps the column.
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 100vw;
+    transform: translateX(-50%);
+    border-bottom: 1px solid $line;
+  }
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0;
+  min-height: $touch-target-min;
+  font-family: $font-display;
+  font-weight: $font-semibold;
+  font-size: $text-lg;
+  line-height: 1;
+  color: $text;
+}
+
+@media (min-width: $breakpoint-lg) {
+  .wide {
+    max-width: 72rem;
+    padding-inline: $spacing-xl;
+  }
+}

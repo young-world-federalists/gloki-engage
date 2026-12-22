@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Heart, Plus, Minus, ChevronDown } from 'lucide-react';
+import { Heart, Plus, Minus, ChevronDown, Eye } from 'lucide-react';
 import type { FlowProps } from '../types';
 import { useFlowContract } from '../shared/useFlowContract';
 import { useContractSync } from '../shared/useContractSync';
@@ -9,7 +9,7 @@ import * as api from './qvApi';
 import * as approvalApi from './approvalApi';
 import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT } from '../../../../i18n';
-import { Banner, Button, ProgressBar, UserIdentity } from '../../../shared';
+import { Banner, Button, PeopleCount, ProgressBar, UserIdentity } from '../../../shared';
 import { displayNameFor } from '../../../../utils/displayName';
 import { formatDateTime } from '../../../../utils/formatDateTime';
 import { REGIONS, regionOf, regionColorVar, type RegionId } from '../../../../utils/regions';
@@ -25,6 +25,8 @@ import { canCastSecretVote, useRecount, useSecretVote } from '../../../../hooks/
 import { BOXES_DIFFER, BOXES_UNCHECKED, SCOPE_REPEATED, castSecretVote, type VoteStep } from '../../../../services/contracts/secretBallot';
 import SecretVoteNotice from './SecretVoteNotice';
 import SecretVoteOrganizer from './SecretVoteOrganizer';
+import { errorText, reportError } from '../../../../services/errorText';
+import { secretDisclosure } from '../../../../utils/secretDisclosure';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
 interface ExpertReview { expert: string; metrics: string[]; note?: string; timestamp: number }
@@ -70,6 +72,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   const [castStep, setCastStep] = useState<VoteStep | null>(null);
   // Why the last try to make or send a secret ballot came to nothing.
   const [castFailed, setCastFailed] = useState<false | 'failed' | 'unsent' | 'repeated' | 'differ' | 'unchecked'>(false);
+  const [openCastError, setOpenCastError] = useState<string | null>(null);
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } =
     useFlowContract(instanceId, 'quadratic_vote', 'qv_contract.py', '', parentContractId, stageKey);
   // The initiative's approval (proposals) contract is the canonical home of the S4
@@ -102,10 +105,23 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // S19 M2: the how-hearts-work prose folds behind an inline expand — open on a
   // user's very first ballot (north star 1), collapsed on every later one.
   const [guideOpen, setGuideOpen] = useState(() => !getHintSeen('qvGuide'));
+  // One live line for the whole ballot (screen readers), and the row whose next heart cannot be paid for.
+  const [announce, setAnnounce] = useState('');
+  const [capRow, setCapRow] = useState<string | null>(null);
+  // After casting in this visit, focus lands on the confirmation (not on first load).
+  const votedRef = useRef<HTMLDivElement>(null);
+  const castHere = useRef(false);
 
   // "Voted" = this member already has an allocation (hard-lock once cast). FOR OURI:
   // derived client-side from get_my_allocation; no new contract method needed.
   const hasVoted = sv ? !!sv.mine : Object.keys(myAllocation).length > 0;
+
+  useEffect(() => {
+    if (!hasVoted || !castHere.current) return;
+    castHere.current = false;
+    votedRef.current?.focus();
+    votedRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [hasVoted]);
 
   // The one-time hint burns only once a ballot actually renders — a mount that
   // dies in the deploy/error path must not cost the user their one expanded read.
@@ -226,24 +242,43 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     const h = draft[id] || 0;
     return spent + (2 * h + 1) <= pool;
   };
-  const addHeart = (id: string) => { if (canAddHeart(id)) setDraft((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 })); };
-  const removeHeart = (id: string) => setDraft((prev) => {
-    const h = prev[id] || 0;
-    if (h <= 1) { const rest = { ...prev }; delete rest[id]; return rest; }
-    return { ...prev, [id]: h - 1 };
-  });
+  const sayRow = (id: string, hearts: number, left: number) => setAnnounce(t('mechanisms.qv.announce', 'Solution {i}. Hearts: {hearts}. Points left: {left} of {pool}.', { i: ballot.findIndex((b) => b.id === id) + 1, hearts, left, pool }));
+  const addHeart = (id: string) => {
+    if (!canAddHeart(id)) { setCapRow(id); setAnnounce(t('mechanisms.qv.noMorePoints', 'Not enough points left for another heart here.')); return; }
+    const h = draft[id] || 0; setCapRow(null); sayRow(id, h + 1, pool - spent - (2 * h + 1));
+    setDraft((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
+  };
+  const removeHeart = (id: string) => {
+    const now = draft[id] || 0;
+    if (now === 0) return;
+    setCapRow(null); sayRow(id, now - 1, pool - spent + (2 * now - 1));
+    setDraft((prev) => {
+      const h = prev[id] || 0;
+      if (h <= 1) { const rest = { ...prev }; delete rest[id]; return rest; }
+      return { ...prev, [id]: h - 1 };
+    });
+  };
 
   const handleSubmitAllocation = async () => {
     if (!serverUrl || !publicKey || !contractId) return;
     setSubmitting(true);
+    setOpenCastError(null);
     try {
       const credits: Record<string, number> = {};
       for (const [pid, h] of Object.entries(draft)) if (h > 0) credits[pid] = heartCost(h);
+      // Set before the write: on the real layer the contract's update can arrive
+      // before the call returns, and the focus effect must already know.
+      castHere.current = true;
       await api.allocate(serverUrl, publicKey, contractId, credits);
       // Demo seam emits no write events → refetch directly (flips to locked).
       // Real contracts rely on useContractSync above instead.
       if (isDemoDataMode()) await fetchData();
-    } catch (err) { console.error('Failed to submit allocation:', err); }
+    } catch (err) {
+      castHere.current = false;
+      // The hearts stay as set and the button stays enabled: pressing it again is the retry.
+      reportError('QVFlow', err);
+      setOpenCastError(t('mechanisms.qv.castFailed', 'We could not confirm your vote. Your hearts are still here. {detail}', { detail: errorText(err, t) }));
+    }
     finally { setSubmitting(false); }
   };
 
@@ -275,7 +310,6 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // A secret vote's voters are the people on its list, fixed when it was set up; an open vote's are the members.
   const voterCount = sv ? sv.state.commitments.length : communityMemberCount;
   const turnoutPct = voterCount > 0 ? Math.round((allocators / voterCount) * 100) : 0;
-  const turnoutFillPct = Math.min((turnoutPct / TURNOUT_TARGET) * 100, 100);
 
   // ── Region breakdown of a solution's votes (sqrt(credits) = whole votes) ──
   const regionBreakdown = (id: string): Partial<Record<RegionId, number>> => {
@@ -290,6 +324,22 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   };
 
   const topTotal = Math.max(1, ...ballot.map((s) => results[s.id] || 0));
+  // Results that can be compared (22 Dec 2026): a solution keeps its ballot number after sorting,
+  // and equal totals are a tie, never a leader picked by order. Totals are compared as they
+  // are shown, in whole hearts: "Hearts: 56" is never "ahead" of another "Hearts: 56".
+  const ballotNo = new Map(ballot.map((s, i) => [s.id, i + 1]));
+  const r1 = (x: number) => Math.round(x);
+  // Region counts in whole hearts that add up to the total shown (largest remainder).
+  const wholeParts = (parts: number[], sum: number): number[] => {
+    const out = parts.map(Math.floor);
+    let left = sum - out.reduce((a, b) => a + b, 0);
+    if (left < 0 || left > parts.length) return parts.map(Math.round);
+    const order = parts.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]);
+    for (const [, i] of order) { if (left-- <= 0) break; out[i] += 1; }
+    return out;
+  };
+  const top = Math.max(0, ...ballot.map((s) => r1(results[s.id] || 0)));
+  const leaders = top > 0 ? ballot.filter((s) => r1(results[s.id] || 0) === top).length : 0;
 
   const authorName = (key: string): string => displayNameFor(profiles[key], key);
 
@@ -303,24 +353,31 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
 
   const turnoutFooter = (
     <div className={styles.turnout}>
-      <div className={styles.turnoutHead}>
-        <span>{t('mechanisms.qv.turnoutLabel', 'Community turnout')}</span>
-        {/* Plain language (S17): the turnoutNote below owns the {target}% explanation. */}
-        <span>{t('mechanisms.qv.turnoutValue', '{pct}% have voted', { pct: turnoutPct })}</span>
-      </div>
-      <ProgressBar
-        size="md"
-        variant="neutral"
-        value={turnoutPct}
-        fillPct={turnoutFillPct}
-        label={t('mechanisms.qv.turnoutLabel', 'Community turnout')}
-      />
+      {/* Turnout counted in people (22 Dec 2026): one figure per member up to 100, a true bar above that.
+          A secret vote passes no youState: the row of figures must say nothing about any one person. */}
+      {voterCount > 0 && (
+        <p className={styles.turnoutCount}>
+          {sv
+            ? t('mechanisms.qv.turnoutList', '{n} of the {m} people on the voter list have voted ({pct}%)', { n: allocators, m: voterCount, pct: turnoutPct })
+            : t('mechanisms.qv.turnoutPeople', '{n} of {m} members have voted ({pct}%)', { n: allocators, m: voterCount, pct: turnoutPct })}
+        </p>
+      )}
+      {voterCount > 0 && voterCount <= 100 ? (
+        <PeopleCount
+          total={voterCount}
+          solid={Math.min(allocators, voterCount)}
+          size={10}
+          youState={!sv && (hasVoted || canCast) ? (hasVoted ? 'in' : 'notYet') : undefined}
+        />
+      ) : voterCount > 100 ? (
+        <ProgressBar size="md" variant="neutral" value={turnoutPct} label={t('mechanisms.qv.turnoutLabel', 'Members who have voted')} />
+      ) : null}
       <div className={styles.turnoutNote}>
         {sv
           ? sv.phase === 'open'
             ? t('mechanisms.secret.closesNote', 'Voting closes {date}.', { date: secretDate(sv.poll.closesAt) })
             : t('mechanisms.secret.closedNote', 'Voting closed {date}.', { date: secretDate(sv.poll.closesAt) })
-          : t('mechanisms.qv.turnoutNote', 'The vote completes when {target}% of members have taken part.', { target: TURNOUT_TARGET })}
+          : t('mechanisms.qv.turnoutNote', 'The authors of this issue end the vote. There is no fixed closing time.', { target: TURNOUT_TARGET })}
         {/* While ballots can still be made: afterwards the members change, and the figure would drift. */}
         {sv?.crowd && sv.phase === 'open' && (
           <> {t('mechanisms.secret.listNote', 'On the voter list: {n} of the {m} members who may vote.', { n: sv.crowd.peers, m: Math.max(sv.crowd.electorate, sv.crowd.peers) })}</>
@@ -329,7 +386,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       </div>
       {recounted === 'differs' && (
         <Banner tone="error">
-          {t('mechanisms.secret.recountDiffers', 'This device counted the ballots again and got a different result from the one shown here. Do not rely on it. Tell the organizer and the box stewards.')}
+          {t('mechanisms.secret.recountDiffers', 'This device counted the ballots again and got a different result from the one shown here. Do not rely on it. Tell the organiser and the box stewards.')}
         </Banner>
       )}
     </div>
@@ -347,7 +404,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
         {REGIONS.map((rg) => (
           <div key={rg.id} className={styles.keyitem}>
             <span className={styles.sw} style={{ backgroundColor: regionColorVar(rg.id) }} aria-hidden="true" />
-            {rg.label}
+            {t(`region.${rg.id}`, rg.label)}
           </div>
         ))}
       </div>
@@ -365,13 +422,13 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   );
   if (secret.status === 'error') return (
     <div className={styles.loading}>
-      <p>{t('mechanisms.secret.unreachable', 'This issue votes by secret ballot, and the ballot cannot be reached right now.')}</p>
+      <p>{t('mechanisms.secret.unreachable', 'This issue has a secret vote. It cannot be reached right now. Try again in a minute.')}</p>
       <Button variant="secondary" size="sm" onClick={() => void secret.refresh()}>{t('common.retry', 'Try again')}</Button>
     </div>
   );
   if (secret.status === 'unusable') return (
     <div className={styles.loading}>
-      <p>{t('mechanisms.secret.unusable', 'This issue votes by secret ballot, and this app cannot open its ballot. No vote can be cast here.')}</p>
+      <p>{t('mechanisms.secret.unusable', 'This issue has a secret vote that this app cannot open. You cannot vote on it here.')}</p>
     </div>
   );
   if (secret.status === 'loading' || (loading && qvList.length === 0)) return <div className={styles.loading}>{t('common.loading', 'Loading…')}</div>;
@@ -394,14 +451,15 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       {sv && castFailed && (
         <Banner tone="error">
           {{
-            repeated: t('mechanisms.secret.castRepeated', 'This vote carries the same mark as an earlier vote you took part in, which must never happen: a ballot made here could be matched with your earlier one. This app will not make it. Tell the organizer.'),
-            differ: t('mechanisms.secret.castDiffer', 'Something about this vote does not add up: it does not look the same here as to the ballot boxes, or it was not set up the way the ballot sets votes up. No ballot was made. Someone may be trying to pick out voters. Tell the organizer and the box stewards.'),
+            repeated: t('mechanisms.secret.castRepeated', 'This vote carries the same mark as an earlier vote you took part in, which must never happen: a ballot made here could be matched with your earlier one. This app will not make it. Tell the organiser.'),
+            differ: t('mechanisms.secret.castDiffer', 'Something about this vote does not add up: it does not look the same here as to the ballot boxes, or it was not set up the way the ballot sets votes up. No ballot was made. Someone may be trying to pick out voters. Tell the organiser and the box stewards.'),
             unchecked: t('mechanisms.secret.castUnchecked', 'The ballot boxes could not confirm this vote just now, so no ballot was made. Try again in a minute.'),
             unsent: t('mechanisms.secret.castUnsent', 'No ballot box took your ballot just now. Check your connection and try again.'),
             failed: t('mechanisms.secret.castFailed', 'Your ballot could not be made. Check your connection and try again.'),
           }[castFailed]}
         </Banner>
       )}
+      {!sv && openCastError && <Banner tone="error">{openCastError}</Banner>}
       {showBallot ? (
         <>
           {/* One ballot-header block: open-status line, live support meter, and the
@@ -416,11 +474,11 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             <ProgressBar
               size="md"
               value={poolUsedPct}
-              label={t('mechanisms.qv.supportUsed', 'Support used')}
+              label={t('mechanisms.qv.supportUsed', 'Voting points used')}
             />
             <div className={styles.guideMeta}>
               <span className={styles.hint}>
-                {t('mechanisms.qv.supportUsedPct', '{pct}% of your support used', { pct: Math.round(poolUsedPct) })}
+                {t('mechanisms.qv.pointsLeft', '{left} of {pool} points left', { left: pool - spent, pool })}
               </span>
               <button
                 type="button"
@@ -435,15 +493,16 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             {guideOpen && (
               <div className={styles.guideBody}>
                 <p className={styles.guideText}>
-                  {t('mechanisms.qv.guide', 'Everyone here has the same set of hearts. Tap ♥ to back what you care about — spreading them across solutions costs less than piling them onto one.')}
+                  {t('mechanisms.qv.guide', 'Give hearts to the solutions you support. Each extra heart on the same solution costs more points: 1, then 3, then 5, then 7. Everyone has the same number of points.')}
                 </p>
                 <p className={styles.guidePrivacy}>
                   {sv
-                    ? t('mechanisms.secret.disclosure', 'This vote is secret. Your ballot carries no name and stays sealed until the vote closes. Who is on the voter list can be seen. Nobody can see who voted for what.')
-                    : t('mechanisms.qv.disclosure', 'Your hearts are visible to the community and counted in the public tally — your vote is attributable, not secret.')}
+                    ? secretDisclosure(t)
+                    : t('mechanisms.qv.disclosure', 'This vote is not secret. Your hearts are recorded under your account, and anyone who can read this issue can look them up.')}
                 </p>
               </div>
             )}
+            {!sv && reviewedList.length > 0 && merged.length > reviewedList.length && <p className={styles.hint}>{t('mechanisms.qv.notOnBallot', 'Solutions left off this ballot because no expert has reviewed them: {n}. An expert here is someone at least one person has named as one. Nobody checks it.', { n: merged.length - reviewedList.length })}</p>}
           </div>
 
           <ul className={styles.ballot}>
@@ -452,19 +511,20 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             return (
               <li key={s.id} className={styles.sol}>
                 <div className={styles.solHead}>
-                  <span className={styles.solNum}>{t('mechanisms.qv.solutionN', 'Solution {i} of {n}', { i: i + 1, n: ballot.length })}</span>
-                  {s.reviewed && <span className={styles.reviewed}>{t('mechanisms.qv.expertReviewed', 'expert reviewed')}</span>}
+                  <span className={styles.solNum} id={`${instanceId}-n-${s.id}`}>{t('mechanisms.qv.solutionN', 'Solution {i} of {n}', { i: i + 1, n: ballot.length })}</span>
+                  {s.reviewed && <span className={styles.reviewed}>{t('mechanisms.qv.expertReviewed', 'has an expert review')}</span>}
                 </div>
-                <div className={styles.heartsBar}>
+                <div className={styles.heartsBar} role="group" aria-labelledby={`${instanceId}-n-${s.id}`} aria-describedby={`${instanceId}-t-${s.id}`}>
                   <button
+                    type="button"
                     className={styles.stepper}
                     onClick={() => removeHeart(s.id)}
-                    disabled={hearts === 0}
+                    aria-disabled={hearts === 0}
                     aria-label={t('mechanisms.qv.removeHeart', 'Remove support from this solution')}
                   >
                     <Minus size={16} />
                   </button>
-                  <div className={styles.hearts} role="img" aria-label={t('mechanisms.qv.heartsAria', '{n} hearts of support', { n: hearts })}>
+                  <div className={styles.hearts} role="img" aria-label={t('mechanisms.qv.heartsAria', 'Hearts: {n}', { n: hearts })}>
                     {hearts === 0
                       ? <Heart size={18} className={styles.heartEmpty} aria-hidden="true" />
                       : Array.from({ length: hearts }).map((_, k) => (
@@ -472,15 +532,18 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                         ))}
                   </div>
                   <button
+                    type="button"
                     className={styles.stepper}
                     onClick={() => addHeart(s.id)}
-                    disabled={!canAddHeart(s.id)}
+                    aria-disabled={!canAddHeart(s.id)}
                     aria-label={t('mechanisms.qv.addHeart', 'Back this solution')}
                   >
                     <Plus size={16} />
                   </button>
                 </div>
-                <p className={styles.solText}>{s.text}</p>
+                <p className={styles.nextHeart}>{t('mechanisms.qv.nextHeart', 'Points for the next heart: {n}', { n: 2 * hearts + 1 })}</p>
+                {capRow === s.id && <p className={styles.capNote}>{t('mechanisms.qv.noMorePoints', 'Not enough points left for another heart here.')}</p>}
+                <p className={styles.solText} id={`${instanceId}-t-${s.id}`}>{s.text}</p>
                 <div className={styles.solByline}>
                   <UserIdentity name={authorName(s.author)} countryCode={profiles[s.author]?.country} size="sm" />
                 </div>
@@ -526,7 +589,19 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             );
           })}
           </ul>
+          <p className={styles.srOnly} role="status">{announce}</p>
 
+          {/* The plain truth at the button, before casting (22 Dec 2026). The button is described by it. */}
+          <div id={`${instanceId}-castnote`} className={styles.castNote}>
+            {!sv && (
+              <p>
+                <Eye size={16} aria-hidden="true" /> <strong>{t('mechanisms.qv.castNote.notSecret', 'This vote is not secret.')}</strong>{' '}
+                {t('mechanisms.qv.castNote.recorded', 'Your hearts are recorded under your account. Anyone who can read this issue can look them up.')}
+              </p>
+            )}
+            <p>{t('mechanisms.qv.castNote.final', 'You cannot change your vote after you cast it.')}</p>
+            {spent === 0 && <p>{t('mechanisms.qv.castNote.none', 'Give at least one heart to vote.')}</p>}
+          </div>
           <Button
             variant="primary"
             size="lg"
@@ -534,6 +609,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             onClick={sv ? () => void handleSecretCast(true) : handleSubmitAllocation}
             loading={submitting}
             disabled={spent === 0 || !canCast}
+            aria-describedby={`${instanceId}-castnote`}
           >
             {t('mechanisms.qv.cast', 'Cast my votes')}
           </Button>
@@ -560,33 +636,42 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       ) : (
         <>
           {!sv && (
-            <div className={styles.votedHead}>
+            <div className={styles.votedHead} ref={votedRef} tabIndex={-1}>
               <div className={styles.status} role="status">
-                <span className={`${styles.dot} ${styles.dotDone}`} aria-hidden="true" />
+                <Heart size={18} fill="currentColor" aria-hidden="true" className={styles.votedIcon} />
                 {t('mechanisms.qv.statusVoted', 'You’ve voted')}
               </div>
-              <p className={styles.statusSub}>{t('mechanisms.qv.votedSub', 'Live results below · votes can’t be changed')}</p>
+              <p className={styles.statusSub}>{t('mechanisms.qv.votedCount', 'Solutions you backed: {n} of {total}.', { n: Object.values(draft).filter((h) => h > 0).length, total: ballot.length })}</p>
+              <p className={styles.statusSub}>{t('mechanisms.qv.votedSub', 'You cannot change your vote. Results so far are below.')}</p>
             </div>
           )}
 
           <ul className={styles.ballot}>
-          {(showResults ? [...ballot].sort((a, b) => (results[b.id] || 0) - (results[a.id] || 0)) : ballot).map((s, idx) => {
+          {(showResults ? [...ballot].sort((a, b) => r1(results[b.id] || 0) - r1(results[a.id] || 0)) : ballot).map((s) => {
             const total = results[s.id] || 0;
             const breakdown = regionBreakdown(s.id);
-            const sumVotes = Object.values(breakdown).reduce((x, y) => x + (y || 0), 0) || 1;
             const myHearts = draft[s.id] || 0;
+            const people = Object.values(allAllocations).filter((a) => (a[s.id] || 0) > 0).length;
+            const place = top > 0 && r1(total) === top
+              ? leaders > 1
+                ? t('mechanisms.qv.tiedFirst', 'tied for first')
+                : sv?.phase === 'results' ? t('mechanisms.qv.mostHearts', 'most hearts') : t('mechanisms.qv.aheadSoFar', 'ahead so far')
+              : '';
+            const regionParts = [...REGIONS.map((rg) => ({ id: rg.id, label: t(`region.${rg.id}`, rg.label) })), { id: 'other' as RegionId, label: t('mechanisms.qv.regionOther', 'Other') }]
+              .filter((rg) => (breakdown[rg.id] || 0) > 0);
+            const partShown = wholeParts(regionParts.map((rg) => breakdown[rg.id] || 0), Math.round(total));
             return (
               <li key={s.id} className={styles.sol}>
                 <div className={styles.solHead}>
-                  <span className={styles.solNum}>{t('mechanisms.qv.solutionN', 'Solution {i} of {n}', { i: idx + 1, n: ballot.length })}</span>
-                  {s.reviewed && <span className={styles.reviewed}>{t('mechanisms.qv.expertReviewed', 'expert reviewed')}</span>}
+                  <span className={styles.solNum}>{t('mechanisms.qv.solutionN', 'Solution {i} of {n}', { i: ballotNo.get(s.id) ?? 0, n: ballot.length })}</span>
+                  {s.reviewed && <span className={styles.reviewed}>{t('mechanisms.qv.expertReviewed', 'has an expert review')}</span>}
                 </div>
                 <p className={styles.solText}>{s.text}</p>
                 {(!sv || sv.mine) && (
                   <div className={styles.yourVote}>
                     <span className={styles.yourVoteLbl}>{t('mechanisms.qv.yourVote', 'Your vote')}</span>
-                    <span className={styles.yourVoteHearts} role="img" aria-label={t('mechanisms.qv.heartsAria', '{n} hearts of support', { n: myHearts })}>
-                      {myHearts === 0 ? '—' : Array.from({ length: myHearts }).map((_, k) => (
+                    <span className={styles.yourVoteHearts} role={myHearts === 0 ? undefined : 'img'} aria-label={myHearts === 0 ? undefined : t('mechanisms.qv.heartsAria', 'Hearts: {n}', { n: myHearts })}>
+                      {myHearts === 0 ? <span className={styles.noHearts}>{t('mechanisms.qv.noHeartsMine', 'No hearts from you')}</span> : Array.from({ length: myHearts }).map((_, k) => (
                         <Heart key={k} size={16} fill="currentColor" aria-hidden="true" />
                       ))}
                     </span>
@@ -594,26 +679,38 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                 )}
                 {showResults && (
                   <>
-                    <div className={styles.regbar} role="img" aria-label={t('mechanisms.qv.votesCount', '{n} votes', { n: Math.round(total) })}>
+                    <div className={styles.regbar} aria-hidden="true">
                       {sv ? (
                         // A secret ballot names no voter, so there is no breakdown by region: one plain bar.
                         <span className={styles.plainBar} style={{ width: `${(total / topTotal) * 100}%` }} />
                       ) : (
-                        <>
-                          {REGIONS.map((rg) => {
-                            const v = breakdown[rg.id] || 0;
-                            if (!v) return null;
-                            return <span key={rg.id} style={{ width: `${(v / sumVotes) * 100}%`, backgroundColor: regionColorVar(rg.id) }} title={`${rg.label}: ${Math.round(v)}`} />;
-                          })}
-                          {breakdown.other ? (
-                            <span style={{ width: `${(breakdown.other / sumVotes) * 100}%`, backgroundColor: regionColorVar('other') }} title={`${t('mechanisms.qv.regionOther', 'Other')}: ${Math.round(breakdown.other)}`} />
-                          ) : null}
-                        </>
+                        // The bar's length is this solution's hearts against the top result; regions share it.
+                        <span className={styles.regfill} style={{ width: `${(total / topTotal) * 100}%` }}>
+                          {regionParts.map((rg) => (
+                            <span key={rg.id} style={{ flexGrow: breakdown[rg.id] || 0, backgroundColor: regionColorVar(rg.id) }} />
+                          ))}
+                        </span>
                       )}
                     </div>
                     <div className={styles.rescount}>
-                      {t('mechanisms.qv.votesCount', '{n} votes', { n: Math.round(total) })}{idx === 0 && total > 0 ? ` · ${t('mechanisms.qv.leading', 'leading')}` : ''}
+                      <span>
+                        {sv
+                          ? t('mechanisms.qv.votesCount', 'Hearts: {n}', { n: Math.round(total) })
+                          : t('mechanisms.qv.resultLine', 'Hearts: {hearts}. People: {people}.', { hearts: Math.round(total), people })}
+                      </span>
+                      {place ? <strong>{place}</strong> : null}
                     </div>
+                    {!sv && regionParts.length > 0 && (
+                      <p className={styles.regline}>
+                        {t('mechanisms.qv.byRegion', 'By region:')}{' '}
+                        {regionParts.map((rg, k) => (
+                          <span key={rg.id} className={styles.regpart}>
+                            <span className={styles.regsw} style={{ backgroundColor: regionColorVar(rg.id) }} aria-hidden="true" />
+                            {rg.label} {partShown[k]}{k < regionParts.length - 1 ? ' ·' : ''}
+                          </span>
+                        )).flatMap((el, k) => (k === 0 ? [el] : [' ', el]))}
+                      </p>
+                    )}
                   </>
                 )}
                 <CauseLine

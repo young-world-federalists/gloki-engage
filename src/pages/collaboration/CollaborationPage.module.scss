@@ -24,8 +24,10 @@
     width: $spacing-lg;
     height: $spacing-lg;
     border-radius: $radius-full;
-    background: rgba($gray-900, 0.2);
-    color: $paper;
+    // A quiet round button with an edge: white on translucent ink was under 2:1.
+    background: $surface;
+    color: $text;
+    border: 1px solid $control-border;
     font-size: $text-xs;
     line-height: 1;
     display: flex;
@@ -35,7 +37,7 @@
     transition: background $transition-base;
 
     &:hover {
-      background: rgba($gray-900, 0.45);
+      background: $state-press;
     }
 
     &:focus-visible {
@@ -82,7 +84,7 @@
   top: calc(100% + $spacing-xs);
   left: 0;
   min-width: 180px;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-md;
@@ -110,7 +112,7 @@
   transition: background $transition-base;
 
   &:hover {
-    background: $gray-50;
+    background: $state-hover;
     color: $link;
   }
 
@@ -203,7 +205,7 @@
 }
 
 .emptyStateIcon {
-  color: $gray-300;
+  color: $text-soft;
 }
 
 .unknownFlowIcon {
@@ -213,7 +215,7 @@
 .emptyStateTitle {
   margin: 0;
   font-size: $text-lg;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
 
   @include dark {

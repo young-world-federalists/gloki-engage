@@ -45,7 +45,7 @@ const AddRoleForm: React.FC<{
       />
       {error && <p className={styles.errorMsg}>{error}</p>}
       <div className={styles.formActions}>
-        <button className={styles.btnConfirm} onClick={submit}>{t('roles.add', 'Add Role')}</button>
+        <button className={styles.btnConfirm} onClick={submit}>{t('roles.add', 'Add role')}</button>
         <button className={styles.btnCancel}  onClick={onCancel}>{t('common.cancel', 'Cancel')}</button>
       </div>
     </div>
@@ -151,7 +151,7 @@ const RolesFlow: React.FC<FlowProps> = ({ instanceId }) => {
         />
       ) : (
         <button className={styles.addBtn} onClick={() => setAdding(true)}>
-          <Plus size={16} /> {t('roles.add', 'Add Role')}
+          <Plus size={16} /> {t('roles.add', 'Add role')}
         </button>
       )}
 

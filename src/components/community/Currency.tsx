@@ -191,7 +191,7 @@ const Currency: React.FC<CurrencyProps> = ({ communityId }) => {
 
     if (isNaN(mintValue) || isNaN(burnValue) || isNaN(commonsMintValue)) {
       showAlert(
-        t('funds.policyInvalidBody', 'Please enter valid numbers for the mint, burn, and commons minting rates.'),
+        t('funds.policyInvalidBody', 'Enter valid numbers for points added, points removed and points for the shared pot.'),
         { title: t('funds.policyInvalidTitle', 'Invalid rates') },
       );
       return;
@@ -373,22 +373,22 @@ const Currency: React.FC<CurrencyProps> = ({ communityId }) => {
           <div className={styles.balanceCard}>
             <div className={styles.balanceHeader}>
               <Coins size={24} />
-              <h2>{t('currency.yourBalance', 'Your Support Points')}</h2>
+              <h2>{t('currency.yourBalance', 'Your support points')}</h2>
               <InfoDisclosure
                 className={styles.balanceInfo}
-                label={t('funds.explainerTitle', 'How Community Funds Work')}
-                title={t('funds.explainerTitle', 'How Community Funds Work')}
+                label={t('funds.explainerTitle', 'How community funds work')}
+                title={t('funds.explainerTitle', 'How community funds work')}
               >
                 <p>
                   {t(
                     'funds.explainerBody1',
-                    'Support points are a shared way to signal what matters — back initiatives, support solutions, and send points to fellow members.',
+                    'Support points show what matters to members. You can give them to a fund or send them to someone.',
                   )}
                 </p>
                 <p>
                   {t(
                     'funds.explainerBody2',
-                    'The community also pools points into funds. Set your preferred minting rates, choose how much of the commons each fund should receive, and pay the commons out when it builds up.',
+                    'The community also has a shared pot. Members choose which funds it goes to.',
                   )}
                 </p>
               </InfoDisclosure>
@@ -417,7 +417,7 @@ const Currency: React.FC<CurrencyProps> = ({ communityId }) => {
             <h2>{t('currency.sendTitle', 'Send points')}</h2>
             <div className={styles.paymentForm}>
               <div className="form-group">
-                <label htmlFor="memberSelect">{t('currency.selectMember', 'Select Member')}</label>
+                <label htmlFor="memberSelect">{t('currency.selectMember', 'Choose a member')}</label>
                 <select
                   id="memberSelect"
                   value={selectedMember}
@@ -471,7 +471,7 @@ const Currency: React.FC<CurrencyProps> = ({ communityId }) => {
           {/* ── Monetary-policy preferences ─────────────────────────────── */}
           <div className={styles.actionCard}>
             <div className={styles.titleRow}>
-              <h2>{t('funds.policyTitle', 'Your Monetary Policy')}</h2>
+              <h2>{t('funds.policyTitle', 'How many points the community makes')}</h2>
               <InfoDisclosure
                 label={t('funds.policyExplainerTitle', 'How monetary policy works')}
                 title={t('funds.policyExplainerTitle', 'How monetary policy works')}
@@ -479,14 +479,14 @@ const Currency: React.FC<CurrencyProps> = ({ communityId }) => {
                 <p>
                   {t(
                     'funds.policyExplainerBody',
-                    'Each member sets their preferred rates. The community uses the median across everyone, so no single member controls the money supply.',
+                    'Each member says how many points should be added and removed. The community uses the middle answer, so no single member decides.',
                   )}
                 </p>
               </InfoDisclosure>
             </div>
             <div className={styles.preferences}>
               <div className={styles.preferenceItem}>
-                <label htmlFor="mintPreference">{t('funds.mintRateLabel', 'Mint rate ({symbol}/day)', { symbol })}</label>
+                <label htmlFor="mintPreference">{t('funds.mintRateLabel', 'Points added to each member ({symbol}/day)', { symbol })}</label>
                 <input
                   id="mintPreference"
                   type="number"
@@ -502,7 +502,7 @@ const Currency: React.FC<CurrencyProps> = ({ communityId }) => {
                 <TrendingUp size={16} className={styles.mintIcon} aria-hidden />
               </div>
               <div className={styles.preferenceItem}>
-                <label htmlFor="burnPreference">{t('funds.burnRateLabel', 'Burn rate (% per day)')}</label>
+                <label htmlFor="burnPreference">{t('funds.burnRateLabel', 'Points removed (% per day)')}</label>
                 <input
                   id="burnPreference"
                   type="number"
@@ -520,7 +520,7 @@ const Currency: React.FC<CurrencyProps> = ({ communityId }) => {
               </div>
               <div className={styles.preferenceItem}>
                 <label htmlFor="commonsMintPreference">
-                  {t('funds.commonsMintLabel', 'Commons minting ({symbol}/day)', { symbol })}
+                  {t('funds.commonsMintLabel', 'Points added to the shared pot ({symbol}/day)', { symbol })}
                 </label>
                 <input
                   id="commonsMintPreference"
@@ -598,7 +598,7 @@ const Currency: React.FC<CurrencyProps> = ({ communityId }) => {
             <li className={`${styles.fundRow} ${styles.fundRowCommons}`}>
               <span className={styles.fundName}>
                 <Star size={14} className={styles.commonsIcon} aria-hidden />
-                {t('funds.commonsTreasury', 'Commons Treasury')}
+                {t('funds.commonsTreasury', 'Shared pot')}
               </span>
               <span className={styles.fundBalance}>
                 {t('funds.balanceWithSymbol', '{n} {symbol}', { n: commonsBalance, symbol })}
@@ -655,7 +655,7 @@ const Currency: React.FC<CurrencyProps> = ({ communityId }) => {
       <div className={styles.allocationCard}>
         <div className={styles.allocationHeader}>
           <div className={styles.titleRow}>
-            <h2>{t('funds.allocationTitle', 'Community Allocation')}</h2>
+            <h2>{t('funds.allocationTitle', 'Where the shared pot goes')}</h2>
             <InfoDisclosure
               label={t('funds.allocationExplainerTitle', 'How allocation works')}
               title={t('funds.allocationExplainerTitle', 'How allocation works')}
@@ -663,7 +663,7 @@ const Currency: React.FC<CurrencyProps> = ({ communityId }) => {
               <p>
                 {t(
                   'funds.allocationExplainerBody',
-                  'Spread up to {budget} points across the funds and the Commons Treasury. Everyone’s points are pooled — the community share of each fund decides what slice of the commons it receives when the commons is paid out.',
+                  'Share up to {budget} points between the funds. We add up everyone’s points. A fund with more points gets a bigger share when points are paid out.',
                   { budget: ALLOCATION_BUDGET },
                 )}
               </p>
@@ -689,7 +689,7 @@ const Currency: React.FC<CurrencyProps> = ({ communityId }) => {
                     : t('funds.payToFundsUnavailable', 'No new payment available today')
                 }
               >
-                {t('funds.payToFunds', 'Pay to Funds')}
+                {t('funds.payToFunds', 'Pay out to the funds')}
               </Button>
             </div>
           )}
@@ -709,7 +709,7 @@ const Currency: React.FC<CurrencyProps> = ({ communityId }) => {
             <div className={`${styles.allocationRow} ${styles.allocationRowCommons}`}>
               <span className={styles.colAccount}>
                 <Star size={13} className={styles.commonsIcon} aria-hidden />
-                {t('funds.commonsTreasury', 'Commons Treasury')}
+                {t('funds.commonsTreasury', 'Shared pot')}
               </span>
               <span className={styles.colPct}>
                 {t('funds.communitySharePct', '{n}%', {
@@ -720,7 +720,7 @@ const Currency: React.FC<CurrencyProps> = ({ communityId }) => {
                 type="number"
                 className={`input-field ${styles.colPtsInput}`}
                 aria-label={t('funds.allocationPointsFor', 'Points for {name}', {
-                  name: t('funds.commonsTreasury', 'Commons Treasury'),
+                  name: t('funds.commonsTreasury', 'Shared pot'),
                 })}
                 value={myAllocation[COMMONS_ACCOUNT] ?? 0}
                 onChange={(e) => handleSetAccountPoints(COMMONS_ACCOUNT, e.target.value)}

@@ -125,10 +125,11 @@ export interface ParticipationEntry {
   defaultTitle: string;
   stageKey: string;
   defaultStage: string;
-  when: string;
+  /** How long ago, in days: the screen writes it in the reader's language. */
+  daysAgo: number;
 }
 export const DEMO_PARTICIPATION: ParticipationEntry[] = [
-  { titleKey: 'agent.activity.water', defaultTitle: 'Clean drinking water for all', stageKey: 'nav.problem', defaultStage: 'Problem', when: '2d ago' },
-  { titleKey: 'agent.activity.privacy', defaultTitle: 'A global baseline for digital privacy', stageKey: 'nav.vote', defaultStage: 'Vote', when: '5d ago' },
-  { titleKey: 'agent.activity.housing', defaultTitle: 'Affordable housing in growing cities', stageKey: 'nav.discussion', defaultStage: 'Discuss', when: '1w ago' },
+  { titleKey: 'agent.activity.water', defaultTitle: 'Clean drinking water for all', stageKey: 'nav.problem', defaultStage: 'Problem', daysAgo: 2 },
+  { titleKey: 'agent.activity.privacy', defaultTitle: 'A global baseline for digital privacy', stageKey: 'nav.vote', defaultStage: 'Vote', daysAgo: 5 },
+  { titleKey: 'agent.activity.housing', defaultTitle: 'Affordable housing in growing cities', stageKey: 'nav.discussion', defaultStage: 'Discuss', daysAgo: 7 },
 ];

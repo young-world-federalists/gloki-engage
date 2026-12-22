@@ -4,10 +4,14 @@ import { Bell } from 'lucide-react';
 import { useAppSelector } from '../../store/hooks';
 import { buildNotificationsScope } from '../../store/slices/notificationsSlice';
 import { useT } from '../../i18n';
+import { useDemoMode } from '../../hooks/useDemoMode';
 import styles from './NotificationsBell.module.scss';
 
 const NotificationsBell: React.FC = () => {
   const t = useT();
+  // The notifications page exists only as a demo (IdentityView: DemoOnlyPage).
+  // Outside demo mode the bell would lead to "Not yet implemented", so it is not offered.
+  const isDemo = useDemoMode();
   const publicKey = useAppSelector((state) => state.user.publicKey);
   const unreadCount = useAppSelector((state) => {
     const { publicKey: ownerKey, serverUrl } = state.user;
@@ -17,7 +21,7 @@ const NotificationsBell: React.FC = () => {
     return state.notifications.items.filter((notification) => !notification.read).length;
   });
 
-  if (!publicKey) return null;
+  if (!publicKey || !isDemo) return null;
 
   const label = unreadCount > 0
     ? t('notifications.bellUnread', 'Notifications, {count} unread', { count: unreadCount })

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ShieldCheck, Users, Globe } from 'lucide-react';
 import { useAppSelector } from '../../store/hooks';
 import { useT } from '../../i18n';
+import { useFailure } from '../../hooks/useFailure';
 import { Banner, SegmentedControl, type SegmentOption } from '../shared';
 import {
   getStagePermissions,
@@ -38,6 +39,7 @@ interface Props {
  */
 const CommunitySettings: React.FC<Props> = ({ communityId }) => {
   const t = useT();
+  const fail = useFailure();
   const { serverUrl, publicKey } = useAppSelector((s) => s.user);
   const [perms, setPerms] = useState<Record<PipelineStage, StageRule>>(DEFAULT_STAGE_PERMISSIONS);
   const [saved, setSaved] = useState(false);
@@ -72,18 +74,19 @@ const CommunitySettings: React.FC<Props> = ({ communityId }) => {
     try {
       await setStagePermissions({ serverUrl, publicKey, communityId }, next);
       setSaved(true);
-    } catch {
+    } catch (err) {
       setPerms(prev); // rollback (optimistic pattern)
+      fail('CommunitySettings', err, 'settings.saveFailed', 'We could not confirm that the rule was changed. {detail}');
     }
   };
 
   return (
     <div className={styles.container}>
       {/* The section title + lead render in the AppHeader title block (S23). */}
-      <Banner tone="info" title={t('settings.adminTitle', 'Admin settings')} className={styles.adminBanner}>
+      <Banner tone="info" title={t('settings.adminTitle', 'Rules for everyone')} className={styles.adminBanner}>
         {t(
           'settings.adminBody',
-          'These rules apply to everyone in this community. Voting is always one person, one vote — these settings decide who may take part, not how much a vote counts.',
+          'These rules apply to everyone in this community. They decide who can take part. Every vote counts the same.',
         )}
       </Banner>
 
@@ -96,7 +99,7 @@ const CommunitySettings: React.FC<Props> = ({ communityId }) => {
               value={perms[stage]}
               onChange={(rule) => onChange(stage, rule)}
               fullWidth
-              ariaLabel={t('settings.ruleFor', 'Participation rule for {stage}', { stage: STAGE_LABEL[stage] })}
+              ariaLabel={t('settings.ruleFor', 'Participation rule for {stage}', { stage: t(`nav.${stage}`, STAGE_LABEL[stage]) })}
             />
           </section>
         ))}

@@ -15,6 +15,8 @@ export interface SlideOutMenuItem {
   variant?: 'default' | 'danger';
   /** Render a divider above this item to group sections. */
   dividerBefore?: boolean;
+  /** This item leads to the page the person is on: rendered with aria-current="page". */
+  current?: boolean;
 }
 
 interface SlideOutMenuProps {
@@ -75,9 +77,14 @@ const SlideOutMenu: React.FC<SlideOutMenuProps> = ({
       }
       if (e.key !== 'Tab' || !panelRef.current) return;
       // Exclude disabled controls (same trap-edge rule as the shared Modal).
-      const focusables = panelRef.current.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
-      );
+      // Only controls Tab can actually land on: a roving tabindex="-1" (the radio
+      // buttons of a segmented control) or a hidden control must not be the trap
+      // edge, or Tab from the last real control leaves the dialog.
+      const focusables = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.tabIndex >= 0 && el.offsetParent !== null);
       if (focusables.length === 0) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
@@ -109,29 +116,31 @@ const SlideOutMenu: React.FC<SlideOutMenuProps> = ({
       >
         <div className={styles.panelHeader}>
           <span className={styles.panelTitle}>{title}</span>
-          <button className={styles.closeButton} onClick={onClose} aria-label={closeLabel}>
+          <button type="button" className={styles.closeButton} onClick={onClose} aria-label={closeLabel}>
             <X size={20} />
           </button>
         </div>
 
-        <div className={styles.menuItems}>
+        {/* role="list": Safari drops list semantics from a list styled list-style: none. */}
+        <ul className={styles.menuItems} role="list">
           {items.map((item) => {
             const Icon = item.icon;
             return (
-              <React.Fragment key={item.key}>
-                {item.dividerBefore && <div className={styles.divider} role="separator" />}
+              <li key={item.key} className={item.dividerBefore ? styles.divided : undefined}>
                 <button
+                  type="button"
                   className={`${styles.menuItem} ${item.variant === 'danger' ? styles.menuItemDanger : ''}`}
                   onClick={item.onClick}
+                  aria-current={item.current ? 'page' : undefined}
                 >
                   <Icon size={20} />
                   <span className={styles.menuItemLabel}>{item.label}</span>
                   {item.badge ? <span className={styles.badge}>{item.badge}</span> : null}
                 </button>
-              </React.Fragment>
+              </li>
             );
           })}
-        </div>
+        </ul>
 
         {footer && <div className={styles.footer}>{footer}</div>}
       </div>

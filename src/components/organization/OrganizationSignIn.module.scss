@@ -25,7 +25,7 @@
 
 .label {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
 
   @include dark {
@@ -42,12 +42,23 @@
   }
 }
 
+// Declared, not checked: said before the first field, in ink.
+.declared {
+  margin: 0;
+  padding-left: $spacing-md;
+  border-left: 3px solid $text;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text;
+}
+
 .input {
-  min-height: 44px;
+  min-height: 48px;
+  font-family: inherit;
   padding: $spacing-sm $spacing-md;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   font-size: $text-base;
   color: $gray-900;
 
@@ -55,7 +66,7 @@
 
   @include dark {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
   }
 }
@@ -71,13 +82,13 @@
   padding: $spacing-sm $spacing-md;
   border: 1.5px solid $gray-200;
   border-radius: $radius-full;
-  background: $paper;
+  background: $surface;
   font-size: $text-sm;
   color: $gray-700;
   cursor: pointer;
   transition: border-color $transition-base;
 
-  &:hover { border-color: $ink; }
+  &:hover { border-color: $text; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 
   @include dark {

@@ -14,8 +14,22 @@ export const LOCALES: { code: Locale; labelKey: string }[] = [
   { code: 'sw', labelKey: 'lang.sw' },
 ];
 
+/**
+ * French puts a space before ? ! : ; » % and after «. A normal space there lets a line start
+ * with ":" on a narrow screen, so it becomes a no-break space, once, when the dictionary loads.
+ * `fr.ts` keeps normal spaces, which are easier to type and to review. A ":" followed by "//"
+ * (a web address) is left alone.
+ */
+function frenchSpacing(dict: Dictionary): Dictionary {
+  const out: Dictionary = {};
+  for (const key of Object.keys(dict)) {
+    out[key] = dict[key].replace(/ (?=[?!;»%]|:(?!\/\/))/g, '\u00a0').replace(/« /g, '«\u00a0');
+  }
+  return out;
+}
+
 // The pilot round's strings live in their own files (src/i18n/pilot/), merged here.
-const DICTS: Record<Locale, Dictionary> = { en, fr: { ...fr, ...pilotFr }, sw: { ...sw, ...pilotSw } };
+const DICTS: Record<Locale, Dictionary> = { en, fr: frenchSpacing({ ...fr, ...pilotFr }), sw: { ...sw, ...pilotSw } };
 
 export const STORAGE_KEY = 'gloki.locale';
 const DEFAULT_LOCALE: Locale = 'en';

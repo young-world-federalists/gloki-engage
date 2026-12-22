@@ -18,19 +18,19 @@
 .composeTextarea {
   width: 100%;
   padding: $spacing-md $spacing-lg;
-  border: 1.5px solid $gray-300;
+  border: 1.5px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   font-family: inherit;
   color: $gray-800;
-  background-color: $paper;
+  background-color: $surface;
   resize: vertical;
   outline: none;
   line-height: 1.5;
   box-sizing: border-box;
   transition: border-color $transition-base;
 
-  &:focus { border-color: $ink; }
+  &:focus { border-color: $text; }
   &::placeholder { color: $gray-500; }
 }
 
@@ -49,12 +49,12 @@
   border: none;
   border-radius: $radius-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   transition: background $transition-base;
 
   &:hover:not(:disabled) { background: $action-hover; }
-  &:disabled { opacity: 0.45; cursor: not-allowed; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
 }
 
 .btnCancel {
@@ -116,7 +116,7 @@
   display: flex;
   flex-direction: column;
   gap: $spacing-xs;
-  background: $paper;
+  background: $surface;
   border: 1.5px solid $hairline;
   border-radius: $radius-lg;
   padding: $spacing-md $spacing-lg;
@@ -150,7 +150,7 @@
   cursor: pointer;
   transition: all $transition-base;
 
-  &:hover { border-color: $ink; color: $link; }
+  &:hover { border-color: $text; color: $link; }
 }
 
 // ─── Comment text ─────────────────────────────────────────────────────────────
@@ -178,7 +178,7 @@
   background: none;
   border: none;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-500;
   cursor: pointer;
   border-radius: $radius-sm;
@@ -188,7 +188,7 @@
 }
 
 .actionBtnDelete {
-  &:hover { color: $error; background: rgba($error, 0.06); }
+  &:hover { color: $error-text; background: rgba($error, 0.06); }
 }
 
 // ─── Children ─────────────────────────────────────────────────────────────────
@@ -204,7 +204,7 @@
   .composeTextarea {
     background: $dark-bg;
     color: $dark-text;
-    border-color: $dark-border;
+    border-color: $control-border;
     &::placeholder { color: $dark-text-secondary; }
   }
 

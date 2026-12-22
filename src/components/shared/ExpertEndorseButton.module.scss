@@ -6,15 +6,15 @@
   gap: 4px;
   padding: 3px 8px;
   border-radius: $radius-full;
-  font-size: 11px;
+  font-size: $text-2xs;
   font-weight: $font-semibold;
-  background: $gray-50;
-  color: $gray-600;
-  border: 1px solid $gray-200;
+  background: $ground;
+  color: $text-soft;
+  border: 1px solid $line;
   cursor: pointer;
 
-  &:hover { background: $gray-100; }
-  &:disabled { opacity: 0.5; cursor: default; }
+  @include pressable-row;
+  @include disabled-control;
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;

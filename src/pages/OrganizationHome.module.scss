@@ -70,21 +70,14 @@
   gap: $spacing-sm;
   width: 100%;
   padding: $spacing-lg;
-  background: $paper;
-  border: 1px solid $gray-200;
-  border-radius: $radius-lg;
-  box-shadow: $shadow-sm;
+  background: $surface;
+  border: 1px solid $line;
+  border-radius: $radius-md;
   text-align: left;
   cursor: pointer;
-  transition: border-color $transition-base;
+  @include pressable-card;
 
-  &:hover { border-color: $ink; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
-
-  @include dark {
-    background: $dark-bg;
-    border-color: $dark-border;
-  }
 }
 
 .cardEyebrow {
@@ -92,25 +85,14 @@
   align-items: center;
   gap: $spacing-xs;
   font-size: $text-xs;
-  font-weight: $font-medium;
-  color: $gray-500;
+  @include control-label;
+  color: $text-soft;
 
   svg { flex-shrink: 0; }
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
 }
 
 .cardTitle {
-  font-size: $text-lg;
-  font-weight: $font-semibold;
-  line-height: 1.3;
-  color: $gray-900;
-
-  @include dark {
-    color: $dark-text;
-  }
+  @include card-title;
 }
 
 .cardBody {
@@ -129,13 +111,11 @@
   gap: $spacing-xs;
   font-size: $text-sm;
   font-weight: $font-semibold;
-  color: $link;
+  color: $text;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 
   svg { flex-shrink: 0; }
-
-  @include dark {
-    color: $primary-on-dark;
-  }
 }
 
 .footnote {

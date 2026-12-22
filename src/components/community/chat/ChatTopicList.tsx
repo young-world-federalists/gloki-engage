@@ -7,6 +7,7 @@ import { useFlowContract } from '../../collaboration/flows/shared/useFlowContrac
 const chatContractCode = '';import { getTopics, createTopic } from './chatApi';
 import type { ChatTopic } from './chatApi';
 import { useI18n } from '../../../i18n';
+import { useFailure } from '../../../hooks/useFailure';
 import { Button, EmptyState } from '../../shared';
 import { formatTimeAgo } from '../../../utils/formatTimeAgo';
 import { displayNameFor } from '../../../utils/displayName';
@@ -25,6 +26,7 @@ const POLL_INTERVAL_MS = 10_000;
 
 const ChatTopicList: React.FC<ChatTopicListProps> = ({ communityId }) => {
   const { t, locale } = useI18n();
+  const fail = useFailure();
   const navigate = useNavigate();
   const serverUrl = useAppSelector((state) => state.user.serverUrl);
   const publicKey = useAppSelector((state) => state.user.publicKey);
@@ -66,7 +68,8 @@ const ChatTopicList: React.FC<ChatTopicListProps> = ({ communityId }) => {
       setNewTitle('');
       await refresh();
     } catch (err) {
-      console.error('[ChatTopicList] Failed to create topic:', err);
+      // The title stays in the box, so pressing the button again is the retry.
+      fail('ChatTopicList', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setCreating(false);
     }
@@ -85,7 +88,7 @@ const ChatTopicList: React.FC<ChatTopicListProps> = ({ communityId }) => {
         <EmptyState
           icon={<AlertTriangle size={48} aria-hidden />}
           title={errorMessage || t('common.errorTitle', 'Something went wrong')}
-          message={t('chat.onChainCaveat', "Chat is hosted on-chain and only available on communities created after 2026-04-22. Older communities can't host sub-contracts yet.")}
+          message={t('chat.onChainCaveat', "Chat did not open. Communities created before 22 April 2026 do not have chat.")}
           action={<Button variant="secondary" size="md" onClick={retry}>{t('common.retry', 'Try again')}</Button>}
         />
       </div>
@@ -125,13 +128,13 @@ const ChatTopicList: React.FC<ChatTopicListProps> = ({ communityId }) => {
           onClick={handleCreate}
           disabled={!newTitle.trim() || !publicKey || creating}
         >
-          {creating ? t('chat.creating', 'Creating…') : t('chat.newTopic', 'New Topic')}
+          {creating ? t('chat.creating', 'Creating…') : t('chat.newTopic', 'Add topic')}
         </Button>
       </div>
 
       {/* Topic list */}
       {topics.length === 0 ? (
-        <EmptyState icon={<MessageSquare size={48} aria-hidden />} title={t('chat.noTopics', 'No topics yet. Start a conversation!')} />
+        <EmptyState icon={<MessageSquare size={48} aria-hidden />} title={t('chat.noTopics', 'No topics yet. Start the first one above.')} />
       ) : (
         <div className={styles.topicList}>
           {topics.map(topic => {

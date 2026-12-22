@@ -20,6 +20,8 @@ import {
 } from '../../../../services/convictionModel';
 import styles from './ConvictionStaking.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
+import { reportError } from '../../../../services/errorText';
+import { useFailure } from '../../../../hooks/useFailure';
 
 const convictionCode = '';
 
@@ -43,6 +45,7 @@ const ConvictionStaking: React.FC<ConvictionStakingProps> = ({
   instanceId, parentContractId, stageKey, compact = false,
 }) => {
   const { t, locale } = useI18n();
+  const fail = useFailure();
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } = useFlowContract(
     instanceId, 'conviction_staking', 'conviction_contract.py', convictionCode, parentContractId, stageKey,
   );
@@ -81,7 +84,7 @@ const ConvictionStaking: React.FC<ConvictionStakingProps> = ({
       setTotalConviction(total || { total: 0, count: 0 });
       setCountryBreakdown(byCountry || {});
     } catch (err) {
-      console.error('Failed to fetch conviction data:', err);
+      reportError('ConvictionStaking', err);
     } finally {
       if (currentContractId.current === requestContractId) {
         setLoadedContractId(requestContractId);
@@ -135,7 +138,7 @@ const ConvictionStaking: React.FC<ConvictionStakingProps> = ({
       if (isDemoDataMode()) await fetchData();
       setEditing(false);
     } catch (err) {
-      console.error('Failed to back this:', err);
+      fail('ConvictionStaking', err, 'mechanisms.conviction.failed', 'We could not confirm your backing. {detail}');
     } finally {
       setSubmitting(false);
     }
@@ -149,7 +152,7 @@ const ConvictionStaking: React.FC<ConvictionStakingProps> = ({
       if (isDemoDataMode()) await fetchData();
       setEditing(false);
     } catch (err) {
-      console.error('Failed to withdraw backing:', err);
+      fail('ConvictionStaking', err, 'mechanisms.conviction.failed', 'We could not confirm your backing. {detail}');
     } finally {
       setSubmitting(false);
     }
@@ -170,9 +173,9 @@ const ConvictionStaking: React.FC<ConvictionStakingProps> = ({
       label={t('mechanisms.conviction.howLabel', 'How backing works')}
       title={t('mechanisms.conviction.howTitle', 'How backing works')}
     >
-      <p>{t('mechanisms.conviction.how1', 'Everyone gets one backing per mandate. There is no budget and nothing to spend — you cannot back something twice to make it count for more.')}</p>
+      <p>{t('mechanisms.conviction.how1', 'You can back each mandate once. It costs nothing.')}</p>
       <p>{isAccrual
-        ? t('mechanisms.conviction.how2', 'Strength starts at 1 and gains 1 point for every 30 days you keep backing, up to the maximum for your chosen commitment.')
+        ? t('mechanisms.conviction.how2', 'Strength starts at 1. It gains 1 for every 30 days you keep backing, up to a limit.')
         : t('mechanisms.conviction.legacyIntro', 'This community uses the earlier model: the full strength of your chosen commitment applies immediately.')}
       </p>
       <p>{isAccrual
@@ -292,7 +295,7 @@ const ConvictionStaking: React.FC<ConvictionStakingProps> = ({
           </h4>
           <p className={styles.intro}>
             {isAccrual
-              ? t('mechanisms.conviction.intro', 'Every backing starts at 1 strength and gains 1 point for every 30 days it is held, up to the maximum for your commitment.')
+              ? t('mechanisms.conviction.intro', 'Your backing starts at strength 1. It gains 1 every 30 days, up to the limit for the time you choose.')
               : t('mechanisms.conviction.legacyIntro', 'This community uses the earlier model: the full strength of your chosen commitment applies immediately.')}
           </p>
           {!isAccrual && (

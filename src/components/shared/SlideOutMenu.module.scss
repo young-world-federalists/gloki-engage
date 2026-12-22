@@ -15,14 +15,18 @@
   position: fixed;
   top: 0;
   bottom: 0;
-  width: 280px;
-  max-width: 85vw;
-  background-color: $paper;
-  box-shadow: $shadow-lg;
+  width: min(20rem, 85vw);
+  background-color: $surface;
   display: flex;
   flex-direction: column;
   z-index: 101;
   outline: none;
+  // The whole panel scrolls: items, then the settings footer. A footer pinned to
+  // the bottom took the room from the items (Log out was out of sight at 390x844,
+  // everything at 200% text). The title row stays in view.
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 4.5rem;
 }
 
 .panelRight {
@@ -40,15 +44,20 @@
   justify-content: space-between;
   align-items: center;
   gap: $spacing-md;
-  padding: $spacing-xl;
-  border-bottom: 1px solid $gray-200;
+  padding: $spacing-md $spacing-xl;
+  border-bottom: 1px solid $line;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: $surface;
 }
 
 .panelTitle {
   font-family: $font-display;
   font-size: $text-lg;
   font-weight: $font-semibold;
-  color: $gray-800;
+  color: $text;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -65,17 +74,12 @@
   background: transparent;
   border: none;
   border-radius: $radius-full;
-  color: $gray-500;
+  color: $text-soft;
   cursor: pointer;
-  transition: background-color $transition-base, color $transition-base;
+  @include pressable-row;
 
   &:hover {
-    background-color: $gray-100;
-    color: $gray-800;
-  }
-
-  &:active {
-    background-color: $gray-200;
+    color: $text;
   }
 
   &:focus-visible {
@@ -85,9 +89,27 @@
 }
 
 .menuItems {
-  flex: 1;
+  flex: 1 0 auto; // takes the spare height, so a short list still pushes the footer down
+  margin: 0;
   padding: $spacing-md 0;
-  overflow-y: auto;
+  list-style: none;
+}
+
+// A rule above an item that starts a new group.
+.divided {
+  position: relative;
+  margin-top: $spacing-md;
+  padding-top: $spacing-md;
+
+  // The rule is inset from the panel edges; the row under it spans the panel.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: $spacing-xl;
+    right: $spacing-xl;
+    border-top: 1px solid $line;
+  }
 }
 
 .menuItem {
@@ -95,76 +117,60 @@
   align-items: center;
   gap: $spacing-md;
   width: 100%;
-  min-height: 44px;
+  min-height: 3rem;
   padding: $spacing-md $spacing-xl;
   background: transparent;
   border: none;
-  color: $gray-700;
-  font-family: $font-display; // nav labels speak in Jost
+  border-radius: 0;
+  color: $text;
+  @include control-label; // nav labels speak in Jost
   font-size: $text-base;
-  font-weight: $font-medium;
   text-align: left;
   cursor: pointer;
-  transition: background-color $transition-base, color $transition-base;
+  @include pressable-row;
 
   svg {
     flex-shrink: 0;
-    color: $gray-500;
+    color: $text-soft;
   }
 
   .menuItemLabel {
     flex: 1;
   }
 
-  &:hover {
-    background-color: $gray-50;
-    color: $gray-900;
-
-    svg {
-      color: $gray-700;
-    }
-  }
-
-  &:active {
-    background-color: $gray-100;
+  &:hover svg {
+    color: $text;
   }
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
-    outline-offset: -2px;
-  }
-}
-
-.menuItemDanger {
-  color: $error;
-
-  svg {
-    color: $error;
+    outline-offset: -$focus-ring-width;
   }
 
-  &:hover {
-    background-color: $error-surface;
-    color: $error-dark;
+  // The page the person is on.
+  &[aria-current='page'] {
+    @include selected-row;
 
     svg {
-      color: $error-dark;
+      color: $text;
     }
-  }
-
-  &:active {
-    background-color: $error-surface;
   }
 }
 
-.divider {
-  height: 1px;
-  background-color: $gray-200;
-  margin: $spacing-md $spacing-xl;
+// Kept for callers that need a destructive row (Leave community). Red words
+// only; hover and press are the same neutral grounds as every other row.
+.menuItemDanger {
+  color: $error-text;
+
+  svg,
+  &:hover svg {
+    color: $error-text;
+  }
 }
 
 .footer {
   flex-shrink: 0;
-  border-top: 1px solid $gray-200;
+  border-top: 1px solid $line;
   padding: $spacing-lg $spacing-xl;
 }
 
@@ -175,8 +181,9 @@
   min-width: 22px;
   height: 22px;
   padding: 0 $spacing-sm;
-  background-color: $gray-200;
-  color: $gray-600;
+  background-color: $field;
+  border: 1px solid $line;
+  color: $text;
   border-radius: $radius-full;
   font-size: $text-xs;
   font-weight: $font-semibold;
@@ -195,86 +202,4 @@
 @keyframes slideOutMenuInLeft {
   from { transform: translateX(-100%); }
   to { transform: translateX(0); }
-}
-
-@include dark {
-  .panel {
-    background-color: $dark-bg;
-  }
-
-  .panelHeader {
-    border-color: $dark-border;
-  }
-
-  .panelTitle {
-    color: $dark-text;
-  }
-
-  .closeButton {
-    color: $dark-text-secondary;
-
-    &:hover {
-      background-color: $dark-border;
-      color: $dark-text;
-    }
-
-    &:active {
-      background-color: $dark-surface;
-    }
-  }
-
-  .menuItem {
-    color: $dark-text-secondary;
-
-    svg {
-      color: $dark-text-secondary;
-    }
-
-    &:hover {
-      background-color: $dark-surface;
-      color: $dark-text;
-
-      svg {
-        color: $dark-text;
-      }
-    }
-
-    &:active {
-      background-color: $dark-surface;
-    }
-  }
-
-  .menuItemDanger {
-    color: $error-on-dark;
-
-    svg {
-      color: $error-on-dark;
-    }
-
-    &:hover {
-      background-color: rgba($error, 0.15);
-      color: $error-on-dark;
-
-      svg {
-        color: $error-on-dark;
-      }
-    }
-
-    &:active {
-      background-color: rgba($error, 0.22);
-    }
-  }
-
-  .divider {
-    background-color: $dark-border;
-  }
-
-  .footer {
-    border-color: $dark-border;
-  }
-
-  .badge {
-    background-color: $dark-border;
-    color: $dark-text;
-  }
 }

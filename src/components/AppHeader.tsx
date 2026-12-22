@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Menu } from 'lucide-react';
 import { useAuth } from '../contexts/useAuth';
 import GlokiMark from './shared/GlokiMark';
@@ -8,6 +8,11 @@ import HomepageMenu from './identity/HomepageMenu';
 import { useT } from '../i18n';
 import { isPilot } from '../appMode';
 import styles from './AppHeader.module.scss';
+
+// The path of the page the header last stood on. The first page of a visit
+// keeps the browser's own starting focus; so does a header that mounts again
+// on the same path.
+let lastPath: string | null = null;
 
 interface AppHeaderProps {
   /** Show an icon-only back button at the start of the bar. */
@@ -37,7 +42,7 @@ interface AppHeaderProps {
 }
 
 /**
- * The single, global, light app header. One banner landmark per screen:
+ * The single, global app header. One banner landmark per screen:
  * a constant brand anchor (the wordmark renders exactly once), an optional back
  * button, and the always-present notifications bell + account menu. The page
  * title (the page's only `<h1>`, with its quiet eyebrow) renders as a separate
@@ -57,6 +62,31 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
   const t = useT();
   const { logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // The browser tab names the page (WCAG 2.4.2): "<page title> | Gloki". The
+  // title is already translated, so the tab follows the language too. A page
+  // without a title, and any page left behind, falls back to "Gloki".
+  useEffect(() => {
+    document.title = typeof title === 'string' && title ? `${title} | Gloki` : 'Gloki';
+    return () => {
+      document.title = 'Gloki';
+    };
+  }, [title]);
+
+  // A page change removes whatever was pressed (a card, a menu row), and focus
+  // would drop to the top of the document. If nothing took it, it goes to the
+  // new page's title (or its <main>), so a keyboard or screen reader user starts
+  // at the new page, not at the skip link again (WCAG 2.4.3).
+  const { pathname } = useLocation();
+  const h1Ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const changed = lastPath !== null && lastPath !== pathname;
+    lastPath = pathname;
+    if (!changed) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    (h1Ref.current ?? document.getElementById('main'))?.focus({ preventScroll: true });
+  }, [pathname]);
 
   const handleNavigate = (path: string) => navigate(`/identity/${path}`);
   const handleLogout = () => {
@@ -84,9 +114,12 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
           )}
 
           <button
+            type="button"
             className={styles.brand}
             onClick={() => navigate('/')}
-            aria-label={t('nav.home', 'Home')}
+            // The accessible name starts with the visible word, so voice control
+            // ("click Gloki") finds it.
+            aria-label={t('nav.brandHome', 'Gloki, home')}
           >
             <GlokiMark size={28} />
             <span className={styles.wordmark}>Gloki</span>
@@ -118,7 +151,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
         <div className={`${styles.titleBand} ${titleVisuallyHidden ? styles.titleHidden : ''}`}>
           <div className={styles.titleBlock}>
             {eyebrow && <span className={styles.eyebrow}>{eyebrow}</span>}
-            <h1 className={styles.title}>{title}</h1>
+            <h1 className={styles.title} ref={h1Ref} tabIndex={-1}>{title}</h1>
             {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
           </div>
         </div>

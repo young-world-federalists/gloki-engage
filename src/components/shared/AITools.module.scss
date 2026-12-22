@@ -4,7 +4,7 @@
 
 .postBody {
   font-size: $text-sm;
-  color: $gray-700;
+  color: $text;
   line-height: 1.5;
   margin: 0;
 }
@@ -19,7 +19,7 @@
   border: none;
   color: $link;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
 
   &:hover {
@@ -37,7 +37,7 @@
   margin-left: $spacing-sm;
   font-size: $text-xs;
   font-style: italic;
-  color: $gray-500;
+  color: $text-soft;
 }
 
 // ── Dark mode ───────────────────────────────────────────────────────────────

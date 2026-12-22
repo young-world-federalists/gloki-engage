@@ -12,12 +12,12 @@
 
 .sm {
   padding: 2px 6px;
-  font-size: 10px;
+  font-size: $text-2xs;
 }
 
 .md {
   padding: 3px 8px;
-  font-size: 11px;
+  font-size: $text-2xs;
 }
 
 // Theme-aware role tones (were dark-palette-only rgba/hex). Each pairs a
@@ -25,7 +25,7 @@
 .author {
   background: $info-surface;
   color: $info-on-surface;
-  border: 1px solid rgba($info-on-surface, 0.25);
+  border: 1px solid rgba($ink, 0.25);
 }
 
 .coAuthor {

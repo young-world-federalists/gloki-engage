@@ -1,27 +1,36 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Compass } from 'lucide-react';
 import AppHeader from '../components/AppHeader';
-import { Button } from '../components/shared';
+import { Button, PersonFigure } from '../components/shared';
 import { useT } from '../i18n';
+import { isBeta } from '../appMode';
 import styles from './NotFound.module.scss';
 
 /**
  * Catch-all 404 for unknown URLs (App.tsx `path="*"`). Minimal, kit-styled and
  * i18n'd: the global AppHeader (skip-link + brand + menu), a single in-content
- * <h1>, and one primary action back to Home. The global StageFooter still
+ * <h1>, and one primary action back to Home (the forum, on the beta build). The global StageFooter still
  * renders beneath it.
  */
 const NotFound: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
 
+  // The tab names the page. Runs after AppHeader's own title effect (a child).
+  const tabTitle = t('notFound.title', 'Page not found');
+  useEffect(() => {
+    document.title = `${tabTitle} | Gloki`;
+    return () => {
+      document.title = 'Gloki';
+    };
+  }, [tabTitle]);
+
   return (
     <>
       <AppHeader />
-      <main id="main" className={styles.main}>
+      <main id="main" tabIndex={-1} className={styles.main}>
         <div className={styles.content}>
-          <Compass className={styles.icon} size={48} aria-hidden />
+          <PersonFigure state="notYet" size={28} className={styles.icon} />
           <h1 className={styles.title}>{t('notFound.title', 'Page not found')}</h1>
           <p className={styles.body}>
             {t(
@@ -31,7 +40,8 @@ const NotFound: React.FC = () => {
           </p>
           <div className={styles.action}>
             <Button size="lg" onClick={() => navigate('/')}>
-              {t('notFound.home', 'Back to home')}
+              {/* The beta's home is the forum: say where the button goes. */}
+              {isBeta ? t('beta.forum.open', 'Open the forum') : t('notFound.home', 'Back to home')}
             </Button>
           </div>
         </div>

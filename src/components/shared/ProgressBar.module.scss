@@ -1,13 +1,9 @@
 @use '../../styles/variables' as *;
 
 .track {
-  background: $gray-100;
+  background: $track;
   border-radius: $radius-full;
   overflow: hidden;
-
-  @include dark {
-    background: $dark-border;
-  }
 }
 
 .sm {
@@ -36,7 +32,7 @@
 }
 
 .neutral {
-  background: $gray-500;
+  background: $text-soft;
 }
 
 // Segmented variant (S36): N cells on the same track tokens.
@@ -49,15 +45,11 @@
   flex: 1;
   height: 100%;
   border-radius: $radius-full;
-  background: $gray-100;
+  background: $track;
   transition: background $transition-base ease;
-
-  @include dark {
-    background: $dark-border;
-  }
 }
 
-// Compound selectors so the filled colour outranks the dark track rule.
+// Compound selectors so the filled colour outranks the track rule.
 .segmentOn.primary {
   background: $primary;
 }
@@ -67,7 +59,7 @@
 }
 
 .segmentOn.neutral {
-  background: $gray-500;
+  background: $text-soft;
 }
 
 @media (prefers-reduced-motion: reduce) {

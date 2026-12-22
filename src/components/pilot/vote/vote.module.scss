@@ -37,7 +37,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   font-size: $text-base;
   font-weight: $font-semibold;
   line-height: 1.3;
-  color: $ink;
+  color: $text;
 }
 
 .title {
@@ -45,7 +45,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   font-size: $text-xl;
   font-weight: $font-semibold;
   line-height: 1.3;
-  color: $ink;
+  color: $text;
   overflow-wrap: anywhere;
 }
 
@@ -53,7 +53,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   margin: 0;
   font-size: $text-base;
   line-height: 1.5;
-  color: $ink;
+  color: $text;
 }
 
 // A short second line under a sentence.
@@ -122,7 +122,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   max-width: 30rem;
   font-size: $text-base;
   line-height: 1.5;
-  color: $ink;
+  color: $text;
 
   p {
     margin: 0;
@@ -140,7 +140,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   list-style: none;
   font-size: $text-base;
   line-height: 1.5;
-  color: $ink;
+  color: $text;
 
   li {
     display: flex;
@@ -174,7 +174,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
 }
 
 .draft.chosen {
-  border-color: $ink;
+  border-color: $text;
 }
 
 .draftTitle {
@@ -182,7 +182,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   font-size: $text-lg;
   font-weight: $font-semibold;
   line-height: 1.3;
-  color: $ink;
+  color: $text;
   overflow-wrap: anywhere;
 }
 
@@ -217,7 +217,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   border-top: 1px solid $hairline;
   font-size: $text-base;
   line-height: 1.6;
-  color: $ink;
+  color: $text;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -229,10 +229,10 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   gap: $spacing-sm;
   width: 100%;
   min-height: $tap;
-  border: 1px solid $ink;
+  border: 1px solid $text;
   border-radius: $radius-md;
-  background: $paper;
-  color: $ink;
+  background: $surface;
+  color: $text;
   font-family: $font-display;
   font-size: $text-base;
   font-weight: $font-semibold;
@@ -254,7 +254,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   @include tabular-nums;
   margin: 0;
   font-size: $text-base;
-  color: $ink;
+  color: $text;
 }
 
 .explain {
@@ -287,7 +287,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   margin-inline: (-$content-gutter);
   padding: $spacing-md $content-gutter;
   border-bottom: 1px solid $hairline;
-  background: $paper;
+  background: $surface;
 }
 
 // A control reached with the keyboard stops below the header and the counter, never behind them.
@@ -301,7 +301,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   font-size: $text-lg;
   font-weight: $font-semibold;
   line-height: 1.2;
-  color: $ink;
+  color: $text;
 }
 
 .counterTrack {
@@ -333,10 +333,10 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   width: $tap;
   height: $tap;
   padding: 0;
-  border: 1px solid $ink;
+  border: 1px solid $text;
   border-radius: $radius-md;
-  background: $paper;
-  color: $ink;
+  background: $surface;
+  color: $text;
   cursor: pointer;
   touch-action: manipulation; // quick taps never zoom the page
 
@@ -366,7 +366,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   font-size: $text-lg;
   font-weight: $font-semibold;
   line-height: 1.3;
-  color: $ink;
+  color: $text;
 }
 
 .countCost {
@@ -400,7 +400,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   gap: $spacing-md;
   font-size: $text-base;
   line-height: 1.5;
-  color: $ink;
+  color: $text;
 
   p {
     margin: 0;
@@ -454,7 +454,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   list-style: none;
   font-size: $text-base;
   line-height: 1.4;
-  color: $ink;
+  color: $text;
 
   li {
     display: flex;
@@ -596,7 +596,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
 
 .codeName {
   font-size: $text-sm;
-  color: $ink;
+  color: $text;
 }
 
 .code {
@@ -604,13 +604,13 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   font-family: $font-display;
   font-size: $text-xl;
   font-weight: $font-semibold;
-  color: $ink;
+  color: $text;
   overflow-wrap: anywhere;
 }
 
 .mine {
   font-size: $text-base;
-  color: $ink;
+  color: $text;
 
   p {
     margin: 0;
@@ -622,7 +622,7 @@ $tap: 48px; // a thumb's size, for the votes and the approvals
   font-size: $text-base;
   font-weight: $font-semibold;
   line-height: 1.5;
-  color: $ink;
+  color: $text;
 }
 
 .srOnly {

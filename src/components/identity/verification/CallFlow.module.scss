@@ -6,7 +6,7 @@
 // state's "ask a member instead" CTA (S37 Task 5).
 .link {
   color: $link;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   text-decoration: underline;
 
   &:focus-visible {
@@ -163,7 +163,7 @@
   max-width: 360px;
   padding: $spacing-2xl $spacing-xl;
   border-radius: $radius-xl;
-  background: $paper;
+  background: $surface;
   box-shadow: $shadow-md;
   text-align: center;
 

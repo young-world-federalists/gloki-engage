@@ -8,18 +8,18 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13px;
+  font-size: $text-xs;
   font-weight: $font-semibold;
   margin-bottom: 14px;
 }
 
 .select, .textarea {
-  background: $paper;
+  background: $surface;
   color: $gray-800;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   padding: 8px 10px;
-  font-size: 14px;
+  font-size: $text-base;
   font-weight: $font-normal;
   font-family: inherit;
 
@@ -30,7 +30,7 @@
 }
 
 .charCount {
-  font-size: 11px;
+  font-size: $text-2xs;
   font-weight: $font-normal;
   color: $gray-500;
   text-align: right;
@@ -38,20 +38,20 @@
 
 .emptyState {
   padding: 20px 4px;
-  font-size: 13px;
+  font-size: $text-xs;
   color: $gray-600;
 }
 
 .hint {
   color: $gray-500;
-  font-size: 11px;
+  font-size: $text-2xs;
 }
 
 @include dark {
   .select, .textarea {
     background: $dark-surface;
     color: $dark-text;
-    border-color: $dark-border;
+    border-color: $control-border;
   }
 
   .charCount, .hint { color: $dark-text-secondary; }

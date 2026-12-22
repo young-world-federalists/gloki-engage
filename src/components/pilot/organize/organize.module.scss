@@ -34,7 +34,7 @@
 
 .text {
   font-size: $text-base;
-  color: $ink;
+  color: $text;
 }
 
 .note {
@@ -143,7 +143,7 @@
 .fold {
   border: 1px solid $hairline;
   border-radius: $radius-md;
-  background: $paper;
+  background: $surface;
   min-width: 0;
 }
 

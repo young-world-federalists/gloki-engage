@@ -25,7 +25,7 @@
 
 .strong {
   font-weight: $font-bold;
-  color: $ink;
+  color: $text;
 }
 
 // A link on a line of its own.
@@ -106,7 +106,7 @@
   display: flex;
   align-items: center;
   min-height: $touch-target-min;
-  color: $ink;
+  color: $text;
 
   &::after {
     content: '';
@@ -115,7 +115,7 @@
   }
 
   &:hover {
-    color: $ink;
+    color: $text;
   }
 
   &:focus-visible {
@@ -190,11 +190,11 @@
   border: 1px solid $hairline;
   border-radius: $radius-lg;
   background: $field;
-  color: $ink;
+  color: $text;
 
   &:hover {
-    border-color: $ink;
-    color: $ink;
+    border-color: $text;
+    color: $text;
     text-decoration: none;
   }
 

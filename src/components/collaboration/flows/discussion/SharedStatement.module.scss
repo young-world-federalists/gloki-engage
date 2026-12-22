@@ -94,7 +94,7 @@
   display: inline-flex;
   align-items: center;
   gap: $spacing-xs;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-700;
 
   @include dark {
@@ -153,7 +153,7 @@
 .sectionHint {
   margin: 0;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-500;
 }
 
@@ -169,7 +169,7 @@
   flex-direction: column;
   gap: $spacing-sm;
   padding: $spacing-md;
-  background: $paper;
+  background: $surface;
   border: 1px solid $hairline;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -194,7 +194,7 @@
   border-radius: $radius-full;
   background: $gray-200;
   color: $gray-700;
-  font-size: 0.625rem;
+  font-size: $text-2xs;
   font-weight: $font-semibold;
   display: inline-flex;
   align-items: center;
@@ -292,7 +292,7 @@
 
 .supportCount {
   font-size: $text-xs;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-500;
   font-variant-numeric: tabular-nums;
 
@@ -318,7 +318,7 @@
 
   &:hover {
     color: $link;
-    border-color: $ink;
+    border-color: $text;
   }
 
   &:focus-visible {
@@ -376,7 +376,7 @@
   padding: $spacing-sm;
   min-height: 44px;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-600;
   background: transparent;
   border: 1px solid $gray-200;
@@ -415,24 +415,24 @@
   width: 100%;
   resize: vertical;
   padding: $spacing-sm;
-  font-size: $text-sm;
+  font-size: $text-base;
   font-family: inherit;
   color: $gray-800;
-  background: $paper;
-  border: 1px solid $gray-200;
+  background: $surface;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   box-sizing: border-box;
 
   &:focus {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $ink;
+    border-color: $text;
   }
 
   @include dark {
     background: $dark-surface;
     color: $dark-text;
-    border-color: $dark-border;
+    border-color: $control-border;
   }
 }
 

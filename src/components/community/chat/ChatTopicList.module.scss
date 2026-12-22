@@ -8,26 +8,28 @@
 // ─── Input bar ────────────────────────────────────────────────────────────────
 .inputBar {
   display: flex;
+  flex-wrap: wrap; // the add button goes under the field when both do not fit (320px, large text)
   gap: $spacing-sm;
   margin-bottom: $spacing-xl;
 }
 
 .titleInput {
-  flex: 1;
+  flex: 1 1 10rem;
+  min-width: 0;
   min-height: 44px; // touch-target floor (W5)
   box-sizing: border-box;
   padding: $spacing-md $spacing-lg;
-  border: 1.5px solid $gray-300;
+  border: 1.5px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   font-family: inherit;
   color: $gray-800;
   outline: none;
   transition: border-color $transition-base;
-  background: $paper;
+  background: $surface;
 
   &:focus {
-    border-color: $ink;
+    border-color: $text;
   }
 
   &:focus-visible {
@@ -73,7 +75,7 @@
   gap: $spacing-xs;
   width: 100%;
   text-align: left;
-  background: $paper;
+  background: $surface;
   border: 1.5px solid $gray-200;
   border-radius: $radius-lg;
   padding: $spacing-lg;
@@ -82,7 +84,7 @@
 
   &:hover {
     box-shadow: $shadow-md;
-    border-color: $ink;
+    border-color: $text;
   }
 }
 
@@ -126,7 +128,7 @@
 @include dark {
   .titleInput {
     background: $dark-bg;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
 
     &::placeholder {

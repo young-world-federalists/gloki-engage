@@ -13,11 +13,12 @@
 }
 
 .modal {
-  background: $paper;
+  background: $surface;
   border-radius: $radius-xl;
-  border: 1px solid $hairline;
+  border: 1px solid $line;
   width: 100%;
   max-height: calc(100vh - #{$spacing-2xl});
+  max-height: calc(100dvh - #{$spacing-2xl}); // the visible height on a phone with a collapsing address bar
   display: flex;
   flex-direction: column;
   animation: pop $transition-base ease;
@@ -46,7 +47,7 @@
 .title {
   font-size: $text-lg;
   font-weight: $font-semibold;
-  color: $gray-800;
+  color: $text;
   margin: 0;
 }
 
@@ -59,21 +60,21 @@
   height: $touch-target-min;
   border-radius: $radius-md;
   background: transparent;
-  color: $gray-500;
+  color: $text-soft;
   border: none;
   cursor: pointer;
   flex-shrink: 0;
+  @include pressable-row;
 
   &:hover {
-    background: $gray-100;
-    color: $gray-700;
+    color: $text;
   }
 }
 
 .body {
   padding: 0 $spacing-xl;
   overflow-y: auto;
-  color: $gray-700;
+  color: $text;
 }
 
 .footer {
@@ -105,25 +106,7 @@
 }
 
 @include dark {
-  .modal {
-    background: $dark-surface;
-    border-color: $dark-border;
-  }
-
-  .title {
-    color: $dark-text;
-  }
-
   .body {
     color: $dark-text-secondary;
-  }
-
-  .close {
-    color: $dark-text-secondary;
-
-    &:hover {
-      background: $dark-tint-raised;
-      color: $dark-text;
-    }
   }
 }

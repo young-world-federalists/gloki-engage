@@ -110,7 +110,7 @@ const PresenceShowcase: React.FC = () => {
         <Card>
           <DataSaverToggle />
           <p className={styles.note}>
-            {t('presence.dataSaverNote', 'Turn it on — the avatars above become light placeholders.')}
+            {t('presence.dataSaverNote', 'Turn it on to see light placeholders instead of photos.')}
           </p>
           <div className={styles.badgeRow}>
             {ALL_SYNC.map((s) => (

@@ -15,7 +15,7 @@
 .stageLabel {
   margin-bottom: $spacing-sm;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
 }
 
 .saved {

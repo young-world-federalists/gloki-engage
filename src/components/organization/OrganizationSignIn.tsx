@@ -57,7 +57,7 @@ const OrganizationSignIn: React.FC<OrganizationSignInProps> = ({ isOpen, onClose
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
-      title={t('org.signIn.title', 'Sign in as an organization')}
+      title={t('org.signIn.title', 'Sign in as an organisation')}
       closeLabel={t('common.close', 'Close')}
       footer={
         <>
@@ -76,12 +76,16 @@ const OrganizationSignIn: React.FC<OrganizationSignInProps> = ({ isOpen, onClose
         <p className={styles.intro}>
           {t(
             'org.signIn.intro',
-            'Organizations use Gloki for one thing: responding to mandates communities have already decided. You can read everything, and endorse or subscribe to a finished mandate — but you don’t deliberate or vote. That stays one person, one vote.',
+            'Organisations can read finished mandates here. Endorsing a mandate or signing up to act on it is planned. For now it works in the demo only. Discussing and voting are for people.',
           )}
         </p>
 
+        <p className={styles.declared}>
+          {t('org.signIn.declared', 'Nobody checks this. It is kept only in this browser, and other people do not see it.')}
+        </p>
+
         <label className={styles.field}>
-          <span className={styles.label}>{t('org.signIn.nameLabel', 'Organization name')}</span>
+          <span className={styles.label}>{t('org.signIn.nameLabel', 'Organisation name')}</span>
           <input
             className={styles.input}
             type="text"
@@ -93,8 +97,8 @@ const OrganizationSignIn: React.FC<OrganizationSignInProps> = ({ isOpen, onClose
         </label>
 
         <div className={styles.field}>
-          <span className={styles.label}>{t('mandate.fieldOrgType', 'Type of organization')}</span>
-          <div className={styles.chipRow} role="group" aria-label={t('mandate.fieldOrgType', 'Type of organization')}>
+          <span className={styles.label}>{t('mandate.fieldOrgType', 'Type of organisation')}</span>
+          <div className={styles.chipRow} role="group" aria-label={t('mandate.fieldOrgType', 'Type of organisation')}>
             {ORG_TYPES.map((option) => {
               const selected = type === option;
               return (
@@ -113,15 +117,16 @@ const OrganizationSignIn: React.FC<OrganizationSignInProps> = ({ isOpen, onClose
         </div>
 
         <div className={styles.field}>
-          <span className={styles.label}>
+          <span className={styles.label} id="org-country-label">
             {t('org.signIn.countryLabel', 'Where you’re based')}{' '}
             <span className={styles.optional}>{t('mandate.optional', 'optional')}</span>
           </span>
           <SearchableSelect
+            ariaLabelledBy="org-country-label"
             options={COUNTRIES.map((c) => ({ value: c.code, label: c.name, icon: c.flag }))}
             value={country}
             onChange={setCountry}
-            placeholder={t('org.signIn.countryPlaceholder', 'Search countries — leave empty if international')}
+            placeholder={t('org.signIn.countryPlaceholder', 'Search countries. Leave empty if international.')}
           />
         </div>
       </div>

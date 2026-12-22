@@ -4,6 +4,7 @@ import { Button, useToast } from '../../shared';
 import { useT } from '../../../i18n';
 import { requestVouch, type VerificationCtx } from '../../../services/verification';
 import { agentToAsk, askInParams } from '../../../utils/vouchRequest';
+import { clearPendingAsk, pendingAsk } from './pendingAsk';
 import pages from './VerificationPages.module.scss';
 
 interface AskByLinkProps {
@@ -23,10 +24,12 @@ const AskByLink: React.FC<AskByLinkProps> = ({ ctx, asked, onAsked }) => {
   const t = useT();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const [pasted, setPasted] = useState(() => askInParams(params));
+  // Prefilled from the link the page was opened with, or from the link the
+  // person opened before they had a profile (kept for this tab, see pendingAsk).
+  const [pasted, setPasted] = useState(() => askInParams(params) || pendingAsk());
   const [busy, setBusy] = useState(false);
   // A half-typed link is not called wrong while the person is still typing.
-  const [left, setLeft] = useState(() => !!askInParams(params));
+  const [left, setLeft] = useState(() => !!pasted);
 
   const agent = agentToAsk(pasted);
   const self = !!agent && agent.toLowerCase() === ctx?.publicKey.toLowerCase();
@@ -39,17 +42,20 @@ const AskByLink: React.FC<AskByLinkProps> = ({ ctx, asked, onAsked }) => {
     try {
       await requestVouch(ctx, agent);
       setPasted('');
+      clearPendingAsk();
       if (askInParams(params)) setParams({}, { replace: true });
-      toast.show({ tone: 'success', message: t('verification.ask.sent', 'Your request is sent. They will see it under Requests to vouch.') });
+      toast.show({ tone: 'success', message: t('verification.ask.sent', 'Your request is sent. They will see it on their Get verified page.') });
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       // The contract's own words when the id is of a person who is not verified.
       const message = /Only verified people can vouch/.test(reason)
         ? t('verification.ask.notVerified', 'This person is not verified, so they cannot vouch for you.')
-        : reason;
+        : t('verification.ask.failed', 'Your request was not sent. Check your connection and try again.');
+      console.error('[Verification] request failed:', err);
       toast.show({ tone: 'error', message });
     } finally {
-      await onAsked();
+      // Offline, the re-read fails too: it must not leave the button waiting for ever.
+      await onAsked().catch(() => undefined);
       setBusy(false);
     }
   };

@@ -23,23 +23,23 @@
   flex: 1;
   min-height: 44px;
   padding: 0 $spacing-sm;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   font-family: inherit;
-  background: $paper;
+  background: $surface;
   color: $gray-800;
   box-sizing: border-box;
   transition: border-color $transition-base, box-shadow $transition-base;
 
   &::placeholder {
-    color: $gray-400; // decorative placeholder — not body text, allowed below AA
+    color: $text-soft; // as the global placeholder rule (the pale grey was 2.5:1)
   }
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
-    border-color: $ink;
+    border-color: $text;
   }
 
   &[aria-invalid='true'] {
@@ -48,7 +48,7 @@
 
   @include dark {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
 
     &::placeholder {
@@ -67,7 +67,7 @@
   border: none;
   border-radius: $radius-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
@@ -93,7 +93,7 @@
 // also passes on white: ~7.6:1). Never use $error (#dc2626) or $gray-400 for text.
 .codeError {
   font-size: $text-xs;
-  color: $error-on-surface;
+  color: $error-text;
   margin: 0;
 }
 

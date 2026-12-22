@@ -39,17 +39,17 @@ const ApprovalPrompt: React.FC = () => {
       closeOnBackdrop={false}
       onClose={() => done(ask.dismiss)}
       closeLabel={t('common.close', 'Close')}
-      title={ask.again ? t('approval.prompt.againTitle', 'One more approval') : t('approval.prompt.title', 'Your approval is needed')}
+      title={ask.again ? t('approval.prompt.againTitle', 'Confirm once more') : t('approval.prompt.title', 'Confirm with your passkey')}
       footer={
         <div data-approval-prompt>
           {/* Opens the node's page from this click: browsers allow it only here. */}
-          <Button onClick={() => done(ask.proceed)}>{t('approval.prompt.go', 'Go ahead')}</Button>
+          <Button onClick={() => done(ask.proceed)}>{t('approval.prompt.go', 'Continue')}</Button>
         </div>
       }
     >
       <p>
         {ask.again
-          ? t('approval.prompt.againBody', 'Thanks for your patience. We need you to approve one more time.')
+          ? t('approval.prompt.againBody', 'This step needs your passkey a second time. Nothing has gone wrong.')
           : t('approval.prompt.body', 'Your node will open and ask for your passkey. Gloki never does this without you.')}
       </p>
     </Modal>

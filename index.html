@@ -4,8 +4,32 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/gloki-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" href="/fonts/AtkinsonHyperlegible-400.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gloki - Decentralized Self-Governance</title>
+    <!-- The static title. AppHeader sets "<page title> | Gloki" on each page. -->
+    <title>Gloki</title>
+    <!-- Link previews (21 Dec 2026). One language, and every word must be true today:
+         a pilot, not yet audited, and who builds it. The image address is absolute
+         because preview crawlers do not resolve relative ones; it is the GitHub Pages
+         address the app is served from (.github/workflows/deploy.yml). Change these
+         two addresses if the app moves to its own domain. The words describe the beta
+         build, which is what is deployed (22 Dec 2026): a forum and vouching, no
+         communities or votes yet. og.png carries the same sentence; change both when
+         the full app goes live. -->
+    <meta name="description" content="Gloki is a pilot app of the Global Democracy Initiative, a project of Young World Federalists. Today it has one forum and identities confirmed by people who know you. Communities, issues and voting are being built. Not yet audited." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Gloki" />
+    <meta property="og:title" content="Gloki" />
+    <meta property="og:description" content="A forum, and identities confirmed by people who know you. A pilot from the Global Democracy Initiative. Not yet audited." />
+    <meta property="og:url" content="https://young-world-federalists.github.io/gloki-engage/" />
+    <meta property="og:image" content="https://young-world-federalists.github.io/gloki-engage/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Gloki. A forum, and identities confirmed by people who know you. A pilot from the Global Democracy Initiative. Not yet audited." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1b2027" media="(prefers-color-scheme: dark)" />
     <!-- Apply the persisted theme before first paint (S21, D2). Auto = no
          attribute: CSS falls through to the prefers-color-scheme media query
          inside the `dark` mixin. Kept in sync with src/hooks/useTheme.ts. -->
@@ -13,8 +37,20 @@
       (function () {
         try {
           var t = localStorage.getItem('gloki.theme');
-          if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+          if (t === 'dark' || t === 'light') {
+            document.documentElement.setAttribute('data-theme', t);
+            // A forced theme also colours the phone's browser bar (both metas, so
+            // the system's own scheme no longer decides).
+            var m = document.querySelectorAll('meta[name="theme-color"]');
+            for (var i = 0; i < m.length; i++) m[i].setAttribute('content', t === 'dark' ? '#1b2027' : '#ffffff');
+          }
         } catch (e) { /* storage blocked — stay on Auto */ }
+        // The language of the first paint (the provider keeps it in sync afterwards,
+        // src/i18n/I18nProvider.tsx).
+        try {
+          var l = localStorage.getItem('gloki.locale');
+          if (l === 'fr' || l === 'sw') document.documentElement.lang = l;
+        } catch (e) { /* storage blocked: stay on English */ }
       })();
     </script>
     <!-- GitHub Pages SPA redirect handler -->
@@ -32,7 +68,15 @@
     </script>
   </head>
   <body>
-    <div id="root" style="width: 100%"></div>
+    <!-- One line shown until the app mounts (React replaces it). -->
+    <div id="root" style="width: 100%"><p id="boot" style="font:17px/1.5 system-ui,sans-serif;padding:24px;margin:0">Gloki is loading…</p></div>
+    <script>
+      (function () {
+        var p = document.getElementById('boot'), l = document.documentElement.lang;
+        if (p && l === 'fr') p.textContent = 'Chargement de Gloki…';
+        if (p && l === 'sw') p.textContent = 'Gloki inapakia…';
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

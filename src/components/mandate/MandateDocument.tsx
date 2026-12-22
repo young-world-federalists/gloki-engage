@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react';
-import { FileText, Code2, Copy, Check, CalendarCheck, Vote, ChevronDown } from 'lucide-react';
-import { Badge, SegmentedControl, InfoDisclosure } from '../shared';
+import React, { useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { Code2, Copy, Check, CalendarCheck, ChevronDown } from 'lucide-react';
+import { InfoDisclosure } from '../shared';
 import { useI18n } from '../../i18n';
+import { formatDateTime } from '../../utils/formatDateTime';
 import type { PublishedMandate } from '../../services/demo/fixtures/mandate';
 import styles from './MandateDocument.module.scss';
 
@@ -18,9 +20,7 @@ function formatRatifiedDate(iso: string, locale: string): string {
  *  the on-screen copy is i18n'd — see mandate.verification.* keys). Mirrors the
  *  web-of-trust / one-person-one-vote copy in IdentityTrust + VoteExplainer. */
 const VERIFICATION_STATEMENT =
-  'One person, one vote. Gloki keeps the electorate real through a community web of trust — ' +
-  'members vouch for one another in person by scanning QR codes. No ID papers, no biometrics, ' +
-  'no face scans are collected, and no one can buy extra influence.';
+  'The aim is one person, one vote. A person is verified when people who know them vouch that they are real. Gloki asks for no ID papers and no face scan. Every voter gets the same number of voting points, and nobody can buy more. Where a community lets only verified people vote, the app checks this before it shows the ballot. The vote record itself does not check it yet.';
 
 function turnoutPct(voters: number, eligible: number): number {
   return eligible > 0 ? Math.round((voters / eligible) * 100) : 0;
@@ -33,7 +33,8 @@ function buildSpec(mandate: PublishedMandate) {
     title: mandate.title,
     version: mandate.specVersion,
     status: mandate.status,
-    ratified_on: mandate.ratifiedOn,
+    // Only what is known: an empty date or a zero is left out, never printed.
+    ...(mandate.ratifiedOn ? { ratified_on: mandate.ratifiedOn } : {}),
     jurisdictions: mandate.countries,
     articles: mandate.articles.map((a) => ({ id: a.id, title: a.title, commitment: a.body })),
     indicators: mandate.indicators.map((i) => ({
@@ -43,16 +44,20 @@ function buildSpec(mandate: PublishedMandate) {
       cadence: i.cadence ?? '',
     })),
     provenance: {
-      participants: mandate.provenance.participants,
-      countries: mandate.provenance.countries,
-      deliberation_months: mandate.provenance.deliberationMonths,
+      ...(mandate.provenance.participants > 0 ? { participants: mandate.provenance.participants } : {}),
+      ...(mandate.provenance.countries > 0 ? { countries: mandate.provenance.countries } : {}),
+      ...(mandate.provenance.deliberationMonths > 0 ? { deliberation_months: mandate.provenance.deliberationMonths } : {}),
       vote_winner: mandate.provenance.voteWinner,
-      conviction_backers: mandate.provenance.convictionBackers,
-      turnout: {
-        voters: mandate.provenance.voters,
-        eligible: mandate.provenance.eligible,
-        percent: turnoutPct(mandate.provenance.voters, mandate.provenance.eligible),
-      },
+      ...(mandate.provenance.convictionBackers > 0 ? { conviction_backers: mandate.provenance.convictionBackers } : {}),
+      ...(mandate.provenance.eligible > 0
+        ? {
+            turnout: {
+              voters: mandate.provenance.voters,
+              eligible: mandate.provenance.eligible,
+              percent: turnoutPct(mandate.provenance.voters, mandate.provenance.eligible),
+            },
+          }
+        : {}),
       verification: VERIFICATION_STATEMENT,
     },
     adoption: {
@@ -78,7 +83,16 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
   const { t, locale } = useI18n();
   const [view, setView] = useState<MandateView>('plain');
   const [copied, setCopied] = useState(false);
-  const [showIndicators, setShowIndicators] = useState(false);
+  // Open on load: the measures are part of the text, and print needs them in the page.
+  const [showIndicators, setShowIndicators] = useState(true);
+  // The moment named on the printed sheet: set as the print starts (and in the
+  // page before the browser takes its picture of it).
+  const [printedAt, setPrintedAt] = useState(() => Date.now());
+  useEffect(() => {
+    const stamp = () => flushSync(() => setPrintedAt(Date.now()));
+    window.addEventListener('beforeprint', stamp);
+    return () => window.removeEventListener('beforeprint', stamp);
+  }, []);
 
   const specJson = useMemo(() => JSON.stringify(buildSpec(mandate), null, 2), [mandate]);
 
@@ -103,30 +117,25 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
           the formal text (title → who ratified → the commitments), not a second
           stats card. */}
       <header className={styles.masthead}>
-        <div className={styles.eyebrowRow}>
-          <p className={styles.eyebrow}>{t('mandate.card.brand', 'Gloki Mandate')}</p>
-          {mandate.status === 'ratified' ? (
-            <Badge tone="success" size="sm">{t('mandate.statusRatified', 'Ratified')}</Badge>
-          ) : (
-            <Badge tone="warning" size="sm">{t('mandate.statusPending', 'Pending ratification')}</Badge>
-          )}
-        </div>
+        {/* One status badge on the page: the summary card above carries it. */}
+        <p className={styles.eyebrow}>{t('mandate.card.brand', 'Mandate')}</p>
         <h2 className={styles.title}>{mandate.title}</h2>
         {/* The date only exists once ratification has happened — showing it next to a
             "Pending ratification" badge contradicted the badge (S17). Now on its own line
             under the title; the status badge sits top-right in the eyebrow row (S32 F3). */}
-        {mandate.status === 'ratified' && (
+        {mandate.status === 'ratified' && mandate.ratifiedOn && (
           <span className={styles.ratified}>
             <CalendarCheck size={14} aria-hidden />
-            {t('mandate.ratifiedOn', 'Ratified {date}', { date: ratified })}
+            {t('mandate.ratifiedOn', 'Targets set on {date}', { date: ratified })}
           </span>
         )}
       </header>
 
       {view === 'plain' && (
         <div className={styles.plain}>
-          <p className={styles.preamble}>{mandate.preamble}</p>
+          {mandate.preamble?.trim() && <p className={styles.preamble}>{mandate.preamble}</p>}
 
+          {mandate.articles.length > 0 && (
           <section className={styles.section} aria-labelledby="mandate-commitments">
             <h2 id="mandate-commitments" className={styles.sectionTitle}>
               {t('mandate.commitmentsTitle', 'What we commit to')}
@@ -140,7 +149,9 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
               ))}
             </ol>
           </section>
+          )}
 
+          {mandate.indicators.length > 0 && (
           <section className={styles.section} aria-labelledby="mandate-indicators">
             <h2 id="mandate-indicators" className={styles.sectionTitle}>
               <button
@@ -158,7 +169,12 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
                 />
               </button>
             </h2>
-            <div id="mandate-indicators-panel" hidden={!showIndicators}>
+            {mandate.indicators.length > 0 && !mandate.indicators.some((ind) => ind.target) && (
+              <p className={styles.sectionNote}>
+                {t('mandate.indicatorsNoTargets', 'Measures named: {n}. No targets set yet.', { n: mandate.indicators.length })}
+              </p>
+            )}
+            <div id="mandate-indicators-panel" className={styles.indicatorsPanel} hidden={!showIndicators}>
               <dl className={styles.indicators}>
               {mandate.indicators.map((ind) => (
                 <div key={ind.label} className={styles.indicator}>
@@ -188,6 +204,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
               </dl>
             </div>
           </section>
+          )}
         </div>
       )}
 
@@ -221,46 +238,50 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
         </div>
       )}
 
-      {/* Provenance chin (S32 F4/F5, D7): the turnout line + Sybil-resistance (i) and the
-          plain/spec view toggle sit in the document card's two-tone chin. Trade-off accepted:
-          the toggle now follows the content it swaps (reverses W4 4.7's turnout-up-high). */}
-      <div className={styles.provChin}>
+      {/* How this was decided (22 Dec 2026): the count of people, whom the mandate speaks
+          for, and what it is not. It closes the text in both views. */}
+      <section className={styles.decided} aria-labelledby="mandate-how-decided">
+        <h2 id="mandate-how-decided" className={styles.sectionTitle}>{t('mandate.howDecided', 'How this result was reached')}</h2>
         <div className={styles.turnout}>
-          <Vote size={16} aria-hidden className={styles.turnoutIcon} />
-          <p className={styles.turnoutText}>
-            {t('mandate.turnoutLine', '{voters} of {eligible} eligible members voted ({pct}%)', {
-              voters: mandate.provenance.voters.toLocaleString(),
-              eligible: mandate.provenance.eligible.toLocaleString(),
+          {mandate.provenance.eligible > 0 && (
+          <p className={styles.turnoutLine}>
+            {t('mandate.turnoutLine', '{voters} of {eligible} members voted ({pct}%)', {
+              voters: mandate.provenance.voters.toLocaleString(locale),
+              eligible: mandate.provenance.eligible.toLocaleString(locale),
               pct: turnoutPct(mandate.provenance.voters, mandate.provenance.eligible),
             })}
           </p>
+          )}
           <InfoDisclosure
-            label={t('mandate.verification.title', 'How we keep the vote real')}
+            label={t('mandate.verification.title', 'How people are verified')}
             className={styles.verifyInfo}
           >
             <p>{t('mandate.verification.body', VERIFICATION_STATEMENT)}</p>
           </InfoDisclosure>
         </div>
+        <p className={styles.decidedNote}>
+          {t('mandate.speaksFor', 'This mandate speaks for the people who voted. It does not speak for a country or a wider public.')}
+        </p>
+        <p className={styles.decidedNote}>
+          {t('mandate.notLaw', 'A mandate is the result of a vote among members. This is a pilot, so the result is not binding. It is not a law, and nobody is forced to follow it.')}
+        </p>
+        <p className={styles.decidedNote}>
+          {t('mandate.pilotNote', 'Gloki is built by the Global Democracy Initiative, a project of Young World Federalists. It is a pilot. The software has not been audited.')}{' '}
+          <a href="https://globaldemocracyinitiative.org" target="_blank" rel="noopener noreferrer">globaldemocracyinitiative.org</a>
+        </p>
+      </section>
 
-        <SegmentedControl<MandateView>
-          ariaLabel={t('mandate.viewToggle', 'Mandate view')}
-          fullWidth
-          value={view}
-          onChange={setView}
-          options={[
-            {
-              value: 'plain',
-              label: t('mandate.viewPlain', 'Plain language'),
-              icon: <FileText size={16} />,
-            },
-            {
-              value: 'spec',
-              label: t('mandate.viewSpec', 'Machine-readable spec'),
-              icon: <Code2 size={16} />,
-            },
-          ]}
-        />
-      </div>
+      <button type="button" className={styles.dataLink} onClick={() => setView(view === 'plain' ? 'spec' : 'plain')}>
+        {view === 'plain' ? t('mandate.showData', 'Show as data (JSON)') : t('mandate.showText', 'Show as text')}
+      </button>
+
+      {/* Only on paper: where and when this copy was made. */}
+      <p className={styles.printOnly}>
+        {t('mandate.printedLine', 'Printed on {date} from {url}. Numbers can change after this date.', {
+          date: formatDateTime(printedAt, locale),
+          url: window.location.href,
+        })}
+      </p>
     </article>
   );
 };

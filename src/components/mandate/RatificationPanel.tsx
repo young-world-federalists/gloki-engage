@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ClipboardCheck, Loader2 } from 'lucide-react';
 import { Button, Banner } from '../shared';
 import { useI18n } from '../../i18n';
+import { useFailure } from '../../hooks/useFailure';
 import { useAppSelector } from '../../store/hooks';
 import { getInitiativeRoles, isAuthorOrCoAuthor } from '../../services/initiativeRoles';
 import { getRatification, saveRatification } from '../../services/mandateRatification';
@@ -28,6 +29,7 @@ type Row = { label: string; target: string; baseline: string; cadence: string };
  */
 const RatificationPanel: React.FC<RatificationPanelProps> = ({ initiativeId, mandate, onSaved }) => {
   const { t } = useI18n();
+  const fail = useFailure();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
 
@@ -36,13 +38,14 @@ const RatificationPanel: React.FC<RatificationPanelProps> = ({ initiativeId, man
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState(false);
 
-  // Gate: host, co-author, or endorsed expert of this initiative.
+  // Gate: the issue's author or a co-author, the only people the contract lets save
+  // (set_property is onlyAuthors). An expert's save would be refused.
   useEffect(() => {
     let cancelled = false;
     if (!serverUrl || !publicKey || !initiativeId) return;
     getInitiativeRoles(serverUrl, publicKey, initiativeId).then((roles) => {
       if (cancelled) return;
-      const allowed = isAuthorOrCoAuthor(roles, publicKey) || roles.experts.includes(publicKey);
+      const allowed = isAuthorOrCoAuthor(roles, publicKey);
       setCanEdit(allowed);
     });
     return () => { cancelled = true; };
@@ -87,8 +90,9 @@ const RatificationPanel: React.FC<RatificationPanelProps> = ({ initiativeId, man
       await getRatification(serverUrl, publicKey, initiativeId);
       setSavedAt(true);
       onSaved();
-    } catch {
-      /* leave the form intact so the host can retry */
+    } catch (err) {
+      // The form stays as it is, so pressing Save again is the retry.
+      fail('RatificationPanel', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setSaving(false);
     }
@@ -99,11 +103,11 @@ const RatificationPanel: React.FC<RatificationPanelProps> = ({ initiativeId, man
       <header className={styles.head}>
         <ClipboardCheck size={18} aria-hidden className={styles.headIcon} />
         <h2 id="ratify-heading" className={styles.heading}>
-          {t('mandate.ratify.title', 'Prepare for ratification')}
+          {t('mandate.ratify.title', 'Set the targets')}
         </h2>
       </header>
       <p className={styles.intro}>
-        {t('mandate.ratify.intro', 'As a host or expert, set each indicator’s target, today’s baseline, and how often it’s measured. A mandate is only marked ratified once every indicator is complete.')}
+        {t('mandate.ratify.intro', 'As an author of this issue, set each indicator’s target, today’s baseline and how often it is measured. The mandate shows “Targets set” once every indicator is complete and saved.')}
       </p>
 
       <ul className={styles.rows}>
@@ -141,14 +145,14 @@ const RatificationPanel: React.FC<RatificationPanelProps> = ({ initiativeId, man
       <div className={styles.footer}>
         <p className={styles.status}>
           {allComplete
-            ? t('mandate.ratify.ready', 'All indicators complete — this mandate reads as ratified.')
-            : t('mandate.ratify.incomplete', 'Fill every field to ratify. Partial entries are saved as pending.')}
+            ? t('mandate.ratify.ready', 'Every field is filled in. Once you save, the mandate shows “Targets set”.')
+            : t('mandate.ratify.incomplete', 'Fill in every field to finish. You can save now and fill in the rest later.')}
         </p>
         <Button
           variant="primary" size="sm" onClick={handleSave} disabled={saving}
           leftIcon={saving ? <Loader2 size={16} className={styles.spin} aria-hidden /> : <ClipboardCheck size={16} aria-hidden />}
         >
-          {saving ? t('mandate.ratify.saving', 'Saving…') : t('mandate.ratify.save', 'Save ratification details')}
+          {saving ? t('mandate.ratify.saving', 'Saving…') : t('mandate.ratify.save', 'Save targets')}
         </Button>
       </div>
 

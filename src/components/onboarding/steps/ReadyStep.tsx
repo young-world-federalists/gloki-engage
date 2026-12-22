@@ -1,6 +1,5 @@
 import React from 'react';
-import { Button, Card, CountryFlag, Badge, Banner } from '../../shared';
-import { CheckCircle2 } from 'lucide-react';
+import { Button, Card, CountryFlag, Badge, Banner, PersonFigure } from '../../shared';
 import { useT } from '../../../i18n';
 import { type DigitalAgent } from '../../identity/agent/digitalAgentStore';
 import { initialsOf } from '../../../utils/initials';
@@ -17,20 +16,40 @@ interface Props {
   onConsentNudge: () => void;
   /** S42 — beta only: "Get verified" becomes the primary action and `onExplore` opens the forum. */
   onVerify?: () => void;
+  /** Where the profile save stands. The step says "saved" only when the node has it. */
+  saveState: 'saving' | 'saved' | 'failed';
+  /** Sends the profile again. Called inside the click, so the node's window may open. */
+  onRetry: () => void;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
 }
 
-const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, onConsentNudge, onVerify, headingRef }) => {
+const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, onConsentNudge, onVerify, saveState, onRetry, headingRef }) => {
   const t = useT();
   const name = agent?.displayName?.trim();
+  const saving = saveState === 'saving';
+  const saved = saveState === 'saved';
+  const failed = saveState === 'failed';
+  const title = saving
+    ? t('onboarding.ready.saving', 'Saving your profile…')
+    : saved
+      ? t('onboarding.ready.saved', 'Your profile is saved')
+      : t('onboarding.ready.failedTitle', 'Your profile is not saved');
   return (
-    <section className={styles.step}>
-      <div className={styles.readyIcon} aria-hidden>
-        <CheckCircle2 size={56} />
+    <section className={styles.step} aria-busy={saving || undefined}>
+      {/* You, not yet in: being verified is the next step, not this one. */}
+      <div className={styles.readyIcon}>
+        <PersonFigure state="notYet" size={28} />
       </div>
       <h1 className={styles.heading} tabIndex={-1} ref={headingRef}>
-        {t('onboarding.ready.title', "You're ready to participate")}
+        {title}
       </h1>
+      {/* The heading changes in place; this line tells a screen reader that it did. */}
+      <p className={styles.srOnly} role="status">{title}</p>
+      {failed && (
+        <Banner tone="error">
+          {t('onboarding.ready.failed', 'Your profile was not saved. Check your connection and try again.')}
+        </Banner>
+      )}
       <Card className={styles.recapCard}>
         <div className={styles.recapAvatar} aria-hidden>
           {agent?.photo ? (
@@ -56,7 +75,7 @@ const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, 
           </div>
         </div>
       </Card>
-      {!consented && (
+      {saved && !consented && (
         <Banner
           tone="info"
           action={
@@ -65,31 +84,37 @@ const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, 
             </Button>
           }
         >
-          {t('onboarding.ready.consentNudge', 'You skipped the community promises — take a quick look when you can.')}
+          {t('onboarding.ready.consentNudge', 'You skipped the community promises. Please read them when you can.')}
         </Banner>
       )}
       {/* S43 (critique): the unaided run ends on one named ask, not a wall of pathways. */}
-      {onVerify && (
+      {onVerify && saved && (
         <p className={styles.lead}>
-          {t('beta.ready.next', 'Next: four people who know you vouch for you. Start by asking one.')}
+          {t('beta.ready.next', 'Next: people who know you vouch for you. Start by asking one.')}
         </p>
       )}
       <div className={styles.actions}>
+        {failed && (
+          <Button fullWidth size="lg" onClick={onRetry}>
+            {t('common.retry', 'Try again')}
+          </Button>
+        )}
         {onVerify ? (
           <>
-            <Button fullWidth size="lg" onClick={onVerify}>
+            {/* The person asked must see a name, so asking waits for the save. */}
+            <Button fullWidth size="lg" variant={failed ? 'secondary' : 'primary'} onClick={onVerify} disabled={!saved}>
               {t('beta.ready.ask', 'Ask someone who knows you')}
             </Button>
-            <Button variant="secondary" fullWidth onClick={onExplore}>
+            <Button variant="secondary" fullWidth onClick={onExplore} disabled={saving}>
               {t('beta.forum.open', 'Open the forum')}
             </Button>
           </>
         ) : (
           <>
-            <Button fullWidth size="lg" onClick={onExplore}>
+            <Button fullWidth size="lg" variant={failed ? 'secondary' : 'primary'} onClick={onExplore} disabled={saving}>
               {t('onboarding.cta.explore', 'Explore Gloki')}
             </Button>
-            <Button variant="secondary" fullWidth onClick={onViewAgent}>
+            <Button variant="secondary" fullWidth onClick={onViewAgent} disabled={!saved}>
               {t('onboarding.cta.viewAgent', 'View my profile')}
             </Button>
           </>

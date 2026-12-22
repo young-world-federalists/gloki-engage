@@ -1,129 +1,78 @@
 @use '../../styles/variables' as *;
 
-// Same stage as the login card (LoginPage.module.scss): a plain paper page
-// (18 Dec 2026), so the doors and the keys screen feel like one place.
+// The beta's front door, in the hand of the parent site's first screen: a white
+// sheet, left aligned, a brand row over a hairline, one big Jost line, the
+// vouch picture beside it. No card, no border, no shadow.
+// Theme-following tokens only, so the page needs no dark block.
+
+$doors-wide: $breakpoint-lg; // two columns from here, as on the site
+
 .page {
   min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: $paper;
-  padding: $spacing-lg;
+  min-height: 100dvh; // the visible height where the browser bar collapses
+  background: $ground;
+  color: $text;
 }
 
-.card {
-  background: $paper;
-  border-radius: $radius-xl;
-  padding: $spacing-xl;
+.wrap {
   width: 100%;
-  max-width: 450px;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: $spacing-xl $spacing-lg $spacing-2xl;
   display: flex;
   flex-direction: column;
-  gap: $spacing-md;
+  gap: $spacing-lg;
+  text-align: left;
 }
 
-.langRow {
-  display: flex;
-  justify-content: flex-end;
+.ask {
+  font-size: $text-base;
 }
 
+// The line and the picture. On a phone the picture is a small mark beside the
+// line; its caption stays in the reading order but is not drawn.
+// The row wraps by its own room: when the line's longest word (Swahili
+// "wanapokudhamini.") no longer fits beside the picture, at large text or on a
+// narrow phone, the picture moves under the line instead of printing over it.
 .hero {
   display: flex;
-  justify-content: center;
-  color: inherit;
+  flex-wrap: wrap;
+  gap: $spacing-lg;
+  align-items: flex-start;
 }
 
-.title {
+.h1 {
   margin: 0;
-  font-size: $text-2xl;
-  font-weight: $font-bold;
-  color: $gray-900;
-  text-align: center;
-}
-
-.lead {
-  margin: 0;
-  font-size: $text-base;
-  line-height: 1.5;
-  color: $gray-600;
-  text-align: center;
-}
-
-.doors {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-sm;
-  margin-top: $spacing-sm;
-}
-
-.door {
-  display: flex;
-  align-items: center;
-  gap: $spacing-md;
-  min-height: $touch-target-min;
-  width: 100%;
-  padding: $spacing-md;
-  background: $paper;
-  border: 1px solid $gray-200;
-  border-radius: $radius-lg;
-  text-align: left;
-  color: $gray-900;
-  cursor: pointer;
-  transition: border-color $transition-fast, background-color $transition-fast;
-
-  &:hover {
-    border-color: $ink;
-    background: $gray-50;
-  }
-  &:focus-visible {
-    outline: $focus-ring-width solid $focus-ring;
-    outline-offset: 2px;
-  }
-}
-
-.doorIcon {
-  flex-shrink: 0;
-  color: inherit;
-}
-
-.doorText {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-xs;
-  min-width: 0;
-}
-
-.doorTitle {
-  font-size: $text-base;
+  font-family: $font-display;
   font-weight: $font-semibold;
-}
+  // Grows with the text setting, but never past the size at which the longest
+  // word still fits the width of a phone.
+  font-size: min(clamp(1.75rem, 1.1rem + 3.2vw, 3.75rem), 10.5vw);
+  line-height: 1.08;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  overflow-wrap: break-word; // last resort; does not change where the row wraps
+  flex: 1 1 12rem; // at least 12rem, or its longest word if that is wider: this decides the wrap
+  color: $text;
 
-.doorHint {
-  font-size: $text-sm;
-  line-height: 1.4;
-  color: $gray-600;
-}
-
-.signIn {
-  align-self: center;
-  min-height: $touch-target-min;
-  padding: $spacing-sm $spacing-md;
-  background: none;
-  border: none;
-  color: $link;
-  font-size: $text-sm;
-  font-weight: $font-medium;
-  cursor: pointer;
-  text-decoration: underline;
-
-  &:focus-visible {
-    outline: $focus-ring-width solid $focus-ring;
-    outline-offset: 2px;
-    border-radius: $radius-sm;
+  // Focus moved here by the app (coming back from sign-in) draws no box; a keyboard's does.
+  &:focus:not(:focus-visible) {
+    outline: none;
   }
 }
 
-.srOnly {
+.figure {
+  margin: 0;
+  padding-top: 0.25rem;
+  flex: 0 0 4rem;
+}
+
+.picture {
+  width: 4rem;
+  height: auto;
+}
+
+.caption {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -135,29 +84,188 @@
   border: 0;
 }
 
-@include dark {
-  // The page ground too, or the dark card sits on a white page.
-  .page {
-    background: $dark-surface;
-  }
-  .card {
-    background: $dark-surface;
-  }
-  .title {
-    color: $dark-text;
-  }
-  .lead,
-  .doorHint {
-    color: $dark-text-secondary;
-  }
-  .door {
-    background: $dark-bg;
-    border-color: $dark-border;
-    color: $dark-text;
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
 
-    &:hover {
-      background: $dark-surface;
-      border-color: $dark-text;
+.aim {
+  margin: 0;
+  font-size: $text-lg;
+  line-height: 1.4;
+  color: $text;
+}
+
+.today {
+  margin: 0;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text-soft;
+}
+
+.doors {
+  display: flex;
+  flex-direction: column;
+  margin-top: $spacing-sm;
+}
+
+.mainHint {
+  margin: $spacing-sm 0 0;
+  font-size: $text-sm;
+  line-height: $leading-ui;
+  color: $text-soft;
+}
+
+// The quiet doors: a list under an ink rule, rows parted by hairlines.
+.otherLabel {
+  margin: $spacing-xl 0 0;
+  padding-top: $spacing-md;
+  border-top: 2px solid $text;
+  font-family: $font-display;
+  font-weight: $font-semibold;
+  font-size: $text-sm;
+  line-height: $leading-heading;
+  color: $text-soft;
+}
+
+.door {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 20px;
+  gap: $spacing-md;
+  align-items: center;
+  width: 100%;
+  min-height: 4rem;
+  padding: $spacing-md 0;
+  background: none;
+  border: none;
+  border-bottom: 1px solid $line;
+  border-radius: 0;
+  text-align: left;
+  color: $text;
+  font: inherit;
+  cursor: pointer;
+
+  @include pressable-row;
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+    border-radius: $radius-sm;
+  }
+}
+
+.doorMark {
+  display: flex;
+  justify-content: center;
+  color: $text;
+}
+
+.doorText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.doorTitle {
+  font-family: $font-display;
+  font-weight: $font-semibold;
+  font-size: 1.125rem;
+  line-height: $leading-heading;
+}
+
+.doorHint {
+  font-size: $text-sm;
+  line-height: $leading-ui;
+  color: $text-soft;
+}
+
+.doorArrow {
+  color: $text-soft;
+}
+
+.account {
+  margin-top: $spacing-xl;
+}
+
+.provenance {
+  margin-top: $spacing-lg;
+}
+
+// Two columns, as on the site: the words and the doors on the left, the
+// picture on the right with its caption in Jost.
+@media (min-width: $doors-wide) {
+  .wrap {
+    max-width: 72rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    column-gap: 3.5rem;
+    row-gap: $spacing-xl;
+    align-items: start;
+    padding: 3.5rem $spacing-xl 4.5rem;
+
+    > * {
+      grid-column: 1;
     }
+  }
+
+  // The hero's two children join the page grid, so the picture can leave the
+  // first column and stand beside everything.
+  .hero {
+    display: contents;
+  }
+
+  .h1 {
+    grid-column: 1;
+    // Half the window here: the cap follows the column.
+    font-size: min(clamp(1.75rem, 1.1rem + 3.2vw, 3.75rem), 5vw);
+  }
+
+  .figure {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    align-self: center;
+    justify-self: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: $spacing-xl;
+    padding: 0;
+    max-width: 24rem;
+  }
+
+  .picture {
+    width: 11.5rem;
+  }
+
+  .caption {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    font-family: $font-display;
+    font-weight: $font-medium;
+    font-size: 1.3rem;
+    line-height: 1.3;
+    color: $text;
+    text-wrap: balance;
+  }
+
+  .aim {
+    font-size: 1.375rem;
+  }
+
+  .doors {
+    max-width: 30rem;
+    margin-top: 0;
+  }
+
+  .provenance {
+    max-width: 30rem;
+    margin-top: 0;
   }
 }

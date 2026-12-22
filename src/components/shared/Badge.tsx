@@ -2,7 +2,7 @@ import React from 'react';
 import clsx from 'clsx';
 import styles from './Badge.module.scss';
 
-export type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'error' | 'info';
+export type BadgeTone = 'neutral' | 'primary' | 'success' | 'warning' | 'error' | 'info' | 'stage';
 
 interface BadgeProps {
   tone?: BadgeTone;

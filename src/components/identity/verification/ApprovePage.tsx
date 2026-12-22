@@ -1,73 +1,132 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
-import { Inbox, CheckCircle2 } from 'lucide-react';
-import { Card, Button, EmptyState, MemberCard, useToast } from '../../shared';
+import { Check, Copy } from 'lucide-react';
+import { Banner, Card, Button, EmptyState, ErrorState, LoadingState, MemberCard, PersonFigure, useToast } from '../../shared';
 import { useT } from '../../../i18n';
 import { formatTimeAgo } from '../../../utils/formatTimeAgo';
 import { useVerification } from '../../../hooks/useVerification';
-import { useRequesterSummaries } from '../../../hooks/useVerificationRegistry';
+import { useRequesterSummaries, useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
 import { respondToRequest, type VouchRequest } from '../../../services/verification';
+import { nameOrNull, shortId } from './personName';
 import pages from './VerificationPages.module.scss';
 import styles from './ApprovePage.module.scss';
 
 const LEAVE_MS = 300; // matches $transition-slow
+const LOAD_PATIENCE_MS = 12_000;
 
 /**
- * /identity/verification/approve — requests waiting on the user. Approve
- * records a vouch on the verification contract and slides the card out with a
- * check; Decline removes it quietly. Requests only reach verified people, so
- * an unverified user sees the explanatory empty state.
+ * /identity/verification/approve: requests waiting on the user. A vouch is
+ * written to the verification contract first; only when the node has taken it
+ * does the card slide out and the page say so. If the write fails the card
+ * stays and says the answer was not saved. Requests only reach verified
+ * people, so an unverified user sees the explanatory empty state.
  */
 const ApprovePage: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
   const toast = useToast();
-  const { ctx, state, refetch, trust } = useVerification();
+  const { ctx, state, refetch, trust, error: loadFailed } = useVerification();
+  const registry = useVerificationRegistry();
   const byKey = useRequesterSummaries();
+  // All three hold a request id, so a list that is read again cannot replay them on another card.
+  const [answering, setAnswering] = useState<{ id: string; approve: boolean } | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [waitedLong, setWaitedLong] = useState(false);
   const verified = trust === 'verified';
   const pending = state?.pending ?? [];
 
+  // The list should answer within a few seconds. After twelve, say so and offer a retry.
+  const loaded = state !== null;
+  useEffect(() => {
+    if (loaded || waitedLong) return;
+    const id = setTimeout(() => setWaitedLong(true), LOAD_PATIENCE_MS);
+    return () => clearTimeout(id);
+  }, [loaded, waitedLong]);
+
+  const retryLoad = () => {
+    setWaitedLong(false);
+    void refetch().catch(() => setWaitedLong(true));
+  };
+
   const respond = async (request: VouchRequest, approve: boolean) => {
-    if (!ctx || busy) return;
-    const name = byKey.get(request.requester)?.name ?? request.requester.slice(0, 8);
-    setBusy(true);
+    if (!ctx || answering) return;
+    const name = nameOrNull(byKey.get(request.requester), request.requester);
+    setAnswering({ id: request.id, approve });
+    setFailed(null);
     try {
-      if (approve) {
-        setLeaving(request.id);
-        await new Promise((resolve) => setTimeout(resolve, LEAVE_MS));
-      }
       await respondToRequest(ctx, request.id, approve);
-      if (approve) {
-        toast.show({ tone: 'success', message: t('verification.approve.approvedToast', 'You vouched for {name}', { name }) });
-      }
     } catch (err) {
-      toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
-    } finally {
-      await refetch();
-      setLeaving(null);
-      setBusy(false);
+      console.error('[Verification] answer not saved:', err);
+      setFailed(request.id);
+      setAnswering(null);
+      return;
     }
+    // The node has the answer. Now, and only now, say so.
+    if (approve) {
+      setLeaving(request.id);
+      toast.show({
+        tone: 'success',
+        message: name
+          ? t('verification.approve.approvedToast', 'You vouched for {name}', { name })
+          : t('verification.approve.approvedToastNoName', 'Your vouch is saved'),
+      });
+      await new Promise((resolve) => setTimeout(resolve, LEAVE_MS));
+    }
+    try {
+      await refetch();
+    } catch (err) {
+      console.error('[Verification] could not read the list again:', err);
+    }
+    setLeaving(null);
+    setAnswering(null);
+  };
+
+  const copyId = (key: string) => {
+    // Where the browser will not copy, nothing is claimed.
+    void navigator.clipboard?.writeText(key).then(
+      () => {
+        setCopied(key);
+        setTimeout(() => setCopied((now) => (now === key ? null : now)), 2000);
+      },
+      () => undefined,
+    );
   };
 
   if (state === null) {
-    return <div className={pages.page}><p className={pages.intro}>{t('common.loading', 'Loading…')}</p></div>;
+    return (
+      <div className={pages.page}>
+        {registry.error || loadFailed || waitedLong ? (
+          <ErrorState
+            message={t('verification.approve.loadFailed', 'We could not load the requests. Nothing you did caused this.')}
+            onRetry={retryLoad}
+          />
+        ) : (
+          <LoadingState label={t('verification.approve.loading', 'Loading the requests…')} />
+        )}
+      </div>
+    );
   }
 
   return (
     <div className={pages.page}>
-      <p className={pages.intro}>
-        {t('verification.approve.intro', 'Approve only people you know are real. Your vouch counts toward their four.')}
-      </p>
+      <div className={styles.words}>
+        <p className={styles.ask}>
+          {t('verification.approve.ask', 'Only vouch for people you know. You are saying: I know this person and they are who they say they are. You cannot take a vouch back.')}
+        </p>
+        <p className={pages.intro}>
+          {t('verification.noMoney', 'Vouching only says: I know this person and they are real. There is no money and no debt.')}
+        </p>
+      </div>
       {pending.length === 0 ? (
         <EmptyState
-          icon={<Inbox size={48} aria-hidden />}
+          icon={<PersonFigure state="notYet" size={28} />}
           title={
             verified
-              ? t('verification.approve.emptyVerified', 'No requests right now.')
-              : t('verification.approve.emptyUnverified', "Members can ask you to vouch once you're verified.")
+              ? t('verification.approve.empty', 'Nobody has asked you to vouch for them yet.')
+              : t('verification.approve.emptyUnverified', "Once you are verified, people can ask you to vouch for them.")
           }
           action={
             verified ? undefined : (
@@ -78,34 +137,72 @@ const ApprovePage: React.FC = () => {
           }
         />
       ) : (
-        <ul className={pages.list}>
+        <ul className={clsx(pages.list, styles.list)}>
           {pending.map((request) => {
             const member = byKey.get(request.requester);
+            const name = nameOrNull(member, request.requester);
             const when = formatTimeAgo(t, request.at);
             const isLeaving = leaving === request.id;
+            const mine = answering?.id === request.id;
             return (
               <Card as="li" key={request.id} className={clsx(styles.card, isLeaving && styles.leaving)}>
                 <MemberCard
-                  name={member?.name ?? request.requester.slice(0, 8)}
+                  name={name ?? t('verification.approve.noName', 'Someone without a name yet')}
                   countryCode={member?.country}
                   showPresence={false}
                   onlineLabel={t('verification.member.online', 'Online')}
                   offlineLabel={t('verification.member.offline', 'Offline')}
                   meta={when ? `${t('verification.approve.asked', 'asked you to vouch')} · ${when}` : t('verification.approve.asked', 'asked you to vouch')}
                 />
+                <div className={styles.idRow}>
+                  <code className={styles.id}>{shortId(request.requester)}</code>
+                  <button
+                    type="button"
+                    className={styles.copy}
+                    onClick={() => copyId(request.requester)}
+                    aria-label={t('verification.approve.copyId', "Copy this person's full id")}
+                  >
+                    {copied === request.requester ? <Check size={18} aria-hidden /> : <Copy size={18} aria-hidden />}
+                  </button>
+                  <span className={pages.srOnly} role="status">
+                    {copied === request.requester ? t('join.askIn.copied', 'Copied') : ''}
+                  </span>
+                </div>
+                {!name && (
+                  <p className={styles.hint}>
+                    {t('verification.approve.noNameHint', 'Check with the person you know before you vouch.')}
+                  </p>
+                )}
+                {failed === request.id && (
+                  <Banner tone="error">
+                    {t('verification.approve.failed', 'Your answer was not saved. Check your connection and try again.')}
+                  </Banner>
+                )}
                 <div className={styles.actions}>
                   {isLeaving ? (
                     <span className={styles.done}>
-                      <CheckCircle2 size={18} aria-hidden />
-                      {t('verification.approve.approved', 'Approved')}
+                      <Check size={18} aria-hidden />
+                      {t('verification.approve.approved', 'Vouched')}
                     </span>
                   ) : (
                     <>
-                      <Button size="md" onClick={() => void respond(request, true)} disabled={busy}>
-                        {t('verification.approve.approve', 'Approve')}
+                      <Button
+                        size="md"
+                        onClick={() => void respond(request, true)}
+                        loading={mine && answering?.approve}
+                        // The pressed button waits (and keeps focus); only the others are off.
+                        disabled={!!answering && !(mine && answering.approve)}
+                      >
+                        {t('verification.approve.approve', 'Yes, I know this person')}
                       </Button>
-                      <Button size="md" variant="ghost" onClick={() => void respond(request, false)} disabled={busy}>
-                        {t('verification.approve.decline', 'Decline')}
+                      <Button
+                        size="md"
+                        variant="ghost"
+                        onClick={() => void respond(request, false)}
+                        loading={mine && !answering?.approve}
+                        disabled={!!answering && !(mine && !answering.approve)}
+                      >
+                        {t('verification.approve.decline', 'Not now')}
                       </Button>
                     </>
                   )}

@@ -10,7 +10,7 @@
   margin: 0;
   font-size: $text-base;
   line-height: 1.5;
-  color: $ink;
+  color: $text;
 }
 
 .points {
@@ -27,8 +27,8 @@
   min-height: $spacing-3xl;
   border: 1px solid $ink-soft;
   border-radius: $radius-md;
-  background: $paper;
-  color: $ink;
+  background: $surface;
+  color: $text;
   font-family: $font-display;
   font-size: $text-lg;
   font-weight: $font-semibold;

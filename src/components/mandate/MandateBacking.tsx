@@ -3,7 +3,7 @@ import { Heart, ChevronDown } from 'lucide-react';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import ConvictionStaking from '../collaboration/flows/voting/ConvictionStaking';
 import StageGate from '../community/StageGate';
-import { useT } from '../../i18n';
+import { useI18n } from '../../i18n';
 import { useOrganization } from '../../hooks/useOrganization';
 import styles from './MandateBacking.module.scss';
 
@@ -13,7 +13,8 @@ interface MandateBackingProps {
   /** Owning community — needed to apply the same stage permissions the community page applies. */
   communityId: string;
   /** How many people are backing this — the LIVE count, resolved by the page. */
-  backers: number;
+  /** Left out when no count is known yet: the line is then not shown. */
+  backers?: number;
   expanded: boolean;
   onToggle: () => void;
 }
@@ -38,7 +39,7 @@ interface MandateBackingProps {
  * has.
  */
 const MandateBacking: React.FC<MandateBackingProps> = ({ mandateId, communityId, backers, expanded, onToggle }) => {
-  const t = useT();
+  const { t, locale } = useI18n();
   const { isOrganization } = useOrganization();
   const panelId = 'mandate-backing-panel';
 
@@ -56,13 +57,15 @@ const MandateBacking: React.FC<MandateBackingProps> = ({ mandateId, communityId,
             </h2>
           </div>
         </header>
+        {typeof backers === 'number' && (
         <p className={styles.summary}>
-          {t('mandate.backing.count', '{n} people are backing this mandate', { n: backers.toLocaleString() })}
+          {t('mandate.backing.count', 'People backing this mandate: {n}', { n: backers.toLocaleString(locale) })}
         </p>
+        )}
         <p className={styles.orgNote}>
           {t(
             'mandate.backing.orgNote',
-            'Backing is how individual people sustain a mandate. Your organization stands behind it by endorsing or subscribing below.',
+            'Backing is for people. An organisation’s answer to a mandate works in the demo only for now.',
           )}
         </p>
       </section>
@@ -81,18 +84,20 @@ const MandateBacking: React.FC<MandateBackingProps> = ({ mandateId, communityId,
         <p className={styles.intro}>
           {t(
             'mandate.backing.intro',
-            'Backing is how people keep standing behind a mandate after the vote — the longer you commit, the more your support counts.',
+            'Backing is how people keep standing behind a mandate after the vote. The longer you keep backing it, the more your support counts, up to a limit.',
           )}
         </p>
       </header>
 
       {/* The number stays visible while the control folds (DESIGN_SYSTEM
           disclosure rule: prose folds, numbers don't). */}
+      {typeof backers === 'number' && (
       <p className={styles.summary}>
-        {t('mandate.backing.count', '{n} people are backing this mandate', {
-          n: backers.toLocaleString(),
+        {t('mandate.backing.count', 'People backing this mandate: {n}', {
+          n: backers.toLocaleString(locale),
         })}
       </p>
+      )}
 
       <button
         type="button"
@@ -118,7 +123,7 @@ const MandateBacking: React.FC<MandateBackingProps> = ({ mandateId, communityId,
             the mandate stage defaults to 'verified'. Without this, opening the
             published mandate would be an ungated route to a gated action. */}
         {expanded && (
-          <ErrorBoundary fallbackMessage={t('mandate.stakeError', 'Conviction staking encountered an error.')}>
+          <ErrorBoundary fallbackMessage={t('mandate.stakeError', 'Backing did not load. This error does not change what you saved before.')}>
             <StageGate communityId={communityId} stage="mandate">
               <ConvictionStaking
                 instanceId={`${mandateId}_conviction`}

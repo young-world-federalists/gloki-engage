@@ -27,21 +27,21 @@
   box-sizing: border-box;
   padding: $spacing-sm $spacing-md;
   font: inherit;
-  font-size: $text-sm;
+  font-size: $text-base;
   line-height: 1.5;
   color: $gray-900;
-  background: $paper;
-  border: 1px solid $gray-200;
+  background: $surface;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   resize: vertical;
 
   &::placeholder { color: $gray-500; }
-  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; border-color: $ink; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; border-color: $text; }
 
   @include dark {
     color: $dark-text;
     background: $dark-bg;
-    border-color: $dark-border;
+    border-color: $control-border;
     &::placeholder { color: $dark-text-secondary; }
   }
 }
@@ -57,7 +57,7 @@
   margin: 0;
   font-size: $text-sm;
   // Same AA-safe reds as the delete control below — $error fails AA on white.
-  color: $error-dark;
+  color: $error-text;
   @include dark { color: $error-on-dark; }
 }
 .composeActions { display: flex; gap: $spacing-sm; }
@@ -72,7 +72,7 @@
   font-weight: $font-semibold;
   cursor: pointer;
 
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
   &:hover:not(:disabled) { background: $action-hover; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
@@ -185,7 +185,7 @@
   // documented caption token, DESIGN_SYSTEM "Typography → Caption").
   color: $gray-500;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
 
   &:hover { color: $link; }
@@ -196,15 +196,15 @@
   // $error (#dc2626) is only ~4.83:1 on white and fails AA on the dark surfaces
   // (3.03:1 on $dark-bg). Use the documented AA-safe reds: $error-dark in light
   // (6.47:1), $error-on-dark in dark (5.29:1+).
-  color: $error-dark;
-  &:hover { color: $error; }
+  color: $error-text;
+  &:hover { color: $error-text; }
   @include dark {
     color: $error-on-dark;
     &:hover { color: $error-on-dark; }
   }
 }
 .actionBtnDelete {
-  &:hover { color: $error; }
+  &:hover { color: $error-text; }
 }
 
 .continueBtn {

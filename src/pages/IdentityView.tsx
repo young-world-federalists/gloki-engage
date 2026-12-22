@@ -15,7 +15,7 @@ import CallFlow from '../components/identity/verification/CallFlow';
 import DailySession from '../components/identity/verification/DailySession';
 import NotificationCenter from '../components/identity/notifications/NotificationCenter';
 import { useT } from '../i18n';
-import { isBeta, isPilot } from '../appMode';
+import { isBeta } from '../appMode';
 import styles from './Container.module.scss';
 
 const IdentityView: React.FC = () => {
@@ -28,8 +28,8 @@ const IdentityView: React.FC = () => {
   const accountEyebrow = t('identity.eyebrow', 'Account');
   const verificationEyebrow = t('verification.eyebrow', 'Verification');
   const titles: Record<string, { title: string; eyebrow?: string }> = {
-    communities: { title: t('communities.title', 'Your Communities'), eyebrow: accountEyebrow },
-    hidden: { title: t('communities.hiddenTitle', 'Hidden Communities'), eyebrow: accountEyebrow },
+    communities: { title: t('communities.title', 'Your communities'), eyebrow: accountEyebrow },
+    hidden: { title: t('communities.hiddenTitle', 'Hidden communities'), eyebrow: accountEyebrow },
     profile: { title: t('profile.title', 'Profile'), eyebrow: accountEyebrow },
     join: { title: t('join.title', 'Join a community'), eyebrow: accountEyebrow },
     about: { title: t('about.title', 'About Gloki') },
@@ -40,15 +40,23 @@ const IdentityView: React.FC = () => {
   };
   // S36 — verification sub-pages (D9: nested here, no new top-level route).
   const verificationTitles: Record<string, { title: string; eyebrow?: string }> = {
-    request: { title: t('verification.request.title', 'Ask a member to vouch'), eyebrow: verificationEyebrow },
-    approve: { title: t('verification.approve.title', 'Requests to vouch'), eyebrow: verificationEyebrow },
+    request: { title: t('verification.request.title', 'Ask someone to vouch for you'), eyebrow: verificationEyebrow },
+    approve: { title: t('verification.approve.title', 'People asking you to vouch'), eyebrow: verificationEyebrow },
     invite: { title: t('verification.invite.title', 'Invitations'), eyebrow: verificationEyebrow },
     call: { title: t('verification.call.title', 'Verification call'), eyebrow: verificationEyebrow },
     daily: { title: t('verification.daily.title', 'Daily verification'), eyebrow: verificationEyebrow },
   };
   const [, , sub = 'communities', leaf] = pathname.split('/');
   const isVerification = sub === 'verification';
-  const isNotifications = sub === 'notifications';
+  // Where the header's back arrow goes: a verification sub page to the hub,
+  // hidden communities to the list; anything else one step back, or home when
+  // the page was opened from a link and there is no step to go back to.
+  const back = () => {
+    if (isVerification && leaf) navigate('/identity/verification');
+    else if (sub === 'hidden') navigate('/identity/communities');
+    else if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) navigate(-1);
+    else navigate('/');
+  };
   const head = (isVerification && leaf && verificationTitles[leaf]) || titles[sub] || titles.communities;
 
   return (
@@ -56,8 +64,10 @@ const IdentityView: React.FC = () => {
       <AppHeader
         title={head.title}
         eyebrow={head.eyebrow}
-        showBack={isVerification || isNotifications}
-        onBack={isVerification && leaf ? () => navigate('/identity/verification') : undefined}
+        // One back control on every sub page, in the header. The list of
+        // communities is the full app's account home and has none.
+        showBack={sub !== 'communities'}
+        onBack={back}
       />
 
       <main id="main" tabIndex={-1} className={styles.content}>
@@ -69,8 +79,8 @@ const IdentityView: React.FC = () => {
             <Route path="communities" element={isBeta ? <Navigate to="/" replace /> : <Communities />} />
             <Route path="profile" element={<RealOnlyPage><Profile /></RealOnlyPage>} />
             <Route path="join" element={isBeta ? <Navigate to="/" replace /> : <RealOnlyPage><JoinCommunity /></RealOnlyPage>} />
-            <Route path="about" element={<AboutPage onBack={() => navigate(isBeta || isPilot ? '/' : '/stage/problem')} />} />
-            <Route path="contact" element={<ContactPage onBack={() => navigate(isBeta || isPilot ? '/' : '/stage/problem')} />} />
+            <Route path="about" element={<AboutPage />} />
+            <Route path="contact" element={<ContactPage />} />
             <Route path="verification" element={<RealOnlyPage><VerificationHub /></RealOnlyPage>} />
             <Route path="verification/request" element={<RealOnlyPage><RequestPage /></RealOnlyPage>} />
             <Route path="verification/approve" element={<RealOnlyPage><ApprovePage /></RealOnlyPage>} />

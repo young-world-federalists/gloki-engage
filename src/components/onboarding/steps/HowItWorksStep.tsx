@@ -19,7 +19,7 @@ const HowItWorksStep: React.FC<Props> = ({ vouchCount, onContinue, onBack, headi
         {t('onboarding.how.title', 'How Gloki works')}
       </h1>
       <p className={styles.lead}>
-        {t('onboarding.how.lead', 'Here’s how your community turns ideas into action.')}
+        {t('onboarding.how.lead', 'This is how a community goes from a problem to a mandate.')}
       </p>
       <HowGlokiWorks variant="compact" vouchCount={vouchCount} />
       <div className={styles.actions}>

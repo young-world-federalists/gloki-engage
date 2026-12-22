@@ -91,7 +91,7 @@ const CallSummary: React.FC<CallSummaryProps> = ({ session, role, embedded = fal
         {!embedded && (
           <div className={clsx(pages.actions, styles.stickyActions)}>
             <Button fullWidth onClick={() => navigate('/')}>
-              {t('verification.hub.goHome', 'Go to Home')}
+              {t('verification.hub.goHome', 'Go to home')}
             </Button>
           </div>
         )}
@@ -121,7 +121,7 @@ const CallSummary: React.FC<CallSummaryProps> = ({ session, role, embedded = fal
       <p className={pages.intro}>
         {verified
           ? t('verification.hub.verifiedTitle', "You're verified")
-          : t('verification.hub.progress', '{count} of {threshold} approvals received', {
+          : t('verification.hub.progress', '{count} of {threshold} people have vouched for you', {
               count: shown,
               threshold: VERIFIED_THRESHOLD,
             })}
@@ -150,7 +150,7 @@ const CallSummary: React.FC<CallSummaryProps> = ({ session, role, embedded = fal
       {!embedded && <div className={clsx(pages.actions, styles.stickyActions)}>
         {verified ? (
           <Button fullWidth onClick={() => navigate('/')}>
-            {t('verification.hub.goHome', 'Go to Home')}
+            {t('verification.hub.goHome', 'Go to home')}
           </Button>
         ) : (
           <Button fullWidth onClick={() => navigate('/identity/verification/request')}>

@@ -11,7 +11,7 @@
 .label {
   font-size: $text-sm;
   font-weight: $font-bold;
-  color: $ink;
+  color: $text;
 }
 
 .required {
@@ -33,8 +33,8 @@
   padding: $spacing-sm $spacing-md;
   border: 1px solid $ink-soft; // 3:1 at least: the border is what shows the field
   border-radius: $radius-md;
-  background: $paper;
-  color: $ink;
+  background: $surface;
+  color: $text;
   font-family: $font-body;
   font-size: $text-base; // 16px: a phone does not zoom in on focus
   line-height: 1.5;
@@ -47,7 +47,7 @@
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 1px;
-    border-color: $ink;
+    border-color: $text;
   }
 
   &[aria-invalid='true'] {

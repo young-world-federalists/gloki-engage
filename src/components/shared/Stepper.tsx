@@ -1,6 +1,7 @@
 import React from 'react';
 import clsx from 'clsx';
 import { Check } from 'lucide-react';
+import { useT } from '../../i18n';
 import styles from './Stepper.module.scss';
 
 interface StepperStep {
@@ -21,6 +22,7 @@ type StepState = 'complete' | 'active' | 'upcoming';
 
 /** Progress indicator for multi-step flows (onboarding, create wizards). */
 const Stepper: React.FC<StepperProps> = ({ steps, current, orientation = 'horizontal', onStepClick }) => {
+  const t = useT();
   return (
     <ol className={clsx(styles.stepper, styles[orientation])}>
       {steps.map((step, i) => {
@@ -38,6 +40,12 @@ const Stepper: React.FC<StepperProps> = ({ steps, current, orientation = 'horizo
                   className={styles.marker}
                   onClick={() => onStepClick?.(i)}
                   aria-current={state === 'active' ? 'step' : undefined}
+                  // A tick or a number alone names nothing: say which step, and when it is done.
+                  aria-label={
+                    state === 'complete'
+                      ? t('stepper.done', '{label}, done', { label: step.label })
+                      : step.label
+                  }
                 >
                   {marker}
                 </button>

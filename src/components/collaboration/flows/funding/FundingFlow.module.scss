@@ -45,7 +45,7 @@
   width: 100%;
   min-height: 44px;
   padding: $spacing-md $spacing-lg;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   font-size: $text-base;
   font-family: inherit;
@@ -56,15 +56,15 @@
   box-sizing: border-box;
   transition: border-color $transition-base;
 
-  &:focus { border-color: $ink; }
-  &::placeholder { color: $gray-400; }
+  &:focus { border-color: $text; }
+  &::placeholder { color: $text-soft; } // as the global placeholder rule (the pale grey was 2.5:1)
 }
 
 .input {
   width: 100%;
   min-height: 44px;
   padding: $spacing-md $spacing-lg;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   font-size: $text-base;
   color: $gray-800;
@@ -72,8 +72,8 @@
   box-sizing: border-box;
   transition: border-color $transition-base;
 
-  &:focus { border-color: $ink; }
-  &::placeholder { color: $gray-400; }
+  &:focus { border-color: $text; }
+  &::placeholder { color: $text-soft; } // as the global placeholder rule (the pale grey was 2.5:1)
 
   &::-webkit-outer-spin-button,
   &::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -81,7 +81,7 @@
 }
 
 .errorMsg {
-  color: $error;
+  color: $error-text;
   font-size: $text-sm;
   margin: 0;
 }
@@ -89,7 +89,7 @@
 .successMsg {
   color: $success;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   margin: 0;
 }
 
@@ -115,7 +115,7 @@
 .descriptionCard {
   padding: $spacing-lg $spacing-xl;
   background: $field-wash;
-  border-left: 4px solid $ink;
+  border-left: 4px solid $text;
   border-radius: $radius-md;
 }
 
@@ -141,7 +141,7 @@
   align-items: center;
   gap: $spacing-xs;
   padding: $spacing-lg $spacing-md;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -232,7 +232,7 @@
   flex-direction: column;
   gap: $spacing-md;
   padding: $spacing-xl;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
@@ -284,7 +284,7 @@
   align-items: center;
   justify-content: space-between;
   padding: $spacing-md $spacing-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $hairline;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -318,7 +318,7 @@
 .contributorName {
   display: block;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-800;
 }
 
@@ -382,7 +382,7 @@
   border-bottom: 3px solid transparent;
   margin-bottom: -2px;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-600;
   cursor: pointer;
   transition: color $transition-base, border-color $transition-base;
@@ -392,7 +392,7 @@
 
 .activeTab {
   color: $link;
-  border-bottom-color: $ink;
+  border-bottom-color: $text;
   font-weight: $font-semibold;
 }
 
@@ -440,7 +440,7 @@
 }
 
 .pointsOver {
-  color: $error;
+  color: $error-text;
   font-weight: $font-semibold;
 }
 
@@ -462,15 +462,15 @@
   min-width: 0;
   min-height: 44px;
   padding: $spacing-md $spacing-lg;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
-  font-size: $text-sm;
+  font-size: $text-base;
   color: $gray-800;
   outline: none;
   transition: border-color $transition-base;
 
-  &:focus { border-color: $ink; }
-  &::placeholder { color: $gray-400; }
+  &:focus { border-color: $text; }
+  &::placeholder { color: $text-soft; } // as the global placeholder rule (the pale grey was 2.5:1)
 }
 
 // ─── Save allocation row ───────────────────────────────────────────────────────
@@ -491,7 +491,7 @@
   align-items: center;
   gap: $spacing-lg;
   padding: $spacing-md $spacing-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -507,7 +507,7 @@
 
 .itemName {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-800;
   white-space: nowrap;
   overflow: hidden;
@@ -540,7 +540,7 @@
   width: 72px;
   min-height: 44px;
   padding: $spacing-xs $spacing-sm;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-sm;
   font-size: $text-sm;
   font-weight: $font-semibold;
@@ -553,7 +553,7 @@
   &::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
   appearance: textfield;
 
-  &:focus { border-color: $ink; }
+  &:focus { border-color: $text; }
 }
 
 .ptsLabel {
@@ -580,7 +580,7 @@
   align-items: center;
   gap: $spacing-md;
   padding: $spacing-md $spacing-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   box-shadow: $shadow-sm;
@@ -610,7 +610,7 @@
 
 .resultName {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-800;
   flex: 1;
   white-space: nowrap;
@@ -683,7 +683,7 @@
 }
 
 .stateError {
-  color: $error;
+  color: $error-text;
 }
 
 // ─── Dark mode ──────────────────────────────────────────────────────────────────
@@ -711,7 +711,7 @@
   .addInput,
   .ptsField {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
     &::placeholder { color: $dark-text-secondary; }
   }

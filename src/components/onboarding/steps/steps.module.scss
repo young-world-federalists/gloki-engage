@@ -9,7 +9,7 @@
 
 .hero {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   color: inherit;
   margin-top: $spacing-lg;
 }
@@ -18,10 +18,12 @@
   margin: 0;
   font-size: $text-2xl;
   font-weight: $font-semibold;
-  color: $gray-900;
-  text-align: center;
-  outline: none;
+  color: $text;
 
+  // Focus moved here by the app on a step change draws no box; a keyboard's does.
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
@@ -32,17 +34,30 @@
   margin: 0;
   font-size: $text-base;
   line-height: 1.5;
-  color: $gray-600;
-  text-align: center;
+  color: $text-soft;
 }
 
-/* Actions — bottom-anchored (thumb zone) on tall screens */
+/* Actions: at the bottom (thumb zone) on a phone; from 768px straight under
+   the content, not at the foot of a tall empty page. */
 .actions {
   margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: $spacing-sm;
   padding-top: $spacing-lg;
+
+  @media (min-width: $breakpoint-md) {
+    margin-top: $spacing-xl;
+    padding-top: 0;
+  }
+}
+
+// Under a disabled Continue: what is still missing, in words.
+.missing {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text-soft;
 }
 
 .secondaryActions {
@@ -53,7 +68,7 @@
 
 .inviterRow {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 /* Voucher card */
@@ -82,7 +97,7 @@
   min-width: 0;
 }
 .voucherName {
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-900;
   font-size: $text-base;
 }
@@ -100,7 +115,7 @@
 /* Form fields */
 .photoRow {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
 }
 .field {
   display: flex;
@@ -109,26 +124,54 @@
 }
 .fieldLabel {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
 }
 .required {
-  color: $error;
+  color: $error-text;
+}
+// "(needed)" after a label, in words instead of a red star.
+.requiredWord {
+  font-family: $font-body;
+  font-weight: $font-normal;
+  color: $text-soft;
+}
+.fieldHint {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text-soft;
+}
+// What other people, and whoever runs the node, can see. Said before Continue.
+.know {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  padding-left: $spacing-md;
+  border-left: 3px solid $text;
+
+  p {
+    margin: 0;
+    font-size: $text-sm;
+    line-height: 1.5;
+    color: $text;
+  }
 }
 .input {
-  height: 44px;
-  border: 1px solid $gray-200;
+  min-height: 48px;
+  border: 1px solid $control-border;
   border-radius: $radius-md;
   padding: 0 $spacing-md;
+  font-family: inherit;
   font-size: $text-base;
-  background: $paper;
+  background: $surface;
   color: $gray-900;
   width: 100%;
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
-    border-color: $ink;
+    border-color: $text;
   }
 }
 
@@ -147,7 +190,7 @@
   gap: $spacing-md;
   padding: $spacing-md;
   border-radius: $radius-lg;
-  background: $paper;
+  background: $surface;
   border: 1px solid $hairline;
   font-size: $text-base;
   color: $gray-800;
@@ -181,16 +224,23 @@
   line-height: 1.6;
   color: $gray-600;
 }
-.consentLink {
-  color: $link; // AA on white (~4.77:1); dark-mode override below uses lighter $primary
-  text-decoration: underline;
-}
 
 /* Ready */
 .readyIcon {
   display: flex;
-  justify-content: center;
-  color: $success;
+  justify-content: flex-start;
+  color: $text;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 .recapCard {
   display: flex;
@@ -235,13 +285,11 @@
 }
 
 @include dark {
-  .heading,
   .voucherName,
   .recapName,
   .fieldLabel {
     color: $dark-text;
   }
-  .lead,
   .vouchedBy,
   .collectList,
   .consentNote {
@@ -250,14 +298,15 @@
   .subheading {
     color: $dark-text;
   }
-  .consentLink {
-    color: $primary-on-dark; // lighter blue reads AA on the dark surface
-  }
+
   .input,
   .rule {
     background: $dark-bg;
     border-color: $dark-border;
     color: $dark-text;
+  }
+  .input {
+    border-color: $control-border;
   }
 }
 
@@ -298,7 +347,7 @@
   flex-direction: column;
   gap: $spacing-md;
   padding: $spacing-md 0 $spacing-sm;
-  background: $paper;
+  background: $surface;
   border-top: 1px solid $hairline; // flat: a hairline, not a shadow
 
   @include dark {
@@ -336,28 +385,36 @@
   min-height: $touch-target-min;
   width: 100%;
   padding: $spacing-md;
-  background: $paper;
-  border: 1px solid $gray-200;
+  background: $surface;
+  border: 1px solid $control-border;
   border-radius: $radius-lg;
   text-align: left;
-  color: $gray-900;
+  color: $text;
   cursor: pointer;
   transition: border-color $transition-fast, background-color $transition-fast;
 
   &:hover {
-    border-color: $ink;
+    border-color: $text;
   }
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
   }
 }
-.kindCardOn {
-  border-color: $primary;
-  background: $info-surface;
+// Chosen: a 2px blue edge (blue means "in"), one pixel less padding so nothing
+// moves, and hover does not take the edge away.
+.kindCardOn,
+.kindCardOn:hover {
+  border: 2px solid $primary;
+  padding: calc(#{$spacing-md} - 1px);
 }
+// One column for the three marks, so the words line up.
 .kindIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  width: 28px;
   color: inherit;
 }
 .kindText {
@@ -373,13 +430,13 @@
 .kindDesc {
   font-size: $text-sm;
   line-height: 1.4;
-  color: $gray-600;
+  color: $text-soft;
 }
 .kindNote {
   margin: 0;
-  font-size: $text-sm;
+  font-size: $text-base;
   line-height: 1.5;
-  color: $gray-600;
+  color: $text;
 }
 
 @include dark {
@@ -391,17 +448,12 @@
   .checkRow {
     color: $dark-text;
   }
-  .kindCard {
-    background: $dark-bg;
-    border-color: $dark-border;
-    color: $dark-text;
-  }
-  .kindCardOn {
-    border-color: $primary;
-    background: $info-surface-dark;
-  }
-  .kindDesc,
-  .kindNote {
-    color: $dark-text-secondary;
+}
+
+// Dark: initials sit on the track grey, not on the primary button's light slab.
+@include dark {
+  .recapAvatar {
+    background: $track;
+    color: $text;
   }
 }

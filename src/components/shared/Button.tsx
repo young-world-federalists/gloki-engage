@@ -11,7 +11,10 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   /** Stretch to the full width of the container (use for bottom-anchored mobile actions). */
   fullWidth?: boolean;
-  /** Show a spinner and disable interaction. */
+  /**
+   * Show a spinner and ignore presses. The button stays focusable (`aria-disabled`,
+   * not `disabled`), so a keyboard or screen reader user keeps their place while it waits.
+   */
   loading?: boolean;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
@@ -33,6 +36,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
     children,
     className,
     type = 'button',
+    onClick,
     ...rest
   },
   ref,
@@ -48,9 +52,11 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
         fullWidth && styles.fullWidth,
         className,
       )}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
       {...rest}
+      disabled={disabled}
+      aria-busy={loading || undefined}
+      aria-disabled={loading || rest['aria-disabled'] || undefined}
+      onClick={loading ? (e) => e.preventDefault() : onClick}
     >
       {loading && <Loader2 className={styles.spinner} size={16} aria-hidden />}
       {!loading && leftIcon && (

@@ -7,7 +7,7 @@ import { useAllInitiatives, type InitiativeWithMeta } from '../hooks/useAllIniti
 import { formatTimeAgo } from '../utils/formatTimeAgo';
 import type { PipelineStage } from '../types/initiative';
 import AppHeader from '../components/AppHeader';
-import { UserIdentity, Banner } from '../components/shared';
+import { UserIdentity, Banner, EmptyState, ErrorState } from '../components/shared';
 import FeedEngagePanel from '../components/initiative/FeedEngagePanel';
 import { DiscussionStatusPill } from '../components/initiative/DiscussionStatusPill';
 import { useCommunityTrust } from '../hooks/useCommunityTrust';
@@ -33,10 +33,10 @@ const STAGE_CONFIG: Record<string, { label: string; icon: React.ComponentType<{ 
 // The per-stage intro, rendered as the header subtitle (S23 — formerly a blue
 // info card floating below an eyebrowed title).
 const STAGE_SUBTITLES: Record<string, { key: string; fallback: string }> = {
-  problem: { key: 'stagefeed.problem.info', fallback: 'Advances when 25% take part and 50% approve.' },
-  proposals: { key: 'stagefeed.proposals.info', fallback: 'Suggest solutions and back the ones you support — the top ones reach the vote.' },
-  vote: { key: 'stagefeed.vote.info', fallback: 'Spread your voting credits across the solutions you support.' },
-  mandate: { key: 'stagefeed.mandate.info', fallback: 'Decisions communities have committed to, across borders.' },
+  problem: { key: 'stagefeed.problem.info', fallback: 'A problem counts as shared once at least half of the community agrees.' },
+  proposals: { key: 'stagefeed.proposals.info', fallback: 'Suggest solutions and back the ones you support. The issue’s authors decide when the vote starts.' },
+  vote: { key: 'stagefeed.vote.info', fallback: 'Give hearts to the solutions you support.' },
+  mandate: { key: 'stagefeed.mandate.info', fallback: 'Results of votes in communities.' },
 };
 
 // One initiative card in the per-stage browse feed. The compact summary
@@ -75,33 +75,20 @@ const StageFeedCard: React.FC<{
           full-width tint. The title button's stretched ::after still resolves to
           .card (this wrapper is static), so the S20 whole-card hit area holds. */}
       <div className={styles.summary}>
-        <div className={styles.cardMeta}>
-          <button className={styles.communityBadge} onClick={(e) => onCommunityClick(e, item.communityId)}>
+        <div className={styles.cardTop}>
+          <button type="button" className={styles.communityLink} onClick={(e) => onCommunityClick(e, item.communityId)}>
             {item.communityName}
           </button>
           {/* No "In discussion" badge (W3, §5 rule 10): a discussion-stage item in
-              this feed is still a problem — the expanded panel's Discussion pill
-              (with its live count) carries the activity signal. The collapsed
-              summary below carries exactly ONE discussion signal — the five-band
-              Causes status pill (S35 D6) — never a comment count or an
-              "In discussion" label. */}
-          {item.authorName && item.author ? (
-            <UserIdentity
-              name={item.authorName}
-              countryCode={profiles[item.author]?.country}
-              trustState={trust.trustOf(item.author)}
-              size="sm"
-            />
-          ) : item.authorName ? (
-            <span className={styles.author}>{item.authorName}</span>
-          ) : null}
-          {item.createdAt && <span className={styles.time}>{formatTimeAgo(t, item.createdAt)}</span>}
-          {/* Five-band Causes status (S35 D6/F3-F5): renders nothing until the
-              initiative's discussion has actually started. */}
-          <DiscussionStatusPill initiativeId={item.id} communityName={item.communityName} />
+              this feed is still a problem. The collapsed summary carries exactly
+              ONE discussion signal, the five-band Causes status pill (S35 D6/F3-F5),
+              which renders nothing until the discussion has actually started. */}
+          <span className={styles.topEnd}>
+            <DiscussionStatusPill initiativeId={item.id} communityName={item.communityName} />
+          </span>
         </div>
 
-        <h3 className={styles.cardTitle}>
+        <h2 className={styles.cardTitle}>
           <button
             type="button"
             className={styles.cardTitleButton}
@@ -109,12 +96,27 @@ const StageFeedCard: React.FC<{
             aria-expanded={expandable ? expanded : undefined}
             aria-controls={expandable && expanded ? panelId : undefined}
           >
-            {item.title || t('stagefeed.untitled', 'Untitled Initiative')}
+            {item.title || t('stagefeed.untitled', 'Untitled issue')}
           </button>
           {expandable &&
             (expanded ? <ChevronUp size={18} aria-hidden /> : <ChevronDown size={18} aria-hidden />)}
-        </h3>
+        </h2>
         {item.description && <p className={styles.cardDescription}>{item.description}</p>}
+        {(item.authorName || item.createdAt) && (
+          <div className={styles.cardFoot}>
+            {item.authorName && item.author ? (
+              <UserIdentity
+                name={item.authorName}
+                countryCode={profiles[item.author]?.country}
+                trustState={trust.trustOf(item.author)}
+                size="sm"
+              />
+            ) : item.authorName ? (
+              <span className={styles.author}>{item.authorName}</span>
+            ) : null}
+            {item.createdAt && <span className={styles.time}>{formatTimeAgo(t, item.createdAt)}</span>}
+          </div>
+        )}
       </div>
 
       {expandable && expanded && (
@@ -147,7 +149,7 @@ const StageFeedView: React.FC = () => {
 
   // Cross-community aggregation + per-initiative stage resolution lives in one
   // shared hook (also powers the cross-community Home).
-  const { initiatives, isLoading } = useAllInitiatives();
+  const { initiatives, isLoading, hasError, retry } = useAllInitiatives();
 
   // Filter initiatives to the current stage (excludes unresolved / _unknown).
   // Discussion-stage initiatives surface in the Problem feed (Eston,
@@ -211,7 +213,7 @@ const StageFeedView: React.FC = () => {
           >
             {t(
               'howGloki.pointer.body',
-              'These four steps are how every idea travels — from spotting a Problem to a community Mandate. You’re on {stage}.',
+              'Every issue moves from a problem and its causes to solutions, a vote and a mandate. This page shows the ones at {stage}.',
               { stage: t(`nav.${stage}`, config.label) },
             )}
           </Banner>
@@ -220,16 +222,24 @@ const StageFeedView: React.FC = () => {
         {isLoading && (
           <div className={styles.feedLoading}>
             <div className="loading-spinner-small" />
-            <p>{t('stagefeed.loading.body', 'Fetching data from communities...')}</p>
+            <p>{t('stagefeed.loading.body', 'Loading from your communities…')}</p>
           </div>
         )}
 
-        {isEmpty && (
-          <div className={styles.empty}>
-            <StageIcon size={48} />
-            <h3>{t('stagefeed.empty.title', 'No initiatives here yet')}</h3>
-            <p>{t('stagefeed.empty.body', 'Start an initiative in one of your communities to see it here.')}</p>
-          </div>
+        {hasError && !isLoading && (
+          <ErrorState
+            compact
+            title={t('feed.loadFailed', 'Some communities did not load.')}
+            onRetry={retry}
+          />
+        )}
+
+        {isEmpty && !hasError && (
+          <EmptyState
+            icon={<StageIcon size={32} />}
+            title={t('stagefeed.empty.title', 'No issues at this stage')}
+            message={t('stagefeed.empty.body', 'Issues from your communities show here when they reach this stage.')}
+          />
         )}
 
         {stageInitiatives.map((item) => (

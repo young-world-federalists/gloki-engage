@@ -6,15 +6,11 @@
   gap: $spacing-md;
   min-height: 44px;
   padding: $spacing-sm 0;
-  border-bottom: 1px solid $hairline;
+  border-bottom: 1px solid $line;
   list-style: none;
 
   &:last-child {
     border-bottom: none;
-  }
-
-  @include dark {
-    border-bottom-color: $dark-border;
   }
 }
 
@@ -30,11 +26,7 @@
 }
 
 .offline {
-  background: $gray-300;
-
-  @include dark {
-    background: $dark-border;
-  }
+  background: $line;
 }
 
 .body {
@@ -47,11 +39,7 @@
 
 .meta {
   font-size: $text-xs;
-  color: $gray-500;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
+  color: $text-soft;
 }
 
 .action {

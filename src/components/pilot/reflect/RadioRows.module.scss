@@ -15,7 +15,7 @@
   padding: 0;
   font-size: $text-base;
   line-height: 1.5;
-  color: $ink;
+  color: $text;
 
   &:focus {
     outline: none; // takes the focus after "Clear", it is not a control
@@ -43,15 +43,15 @@
   padding: $spacing-md;
   border: 1px solid $hairline;
   border-radius: $radius-md;
-  background: $paper;
-  color: $ink;
+  background: $surface;
+  color: $text;
   font-size: $text-base;
   line-height: 1.5;
   cursor: pointer;
   transition: border-color $transition-base, background-color $transition-base;
 
   &:hover {
-    border-color: $ink;
+    border-color: $text;
   }
 
   &:has(:focus-visible) {
@@ -62,7 +62,7 @@
 
 .chosen {
   background: $field;
-  border-color: $ink;
+  border-color: $text;
 }
 
 .dot {

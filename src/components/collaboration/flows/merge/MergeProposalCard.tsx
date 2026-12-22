@@ -78,7 +78,7 @@ const MergeProposalCard: React.FC<MergeProposalCardProps> = ({
   return (
     <div className={`${styles.card} ${statusClass}`}>
       <div className={styles.header}>
-        <div className={styles.sourceLink}>{t('deliberation.merge.card.source', 'Source initiative')} · {proposal.sourceInitiativeId.slice(0, 10)}…</div>
+        <div className={styles.sourceLink}>{t('deliberation.merge.card.source', 'Issue to merge')} · {proposal.sourceInitiativeId.slice(0, 10)}…</div>
         <span className={`${styles.statusBadge} ${statusClass}`}>
           {proposal.status && t(`deliberation.merge.card.status.${proposal.status}`, proposal.status)}
         </span>
@@ -106,20 +106,20 @@ const MergeProposalCard: React.FC<MergeProposalCardProps> = ({
               onClick={() => handleVote('for')}
               disabled={voting}
             >
-              <ThumbsUp size={16} /> {t('deliberation.merge.card.voteFor', 'Vote For')}
+              <ThumbsUp size={16} /> {t('deliberation.merge.card.voteFor', 'Vote for')}
             </button>
             <button
               className={`${styles.voteBtn} ${myVote === 'against' ? styles.voted : ''}`}
               onClick={() => handleVote('against')}
               disabled={voting}
             >
-              <ThumbsDown size={16} /> {t('deliberation.merge.card.voteAgainst', 'Vote Against')}
+              <ThumbsDown size={16} /> {t('deliberation.merge.card.voteAgainst', 'Vote against')}
             </button>
           </div>
           {canDecide && (
             <div className={styles.decideButtons}>
               <button className={styles.acceptBtn} onClick={() => handleDecide('accept')} disabled={deciding}>
-                <CheckCircle size={16} /> {t('deliberation.merge.card.accept', 'Accept Merge')}
+                <CheckCircle size={16} /> {t('deliberation.merge.card.accept', 'Accept the merge')}
               </button>
               <button className={styles.rejectBtn} onClick={() => handleDecide('reject')} disabled={deciding}>
                 <XCircle size={16} /> {t('deliberation.merge.card.reject', 'Reject')}

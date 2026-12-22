@@ -23,7 +23,7 @@
   min-height: 44px;
   padding: $spacing-xs $spacing-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $link;
   background: $field-wash;
   border: 1px solid $primary;
@@ -40,10 +40,7 @@
     outline-offset: 2px;
   }
 
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
+  @include disabled-control;
 
   @include dark {
     color: $dark-text;

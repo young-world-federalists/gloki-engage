@@ -2,7 +2,8 @@
 // colour scheme (replaces the 197-colour per-country rainbow on the ballot).
 // 'other' is the fallback for unmapped/missing codes (incl. the demo 'OTHER'
 // sentinel); it is NOT in REGIONS (the visible key shows the 6) but renders as a
-// neutral grey segment when present. Region names stay English (not i18n).
+// neutral grey segment when present. The labels here are the English defaults; the
+// vote screen shows them through the dictionaries (keys `region.<id>`).
 
 export type RegionId =
   | 'africa' | 'asiaPacific' | 'europe' | 'latam' | 'northAmerica' | 'mena' | 'other';

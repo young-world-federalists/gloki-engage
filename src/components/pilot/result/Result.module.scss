@@ -76,7 +76,7 @@
   flex-direction: column;
   gap: $spacing-lg;
   padding-block: $spacing-lg;
-  border-block: $focus-ring-width solid $ink;
+  border-block: $focus-ring-width solid $text;
 
   @media (prefers-reduced-motion: no-preference) {
     animation: reveal 0.6s ease-out;
@@ -180,7 +180,7 @@
 .chosenText {
   margin-top: $spacing-xl;
   padding-top: $spacing-lg;
-  border-top: 1px solid $ink;
+  border-top: 1px solid $text;
 }
 
 .chosenBody {
@@ -208,7 +208,7 @@
 
 .methods {
   padding-bottom: $spacing-md;
-  border-bottom: 1px solid $ink;
+  border-bottom: 1px solid $text;
 }
 
 .method {
@@ -280,7 +280,7 @@
 }
 
 .barDeciding {
-  background: $ink;
+  background: $text;
 }
 
 .total {

@@ -9,13 +9,13 @@
   padding: $spacing-md;
   border: 1px solid $hairline;
   border-radius: $radius-md;
-  background: $paper;
-  color: $ink;
+  background: $surface;
+  color: $text;
   cursor: pointer;
   transition: border-color $transition-base, background-color $transition-base;
 
   &:hover {
-    border-color: $ink;
+    border-color: $text;
   }
 
   &:focus-within:has(:focus-visible) {
@@ -26,7 +26,7 @@
 
 .checked {
   background: $field;
-  border-color: $ink;
+  border-color: $text;
 }
 
 .box {

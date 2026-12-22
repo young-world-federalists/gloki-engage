@@ -16,6 +16,7 @@ import {
 import { submitDraft, type DraftEntry } from './writeTogetherApi';
 import styles from './DraftEditor.module.scss';
 import { useLoadWhenReady } from '../../../hooks/useLoadWhenReady';
+import { reportError } from '../../../services/errorText';
 
 interface DraftEditorProps {
   communityId: string;
@@ -76,16 +77,13 @@ const DraftEditor: React.FC<DraftEditorProps> = ({
       showAlert(
         t(
           'writeTogether.submittedNote',
-          'Submitted to {name}. It now appears in the feed.',
+          'Posted to {name}. Members can see it now.',
           { name: draft.targetName },
         ),
       );
     } catch (err) {
-      showAlert(
-        err instanceof Error
-          ? err.message
-          : t('writeTogether.submitFailed', 'Could not submit. Please try again.'),
-      );
+      reportError('DraftEditor', err);
+      showAlert(t('writeTogether.submitFailed', 'Your draft was not submitted. Try again.'));
     } finally {
       setSubmitting(false);
     }

@@ -1,5 +1,11 @@
 @use '../../../styles/variables' as *;
 
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
 .card {
   display: flex;
   flex-direction: column;
@@ -18,6 +24,7 @@
   display: flex;
   gap: $spacing-sm;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 .done {
@@ -26,12 +33,67 @@
   gap: $spacing-xs;
   min-height: 44px;
   font-size: $text-sm;
-  font-weight: $font-medium;
-  color: $success-on-surface;
+  font-weight: $font-normal;
+  color: $text;
+}
 
-  @include dark {
-    color: $success-on-dark;
+// What a vouch says, above the list: the one sentence to read before answering.
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.ask {
+  margin: 0;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text;
+}
+
+// The person's id, short enough to compare by eye with what they sent, and a button for the whole of it.
+.idRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-width: 0;
+}
+
+.id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: $text-sm;
+  color: $text-soft;
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: $radius-md;
+  background: transparent;
+  color: $text;
+  cursor: pointer;
+
+  svg {
+    flex-shrink: 0;
   }
+
+  &:hover {
+    background: $state-hover;
+  }
+}
+
+.hint {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text;
 }
 
 @media (prefers-reduced-motion: reduce) {

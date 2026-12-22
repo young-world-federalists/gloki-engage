@@ -1,0 +1,33 @@
+@use '../../styles/variables' as *;
+
+// One person. Solid blue = in, solid ink = counted, outline = not yet.
+// Never grey: a figure is either there or an open place.
+.figure {
+  overflow: visible;
+  flex-shrink: 0;
+  display: block;
+}
+
+.in {
+  fill: $primary;
+}
+
+.counted {
+  fill: $text;
+}
+
+.notYet {
+  fill: none;
+  stroke: $text;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.carrier.in,
+.carrier.counted {
+  fill: $carrier-ochre;
+}
+
+.carrier.notYet {
+  stroke: $carrier-ochre;
+}

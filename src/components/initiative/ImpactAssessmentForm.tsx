@@ -162,7 +162,7 @@ const ImpactAssessmentFields: React.FC<ImpactAssessmentFormProps> = ({ isOpen, o
 
         <div className={styles.field}>
           <label className={styles.label} htmlFor={`${uid}-opportunity-costs`}>{t('impact.field.opportunityCostsLabel', 'Opportunity costs')}</label>
-          <p className={styles.helper} id={`${uid}-opportunity-costs-helper`}>{t('impact.field.opportunityCosts', 'Opportunity costs — what is given up by choosing this?')}</p>
+          <p className={styles.helper} id={`${uid}-opportunity-costs-helper`}>{t('impact.field.opportunityCosts', 'What do we give up by choosing this?')}</p>
           <textarea
             id={`${uid}-opportunity-costs`}
             aria-describedby={`${uid}-opportunity-costs-helper`}
@@ -176,7 +176,7 @@ const ImpactAssessmentFields: React.FC<ImpactAssessmentFormProps> = ({ isOpen, o
 
         <div className={styles.field}>
           <label className={styles.label} htmlFor={`${uid}-time-horizon`}>{t('impact.field.timeHorizonLabel', 'Time horizon')}</label>
-          <p className={styles.helper} id={`${uid}-time-horizon-helper`}>{t('impact.field.timeHorizon', 'Time horizon — how quickly it should work, and how long the effect should last')}</p>
+          <p className={styles.helper} id={`${uid}-time-horizon-helper`}>{t('impact.field.timeHorizon', 'How soon should it work, and how long should it last?')}</p>
           <textarea
             id={`${uid}-time-horizon`}
             aria-describedby={`${uid}-time-horizon-helper`}

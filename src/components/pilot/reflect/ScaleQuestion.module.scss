@@ -12,7 +12,7 @@
   padding: 0;
   font-size: $text-base;
   line-height: 1.5;
-  color: $ink;
+  color: $text;
 
   &:focus {
     outline: none; // takes the focus after "Clear", it is not a control
@@ -41,8 +41,8 @@
   box-sizing: border-box;
   border: 1px solid $ink-soft;
   border-radius: $radius-md;
-  background: $paper;
-  color: $ink;
+  background: $surface;
+  color: $text;
   font-size: $text-base;
   line-height: 1.4;
   cursor: pointer;
