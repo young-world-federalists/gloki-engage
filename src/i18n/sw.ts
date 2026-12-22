@@ -1902,6 +1902,8 @@ const sw: Dictionary = {
   'share.qrHint': 'Changanua msimbo huu wa QR ili kujiunga na jumuiya',
   'share.copy': 'Nakili mwaliko',
   'share.download': 'Pakua msimbo wa QR',
+  'beta.forum.count.one': 'Chapisho 1',
+  'beta.forum.count.many': 'Machapisho {n}',
 };
 
 export default sw;

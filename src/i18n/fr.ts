@@ -1904,6 +1904,8 @@ const fr: Dictionary = {
   'share.qrHint': 'Scannez ce QR code pour rejoindre la communauté',
   'share.copy': 'Copier l’invitation',
   'share.download': 'Télécharger le QR code',
+  'beta.forum.count.one': '1 message',
+  'beta.forum.count.many': '{n} messages',
 };
 
 export default fr;
