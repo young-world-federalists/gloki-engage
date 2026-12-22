@@ -36,7 +36,7 @@ const STAGE_SUBTITLES: Record<string, { key: string; fallback: string }> = {
   problem: { key: 'stagefeed.problem.info', fallback: 'A problem counts as shared once at least half of the community agrees.' },
   proposals: { key: 'stagefeed.proposals.info', fallback: 'Suggest solutions and back the ones you support. The issue’s authors decide when the vote starts.' },
   vote: { key: 'stagefeed.vote.info', fallback: 'Give hearts to the solutions you support.' },
-  mandate: { key: 'stagefeed.mandate.info', fallback: 'What communities have decided.' },
+  mandate: { key: 'stagefeed.mandate.info', fallback: 'Results of votes in communities.' },
 };
 
 // One initiative card in the per-stage browse feed. The compact summary

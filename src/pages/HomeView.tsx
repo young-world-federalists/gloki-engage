@@ -177,7 +177,7 @@ const HomeView: React.FC = () => {
     <div className={`${cs.container} ${styles.wide}`}>
       <AppHeader
         title={t('home.title', 'Across your communities')}
-        subtitle={t('home.subtitle', 'What people in your communities are working on now, from problems to decisions.')}
+        subtitle={t('home.subtitle', 'What people in your communities are working on now, from problems to mandates.')}
       />
 
       <main id="main" tabIndex={-1} className={styles.home}>

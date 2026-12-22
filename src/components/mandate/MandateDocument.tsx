@@ -241,7 +241,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
       {/* How this was decided (22 Dec 2026): the count of people, whom the mandate speaks
           for, and what it is not. It closes the text in both views. */}
       <section className={styles.decided} aria-labelledby="mandate-how-decided">
-        <h2 id="mandate-how-decided" className={styles.sectionTitle}>{t('mandate.howDecided', 'How this was decided')}</h2>
+        <h2 id="mandate-how-decided" className={styles.sectionTitle}>{t('mandate.howDecided', 'How this result was reached')}</h2>
         <div className={styles.turnout}>
           {mandate.provenance.eligible > 0 && (
           <p className={styles.turnoutLine}>
@@ -263,7 +263,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
           {t('mandate.speaksFor', 'This mandate speaks for the people who voted. It does not speak for a country or a wider public.')}
         </p>
         <p className={styles.decidedNote}>
-          {t('mandate.notLaw', 'A mandate is the result of a vote among members. It is not a law, and nobody is forced to follow it.')}
+          {t('mandate.notLaw', 'A mandate is the result of a vote among members. This is a pilot, so the result is not binding. It is not a law, and nobody is forced to follow it.')}
         </p>
         <p className={styles.decidedNote}>
           {t('mandate.pilotNote', 'Gloki is built by the Global Democracy Initiative, a project of Young World Federalists. It is a pilot. The software has not been audited.')}{' '}

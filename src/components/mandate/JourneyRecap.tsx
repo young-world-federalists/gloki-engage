@@ -59,7 +59,7 @@ function stepTexts(
         : t('mandate.recapProposeCount', '{n} solutions proposed and refined.', { n: proposals.proposals })
       : t('mandate.recapProposeGeneric', 'Solutions were proposed, merged, and refined together.'),
     vote?.winnerText
-      ? t('mandate.recapVoteData', 'The community chose “{winner}”.', { winner: vote.winnerText })
+      ? t('mandate.recapVoteData', '“{winner}” received the most hearts.', { winner: vote.winnerText })
       : t('mandate.recapVoteGeneric', 'The community voted on the strongest solutions.'),
     t('mandate.recapMandateText', 'Published as a mandate. Members can back it for as long as they choose.'),
   ];

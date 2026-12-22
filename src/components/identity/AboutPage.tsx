@@ -52,7 +52,7 @@ const AboutPage: React.FC = () => {
                 )
               : t(
                   'about.today.full',
-                  'This is a pilot. Communities can raise an issue, discuss it, propose solutions and vote. A result here is a decision of that community. It is not a law.',
+                  'This is a pilot. Communities can raise an issue, discuss it, propose solutions and vote. A result here is a test result. It is not a binding decision, and it is not a law.',
                 )}
           </p>
           <p className={styles.text}>
