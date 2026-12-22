@@ -148,7 +148,8 @@ export default function NowNextBox({
   }, [onCounts, counts]);
 
   // "That is enough to move on.": said once when it becomes true during the visit.
-  const met = !!input && input.stage === 'problem' && input.counts.seconds >= input.counts.needed;
+  // Not when the members cannot be counted (a non-member's page): never "1 of 0 members".
+  const met = !!input && input.stage === 'problem' && input.counts.members > 0 && input.counts.seconds >= input.counts.needed;
   const wasMet = useRef<boolean | null>(null);
   useEffect(() => {
     if (!input || input.stage !== 'problem') {

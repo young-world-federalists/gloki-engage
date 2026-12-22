@@ -409,6 +409,8 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     voters: sv.poll.cast,
     roll: sv.state.commitments.length,
     closesAt: new Date(sv.poll.closesAt * 1000).toISOString(),
+    // The box's "Results after {date}" names the same time as this screen's.
+    resultsAt: new Date(sv.poll.opensAt * 1000).toISOString(),
     counted: sv.phase === 'results',
     closed: sv.phase !== 'open',
     onList: sv.enrolment !== 'left-out',

@@ -53,6 +53,8 @@ export interface ProgressInput {
   vote: {
     mode: 'open' | 'secret' | null;
     closesAt: string | null;
+    /** Secret vote: when its results can be read (the poll's opening time, after the close). */
+    resultsAt?: string | null;
     close: 'fixed' | 'advisory' | 'none';
     closed: boolean;
     counted: boolean;

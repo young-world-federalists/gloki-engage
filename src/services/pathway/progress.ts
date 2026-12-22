@@ -12,7 +12,9 @@
 //                  "members" they read what a member reads;
 //   'notOnList'    a member who is not on a secret vote's voter list (as a
 //                  member everywhere else);
-//   'nonMember'    signed in, not a member of an open community;
+//   'nonMember'    signed in, not a member of an open community (the page's
+//                  own answer on membership; the Problem's count is left out
+//                  when the community's members cannot be counted);
 //   'organisation' an organisation's account.
 // `isMover` adds the author row. `me.vouches` and `me.vouchesNeeded` are the
 // registry's numbers (`requiredVouches`); 0 needed means "not known".
@@ -60,12 +62,14 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
 
   switch (input.stage) {
     case 'problem': {
-      const met = counts.seconds >= counts.needed;
+      // No members counted (a reader who cannot read the community's list): no count, never "0 of 0".
+      const known = counts.members > 0;
+      const met = known && counts.seconds >= counts.needed;
       return {
         heading: BOX.problemHeading(),
         you: me.seconded === 'up' ? BOX.problemYouSeconded() : me.seconded === 'down' ? BOX.problemYouNotForMe() : BOX.problemYou(),
         action: 'second',
-        count: [met ? BOX.problemSecondedMet(counts.seconds, counts.members) : BOX.problemSeconded(counts.seconds, counts.members, counts.needed)],
+        count: !known ? [] : [met ? BOX.problemSecondedMet(counts.seconds, counts.members) : BOX.problemSeconded(counts.seconds, counts.members, counts.needed)],
         next: [met ? MOVING.nextReady(nextName, mover) : MOVING.nextWaiting(nextName, mover)],
         moverNext: [],
         ready: met,
@@ -110,7 +114,8 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
       let action: ActionId | null = null;
       if (me.voted) {
         if (closed) you = BOX.voteYouVoted();
-        else if (secret) you = when ? BOX.voteYouVotedSecret(when) : BOX.voteYouVoted();
+        // A secret vote's results come when its ballots can be opened (the poll's time), not at its close.
+        else if (secret) you = vote.resultsAt ? BOX.voteYouVotedSecret(format.time(vote.resultsAt)) : BOX.voteYouVoted();
         else you = rules.resultsAfterVoting ? BOX.voteYouVotedResults() : BOX.voteYouVoted();
       } else if (closed) {
         you = null;
@@ -203,7 +208,7 @@ export function progress(
   const lacksVouches = me.vouchesNeeded > 0 && me.vouches < me.vouchesNeeded;
 
   if (person === 'nonMember') {
-    you = BOX.join(input.community);
+    you = input.community.trim() ? BOX.join(input.community) : BOX.joinThis();
     action = 'join';
   } else if (person === 'organisation') {
     you = BOX.organisation();

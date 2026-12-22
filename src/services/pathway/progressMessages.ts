@@ -159,6 +159,8 @@ export const BOX = {
 
   // "You", for people who cannot act.
   join: (community: string) => msg('pathway.box.join', 'To take part, join {community}.', { community }),
+  /** The same, while the community's name is not known. */
+  joinThis: () => msg('pathway.box.joinThis', 'To take part, join this community.'),
   organisation: () =>
     msg('pathway.box.organisation', 'Organisations can read, but only people take part. Each person has an equal say.'),
   verifyVote: (r: number, n: number) =>

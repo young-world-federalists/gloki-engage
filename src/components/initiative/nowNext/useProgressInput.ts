@@ -21,7 +21,7 @@ import { secretVoteOffered } from '../../../services/secretVote';
 import { canParticipate } from '../../../services/trustModel';
 import { voteRules } from '../../../services/pathway/decisions';
 import { pathwayFormat, type PathwayFormat } from '../../../services/pathway/progressMessages';
-import { ruleBallot, type Allocations } from '../../../services/pathway/ballotRule';
+import { ruleBallot, votersAmong, type Allocations } from '../../../services/pathway/ballotRule';
 import {
   STAGE_LOG_PROPERTY,
   VOTE_PLAN_PROPERTY,
@@ -61,6 +61,14 @@ import { useIssueLink, useMembersOnly } from './shareBasics';
  * which the box never reads (pass them from useSecretVote).
  */
 export interface BoxFacts {
+  /**
+   * The page's own answer on membership: true, false (not a member: the box shows "To take
+   * part, join {community}." and reads nothing of the community), null while the page reads it
+   * (the box waits). Leave it out (a card) and the box judges from the member list.
+   */
+  member?: boolean | null;
+  /** The community's name as the page knows it (for a non-member, from its public copy). */
+  communityName?: string;
   /** The reader's answer to the problem, when the page has a newer one (just answered). */
   seconded?: 'up' | 'down' | null;
   /** Secret vote: this device sent a ballot (its own receipts). */
@@ -71,6 +79,8 @@ export interface BoxFacts {
   roll?: number | null;
   /** Secret vote: the poll's closing time (ISO). */
   closesAt?: string | null;
+  /** Secret vote: when its ballots can be opened (ISO; the poll's time, as QVFlow says "Results after"). */
+  resultsAt?: string | null;
   /** Secret vote: the votes are counted. */
   counted?: boolean;
   /** No one can vote any more. */
@@ -214,7 +224,8 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   const membersRaw = useAppSelector((s) => s.communities.communityMembers[communityId]);
   const membersLoading = useAppSelector((s) => !!s.communities.membersLoading[communityId]);
   const activeCount = useAppSelector((s) => s.communities.communityActiveMembers[communityId]);
-  const communityName = useAppSelector((s) => String(s.communities.communityProperties[communityId]?.name ?? ''));
+  const storedName = useAppSelector((s) => String(s.communities.communityProperties[communityId]?.name ?? ''));
+  const communityName = storedName || facts.communityName || '';
   const hasCommunityProps = useAppSelector((s) => !!s.communities.communityProperties[communityId]);
 
   const snapshot = useIssueSnapshot(issueId);
@@ -223,17 +234,28 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   const registry = useVerificationRegistry();
   const { isOrganization } = useOrganization();
 
-  // The community: its members, how many are active (the Problem's count), its name.
+  // The page's answer on membership, when it gives one. A non-member's node holds nothing of
+  // the community: nothing of it is read for them (the reads would fail).
+  const pageMember = facts.member;
+  const outsider = pageMember === false;
+
+  // The community: its members, how many are active (the Problem's count), its name. The member
+  // list counts as known only once a read of it has ended (before the first read runs, "not
+  // loading" says nothing); "Try again" asks for it again after a failed read (`membersTurn`).
+  const [membersTurn, setMembersTurn] = useState(0);
+  const [membersTried, setMembersTried] = useState('');
+  const askKey = serverUrl && publicKey && communityId ? `${serverUrl} ${publicKey} ${communityId} ${membersTurn}` : '';
   const asked = useRef('');
   useEffect(() => {
-    if (!serverUrl || !publicKey || !communityId) return;
-    const key = `${serverUrl} ${publicKey} ${communityId}`;
-    if (asked.current === key) return;
-    asked.current = key;
-    if (!membersRaw && !membersLoading) void dispatch(fetchCommunityMembers({ serverUrl, publicKey, contractId: communityId }));
-    if (activeCount === undefined) void dispatch(fetchCommunityActiveMembers({ serverUrl, publicKey, contractId: communityId }));
-    if (!hasCommunityProps) void dispatch(fetchCommunityProperties({ serverUrl, publicKey, contractId: communityId }));
-  }, [serverUrl, publicKey, communityId, membersRaw, membersLoading, activeCount, hasCommunityProps, dispatch]);
+    if (!askKey || !serverUrl || !publicKey || outsider || asked.current === askKey) return;
+    // A read of the list on its way (the page's): wait for its answer, then look again.
+    if (!Array.isArray(membersRaw) && membersLoading) return;
+    asked.current = askKey;
+    const args = { serverUrl, publicKey, contractId: communityId };
+    if (!Array.isArray(membersRaw)) void dispatch(fetchCommunityMembers(args)).then(() => setMembersTried(askKey));
+    if (activeCount === undefined) void dispatch(fetchCommunityActiveMembers(args));
+    if (!hasCommunityProps) void dispatch(fetchCommunityProperties(args));
+  }, [askKey, serverUrl, publicKey, communityId, outsider, membersRaw, membersLoading, activeCount, hasCommunityProps, dispatch]);
 
   // Whether a share message may name the issue: never for a members-only community, or when unknown.
   const membersOnly = useMembersOnly(communityId, !light);
@@ -273,14 +295,19 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
     void runReads();
   }, [runReads, trigger]);
 
-  const reread = useCallback(async () => {
-    await snapshot.refresh();
-    await runReads();
-  }, [snapshot, runReads]);
-
   const shown = counts?.key === countsKey ? counts : null;
   const members = useMemo(() => (Array.isArray(membersRaw) ? membersRaw : []), [membersRaw]);
-  const membersKnown = Array.isArray(membersRaw) || !membersLoading;
+  // The read of the list ended without one (it failed).
+  const membersFailed = !Array.isArray(membersRaw) && !membersLoading && askKey !== '' && membersTried === askKey;
+  const membersKnown = outsider || Array.isArray(membersRaw) || membersFailed;
+  // Whether the reader is a member is known: from the page when it says, else from the list.
+  const membershipKnown = pageMember !== undefined ? pageMember !== null || membersFailed : membersKnown;
+
+  const reread = useCallback(async () => {
+    if (membersFailed) setMembersTurn((n) => n + 1);
+    await snapshot.refresh();
+    await runReads();
+  }, [membersFailed, snapshot, runReads]);
 
   const nameOf = useCallback(
     (id: string) => displayNameFor(profiles[id], id, { readerId: publicKey, locale }),
@@ -309,20 +336,23 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   const voteRule: ProgressInput['voteRule'] = ruleFor('vote') === 'verified' ? 'verified' : 'members';
   // A verification read that failed ends the wait, as in StageGate: the reader then counts as not verified.
   const selfKnown = voteRule === 'members' || !publicKey || trustKnown(publicKey) || (!registry.status && !!registry.error);
-  const status: NowNextState['status'] = snapshot.loadState === 'error' || planUnknown
+  // The page waits for the member list to say whether the reader is a member, and it failed.
+  const membershipFailed = pageMember === null && membersFailed;
+  const status: NowNextState['status'] = snapshot.loadState === 'error' || planUnknown || membershipFailed
     ? 'error'
-    : ready && movers.loaded && membersKnown && rulesReady && selfKnown
+    : ready && movers.loaded && membersKnown && membershipKnown && rulesReady && selfKnown
       ? 'ready'
       : 'loading';
 
   const input = useMemo<ProgressInput | null>(() => {
     if (status !== 'ready') return null;
-    const isMember = !!publicKey && members.some((m) => same(m, publicKey));
+    const isMember = pageMember !== undefined ? pageMember === true : !!publicKey && members.some((m) => same(m, publicKey));
     const verified = trust.currentUserTrust === 'verified';
     const blocked = voteRule === 'verified' && !verified;
     let person: Person;
     if (isOrganization) person = 'organisation';
-    else if (!isMember && !movers.isMover && members.length > 0) person = 'nonMember';
+    // Without the page's answer (a card), an empty list says nothing: such a reader stays a member.
+    else if (!isMember && !movers.isMover && (pageMember !== undefined || members.length > 0)) person = 'nonMember';
     else if (secret && stage === 'vote' && facts.onList === false && !blocked) person = 'notOnList';
     else if (blocked && (!isStarter || atVote)) person = 'unverified';
     else if (isStarter) person = 'author';
@@ -368,13 +398,15 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
         causes: shown?.causes ? shown.causes.causes : null,
         solutions: solutions ? solutions.solutions.length : null,
         onBallot,
-        voters: secret ? (facts.voters ?? null) : allocations ? Object.keys(allocations).length : null,
+        // An open vote: only the ballots of the people who may vote (null until they are known).
+        voters: secret ? (facts.voters ?? null) : allocations ? votersAmong(allocations, canVoteIds) : null,
         canVote: secret ? null : (canVoteIds?.length ?? null),
         roll: secret ? (facts.roll ?? null) : null,
       },
       vote: {
         mode: atVote ? (secret ? 'secret' : 'open') : null,
         closesAt: secret ? (facts.closesAt ?? plan?.closesAt ?? null) : plan ? closingTime(plan) : null,
+        resultsAt: secret ? (facts.resultsAt ?? null) : null,
         close: plan ? plan.rules.close : 'none',
         closed: stage === 'mandate' || facts.closed === true,
         counted: facts.counted === true,
@@ -389,8 +421,8 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
       now,
     };
   }, [
-    status, publicKey, members, trust.currentUserTrust, trust.currentUserVouchCount, voteRule, isOrganization, movers,
-    secret, stage, facts.onList, facts.seconded, facts.voted, facts.voters, facts.roll, facts.closesAt, facts.closed,
+    status, pageMember, publicKey, members, trust.currentUserTrust, trust.currentUserVouchCount, voteRule, isOrganization, movers,
+    secret, stage, facts.onList, facts.seconded, facts.voted, facts.voters, facts.roll, facts.closesAt, facts.resultsAt, facts.closed,
     facts.counted, facts.outcome, isStarter, atVote, activeCount, plan, shown, starterFirst, registry.required,
     snapshot.tally, canVoteIds, nameOf, properties, communityName, now,
   ]);

@@ -67,6 +67,8 @@ export interface IssueSlotContext {
   isMember: boolean | null;
   /** The community is for its members only. */
   membersOnly: boolean;
+  /** The community's name as the page knows it ('' while unknown); for a non-member, from its public copy. */
+  communityName?: string;
   /** Opened as `/discussion?add=1`: open the cause composer once, then call `composerOpened`. */
   openComposer: boolean;
   composerOpened: () => void;
@@ -111,7 +113,7 @@ function land(id: string, control = false): void {
 
 /** The slots' contents. A hook, so a slot may read what it needs (a count, a list) through its own hooks. */
 export function useIssueSlots(context: IssueSlotContext): IssueSlots {
-  const { issueId, communityId, host, agent, stage, snapshot, isMember, openComposer, composerOpened, trust } = context;
+  const { issueId, communityId, host, agent, stage, snapshot, isMember, openComposer, composerOpened, trust, communityName: pageName } = context;
   const { t } = useI18n();
   const navigate = useNavigate();
   const demoLink = useDemoLink();
@@ -196,7 +198,8 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
           navigate(demoLink('/identity/verification'));
           return;
         case 'join':
-          navigate(demoLink(`/community/${communityId}`));
+          // Joining takes an invitation (a link, or one pasted or scanned there).
+          navigate(demoLink('/identity/join'));
           return;
         case 'newIssueFrom':
           navigate(demoLink(`/community/${communityId}/create-initiative?from=${encodeURIComponent(issueId)}`));
@@ -247,12 +250,14 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
     actionSlot.addSolution = getVerified;
   }
 
-  const facts = useMemo<BoxFacts | undefined>(() => {
-    if (stage === 'problem') return problem ? { seconded: problem.mine } : undefined;
-    if (stage === 'vote') return secretFacts ?? undefined;
-    if (stage === 'mandate' && record) return { outcome: record.outcome === 'none' ? 'empty' : record.outcome };
-    return undefined;
-  }, [stage, problem, secretFacts, record]);
+  const facts = useMemo<BoxFacts>(() => {
+    // The page's answer on membership and the community's name, at every step (fx2-1).
+    const page: BoxFacts = { member: isMember, communityName: pageName };
+    if (stage === 'problem') return problem ? { ...page, seconded: problem.mine } : page;
+    if (stage === 'vote') return secretFacts ? { ...page, ...secretFacts } : page;
+    if (stage === 'mandate' && record) return { ...page, outcome: record.outcome === 'none' ? 'empty' : record.outcome };
+    return page;
+  }, [stage, problem, secretFacts, record, isMember, pageName]);
 
   const box = (
     <>

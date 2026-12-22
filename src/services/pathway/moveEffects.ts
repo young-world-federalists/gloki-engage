@@ -53,7 +53,10 @@ export function voteClosedNow(input: ProgressInput): boolean {
   return kept && isPast(vote.closesAt, input.now);
 }
 
-/** Everyone who can vote has voted (an open vote; known counts only). */
+/**
+ * Everyone who can vote has voted (an open vote; known counts only). `voters` must count only
+ * the ballots of the people who may vote (`votersAmong`), never a ballot from anyone else.
+ */
 export function everyoneVoted(input: ProgressInput): boolean {
   const { voters, canVote } = input.counts;
   return voters !== null && canVote !== null && canVote > 0 && voters >= canVote;
@@ -150,7 +153,9 @@ export function moveEffects(
   const quoted = (ids: string[]) => format.list(ids.map((id) => format.quote(facts.labels?.[id] ?? id)));
   const leaders = facts.leaders ?? null;
   const tied = !!leaders && leaders.length > 1;
-  const empty = counts.voters === 0;
+  // `voters` counts only the people who may vote; hearts from anyone else still count in the
+  // tally (`leaders`), so a vote with a leader is never said to have no result.
+  const empty = counts.voters === 0 && !(leaders && leaders.length > 0);
 
   switch (voteMove(move, input)) {
     case 'toCauses':

@@ -67,6 +67,7 @@ const fr: Dictionary = {
   'pathway.box.votePlannedClose': "Fin prévue le {date}.",
   'pathway.box.voteNoCloseSet': "Aucune heure de fin n'a été fixée.",
   'pathway.box.tellResult': "Annoncez le résultat aux membres, pour qu'ils le sachent.",
+  'pathway.box.joinThis': "Pour participer, rejoignez cette communauté.",
 };
 
 export default fr;

@@ -6,6 +6,7 @@ import {
   ruleBallot,
   sameBallot,
   tallyOnBallot,
+  votersAmong,
   type LegacyBoardSolution,
   type LegacyVoteSolution,
   type RuleBallotInput,
@@ -245,4 +246,15 @@ test('tallyOnBallot counts hearts on the ballot only, and the ballots that gave 
   };
   assert.deepEqual(tallyOnBallot(allocations, ['1', '2']), { totals: { 1: 5, 2: 4 }, offBallotBallots: 2 });
   assert.deepEqual(tallyOnBallot({}, ['1']), { totals: {}, offBallotBallots: 0 });
+});
+
+// ─── votersAmong ───────────────────────────────────────────────────────────
+
+test('votersAmong counts the ballots of the people who may vote only, in any letter case', () => {
+  const allocations = { [BEN]: { 1: 9 }, [CAROL]: { 2: 4 }, '0xStranger': { 1: 1 } };
+  assert.equal(votersAmong(allocations, [BEN.toLowerCase(), CAROL.toUpperCase(), WRITER]), 2);
+  assert.equal(votersAmong(allocations, [WRITER]), 0);
+  assert.equal(votersAmong({}, [BEN]), 0);
+  // Not known yet: no count.
+  assert.equal(votersAmong(allocations, null), null);
 });

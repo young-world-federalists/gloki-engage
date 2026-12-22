@@ -6,7 +6,7 @@ import { SECRET_VOTE_NOT_COUNTED } from '../../../services/contracts/secretBallo
 import { errorKind, errorText } from '../../../services/errorText';
 import { canParticipate } from '../../../services/trustModel';
 import { everyoneVoted, voteClosedNow } from '../../../services/pathway/moveEffects';
-import { tallyOnBallot, type Allocations } from '../../../services/pathway/ballotRule';
+import { tallyOnBallot, votersAmong, type Allocations } from '../../../services/pathway/ballotRule';
 import type { ProgressInput, StageLogEntry, Step } from '../../../types/pathway';
 import type { BoxFacts, NowNextState } from './useProgressInput';
 
@@ -63,7 +63,8 @@ export function logEntry(
   if (state.canVoteIds) entry.eligible = state.canVoteIds.length;
   if (allocations) {
     const voters = Object.keys(allocations);
-    entry.voters = voters.length;
+    // Of the people who could vote (as `eligible`); every ballot when they are not known.
+    entry.voters = votersAmong(allocations, state.canVoteIds) ?? voters.length;
     const { trustKnown, trustOf } = state.trust;
     if (voters.every((v) => trustKnown(v))) {
       entry.nonVerifiedBallots = voters.filter((v) => !canParticipate('verified', trustOf(v), true)).length;

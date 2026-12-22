@@ -197,6 +197,10 @@ test('End an open vote: a tie and an empty vote say no solution would win', () =
   assert.deepEqual(empty.does, ['Voting ends now. Nobody can vote after this.']);
   // One leader is no tie.
   assert.deepEqual(effects('endVote', openVote('none', null, { voters: 5 }), { leaders: ['a'] }).warnings, []);
+  // No one who may vote has voted, but someone else's hearts make a leader: there is a result.
+  const others = effects('endVote', openVote('none', null, { voters: 0 }), { leaders: ['a'] });
+  assert.deepEqual(others.warnings, ['Voted: 0 of the 5 members who can vote. Ending now leaves the others out.']);
+  assert.deepEqual(others.does, ['Voting ends now. The solution with the most hearts becomes the mandate. Nobody can vote after this.']);
 });
 
 test('Publish a secret vote: refused until counted, then published as counted', () => {

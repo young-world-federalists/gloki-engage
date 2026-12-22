@@ -291,6 +291,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
     snapshot,
     isMember,
     membersOnly,
+    communityName,
     openComposer,
     composerOpened,
     trust,

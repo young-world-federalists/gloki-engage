@@ -205,3 +205,15 @@ export function tallyOnBallot(allocations: Allocations, ballot: readonly string[
   }
   return { totals, offBallotBallots };
 }
+
+/**
+ * How many of the people who may vote (`canVote`, ids in any letter case) have a ballot. A ballot
+ * from anyone else (someone the community's rule does not let vote) is not counted: the box's
+ * "Voted: {n} of {v}", ending a fixed vote early once everyone has voted, and the record of the
+ * vote's end count only the people who could vote. Null while `canVote` is not known.
+ */
+export function votersAmong(allocations: Allocations, canVote: readonly string[] | null): number | null {
+  if (!canVote) return null;
+  const may = new Set(canVote.map((id) => id.toLowerCase()));
+  return Object.keys(allocations).filter((voter) => may.has(voter.toLowerCase())).length;
+}

@@ -378,7 +378,9 @@ test('Vote, secret: the voter list, the closing time, and who publishes after th
     status(v),
     'Voted: 2 of the 4 people on the voter list. Voting closes Fri 8 Jan, 18:00 EAT. After the count, only Amina Wanjiru can publish the result.',
   );
-  assert.equal(you(box(secretVote({ me: { voted: true } }))), 'You voted. Results after Fri 8 Jan, 18:00 EAT.');
+  // "Results after" names when the ballots can be opened (the poll's time), never the close.
+  assert.equal(you(box(secretVote({ me: { voted: true }, vote: { resultsAt: LATER } }))), 'You voted. Results after Mon 11 Jan, 18:00 EAT.');
+  assert.equal(you(box(secretVote({ me: { voted: true } }))), 'You voted.');
   assert.equal(v.remind, false);
 
   const closed = box(secretVote({ vote: { closesAt: GONE } }));
@@ -474,6 +476,18 @@ test('not a member, and an organisation: the "you" sentence and action change, t
   }
 });
 
+test('not a member: a community without a name, and a Problem whose members cannot be counted', () => {
+  assert.equal(you(box({ person: 'nonMember', community: '' })), 'To take part, join this community.');
+  assert.equal(you(box({ person: 'nonMember', community: '  ' })), 'To take part, join this community.');
+  // No "0 of 0": the count is left out, the next line stays and does not say it is ready.
+  for (const seconds of [0, 1, 4]) {
+    const v = box({ person: 'nonMember', counts: { members: 0, seconds, needed: 1 } });
+    assert.equal(status(v), 'Next: Causes. Only Amina Wanjiru can start it.');
+    assert.doesNotMatch(status(v), /of 0/);
+    assert.equal(v.remind, false);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Every person, every step, every state
 
@@ -503,13 +517,15 @@ function scenarios(person: Person, isMover: boolean): ProgressInput[] {
           add({ stage: 'vote', rules, me: { voted }, counts: { voters }, vote: { mode: null, close: 'none', closesAt: null } });
           add({ stage: 'vote', rules, me: { voted }, counts: { voters }, vote: { mode: 'open', close: 'fixed', closesAt: closesAt ?? SOON, lastChange: { at: NOW, by: 'Amina Wanjiru', closesAt: closesAt ?? SOON } } });
           for (const counted of [false, true]) {
-            add({ stage: 'vote', rules, me: { voted }, counts: { voters }, vote: { mode: 'secret', close: 'fixed', closesAt, counted } });
+            add({ stage: 'vote', rules, me: { voted }, counts: { voters }, vote: { mode: 'secret', close: 'fixed', closesAt, counted, resultsAt: closesAt ? LATER : null } });
           }
         }
       }
     }
     for (const outcome of ['winner', 'tied', 'empty', null] as const) add({ stage: 'mandate', rules, vote: { outcome } });
   }
+  // A community whose name or members are not known to this reader.
+  for (const stage of STEPS) add({ stage, community: '', counts: { members: 0 } });
   for (const vouchesNeeded of [0, 1, 4]) {
     for (const stage of STEPS) add({ stage, me: { vouches: 0, vouchesNeeded }, vote: { outcome: 'winner', mode: stage === 'vote' ? 'secret' : null, closesAt: SOON } });
     add({ stage: 'vote', me: { vouches: 0, vouchesNeeded }, vote: { mode: 'open', close: 'fixed', closesAt: SOON } });

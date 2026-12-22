@@ -67,6 +67,7 @@ const sw: Dictionary = {
   'pathway.box.votePlannedClose': "Imepangwa kufungwa {date}.",
   'pathway.box.voteNoCloseSet': "Hakuna muda wa kufunga uliowekwa.",
   'pathway.box.tellResult': "Waambie wanachama matokeo, ili wajue.",
+  'pathway.box.joinThis': "Ili kushiriki, jiunge na jumuiya hii.",
 };
 
 export default sw;
