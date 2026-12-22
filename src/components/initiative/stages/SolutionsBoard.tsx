@@ -7,7 +7,7 @@ import { isDemoDataMode } from '../../../services/dataMode';
 import * as api from '../../collaboration/flows/voting/approvalApi';
 import type { ImpactAssessment } from '../../collaboration/flows/voting/approvalApi';
 import type { Comment, CommentVote } from '../../collaboration/flows/discussion/discussionApi';
-import { getInitiativeRoles, type InitiativeRoles } from '../../../services/initiativeRoles';
+import { useIssueMoverDetail } from '../../../hooks/useIssueMovers';
 import { useAppSelector, useAppDispatch } from '../../../store/hooks';
 import { fetchCommunityMembers } from '../../../store/slices/communitiesSlice';
 import { useCommunityTrust } from '../../../hooks/useCommunityTrust';
@@ -346,13 +346,8 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
     newCommitments.some((c) => c.trim().length > 0) &&
     (alignable.length === 0 || newCauseId !== '');
 
-  const [roles, setRoles] = useState<InitiativeRoles | null>(null);
-  useEffect(() => {
-    if (!serverUrl || !publicKey || !initiativeId) return;
-    let cancelled = false;
-    getInitiativeRoles(serverUrl, publicKey, initiativeId).then((r) => { if (!cancelled) setRoles(r); });
-    return () => { cancelled = true; };
-  }, [serverUrl, publicKey, initiativeId]);
+  // The issue's roles, from the one read the card's other screens share.
+  const { roles } = useIssueMoverDetail(initiativeId);
   const isExpert = Boolean(publicKey && roles?.experts.includes(publicKey));
 
   // S33 — the author's decision on a merge suggestion pointing at their solution.

@@ -154,7 +154,7 @@
     white-space: normal;
   }
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled):not([aria-disabled='true']) {
     border-color: $text;
     background: $state-hover;
   }
@@ -165,7 +165,10 @@
     background: $field;
   }
 
-  &:disabled {
+  // aria-disabled while a press is being sent: the button keeps focus but
+  // looks the same as a disabled one.
+  &:disabled,
+  &[aria-disabled='true'] {
     opacity: 0.6;
     cursor: not-allowed;
   }
@@ -175,7 +178,7 @@
     outline-offset: 2px;
   }
 
-  &:active:not(:disabled) {
+  &:active:not(:disabled):not([aria-disabled='true']) {
     transform: scale(0.97);
   }
 }

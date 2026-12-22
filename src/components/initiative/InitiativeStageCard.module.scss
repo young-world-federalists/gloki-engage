@@ -26,6 +26,7 @@
 
 .badgeRow {
   display: flex;
+  flex-wrap: wrap; // at 200% text the "New" chip goes under the stage chip
   align-items: center;
   justify-content: flex-start; // stage chip, then the status chip beside it; the arrow goes to the far end
   gap: $spacing-sm;

@@ -6,10 +6,13 @@
 
 .pill {
   display: inline-flex;
+  flex-wrap: wrap; // "Causes 4 • New" wraps at 200% text instead of spilling
+  max-width: 100%;
+  white-space: normal;
   align-items: center;
   gap: $spacing-xs;
   min-height: 44px; // touch-target law (DESIGN_SYSTEM Mobile Patterns)
-  padding: 0 $spacing-md;
+  padding: $spacing-xs $spacing-md;
   border: 1px solid $text;
   border-radius: $radius-full;
   background: transparent;
@@ -18,7 +21,6 @@
   font-size: $text-sm;
   font-weight: 600;
   cursor: pointer;
-  white-space: nowrap;
 
   &:hover {
     background: $field;
