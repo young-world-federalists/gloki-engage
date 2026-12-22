@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Star } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { useDemoLink } from '../../hooks/useDemoMode';
+import { useCanVoteCount } from '../collaboration/flows/voting/QVFlow.plan';
+import { useNowNextLine } from './nowNext/useNowNextLine';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
 import { msgText } from '../../services/pathway/progressMessages';
 import type { IssueCardProps, Step } from '../../types/pathway';
@@ -62,6 +64,23 @@ function countText(
   }
 }
 
+/** The card's last row for this reader: what they can do, else what comes next, else the card's own line. */
+const ReaderLine: React.FC<{ issueId: string; communityId: string; fallback: string | null; id: string }> = ({
+  issueId,
+  communityId,
+  fallback,
+  id,
+}) => {
+  const text = useNowNextLine(issueId, communityId) ?? fallback;
+  if (!text) return null;
+  return (
+    <div className={styles.last}>
+      <span id={id} className={styles.lastWords}>{text}</span>
+      <ArrowRight size={18} aria-hidden="true" className={styles.arrow} />
+    </div>
+  );
+};
+
 /**
  * An issue in a feed (community page, stage feeds, home): one link to its page.
  * Step line, title, two lines of its text, one meta line, and the reader's
@@ -92,6 +111,9 @@ const IssueCard: React.FC<IssueCardProps> = ({
   const ref = useRef<HTMLElement | null>(null);
   const seen = useSeen(ref, !sample && stepKnown);
   const facts = useIssueCardFacts(issueId, stepKnown && !sample ? stage : null, seen && !sample);
+  // "7 of 12 voted": who may vote, worked out from the community's members and rules (no read of its own
+  // beyond the community's rules and members' trust, shared by every card of the community).
+  const votersHere = useCanVoteCount(stage === 'vote' && stepKnown && seen && !sample && canVote == null ? communityId : undefined);
   const ids = useId();
   const titleId = `${ids}-title`;
   const stepId = `${ids}-step`;
@@ -107,12 +129,15 @@ const IssueCard: React.FC<IssueCardProps> = ({
   const parts = [
     communityName ?? '',
     meta,
-    countText(tn, stage, facts.count, canVote),
+    countText(tn, stage, facts.count, canVote ?? votersHere),
     createdAt ? formatTimeAgo(t, createdAt) : '',
   ].filter(Boolean);
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
-  // The reader's line: W1-B's NowNextLine when given, else this card's own line after an open vote.
-  const last = nowLine ?? (facts.afterVote ? msgText(t, tn, facts.afterVote) : null);
+  // The reader's line (useNowNextLine), read once the card is near; else this card's own line after an
+  // open vote. A caller's `nowLine` takes its place. Not at the Mandate, where it has nothing to say.
+  const afterVote = facts.afterVote ? msgText(t, tn, facts.afterVote) : null;
+  const ownLine = nowLine === undefined && seen && stepKnown && stage !== 'mandate';
+  const last = nowLine ?? afterVote;
 
   const body = (
     <>
@@ -160,11 +185,13 @@ const IssueCard: React.FC<IssueCardProps> = ({
       className={styles.card}
       data-issue-card={issueId}
       aria-labelledby={titleId}
-      aria-describedby={[stepKnown ? stepId : '', parts.length > 0 ? metaId : '', last ? lastId : ''].filter(Boolean).join(' ') || undefined}
+      aria-describedby={[stepKnown ? stepId : '', parts.length > 0 ? metaId : '', last || ownLine ? lastId : ''].filter(Boolean).join(' ') || undefined}
       onClick={(e) => rememberFeedSpot(issueId, e.currentTarget)}
     >
       <div className={styles.body}>{body}</div>
-      {last && (
+      {ownLine ? (
+        <ReaderLine issueId={issueId} communityId={communityId} fallback={afterVote} id={lastId} />
+      ) : last && (
         <div className={styles.last}>
           <span id={lastId} className={styles.lastWords}>{last}</span>
           <ArrowRight size={18} aria-hidden="true" className={styles.arrow} />

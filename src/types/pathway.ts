@@ -143,10 +143,6 @@ export interface IssueSnapshot {
 }
 
 // Component props: wave 1 builds the components against these.
-export interface NowNextLineProps {
-  issueId: string;
-  communityId: string;
-}
 
 export interface IssueSectionProps {
   id: string;
@@ -188,7 +184,7 @@ export interface IssueCardProps {
    * ('' when unknown). The card builds the line around it: community (if given), author, one count, time.
    */
   meta: string;
-  /** The card's last row, for this reader (W1-B `NowNextLine`): words only, no frame and no control. Nothing rendered: no row. */
+  /** The card's last row in place of its own (`useNowNextLine`'s words): words only, no frame and no control. */
   nowLine?: ReactNode;
   /** Shown first in the meta line (the stage feed, the home page). */
   communityName?: string;

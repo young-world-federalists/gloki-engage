@@ -1,6 +1,7 @@
 // Seam-facing trust helpers. Components import from here / the hook — never the
 // raw vouch graph. Re-exports the pure model for convenience.
 import { contractRead, contractWrite } from './api';
+import { isDemoDataMode } from './dataMode';
 import type { IMethod } from './interfaces';
 import { getAgent, saveAgent } from '../components/identity/agent/digitalAgentStore';
 import {
@@ -18,15 +19,32 @@ interface Ctx {
   communityId: string;
 }
 
+// Every screen of a page asks for its community's rules (the issue page, its box, each gate, each
+// card): one read per community answers them all, and it is kept a minute. Not kept when it failed.
+const RULES_KEPT_MS = 60_000;
+const rulesRead = new Map<string, { at: number; rules: Promise<Record<PipelineStage, StageRule>> }>();
+const rulesKey = ({ serverUrl, publicKey, communityId }: Ctx): string =>
+  [isDemoDataMode() ? 'demo' : 'real', serverUrl, publicKey, communityId].join(' ');
+
 /** A community's stage rules; the defaults where it has none (a real community keeps none yet). */
-export async function getStagePermissions({ serverUrl, publicKey, communityId }: Ctx): Promise<Record<PipelineStage, StageRule>> {
-  const res = await contractRead({
-    serverUrl,
-    publicKey,
-    contractId: communityId,
+export function getStagePermissions(ctx: Ctx): Promise<Record<PipelineStage, StageRule>> {
+  const key = rulesKey(ctx);
+  const kept = rulesRead.get(key);
+  if (kept && Date.now() - kept.at < RULES_KEPT_MS) return kept.rules;
+  const rules = contractRead({
+    serverUrl: ctx.serverUrl,
+    publicKey: ctx.publicKey,
+    contractId: ctx.communityId,
     method: { name: 'get_stage_permissions', values: {} } as IMethod,
-  }).catch(() => null);
-  return { ...DEFAULT_STAGE_PERMISSIONS, ...(res && typeof res === 'object' ? (res as Record<string, StageRule>) : {}) };
+  }).then(
+    (res) => ({ ...DEFAULT_STAGE_PERMISSIONS, ...(res && typeof res === 'object' ? (res as Record<string, StageRule>) : {}) }),
+    () => {
+      if (rulesRead.get(key)?.rules === rules) rulesRead.delete(key);
+      return { ...DEFAULT_STAGE_PERMISSIONS };
+    },
+  );
+  rulesRead.set(key, { at: Date.now(), rules });
+  return rules;
 }
 
 export async function setStagePermissions(
@@ -39,6 +57,7 @@ export async function setStagePermissions(
     contractId: communityId,
     method: { name: 'set_stage_permissions', values: { permissions } } as IMethod,
   });
+  rulesRead.delete(rulesKey({ serverUrl, publicKey, communityId }));
 }
 
 /**

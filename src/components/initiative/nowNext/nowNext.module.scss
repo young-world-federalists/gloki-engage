@@ -424,13 +424,6 @@
   }
 }
 
-// A one-line text for feed cards (NowNextLine).
-.line {
-  @include type-note;
-  color: $text;
-  margin: 0;
-}
-
 @media print {
   .box {
     background: none;

@@ -108,7 +108,7 @@ a.card {
   margin-inline-end: $spacing-xs;
 }
 
-// The reader's line (NowNextLine, or "You voted."), across the card's foot.
+// The reader's line (useNowNextLine's words, or "You voted."), across the card's foot.
 .last {
   @include type-label;
   display: flex;
@@ -120,11 +120,6 @@ a.card {
   background-color: $field;
   border-top: 1px solid $line;
   color: $text;
-
-  // A NowNextLine with nothing to say leaves no empty row.
-  &:has(> .lastWords:empty) {
-    display: none;
-  }
 }
 
 .lastWords {

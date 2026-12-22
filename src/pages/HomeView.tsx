@@ -1,12 +1,14 @@
 import React, { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, Lightbulb, Vote, ScrollText, ArrowRight, Star, Megaphone } from 'lucide-react';
+import { AlertCircle, Lightbulb, Vote, ScrollText, ArrowRight, Megaphone } from 'lucide-react';
 import { useAppSelector } from '../store/hooks';
 import { useAllInitiatives } from '../hooks/useAllInitiatives';
-import { formatTimeAgo } from '../utils/formatTimeAgo';
 import AppHeader from '../components/AppHeader';
-import { UserIdentity, EmptyState, ErrorState } from '../components/shared';
-import { useCommunityTrust } from '../hooks/useCommunityTrust';
+import { EmptyState, ErrorState } from '../components/shared';
+import IssueCard from '../components/initiative/IssueCard';
+import { stepOf } from '../components/initiative/IssueCard.facts';
+import { useFeedReturn } from '../components/initiative/IssueCard.scroll';
+import type { Step } from '../types/pathway';
 import { useT } from '../i18n';
 import styles from './HomeView.module.scss';
 import cs from './Container.module.scss';
@@ -19,61 +21,15 @@ interface HomeCard {
   id: string;
   title: string;
   description: string;
+  /** The issue's own step (a Causes issue lists under Problems). */
+  stage: Step;
   communityName: string;
   communityId: string;
   authorName?: string;
-  /** Author public key, used to resolve trust. */
-  author?: string;
   hostServer?: string;
   hostAgent?: string;
   createdAt?: number;
 }
-
-// One Home initiative card. Its own component so it can resolve the author's
-// trust in that card's community.
-const HomeInitiativeCard: React.FC<{
-  card: HomeCard;
-  starred: boolean;
-  onOpen: () => void;
-  onCommunityClick: (communityId: string) => void;
-}> = ({ card, starred, onOpen, onCommunityClick }) => {
-  const t = useT();
-  const trust = useCommunityTrust(card.communityId);
-  const profiles = useAppSelector((s) => s.communities.profiles);
-  return (
-    <div className={styles.card}>
-      <div className={styles.cardTop}>
-        {starred && (
-          <Star size={12} className={styles.starIcon} aria-label={t('home.starred', 'Starred community')} />
-        )}
-        <button type="button" className={styles.communityLink} onClick={() => onCommunityClick(card.communityId)}>
-          {card.communityName}
-        </button>
-      </div>
-      <h3 className={styles.cardTitle}>
-        <button type="button" className={styles.cardTitleButton} onClick={onOpen}>
-          {card.title}
-        </button>
-      </h3>
-      {card.description && <p className={styles.cardDesc}>{card.description}</p>}
-      {(card.authorName || card.createdAt) && (
-        <div className={styles.cardFoot}>
-          {card.authorName && card.author ? (
-            <UserIdentity
-              name={card.authorName}
-              countryCode={profiles[card.author]?.country}
-              trustState={trust.trustOf(card.author)}
-              size="sm"
-            />
-          ) : card.authorName ? (
-            <span className={styles.author}>{card.authorName}</span>
-          ) : null}
-          {card.createdAt ? <span className={styles.time}>{formatTimeAgo(t, card.createdAt)}</span> : null}
-        </div>
-      )}
-    </div>
-  );
-};
 
 type ActiveStage = 'problem' | 'proposals' | 'vote';
 
@@ -104,6 +60,8 @@ const HomeView: React.FC = () => {
   const navigate = useNavigate();
   const { starred } = useAppSelector((s) => s.preferences);
   const { initiatives, isLoading, hasError, retry } = useAllInitiatives();
+  // Back from an issue: the page where its card was.
+  useFeedReturn(!isLoading);
 
   const isStarred = useCallback(
     (communityId?: string) => !!communityId && starred.includes(communityId),
@@ -118,18 +76,19 @@ const HomeView: React.FC = () => {
   const realByStage = useMemo(() => {
     const map: Record<string, HomeCard[]> = {};
     for (const i of initiatives) {
-      if (!i.stage || i.stage === '_unknown') continue;
+      const step = stepOf(i.stage);
+      if (!step) continue;
       // Discussion is a function, not a stage (W3): those items are problems
       // in the Problem→Solutions gap, so they list under Problems here.
-      const bucket = i.stage === 'discussion' ? 'problem' : i.stage;
+      const bucket = step === 'discussion' ? 'problem' : step;
       (map[bucket] ||= []).push({
         id: i.id,
         title: i.title || t('community.untitled', 'Untitled issue'),
         description: i.description || '',
+        stage: step,
         communityName: i.communityName,
         communityId: i.communityId,
         authorName: i.authorName,
-        author: i.author,
         hostServer: i.hostServer,
         hostAgent: i.hostAgent,
         createdAt: i.createdAt,
@@ -153,28 +112,24 @@ const HomeView: React.FC = () => {
   const source = realByStage;
   const mandates = (source.mandate || []).slice(0, 4);
 
-  const openInitiative = (card: HomeCard) => {
-    // The issue page, at the node and agent that keep the issue. Without them
-    // (`_/_`) the page finds them in the community's list. The title goes along
-    // so the page can show it while the issue is read.
-    const host = card.hostServer && card.hostAgent
-      ? `${encodeURIComponent(card.hostServer)}/${encodeURIComponent(card.hostAgent)}`
-      : '_/_';
-    navigate(`/initiative/${host}/${card.communityId}/${card.id}`, { state: { title: card.title } });
-  };
-
-  const handleCommunityClick = (communityId: string) => {
-    navigate(`/community/${communityId}/initiative`);
-  };
-
+  // The feeds' card: one link to the issue's page, at the node and agent that keep it. Without them
+  // (`_/_`) the page finds them in the community's list. Titles are h3, under the sections' h2.
   const renderCard = (card: HomeCard) => (
-    <HomeInitiativeCard
-      key={card.id}
-      card={card}
-      starred={isStarred(card.communityId)}
-      onOpen={() => openInitiative(card)}
-      onCommunityClick={handleCommunityClick}
-    />
+    <li key={card.id}>
+      <IssueCard
+        issueId={card.id}
+        communityId={card.communityId}
+        host={card.hostServer && card.hostAgent ? card.hostServer : '_'}
+        agent={card.hostServer && card.hostAgent ? card.hostAgent : '_'}
+        title={card.title}
+        text={card.description}
+        stage={card.stage}
+        communityName={card.communityName}
+        meta={card.authorName ?? ''}
+        createdAt={card.createdAt}
+        starred={isStarred(card.communityId)}
+      />
+    </li>
   );
 
   return (
@@ -223,7 +178,7 @@ const HomeView: React.FC = () => {
                       <ArrowRight size={16} aria-hidden />
                     </button>
                   </div>
-                  <div className={styles.cards}>{cards.map(renderCard)}</div>
+                  <ul className={styles.cards} role="list">{cards.map(renderCard)}</ul>
                 </section>
               );
             })}
