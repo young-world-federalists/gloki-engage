@@ -4,7 +4,7 @@ import { Button } from '../../shared';
 import { useT } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { research } from '../../../services/pilot';
-import { getDemoPhase, resetDemoRound, setDemoPhase, VIEWER_NAME, type DemoPhase } from '../../../services/demo/pilot';
+import { getDemoPhase, jumpToPhase, resetDemoRound, VIEWER_NAME, type DemoPhase } from '../../../services/demo/pilot';
 import { keptChanged } from '../reflect/kept';
 import styles from './DemoPhaseSwitch.module.scss';
 
@@ -83,7 +83,7 @@ const DemoPhaseSwitch: React.FC = () => {
                 variant={value === current ? 'secondary' : 'ghost'}
                 aria-pressed={value === current}
                 className={styles.phase}
-                onClick={() => void move(() => setDemoPhase(value, () => research.ballotOrder(ref)))}
+                onClick={() => void move(() => jumpToPhase(value, () => research.ballotOrder(ref)))}
               >
                 {label}
               </Button>

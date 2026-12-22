@@ -5,7 +5,7 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TITLE_LIMIT, ballotList, checkLabel, currentDrafts, cosignersBesidesAuthor, draftsOf, joinDraftText, placeCounts, quadraticCost, phaseOf, quadraticProblem, resultOf } from '../../pilot/rules.ts';
-import { DEMO_PHASES, DEMO_RECORD, DEMO_ROUND, getDemoPhase, record, resetDemoRound, round, setDemoPhase, twoBallots } from './index.ts';
+import { DEMO_PHASES, DEMO_RECORD, DEMO_ROUND, getDemoPhase, jumpToPhase, record, resetDemoRound, round, setDemoPhase, twoBallots } from './index.ts';
 import { consentText } from '../../pilot/consentText.ts';
 import { researchDevice } from '../../pilot/researchCore.ts';
 import { COMMENTS, PROPOSALS } from './content.ts';
@@ -116,6 +116,11 @@ test('each phase shows a round in that phase', async () => {
   });
 });
 
+test('an untouched finished round is the sample dataset’s round', async () => {
+  setDemoPhase('result');
+  assert.deepEqual(await twoBallots.readResult(R), sampleResult());
+});
+
 test('a jump straight past voting leaves what every later page needs', async () => {
   for (const [i, phase] of (['voted', 'counting', 'result', 'published'] as const).entries()) {
     resetDemoRound();
@@ -125,7 +130,7 @@ test('a jump straight past voting leaves what every later page needs', async () 
       local: store, session: store, demo: () => true, person: () => 'demo', now: () => Date.now(),
       random: (count) => new Uint8Array(count).fill(i), approved: () => false,
     });
-    setDemoPhase(phase, () => device.ballotOrder(R));
+    jumpToPhase(phase, () => device.ballotOrder(R));
 
     // The receipt: both ballots, sent before the close, on the ledger.
     const { settings } = await round.readRound(R);
@@ -154,7 +159,7 @@ test('a jump straight past voting leaves what every later page needs', async () 
 test('stepping back to writing or voting draws no order and drops the ballots', async () => {
   setDemoPhase('published');
   for (const phase of ['voting', 'writing'] as const) {
-    setDemoPhase(phase, () => assert.fail('no ballot was shown'));
+    jumpToPhase(phase, () => assert.fail('no ballot was shown'));
     assert.deepEqual(await twoBallots.myReceipts(R), []);
   }
 });

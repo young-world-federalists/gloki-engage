@@ -270,19 +270,30 @@ export function getDemoPhase(): DemoPhase {
 }
 
 /**
- * Jumps to a phase. Going back to `writing` or `voting` drops the viewer's
+ * Moves to a phase. Going back to `writing` or `voting` drops the viewer's
  * ballots, and going back from `published` takes the record away; drafts,
- * co-signatures, comments and the credit choice stay. A jump past voting
- * leaves the viewer as someone who voted, so the receipt, the thank-you page
- * and the research record have something to show: `drawOrder` draws the order
- * the two ballots are shown in, as the ballot screens do (research.ts).
+ * co-signatures, comments and the credit choice stay. Only `voted` gives a
+ * viewer without ballots some: a later phase counts the sample members alone,
+ * which is the round of the sample dataset (tools/pilot-research).
  */
-export function setDemoPhase(phase: DemoPhase, drawOrder?: () => unknown): void {
+export function setDemoPhase(phase: DemoPhase): void {
   update((s, now) => {
     enter(s, phase, now);
-    if (phase !== 'writing' && phase !== 'voting') fillMine(s, now);
+    if (phase === 'voted') fillMine(s, now);
   });
-  if (phase !== 'writing' && phase !== 'voting') drawOrder?.();
+}
+
+/**
+ * The step switch's jump. Past voting it leaves the viewer as someone who
+ * voted, so the receipt, the thank-you page and the research record have
+ * something to show: `drawOrder` draws the order the two ballots are shown in,
+ * as the ballot screens do (research.ts).
+ */
+export function jumpToPhase(phase: DemoPhase, drawOrder: () => unknown): void {
+  setDemoPhase(phase);
+  if (phase === 'writing' || phase === 'voting') return;
+  update(fillMine);
+  drawOrder();
 }
 
 /** Starts the sample round again from its first content, in the writing week. */
