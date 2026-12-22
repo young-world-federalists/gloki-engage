@@ -26,6 +26,10 @@ const fr: Dictionary = {
   'pathway.vote.planMismatch': "Ce bulletin laisse de côté une solution qui remplissait la règle.",
   'pathway.vote.closedUnsent': "Vos cœurs n'ont pas été envoyés avant la clôture du vote.",
   'pathway.vote.unknownChoice': "Cette application n'a pas pu charger cette solution. Elle reste sur le bulletin.",
+  // A secret vote's wording (W2-1): "sealed until voting closes", no "cast" (Ouri reads).
+  'pathway.vote.secretDisclosure': "Ce vote est secret. Aucun nom n’est attaché à votre bulletin, et il reste scellé jusqu’à la fin du vote. On peut voir qui est sur la liste électorale. Des urnes transportent les bulletins. Normalement, deux urnes se partagent ce travail et aucune ne peut savoir seule à qui est quel bulletin. Si une urne est absente, ou dans les dernières minutes du vote, une seule urne pourrait le savoir. Les deux ensemble le pourraient toujours. Ce système n’a pas été audité.",
+  'pathway.vote.secretDisclosureDirect': "Ce vote est secret. Aucun nom n’est attaché à votre bulletin, et il reste scellé jusqu’à la fin du vote. On peut voir qui est sur la liste électorale. Des urnes transportent les bulletins. Dans cette version, une urne pourrait savoir à qui est quel bulletin. Ce système n’a pas été audité.",
+  'pathway.vote.inBoxBody': "Aucun nom n’y est attaché, et il reste scellé jusqu’à la fin du vote. Les résultats paraîtront après le {date}.",
 };
 
 export default fr;

@@ -149,7 +149,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
     if (mine.recorded) {
       return (
         <Banner tone="success" title={t('mechanisms.secret.inBoxTitle', 'Your ballot is in the box')}>
-          {t('mechanisms.secret.inBoxBody', 'Nobody can read it before the vote closes, and nothing on it says it is yours. Results appear after {date}.', { date: when(poll.opensAt) })}
+          {t('pathway.vote.inBoxBody', 'No name is attached to it, and it stays sealed until voting closes. Results appear after {date}.', { date: when(poll.opensAt) })}
         </Banner>
       );
     }

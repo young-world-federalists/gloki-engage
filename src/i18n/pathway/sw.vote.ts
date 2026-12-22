@@ -26,6 +26,10 @@ const sw: Dictionary = {
   'pathway.vote.planMismatch': "Karatasi hii ya kura inaacha nje suluhisho lililotimiza kanuni.",
   'pathway.vote.closedUnsent': "Mioyo yako haikutumwa kabla kura kufungwa.",
   'pathway.vote.unknownChoice': "Programu hii haikuweza kupakia suluhisho hili. Bado liko kwenye karatasi ya kura.",
+  // A secret vote's wording (W2-1): "sealed until voting closes", no "cast" (Ouri reads).
+  'pathway.vote.secretDisclosure': "Kura hii ni ya siri. Hakuna jina linaloambatanishwa na kura yako, na inabaki imefungwa hadi upigaji kura uishe. Walio kwenye orodha ya wapiga kura wanaweza kuonekana. Masanduku ya kura hubeba kura. Kwa kawaida masanduku mawili hugawana kazi, na hakuna moja linaloweza peke yake kujua kura ipi ni ya nani. Sanduku moja lisipopatikana, au katika dakika za mwisho za kura, sanduku moja linaweza kujua. Yote mawili kwa pamoja yangeweza wakati wowote. Mfumo huu haujakaguliwa.",
+  'pathway.vote.secretDisclosureDirect': "Kura hii ni ya siri. Hakuna jina linaloambatanishwa na kura yako, na inabaki imefungwa hadi upigaji kura uishe. Walio kwenye orodha ya wapiga kura wanaweza kuonekana. Masanduku ya kura hubeba kura. Katika toleo hili, sanduku linaweza kujua kura ipi ni ya nani. Mfumo huu haujakaguliwa.",
+  'pathway.vote.inBoxBody': "Hakuna jina linaloambatanishwa nayo, na inabaki imefungwa hadi upigaji kura uishe. Matokeo yataonekana baada ya {date}.",
 };
 
 export default sw;
