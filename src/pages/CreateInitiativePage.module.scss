@@ -13,6 +13,7 @@
   align-items: center;
   justify-content: space-between;
   gap: $spacing-sm;
+  margin-bottom: $spacing-lg;
 
   h2 {
     margin: 0;
@@ -57,91 +58,51 @@
   padding: $spacing-xl;
   margin-bottom: $spacing-lg;
 
+  // The card's own sentences have classes: a bare `p` rule here would win
+  // over the fields' hints and errors (ProblemFields).
   h2 {
     font-size: $text-lg;
     font-weight: $font-semibold;
     color: $gray-800;
     margin: 0 0 $spacing-md 0;
   }
-
-  p {
-    font-size: $text-sm;
-    color: $gray-700;
-    line-height: 1.6;
-    margin: 0;
-  }
 }
 
-.stepper {
+// The five step lines in the (i) panel: the step's name, then what happens.
+.stepList {
+  list-style: none;
+  margin: $spacing-md 0 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0;
-  margin-top: $spacing-md;
-}
-
-.step {
-  display: flex;
   gap: $spacing-md;
-  position: relative;
-
-  &:not(:last-child) {
-    padding-bottom: $spacing-lg;
-  }
+  counter-reset: step;
 }
 
-.stepIndicator {
+.stepItem {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  flex-shrink: 0;
+  gap: 2px;
+  counter-increment: step;
 }
 
-.stepCircle {
-  width: 32px;
-  height: 32px;
-  border-radius: $radius-full;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid currentColor; // ink ring, no fill (18 Dec 2026)
-  flex-shrink: 0;
-}
+.stepName {
+  @include type-label;
+  color: $text;
 
-// Per-stage step-circle accents from the canonical $stage-* set (variables.scss),
-// the single source shared with the StageStrip. All ink since 18 Dec 2026.
-.stepCircle_problem    { color: $stage-problem; }
-.stepCircle_discussion { color: $stage-discussion; }
-.stepCircle_proposals  { color: $stage-solutions; }
-.stepCircle_vote       { color: $stage-vote; }
-.stepCircle_mandate    { color: $stage-mandate; }
-
-@include dark {
-  .stepCircle { color: $stage-on-dark; }
+  &::before {
+    content: counter(step) '. ';
+  }
 }
 
 .stepLine {
-  width: 2px;
-  flex: 1;
-  background: $gray-200;
-  min-height: 12px;
+  @include type-note;
 }
 
-.stepContent {
-  padding-top: 4px;
-
-  h4 {
-    font-size: $text-sm;
-    font-weight: $font-semibold;
-    color: $gray-800;
-    margin: 0 0 $spacing-xs 0;
-  }
-
-  p {
-    font-size: $text-xs;
-    color: $gray-600;
-    line-height: 1.5;
-    margin: 0;
-  }
+.explainerSection .moverLine {
+  @include type-note;
+  color: $text;
+  margin-top: $spacing-md;
 }
 
 .tips {
@@ -158,102 +119,10 @@
   }
 }
 
-.formGroup {
-  margin-bottom: $spacing-lg;
-
-  &:last-child {
-    margin-bottom: 0;
-  }
-}
-
-.label {
-  display: block;
-  font-size: $text-sm;
-  font-weight: $font-semibold;
-  color: $gray-800;
-  margin-bottom: $spacing-xs;
-}
-
-.hint {
-  font-size: $text-xs;
-  color: $gray-500;
-  margin: $spacing-xs 0 0 0;
-}
-
-.inputField {
-  width: 100%;
-  padding: $spacing-md;
-  border: 1px solid $control-border;
-  border-radius: $radius-md;
-  font-size: $text-base;
-  color: $gray-800;
-  background: $surface;
-  transition: border-color $transition-base;
-  box-sizing: border-box;
-
-  &:focus {
-    outline: $focus-ring-width solid $focus-ring;
-    outline-offset: 1px;
-    border-color: $text;
-  }
-
-  &::placeholder {
-    color: $gray-500;
-  }
-
-  &:disabled {
-    background: $gray-50;
-    color: $gray-500;
-  }
-}
-
-.textarea {
-  resize: vertical;
-  min-height: 120px;
-}
-
-.evidenceRow {
-  display: flex;
-  gap: $spacing-sm;
-  margin-bottom: $spacing-sm;
-}
-
-.removeButton {
-  padding: 0; // undo the global button reset (index.scss) — it crushes the fixed icon box (S18 W1)
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  background: transparent;
-  border: 1px solid $gray-300;
-  border-radius: $radius-md;
-  color: $gray-500;
-  cursor: pointer;
-  flex-shrink: 0;
-
-  &:hover {
-    color: $error-text;
-    border-color: $error;
-  }
-}
-
-.addEvidenceButton {
-  display: inline-flex;
-  align-items: center;
-  gap: $spacing-xs;
-  padding: $spacing-sm $spacing-md;
-  background: transparent;
-  border: 1px dashed $gray-300;
-  border-radius: $radius-md;
-  color: $gray-500;
-  font-size: $text-sm;
-  cursor: pointer;
-
-  &:hover {
-    border-color: $text;
-    color: $link;
-  }
+// Above the fields when the issue starts from one whose vote had no winner.
+.fromLine {
+  @include type-note;
+  margin: 0 0 $spacing-lg;
 }
 
 // The submit CTA is a kit <Button size="lg" fullWidth>; only the top spacing
@@ -263,9 +132,9 @@
 }
 
 .errorMessage {
+  @include type-note;
   color: $error-text;
-  font-size: $text-sm;
-  margin-top: $spacing-sm;
+  margin: $spacing-lg 0 0;
 }
 
 @include dark {
@@ -279,56 +148,9 @@
     border-color: $dark-border;
 
     h2 { color: $dark-text; }
-    p { color: $dark-text-secondary; }
-  }
-
-  .stepContent {
-    h4 { color: $dark-text; }
-    p { color: $dark-text-secondary; }
-  }
-
-  .stepLine {
-    background: $dark-border;
   }
 
   .tips p strong {
     color: $dark-text;
-  }
-
-  .label {
-    color: $dark-text;
-  }
-
-  .hint {
-    color: $dark-text-secondary;
-  }
-
-  .inputField {
-    background: $dark-surface;
-    border-color: $control-border;
-    color: $dark-text;
-
-    &:focus {
-      border-color: $dark-text;
-    }
-
-    &::placeholder {
-      color: $dark-text-secondary;
-    }
-
-    &:disabled {
-      background: $dark-bg;
-      color: $dark-text-secondary;
-    }
-  }
-
-  .removeButton {
-    border-color: $dark-border;
-    color: $dark-text-secondary;
-  }
-
-  .addEvidenceButton {
-    border-color: $dark-border;
-    color: $dark-text-secondary;
   }
 }

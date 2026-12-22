@@ -1,0 +1,25 @@
+@use '../../styles/variables' as *;
+
+// The edit sheet (a pathway screen): Note for its sentences; the fields bring
+// their own roles (ProblemFields). The button follows the last field.
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+}
+
+.note {
+  @include type-note;
+  color: $text;
+  margin: 0;
+}
+
+.error {
+  @include type-note;
+  color: $error-text;
+  margin: 0;
+}
+
+.save {
+  margin-top: $spacing-sm;
+}
