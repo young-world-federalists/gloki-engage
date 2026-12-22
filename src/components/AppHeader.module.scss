@@ -78,7 +78,7 @@
 
 .wordmark {
   font-family: $font-display;
-  font-size: $text-lg;
+  font-size: 1.125rem; // pinned at 18px: the wordmark does not grow with $text-lg
   font-weight: $font-semibold; // Jost 600, as on the parent site
 }
 
@@ -224,7 +224,7 @@
 .subtitle {
   margin: 0;
   font-size: $text-sm;
-  line-height: 1.4;
+  line-height: $leading-ui;
   color: $gray-600;
 
   @include dark {
@@ -238,8 +238,14 @@
   font-size: $page-title-size; // the S16 in-content h1 pair — one title treatment app-wide (D3)
   font-family: $font-display;
   font-weight: $page-title-weight;
-  line-height: 1.25;
+  line-height: $leading-title;
+  letter-spacing: -0.01em;
   color: $gray-900;
+
+  @media (min-width: $breakpoint-md) {
+    font-size: $text-3xl;
+  }
+
   // Single line — a long community/initiative name (or the longer fr/sw string)
   // truncates rather than wrapping or pushing the controls off a 360px screen.
   white-space: nowrap;

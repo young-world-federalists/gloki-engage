@@ -7,6 +7,7 @@
    styles; Jost has 500 and 600 only, so a 700 heading renders at 600. */
 h1, h2, h3, h4, h5, h6 {
   font-family: $font-display;
+  line-height: $leading-heading;
 }
 
 /* Loading States */

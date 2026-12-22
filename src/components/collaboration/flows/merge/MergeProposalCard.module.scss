@@ -16,13 +16,13 @@
   display: flex;
   justify-content: space-between;
   margin-bottom: 4px;
-  font-size: 12px;
+  font-size: $text-xs;
 }
 
 .sourceLink { opacity: 0.8; }
 
 .statusBadge {
-  font-size: 10px;
+  font-size: $text-2xs;
   font-weight: $font-bold;
   padding: 2px 6px;
   border-radius: 4px;
@@ -35,13 +35,13 @@
 }
 
 .proposer {
-  font-size: 11px;
+  font-size: $text-2xs;
   color: $gray-500;
   margin-bottom: 10px;
 }
 
 .rationale {
-  font-size: 13px;
+  font-size: $text-xs;
   line-height: 1.5;
   margin: 0 0 10px 0;
   opacity: 0.9;
@@ -52,7 +52,7 @@
   border-radius: 6px;
   padding: 8px 10px;
   margin-bottom: 10px;
-  font-size: 12px;
+  font-size: $text-xs;
 }
 
 .voteBarText {
@@ -81,7 +81,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 12px;
+  font-size: $text-xs;
 }
 
 .voteButtons, .decideButtons {
@@ -99,7 +99,7 @@
   color: $gray-700;
   border: 1px solid transparent;
   cursor: pointer;
-  font-size: 12px;
+  font-size: $text-xs;
 
   &.voted { background: $action; color: $on-action; }
   &:disabled { opacity: 0.5; cursor: default; }
@@ -118,7 +118,7 @@
   border-radius: 6px;
   cursor: pointer;
   border: 1px solid transparent;
-  font-size: 12px;
+  font-size: $text-xs;
 
   &:disabled { opacity: 0.5; cursor: default; }
 
@@ -133,7 +133,7 @@
 
 .deadline {
   margin-top: 6px;
-  font-size: 10px;
+  font-size: $text-2xs;
   color: $gray-500;
   text-align: right;
 }

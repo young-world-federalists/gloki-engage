@@ -113,7 +113,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background-color: $ground;
   color: $text;
-  line-height: 1.6;
+  line-height: $leading-read;
   margin: 0;
   display: flex;
   place-items: center;
@@ -163,6 +163,7 @@ button {
   border: 1px solid transparent;
   padding: 0.6em 1.2em;
   font-size: $text-base;
+  line-height: $leading-ui;
   font-weight: $font-medium;
   font-family: inherit;
   background-color: transparent;

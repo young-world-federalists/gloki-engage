@@ -19,7 +19,7 @@
 .caption {
   text-align: center;
   font-family: $font-display;
-  font-size: 9px;
+  font-size: $text-2xs;
   font-weight: $font-medium;
   color: $ink-soft;
   padding: 1px 0 0;
@@ -43,7 +43,7 @@
   border-radius: $radius-md;
   color: $ink-soft;
   font-family: $font-display;
-  font-size: 10px;
+  font-size: $text-2xs;
   font-weight: $font-medium;
   cursor: pointer;
   transition: color $transition-base;
