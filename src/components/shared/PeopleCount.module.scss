@@ -1,0 +1,22 @@
+@use '../../styles/variables' as *;
+
+// Twenty figures to a row, a wider gap after the tenth so a row reads as two
+// tens. At size 12 a full row is 322px wide, at size 10 it is 282px: both fit a
+// 360px screen inside the page gutters.
+.crowd {
+  display: grid;
+  grid-template-columns: repeat(20, auto);
+  justify-content: start;
+  column-gap: 4px;
+  row-gap: 6px;
+
+  > :nth-child(20n + 11) {
+    margin-left: 6px;
+  }
+}
+
+// "You" before you have acted: an open place drawn in blue. (After you have
+// acted it is PersonFigure state="in", solid blue.)
+.crowd .youOpen {
+  stroke: $primary;
+}

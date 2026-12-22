@@ -57,6 +57,14 @@ export { useToast } from './useToast';
 export { default as TrustBadge } from './TrustBadge';
 ;
 
+// People (21 Dec 2026). Figures count people only: one figure is one person.
+export { default as PersonFigure } from './PersonFigure';
+export type { PersonFigureProps, PersonState } from './PersonFigure';
+export { default as PeopleCount } from './PeopleCount';
+export type { PeopleCountProps } from './PeopleCount';
+export { default as VouchFigure } from './VouchFigure';
+export type { VouchFigureProps } from './VouchFigure';
+
 export { default as UserIdentity } from './UserIdentity';
 export type { UserIdentityProps } from './UserIdentity';
 
