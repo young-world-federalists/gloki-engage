@@ -9,7 +9,7 @@ import { interpolate, translatePlural } from './plural';
 import { startLocale } from './browserLocale';
 import { isPilot } from '../appMode';
 
-export type { Locale, PluralForms, Vars } from './types';
+export type { Locale, Vars } from './types';
 
 /** Available locales, in switcher order. Labels resolve through `t(labelKey)`. */
 export const LOCALES: { code: Locale; labelKey: string }[] = [
