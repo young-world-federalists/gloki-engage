@@ -290,6 +290,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
     stage,
     snapshot,
     isMember,
+    holdsCommunity,
     membersOnly,
     communityName,
     openComposer,

@@ -29,6 +29,16 @@
   color: $warning-text;
   margin: 0;
 }
+// "Join", after "To take part, join {community}." (as on the Solutions board).
+.inlineLink {
+  @include type-note;
+  color: $link;
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .error {
   @include type-note;
   color: $error-text;

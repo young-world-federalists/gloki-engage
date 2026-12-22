@@ -89,7 +89,7 @@ const sw: Dictionary = {
   'pathway.nowNext.share': "Shiriki",
   'pathway.nowNext.showStage': "Onyesha {stage}",
   'pathway.nowNext.sinceCauses': "Sababu mpya: {c}.",
-  'pathway.nowNext.sinceLast': "Tangu ulipoangalia mara ya mwisho:",
+  'pathway.nowNext.sinceLast': "Tangu mara ya mwisho:",
   'pathway.nowNext.sinceMoved': "Limehamia {stage}.",
   'pathway.nowNext.sinceSolutions': "Suluhisho mapya: {s}.",
   'pathway.nowNext.tellMembers': "Waambie wanachama",

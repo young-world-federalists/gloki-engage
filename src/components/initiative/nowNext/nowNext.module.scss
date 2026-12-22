@@ -109,12 +109,6 @@
   margin: 0;
 }
 
-// The catch-up line, after the status: plain words, not announced.
-.catchUp {
-  @include type-note;
-  margin: 0;
-}
-
 // The author row, after a hairline: one paragraph (who moves it on, why not yet,
 // "More for authors"), then the move button (md, 44px). Kept tight, 4px either side
 // of the hairline: an author's box keeps to 330 px (English) and 370 (French,

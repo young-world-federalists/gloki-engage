@@ -31,7 +31,7 @@ import { Button, Modal } from '../../shared';
 import DateChips from './DateChips';
 import { inDaysAtHour, pickedMoment, type DateChip, type DatePick } from './dates';
 import { moveIssue, readSolutions, readSolutionTexts, shortWords } from './reads';
-import { markOwnMove, moveFailure, type MoveFailure } from './moving';
+import { clearOwnMove, markOwnMove, moveFailure, type MoveFailure } from './moving';
 import type { NowNextState } from './useProgressInput';
 import styles from './nowNext.module.scss';
 
@@ -232,6 +232,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
         markOwnMove(issueId, 'vote');
         await moveIssue(serverUrl, publicKey, issueId, 'vote');
       } catch (err) {
+        clearOwnMove(issueId);
         setFailure(moveFailure(err, t));
         return;
       }
@@ -256,6 +257,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
         return;
       }
       if (now.stage && now.stage !== 'proposals') {
+        clearOwnMove(issueId);
         setFailure(null);
         setOtherMoved(true);
         await state.snapshot.refresh();

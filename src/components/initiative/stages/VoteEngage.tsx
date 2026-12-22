@@ -4,7 +4,6 @@ import StageGate from '../../community/StageGate';
 import VoteStage from '../../stages/VoteStage';
 import VoteExplainer from './VoteExplainer';
 import VotePreview from './VotePreview';
-import { useDemoLink } from '../../../hooks/useDemoMode';
 import { useIssueSnapshot } from '../../../hooks/useIssueSnapshot';
 import { SECRET_BALLOT_PROPERTY } from '../../../services/contracts/secretBallot';
 import { useCommunityTrust } from '../../../hooks/useCommunityTrust';
@@ -15,6 +14,7 @@ import { Banner, Button } from '../../shared';
 import { BOX, msgText } from '../../../services/pathway/progressMessages';
 import { useVotePlan } from '../../collaboration/flows/voting/QVFlow.plan';
 import type { BoxFacts } from '../nowNext';
+import { useJoinPath } from '../nowNext/join';
 import styles from './VoteEngage.module.scss';
 
 interface VoteEngageProps {
@@ -28,6 +28,15 @@ interface VoteEngageProps {
   onSecretFacts?: (facts: BoxFacts | null) => void;
   /** Demo pages only: after the reader's open ballot went in. */
   onDemoWrote?: () => void;
+  /**
+   * The issue page's answer on membership: false shows how to join, whatever the member list
+   * says (a reader whose node does not hold the community cannot read it). Left out, the list decides.
+   */
+  member?: boolean | null;
+  /** The reader's node holds the community: where "Join in" goes (`joinPath`). Default true. */
+  holdsCommunity?: boolean;
+  /** The community's name as the page knows it (for a non-member, from its public copy). */
+  communityName?: string;
 }
 
 /**
@@ -40,16 +49,18 @@ interface VoteEngageProps {
  * ({@link VoteStage}) stays gated by the community's per-stage trust rule.
  * The preview does pure reads, so no write path leaks past the gate.
  */
-const VoteEngage: React.FC<VoteEngageProps> = ({ initiativeId, communityId, communityMemberCount, onSecretFacts, onDemoWrote }) => {
+const VoteEngage: React.FC<VoteEngageProps> = ({
+  initiativeId, communityId, communityMemberCount, onSecretFacts, onDemoWrote, member, holdsCommunity = true, communityName: givenName,
+}) => {
   const { t, tn } = useI18n();
   const navigate = useNavigate();
-  const demoLink = useDemoLink();
+  const joinTo = useJoinPath(communityId, holdsCommunity);
   const { canCurrentUserParticipate, isReady, isMember, ruleFor } = useCommunityTrust(communityId);
   const { isOrganization } = useOrganization();
   const me = useAppSelector((s) => s.user.publicKey);
   const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
   const nameRead: unknown = useAppSelector((s) => s.communities.communityProperties[communityId]?.name);
-  const communityName = typeof nameRead === 'string' ? nameRead : '';
+  const communityName = (typeof nameRead === 'string' ? nameRead : '') || givenName || '';
   // Whether the vote is (or is about to be) secret, from the issue's shared reading: the gate's
   // line for a member who is not verified differs. Nothing here reads the ballot.
   const { state: planState, secretSaid } = useVotePlan(initiativeId);
@@ -62,19 +73,21 @@ const VoteEngage: React.FC<VoteEngageProps> = ({ initiativeId, communityId, comm
   // Mirror StageGate's loading grace (reads are harmless in the mock): assume
   // participation while permissions load, so we don't flash the preview.
   const canVote = !isReady || canCurrentUserParticipate('vote');
-  // The people who cannot act (PLAN.md 5.5.1): an organisation, and someone who has not joined.
-  const notMember = isReady && !isOrganization && Array.isArray(members) && !!me && !isMember(me) && ruleFor('vote') !== 'anyone';
+  // The people who cannot act (PLAN.md 5.5.1): an organisation, and someone who has not joined
+  // (by the page's answer when it gives one, as the box does).
+  const listSaysNot = Array.isArray(members) && !!me && !isMember(me);
+  const notMember = isReady && !isOrganization && ruleFor('vote') !== 'anyone' && (member !== undefined ? member === false : listSaysNot);
 
   return (
     <div className={styles.engage}>
       {isOrganization ? (
         <Banner tone="info">{msgText(t, tn, BOX.organisation())}</Banner>
-      ) : notMember && communityName ? (
+      ) : notMember ? (
         <Banner
           tone="info"
-          action={<Button size="sm" onClick={() => navigate(demoLink(`/community/${communityId}`))}>{t('gate.join', 'Join in')}</Button>}
+          action={<Button size="sm" onClick={() => navigate(joinTo)}>{t('gate.join', 'Join in')}</Button>}
         >
-          {msgText(t, tn, BOX.join(communityName))}
+          {msgText(t, tn, communityName ? BOX.join(communityName) : BOX.joinThis())}
         </Banner>
       ) : (
         <StageGate communityId={communityId} stage="vote" voteMode={voteMode} pathway>

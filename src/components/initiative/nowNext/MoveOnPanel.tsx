@@ -45,7 +45,7 @@ import StartVoteSheet, { type VoteStarted } from './StartVoteSheet';
 import ShareMessageButton, { ShareSheet } from './ShareMessageButton';
 import { useShareMessage } from './share';
 import { heartsOf, leadersOf, moveIssue, readCauses, readOpenVote, shortWords } from './reads';
-import { isLater, logEntry, markOwnMove, moveFailure, type MoveFailure } from './moving';
+import { clearOwnMove, isLater, logEntry, markOwnMove, moveFailure, type MoveFailure } from './moving';
 import type { BoxFacts, NowNextState } from './useProgressInput';
 import styles from './nowNext.module.scss';
 
@@ -286,6 +286,7 @@ export default function MoveOnPanel({
         markOwnMove(state.issueId, next);
         await moveIssue(serverUrl, publicKey, state.issueId, next);
       } catch (err) {
+        clearOwnMove(state.issueId);
         setFailure(moveFailure(err, t));
         return;
       }
@@ -311,6 +312,7 @@ export default function MoveOnPanel({
           release();
         }
       } else if (isLater(plans.stage, next)) {
+        clearOwnMove(state.issueId);
         setFailure(null);
         setConfirm(null);
         setOtherMoved(plans.stage);

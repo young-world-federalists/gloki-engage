@@ -48,7 +48,7 @@ const sw: Dictionary = {
   'pathway.box.voteVoted.other': "Wamepiga kura: {n} kati ya wanachama {v} wanaoweza kupiga kura.",
   'pathway.box.voteVotedRoll.one': "Wamepiga kura: {n} kati ya mtu {r} aliye kwenye orodha ya wapiga kura.",
   'pathway.box.voteVotedRoll.other': "Wamepiga kura: {n} kati ya watu {r} walio kwenye orodha ya wapiga kura.",
-  'pathway.box.mandateStatus': "Halilazimishi: linasema wapiga kura wanataka nini kifanyike. Hii ni hatua ya mwisho.",
+  'pathway.box.mandateStatus': "Halilazimishi: linasema wapiga kura wanataka nini. Hii ni hatua ya mwisho.",
   'pathway.box.mandateStatusNone': "Hakuna agizo. Hii ni hatua ya mwisho.",
   'pathway.box.lastStep': "Hii ni hatua ya mwisho.",
   'pathway.box.nextPlanned': "Inayofuata: {stage}, imepangwa {date}. Inaweza kuanzishwa na {mover} pekee.",

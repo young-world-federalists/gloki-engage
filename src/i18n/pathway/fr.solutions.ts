@@ -17,6 +17,7 @@ const fr: Dictionary = {
   'pathway.solutions.loading': "Chargement des solutions…",
   'pathway.solutions.loadFailed': "Les solutions ne se sont pas chargées. Vérifiez votre connexion et réessayez.",
   'pathway.solutions.empty': "Aucune solution pour l'instant. Écrivez la première.",
+  'pathway.solutions.emptyRead': "Aucune solution pour l'instant.",
   'pathway.solutions.add': "Ajouter une solution",
   'pathway.solutions.continue': "Continuer votre solution",
   'pathway.solutions.added': "Votre solution est ajoutée. Demandez aux gens de la soutenir.",

@@ -6,7 +6,7 @@ const fr: Dictionary = {
   'pathway.mandate.recapNoWinner': "Aucune solution ne l'a emporté : il n'y a pas de mandat.",
   'pathway.mandate.noWinnerTitle': 'Le vote s’est terminé sans gagnant',
   // The record (PLAN.md 5.2 W1-G, services/pathway/mandateRecord.ts).
-  'pathway.mandate.notBinding': "Non contraignant : il dit ce que les votants veulent voir fait.",
+  'pathway.mandate.notBinding': "Non contraignant : il dit ce que veulent les votants.",
   'pathway.mandate.eligibleUnrecorded': "Le nombre de membres qui pouvaient voter n'a pas été enregistré à la fin du vote.",
   'pathway.mandate.decidedBy.one': 'Décidé par {n} sur {v} membre pouvant voter dans {community}, une communauté de {m}.',
   'pathway.mandate.decidedBy.other': 'Décidé par {n} sur {v} membres pouvant voter dans {community}, une communauté de {m}.',
