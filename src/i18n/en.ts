@@ -42,24 +42,20 @@ const en: Dictionary = {
   'nav.mandate': 'Mandate',
   'nav.skipToContent': 'Skip to content',
   // Reframes the global StageFooter as cross-community discovery (P1) — distinct
-  // from the per-initiative stage strip's next-step nav.
+  // from the issue page's own steps.
   'nav.browseByStage': 'Browse by stage',
 
-  // AppHeader section eyebrows (Wave 1)
-  'header.section.discussion': 'Causes',
+  // The AppHeader caption on the collaboration and issue views
   'header.section.collaboration': 'Issue',
 
-  // Canonical FULL stage labels (CommunityHome badges, InitiativeDashboard
-  // cards, CreateInitiativePage stepper). Two families only: nav.* = short,
+  // Canonical FULL stage labels. Two families only: nav.* = short,
   // stage.* = full. The old dashboard.stage.{id}.label aliases are collapsed
-  // into this family; dashboard.stage.{id}.desc remains dashboard copy.
+  // into this family.
   'stage.problem': 'Problem',
   'stage.discussion': 'Causes',
   'stage.proposals': 'Solutions',
   'stage.vote': 'Vote',
   'stage.mandate': 'Mandate',
-  // Per-initiative stage strip (the where-is-this-initiative marker).
-  'stage.initiativeStripLabel': 'Stages of this issue',
 
   // Language switcher (language names stay as endonyms across all locales)
   'lang.switch': 'Language',
