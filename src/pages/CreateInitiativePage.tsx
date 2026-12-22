@@ -1,159 +1,177 @@
-import React, { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, MessageSquare, FileText, Vote, ScrollText, Plus, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../store/hooks';
-import { fetchCollaborations } from '../store/slices/communitiesSlice';
+import { fetchCollaborations, fetchCommunityMembers } from '../store/slices/communitiesSlice';
 import { createInitiative } from '../services/contracts/community';
 import { isGlokiEngageCommunityContract } from '../services/contracts/glokiEngageCommunity';
 import { createInitiativeOnChain } from '../services/contracts/glokiEngageInitiative';
-import { sanitizeExternalUrl } from '../utils/urlSafety';
-import { useT } from '../i18n';
-import { Banner, Button, CountryMultiSelect, InfoDisclosure, StageStrip } from '../components/shared';
+import { checkProblem, EMPTY_PROBLEM, type ProblemCheck, type ProblemFormValue } from '../services/pathway/problemForm';
+import { useI18n } from '../i18n';
+import { Banner, Button, InfoDisclosure, StageStrip } from '../components/shared';
+import ProblemFields from '../components/initiative/ProblemFields';
 import { useOrganization } from '../hooks/useOrganization';
+import { useDraft } from '../hooks/useDraft';
+import { useCommunityTrust } from '../hooks/useCommunityTrust';
 import styles from './CreateInitiativePage.module.scss';
 import { errorText } from '../services/errorText';
 
-// ─── Vocabulary decision (Gloki product voice, confirmed with Eston, Batch 3 C7)
-// An *initiative* is the whole effort that travels the 5-stage pipeline
-// (Problem → Discussion → Proposals → Vote → Mandate). A *problem* is its
-// starting point: the founding statement you name at Stage 1, which the
-// community validates. So the object is ALWAYS an "initiative"; "problem" is
-// reserved for Stage 1 and the founding statement. The single create verb is
-// "Start" ("Start an initiative"), never "Create". Keep copy consistent with
-// this across Home, the stage feed, the menus, and this page.
+// ─── Vocabulary (PLAN.md 3): the object is an "issue", its first step the
+// problem. The single create verb is "Start" ("Start an issue"), never
+// "Create". The five steps are Problem, Causes, Solutions, Vote, Mandate.
 
-// English here is the source copy; the render wires each field through t().
-// Stage labels use the canonical `stage.{id}` family (shared with the dashboard
-// badges and the footer). Per-stage step-circle colors live in the SCSS module
-// (.stepCircle_{id}) rather than as inline hex here.
-const STAGES = [
-  {
-    id: 'problem',
-    name: 'Problem',
-    icon: AlertTriangle,
-    description: 'Your community votes on whether this is a real problem worth addressing before it moves forward.',
-  },
-  {
-    id: 'discussion',
-    name: 'Causes',
-    icon: MessageSquare,
-    description: 'Community members name the causes of the problem and vote them up or down. The most-supported causes are carried into Solutions.',
-  },
-  {
-    id: 'proposals',
-    name: 'Solutions',
-    icon: FileText,
-    description: 'Members submit concrete solutions for how to solve the problem. The community reviews and approves solutions. Modifications can still be suggested at this stage.',
-  },
-  {
-    id: 'vote',
-    name: 'Vote',
-    icon: Vote,
-    description: 'Everyone gets the same number of points and spends them on hearts for the solutions. Many hearts on one solution cost more than spreading them.',
-  },
-  {
-    id: 'mandate',
-    name: 'Mandate',
-    icon: ScrollText,
-    description: 'The winning solution becomes a mandate. Community members can pledge to support its implementation. This is the community\'s commitment to action.',
-  },
-];
+const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+/** The in-app address of an issue's page. */
+const issuePath = (host: string, agent: string, communityId: string, issueId: string): string =>
+  `/initiative/${encodeURIComponent(host)}/${encodeURIComponent(agent)}/${communityId}/${issueId}`;
+
+/**
+ * What happens to an issue, step by step (the (i) panel). These are W1-A's
+ * step lines (PLAN.md 5.2), kept here in area `problem` until W1-A exports
+ * its own; then the panel should use those.
+ */
+const StepLines: React.FC<{ communityId: string }> = ({ communityId }) => {
+  const { t } = useI18n();
+  const { ruleFor, isReady } = useCommunityTrust(communityId);
+  const verifiedVote = !isReady || ruleFor('vote') === 'verified';
+  const lines: { id: string; name: string; line: string }[] = [
+    {
+      id: 'problem',
+      name: t('stage.problem', 'Problem'),
+      line: t('pathway.problem.howProblem', 'Members second it if they share the problem. It can move on when at least half of the members have seconded it.'),
+    },
+    {
+      id: 'discussion',
+      name: t('stage.discussion', 'Causes'),
+      line: t('pathway.problem.howCauses', 'Members name what causes the problem and agree or disagree with each cause.'),
+    },
+    {
+      id: 'proposals',
+      name: t('stage.proposals', 'Solutions'),
+      line: t('pathway.problem.howSolutions', 'Members add solutions and back the ones they want.'),
+    },
+    {
+      id: 'vote',
+      name: t('stage.vote', 'Vote'),
+      line: verifiedVote
+        ? t('pathway.problem.howVoteVerified', 'Verified members give hearts to the solutions they want.')
+        : t('pathway.problem.howVoteMembers', 'Members give hearts to the solutions they want.'),
+    },
+    {
+      id: 'mandate',
+      name: t('stage.mandate', 'Mandate'),
+      line: t('pathway.problem.howMandate', "The solution with the most hearts becomes the community's mandate. If the vote is tied or nobody votes, there is no mandate."),
+    },
+  ];
+  return (
+    <>
+      <ol className={styles.stepList}>
+        {lines.map((l) => (
+          <li key={l.id} className={styles.stepItem}>
+            <span className={styles.stepName}>{l.name}</span>
+            <span className={styles.stepLine}>{l.line}</span>
+          </li>
+        ))}
+      </ol>
+      <p className={styles.moverLine}>{t('pathway.problem.howMover', 'You will move it from one step to the next. It cannot go back a step.')}</p>
+    </>
+  );
+};
 
 const CreateInitiativePage: React.FC = () => {
-  const { communityId } = useParams<{ communityId: string }>();
+  const { communityId = '' } = useParams<{ communityId: string }>();
+  const [params] = useSearchParams();
+  const fromId = params.get('from') ?? '';
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const t = useT();
+  const { t } = useI18n();
   const { isOrganization } = useOrganization();
   const { publicKey, serverUrl, contracts } = useAppSelector((s) => s.user);
   const community = contracts.find((c) => c.id === communityId);
   const isGlokiEngageCommunity = !!community && isGlokiEngageCommunityContract(community);
+  const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
+  const membersLoading = useAppSelector((s) => !!s.communities.membersLoading[communityId]);
+  const collaborations = useAppSelector((s) => s.communities.communityCollaborations[communityId]);
+  // Null while the member list is not in: the form shows, and the button asks again before anything is sent.
+  const isMember = Array.isArray(members) && publicKey ? members.some((m) => same(m, publicKey)) : Array.isArray(members) ? false : null;
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [evidence, setEvidence] = useState<string[]>(['']);
-  const [countries, setCountries] = useState<string[]>([]);
+  // Kept in this tab until the issue is started (a reload, a look elsewhere and back).
+  const draft = useDraft<ProblemFormValue>(`community-${communityId}`, fromId ? `newIssue-${fromId}` : 'newIssue', EMPTY_PROBLEM);
+  const [check, setCheck] = useState<ProblemCheck | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleEvidenceChange = (index: number, value: string) => {
-    setEvidence((prev) => prev.map((item, i) => (i === index ? value : item)));
-  };
+  // `?from=<issue>`: a new issue from one whose vote had no winner (the mandate
+  // page links it). Only an issue this community lists, and only into an empty form.
+  const fromIssue = fromId ? collaborations?.find((c) => c.id === fromId && c.type === 'initiative') : undefined;
+  useEffect(() => {
+    if (!fromId || collaborations || !serverUrl || !publicKey || !communityId) return;
+    void dispatch(fetchCollaborations({ serverUrl, publicKey, contractId: communityId }));
+  }, [fromId, collaborations, serverUrl, publicKey, communityId, dispatch]);
+  const prefilled = useRef('');
+  useEffect(() => {
+    if (!fromIssue || prefilled.current === fromIssue.id) return;
+    prefilled.current = fromIssue.id;
+    if (draft.hasText) return;
+    const link = fromIssue.hostServer && fromIssue.hostAgent
+      ? `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}${issuePath(fromIssue.hostServer, fromIssue.hostAgent, communityId, fromIssue.id)}`
+      : '';
+    draft.setValue({
+      title: fromIssue.title ?? '',
+      text: fromIssue.description ?? '',
+      sources: link ? [link, ''] : [''],
+      countries: [],
+    });
+  }, [fromIssue, draft, communityId]);
 
-  const handleAddEvidence = () => {
-    setEvidence((prev) => [...prev, '']);
-  };
-
-  const handleRemoveEvidence = (index: number) => {
-    setEvidence((prev) => prev.filter((_, i) => i !== index));
+  /** The member list, read now if this page does not have it. Null when it cannot be read. */
+  const memberList = async (): Promise<string[] | null> => {
+    if (Array.isArray(members)) return members;
+    if (!serverUrl || !publicKey) return null;
+    const result = await dispatch(fetchCommunityMembers({ serverUrl, publicKey, contractId: communityId }));
+    return fetchCommunityMembers.fulfilled.match(result) && Array.isArray(result.payload.members) ? result.payload.members : null;
   };
 
   const handleSubmit = async () => {
+    if (isSubmitting) return;
     setError(null);
-
-    if (!title.trim()) {
-      setError(t('initiative.error.titleRequired', 'Please describe the problem'));
-      return;
-    }
-    if (!description.trim()) {
-      setError(t('initiative.error.descRequired', 'Please explain why this matters'));
-      return;
-    }
+    const checked = checkProblem(draft.value);
+    setCheck(checked);
+    setAttempt((n) => n + 1);
+    if (!checked.value) return;
     if (!serverUrl || !publicKey || !communityId) {
       setError(t('common.notLoggedIn', 'Not logged in'));
       return;
     }
 
-    const normalizedEvidence: string[] = [];
-    for (const candidate of evidence) {
-      const trimmed = candidate.trim();
-      if (!trimmed) continue;
-
-      const safeUrl = sanitizeExternalUrl(trimmed);
-      if (!safeUrl) {
-        setError(t('initiative.error.badEvidenceUrl', 'Evidence links must use a valid http or https URL'));
-        return;
-      }
-
-      normalizedEvidence.push(safeUrl);
-    }
-
     setIsSubmitting(true);
     try {
+      // A non-member's issue would be deployed and then refused by the community.
+      const list = await memberList();
+      if (!list) {
+        setError(t('pathway.problem.memberCheckFailed', 'We could not check that you are a member of this community. Nothing was sent. Try again.'));
+        return;
+      }
+      if (!list.some((m) => same(m, publicKey))) return; // The page now says to join first.
+
+      let issueId: string;
       if (isGlokiEngageCommunity) {
-        // Real path: the "title" field is short and descriptive, so it maps
-        // to the contract's `description`; the longer "why does this
-        // matter" field maps to `explanation`.
-        await createInitiativeOnChain({
-          serverUrl,
-          publicKey,
-          communityId,
-          details: {
-            description: title.trim(),
-            explanation: description.trim(),
-            links: normalizedEvidence,
-            countries,
-          },
-        });
+        // The title is the contract's `description`, "why it matters" its `explanation`.
+        issueId = await createInitiativeOnChain({ serverUrl, publicKey, communityId, details: checked.value });
       } else {
-        await createInitiative(serverUrl, publicKey, communityId, {
-          title: title.trim(),
-          description: description.trim(),
-          evidence: normalizedEvidence,
-          countries,
+        issueId = await createInitiative(serverUrl, publicKey, communityId, {
+          title: checked.value.description,
+          description: checked.value.explanation,
+          evidence: checked.value.links,
+          countries: checked.value.countries,
         });
+        // These communities send no events: the list is read again here.
+        void dispatch(fetchCollaborations({ serverUrl, publicKey, contractId: communityId }));
       }
-      // Demo communities emit no SSE events, so this is the only way a demo
-      // creation ever shows up — dispatched directly here. Real gloki-engage
-      // communities DON'T need this: CommunityView's own contract_write
-      // listener (active the whole time we're on this child route) already
-      // reacts to add_initiative's write and refetches collaborations itself.
-      if (!isGlokiEngageCommunity) {
-        dispatch(fetchCollaborations({ serverUrl, publicKey, contractId: communityId }));
-      }
-      // The feed shows a one-shot confirmation — the new card appears only after
-      // the contract deploy resolves, which reads as silence otherwise (S18 W1, m3).
-      navigate(`/community/${communityId}`, { state: { initiativeCreated: true } });
+      draft.clear();
+      // The new issue's own page; it was started by this person, on their node.
+      navigate(issuePath(serverUrl, publicKey, communityId, issueId), { state: { issueStarted: true } });
     } catch (err) {
       console.error('[CreateInitiative] Submit failed:', err);
       setError(t('initiative.error.submitFailed', 'We could not confirm that your issue was posted. What you wrote is still here. {detail}', { detail: errorText(err, t) }));
@@ -162,10 +180,7 @@ const CreateInitiativePage: React.FC = () => {
     }
   };
 
-  // S33 — starting an initiative is the most consequential act in the product,
-  // and it consults no permission predicate, so the organization block has to be
-  // explicit here. An institution opening a governance initiative would directly
-  // contradict what the organization sign-in promises.
+  // S33: an organisation does not start issues (see StageGate).
   if (isOrganization) {
     return (
       <div className={styles.page}>
@@ -187,20 +202,31 @@ const CreateInitiativePage: React.FC = () => {
     );
   }
 
+  if (isMember === false && !membersLoading) {
+    return (
+      <div className={styles.page}>
+        <Banner
+          tone="info"
+          action={
+            <Button size="sm" onClick={() => navigate('/identity/join')}>
+              {t('gate.join', 'Join in')}
+            </Button>
+          }
+        >
+          {t('pathway.problem.membersOnly', 'Only members can start an issue here. Join the community first.')}
+        </Banner>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.page}>
-      {/* The page title + back button render in the AppHeader title block (S23). */}
-
-      {/* Compact, read-only pipeline strip — keeps the 5-stage context visible
-          even though the explainer prose is behind the (i). */}
+      {/* The page title and back button are in the AppHeader. */}
       <StageStrip />
 
-      {/* Form */}
       <div className={styles.card}>
         <div className={styles.formTitleRow}>
           <h2>{t('initiative.formTitle', 'Your issue')}</h2>
-          {/* Task-first: the "what is an initiative / 5 stages / tips" explainer
-              prose lives behind the (i), next to the form it explains. */}
           <InfoDisclosure
             className={styles.infoTrigger}
             size="md"
@@ -212,42 +238,17 @@ const CreateInitiativePage: React.FC = () => {
                 <p>
                   {t(
                     'initiative.whatBody',
-                    "An issue starts with a problem you name. Members say if they share it, look for causes, suggest solutions and vote. The winning solution becomes a mandate.",
+                    'An issue starts with a problem you name. Members say if they share it, look for causes, suggest solutions and vote. The winning solution becomes a mandate.',
                   )}
                 </p>
-                <p>
-                  {t(
-                    'initiative.whatBody2',
-                    'Every member can follow each step.',
-                  )}
-                </p>
+                <p>{t('initiative.whatBody2', 'Every member can follow each step.')}</p>
               </section>
 
               <section className={styles.explainerSection}>
-                <h3>{t('initiative.stagesTitle', 'What happens at each stage')}</h3>
-                <div className={styles.stepper}>
-                  {STAGES.map((stage, index) => {
-                    const StageIcon = stage.icon;
-                    return (
-                      <div key={stage.id} className={styles.step}>
-                        <div className={styles.stepIndicator}>
-                          <div className={`${styles.stepCircle} ${styles[`stepCircle_${stage.id}`]}`}>
-                            <StageIcon size={16} />
-                          </div>
-                          {index < STAGES.length - 1 && <div className={styles.stepLine} />}
-                        </div>
-                        <div className={styles.stepContent}>
-                          <h4>{t(`stage.${stage.id}`, stage.name)}</h4>
-                          <p>{t(`initiative.stages.${stage.id}.desc`, stage.description)}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <h3>{t('pathway.problem.stepsTitle', 'What happens at each step')}</h3>
+                <StepLines communityId={communityId} />
               </section>
 
-              {/* Tips — each tip is a bold lead + body sentence. No <Trans>
-                  mechanism exists, so lead/body are split into sibling keys. */}
               <section className={`${styles.explainerSection} ${styles.tips}`}>
                 <h3>{t('initiative.tipsTitle', 'How to describe it well')}</h3>
                 <p><strong>{t('initiative.tips.specific.lead', 'Be specific.')}</strong> {t('initiative.tips.specific.body', '"Climate change is bad" won\'t get traction. "Our neighbourhood lacks recycling infrastructure" will.')}</p>
@@ -259,91 +260,26 @@ const CreateInitiativePage: React.FC = () => {
           </InfoDisclosure>
         </div>
 
-        <div className={styles.formGroup}>
-          <label htmlFor="initiativeTitle" className={styles.label}>{t('initiative.form.titleLabel', "What's the problem?")}</label>
-          <input
-            id="initiativeTitle"
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder={t('initiative.form.titlePlaceholder', 'Describe the problem in one clear sentence')}
-            className={styles.inputField}
-            disabled={isSubmitting}
-          />
-          <p className={styles.hint}>{t('initiative.form.titleHint', "One clear sentence. It becomes the title.")}</p>
-        </div>
+        {fromIssue && (
+          <p className={styles.fromLine}>{t('pathway.problem.fromNoWinner', 'Started from an issue whose vote had no winner.')}</p>
+        )}
 
-        <div className={styles.formGroup}>
-          <label htmlFor="initiativeDesc" className={styles.label}>{t('initiative.form.descLabel', 'Why does this matter?')}</label>
-          <textarea
-            id="initiativeDesc"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder={t('initiative.form.descPlaceholder', 'Explain the impact and why your community should care')}
-            className={`${styles.inputField} ${styles.textarea}`}
-            rows={6}
-            disabled={isSubmitting}
-          />
-          <p className={styles.hint}>{t('initiative.form.descHint', 'Say who is affected and how.')}</p>
-        </div>
+        <ProblemFields
+          value={draft.value}
+          onChange={draft.setValue}
+          check={check}
+          attempt={attempt}
+          disabled={isSubmitting}
+        />
 
-        <div className={styles.formGroup}>
-          <label className={styles.label}>{t('initiative.form.evidenceLabel', 'Supporting evidence')}</label>
-          <p className={styles.hint}>{t('initiative.form.evidenceHint', 'Links to articles, reports, or data that back up your case.')}</p>
-          {evidence.map((url, index) => (
-            <div key={index} className={styles.evidenceRow}>
-              <input
-                type="url"
-                value={url}
-                onChange={(e) => handleEvidenceChange(index, e.target.value)}
-                placeholder="https://..."
-                className={styles.inputField}
-                disabled={isSubmitting}
-              />
-              {evidence.length > 1 && (
-                <button
-                  type="button"
-                  className={styles.removeButton}
-                  onClick={() => handleRemoveEvidence(index)}
-                  disabled={isSubmitting}
-                  aria-label={t('initiative.form.removeLink', 'Remove link')}
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-          ))}
-          <button
-            type="button"
-            className={styles.addEvidenceButton}
-            onClick={handleAddEvidence}
-            disabled={isSubmitting}
-          >
-            <Plus size={16} />
-            {t('initiative.form.addLink', 'Add link')}
-          </button>
-        </div>
-
-        <div className={styles.formGroup}>
-          <label className={styles.label}>{t('initiative.form.countriesLabel', 'Countries affected')}</label>
-          <p className={styles.hint}>{t('initiative.form.countriesHint', 'Select which countries are most affected by this problem.')}</p>
-          <CountryMultiSelect
-            value={countries}
-            onChange={setCountries}
-            ariaLabel={t('initiative.form.countriesLabel', 'Countries affected')}
-            disabled={isSubmitting}
-          />
-        </div>
-
-        {error && <div className={styles.errorMessage}>{error}</div>}
+        {error && <p className={styles.errorMessage} role="alert">{error}</p>}
 
         <Button
           size="lg"
           fullWidth
           className={styles.submit}
           loading={isSubmitting}
-          disabled={!title.trim() || !description.trim()}
-          onClick={handleSubmit}
+          onClick={() => void handleSubmit()}
         >
           {isSubmitting ? t('initiative.submitting', 'Submitting…') : t('initiative.start', 'Start an issue')}
         </Button>

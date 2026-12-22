@@ -12,19 +12,22 @@ interface ProblemEngageProps {
   communityId: string;
   /** Active community member count — passed through to the vote flow's bar. */
   communityMemberCount: number;
+  /** The issue has moved on from the Problem step: the answers stay readable, the buttons do nothing. */
+  closed?: boolean;
 }
 
 /**
- * The Problem stage's Engage slot inside the shared InitiativeStageCard. Flush
- * (no card-in-a-card): the "Is this a shared problem?" vote ({@link ProblemVoteFlow},
- * gated by {@link StageGate}) with its threshold bar + caption is the whole body
- * now. The "Suggest" action and the problem-code chip moved to the card chin
- * (S30 A-5, {@link ProblemChinExtras}); discussion is the chin's DiscussionPill.
+ * The Problem step's answers: "Is this a shared problem?" ({@link ProblemVoteFlow},
+ * gated by {@link StageGate}), who seconded it and the rule with its numbers.
+ * Flush, no card in a card. The issue's own facts are {@link IssueFacts}; the
+ * problem code (and, in the demo only, "Suggest") are the card chin's
+ * ({@link ProblemChinExtras}).
  */
 const ProblemEngage: React.FC<ProblemEngageProps> = ({
   initiativeId,
   communityId,
   communityMemberCount,
+  closed = false,
 }) => {
   const t = useT();
 
@@ -34,12 +37,11 @@ const ProblemEngage: React.FC<ProblemEngageProps> = ({
         <ErrorBoundary fallbackMessage={t('problems.voteError', 'The vote on this problem did not load. This error does not change what you saved before.')}>
           <ProblemVoteFlow
             instanceId={`${initiativeId}_problem_vote`}
-            description=""
-            evidenceLinks={[]}
-            countries={[]}
             communityMemberCount={communityMemberCount}
             parentContractId={initiativeId}
             stageKey="problemVoteContractId"
+            communityId={communityId}
+            closed={closed}
           />
         </ErrorBoundary>
       </StageGate>

@@ -5,6 +5,7 @@ import { getTally } from '../collaboration/flows/voting/problemVoteApi';
 import { sanitizeExternalUrl } from '../../utils/urlSafety';
 import { getProblemFraming } from '../stages/ProblemStage.demo';
 import { isDemoDataMode } from '../../services/dataMode';
+import { secondsNeeded } from '../../services/pathway/problemForm';
 import type { StagePost } from './InitiativeStageCard';
 
 interface InitiativeDetails {
@@ -27,6 +28,8 @@ export interface UseInitiativePostResult {
   thresholdMet: boolean;
   /** Live "second" upvote count — drives the collapsed teaser + advance readiness. */
   up: number;
+  /** Seconds the Problem step needs: half the members, rounded up, at least one. */
+  needed: number;
   loading: boolean;
 }
 
@@ -135,10 +138,10 @@ export function useInitiativePost(
     };
   }, [framing, details, fallbackTitle]);
 
-  const needed = Math.max(Math.ceil(communityMemberCount * 0.5), 1);
+  const needed = secondsNeeded(communityMemberCount);
   const effectiveTally = reduxTally ?? tally;
   const up = effectiveTally?.up ?? 0;
   const thresholdMet = effectiveTally != null && up >= needed;
 
-  return { post, thresholdMet, up, loading };
+  return { post, thresholdMet, up, needed, loading };
 }

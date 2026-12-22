@@ -1,0 +1,117 @@
+@use '../../styles/variables' as *;
+
+// The problem's four fields (start form, edit sheet). Pathway roles only:
+// Label for field labels, Note for hints and errors, Meta for the counter.
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+}
+
+.group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.label {
+  @include type-label;
+  display: block;
+  color: $text;
+  margin: 0 0 $spacing-xs;
+  padding: 0;
+}
+
+.hint {
+  @include type-note;
+  margin: $spacing-xs 0 0;
+}
+
+.counter {
+  @include type-meta;
+  @include tabular-nums;
+  white-space: nowrap;
+}
+
+.error {
+  @include type-note;
+  color: $error-text;
+  margin: $spacing-xs 0 0;
+}
+
+.input {
+  @include text-field;
+  display: block;
+  box-sizing: border-box;
+
+  &::placeholder {
+    color: $text-soft;
+  }
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 140px;
+  line-height: $leading-read;
+}
+
+.sourceRow {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  margin-top: $spacing-sm;
+}
+
+.sourceBox {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.removeButton {
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: $touch-target-min;
+  height: $touch-target-min;
+  flex-shrink: 0;
+  background: transparent;
+  border: 1px solid $control-border;
+  border-radius: $radius-md;
+  color: $text-soft;
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      color: $error-text;
+      border-color: $error-text;
+    }
+  }
+
+  @include disabled-control;
+}
+
+.addButton {
+  @include type-label;
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-height: $touch-target-min;
+  margin-top: $spacing-sm;
+  padding: 0 $spacing-md;
+  background: transparent;
+  border: 1px solid $control-border;
+  border-radius: $radius-md;
+  color: $link;
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      border-color: $text;
+      background: $state-hover;
+    }
+  }
+
+  @include disabled-control;
+}

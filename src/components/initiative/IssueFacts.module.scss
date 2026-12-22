@@ -1,0 +1,74 @@
+@use '../../styles/variables' as *;
+
+// The issue's facts (a pathway screen): one Note line of facts that wraps, and
+// the sources fold. No chips, no boxes: plain words under the problem text.
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.line {
+  @include type-note;
+  margin: 0;
+}
+
+.dot {
+  color: $text-soft;
+}
+
+.countries:focus {
+  outline: none;
+}
+
+.countries:focus-visible {
+  @include focus-ring;
+}
+
+// A flag stays with its country's name.
+.country {
+  white-space: nowrap;
+}
+
+.spoken {
+  @include visually-hidden;
+}
+
+// "and 2 more": a text button with a 44px hit area that does not push the line apart.
+.more {
+  @include type-note;
+  position: relative;
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $link;
+  text-decoration: underline;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, #{$touch-target-min});
+    height: $touch-target-min;
+    transform: translate(-50%, -50%);
+  }
+}
+
+.sources {
+  margin: 0;
+}
+
+.summary {
+  @include type-label;
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  color: $link;
+  cursor: pointer;
+}
+
+.sourceList {
+  margin-top: $spacing-xs;
+}

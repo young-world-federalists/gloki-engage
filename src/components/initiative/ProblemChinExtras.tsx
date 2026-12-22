@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Copy, Send } from 'lucide-react';
 import { useT } from '../../i18n';
 import { codeForId } from '../../utils/problemCode';
+import { isDemoDataMode } from '../../services/dataMode';
 import styles from './ProblemChinExtras.module.scss';
 
 interface ProblemChinExtrasProps {
@@ -20,7 +21,8 @@ interface ProblemChinExtrasProps {
 
 /**
  * The Problem card's chin extras (S30 A-5): a "Suggest" secondary action pill
- * (DM the author) + the copyable problem-code chip. Lifted out of ProblemEngage's
+ * (DM the author), in the demo only (on a real issue it opened "This part is
+ * planned"), + the copyable problem-code chip. Lifted out of ProblemEngage's
  * body into the card chin so both chin owners render an identical set —
  * InitiativeStageCard via its `chinExtras` slot, FeedEngagePanel directly.
  *
@@ -43,15 +45,17 @@ const ProblemChinExtras: React.FC<ProblemChinExtrasProps> = ({
 
   return (
     <>
-      <button
-        type="button"
-        className={styles.suggestPill}
-        onClick={() => navigate(`${base}/suggest`, { state: { authorKey, authorName } })}
-        aria-label={t('card.suggestToAuthor', 'Send suggestion to author')}
-      >
-        <Send size={16} aria-hidden />
-        <span>{t('card.suggestToAuthorShort', 'Suggest')}</span>
-      </button>
+      {isDemoDataMode() && (
+        <button
+          type="button"
+          className={styles.suggestPill}
+          onClick={() => navigate(`${base}/suggest`, { state: { authorKey, authorName } })}
+          aria-label={t('card.suggestToAuthor', 'Send suggestion to author')}
+        >
+          <Send size={16} aria-hidden />
+          <span>{t('card.suggestToAuthorShort', 'Suggest')}</span>
+        </button>
+      )}
 
       <button
         type="button"
