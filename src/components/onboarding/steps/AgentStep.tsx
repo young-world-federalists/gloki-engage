@@ -4,7 +4,6 @@ import { useI18n } from '../../../i18n';
 import { isBeta } from '../../../appMode';
 import PhotoPicker from '../../identity/PhotoPicker';
 import { type DigitalAgent } from '../../identity/agent/digitalAgentStore';
-import { type Persona } from '../../../services/demo/fixtures/identity';
 import { COUNTRIES, OTHER_COUNTRY, getCountryName } from '../../../utils/countries';
 import { LANGUAGE_OPTIONS } from '../../../utils/languages';
 import styles from './steps.module.scss';
@@ -18,23 +17,29 @@ interface AgentFields {
 
 interface Props {
   agent: DigitalAgent | null;
-  voucher: Persona;
   onContinue: (fields: AgentFields) => void;
   /** Omitted when this is the flow's first step (direct entry, no invite). */
   onBack?: () => void;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
 }
 
+/** The browser's first language, if the list of options has it. */
+function browserLanguage(): string {
+  const code = (navigator.language || '').toLowerCase().split('-')[0];
+  return LANGUAGE_OPTIONS.some((o) => o.value === code) ? code : '';
+}
+
 // No "Skip for now" here: "already onboarded" is decided by the real profile
 // contract (userSlice.ts's fetchContracts), and skipping writes none, so a
 // skipper was sent back to /welcome on every later sign-in (S46).
-const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headingRef }) => {
+const AgentStep: React.FC<Props> = ({ agent, onContinue, onBack, headingRef }) => {
   const { t, locale } = useI18n();
   const [displayName, setDisplayName] = useState(agent?.displayName ?? '');
   const [photo, setPhoto] = useState(agent?.photo ?? '');
   const [country, setCountry] = useState(agent?.country ?? '');
   // Single primary language (legacy multi-language agents collapse to their first).
-  const [language, setLanguage] = useState(agent?.languages?.[0] || voucher.languages?.[0] || '');
+  // The default is the browser's language when it is one of the options, never a sample person's.
+  const [language, setLanguage] = useState(() => agent?.languages?.[0] || browserLanguage());
 
   // S42 — an organisation account's name is the organisation's, not a person's.
   const isOrganisation = agent?.accountKind === 'organisation';

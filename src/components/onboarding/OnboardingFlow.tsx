@@ -1,5 +1,5 @@
-import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Stepper, Button, Card } from '../shared';
 import AppHeader from '../AppHeader';
 import { useT } from '../../i18n';
@@ -8,33 +8,25 @@ import { useDigitalAgent } from '../identity/agent/useDigitalAgent';
 import { saveDigitalAgentProfile, type DigitalAgentProfileFields } from '../identity/agent/digitalAgentContract';
 import { setDigitalAgentProfile } from '../../store/slices/userSlice';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { getVoucher, defaultVouchers } from '../../services/demo/fixtures/identity';
-import { ONBOARDING_SEED } from '../../services/trustModel';
 import { getBetaDoor } from './betaDoor';
 import { pendingAsk } from '../identity/verification/pendingAsk';
-import InviteStep from './steps/InviteStep';
-import VouchStep from './steps/VouchStep';
-import HowItWorksStep from './steps/HowItWorksStep';
 import AgentStep from './steps/AgentStep';
 import RulesStep from './steps/RulesStep';
 import ReadyStep from './steps/ReadyStep';
 import KindStep from './steps/KindStep';
 import styles from './OnboardingFlow.module.scss';
 
-// Demo: invitation entry (?invite=CODE) walks all 6 steps; direct entry (no
-// invite param — e.g. the root URL's first-run redirect) skips straight to
-// building the profile, since there's no inviter or vouch relationship to explain.
-// S42 beta: save your key → account kind → profile → ready. Invite, trust and
-// the pipeline explainer are demo framing; hidden, not deleted.
-type OnboardingStepKey = 'invite' | 'vouch' | 'how' | 'agent' | 'rules' | 'ready' | 'kind';
-const INVITATION_STEPS: OnboardingStepKey[] = ['invite', 'vouch', 'how', 'agent', 'rules', 'ready'];
+// `/welcome` is a real page (RealOnlyPage): it walks the direct steps, or the
+// beta's. The invitation sequence (?invite=CODE: invite, trust, how it works)
+// put a sample inviter and sample vouches in front of a real newcomer, so it is
+// no longer reachable here; InviteStep, VouchStep and HowItWorksStep stay in
+// the repo, unused, for a demo variant of this page.
+// S42 beta: account kind → profile → ready.
+type OnboardingStepKey = 'agent' | 'rules' | 'ready' | 'kind';
 const DIRECT_STEPS: OnboardingStepKey[] = ['agent', 'rules', 'ready'];
 const BETA_STEPS: OnboardingStepKey[] = ['kind', 'agent', 'ready'];
 
 const STEP_LABELS: Record<OnboardingStepKey, [string, string]> = {
-  invite: ['onboarding.step.invite', 'Invite'],
-  vouch: ['onboarding.step.vouch', 'Trust'],
-  how: ['onboarding.step.how', 'How'],
   agent: ['onboarding.step.agent', 'You'],
   rules: ['onboarding.step.rules', 'Rules'],
   ready: ['onboarding.step.ready', 'Ready'],
@@ -43,10 +35,8 @@ const STEP_LABELS: Record<OnboardingStepKey, [string, string]> = {
 
 /**
  * Lane A — guided first-run journey, routed at `/welcome/*`.
- * `?invite=CODE` selects the full invitation sequence; its absence (the
- * common case — a self-serve agent, or the root URL's first-run redirect)
- * selects the shorter direct-entry sequence starting at the profile form.
- * The beta build (appMode.ts) always walks BETA_STEPS.
+ * The full app walks the direct steps (profile, rules, ready); the beta build
+ * (appMode.ts) walks BETA_STEPS. A `?invite=` in the address is ignored.
  *
  * Nothing about step position or profile fields persists locally — step
  * position is plain in-memory state (lost on refresh, which is fine for a
@@ -58,13 +48,10 @@ const OnboardingFlow: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const [params] = useSearchParams();
   const { agent, saveAgent } = useDigitalAgent();
   const { serverUrl, publicKey, digitalAgentProfile, digitalAgentContractId } = useAppSelector((s) => s.user);
 
-  const inviteCode = params.get('invite');
-  const stepKeys = isBeta ? BETA_STEPS : inviteCode ? INVITATION_STEPS : DIRECT_STEPS;
-  const voucher = getVoucher(inviteCode);
+  const stepKeys = isBeta ? BETA_STEPS : DIRECT_STEPS;
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
   const [index, setIndex] = useState(0);
@@ -77,16 +64,6 @@ const OnboardingFlow: React.FC = () => {
   // profile that already existed when this page first loaded should skip
   // the flow. "Start over" clears it to walk the steps again.
   const [alreadyOnboarded, setAlreadyOnboarded] = useState(() => !!digitalAgentProfile);
-
-  // Seed the vouch as soon as an invited newcomer arrives, so it survives a later skip.
-  // S42: not in the beta — nobody has vouched for a real newcomer yet, and the
-  // verification hub says so honestly.
-  const seedInvitedVouch = useEffectEvent(() => {
-    if (!isBeta && inviteCode && !agent?.invitedBy) {
-      saveAgent({ invitedBy: voucher.publicKey, vouchedBy: defaultVouchers(voucher.publicKey) });
-    }
-  });
-  useEffect(() => seedInvitedVouch(), []);
 
   // Move focus to the step heading on each step change (announced via the live region).
   useEffect(() => {
@@ -182,7 +159,6 @@ const OnboardingFlow: React.FC = () => {
     const [i18nKey, fallback] = STEP_LABELS[key];
     return { label: t(i18nKey, fallback) };
   });
-  const vouchCount = agent?.vouchedBy?.length ?? 1;
   const currentKey = stepKeys[index];
   // The beta never asks for the deliberation consent (no deliberation yet), so
   // the Ready step must not nudge for it.
@@ -202,18 +178,6 @@ const OnboardingFlow: React.FC = () => {
         </p>
 
         <div className={styles.stepBody}>
-          {currentKey === 'invite' && <InviteStep headingRef={headingRef} voucher={voucher} onContinue={() => go(index + 1)} />}
-          {currentKey === 'vouch' && (
-            <VouchStep headingRef={headingRef} voucher={voucher} vouchCount={vouchCount} onBack={() => go(index - 1)} onContinue={() => go(index + 1)} />
-          )}
-          {currentKey === 'how' && (
-            <HowItWorksStep
-              headingRef={headingRef}
-              vouchCount={agent?.vouchedBy?.length ?? ONBOARDING_SEED}
-              onBack={() => go(index - 1)}
-              onContinue={() => go(index + 1)}
-            />
-          )}
           {currentKey === 'kind' && (
             <KindStep
               headingRef={headingRef}
@@ -227,7 +191,6 @@ const OnboardingFlow: React.FC = () => {
             <AgentStep
               headingRef={headingRef}
               agent={agent}
-              voucher={voucher}
               onBack={index > 0 ? () => go(index - 1) : undefined}
               onContinue={(fields) => {
                 submitProfile(fields);

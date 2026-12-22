@@ -7,7 +7,7 @@ import { initialsOf } from '../../utils/initials';
 import { getPersona, DEMO_PARTICIPATION } from '../../services/demo/fixtures/identity';
 import { getLanguageNative } from '../../utils/languages';
 import { accountKindLabel } from '../onboarding/accountKinds';
-import { isBeta } from '../../appMode';
+import { useDemoMode } from '../../hooks/useDemoMode';
 import { SmartImage } from '../shared/connectivity';
 import styles from './DigitalAgentCard.module.scss';
 
@@ -19,9 +19,13 @@ interface Props {
 const DigitalAgentCard: React.FC<Props> = ({ agent, onEdit }) => {
   const t = useT();
   const name = agent.displayName?.trim() || t('agent.unnamed', 'Your profile');
-  const voucherCountries = agent.vouchedBy
-    .map((k) => getPersona(k)?.country)
-    .filter((c): c is string => !!c);
+  // Who vouched and the participation list below come from sample people and a
+  // sample history (services/demo/fixtures). A real page shows neither: a
+  // person's own card must not show vouches or activity they never had.
+  const isDemo = useDemoMode();
+  const voucherCountries = isDemo
+    ? agent.vouchedBy.map((k) => getPersona(k)?.country).filter((c): c is string => !!c)
+    : [];
 
   return (
     <Card className={styles.card}>
@@ -66,7 +70,7 @@ const DigitalAgentCard: React.FC<Props> = ({ agent, onEdit }) => {
         </div>
       )}
 
-      {(agent.vouchedBy?.length ?? 0) > 0 && (
+      {isDemo && (agent.vouchedBy?.length ?? 0) > 0 && (
         <div className={styles.vouch}>
           <CountryPresence
             countries={voucherCountries}
@@ -76,9 +80,8 @@ const DigitalAgentCard: React.FC<Props> = ({ agent, onEdit }) => {
         </div>
       )}
 
-      {/* S43 (critique P1): DEMO_PARTICIPATION is seeded demo history. In the beta a
-          tester's own card must not show activity they never had. */}
-      {!isBeta && <div className={styles.history}>
+      {/* DEMO_PARTICIPATION is seeded demo history: demo mode only. */}
+      {isDemo && <div className={styles.history}>
         <span className={styles.historyTitle}>
           <History size={16} aria-hidden /> {t('agent.activity.title', 'Participation')}
         </span>
