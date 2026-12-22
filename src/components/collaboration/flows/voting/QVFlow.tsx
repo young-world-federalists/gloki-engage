@@ -105,10 +105,20 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // One live line for the whole ballot (screen readers), and the row whose next heart cannot be paid for.
   const [announce, setAnnounce] = useState('');
   const [capRow, setCapRow] = useState<string | null>(null);
+  // After casting in this visit, focus lands on the confirmation (not on first load).
+  const votedRef = useRef<HTMLDivElement>(null);
+  const castHere = useRef(false);
 
   // "Voted" = this member already has an allocation (hard-lock once cast). FOR OURI:
   // derived client-side from get_my_allocation; no new contract method needed.
   const hasVoted = sv ? !!sv.mine : Object.keys(myAllocation).length > 0;
+
+  useEffect(() => {
+    if (!hasVoted || !castHere.current) return;
+    castHere.current = false;
+    votedRef.current?.focus();
+    votedRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [hasVoted]);
 
   // The one-time hint burns only once a ballot actually renders — a mount that
   // dies in the deploy/error path must not cost the user their one expanded read.
@@ -253,6 +263,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       const credits: Record<string, number> = {};
       for (const [pid, h] of Object.entries(draft)) if (h > 0) credits[pid] = heartCost(h);
       await api.allocate(serverUrl, publicKey, contractId, credits);
+      castHere.current = true;
       // Demo seam emits no write events → refetch directly (flips to locked).
       // Real contracts rely on useContractSync above instead.
       if (isDemoDataMode()) await fetchData();
@@ -601,11 +612,12 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       ) : (
         <>
           {!sv && (
-            <div className={styles.votedHead}>
+            <div className={styles.votedHead} ref={votedRef} tabIndex={-1}>
               <div className={styles.status} role="status">
-                <span className={`${styles.dot} ${styles.dotDone}`} aria-hidden="true" />
+                <Heart size={18} fill="currentColor" aria-hidden="true" className={styles.votedIcon} />
                 {t('mechanisms.qv.statusVoted', 'You’ve voted')}
               </div>
+              <p className={styles.statusSub}>{t('mechanisms.qv.votedCount', 'Solutions you backed: {n} of {total}.', { n: Object.values(draft).filter((h) => h > 0).length, total: ballot.length })}</p>
               <p className={styles.statusSub}>{t('mechanisms.qv.votedSub', 'Live results below · votes can’t be changed')}</p>
             </div>
           )}
@@ -656,10 +668,12 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                       )}
                     </div>
                     <div className={styles.rescount}>
-                      {sv
-                        ? t('mechanisms.qv.votesCount', '{n} votes', { n: Math.round(total) })
-                        : t('mechanisms.qv.resultLine', 'Hearts: {hearts}. People: {people}.', { hearts: Math.round(total), people })}
-                      {place ? <> · <strong>{place}</strong></> : null}
+                      <span>
+                        {sv
+                          ? t('mechanisms.qv.votesCount', '{n} votes', { n: Math.round(total) })
+                          : t('mechanisms.qv.resultLine', 'Hearts: {hearts}. People: {people}.', { hearts: Math.round(total), people })}
+                      </span>
+                      {place ? <strong>{place}</strong> : null}
                     </div>
                     {!sv && regionParts.length > 0 && (
                       <p className={styles.regline}>
@@ -667,9 +681,9 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                         {regionParts.map((rg, k) => (
                           <span key={rg.id} className={styles.regpart}>
                             <span className={styles.regsw} style={{ backgroundColor: regionColorVar(rg.id) }} aria-hidden="true" />
-                            {rg.label} {Math.round(breakdown[rg.id] || 0)}{k < regionParts.length - 1 ? ' · ' : ''}
+                            {rg.label} {Math.round(breakdown[rg.id] || 0)}{k < regionParts.length - 1 ? ' ·' : ''}
                           </span>
-                        ))}
+                        )).flatMap((el, k) => (k === 0 ? [el] : [' ', el]))}
                       </p>
                     )}
                   </>

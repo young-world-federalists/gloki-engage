@@ -21,8 +21,14 @@
   color: $text;
 }
 .dot { width: 8px; height: 8px; border-radius: $radius-full; background: $primary; flex: 0 0 auto; }
-.dotDone { background: $success; }
-.votedHead { display: flex; flex-direction: column; gap: $spacing-xs; }
+.votedHead {
+  display: flex; flex-direction: column; gap: $spacing-xs;
+  padding: $spacing-md $spacing-lg; background: $field; border: 1px solid $primary; border-radius: $radius-md;
+  scroll-margin-top: $sticky-scroll-offset;
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
+  .status { font-size: $text-lg; }
+}
+.votedIcon { color: $primary; flex: none; }
 .statusSub { font-size: $text-sm; line-height: 1.5; color: $text-soft; margin: 0; }
 
 .guideMeta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: $spacing-xs $spacing-sm; }
@@ -115,7 +121,7 @@
 .regline { margin: $spacing-xs 0 0; font-size: $text-xs; line-height: 1.6; color: $text-soft; @include tabular-nums; }
 .regpart { white-space: nowrap; }
 .regsw { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 1px; }
-.rescount { font-size: $text-sm; color: $text-soft; @include tabular-nums; }
+.rescount { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 $spacing-md; font-size: $text-sm; color: $text-soft; @include tabular-nums; }
 // A secret vote has no regions to show: one bar, relative to the leading solution.
 .plainBar { background: $primary; }
 
@@ -143,7 +149,7 @@
 // ─── Turnout footer ────────────────────────────────────────────────────
 .turnout { display: flex; flex-direction: column; gap: 4px; padding-top: $spacing-lg; border-top: 1px solid $gray-200; }
 .turnoutHead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 $spacing-sm; font-size: $text-sm; color: $gray-600; @include tabular-nums; }
-.turnoutCount { font-family: $font-display; font-size: $text-lg; font-weight: $font-semibold; line-height: $leading-heading; color: $text; margin: 0 0 $spacing-sm; @include tabular-nums; }
+.turnoutCount { font-family: $font-display; font-size: $text-lg; font-weight: $font-semibold; line-height: $leading-heading; color: $text; margin: 0 0 $spacing-sm; text-wrap: balance; @include tabular-nums; }
 .turnoutNote { font-size: $text-sm; line-height: 1.5; color: $text-soft; margin-top: 2px; }
 
 // ─── Dark mode ─────────────────────────────────────────────────────────
