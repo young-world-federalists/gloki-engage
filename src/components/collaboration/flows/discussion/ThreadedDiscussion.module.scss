@@ -266,3 +266,22 @@
   margin-left: $spacing-xs;
   @include dark { color: $dark-text-secondary; }
 }
+
+/* The Causes page: Agree and Disagree as worded, counted buttons (replies have neither). */
+.reactGroup { display: flex; flex-wrap: wrap; gap: $spacing-sm; }
+.reactBtn {
+  @extend .voteBtn;
+  gap: $spacing-sm;
+  padding: 0 $spacing-md;
+  font-size: $text-sm;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* "Your cause is added.", under the composer; takes no room while empty. */
+.addedStatus {
+  font-size: $text-sm;
+  color: $gray-600;
+  @include dark { color: $dark-text-secondary; }
+
+  &:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+}
