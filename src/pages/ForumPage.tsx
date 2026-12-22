@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import AppHeader from '../components/AppHeader';
-import { EmptyState, ErrorState, LoadingState, PersonFigure } from '../components/shared';
+import { Banner, Button, EmptyState, ErrorState, LoadingState, PersonFigure } from '../components/shared';
+import { useVerificationRegistry } from '../hooks/useVerificationRegistry';
 import ThreadedDiscussion from '../components/collaboration/flows/discussion/ThreadedDiscussion';
 import { useT } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
@@ -20,6 +22,11 @@ const ForumPage: React.FC = () => {
   const dispatch = useAppDispatch();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
+  const navigate = useNavigate();
+  // The shared verification snapshot (the menu reads the same one): no extra request.
+  // A quiet next step for a person not yet verified; nothing while it is unknown.
+  const registry = useVerificationRegistry();
+  const notVerifiedYet = !!registry.status && !!publicKey && !registry.isVerified(publicKey);
   const [contractId, setContractId] = useState<string | null>(null);
   // opening → ready, or one of two honest ends: the team has not opened a
   // forum on this network yet (nothing to retry), or the read failed (retry).
@@ -86,6 +93,19 @@ const ForumPage: React.FC = () => {
       />
       <main id="main" tabIndex={-1} className={styles.content}>
         <div className={`${styles.main} ${forum.body}`}>
+          {contractId && notVerifiedYet && (
+            <Banner
+              tone="info"
+              className={forum.nudge}
+              action={
+                <Button size="sm" variant="secondary" onClick={() => navigate('/identity/verification')}>
+                  {t('beta.menu.verification', 'Get verified')}
+                </Button>
+              }
+            >
+              {t('beta.forum.nudge', 'You are not verified yet. Ask someone who knows you to vouch for you.')}
+            </Banner>
+          )}
           {contractId ? (
             <ThreadedDiscussion
               contractId={contractId}
