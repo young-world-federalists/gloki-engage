@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback, useId, useMemo } from 'react';
-import { ThumbsUp, Microscope, GitMerge, ChevronDown, ChevronUp } from 'lucide-react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ThumbsUp, Microscope, GitMerge, ChevronDown, ChevronUp, Plus } from 'lucide-react';
 
 import { useFlowContract } from '../../collaboration/flows/shared/useFlowContract';
 import { useContractSync } from '../../collaboration/flows/shared/useContractSync';
@@ -8,34 +9,56 @@ import * as api from '../../collaboration/flows/voting/approvalApi';
 import type { ImpactAssessment } from '../../collaboration/flows/voting/approvalApi';
 import type { Comment, CommentVote } from '../../collaboration/flows/discussion/discussionApi';
 import { useIssueMoverDetail } from '../../../hooks/useIssueMovers';
+import { useIssueSnapshot } from '../../../hooks/useIssueSnapshot';
+import { useHeldBack } from '../../../hooks/useHeldBack';
+import { useDraft } from '../../../hooks/useDraft';
+import { usePersonNames } from '../../../hooks/usePersonNames';
 import { useAppSelector, useAppDispatch } from '../../../store/hooks';
 import { fetchCommunityMembers } from '../../../store/slices/communitiesSlice';
 import { useCommunityTrust } from '../../../hooks/useCommunityTrust';
-import { rankWriters, eligibleAssessors, ASSESSORS_PER_SOLUTION, type EligibilityRung } from '../../../utils/writerRank';
-import { Button, UserIdentity, InfoDisclosure, Modal, SourceLinks, SourcesInput, SearchableSelect } from '../../shared';
-import { displayNameFor } from '../../../utils/displayName';
+import { useOrganization } from '../../../hooks/useOrganization';
+import { rankWriters, eligibleAssessors } from '../../../utils/writerRank';
+import { Button, UserIdentity, Modal, SourceLinks, SourcesInput } from '../../shared';
+import NewItemsPill from '../../shared/NewItemsPill';
+import StageGate from '../../community/StageGate';
 import type { SourceLink } from '../../../utils/sources';
-import { TOP_CAUSES_ALIGN, type CauseRank } from '../../../utils/causes';
-import { useT } from '../../../i18n';
+import type { CauseRank } from '../../../utils/causes';
+import { useI18n } from '../../../i18n';
+import { voteRules } from '../../../services/pathway/decisions';
+import { ruleBallot, legacyBallot, type Backings } from '../../../services/pathway/ballotRule';
+import { votePlanFor } from '../../../services/pathway/plan';
+import { BOX, msgText } from '../../../services/pathway/progressMessages';
+import { pageStatus } from '../../../services/liveSync';
+import type { Step } from '../../../types/pathway';
 import SolutionAuthorPanel from './SolutionAuthorPanel';
 import TopCausesPanel from '../TopCausesPanel';
 import CauseLine from '../CauseLine';
+import AddSolutionForm, { type NewSolution, type SolutionDraft } from '../AddSolutionForm';
 import ImpactAssessmentForm from '../ImpactAssessmentForm';
 import ImpactAssessmentCard from '../ImpactAssessmentCard';
 import type { TrustState } from '../../../services/trustModel';
 import styles from './SolutionsBoard.module.scss';
 import { errorText, reportError } from '../../../services/errorText';
 import { useFailure } from '../../../hooks/useFailure';
+import { useLoadWhenReady } from '../../../hooks/useLoadWhenReady';
 
-interface SolutionsBoardProps {
+export interface SolutionsBoardProps {
+  /** The issue. */
   initiativeId: string;
   communityId: string;
-  /** Active community member count. Unused since the "backed" and "reviewed" bars went (they
-   *  gated nothing); still accepted from ProposalsStage. */
+  /** Unused since the "backed" and "reviewed" bars went (they gated nothing); still accepted from ProposalsStage. */
   communityMemberCount?: number;
-  /** Community display name, threaded through to the TopCausesPanel header's
-   *  discussion status badge (S35 fix-round F4 pattern). */
+  /** The community's name, for "To take part, join {community}.". */
   communityName?: string;
+  /** The step the page shows. Left out: the issue's step as read now. From the Vote on the board is read-only. */
+  stage?: Step;
+  /**
+   * Shown on the writer's own solution while it is not on the ballot yet (only with the backing
+   * rule): W1-B's `<ShareMessageButton kind="askBackers" … />` ("Ask someone to back it").
+   */
+  askBackers?: ReactNode;
+  /** Raise it to open the add form from elsewhere on the page (the box's "Add a solution"). */
+  openAdd?: number;
 }
 
 interface ExpertReview { expert: string; metrics: string[]; note?: string; assessment?: string; credentials?: string; sources?: SourceLink[]; timestamp: number }
@@ -47,164 +70,140 @@ interface Proposal {
   timestamp: number | string;
   coAuthors?: string[];
   commitments?: string[];
-  metrics?: string[];        // author-proposed indicators (distinct from expert-validated)
-  sources?: SourceLink[];    // author-attached citations
+  metrics?: string[];        // the writer's own signs ("How we will know it worked")
+  sources?: SourceLink[];
   expertReviewRequests?: string[];
   expertReviews?: ExpertReview[];
   mergeSuggestions?: MergeSuggestion[];
-  mergedInto?: string;
-  // S35 cause alignment (D5, F2): set once at creation from `add_proposal`'s
-  // `cause_id` and never changed afterward. '' = proposed before any cause
-  // was ranked.
+  mergedInto?: string | null;
+  /** The cause it answers, set once when it was added; '' when it answers none. */
   causeId?: string;
 }
 
-const CAUSE_LABEL_MAX = 90;
+/** The add form's draft, kept in the tab as `gloki.draft.{issueId}.solution`. */
+const SOLUTION_DRAFT_FORM = 'solution';
+const EMPTY_SOLUTION_DRAFT: SolutionDraft = { causeId: '', text: '', steps: ['', '', ''], signs: ['', ''], sources: [{ url: '' }] };
 
-/**
- * Display-only label for a cause option in the "Add a solution" alignment
- * select (S35 fix-round F-preview-walk). Cause comment text can run to a full
- * sentence (~300 chars); the SearchableSelect trigger has no truncation of its
- * own, so build the truncated label here and keep `value` as the untouched
- * comment id. Cuts on a word boundary when one is close to the limit; never
- * trims the `#n ` rank prefix.
- */
-const causeLabel = (rank: number, text: string): string => {
-  const prefix = `#${rank} `;
-  if (prefix.length + text.length <= CAUSE_LABEL_MAX) return `${prefix}${text}`;
-  const budget = CAUSE_LABEL_MAX - prefix.length - 1; // room for trailing …
-  let cut = text.slice(0, budget);
-  const lastSpace = cut.lastIndexOf(' ');
-  if (lastSpace > budget * 0.6) cut = cut.slice(0, lastSpace);
-  return `${prefix}${cut}…`;
+const CLOSED_STEPS: readonly Step[] = ['vote', 'mandate'];
+const isClosedStep = (s: Step | null | undefined): boolean => !!s && CLOSED_STEPS.includes(s);
+const same = (a: string, b: string | null | undefined): boolean => !!b && a.toLowerCase() === b.toLowerCase();
+const timeOf = (t: number | string): number => {
+  const ms = new Date(t).getTime();
+  return Number.isFinite(ms) ? ms : 0;
 };
+const quoteMax = (text: string, max = 120): string => (text.length > max ? `${text.slice(0, max)}…` : text);
+
+/** Where a combined solution now lives: the last solution of its chain, or null (combined into itself, a loop or one that is gone). */
+function finalTarget(p: Proposal, byId: Readonly<Record<string, Proposal>>): string | null {
+  let at = p;
+  const seen = new Set([p.id]);
+  while (at.mergedInto) {
+    const next = byId[at.mergedInto];
+    if (!next || seen.has(next.id)) return null;
+    seen.add(next.id);
+    at = next;
+  }
+  return at.id === p.id ? null : at.id;
+}
+
+/** What the board says about the ballot. */
+type BallotView =
+  /** Before the vote, by the rules a vote started now gets. `on` is null until the member list is read. */
+  | { kind: 'rule'; needsBacker: boolean; on: Set<string> | null }
+  /** A vote started with a plan: its frozen ballot. */
+  | { kind: 'plan'; on: Set<string> }
+  /** A vote started before plans (today's ballot): reviewed solutions only when any has a review. */
+  | { kind: 'legacy'; on: Set<string>; reviewed: boolean }
+  /** Not known (the issue's plan is not read yet, or cannot be read). */
+  | { kind: 'unknown' };
 
 /**
- * The folded "Evidence & expert review" for one solution (S15 recomposition).
- * Inline expand (button + aria-expanded + chevron + panel) — the same dive-on-tap
- * pattern InitiativeStageCard uses — NOT the kit InfoDisclosure, which opens a
- * Modal (built for rules/explainer prose, wrong for per-solution content). The
- * S35 cause-alignment chip (F2) is always shown as the first line — every
- * solution has one of the three cause states (addresses/unranked/beforeRank) —
- * the "Details" toggle below it still folds only when there's commitments,
- * author indicators, sources, or reviews to fold.
- * Its own open-state keeps SolutionsBoard from growing per-solution state.
+ * The folded "Details" of one solution: who does what, how we will know it
+ * worked, sources, the effects checks with the rule on who may check, and any
+ * review written before reviews left real pages (read-only, "Review by {name}").
+ * Inline expand (button with aria-expanded), its own open state.
  */
-const SolutionEvidence: React.FC<{
+const SolutionDetails: React.FC<{
   commitments: string[];
-  indicators: string[];
+  signs: string[];
   sources: SourceLink[];
   reviews: ExpertReview[];
-  causeId?: string;
-  causes: CauseRank[];
-  authorName: (key: string) => string;
-  profiles: Record<string, { country?: string } | undefined>;
-  t: ReturnType<typeof useT>;
-  /** Task 14 — this solution's impact assessments, folded separately (native
-   *  `<details>`, same vocabulary as QVFlow's commitments/metrics folds)
-   *  right after the cause chip and before the existing "Details" toggle. */
   assessments: ImpactAssessment[];
+  name: (key: string) => string;
+  profiles: Record<string, { country?: string } | undefined>;
   trustOf: (key: string) => TrustState;
-  /** Real pages: a review is "Review by {name}". "Expert" is a title anyone can give
-   *  themselves, so it is said only in demo. */
   real: boolean;
-}> = ({ commitments, indicators, sources, reviews, causeId, causes, authorName, profiles, t, assessments, trustOf, real }) => {
+}> = ({ commitments, signs, sources, reviews, assessments, name, profiles, trustOf, real }) => {
+  const { t, tn } = useI18n();
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const reviewed = reviews.length > 0;
-  const hasFoldedDetails = commitments.length > 0 || indicators.length > 0 || sources.length > 0 || reviewed;
-  // W5 D1: commitments + evidence fold under one "Details" disclosure so the
-  // card holds ≤5 co-equal blocks (text · byline · Details · actions).
-  const label = reviewed
-    ? t('mechanisms.approval.detailsToggleReviewed', 'Details ({n})', { n: reviews.length })
-    : t('mechanisms.approval.detailsToggle', 'Details');
-
-  // Cause chip (S35 F2, shared via CauseLine — Task 11). causeId is '' (or
-  // absent, on older data) for a solution proposed before any cause had been
-  // ranked. Otherwise resolve the cause's current rank from `causes` — it may
-  // no longer be among the ranked causes, or (rarely) been deleted, in which
-  // case its text isn't recoverable and only the "no longer ranked" badge shows.
-  const found = causeId ? causes.find((c) => c.comment.id === causeId) : undefined;
 
   return (
-    <div className={styles.evidence}>
-      <CauseLine
-        className={styles.causeChip}
-        causeId={causeId}
-        causeText={found?.comment.text}
-        causeRank={found?.rank}
-        causesLoaded={causes.length > 0}
-      />
-      {assessments.length > 0 && (
-        <details className={styles.dcard}>
-          <summary className={styles.dsummary}>
-            <span>{t('impact.foldN', 'Impact assessments ({n})', { n: assessments.length })}</span>
-            <ChevronDown size={16} className={styles.chev} aria-hidden />
-          </summary>
-          <div className={styles.dinner}>
-            {assessments.map((a, i) => (
-              <ImpactAssessmentCard key={a.author} assessment={a} index={i + 1} trustState={trustOf(a.author)} />
-            ))}
-          </div>
-        </details>
-      )}
-      {hasFoldedDetails && (
+    <div className={styles.details}>
       <button
         type="button"
-        className={styles.evidenceToggle}
+        className={styles.detailsToggle}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
       >
         {open ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
-        {label}
+        {t('pathway.solutions.details', 'Details')}
       </button>
-      )}
-      {open && hasFoldedDetails && (
-        <div id={panelId} className={styles.evidencePanel}>
+      {open && (
+        <div id={panelId} className={styles.detailsPanel}>
           {commitments.length > 0 && (
-            <ul className={styles.commitments}>
-              {commitments.map((c, i) => <li key={i}>{c}</li>)}
-            </ul>
+            <div className={styles.detailBlock}>
+              <p className={styles.detailHead}>{t('pathway.solutions.whoDoesWhat', 'Who does what')}</p>
+              <ul className={styles.detailList}>{commitments.map((c, i) => <li key={i}>{c}</li>)}</ul>
+            </div>
           )}
-          {indicators.length > 0 && (
-            <div className={styles.metrics}>
-              <p className={styles.metricsLabel}>{t('mechanisms.approval.authorMetricsLabel', 'Indicators proposed by the author')}</p>
-              <ul>{indicators.map((m, i) => <li key={i}>{m}</li>)}</ul>
+          {signs.length > 0 && (
+            <div className={styles.detailBlock}>
+              <p className={styles.detailHead}>{t('pathway.solutions.howWeKnow', 'How we will know it worked')}</p>
+              <ul className={styles.detailList}>{signs.map((m, i) => <li key={i}>{m}</li>)}</ul>
             </div>
           )}
           {sources.length > 0 && (
-            <SourceLinks
-              className={styles.sourceBlock}
-              sources={sources}
-              heading={t('mechanisms.approval.solutionSources', 'Sources')}
-            />
+            <div className={styles.detailBlock}>
+              <p className={styles.detailHead}>{t('pathway.solutions.sources', 'Sources')}</p>
+              <SourceLinks sources={sources} />
+            </div>
           )}
-          {reviewed && (
-            <div className={styles.reviews}>
-              {!real && <p className={styles.reviewsLabel}>{t('mechanisms.approval.expertReviewHeading', 'Expert review')}</p>}
+          <div className={styles.detailBlock}>
+            <p className={styles.detailHead}>
+              {assessments.length > 0
+                ? tn('pathway.solutions.effectsChecked', assessments.length, {
+                    one: 'Effects checked by 1 person',
+                    other: 'Effects checked by {n} people',
+                  })
+                : t('pathway.solutions.effectsNone', 'Nobody has checked its effects yet.')}
+            </p>
+            <p className={styles.note}>
+              {t('pathway.solutions.effectsRule', "Up to 3 members can check each solution's effects. The app offers it first to members whose causes got the most agreement.")}
+            </p>
+            {assessments.map((a, i) => (
+              <ImpactAssessmentCard key={a.author} assessment={a} index={i + 1} trustState={trustOf(a.author)} />
+            ))}
+          </div>
+          {reviews.length > 0 && (
+            <div className={styles.detailBlock}>
+              {!real && <p className={styles.detailHead}>{t('mechanisms.approval.expertReviewHeading', 'Expert review')}</p>}
               {reviews.map((r) => (
                 <div key={r.expert} className={styles.review}>
-                  <div className={styles.reviewByline}>
-                    {real
-                      ? <p className={styles.reviewsLabel}>{t('pathway.solutions.reviewBy', 'Review by {name}', { name: authorName(r.expert) })}</p>
-                      : <UserIdentity name={authorName(r.expert)} countryCode={profiles[r.expert]?.country} trustState={trustOf(r.expert)} size="sm" />}
-                    {r.credentials && <span className={styles.credentials}>{r.credentials}</span>}
-                  </div>
-                  {r.assessment && <p className={styles.assessment}>{r.assessment}</p>}
+                  {real
+                    ? <p className={styles.detailHead}>{t('pathway.solutions.reviewBy', 'Review by {name}', { name: name(r.expert) })}</p>
+                    : (
+                      <p className={styles.reviewByline}>
+                        <UserIdentity name={name(r.expert)} countryCode={profiles[r.expert]?.country} trustState={trustOf(r.expert)} size="sm" />
+                        {r.credentials && <span className={styles.meta}>{r.credentials}</span>}
+                      </p>
+                    )}
+                  {r.assessment && <p className={styles.reviewText}>{r.assessment}</p>}
                   {r.metrics.length > 0 && (
-                    <div className={styles.metrics}>
-                      <p className={styles.metricsLabel}>{t('mechanisms.approval.metricsLabel', "How we’ll know it’s working")}</p>
-                      <ul>{r.metrics.map((m, i) => <li key={i}>{m}</li>)}</ul>
-                    </div>
+                    <ul className={styles.detailList}>{r.metrics.map((m, i) => <li key={i}>{m}</li>)}</ul>
                   )}
-                  {(r.sources?.length ?? 0) > 0 && (
-                    <SourceLinks
-                      className={styles.sourceBlock}
-                      sources={r.sources!}
-                      heading={t('mechanisms.approval.reviewSourcesHeading', 'Evidence')}
-                    />
-                  )}
+                  {(r.sources?.length ?? 0) > 0 && <SourceLinks sources={r.sources!} />}
                 </div>
               ))}
             </div>
@@ -215,24 +214,24 @@ const SolutionEvidence: React.FC<{
   );
 };
 
-/** Task 14 (D12) — the eligibility-panel copy naming a rung below `strict`. */
-const rungCopy = (t: ReturnType<typeof useT>, rung: EligibilityRung): string | null => {
-  switch (rung) {
-    case 'strict': return t('impact.rung.strict', 'Open to the top 10 writers who have named a cause');
-    case 'no-floor': return t('impact.rung.noFloor', 'Open to the top 10 writers');
-    case 'top-25': return t('impact.rung.top25', 'Open to the top 25 writers');
-    case 'any-verified': return t('impact.rung.anyVerified', 'Open to any verified member');
-    default: return null;
-  }
-};
-
-const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, communityId, communityName }) => {
-  const t = useT();
+/**
+ * The Solutions step (PLAN.md 5.2 W1-D, O3 3.6). What goes on the ballot is
+ * said once at the top and on each solution; backing keeps the thumbs-up;
+ * "Check its effects" is offered to those the writer ranking allows; a solution
+ * combined into another folds under it. Others' new solutions wait behind a
+ * pill; yours show at once and take the focus. "Loading" only on the first
+ * read. From the Vote on, the board is read-only; non-members of an open
+ * community read it with a line on how to join. Expert review and members'
+ * merge suggestions are demo only.
+ */
+const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, communityId, communityName, stage, askBackers, openAdd }) => {
+  const { t, tn } = useI18n();
   // Real pages ask for no expert and suggest no merge: an "expert" is a title anyone can give
-  // themselves, and the merge has no stage rule in the contract. Demo keeps both.
+  // themselves, and a members' merge suggestion changed nothing. Demo keeps both.
   const real = !isDemoDataMode();
   const fail = useFailure();
   const dispatch = useAppDispatch();
+  const uid = useId();
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } = useFlowContract(
     `${initiativeId}_proposals`,
     'approval_voting',
@@ -244,63 +243,24 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const profiles = useAppSelector((s) => s.communities.profiles);
+  const snap = useIssueSnapshot(initiativeId);
 
   const [proposals, setProposals] = useState<Record<string, Proposal>>({});
-  const [approvalCounts, setApprovalCounts] = useState<Record<string, number>>({});
-  const [myApprovals, setMyApprovals] = useState<Record<string, boolean>>({});
-  const [loading, setLoading] = useState(false);
-  // "Loading…" replaces the board only until the first read lands. A later read (another
-  // member's write arrives) never does: swapping the board out closed the add form under
-  // someone typing, took their focus and moved their page.
-  const [loadedOnce, setLoadedOnce] = useState(false);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
-  const [mergeSource, setMergeSource] = useState<string | null>(null);
-  const [requestingId, setRequestingId] = useState<string | null>(null);
-
-  const [addOpen, setAddOpen] = useState(false);
-  const [newText, setNewText] = useState('');
-  const [newCommitments, setNewCommitments] = useState<string[]>(['', '', '']);
-  const [newMetrics, setNewMetrics] = useState<string[]>(['', '']);
-  const [newSources, setNewSources] = useState<SourceLink[]>([{ url: '' }]);
-  const [submitting, setSubmitting] = useState(false);
-
-  // S35 cause alignment (D5, F2): populated by TopCausesPanel's onCauses so
-  // the board never fetches comments/votes a second time.
-  const [causes, setCauses] = useState<CauseRank[]>([]);
-  const handleCauses = useCallback((ranks: CauseRank[]) => setCauses(ranks), []);
-  const alignable = causes.slice(0, TOP_CAUSES_ALIGN);
-  const [newCauseId, setNewCauseId] = useState('');
-
-  // Task 14 — the raw comments/votes behind `causes`, threaded through
-  // TopCausesPanel's second callback (onDiscussionData) so `rankWriters` never
-  // costs the board a second fetch of the discussion sub-contract.
-  const [discussionComments, setDiscussionComments] = useState<Comment[]>([]);
-  const [discussionVotes, setDiscussionVotes] = useState<CommentVote[]>([]);
-  // Task 14 fix-round 1 (F1) — until this flips true, `discussionComments`/
-  // `discussionVotes` are just their empty initial state (not "no discussion
-  // exists"), so every writer's causeScore is 0 and the ladder falls to
-  // `no-floor`. TopCausesPanel now calls onDiscussionData with empty arrays
-  // on both its .catch and its no-contract path, so `discussionReady` still
-  // becomes true (legitimately, with no cause floor) when there is nothing
-  // to fetch or the fetch failed — see eligibilityReady below.
-  const [discussionReady, setDiscussionReady] = useState(false);
-  const handleDiscussionData = useCallback((d: { comments: Comment[]; votes: CommentVote[] }) => {
-    setDiscussionComments(d.comments);
-    setDiscussionVotes(d.votes);
-    setDiscussionReady(true);
-  }, []);
-
-  // Task 14 — impact assessments, keyed by proposal id below via .filter, and
-  // the per-solution "Assess impact" form state.
+  const [backings, setBackings] = useState<Backings>({});
   const [assessments, setAssessments] = useState<ImpactAssessment[]>([]);
-  const [assessFor, setAssessFor] = useState<string | null>(null);
-  const [assessSubmitting, setAssessSubmitting] = useState(false);
-  const [assessError, setAssessError] = useState<string | null>(null);
+  // "Loading" shows only until the first read lands. A later read (another member's write)
+  // never swaps the board out: that closed the add form under someone typing and moved their page.
+  const [loadedOnce, setLoadedOnce] = useState(false);
+  const [firstFailed, setFirstFailed] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
-  // Task 14 — verifiedKeys (the any-verified eligibility floor) comes from the
-  // community's member list + trust, never a made-up enumeration. Mirrors
-  // MandateActivityCard's dispatch/select pattern (fetch once, read from the
-  // communities slice).
+  // ─── The step, and who may write here ──────────────────────────────────────
+  const snapReady = snap.loadState === 'ready';
+  const liveStage = snapReady ? snap.liveStage : null;
+  const shownStage: Step | null = stage ?? liveStage;
+  // Closed when the page shows Vote or later, or the issue has moved there while it was open.
+  const closed = isClosedStep(shownStage) || isClosedStep(liveStage);
+
   const communityMembers = useAppSelector((s) => s.communities.communityMembers);
   useEffect(() => {
     if (!serverUrl || !publicKey || !communityId) return;
@@ -308,62 +268,215 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       dispatch(fetchCommunityMembers({ serverUrl, publicKey, contractId: communityId }));
     }
   }, [serverUrl, publicKey, communityId, communityMembers, dispatch]);
+  const membersLoaded = Array.isArray(communityMembers[communityId]);
   const members = useMemo(
     () => (Array.isArray(communityMembers[communityId]) ? communityMembers[communityId] : []),
     [communityMembers, communityId],
   );
-  const { trustOf } = useCommunityTrust(communityId);
-  const verifiedKeys = useMemo(
-    () => members.filter((pk) => trustOf(pk) === 'verified'),
-    [members, trustOf],
-  );
-  // Task 14 fix-round 1 (F1) — `members` above always resolves to an array
-  // (it falls back to `[]` before the slice has loaded), so it can't signal
-  // "not loaded yet" on its own. Read the raw slice entry to know whether the
-  // fetch has actually landed, and gate the assessor CTA + rung copy on both
-  // that and `discussionReady` so a not-yet-eligible member is never shown
-  // an eligible-looking screen while data is still in flight.
-  const membersLoaded = Array.isArray(communityMembers[communityId]);
-  const eligibilityReady = discussionReady && membersLoaded;
+  const trust = useCommunityTrust(communityId);
+  const { trustOf } = trust;
+  const { isOrganization } = useOrganization();
+  // Until the rules and the member list are read, the controls show (members are the usual reader).
+  const known = trust.isReady && membersLoaded && !!publicKey && trust.trustKnown(publicKey);
+  const isMember = !!publicKey && trust.isMember(publicKey);
+  const mayTakePart = !isOrganization && (!known || trust.canCurrentUserParticipate('proposals'));
+  const canAct = !!publicKey && mayTakePart && !closed;
+  // Shown (disabled) when the step has closed; never shown to someone who could not take part.
+  const showWrites = !!publicKey && mayTakePart;
 
-  // Sorted once per `proposals` change (a hook, so it must run unconditionally
-  // on every render — computed here, ABOVE the early-return checks below,
-  // rather than after them where the old plain `const` lived).
+  // ─── Causes, from the Main causes panel (no second read) ───────────────────
+  const [causes, setCauses] = useState<CauseRank[]>([]);
+  const handleCauses = useCallback((ranks: CauseRank[]) => setCauses(ranks), []);
+  const [discussionComments, setDiscussionComments] = useState<Comment[]>([]);
+  const [discussionVotes, setDiscussionVotes] = useState<CommentVote[]>([]);
+  // False until the panel has answered (with empty lists too, when there is nothing or the read
+  // failed): the writer ranking and the cause picker wait for it.
+  const [discussionReady, setDiscussionReady] = useState(false);
+  const handleDiscussionData = useCallback((d: { comments: Comment[]; votes: CommentVote[] }) => {
+    setDiscussionComments(d.comments);
+    setDiscussionVotes(d.votes);
+    setDiscussionReady(true);
+  }, []);
+
+  // ─── Reads ──────────────────────────────────────────────────────────────────
+  const fetchData = useCallback(async () => {
+    if (!serverUrl || !publicKey || !contractId) return;
+    try {
+      const [p, b, impact] = await Promise.all([
+        api.getProposals(serverUrl, publicKey, contractId),
+        api.getApprovals(serverUrl, publicKey, contractId),
+        api.getImpactAssessments(serverUrl, publicKey, contractId).catch(() => []),
+      ]);
+      setProposals(p && typeof p === 'object' && !Array.isArray(p) ? (p as Record<string, Proposal>) : {});
+      setBackings(b && typeof b === 'object' && !Array.isArray(b) ? (b as Backings) : {});
+      setAssessments(impact || []);
+      setLoadedOnce(true);
+      setFirstFailed(false);
+    } catch (err) {
+      reportError('SolutionsBoard', err);
+      // A later read that fails keeps what is shown.
+      setFirstFailed(true);
+    }
+  }, [contractId, publicKey, serverUrl]);
+
+  useLoadWhenReady(fetchData, isReady);
+  // Others' writes, and a catch-up after events may have been lost (and the issue page's
+  // 60 s re-read for a reader whose node holds nothing). Demo writes send no events, so
+  // each write below reads again itself in demo.
+  useContractSync(contractId, fetchData, { catchUp: true });
+
+  // ─── The list ───────────────────────────────────────────────────────────────
   const proposalList = useMemo(
-    () => Object.values(proposals).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()),
+    () => Object.values(proposals).sort((a, b) => timeOf(a.timestamp) - timeOf(b.timestamp)),
     [proposals],
   );
-  // Task 14 — writer ranking (D7/F7), memoised on its four true inputs so a
-  // render that touches unrelated state (e.g. opening the merge banner) never
-  // re-sorts the writer list.
-  const writers = useMemo(
-    () => rankWriters(discussionComments, discussionVotes, proposalList, approvalCounts),
-    [discussionComments, discussionVotes, proposalList, approvalCounts],
+  const backersOf = useMemo(() => {
+    const out: Record<string, string[]> = {};
+    for (const [backer, backed] of Object.entries(backings)) {
+      for (const [id, yes] of Object.entries(backed ?? {})) if (yes === true) (out[id] ??= []).push(backer);
+    }
+    return out;
+  }, [backings]);
+  const iBack = (id: string): boolean => !!publicKey && (backersOf[id] ?? []).some((k) => same(k, publicKey));
+  const isMine = useCallback((p: Proposal) => !!publicKey && same(p.author, publicKey), [publicKey]);
+
+  // A solution combined into another folds under it; one combined into itself, into one that
+  // is gone, or in a loop, stays in the list as withdrawn.
+  const { folded, withdrawn, topLevel } = useMemo(() => {
+    const foldedBy = new Map<string, Proposal[]>();
+    const gone = new Set<string>();
+    for (const p of proposalList) {
+      if (!p.mergedInto) continue;
+      const target = finalTarget(p, proposals);
+      if (target) foldedBy.set(target, [...(foldedBy.get(target) ?? []), p]);
+      else gone.add(p.id);
+    }
+    return { folded: foldedBy, withdrawn: gone, topLevel: proposalList.filter((p) => !p.mergedInto || gone.has(p.id)) };
+  }, [proposalList, proposals]);
+  const live = topLevel.filter((p) => !withdrawn.has(p.id));
+
+  const held = useHeldBack(topLevel, (p) => p.id, isMine, loadedOnce);
+  const cardRefs = useRef(new Map<string, HTMLLIElement>());
+  const focusCard = useCallback((id: string | null) => {
+    if (!id) return;
+    // After the list has rendered the item.
+    requestAnimationFrame(() => {
+      const el = cardRefs.current.get(id);
+      if (!el) return;
+      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+      el.focus({ preventScroll: true });
+    });
+  }, []);
+
+  // ─── What goes on the ballot ───────────────────────────────────────────────
+  const ballot: BallotView = useMemo(() => {
+    if (!closed) {
+      const rules = voteRules();
+      if (!rules.needsBacker) return { kind: 'rule', needsBacker: false, on: null };
+      if (!membersLoaded) return { kind: 'rule', needsBacker: true, on: null };
+      const result = ruleBallot({ solutions: proposalList, backings, members }, rules);
+      return { kind: 'rule', needsBacker: true, on: new Set(result.ballot) };
+    }
+    if (!snapReady) return { kind: 'unknown' };
+    const plan = votePlanFor(snap.properties, snap.liveStage);
+    if (plan.kind === 'plan') return { kind: 'plan', on: new Set(plan.plan.ballot) };
+    if (plan.kind === 'unreadable') return { kind: 'unknown' };
+    // A vote started before plans: today's ballot (an open one; a secret one fixed its own).
+    const legacy = legacyBallot({ voteSolutions: proposals, boardSolutions: proposals });
+    return { kind: 'legacy', on: new Set(legacy.ballot), reviewed: legacy.ballot.length < legacy.all.length };
+  }, [closed, membersLoaded, proposalList, backings, members, snapReady, snap.properties, snap.liveStage, proposals]);
+  // How many go on (or went on) the ballot: said only with the backing rule, or for a planned vote.
+  const onSet = ballot.kind === 'plan' ? ballot.on : ballot.kind === 'rule' && ballot.needsBacker ? ballot.on : null;
+  const onBallotCount = onSet ? onSet.size : null;
+
+  // ─── Names ──────────────────────────────────────────────────────────────────
+  const nameIds = useMemo(
+    () => [
+      ...proposalList.flatMap((p) => [p.author, ...(p.expertReviews ?? []).map((r) => r.expert), ...(p.mergeSuggestions ?? []).map((m) => m.suggester)]),
+      ...(real ? [] : proposalList.flatMap((p) => p.expertReviewRequests ?? [])),
+    ],
+    [proposalList, real],
   );
+  const personName = usePersonNames(nameIds, communityId);
+  const name = useCallback((key: string) => personName(key), [personName]);
 
-  const canSubmit =
-    newText.trim().length > 0 &&
-    newCommitments.some((c) => c.trim().length > 0) &&
-    (alignable.length === 0 || newCauseId !== '');
+  // ─── Adding a solution ──────────────────────────────────────────────────────
+  const draft = useDraft<SolutionDraft>(initiativeId, SOLUTION_DRAFT_FORM, EMPTY_SOLUTION_DRAFT);
+  const [addOpen, setAddOpen] = useState(false);
+  const [added, setAdded] = useState(false);
+  // The ids there were when the reader added one: their new solution is the one that is not.
+  const awaitingMine = useRef<Set<string> | null>(null);
+  const closeAdd = useCallback(() => setAddOpen(false), []);
+  const handleOpenAdd = useCallback(() => {
+    // The cause picker needs the causes: the button waits for them.
+    if (!discussionReady) return;
+    setAdded(false);
+    setAddOpen(true);
+  }, [discussionReady]);
+  // The box's "Add a solution": a new `openAdd` opens the form (state set while rendering, as
+  // React allows for a prop that changed).
+  const [openAddSeen, setOpenAddSeen] = useState(openAdd);
+  if (openAdd !== openAddSeen) {
+    setOpenAddSeen(openAdd);
+    if (openAdd !== undefined && canAct && discussionReady) {
+      setAdded(false);
+      setAddOpen(true);
+    }
+  }
 
-  // The issue's roles, from the one read the card's other screens share.
-  const { roles } = useIssueMoverDetail(initiativeId);
-  const isExpert = Boolean(publicKey && roles?.experts.includes(publicKey));
+  const handleAdd = async (s: NewSolution) => {
+    if (!serverUrl || !publicKey || !contractId) throw new Error('Not signed in');
+    awaitingMine.current = new Set(Object.keys(proposals));
+    try {
+      await api.addProposal(serverUrl, publicKey, contractId, s.text, [], s.commitments, s.sources, s.metrics, s.causeId);
+    } catch (err) {
+      awaitingMine.current = null;
+      throw err;
+    }
+    setAdded(true);
+    pageStatus.say(t('pathway.solutions.added', 'Your solution is added. Ask people to back it.'));
+    // Read at once: the event may not reach a reader whose node did not hold the issue before.
+    void fetchData();
+  };
+  // When the reader's new solution arrives, move to it.
+  useEffect(() => {
+    const before = awaitingMine.current;
+    if (!before) return;
+    const mine = proposalList.find((p) => !before.has(p.id) && isMine(p));
+    if (!mine) return;
+    awaitingMine.current = null;
+    focusCard(finalTarget(mine, proposals) ?? mine.id);
+  }, [proposalList, proposals, isMine, focusCard]);
 
-  // S33 — the author's decision on a merge suggestion pointing at their solution.
+  // ─── Backing ────────────────────────────────────────────────────────────────
+  const handleToggleBacking = async (proposalId: string) => {
+    if (!serverUrl || !publicKey || !contractId || !canAct) return;
+    setTogglingId(proposalId);
+    // At once on screen; put back if the write fails.
+    const was = backings;
+    const backed = iBack(proposalId);
+    setBackings((b) => {
+      const mineKey = Object.keys(b).find((k) => same(k, publicKey)) ?? publicKey;
+      return { ...b, [mineKey]: { ...(b[mineKey] ?? {}), [proposalId]: !backed } };
+    });
+    try {
+      if (backed) await api.withdrawApproval(serverUrl, publicKey, contractId, proposalId);
+      else await api.approve(serverUrl, publicKey, contractId, proposalId);
+      if (isDemoDataMode()) await fetchData();
+    } catch (err) {
+      setBackings(was);
+      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  // ─── An old merge suggestion, answered by the writer (only during Solutions) ─
   const [decidingMerge, setDecidingMerge] = useState<string | null>(null);
-
-  const [reviewFor, setReviewFor] = useState<string | null>(null);
-  const [reviewMetrics, setReviewMetrics] = useState<string[]>(['', '']);
-  const [reviewNote, setReviewNote] = useState('');
-  const [reviewAssessment, setReviewAssessment] = useState('');
-  const [reviewCredentials, setReviewCredentials] = useState('');
-  const [reviewSources, setReviewSources] = useState<SourceLink[]>([{ url: '' }]);
-  const [reviewSubmitting, setReviewSubmitting] = useState(false);
-  const canSubmitReview = reviewMetrics.some((m) => m.trim().length > 0);
-
+  const answerable = shownStage === 'proposals' && !closed && canAct;
   const handleDecideMerge = async (sourceId: string, targetId: string, decision: 'accepted' | 'declined') => {
-    if (!serverUrl || !publicKey || !contractId) return;
+    if (!serverUrl || !publicKey || !contractId || !answerable) return;
     setDecidingMerge(targetId);
     try {
       await api.decideMergeSuggestion(serverUrl, publicKey, contractId, sourceId, targetId, decision);
@@ -375,380 +488,232 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
     }
   };
 
+  // ─── Check its effects (the impact assessment) ─────────────────────────────
+  const verifiedKeys = useMemo(() => members.filter((pk) => trustOf(pk) === 'verified'), [members, trustOf]);
+  // The writer ranking is trustworthy only once the causes and the member list are both in.
+  const eligibilityReady = discussionReady && membersLoaded;
+  const approvalCounts = useMemo(
+    () => Object.fromEntries(Object.entries(backersOf).map(([id, who]) => [id, who.length])),
+    [backersOf],
+  );
+  const writers = useMemo(
+    () => rankWriters(discussionComments, discussionVotes, proposalList, approvalCounts),
+    [discussionComments, discussionVotes, proposalList, approvalCounts],
+  );
+  const [assessFor, setAssessFor] = useState<string | null>(null);
+  const [assessSubmitting, setAssessSubmitting] = useState(false);
+  const [assessError, setAssessError] = useState<string | null>(null);
+  const handleCloseAssess = () => {
+    setAssessFor(null);
+    setAssessError(null);
+  };
+  const handleSubmitAssess = async (values: Omit<ImpactAssessment, 'author' | 'timestamp' | 'proposalId'>): Promise<boolean> => {
+    if (!serverUrl || !publicKey || !contractId || !assessFor) return false;
+    setAssessSubmitting(true);
+    setAssessError(null);
+    try {
+      await api.addImpactAssessment(serverUrl, publicKey, contractId, { proposalId: assessFor, ...values });
+      await fetchData();
+      return true;
+    } catch (err) {
+      // The contract's "already three" or "one each": the sheet stays open with the answers.
+      reportError('SolutionsBoard', err);
+      setAssessError(t('mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}', { detail: errorText(err, t) }));
+      return false;
+    } finally {
+      setAssessSubmitting(false);
+    }
+  };
+
+  // ─── Demo only: expert review and members' merge suggestions ───────────────
+  const { roles } = useIssueMoverDetail(initiativeId);
+  const isExpert = Boolean(publicKey && roles?.experts.includes(publicKey));
+  const [mergeSource, setMergeSource] = useState<string | null>(null);
+  const [requestingId, setRequestingId] = useState<string | null>(null);
+  const [reviewFor, setReviewFor] = useState<string | null>(null);
+  const [reviewMetrics, setReviewMetrics] = useState<string[]>(['', '']);
+  const [reviewNote, setReviewNote] = useState('');
+  const [reviewAssessment, setReviewAssessment] = useState('');
+  const [reviewCredentials, setReviewCredentials] = useState('');
+  const [reviewSources, setReviewSources] = useState<SourceLink[]>([{ url: '' }]);
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const canSubmitReview = reviewMetrics.some((m) => m.trim().length > 0);
   const resetReview = () => {
     setReviewFor(null); setReviewMetrics(['', '']); setReviewNote('');
     setReviewAssessment(''); setReviewCredentials(''); setReviewSources([{ url: '' }]);
   };
-
   const handleAddReview = async () => {
-    if (!serverUrl || !publicKey || !contractId || !reviewFor || !canSubmitReview) return;
+    if (real || !serverUrl || !publicKey || !contractId || !reviewFor || !canSubmitReview) return;
     setReviewSubmitting(true);
     try {
       const metrics = reviewMetrics.map((m) => m.trim()).filter(Boolean);
       await api.addExpertReview(
         serverUrl, publicKey, contractId, reviewFor, metrics,
-        reviewNote.trim() || undefined,
-        reviewAssessment.trim() || undefined,
-        reviewSources,
-        reviewCredentials.trim() || undefined,
+        reviewNote.trim() || undefined, reviewAssessment.trim() || undefined, reviewSources, reviewCredentials.trim() || undefined,
       );
       resetReview();
-      if (isDemoDataMode()) await fetchData();
+      await fetchData();
     } catch (err) {
       fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setReviewSubmitting(false);
     }
   };
-
-  // One function for the life of the board: the Modal re-runs its open effect (Esc, Tab trap,
-  // scroll lock) whenever its onClose changes, and the board re-renders on every member's write.
-  const resetAdd = useCallback(() => {
-    setNewText(''); setNewCommitments(['', '', '']); setNewMetrics(['', '']); setNewSources([{ url: '' }]); setNewCauseId(''); setAddOpen(false);
-  }, []);
-  // Escape and the close button only close the form: what was typed stays as a draft for as long
-  // as this page is open, and opening the form again brings it back. Only adding the solution
-  // clears it.
-  const closeAdd = useCallback(() => setAddOpen(false), []);
-
-  // Task 14 — "Assess impact". The demo seam emits no write events, so a
-  // successful submit always ends in a refetch (never assumed local state);
-  // this is the SAME re-fetch-after-write pattern every other action on this
-  // board uses (handleAdd, handleAddReview, handleToggleApproval, …).
-  const handleCloseAssess = () => {
-    setAssessFor(null);
-    setAssessError(null);
-  };
-
-  const handleSubmitAssess = async (values: Omit<ImpactAssessment, 'author' | 'timestamp' | 'proposalId'>) => {
-    if (!serverUrl || !publicKey || !contractId || !assessFor) return;
-    setAssessSubmitting(true);
-    setAssessError(null);
-    try {
-      await api.addImpactAssessment(serverUrl, publicKey, contractId, { proposalId: assessFor, ...values });
-      setAssessFor(null);
-      await fetchData();
-    } catch (err) {
-      // F13: a thrown contract error (`throwIfContractError`, e.g. "max 3 per
-      // proposal" or "one per author") must keep the modal open with the
-      // message visible, not silently discard the user's input.
-      reportError('SolutionsBoard', err);
-      setAssessError(t('mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}', { detail: errorText(err, t) }));
-    } finally {
-      setAssessSubmitting(false);
-    }
-  };
-
-  // D5: the pre-select happens ONLY when the modal opens, from whatever
-  // `alignable` holds right now — never on every render, so the user's own
-  // change is never overwritten while the modal stays open.
-  const handleOpenAdd = () => {
-    // D5: causes must be loaded before the modal opens, or the cause
-    // pre-select below silently falls back to "no cause" for a discussion
-    // that actually has ranked causes.
-    if (!discussionReady) return;
-    // A draft keeps the cause it was written for, while that cause is still one to choose.
-    setNewCauseId((kept) => (alignable.some((c) => c.comment.id === kept) ? kept : alignable[0]?.comment.id ?? ''));
-    setAddOpen(true);
-  };
-
-  const handleAdd = async () => {
-    if (!serverUrl || !publicKey || !contractId || !canSubmit) return;
-    setSubmitting(true);
-    try {
-      const commitments = newCommitments.map((c) => c.trim()).filter(Boolean);
-      const metrics = newMetrics.map((m) => m.trim()).filter(Boolean);
-      const causeId = alignable.length > 0 ? newCauseId : '';
-      await api.addProposal(serverUrl, publicKey, contractId, newText.trim(), [], commitments, newSources, metrics, causeId);
-      resetAdd();
-      if (isDemoDataMode()) await fetchData();
-    } catch (err) {
-      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const fetchData = useCallback(async () => {
-    if (!serverUrl || !publicKey || !contractId) return;
-    setLoading(true);
-    try {
-      const [{ proposals: p, counts }, myRes, impactRes] = await Promise.all([
-        api.getProposalsAndCounts(serverUrl, publicKey, contractId),
-        api.getMyApprovals(serverUrl, publicKey, contractId),
-        api.getImpactAssessments(serverUrl, publicKey, contractId).catch(() => []),
-      ]);
-      setProposals((p as Record<string, Proposal>) || {});
-      setApprovalCounts(counts || {});
-      setMyApprovals((myRes as Record<string, boolean>) || {});
-      setAssessments(impactRes || []);
-      setLoadedOnce(true);
-    } catch (err) {
-      reportError('SolutionsBoard', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [contractId, publicKey, serverUrl]);
-
-  useEffect(() => { if (isReady) fetchData(); }, [isReady, fetchData]);
-  // Real contracts: no refetch after any write below — this SSE listener is
-  // the only thing that refreshes afterward. Demo contracts emit no events
-  // at all, so every handler below falls back to a direct refetch.
-  useContractSync(contractId, fetchData);
-
-  const handleToggleApproval = async (proposalId: string) => {
-    if (!serverUrl || !publicKey || !contractId) return;
-    setTogglingId(proposalId);
-
-    // Optimistic update: flip the approval immediately so the threshold bar
-    // animates on tap rather than waiting for the round-trip. We snapshot the
-    // current values so we can revert on error.
-    const wasApproved = myApprovals[proposalId] === true;
-    const prevCount = approvalCounts[proposalId] || 0;
-    const optimisticCount = wasApproved ? Math.max(prevCount - 1, 0) : prevCount + 1;
-    setMyApprovals((prev) => ({ ...prev, [proposalId]: !wasApproved }));
-    setApprovalCounts((prev) => ({ ...prev, [proposalId]: optimisticCount }));
-
-    try {
-      if (wasApproved) {
-        await api.withdrawApproval(serverUrl, publicKey, contractId, proposalId);
-      } else {
-        await api.approve(serverUrl, publicKey, contractId, proposalId);
-      }
-      // Reconcile to server truth after the write lands (demo only — real
-      // contracts rely on useContractSync above instead).
-      if (isDemoDataMode()) await fetchData();
-    } catch (err) {
-      // Revert the optimistic change on error.
-      setMyApprovals((prev) => ({ ...prev, [proposalId]: wasApproved }));
-      setApprovalCounts((prev) => ({ ...prev, [proposalId]: prevCount }));
-      fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
-    } finally {
-      setTogglingId(null);
-    }
-  };
-
   const handleRequestReview = async (proposalId: string) => {
-    if (!serverUrl || !publicKey || !contractId) return;
+    if (real || !serverUrl || !publicKey || !contractId) return;
     setRequestingId(proposalId);
     try {
       await api.requestExpertReview(serverUrl, publicKey, contractId, proposalId);
-      if (isDemoDataMode()) await fetchData();
+      await fetchData();
     } catch (err) {
       fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setRequestingId(null);
     }
   };
-
   const handlePickMergeTarget = async (targetId: string) => {
-    if (!serverUrl || !publicKey || !contractId || !mergeSource || targetId === mergeSource) return;
+    if (real || !serverUrl || !publicKey || !contractId || !mergeSource || targetId === mergeSource) return;
     try {
       await api.suggestProposalMerge(serverUrl, publicKey, contractId, mergeSource, targetId);
       setMergeSource(null);
-      if (isDemoDataMode()) await fetchData();
+      await fetchData();
     } catch (err) {
       fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
       setMergeSource(null);
     }
   };
 
-  // Your own byline reads "You", never your truncated key. The demo user has no
-  // profile record, so displayNameFor would fall back to "aaaaaaaa…" — which is
-  // what the whole seed avoids by authoring content as personas (S33).
-  const authorName = (key: string): string =>
-    publicKey && key === publicKey
-      ? t('mechanisms.approval.author.you', 'You')
-      : displayNameFor(profiles[key], key);
-
+  // ─── First load ─────────────────────────────────────────────────────────────
   if (hasError) return (
-    <div className={styles.loading}>
-      <p>{errorMessage || t('mechanisms.approval.setupError', 'Failed to set up solutions.')}</p>
+    <div className={styles.state}>
+      <p className={styles.note}>{errorMessage || t('mechanisms.approval.setupError', 'Failed to set up solutions.')}</p>
       <Button variant="secondary" size="sm" onClick={retry}>{t('common.retry', 'Try again')}</Button>
     </div>
   );
   if (isDeploying || !isReady) return (
-    <div className={styles.loading}>{statusMessage || t('mechanisms.approval.settingUp', 'Setting up solutions…')}</div>
+    <div className={styles.state}><p className={styles.note}>{statusMessage || t('mechanisms.approval.settingUp', 'Setting up solutions…')}</p></div>
   );
-  if (loading && !loadedOnce) return <div className={styles.loading}>{t('common.loading', 'Loading…')}</div>;
+  if (!loadedOnce && firstFailed) return (
+    <div className={styles.state}>
+      <p className={styles.note}>{t('pathway.solutions.loadFailed', 'The solutions did not load. Check your connection and try again.')}</p>
+      <Button variant="secondary" size="sm" onClick={() => { void fetchData(); }}>{t('common.retry', 'Try again')}</Button>
+    </div>
+  );
+  if (!loadedOnce) return (
+    <div className={styles.loading} aria-busy="true">
+      <span className={styles.srOnly}>{t('pathway.solutions.loading', 'Loading the solutions…')}</span>
+      <div className={styles.shape} aria-hidden="true" />
+      <div className={styles.shape} aria-hidden="true" />
+      <div className={styles.shape} aria-hidden="true" />
+    </div>
+  );
 
-  // What goes on the ballot, by the rule the Vote stage uses (QVFlow): every solution, or,
-  // once any solution has a review, only those that have one.
-  const reviewedCount = proposalList.filter((p) => (p.expertReviews?.length ?? 0) > 0).length;
+  // ─── The board ──────────────────────────────────────────────────────────────
+  const community = communityName || t('pathway.solutions.thisCommunity', 'this community');
+  const ruleNeedsBacker = ballot.kind === 'rule' && ballot.needsBacker;
+  const countLine = (
+    <p className={styles.note}>
+      {tn('pathway.solutions.count', live.length, { one: '{n} solution', other: '{n} solutions' })}
+      {onBallotCount !== null && (
+        <>
+          <span aria-hidden="true"> · </span>
+          {ballot.kind === 'rule'
+            ? tn('pathway.solutions.willBeOnBallot', onBallotCount, { one: '{n} will be on the ballot', other: '{n} will be on the ballot' })
+            : tn('pathway.solutions.wereOnBallot', onBallotCount, { one: '{n} was on the ballot', other: '{n} were on the ballot' })}
+        </>
+      )}
+    </p>
+  );
+
+  /** "On the ballot" or why not, for one solution; null when the board says nothing per solution. */
+  const ballotStatus = (p: Proposal): { on: boolean; text: string } | null => {
+    if (ballot.kind === 'rule' && ballot.needsBacker && ballot.on) {
+      return ballot.on.has(p.id)
+        ? { on: true, text: t('pathway.solutions.onBallot', 'On the ballot') }
+        : { on: false, text: t('pathway.solutions.notOnBallotYet', 'Not on the ballot yet: needs one backer other than its writer') };
+    }
+    if (ballot.kind === 'plan') {
+      return ballot.on.has(p.id)
+        ? { on: true, text: t('pathway.solutions.onBallot', 'On the ballot') }
+        : { on: false, text: t('pathway.solutions.notOnBallot', 'Not on the ballot') };
+    }
+    return null;
+  };
+
+  const backersLine = (p: Proposal): string => {
+    const count = (backersOf[p.id] ?? []).length;
+    if (count === 0) return t('pathway.solutions.noBackers', 'No backers yet');
+    if (iBack(p.id)) {
+      return count === 1
+        ? t('pathway.solutions.backedByYou', 'Backed by you')
+        : tn('pathway.solutions.backedByYouAnd', count - 1, { one: 'Backed by you and 1 other', other: 'Backed by you and {n} others' });
+    }
+    return tn('pathway.solutions.backedBy', count, { one: 'Backed by 1 person', other: 'Backed by {n} people' });
+  };
+
+  const showAddButton = showWrites;
+  const addLabel = draft.hasText
+    ? t('pathway.solutions.continue', 'Continue your solution')
+    : t('pathway.solutions.add', 'Add a solution');
 
   return (
     <div className={styles.container}>
-      <p className={styles.ballotLine}>
-        {reviewedCount > 0
-          ? t('pathway.solutions.reviewedOnBallot', 'Some solutions have a review, so only those go on the ballot: {k} of {n}.', { k: reviewedCount, n: proposalList.length })
-          : t('pathway.solutions.allOnBallot', 'Back the solutions you support. Every solution goes on the ballot.')}
-      </p>
+      {closed && <p className={styles.closed}>{t('pathway.solutions.closed', 'This step is closed. You can still read it.')}</p>}
+
+      {!closed && (ruleNeedsBacker
+        ? <p className={styles.note}>{t('pathway.solutions.ruleBacker', 'Write a solution and say who needs to do what. Back the solutions you want on the ballot. A solution goes on the ballot when at least one member other than its writer backs it.')}</p>
+        : <p className={styles.note}>{t('pathway.solutions.allOnBallot', 'Back the solutions you support. Every solution goes on the ballot.')}</p>)}
+      {countLine}
+      {closed && ballot.kind === 'legacy' && ballot.reviewed && (
+        <p className={styles.note}>
+          {t('pathway.solutions.reviewedOnBallot', 'Some solutions have a review, so only those go on the ballot: {k} of {n}.', { k: ballot.on.size, n: proposalList.length })}
+        </p>
+      )}
+
+      {/* Who cannot take part here, and why: never a dead end. */}
+      {!closed && publicKey && isOrganization && <p className={styles.note}>{msgText(t, tn, BOX.organisation())}</p>}
+      {!closed && publicKey && !isOrganization && known && !isMember && (
+        <p className={styles.note}>
+          {msgText(t, tn, BOX.join(community))}{' '}
+          <Link className={styles.inlineLink} to={`/community/${communityId}/members`}>{t('members.join', 'Join')}</Link>
+        </p>
+      )}
+      {!closed && publicKey && !isOrganization && known && isMember && !mayTakePart && (
+        <StageGate communityId={communityId} stage="proposals">{null}</StageGate>
+      )}
 
       <TopCausesPanel
         initiativeId={initiativeId}
-        communityName={communityName}
         solutions={proposalList}
         onCauses={handleCauses}
         onDiscussionData={handleDiscussionData}
       />
 
-      {/* The (i) sits beside the action it explains (S23) — not a lone icon
-          floating above the board. */}
-      <div className={styles.addRow}>
-        <button
-          type="button"
-          className={styles.addBtn}
-          onClick={handleOpenAdd}
-          disabled={!discussionReady}
-          aria-disabled={!discussionReady}
-          title={!discussionReady ? t('causes.align.loading', 'Loading causes…') : undefined}
-        >
-          + {t('mechanisms.approval.addSolutionCta', 'Add a solution to this problem')}
-        </button>
-        <InfoDisclosure
-          label={t('mechanisms.approval.helpShow', 'How backing a solution works')}
-          title={t('mechanisms.approval.helpShow', 'How backing a solution works')}
-        >
-          <p>{t('pathway.solutions.help', 'Write a solution and say who needs to do what. Back the solutions you support. Once added, a solution cannot be changed or deleted.')}</p>
-        </InfoDisclosure>
-      </div>
+      {showAddButton && (
+        <div className={styles.addRow}>
+          <Button
+            variant="secondary"
+            fullWidth
+            leftIcon={<Plus size={18} aria-hidden />}
+            onClick={handleOpenAdd}
+            disabled={!canAct || !discussionReady}
+          >
+            {addLabel}
+          </Button>
+          {!discussionReady && canAct && <p className={styles.meta}>{t('causes.align.loading', 'Loading causes…')}</p>}
+          {added && <p className={styles.note}>{t('pathway.solutions.added', 'Your solution is added. Ask people to back it.')}</p>}
+          {canAct && <p className={styles.note}>{t('mechanisms.approval.recorded', 'Recorded under your account. Anyone who can read this issue can look it up.')}</p>}
+        </div>
+      )}
 
-      {/* A tap outside does not close it. Escape and the close button close it, and the text
-          typed so far stays for when it is opened again. */}
-      <Modal
+      <AddSolutionForm
         isOpen={addOpen}
         onClose={closeAdd}
-        closeOnBackdrop={false}
-        title={t('mechanisms.approval.addSolutionTitle', 'Add a solution')}
-        closeLabel={t('common.close', 'Close')}
-        footer={
-          <Button variant="primary" onClick={handleAdd} loading={submitting} disabled={!canSubmit}>
-            {t('mechanisms.approval.addSolutionSubmit', 'Add solution')}
-          </Button>
-        }
-      >
-        <div className={styles.addForm}>
-          {alignable.length > 0 && (
-            <>
-              <p className={styles.commitPrompt} id="solution-cause-label">{t('causes.align.prompt', 'Which cause does this address?')}</p>
-              <p className={styles.commitHint}>{t('causes.align.hint', 'Your metrics and implementation measures should follow from this cause.')}</p>
-              <div className={styles.causeSelect}>
-                <SearchableSelect
-                  options={alignable.map((c) => ({ value: c.comment.id, label: causeLabel(c.rank, c.comment.text) }))}
-                  value={newCauseId}
-                  onChange={setNewCauseId}
-                  ariaLabelledBy="solution-cause-label"
-                  placeholder={t('causes.align.placeholder', 'Choose a cause')}
-                />
-              </div>
-            </>
-          )}
-          <textarea
-            className={styles.addTextarea}
-            placeholder={t('mechanisms.approval.solutionPlaceholder', 'Describe your solution')}
-            value={newText}
-            onChange={(e) => setNewText(e.target.value)}
-            maxLength={500}
-            rows={3}
-          />
-          <p className={styles.commitPrompt}>{t('mechanisms.approval.commitmentsPrompt', 'Who needs to do what?')}</p>
-          <p className={styles.commitHint}>{t('mechanisms.approval.commitmentsHint', 'List up to three commitments. At least one.')}</p>
-          {newCommitments.map((c, i) => (
-            <input
-              key={i}
-              className={styles.commitInput}
-              type="text"
-              placeholder={t('mechanisms.approval.commitmentPlaceholder', 'A commitment this solution needs')}
-              value={c}
-              maxLength={280}
-              onChange={(e) => setNewCommitments((prev) => prev.map((v, j) => (j === i ? e.target.value : v)))}
-            />
-          ))}
-          <p className={styles.commitPrompt}>{t('mechanisms.approval.authorMetricsPrompt', 'Indicators you’d propose (optional)')}</p>
-          <p className={styles.commitHint}>
-            {real
-              ? t('pathway.solutions.metricsHint', 'How would you measure success?')
-              : t('mechanisms.approval.authorMetricsHint', 'How would you measure success? Experts can validate or add to these.')}
-          </p>
-          {newMetrics.map((m, i) => (
-            <input
-              key={i}
-              className={styles.commitInput}
-              type="text"
-              placeholder={t('mechanisms.approval.metricPlaceholder', 'A measurable indicator')}
-              value={m}
-              maxLength={280}
-              onChange={(e) => setNewMetrics((prev) => prev.map((v, j) => (j === i ? e.target.value : v)))}
-            />
-          ))}
-          <SourcesInput
-            value={newSources}
-            onChange={setNewSources}
-            label={t('mechanisms.approval.sourcesLabel', 'Sources (optional)')}
-            hint={t('mechanisms.approval.sourcesHint', 'Link to evidence that supports this solution.')}
-          />
-        </div>
-      </Modal>
-
-      {!real && <Modal
-        isOpen={reviewFor !== null}
-        onClose={resetReview}
-        title={t('mechanisms.approval.addExpertReview', 'Add expert review')}
-        closeLabel={t('common.close', 'Close')}
-        footer={
-          <Button variant="primary" onClick={handleAddReview} loading={reviewSubmitting} disabled={!canSubmitReview}>
-            {t('mechanisms.approval.submitReview', 'Submit review')}
-          </Button>
-        }
-      >
-        <div className={styles.addForm}>
-          <p className={styles.commitPrompt}>{t('mechanisms.approval.credentialsPrompt', 'Your credentials')}</p>
-          <p className={styles.commitHint}>{t('mechanisms.approval.credentialsHint', 'Shown with your review, for example: Epidemiologist, city health office.')}</p>
-          <input
-            className={styles.commitInput}
-            type="text"
-            placeholder={t('mechanisms.approval.credentialsPlaceholder', 'Your role and affiliation')}
-            value={reviewCredentials}
-            maxLength={120}
-            onChange={(e) => setReviewCredentials(e.target.value)}
-          />
-          <p className={styles.commitPrompt}>{t('mechanisms.approval.assessmentPrompt', 'Your assessment')}</p>
-          <textarea
-            className={styles.addTextarea}
-            placeholder={t('mechanisms.approval.assessmentPlaceholder', 'What is your expert judgement of this solution?')}
-            value={reviewAssessment}
-            onChange={(e) => setReviewAssessment(e.target.value)}
-            maxLength={700}
-            rows={3}
-          />
-          <p className={styles.commitPrompt}>{t('mechanisms.approval.metricsPrompt', 'How will we know this is working?')}</p>
-          {reviewMetrics.map((m, i) => (
-            <input
-              key={i}
-              className={styles.commitInput}
-              type="text"
-              placeholder={t('mechanisms.approval.metricPlaceholder', 'A measurable indicator')}
-              value={m}
-              maxLength={280}
-              onChange={(e) => setReviewMetrics((prev) => prev.map((v, j) => (j === i ? e.target.value : v)))}
-            />
-          ))}
-          <SourcesInput
-            value={reviewSources}
-            onChange={setReviewSources}
-            label={t('mechanisms.approval.reviewSourcesLabel', 'Evidence (optional)')}
-            hint={t('mechanisms.approval.reviewSourcesHint', 'Link to the research or data behind your assessment.')}
-          />
-          <textarea
-            className={styles.addTextarea}
-            placeholder={t('mechanisms.approval.reviewNotePlaceholder', 'A short review note (optional)')}
-            value={reviewNote}
-            onChange={(e) => setReviewNote(e.target.value)}
-            maxLength={500}
-            rows={2}
-          />
-        </div>
-      </Modal>}
+        draft={draft}
+        causes={causes}
+        closed={closed}
+        onSubmit={handleAdd}
+      />
 
       <ImpactAssessmentForm
         isOpen={assessFor !== null}
@@ -757,170 +722,203 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
         solutionText={assessFor ? (proposals[assessFor]?.text ?? '') : ''}
         submitting={assessSubmitting}
         error={assessError}
+        issueId={initiativeId}
+        proposalId={assessFor ?? ''}
       />
 
-      {mergeSource && (
+      {!real && (
+        <Modal
+          isOpen={reviewFor !== null}
+          onClose={resetReview}
+          closeOnBackdrop={false}
+          title={t('mechanisms.approval.addExpertReview', 'Add expert review')}
+          closeLabel={t('common.close', 'Close')}
+          footer={
+            <Button variant="primary" onClick={handleAddReview} loading={reviewSubmitting} disabled={!canSubmitReview}>
+              {t('mechanisms.approval.submitReview', 'Submit review')}
+            </Button>
+          }
+        >
+          <div className={styles.reviewForm}>
+            <label className={styles.label} htmlFor={`${uid}-cred`}>{t('mechanisms.approval.credentialsPrompt', 'Your credentials')}</label>
+            <input id={`${uid}-cred`} className={styles.input} type="text" value={reviewCredentials} maxLength={120}
+              placeholder={t('mechanisms.approval.credentialsPlaceholder', 'Your role and affiliation')}
+              onChange={(e) => setReviewCredentials(e.target.value)} />
+            <label className={styles.label} htmlFor={`${uid}-assess`}>{t('mechanisms.approval.assessmentPrompt', 'Your assessment')}</label>
+            <textarea id={`${uid}-assess`} className={styles.input} value={reviewAssessment} maxLength={700} rows={3}
+              onChange={(e) => setReviewAssessment(e.target.value)} />
+            <p className={styles.label}>{t('mechanisms.approval.metricsPrompt', 'How will we know this is working?')}</p>
+            {reviewMetrics.map((m, i) => (
+              <input key={i} className={styles.input} type="text" value={m} maxLength={280}
+                aria-label={t('mechanisms.approval.metricPlaceholder', 'A measurable indicator')}
+                onChange={(e) => setReviewMetrics((prev) => prev.map((v, j) => (j === i ? e.target.value : v)))} />
+            ))}
+            <SourcesInput value={reviewSources} onChange={setReviewSources} label={t('mechanisms.approval.reviewSourcesLabel', 'Evidence (optional)')} />
+            <textarea className={styles.input} value={reviewNote} maxLength={500} rows={2}
+              aria-label={t('mechanisms.approval.reviewNotePlaceholder', 'A short review note (optional)')}
+              onChange={(e) => setReviewNote(e.target.value)} />
+          </div>
+        </Modal>
+      )}
+
+      {!real && mergeSource && (
         <div className={styles.mergeBanner} role="status">
           <GitMerge size={16} aria-hidden />
           <span>{t('mechanisms.approval.mergePickTarget', 'Tap the solution to merge this into')}</span>
-          {/* autoFocus: the pressed "Suggest merge" button is gone, so focus goes to the banner that replaced it. */}
+          {/* The pressed "Suggest merge" is gone, so the focus goes to the banner that replaced it. */}
           <button type="button" autoFocus className={styles.mergeCancel} onClick={() => setMergeSource(null)}>
             {t('mechanisms.approval.mergeCancel', 'Cancel')}
           </button>
         </div>
       )}
 
-      {proposalList.length === 0 ? (
-        <p className={styles.noData}>{t('mechanisms.approval.noProposals', 'No solutions yet. Add one above.')}</p>
+      <NewItemsPill kind="solutions" count={held.pending} onShow={() => focusCard(held.showAll())} />
+
+      {topLevel.length === 0 ? (
+        <p className={styles.note}>{t('pathway.solutions.empty', 'No solutions yet. Write the first one.')}</p>
       ) : (
-        <div className={styles.list}>
-          <p className={styles.recorded}>{t('mechanisms.approval.recorded', 'Recorded under your account. Anyone who can read this issue can look it up.')}</p>
-          {proposalList.map((p) => {
+        <ul className={styles.list}>
+          {held.visible.map((p, index) => {
+            const mine = isMine(p);
+            const isWithdrawn = withdrawn.has(p.id);
+            const status = isWithdrawn ? null : ballotStatus(p);
             const reviews = p.expertReviews ?? [];
-            const reviewed = reviews.length > 0;
-            const requestCount = p.expertReviewRequests?.length ?? 0;
-            // S33 — the author's own view of this solution.
-            const isMine = !!publicKey && p.author === publicKey;
-            // Task 14 — this solution's impact assessments + assessor eligibility
-            // (D7/D12 ladder). Existing assessments never rely on this render's
-            // eligibility recompute — they always show, up to ASSESSORS_PER_SOLUTION.
             const solutionAssessments = assessments.filter((a) => a.proposalId === p.id);
             const elig = eligibleAssessors({ proposal: p, allProposals: proposalList, writers, verifiedKeys, existing: solutionAssessments });
-            // F1 — eligibility is only trustworthy once discussion data and the
-            // members list have both loaded; before then, don't offer the CTA
-            // or name a rung (the count line below is always safe to show).
-            const canAssessThis = eligibilityReady && !!publicKey && elig.keys.includes(publicKey);
-            const rungNote = eligibilityReady && elig.keys.length > 0 && solutionAssessments.length < ASSESSORS_PER_SOLUTION ? rungCopy(t, elig.rung) : null;
+            const canCheck = canAct && !isWithdrawn && eligibilityReady && !!publicKey && elig.keys.includes(publicKey);
+            const found = p.causeId ? causes.find((c) => c.comment.id === p.causeId) : undefined;
+            const picking = !real && mergeSource !== null;
+            const pickable = picking && p.id !== mergeSource && !isWithdrawn;
+            const backed = iBack(p.id);
             return (
-              <div
+              <li
                 key={p.id}
+                ref={(el) => { if (el) cardRefs.current.set(p.id, el); else cardRefs.current.delete(p.id); }}
+                tabIndex={pickable ? 0 : -1}
+                data-pathway={index === 0 ? 'first-item' : undefined}
                 className={[
                   styles.solution,
-                  mergeSource && p.id === mergeSource ? styles.mergeSourceCard : '',
-                  mergeSource && p.id !== mergeSource ? styles.mergeTargetCard : '',
+                  picking && p.id === mergeSource ? styles.mergeSourceCard : '',
+                  pickable ? styles.mergeTargetCard : '',
                 ].filter(Boolean).join(' ')}
-                {...(mergeSource && p.id !== mergeSource
-                  ? { role: 'button', tabIndex: 0,
+                {...(pickable
+                  ? {
+                      role: 'button',
                       onClick: () => handlePickMergeTarget(p.id),
-                      onKeyDown: (e: React.KeyboardEvent) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handlePickMergeTarget(p.id); } } }
+                      onKeyDown: (e: React.KeyboardEvent) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handlePickMergeTarget(p.id); }
+                      },
+                    }
                   : {})}
               >
-                {mergeSource && p.id !== mergeSource && (
-                  <p className={styles.mergeHint}>{t('mechanisms.approval.mergeIntoThis', 'Tap to merge into this')}</p>
-                )}
+                {pickable && <p className={styles.note}>{t('mechanisms.approval.mergeIntoThis', 'Tap to merge into this')}</p>}
                 <p className={styles.text}>{p.text}</p>
-                <div className={styles.byline}>
-                  <UserIdentity name={authorName(p.author)} countryCode={profiles[p.author]?.country} size="sm" />
-                  {reviewed && (
-                    <span className={styles.reviewedTag}>
-                      {real
-                        ? t('pathway.solutions.hasReview', 'has a review')
-                        : t('mechanisms.approval.expertReviewed', 'has an expert review')}
-                    </span>
-                  )}
-                </div>
-                {!real && requestCount > 0 && !reviewed && (
-                  <p className={styles.reviewStatus}>
-                    {t('mechanisms.approval.reviewPending', '{count} asked for an expert. None has replied yet.', { count: requestCount })}
-                  </p>
-                )}
-                <SolutionEvidence
-                  commitments={p.commitments ?? []}
-                  indicators={p.metrics ?? []}
-                  sources={p.sources ?? []}
-                  reviews={reviews}
-                  causeId={p.causeId}
-                  causes={causes}
-                  authorName={authorName}
-                  profiles={profiles}
-                  t={t}
-                  assessments={solutionAssessments}
-                  trustOf={trustOf}
-                  real={real}
-                />
-                {!mergeSource && (
-                  <div className={styles.impactChin}>
-                    <span className={styles.impactCount}>
-                      {t('impact.count', 'Impact assessments · {n}/3', { n: solutionAssessments.length })}
-                    </span>
-                    {canAssessThis && (
-                      <button type="button" className={styles.impactCta} onClick={() => setAssessFor(p.id)}>
-                        {t('impact.cta', 'Assess impact')}
-                      </button>
+                <p className={styles.byline}>
+                  <UserIdentity name={name(p.author)} countryCode={profiles[p.author]?.country} size="sm" />
+                  {!real && reviews.length > 0 && <span className={styles.meta}>{t('mechanisms.approval.expertReviewed', 'has an expert review')}</span>}
+                </p>
+                {isWithdrawn ? (
+                  <p className={styles.note}>{t('pathway.solutions.withdrawn', 'Withdrawn by its writer')}</p>
+                ) : (
+                  <>
+                    <CauseLine
+                      className={styles.cause}
+                      causeId={p.causeId}
+                      causeText={found?.comment.text}
+                      causeRank={found?.rank}
+                      causesLoaded={discussionReady}
+                    />
+                    <p className={styles.note}>{backersLine(p)}</p>
+                    {status && <p className={status.on ? styles.onBallot : styles.note}>{status.text}</p>}
+                    {!real && (p.expertReviewRequests?.length ?? 0) > 0 && reviews.length === 0 && (
+                      <p className={styles.note}>
+                        {t('mechanisms.approval.reviewPending', '{count} asked for an expert. None has replied yet.', { count: p.expertReviewRequests!.length })}
+                      </p>
                     )}
-                    {rungNote && <p className={styles.impactRungNote}>{rungNote}</p>}
-                  </div>
+                    {mine && status && !status.on && ballot.kind === 'rule' && !closed && askBackers && (
+                      <div className={styles.askBackers}>{askBackers}</div>
+                    )}
+                    {showWrites && !picking && (
+                      <div className={styles.actions}>
+                        <button
+                          type="button"
+                          className={`${styles.backBtn} ${backed ? styles.backBtnOn : ''}`}
+                          onClick={() => handleToggleBacking(p.id)}
+                          disabled={!canAct || togglingId === p.id}
+                          aria-busy={togglingId === p.id || undefined}
+                        >
+                          <ThumbsUp size={18} aria-hidden fill={backed ? 'currentColor' : 'none'} />
+                          <span>{backed ? t('pathway.solutions.youBack', 'You back this') : t('pathway.solutions.back', 'Back')}</span>
+                        </button>
+                        {canCheck && (
+                          <button type="button" className={styles.textBtn} onClick={() => setAssessFor(p.id)}>
+                            {t('pathway.solutions.checkEffects', 'Check its effects')}
+                          </button>
+                        )}
+                        {!real && canAct && (
+                          <button
+                            type="button"
+                            className={styles.textBtn}
+                            onClick={() => handleRequestReview(p.id)}
+                            disabled={requestingId === p.id}
+                            aria-pressed={!!(publicKey && p.expertReviewRequests?.includes(publicKey))}
+                          >
+                            <Microscope size={16} aria-hidden />
+                            {t('mechanisms.approval.requestReviewCaption', 'Ask an expert')}
+                          </button>
+                        )}
+                        {!real && canAct && (
+                          <button type="button" className={styles.textBtn} onClick={() => setMergeSource(p.id)}>
+                            <GitMerge size={16} aria-hidden />
+                            {t('mechanisms.approval.suggestMergeCaption', 'Suggest merge')}
+                          </button>
+                        )}
+                        {!real && isExpert && canAct && (
+                          <button type="button" className={styles.textBtn} onClick={() => setReviewFor(p.id)}>
+                            {t('mechanisms.approval.addExpertReview', 'Add expert review')}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    <SolutionDetails
+                      commitments={p.commitments ?? []}
+                      signs={p.metrics ?? []}
+                      sources={p.sources ?? []}
+                      reviews={reviews}
+                      assessments={solutionAssessments}
+                      name={name}
+                      profiles={profiles}
+                      trustOf={trustOf}
+                      real={real}
+                    />
+                    {(folded.get(p.id) ?? []).map((m) => (
+                      <p key={m.id} className={styles.note}>
+                        {t('pathway.solutions.combinedInto', 'Combined into this: “{text}” by {name}', { text: quoteMax(m.text), name: personName(m.author, { midSentence: true }) })}
+                      </p>
+                    ))}
+                  </>
                 )}
-                {!mergeSource && (
-                  <div className={styles.actionRow}>
-                    {/* Icon+count on top, short caption beneath (D1 finding). The
-                        visible caption is the accessible name — no mismatched
-                        aria-label (WCAG 2.5.3 / voice control). aria-pressed on the
-                        two toggles announces state; merge stays a plain action. */}
-                    <button
-                      className={`${styles.actionBtn} ${myApprovals[p.id] ? styles.actionBtnActive : ''}`}
-                      onClick={() => handleToggleApproval(p.id)}
-                      disabled={togglingId === p.id}
-                      aria-pressed={!!myApprovals[p.id]}
-                    >
-                      <span className={styles.actionTop}>
-                        <ThumbsUp size={16} aria-hidden />
-                        <span>{approvalCounts[p.id] || 0}</span>
-                      </span>
-                      <span className={styles.actionCaption}>{t('mechanisms.approval.upvoteCaption', 'Back this')}</span>
-                    </button>
-                    {!real && <button
-                      className={`${styles.actionBtn} ${publicKey && p.expertReviewRequests?.includes(publicKey) ? styles.actionBtnActive : ''}`}
-                      onClick={() => handleRequestReview(p.id)}
-                      disabled={requestingId === p.id}
-                      aria-pressed={!!(publicKey && p.expertReviewRequests?.includes(publicKey))}
-                    >
-                      <span className={styles.actionTop}>
-                        <Microscope size={16} aria-hidden />
-                        <span>{p.expertReviewRequests?.length ?? 0}</span>
-                      </span>
-                      <span className={styles.actionCaption}>{t('mechanisms.approval.requestReviewCaption', 'Ask an expert')}</span>
-                    </button>}
-                    {!real && <button
-                      className={styles.actionBtn}
-                      onClick={() => setMergeSource(p.id)}
-                    >
-                      <span className={styles.actionTop}>
-                        <GitMerge size={16} aria-hidden />
-                      </span>
-                      <span className={styles.actionCaption}>{t('mechanisms.approval.suggestMergeCaption', 'Suggest merge')}</span>
-                    </button>}
-                  </div>
-                )}
-                {!real && isExpert && !mergeSource && (
-                  <button type="button" className={styles.expertAddBtn} onClick={() => setReviewFor(p.id)}>
-                    {t('mechanisms.approval.addExpertReview', 'Add expert review')}
-                  </button>
-                )}
-                {/* S33 — only the author of THIS solution sees what is waiting on
-                    them. Everyone else sees the card exactly as before. */}
-                {isMine && !mergeSource && (
+                {/* Only the writer of this solution sees what waits on them. */}
+                {mine && !picking && (
                   <SolutionAuthorPanel
                     real={real}
+                    answerable={answerable}
                     reviewRequests={p.expertReviewRequests ?? []}
-                    reviewed={reviewed}
+                    reviewed={reviews.length > 0}
                     mergeSuggestions={p.mergeSuggestions ?? []}
-                    targetTextOf={(id) => {
-                      const target = proposals[id];
-                      if (!target) return t('mechanisms.approval.author.unknownTarget', 'another solution');
-                      return target.text.length > 120 ? `${target.text.slice(0, 120)}…` : target.text;
-                    }}
-                    authorName={authorName}
+                    targetTextOf={(id) => (proposals[id] ? quoteMax(proposals[id].text) : t('mechanisms.approval.author.unknownTarget', 'another solution'))}
+                    authorName={name}
                     profiles={profiles}
                     onDecideMerge={(targetId, decision) => handleDecideMerge(p.id, targetId, decision)}
                     decidingTarget={decidingMerge}
                     t={t}
                   />
                 )}
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
     </div>
   );

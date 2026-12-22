@@ -1,6 +1,5 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import StageGate from '../../community/StageGate';
 import ProposalsStage from '../../stages/ProposalsStage';
 import { Banner, Button } from '../../shared';
 import { useI18n } from '../../../i18n';
@@ -13,7 +12,7 @@ import styles from './SolutionEngage.module.scss';
 interface SolutionEngageProps {
   /** The initiative contract id — the shared parent contract. */
   initiativeId: string;
-  /** Hosting community — gates the proposals participation via {@link StageGate}. */
+  /** Hosting community: the board reads its members and rules to say who may take part. */
   communityId: string;
   /** Initiative title, forwarded to ProposalsStage. */
   title: string;
@@ -72,15 +71,10 @@ const VoteNeedsVerifying: React.FC<{ communityId: string }> = ({ communityId }) 
 };
 
 /**
- * The Solution (proposals) stage's **Engage** slot, rendered inside the shared
- * `InitiativeStageCard`. It WRAPS the existing rich {@link ProposalsStage} — the
- * proposal slate + support + merge/expert-review panel — so that richness is
- * preserved exactly (spec §3: "keeps its richness but gains hierarchy"). The card
- * shell owns the read chrome (headline, byline, meta); this slot only carries the
- * participation UI, gated by the community's per-stage trust rule ({@link StageGate}).
- *
- * Carries its own StageGate so callers must render it OUTSIDE any shared gate to
- * avoid double-gating (mirrors MandateEngage).
+ * The Solution (proposals) stage's **Engage** slot in the older issue cards
+ * (`InitiativeStageCard`, the feed's engage panel). It wraps {@link ProposalsStage},
+ * whose board shows the solutions to every reader and says itself who cannot
+ * take part. The issue page uses `SolutionsSection` instead.
  */
 const SolutionEngage: React.FC<SolutionEngageProps> = ({
   initiativeId,
@@ -94,18 +88,19 @@ const SolutionEngage: React.FC<SolutionEngageProps> = ({
   return (
     <div className={styles.engage}>
       <VoteNeedsVerifying communityId={communityId} />
-      <StageGate communityId={communityId} stage="proposals">
-        <ProposalsStage
-          variant="dashboard"
-          initiativeId={initiativeId}
-          communityId={communityId}
-          title={title}
-          hostServer={hostServer}
-          hostAgent={hostAgent}
-          communityMemberCount={communityMemberCount}
-          communityName={communityName}
-        />
-      </StageGate>
+      {/* No gate around the board: anyone who can read the issue reads the solutions, and the
+          board itself says who cannot take part and why (non-members, organisations, the
+          verified rule). */}
+      <ProposalsStage
+        variant="dashboard"
+        initiativeId={initiativeId}
+        communityId={communityId}
+        title={title}
+        hostServer={hostServer}
+        hostAgent={hostAgent}
+        communityMemberCount={communityMemberCount}
+        communityName={communityName}
+      />
     </div>
   );
 };

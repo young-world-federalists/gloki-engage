@@ -1,96 +1,31 @@
 @use '../../../styles/variables' as *;
 
-/* The author's view of their own solution (S33). Tinted like an addressed note
-   rather than a peer card — it belongs to one reader, not the board. */
+/* The writer's view of their own solution: a ground with no edge, addressed to
+   one reader, not a card of the board. Pathway type roles only. */
 .panel {
   display: flex;
   flex-direction: column;
-  gap: $spacing-md;
+  gap: $spacing-sm;
   margin-top: $spacing-md;
   padding: $spacing-md;
-  background: $info-surface;
+  background: $field;
   border-radius: $radius-md;
-
-  @include dark {
-    background: $info-surface-dark;
-  }
 }
 
-.head {
-  display: flex;
-  align-items: center;
-  gap: $spacing-sm;
-  flex-wrap: wrap;
-}
+.title { @include type-label; color: $text; margin: 0; }
+.note { @include type-note; color: $text; margin: 0; }
 
-.headIcon {
-  flex-shrink: 0;
-  color: $info-on-surface;
-
-  @include dark {
-    color: $dark-text;
-  }
-}
-
-.title {
-  margin: 0;
-  font-size: $text-sm;
-  font-weight: $font-semibold;
-  color: $info-on-surface;
-
-  @include dark {
-    color: $dark-text;
-  }
-}
-
-.badge {
-  padding: 2px $spacing-sm;
-  border-radius: $radius-full;
-  background: $action;
-  color: $on-action;
-  font-size: $text-xs;
-  font-weight: $font-semibold;
-}
-
-.empty,
-.note,
-.settled {
-  margin: 0;
-  font-size: $text-xs;
-  line-height: 1.5;
-  color: $info-on-surface;
-
-  // $dark-text-secondary measures 4.04:1 on $info-surface-dark — below AA. The
-  // tinted info surface needs $dark-text, the same pairing AdoptionFramework
-  // uses on this background.
-  @include dark {
-    color: $dark-text;
-  }
-}
-
-.ask {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-sm;
-}
+.ask { display: flex; flex-direction: column; gap: $spacing-sm; }
 
 .askHead {
+  @include type-note;
+  color: $text;
   display: flex;
   align-items: flex-start;
   gap: $spacing-sm;
   margin: 0;
-  font-size: $text-sm;
-  line-height: 1.5;
-  color: $info-on-surface;
 
-  svg {
-    flex-shrink: 0;
-    margin-top: 2px;
-  }
-
-  @include dark {
-    color: $dark-text;
-  }
+  svg { flex-shrink: 0; margin-top: 2px; }
 }
 
 .who {
@@ -102,61 +37,43 @@
   gap: $spacing-sm;
 }
 
+// The other solution's words: indented, the reading font, no box.
 .targetQuote {
+  @include type-body;
   margin: 0;
-  padding: $spacing-sm $spacing-md;
-  background: $surface;
-  border-radius: $radius-sm;
-  font-size: $text-sm;
-  line-height: 1.5;
-  color: $gray-700;
-
-  @include dark {
-    background: $dark-surface;
-    color: $dark-text;
-  }
+  padding-inline-start: $spacing-md;
+  overflow-wrap: anywhere;
 }
 
-.decideRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-sm;
-}
+.decideRow { display: flex; flex-wrap: wrap; gap: $spacing-sm; }
 
 .acceptBtn,
 .declineBtn {
+  @include type-label;
   display: inline-flex;
   align-items: center;
   gap: $spacing-xs;
-  min-height: 44px;
+  min-height: $touch-target-min;
   padding: $spacing-sm $spacing-md;
   border-radius: $radius-md;
-  font-size: $text-sm;
-  @include control-label;
   cursor: pointer;
-  transition: opacity $transition-base;
 
   svg { flex-shrink: 0; }
 
-  &:hover:not(:disabled) { opacity: 0.88; }
   @include disabled-control; // the pale slot, not a faded slab that still looks pressable
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 
 .acceptBtn {
-  border: none;
+  border: 1px solid transparent;
   background: $action;
   color: $on-action;
+  &:hover:not(:disabled) { opacity: 0.88; }
 }
 
 .declineBtn {
-  border: 1.5px solid $control-border;
+  border: 1px solid $control-border;
   background: $surface;
-  color: $gray-700;
-
-  @include dark {
-    background: $dark-surface;
-    border-color: $dark-border;
-    color: $dark-text;
-  }
+  color: $text;
+  @include pressable-row;
 }

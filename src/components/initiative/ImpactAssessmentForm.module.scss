@@ -1,34 +1,20 @@
 @use '../../styles/variables' as *;
 
-// "Assess impact" form (Task 14) — seven label+helper fields inside a kit
-// Modal. Mirrors SolutionsBoard's .addForm/.commitPrompt/.commitHint/.addTextarea
-// vocabulary so this reads as the same form language, not a bespoke one-off.
-.form { display: flex; flex-direction: column; gap: $spacing-md; }
+// "Check its effects" (W1-D): the solution's words, the lead, seven plain
+// questions, then the buttons after the last one. Pathway type roles only.
+.form { display: flex; flex-direction: column; gap: $spacing-lg; }
+// The solution's own words, set apart by a ground with no edge (no box in a sheet).
 .solutionText {
+  @include type-body;
   margin: 0; padding: $spacing-sm $spacing-md;
-  background: $field-wash; border: 1px solid $hairline-wash; border-radius: $radius-md;
-  font-size: $text-sm; font-weight: $font-normal; color: $gray-800;
+  background: $field; border-radius: $radius-md;
+  overflow-wrap: anywhere;
 }
-.intro { margin: 0; font-size: $text-sm; color: $gray-600; }
+.lead { @include type-note; margin: 0; }
 
-.field { display: flex; flex-direction: column; gap: 2px; }
-.label { font-size: $text-sm; font-weight: $font-semibold; color: $gray-800; }
-.helper { margin: 0 0 $spacing-xs; font-size: $text-xs; color: $gray-600; }
-.textarea {
-  width: 100%; box-sizing: border-box; resize: vertical;
-  padding: $spacing-sm $spacing-md; border: 1px solid $control-border; border-radius: $radius-md;
-  font-size: $text-base; color: $gray-800;
-  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; border-color: $text; }
-}
+.field { display: flex; flex-direction: column; gap: $spacing-xs; }
+.label { @include type-label; color: $text; }
+.textarea { @include text-field; box-sizing: border-box; resize: vertical; line-height: $leading-read; }
 
-// F13: a contract-thrown submit error (e.g. "max 3 per proposal"), shown
-// above the modal footer so the draft stays visible while it's fixed.
-.error { margin: 0; font-size: $text-sm; font-weight: $font-normal; color: $error-text; }
-
-@include dark {
-  .solutionText { background: $dark-tint-raised; border-color: $dark-border; color: $dark-text; }
-  .intro, .helper { color: $dark-text-secondary; }
-  .label { color: $dark-text; }
-  .textarea { background: $dark-bg; border-color: $control-border; color: $dark-text; }
-  .error { color: $error-on-dark; }
-}
+.error { @include type-note; color: $error-text; margin: 0; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: $spacing-sm; }
