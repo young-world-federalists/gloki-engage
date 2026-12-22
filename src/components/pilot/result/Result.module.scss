@@ -1,0 +1,360 @@
+@use '../../../styles/variables' as *;
+
+.line,
+.note {
+  margin: 0;
+  font-size: $text-base;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  font-size: $text-sm;
+  color: $ink-soft;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+.status {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  margin: 0;
+  font-size: $text-base;
+  line-height: 1.5;
+}
+
+.statusIcon {
+  flex-shrink: 0;
+  margin-top: $spacing-xs;
+  color: $success-dark;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// ─── The chosen draft ───────────────────────────────────────────────────────
+
+.winner {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  padding: $spacing-lg;
+  border: 1px solid $ink;
+  border-radius: $radius-lg;
+}
+
+.winnerTitle {
+  margin: 0;
+  font-family: $font-display;
+  font-size: $text-2xl;
+  font-weight: $font-semibold;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+// ─── A draft's text ─────────────────────────────────────────────────────────
+
+.draft {
+  border-top: 1px solid $hairline;
+
+  &[open] .chevron {
+    transform: rotate(180deg);
+  }
+}
+
+.draftSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+  min-height: $touch-target-min;
+  padding-block: $spacing-sm;
+  box-sizing: border-box;
+  font-weight: $font-bold;
+  cursor: pointer;
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 1px;
+  }
+}
+
+.draftLabel {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.match,
+.mismatch {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-xs;
+  font-size: $text-sm;
+  font-weight: $font-normal;
+  line-height: 1.4;
+  color: $ink-soft;
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+.mismatch {
+  font-weight: $font-bold;
+  color: $error-dark;
+}
+
+.chevron {
+  flex-shrink: 0;
+  transition: transform $transition-base;
+}
+
+.draftBody {
+  padding-block: $spacing-sm $spacing-lg;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+// ─── Two methods, side by side ──────────────────────────────────────────────
+
+.columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: $spacing-lg;
+}
+
+.methods {
+  padding-bottom: $spacing-md;
+  border-bottom: 1px solid $ink;
+}
+
+.method {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: $spacing-xs $spacing-sm;
+}
+
+.methodName {
+  font-family: $font-display;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+}
+
+.turnout {
+  flex-basis: 100%;
+  font-size: $text-sm;
+  color: $ink-soft;
+}
+
+.drafts {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.rowTitle {
+  margin: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.rowWinner {
+  font-weight: $font-bold;
+}
+
+.cell {
+  position: relative; // holds its hidden words, which would otherwise lengthen the page
+  min-width: 0;
+  font-size: $text-sm;
+}
+
+.track {
+  display: block;
+  height: $spacing-md;
+  margin-bottom: $spacing-xs;
+  border-radius: $radius-sm;
+  background: $field;
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  border-radius: $radius-sm;
+  background: $gray-400;
+}
+
+.barDeciding {
+  background: $ink;
+}
+
+.total {
+  @include tabular-nums;
+  display: block;
+  font-weight: $font-bold;
+}
+
+.place {
+  color: $ink-soft;
+}
+
+// ─── The public page ────────────────────────────────────────────────────────
+
+.context {
+  margin: 0 0 $spacing-sm;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $ink-soft;
+}
+
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.noticeTitle {
+  margin: 0;
+  font-size: $page-title-size;
+  font-weight: $page-title-weight;
+}
+
+.alarm {
+  margin-top: $spacing-lg;
+}
+
+.headline {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin: 0;
+  font-size: $text-xl;
+  font-weight: $font-medium;
+  line-height: 1.3;
+}
+
+.headlineTitle {
+  font-size: $text-3xl;
+  font-weight: $font-semibold;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  margin: $spacing-xl 0 0;
+}
+
+.fact {
+  padding-block: $spacing-md;
+  border-top: 1px solid $hairline;
+
+  dt {
+    margin-bottom: $spacing-xs;
+    font-size: $text-sm;
+    font-weight: $font-bold;
+  }
+
+  dd {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-sm;
+    margin: 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+}
+
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs $spacing-md;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.howTo {
+  margin-top: $spacing-2xl;
+}
+
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin: 0;
+  padding: 0 0 $spacing-lg $spacing-xl;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@include dark {
+  .note,
+  .match,
+  .turnout,
+  .place,
+  .context {
+    color: $dark-text-secondary;
+  }
+
+  .statusIcon {
+    color: $success-on-dark;
+  }
+
+  .winner {
+    border-color: $dark-text;
+  }
+
+  .draft,
+  .fact {
+    border-top-color: $dark-border;
+  }
+
+  .mismatch {
+    color: $error-on-dark;
+  }
+
+  .methods {
+    border-bottom-color: $dark-text;
+  }
+
+  .track {
+    background: $dark-tint-strong;
+  }
+
+  .barDeciding {
+    background: $dark-text;
+  }
+}
