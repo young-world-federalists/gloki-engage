@@ -95,17 +95,54 @@ const OnboardingFlow: React.FC = () => {
 
   const go = (nextIndex: number) => setIndex(nextIndex);
 
+  // Where the profile save stands, for the Ready step: it says "saved" only
+  // once the node has taken it, and offers a retry when it has not.
+  const [saveState, setSaveState] = useState<'saving' | 'saved' | 'failed'>('saved');
+  // What was sent last: shown in the recap while the save runs, and sent again on a retry.
+  const [sentFields, setSentFields] = useState<DigitalAgentProfileFields | null>(null);
+  // One save at a time: a second deploy while the first is on its way would
+  // make a second profile contract. The latest fields wait their turn.
+  const saving = useRef(false);
+  const waiting = useRef<DigitalAgentProfileFields | null>(null);
+  const contractIdRef = useRef(digitalAgentContractId);
+  useEffect(() => {
+    contractIdRef.current = digitalAgentContractId;
+  }, [digitalAgentContractId]);
+
+  const runSave = (fields: DigitalAgentProfileFields) => {
+    saving.current = true;
+    setSaveState('saving');
+    saveDigitalAgentProfile({ existingContractId: contractIdRef.current, fields })
+      .then((contractId) => {
+        contractIdRef.current = contractId;
+        dispatch(setDigitalAgentProfile({ profile: fields, contractId }));
+        return true;
+      })
+      .catch((err) => {
+        console.error('[OnboardingFlow] Failed to save digital agent profile contract:', err);
+        return false;
+      })
+      .then((ok) => {
+        saving.current = false;
+        const nextFields = waiting.current;
+        waiting.current = null;
+        if (nextFields) runSave(nextFields);
+        else setSaveState(ok ? 'saved' : 'failed');
+      });
+  };
+
+  // Called inside the click on Continue (and on "Try again"): the first save can
+  // open one approval window of the node, which a browser allows only from a click.
   const submitProfile = (stepFields: DigitalAgentProfileFields) => {
     if (!serverUrl || !publicKey) return;
     // The Kind step comes first and saves to the local cache; carry it onto the contract.
     const fields = agent?.accountKind ? { ...stepFields, accountKind: agent.accountKind } : stepFields;
-    saveDigitalAgentProfile({ existingContractId: digitalAgentContractId, fields })
-      .then((contractId) => {
-        dispatch(setDigitalAgentProfile({ profile: fields, contractId }));
-      })
-      .catch((err) => {
-        console.error('[OnboardingFlow] Failed to save digital agent profile contract:', err);
-      });
+    setSentFields(fields);
+    if (saving.current) {
+      waiting.current = fields;
+      return;
+    }
+    runSave(fields);
   };
   const next = () => go(Math.min(index + 1, stepKeys.length - 1));
   const back = () => go(Math.max(index - 1, 0));
@@ -204,7 +241,10 @@ const OnboardingFlow: React.FC = () => {
           {currentKey === 'ready' && (
             <ReadyStep
               headingRef={headingRef}
-              agent={agent}
+              // Until the node has the profile, the recap shows what was sent.
+              agent={saveState !== 'saved' && sentFields && agent ? { ...agent, ...sentFields } : agent}
+              saveState={saveState}
+              onRetry={() => sentFields && submitProfile(sentFields)}
               consented={readyConsented}
               onConsentNudge={() => go(Math.max(stepKeys.indexOf('rules'), 0))}
               onExplore={() => navigate(exploreTo)}
