@@ -9,8 +9,8 @@ import { communityAccess } from '../../../services/contracts/glokiEngageCommunit
 
 const ISSUE_PATH = /\/initiative\/([^/]+)\/([^/]+)\/([^/]+)\/([^/?#]+)/;
 
-/** The issue page's full address, from the host given, else the page's own route. */
-function issueLink(issueId: string, communityId: string, host: { server?: string; agent?: string } | null, pathname: string): string {
+/** The issue page's full address, from the host given, else the page's own route; a demo issue's keeps `?demo=true`. */
+function issueLink(issueId: string, communityId: string, host: { server?: string; agent?: string } | null, pathname: string, demo: boolean): string {
   const base = `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}`;
   let server = host?.server;
   let agent = host?.agent;
@@ -21,14 +21,14 @@ function issueLink(issueId: string, communityId: string, host: { server?: string
       agent = decodeURIComponent(m[2]);
     }
   }
-  return `${base}/initiative/${encodeURIComponent(server || '_')}/${encodeURIComponent(agent || '_')}/${communityId}/${issueId}`;
+  return `${base}/initiative/${encodeURIComponent(server || '_')}/${encodeURIComponent(agent || '_')}/${communityId}/${issueId}${demo ? '?demo=true' : ''}`;
 }
 
 /** The issue page's address, from the community's list of issues or the route. */
 export function useIssueLink(issueId: string, communityId: string): string {
   const { pathname } = useLocation();
   const listed = useAppSelector((s) => s.communities.communityCollaborations[communityId]?.find((c) => c.id === issueId) ?? null);
-  return issueLink(issueId, communityId, listed ? { server: listed.hostServer, agent: listed.hostAgent } : null, pathname);
+  return issueLink(issueId, communityId, listed ? { server: listed.hostServer, agent: listed.hostAgent } : null, pathname, isDemoDataMode());
 }
 
 /**

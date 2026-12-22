@@ -2,11 +2,16 @@
 // moved while the page was open. The page keeps showing the step the reader
 // was on until they choose "Show {stage}" (useIssueSnapshot holds it), so
 // nothing they were writing goes. Said once through the page's status region.
+// A move this page made itself is no news: nothing shows or is said (the
+// panel that made it shows the step and its success row). A move the reader
+// made elsewhere (another tab) says "you".
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../../../i18n';
+import { useAppSelector } from '../../../store/hooks';
 import { pageStatus } from '../../../services/liveSync';
 import { hasText, readDraft } from '../../../services/drafts';
 import { logEntryFor } from '../../../services/pathway/plan';
+import { isOwnMove } from './moving';
 import type { NowNextState } from './useProgressInput';
 import styles from './nowNext.module.scss';
 
@@ -36,15 +41,19 @@ export interface LiveNoticeProps {
 /** "Just now: {name} moved this issue to {stage}." with "Show {stage}"; nothing while the shown step is the live one. */
 export default function LiveNotice({ state, onShown }: LiveNoticeProps) {
   const { t } = useI18n();
+  const me = useAppSelector((s) => s.user.publicKey);
   const { snapshot, format } = state;
   const change = snapshot.stageChange;
-  const held = snapshot.loadState === 'ready' && snapshot.liveStage !== snapshot.shownStage;
   const to = snapshot.liveStage;
+  const held = snapshot.loadState === 'ready' && to !== snapshot.shownStage && !isOwnMove(state.issueId, to);
   const by = held ? logEntryFor(state.log, to)?.by : undefined;
+  const byMe = !!by && !!me && by.toLowerCase() === me.toLowerCase();
   const stageName = format.stage(to);
-  const text = by
-    ? t('pathway.nowNext.justMovedBy', 'Just now: {name} moved this issue to {stage}.', { name: state.nameOf(by), stage: stageName })
-    : t('pathway.nowNext.justMoved', 'Just now: this issue moved to {stage}.', { stage: stageName });
+  const text = byMe
+    ? t('pathway.nowNext.justMovedByYou', 'Just now: you moved this issue to {stage}.', { stage: stageName })
+    : by
+      ? t('pathway.nowNext.justMovedBy', 'Just now: {name} moved this issue to {stage}.', { name: state.nameOf(by), stage: stageName })
+      : t('pathway.nowNext.justMoved', 'Just now: this issue moved to {stage}.', { stage: stageName });
   const kept = held && draftKept(state.issueId);
 
   // Said once for each move.

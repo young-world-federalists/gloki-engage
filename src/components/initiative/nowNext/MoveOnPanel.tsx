@@ -3,6 +3,12 @@
 // progress()'s author row and moveEffects(); the only words made here are the
 // ones around a move (failed, done, someone else first).
 //
+// Kept short, so an author's box keeps to its height (330 px English, 370
+// French and Swahili): the sentence, why the move cannot be made yet, and
+// "More for authors" make one paragraph above the move button. A message to the
+// members is one text button that opens it (ShareMessageButton), never the
+// whole message in the box.
+//
 // The move is the same `set_stage` the old move bar wrote, one step at a time,
 // with the reader's passkey; the adapter refuses moving an uncounted secret
 // vote on (SecretVoteNotCounted). After a move: the issue shows its new step,
@@ -29,10 +35,10 @@ import DateChips from './DateChips';
 import { defaultPlanChip, pickedMoment, planChips, type DatePick } from './dates';
 import PlanDateSheet from './PlanDateSheet';
 import StartVoteSheet, { type VoteStarted } from './StartVoteSheet';
-import { ShareActions, ShareSheet } from './ShareMessageButton';
+import ShareMessageButton, { ShareSheet } from './ShareMessageButton';
 import { useShareMessage } from './share';
 import { heartsOf, leadersOf, moveIssue, readCauses, readOpenVote, shortWords } from './reads';
-import { isLater, logEntry, moveFailure, type MoveFailure } from './moving';
+import { isLater, logEntry, markOwnMove, moveFailure, type MoveFailure } from './moving';
 import type { BoxFacts, NowNextState } from './useProgressInput';
 import styles from './nowNext.module.scss';
 
@@ -52,6 +58,8 @@ export interface MoveOnPanelProps {
   onMoved?: (stage: Step) => void;
   /** After "Start the vote" went through (a secret vote's organizer starts from the plan). */
   onVoteStarted?: (started: VoteStarted) => void;
+  /** "{starter} added you as someone who can move this issue on.": said once, in place of the sentence. */
+  addedYou?: string | null;
 }
 
 type Sheet = 'menu' | 'planDate' | 'changeClose' | 'addMover' | 'tell' | 'startVote' | null;
@@ -73,7 +81,7 @@ interface Done {
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
-/** The success row: what happened, and the two ways to tell the members. */
+/** The success row: what happened, and "Tell the members" (the message opens in a sheet). */
 function MovedRow({ state, done, onRetryLog, onRetryPlan, retrying, rowRef }: {
   state: NowNextState;
   done: Done;
@@ -83,17 +91,19 @@ function MovedRow({ state, done, onRetryLog, onRetryPlan, retrying, rowRef }: {
   rowRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const { t } = useI18n();
-  const { message, membersOnly } = useShareMessage({
-    kind: 'tellMembers', issueId: state.issueId, communityId: state.communityId, stage: done.stage, close: done.close,
-  });
   return (
     <div ref={rowRef} tabIndex={-1} className={`${styles.success} ${styles.focusable}`}>
       <p className={styles.does}>
-        {message
-          ? t('pathway.nowNext.movedTell', 'Moved to {stage}. Tell the members so they know:', { stage: state.format.stage(done.stage) })
-          : t('pathway.nowNext.moved', 'Moved to {stage}.', { stage: state.format.stage(done.stage) })}
+        {t('pathway.nowNext.moved', 'Moved to {stage}.', { stage: state.format.stage(done.stage) })}{' '}
+        <ShareMessageButton
+          kind="tellMembers"
+          issueId={state.issueId}
+          communityId={state.communityId}
+          stage={done.stage}
+          close={done.close}
+          look="inline"
+        />
       </p>
-      {message && <ShareActions message={message} membersOnly={membersOnly} withShare={false} />}
       {done.entry && (
         <div className={styles.statusBlock}>
           <p className={styles.warningNote}>{t('pathway.nowNext.logUnsaved', 'The move worked, but its date was not saved.')}</p>
@@ -115,7 +125,7 @@ function MovedRow({ state, done, onRetryLog, onRetryPlan, retrying, rowRef }: {
 }
 
 export default function MoveOnPanel({
-  state, view, facts = {}, onEditProblem, secretChoice, secretReady, onMoved, onVoteStarted,
+  state, view, facts = {}, onEditProblem, secretChoice, secretReady, onMoved, onVoteStarted, addedYou,
 }: MoveOnPanelProps) {
   const { t, tn } = useI18n();
   const dispatch = useAppDispatch();
@@ -259,6 +269,7 @@ export default function MoveOnPanel({
     setFailure(null);
     try {
       try {
+        markOwnMove(state.issueId, next);
         await moveIssue(serverUrl, publicKey, state.issueId, next);
       } catch (err) {
         setFailure(moveFailure(err, t));
@@ -344,6 +355,12 @@ export default function MoveOnPanel({
 
   const effects = confirm ? moveEffects(confirm.move, input, confirm.facts, format) : null;
   const tools = usableTools(row.more, { canEditProblem: !!onEditProblem, isStarter: state.isStarter, canTell: !!tell.message });
+  // At the Mandate the one thing left is telling the members: its button is in the row
+  // (after a move the success row has it), so "More for authors" is not needed for it.
+  const tellHere = stage === 'mandate' && !!tell.message && !done;
+  const moreTools = tellHere || (done && stage === 'mandate') ? tools.filter((tool) => tool !== 'tellMembers') : tools;
+  const whyId = `${state.issueId}-move-why`;
+  const sentence = addedYou && stage !== 'mandate' ? addedYou : msgText(t, tn, row.sentence);
 
   return (
     <div className={styles.authorRow}>
@@ -410,29 +427,57 @@ export default function MoveOnPanel({
         </div>
       ) : (
         <>
-          <p className={styles.you}>{msgText(t, tn, row.sentence)}</p>
+          {/* One paragraph: who moves it on, why not yet, then "More for authors" at its end.
+              Right after the move to the Mandate the success row says it all. */}
+          {!(done && stage === 'mandate' && moreTools.length === 0) && (
+          <p className={styles.you}>
+            {sentence}
+            {move && row.disabledReason && (
+              <>
+                {' '}
+                <span id={whyId}>{msgText(t, tn, row.disabledReason)}</span>
+              </>
+            )}
+            {tellHere && (
+              <>
+                {' '}
+                <ShareMessageButton
+                  kind="tellMembers"
+                  issueId={state.issueId}
+                  communityId={state.communityId}
+                  stage={stage}
+                  close={currentClose}
+                  label={t('pathway.nowNext.sendMessage', 'Send a message')}
+                  look="inline"
+                />
+              </>
+            )}
+            {moreTools.length > 0 && (
+              <>
+                {' '}
+                <button type="button" className={styles.inlineButton} onClick={() => setSheet('menu')}>
+                  {t('pathway.nowNext.moreForAuthors', 'More for authors')}
+                </button>
+              </>
+            )}
+          </p>
+          )}
           {move && (
             <div className={styles.action}>
               <Button
                 ref={moveButton}
                 type="button"
                 variant="primary"
-                size="lg"
+                size="md"
                 fullWidth
                 loading={checking}
                 disabled={!!row.disabledReason}
-                aria-describedby={row.disabledReason ? `${state.issueId}-move-why` : undefined}
+                aria-describedby={row.disabledReason ? whyId : undefined}
                 onClick={() => void openMove()}
               >
                 {label}
               </Button>
-              {row.disabledReason && (
-                <p id={`${state.issueId}-move-why`} className={styles.status}>{msgText(t, tn, row.disabledReason)}</p>
-              )}
             </div>
-          )}
-          {stage === 'mandate' && tell.message && (
-            <ShareActions message={tell.message} membersOnly={tell.membersOnly} />
           )}
         </>
       )}
@@ -446,12 +491,6 @@ export default function MoveOnPanel({
             </button>
           )}
         </div>
-      )}
-
-      {tools.length > 0 && !confirm && (
-        <button type="button" className={styles.textButton} onClick={() => setSheet('menu')}>
-          {t('pathway.nowNext.moreForAuthors', 'More for authors')}
-        </button>
       )}
 
       <AuthorSheet

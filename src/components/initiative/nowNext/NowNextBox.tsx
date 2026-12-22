@@ -5,12 +5,14 @@
 // row (MoveOnPanel).
 //
 // Above the heading, only when there is something to say: the live notice,
-// else "Live updates are off", else the catch-up line.
+// else "Live updates are off". The catch-up line ("Since you last looked")
+// comes after the status, so the action keeps its place on a first visit.
+// While the box changes height, what the reader works on below it stays put.
 //
 // The page passes what it knows better (`facts`: a secret vote's numbers from
 // useSecretVote) and does the actions (`onAction`, `actionSlot`): the box
 // writes nothing but moves, dates and the people who move it on.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useI18n } from '../../../i18n';
@@ -26,6 +28,7 @@ import type { PathwayFormat } from '../../../services/pathway/progressMessages';
 import type { ActionId, ProgressInput, ProgressView, Step } from '../../../types/pathway';
 import { Button } from '../../shared';
 import CatchUpLine from './CatchUpLine';
+import { useCatchUp } from './useCatchUp';
 import LiveNotice from './LiveNotice';
 import MoveOnPanel from './MoveOnPanel';
 import ShareMessageButton from './ShareMessageButton';
@@ -84,6 +87,72 @@ function useHeldFor(on: boolean, ms: number): boolean {
   return on && since.passed;
 }
 
+/** The element that scrolls `el` (the page's body here), else the document's. */
+function scrollerOf(el: Element): Element | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const { overflowY } = getComputedStyle(p);
+    if ((overflowY === 'auto' || overflowY === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return document.scrollingElement;
+}
+
+const TYPED = 'textarea, input[type="text"], input[type="search"], input:not([type])';
+
+/**
+ * What the reader is working on below the box, in the same column: the
+ * focused element, else an open form on screen with words in it. Nothing
+ * beside the box (the desktop side column) moves when it grows.
+ */
+function workBelow(box: HTMLElement): HTMLElement | null {
+  const b = box.getBoundingClientRect();
+  const below = (el: Element): boolean => {
+    if (box.contains(el) || !(box.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;
+    const r = el.getBoundingClientRect();
+    return r.top >= b.bottom - 1 && r.left < b.right && r.right > b.left;
+  };
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active !== document.body && below(active)) return active;
+  for (const form of document.querySelectorAll<HTMLFormElement>('main form')) {
+    const r = form.getBoundingClientRect();
+    if (r.bottom <= 0 || r.top >= window.innerHeight || !below(form)) continue;
+    if ([...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(TYPED)].some((f) => f.value.trim() !== '')) return form;
+  }
+  return null;
+}
+
+interface WorkPlace {
+  work: HTMLElement;
+  top: number;
+}
+
+/**
+ * While the box changes (a live notice comes or goes, a count takes a second
+ * line), the focused field or open form below it keeps its place on screen
+ * (PLAN.md 7, "Live": under 8 px). Where it was is read just before React
+ * changes the page, where it is just after, and the page scrolls by the
+ * difference before anything is painted. What the browser's own scroll
+ * anchoring did (it catches some of these, not all) is in that difference.
+ */
+class KeepWorkInPlace extends Component<{ box: HTMLElement | null; children: ReactNode }> {
+  getSnapshotBeforeUpdate(): WorkPlace | null {
+    const { box } = this.props;
+    const work = box ? workBelow(box) : null;
+    return work ? { work, top: work.getBoundingClientRect().top } : null;
+  }
+
+  componentDidUpdate(_props: unknown, _state: unknown, place: WorkPlace | null): void {
+    if (!place || !place.work.isConnected) return;
+    const moved = place.work.getBoundingClientRect().top - place.top;
+    if (Math.abs(moved) < 1) return;
+    const scroller = scrollerOf(place.work);
+    if (scroller) scroller.scrollTop += moved;
+  }
+
+  render() {
+    return this.props.children;
+  }
+}
+
 /** Why the issue looks ready for its next step, for "Remind {first name}". */
 function readyReason(input: ProgressInput, format: PathwayFormat): ReadyReason | null {
   switch (input.stage) {
@@ -100,6 +169,17 @@ function readyReason(input: ProgressInput, format: PathwayFormat): ReadyReason |
     default:
       return null;
   }
+}
+
+// The closing time in the status line, which a mover's refusal also opens with
+// ("Voting closes {date}. You can end it earlier only when …").
+const CLOSE_LINES = new Set(['pathway.box.voteCloses', 'pathway.box.voteClosed']);
+
+/** The status line, without a closing time the author row says too (one date once in the box). */
+function statusOf(view: ProgressView): ProgressView['status'] {
+  const date = view.authorRow?.disabledReason?.params?.date;
+  if (date === undefined) return view.status;
+  return view.status.filter((m) => !(CLOSE_LINES.has(m.key) && m.params?.date === date));
 }
 
 /** The box's view, with no guess about a vote whose plan cannot be read. */
@@ -141,6 +221,8 @@ export default function NowNextBox({
   const { input, format, snapshot } = state;
   const view = boxView(state);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [boxEl, setBoxEl] = useState<HTMLElement | null>(null);
+  const news = useCatchUp(state, remember);
 
   const counts = input?.counts ?? null;
   useEffect(() => {
@@ -192,7 +274,7 @@ export default function NowNextBox({
 
   if (state.status === 'error') {
     return (
-      <section className={styles.box} data-pathway="box" data-person={person} aria-labelledby={`${issueId}-box`}>
+      <section ref={setBoxEl} className={styles.box} data-pathway="box" data-person={person} aria-labelledby={`${issueId}-box`}>
         <h2 id={`${issueId}-box`} className={styles.srOnly}>{t('pathway.nowNext.boxName', 'Where this issue is')}</h2>
         <p className={styles.you}>
           {t('pathway.nowNext.readFailed', 'We could not read this issue just now. Your connection or the server that keeps it may be down.')}
@@ -208,7 +290,7 @@ export default function NowNextBox({
 
   if (!view || !input) {
     return (
-      <section className={styles.box} data-pathway="box" data-person={person} aria-busy="true">
+      <section ref={setBoxEl} className={styles.box} data-pathway="box" data-person={person} aria-busy="true">
         <Loading />
       </section>
     );
@@ -285,12 +367,6 @@ export default function NowNextBox({
             <Button type="button" variant="primary" size="lg" fullWidth loading={actionBusy} data-pathway="box-action" onClick={() => onAction(action)}>
               {label}
             </Button>
-            {action === 'backMandate' && (
-              <button type="button" className={styles.textButton} onClick={() => go(`/mandate/${communityId}/${issueId}`)}>
-                {t('pathway.nowNext.readMandate', 'Read the mandate')}
-                <ArrowRight size={16} aria-hidden="true" />
-              </button>
-            )}
           </>
         );
       }
@@ -298,6 +374,14 @@ export default function NowNextBox({
   };
 
   const action = view.action ? renderAction(view.action) : null;
+  const status = statusOf(view);
+  // "Read the mandate" ends the status line, as "Remind" does at the other steps.
+  const readMandate = view.action === 'backMandate' && !actionSlot?.backMandate && onAction ? (
+    <button type="button" className={styles.inlineButton} onClick={() => go(`/mandate/${communityId}/${issueId}`)}>
+      {t('pathway.nowNext.readMandate', 'Read the mandate')}
+      <ArrowRight size={16} aria-hidden="true" />
+    </button>
+  ) : null;
   const next = nextStep(input.stage);
   const ready = view.remind && next ? readyReason(input, format) : null;
   const onlyThem = !(snapshot.roles?.coAuthors?.length);
@@ -334,70 +418,76 @@ export default function NowNextBox({
 
   return (
     <section
+      ref={setBoxEl}
       className={styles.box}
       data-pathway="box"
       data-person={person}
       aria-labelledby={`${issueId}-box`}
     >
-      {top}
-      {/* Kept mounted under a notice, so this visit's record is worked out once. */}
-      <CatchUpLine state={state} remember={remember} hidden={!!top} />
+      <KeepWorkInPlace box={boxEl}>
+        {top}
 
-      <h2 id={`${issueId}-box`} ref={headingRef} tabIndex={-1} className={styles.heading}>
-        {msgText(t, tn, view.heading)}
-      </h2>
-      {view.you && <p className={styles.you}>{msgText(t, tn, view.you)}</p>}
-      {action && <div className={styles.action}>{action}</div>}
+        <h2 id={`${issueId}-box`} ref={headingRef} tabIndex={-1} className={styles.heading}>
+          {msgText(t, tn, view.heading)}
+        </h2>
+        {view.you && <p className={styles.you}>{msgText(t, tn, view.you)}</p>}
+        {action && <div className={styles.action}>{action}</div>}
 
-      {(view.status.length > 0 || view.verifyLine) && (
-        <div className={styles.statusBlock}>
-          {view.status.length > 0 && (
-            <p className={styles.status}>
-              {msgsText(t, tn, view.status)}
-              {/* "Remind {name}" ends the status line, unless "Get verified" follows it. */}
-              {remind && !view.verifyLine && <> {remind}</>}
-            </p>
-          )}
-          {view.verifyLine && (
-            <>
-              <p className={styles.status}>{msgsText(t, tn, view.verifyLine)}</p>
-              <button type="button" className={styles.textButton} onClick={() => (onAction ? onAction('getVerified') : go('/identity/verification'))}>
-                {t('gate.getVerified', 'Get verified')}
-              </button>
-            </>
-          )}
-          {remind && (view.verifyLine || view.status.length === 0) && remind}
-        </div>
-      )}
+        {(status.length > 0 || view.verifyLine) && (
+          <div className={styles.statusBlock}>
+            {status.length > 0 && (
+              <p className={styles.status}>
+                {msgsText(t, tn, status)}
+                {/* "Remind {name}" ends the status line, unless "Get verified" follows it. */}
+                {remind && !view.verifyLine && <> {remind}</>}
+                {readMandate && <> {readMandate}</>}
+              </p>
+            )}
+            {view.verifyLine && (
+              <>
+                <p className={styles.status}>{msgsText(t, tn, view.verifyLine)}</p>
+                <button type="button" className={styles.textButton} onClick={() => (onAction ? onAction('getVerified') : go('/identity/verification'))}>
+                  {t('gate.getVerified', 'Get verified')}
+                </button>
+              </>
+            )}
+            {remind && (view.verifyLine || status.length === 0) && remind}
+          </div>
+        )}
+        {readMandate && status.length === 0 && readMandate}
 
-      {extra}
+        <CatchUpLine text={news.text} />
 
-      {(snapshot.checkedAt || reconnecting) && (
-        <p className={styles.meta}>
-          {snapshot.checkedAt && (
-            <>
-              <span>{t('pathway.nowNext.checkedAt', 'Checked at {time}.', { time: format.time(snapshot.checkedAt) })}</span>
-              <button type="button" className={styles.metaButton} disabled={checking} onClick={() => void checkAgain()}>
-                {t('pathway.nowNext.checkAgain', 'Check again')}
-              </button>
-            </>
-          )}
-          {reconnecting && <span>{t('pathway.nowNext.reconnecting', 'Reconnecting…')}</span>}
-        </p>
-      )}
+        {extra}
 
-      {view.authorRow && (
-        <MoveOnPanel
-          state={state}
-          view={view}
-          facts={facts}
-          onEditProblem={onEditProblem}
-          secretChoice={secretChoice}
-          secretReady={secretReady}
-          onMoved={onMoved}
-          onVoteStarted={onVoteStarted}
-        />
-      )}
+        {(snapshot.checkedAt || reconnecting) && (
+          <p className={styles.meta}>
+            {snapshot.checkedAt && (
+              <>
+                <span>{t('pathway.nowNext.checkedAt', 'Checked at {time}.', { time: format.time(snapshot.checkedAt) })}</span>
+                <button type="button" className={styles.metaButton} disabled={checking} onClick={() => void checkAgain()}>
+                  {t('pathway.nowNext.checkAgain', 'Check again')}
+                </button>
+              </>
+            )}
+            {reconnecting && <span>{t('pathway.nowNext.reconnecting', 'Reconnecting…')}</span>}
+          </p>
+        )}
+
+        {view.authorRow && (
+          <MoveOnPanel
+            state={state}
+            view={view}
+            facts={facts}
+            onEditProblem={onEditProblem}
+            secretChoice={secretChoice}
+            secretReady={secretReady}
+            onMoved={onMoved}
+            onVoteStarted={onVoteStarted}
+            addedYou={news.addedYou}
+          />
+        )}
+      </KeepWorkInPlace>
     </section>
   );
 }

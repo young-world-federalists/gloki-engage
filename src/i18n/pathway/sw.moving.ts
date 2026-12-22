@@ -5,8 +5,8 @@ import type { Dictionary } from '../types';
 const sw: Dictionary = {
   'pathway.moving.youMove': "Ni wewe pekee unayeweza kulipeleka suala hili hatua inayofuata.",
   'pathway.moving.youAndOthersMove': "Ni wewe na {names} pekee mnaoweza kulipeleka suala hili hatua inayofuata.",
-  'pathway.moving.nextWaiting': "Inayofuata: {stage}. Ni {mover} pekee anayeweza kuianzisha.",
-  'pathway.moving.nextReady': "Inayofuata: {stage}. Ni {mover} pekee anayeweza kuianzisha, na anaweza kufanya hivyo sasa.",
+  'pathway.moving.nextWaiting': "Inayofuata: {stage}. Inaweza kuanzishwa na {mover} pekee.",
+  'pathway.moving.nextReady': "Inayofuata: {stage}. Inaweza kuanzishwa na {mover} pekee, na inaweza kuanzishwa sasa.",
   'pathway.moving.toCauses': "Hamia Sababu",
   'pathway.moving.toSolutions': "Hamia Suluhisho",
   'pathway.moving.startVote': "Anzisha kura",
