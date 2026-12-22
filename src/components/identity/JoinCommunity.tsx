@@ -91,7 +91,10 @@ const JoinCommunity: React.FC = () => {
 
   // Joined (or already a member): refresh the contract list, which now holds
   // the community, and open the community.
+  // Set while a join finishes here: the page then opens the community itself, with its "you are in" note.
+  const finishing = useRef(false);
   const finishJoin = useCallback(async (contract: string) => {
+    finishing.current = true;
     setIsResetting(true);
     setIsJoining(false);
     if (publicKey) noteAskedToJoin(publicKey, contract, false);
@@ -111,7 +114,7 @@ const JoinCommunity: React.FC = () => {
   // Already a member: the invitation has nothing left to do.
   const holdsLinked = !!linked && contracts.some((c) => c.id.toLowerCase() === linked.contract.toLowerCase());
   useEffect(() => {
-    if (!holdsLinked || !linked) return;
+    if (!holdsLinked || !linked || finishing.current) return;
     forgetInvite();
     navigate(`/community/${linked.contract}`, { replace: true });
   }, [holdsLinked, linked, navigate]);
@@ -186,14 +189,14 @@ const JoinCommunity: React.FC = () => {
         setIsJoining(false);
         noteAskedToJoin(publicKey, contract, true);
         askInviterToVouch(parsedInvite);
-        setAskIn({ link: joinRequestLink(contract, publicKey), copied: false });
+        setAskIn({ link: joinRequestLink(contract, publicKey, digitalAgentProfile?.displayName ?? ''), copied: false });
       }
     }
   };
 
   // Opened again after asking (the link, or a reload): the page waits for the member as before.
   const resumed = !askIn && !!linked && !!publicKey && !!digitalAgentProfile && !holdsLinked && hasAskedToJoin(publicKey, linked.contract);
-  const waiting = askIn ?? (resumed && linked && publicKey ? { link: joinRequestLink(linked.contract, publicKey), copied: false } : null);
+  const waiting = askIn ?? (resumed && linked && publicKey ? { link: joinRequestLink(linked.contract, publicKey, digitalAgentProfile?.displayName ?? ''), copied: false } : null);
 
   // While a member has not let the person in, try the join again now and then, quietly: it never
   // opens the node's page, and only for a community this person asked to join.

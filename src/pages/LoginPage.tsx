@@ -14,7 +14,18 @@ import SignedOutTop from '../components/identity/SignedOutTop';
 import { openNode } from '../services/ibc';
 import { APPLICATION_SERVER_URL } from '../services/applicationServer';
 import { CONTACT_EMAIL } from '../components/identity/projectLinks';
+import { INVITE_PARAM, parseInvite } from '../utils/inviteMessage';
 import styles from './LoginPage.module.scss';
+
+// An invitation link opened while signed out: the page says where signing in leads.
+// The sign-in page renders outside the router, so the address is read directly.
+function openedInvite() {
+  try {
+    return parseInvite(new URLSearchParams(window.location.search).get(INVITE_PARAM));
+  } catch {
+    return null;
+  }
+}
 
 // The node the login suggests: the application account's own node.
 const DEFAULT_SERVER_URL = APPLICATION_SERVER_URL;
@@ -84,6 +95,7 @@ interface LoginPageProps {
 const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const { login, isSigningIn } = useAuth();
   const t = useT();
+  const [invite] = useState(openedInvite);
   const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER_URL);
   const [serverUrlHistory, setServerUrlHistory] = useState<string[]>(() => {
     const history = localStorage.getItem('serverUrlHistory');
@@ -484,7 +496,11 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
               </div>
               {problemAtTop && problemBlock}
               <p className={styles.lead}>
-                {t('login.subtitle', 'Decide together across borders. Every member has the same say.')}
+                {invite
+                  ? invite.by && invite.name
+                    ? t('login.invited', '{by} invites you to {name}. Sign in, or make your account if you are new. Then you come back here to join.', { by: invite.by, name: invite.name })
+                    : t('login.invitedUnnamed', 'You are invited to a community. Sign in, or make your account if you are new. Then you come back here to join.')
+                  : t('login.subtitle', 'Decide together across borders. Every member has the same say.')}
               </p>
               {/* The governance stages: pipeline context before the person signs in. */}
               <StageStrip />

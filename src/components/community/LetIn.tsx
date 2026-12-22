@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Banner, Button } from '../shared';
 import { useT } from '../../i18n';
 import { communityAccess, letIn } from '../../services/contracts/glokiEngageCommunity';
-import { agentInRequest, requestInParams } from '../../utils/joinRequest';
+import { agentInRequest, nameInParams, requestInParams } from '../../utils/joinRequest';
 import styles from './LetIn.module.scss';
 import { errorText, reportError } from '../../services/errorText';
 import { useRequesterSummaries, useVerificationRegistry } from '../../hooks/useVerificationRegistry';
@@ -27,6 +27,10 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
   const [params, setParams] = useSearchParams();
   const [membersOnly, setMembersOnly] = useState<{ id: string; yes: boolean } | null>(null);
   const [request, setRequest] = useState(() => requestInParams(params));
+  // The request the page was opened with, from the person's own link.
+  const [opened] = useState(() => requestInParams(params));
+  // The name the person put in their link: their own word, used only when the vouch request has none.
+  const [openedName] = useState(() => nameInParams(params));
   const fromLink = useRef(!!requestInParams(params));
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
@@ -70,8 +74,9 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
     !!who && !!me && registry.isVerified(me) &&
     (registry.status?.requests ?? []).some((r) => r.requester.toLowerCase() === who.toLowerCase() && r.approver === me && r.status === 'pending');
   const nameOf = (who: string) => names.get(who)?.name || names.get(who.toLowerCase())?.name || '';
-  const requesterName = agent ? nameOf(agent) : '';
-  const admittedName = admitted ? nameOf(admitted) : '';
+  const linkName = (who: string) => (opened && who.toLowerCase() === opened.toLowerCase() ? openedName : '');
+  const requesterName = agent ? nameOf(agent) || linkName(agent) : '';
+  const admittedName = admitted ? nameOf(admitted) || linkName(admitted) : '';
 
   const handleLetIn = async () => {
     if (!agent || already) return;
@@ -126,7 +131,9 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
           : t('members.letIn.title', 'Let someone in')}
       </h2>
       <p id="letInHelp" className={styles.help}>
-        {t('members.letIn.help', 'A person who wants to join sends you a link or a code. Paste it here. Let in only someone you know, who sent it to you themselves. Once you let them in they can read everything in this community, and this cannot be undone.')}
+        {opened && agent && request === opened
+          ? t('members.letIn.helpFromLink', 'Let them in only if you know them and they sent you this link themselves. Once in, they can read everything in this community, and this cannot be undone.')
+          : t('members.letIn.help', 'A person who wants to join sends you a link or a code. Paste it here. Let in only someone you know, who sent it to you themselves. Once you let them in they can read everything in this community, and this cannot be undone.')}
       </p>
       <label htmlFor="letInRequest" className={styles.label}>{t('members.letIn.label', 'Their link or code')}</label>
       <input

@@ -45,6 +45,9 @@ interface CommunityHomeProps {
   isDemo?: boolean;
 }
 
+// Communities joined in this page's life whose "you are in" note is still to be dismissed.
+const joinedNotes = new Set<string>();
+
 const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, isDemo }) => {
   const t = useT();
   const navigate = useNavigate();
@@ -81,9 +84,16 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
     () => !!(location.state as { created?: boolean } | null)?.created,
   );
   // And after joining (JoinCommunity), with what voting needs when the person is not verified yet.
-  const [showJoined, setShowJoined] = useState(
-    () => !!(location.state as { joined?: boolean } | null)?.joined,
-  );
+  // Kept for the page's life, not in the history entry: the page can mount again while the
+  // community loads after a join, and the entry's state is cleared on the first mount.
+  const [showJoined, setShowJoined] = useState(() => {
+    if ((location.state as { joined?: boolean } | null)?.joined) joinedNotes.add(communityId);
+    return joinedNotes.has(communityId);
+  });
+  const dismissJoined = () => {
+    joinedNotes.delete(communityId);
+    setShowJoined(false);
+  };
   const registry = useVerificationRegistry();
   const meKey = registry.me?.publicKey ?? '';
   const needsVerifying = !!meKey && !!registry.status?.contractId && !registry.isVerified(meKey);
@@ -225,7 +235,7 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
           <Banner
             tone="success"
             title={t('community.joined.title', 'You are in')}
-            onDismiss={() => setShowJoined(false)}
+            onDismiss={dismissJoined}
             dismissLabel={t('common.dismiss', 'Dismiss')}
             action={needsVerifying ? (
               <Button size="sm" variant="secondary" onClick={() => navigate('/identity/verification')}>
