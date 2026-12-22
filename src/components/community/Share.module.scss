@@ -53,6 +53,10 @@
           border-radius: $radius-md;
           padding: $spacing-sm;
           background: $paper;
+          // Square on a narrow phone too (it was 260px wide and 320px tall).
+          max-width: 100%;
+          height: auto;
+          box-sizing: border-box;
         }
       }
 
@@ -227,7 +231,7 @@
       .actionsSection .actionButtons .actionButton {
         background-color: $dark-surface;
         color: $dark-text;
-        border-color: $dark-border;
+        border-color: $control-border;
 
         &:hover {
           background-color: $dark-border;

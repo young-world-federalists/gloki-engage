@@ -162,6 +162,9 @@ const Share: React.FC<ShareProps> = ({ communityId }) => {
               value={qrData}
               size={320}
               level="M"
+              // The quiet zone a scanner needs (4 modules), drawn by the code itself,
+              // so it is also in the picture that is downloaded.
+              marginSize={4}
               className={styles.qrCode}
             />
           </div>
