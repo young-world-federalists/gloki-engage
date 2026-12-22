@@ -58,7 +58,7 @@ export function RealOnlyPage({ children }: { children: React.ReactNode }) {
           icon={<FlaskConical size={18} aria-hidden />}
           action={<Link to={`${pathname}${query ? `?${query}` : ''}${hash}`} state={LEAVE_DEMO_STATE}>{t('demoMode.removeFlag', 'Leave demo mode')}</Link>}
         >
-          {t('demoMode.ignored', 'This page has no demo version yet. The demo flag is ignored: it shows real data.')}
+          {t('demoMode.ignored', 'This page has no demo. You are seeing real data.')}
         </Banner>
       )}
       {children}
@@ -87,8 +87,8 @@ export function DemoOnlyPage({ children }: { children: React.ReactNode }) {
   return (
     <EmptyState
       icon={<Construction size={48} aria-hidden />}
-      title={t('demoMode.notImplementedTitle', 'Not yet implemented')}
-      message={t('demoMode.notImplementedBody', 'This page works only as a demo so far. Its real version on the network is still being built.')}
+      title={t('demoMode.notImplementedTitle', 'This part is planned')}
+      message={t('demoMode.notImplementedBody', 'You can try this page in the demo. The real one is still being built.')}
       action={
         <Button variant="secondary" onClick={() => navigate(withDemo(`${pathname}${search}${hash}`))}>
           {t('demoMode.openDemo', 'Open the demo version')}

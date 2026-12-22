@@ -85,7 +85,7 @@ const ChatTopicList: React.FC<ChatTopicListProps> = ({ communityId }) => {
         <EmptyState
           icon={<AlertTriangle size={48} aria-hidden />}
           title={errorMessage || t('common.errorTitle', 'Something went wrong')}
-          message={t('chat.onChainCaveat', "Chat is hosted on-chain and only available on communities created after 2026-04-22. Older communities can't host sub-contracts yet.")}
+          message={t('chat.onChainCaveat', "Chat did not open. Communities created before 22 April 2026 do not have chat.")}
           action={<Button variant="secondary" size="md" onClick={retry}>{t('common.retry', 'Try again')}</Button>}
         />
       </div>
@@ -125,13 +125,13 @@ const ChatTopicList: React.FC<ChatTopicListProps> = ({ communityId }) => {
           onClick={handleCreate}
           disabled={!newTitle.trim() || !publicKey || creating}
         >
-          {creating ? t('chat.creating', 'Creating…') : t('chat.newTopic', 'New Topic')}
+          {creating ? t('chat.creating', 'Creating…') : t('chat.newTopic', 'Add topic')}
         </Button>
       </div>
 
       {/* Topic list */}
       {topics.length === 0 ? (
-        <EmptyState icon={<MessageSquare size={48} aria-hidden />} title={t('chat.noTopics', 'No topics yet. Start a conversation!')} />
+        <EmptyState icon={<MessageSquare size={48} aria-hidden />} title={t('chat.noTopics', 'No topics yet. Start the first one above.')} />
       ) : (
         <div className={styles.topicList}>
           {topics.map(topic => {

@@ -76,7 +76,7 @@ const ChatTopic: React.FC = () => {
   }, [messages]);
 
   if (!communityId || !topicId) {
-    return <EmptyState icon={<MessageSquare size={48} aria-hidden />} title={t('chat.topicNotFound', 'Topic not found.')} />;
+    return <EmptyState icon={<MessageSquare size={48} aria-hidden />} title={t('chat.topicNotFound', 'This topic did not open. Go back to chat and choose it again.')} />;
   }
 
   if (hasError) {
@@ -84,7 +84,7 @@ const ChatTopic: React.FC = () => {
       <EmptyState
         icon={<AlertTriangle size={48} aria-hidden />}
         title={errorMessage || t('common.errorTitle', 'Something went wrong')}
-        message={t('chat.onChainCaveat', "Chat is hosted on-chain and only available on communities created after 2026-04-22. Older communities can't host sub-contracts yet.")}
+        message={t('chat.onChainCaveat', "Chat did not open. Communities created before 22 April 2026 do not have chat.")}
         action={<Button variant="secondary" size="md" onClick={retry}>{t('common.retry', 'Try again')}</Button>}
       />
     );
@@ -104,7 +104,7 @@ const ChatTopic: React.FC = () => {
     return (
       <EmptyState
         icon={<MessageSquare size={48} aria-hidden />}
-        title={t('chat.topicNotFound', 'Topic not found.')}
+        title={t('chat.topicNotFound', 'This topic did not open. Go back to chat and choose it again.')}
         action={
           <Button
             variant="secondary"
@@ -112,7 +112,7 @@ const ChatTopic: React.FC = () => {
             leftIcon={<ArrowLeft size={16} aria-hidden />}
             onClick={() => navigate(`/community/${communityId}/chat`)}
           >
-            {t('chat.backTitle', 'Back to Chat')}
+            {t('chat.backTitle', 'Back to chat')}
           </Button>
         }
       />
@@ -165,7 +165,7 @@ const ChatTopic: React.FC = () => {
       {/* Message stream */}
       <div className={styles.messageStream}>
         {messages.length === 0 && (
-          <EmptyState compact title={t('chat.noMessages', 'No messages yet. Say something!')} />
+          <EmptyState compact title={t('chat.noMessages', 'No messages yet. Write the first one.')} />
         )}
 
         {messages.map(msg => {

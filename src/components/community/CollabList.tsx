@@ -98,7 +98,7 @@ const CollabList: React.FC<CollabListProps> = ({ communityId }) => {
   return (
     <div className={styles.container}>
       {collabs.length === 0 ? (
-        <EmptyState title={t('collab.empty', 'No collabs yet. Start one from a template.')} />
+        <EmptyState title={t('collab.empty', 'No workspaces yet.')} />
       ) : (
         <div className={styles.list}>
           {collabs.map((item) => (
@@ -115,7 +115,7 @@ const CollabList: React.FC<CollabListProps> = ({ communityId }) => {
       )}
 
       <button className={styles.createBtn} onClick={() => setShowDialog(true)}>
-        {t('collab.start', 'Start Collab')}
+        {t('collab.start', 'Start a workspace')}
       </button>
 
       <CreateCollabDialog

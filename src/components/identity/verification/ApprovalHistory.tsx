@@ -36,7 +36,7 @@ const ApprovalHistory: React.FC<Props> = ({ approvals, byKey, loading, hideWhenE
   return (
     <section aria-labelledby="verification-history-title">
       <h2 id="verification-history-title" className={pages.sectionTitle}>
-        {t('verification.history.title', 'Your approvals')}
+        {t('verification.history.title', 'People who vouched for you')}
       </h2>
       {loading ? (
         <LoadingState label={t('common.loading', 'Loading…')} />
@@ -44,7 +44,7 @@ const ApprovalHistory: React.FC<Props> = ({ approvals, byKey, loading, hideWhenE
         <EmptyState
           compact
           icon={<PersonFigure state="notYet" size={28} />}
-          title={t('verification.history.empty', 'No approvals yet. Ask a member to vouch for you.')}
+          title={t('verification.history.empty', 'Nobody has vouched for you yet. Ask someone who knows you.')}
         />
       ) : (
         <ul className={pages.list}>

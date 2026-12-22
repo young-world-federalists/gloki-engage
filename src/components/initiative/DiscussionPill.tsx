@@ -75,7 +75,7 @@ const DiscussionPill: React.FC<DiscussionPillProps> = ({
   const label = t('stage.discussionPill', 'Causes');
   const baseAriaLabel =
     count != null && count > 0
-      ? t('stage.discussionPillCount', '{label} — {n} causes', { label, n: count })
+      ? t('stage.discussionPillCount', '{label}: {n}', { label, n: count })
       : label;
   // The status badge is rendered `decorative` (no aria-label/title of its own)
   // because the outer button's aria-label already carries its accessible name

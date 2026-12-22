@@ -96,7 +96,7 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
         </span>
         {mandate.status !== 'ratified' && (
           <Badge tone="warning" size="sm" className={styles.pending}>
-            {t('mandate.statusPending', 'Pending ratification')}
+            {t('mandate.statusPending', 'Targets not set yet')}
           </Badge>
         )}
       </div>
@@ -183,10 +183,10 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
 
         {typeof backers === 'number' && (
           <div className={styles.row}>
-            <dt className={styles.rowLabel}>{t('mandate.card.convictionLabel', 'Conviction')}</dt>
+            <dt className={styles.rowLabel}>{t('mandate.card.convictionLabel', 'Backing')}</dt>
             <dd className={styles.rowValue}>
-              {t('mandate.card.convictionValue', 'Backed by {n}', { n: backers.toLocaleString(locale) })}
-              <span className={styles.note}>{t('mandate.card.convictionNote', 'in sustained conviction')}</span>
+              {t('mandate.card.convictionValue', 'People backing this mandate: {n}', { n: backers.toLocaleString(locale) })}
+              <span className={styles.note}>{t('mandate.card.convictionNote', 'people standing behind it now')}</span>
             </dd>
           </div>
         )}

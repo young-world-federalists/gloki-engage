@@ -137,7 +137,7 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
       {/* The title renders in the AppHeader block (D3); the description leads the content. */}
       <div className={styles.pageHeader}>
         <p className={styles.pageDescription}>
-          {t('communities.description', "Communities you've joined on Gloki. Star your favourites to keep them at the top, or hide ones you don't need right now.")}
+          {t('communities.description', "Star a community to keep it at the top. Hide the ones you do not need.")}
         </p>
       </div>
 
@@ -202,10 +202,10 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
                 <span className={styles.metaItem}><Users size={12} /> {memberCount === 1 ? t('community.members.one', '1 member') : t('community.members.many', '{n} members', { n: memberCount })}</span>
                 <span
                   className={styles.metaItem}
-                  title={unresolvedCount > 0 ? (unresolvedCount === 1 ? t('communities.unresolvedTitle.one', "1 initiative couldn't be resolved and isn't counted") : t('communities.unresolvedTitle.many', "{n} initiatives couldn't be resolved and aren't counted", { n: unresolvedCount })) : undefined}
+                  title={unresolvedCount > 0 ? (unresolvedCount === 1 ? t('communities.unresolvedTitle.one', "1 issue did not load and is not counted") : t('communities.unresolvedTitle.many', "{n} issues did not load and are not counted", { n: unresolvedCount })) : undefined}
                 >
                   <ScrollText size={12} /> {mandateCount === 1 ? t('communities.mandates.one', '1 mandate') : t('communities.mandates.many', '{n} mandates', { n: mandateCount })}
-                  {unresolvedCount > 0 && <span className={styles.metaItemHint}> · {t('communities.unresolved', '{n} unresolved', { n: unresolvedCount })}</span>}
+                  {unresolvedCount > 0 && <span className={styles.metaItemHint}> · {t('communities.unresolved', '{n} not loaded', { n: unresolvedCount })}</span>}
                 </span>
                 {createdDate && (
                   <span className={styles.metaItem}><Calendar size={12} /> {createdDate}</span>
@@ -220,7 +220,7 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
         // No community yet: the two ways to get one, as two buttons.
         <EmptyState
           icon={<PersonFigure state="notYet" size={28} />}
-          title={t('communities.emptyTitle', 'No Communities Yet')}
+          title={t('communities.emptyTitle', 'No communities yet')}
           message={t('communities.emptyDescription', 'Create or join a community to get started')}
           action={
             <div className={styles.emptyActions}>
@@ -228,7 +228,7 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
                 {t('communities.createCommunity', 'Create a community')}
               </Button>
               <Button variant="secondary" onClick={() => navigate('/identity/join')}>
-                {t('menu.join', 'Join Community')}
+                {t('menu.join', 'Join a community')}
               </Button>
             </div>
           }

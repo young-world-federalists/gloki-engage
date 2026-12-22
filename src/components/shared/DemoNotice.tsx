@@ -28,13 +28,13 @@ const DemoNotice: React.FC = () => {
         <FlaskConical size={16} aria-hidden className={styles.icon} />
         <p className={styles.text}>
           <span className={styles.long}>
-            {t('demoMode.notice', 'Demo: this page shows sample data. Nothing you do here reaches the network.')}
+            {t('demoMode.notice', 'Demo: these people and posts are made up. Nothing you do here is sent.')}
           </span>
           <span className={styles.short}>
             {t('demoMode.noticeShort', 'Demo: sample data. Nothing here reaches the network.')}
           </span>{' '}
           <Link className={styles.link} to={realPath} state={LEAVE_DEMO_STATE}>
-            {t('demoMode.showReal', 'Show real data')}
+            {t('demoMode.showReal', 'Leave the demo')}
           </Link>
         </p>
       </div>

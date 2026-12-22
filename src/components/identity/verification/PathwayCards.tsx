@@ -35,7 +35,7 @@ const PathwayCards: React.FC = () => {
       icon: <UserCheck size={24} aria-hidden />,
       title: isBeta ? t('beta.verification.request.title', 'Ask someone who knows you') : t('verification.pathway.request.title', 'Ask a member'),
       body: isBeta
-        ? t('beta.verification.request.body', 'Ask people who know you for their link, then ask them to vouch. Four approvals make you verified; the first is the hard one.')
+        ? t('beta.verification.request.body', 'Ask someone who is verified and knows you for their link. Then ask them to vouch. The aim is four people.')
         : t('verification.pathway.request.body', 'Ask verified members who know you for their link, then ask them to vouch.'),
       cta: isBeta ? t('beta.verification.request.cta', 'Ask someone') : t('verification.pathway.request.cta', 'Ask a member'),
       to: '/identity/verification/request',
@@ -44,7 +44,7 @@ const PathwayCards: React.FC = () => {
       key: 'invite',
       icon: <Mail size={24} aria-hidden />,
       title: t('verification.pathway.invite.title', 'Invitations'),
-      body: t('verification.pathway.invite.body', 'Get invited by a verified member — or, once verified, invite people you know.'),
+      body: t('verification.pathway.invite.body', 'A verified person can invite you. Once you are verified, you can invite people you know.'),
       cta: t('verification.pathway.invite.cta', 'Invitations'),
       to: '/identity/verification/invite',
     },
@@ -70,7 +70,7 @@ const PathwayCards: React.FC = () => {
       key: 'daily',
       icon: <CalendarClock size={24} aria-hidden />,
       title: t('verification.pathway.daily.title', 'Daily verification'),
-      body: t('verification.pathway.daily.body', 'Join the scheduled daily group and receive approvals from selected verified volunteers.'),
+      body: t('verification.pathway.daily.body', 'Join the daily group call. Verified volunteers can vouch for you there.'),
       cta: t('verification.pathway.daily.cta', 'View daily session'),
       to: '/identity/verification/daily',
       // Beta: the camera/data line is said once, on the call card.

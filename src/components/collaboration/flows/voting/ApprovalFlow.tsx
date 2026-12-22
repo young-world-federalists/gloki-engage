@@ -210,10 +210,10 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
 
       <div className={styles.helpSection}>
         <InfoDisclosure
-          label={t('mechanisms.approval.helpShow', 'How does approval voting work?')}
-          title={t('mechanisms.approval.helpShow', 'How does approval voting work?')}
+          label={t('mechanisms.approval.helpShow', 'How backing a solution works')}
+          title={t('mechanisms.approval.helpShow', 'How backing a solution works')}
         >
-          <p>{t('mechanisms.approval.helpBody', 'Review the solutions below and approve as many as you support. Each solution you approve gets one vote from you. The solutions with the most approvals rise to the top.')}</p>
+          <p>{t('mechanisms.approval.helpBody', 'Add a solution and say who needs to do what. Back the ones you support. You can ask for an expert, or suggest that two are merged.')}</p>
         </InfoDisclosure>
       </div>
 
@@ -317,7 +317,7 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
                           />
                         ))}
                       </div>
-                      <div className={styles.resultCount}>{t('mechanisms.approval.approvalsCount', '{n} approvals', { n: total })}</div>
+                      <div className={styles.resultCount}>{t('mechanisms.approval.approvalsCount', 'Backed by {n}', { n: total })}</div>
                     </div>
                   );
                 })}

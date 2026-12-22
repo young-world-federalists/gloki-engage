@@ -33,10 +33,10 @@ const STAGE_CONFIG: Record<string, { label: string; icon: React.ComponentType<{ 
 // The per-stage intro, rendered as the header subtitle (S23 — formerly a blue
 // info card floating below an eyebrowed title).
 const STAGE_SUBTITLES: Record<string, { key: string; fallback: string }> = {
-  problem: { key: 'stagefeed.problem.info', fallback: 'Advances when 25% take part and 50% approve.' },
-  proposals: { key: 'stagefeed.proposals.info', fallback: 'Suggest solutions and back the ones you support — the top ones reach the vote.' },
-  vote: { key: 'stagefeed.vote.info', fallback: 'Spread your voting credits across the solutions you support.' },
-  mandate: { key: 'stagefeed.mandate.info', fallback: 'Decisions communities have committed to, across borders.' },
+  problem: { key: 'stagefeed.problem.info', fallback: 'A problem counts as shared once at least half of the community agrees.' },
+  proposals: { key: 'stagefeed.proposals.info', fallback: 'Suggest solutions and back the ones you support. The issue’s authors decide when the vote starts.' },
+  vote: { key: 'stagefeed.vote.info', fallback: 'Give hearts to the solutions you support.' },
+  mandate: { key: 'stagefeed.mandate.info', fallback: 'What communities have decided.' },
 };
 
 // One initiative card in the per-stage browse feed. The compact summary
@@ -96,7 +96,7 @@ const StageFeedCard: React.FC<{
             aria-expanded={expandable ? expanded : undefined}
             aria-controls={expandable && expanded ? panelId : undefined}
           >
-            {item.title || t('stagefeed.untitled', 'Untitled Initiative')}
+            {item.title || t('stagefeed.untitled', 'Untitled issue')}
           </button>
           {expandable &&
             (expanded ? <ChevronUp size={18} aria-hidden /> : <ChevronDown size={18} aria-hidden />)}
@@ -213,7 +213,7 @@ const StageFeedView: React.FC = () => {
           >
             {t(
               'howGloki.pointer.body',
-              'These four steps are how every idea travels — from spotting a Problem to a community Mandate. You’re on {stage}.',
+              'Every issue goes through four stages: problem, solutions, vote, mandate. This page shows the ones at {stage}.',
               { stage: t(`nav.${stage}`, config.label) },
             )}
           </Banner>
@@ -222,15 +222,15 @@ const StageFeedView: React.FC = () => {
         {isLoading && (
           <div className={styles.feedLoading}>
             <div className="loading-spinner-small" />
-            <p>{t('stagefeed.loading.body', 'Fetching data from communities...')}</p>
+            <p>{t('stagefeed.loading.body', 'Loading from your communities…')}</p>
           </div>
         )}
 
         {isEmpty && (
           <EmptyState
             icon={<StageIcon size={32} />}
-            title={t('stagefeed.empty.title', 'No initiatives here yet')}
-            message={t('stagefeed.empty.body', 'Start an initiative in one of your communities to see it here.')}
+            title={t('stagefeed.empty.title', 'No issues at this stage')}
+            message={t('stagefeed.empty.body', 'Issues from your communities show here when they reach this stage.')}
           />
         )}
 

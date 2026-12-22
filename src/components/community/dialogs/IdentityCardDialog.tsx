@@ -74,7 +74,7 @@ const IdentityCardDialog: React.FC<IdentityCardDialogProps> = ({
     } catch (error) {
       console.error('Error generating PDF:', error);
       showAlert(
-        t('identityCard.pdfError', "Couldn't generate the PDF: {error}", {
+        t('identityCard.pdfError', "The PDF was not made. {error}", {
           error: error instanceof Error ? error.message : String(error),
         }),
         { title: t('common.errorTitle', 'Something went wrong') },
@@ -89,7 +89,7 @@ const IdentityCardDialog: React.FC<IdentityCardDialogProps> = ({
       <Modal
         isOpen={isOpen}
         onClose={onClose}
-        title={t('identityCard.title', 'Identity Card')}
+        title={t('identityCard.title', 'Member card')}
         closeLabel={t('common.close', 'Close')}
         size="lg"
         footer={
@@ -105,7 +105,7 @@ const IdentityCardDialog: React.FC<IdentityCardDialogProps> = ({
             >
               {isGeneratingPDF
                 ? t('identityCard.generating', 'Generating…')
-                : t('identityCard.download', 'Download Card')}
+                : t('identityCard.download', 'Download card')}
             </Button>
           </>
         }

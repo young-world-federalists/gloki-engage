@@ -32,7 +32,7 @@ const DataSaverToggle: React.FC<DataSaverToggleProps> = ({ className }) => {
       <span className={styles.text}>
         <span className={styles.label}>{t('connectivity.dataSaver', 'Data saver')}</span>
         <span className={styles.hint}>
-          {t('connectivity.dataSaverHint', 'Use less data — hide heavy images')}
+          {t('connectivity.dataSaverHint', 'Hides large images to use less data')}
         </span>
       </span>
       <span className={styles.track} aria-hidden>

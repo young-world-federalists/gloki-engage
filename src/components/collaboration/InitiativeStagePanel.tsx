@@ -166,9 +166,9 @@ const InitiativeStagePanel: React.FC<InitiativeStagePanelProps> = ({
           // Full-string singular/plural alternatives — a bare '{s}' suffix is
           // English-only morphology and untranslatable (W5).
           reason: remaining === 1
-            ? t('dashboard.readiness.upvotes.one', '1 more upvote needed ({up}/{threshold})',
+            ? t('dashboard.readiness.upvotes.one', '1 more person needs to agree ({up} of {threshold})',
                 { up: problemTally.up, threshold })
-            : t('dashboard.readiness.upvotes.many', '{remaining} more upvotes needed ({up}/{threshold})',
+            : t('dashboard.readiness.upvotes.many', '{remaining} more people need to agree ({up} of {threshold})',
                 { remaining, up: problemTally.up, threshold }),
         };
       }
@@ -195,8 +195,8 @@ const InitiativeStagePanel: React.FC<InitiativeStagePanelProps> = ({
       // Surface the failure (was silently swallowed — review §2 / Gate B minimum).
       console.error('[StagePanel] set_stage failed:', err);
       setAdvanceError(err instanceof Error && err.name === SECRET_VOTE_NOT_COUNTED
-        ? t('dashboard.advance.secretVoteOpen', 'This issue votes by secret ballot, and the result is not out yet. It can move on once the votes are counted.')
-        : t('dashboard.advance.failed', "Couldn't advance the stage. Please try again."));
+        ? t('dashboard.advance.secretVoteOpen', 'This is a secret vote and the result is not out yet. The issue can move on once the votes are counted.')
+        : t('dashboard.advance.failed', "The issue did not move on. Nothing has changed. Try again."));
     }
     finally { setAdvancing(false); }
   };
@@ -208,7 +208,7 @@ const InitiativeStagePanel: React.FC<InitiativeStagePanelProps> = ({
       {roles?.status === 'merged_into' && roles.mergedInto && (
         <Banner
           tone="warning"
-          title={t('dashboard.merged.title', 'This initiative merged into another one.')}
+          title={t('dashboard.merged.title', 'This issue was merged into another one')}
           className={styles.absorbedBanner}
           action={
             <Button
@@ -216,11 +216,11 @@ const InitiativeStagePanel: React.FC<InitiativeStagePanelProps> = ({
               variant="secondary"
               onClick={() => navigate(`/initiative/${encodeURIComponent(hostServer)}/${encodeURIComponent(hostAgent)}/${communityId}/${roles.mergedInto}`)}
             >
-              {t('dashboard.merged.cta', 'Go to merged initiative →')}
+              {t('dashboard.merged.cta', 'Go to that issue')}
             </Button>
           }
         >
-          {t('dashboard.merged.body', 'Continue the conversation on the surviving initiative.')}
+          {t('dashboard.merged.body', 'The conversation carries on there.')}
         </Banner>
       )}
 
@@ -298,7 +298,7 @@ const InitiativeStagePanel: React.FC<InitiativeStagePanelProps> = ({
           {confirmAdvance ? (
             <div className={styles.confirmRow}>
               <span className={styles.confirmText}>
-                {t('dashboard.advance.confirm', 'Advance to {stage}?', { stage: stageLabel(nextStage) })}
+                {t('dashboard.advance.confirm', 'Move to {stage}?', { stage: stageLabel(nextStage) })}
               </span>
               <button className={styles.confirmYes} onClick={handleAdvance} disabled={advancing}>
                 {advancing ? t('dashboard.advance.moving', 'Moving...') : t('common.confirm', 'Confirm')}

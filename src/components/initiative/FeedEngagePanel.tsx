@@ -57,8 +57,8 @@ const ProblemFeedBlock: React.FC<{
   const notReadyReason = !membersLoaded
     ? t('common.loading', 'Loading…')
     : remaining === 1
-      ? t('dashboard.readiness.upvotes.one', '1 more upvote needed ({up}/{threshold})', { up, threshold: needed })
-      : t('dashboard.readiness.upvotes.many', '{remaining} more upvotes needed ({up}/{threshold})', {
+      ? t('dashboard.readiness.upvotes.one', '1 more person needs to agree ({up} of {threshold})', { up, threshold: needed })
+      : t('dashboard.readiness.upvotes.many', '{remaining} more people need to agree ({up} of {threshold})', {
           remaining,
           up,
           threshold: needed,

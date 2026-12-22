@@ -231,8 +231,8 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
             <span>{t('mechanisms.problem.secondedCount', '{n} seconded', { n: tally.up })}</span>
             <span className={styles.thresholdTarget}>
               {thresholdMet
-                ? t('mechanisms.problem.thresholdMet', 'Enough agree!')
-                : t('mechanisms.problem.moreNeeded', '{n} more to go', {
+                ? t('mechanisms.problem.thresholdMet', 'Enough people agree')
+                : t('mechanisms.problem.moreNeeded', '{n} more needed', {
                     n: Math.max(Math.ceil(communityMemberCount * 0.50) - tally.up, 0),
                   })}
             </span>

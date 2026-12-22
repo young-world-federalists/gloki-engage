@@ -42,14 +42,14 @@ function stepTexts(
 ): string[] {
   return [
     problemUp > 0
-      ? t('mandate.recapChoseData', '{n} members seconded this as a shared problem.', { n: problemUp })
+      ? t('mandate.recapChoseData', '{n} members agreed this is a shared problem.', { n: problemUp })
       : t('mandate.recapChoseGeneric', 'The community agreed this was a shared problem worth taking on.'),
     discussion
       ? t('mandate.recapDelibData', '{participants} people shared {comments} perspectives.', {
           participants: discussion.participants,
           comments: discussion.comments,
         })
-      : t('mandate.recapDelibGeneric', 'Members deliberated across countries and languages.'),
+      : t('mandate.recapDelibGeneric', 'Members discussed the problem and its causes.'),
     proposals
       ? proposals.topApprovedText
         ? t('mandate.recapProposeData', '{n} solutions proposed, led by “{top}”.', {
@@ -61,7 +61,7 @@ function stepTexts(
     vote?.winnerText
       ? t('mandate.recapVoteData', 'The community chose “{winner}”.', { winner: vote.winnerText })
       : t('mandate.recapVoteGeneric', 'The community voted on the strongest solutions.'),
-    t('mandate.recapMandateText', 'Backed by sustained conviction and published as a mandate the community can point to.'),
+    t('mandate.recapMandateText', 'Published as a mandate. Members can back it for as long as they choose.'),
   ];
 }
 

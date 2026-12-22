@@ -28,8 +28,8 @@ const IdentityView: React.FC = () => {
   const accountEyebrow = t('identity.eyebrow', 'Account');
   const verificationEyebrow = t('verification.eyebrow', 'Verification');
   const titles: Record<string, { title: string; eyebrow?: string }> = {
-    communities: { title: t('communities.title', 'Your Communities'), eyebrow: accountEyebrow },
-    hidden: { title: t('communities.hiddenTitle', 'Hidden Communities'), eyebrow: accountEyebrow },
+    communities: { title: t('communities.title', 'Your communities'), eyebrow: accountEyebrow },
+    hidden: { title: t('communities.hiddenTitle', 'Hidden communities'), eyebrow: accountEyebrow },
     profile: { title: t('profile.title', 'Profile'), eyebrow: accountEyebrow },
     join: { title: t('join.title', 'Join a community'), eyebrow: accountEyebrow },
     about: { title: t('about.title', 'About Gloki') },
@@ -40,8 +40,8 @@ const IdentityView: React.FC = () => {
   };
   // S36 — verification sub-pages (D9: nested here, no new top-level route).
   const verificationTitles: Record<string, { title: string; eyebrow?: string }> = {
-    request: { title: t('verification.request.title', 'Ask a member to vouch'), eyebrow: verificationEyebrow },
-    approve: { title: t('verification.approve.title', 'Requests to vouch'), eyebrow: verificationEyebrow },
+    request: { title: t('verification.request.title', 'Ask someone to vouch for you'), eyebrow: verificationEyebrow },
+    approve: { title: t('verification.approve.title', 'People asking you to vouch'), eyebrow: verificationEyebrow },
     invite: { title: t('verification.invite.title', 'Invitations'), eyebrow: verificationEyebrow },
     call: { title: t('verification.call.title', 'Verification call'), eyebrow: verificationEyebrow },
     daily: { title: t('verification.daily.title', 'Daily verification'), eyebrow: verificationEyebrow },

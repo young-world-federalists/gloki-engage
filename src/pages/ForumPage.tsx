@@ -89,7 +89,7 @@ const ForumPage: React.FC = () => {
     <div className={styles.container}>
       <AppHeader
         title={t('beta.forum.title', 'Forum')}
-        subtitle={t('beta.forum.subtitle', 'One conversation, shared by everyone in this test.')}
+        subtitle={t('beta.forum.subtitle', 'One conversation for everyone in this test.')}
       />
       <main id="main" tabIndex={-1} className={styles.content}>
         <div className={`${styles.main} ${forum.body}`}>

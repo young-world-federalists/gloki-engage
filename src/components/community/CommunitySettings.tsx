@@ -80,10 +80,10 @@ const CommunitySettings: React.FC<Props> = ({ communityId }) => {
   return (
     <div className={styles.container}>
       {/* The section title + lead render in the AppHeader title block (S23). */}
-      <Banner tone="info" title={t('settings.adminTitle', 'Admin settings')} className={styles.adminBanner}>
+      <Banner tone="info" title={t('settings.adminTitle', 'Rules for everyone')} className={styles.adminBanner}>
         {t(
           'settings.adminBody',
-          'These rules apply to everyone in this community. Voting is always one person, one vote — these settings decide who may take part, not how much a vote counts.',
+          'These rules apply to everyone in this community. They decide who can take part. Every vote counts the same.',
         )}
       </Banner>
 

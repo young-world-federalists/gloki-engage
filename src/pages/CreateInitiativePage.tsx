@@ -156,7 +156,7 @@ const CreateInitiativePage: React.FC = () => {
     } catch (err) {
       console.error('[CreateInitiative] Submit failed:', err);
       const detail = err instanceof Error ? err.message : String(err);
-      setError(t('initiative.error.submitFailed', 'Something went wrong: {detail}', { detail }));
+      setError(t('initiative.error.submitFailed', 'Your issue was not posted. What you wrote is still here. {detail}', { detail }));
     } finally {
       setIsSubmitting(false);
     }
@@ -171,7 +171,7 @@ const CreateInitiativePage: React.FC = () => {
       <div className={styles.page}>
         <Banner
           tone="info"
-          title={t('gate.org.title', 'Organizations don’t take part here')}
+          title={t('gate.org.title', 'Organisations don’t take part here')}
           action={
             <Button size="sm" onClick={() => navigate('/organization')}>
               {t('gate.org.action', 'See mandates to endorse')}
@@ -180,7 +180,7 @@ const CreateInitiativePage: React.FC = () => {
         >
           {t(
             'gate.org.body',
-            'Deliberation and voting stay one person, one vote. You can read everything here — organizations act on finished mandates by endorsing or subscribing to them.',
+            'Discussing and voting are for people, each with the same say. Organisations can read everything here, and respond once a mandate is finished.',
           )}
         </Banner>
       </div>
@@ -198,33 +198,33 @@ const CreateInitiativePage: React.FC = () => {
       {/* Form */}
       <div className={styles.card}>
         <div className={styles.formTitleRow}>
-          <h2>{t('initiative.formTitle', 'Your Initiative')}</h2>
+          <h2>{t('initiative.formTitle', 'Your issue')}</h2>
           {/* Task-first: the "what is an initiative / 5 stages / tips" explainer
               prose lives behind the (i), next to the form it explains. */}
           <InfoDisclosure
             className={styles.infoTrigger}
             size="md"
-            label={t('initiative.howItWorks', 'How initiatives work')}
+            label={t('initiative.howItWorks', 'What happens to an issue')}
           >
             <div className={styles.explainer}>
               <section className={styles.explainerSection}>
-                <h3>{t('initiative.whatTitle', 'What is an initiative?')}</h3>
+                <h3>{t('initiative.whatTitle', 'What is an issue?')}</h3>
                 <p>
                   {t(
                     'initiative.whatBody',
-                    "An initiative is how your community turns a problem into action. You start one by naming a problem worth solving — then your community recognises it, discusses solutions, proposes actions, and votes on how to move forward.",
+                    "An issue starts with a problem you name. Members say if they share it, look for causes, suggest solutions and vote. The winning solution becomes a mandate.",
                   )}
                 </p>
                 <p>
                   {t(
                     'initiative.whatBody2',
-                    'Think of it as a formal request for collective action — backed by a transparent, democratic process.',
+                    'Every member can follow each step.',
                   )}
                 </p>
               </section>
 
               <section className={styles.explainerSection}>
-                <h3>{t('initiative.stagesTitle', 'The 5 Stages')}</h3>
+                <h3>{t('initiative.stagesTitle', 'The four stages')}</h3>
                 <div className={styles.stepper}>
                   {STAGES.map((stage, index) => {
                     const StageIcon = stage.icon;
@@ -249,11 +249,11 @@ const CreateInitiativePage: React.FC = () => {
               {/* Tips — each tip is a bold lead + body sentence. No <Trans>
                   mechanism exists, so lead/body are split into sibling keys. */}
               <section className={`${styles.explainerSection} ${styles.tips}`}>
-                <h3>{t('initiative.tipsTitle', 'What Makes a Good Initiative?')}</h3>
+                <h3>{t('initiative.tipsTitle', 'How to describe it well')}</h3>
                 <p><strong>{t('initiative.tips.specific.lead', 'Be specific.')}</strong> {t('initiative.tips.specific.body', '"Climate change is bad" won\'t get traction. "Our neighbourhood lacks recycling infrastructure" will.')}</p>
                 <p><strong>{t('initiative.tips.why.lead', 'Explain why it matters.')}</strong> {t('initiative.tips.why.body', 'Help your community understand the impact. Who is affected? What happens if nothing changes?')}</p>
-                <p><strong>{t('initiative.tips.evidence.lead', 'Provide evidence.')}</strong> {t('initiative.tips.evidence.body', 'Link to articles, reports, data, or personal accounts that support your case. Evidence builds trust and accelerates consensus.')}</p>
-                <p><strong>{t('initiative.tips.local.lead', 'Think locally.')}</strong> {t('initiative.tips.local.body', 'The best initiatives are ones your community can actually act on.')}</p>
+                <p><strong>{t('initiative.tips.evidence.lead', 'Provide evidence.')}</strong> {t('initiative.tips.evidence.body', 'Link to articles, reports, data or first-hand accounts. They help people check what you say.')}</p>
+                <p><strong>{t('initiative.tips.local.lead', 'Think locally.')}</strong> {t('initiative.tips.local.body', 'Choose something your community can act on.')}</p>
               </section>
             </div>
           </InfoDisclosure>
@@ -270,7 +270,7 @@ const CreateInitiativePage: React.FC = () => {
             className={styles.inputField}
             disabled={isSubmitting}
           />
-          <p className={styles.hint}>{t('initiative.form.titleHint', "Be specific and actionable. This becomes the initiative's title.")}</p>
+          <p className={styles.hint}>{t('initiative.form.titleHint', "One clear sentence. It becomes the title.")}</p>
         </div>
 
         <div className={styles.formGroup}>
@@ -284,7 +284,7 @@ const CreateInitiativePage: React.FC = () => {
             rows={6}
             disabled={isSubmitting}
           />
-          <p className={styles.hint}>{t('initiative.form.descHint', 'This is your case for action. Be persuasive but honest.')}</p>
+          <p className={styles.hint}>{t('initiative.form.descHint', 'Say who is affected and how.')}</p>
         </div>
 
         <div className={styles.formGroup}>
@@ -345,7 +345,7 @@ const CreateInitiativePage: React.FC = () => {
           disabled={!title.trim() || !description.trim()}
           onClick={handleSubmit}
         >
-          {isSubmitting ? t('initiative.submitting', 'Submitting…') : t('initiative.start', 'Start an initiative')}
+          {isSubmitting ? t('initiative.submitting', 'Submitting…') : t('initiative.start', 'Start an issue')}
         </Button>
       </div>
     </div>

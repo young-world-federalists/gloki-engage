@@ -122,7 +122,7 @@ const TopCausesPanel: React.FC<TopCausesPanelProps> = ({ initiativeId, community
           {rows.length === 0 ? (
             <EmptyState
               compact
-              title={t('causes.none', 'No causes ranked yet — start in the Causes discussion.')}
+              title={t('causes.none', 'No causes yet. Name the first one under Causes.')}
             />
           ) : (
             <ul className={styles.list}>

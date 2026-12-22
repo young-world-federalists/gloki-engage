@@ -52,10 +52,10 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
       await letIn(communityId, agent);
       setRequest('');
       if (requestInParams(params)) setParams({}, { replace: true });
-      setOutcome({ tone: 'success', text: t('members.letIn.done', 'They can join now. Ask them to press Join Community again.') });
+      setOutcome({ tone: 'success', text: t('members.letIn.done', 'They can join now. Tell them to press Join again.') });
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
-      setOutcome({ tone: 'error', text: t('members.letIn.failed', "Couldn't let them in: {error}", { error }) });
+      setOutcome({ tone: 'error', text: t('members.letIn.failed', "They were not let in. {error}", { error }) });
     } finally {
       setBusy(false);
     }

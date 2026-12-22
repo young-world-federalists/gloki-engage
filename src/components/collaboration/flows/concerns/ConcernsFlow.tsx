@@ -159,11 +159,11 @@ const ConcernCard: React.FC<{
         {!concern.resolved && (
           <div className={styles.voteButtons}>
             <button className={styles.voteBtn} onClick={() => setShowResForm((v) => !v)}>
-              {t('concerns.propose', 'Propose Resolution')}
+              {t('concerns.propose', 'Suggest a way to resolve it')}
             </button>
             {isAuthor && (
               <button className={`${styles.voteBtn} ${styles.voteBtn_resolved}`} onClick={onResolve}>
-                <Check size={16} /> {t('concerns.markResolved', 'Mark Resolved')}
+                <Check size={16} /> {t('concerns.markResolved', 'Mark as resolved')}
               </button>
             )}
           </div>
@@ -315,7 +315,7 @@ const ConcernsFlow: React.FC<FlowProps> = ({ instanceId, parentContractId, stage
       <AddConcernForm onAdd={handleAddConcern} />
 
       {active.length === 0 ? (
-        <p className={styles.noData}>{t('concerns.emptyActive', 'No active concerns. The floor is open — raise one above.')}</p>
+        <p className={styles.noData}>{t('concerns.emptyActive', 'No open concerns. You can raise one above.')}</p>
       ) : (
         <div className={styles.concernList}>
           {active.map((c) => (

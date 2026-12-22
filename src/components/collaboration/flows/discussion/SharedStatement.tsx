@@ -346,7 +346,7 @@ const SharedStatement: React.FC<SharedStatementProps> = ({
 
       {!canParticipate && (
         <p className={styles.viewOnly}>
-          <Eye size={13} aria-hidden /> {t('deliberation.coauthor.viewOnly', 'Viewing only — verified members can co-author the statement.')}
+          <Eye size={13} aria-hidden /> {t('deliberation.coauthor.viewOnly', 'You can read this. Verified members can suggest edits.')}
         </p>
       )}
 
@@ -363,8 +363,8 @@ const SharedStatement: React.FC<SharedStatementProps> = ({
                 icon={accepted ? <Check size={16} /> : <PenLine size={16} />}
               >
                 {accepted
-                  ? t('deliberation.coauthor.acceptedNote', "{name}'s edit folded in — they're now a co-author.", { name: nameOf(e.author) })
-                  : t('deliberation.coauthor.staleNote', "{name}'s edit was superseded by another change — it can be re-proposed.", { name: nameOf(e.author) })}
+                  ? t('deliberation.coauthor.acceptedNote', "{name}’s edit was added. They are now a co-author.", { name: nameOf(e.author) })
+                  : t('deliberation.coauthor.staleNote', "The text changed before {name}’s edit was added. It can be suggested again.", { name: nameOf(e.author) })}
               </Banner>
             );
           })}

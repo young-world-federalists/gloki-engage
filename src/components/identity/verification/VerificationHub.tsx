@@ -72,7 +72,7 @@ const VerificationHub: React.FC = () => {
       <div className={pages.page}>
         {registry.error ? (
           <ErrorState
-            message={t('verification.registry.error', 'Could not reach the verification service. Check your connection and try again.')}
+            message={t('verification.registry.error', 'We could not load your verification. This does not change your vouches. Check your connection and try again.')}
             onRetry={() => void registry.refresh()}
           />
         ) : (
@@ -106,7 +106,7 @@ const VerificationHub: React.FC = () => {
           <summary>{t('verification.founder.team', 'For the project team')}</summary>
           <div className={styles.teamBody}>
             <p className={styles.statusBody}>
-              {t('verification.founder.body', 'If you are Eston or Ouri, you can become verified by clicking the button.')}
+              {t('verification.founder.body', 'If you are one of the two people starting this network, you can verify yourself here.')}
             </p>
             <div>
               <Button variant="secondary" disabled={busy || !registry.me} onClick={() => void run(() => becomeFounder(registry.me!))}>
@@ -146,7 +146,7 @@ const VerificationHub: React.FC = () => {
             <h2 className={styles.statusTitle}>
               {verified
                 ? t('verification.hub.verifiedTitle', "You're verified")
-                : t('verification.hub.progress', '{count} of {threshold} approvals received', {
+                : t('verification.hub.progress', '{count} of {threshold} people have vouched for you', {
                     count: shown,
                     threshold: required,
                   })}
@@ -159,13 +159,13 @@ const VerificationHub: React.FC = () => {
                 ? (isBeta
                     ? verifiedEarly
                       ? t('beta.verification.verifiedEarlyBody', 'You are one of the first verified people on Gloki. Others can now ask you to vouch for them.')
-                      : t('beta.verification.verifiedBody', 'Four people who know you have confirmed you are a real person. That is what your account stands on.')
+                      : t('beta.verification.verifiedBody', 'People who know you have vouched that you are a real person.')
                     : t('verification.hub.verifiedBody', 'Verified members can vote and back mandates in every community they join.'))
                 : (isBeta
-                    ? t('beta.verification.explain', 'Four people who know you vouching that you are a real person makes you Verified everywhere on Gloki — no ID papers, no face scans.')
+                    ? t('beta.verification.explain', 'People who know you vouch that you are a real person. That makes you verified everywhere on Gloki. No ID papers, no face scans.')
                     : t(
                         'verification.hub.explain',
-                        'Four members vouching that they know you as a real person makes you Verified everywhere on Gloki — no ID papers, no face scans.',
+                        'People who know you vouch that you are a real person. That makes you verified everywhere on Gloki. No ID papers, no face scans.',
                       ))}
             </p>
             {verified && (
@@ -180,7 +180,7 @@ const VerificationHub: React.FC = () => {
             {isBeta ? (
               <Button onClick={() => navigate('/forum')}>{t('beta.forum.open', 'Open the forum')}</Button>
             ) : (
-              <Button onClick={() => navigate('/')}>{t('verification.hub.goHome', 'Go to Home')}</Button>
+              <Button onClick={() => navigate('/')}>{t('verification.hub.goHome', 'Go to home')}</Button>
             )}
           </div>
         )}
@@ -213,7 +213,7 @@ const VerificationHub: React.FC = () => {
         <Card className={styles.statusCard}>
           <h2 className={styles.statusTitle}>{t('verification.ownLink.title', 'Help someone get verified')}</h2>
           <p className={styles.statusBody}>
-            {t('verification.ownLink.body', 'The list of verified people is not public. Send this link to a person you know: they use it to ask you, and you confirm under Requests to vouch that they are a real person.')}
+            {t('verification.ownLink.body', 'Send this link to someone you know. They use it to ask you. You then confirm they are a real person. The list of verified people is not public.')}
           </p>
           <p className={pages.ownLink}>{vouchLink(registry.me.publicKey)}</p>
           <Button
@@ -247,7 +247,7 @@ const VerificationHub: React.FC = () => {
       {!verified && isDemo && (
         <section aria-labelledby="verification-pathways-title">
           <h2 id="verification-pathways-title" className={pages.sectionTitle}>
-            {isBeta ? t('beta.verification.pathways', 'Get your first approval') : t('verification.hub.pathways', 'Ways to get approvals')}
+            {isBeta ? t('beta.verification.pathways', 'Get your first vouch') : t('verification.hub.pathways', 'Ways to get vouched for')}
           </h2>
           <PathwayCards />
         </section>
@@ -257,7 +257,7 @@ const VerificationHub: React.FC = () => {
       {verified && (
         <button type="button" className={styles.requestsRow} onClick={() => navigate('/identity/verification/approve')}>
           <Inbox size={20} aria-hidden />
-          <span className={styles.requestsLabel}>{t('verification.hub.requestsLink', 'Requests to vouch')}</span>
+          <span className={styles.requestsLabel}>{t('verification.hub.requestsLink', 'People asking you to vouch')}</span>
           {pendingCount > 0 && (
             <Badge tone="info" size="sm">
               {t('verification.hub.requestsPending', '{n} waiting', { n: pendingCount })}

@@ -162,7 +162,7 @@ const ActivityCard: React.FC<ActivityCardProps> = ({
           <Badge tone="stage">
             <span className={styles.badgeInner}><Icon size={12} />{t(meta.labelKey, meta.labelDefault)}</span>
           </Badge>
-          <span className={styles.title}>{item.title || t('community.untitled', 'Untitled Initiative')}</span>
+          <span className={styles.title}>{item.title || t('community.untitled', 'Untitled issue')}</span>
           {authorName && (
             <span className={styles.byline}>
               <UserIdentity

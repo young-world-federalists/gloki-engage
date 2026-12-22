@@ -58,7 +58,7 @@ const CommunityCard: React.FC<CommunityCardProps> = ({
 
       <div className={styles.actions}>
         <Button variant="primary" leftIcon={<Plus size={18} />} onClick={onStartInitiative} className={styles.startBtn}>
-          {t('initiative.start', 'Start an initiative')}
+          {t('initiative.start', 'Start an issue')}
         </Button>
         <div className={styles.optionsWrap}>
           <Button

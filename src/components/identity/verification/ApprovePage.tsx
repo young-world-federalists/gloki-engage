@@ -126,7 +126,7 @@ const ApprovePage: React.FC = () => {
           title={
             verified
               ? t('verification.approve.empty', 'Nobody has asked you to vouch for them yet.')
-              : t('verification.approve.emptyUnverified', "Members can ask you to vouch once you're verified.")
+              : t('verification.approve.emptyUnverified', "Once you are verified, people can ask you to vouch for them.")
           }
           action={
             verified ? undefined : (
@@ -182,7 +182,7 @@ const ApprovePage: React.FC = () => {
                   {isLeaving ? (
                     <span className={styles.done}>
                       <Check size={18} aria-hidden />
-                      {t('verification.approve.approved', 'Approved')}
+                      {t('verification.approve.approved', 'Vouched')}
                     </span>
                   ) : (
                     <>
@@ -192,7 +192,7 @@ const ApprovePage: React.FC = () => {
                         loading={mine && answering?.approve}
                         disabled={!!answering}
                       >
-                        {t('verification.approve.approve', 'Approve')}
+                        {t('verification.approve.approve', 'Yes, I know this person')}
                       </Button>
                       <Button
                         size="md"
@@ -201,7 +201,7 @@ const ApprovePage: React.FC = () => {
                         loading={mine && !answering?.approve}
                         disabled={!!answering}
                       >
-                        {t('verification.approve.decline', 'Decline')}
+                        {t('verification.approve.decline', 'Not now')}
                       </Button>
                     </>
                   )}

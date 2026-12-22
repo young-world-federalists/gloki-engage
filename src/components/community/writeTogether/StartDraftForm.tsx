@@ -97,7 +97,7 @@ const StartDraftForm: React.FC<StartDraftFormProps> = ({ communityId, onStarted,
         rows={5}
         value={body}
         onChange={(e) => setBody(e.target.value)}
-        placeholder={t('writeTogether.bodyPlaceholder', 'Write the first version — others can suggest edits.')}
+        placeholder={t('writeTogether.bodyPlaceholder', 'Write a first version. Others can suggest edits.')}
       />
 
       <label className={styles.label}>{t('writeTogether.sourcesLabel', 'Sources')}</label>

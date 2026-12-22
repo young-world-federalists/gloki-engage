@@ -136,10 +136,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     try {
       const url = new URL(value);
       if (url.protocol !== 'http:' && url.protocol !== 'https:')
-        return t('login.server.errorProtocol', 'Server URL must use http or https.');
+        return t('login.server.errorProtocol', 'The address must start with https:// or http://.');
       return null;
     } catch {
-      return t('login.server.errorInvalid', 'Please enter a valid URL (e.g. https://your-server.com).');
+      return t('login.server.errorInvalid', 'Enter a full address, like https://your-node.org.');
     }
   };
 
@@ -305,10 +305,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     <div className={styles.inputGroup}>
       <label htmlFor="serverUrl" className={styles.fieldLabel}>
         <Server size={18} aria-hidden />
-        {isBeta ? t('login.node.address', 'Node address') : t('login.node.label', 'Your node')}
+        {isBeta ? t('login.node.address', 'Node address') : t('login.node.label', 'Address of your node')}
       </label>
       <p id="serverUrl-hint" className={styles.fieldHint}>
-        {t('login.node.hint', 'The default node is already selected. Most people never need to change this.')}
+        {t('login.node.hint', 'Most people never need to change this.')}
       </p>
       <div
         className={styles.inputWithDropdown}
@@ -403,7 +403,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
       ? newcomer
         ? t('beta.node.create', 'Create my account')
         : t('beta.node.signIn', 'Sign in with my passkey')
-      : t('login.connect', 'Sign in with my node');
+      : t('login.connect', 'Sign in');
 
   const mainButton = (
     <Button
@@ -457,20 +457,20 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
                 <h1 className={styles.h1} tabIndex={-1} ref={headingRef}>{headingText}</h1>
                 <InfoDisclosure className={styles.infoTrigger} size="md" label={t('login.help.title', 'How Gloki works')}>
                   <div className={styles.helpBody}>
-                    <p>{t('login.help.node', 'Gloki has no passwords. Your node, your own digital agent on the network, keeps your identity. When you sign in, your node asks you once to trust Gloki. After that, Gloki can post, join and comment in your name without asking again. Your final vote, backing a mandate, moving an initiative to its next stage, vouching for someone and a few other acts still ask for your passkey each time. New here? Your node creates your identity.')}</p>
-                    <p>{t('login.help.server', 'The default node is already set for you. Use another one if you run your own.')}</p>
+                    <p>{t('login.help.node', 'A node is a small server that keeps your account. There is no password: you sign in with a passkey, a key kept on your device. Your node asks once if you trust Gloki. After that, Gloki can post, join and comment for you. Some acts ask for your passkey every time: your final vote, a vouch, backing a mandate and moving an issue on.')}</p>
+                    <p>{t('login.help.server', 'Most people use the node already chosen here. Change it only if you have an account on another one.')}</p>
                   </div>
                 </InfoDisclosure>
               </div>
               <p className={styles.lead}>
-                {t('login.subtitle', 'Global direct democracy — your voice, alongside people across the world.')}
+                {t('login.subtitle', 'Decide together across borders. Every member has the same say.')}
               </p>
               {/* The governance stages: pipeline context before the person signs in. */}
               <StageStrip />
               {/* One-click trust (ibc 0.2.0): this click is also the one approval that
                   lets the node sign for the person, so say it before the click. */}
               <p className={styles.trustNote}>
-                {t('login.trust.note', 'Your node will ask you once to trust Gloki. After that, Gloki acts in your name without asking. Your final vote, backing a mandate, a vouch and a few other acts still ask for your passkey.')}
+                {t('login.trust.note', 'Next, a page opens on your node, the small server that keeps your account. It asks once if you trust Gloki. After that, Gloki can post and join for you. Your final vote, a vouch, backing a mandate and a few other acts ask for your passkey every time.')}
               </p>
             </>
           )}
@@ -488,7 +488,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
               serverField
             ) : (
               <button type="button" className={styles.textButton} onClick={() => setShowServer(true)} disabled={isSigningIn}>
-                {t('beta.node.serverToggle', 'Use a different node')}
+                {t('beta.node.serverToggle', 'I use a different node')}
               </button>
             ))}
 
@@ -501,10 +501,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
               <span className={styles.orgDivider}>{t('login.or', 'or')}</span>
               <button type="button" className={styles.orgButton} onClick={() => setOrgOpen(true)} disabled={isSigningIn}>
                 <Building2 size={18} aria-hidden />
-                {t('login.orgCta', 'Sign in as an organization')}
+                {t('login.orgCta', 'Sign in as an organisation')}
               </button>
               <p className={styles.orgHint}>
-                {t('login.orgHint', 'For bodies that want to endorse or act on finished mandates — not to take part in the vote.')}
+                {t('login.orgHint', 'For organisations that want to respond to finished mandates. They do not vote.')}
               </p>
             </div>
           )}

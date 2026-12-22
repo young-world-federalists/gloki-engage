@@ -22,16 +22,16 @@ const RulesStep: React.FC<Props> = ({ onAgree, onBack, headingRef }) => {
   const t = useT();
   const rules = [
     { icon: <MessagesSquare aria-hidden />, text: t('onboarding.rules.discuss', 'We discuss before we vote.') },
-    { icon: <Scale aria-hidden />, text: t('onboarding.rules.equal', "One person, one voice — everyone gets the same say, and no one can buy more. When you vote, you spread that equal say across the issues you care about.") },
-    { icon: <HeartHandshake aria-hidden />, text: t('onboarding.rules.kind', 'Disagree kindly — challenge ideas, not people.') },
-    { icon: <Lock aria-hidden />, text: t('onboarding.rules.data', 'Your data stays yours.') },
+    { icon: <Scale aria-hidden />, text: t('onboarding.rules.equal', "Everyone gets the same say, and nobody can buy more. One person, one vote is what we are working toward.") },
+    { icon: <HeartHandshake aria-hidden />, text: t('onboarding.rules.kind', 'Disagree kindly. Question ideas, not people.') },
+    { icon: <Lock aria-hidden />, text: t('onboarding.rules.data', 'You decide what you share. What you share is kept on the servers your community runs on.') },
   ];
   const collected = [
-    t('onboarding.consent.collect.key', 'Your public key — the identifier for your account'),
+    t('onboarding.consent.collect.key', 'Your network ID, which identifies your account'),
     t('onboarding.consent.collect.profile', 'Your profile: display name, photo, country, language'),
-    t('onboarding.consent.collect.votes', "What you post, and how you vote: your community sees it in an open vote, no one sees it in a secret vote"),
+    t('onboarding.consent.collect.votes', "What you post, and how you vote: your community sees it in an open vote. In a secret vote your ballot carries no name"),
     t('onboarding.consent.collect.boxes', "Secret votes pass through two ballot boxes, one run by Eston McKeague and one by Ouri Poupko. Neither can tell alone who cast which ballot; the two together could"),
-    t('onboarding.consent.collect.server', 'The server address your community runs on'),
+    t('onboarding.consent.collect.server', 'The address of the node your community runs on'),
   ];
   return (
     <section className={styles.step}>
@@ -58,7 +58,7 @@ const RulesStep: React.FC<Props> = ({ onAgree, onBack, headingRef }) => {
         {collected.map((c, i) => <li key={i}>{c}</li>)}
       </ul>
       <p className={styles.consentNote}>
-        {t('onboarding.consent.pilotNote', 'This is an early pilot. What you share is kept on the servers your community runs on.')}
+        {t('onboarding.consent.pilotNote', 'This is an early pilot. What you share is kept on the nodes your community runs on. The people who run them can read it.')}
       </p>
 
       <div className={styles.actions}>

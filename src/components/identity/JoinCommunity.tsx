@@ -157,15 +157,15 @@ const JoinCommunity: React.FC = () => {
     <div className={styles.container}>
       <div className={styles.content}>
         {/* The title renders in the AppHeader block (D3); the intro leads the content. */}
-        <p className={styles.introLine}>{t('join.intro', 'To join a community, ask a member to share their invite QR code or credential JSON with you. You can scan the code or paste the JSON below.')}</p>
+        <p className={styles.introLine}>{t('join.intro', 'Ask a member for an invitation. Scan its QR code, or paste the invitation below.')}</p>
         <div className={styles.manualInputSection}>
-          <h3>{t('join.manualTitle', 'Manual Input')}</h3>
+          <h3>{t('join.manualTitle', 'Paste the invitation')}</h3>
           <p className={styles.tutorialText}>
-            {t('join.manualHelp', 'Paste the community credential JSON that was shared with you. It should contain three fields:')}{' '}
+            {t('join.manualHelp', 'Paste the whole text you were sent. It has three parts:')}{' '}
             <code>server</code>, <code>agent</code>, <code>contract</code>.
           </p>
           <div className="form-group">
-            <label htmlFor="qrData">{t('join.credentialsLabel', 'Community Credentials (JSON)')}</label>
+            <label htmlFor="qrData">{t('join.credentialsLabel', 'Invitation text')}</label>
             <textarea
               id="qrData"
               value={decodedData}
@@ -194,7 +194,7 @@ const JoinCommunity: React.FC = () => {
               <div className={styles.qrPlaceholder}>
                 <QrCode size={40} aria-hidden />
                 <Button variant="secondary" leftIcon={<Camera size={20} />} onClick={handleScanQR}>
-                  {t('join.scanQr', 'Scan QR Code')}
+                  {t('join.scanQr', 'Scan QR code')}
                 </Button>
               </div>
             )}
@@ -215,16 +215,16 @@ const JoinCommunity: React.FC = () => {
             onClick={handleJoinCommunity}
           >
             {isJoining
-              ? t('join.joining', 'Joining… Waiting for confirmation')
+              ? t('join.joining', 'Joining. This can take a minute.')
               : isResetting
                 ? t('join.resetting', 'Resetting…')
-                : t('join.cta', 'Join Community')}
+                : t('join.cta', 'Join community')}
           </Button>
         </div>
 
         {askIn && (
           <Banner tone="info" title={t('join.askIn.title', 'A member has to let you in first')}>
-            <p>{t('join.askIn.body', 'This community lets in only people a member has named. Send this link to the member who invited you. When they tell you it is done, press Join Community again.')}</p>
+            <p>{t('join.askIn.body', 'Send this link to the member who invited you. When they have let you in, come back and press Join.')}</p>
             <p className={styles.requestLink}>{askIn.link}</p>
             <Button
               variant="secondary"
@@ -243,14 +243,14 @@ const JoinCommunity: React.FC = () => {
         )}
 
         {joinSuccess && (
-          <Banner tone="success" title={t('join.successTitle', 'Successfully joined community!')}>
-            {t('join.successBody', 'You can now access the community from your Communities page.')}
+          <Banner tone="success" title={t('join.successTitle', 'You have joined')}>
+            {t('join.successBody', 'You will find it in your communities.')}
           </Banner>
         )}
 
         {scannedData && !parsedInvite && (
-          <Banner tone="error" title={t('join.invalidTitle', 'Invalid QR Code Data')}>
-            {t('join.invalidBody', "The scanned data doesn't contain valid community credentials.")}
+          <Banner tone="error" title={t('join.invalidTitle', 'This is not a Gloki community code')}>
+            {t('join.invalidBody', "Ask the member to send the invitation again.")}
           </Banner>
         )}
       </div>

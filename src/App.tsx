@@ -83,7 +83,7 @@ function RootRoute() {
     return (
       <div className="loading-container">
         <div className="loading-spinner"></div>
-        <p>{t('app.validatingSession', 'Validating session…')}</p>
+        <p>{t('app.validatingSession', 'Signing you in…')}</p>
       </div>
     );
   }
@@ -126,7 +126,7 @@ function AppContent() {
     return (
       <div className="loading-container">
         <div className="loading-spinner"></div>
-        <p>{t('app.validatingSession', 'Validating session…')}</p>
+        <p>{t('app.validatingSession', 'Signing you in…')}</p>
       </div>
     );
   }
@@ -140,7 +140,7 @@ function AppContent() {
   }
 
   return (
-    <ErrorBoundary locale={locale} fallbackMessage={t('errorBoundary.appMessage', 'Gloki encountered an unexpected error. Please refresh the page.')}>
+    <ErrorBoundary locale={locale} fallbackMessage={t('errorBoundary.appMessage', 'Gloki stopped working on this page. Reload the page to carry on. What you sent before is not affected.')}>
       <Router basename={getBasename()}>
         <ToastProvider>
           <OfflineBanner />

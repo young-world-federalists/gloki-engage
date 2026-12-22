@@ -209,11 +209,11 @@ const ContributeForm: React.FC<{
     } catch (e) {
       const msg = e instanceof Error ? e.message : '';
       if (msg === 'TRANSFER_FAILED') {
-        setError(t('funds.contributeTransferFailed', "Couldn't move your points — please check your balance."));
+        setError(t('funds.contributeTransferFailed', "Your points were not moved. Check your balance and try again."));
       } else if (msg === 'NO_COMMUNITY') {
-        setError(t('funds.contributeNoCommunity', 'Community link not available — please try again.'));
+        setError(t('funds.contributeNoCommunity', 'Your points were not moved: the community did not load. Try again.'));
       } else {
-        setError(msg || t('funds.contributeFailed', 'Failed to record contribution.'));
+        setError(msg || t('funds.contributeFailed', 'Your contribution was not recorded. Try again.'));
       }
     } finally {
       setSubmitting(false);
@@ -253,7 +253,7 @@ const ContributeForm: React.FC<{
         </Button>
       </div>
       {error && <p className={styles.errorMsg}>{error}</p>}
-      {success && <p className={styles.successMsg}>{t('funds.contributeThanks', 'Thank you for your contribution!')}</p>}
+      {success && <p className={styles.successMsg}>{t('funds.contributeThanks', 'Thank you. Your points are in the fund.')}</p>}
     </div>
   );
 };
@@ -268,7 +268,7 @@ const ContributionsList: React.FC<{
   const t = useT();
   const symbol = t('currency.symbol', 'points');
   if (contributions.length === 0) {
-    return <p className={styles.noData}>{t('funds.noContributions', 'No contributions yet. Be the first!')}</p>;
+    return <p className={styles.noData}>{t('funds.noContributions', 'No contributions yet. You can make the first one.')}</p>;
   }
   const sorted = [...contributions].sort((a, b) => b.timestamp - a.timestamp);
   const fmt = (ts: number) => new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -359,7 +359,7 @@ const AllocationTab: React.FC<{
         )}
         {remaining === 0 && <span className={styles.pointsDone}>{t('funds.pointsFull', '✓ fully allocated')}</span>}
         {overBudget && (
-          <span className={styles.pointsOver}>{t('funds.pointsOver', '({n} over limit!)', { n: Math.abs(remaining) })}</span>
+          <span className={styles.pointsOver}>{t('funds.pointsOver', '({n} over the limit)', { n: Math.abs(remaining) })}</span>
         )}
       </div>
 

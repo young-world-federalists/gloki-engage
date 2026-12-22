@@ -98,7 +98,7 @@ const DiscussionStageView: React.FC<DiscussionStageViewProps> = ({ title, descri
               'Causes are ranked by votes. The top 15 are carried into Solutions; a solution must address one of the top 5.',
             )}
           </p>
-          <ErrorBoundary fallbackMessage={t('deliberation.error', 'The discussion section encountered an error.')}>
+          <ErrorBoundary fallbackMessage={t('deliberation.error', 'The causes did not load. Nothing you wrote before is lost.')}>
             {hasError ? (
               <div className={`${styles.status} ${styles.statusError}`}>
                 <AlertTriangle size={36} aria-hidden />

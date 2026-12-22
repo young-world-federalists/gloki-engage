@@ -55,7 +55,7 @@ const MandateEngage: React.FC<MandateEngageProps> = ({
         <div className={styles.mandateSummary}>
           <span className={styles.brand}>
             <ShieldCheck size={14} aria-hidden />
-            {t('mandate.card.brand', 'Gloki Mandate')}
+            {t('mandate.card.brand', 'Mandate')}
           </span>
           <p className={styles.mandateTitle}>{vote.winnerText}</p>
         </div>

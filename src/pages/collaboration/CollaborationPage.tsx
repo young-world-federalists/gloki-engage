@@ -182,7 +182,7 @@ const CollaborationPage: React.FC<CollaborationPageProps> = ({
             <button
               className={`${cs.navItem} ${styles.addTabBtn}`}
               onClick={() => setShowAddMenu((v) => !v)}
-              title={t('collab.addFlowTab', 'Add a flow tab')}
+              title={t('collab.addFlowTab', 'Add a tool')}
             >
               <Plus size={20} />
               <span>{t('collab.add', 'Add')}</span>
@@ -223,7 +223,7 @@ const CollaborationPage: React.FC<CollaborationPageProps> = ({
 
         <div className={cs.main}>
           {ActiveComponent && activeTab ? (
-            <ErrorBoundary fallbackMessage={t('collab.flowError', 'This flow hit an error. Your other tabs are unaffected.')}>
+            <ErrorBoundary fallbackMessage={t('collab.flowError', 'This tool did not load. The other tabs still work.')}>
               <ActiveComponent
                 instanceId={activeTab.instanceId}
                 collaborationId={collaborationId}
@@ -235,10 +235,10 @@ const CollaborationPage: React.FC<CollaborationPageProps> = ({
           ) : activeTab && !activeFlow ? (
             <div className={styles.unknownFlowCard}>
               <AlertTriangle size={32} className={styles.unknownFlowIcon} />
-              <h3 className={styles.emptyStateTitle}>{t('collab.unknownFlow', 'Unknown flow')}</h3>
+              <h3 className={styles.emptyStateTitle}>{t('collab.unknownFlow', 'This tool no longer exists.')}</h3>
               <p>
                 <code>{activeTab.flowId}</code>{' '}
-                {t('collab.unknownFlowBody', '— your saved view may be stale. Choose another tab, or add a new flow.')}
+                {t('collab.unknownFlowBody', 'Choose another tab, or add a new tool.')}
               </p>
               <Button variant="primary" onClick={() => removeTab(activeTab.instanceId)}>
                 {t('collab.removeThisTab', 'Remove this tab')}
@@ -249,10 +249,10 @@ const CollaborationPage: React.FC<CollaborationPageProps> = ({
               <PackageOpen size={48} className={styles.emptyStateIcon} />
               <h3 className={styles.emptyStateTitle}>{t('collab.noToolsTitle', 'No tools added yet')}</h3>
               <p>
-                {t('collab.noToolsBody', 'Add a flow like Discussion, Task Board, or Shared Document to start collaborating.')}
+                {t('collab.noToolsBody', 'Add a tool to start, like a discussion or a list of roles.')}
               </p>
               <Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => setShowAddMenu(true)}>
-                {t('collab.addFirstFlow', 'Add your first flow')}
+                {t('collab.addFirstFlow', 'Add your first tool')}
               </Button>
             </div>
           )}

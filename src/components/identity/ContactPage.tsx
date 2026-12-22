@@ -11,7 +11,7 @@ const ContactPage: React.FC = () => {
         {/* The title renders in the AppHeader block (D3). */}
         <section className={styles.block}>
           <p className={styles.text}>
-            {t('contact.lead', 'Have questions, feedback, or want to get involved?')}
+            {t('contact.lead', 'Questions, feedback, or want to help?')}
           </p>
           <p className={styles.text}>
             {t('contact.body', "Reach out to us and we'll get back to you as soon as possible.")}

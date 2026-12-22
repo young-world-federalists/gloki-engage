@@ -107,7 +107,7 @@ const VerifierPicker: React.FC<VerifierPickerProps> = ({ excludeKeys, selectedKe
       <p className={pages.intro}>
         {t(
           'verification.call.demoNote',
-          'Demo: no real call is made — your camera and microphone stay off, and these members join and verify automatically.',
+          'Demo: this is not a real call. Your camera and microphone stay off. The people shown are made up.',
         )}
       </p>
 

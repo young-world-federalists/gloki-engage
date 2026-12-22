@@ -58,7 +58,7 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   const logout = () => {
     void showConfirm(
       t('menu.logoutConfirmBody', 'You will need your passkey or saved key on this device to sign in again. Gloki cannot recover it for you.'),
-      { title: t('menu.logoutConfirmTitle', 'Log out?'), confirmLabel: t('menu.logout', 'Logout'), destructive: true },
+      { title: t('menu.logoutConfirmTitle', 'Log out?'), confirmLabel: t('menu.logout', 'Log out'), destructive: true },
     ).then((ok) => { if (ok) onLogout(); });
   };
 
@@ -78,13 +78,13 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
 
   const communityNav: SlideOutMenuItem[] = communityId
     ? [
-        { key: 'c-create-initiative', icon: PlusCircle, label: t('initiative.start', 'Start an initiative'), onClick: close(() => navigate(`/community/${communityId}/create-initiative`)), current: at(`/community/${communityId}/create-initiative`) },
+        { key: 'c-create-initiative', icon: PlusCircle, label: t('initiative.start', 'Start an issue'), onClick: close(() => navigate(`/community/${communityId}/create-initiative`)), current: at(`/community/${communityId}/create-initiative`) },
         { key: 'c-write-together', icon: PenLine, label: t('community.menu.writeTogether', 'Write together'), onClick: close(() => navigate(`/community/${communityId}/write-together`)), current: at(`/community/${communityId}/write-together`) },
-        { key: 'c-collab', icon: Users2, label: t('community.menu.collab', 'Collab'), onClick: close(() => navigate(`/community/${communityId}/collab`)), current: at(`/community/${communityId}/collab`) },
+        { key: 'c-collab', icon: Users2, label: t('community.menu.collab', 'Shared workspaces'), onClick: close(() => navigate(`/community/${communityId}/collab`)), current: at(`/community/${communityId}/collab`) },
         { key: 'c-chat', icon: MessageSquare, label: t('community.menu.chat', 'Chat'), onClick: close(() => navigate(`/community/${communityId}/chat`)), current: at(`/community/${communityId}/chat`) },
-        { key: 'c-currency', icon: Coins, label: t('community.menu.funds', 'Community Funds'), onClick: close(() => navigate(`/community/${communityId}/currency`)), current: at(`/community/${communityId}/currency`) },
+        { key: 'c-currency', icon: Coins, label: t('community.menu.funds', 'Community funds'), onClick: close(() => navigate(`/community/${communityId}/currency`)), current: at(`/community/${communityId}/currency`) },
         { key: 'c-members', icon: Users, label: t('community.menu.members', 'Members'), onClick: close(() => navigate(`/community/${communityId}/members`)), current: at(`/community/${communityId}/members`) },
-        { key: 'c-identity', icon: Shield, label: t('community.menu.identity', 'Identity & Trust'), onClick: close(() => navigate(`/community/${communityId}/identity`)), current: at(`/community/${communityId}/identity`) },
+        { key: 'c-identity', icon: Shield, label: t('community.menu.identity', 'Who is verified'), onClick: close(() => navigate(`/community/${communityId}/identity`)), current: at(`/community/${communityId}/identity`) },
         { key: 'c-settings', icon: Settings, label: t('community.menu.settings', 'Settings'), onClick: close(() => navigate(`/community/${communityId}/settings`)), current: at(`/community/${communityId}/settings`) },
       ]
     : [];
@@ -97,8 +97,8 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   ];
   const communityItems: SlideOutMenuItem[] = [
     { key: 'communities', icon: LayoutGrid, label: t('menu.communities', 'Communities'), onClick: close(() => onNavigate('communities')), current: at('/identity/communities') },
-    { key: 'join', icon: QrCode, label: t('menu.join', 'Join Community'), onClick: close(() => onNavigate('join')), current: at('/identity/join') },
-    { key: 'create', icon: Plus, label: t('menu.createCommunity', 'Create Community'), onClick: close(() => navigate('/create-community')), current: at('/create-community') },
+    { key: 'join', icon: QrCode, label: t('menu.join', 'Join a community'), onClick: close(() => onNavigate('join')), current: at('/identity/join') },
+    { key: 'create', icon: Plus, label: t('menu.createCommunity', 'Create a community'), onClick: close(() => navigate('/create-community')), current: at('/create-community') },
   ];
 
   const globalItems: SlideOutMenuItem[] = [
@@ -110,11 +110,11 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
     // answering requests to vouch (the badge) and the steward's tools.
     ...(isBeta
       ? []
-      : [{ key: 'verification', icon: ShieldCheck, label: t('menu.verification', 'Verification'), onClick: close(() => onNavigate('verification')), badge: vouchRequests, current: at('/identity/verification') } as SlideOutMenuItem]),
+      : [{ key: 'verification', icon: ShieldCheck, label: t('menu.verification', 'Get verified'), onClick: close(() => onNavigate('verification')), badge: vouchRequests, current: at('/identity/verification') } as SlideOutMenuItem]),
     ...(isBeta ? [] : communityItems),
     ...(isBeta
       ? []
-      : [{ key: 'hidden', icon: EyeOff, label: t('menu.hidden', 'Hidden Communities'), onClick: close(() => onNavigate('hidden')), badge: hiddenCount, dividerBefore: true, current: at('/identity/hidden') } as SlideOutMenuItem]),
+      : [{ key: 'hidden', icon: EyeOff, label: t('menu.hidden', 'Hidden communities'), onClick: close(() => onNavigate('hidden')), badge: hiddenCount, dividerBefore: true, current: at('/identity/hidden') } as SlideOutMenuItem]),
     { key: 'about', icon: Info, label: t('menu.about', 'About'), onClick: close(() => onNavigate('about')), dividerBefore: isBeta, current: at('/identity/about') },
     { key: 'contact', icon: Mail, label: t('menu.contact', 'Contact'), onClick: close(() => onNavigate('contact')), current: at('/identity/contact') },
     ...(import.meta.env.DEV
@@ -122,7 +122,7 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
       : []),
     // Last, under a rule, in ink (not red): leaving is a choice, not an alarm.
     // The confirm that follows carries the warning.
-    { key: 'logout', icon: LogOut, label: t('menu.logout', 'Logout'), onClick: close(logout), dividerBefore: true },
+    { key: 'logout', icon: LogOut, label: t('menu.logout', 'Log out'), onClick: close(logout), dividerBefore: true },
   ];
 
   const items: SlideOutMenuItem[] = [...communityNav, ...globalItems];

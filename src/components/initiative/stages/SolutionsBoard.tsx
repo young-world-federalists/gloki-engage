@@ -617,10 +617,10 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
           + {t('mechanisms.approval.addSolutionCta', 'Add a solution to this problem')}
         </button>
         <InfoDisclosure
-          label={t('mechanisms.approval.helpShow', 'How does choosing solutions work?')}
-          title={t('mechanisms.approval.helpShow', 'How does choosing solutions work?')}
+          label={t('mechanisms.approval.helpShow', 'How backing a solution works')}
+          title={t('mechanisms.approval.helpShow', 'How backing a solution works')}
         >
-          <p>{t('mechanisms.approval.helpBody', 'Add a solution and the commitments it needs. Upvote the ones you support, ask for expert review, or suggest two be merged. The strongest rise to the vote.')}</p>
+          <p>{t('mechanisms.approval.helpBody', 'Add a solution and say who needs to do what. Back the ones you support. You can ask for an expert, or suggest that two are merged.')}</p>
         </InfoDisclosure>
       </div>
 
@@ -658,7 +658,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
             maxLength={500}
             rows={3}
           />
-          <p className={styles.commitPrompt}>{t('mechanisms.approval.commitmentsPrompt', 'Implementation measures — who and what needs to change?')}</p>
+          <p className={styles.commitPrompt}>{t('mechanisms.approval.commitmentsPrompt', 'Who needs to do what?')}</p>
           <p className={styles.commitHint}>{t('mechanisms.approval.commitmentsHint', 'List up to three commitments. At least one.')}</p>
           {newCommitments.map((c, i) => (
             <input
@@ -706,7 +706,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       >
         <div className={styles.addForm}>
           <p className={styles.commitPrompt}>{t('mechanisms.approval.credentialsPrompt', 'Your credentials')}</p>
-          <p className={styles.commitHint}>{t('mechanisms.approval.credentialsHint', 'Shown with your review, e.g. “Epidemiologist, WHO”.')}</p>
+          <p className={styles.commitHint}>{t('mechanisms.approval.credentialsHint', 'Shown with your review, for example: Epidemiologist, city health office.')}</p>
           <input
             className={styles.commitInput}
             type="text"
@@ -814,12 +814,12 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
                 <div className={styles.byline}>
                   <UserIdentity name={authorName(p.author)} countryCode={profiles[p.author]?.country} size="sm" />
                   {reviewed && (
-                    <span className={styles.reviewedTag}>{t('mechanisms.approval.expertReviewed', 'expert reviewed')}</span>
+                    <span className={styles.reviewedTag}>{t('mechanisms.approval.expertReviewed', 'has an expert review')}</span>
                   )}
                 </div>
                 {requestCount > 0 && !reviewed && (
                   <p className={styles.reviewStatus}>
-                    {t('mechanisms.approval.reviewPending', 'Review requested by {count} — awaiting an expert', { count: requestCount })}
+                    {t('mechanisms.approval.reviewPending', '{count} asked for an expert. None has replied yet.', { count: requestCount })}
                   </p>
                 )}
                 <SolutionEvidence
@@ -876,7 +876,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
                         <Microscope size={16} aria-hidden />
                         <span>{p.expertReviewRequests?.length ?? 0}</span>
                       </span>
-                      <span className={styles.actionCaption}>{t('mechanisms.approval.requestReviewCaption', 'Request expert')}</span>
+                      <span className={styles.actionCaption}>{t('mechanisms.approval.requestReviewCaption', 'Ask an expert')}</span>
                     </button>
                     <button
                       className={styles.actionBtn}

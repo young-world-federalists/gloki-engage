@@ -18,9 +18,9 @@ export interface TimeAgoDescriptor {
  */
 export function relativeTimeKey(minutesAgo: number): TimeAgoDescriptor {
   if (minutesAgo < 1) return { key: 'time.now', def: 'just now', vars: {} };
-  if (minutesAgo < 60) return { key: 'time.minutes', def: '{n}m ago', vars: { n: minutesAgo } };
+  if (minutesAgo < 60) return { key: 'time.minutes', def: '{n} min ago', vars: { n: minutesAgo } };
   const hours = Math.floor(minutesAgo / 60);
-  if (hours < 24) return { key: 'time.hours', def: '{n}h ago', vars: { n: hours } };
+  if (hours < 24) return { key: 'time.hours', def: '{n} hr ago', vars: { n: hours } };
   const days = Math.floor(hours / 24);
   return { key: 'time.days', def: '{n}d ago', vars: { n: days } };
 }

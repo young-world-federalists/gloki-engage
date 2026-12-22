@@ -99,7 +99,7 @@ const WriteTogetherPage: React.FC<{ communityId: string }> = ({ communityId }) =
           {t('writeTogether.startDraft', 'Start a draft')}
         </Button>
         <InfoDisclosure label={t('writeTogether.explainerTitle', 'How writing together works')}>
-          <p>{t('writeTogether.explainerBody', 'Draft a problem or solution as a community — write a first version, let others suggest edits that fold in by vote, then submit it to a community\'s feed.')}</p>
+          <p>{t('writeTogether.explainerBody', 'Write a first version. Others suggest edits, and members vote on them. When it is ready, post it to a community.')}</p>
         </InfoDisclosure>
       </div>
 

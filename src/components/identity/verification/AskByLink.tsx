@@ -44,7 +44,7 @@ const AskByLink: React.FC<AskByLinkProps> = ({ ctx, asked, onAsked }) => {
       setPasted('');
       clearPendingAsk();
       if (askInParams(params)) setParams({}, { replace: true });
-      toast.show({ tone: 'success', message: t('verification.ask.sent', 'Your request is sent. They will see it under Requests to vouch.') });
+      toast.show({ tone: 'success', message: t('verification.ask.sent', 'Your request is sent. They will see it on their Get verified page.') });
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       // The contract's own words when the id is of a person who is not verified.

@@ -101,9 +101,9 @@ const MergeProposalsList: React.FC<MergeProposalsListProps> = ({
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <h3 className={styles.title}>{t('deliberation.merge.list.title', 'Merge Proposals')}</h3>
+        <h3 className={styles.title}>{t('deliberation.merge.list.title', 'Suggested merges')}</h3>
         <button className={styles.proposeBtn} onClick={() => setShowSubmit(true)}>
-          <Plus size={16} /> {t('deliberation.merge.list.propose', 'Propose Merge')}
+          <Plus size={16} /> {t('deliberation.merge.list.propose', 'Suggest a merge')}
         </button>
       </div>
 

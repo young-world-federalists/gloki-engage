@@ -34,7 +34,7 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
     return (
       <Banner
         tone="info"
-        title={t('gate.org.title', 'Organizations don’t take part here')}
+        title={t('gate.org.title', 'Organisations don’t take part here')}
         action={
           <Button size="sm" onClick={() => navigate('/organization')}>
             {t('gate.org.action', 'See mandates to endorse')}
@@ -43,7 +43,7 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
       >
         {t(
           'gate.org.body',
-          'Deliberation and voting stay one person, one vote. You can read everything here — organizations act on finished mandates by endorsing or subscribing to them.',
+          'Discussing and voting are for people, each with the same say. Organisations can read everything here, and respond once a mandate is finished.',
         )}
       </Banner>
     );
@@ -65,7 +65,7 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
       >
         {t(
           'gate.verified.body',
-          'This community asks Verified members to take part here. You’re vouched by {count} — meet a few more members to verify.',
+          'Only verified members can take part here. You have {count} vouches so far. Ask more people who know you.',
           { count: currentUserVouchCount },
         )}
       </Banner>

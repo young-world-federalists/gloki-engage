@@ -48,12 +48,12 @@ const KindStep: React.FC<Props> = ({ value, onContinue, onBack, headingRef, from
   const descriptions: Record<AccountKind, string> = {
     person: t('beta.kind.person.desc', 'One account for one person.'),
     organisation: t('beta.kind.organisation.desc', 'An account that speaks for a group.'),
-    contributor: t('beta.kind.contributor.desc', 'Someone who hosts a node for the network.'),
+    contributor: t('beta.kind.contributor.desc', 'Someone who would like to host a node for the network later.'),
   };
   const notes: Record<AccountKind, string> = {
     person: t(
       'beta.kind.person.note',
-      'People who know you vouch for you. That, and nothing you pay or upload, is what makes your voice count.',
+      'People who know you vouch for you. That is what counts here, not money or papers.',
     ),
     organisation: t(
       'beta.kind.organisation.note',
@@ -61,7 +61,7 @@ const KindStep: React.FC<Props> = ({ value, onContinue, onBack, headingRef, from
     ),
     contributor: t(
       'beta.kind.contributor.note',
-      'A node is a small server that keeps a copy of the network, so no single company holds it. The node software is not ready yet. Choosing this records your interest, and we will tell you when there is something to run.',
+      'A node is a small server that keeps accounts. Today the project team hosts the nodes. This choice shows on your profile. It does not set up a node.',
     ),
   };
 
@@ -72,7 +72,7 @@ const KindStep: React.FC<Props> = ({ value, onContinue, onBack, headingRef, from
       </h1>
       <p className={styles.lead}>
         {fromDoor
-          ? t('beta.kind.leadDoor', 'You chose this at the door. Change it if it is not right, or later from your profile.')
+          ? t('beta.kind.leadDoor', 'You chose this when you joined. You can change it now, or later in your profile.')
           : t('beta.kind.lead', 'Pick the one that fits. You can change it later from your profile.')}
       </p>
 

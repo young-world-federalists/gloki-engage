@@ -124,7 +124,7 @@ const HomeView: React.FC = () => {
       const bucket = i.stage === 'discussion' ? 'problem' : i.stage;
       (map[bucket] ||= []).push({
         id: i.id,
-        title: i.title || t('community.untitled', 'Untitled Initiative'),
+        title: i.title || t('community.untitled', 'Untitled issue'),
         description: i.description || '',
         communityName: i.communityName,
         communityId: i.communityId,
@@ -177,21 +177,21 @@ const HomeView: React.FC = () => {
     <div className={`${cs.container} ${styles.wide}`}>
       <AppHeader
         title={t('home.title', 'Across your communities')}
-        subtitle={t('home.subtitle', 'A live look at what people are working on — from problems to decisions.')}
+        subtitle={t('home.subtitle', 'What people in your communities are working on now, from problems to decisions.')}
       />
 
       <main id="main" tabIndex={-1} className={styles.home}>
         {isLoading ? (
           <div className={styles.feedLoading}>
             <div className="loading-spinner-small" />
-            <p>{t('home.loading', 'Gathering activity from your communities…')}</p>
+            <p>{t('home.loading', 'Loading what your communities are working on…')}</p>
           </div>
         ) : isEmpty ? (
           <EmptyState
             className={styles.fullRow}
             icon={<Megaphone size={32} aria-hidden />}
-            title={t('home.empty.title', 'No activity yet')}
-            message={t('home.empty.body', 'Join or create a community to see problems, solutions, and votes here.')}
+            title={t('home.empty.title', 'Nothing here yet')}
+            message={t('home.empty.body', 'Join or create a community. Its problems, solutions and votes will show here.')}
           />
         ) : (
           <>
@@ -221,7 +221,7 @@ const HomeView: React.FC = () => {
                 <div className={styles.sectionHeader}>
                   <h2 className={styles.sectionTitle}>
                     <ScrollText size={18} aria-hidden />
-                    {t('home.mandates', 'Recent decisions')}
+                    {t('home.mandates', 'Recent mandates')}
                   </h2>
                   <button className={styles.seeAll} onClick={() => navigate('/stage/mandate')}>
                     {t('home.seeAll', 'See all')}

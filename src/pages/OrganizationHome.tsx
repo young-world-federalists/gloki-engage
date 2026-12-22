@@ -74,7 +74,7 @@ const OrganizationHome: React.FC = () => {
                   )}
                 </p>
               </div>
-              <Badge tone="info" size="sm">{t('org.badge', 'Organization')}</Badge>
+              <Badge tone="info" size="sm">{t('org.badge', 'Organisation')}</Badge>
             </section>
           )}
 
@@ -91,7 +91,7 @@ const OrganizationHome: React.FC = () => {
                   ? undefined
                   : t(
                       'org.home.emptyBody',
-                      'When a community finishes deliberating and ratifies a mandate, it appears here for organizations to endorse.',
+                      'When a community finishes a mandate, it shows here. You can then endorse it.',
                     )
               }
             />
@@ -123,7 +123,7 @@ const OrganizationHome: React.FC = () => {
           <p className={styles.footnote}>
             {t(
               'org.home.footnote',
-              'Organizations don’t take part in deliberation or voting — that stays one person, one vote. You can read everything; you act only on finished mandates.',
+              'You can read everything and respond to finished mandates. Discussing and voting are for people.',
             )}
           </p>
           <p className={styles.footnote} lang={locale}>

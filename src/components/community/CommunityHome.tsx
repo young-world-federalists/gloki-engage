@@ -226,16 +226,16 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
           >
             {t(
               'initiative.createdConfirmation',
-              'Your initiative was created — it appears at the top of the feed as soon as it’s ready.',
+              'Your issue is saved. It will show at the top of this list in a moment.',
             )}
           </Banner>
         )}
         <div className={styles.feedHeader}>
-          <h2 className={styles.feedTitle}>{t('community.activityTitle', 'Community Activity')}</h2>
+          <h2 className={styles.feedTitle}>{t('community.activityTitle', 'Issues in this community')}</h2>
           <p className={styles.feedDescription}>
             {t(
               'community.activityDesc',
-              'Recent initiatives and updates. Tap an initiative to see its progress through the governance pipeline.',
+              'Each issue moves through four stages: problem, solutions, vote, mandate.',
             )}
           </p>
         </div>
@@ -282,15 +282,15 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
             {showEmptyState && (
               <EmptyState
                 icon={<Megaphone size={32} aria-hidden />}
-                title={t('community.noInitiatives.title', 'No initiatives yet')}
+                title={t('community.noInitiatives.title', 'No issues yet')}
                 message={t(
                   'community.noInitiatives.body',
-                  'Be the first to start one and bring your community together around it.',
+                  'Raise the first one. Name a problem this community should work on.',
                 )}
                 action={
                   isMember ? (
                     <Button variant="primary" onClick={() => navigate(`/community/${communityId}/create-initiative`)}>
-                      {t('initiative.start', 'Start an initiative')}
+                      {t('initiative.start', 'Start an issue')}
                     </Button>
                   ) : undefined
                 }
@@ -300,7 +300,7 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
             {usingSampleData && (
               <>
                 <div className={styles.sampleBanner}>
-                  {t('community.sampleBanner', 'Example initiatives — start an initiative to participate')}
+                  {t('community.sampleBanner', 'These are examples. Raise an issue to take part.')}
                 </div>
                 {SAMPLE_FEED.map((sample) => {
                   const meta = STAGE_META[sample.stage] || STAGE_META.problem;

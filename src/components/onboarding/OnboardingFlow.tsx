@@ -146,11 +146,11 @@ const OnboardingFlow: React.FC = () => {
         <AppHeader />
         <main id="main" tabIndex={-1} className={`${styles.flowMain} ${isBeta ? styles.flowMainBeta : ''}`}>
           <Card className={styles.doneCard}>
-            <h1 className={styles.doneTitle}>{t('onboarding.alreadyDone.title', "You're all set up")}</h1>
+            <h1 className={styles.doneTitle}>{t('onboarding.alreadyDone.title', "You are already set up")}</h1>
             <p className={styles.doneLead}>
               {isBeta
-                ? t('beta.alreadyDone.lead', 'Your account is ready. Open the forum, or start the welcome guide over.')
-                : t('onboarding.alreadyDone.lead', 'Your profile is ready. Jump back into the deliberation, or start the welcome guide over.')}
+                ? t('beta.alreadyDone.lead', 'Your account is ready. Open the forum, or look at the welcome guide again.')
+                : t('onboarding.alreadyDone.lead', 'Your profile is ready. Go to your communities, or do the welcome guide again.')}
             </p>
             <div className={styles.doneActions}>
               <Button fullWidth onClick={() => navigate(exploreTo)}>
@@ -163,7 +163,7 @@ const OnboardingFlow: React.FC = () => {
               )}
               {/* Walks the guide again. It deletes nothing (the label is D's to reword). */}
               <button type="button" className={styles.doneAgain} onClick={() => { setAlreadyOnboarded(false); setIndex(0); }}>
-                {t('onboarding.cta.startOver', 'Start over')}
+                {t('onboarding.cta.startOver', 'See the welcome guide again')}
               </button>
             </div>
           </Card>

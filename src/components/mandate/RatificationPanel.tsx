@@ -99,11 +99,11 @@ const RatificationPanel: React.FC<RatificationPanelProps> = ({ initiativeId, man
       <header className={styles.head}>
         <ClipboardCheck size={18} aria-hidden className={styles.headIcon} />
         <h2 id="ratify-heading" className={styles.heading}>
-          {t('mandate.ratify.title', 'Prepare for ratification')}
+          {t('mandate.ratify.title', 'Set the targets')}
         </h2>
       </header>
       <p className={styles.intro}>
-        {t('mandate.ratify.intro', 'As a host or expert, set each indicator’s target, today’s baseline, and how often it’s measured. A mandate is only marked ratified once every indicator is complete.')}
+        {t('mandate.ratify.intro', 'As a host or expert, set each indicator’s target, today’s baseline and how often it is measured. The mandate shows “Targets set” once every indicator is complete.')}
       </p>
 
       <ul className={styles.rows}>
@@ -141,14 +141,14 @@ const RatificationPanel: React.FC<RatificationPanelProps> = ({ initiativeId, man
       <div className={styles.footer}>
         <p className={styles.status}>
           {allComplete
-            ? t('mandate.ratify.ready', 'All indicators complete — this mandate reads as ratified.')
-            : t('mandate.ratify.incomplete', 'Fill every field to ratify. Partial entries are saved as pending.')}
+            ? t('mandate.ratify.ready', 'Every indicator has a target, a baseline and a schedule. This mandate now shows “Targets set”.')
+            : t('mandate.ratify.incomplete', 'Fill in every field to finish. You can save now and fill in the rest later.')}
         </p>
         <Button
           variant="primary" size="sm" onClick={handleSave} disabled={saving}
           leftIcon={saving ? <Loader2 size={16} className={styles.spin} aria-hidden /> : <ClipboardCheck size={16} aria-hidden />}
         >
-          {saving ? t('mandate.ratify.saving', 'Saving…') : t('mandate.ratify.save', 'Save ratification details')}
+          {saving ? t('mandate.ratify.saving', 'Saving…') : t('mandate.ratify.save', 'Save targets')}
         </Button>
       </div>
 

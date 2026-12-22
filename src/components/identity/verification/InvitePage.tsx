@@ -38,7 +38,7 @@ const InvitePage: React.FC = () => {
     }
     toast.show({
       tone: 'success',
-      message: t('verification.invite.sentToast', 'Invitation recorded for {name} — this demo sends no email.', { name: who }),
+      message: t('verification.invite.sentToast', 'Invitation saved for {name}. This demo sends no email.', { name: who }),
     });
     setName('');
     setEmail('');
@@ -67,7 +67,7 @@ const InvitePage: React.FC = () => {
     return (
       <form className={pages.page} onSubmit={(e) => void handleSend(e)}>
         <p className={pages.intro}>
-          {t('verification.invite.formIntro', 'Invite someone you know. Ticking the box counts as your vouch for them.')}
+          {t('verification.invite.formIntro', 'Invite someone you know. Ticking the box means you vouch for them.')}
         </p>
         <div className={pages.field}>
           <label htmlFor="invite-name" className={pages.fieldLabel}>{t('verification.invite.name', 'Their name')}</label>
@@ -99,7 +99,7 @@ const InvitePage: React.FC = () => {
         members={members}
         loading={loading}
         action={actionFor}
-        empty={<EmptyState compact icon={<Users size={48} aria-hidden />} title={t('verification.invite.emptyAsked', 'People you have asked for a vouch show here. The list of verified people is not public.')} />}
+        empty={<EmptyState compact icon={<Users size={48} aria-hidden />} title={t('verification.invite.emptyAsked', 'People you ask to vouch for you show here.')} />}
       />
     </div>
   );

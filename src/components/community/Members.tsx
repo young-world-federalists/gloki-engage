@@ -42,7 +42,7 @@ const MemberItem: React.FC<MemberItemProps> = ({
 }) => {
   const t = useT();
   const fullName = displayNameFor(profile);
-  const displayName = fullName || t('members.unknown', 'Unknown Member');
+  const displayName = fullName || t('members.unknown', 'Member without a name');
   const profileImage = profile?.userPhoto;
 
   return (
@@ -127,7 +127,7 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
   const handleApproveClick = (agentId: string) => {
     const profile = profiles[agentId];
     const fullName = displayNameFor(profile);
-    const displayName = fullName || t('members.unknown', 'Unknown Member');
+    const displayName = fullName || t('members.unknown', 'Member without a name');
     const profileImage = profile?.userPhoto;
 
     setApprovalDialog({
@@ -203,7 +203,7 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
         if (event.request === joinRequestResponseRef.current) {
           if (event.reply === false) {
             void showAlert(
-              t('members.tooManyNominates', 'There are currently too many nominates in the community. Please try again later.'),
+              t('members.tooManyNominates', 'Too many people are waiting to join this community. Try again later.'),
               { title: t('members.joinErrorTitle', "Couldn't join") },
             );
           }
@@ -221,7 +221,7 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
     } catch (error) {
       console.error('Failed to join community:', error);
       void showAlert(
-        t('members.joinFailed', 'Failed to join community. Please try again.'),
+        t('members.joinFailed', 'You have not joined yet: something went wrong. Try again.'),
         { title: t('members.joinErrorTitle', "Couldn't join") },
       );
       cleanupJoinListener();
@@ -253,7 +253,7 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
         {!currentUserInList && publicKey && (
           <div className={styles.joinSection}>
             <Button variant="primary" loading={isJoining} onClick={handleJoinCommunity}>
-              {t('members.join', 'Join Community')}
+              {t('members.join', 'Join')}
             </Button>
           </div>
         )}

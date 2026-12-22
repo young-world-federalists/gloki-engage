@@ -117,7 +117,7 @@ const Profile: React.FC = () => {
         <EmptyState
           icon={<UserPlus size={48} />}
           title={t('agent.empty.title', 'Set up your profile')}
-          message={t('agent.empty.message', 'Create the identity that represents you in deliberations — it only takes a minute.')}
+          message={t('agent.empty.message', 'Add your name and country so people know who they are talking to. It takes a minute.')}
           action={<Button onClick={() => navigate('/welcome')}>{t('agent.empty.cta', 'Get started')}</Button>}
         />
       )}
@@ -128,14 +128,14 @@ const Profile: React.FC = () => {
         onClick={() => setShowIdentity((v) => !v)}
         aria-expanded={showIdentity}
       >
-        <span>{t('agent.networkIdentity', 'Network identity')}</span>
+        <span>{t('agent.networkIdentity', 'Technical details')}</span>
         {showIdentity ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
       </button>
       {showIdentity && (
         <Card className={styles.identityCard}>
           <div className={styles.infoItem}>
             <span className={styles.infoLabel}>
-              <Key size={14} /> {t('agent.publicKey', 'Public key')}
+              <Key size={14} /> {t('agent.publicKey', 'Agent id')}
             </span>
             <div className={styles.infoRow}>
               <code className={styles.infoValue}>{user.publicKey || t('profile.noValue', 'Not known')}</code>
@@ -144,7 +144,7 @@ const Profile: React.FC = () => {
                   type="button"
                   className={styles.copyBtn}
                   onClick={() => copy(user.publicKey!)}
-                  aria-label={t('profile.copyValue', 'Copy {label}', { label: t('agent.publicKey', 'Public key') })}
+                  aria-label={t('profile.copyValue', 'Copy {label}', { label: t('agent.publicKey', 'Agent id') })}
                 >
                   <Copy size={18} aria-hidden />
                 </button>
@@ -153,7 +153,7 @@ const Profile: React.FC = () => {
           </div>
           <div className={styles.infoItem}>
             <span className={styles.infoLabel}>
-              <Server size={14} /> {t('agent.serverUrl', 'Server')}
+              <Server size={14} /> {t('agent.serverUrl', 'Node')}
             </span>
             <div className={styles.infoRow}>
               <code className={styles.infoValue}>{user.serverUrl || t('profile.noValue', 'Not known')}</code>
@@ -162,7 +162,7 @@ const Profile: React.FC = () => {
                   type="button"
                   className={styles.copyBtn}
                   onClick={() => copy(user.serverUrl!)}
-                  aria-label={t('profile.copyValue', 'Copy {label}', { label: t('agent.serverUrl', 'Server') })}
+                  aria-label={t('profile.copyValue', 'Copy {label}', { label: t('agent.serverUrl', 'Node') })}
                 >
                   <Copy size={18} aria-hidden />
                 </button>
@@ -212,7 +212,7 @@ const Profile: React.FC = () => {
             </label>
             <input id="edit-name" className={styles.input} type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} aria-describedby="edit-name-hint" />
             <p id="edit-name-hint" className={styles.fieldHint}>
-              {t('profile.displayName.hint', 'This name is public — it shows on your posts and votes. You can use a pseudonym instead of your real name.')}
+              {t('profile.displayName.hint', 'Everyone can see this name on your posts and open votes. It does not have to be your real name.')}
             </p>
           </div>
           <div className={styles.field}>

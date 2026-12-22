@@ -76,7 +76,7 @@ const DraftEditor: React.FC<DraftEditorProps> = ({
       showAlert(
         t(
           'writeTogether.submittedNote',
-          'Submitted to {name}. It now appears in the feed.',
+          'Posted to {name}. Members can see it now.',
           { name: draft.targetName },
         ),
       );
@@ -84,7 +84,7 @@ const DraftEditor: React.FC<DraftEditorProps> = ({
       showAlert(
         err instanceof Error
           ? err.message
-          : t('writeTogether.submitFailed', 'Could not submit. Please try again.'),
+          : t('writeTogether.submitFailed', 'Your draft was not submitted. Try again.'),
       );
     } finally {
       setSubmitting(false);

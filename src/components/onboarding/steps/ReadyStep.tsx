@@ -84,13 +84,13 @@ const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, 
             </Button>
           }
         >
-          {t('onboarding.ready.consentNudge', 'You skipped the community promises — take a quick look when you can.')}
+          {t('onboarding.ready.consentNudge', 'You skipped the community promises. Please read them when you can.')}
         </Banner>
       )}
       {/* S43 (critique): the unaided run ends on one named ask, not a wall of pathways. */}
       {onVerify && saved && (
         <p className={styles.lead}>
-          {t('beta.ready.next', 'Next: four people who know you vouch for you. Start by asking one.')}
+          {t('beta.ready.next', 'Next: people who know you vouch for you. Start by asking one.')}
         </p>
       )}
       <div className={styles.actions}>

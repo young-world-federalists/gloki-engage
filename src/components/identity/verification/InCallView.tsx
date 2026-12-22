@@ -143,11 +143,11 @@ const InCallView: React.FC<InCallViewProps> = ({ session, role, onUpdate, onLeav
           {role === 'verifier'
             ? t(
                 'verification.call.demoNoteVerifier',
-                'Demo: no real call is made — your camera and microphone stay off, and the person above is a sample profile, so verifying them changes nothing outside this demo.',
+                'Demo: this is not a real call. Your camera and microphone stay off. The person shown is made up.',
               )
             : t(
                 'verification.call.demoNote',
-                'Demo: no real call is made — your camera and microphone stay off, and these members join and verify automatically.',
+                'Demo: this is not a real call. Your camera and microphone stay off. The people shown are made up.',
               )}
         </p>
       )}

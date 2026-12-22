@@ -74,7 +74,7 @@ const MergeProposalSubmitModal: React.FC<MergeProposalSubmitModalProps> = ({
       setError(t('deliberation.merge.submit.notReady', 'Merge contract is not ready yet. Try again in a moment.'));
       return;
     }
-    if (!sourceId) { setError(t('deliberation.merge.submit.pickSource', 'Pick a source initiative.')); return; }
+    if (!sourceId) { setError(t('deliberation.merge.submit.pickSource', 'Choose one of your issues.')); return; }
     if (rationale.trim().length < MIN_RATIONALE) {
       setError(t('deliberation.merge.submit.rationaleTooShort', 'Rationale must be at least {n} characters.', { n: MIN_RATIONALE }));
       return;
@@ -86,7 +86,7 @@ const MergeProposalSubmitModal: React.FC<MergeProposalSubmitModalProps> = ({
       if (onSubmitted) onSubmitted();
       onClose();
     } catch (err) {
-      setError(t('deliberation.merge.submit.failed', 'Failed to submit: {detail}', { detail: err instanceof Error ? err.message : 'unknown error' }));
+      setError(t('deliberation.merge.submit.failed', 'Your suggestion was not sent. {detail}', { detail: err instanceof Error ? err.message : 'unknown error' }));
     } finally {
       setSubmitting(false);
     }
@@ -107,7 +107,7 @@ const MergeProposalSubmitModal: React.FC<MergeProposalSubmitModalProps> = ({
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button variant="primary" onClick={handleSubmit} loading={submitting}>
-              {submitting ? t('deliberation.merge.submit.submitting', 'Submitting…') : t('deliberation.merge.submit.submit', 'Submit Merge Proposal')}
+              {submitting ? t('deliberation.merge.submit.submitting', 'Submitting…') : t('deliberation.merge.submit.submit', 'Suggest this merge')}
             </Button>
           </>
         ) : undefined
@@ -115,17 +115,17 @@ const MergeProposalSubmitModal: React.FC<MergeProposalSubmitModalProps> = ({
     >
       {eligibleSources === null ? (
         <div className={styles.emptyState}>
-          <p>{t('deliberation.merge.submit.loading', 'Loading your initiatives…')}</p>
+          <p>{t('deliberation.merge.submit.loading', 'Loading your issues…')}</p>
         </div>
       ) : eligibleSources.length === 0 ? (
         <div className={styles.emptyState}>
-          <p>{t('deliberation.merge.submit.noEligible', 'You need an initiative you authored in Problem, Discussion, or Proposals stage to propose a merge.')}</p>
-          <p className={styles.hint}>{t('deliberation.merge.submit.noEligibleHint', 'Vote- and Mandate-stage initiatives can’t be merged.')}</p>
+          <p>{t('deliberation.merge.submit.noEligible', 'You can merge only an issue you wrote that has not reached the vote.')}</p>
+          <p className={styles.hint}>{t('deliberation.merge.submit.noEligibleHint', 'Issues at the vote or mandate stage cannot be merged.')}</p>
         </div>
       ) : (
         <>
           <label className={styles.label}>
-            {t('deliberation.merge.submit.sourceLabel', 'Which of your initiatives should be merged into this one?')}
+            {t('deliberation.merge.submit.sourceLabel', 'Which of your issues should be merged into this one?')}
             <select
               className={styles.select}
               value={sourceId}

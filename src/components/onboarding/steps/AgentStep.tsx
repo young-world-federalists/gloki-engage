@@ -69,7 +69,7 @@ const AgentStep: React.FC<Props> = ({ agent, onContinue, onBack, headingRef }) =
       <p className={styles.lead}>
         {isBeta
           ? t('beta.agent.lead', 'This is how other people on Gloki see you. You can change any of this later.')
-          : t('onboarding.agent.lead', 'Your profile represents you in deliberations. You can change any of this later.')}
+          : t('onboarding.agent.lead', 'This is how other people on Gloki see you. You can change it later.')}
       </p>
 
       <div className={styles.photoRow}>

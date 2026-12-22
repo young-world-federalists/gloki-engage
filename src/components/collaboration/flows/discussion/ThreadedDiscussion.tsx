@@ -114,7 +114,7 @@ const Composer: React.FC<{
       setShowSources(false);
     } catch (err) {
       console.error('[ThreadedDiscussion] Failed to post comment:', err);
-      setError(err instanceof Error ? err.message : t('deliberation.thread.postFailed', "Couldn't post. Please try again."));
+      setError(err instanceof Error ? err.message : t('deliberation.thread.postFailed', "Your post was not sent. Your text is still here. Try again."));
     } finally {
       setSubmitting(false);
     }
@@ -252,14 +252,14 @@ const CommentItem: React.FC<{
                   <button type="button" className={`${styles.voteBtn} ${mine === 'up' ? styles.voteOn : ''}`}
                     aria-pressed={mine === 'up'} disabled={!canParticipate} aria-describedby={lockedId}
                     onClick={() => onVote(node.id, 'up')}
-                    aria-label={t('causes.vote.up', 'Vote up — a real driver of the problem')}>
+                    aria-label={t('causes.vote.up', 'Vote up: this is a real cause')}>
                     <ThumbsUp size={16} aria-hidden />
                   </button>
                   <span className={styles.voteScore} aria-label={t('causes.vote.score', 'Net score {n}', { n: score })}>{score > 0 ? `+${score}` : score}</span>
                   <button type="button" className={`${styles.voteBtn} ${mine === 'down' ? styles.voteOn : ''}`}
                     aria-pressed={mine === 'down'} disabled={!canParticipate} aria-describedby={lockedId}
                     onClick={() => onVote(node.id, 'down')}
-                    aria-label={t('causes.vote.down', 'Vote down — not a real driver')}>
+                    aria-label={t('causes.vote.down', 'Vote down: this is not a real cause')}>
                     <ThumbsDown size={16} aria-hidden />
                   </button>
                 </div>
@@ -379,7 +379,7 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
   const votable = variant !== 'forum';
   const disclosure = votable
     ? undefined
-    : t('beta.forum.disclosure', 'Posts are public to everyone on Gloki and kept as part of the forum record.');
+    : t('beta.forum.disclosure', 'Everyone on Gloki can read your post.');
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const profiles = (useAppSelector((s) => s.communities.profiles) || {}) as ProfileMap;
@@ -498,7 +498,7 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
     // S43 (critique): a post is gone for good; the forum asks first.
     if (!votable) {
       const ok = await showConfirm(
-        t('beta.forum.deleteBody', 'Delete this post? It cannot be brought back.'),
+        t('beta.forum.deleteBody', 'Delete this post? You cannot undo this.'),
         { title: t('beta.forum.deleteTitle', 'Delete post'), confirmLabel: t('common.delete', 'Delete'), destructive: true },
       );
       if (!ok) return;

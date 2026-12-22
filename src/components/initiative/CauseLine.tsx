@@ -43,7 +43,7 @@ const CauseLine: React.FC<CauseLineProps> = ({ causeId, causeText, causeRank, ca
   if (!causeId) {
     return (
       <div className={clsx(styles.causeLine, className)}>
-        <p className={styles.quiet}>{t('causes.beforeRank', 'Proposed before any cause was ranked')}</p>
+        <p className={styles.quiet}>{t('causes.beforeRank', 'No cause named')}</p>
       </div>
     );
   }

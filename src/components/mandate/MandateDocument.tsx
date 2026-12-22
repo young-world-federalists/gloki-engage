@@ -115,7 +115,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
           stats card. */}
       <header className={styles.masthead}>
         {/* One status badge on the page: the summary card above carries it. */}
-        <p className={styles.eyebrow}>{t('mandate.card.brand', 'Gloki Mandate')}</p>
+        <p className={styles.eyebrow}>{t('mandate.card.brand', 'Mandate')}</p>
         <h2 className={styles.title}>{mandate.title}</h2>
         {/* The date only exists once ratification has happened — showing it next to a
             "Pending ratification" badge contradicted the badge (S17). Now on its own line
@@ -123,7 +123,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
         {mandate.status === 'ratified' && mandate.ratifiedOn && (
           <span className={styles.ratified}>
             <CalendarCheck size={14} aria-hidden />
-            {t('mandate.ratifiedOn', 'Ratified {date}', { date: ratified })}
+            {t('mandate.ratifiedOn', 'Targets set on {date}', { date: ratified })}
           </span>
         )}
       </header>
@@ -237,7 +237,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ mandate }) => {
         <h2 id="mandate-how-decided" className={styles.sectionTitle}>{t('mandate.howDecided', 'How this was decided')}</h2>
         <div className={styles.turnout}>
           <p className={styles.turnoutLine}>
-            {t('mandate.turnoutLine', '{voters} of {eligible} eligible members voted ({pct}%)', {
+            {t('mandate.turnoutLine', '{voters} of {eligible} members voted ({pct}%)', {
               voters: mandate.provenance.voters.toLocaleString(locale),
               eligible: mandate.provenance.eligible.toLocaleString(locale),
               pct: turnoutPct(mandate.provenance.voters, mandate.provenance.eligible),

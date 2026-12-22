@@ -92,7 +92,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
           <p className={styles.intro}>
             {t(
               'mandate.adoptionIntro',
-              'Organizations endorse the mandate, subscribe to act on it, and report their progress back to the community.',
+              'Organisations endorse the mandate, subscribe to act on it, and report their progress back to the community.',
             )}
           </p>
         )}
@@ -109,7 +109,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
         <p className={styles.summaryHeadline}>
           {summary.total === 0
             ? t('mandate.adoptionNone', 'No organization has responded yet.')
-            : t('mandate.adoptionCount', '{n} organizations have adopted this mandate', {
+            : t('mandate.adoptionCount', 'Organisations that have responded: {n}', {
                 n: summary.total,
               })}
         </p>
@@ -138,7 +138,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
         >
           {organization
             ? t('mandate.adoptCtaOrg', 'Respond as {name}', { name: organization.name })
-            : t('mandate.adoptCta', 'Add your organization')}
+            : t('mandate.adoptCta', 'Add your organisation')}
         </Button>
       </div>
 
@@ -149,7 +149,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
           dismissLabel={t('common.dismiss', 'Dismiss')}
           className={styles.thanks}
         >
-          {t('mandate.adoptThanks', '{name} is now listed as a supporter of this mandate.', {
+          {t('mandate.adoptThanks', '{name} is on the list in this demo. Nothing was sent.', {
             name: justAddedName,
           })}
         </Banner>
@@ -167,7 +167,7 @@ const AdoptionFramework: React.FC<AdoptionFrameworkProps> = ({ mandateId }) => {
       >
         {showAdopters
           ? t('mandate.adoption.hideList', 'Hide the list')
-          : t('mandate.adoption.showAll', 'Show all {n} organizations', { n: adopters.length })}
+          : t('mandate.adoption.showAll', 'Show all {n} organisations', { n: adopters.length })}
         <ChevronDown
           size={18}
           aria-hidden
@@ -346,7 +346,7 @@ const EndorseModal: React.FC<EndorseModalProps> = ({
             {t('common.cancel', 'Cancel')}
           </Button>
           <Button variant="primary" onClick={handleSubmit} disabled={!canSubmit}>
-            {t('mandate.adoptSubmit', 'Add your organization')}
+            {t('mandate.adoptSubmit', 'Add your organisation')}
           </Button>
         </>
       }
@@ -355,12 +355,12 @@ const EndorseModal: React.FC<EndorseModalProps> = ({
         <p className={styles.formIntro}>
           {t(
             'mandate.adoptModalIntro',
-            'Add your organization to the public record of support — endorse the mandate, or subscribe to act on it and report progress.',
+            'Your organisation will be listed in public. Endorse the mandate, or subscribe: you act on it and report progress.',
           )}
         </p>
 
         <label className={styles.formField}>
-          <span className={styles.formLabel}>{t('mandate.fieldOrgName', 'Organization name')}</span>
+          <span className={styles.formLabel}>{t('mandate.fieldOrgName', 'Organisation name')}</span>
           <input
             className={styles.formInput}
             type="text"
@@ -372,8 +372,8 @@ const EndorseModal: React.FC<EndorseModalProps> = ({
         </label>
 
         <div className={styles.formField}>
-          <span className={styles.formLabel}>{t('mandate.fieldOrgType', 'Type of organization')}</span>
-          <div className={styles.chipRow} role="group" aria-label={t('mandate.fieldOrgType', 'Type of organization')}>
+          <span className={styles.formLabel}>{t('mandate.fieldOrgType', 'Type of organisation')}</span>
+          <div className={styles.chipRow} role="group" aria-label={t('mandate.fieldOrgType', 'Type of organisation')}>
             {ADOPTER_TYPES.map((option) => {
               const selected = type === option;
               return (

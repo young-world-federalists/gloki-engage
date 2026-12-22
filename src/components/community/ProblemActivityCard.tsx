@@ -78,7 +78,7 @@ const ProblemActivityCard: React.FC<ProblemActivityCardProps> = ({
   const fullPost: StagePost = {
     stage: 'problem',
     title: item.title || undefined,
-    headline: post.headline || item.title || t('community.untitled', 'Untitled Initiative'),
+    headline: post.headline || item.title || t('community.untitled', 'Untitled issue'),
     byline: authorName ? t('community.startedBy', 'Started by {name}', { name: authorName }) : undefined,
     authorKey,
     authorCountry: authorKey ? profiles[authorKey]?.country : undefined,
@@ -95,8 +95,8 @@ const ProblemActivityCard: React.FC<ProblemActivityCardProps> = ({
   const notReadyReason = !membersLoaded
     ? t('common.loading', 'Loading…')
     : remaining === 1
-      ? t('dashboard.readiness.upvotes.one', '1 more upvote needed ({up}/{threshold})', { up, threshold: needed })
-      : t('dashboard.readiness.upvotes.many', '{remaining} more upvotes needed ({up}/{threshold})', {
+      ? t('dashboard.readiness.upvotes.one', '1 more person needs to agree ({up} of {threshold})', { up, threshold: needed })
+      : t('dashboard.readiness.upvotes.many', '{remaining} more people need to agree ({up} of {threshold})', {
           remaining,
           up,
           threshold: needed,
