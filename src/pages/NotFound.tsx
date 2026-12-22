@@ -19,7 +19,7 @@ const NotFound: React.FC = () => {
   return (
     <>
       <AppHeader />
-      <main id="main" className={styles.main}>
+      <main id="main" tabIndex={-1} className={styles.main}>
         <div className={styles.content}>
           <PersonFigure state="notYet" size={28} className={styles.icon} />
           <h1 className={styles.title}>{t('notFound.title', 'Page not found')}</h1>
