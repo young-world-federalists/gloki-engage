@@ -224,7 +224,7 @@ const fr: Dictionary = {
   'pilot.reflect.hand.example': "Cette adresse est un exemple et ne mène nulle part. L’équipe de recherche n’en a pas encore donné.",
   'pilot.reflect.hand.history': "L’adresse de cette page contient votre fiche. Si d’autres personnes utilisent cet appareil, effacez-la ensuite de l’historique du navigateur.",
   'pilot.reflect.hand.copyInstead': "Si le formulaire est vide, copiez la fiche vous-même",
-  'pilot.reflect.published.title': "Comment vous êtes nommé(e)",
+  'pilot.reflect.published.title': "Comment votre nom apparaît",
   'pilot.reflect.published.listed': "Le résultat est publié, ce choix ne peut donc plus être modifié. Vous figurez ainsi dans la liste\u00a0:",
   'pilot.reflect.published.other': "Le résultat est publié, ce choix ne peut donc plus être modifié. La page garde les choix tels qu’ils étaient à la publication.",
   'pilot.reflect.published.open': "Ouvrir le résultat public",

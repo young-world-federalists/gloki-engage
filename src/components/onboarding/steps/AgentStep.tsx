@@ -64,7 +64,7 @@ const AgentStep: React.FC<Props> = ({ agent, onContinue, onBack, saving, failed,
       : noCountry
         ? t('onboarding.agent.missingCountry', 'Choose your country to continue.')
         : '';
-  const needed = <span className={styles.requiredWord}>{t('onboarding.agent.requiredWord', '(needed)')}</span>;
+  const needed = <span className={styles.requiredWord}>{isPilot ? t('pilot.shared.field.required', '(required)') : t('onboarding.agent.requiredWord', '(needed)')}</span>;
 
   const submit = () =>
     onContinue({ displayName: displayName.trim(), photo, country, languages: language ? [language] : [] });
