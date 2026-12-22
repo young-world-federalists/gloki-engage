@@ -135,6 +135,18 @@
   display: none;
 }
 
+// The box's note in place of an action ("This step is closed…").
+.boxNote {
+  margin: 0;
+  @include type-note;
+}
+
+// The open ballot's send row in the box: the desktop side column only. On a
+// phone the ballot keeps its own sticky bar (VoteSendSlot measures this).
+.sendSlot {
+  display: none;
+}
+
 // "About this issue": the desktop side column only.
 .about {
   display: none;
@@ -246,6 +258,15 @@
 
   .about {
     display: block;
+  }
+
+  // Laid out, so the send row can move here; no gap in the box while it is empty.
+  .sendSlot {
+    display: block;
+
+    &:empty {
+      margin-top: calc(-1 * #{$spacing-sm});
+    }
   }
 
   // Sticky only when the window is tall enough to hold it.

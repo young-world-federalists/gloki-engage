@@ -63,6 +63,8 @@ export interface NowNextBoxProps {
   extra?: ReactNode;
   /** Keep what the reader saw for "Since you last looked" (default true). */
   remember?: boolean;
+  /** Told the counts the box holds whenever they change (the page's five steps say them too): nothing more is read for it. */
+  onCounts?: (counts: ProgressInput['counts'] | null) => void;
 }
 
 const RECONNECTING_SHOWN_MS = 10_000;
@@ -129,7 +131,7 @@ function Loading() {
 
 export default function NowNextBox({
   issueId, communityId, facts, onAction, actionSlot, actionBusy, onEditProblem, onMoved, onVoteStarted,
-  secretChoice, secretReady, extra, remember = true,
+  secretChoice, secretReady, extra, remember = true, onCounts,
 }: NowNextBoxProps) {
   const { t, tn } = useI18n();
   const navigate = useNavigate();
@@ -139,6 +141,11 @@ export default function NowNextBox({
   const { input, format, snapshot } = state;
   const view = boxView(state);
   const headingRef = useRef<HTMLHeadingElement>(null);
+
+  const counts = input?.counts ?? null;
+  useEffect(() => {
+    onCounts?.(counts);
+  }, [onCounts, counts]);
 
   // "That is enough to move on.": said once when it becomes true during the visit.
   const met = !!input && input.stage === 'problem' && input.counts.seconds >= input.counts.needed;

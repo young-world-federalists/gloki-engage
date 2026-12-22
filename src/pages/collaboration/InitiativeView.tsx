@@ -136,6 +136,8 @@ const IssueRoute: React.FC<{
       loading={<IssueLoading communityId={communityId} title={titleHint} communityName={access.communityName} />}
     >
       <IssuePage
+        // One page per issue: what the sections told the box never carries over to another issue.
+        key={`${communityId}/${issueId}`}
         issueId={issueId}
         communityId={communityId}
         host={access.host.server}

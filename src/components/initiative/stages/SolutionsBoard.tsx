@@ -59,6 +59,8 @@ export interface SolutionsBoardProps {
   askBackers?: ReactNode;
   /** Raise it to open the add form from elsewhere on the page (the box's "Add a solution"). */
   openAdd?: number;
+  /** After each of the reader's own writes that went through (a demo page reads its issue again). */
+  onWrote?: () => void;
 }
 
 interface ExpertReview { expert: string; metrics: string[]; note?: string; assessment?: string; credentials?: string; sources?: SourceLink[]; timestamp: number }
@@ -224,7 +226,7 @@ const SolutionDetails: React.FC<{
  * community read it with a line on how to join. Expert review and members'
  * merge suggestions are demo only.
  */
-const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, communityId, communityName, stage, askBackers, openAdd }) => {
+const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, communityId, communityName, stage, askBackers, openAdd, onWrote }) => {
   const { t, tn } = useI18n();
   // Real pages ask for no expert and suggest no merge: an "expert" is a title anyone can give
   // themselves, and a members' merge suggestion changed nothing. Demo keeps both.
@@ -438,6 +440,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
     pageStatus.say(t('pathway.solutions.added', 'Your solution is added. Ask people to back it.'));
     // Read at once: the event may not reach a reader whose node did not hold the issue before.
     void fetchData();
+    onWrote?.();
   };
   // When the reader's new solution arrives, move to it.
   useEffect(() => {
@@ -464,6 +467,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       if (backed) await api.withdrawApproval(serverUrl, publicKey, contractId, proposalId);
       else await api.approve(serverUrl, publicKey, contractId, proposalId);
       if (isDemoDataMode()) await fetchData();
+      onWrote?.();
     } catch (err) {
       setBackings(was);
       fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');

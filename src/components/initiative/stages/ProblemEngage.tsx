@@ -1,6 +1,6 @@
 import React from 'react';
 import ErrorBoundary from '../../shared/ErrorBoundary';
-import ProblemVoteFlow from '../../collaboration/flows/voting/ProblemVoteFlow';
+import ProblemVoteFlow, { type ProblemAnswer } from '../../collaboration/flows/voting/ProblemVoteFlow';
 import StageGate from '../../community/StageGate';
 import { useT } from '../../../i18n';
 import styles from './ProblemEngage.module.scss';
@@ -14,6 +14,11 @@ interface ProblemEngageProps {
   communityMemberCount: number;
   /** The issue has moved on from the Problem step: the answers stay readable, the buttons do nothing. */
   closed?: boolean;
+  /** The issue page's box holds "Second it" and "Not for me"; they answer through `onAnswer`. */
+  answerInBox?: boolean;
+  onAnswer?: (answer: ProblemAnswer | null) => void;
+  /** After each of the reader's own answers that went through. */
+  onWrote?: () => void;
 }
 
 /**
@@ -28,23 +33,31 @@ const ProblemEngage: React.FC<ProblemEngageProps> = ({
   communityId,
   communityMemberCount,
   closed = false,
+  answerInBox,
+  onAnswer,
+  onWrote,
 }) => {
   const t = useT();
+  const flow = (
+    <ErrorBoundary fallbackMessage={t('problems.voteError', 'The vote on this problem did not load. This error does not change what you saved before.')}>
+      <ProblemVoteFlow
+        instanceId={`${initiativeId}_problem_vote`}
+        communityMemberCount={communityMemberCount}
+        parentContractId={initiativeId}
+        stageKey="problemVoteContractId"
+        communityId={communityId}
+        closed={closed}
+        answerInBox={answerInBox}
+        onAnswer={onAnswer}
+        onWrote={onWrote}
+      />
+    </ErrorBoundary>
+  );
 
+  // A closed step only shows who seconded it: anyone who can read the issue may read that.
   return (
     <div className={styles.engage}>
-      <StageGate communityId={communityId} stage="problem">
-        <ErrorBoundary fallbackMessage={t('problems.voteError', 'The vote on this problem did not load. This error does not change what you saved before.')}>
-          <ProblemVoteFlow
-            instanceId={`${initiativeId}_problem_vote`}
-            communityMemberCount={communityMemberCount}
-            parentContractId={initiativeId}
-            stageKey="problemVoteContractId"
-            communityId={communityId}
-            closed={closed}
-          />
-        </ErrorBoundary>
-      </StageGate>
+      {closed ? flow : <StageGate communityId={communityId} stage="problem">{flow}</StageGate>}
     </div>
   );
 };

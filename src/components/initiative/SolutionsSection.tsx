@@ -18,6 +18,8 @@ export interface SolutionsSectionProps {
   askBackers?: ReactNode;
   /** Raise it to open "Add a solution" (the box's action). */
   openAdd?: number;
+  /** After each of the reader's own writes that went through: on a demo page, read the issue again. */
+  onWrote?: () => void;
 }
 
 /**
@@ -27,7 +29,7 @@ export interface SolutionsSectionProps {
  * their backing, "Check its effects" and their details, the add sheet, the
  * pill for others' new solutions. It renders no page frame and no heading.
  */
-const SolutionsSection: React.FC<SolutionsSectionProps> = ({ issueId, communityId, stage, communityName, askBackers, openAdd }) => {
+const SolutionsSection: React.FC<SolutionsSectionProps> = ({ issueId, communityId, stage, communityName, askBackers, openAdd, onWrote }) => {
   const t = useT();
   return (
     <ErrorBoundary fallbackMessage={t('deliberation.proposals.error', 'The solutions did not load. This error does not change what you saved before.')}>
@@ -38,6 +40,7 @@ const SolutionsSection: React.FC<SolutionsSectionProps> = ({ issueId, communityI
         stage={stage}
         askBackers={askBackers}
         openAdd={openAdd}
+        onWrote={onWrote}
       />
     </ErrorBoundary>
   );

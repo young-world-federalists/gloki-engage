@@ -23,6 +23,7 @@ import { useToast } from '../../components/shared/useToast';
 import BallotPaperNotice from '../../components/community/BallotPaperNotice';
 import { STAGE_META, stepNumberOf } from '../../components/community/stageMeta';
 import IssueSteps from '../../components/initiative/IssueSteps';
+import { MoversLine } from '../../components/initiative/nowNext';
 import { useI18n, useT } from '../../i18n';
 import { useIssueSnapshot } from '../../hooks/useIssueSnapshot';
 import { useIssueMovers } from '../../hooks/useIssueMovers';
@@ -234,7 +235,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
       ? members.some((m) => m.toLowerCase() === publicKey.toLowerCase())
       : null;
 
-  // `/discussion?add=1`: the cause composer opens once (wave 2 wires it), then the address forgets it.
+  // `/discussion?add=1`: the cause composer opens once, then the address forgets it.
   const [openComposer, setOpenComposer] = useState(
     () => focus === 'causes' && new URLSearchParams(location.search).get('add') === '1',
   );
@@ -258,7 +259,24 @@ const IssuePage: React.FC<IssuePageProps> = ({
     membersOnly,
     openComposer,
     composerOpened,
+    trust,
   });
+
+  // Landed here from "Start an issue": said once (visible and to a screen reader), then the
+  // history entry forgets it, so going back and forth does not say it again.
+  const started = (location.state as { issueStarted?: boolean } | null)?.issueStarted === true;
+  const saidFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ready || !started || saidFor.current === location.key) return;
+    saidFor.current = location.key;
+    toast.show({ message: t('pathway.issue.started', 'Your issue is posted. Members can second it now.'), tone: 'success' });
+    const { issueStarted: _said, ...rest } = location.state as Record<string, unknown>;
+    void _said;
+    navigate(
+      { pathname: location.pathname, search: location.search, hash: location.hash },
+      { replace: true, state: Object.keys(rest).length > 0 ? rest : null },
+    );
+  }, [ready, started, toast, t, location.key, location.state, location.pathname, location.search, location.hash, navigate]);
 
   // The title is the page's only h1; the layout check finds it by this mark (AppHeader renders it).
   const pageRef = useRef<HTMLDivElement>(null);
@@ -411,6 +429,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
                     <dd>{t('pathway.issue.aboutStepValue', '{n} of 5, {stage}', { n: stepNumberOf(stage), stage: stageName })}</dd>
                   </div>
                 </dl>
+                <MoversLine issueId={issueId} />
                 <button type="button" className={styles.share} onClick={() => void share()}>
                   <Share2 size={18} aria-hidden="true" />
                   {t('pathway.issue.share', 'Share this issue')}

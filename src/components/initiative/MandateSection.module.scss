@@ -13,8 +13,14 @@
   @include type-heading;
 }
 
-.heading:focus {
+.heading:focus,
+.subheading:focus {
   outline: none;
+}
+
+// The box's "Back this mandate" brings the reader here: below the app bar.
+.backing {
+  scroll-margin-top: $sticky-scroll-offset;
 }
 
 .decision,

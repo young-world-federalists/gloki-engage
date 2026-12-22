@@ -37,6 +37,7 @@ import { BOX, msgText, pathwayFormat } from '../../../../services/pathway/progre
 import type { Msg } from '../../../../types/pathway';
 import VoteBar from '../../../initiative/VoteBar';
 import { useCanVoteCount, usePast, usePlanCheck, useVotePlan } from './QVFlow.plan';
+import type { BoxFacts } from '../../../initiative/nowNext';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
 interface ExpertReview { expert: string; metrics: string[]; note?: string; timestamp: number }
@@ -63,6 +64,13 @@ interface QVFlowProps extends FlowProps {
   communityMemberCount?: number;
   /** Hosting community: lets an issue's authors set up a secret vote for its members. */
   communityId?: string;
+  /**
+   * Told a secret vote's numbers each time this screen reads them (the issue page's box says
+   * them): null while the vote is not secret or not read. Nothing is read for it.
+   */
+  onSecretFacts?: (facts: BoxFacts | null) => void;
+  /** Demo pages only: after this reader's open ballot went in (demo issues send no events). */
+  onDemoWrote?: () => void;
 }
 
 // Hearts are whole votes; their cost is quadratic (h hearts cost h² from a shared
@@ -74,7 +82,7 @@ const heartsFromCredits = (credits: number): number => Math.max(0, Math.round(Ma
 // A heart button names its solution by its first six words, for a screen reader.
 const firstWords = (text: string): string => text.trim().split(/\s+/).slice(0, 6).join(' ');
 
-const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey, communityMemberCount = 0, communityId }) => {
+const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey, communityMemberCount = 0, communityId, onSecretFacts, onDemoWrote }) => {
   const t = useT();
   const { locale, tn } = useI18n();
   // Real pages say "review", never "expert": it is a title anyone can give themselves. Demo keeps its words.
@@ -148,6 +156,12 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // "Voted" = this member already has an allocation (hard-lock once cast). FOR OURI:
   // derived client-side from get_my_allocation; no new contract method needed.
   const hasVoted = sv ? !!sv.mine : Object.keys(myAllocation).length > 0;
+
+  // A demo issue sends no events: once this reader's open ballot went in here, the demo page's box
+  // reads its counts again. Never on the real layer. (Runs before the effect below clears castHere.)
+  useEffect(() => {
+    if (hasVoted && castHere.current && !sv && isDemoDataMode()) onDemoWrote?.();
+  }, [hasVoted, sv, onDemoWrote]);
 
   useEffect(() => {
     if (!hasVoted || !castHere.current) return;
@@ -387,6 +401,22 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // members the community's rule lets vote (unknown until every member's trust is: no line until then).
   const voterCount = sv ? sv.state.commitments.length : communityId ? (canVoteCount ?? 0) : communityMemberCount;
   const turnoutPct = voterCount > 0 ? Math.round((allocators / voterCount) * 100) : 0;
+
+  // The issue page's box says a secret vote's numbers from this screen's one reading of it (the
+  // one useSecretVote of the page): the same for every member, and nothing more is read for them.
+  const secretFacts = useMemo<BoxFacts | null>(() => (sv ? {
+    voted: !!sv.mine,
+    voters: sv.poll.cast,
+    roll: sv.state.commitments.length,
+    closesAt: new Date(sv.poll.closesAt * 1000).toISOString(),
+    counted: sv.phase === 'results',
+    closed: sv.phase !== 'open',
+    onList: sv.enrolment !== 'left-out',
+  } : null), [sv]);
+  useEffect(() => {
+    onSecretFacts?.(secretFacts);
+  }, [onSecretFacts, secretFacts]);
+  useEffect(() => () => onSecretFacts?.(null), [onSecretFacts]);
 
   // ── Region breakdown of a solution's votes (sqrt(credits) = whole votes) ──
   const regionBreakdown = (id: string): Partial<Record<RegionId, number>> => {

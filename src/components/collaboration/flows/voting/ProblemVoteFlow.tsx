@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { ThumbsUp, ThumbsDown, Check } from 'lucide-react';
 import { useFlowContract } from '../shared/useFlowContract';
 import { useContractSync } from '../shared/useContractSync';
@@ -16,7 +16,6 @@ import styles from './ProblemVoteFlow.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
 import { reportError } from '../../../../services/errorText';
 import { useFailure } from '../../../../hooks/useFailure';
-import { NextStepLine } from '../../StageAdvanceBar';
 
 const problemVoteCode = '';
 
@@ -29,6 +28,24 @@ interface ProblemVoteFlowProps {
   communityId?: string;
   /** The issue has moved on from the Problem step: the answers stay readable, the buttons do nothing. */
   closed?: boolean;
+  /**
+   * The issue page's box carries "Second it" and "Not for me" (PLAN.md 5.5.1): this flow then
+   * shows who seconded it and the rule, without its own heading, buttons and answer lines.
+   */
+  answerInBox?: boolean;
+  /** Told the reader's answer and how to change it, whenever either changes; null once gone. */
+  onAnswer?: (answer: ProblemAnswer | null) => void;
+  /** After each of the reader's own answers that went through (a demo page reads its issue again). */
+  onWrote?: () => void;
+}
+
+/** The reader's answer to the problem, for the box that offers the two buttons. */
+export interface ProblemAnswer {
+  mine: 'up' | 'down' | null;
+  /** An answer is on its way: a press does nothing until it is in. */
+  busy: boolean;
+  /** The same answer again takes it back. */
+  answer: (direction: 'up' | 'down') => void;
 }
 
 interface Tally {
@@ -51,6 +68,9 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   stageKey,
   communityId,
   closed = false,
+  answerInBox = false,
+  onAnswer,
+  onWrote,
 }) => {
   const { t, tn, locale } = useI18n();
   const fail = useFailure();
@@ -66,6 +86,8 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   const [tally, setTally] = useState<Tally>({ up: 0, down: 0, total: 0 });
   const [votes, setVotes] = useState<Record<string, string>>({});
   const [myVote, setMyVote] = useState<'up' | 'down' | null>(null);
+  // The reader's answer is known once the first read is in (the box reads it itself until then).
+  const [answerKnown, setAnswerKnown] = useState(false);
   const [voting, setVoting] = useState(false);
   // The buttons stay pressable while an answer is on its way (they keep focus);
   // this stops a second press from sending another.
@@ -95,6 +117,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
         mine = await api.getMyVote(serverUrl, publicKey, contractId);
       }
       setMyVote(mine === 'up' ? 'up' : mine === 'down' ? 'down' : null);
+      setAnswerKnown(true);
     } catch (err) {
       reportError('ProblemVoteFlow', err);
     }
@@ -149,6 +172,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
         await api.downvote(serverUrl, publicKey, contractId);
       }
       if (isDemoDataMode()) await fetchData();
+      onWrote?.();
     } catch (err) {
       setTally(prevTally);
       setVotes(prevVotes);
@@ -159,6 +183,20 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
       setVoting(false);
     }
   };
+
+  // The box's two buttons answer through this flow: one answer, one tally, whichever button is pressed.
+  const latestVote = useRef(handleVote);
+  useEffect(() => {
+    latestVote.current = handleVote;
+  });
+  const answer = useCallback((direction: 'up' | 'down') => {
+    void latestVote.current(direction);
+  }, []);
+  const canAnswer = isReady && !isDeploying && !hasError && !closed && !!contractId;
+  useEffect(() => {
+    onAnswer?.(canAnswer && answerKnown ? { mine: myVote, busy: voting, answer } : null);
+  }, [onAnswer, canAnswer, answerKnown, myVote, voting, answer]);
+  useEffect(() => () => onAnswer?.(null), [onAnswer]);
 
   const members = communityMemberCount;
   const needed = secondsNeeded(members);
@@ -207,36 +245,42 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   return (
     <div className={styles.container}>
       <div>
-        <h3 className={styles.heading}>{t('mechanisms.problem.heading', 'Is this a shared problem?')}</h3>
+        {!answerInBox && <h3 className={styles.heading}>{t('mechanisms.problem.heading', 'Is this a shared problem?')}</h3>}
         {closed && <p className={styles.closed}>{t('pathway.problem.closed', 'This step is closed. You can still read it.')}</p>}
         {/* While an answer is on its way the buttons are aria-disabled, not
             disabled: a disabled button drops keyboard focus to the page.
-            handleVote ignores presses until the answer is in. */}
-        <div className={styles.voteButtons}>
-          <button
-            type="button"
-            data-pathway="first-item"
-            className={`${styles.voteBtn} ${myVote === 'up' ? styles.active : ''}`}
-            onClick={() => void handleVote('up')}
-            aria-disabled={busy || undefined}
-            aria-pressed={myVote === 'up'}
-          >
-            {myVote === 'up' ? <Check size={18} aria-hidden="true" /> : <ThumbsUp size={18} aria-hidden="true" />}
-            <span>{t('mechanisms.problem.second', 'Second it')}</span>
-            <span className={styles.voteCount}>{tally.up}</span>
-          </button>
-          <button
-            type="button"
-            className={`${styles.voteBtn} ${myVote === 'down' ? styles.active : ''}`}
-            onClick={() => void handleVote('down')}
-            aria-disabled={busy || undefined}
-            aria-pressed={myVote === 'down'}
-          >
-            {myVote === 'down' ? <Check size={18} aria-hidden="true" /> : <ThumbsDown size={18} aria-hidden="true" />}
-            <span>{t('mechanisms.problem.notForMe', 'Not for me')}</span>
-            <span className={styles.voteCount}>{tally.down}</span>
-          </button>
-        </div>
+            handleVote ignores presses until the answer is in. On the issue
+            page the box holds them (`answerInBox`). */}
+        {!answerInBox && (
+          <>
+            <div className={styles.voteButtons}>
+              <button
+                type="button"
+                data-pathway="first-item"
+                className={`${styles.voteBtn} ${myVote === 'up' ? styles.active : ''}`}
+                onClick={() => void handleVote('up')}
+                aria-disabled={busy || undefined}
+                aria-pressed={myVote === 'up'}
+              >
+                {myVote === 'up' ? <Check size={18} aria-hidden="true" /> : <ThumbsUp size={18} aria-hidden="true" />}
+                <span>{t('mechanisms.problem.second', 'Second it')}</span>
+                <span className={styles.voteCount}>{tally.up}</span>
+              </button>
+              <button
+                type="button"
+                className={`${styles.voteBtn} ${myVote === 'down' ? styles.active : ''}`}
+                onClick={() => void handleVote('down')}
+                aria-disabled={busy || undefined}
+                aria-pressed={myVote === 'down'}
+              >
+                {myVote === 'down' ? <Check size={18} aria-hidden="true" /> : <ThumbsDown size={18} aria-hidden="true" />}
+                <span>{t('mechanisms.problem.notForMe', 'Not for me')}</span>
+                <span className={styles.voteCount}>{tally.down}</span>
+              </button>
+            </div>
+          </>
+        )}
+        {/* Said wherever the answer is given, the box's buttons included. */}
         {!closed && (
           <p className={styles.recorded}>{t('mechanisms.problem.recorded', 'Recorded under your account. Anyone who can read this issue can look it up. You can undo it.')}</p>
         )}
@@ -252,11 +296,9 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
           />
           {/* The bar's accessible name already says it. */}
           <p className={styles.rule} aria-hidden>{ruleLine}</p>
-          {/* What comes next and who starts it, right under the count. */}
-          {parentContractId && !closed && <NextStepLine issueId={parentContractId} stage="problem" ready={thresholdMet} />}
         </div>
 
-        {myVote && !closed && (
+        {myVote && !closed && !answerInBox && (
           <p className={styles.yourVote}>
             {myVote === 'up'
               ? t('mechanisms.problem.youSeconded', 'You seconded this')

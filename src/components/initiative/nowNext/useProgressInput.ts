@@ -251,8 +251,9 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   const [bump, setBump] = useState(0);
   useContractSync(demo ? null : issueId, () => setBump((n) => n + 1), { catchUp: true });
   const countsKey = [issueId, stage, secret ? 'secret' : 'open', light ? 'light' : 'full'].join(' ');
-  const trigger = demo ? snapshot.tally?.up ?? -1 : bump;
-  const demoKey = demo ? `${JSON.stringify(snapshot.tally)} ${snapshot.liveStage} ${JSON.stringify(properties)}` : '';
+  // Demo issues send no events: every read of the snapshot (the page's `refresh()` after its own
+  // write, a new cause or solution included) reads the counts again.
+  const trigger = demo ? snapshot : bump;
   const turn = useRef(0);
 
   const runReads = useCallback(async () => {
@@ -264,7 +265,7 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
 
   useEffect(() => {
     void runReads();
-  }, [runReads, trigger, demoKey]);
+  }, [runReads, trigger]);
 
   const reread = useCallback(async () => {
     await snapshot.refresh();

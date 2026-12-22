@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import ErrorBoundary from '../shared/ErrorBoundary';
@@ -10,6 +10,7 @@ import { useMandateBacking } from '../../hooks/useMandateBacking';
 import { useIssueMoverDetail } from '../../hooks/useIssueMovers';
 import { isDemoDataMode } from '../../services/dataMode';
 import { msgText } from '../../services/pathway/progressMessages';
+import type { MandateRecord } from '../../services/pathway/mandateRecord';
 import {
   BACKERS,
   BACKING_RULE,
@@ -26,7 +27,12 @@ import styles from './MandateSection.module.scss';
 interface MandateSectionProps {
   issueId: string;
   communityId: string;
+  /** Told how the vote ended each time it is read (the issue page's box and steps say it too). */
+  onRecord?: (record: MandateRecord | null) => void;
 }
+
+/** The backing part's id: the box's "Back this mandate" brings the reader here. */
+export const MANDATE_BACKING_ID = 'mandate-backing';
 
 /**
  * The issue page's Mandate section (PLAN.md 5.2 W1-G; W2-1 places it). First the decision: the
@@ -36,9 +42,13 @@ interface MandateSectionProps {
  *
  * The decision carries `data-pathway="first-item"` (tools/ui-check/pathway-layout.mjs).
  */
-const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId }) => {
+const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, onRecord }) => {
   const { t, tn } = useI18n();
   const data = useMandate(issueId, communityId);
+  const shownRecord = data.state === 'ready' ? data.record : null;
+  useEffect(() => {
+    onRecord?.(shownRecord);
+  }, [onRecord, shownRecord]);
   const words = useMandateWords(data, issueId, communityId);
   const { isMover } = useIssueMoverDetail(issueId);
   const [open, setOpen] = useState(false);
@@ -122,14 +132,14 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId })
 };
 
 /** Backing, under the decision: a plain count on a real page, the conviction control in the demo. */
-const SectionBacking: React.FC<MandateSectionProps> = ({ issueId, communityId }) => {
+const SectionBacking: React.FC<Omit<MandateSectionProps, 'onRecord'>> = ({ issueId, communityId }) => {
   const { t, tn } = useI18n();
   const demo = isDemoDataMode();
   // The count is for everyone who can read the issue; the button sits behind the stage's gate.
   const { backing } = useMandateBacking(demo ? null : issueId);
   return (
-    <div className={styles.backing}>
-      <h3 className={styles.subheading}>{t('pathway.mandate.backingHeading', 'Backing')}</h3>
+    <div className={styles.backing} id={MANDATE_BACKING_ID}>
+      <h3 className={styles.subheading} tabIndex={-1}>{t('pathway.mandate.backingHeading', 'Backing')}</h3>
       {!demo && backing && <p className={styles.body}>{msgText(t, tn, BACKERS(backing.count))}</p>}
       {!demo && <p className={styles.note}>{msgText(t, tn, BACKING_RULE())}</p>}
       <ErrorBoundary fallbackMessage={t('mandate.stakeError', 'Backing did not load. This error does not change what you saved before.')}>

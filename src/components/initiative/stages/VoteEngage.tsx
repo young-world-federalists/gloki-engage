@@ -11,6 +11,7 @@ import { useI18n } from '../../../i18n';
 import { Banner, Button } from '../../shared';
 import { BOX, msgText } from '../../../services/pathway/progressMessages';
 import { useVotePlan } from '../../collaboration/flows/voting/QVFlow.plan';
+import type { BoxFacts } from '../nowNext';
 import styles from './VoteEngage.module.scss';
 
 interface VoteEngageProps {
@@ -20,6 +21,10 @@ interface VoteEngageProps {
   communityId: string;
   /** Active community member count — denominator for the turnout footer. */
   communityMemberCount?: number;
+  /** A secret vote's numbers as the ballot reads them, for the issue page's box. */
+  onSecretFacts?: (facts: BoxFacts | null) => void;
+  /** Demo pages only: after the reader's open ballot went in. */
+  onDemoWrote?: () => void;
 }
 
 /**
@@ -32,7 +37,7 @@ interface VoteEngageProps {
  * ({@link VoteStage}) stays gated by the community's per-stage trust rule.
  * The preview does pure reads, so no write path leaks past the gate.
  */
-const VoteEngage: React.FC<VoteEngageProps> = ({ initiativeId, communityId, communityMemberCount }) => {
+const VoteEngage: React.FC<VoteEngageProps> = ({ initiativeId, communityId, communityMemberCount, onSecretFacts, onDemoWrote }) => {
   const { t, tn } = useI18n();
   const navigate = useNavigate();
   const { canCurrentUserParticipate, isReady, isMember, ruleFor } = useCommunityTrust(communityId);
@@ -63,7 +68,7 @@ const VoteEngage: React.FC<VoteEngageProps> = ({ initiativeId, communityId, comm
         </Banner>
       ) : (
         <StageGate communityId={communityId} stage="vote" voteMode={secretSaid ? 'secret' : 'open'}>
-          <VoteStage initiativeId={initiativeId} communityMemberCount={communityMemberCount} communityId={communityId} />
+          <VoteStage initiativeId={initiativeId} communityMemberCount={communityMemberCount} communityId={communityId} onSecretFacts={onSecretFacts} onDemoWrote={onDemoWrote} />
         </StageGate>
       )}
       {!canVote && (
