@@ -618,7 +618,7 @@ inconsistency.
 
 **`StageStrip`** (`src/components/shared/StageStrip.tsx`) — a compact, read-only
 `<ol>` of the **four** governance stages (Problem → Solutions → Vote → Mandate;
-Discussion left the strips in S16 — it is a function, not a pipeline step). A
+this read-only strip has no Causes step, see *Causes is step 2 of an issue* below). A
 glanceable pipeline anchor — **not navigation, not the explainer**. Token-pure
 stage marks: since 18 Dec 2026 an ink ring around an ink icon, no fill. Default `aria-label` = `stage.pipelineOverview` ("The governance
 stages"), deliberately distinct from the two nav landmarks below so no two share
@@ -627,15 +627,15 @@ an accessible name. Used on the task-first create + login screens. Props:
 
 **`InitiativeStageStrip`** (`src/components/initiative/InitiativeStageStrip.tsx`) — the
 **follow-this-initiative** marker rendered atop the expanded `InitiativeStageCard` panel (P1):
-the same four-stage set, **highlighting the initiative's current stage** (`aria-current="step"`).
+the five steps of an issue (Problem, Causes, Solutions, Vote, Mandate; 22 Dec 2026), **highlighting the initiative's current step** (`aria-current="step"`).
 A **pure progress indicator — nothing here navigates** (S19 W2, Eston): stage browsing lives in
 the global StageFooter, discussion on the adjacent DiscussionPill, and a published mandate is
 linked from mandate-stage card content. The stage rides a small ink **dot**; the current stage is
 carried by an ink **semibold, underlined label** (18 Dec 2026) beside its dot. **No pill fill or border**
 (S30 A-2/D2: the old tinted+bordered current pill read as an interactive button, borrowing
-DiscussionPill's grammar). An initiative whose data stage is `discussion` renders in the
-Problem→Solutions gap (index 0.5 — Problem done, nothing current). `aria-label` =
-`stage.initiativeStripLabel` ("Stages of this initiative"). Distinct from the global **"Browse by
+DiscussionPill's grammar). An initiative whose data stage is `discussion` has Causes current.
+It wraps to a second row where the five do not fit. `aria-label` =
+`stage.initiativeStripLabel` ("Stages of this issue"). Distinct from the global **"Browse by
 stage"** `StageFooter` (cross-community discovery, 4 stages, demoted) — never conflate the two as
 one nav. **Gutter (S30 A-1):** the strip's row (`.stageNavRow` in `InitiativeStageCard`) insets to
 `$content-gutter` (mobile `$spacing-md`) like every sibling content row — never flush to the card
@@ -647,31 +647,27 @@ persistent per-initiative **Discussion** button rendered under the strip in the
 live comment count (read-only `resolveInitiativeStageContract` + `get_comments` —
 NEVER `useFlowContract`, which deploys). The label is **always the neutral
 "Discussion"** — the live count, not a stage-styled skin, signals activity (W3;
-see *Discussion is a function, not a stage* below). Props: `initiativeId`,
+see *Causes is step 2 of an issue* below). Props: `initiativeId`,
 `communityId`, `hostServer`, `hostAgent`, `className`.
 
-**Discussion is a function, not a stage** (W3 / campaign §5 rule 10; IA locked
-S16). Discussion is a per-post capability available at every stage, never a
-browseable 5th pipeline step. Enforced rules — a component must not:
+**Causes is step 2 of an issue; discussion is also a function** (22 Dec 2026, amends W3 /
+campaign §5 rule 10). Issue cards, the issue's step strip and the stage badges show **five**
+steps: Problem, Causes, Solutions, Vote, Mandate. The **browse bar and the rail stay four**
+(locked), as does `StageStrip`; discussion remains a per-post capability available at every
+stage, never a place to browse. Enforced rules — a component must not:
 - render the **banned status wordlist** ("In discussion") anywhere a user reads it — a
   collapsed card summary (e.g. `StageFeedView`) carries exactly **one** discussion
   signal, the five-band Causes status pill (S35, ruling D6), never a comment count
   or an "In discussion" label;
-- key visible state, copy, or tone on `post.stage === 'discussion'` (the DiscussionPill
-  takes no `active` prop; cards show no stage badge for it);
-- give `STAGE_META` a `discussion` peer entry — a discussion-data card falls back to
-  the **Problem** badge (`|| STAGE_META.problem`), because an item in the
-  Problem→Solutions gap is still a problem being discussed;
+- give the discussion step any name but **Causes** (`STAGE_META.discussion`,
+  `stage.discussion`), or add it to the browse bar or the rail;
 - surface a **Discussion admin-permission row** (`CommunitySettings` renders the four
-  pipeline stages only; the stored rule round-trips untouched) or a **"discussion"
+  other stages only; the stored rule round-trips untouched) or a **"discussion"
   sample-feed stage** (sample constants use `problem`);
 - add a duplicate discussion control — the card-chin `DiscussionPill` is the single
   entry (no peer "Discuss this problem" button, no second blue open action).
-The `discussion` **data** stage stays real (StageAdvanceBar order, the
-`InitiativeStageStrip` 0.5 Problem→Solutions position, FeedEngagePanel's pill-only
-engage, the journey copy in HowGlokiWorks/CreateInitiativePage) — this rule governs
-*presentation*, not the pipeline model. The `stage.discussion` i18n key is kept for
-the dynamic `` t(`stage.${id}`) `` journey consumers.
+The `discussion` **data** stage also drives the StageAdvanceBar order, FeedEngagePanel's
+pill-only engage and the journey copy in HowGlokiWorks/CreateInitiativePage.
 
 **Discussion status** (`src/utils/discussionStatus.ts` + `src/components/initiative/DiscussionStatusPill.tsx`,
 S35 D6/F3–F5) — a five-band read of how much agreement a problem's Causes discussion
@@ -838,7 +834,7 @@ scratch** — they already encode the tokens above.
 | `Banner` | Inline full-width message; pair with a semantic surface (info / success / warning / error). Bakes in `role` — `alert` for the error tone, `status` otherwise. |
 | `InfoDisclosure` | The `(i)` → focus-trapped `Modal` disclosure standard (prose behind the `(i)`, numbers stay inline). See **App shell, disclosure & pipeline primitives**. |
 | `StageStrip` | Read-only `<ol>` of the four stages (Problem, Solutions, Vote, Mandate), all ink; default `aria-label` `stage.pipelineOverview`. See the primitives subsection. |
-| `InitiativeStageStrip` | Where this issue stands: the same four stages atop the expanded `InitiativeStageCard`, the current one marked (`aria-current="step"`), a passed one read out as "{label}, done". Nothing in it navigates. It wraps to a second row when the labels do not fit (large text). See the primitives subsection. |
+| `InitiativeStageStrip` | Where this issue stands: the five steps atop the expanded `InitiativeStageCard`, the current one marked (`aria-current="step"`), a passed one read out as "{label}, done". Nothing in it navigates. It wraps to a second row when the labels do not fit (large text). See the primitives subsection. |
 | `UserIdentity` | Inline person identity: `[flag] Name [verified person]`. A verified member gets a small blue `PersonFigure` after the name (blue means in; it replaced the green shield on 21 Dec 2026), named "Verified" for screen readers. Use in feed/card bylines and author lines. Props: `name`, `countryCode`, `trustState`, `size` (`sm`/`md`). |
 | `TrustBadge` | A member's trust state as a quiet `stage` pill with a figure and a word: solid blue figure for verified, an outline for vouched and unverified. On the verification pages. |
 | `PersonFigure` | One person, the parent site's figure. Props: `state?: 'in' \| 'counted' \| 'notYet'` (solid blue, solid `$text`, outline; default `counted`), `size?: number` (width in px, default 12; height is 2 x size; use 8, 10, 12, 14, 18, 20 or 28), `hue?: 'member' \| 'carrier'` (carrier is `$carrier-ochre`, a person carrying a mandate), `className`. Always `aria-hidden`. See the figure rules below. |

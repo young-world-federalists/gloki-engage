@@ -12,26 +12,32 @@ import { errorText } from '../services/errorText';
 import { isPilot } from '../appMode';
 
 // English here is the source copy; the render wires each field through t()
-// (createCommunity.feature.{id}.*). Only what a real community has today: the
+// (each entry's nameKey and descKey). Only what a real community has today: the
 // currency and the collaboration tools are demo pages, so they are not listed.
 const FEATURES = [
   {
     id: 'governance',
-    name: 'Four clear stages',
+    name: 'Five clear steps',
+    nameKey: 'pathway.feed.featureName',
     icon: GitBranch,
-    description: 'Problem, solutions, vote, mandate.',
+    description: 'Problem, causes, solutions, vote, mandate.',
+    descKey: 'pathway.feed.featureDesc',
   },
   {
     id: 'trust',
     name: 'People you know are real',
+    nameKey: 'createCommunity.feature.trust.name',
     icon: Shield,
     description: 'Verified people who know a person vouch that they are real. The aim is four vouches each.',
+    descKey: 'createCommunity.feature.trust.desc',
   },
   {
     id: 'translation',
     name: 'Three languages',
+    nameKey: 'createCommunity.feature.translation.name',
     icon: Globe,
     description: 'In English, French and Swahili.',
+    descKey: 'createCommunity.feature.translation.desc',
   },
 ];
 
@@ -115,8 +121,8 @@ const CreateCommunityPage: React.FC = () => {
               </p>
               <p>
                 {t(
-                  'createCommunity.whatBody2',
-                  'Every community follows the same four stages: problem, solutions, vote and mandate.',
+                  'pathway.feed.createFiveSteps',
+                  'Every community follows the same five steps: problem, causes, solutions, vote and mandate.',
                 )}
               </p>
             </section>
@@ -130,7 +136,7 @@ const CreateCommunityPage: React.FC = () => {
               </p>
               <p>
                 <strong>{t('createCommunity.why.voice.lead', 'Everyone has the same say.')}</strong>{' '}
-                {t('createCommunity.why.voice.body', 'Nobody can buy more votes. A problem moves on only when enough members share it.')}
+                {t('pathway.feed.createMovesOn', 'Nobody can buy more votes. A problem can move on once at least half of the members have seconded it.')}
               </p>
               <p>
                 <strong>{t('createCommunity.why.mandates.lead', 'From problems to mandates.')}</strong>{' '}
@@ -149,8 +155,8 @@ const CreateCommunityPage: React.FC = () => {
                         <FeatureIcon size={16} />
                       </div>
                       <div className={styles.featureContent}>
-                        <h4>{t(`createCommunity.feature.${feature.id}.name`, feature.name)}</h4>
-                        <p>{t(`createCommunity.feature.${feature.id}.desc`, feature.description)}</p>
+                        <h4>{t(feature.nameKey, feature.name)}</h4>
+                        <p>{t(feature.descKey, feature.description)}</p>
                       </div>
                     </div>
                   );

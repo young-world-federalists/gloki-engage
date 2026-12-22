@@ -33,8 +33,8 @@ const STAGE_CONFIG: Record<string, { label: string; icon: React.ComponentType<{ 
 // The per-stage intro, rendered as the header subtitle (S23 — formerly a blue
 // info card floating below an eyebrowed title).
 const STAGE_SUBTITLES: Record<string, { key: string; fallback: string }> = {
-  problem: { key: 'stagefeed.problem.info', fallback: 'A problem counts as shared once at least half of the community agrees.' },
-  proposals: { key: 'stagefeed.proposals.info', fallback: 'Suggest solutions and back the ones you support. The issue’s authors decide when the vote starts.' },
+  problem: { key: 'pathway.feed.problemInfo', fallback: 'A problem can move on once at least half of its community’s members have seconded it.' },
+  proposals: { key: 'pathway.feed.proposalsInfo', fallback: 'Add solutions and back the ones you support. The person who started the issue starts the vote.' },
   vote: { key: 'stagefeed.vote.info', fallback: 'Give hearts to the solutions you support.' },
   mandate: { key: 'stagefeed.mandate.info', fallback: 'Results of votes in communities.' },
 };
@@ -154,8 +154,8 @@ const StageFeedView: React.FC = () => {
   // Filter initiatives to the current stage (excludes unresolved / _unknown).
   // Discussion-stage initiatives surface in the Problem feed (Eston,
   // 2026-07-04) — discussion has no feed of its own, and without this they'd
-  // vanish from stage browsing for the whole phase. They carry no distinct
-  // badge (W3: discussion is a function, not a stage) — they read as problems.
+  // vanish from stage browsing for the whole phase. The collapsed card reads as a
+  // problem; the step strip in its open panel says Causes.
   const stageInitiatives = useMemo(
     () =>
       initiatives.filter(

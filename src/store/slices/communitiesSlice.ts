@@ -428,7 +428,11 @@ const communitiesSlice = createSlice({
     // Fetch initiative stage
     builder
       .addCase(fetchInitiativeStage.fulfilled, (state, action) => {
-        state.initiativeStages[action.payload.initiativeId] = action.payload.stage;
+        const { initiativeId, stage } = action.payload;
+        const known = state.initiativeStages[initiativeId];
+        // A read that failed says nothing about the stage: keep the one already known.
+        if (stage === '_unknown' && known && known !== '_unknown') return;
+        state.initiativeStages[initiativeId] = stage;
       });
 
     // Fetch individual member profile
