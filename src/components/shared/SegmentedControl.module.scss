@@ -6,7 +6,7 @@
   align-items: stretch;
   gap: $spacing-xs;
   padding: $spacing-xs;
-  background: $gray-100;
+  background: $field;
   border-radius: $radius-md;
 }
 
@@ -29,7 +29,7 @@
   font-family: $font-display; // tab labels speak in Jost
   font-size: $text-sm;
   font-weight: $font-medium;
-  color: $gray-700; // $gray-600 on the $gray-100 track was 4.34:1 (S16 C4)
+  color: $text;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color $transition-base, color $transition-base,
@@ -90,21 +90,12 @@
   align-items: center;
 }
 
+// Dark: a full light slab glares beside the quiet track, so the selected
+// segment is a raised grey with a clear edge (label 10:1 on #343c47).
 @include dark {
-  .root {
-    background: $dark-surface;
-  }
-
-  .segment {
-    color: $dark-text-secondary;
-
-    &:hover:not(.segmentActive) {
-      color: $dark-text;
-    }
-  }
-
   .segmentActive {
-    background: $action;
-    color: $on-action;
+    background: $track; // #343c47 in dark
+    color: $dark-text;
+    box-shadow: inset 0 0 0 1px $dark-text-secondary;
   }
 }

@@ -253,7 +253,7 @@ $info-on-surface: $text;
 
 // Dark-mode tinted surfaces (lower chroma, raised against $dark-bg/$dark-surface).
 $success-surface-dark: #064e3b;
-$warning-surface-dark: #78350f;
+$warning-surface-dark: #3a2a12; // a quiet dark amber (was #78350f, a loud brown); pair it with an amber edge
 $error-surface-dark: #7f1d1d;
 $info-surface-dark: #262d37; // neutral raised field on dark (was a deep blue)
 
