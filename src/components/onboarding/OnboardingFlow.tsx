@@ -182,7 +182,7 @@ const OnboardingFlow: React.FC = () => {
               headingRef={headingRef}
               value={agent?.accountKind ?? getBetaDoor()}
               fromDoor={!agent?.accountKind && getBetaDoor() !== null}
-              onBack={back}
+              onBack={index > 0 ? back : undefined}
               onContinue={(accountKind) => { saveAgent({ accountKind }); next(); }}
             />
           )}

@@ -39,6 +39,20 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
   // S42 — an organisation account's name is the organisation's, not a person's.
   const isOrganisation = agent?.accountKind === 'organisation';
 
+  // In the beta the person asked to vouch must see a name, so a name is needed
+  // (any name people know you by). The full app keeps it optional.
+  const nameNeeded = isBeta;
+  const noName = nameNeeded && !displayName.trim();
+  const noCountry = !country;
+  const missing = noName && noCountry
+    ? t('onboarding.agent.missingBoth', 'Add your name and choose your country to continue.')
+    : noName
+      ? t('onboarding.agent.missingName', 'Add your name to continue.')
+      : noCountry
+        ? t('onboarding.agent.missingCountry', 'Choose your country to continue.')
+        : '';
+  const needed = <span className={styles.requiredWord}>{t('onboarding.agent.requiredWord', '(needed)')}</span>;
+
   const submit = () =>
     onContinue({ displayName: displayName.trim(), photo, country, languages: language ? [language] : [] });
 
@@ -64,6 +78,7 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
       <div className={styles.field}>
         <label className={styles.fieldLabel} htmlFor="agent-name">
           {isOrganisation ? t('beta.agent.orgName', 'Organisation name') : t('onboarding.agent.name', 'Your name')}
+          {nameNeeded && <> {needed}</>}
         </label>
         <input
           id="agent-name"
@@ -76,16 +91,23 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
               ? t('beta.agent.orgNamePlaceholder', 'The name people know it by')
               : t('onboarding.agent.namePlaceholder', 'How should we call you?')
           }
-          autoComplete="name"
+          autoComplete={isOrganisation ? 'organization' : 'name'}
+          aria-required={nameNeeded || undefined}
+          aria-describedby={isOrganisation ? undefined : 'agent-name-hint'}
         />
+        {!isOrganisation && (
+          <p id="agent-name-hint" className={styles.fieldHint}>
+            {t('onboarding.agent.nameHint', 'The name people know you by. It does not have to be your legal name.')}
+          </p>
+        )}
       </div>
 
       <div className={styles.field}>
         <label className={styles.fieldLabel} htmlFor="agent-country">
-          {t('onboarding.agent.country', 'Your country')}{' '}
-          <span aria-hidden className={styles.required}>*</span>
+          {t('onboarding.agent.country', 'Your country')} {needed}
         </label>
         <SearchableSelect
+          id="agent-country"
           options={[
             ...COUNTRIES.map((c) => ({ value: c.code, label: getCountryName(c.code, locale), icon: c.flag })),
             { value: OTHER_COUNTRY.code, label: OTHER_COUNTRY.name, icon: OTHER_COUNTRY.flag },
@@ -94,6 +116,7 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
           onChange={setCountry}
           placeholder={t('onboarding.agent.countryPlaceholder', 'Select your country')}
         />
+        <p className={styles.fieldHint}>{t('onboarding.agent.countryHint', 'Shown on your profile.')}</p>
       </div>
 
       <div className={styles.field}>
@@ -101,6 +124,7 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
           {isBeta ? t('beta.agent.language', 'Language you speak') : t('onboarding.agent.language', 'Your language')}
         </label>
         <SearchableSelect
+          id="agent-language"
           options={LANGUAGE_OPTIONS}
           value={language}
           onChange={setLanguage}
@@ -108,10 +132,18 @@ const AgentStep: React.FC<Props> = ({ agent, voucher, onContinue, onBack, headin
         />
       </div>
 
+      <div className={styles.know}>
+        <p>{t('onboarding.agent.visible', 'Other people on Gloki can see your name, photo and country.')}</p>
+        {isBeta && (
+          <p>{t('beta.node.know.read', 'This is a test version. Whoever runs your node can read what you store on it. Nothing is encrypted yet.')}</p>
+        )}
+      </div>
+
       <div className={styles.actions}>
-        <Button fullWidth size="lg" onClick={submit} disabled={!country}>
+        <Button fullWidth size="lg" onClick={submit} disabled={noName || noCountry} aria-describedby={missing ? 'agent-missing' : undefined}>
           {t('common.continue', 'Continue')}
         </Button>
+        {missing && <p id="agent-missing" className={styles.missing}>{missing}</p>}
         {onBack && (
           <div className={styles.secondaryActions}>
             <Button variant="ghost" onClick={onBack}>

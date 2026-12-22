@@ -9,7 +9,7 @@
 
 .hero {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   color: inherit;
   margin-top: $spacing-lg;
 }
@@ -18,8 +18,7 @@
   margin: 0;
   font-size: $text-2xl;
   font-weight: $font-semibold;
-  color: $gray-900;
-  text-align: center;
+  color: $text;
   outline: none;
 
   &:focus-visible {
@@ -32,17 +31,30 @@
   margin: 0;
   font-size: $text-base;
   line-height: 1.5;
-  color: $gray-600;
-  text-align: center;
+  color: $text-soft;
 }
 
-/* Actions — bottom-anchored (thumb zone) on tall screens */
+/* Actions: at the bottom (thumb zone) on a phone; from 768px straight under
+   the content, not at the foot of a tall empty page. */
 .actions {
   margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: $spacing-sm;
   padding-top: $spacing-lg;
+
+  @media (min-width: $breakpoint-md) {
+    margin-top: $spacing-xl;
+    padding-top: 0;
+  }
+}
+
+// Under a disabled Continue: what is still missing, in words.
+.missing {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text-soft;
 }
 
 .secondaryActions {
@@ -53,7 +65,7 @@
 
 .inviterRow {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 /* Voucher card */
@@ -100,7 +112,7 @@
 /* Form fields */
 .photoRow {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
 }
 .field {
   display: flex;
@@ -115,11 +127,39 @@
 .required {
   color: $error-text;
 }
+// "(needed)" after a label, in words instead of a red star.
+.requiredWord {
+  font-family: $font-body;
+  font-weight: $font-normal;
+  color: $text-soft;
+}
+.fieldHint {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text-soft;
+}
+// What other people, and whoever runs the node, can see. Said before Continue.
+.know {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  padding-left: $spacing-md;
+  border-left: 3px solid $text;
+
+  p {
+    margin: 0;
+    font-size: $text-sm;
+    line-height: 1.5;
+    color: $text;
+  }
+}
 .input {
-  min-height: $touch-target-min;
+  min-height: 48px;
   border: 1px solid $control-border;
   border-radius: $radius-md;
   padding: 0 $spacing-md;
+  font-family: inherit;
   font-size: $text-base;
   background: $surface;
   color: $gray-900;
@@ -235,13 +275,11 @@
 }
 
 @include dark {
-  .heading,
   .voucherName,
   .recapName,
   .fieldLabel {
     color: $dark-text;
   }
-  .lead,
   .vouchedBy,
   .collectList,
   .consentNote {
@@ -340,10 +378,10 @@
   width: 100%;
   padding: $spacing-md;
   background: $surface;
-  border: 1px solid $gray-200;
+  border: 1px solid $control-border;
   border-radius: $radius-lg;
   text-align: left;
-  color: $gray-900;
+  color: $text;
   cursor: pointer;
   transition: border-color $transition-fast, background-color $transition-fast;
 
@@ -355,12 +393,20 @@
     outline-offset: 2px;
   }
 }
-.kindCardOn {
-  border-color: $primary;
-  background: $info-surface;
+// Chosen: a 2px blue edge (blue means "in"), one pixel less padding so nothing
+// moves, and hover does not take the edge away.
+.kindCardOn,
+.kindCardOn:hover {
+  border: 2px solid $primary;
+  padding: calc(#{$spacing-md} - 1px);
 }
+// One column for the three marks, so the words line up.
 .kindIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  width: 28px;
   color: inherit;
 }
 .kindText {
@@ -376,13 +422,13 @@
 .kindDesc {
   font-size: $text-sm;
   line-height: 1.4;
-  color: $gray-600;
+  color: $text-soft;
 }
 .kindNote {
   margin: 0;
-  font-size: $text-sm;
+  font-size: $text-base;
   line-height: 1.5;
-  color: $gray-600;
+  color: $text;
 }
 
 @include dark {
@@ -393,18 +439,5 @@
   }
   .checkRow {
     color: $dark-text;
-  }
-  .kindCard {
-    background: $dark-bg;
-    border-color: $dark-border;
-    color: $dark-text;
-  }
-  .kindCardOn {
-    border-color: $primary;
-    background: $info-surface-dark;
-  }
-  .kindDesc,
-  .kindNote {
-    color: $dark-text-secondary;
   }
 }

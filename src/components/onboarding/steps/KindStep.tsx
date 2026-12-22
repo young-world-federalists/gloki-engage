@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { User, Building2, Server, type LucideIcon } from 'lucide-react';
-import { Button } from '../../shared';
+import React, { useRef, useState } from 'react';
+import { Building2 } from 'lucide-react';
+import { Button, PersonFigure } from '../../shared';
 import { useT } from '../../../i18n';
 import type { AccountKind } from '../../../services/interfaces';
 import { ACCOUNT_KINDS, accountKindLabel } from '../accountKinds';
@@ -9,16 +9,19 @@ import styles from './steps.module.scss';
 interface Props {
   value: AccountKind | null;
   onContinue: (kind: AccountKind) => void;
-  onBack: () => void;
+  /** Omitted when this is the flow's first step: there is nothing to go back to. */
+  onBack?: () => void;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   /** S43: true when `value` came from the doors page, so the lead says so. */
   fromDoor?: boolean;
 }
 
-const KIND_ICONS: Record<AccountKind, LucideIcon> = {
-  person: User,
-  organisation: Building2,
-  contributor: Server,
+// The same marks as the doors page: a person not yet in, a building, and a
+// person in the node's ochre.
+const KIND_MARKS: Record<AccountKind, React.ReactNode> = {
+  person: <PersonFigure state="notYet" size={14} />,
+  organisation: <Building2 size={28} aria-hidden />,
+  contributor: <PersonFigure state="notYet" hue="carrier" size={14} />,
 };
 
 /**
@@ -30,6 +33,17 @@ const KIND_ICONS: Record<AccountKind, LucideIcon> = {
 const KindStep: React.FC<Props> = ({ value, onContinue, onBack, headingRef, fromDoor }) => {
   const t = useT();
   const [kind, setKind] = useState<AccountKind | null>(value);
+  const cards = useRef<(HTMLButtonElement | null)[]>([]);
+
+  // One tab stop for the group; the arrows move the choice, as in any radio group.
+  const onKeyDown = (e: React.KeyboardEvent, i: number) => {
+    const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const to = (i + step + ACCOUNT_KINDS.length) % ACCOUNT_KINDS.length;
+    setKind(ACCOUNT_KINDS[to]);
+    cards.current[to]?.focus();
+  };
 
   const descriptions: Record<AccountKind, string> = {
     person: t('beta.kind.person.desc', 'One account for one person.'),
@@ -63,8 +77,7 @@ const KindStep: React.FC<Props> = ({ value, onContinue, onBack, headingRef, from
       </p>
 
       <div className={styles.kindList} role="radiogroup" aria-label={t('beta.kind.title', 'Who is this account for?')}>
-        {ACCOUNT_KINDS.map((k) => {
-          const Icon = KIND_ICONS[k];
+        {ACCOUNT_KINDS.map((k, i) => {
           const on = kind === k;
           return (
             <button
@@ -72,10 +85,13 @@ const KindStep: React.FC<Props> = ({ value, onContinue, onBack, headingRef, from
               type="button"
               role="radio"
               aria-checked={on}
+              tabIndex={on || (kind === null && i === 0) ? 0 : -1}
+              ref={(el) => { cards.current[i] = el; }}
               className={`${styles.kindCard} ${on ? styles.kindCardOn : ''}`}
               onClick={() => setKind(k)}
+              onKeyDown={(e) => onKeyDown(e, i)}
             >
-              <Icon size={22} aria-hidden className={styles.kindIcon} />
+              <span className={styles.kindIcon}>{KIND_MARKS[k]}</span>
               <span className={styles.kindText}>
                 <span className={styles.kindTitle}>{accountKindLabel(t, k)}</span>
                 <span className={styles.kindDesc}>{descriptions[k]}</span>
@@ -88,14 +104,27 @@ const KindStep: React.FC<Props> = ({ value, onContinue, onBack, headingRef, from
       {kind && <p className={styles.kindNote}>{notes[kind]}</p>}
 
       <div className={styles.actions}>
-        <Button fullWidth size="lg" onClick={() => kind && onContinue(kind)} disabled={!kind}>
+        <Button
+          fullWidth
+          size="lg"
+          onClick={() => kind && onContinue(kind)}
+          disabled={!kind}
+          aria-describedby={kind ? undefined : 'kind-missing'}
+        >
           {t('common.continue', 'Continue')}
         </Button>
-        <div className={styles.secondaryActions}>
-          <Button variant="ghost" onClick={onBack}>
-            {t('common.back', 'Back')}
-          </Button>
-        </div>
+        {!kind && (
+          <p id="kind-missing" className={styles.missing}>
+            {t('onboarding.kind.missing', 'Choose one to continue.')}
+          </p>
+        )}
+        {onBack && (
+          <div className={styles.secondaryActions}>
+            <Button variant="ghost" onClick={onBack}>
+              {t('common.back', 'Back')}
+            </Button>
+          </div>
+        )}
       </div>
     </section>
   );
