@@ -18,7 +18,7 @@
   background-color: $action;
   color: $on-action;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   border-radius: $radius-md;
   text-decoration: none;
   transform: translateY(-150%); // tucked above the viewport edge
@@ -210,7 +210,7 @@
 
 .eyebrow {
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   line-height: 1.2;
   color: $gray-500;
 

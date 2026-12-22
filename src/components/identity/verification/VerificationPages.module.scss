@@ -21,7 +21,7 @@
 .sectionTitle {
   margin: 0 0 $spacing-sm;
   font-size: $text-lg;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-900;
 
   @include dark {
@@ -43,7 +43,7 @@
 
 .fieldLabel {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
 
   @include dark {

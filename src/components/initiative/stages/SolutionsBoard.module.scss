@@ -43,7 +43,7 @@
   &::placeholder { color: $gray-500; }
 }
 .addTextarea { resize: vertical; }
-.commitPrompt { margin: $spacing-xs 0 0; font-size: $text-sm; font-weight: $font-medium; color: $gray-800; }
+.commitPrompt { margin: $spacing-xs 0 0; font-size: $text-sm; font-weight: $font-normal; color: $gray-800; }
 .commitHint { margin: 0 0 $spacing-xs; font-size: $text-xs; color: $gray-600; }
 
 .causeSelect {
@@ -63,7 +63,7 @@
 .list { display: flex; flex-direction: column; gap: $spacing-lg; }
 .solution { display: flex; flex-direction: column; }
 .solution + .solution { border-top: 1px solid $hairline; padding-top: $spacing-lg; }
-.text { margin: 0 0 $spacing-sm; font-size: $text-base; line-height: 1.5; color: $gray-800; font-weight: $font-medium; }
+.text { margin: 0 0 $spacing-sm; font-size: $text-base; line-height: 1.5; color: $gray-800; font-weight: $font-normal; }
 .commitments {
   margin: 0 0 $spacing-sm; padding-left: $spacing-md;
   font-size: $text-xs; color: $gray-600; line-height: 1.6;
@@ -72,7 +72,7 @@
 .metrics { margin: 0; font-size: $text-xs; color: $gray-600;
   ul { margin: 2px 0 0; padding-left: $spacing-md; line-height: 1.6; }
 }
-.metricsLabel { margin: 0; font-weight: $font-medium; color: $gray-800; font-size: $text-xs; }
+.metricsLabel { margin: 0; @include control-label; color: $gray-800; font-size: $text-xs; }
 .sourceBlock { margin: 0; }
 
 .byline { display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm; flex-wrap: wrap; }
@@ -91,7 +91,7 @@
   display: inline-flex; align-items: center; gap: $spacing-sm; // icon→label floor (W5)
   min-height: 44px; padding: 0;
   background: none; border: none; cursor: pointer;
-  font-size: $text-sm; font-weight: $font-medium; color: $link;
+  font-size: $text-sm; @include control-label; color: $link;
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 .evidencePanel { display: flex; flex-direction: column; gap: $spacing-sm; padding-bottom: $spacing-xs; }
@@ -118,7 +118,7 @@
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .actionTop { display: inline-flex; align-items: center; gap: $spacing-xs; font-size: $text-sm; @include tabular-nums; } // icon + count
-.actionCaption { font-size: $text-xs; font-weight: $font-medium; line-height: 1.15; } // colour inherits from .actionBtn (themed)
+.actionCaption { font-size: $text-xs; @include control-label; line-height: 1.15; } // colour inherits from .actionBtn (themed)
 .actionBtnActive { border-color: $primary; color: $link; background: $field-wash; }
 .expertAddBtn {
   margin-top: $spacing-xs; min-height: 44px; width: 100%;
@@ -159,7 +159,7 @@
 .dsummary {
   list-style: none; cursor: pointer; min-height: 44px;
   display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm;
-  font-size: $text-sm; font-weight: $font-medium; color: $gray-700;
+  font-size: $text-sm; @include control-label; color: $gray-700;
   &::-webkit-details-marker { display: none; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: -2px; }
 }

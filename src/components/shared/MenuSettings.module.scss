@@ -14,7 +14,7 @@
 
 .caption {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-500; // the AA caption token (DESIGN_SYSTEM)
 }
 

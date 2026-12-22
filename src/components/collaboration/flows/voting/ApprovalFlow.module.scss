@@ -54,7 +54,7 @@
 
 .proposalText {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-800;
   word-break: break-word;
 }
@@ -77,7 +77,7 @@
   border: 1.5px solid $gray-200;
   border-radius: $radius-full;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-500;
   cursor: pointer;
   transition: all $transition-base;
@@ -135,7 +135,7 @@
 
 .resultLabel {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-800;
 }
 

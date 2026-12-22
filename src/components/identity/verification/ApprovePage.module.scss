@@ -26,7 +26,7 @@
   gap: $spacing-xs;
   min-height: 44px;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $success-on-surface;
 
   @include dark {

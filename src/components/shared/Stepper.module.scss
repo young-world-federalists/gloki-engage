@@ -37,7 +37,7 @@ button.marker {
 
 .label {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
 }
 

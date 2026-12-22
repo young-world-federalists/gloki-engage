@@ -33,7 +33,7 @@
   border: 1.5px dashed $gray-300;
   border-radius: $radius-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-500;
   cursor: pointer;
   transition: all $transition-base;
@@ -96,7 +96,7 @@
   border: none;
   border-radius: $radius-sm;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   transition: background $transition-base;
   &:hover { background: color.adjust($warning, $lightness: -8%); }
@@ -178,7 +178,7 @@
   padding: $spacing-xs $spacing-md;
   border-radius: $radius-sm;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   border: 1.5px solid transparent;
   transition: all $transition-base;
@@ -248,7 +248,7 @@
   color: $gray-600;
   border-radius: $radius-full;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
 }
 
 .chipMe {

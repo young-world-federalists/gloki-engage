@@ -213,7 +213,7 @@
 .emptyStateTitle {
   margin: 0;
   font-size: $text-lg;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
 
   @include dark {

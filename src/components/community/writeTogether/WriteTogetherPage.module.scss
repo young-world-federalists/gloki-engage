@@ -104,7 +104,7 @@
 // Draft title — slightly bolder, readable at 15px
 .rowTitle {
   font-size: 0.9375rem; // 15px
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-800;
   line-height: 1.3;
 

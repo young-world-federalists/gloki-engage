@@ -185,7 +185,7 @@
   // documented caption token, DESIGN_SYSTEM "Typography → Caption").
   color: $gray-500;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
 
   &:hover { color: $link; }

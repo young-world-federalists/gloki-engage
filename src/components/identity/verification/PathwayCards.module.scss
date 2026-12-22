@@ -61,7 +61,7 @@
 // import a sibling flow's stylesheet for one class.
 .link {
   color: $link;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   text-decoration: underline;
 
   &:focus-visible {

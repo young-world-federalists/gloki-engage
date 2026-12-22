@@ -1,7 +1,7 @@
 @use '../../../styles/variables' as *;
 
 .explainer { display: flex; align-items: center; gap: $spacing-sm; margin-bottom: $spacing-md; }
-.explainerLabel { font-size: $text-sm; font-weight: $font-medium; color: $gray-700; }
+.explainerLabel { font-size: $text-sm; @include control-label; color: $gray-700; }
 
 .preview {
   display: flex; flex-direction: column; gap: $spacing-md;
@@ -27,7 +27,7 @@
 .dsummary {
   list-style: none; cursor: pointer; min-height: 44px;
   display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm;
-  font-size: $text-sm; font-weight: $font-medium; color: $gray-700;
+  font-size: $text-sm; @include control-label; color: $gray-700;
   &::-webkit-details-marker { display: none; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: -2px; }
 }

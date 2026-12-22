@@ -91,7 +91,7 @@
   background: $gray-100;
   color: $gray-700;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   border: 1px solid $gray-200;
 }
 
@@ -202,7 +202,7 @@
 }
 
 .thresholdTarget {
-  font-weight: $font-medium;
+  font-weight: $font-normal;
 }
 
 // A-4: the relocated "agreed by half…" hint, captioning the bar it explains.

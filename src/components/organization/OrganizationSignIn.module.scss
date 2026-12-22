@@ -25,7 +25,7 @@
 
 .label {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
 
   @include dark {

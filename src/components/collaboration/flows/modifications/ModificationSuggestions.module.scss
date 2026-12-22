@@ -27,7 +27,7 @@
 .addBtn {
   padding: $spacing-xs $spacing-md;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   color: $link;
   background: $field-wash;
   border: none;
@@ -90,7 +90,7 @@
   align-self: flex-end;
   padding: $spacing-sm $spacing-lg;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $on-action;
   background: $action;
   border: none;
@@ -133,7 +133,7 @@
 
 .fieldBadge {
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-500;
   background: $gray-100;
   padding: 1px $spacing-sm;
@@ -190,7 +190,7 @@
   gap: $spacing-xs;
   padding: $spacing-xs $spacing-sm;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   background: $surface;

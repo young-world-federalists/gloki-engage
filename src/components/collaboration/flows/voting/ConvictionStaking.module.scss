@@ -48,7 +48,7 @@
   border: none;
   border-radius: $radius-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   transition: opacity $transition-base;
 
@@ -133,7 +133,7 @@
   border-radius: $radius-md;
   background: $surface;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
   cursor: pointer;
   transition: all $transition-base;
@@ -286,7 +286,7 @@
   border-radius: $radius-md;
   background: $surface;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
   cursor: pointer;
   transition: border-color $transition-base;
@@ -347,7 +347,7 @@
   border-radius: $radius-md;
   background: $surface;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
   cursor: pointer;
   white-space: nowrap;
@@ -392,7 +392,7 @@
 .statLabel {
   font-size: $text-xs;
   color: $gray-500;
-  font-weight: $font-medium;
+  @include control-label;
 
   @include dark {
     color: $dark-text-secondary;

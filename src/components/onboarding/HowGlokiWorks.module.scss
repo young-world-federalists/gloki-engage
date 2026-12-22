@@ -103,7 +103,7 @@
 .stateVerified {
   border-left-color: $success;
   color: $gray-900;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
 }
 
 .onePerson {
@@ -112,7 +112,7 @@
   gap: $spacing-sm;
   margin: 0;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-900;
 
   svg {

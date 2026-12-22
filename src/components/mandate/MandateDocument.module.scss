@@ -200,7 +200,7 @@
 .indicatorLabel {
   margin: 0;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
 
   @include dark {
@@ -354,7 +354,7 @@
   align-items: center;
   gap: $spacing-xs;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: $gray-500;
 

@@ -21,7 +21,7 @@
 .eyebrow {
   font-size: 0.75rem;
   color: $gray-500;
-  font-weight: $font-medium;
+  @include control-label;
   // sentence case — NOT uppercase
 }
 
@@ -38,7 +38,7 @@
 // ─── Name (the page h1) ───────────────────────
 .name {
   font-size: 1.5rem;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-900;
   margin: 0;
   line-height: 1.2;

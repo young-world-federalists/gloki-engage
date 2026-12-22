@@ -10,7 +10,7 @@
   background: transparent;
   color: $gray-600;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   line-height: 1;
   white-space: nowrap;
 }

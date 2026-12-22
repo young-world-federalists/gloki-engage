@@ -74,7 +74,7 @@ h1, h2, h3, h4, h5, h6 {
   label {
     display: block;
     margin-bottom: $spacing-sm;
-    font-weight: $font-medium;
+    @include control-label;
     color: $gray-700;
   }
 }
@@ -91,7 +91,7 @@ h1, h2, h3, h4, h5, h6 {
   padding: $spacing-xs $spacing-md;
   border-radius: $radius-full;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
 
   &.open {
     background-color: $warning-surface;

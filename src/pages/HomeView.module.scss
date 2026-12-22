@@ -58,7 +58,7 @@
   margin-right: -#{$spacing-sm};
   border-radius: $radius-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $link;
   cursor: pointer;
   white-space: nowrap;
@@ -227,7 +227,7 @@
 
 .mandateTitle {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-800;
   line-height: 1.35;
   display: -webkit-box;

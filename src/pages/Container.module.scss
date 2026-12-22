@@ -36,7 +36,7 @@
         min-width: 0;
         flex: 1;
         color: $gray-600;
-        font-weight: $font-medium;
+        @include control-label;
         font-size: $text-sm;
         background: transparent;
         border: none;

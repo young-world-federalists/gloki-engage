@@ -83,7 +83,7 @@
 .textLink {
   color: $link;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   text-decoration: underline;
 
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }

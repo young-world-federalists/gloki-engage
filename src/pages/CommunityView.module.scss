@@ -46,7 +46,7 @@
     border: none;
     border-radius: $radius-md;
     font-size: $text-sm;
-    font-weight: $font-medium;
+    @include control-label;
     color: $gray-700;
     text-align: left;
     cursor: pointer;

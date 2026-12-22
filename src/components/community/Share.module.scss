@@ -81,7 +81,7 @@
           border: 1px solid $gray-200;
 
           .label {
-            font-weight: $font-medium;
+            @include control-label;
             color: $gray-700;
             font-size: $text-sm;
           }
@@ -118,7 +118,7 @@
           border: 1px solid $gray-300;
           border-radius: $radius-md;
           font-size: $text-sm;
-          font-weight: $font-medium;
+          @include control-label;
           cursor: pointer;
           transition: all $transition-base;
 

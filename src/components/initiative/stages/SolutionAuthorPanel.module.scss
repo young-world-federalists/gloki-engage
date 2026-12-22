@@ -132,7 +132,7 @@
   padding: $spacing-sm $spacing-md;
   border-radius: $radius-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   transition: opacity $transition-base;
 

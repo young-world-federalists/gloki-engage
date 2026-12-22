@@ -49,7 +49,7 @@
   border: none;
   border-radius: $radius-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   transition: background $transition-base;
 
@@ -178,7 +178,7 @@
   background: none;
   border: none;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-500;
   cursor: pointer;
   border-radius: $radius-sm;

@@ -25,7 +25,7 @@
 .title {
   margin: 0;
   font-size: $text-base;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
 }
 

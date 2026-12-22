@@ -17,7 +17,7 @@
 
 .infoLabel {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-600;
 
   @include dark {

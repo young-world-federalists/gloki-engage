@@ -19,7 +19,7 @@
   border-radius: $radius-md;
   color: $gray-600;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
 
   &:hover {
@@ -78,7 +78,7 @@
 }
 .fieldLabel {
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-700;
 }
 .fieldHint {

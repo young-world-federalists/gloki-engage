@@ -94,7 +94,7 @@
   display: inline-flex;
   align-items: center;
   gap: $spacing-xs;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-700;
 
   @include dark {
@@ -153,7 +153,7 @@
 .sectionHint {
   margin: 0;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-500;
 }
 
@@ -292,7 +292,7 @@
 
 .supportCount {
   font-size: $text-xs;
-  font-weight: $font-medium;
+  font-weight: $font-normal;
   color: $gray-500;
   font-variant-numeric: tabular-nums;
 
@@ -376,7 +376,7 @@
   padding: $spacing-sm;
   min-height: 44px;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-600;
   background: transparent;
   border: 1px solid $gray-200;

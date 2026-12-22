@@ -5,7 +5,7 @@
   align-items: center;
   gap: $spacing-xs;
   border-radius: $radius-full;
-  font-weight: $font-medium;
+  @include control-label;
   white-space: nowrap;
   line-height: 1;
 }

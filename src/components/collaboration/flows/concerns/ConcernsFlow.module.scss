@@ -32,7 +32,7 @@
   border: 1.5px dashed $gray-300;
   border-radius: $radius-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-500;
   cursor: pointer;
   transition: all $transition-base;
@@ -95,7 +95,7 @@
   border: none;
   border-radius: $radius-sm;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   transition: background $transition-base;
   &:hover { background: $error-dark; }
@@ -230,7 +230,7 @@
   font-size: $text-xs;
 }
 
-.countSupport  { color: $error-text; font-weight: $font-medium; }
+.countSupport  { color: $error-text; font-weight: $font-normal; }
 .countReject   { color: $gray-500; }
 .countResolved { color: $success-text; }
 
@@ -248,7 +248,7 @@
   padding: 3px $spacing-sm;
   border-radius: $radius-sm;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   transition: all $transition-base;
   border: 1px solid $gray-200;
@@ -288,7 +288,7 @@
   border: 1px solid $gray-200;
   border-radius: $radius-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-600;
   cursor: pointer;
   transition: all $transition-base;
@@ -338,7 +338,7 @@
   border: 1px solid $gray-200;
   border-radius: $radius-sm;
   font-size: $text-xs;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-500;
   cursor: pointer;
   text-transform: capitalize;

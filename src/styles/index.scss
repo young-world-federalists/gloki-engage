@@ -134,7 +134,7 @@ main:focus {
 
 // Links are blue WORDS: $word-blue (6.7:1), never brand $primary as text.
 a {
-  font-weight: $font-medium;
+  font-weight: inherit; // 500 never rendered in the reading font
   color: $link;
   text-decoration: inherit;
   text-underline-offset: 0.18em;
@@ -164,7 +164,7 @@ button {
   padding: 0.6em 1.2em;
   font-size: $text-base;
   line-height: $leading-ui;
-  font-weight: $font-medium;
+  font-weight: $font-normal; // raw buttons speak in the reading font; the shared Button sets Jost itself
   font-family: inherit;
   background-color: transparent;
   color: inherit;

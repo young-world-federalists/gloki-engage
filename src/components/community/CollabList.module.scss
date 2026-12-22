@@ -68,7 +68,7 @@
 .itemTitle {
   flex: 1;
   font-size: $text-base;
-  font-weight: $font-medium;
+  @include control-label;
   color: $gray-800;
 }
 
@@ -89,7 +89,7 @@
   border: none;
   border-radius: $radius-md;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   cursor: pointer;
   transition: background $transition-fast;
 

@@ -69,7 +69,7 @@
   border: none;
   border-top: 1px solid $gray-200;
   font-size: $text-sm;
-  font-weight: $font-medium;
+  @include control-label;
   font-family: inherit;
   color: $gray-700;
   cursor: pointer;

@@ -63,7 +63,7 @@
           display: flex;
           align-items: center;
           gap: $spacing-sm;
-          font-weight: $font-medium;
+          @include control-label;
           color: $gray-700;
           font-size: $text-sm;
           flex-wrap: wrap;
@@ -208,7 +208,7 @@
             border: none;
             border-radius: $radius-sm;
             font-size: $text-sm;
-            font-weight: $font-medium;
+            @include control-label;
             cursor: pointer;
             transition: filter $transition-base;
 

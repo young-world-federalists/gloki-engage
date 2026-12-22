@@ -314,6 +314,37 @@ $sticky-scroll-offset: 76px;
   box-sizing: border-box;
 }
 
+// Type roles (21 Dec 2026). Weight 500 and 600 exist only in Jost, so a label that
+// wants a medium weight must also ask for Jost: use these instead of a bare
+// `font-weight: $font-medium`. Reading text is 400 or $body-strong.
+@mixin control-label {
+  // Labels of controls, tabs, chips, nav rows, kickers.
+  font-family: $font-display;
+  font-weight: $font-medium;
+}
+@mixin card-title {
+  font-family: $font-display;
+  font-size: $text-base;
+  font-weight: $font-semibold;
+  line-height: $leading-heading;
+  color: $text;
+}
+@mixin section-heading {
+  font-family: $font-display;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+  line-height: $leading-heading;
+  color: $text;
+  margin: 0;
+}
+@mixin caption {
+  font-family: $font-body;
+  font-size: $text-xs;
+  font-weight: $font-normal;
+  line-height: $leading-ui;
+  color: $text-soft;
+}
+
 // Figures that sit in a column, update in place, or get compared to each other
 // (tallies, counts, percentages, strengths) render with fixed-width digits, so a
 // number doesn't jitter sideways when it changes and columns of numbers line up.
