@@ -20,12 +20,6 @@
   border-color: $text;
 }
 
-.nextLabel {
-  margin: 0;
-  font-size: $text-sm;
-  color: $ink-soft;
-}
-
 .nextTitle {
   margin: 0;
   font-size: $text-xl;
@@ -319,7 +313,6 @@
     color: $dark-text;
   }
 
-  .nextLabel,
   .paper,
   .organizer,
   .quiet,

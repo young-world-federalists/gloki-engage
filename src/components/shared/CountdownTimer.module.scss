@@ -13,7 +13,7 @@
   font-weight: $font-bold;
   line-height: 1;
   color: $success-on-surface; /* 7.68:1 on white (AA) — contrast fix, ruling R2 */
-  animation: pulse 2s ease-in-out infinite;
+  // No pulse (22 Dec 2026): the figure counting down is the movement.
 
   @include dark {
     color: $success-on-dark;
@@ -24,20 +24,4 @@
   font-size: $text-sm;
   color: $text-soft;
   text-align: center;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.6;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .value {
-    animation: none;
-  }
 }

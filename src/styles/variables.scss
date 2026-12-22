@@ -444,11 +444,13 @@ $sticky-scroll-offset: 76px;
     border-color: $state-line;
   }
 }
-// The current row: aria-current, aria-selected.
+// The current row: aria-current, aria-selected. The field ground and a heavier
+// label, never a bar down one side (22 Dec 2026). Jost rows take 600; a row in
+// the reading font shows its 700.
 @mixin selected-row {
   background-color: $field;
   color: $text;
-  box-shadow: inset 3px 0 0 $text;
+  font-weight: $font-semibold;
 }
 // A disabled control is a pale slot with a readable label, never a faded copy.
 @mixin disabled-control {

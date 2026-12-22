@@ -162,11 +162,10 @@
   color: $text-soft;
 }
 
-// Before you start: plain paragraphs on an ink rule. Not a warning box.
+// Before you start: plain paragraphs under their heading. Not a warning box,
+// and no rule down the side: the heading already sets them apart.
 .know {
   margin: 0;
-  padding-left: $spacing-md;
-  border-left: 3px solid $text;
   font-size: $text-base;
   line-height: $leading-read;
   color: $text;
@@ -390,19 +389,23 @@
   }
 }
 
-// A failed sign-in, in plain words. No red fill: a hairline box with a red left
-// edge, an icon, a title, one paragraph, and the raw message folded away.
+// A failed sign-in, in plain words: a box with a 1px red edge all round on the
+// error tone's light ground, an icon, a title, one paragraph, and the raw
+// message folded away. No stripe down one side.
 .problem {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: $spacing-md;
   align-items: start;
   padding: $spacing-lg;
-  border: 1px solid $line;
-  border-left: 3px solid $error-text;
+  border: 1px solid $error-text;
   border-radius: $radius-md;
-  background: $surface;
+  background: $error-surface;
   text-align: left;
+
+  @include dark {
+    background: $error-surface-dark;
+  }
 }
 
 .problemIcon {
@@ -497,10 +500,10 @@
   }
 }
 
-// While the node's window is open: say where to look.
+// While the node's window is open: say where to look. The field tint sets it
+// apart; no stripe down one side.
 .waiting {
   padding: $spacing-md $spacing-lg;
-  border-left: 3px solid $primary;
   background: $field;
   border-radius: $radius-md;
   text-align: left;

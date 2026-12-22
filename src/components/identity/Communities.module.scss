@@ -283,8 +283,9 @@
     .spinner {
       width: 40px;
       height: 40px;
+      // A loading ring: one quarter of the ring in the text colour turns.
       border: 4px solid $gray-200;
-      border-top: 4px solid currentColor;
+      border-top-color: currentColor;
       border-radius: 50%;
       animation: spin 1s linear infinite;
       margin-bottom: $spacing-lg;

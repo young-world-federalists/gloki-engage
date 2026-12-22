@@ -104,11 +104,9 @@ const OrganizationHome: React.FC = () => {
                     className={styles.card}
                     onClick={() => navigate(`/mandate/${m.communityId}/${m.id}`)}
                   >
-                    <span className={styles.cardEyebrow}>
-                      <ScrollText size={14} aria-hidden />
-                      {m.communityName}
-                    </span>
                     <span className={styles.cardTitle}>{m.title}</span>
+                    {/* The community, on the line under the title: no label above it. */}
+                    <span className={styles.cardCommunity}>{m.communityName}</span>
                     {m.description && <span className={styles.cardBody}>{m.description}</span>}
                     <span className={styles.cardCta}>
                       {t('org.home.openMandate', 'Read it')}

@@ -77,8 +77,8 @@ const CollabPage: React.FC<{ communityId: string }> = ({ communityId }) => {
 };
 
 // S23 — per-section header config. Each community mini-app renders its title +
-// intro in the AppHeader title block (one box: eyebrow = community name, h1 =
-// section title, subtitle = section intro) instead of an in-content header.
+// intro in the AppHeader title block (one box: h1 = section title, subtitle =
+// community name · section intro) instead of an in-content header.
 // [i18n key, English default] pairs; the copy is unchanged from the old headers.
 const SECTION_HEADS: Record<string, { title: [string, string]; subtitle?: [string, string] }> = {
   collab: {
@@ -416,10 +416,13 @@ const CommunityView: React.FC = () => {
         : inChatTopic ? `/community/${communityId}/chat`
         : `/community/${communityId}`,
       )}
-      eyebrow={props.name}
       title={collabTitle ?? t(...sectionHead.title)}
-      // The intro line belongs to the section's list page, not its deep views.
-      subtitle={collabId || inChatTopic || !sectionHead.subtitle ? undefined : t(...sectionHead.subtitle)}
+      // The community's name goes in the line under the title, not in a label
+      // above it (22 Dec 2026). The intro follows it on the section's list
+      // page only, not on its deep views.
+      subtitle={collabId || inChatTopic || !sectionHead.subtitle
+        ? props.name
+        : <>{props.name} · {t(...sectionHead.subtitle)}</>}
     />
   ) : (
     // Community home — the community name is the page's single <h1>, kept for

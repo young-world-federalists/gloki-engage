@@ -100,9 +100,6 @@ const Page: React.FC<PageProps> = ({ data, at, checking, onCheckAgain }) => {
   return (
     <>
       <PublisherNotice standing={standing} />
-      <p className={styles.context} dir="auto">
-        {record.communityName}. {record.title}
-      </p>
       <h1 className={styles.headline}>
         {!sound ? t('pilot.result.headline.unsound', 'This result cannot be relied on')
           : winner === null ? t('pilot.result.noWinner', 'No ballot was counted, so no draft was chosen.') : (
@@ -115,6 +112,10 @@ const Page: React.FC<PageProps> = ({ data, at, checking, onCheckAgain }) => {
       {winner !== null && (
         <p className={styles.lead}>{[supportText(t, result.deciding, winner), countries].filter(Boolean).join(' ')}</p>
       )}
+      {/* Who asked what: a line under the answer, not a label over it. */}
+      <p className={styles.context} dir="auto">
+        {record.communityName}. {record.title}
+      </p>
       {recount.state === 'differs' && (
         <Banner tone="error" className={styles.alarm} title={t('pilot.result.public.differs.title', 'The count made here does not match')}>
           {t('pilot.result.public.differs.body', 'Your browser counted the ballots again and got other totals than the published ones. Do not rely on this result.')}

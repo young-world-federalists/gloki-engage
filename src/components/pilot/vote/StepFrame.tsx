@@ -6,15 +6,15 @@ interface StepFrameProps {
   title: string;
   /** "Step 2 of 4", translated. */
   progress?: string;
-  /** Stands above the title and is read with it: which ballot this is. */
-  kicker?: React.ReactNode;
+  /** Which ballot this is: a line under the title, read with it. */
+  ballot?: React.ReactNode;
   /** The person came here from another step: bring it into view and into focus. */
   arrive: boolean;
   children: React.ReactNode;
 }
 
 /** One step of the visit. Give each step its own `key`, so that it arrives anew. */
-const StepFrame: React.FC<StepFrameProps> = ({ title, progress, kicker, arrive, children }) => {
+const StepFrame: React.FC<StepFrameProps> = ({ title, progress, ballot, arrive, children }) => {
   const id = useId();
   const frame = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -25,11 +25,15 @@ const StepFrame: React.FC<StepFrameProps> = ({ title, progress, kicker, arrive, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <section ref={frame} tabIndex={-1} aria-labelledby={kicker ? `${id}-kicker ${id}` : id} className={styles.step}>
-      <div>
-        {progress && <p className={styles.progress}>{progress}</p>}
-        {kicker && <div id={`${id}-kicker`} className={styles.kicker}>{kicker}</div>}
+    <section ref={frame} tabIndex={-1} aria-labelledby={ballot ? `${id}-ballot ${id}` : id} className={styles.step}>
+      <div className={styles.head}>
         <h2 id={id} className={styles.title}>{title}</h2>
+        {(ballot || progress) && (
+          <div className={styles.stepMeta}>
+            {ballot && <div id={`${id}-ballot`} className={styles.ballotName}>{ballot}</div>}
+            {progress && <p className={styles.progress}>{progress}</p>}
+          </div>
+        )}
       </div>
       {children}
     </section>

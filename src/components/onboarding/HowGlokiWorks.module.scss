@@ -87,25 +87,29 @@
   color: $gray-800;
 }
 
+// Three states as plain rows, a hairline between them. No rule down the side.
 .states {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: $spacing-sm;
 }
 
 .state {
   font-size: $text-sm;
   line-height: 1.4;
   color: $gray-700;
-  padding-left: $spacing-md;
-  border-left: 2px solid $gray-200;
+  padding: $spacing-sm 0;
+  text-wrap: pretty; // no one word alone on a last line
+
+  & + & {
+    border-top: 1px solid $line;
+  }
 }
 
+// The state the steps lead to: read in full ink.
 .stateVerified {
-  border-left-color: $primary; // verified is blue, as everywhere
   color: $gray-900;
   font-weight: $font-normal;
 }
@@ -141,11 +145,9 @@
   }
   .state {
     color: $dark-text-secondary;
-    border-left-color: $dark-border;
   }
   .stateVerified {
     color: $dark-text;
-    border-left-color: $primary;
   }
   .onePerson {
     color: $dark-text;

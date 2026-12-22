@@ -296,7 +296,7 @@
 // ─── The public page ────────────────────────────────────────────────────────
 
 .context {
-  margin: 0 0 $spacing-sm;
+  margin: $spacing-sm 0 0;
   font-size: $text-sm;
   line-height: 1.5;
   color: $ink-soft;

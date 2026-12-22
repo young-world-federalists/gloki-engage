@@ -12,20 +12,7 @@
   gap: $spacing-md;
 }
 
-// ─── Eyebrow row ──────────────────────────────
-.eyebrowRow {
-  display: flex;
-  align-items: center;
-  gap: $spacing-sm;
-}
-
-.eyebrow {
-  font-size: $text-xs;
-  color: $text-soft;
-  @include control-label;
-  // sentence case — NOT uppercase
-}
-
+// ─── Demo marker: at the end of the counts line ─
 .demoPill {
   font-size: $text-2xs;
   font-weight: $font-bold;

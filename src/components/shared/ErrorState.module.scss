@@ -1,17 +1,15 @@
 @use '../../styles/variables' as *;
+@use '../../styles/notice' as *;
 
-// A card with a red bar on its start edge. Flat: no red ground, no red words.
+// The error notice box (styles/_notice.scss): the red edge all round, the error
+// surface, the icon for the tone. The same look as <Banner tone="error">.
 .error {
+  @include notice-box(error);
   display: flex;
   align-items: flex-start;
   gap: $spacing-md;
   text-align: left;
   padding: $spacing-lg;
-  background: $surface;
-  border: 1px solid $line;
-  border-left: 3px solid $error-text;
-  border-radius: $radius-lg;
-  color: $text;
 }
 
 // Inside a card that already has its own edge.
@@ -20,10 +18,16 @@
   background: transparent;
   border: 0;
   border-radius: 0;
+  color: $text;
 }
 
 .icon {
   flex-shrink: 0;
+  color: inherit; // the tone's words colour: red on the light surface, light on the dark one
+}
+
+// Inside a card the box is gone, so the icon carries the tone in red.
+.compact .icon {
   color: $error-text;
 }
 
@@ -37,13 +41,23 @@
 
 .title {
   @include card-title;
+  color: inherit;
   margin: 0;
 }
 
+// On the tinted ground the words keep the tone's colour, never a grey.
 .message {
   margin: 0;
   font-size: $text-sm;
   line-height: $leading-read;
+  color: inherit;
+}
+
+.compact .title {
+  color: $text;
+}
+
+.compact .message {
   color: $text-soft;
 }
 

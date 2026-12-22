@@ -19,8 +19,15 @@
   gap: $spacing-sm;
 }
 
+.head {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
 .icon {
   display: flex;
+  flex-shrink: 0;
   color: $gray-600;
 
   @include dark {

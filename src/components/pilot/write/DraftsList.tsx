@@ -119,13 +119,13 @@ const DraftCard: React.FC<{ draft: Draft; all: Draft[]; open: boolean }> = ({ dr
   const mine = rules.sameAgent(draft.author, me);
   return (
     <Card as="li" interactive className={styles.card}>
-      {mine && <Badge tone="primary">{t('pilot.write.yours', 'Your draft')}</Badge>}
       <h3 className={styles.cardTitle} dir="auto">
         <Link className={styles.cardLink} to={paths.roundPath(address, `draft/${draft.id}`)}>{draft.title}</Link>
       </h3>
       <p className={styles.by}>
         <span className={styles.meta}>{t('pilot.write.by', 'Written by')}</span>
         <Signer agent={draft.author} name={draft.authorName} country={draft.country} size="sm" />
+        {mine && <Badge tone="primary">{t('pilot.write.yours', 'Your draft')}</Badge>}
       </p>
       <p className={styles.preview} dir="auto">{draft.body}</p>
       <Cosigners people={draft.cosigners} me={me} />
