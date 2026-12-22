@@ -9,7 +9,7 @@ import { useDemoLink } from '../../../hooks/useDemoMode';
  * anyone else goes to "Join a community", where an invitation is opened,
  * pasted or scanned: joining always takes one.
  */
-export function joinPath(communityId: string, holdsCommunity: boolean): string {
+function joinPath(communityId: string, holdsCommunity: boolean): string {
   return holdsCommunity ? `/community/${communityId}` : '/identity/join';
 }
 
