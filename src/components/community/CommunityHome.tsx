@@ -267,7 +267,7 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
                   return (
                     <Card key={sample.id} as="article" className={`${styles.card} ${styles.sampleCard}`}>
                       <div className={styles.cardHeader}>
-                        <Badge tone={meta.tone}>
+                        <Badge tone="stage">
                           <span className={styles.badgeInner}>
                             <Icon size={12} />
                             {t(meta.labelKey, meta.labelDefault)}
