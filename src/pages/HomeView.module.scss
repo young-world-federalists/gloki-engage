@@ -279,7 +279,7 @@
   overflow: hidden;
 }
 
-// ─── Responsive — the 360px flagship must hold ──────────────────────────
+// ─── Responsive: the 360px flagship must hold ──────────────────────────
 @media (max-width: $breakpoint-sm) {
   .home {
     padding-top: $spacing-md; // tighten vertical only; horizontal gutter stays $content-gutter (law)
