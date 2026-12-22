@@ -75,8 +75,7 @@
   }
 
   &:focus-visible {
-    outline: $focus-ring-width solid $focus-ring;
-    outline-offset: 2px;
+    @include focus-ring;
     opacity: 1;
   }
 }

@@ -65,17 +65,12 @@
   background: transparent;
   border: none;
   border-radius: $radius-full;
-  color: $gray-500;
+  color: $text-soft;
   cursor: pointer;
-  transition: background-color $transition-base, color $transition-base;
+  @include pressable-row;
 
   &:hover {
-    background-color: $gray-100;
-    color: $gray-800;
-  }
-
-  &:active {
-    background-color: $gray-200;
+    color: $text;
   }
 
   &:focus-visible {
@@ -105,28 +100,19 @@
   font-weight: $font-medium;
   text-align: left;
   cursor: pointer;
-  transition: background-color $transition-base, color $transition-base;
+  @include pressable-row;
 
   svg {
     flex-shrink: 0;
-    color: $gray-500;
+    color: $text-soft;
   }
 
   .menuItemLabel {
     flex: 1;
   }
 
-  &:hover {
-    background-color: $gray-50;
-    color: $gray-900;
-
-    svg {
-      color: $gray-700;
-    }
-  }
-
-  &:active {
-    background-color: $gray-100;
+  &:hover svg {
+    color: $text;
   }
 
   &:focus-visible {
@@ -208,40 +194,6 @@
 
   .panelTitle {
     color: $dark-text;
-  }
-
-  .closeButton {
-    color: $dark-text-secondary;
-
-    &:hover {
-      background-color: $dark-border;
-      color: $dark-text;
-    }
-
-    &:active {
-      background-color: $dark-surface;
-    }
-  }
-
-  .menuItem {
-    color: $dark-text-secondary;
-
-    svg {
-      color: $dark-text-secondary;
-    }
-
-    &:hover {
-      background-color: $dark-surface;
-      color: $dark-text;
-
-      svg {
-        color: $dark-text;
-      }
-    }
-
-    &:active {
-      background-color: $dark-surface;
-    }
   }
 
   .menuItemDanger {

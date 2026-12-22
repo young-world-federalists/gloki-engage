@@ -29,9 +29,18 @@
     transform: translateY(1px);
   }
 
-  &:disabled {
-    opacity: 0.55;
+  // Disabled is a pale slot with a readable label, not a faded slab that still
+  // looks pressable. A loading button stays as it is (the ink slab with a spinner).
+  &:disabled:not([aria-busy='true']) {
+    background-color: $disabled-bg;
+    color: $disabled-text;
+    border-color: $line;
+    opacity: 1;
     cursor: not-allowed;
+  }
+
+  &[aria-busy='true'] {
+    cursor: progress;
   }
 }
 
@@ -91,11 +100,17 @@
 
 .ghost {
   background-color: transparent;
-  color: $gray-600;
+  color: $text-soft;
 
   &:hover:not(:disabled) {
-    background-color: $gray-100;
-    color: $gray-800;
+    background-color: $state-hover;
+    color: $text;
+  }
+
+  &:disabled:not([aria-busy='true']) {
+    background-color: transparent;
+    border-color: transparent;
+    color: $disabled-text;
   }
 }
 
@@ -155,14 +170,5 @@
   .destructive:hover:not(:disabled) {
     background-color: $error-surface-dark;
     color: $dark-text;
-  }
-
-  .ghost {
-    color: $dark-text-secondary;
-
-    &:hover:not(:disabled) {
-      background-color: $dark-tint-subtle;
-      color: $dark-text;
-    }
   }
 }

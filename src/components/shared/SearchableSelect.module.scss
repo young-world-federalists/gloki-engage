@@ -55,31 +55,12 @@
   font-size: $text-sm;
   text-align: left;
   min-height: 44px;
+  color: $text;
+  @include pressable-row;
 
-  &:hover {
-    background: $gray-50;
-  }
-
-  &.selected {
-    background: $field-wash;
-    color: $link;
-  }
-
-  @include dark {
-    color: $dark-text;
-
-    &:hover {
-      background: $dark-border;
-    }
-
-    &.selected {
-      background: $dark-tint-raised;
-      color: $primary-on-dark;
-
-      &:hover {
-        background: $dark-tint-strong;
-      }
-    }
+  &.selected,
+  &[aria-selected='true'] {
+    @include selected-row;
   }
 }
 

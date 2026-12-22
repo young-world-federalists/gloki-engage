@@ -13,8 +13,8 @@
   border: 1px solid $gray-200;
   cursor: pointer;
 
-  &:hover { background: $gray-100; }
-  &:disabled { opacity: 0.5; cursor: default; }
+  @include pressable-row;
+  @include disabled-control;
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;

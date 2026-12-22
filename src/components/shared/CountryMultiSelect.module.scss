@@ -40,10 +40,7 @@
     outline-offset: 2px;
   }
 
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
+  @include disabled-control;
 
   @include dark {
     color: $dark-text;

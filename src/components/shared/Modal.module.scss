@@ -59,14 +59,14 @@
   height: $touch-target-min;
   border-radius: $radius-md;
   background: transparent;
-  color: $gray-500;
+  color: $text-soft;
   border: none;
   cursor: pointer;
   flex-shrink: 0;
+  @include pressable-row;
 
   &:hover {
-    background: $gray-100;
-    color: $gray-700;
+    color: $text;
   }
 }
 
@@ -116,14 +116,5 @@
 
   .body {
     color: $dark-text-secondary;
-  }
-
-  .close {
-    color: $dark-text-secondary;
-
-    &:hover {
-      background: $dark-tint-raised;
-      color: $dark-text;
-    }
   }
 }

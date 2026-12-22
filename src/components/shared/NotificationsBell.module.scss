@@ -14,6 +14,13 @@
   color: inherit;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
+  @include pressable-row;
+
+  // It is a link, but it reads as an icon button: no blue, no underline on hover.
+  &:hover {
+    color: inherit;
+    text-decoration: none;
+  }
 
   // Expand the hit area without changing the visual rhythm beside the menu.
   &::after {

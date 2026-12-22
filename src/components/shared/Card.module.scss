@@ -30,16 +30,8 @@
 
 .interactive {
   cursor: pointer;
-  transition: transform $transition-fast, border-color $transition-base;
   -webkit-tap-highlight-color: transparent;
-
-  &:hover {
-    border-color: $text;
-  }
-
-  &:active {
-    transform: translateY(1px);
-  }
+  @include pressable-card;
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
@@ -48,16 +40,6 @@
 }
 
 @include dark {
-  .card {
-    background-color: $dark-bg;
-    border-color: $dark-border;
-    color: $dark-text;
-  }
-
-  .interactive:hover {
-    border-color: $dark-text-secondary;
-  }
-
   .inset {
     background-color: $dark-surface;
     color: $dark-text;

@@ -391,6 +391,56 @@ $sticky-scroll-offset: 76px;
   margin-top: $spacing-xs;
 }
 
+// States (21 Dec 2026). One system for hover, pressed, selected, disabled and
+// focus. A hover rule may not use $shadow-*, $gray-50 or $gray-300: they draw nothing.
+// Hover and pressed grounds for a row, an option, an icon button.
+@mixin pressable-row {
+  transition: background-color $transition-fast ease-out;
+  @media (hover: hover) {
+    &:hover:not(:disabled):not([aria-disabled='true']) {
+      background-color: $state-hover;
+    }
+  }
+  &:active:not(:disabled):not([aria-disabled='true']) {
+    background-color: $state-press;
+  }
+}
+// Hover border and pressed ground for a whole-card target.
+@mixin pressable-card {
+  transition: border-color $transition-fast ease-out, background-color $transition-fast ease-out;
+  @media (hover: hover) {
+    &:hover {
+      border-color: $state-line;
+    }
+  }
+  &:active {
+    background-color: $state-hover;
+    border-color: $state-line;
+  }
+}
+// The current row: aria-current, aria-selected.
+@mixin selected-row {
+  background-color: $field;
+  color: $text;
+  box-shadow: inset 3px 0 0 $text;
+}
+// A disabled control is a pale slot with a readable label, never a faded copy.
+@mixin disabled-control {
+  &:disabled,
+  &[aria-disabled='true'] {
+    background-color: $disabled-bg;
+    color: $disabled-text;
+    border-color: $line;
+    opacity: 1;
+    cursor: not-allowed;
+  }
+}
+// Only where the global :focus-visible ring is overridden.
+@mixin focus-ring {
+  outline: $focus-ring-width solid $focus-ring;
+  outline-offset: 2px;
+}
+
 // Figures that sit in a column, update in place, or get compared to each other
 // (tallies, counts, percentages, strengths) render with fixed-width digits, so a
 // number doesn't jitter sideways when it changes and columns of numbers line up.

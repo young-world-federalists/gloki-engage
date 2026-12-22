@@ -38,8 +38,8 @@
 
   // Hover only on inactive segments — keep text readable (no light-on-light).
   &:hover:not(.segmentActive) {
-    color: $gray-900;
-    background: rgba($ink, 0.04);
+    color: $text;
+    background: $state-hover;
   }
 
   &:focus-visible {
@@ -100,7 +100,6 @@
 
     &:hover:not(.segmentActive) {
       color: $dark-text;
-      background: $dark-tint-subtle;
     }
   }
 
