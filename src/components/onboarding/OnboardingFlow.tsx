@@ -70,6 +70,13 @@ const OnboardingFlow: React.FC = () => {
     headingRef.current?.focus();
   }, [index]);
 
+  // The tab names the step: its heading, then the app. Runs after AppHeader's
+  // own title effect (a child), and again when the heading's words change.
+  useEffect(() => {
+    const heading = headingRef.current?.textContent?.trim();
+    if (heading) document.title = `${heading} | Gloki`;
+  });
+
   const go = (nextIndex: number) => setIndex(nextIndex);
 
   // Where the profile save stands, for the Ready step: it says "saved" only

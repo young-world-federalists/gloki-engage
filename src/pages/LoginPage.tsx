@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/useAuth';
 import { Server, ArrowLeft, ArrowRight, Building2, AlertCircle, X } from 'lucide-react';
 import { useT } from '../i18n';
@@ -75,9 +75,11 @@ function storedProblem(): SignInProblem | null {
 interface LoginPageProps {
   /** S42 — beta only: the doors page renders this as its sign-in screen and owns "Back". */
   onBack?: () => void;
+  /** true when the person came here by choosing a door: focus moves to the heading, so a screen reader says where they are. */
+  focusHeading?: boolean;
 }
 
-const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
+const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const { login, isSigningIn } = useAuth();
   const t = useT();
   const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER_URL);
@@ -107,6 +109,22 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
   const door = isBeta ? getBetaDoor() : null;
   const newcomer = door !== null;
   const [showServer, setShowServer] = useState(!isBeta);
+
+  // The tab names the screen, and a screen change by the person's own choice
+  // moves focus to its heading.
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const headingText = isBeta
+    ? newcomer ? t('beta.node.title', 'Create your account') : t('beta.node.titleReturning', 'Welcome back')
+    : t('login.title', 'Welcome to Gloki');
+  useEffect(() => {
+    document.title = `${headingText} | Gloki`;
+    return () => {
+      document.title = 'Gloki';
+    };
+  }, [headingText]);
+  useEffect(() => {
+    if (focusHeading) headingRef.current?.focus();
+  }, [focusHeading]);
 
   // Clear the stored error after its initial value has been loaded into state.
   useEffect(() => {
@@ -417,8 +435,8 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
         <div className={styles.explain}>
           {isBeta ? (
             <>
-              <h1 className={styles.h1}>
-                {newcomer ? t('beta.node.title', 'Create your account') : t('beta.node.titleReturning', 'Welcome back')}
+              <h1 className={styles.h1} tabIndex={-1} ref={headingRef}>
+                {headingText}
               </h1>
               {newcomer && door && (
                 <p className={styles.joiningAs}>
@@ -436,7 +454,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack }) => {
             <>
               {/* Task-first: the explainer prose lives behind the (i) next to the title. */}
               <div className={styles.titleRow}>
-                <h1 className={styles.h1}>{t('login.title', 'Welcome to Gloki')}</h1>
+                <h1 className={styles.h1} tabIndex={-1} ref={headingRef}>{headingText}</h1>
                 <InfoDisclosure className={styles.infoTrigger} size="md" label={t('login.help.title', 'How Gloki works')}>
                   <div className={styles.helpBody}>
                     <p>{t('login.help.node', 'Gloki has no passwords. Your node, your own digital agent on the network, keeps your identity. When you sign in, your node asks you once to trust Gloki. After that, Gloki can post, join and comment in your name without asking again. Your final vote, backing a mandate, moving an initiative to its next stage, vouching for someone and a few other acts still ask for your passkey each time. New here? Your node creates your identity.')}</p>

@@ -47,6 +47,11 @@ $doors-wide: $breakpoint-lg; // two columns from here, as on the site
   letter-spacing: -0.012em;
   text-wrap: balance;
   color: $text;
+
+  // Focus moved here by the app (coming back from sign-in) draws no box; a keyboard's does.
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
 }
 
 .figure {

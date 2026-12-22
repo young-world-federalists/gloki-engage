@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Building2, ChevronRight } from 'lucide-react';
 import { Banner, Button, PersonFigure, VouchFigure } from '../../components/shared';
 import ProvenanceLine from '../../components/identity/ProvenanceLine';
@@ -30,16 +30,35 @@ const BetaDoorsPage: React.FC = () => {
   // page renders outside the router, so read the address directly.
   const [hasAsk] = useState(() => new URLSearchParams(window.location.search).has('ask'));
 
+  // Set once the person has moved between the two screens by their own choice:
+  // from then on a screen change moves focus to the new screen's heading.
+  const [moved, setMoved] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const heading = t('beta.doors.h1', 'You get in when people who know you vouch for you.');
+
   const choose = (kind: AccountKind | null) => {
     setBetaDoor(kind);
+    setMoved(true);
     setShowKeys(true);
   };
+
+  // The tab names the screen (the sign-in screen names itself).
+  useEffect(() => {
+    if (showKeys) return;
+    document.title = `${heading} | Gloki`;
+    if (moved) headingRef.current?.focus();
+    return () => {
+      document.title = 'Gloki';
+    };
+  }, [showKeys, heading, moved]);
 
   if (showKeys) {
     return (
       <LoginPage
+        focusHeading={moved}
         onBack={() => {
           setBetaDoor(null);
+          setMoved(true);
           setShowKeys(false);
         }}
       />
@@ -58,7 +77,7 @@ const BetaDoorsPage: React.FC = () => {
         )}
 
         <div className={styles.hero}>
-          <h1 className={styles.h1}>{t('beta.doors.h1', 'You get in when people who know you vouch for you.')}</h1>
+          <h1 className={styles.h1} tabIndex={-1} ref={headingRef}>{heading}</h1>
           <figure className={styles.figure}>
             <VouchFigure
               received={4}

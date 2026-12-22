@@ -19,8 +19,11 @@
   font-size: $text-2xl;
   font-weight: $font-semibold;
   color: $text;
-  outline: none;
 
+  // Focus moved here by the app on a step change draws no box; a keyboard's does.
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
