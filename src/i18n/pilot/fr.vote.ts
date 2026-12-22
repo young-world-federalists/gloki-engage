@@ -145,6 +145,7 @@ const fr: Dictionary = {
   'pilot.vote.receipt.stillAway': "Le nouvel envoi n’est pas arrivé dans les deux urnes. Attendez une minute, puis réessayez. Le bulletin ne peut pas compter deux fois.",
   'pilot.vote.start.why': "Pourquoi deux bulletins, et où vont-ils ?",
   'pilot.vote.receipt.kept': "Vos choix sont conservés dans ce navigateur. Toute personne qui l’utilise sur cet appareil peut les ouvrir ici.",
+  'pilot.vote.noPaper.neither': "Si aucun de ces cas n’est le vôtre, prévenez la personne qui organise. Vous ne figurez peut-être pas sur la liste des votants.",
 };
 
 export default fr;
