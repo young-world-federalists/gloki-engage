@@ -4,6 +4,8 @@ import en from './en';
 import fr from './fr';
 import sw from './sw';
 import { pilotFr, pilotSw } from './pilot';
+import { startLocale } from './browserLocale';
+import { isPilot } from '../appMode';
 
 export type { Locale, Vars } from './types';
 
@@ -32,25 +34,22 @@ function frenchSpacing(dict: Dictionary): Dictionary {
 const DICTS: Record<Locale, Dictionary> = { en, fr: frenchSpacing({ ...fr, ...pilotFr }), sw: { ...sw, ...pilotSw } };
 
 export const STORAGE_KEY = 'gloki.locale';
-const DEFAULT_LOCALE: Locale = 'en';
-
-function isLocale(v: string | null): v is Locale {
-  return v === 'en' || v === 'fr' || v === 'sw';
-}
 
 /**
  * Read the persisted locale outside React (for class components / pre-provider
- * code such as ErrorBoundary). Falls back to the default when storage is blocked
- * or empty. Components inside the tree should use `useI18n().locale` instead.
+ * code such as ErrorBoundary). When storage is blocked or empty: English, and in
+ * the pilot build the browser's language where that is French or Swahili. That
+ * one is not stored, so only a choice the person makes is remembered.
+ * Components inside the tree should use `useI18n().locale` instead.
  */
 export function getStoredLocale(): Locale {
+  let chosen: string | null = null;
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (isLocale(stored)) return stored;
+    chosen = localStorage.getItem(STORAGE_KEY);
   } catch {
-    /* localStorage unavailable — fall through to default */
+    /* localStorage unavailable: nothing was chosen */
   }
-  return DEFAULT_LOCALE;
+  return startLocale(chosen, isPilot ? navigator.languages : []);
 }
 
 /** Replace `{name}` tokens. Unknown tokens are left visible as `{name}`. */
