@@ -309,7 +309,7 @@ const Contact: React.FC = () => {
   if (!to) return null;
   return (
     <p className={styles.line}>
-      {t('pilot.result.contact', 'For a question, or to ask that a name be removed:')}{' '}
+      {t('pilot.result.contact', 'For a question about this result:')}{' '}
       {to.href ? <a className={styles.link} href={to.href}>{to.text}</a> : to.text}
     </p>
   );

@@ -13,8 +13,7 @@ import { DEMO_RECORD } from '../../../services/demo/pilot';
 // VITE_PILOT_CREDIT_LINE  One sentence on who ran the round, printed as it is, in
 //                         the words the organizations named in it agreed to.
 //                         Shown for a listed publisher only.
-// VITE_PILOT_CONTACT      An email address or an https link, for questions and for
-//                         asking to have a name removed.
+// VITE_PILOT_CONTACT      An email address or an https link, for questions about a result.
 // VITE_PILOT_SOURCE_URL   The https address of the source code this site is built from.
 
 /** Whether this site knows the publisher: `listed`, `other`, or `unknown` when it has no list. */

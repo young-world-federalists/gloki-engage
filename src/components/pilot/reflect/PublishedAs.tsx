@@ -34,7 +34,7 @@ const PublishedAs: React.FC<{ record: RecordRef }> = ({ record }) => {
           <>
             <p className={styles.text}>{t('pilot.reflect.published.listed', 'The result is published, so this can no longer be changed. You are listed like this:')}</p>
             <p className={styles.text}><CreditEntry credit={credit} /></p>
-            {credit.name && <NameStays />}
+            {credit.name && <NameStays published />}
           </>
         ) : (
           <p className={styles.text}>

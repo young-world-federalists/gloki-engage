@@ -209,6 +209,12 @@ differences or anything causal.
 - **A minimum number of ballots before a result is opened.** With two ballots cast, each voter
   reads the other's. Needs a box change; until then the organizer's page warns below five.
 
+- **Hiding a name after publication.** The published record cannot be changed and nobody can take a name off
+  it. The screens say so where a member chooses and where the organizer publishes, and say that an unsure member
+  can choose an option without their name. The site's own pages could leave a name out on request, but the
+  record on the organizer's node, and copies others made, would still hold it. Not built, and a question for
+  the ethics review.
+
 ## Words
 
 Say "draft", "co-sign", "ballot", "round", "result". Do not say "mandate", "DAO", "blockchain",
@@ -278,7 +284,7 @@ All are read when the app is built and are public in it. `docs/PILOT_HOSTING.md`
 | `VITE_BALLOT_CHECK` | who checked the ballot code and when, in plain words | the pages say it has not yet been checked by an outside party | `src/components/pilot/shared/ballotCheck.ts` |
 | `VITE_PILOT_PUBLISHERS` | whose records this site stands behind: `<server origin>\|<agent id>`, comma-separated. Any other record gets a notice, no organization line and no PDF | every record gets the neutral wording and no PDF | `src/components/pilot/result/site.ts` |
 | `VITE_PILOT_CREDIT_LINE` | the organization line on a listed record | no line | `result/site.ts` |
-| `VITE_PILOT_CONTACT` | whom to write to, an email or https link; also for taking a name off | no contact; people are told to ask the organizer | `result/site.ts`, `reflect/NameStays.tsx` |
+| `VITE_PILOT_CONTACT` | whom to write to with a question about a result, an email or https link. Not a way to take a name off: nothing can ("Designed, not built") | no contact on the public page | `result/site.ts` |
 | `VITE_PILOT_SOURCE_URL` | https link to the source code | no link | `result/site.ts` |
 | `VITE_BASE_PATH` | the path the site is served under; `/` for the pilot's own domain | `/gloki-engage/` in a production build | `vite.config.ts` |
 | `VITE_SITE_URL` | the site's address, for the link preview of the pilot build | the preview names no address | `vite.config.ts` |

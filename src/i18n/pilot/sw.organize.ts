@@ -109,7 +109,7 @@ const sw: Dictionary = {
   'pilot.organize.publish.done': "Matokeo sasa ni ya umma.",
   'pilot.organize.publish.notDone': "Matokeo bado si ya umma. Unaweza kujaribu tena.",
   'pilot.organize.publish.unsure': "Hatukuweza kuthibitisha kama yamechapishwa. Pakia ukurasa huu upya kabla ya kujaribu tena.",
-  'pilot.organize.publish.what': "Hiki ndicho hasa ambacho mtu yeyote kwenye intaneti ataweza kusoma. Hakiwezi kubadilishwa wala kuondolewa.",
+  'pilot.organize.publish.what': "Hiki ndicho hasa ambacho mtu yeyote kwenye intaneti ataweza kusoma. Hakiwezi kubadilishwa wala kuondolewa, na hakuna atakayeweza kuondoa jina baadaye.",
   'pilot.organize.publish.question': "Swali na matokeo",
   'pilot.organize.publish.numbers': "Pia jina la jumuiya ({community}), jumla za kura zote mbili, idadi ya walioweza kupiga kura na idadi ya waliopiga. Hakuna jina linaloambatanishwa na kura.",
   'pilot.organize.publish.places': "Wanachama kwa mahali: {list}. Vikundi vidogo vinahesabiwa kwa kanda.",

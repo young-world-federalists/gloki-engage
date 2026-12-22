@@ -158,7 +158,7 @@ const sw: Dictionary = {
   'pilot.result.publisher.other.title': "Matokeo haya hayakuchapishwa na watu wanaoendesha tovuti hii.",
   'pilot.result.publisher.other.body': "Yeyote anaweza kuchapisha kumbukumbu hapa; ichukulie kama madai yake.",
   'pilot.result.source': "Msimbo wa tovuti hii, pamoja na sehemu inayokagua na kuhesabu:",
-  'pilot.result.contact': "Kwa swali, au kuomba jina liondolewe:",
+  'pilot.result.contact': "Kwa swali kuhusu matokeo haya:",
   'pilot.result.pdf.needsCount': "Azimio kama hati hutolewa pale tu ukaguzi wote kwenye ukurasa huu umefaulu.",
   'pilot.result.pdf.needsPublisher': "Azimio kama hati hutolewa tu kwa wachapishaji wanaofahamika na tovuti hii.",
   'pilot.result.pdf.kind': "Rasimu ya azimio",

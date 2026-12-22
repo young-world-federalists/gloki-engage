@@ -109,7 +109,7 @@ const fr: Dictionary = {
   'pilot.organize.publish.done': "Le résultat est public.",
   'pilot.organize.publish.notDone': "Le résultat n’est pas encore public. Vous pouvez réessayer.",
   'pilot.organize.publish.unsure': "Nous n’avons pas pu vérifier s’il a été publié. Rechargez cette page avant de réessayer.",
-  'pilot.organize.publish.what': "Voici exactement ce que tout le monde pourra lire sur internet. Cela ne peut être ni modifié ni retiré.",
+  'pilot.organize.publish.what': "Voici exactement ce que tout le monde pourra lire sur internet. Cela ne peut être ni modifié ni annulé, et personne ne pourra en retirer un nom ensuite.",
   'pilot.organize.publish.question': "La question et le résultat",
   'pilot.organize.publish.numbers': "Aussi le nom de la communauté ({community}), les totaux des deux votes, combien de personnes pouvaient voter et combien l’ont fait. Aucun nom n’est attaché à un bulletin de vote.",
   'pilot.organize.publish.places': "Membres par lieu : {list}. Les petits groupes sont comptés par région.",

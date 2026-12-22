@@ -158,7 +158,7 @@ const fr: Dictionary = {
   'pilot.result.publisher.other.title': "Ce résultat n’a pas été publié par les personnes qui gèrent ce site.",
   'pilot.result.publisher.other.body': "N’importe qui peut publier un dossier ici ; prenez-le comme l’affirmation de son auteur ou autrice.",
   'pilot.result.source': "Le code source de ce site, avec le code qui vérifie et compte :",
-  'pilot.result.contact': "Pour une question, ou pour demander le retrait d’un nom :",
+  'pilot.result.contact': "Pour une question sur ce résultat :",
   'pilot.result.pdf.needsCount': "La résolution en document n’est proposée que lorsque toutes les vérifications de cette page ont réussi.",
   'pilot.result.pdf.needsPublisher': "La résolution en document n’est proposée que pour les sources que ce site connaît.",
   'pilot.result.pdf.kind': "Projet de résolution",

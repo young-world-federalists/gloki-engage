@@ -107,7 +107,7 @@ const Preview: React.FC<{ frozen: Draft[]; missing: boolean; members: Member[]; 
 
   return (
     <>
-      <p className={styles.text}>{t('pilot.organize.publish.what', 'This is exactly what anyone on the internet will be able to read. It cannot be changed or taken back.')}</p>
+      <p className={styles.text}>{t('pilot.organize.publish.what', 'This is exactly what anyone on the internet will be able to read. It cannot be changed or taken back, and nobody can take a name off it later.')}</p>
 
       <Section level={3} title={t('pilot.organize.publish.question', 'The question and the result')}>
         <p className={styles.text}><bdi>{round.title}</bdi></p>
