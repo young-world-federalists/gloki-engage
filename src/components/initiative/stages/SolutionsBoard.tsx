@@ -182,7 +182,7 @@ const SolutionEvidence: React.FC<{
               {reviews.map((r) => (
                 <div key={r.expert} className={styles.review}>
                   <div className={styles.reviewByline}>
-                    <UserIdentity name={authorName(r.expert)} countryCode={profiles[r.expert]?.country} trustState="verified" size="sm" />
+                    <UserIdentity name={authorName(r.expert)} countryCode={profiles[r.expert]?.country} trustState={trustOf(r.expert)} size="sm" />
                     {r.credentials && <span className={styles.credentials}>{r.credentials}</span>}
                   </div>
                   {r.assessment && <p className={styles.assessment}>{r.assessment}</p>}
