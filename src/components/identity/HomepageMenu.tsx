@@ -10,6 +10,8 @@ import { isBeta } from '../../appMode';
 import { MenuSettings, SlideOutMenu, type SlideOutMenuItem } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { useAlert } from '../shared/useAlert';
+import ProvenanceLine from './ProvenanceLine';
+import menuStyles from './HomepageMenu.module.scss';
 
 const VerificationDemoStateDialog = import.meta.env.DEV
   ? React.lazy(() => import('./verification/VerificationDemoState.demo'))
@@ -134,7 +136,12 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
         items={items}
         side="right"
         closeLabel={t('menu.close', 'Close menu')}
-        footer={<MenuSettings />}
+        footer={
+          <>
+            <MenuSettings />
+            <ProvenanceLine compact className={menuStyles.provenance} />
+          </>
+        }
       />
       {VerificationDemoStateDialog && (
         <React.Suspense fallback={null}>

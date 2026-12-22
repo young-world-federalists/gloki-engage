@@ -48,7 +48,15 @@ const IdentityView: React.FC = () => {
   };
   const [, , sub = 'communities', leaf] = pathname.split('/');
   const isVerification = sub === 'verification';
-  const isNotifications = sub === 'notifications';
+  // Where the header's back arrow goes: a verification sub page to the hub,
+  // hidden communities to the list; anything else one step back, or home when
+  // the page was opened from a link and there is no step to go back to.
+  const back = () => {
+    if (isVerification && leaf) navigate('/identity/verification');
+    else if (sub === 'hidden') navigate('/identity/communities');
+    else if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) navigate(-1);
+    else navigate('/');
+  };
   const head = (isVerification && leaf && verificationTitles[leaf]) || titles[sub] || titles.communities;
 
   return (
@@ -56,8 +64,10 @@ const IdentityView: React.FC = () => {
       <AppHeader
         title={head.title}
         eyebrow={head.eyebrow}
-        showBack={isVerification || isNotifications}
-        onBack={isVerification && leaf ? () => navigate('/identity/verification') : undefined}
+        // One back control on every sub page, in the header. The list of
+        // communities is the full app's account home and has none.
+        showBack={sub !== 'communities'}
+        onBack={back}
       />
 
       <main id="main" tabIndex={-1} className={styles.content}>
@@ -69,8 +79,8 @@ const IdentityView: React.FC = () => {
             <Route path="communities" element={isBeta ? <Navigate to="/" replace /> : <Communities />} />
             <Route path="profile" element={<RealOnlyPage><Profile /></RealOnlyPage>} />
             <Route path="join" element={isBeta ? <Navigate to="/" replace /> : <RealOnlyPage><JoinCommunity /></RealOnlyPage>} />
-            <Route path="about" element={<AboutPage onBack={() => navigate(isBeta ? '/' : '/stage/problem')} />} />
-            <Route path="contact" element={<ContactPage onBack={() => navigate(isBeta ? '/' : '/stage/problem')} />} />
+            <Route path="about" element={<AboutPage />} />
+            <Route path="contact" element={<ContactPage />} />
             <Route path="verification" element={<RealOnlyPage><VerificationHub /></RealOnlyPage>} />
             <Route path="verification/request" element={<RealOnlyPage><RequestPage /></RealOnlyPage>} />
             <Route path="verification/approve" element={<RealOnlyPage><ApprovePage /></RealOnlyPage>} />

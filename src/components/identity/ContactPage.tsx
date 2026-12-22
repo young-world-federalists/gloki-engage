@@ -1,20 +1,12 @@
 import React from 'react';
-import { ArrowLeft } from 'lucide-react';
 import { useT } from '../../i18n';
 import { CONTACT_EMAIL } from './projectLinks';
 import styles from './InfoPage.module.scss';
 
-interface ContactPageProps {
-  onBack: () => void;
-}
-
-const ContactPage: React.FC<ContactPageProps> = ({ onBack }) => {
+const ContactPage: React.FC = () => {
   const t = useT();
   return (
     <div className={styles.container}>
-      <button className={styles.backButton} onClick={onBack} aria-label={t('common.back', 'Back')}>
-        <ArrowLeft size={18} />
-      </button>
       <div className={styles.content}>
         {/* The title renders in the AppHeader block (D3). */}
         <section className={styles.block}>

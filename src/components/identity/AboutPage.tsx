@@ -1,15 +1,10 @@
 import React from 'react';
-import { ArrowLeft } from 'lucide-react';
 import { useT } from '../../i18n';
 import { isBeta } from '../../appMode';
 import { useAppSelector } from '../../store/hooks';
 import HowGlokiWorks from '../onboarding/HowGlokiWorks';
 import { NODE_SOURCE_URL, SITE_URL, SOURCE_URL } from './projectLinks';
 import styles from './InfoPage.module.scss';
-
-interface AboutPageProps {
-  onBack: () => void;
-}
 
 /** A web address without its scheme, for reading: github.com/org/repo. */
 function readable(url: string): string {
@@ -30,14 +25,11 @@ function hostOf(url: string): string {
  * Every sentence here is true of the build it shows in; change the "today"
  * blocks when the software changes.
  */
-const AboutPage: React.FC<AboutPageProps> = ({ onBack }) => {
+const AboutPage: React.FC = () => {
   const t = useT();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   return (
     <div className={styles.container}>
-      <button className={styles.backButton} onClick={onBack} aria-label={t('common.back', 'Back')}>
-        <ArrowLeft size={18} />
-      </button>
       <div className={styles.content}>
         {/* The title renders in the AppHeader block (D3). */}
         <section className={styles.block} aria-labelledby="about-aim">

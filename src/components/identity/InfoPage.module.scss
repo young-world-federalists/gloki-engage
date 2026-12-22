@@ -1,28 +1,7 @@
 @use '../../styles/variables' as *;
 
 .container {
-  padding-block: $spacing-xl; // vertical air; horizontal gutter + width from the parent column
-
-  .backButton {
-  padding: 0; // undo the global button reset (index.scss) — it crushes the fixed icon box (S18 W1)
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    background: transparent;
-    border: none;
-    border-radius: $radius-full;
-    color: $gray-500;
-    cursor: pointer;
-    transition: all $transition-base;
-    margin-bottom: $spacing-xl;
-
-    &:hover {
-      background-color: $gray-100;
-      color: $gray-800;
-    }
-  }
+  padding-block: $spacing-lg $spacing-xl; // vertical air; horizontal gutter + width from the parent column
 
   // About and Contact read as short blocks down one left edge: a Jost heading
   // in ink, then body text. Theme-following tokens, so no dark block is needed.
@@ -169,18 +148,5 @@
 
   &:hover {
     text-decoration-thickness: 2px;
-  }
-}
-
-@include dark {
-  .container {
-    .backButton {
-      color: $dark-text-secondary;
-
-      &:hover {
-        background-color: $dark-border;
-        color: $dark-text;
-      }
-    }
   }
 }

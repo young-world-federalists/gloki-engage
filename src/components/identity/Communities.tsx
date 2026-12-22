@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Star, EyeOff, Eye, ArrowLeft, Users, ScrollText, PlusCircle, Calendar } from 'lucide-react';
+import { Star, EyeOff, Eye, Users, ScrollText, PlusCircle, Calendar } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { fetchContracts } from '../../store/slices/userSlice';
 import { fetchGlokiEngageCommunityDetails } from '../../store/slices/communitiesSlice';
@@ -100,16 +100,7 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
   if (showHidden) {
     return (
       <div className={styles.container}>
-        {/* The title renders in the AppHeader block (D3) — only the back affordance lives here. */}
-        <div className={styles.hiddenHeader}>
-          <button
-            className={styles.hiddenBackBtn}
-            onClick={() => navigate('/identity/communities')}
-            aria-label={t('common.back', 'Back')}
-          >
-            <ArrowLeft size={18} />
-          </button>
-        </div>
+        {/* The title and the back arrow render in the AppHeader (D3). */}
         {sortedContracts.length === 0 ? (
           <p className={styles.emptyNote}>{t('communities.hiddenEmpty', 'No hidden communities.')}</p>
         ) : (
