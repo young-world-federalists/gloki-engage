@@ -176,7 +176,16 @@ test('writing and talking also end at joinBy, before there is a ballot', async (
   assert.equal((await round.readRound(R)).ballot, null);
   await assert.rejects(round.addComment(R, { text: 'Too late' }), code('writing-closed'));
   await assert.rejects(round.cosign(R, 7), code('writing-closed'));
+  // Writing has ended, voting has not opened: too early to choose a name.
+  await assert.rejects(round.setCredit(R, 'first'), code('voting-not-open'));
+});
+
+test('how to be named is chosen from the moment voting opens, and not while writing', async () => {
+  await assert.rejects(round.setCredit(R, 'first'), code('voting-not-open'));
+  assert.equal((await round.listCredits(R)).length, 0);
+  setDemoPhase('voting');
   await round.setCredit(R, 'first');
+  assert.deepEqual((await round.listCredits(R)).map((c) => c.choice), ['first']);
 });
 
 test('counted comes before published: names are chosen in between, and fixed by publishing', async () => {

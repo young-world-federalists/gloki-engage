@@ -11,6 +11,7 @@ const SENTENCES: Record<string, [key: string, english: string]> = {
   'open-community': ['pilot.shared.error.open-community', 'A round needs a community that is for members only. Choose or create one, then start the round there.'],
   'bad-settings': ['pilot.shared.error.bad-settings', 'A date or a rule of this round does not work. Check that voting closes after writing does, and that links start with https://.'],
   'voting-open': ['pilot.shared.error.voting-open', 'Voting has opened, so this can no longer be changed.'],
+  'voting-not-open': ['pilot.shared.error.voting-not-open', 'Voting has not opened yet. You can do this from the moment it opens.'],
   'writing-closed': ['pilot.shared.error.writing-closed', 'The time for writing is over. You can still read every draft.'],
   'too-many-drafts': ['pilot.shared.error.too-many-drafts', 'You already have as many drafts as this round allows. You can revise one of them instead.'],
   'no-title': ['pilot.shared.error.no-title', 'Add a title, then try again.'],

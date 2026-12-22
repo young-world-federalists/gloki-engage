@@ -110,6 +110,7 @@ const fr: Dictionary = {
   'pilot.shared.page.letIn': "Faire entrer quelqu’un",
   'pilot.shared.field.required': "(obligatoire)",
   'pilot.shared.error.already-published': "Le résultat est publié avec les choix faits avant sa publication, cela ne peut donc plus être modifié.",
+  'pilot.shared.error.voting-not-open': "Le vote n’est pas encore ouvert. Vous pourrez faire cela dès son ouverture.",
 };
 
 export default fr;

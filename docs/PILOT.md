@@ -116,14 +116,14 @@ One round, four steps: **Write, Vote, Result, Thank you.**
     build without two boxes that have hand-in keys offers no pilot vote.
 17. **When writing closes (2026-12-22).** At `settings.joinBy`, or as soon as the round has a ballot. Drafts,
     revisions, co-signing, withdrawing a co-signature and comments are then refused with
-    `pilot/writing-closed`. The naming choice is not. `joinBy` is enforced by the app and the device's clock,
+    `pilot/writing-closed`. The naming choice opens with the vote (decision 18). `joinBy` is enforced by the app and the device's clock,
     not by the contract.
 18. **How people are named (2026-12-22).** `rules.publishedCredits` makes the list. A name keeps its country,
     as the person chose. A person listed without a name gets the place the members' count shows: the country
     when at least three members come from it, else the region when that is shown (`PublishedCredit.region`),
-    else no place. No choice counts as "not listed". The screens offer the choice from the moment voting
-    opens; once the record is published `setCredit` is refused (`pilot/already-published`) in both layers.
-    The services themselves do not refuse a choice made during writing.
+    else no place. No choice counts as "not listed". The choice is open from the moment voting opens until the
+    record is published (`rules.creditProblem`). Outside that time `setCredit` is refused in both layers, before
+    with `pilot/voting-not-open`, after with `pilot/already-published`. The contract refuses neither.
 19. **What a device refuses (2026-12-22).** A ballot whose voters' list holds papers the community does not
     (the vote is `unusable`); a second ballot link after it saw one; two polls that do not match each other or
     the round's settings. It shows how many members with a paper are absent from the list. A published record
@@ -313,7 +313,7 @@ Screens import from `src/services/pilot` and nowhere deeper. Each call follows t
 | `real/round.ts` · `demo/pilot/paper.ts` (`PaperApi`) | `paperPlace`, `takePaperHere` |
 | `real/twoBallots.ts` · `demo/pilot/twoBallots.ts` (`TwoBallotsApi`) | `setUpTwoBallots`, `readTwoBallots`, `checkBoxes`, `sendBallots`, `myReceipts`, `openBallots`, `readResult`, `recount`; from the device alone, asking nobody: `unsentChoices`, `pastePage` (null in the demo), `pasteCode`, `recordMatchesBallot` |
 | `real/record.ts` · `demo/pilot/record.ts` (`RecordApi`) | `publishRecord`, `readPublicRecord`, `readPublicResult` |
-| `rules.ts` (pure, `rules.*`) | texts: `TITLE_LIMIT`, `cleanDraftText`, `joinDraftText`, `splitDraftText`, `draftProblem`; revisions: `replacesMark`, `replacesIn`, `linkRevisions`, `currentDrafts`, `draftsOf`, `mayAddDraft`; ballot list: `cosignersBesidesAuthor`, `reachesBallot`, `ballotList`, `textHash`, `labelFor`, `draftIdOfLabel`, `checkLabel`; result: `phaseOf`, `methodResult`, `rankCorrelation`, `agreementOf`, `resultOf`, `quadraticCost`, `quadraticProblem`; names: `SMALLEST_PLACE_GROUP`, `placeCounts`, `publishedCredits`; settings: `defaultSettings`, `SETTING_LIMITS`, `parseSettings`, `settingsProblem`; `sameAgent` |
+| `rules.ts` (pure, `rules.*`) | texts: `TITLE_LIMIT`, `cleanDraftText`, `joinDraftText`, `splitDraftText`, `draftProblem`; revisions: `replacesMark`, `replacesIn`, `linkRevisions`, `currentDrafts`, `draftsOf`, `mayAddDraft`; ballot list: `cosignersBesidesAuthor`, `reachesBallot`, `ballotList`, `textHash`, `labelFor`, `draftIdOfLabel`, `checkLabel`; result: `phaseOf`, `methodResult`, `rankCorrelation`, `agreementOf`, `resultOf`, `quadraticCost`, `quadraticProblem`; names: `creditProblem`, `SMALLEST_PLACE_GROUP`, `placeCounts`, `publishedCredits`; settings: `defaultSettings`, `SETTING_LIMITS`, `parseSettings`, `settingsProblem`; `sameAgent` |
 | `invite.ts` (`invite.*`) | `INVITE_PARAM`, `encodeInvite`, `parseInvite`, `invitePath`, `makeInviteLink`, `roundOfInvite`, `rememberInvite`, `pendingInvite`, `forgetInvite` |
 | `moments.ts` (`moments.*`) | `momentsOf`, `nextMoment`, `momentTitle`, `icsFor`, `reminderKit`, `resultMessage`, `httpsLink`, `parseIsoTime`, `MOMENT_MINUTES`, `REMINDER_LIMIT`, `LINK_LIMIT`, `PHRASES` |
 | `paths.ts` (`paths.*`) | `roundPath`, `roundRefFromParams`, `publicResultPath`, `recordRefFromParams`, `publisherStanding`, `createRoundPath`, `absoluteLink` |
@@ -328,7 +328,7 @@ The services refuse with an error whose message starts `pilot/<code>:`. The sent
 | About | Codes |
 |---|---|
 | Who you are | `signed-out`, `not-a-member`, `not-let-in`, `not-organizer`, `bad-agent`, `no-profile` |
-| The round | `not-a-round`, `open-community`, `bad-settings`, `voting-open`, `round-unfinished`, `older-version`, `unreachable` |
+| The round | `not-a-round`, `open-community`, `bad-settings`, `voting-open`, `voting-not-open`, `round-unfinished`, `older-version`, `unreachable` |
 | Writing | `writing-closed`, `too-many-drafts`, `no-title`, `title-too-long`, `no-body`, `text-too-long`, `text-missing`, `own-draft`, `not-your-draft`, `draft-revised`, `no-such-draft`, `empty-comment`, `no-such-comment` |
 | Ballot papers | `no-paper`, `voters-fixed`, `no-more-papers` |
 | Opening voting | `no-boxes`, `box-refused`, `already-open`, `no-drafts`, `ballot-too-long`, `closes-in-the-past`, `closes-too-soon`, `settings-changed`, `too-few-voters` |

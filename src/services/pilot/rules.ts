@@ -221,6 +221,16 @@ export function phaseOf(round: Pick<Round, 'phase' | 'record'>, ballots: TwoBall
   return now < closesAt ? 'voting' : 'counting';
 }
 
+/**
+ * Why a member cannot choose now how they are named, as an error code, or null
+ * when they can: from the moment voting opens until the record is published
+ * (docs/PILOT.md, decision 18). Screens and services ask the same question.
+ */
+export function creditProblem(phase: RoundPhase, published: boolean): 'already-published' | 'voting-not-open' | null {
+  if (published) return 'already-published';
+  return phase === 'writing' ? 'voting-not-open' : null;
+}
+
 // ─── Counting ───────────────────────────────────────────────────────────────
 
 /** One method's result from totals in ballot order. `draftIds` must be in ballot order too: it settles ties. */

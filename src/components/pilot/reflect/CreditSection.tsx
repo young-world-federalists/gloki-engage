@@ -19,7 +19,7 @@ const CreditSection: React.FC = () => {
   const toast = useToast();
   const { ref, round, phase, reload } = useRound();
   const agent = useAppSelector((s) => s.user.publicKey);
-  const open = phase !== 'writing' && !round.record;
+  const open = rules.creditProblem(phase, !!round.record) === null;
   const block = useRef<HTMLDivElement>(null);
 
   // The members' list holds the names the published record is made from.

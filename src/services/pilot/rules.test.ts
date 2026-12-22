@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
-  agreementOf, ballotList, checkLabel, cleanDraftText, cosignersBesidesAuthor, currentDrafts, defaultSettings, draftIdOfLabel, draftProblem,
+  agreementOf, ballotList, checkLabel, cleanDraftText, cosignersBesidesAuthor, creditProblem, currentDrafts, defaultSettings, draftIdOfLabel, draftProblem,
   joinDraftText, labelFor, linkRevisions, mayAddDraft, methodResult, parseSettings, phaseOf, placeCounts, publishedCredits, quadraticCost, quadraticProblem,
   rankCorrelation, replacesIn, replacesMark, resultOf, settingsProblem, splitDraftText, type UnlinkedDraft,
 } from './rules.ts';
@@ -283,6 +283,12 @@ test('without usable ballots the phase is the issue’s own', () => {
   assert.equal(phaseOf({ phase: 'voting', record: null }, ballots('none'), 0), 'voting');
   assert.equal(phaseOf({ phase: 'counting', record: null }, ballots('unusable'), 0), 'counting');
   assert.equal(phaseOf({ phase: 'result', record: { server: 's', agent: A, record: 'r' } }, ballots('closed'), 0), 'result');
+});
+
+test('names are chosen from the moment voting opens until the record is published', () => {
+  assert.equal(creditProblem('writing', false), 'voting-not-open');
+  for (const phase of ['voting', 'counting', 'result'] as const) assert.equal(creditProblem(phase, false), null);
+  for (const phase of ['writing', 'voting', 'counting', 'result'] as const) assert.equal(creditProblem(phase, true), 'already-published');
 });
 
 // ─── Places ─────────────────────────────────────────────────────────────────

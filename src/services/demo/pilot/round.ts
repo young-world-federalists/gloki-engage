@@ -2,7 +2,7 @@
 // storage, no network. Implements `RoundApi` (src/services/pilot/types.ts).
 // Writes keep the real layer's rules and refuse with its codes
 // (`pilot/<code>: …`, real/round.ts), after a short wait as on a network.
-import { cleanDraftText, draftProblem, mayAddDraft, parseSettings } from '../../pilot/rules.ts';
+import { cleanDraftText, creditProblem, draftProblem, mayAddDraft, parseSettings } from '../../pilot/rules.ts';
 import type { Credit, CreditChoice, Draft, DraftText, Member, Membership, NewComment, NewRound, Round, RoundComment, RoundRef, RoundSettings, RoundSummary } from '../../pilot/types.ts';
 import { COMMUNITY_NAME } from './content.ts';
 import { PEOPLE, VIEWER } from './people.ts';
@@ -230,13 +230,14 @@ export async function addComment(ref: RoundRef, comment: NewComment): Promise<nu
 
 // ─── Credit ─────────────────────────────────────────────────────────────────
 
-/** Open until the record is published: that one keeps the choices made before it. */
+/** Open from the moment voting opens until the record is published: that one keeps the choices made before it. */
 export async function setCredit(ref: RoundRef, choice: CreditChoice): Promise<void> {
   assertRound(ref);
   if (!CREDIT_CHOICES.includes(choice)) refuse('bad-credit', 'this is not one of the choices');
   await wait(WRITE_MS);
   update((s) => {
-    if (s.published !== null) refuse('already-published', 'the record is published with the choices made before it');
+    const problem = creditProblem(issuePhase(s), s.published !== null);
+    if (problem) refuse(problem, 'names are chosen from the moment voting opens until the record is published');
     s.credit = choice;
   });
 }

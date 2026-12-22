@@ -32,7 +32,7 @@ import type { IContract, IPartner } from '../../interfaces';
 import { absoluteLink, roundPath } from '../paths';
 import {
   currentDrafts, draftProblem, joinDraftText, linkRevisions, mayAddDraft, parseSettings, replacesIn, replacesMark,
-  sameAgent, splitDraftText, type UnlinkedDraft,
+  creditProblem, sameAgent, splitDraftText, type UnlinkedDraft,
 } from '../rules';
 import type {
   BallotLink, Credit, CreditChoice, Draft, DraftText, Member, Membership, NewComment, NewRound, PaperPlace, RecordRef, Round,
@@ -750,10 +750,9 @@ export function setCredit(ref: RoundRef, choice: CreditChoice): Promise<void> {
   return coded(async () => {
     if (!CREDIT_CHOICES.includes(choice)) throw pilotError('bad-credit', 'this is not one of the choices');
     const issue = await roundIssue(ref);
-    // The record keeps the choices made before it, and cannot be changed.
-    if (recordRefOf(parsed((await readIssue(issue)).properties[RECORD_PROPERTY]))) {
-      throw pilotError('already-published', 'the record is published with the choices made before it');
-    }
+    const state = await readIssue(issue);
+    const problem = creditProblem(phaseFrom(state, settingsOf(state)), recordRefOf(parsed(state.properties[RECORD_PROPERTY])) !== null);
+    if (problem) throw pilotError(problem, 'names are chosen from the moment voting opens until the record is published');
     await issue.write({ name: 'add_comment', values: { text: choice, parent_id: 0, category: CREDIT_CATEGORY } });
   });
 }
