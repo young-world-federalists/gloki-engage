@@ -117,11 +117,12 @@ const OrganizationSignIn: React.FC<OrganizationSignInProps> = ({ isOpen, onClose
         </div>
 
         <div className={styles.field}>
-          <span className={styles.label}>
+          <span className={styles.label} id="org-country-label">
             {t('org.signIn.countryLabel', 'Where you’re based')}{' '}
             <span className={styles.optional}>{t('mandate.optional', 'optional')}</span>
           </span>
           <SearchableSelect
+            ariaLabelledBy="org-country-label"
             options={COUNTRIES.map((c) => ({ value: c.code, label: c.name, icon: c.flag }))}
             value={country}
             onChange={setCountry}

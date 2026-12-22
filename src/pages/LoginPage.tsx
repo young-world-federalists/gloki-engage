@@ -69,7 +69,9 @@ function storedProblem(): SignInProblem | null {
   if (stored === null) return null;
   const problem = signInProblem(stored);
   // A stored session that could not resume: the person only has to sign in again.
-  return problem.kind === 'generic' ? { kind: 'again' } : problem;
+  // A first sign-in that failed after the node answered keeps the general words.
+  const fromLogin = localStorage.getItem('loginErrorFrom') === 'login';
+  return problem.kind === 'generic' && !fromLogin ? { kind: 'again' } : problem;
 }
 
 interface LoginPageProps {
@@ -101,6 +103,9 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   });
   const [showHistory, setShowHistory] = useState(false);
   const [problem, setProblem] = useState<SignInProblem | null>(storedProblem);
+  // A problem the page opened with (a session that could not resume) is the
+  // first thing to read: it sits under the title, not under the explanation.
+  const [problemAtTop, setProblemAtTop] = useState(() => problem !== null);
   const [serverUrlError, setServerUrlError] = useState<string | null>(null);
   const [orgOpen, setOrgOpen] = useState(false);
   // S43 (critique P1) — beta newcomer path. A door recorded on the doors page
@@ -109,6 +114,14 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const door = isBeta ? getBetaDoor() : null;
   const newcomer = door !== null;
   const [showServer, setShowServer] = useState(!isBeta);
+  // "I use a different node" is replaced by the field it opens: focus goes to the field.
+  const focusServerField = useRef(false);
+  useEffect(() => {
+    if (showServer && focusServerField.current) {
+      focusServerField.current = false;
+      document.getElementById('serverUrl')?.focus();
+    }
+  }, [showServer]);
 
   // The tab names the screen, and a screen change by the person's own choice
   // moves focus to its heading.
@@ -129,6 +142,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   // Clear the stored error after its initial value has been loaded into state.
   useEffect(() => {
     localStorage.removeItem('loginError');
+    localStorage.removeItem('loginErrorFrom');
   }, []);
 
   const validateServerUrl = (value: string): string | null => {
@@ -169,6 +183,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const handleOrgLogin = async (input: OrganizationSignInInput) => {
     try {
       setProblem(null);
+      setProblemAtTop(false);
       const url = serverUrl || DEFAULT_SERVER_URL;
       // Save the org record only AFTER login resolves. Writing it first meant a
       // reload or closed tab mid-init left `gloki.organization` with no `user`,
@@ -187,6 +202,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const signIn = async () => {
     try {
       setProblem(null);
+      setProblemAtTop(false);
       // Signing in as a person clears any organization record left behind by
       // an abandoned org sign-in — otherwise this person would silently be
       // treated as an organization and find every stage blocked.
@@ -411,8 +427,11 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
       variant="primary"
       size="lg"
       fullWidth
-      onClick={handleLogin}
-      disabled={!isValid || isSigningIn}
+      // While the other window is open the button waits but is not `disabled`:
+      // focus stays on it, so a keyboard user is not sent to the top of the page.
+      onClick={isSigningIn ? undefined : handleLogin}
+      disabled={!isValid}
+      aria-disabled={isSigningIn || undefined}
       rightIcon={!isSigningIn ? <ArrowRight size={20} /> : undefined}
     >
       {mainLabel}
@@ -438,6 +457,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
               <h1 className={styles.h1} tabIndex={-1} ref={headingRef}>
                 {headingText}
               </h1>
+              {problemAtTop && problemBlock}
               {newcomer && door && (
                 <p className={styles.joiningAs}>
                   {t('beta.node.joiningAs', 'Your choice: {kind}', { kind: accountKindLabel(t, door) })}
@@ -462,6 +482,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
                   </div>
                 </InfoDisclosure>
               </div>
+              {problemAtTop && problemBlock}
               <p className={styles.lead}>
                 {t('login.subtitle', 'Decide together across borders. Every member has the same say.')}
               </p>
@@ -479,7 +500,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
         <div className={styles.act}>
           {isBeta ? nodeRow : serverField}
           {knowBlock}
-          {problemBlock}
+          {!problemAtTop && problemBlock}
           {waitingBlock}
           {mainButton}
 
@@ -487,7 +508,15 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
             (showServer ? (
               serverField
             ) : (
-              <button type="button" className={styles.textButton} onClick={() => setShowServer(true)} disabled={isSigningIn}>
+              <button
+                type="button"
+                className={styles.textButton}
+                onClick={() => {
+                  focusServerField.current = true;
+                  setShowServer(true);
+                }}
+                disabled={isSigningIn}
+              >
                 {t('beta.node.serverToggle', 'I use a different node')}
               </button>
             ))}

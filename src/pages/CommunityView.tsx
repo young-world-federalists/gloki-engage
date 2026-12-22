@@ -106,7 +106,7 @@ const SECTION_HEADS: Record<string, { title: [string, string]; subtitle?: [strin
     subtitle: ['writeTogether.subtitle', 'Write a problem or solution with others, then post it to the community.'],
   },
   'create-initiative': {
-    title: ['initiative.start', 'Start an initiative'],
+    title: ['initiative.start', 'Start an issue'],
   },
 };
 

@@ -123,3 +123,11 @@
     border-color: $dark-border;
   }
 }
+
+// Dark: initials sit on the track grey, not on the primary button's light slab.
+@include dark {
+  .avatar {
+    background: $track;
+    color: $text;
+  }
+}

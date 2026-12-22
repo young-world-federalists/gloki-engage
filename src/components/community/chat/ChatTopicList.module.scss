@@ -8,12 +8,14 @@
 // ─── Input bar ────────────────────────────────────────────────────────────────
 .inputBar {
   display: flex;
+  flex-wrap: wrap; // the add button goes under the field when both do not fit (320px, large text)
   gap: $spacing-sm;
   margin-bottom: $spacing-xl;
 }
 
 .titleInput {
-  flex: 1;
+  flex: 1 1 10rem;
+  min-width: 0;
   min-height: 44px; // touch-target floor (W5)
   box-sizing: border-box;
   padding: $spacing-md $spacing-lg;

@@ -102,7 +102,7 @@
   font-size: $text-xs;
 
   &.voted { background: $action; color: $on-action; }
-  &:disabled { opacity: 0.5; cursor: default; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
@@ -120,7 +120,7 @@
   border: 1px solid transparent;
   font-size: $text-xs;
 
-  &:disabled { opacity: 0.5; cursor: default; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;

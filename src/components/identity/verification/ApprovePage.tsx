@@ -190,7 +190,8 @@ const ApprovePage: React.FC = () => {
                         size="md"
                         onClick={() => void respond(request, true)}
                         loading={mine && answering?.approve}
-                        disabled={!!answering}
+                        // The pressed button waits (and keeps focus); only the others are off.
+                        disabled={!!answering && !(mine && answering.approve)}
                       >
                         {t('verification.approve.approve', 'Yes, I know this person')}
                       </Button>
@@ -199,7 +200,7 @@ const ApprovePage: React.FC = () => {
                         variant="ghost"
                         onClick={() => void respond(request, false)}
                         loading={mine && !answering?.approve}
-                        disabled={!!answering}
+                        disabled={!!answering && !(mine && !answering.approve)}
                       >
                         {t('verification.approve.decline', 'Not now')}
                       </Button>

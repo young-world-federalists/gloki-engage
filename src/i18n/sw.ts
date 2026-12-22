@@ -1914,6 +1914,10 @@ const sw: Dictionary = {
   'region.latam': 'Amerika ya Kilatini na Karibi',
   'region.northAmerica': 'Amerika Kaskazini',
   'region.mena': 'Mashariki ya Kati na Afrika Kaskazini',
+  'communities.starNamed': 'Weka nyota kwenye {name}',
+  'communities.unstarNamed': 'Ondoa nyota kwenye {name}',
+  'error.pageUnreachable.title': 'Hatukuweza kufungua ukurasa huu',
+  'writeTogether.copyCodeSpoken': ', nakili',
 };
 
 export default sw;

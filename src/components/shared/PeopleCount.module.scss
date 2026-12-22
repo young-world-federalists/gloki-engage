@@ -1,18 +1,23 @@
 @use '../../styles/variables' as *;
 
-// Twenty figures to a row, a wider gap after the tenth so a row reads as two
-// tens. At size 12 a full row is 322px wide, at size 10 it is 282px: both fit a
-// 360px screen inside the page gutters.
+// Twenty figures to a row where there is room, in two groups of ten with a wider
+// gap between them. At size 12 a full row is 322px wide, at size 10 it is 282px.
+// Where a row of twenty does not fit (a card on a 320px phone, a zoomed page),
+// the groups wrap: rows of ten, never a row that runs out of its card.
 .crowd {
-  display: grid;
-  grid-template-columns: repeat(20, auto);
-  justify-content: start;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  column-gap: 10px;
+  row-gap: 6px;
+  // max-width (two groups) is set inline from the figure size.
+}
+
+.ten {
+  display: inline-flex;
+  flex-wrap: wrap; // only matters under about 150px of room
   column-gap: 4px;
   row-gap: 6px;
-
-  > :nth-child(20n + 11) {
-    margin-left: 6px;
-  }
 }
 
 // "You" before you have acted: an open place drawn in blue. (After you have

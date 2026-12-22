@@ -62,7 +62,8 @@ const VerificationHub: React.FC = () => {
       console.error('[Verification] action failed:', err);
       toast.show({ tone: 'error', message: t('verification.action.failed', 'That did not work. Check your connection and try again.') });
     } finally {
-      await refetch();
+      // Offline, the re-read fails too: it must not leave the buttons locked.
+      await refetch().catch(() => undefined);
       setBusy(false);
     }
   };

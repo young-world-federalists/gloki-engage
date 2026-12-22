@@ -10,6 +10,7 @@ import { eventStreamService } from '../services/eventStream';
 import { resume, signIn, signOut } from '../services/ibc';
 import { clearOrganization } from '../services/organizationActor';
 import { notifyOrganizationChanged } from '../hooks/useOrganization';
+import { clearPendingAsk } from '../components/identity/verification/pendingAsk';
 import { startNotificationRuntime } from '../services/notifications';
 import { AuthContext, type AuthContextType } from './useAuth';
 import { getStoredLocale, translate } from '../i18n';
@@ -87,8 +88,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         await dispatch(initializeUser()).unwrap();
       })
       .catch((err) => {
-        localStorage.removeItem('user');
-        localStorage.setItem('loginError', err instanceof Error ? err.message : String(err));
+        const message = err instanceof Error ? err.message : String(err);
+        // A node that does not answer is not a session that ended: the stored
+        // session stays, so a reload resumes it once the node is back. Any other
+        // failure drops it. (The same test as the sign-in page's "unreachable".)
+        const unreachable = err instanceof TypeError || /failed to fetch|networkerror|load failed|timed? ?out/i.test(message);
+        if (!unreachable) localStorage.removeItem('user');
+        localStorage.setItem('loginError', message);
+        localStorage.removeItem('loginErrorFrom');
         dispatch(setCurrentUser(null));
       })
       .finally(() => setIsLoading(false));
@@ -114,7 +121,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const error = err instanceof Error ? err : new Error(String(err));
       // After the node answered, the signed-out page has left the screen and
       // mounts again now: leave it the reason, the way a failed resume does.
-      if (signedIn) localStorage.setItem('loginError', error.message);
+      if (signedIn) {
+        localStorage.setItem('loginError', error.message);
+        // Not a session that ended: the page must not say "sign in again".
+        localStorage.setItem('loginErrorFrom', 'login');
+      }
       dispatch(setCurrentUser(null));
       throw error;
     } finally {
@@ -125,6 +136,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const logout = () => {
     localStorage.removeItem('user');
+    // The person a newcomer came to ask is kept for the tab: not for the next person.
+    clearPendingAsk();
 
     // S33: the organization record outlives `user` unless we drop it here —
     // the next person to sign in on this device would inherit the org session

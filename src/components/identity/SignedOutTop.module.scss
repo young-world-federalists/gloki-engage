@@ -11,7 +11,19 @@
   margin: 0 auto;
   padding: $spacing-sm $spacing-lg;
   min-height: 3.75rem;
-  border-bottom: 1px solid $line;
+  position: relative;
+
+  // The hairline runs the whole width of the window, as on the app's own header
+  // and the parent site; the row above it keeps the column.
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 100vw;
+    transform: translateX(-50%);
+    border-bottom: 1px solid $line;
+  }
 }
 
 .brand {

@@ -39,13 +39,23 @@
   padding: $spacing-sm 0; // full-width sticky bg + rule; the .bar row owns the gutter
   background-color: $surface;
   border-bottom: 1px solid $line; // the full-width bar↔page rule (D3)
+  // The bar is measured in text sizes (see .wordmark), so large text on a small
+  // phone is caught as well as a narrow window. Nothing fixed lives in the header.
+  container-type: inline-size;
 }
 
 .bar {
   @include page-column; // back/brand/bell constrain + centre with content on desktop
+  // Beside the desktop rail the bar has one width on every page, whatever the
+  // page's own column: the brand and the menu button do not move between pages.
+  max-width: var(--gloki-shell-col, var(--page-col, #{$content-max-width}));
   display: flex;
   align-items: center;
   gap: $spacing-sm;
+
+  @media (max-width: 239px) {
+    gap: 0;
+  }
 }
 
 // Brand anchor: GlokiMark + "Gloki" wordmark → home. The wordmark renders once.
@@ -71,6 +81,16 @@
   font-family: $font-display;
   font-size: 1.125rem; // pinned at 18px: the wordmark does not grow with $text-lg
   font-weight: $font-semibold; // Jost 600, as on the parent site
+
+  // 200% page zoom on a small phone, or text at 175% and up on a 320px one:
+  // the mark alone, so the menu button stays on the screen.
+  @media (max-width: 259px) {
+    display: none;
+  }
+
+  @container (max-width: 13rem) {
+    display: none;
+  }
 }
 
 // Icon-only back button — ≥44px hit area, visible focus ring.
@@ -193,6 +213,11 @@
   // more lines and shows in full; it is never cut off.
   overflow-wrap: anywhere;
   text-wrap: balance;
+
+  // It takes focus after a page change (AppHeader.tsx) but is not a control: no ring.
+  &:focus {
+    outline: none;
+  }
 }
 
 // On paper there is no app bar: the page's own title block stays.

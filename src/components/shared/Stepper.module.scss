@@ -27,6 +27,14 @@
 
 button.marker {
   cursor: pointer;
+  position: relative;
+
+  // The disc is 32px; the press target is 44px.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
 }
 
 .text {

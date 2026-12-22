@@ -10,6 +10,7 @@ import { useMandate } from '../../hooks/useMandate';
 import { useLiveBackers } from '../../hooks/useLiveBackers';
 import { useInitiativeHostReady } from '../../hooks/useInitiativeHostReady';
 import { useInitiativeFound } from '../../hooks/useInitiativeFound';
+import PageUnreachable from '../../pages/PageUnreachable';
 import NotFound from '../../pages/NotFound';
 import LoadingState from '../shared/LoadingState';
 import EmptyState from '../shared/EmptyState';
@@ -45,18 +46,45 @@ const MandateLoading: React.FC = () => {
 
 const MandatePage: React.FC = () => {
   const { communityId, mandateId } = useParams<{ communityId: string; mandateId: string }>();
+  // "Try again" starts the whole look-up over (host, then the mandate itself).
+  const [attempt, setAttempt] = React.useState(0);
+  return (
+    <MandateRoute
+      key={attempt}
+      communityId={communityId}
+      mandateId={mandateId}
+      retried={attempt > 0}
+      onRetry={() => setAttempt((n) => n + 1)}
+    />
+  );
+};
+
+interface MandateRouteProps {
+  communityId?: string;
+  mandateId?: string;
+  retried: boolean;
+  onRetry: () => void;
+}
+
+const MandateRoute: React.FC<MandateRouteProps> = (props) => {
   // The mandate is an initiative contract on its creator's node; learn where
   // before any read (the URL doesn't carry the host).
-  const hostReady = useInitiativeHostReady(communityId, mandateId);
+  const hostReady = useInitiativeHostReady(props.communityId, props.mandateId);
   if (!hostReady) return <MandateLoading />;
-  return <MandateIfFound communityId={communityId} mandateId={mandateId} />;
+  return <MandateIfFound {...props} />;
 };
 
 // Only a mandate found in the page's data layer renders (docs/DEMO_MODE.md):
 // otherwise useMandate would fall back to the sample mandate for any id.
-const MandateIfFound: React.FC<{ communityId?: string; mandateId?: string }> = ({ communityId, mandateId }) => {
-  const found = useInitiativeFound(mandateId);
+const MandateIfFound: React.FC<MandateRouteProps> = ({ communityId, mandateId, retried, onRetry }) => {
+  const { found, error } = useInitiativeFound(mandateId);
+  // After "Try again" the pressed button is gone: keep focus in the page.
+  React.useEffect(() => {
+    if (retried) document.getElementById('main')?.focus({ preventScroll: true });
+  }, [retried, found]);
   if (found === 'missing') return <NotFound />;
+  // The node did not answer: not "Page not found", and there is a way to try again.
+  if (found === 'error') return <PageUnreachable error={error} onRetry={onRetry} />;
   if (found === 'loading') return <MandateLoading />;
   return <MandatePageContent communityId={communityId} mandateId={mandateId} />;
 };
@@ -95,28 +123,7 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
     };
   }, [mandate.title]);
 
-  // Paper is light: print in the light theme whatever the app's theme, then put it back.
-  React.useEffect(() => {
-    const root = document.documentElement;
-    let before: string | null | undefined;
-    const toLight = () => {
-      before = root.getAttribute('data-theme');
-      root.setAttribute('data-theme', 'light');
-    };
-    const restore = () => {
-      if (before === undefined) return;
-      if (before === null) root.removeAttribute('data-theme');
-      else root.setAttribute('data-theme', before);
-      before = undefined;
-    };
-    window.addEventListener('beforeprint', toLight);
-    window.addEventListener('afterprint', restore);
-    return () => {
-      window.removeEventListener('beforeprint', toLight);
-      window.removeEventListener('afterprint', restore);
-      restore();
-    };
-  }, []);
+  // Printing in the light theme is done once for the whole app (hooks/useTheme.ts, installPrintTheme).
 
   const onViewFull = () => {
     const el = document.getElementById(MANDATE_DOC_ANCHOR_ID);

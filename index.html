@@ -36,7 +36,13 @@
       (function () {
         try {
           var t = localStorage.getItem('gloki.theme');
-          if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+          if (t === 'dark' || t === 'light') {
+            document.documentElement.setAttribute('data-theme', t);
+            // A forced theme also colours the phone's browser bar (both metas, so
+            // the system's own scheme no longer decides).
+            var m = document.querySelectorAll('meta[name="theme-color"]');
+            for (var i = 0; i < m.length; i++) m[i].setAttribute('content', t === 'dark' ? '#1b2027' : '#ffffff');
+          }
         } catch (e) { /* storage blocked — stay on Auto */ }
         // The language of the first paint (the provider keeps it in sync afterwards,
         // src/i18n/I18nProvider.tsx).

@@ -66,7 +66,7 @@
 
   @include dark {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
   }
 }

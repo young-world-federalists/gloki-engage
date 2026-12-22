@@ -115,8 +115,9 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
           <div className={styles.grid}>
             {sortedContracts.map((contract) => (
               <div key={contract.id} className={`${styles.card} ${styles.hiddenCard}`}>
-                <span className={styles.cardName}>{contract.name || t('communities.communityFallback', 'Community')}</span>
+                <h2 className={styles.cardName}>{contract.name || t('communities.communityFallback', 'Community')}</h2>
                 <button
+                  type="button"
                   className={styles.unhideBtn}
                   onClick={() => dispatch(unhide(contract.id))}
                   title={t('communities.show', 'Show {name}', { name: contract.name || t('communities.communityFallback', 'Community') })}
@@ -144,6 +145,7 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
       <div className={styles.grid}>
         {sortedContracts.map((contract) => {
           const isStarred = starred.includes(contract.id);
+          const name = contract.name || t('communities.communityFallback', 'Community');
           const props = communityProperties[contract.id] || {};
           const description = props.description || '';
           // A count that did not load is left out: "0 members" would be a statement, and a false one.
@@ -164,37 +166,37 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
           ).length;
           const createdDate = props.createdAt ? formatCreatedDate(props.createdAt, locale) : null;
           return (
-            <div
-              key={contract.id}
-              className={styles.card}
-              role="button"
-              tabIndex={0}
-              aria-label={t('communities.openAria', 'Open {name}', { name: contract.name || t('communities.communityFallback', 'Community') })}
-              onClick={() => handleCommunityClick(contract.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  handleCommunityClick(contract.id);
-                }
-              }}
-            >
+            // The card is a plain box. Its one way in is the title button, whose
+            // ::after covers the card; Star and Hide are separate buttons above it,
+            // so Enter or Space on them stars or hides and never opens the community.
+            <div key={contract.id} className={styles.card}>
               <div className={styles.cardTop}>
-                <span className={styles.cardName}>{contract.name || t('communities.communityFallback', 'Community')}</span>
-                <div className={styles.cardActions} onClick={(e) => e.stopPropagation()}>
+                <h2 className={styles.cardName}>
                   <button
+                    type="button"
+                    className={styles.cardOpen}
+                    onClick={() => handleCommunityClick(contract.id)}
+                  >
+                    {name}
+                  </button>
+                </h2>
+                <div className={styles.cardActions}>
+                  <button
+                    type="button"
                     className={`${styles.starBtn} ${isStarred ? styles.starBtnActive : ''}`}
                     onClick={() => dispatch(toggleStar(contract.id))}
                     aria-pressed={isStarred}
                     title={isStarred ? t('communities.unstar', 'Unstar') : t('communities.star', 'Star')}
-                    aria-label={isStarred ? t('communities.unstarAria', 'Unstar community') : t('communities.starAria', 'Star community')}
+                    aria-label={isStarred ? t('communities.unstarNamed', 'Unstar {name}', { name }) : t('communities.starNamed', 'Star {name}', { name })}
                   >
                     <Star size={18} strokeWidth={2.25} fill={isStarred ? 'currentColor' : 'none'} />
                   </button>
                   <button
+                    type="button"
                     className={styles.hideBtn}
                     onClick={() => dispatch(toggleHide(contract.id))}
-                    title={t('communities.hide', 'Hide {name}', { name: contract.name || t('communities.communityFallback', 'Community') })}
-                    aria-label={t('communities.hide', 'Hide {name}', { name: contract.name || t('communities.communityFallback', 'Community') })}
+                    title={t('communities.hide', 'Hide {name}', { name })}
+                    aria-label={t('communities.hide', 'Hide {name}', { name })}
                   >
                     <EyeOff size={18} strokeWidth={2.25} />
                   </button>

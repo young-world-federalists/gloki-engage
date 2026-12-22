@@ -33,7 +33,7 @@
 
   @include dark {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
     color: $dark-text;
   }
 
@@ -79,16 +79,12 @@
 
   @include dark {
     background: $dark-surface;
-    border-color: $dark-border;
+    border-color: $control-border;
   }
 
   &:hover:not(:disabled) {
     border-color: $text;
-    background-color: $gray-50;
-
-    @include dark {
-      background-color: $dark-bg;
-    }
+    background-color: $state-hover;
   }
 
   &.selected {

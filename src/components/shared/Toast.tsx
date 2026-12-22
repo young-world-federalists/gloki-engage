@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { CheckCircle2, Info, AlertCircle, X } from 'lucide-react';
 import { useT } from '../../i18n';
@@ -27,8 +27,9 @@ const TONE_ICON: Record<ToastTone, React.ReactNode> = {
  * App.tsx. Two stacks that are always in the DOM (so a new toast is announced):
  * a polite `role="status"` one, and since 21 Dec 2026 a `role="alert"` one for
  * errors. At most three toasts in all, 4 s auto-dismiss (8 s for an error), a
- * ≥44px dismiss control per toast, Escape inside the region dismisses all. Sits
- * above the StageFooter and below the modal layer.
+ * 44px dismiss control per toast, Escape inside the region dismisses all. Sits
+ * above the StageFooter and below the modal layer; a scrolling page gets room at
+ * its end while a toast shows, so nothing stays covered.
  */
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const t = useT();
@@ -74,6 +75,30 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, []);
 
+  // A toast lies over the bottom of the page. While one shows on a page that
+  // scrolls, the page gets that much more room at its end (index.scss reads
+  // --gloki-toast-room), so the last control can be scrolled clear of it, and a
+  // control reached by Tab stops above it.
+  const regionRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const rootStyle = document.documentElement.style;
+    const region = regionRef.current;
+    const scrolls =
+      document.body.scrollHeight > document.body.clientHeight + 1 ||
+      document.documentElement.scrollHeight > window.innerHeight + 1;
+    if (items.length > 0 && region && (scrolls || rootStyle.getPropertyValue('--gloki-toast-room'))) {
+      rootStyle.setProperty('--gloki-toast-room', `${region.offsetHeight + 8}px`);
+    } else {
+      rootStyle.removeProperty('--gloki-toast-room');
+    }
+  }, [items]);
+  useEffect(
+    () => () => {
+      document.documentElement.style.removeProperty('--gloki-toast-room');
+    },
+    [],
+  );
+
   const api = useMemo(() => ({ show }), [show]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -99,7 +124,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <ToastContext.Provider value={api}>
       {children}
       {/* The key handler only serves the dismiss buttons inside. */}
-      <div className={styles.region} onKeyDown={handleKeyDown}>
+      <div ref={regionRef} className={styles.region} onKeyDown={handleKeyDown}>
         <div className={styles.stack} role="status" aria-live="polite">
           {items.filter((i) => i.tone !== 'error').map(renderToast)}
         </div>

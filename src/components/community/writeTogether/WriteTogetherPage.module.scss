@@ -59,8 +59,8 @@
   transition: background-color $transition-base, border-color $transition-base, box-shadow $transition-base;
 
   &:hover {
-    background: $gray-100;
-    border-color: $gray-300;
+    background: $state-hover;
+    border-color: $state-line;
     box-shadow: $shadow-sm;
   }
 

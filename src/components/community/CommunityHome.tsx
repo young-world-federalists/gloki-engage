@@ -80,7 +80,9 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
     () => !!(location.state as { created?: boolean } | null)?.created,
   );
   useEffect(() => {
-    if (showCreated || showCommunityCreated) window.history.replaceState({}, ''); // don't re-show on refresh
+    // Don't re-show on refresh. Only the router's own `usr` is cleared: wiping the whole
+    // entry lost React Router's `idx`, and Back on later pages then went to Home.
+    if (showCreated || showCommunityCreated) window.history.replaceState({ ...window.history.state, usr: null }, '');
   }, [showCreated, showCommunityCreated]);
 
   // Fetch collaborations if not already loaded. For a real gloki-engage

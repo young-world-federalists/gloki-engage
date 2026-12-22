@@ -85,7 +85,7 @@ const PhotoPicker: React.FC<PhotoPickerProps> = ({ value, onChange, label, size 
           <Camera size={16} />
         </span>
       )}
-      <input ref={inputRef} type="file" accept="image/*" onChange={handleFile} className={styles.input} tabIndex={-1} />
+      <input ref={inputRef} type="file" accept="image/*" onChange={handleFile} className={styles.input} tabIndex={-1} aria-hidden="true" />
     </div>
   );
 };

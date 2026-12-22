@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Menu } from 'lucide-react';
 import { useAuth } from '../contexts/useAuth';
 import GlokiMark from './shared/GlokiMark';
@@ -7,6 +7,11 @@ import NotificationsBell from './shared/NotificationsBell';
 import HomepageMenu from './identity/HomepageMenu';
 import { useT } from '../i18n';
 import styles from './AppHeader.module.scss';
+
+// The path of the page the header last stood on. The first page of a visit
+// keeps the browser's own starting focus; so does a header that mounts again
+// on the same path.
+let lastPath: string | null = null;
 
 interface AppHeaderProps {
   /** Show an icon-only back button at the start of the bar. */
@@ -66,6 +71,21 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
       document.title = 'Gloki';
     };
   }, [title]);
+
+  // A page change removes whatever was pressed (a card, a menu row), and focus
+  // would drop to the top of the document. If nothing took it, it goes to the
+  // new page's title (or its <main>), so a keyboard or screen reader user starts
+  // at the new page, not at the skip link again (WCAG 2.4.3).
+  const { pathname } = useLocation();
+  const h1Ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const changed = lastPath !== null && lastPath !== pathname;
+    lastPath = pathname;
+    if (!changed) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    (h1Ref.current ?? document.getElementById('main'))?.focus({ preventScroll: true });
+  }, [pathname]);
 
   const handleNavigate = (path: string) => navigate(`/identity/${path}`);
   const handleLogout = () => {
@@ -129,7 +149,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
         <div className={`${styles.titleBand} ${titleVisuallyHidden ? styles.titleHidden : ''}`}>
           <div className={styles.titleBlock}>
             {eyebrow && <span className={styles.eyebrow}>{eyebrow}</span>}
-            <h1 className={styles.title}>{title}</h1>
+            <h1 className={styles.title} ref={h1Ref} tabIndex={-1}>{title}</h1>
             {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
           </div>
         </div>

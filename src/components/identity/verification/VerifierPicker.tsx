@@ -145,7 +145,7 @@ const VerifierPicker: React.FC<VerifierPickerProps> = ({ excludeKeys, selectedKe
       </div>
 
       <div className={clsx(pages.actions, styles.stickyActions)}>
-        <Button fullWidth disabled={selectedKeys.length === 0 || busy} loading={busy} onClick={() => void handleStart()}>
+        <Button fullWidth disabled={selectedKeys.length === 0} loading={busy} onClick={() => void handleStart()}>
           {t('verification.call.startWith', 'Start call with {count}', { count: selectedKeys.length })}
         </Button>
       </div>

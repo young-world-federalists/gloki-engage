@@ -216,11 +216,13 @@ const Profile: React.FC = () => {
             </p>
           </div>
           <div className={styles.field}>
-            <label className={styles.fieldLabel} htmlFor="edit-country">
+            <label className={styles.fieldLabel} id="edit-country-label" htmlFor="edit-country">
               {t('onboarding.agent.country', 'Your country')}
             </label>
             <SearchableSelect
               id="edit-country"
+              // Named by the label and the chosen value, so "Kenya" is spoken.
+              ariaLabelledBy="edit-country-label"
               options={[
                 ...COUNTRIES.map((c) => ({ value: c.code, label: getCountryName(c.code, locale), icon: c.flag })),
                 { value: OTHER_COUNTRY.code, label: OTHER_COUNTRY.name, icon: OTHER_COUNTRY.flag },
@@ -231,11 +233,12 @@ const Profile: React.FC = () => {
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.fieldLabel} htmlFor="edit-language">
+            <label className={styles.fieldLabel} id="edit-language-label" htmlFor="edit-language">
               {isBeta ? t('beta.agent.language', 'Language you speak') : t('onboarding.agent.language', 'Your language')}
             </label>
             <SearchableSelect
               id="edit-language"
+              ariaLabelledBy="edit-language-label"
               options={LANGUAGE_OPTIONS}
               value={language}
               onChange={setLanguage}

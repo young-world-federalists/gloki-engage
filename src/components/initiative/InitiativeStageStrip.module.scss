@@ -6,7 +6,7 @@
 // container box) so the strip stops out-shouting the content around it.
 .strip {
   display: flex;
-  flex-wrap: nowrap; // one line: the four steps read as one path (measured at 320px in en, fr, sw)
+  flex-wrap: wrap; // one line where the four fit (320px in en, fr, sw at normal text); at large text they wrap instead of printing over each other
   align-items: center;
   justify-content: space-between;
   gap: $spacing-xs;
@@ -90,4 +90,9 @@
   .stage_proposals .dot,
   .stage_vote .dot,
   .stage_mandate .dot { color: $stage-on-dark; }
+}
+
+// Read out, not shown: "Problem, done" for a step already passed.
+.spoken {
+  @include visually-hidden;
 }

@@ -74,7 +74,8 @@ const OnboardingFlow: React.FC = () => {
   // The tab names the step: its heading, then the app. Runs after AppHeader's
   // own title effect (a child), and again when the heading's words change.
   useEffect(() => {
-    const heading = headingRef.current?.textContent?.trim();
+    // The "already set up" page has no step heading: its own h1 names the tab.
+    const heading = (headingRef.current ?? document.querySelector('main h1'))?.textContent?.trim();
     if (heading) document.title = `${heading} | Gloki`;
   });
 

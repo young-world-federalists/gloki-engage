@@ -166,8 +166,15 @@ const CollaborationPage: React.FC<CollaborationPageProps> = ({
                 <span
                   className={styles.removeBtn}
                   role="button"
+                  tabIndex={0}
                   aria-label={t('collab.removeTab', 'Remove {label} tab', { label: labelOf(flow) })}
                   onClick={(e) => {
+                    e.stopPropagation();
+                    removeTab(tab.instanceId);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
                     e.stopPropagation();
                     removeTab(tab.instanceId);
                   }}

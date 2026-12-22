@@ -7,7 +7,7 @@
   justify-content: center;
   text-align: left;
   gap: $spacing-sm;
-  padding: $spacing-3xl $spacing-lg;
+  padding: $spacing-3xl 0; // on the page column's own edge, in line with the title above it
 }
 
 .compact {

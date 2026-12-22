@@ -1916,6 +1916,10 @@ const fr: Dictionary = {
   'region.latam': 'Amérique latine et Caraïbes',
   'region.northAmerica': 'Amérique du Nord',
   'region.mena': 'Moyen-Orient et Afrique du Nord',
+  'communities.starNamed': 'Mettre {name} en favori',
+  'communities.unstarNamed': 'Retirer {name} des favoris',
+  'error.pageUnreachable.title': 'Nous n’avons pas pu ouvrir cette page',
+  'writeTogether.copyCodeSpoken': ', copier',
 };
 
 export default fr;

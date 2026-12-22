@@ -193,10 +193,10 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
 
       {/* Voting */}
       <div className={styles.votingSection}>
-        <h4>{t('mechanisms.problem.heading', 'Is this a shared problem?')}</h4>
+        <h3>{t('mechanisms.problem.heading', 'Is this a shared problem?')}</h3>
         <div className={styles.voteButtons}>
           <button
-            className={`${styles.voteBtn} ${styles.upBtn} ${myVote === 'up' ? styles.active : ''}`}
+            className={`${styles.voteBtn} ${myVote === 'up' ? styles.active : ''}`}
             onClick={() => handleVote('up')}
             disabled={voting}
             aria-pressed={myVote === 'up'}
@@ -206,7 +206,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
             <span className={styles.voteCount}>{tally.up}</span>
           </button>
           <button
-            className={`${styles.voteBtn} ${styles.downBtn} ${myVote === 'down' ? styles.active : ''}`}
+            className={`${styles.voteBtn} ${myVote === 'down' ? styles.active : ''}`}
             onClick={() => handleVote('down')}
             disabled={voting}
             aria-pressed={myVote === 'down'}
@@ -250,7 +250,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
           <p className={styles.yourVote}>
             {myVote === 'up'
               ? t('mechanisms.problem.youSeconded', 'You seconded this')
-              : t('mechanisms.problem.youDeclined', 'You marked this “not for me”')}{' '}
+              : t('mechanisms.problem.youDeclined', 'You marked this “not for me”')}{'. '}
             <span className={styles.undoHint}>{t('mechanisms.problem.tapToUndo', 'Press again to undo.')}</span>
           </p>
         )}

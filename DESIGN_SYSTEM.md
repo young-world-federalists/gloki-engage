@@ -267,7 +267,9 @@ font sizes, and nothing under 12 px.**
 | `$text-3xl` | 2.125rem | 34 | page title from 768 px, hero numerals |
 
 Line heights: `$leading-title` 1.15 (page titles), `$leading-heading` 1.25 (headings, card titles),
-`$leading-ui` 1.4 (controls, labels, captions), `$leading-read` 1.55 (reading text; the body default).
+`$leading-ui` 1.4 (controls, labels, captions), `$leading-read` 1.55 (reading text). `body` sets the
+line height but no font size: text with no size of its own is the browser's 16 px, so give reading text
+`$text-base`.
 
 | Level | How | Use |
 |-------|-----|-----|
@@ -331,7 +333,17 @@ content it introduces, and the eyebrow→h1→subtitle gap on the spacing scale
 - Border: 1px solid `$hairline` (light) / `$dark-border` (dark). Card borders must be the visible
   hairline, never `$gray-100` (that is now the field tint and vanishes on white)
 - Inset variant: `$field` ground
-- Hover (interactive cards): the border turns `$ink`, transition `$transition-base`
+- Hover (interactive cards): `@include pressable-card`: the border turns `$state-line`, transition
+  `$transition-fast`; pressed adds the `$state-hover` ground
+- **Feed cards** (`InitiativeStageCard`): the issue's short title (`card-title`), then up to three
+  lines of the problem statement in `$text-soft`, then the byline and time. Home and the stage feed
+  put the community name above the title. The status chip (for example "Converging") sits at the
+  start of its row with the stage chip, the open and close arrow at the end; the button's spoken
+  name is the whole card, title, status, text and byline.
+- **A card with more than one control** (a community on "Your communities"): the card is a plain
+  box, its title is the button that opens it (`::after` stretched over the card so a tap anywhere
+  opens it), and the other controls (Star, Hide) sit above that with `position: relative; z-index: 1`.
+  Never put `role="button"` on a card that holds buttons.
 
 ### Card chin / footer
 
@@ -417,25 +429,28 @@ that used white on `$primary` now use `$action` / `$on-action` too, and so inver
 accepted deviation of white labels on brand blue (3.68:1). `$primary` keeps its value; it is no
 longer a button ground.
 
-Sizes: sm (32px tall, one line), md (at least **44px**, the touch floor), lg (at least 48px). Border
+Sizes: sm (at least 32px), md (at least **44px**, the touch floor), lg (at least 48px). Border
 radius: `$radius-md`.
 
-**Labels wrap (21 Dec 2026).** A long label (French, Swahili, large text) wraps inside the button;
-`md` and `lg` grow taller, `sm` stays one line. In a row of buttons add `align-items: stretch` where
-unequal heights show.
+**Labels wrap (21 Dec 2026).** A long label (French, Swahili, large text) wraps inside the button
+and the button grows taller, in every size (`sm` too, since 22 Dec 2026). In a row of buttons add
+`align-items: stretch` where unequal heights show. A bespoke button follows the same rule: no
+`white-space: nowrap` and no fixed height on a control that carries words.
 
 **Disabled is a pale slot, not a faded slab:** `$disabled-bg` ground, `$disabled-text` label
 (9.3:1 in light, 6.5:1 in dark), a `$line` edge, `cursor: not-allowed`, no opacity. A `loading`
-button keeps the ink slab with its spinner (`aria-busy`). Under a disabled primary action, say in
-words what is missing.
+button keeps the ink slab with its spinner. It is **not** `disabled`: it stays focusable with
+`aria-busy` and `aria-disabled="true"`, and ignores clicks, so the keyboard does not lose its place
+while the app waits (22 Dec 2026). A hand-made button that waits does the same; do not pass
+`disabled` together with `loading`. Under a disabled primary action, say in words what is missing.
 
 **When to reach for `<Button>` vs. keep a bespoke `<button>`.** `<Button>` is the canonical
 *action* button — use it for standard CTAs and dialog actions (and prefer Button's `loading`
 prop over hand-rolled spinners). A few legitimately-bespoke patterns intentionally stay
 hand-rolled because they don't fit the four pill variants, and forcing them in degrades the
 design:
-- **Section-themed actions** — e.g. CollabList's teal `.createBtn` lives in the collab
-  `#0d9488` section theme; as primary-blue it would lose that identity.
+- (Section-themed buttons are gone: CollabList's "Start a workspace" is the shared primary
+  `Button` since 22 Dec 2026. There is no teal.)
 - **Icon-only square buttons** — e.g. chat send / top-bar back (44×44, the touch floor). `<Button>`
   sizes are pills (fixed height + horizontal padding), not squares.
 - **List-row / indicator buttons** — e.g. CollabList's collab rows, ChatTopicList's topic
@@ -449,7 +464,7 @@ design:
   override** (`$x-on-dark`) — `$primary-dark` alone drops to ~3.4:1 on the dark tint (DS §241).
 
 There is **no a11y cost** to keeping these bespoke: a global `button:focus-visible` rule
-(`src/styles/index.scss`) already gives every `<button>` the 2px `$primary` focus ring. So
+(`src/styles/index.scss`) already gives every `<button>` the 3px `$focus-ring`. So
 consolidating them to `<Button>` would be consistency-only — not worth the design regression.
 _(Batch 14 finding; the identity-area action buttons + IdentityCardDialog→Modal were the clean
 wins and are done.)_
@@ -521,12 +536,19 @@ Use `<ErrorState>` (21 Dec 2026) for every failed load or save. Props: `title?: 
 border, no padding), `className`. Left aligned, `role="alert"`, a card with a 3px `$error-text` bar
 on its start edge.
 
+**A page that could not be read is not "Page not found" (22 Dec 2026).** When an issue or a
+mandate cannot be reached (the network, the node, a signed-out session), the route shows
+`PageUnreachable`: an `ErrorState` that says so, with "Try again". "Page not found" is only for an
+answer that says the thing is not there (`useInitiativeFound` returns `'missing'` for `notFound` and
+`refused`, `'error'` for everything else).
+
 ### Empty States
 
 Use `<EmptyState>`. Left aligned by default since 21 Dec 2026 (a hero that wants it centred passes
 a `className`); the title is a real heading (`headingLevel?: 2 | 3`, default 2) set with
 `section-heading`; the message is `$text-sm` in `$text-soft`, at most 36ch wide; the icon is
-`$text-soft` (32px recommended). Other props as before: `icon`, `title`, `message`, `action`,
+`$text-soft` (32px recommended). It has no side padding of its own, so it starts on the page
+column's edge, in line with the page title (`compact`, for inside a card, keeps `$spacing-lg`). Other props as before: `icon`, `title`, `message`, `action`,
 `compact`, `className`.
 
 ### App shell, disclosure & pipeline primitives
@@ -714,6 +736,24 @@ To widen one page, set `--page-col` on an element that wraps both `<AppHeader>` 
 `page-column` reads `max-width: var(--page-col, #{$content-max-width})`, so the header bar, the
 title block and the content share the new width.
 
+**One left edge beside the rail (22 Dec 2026).** Beside the rail every page column starts where
+the widest one (`$shell-col`, 1000px) would start, and the header bar always has that width, so
+the logo, the back arrow and the menu button stand still from page to page. The rail rule sets
+`--gloki-shell-col`, `--gloki-col-start` (read by `page-column` as its left margin) and
+`--gloki-fixed-col-start` (for a fixed element, the toast region). A page narrower than the shell
+is left aligned in it, not centred. Pages without the rail stay centred. The rail is never wider
+than a quarter of the window (`min($rail-width, 25vw)`), which matters at large text.
+
+## Print (22 Dec 2026)
+
+Paper is light whatever the theme. `installPrintTheme()` (`hooks/useTheme.ts`, called once in
+`main.tsx`) sets the light theme before printing and puts the chosen one back after, for every
+page, so printing from forced dark never loses words. The header, the stage bar and the demo link
+do not print; `@page` margins are 18mm by 16mm. On the mandate the summary's title is the only
+title on paper, the responses follow the text on the same sheet, and one organisation is never
+split across two sheets. A forced theme also sets both `theme-color` metas, so the phone's browser
+bar matches the page.
+
 ## Progress Bars
 
 **Law (S22): all determinate bars render through the shared `<ProgressBar>`**
@@ -797,12 +837,12 @@ scratch** — they already encode the tokens above.
 | `ProgressBar` | Canonical determinate bar (see Progress Bars). |
 | `Banner` | Inline full-width message; pair with a semantic surface (info / success / warning / error). Bakes in `role` — `alert` for the error tone, `status` otherwise. |
 | `InfoDisclosure` | The `(i)` → focus-trapped `Modal` disclosure standard (prose behind the `(i)`, numbers stay inline). See **App shell, disclosure & pipeline primitives**. |
-| `StageStrip` | Read-only `<ol>` of the 5 governance stages; token rainbow; default `aria-label` `stage.pipelineOverview`. See the primitives subsection. |
-| `InitiativeStageStrip` | Router-aware sibling of `StageStrip`: the follow-this-initiative control atop the expanded `InitiativeStageCard`. Highlights the current stage; tappable only for Discussion/Mandate. See the primitives subsection. |
+| `StageStrip` | Read-only `<ol>` of the four stages (Problem, Solutions, Vote, Mandate), all ink; default `aria-label` `stage.pipelineOverview`. See the primitives subsection. |
+| `InitiativeStageStrip` | Where this issue stands: the same four stages atop the expanded `InitiativeStageCard`, the current one marked (`aria-current="step"`), a passed one read out as "{label}, done". Nothing in it navigates. It wraps to a second row when the labels do not fit (large text). See the primitives subsection. |
 | `UserIdentity` | Inline person identity: `[flag] Name [verified person]`. A verified member gets a small blue `PersonFigure` after the name (blue means in; it replaced the green shield on 21 Dec 2026), named "Verified" for screen readers. Use in feed/card bylines and author lines. Props: `name`, `countryCode`, `trustState`, `size` (`sm`/`md`). |
 | `TrustBadge` | A member's trust state as a quiet `stage` pill with a figure and a word: solid blue figure for verified, an outline for vouched and unverified. On the verification pages. |
 | `PersonFigure` | One person, the parent site's figure. Props: `state?: 'in' \| 'counted' \| 'notYet'` (solid blue, solid `$text`, outline; default `counted`), `size?: number` (width in px, default 12; height is 2 x size; use 8, 10, 12, 14, 18, 20 or 28), `hue?: 'member' \| 'carrier'` (carrier is `$carrier-ochre`, a person carrying a mandate), `className`. Always `aria-hidden`. See the figure rules below. |
-| `PeopleCount` | A counted crowd, one figure per person, twenty to a row with a wider gap after the tenth. Props: `total`, `solid` (how many are counted; includes you when `youState` is `in`), `youState?: 'in' \| 'notYet'` (the first figure is you, in blue), `size?: 10 \| 12` (12 on a page, 10 in a card), `label?` (the full translated sentence; with it the crowd is `role="img"`, without it `aria-hidden` and the same fact must be in text beside it), `className`. Above 100 people it draws nothing: show the number. |
+| `PeopleCount` | A counted crowd, one figure per person, twenty to a row with a wider gap after the tenth. Props: `total`, `solid` (how many are counted; includes you when `youState` is `in`), `youState?: 'in' \| 'notYet'` (the first figure is you, in blue), `size?: 10 \| 12` (12 on a page, 10 in a card), `label?` (the full translated sentence; with it the crowd is `role="img"`, without it `aria-hidden` and the same fact must be in text beside it), `className`. Above 100 people it draws nothing: show the number. The figures are grouped in tens and the row wraps between tens, so a crowd never runs out of a narrow card. |
 | `VouchFigure` | You in the middle, up to four people around you, a blue line from each one who has vouched. Props: `received` (0 to 4, real data only), `required?` (default 1, true today), `verified?` (default `received >= required`), `label?` (as in PeopleCount), `className`. |
 | `ErrorState` / `LoadingState` | The one error look and the one loading look. See Components. |
 | `CountryMultiSelect` | Chips + search over all 197 countries. Use instead of hardcoded country chips. |
@@ -811,11 +851,11 @@ scratch** — they already encode the tokens above.
 | `EmptyState` | Icon + heading + message + CTA for empty lists/feeds. Left aligned; the title is a real heading. |
 | `ErrorBoundary` | Wraps a subtree to catch render errors. |
 | `SearchableSelect` | Searchable dropdown. Props: `options`, `value`, `onChange`, `placeholder?`, `disabled?`, and since 21 Dec 2026 `id?` (on the trigger, for a `<label htmlFor>`), `ariaLabelledBy?` (id of the visible label; pass this where there is one), `ariaLabel?` (when there is none), `invalid?`. The trigger is a button with `aria-haspopup="listbox"` and `aria-expanded`; the list is a `listbox` of `option`s. Keys: Enter opens, type to search, ArrowDown and ArrowUp move, Enter chooses, Escape closes; focus returns to the trigger. |
-| `Stepper` | Multi-step progress indicator, for onboarding and create-initiative only, not stage views. A completed step that can be pressed is named "{label}, done" (`stepper.done`). |
-| `ToastProvider` / `useToast` | The one transient message. One look for every tone (21 Dec 2026): it inverts against the page (`$action` ground, `$on-action` words), the icon tells the tone, an error adds a 3px `$error` bar. `show({ message, tone?: 'info' \| 'success' \| 'error', durationMs? })`; it stays 4 s, an error 8 s; errors are announced as `role="alert"`, the rest as `role="status"`. It sits above the stage bar, and beside the rail on a wide screen. |
+| `Stepper` | Multi-step progress indicator, for onboarding and create-initiative only, not stage views. A completed step that can be pressed is named "{label}, done" (`stepper.done`), the current one by its label; a step button's target is 44px. |
+| `ToastProvider` / `useToast` | The one transient message. One look for every tone (21 Dec 2026): it inverts against the page (`$action` ground, `$on-action` words), the icon tells the tone, an error adds a 3px `$error` bar. `show({ message, tone?: 'info' \| 'success' \| 'error', durationMs? })`; it stays 4 s, an error 8 s; errors are announced as `role="alert"`, the rest as `role="status"`. It sits above the stage bar, and beside the rail on a wide screen. While a toast shows on a page that scrolls, the page gets room under its last line (`--gloki-toast-room`), so the toast never covers the last control for good. Dismiss is a 44px target. |
 | `StageFooter` | Global fixed **"Browse by stage"** nav: a bottom bar on phones and tablets, a left rail from 1024px (see Desktop: the stage rail). Cross-community discovery (4 browseable stages: Problem/Solutions/Vote/Mandate; Discussion is per-post), never next-step nav for the open initiative (that is `InitiativeStageStrip`). |
-| `SlideOutMenu` | The one slide-out menu. Items are a list; an item with `current: true` gets `aria-current="page"` and the selected-row look. `variant: 'danger'` still exists for a destructive row; log out does not use it. |
-| `DemoNotice` | The slim strip at the top of every demo page (a shorter sentence on a phone). No props. |
+| `SlideOutMenu` | The one slide-out menu. The whole panel scrolls (header kept at the top, the footer rows after the items), so every row can be reached on a short screen and at large text. Items are a list; an item with `current: true` gets `aria-current="page"` and the selected-row look. `variant: 'danger'` still exists for a destructive row; log out does not use it. |
+| `DemoNotice` | The slim strip at the top of every demo page (a shorter sentence on a phone). Above the header it is a full strip and starts with its own "Skip to content" link; inside a page's `main` it is a bordered box with `$spacing-lg` under it. On paper the sentence stays and the link goes. No props. |
 | `LanguageSwitcher` | i18n language picker. |
 | `NotificationsBell` | Notifications indicator. |
 | `CountryFlag` / `CountryPresence` | Country flag glyph / presence display. |
@@ -849,10 +889,12 @@ Quadratic voting pattern used in the Vote stage (`src/components/collaboration/f
 - Collapsible metrics detail card (if expert reviews with metrics exist; reviewed-only, with graceful fallback to all proposals if none are marked reviewed)
 - Progress bar tracking pool usage (blue fill on gray track)
 - "Cast my votes" primary CTA (disabled until ≥1 heart allocated)
-- 75% community-turnout progress bar at the bottom (slate colour, `fillTurnout` class) with denominator from `communityMemberCount` prop
+- Turnout at the bottom: `PeopleCount` (one figure per member, solid for those who voted) up to 100 members, a plain bar above that; the denominator is the `communityMemberCount` prop
+- The plus and minus are `$surface` with a 1px `$text` edge while live, and the pale disabled slot when they cannot be pressed: the two never look the same
 
 **Results state (after vote cast):**
-- Solutions sorted by vote count descending
+- Solutions sorted by vote count descending. The words compare the numbers as shown (whole hearts): two solutions that show the same number are "tied for first", never one "ahead"; region counts are whole and add up to the total
+- Focus moves to the "You've voted" heading after the cast
 - "Your vote" indicator (hearts or "—" if you didn't back it)
 - Region-coloured horizontal bar chart showing vote distribution (`regbar` element; one segment per region with non-zero votes; `backgroundColor` set via `regionColorVar()`)
 - Region key below all solutions (grid of region swatches + labels)
@@ -884,8 +926,20 @@ interactive component defines all of these.
 | Focus-visible | The global 3px `$focus-ring` (`$word-blue`; `$primary-on-dark` on dark), 2px offset, on **every** focusable element. `@include focus-ring` only where the global rule is overridden. Never remove the outline without replacing it |
 | Loading | `<LoadingState>`, or Button's `loading` (the slab stays, `aria-busy`); disable interaction; keep layout stable |
 
-**A hover rule may not use `$shadow-*`, `$gray-50` or `$gray-300`: they draw nothing.** Modules
-that still fade a disabled control with `opacity` keep it until they adopt `disabled-control`.
+**A hover rule may not use `$shadow-*`, `$gray-50` or `$gray-300`: they draw nothing.** Disabled
+controls use `disabled-control` (22 Dec 2026: the faded `opacity` rules in the collaboration flows,
+the solutions board and chat are gone); do not fade a control or a card with `opacity`, it takes
+the text under 4.5:1.
+
+**The two answers on the problem vote** ("Second it", "Not for me") look the same at rest: neither
+is the primary. The chosen one gets a blue rule and a check, and `aria-pressed`.
+
+**Edges in dark.** A text field, and a labelled button with only an outline, takes
+`$control-border` (3:1 against the ground). `$dark-border` is for rules and card edges only. A
+field marked `aria-invalid` keeps its red edge under the pointer.
+
+**Number discs and initials in dark** are not light slabs (that look is the primary button's): a
+number disc is an outline (`$control-border`), initials sit on `$track`.
 
 ## Accessibility
 
@@ -896,6 +950,14 @@ Target **WCAG 2.1 AA**:
 - **Caption colour gate:** `$gray-400` (#9ca3af) is **2.54:1 on white** — below AA for text. Use **`$gray-500`** for any caption/metadata/helper text on a light surface. Regression gate: `grep -rn 'color: $gray-400' src --include='*.module.scss'` should match **only** decorative (`border-`/`background`) and `::placeholder` uses — never standalone `color:` text.
 - **Don't rely on colour alone** — pair status colour with an icon or text label.
 - **Focus:** visible focus ring on all interactive elements (see Component states).
+- **Focus follows the page (22 Dec 2026):** after a move to another page, `AppHeader` puts focus on
+  the new page title (or `#main`) when the control that had it is gone. A page that replaces an
+  error with content (`ErrorState` unmounting after "Try again") sends focus to `#main`. A control
+  that goes into its waiting state keeps focus (see Buttons).
+- **Hidden text:** `@include visually-hidden` for words that are read out and not shown.
+- **Small and large:** every screen is checked at 320px and with text at 200%. Rows of controls
+  wrap; a table-like row stacks when its container is narrower than its text needs (a container
+  query in rem, as in the funds allocation rows and the header wordmark).
 - **Touch targets:** ≥ 44×44px (see Mobile Patterns).
 - **Labels:** every icon-only control needs an `aria-label`; inputs need associated labels.
 - **Focus traps (21 Dec 2026):** a dialog's trap counts only controls Tab can land on

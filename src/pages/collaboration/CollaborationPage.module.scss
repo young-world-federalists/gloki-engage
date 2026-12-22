@@ -24,8 +24,10 @@
     width: $spacing-lg;
     height: $spacing-lg;
     border-radius: $radius-full;
-    background: rgba($ink, 0.2);
-    color: $paper;
+    // A quiet round button with an edge: white on translucent ink was under 2:1.
+    background: $surface;
+    color: $text;
+    border: 1px solid $control-border;
     font-size: $text-xs;
     line-height: 1;
     display: flex;
@@ -35,7 +37,7 @@
     transition: background $transition-base;
 
     &:hover {
-      background: rgba($ink, 0.45);
+      background: $state-press;
     }
 
     &:focus-visible {
@@ -110,7 +112,7 @@
   transition: background $transition-base;
 
   &:hover {
-    background: $gray-50;
+    background: $state-hover;
     color: $link;
   }
 

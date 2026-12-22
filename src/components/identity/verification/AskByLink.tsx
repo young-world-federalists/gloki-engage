@@ -54,7 +54,8 @@ const AskByLink: React.FC<AskByLinkProps> = ({ ctx, asked, onAsked }) => {
       console.error('[Verification] request failed:', err);
       toast.show({ tone: 'error', message });
     } finally {
-      await onAsked();
+      // Offline, the re-read fails too: it must not leave the button waiting for ever.
+      await onAsked().catch(() => undefined);
       setBusy(false);
     }
   };

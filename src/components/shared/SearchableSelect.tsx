@@ -169,7 +169,14 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
               }
             }}
           />
-          <div className={styles.optionsList} ref={listRef} id={listId} role="listbox">
+          <div
+            className={styles.optionsList}
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            aria-labelledby={ariaLabelledBy}
+            aria-label={ariaLabelledBy ? undefined : ariaLabel ?? t('select.search', 'Search...')}
+          >
             {filtered.length === 0 ? (
               <div className={styles.noResults}>{t('select.noMatches', 'No matches')}</div>
             ) : (

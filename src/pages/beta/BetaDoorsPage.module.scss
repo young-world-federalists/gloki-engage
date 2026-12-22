@@ -31,21 +31,28 @@ $doors-wide: $breakpoint-lg; // two columns from here, as on the site
 
 // The line and the picture. On a phone the picture is a small mark beside the
 // line; its caption stays in the reading order but is not drawn.
+// The row wraps by its own room: when the line's longest word (Swahili
+// "wanapokudhamini.") no longer fits beside the picture, at large text or on a
+// narrow phone, the picture moves under the line instead of printing over it.
 .hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 4rem;
+  display: flex;
+  flex-wrap: wrap;
   gap: $spacing-lg;
-  align-items: start;
+  align-items: flex-start;
 }
 
 .h1 {
   margin: 0;
   font-family: $font-display;
   font-weight: $font-semibold;
-  font-size: clamp(1.75rem, 1.1rem + 3.2vw, 3.75rem);
+  // Grows with the text setting, but never past the size at which the longest
+  // word still fits the width of a phone.
+  font-size: min(clamp(1.75rem, 1.1rem + 3.2vw, 3.75rem), 10.5vw);
   line-height: 1.08;
   letter-spacing: -0.012em;
   text-wrap: balance;
+  overflow-wrap: break-word; // last resort; does not change where the row wraps
+  flex: 1 1 12rem; // at least 12rem, or its longest word if that is wider: this decides the wrap
   color: $text;
 
   // Focus moved here by the app (coming back from sign-in) draws no box; a keyboard's does.
@@ -57,6 +64,7 @@ $doors-wide: $breakpoint-lg; // two columns from here, as on the site
 .figure {
   margin: 0;
   padding-top: 0.25rem;
+  flex: 0 0 4rem;
 }
 
 .picture {
@@ -210,6 +218,8 @@ $doors-wide: $breakpoint-lg; // two columns from here, as on the site
 
   .h1 {
     grid-column: 1;
+    // Half the window here: the cap follows the column.
+    font-size: min(clamp(1.75rem, 1.1rem + 3.2vw, 3.75rem), 5vw);
   }
 
   .figure {

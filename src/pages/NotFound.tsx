@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppHeader from '../components/AppHeader';
 import { Button, PersonFigure } from '../components/shared';
@@ -16,10 +16,19 @@ const NotFound: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
 
+  // The tab names the page. Runs after AppHeader's own title effect (a child).
+  const tabTitle = t('notFound.title', 'Page not found');
+  useEffect(() => {
+    document.title = `${tabTitle} | Gloki`;
+    return () => {
+      document.title = 'Gloki';
+    };
+  }, [tabTitle]);
+
   return (
     <>
       <AppHeader />
-      <main id="main" className={styles.main}>
+      <main id="main" tabIndex={-1} className={styles.main}>
         <div className={styles.content}>
           <PersonFigure state="notYet" size={28} className={styles.icon} />
           <h1 className={styles.title}>{t('notFound.title', 'Page not found')}</h1>

@@ -30,6 +30,7 @@
 
 .sectionHeader {
   display: flex;
+  flex-wrap: wrap; // "See all" goes under a long heading (large text), never off the page
   align-items: center;
   justify-content: space-between;
   gap: $spacing-sm;
@@ -60,6 +61,7 @@
   background: none;
   border: none;
   padding: $spacing-xs $spacing-sm;
+  margin-left: auto; // stays at the right edge when it wraps under the heading
   margin-right: -#{$spacing-sm};
   border-radius: $radius-md;
   font-size: $text-sm;
@@ -297,7 +299,7 @@
 // bar and the title block share it.
 @media (min-width: $breakpoint-lg) {
   .wide {
-    --page-col: 1000px;
+    --page-col: #{$shell-col};
   }
 
   .home {
@@ -320,7 +322,8 @@
 
   .mandateStrip {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr)); // lines up with the two columns above
+    column-gap: $spacing-2xl;
     overflow: visible;
   }
 

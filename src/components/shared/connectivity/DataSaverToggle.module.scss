@@ -14,7 +14,7 @@
   transition: border-color $transition-base, background $transition-base;
 
   &:hover {
-    border-color: $line;
+    border-color: $state-line;
   }
 
   &:focus-visible {
@@ -89,7 +89,7 @@
 @include dark {
   .toggle {
     background: $dark-bg;
-    border-color: $dark-border;
+    border-color: $control-border;
 
     &:hover {
       border-color: $dark-text-secondary;

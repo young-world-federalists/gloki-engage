@@ -55,7 +55,14 @@ const InitiativeStageStrip: React.FC<InitiativeStageStripProps> = ({ current, cl
           >
             <span className={styles.pill}>
               <span className={styles.dot} aria-hidden="true" />
-              {t(stage.labelKey, stage.labelDefault)}
+              {state === 'done' ? (
+                <>
+                  <span aria-hidden="true">{t(stage.labelKey, stage.labelDefault)}</span>
+                  <span className={styles.spoken}>{t('stepper.done', '{label}, done', { label: t(stage.labelKey, stage.labelDefault) })}</span>
+                </>
+              ) : (
+                t(stage.labelKey, stage.labelDefault)
+              )}
             </span>
           </li>
         );
