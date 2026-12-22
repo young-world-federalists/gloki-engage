@@ -5,8 +5,11 @@
 // - `vote_plan` (VotePlanV1): the vote's record, written when the vote starts:
 //   mode, the rules in force, closing time, who set it and when, the frozen
 //   ballot and what was left off, and the later closing times. It counts only
-//   while the issue is in Vote or Mandate: one left by a failed move is
-//   rewritten on the next try. Never anything about members or the roll.
+//   while the issue is in Vote or Mandate, and only for the move it was
+//   written for (`planOnRecord`): one left by a failed move is rewritten on the
+//   next try, and if the issue reached the Vote another way (an older app) it
+//   stops counting a day after it was written. Never anything about members or
+//   the roll.
 // - `stage_plan` (StagePlanV1): an advisory date for Causes or Solutions. It
 //   counts only while its step is the issue's step, and never touches `vote_plan`.
 // - `stage_log` (StageLogEntry[]): when the issue moved on, and by whom; the
@@ -32,6 +35,13 @@ const MAX_IDS = 1000;
 const MAX_CHANGES = 200;
 const MAX_LOG = 200;
 const HOUR = 60 * 60 * 1000;
+/** The issue's link to its secret ballot (services/contracts/secretBallot.ts SECRET_BALLOT_PROPERTY). */
+const BALLOT_LINK_PROPERTY = 'secret_ballot';
+/**
+ * How long a plan counts while its move is not on record: the move (with a passkey) and its
+ * record come after the plan is written, and a record that failed can be saved again.
+ */
+export const PLAN_UNRECORDED_MS = 24 * HOUR;
 
 // ─── Checks of single values ───────────────────────────────────────────────
 
@@ -128,13 +138,41 @@ export function parseVotePlan(raw: unknown): VotePlanRead {
   return plan ? { kind: 'plan', plan } : UNREADABLE;
 }
 
+type Properties = Readonly<Record<string, string>> | null | undefined;
+
 /**
- * The vote plan that counts for an issue: none unless the issue is in Vote or Mandate.
- * An issue in Vote with no plan votes as before (`legacyBallot`, today's tally, no closing time).
+ * The move to the Vote that `plan` was written for is on record: the stage log holds a move to
+ * Vote (or Mandate) made at or after the plan was written, or the plan or the issue was changed
+ * at the Vote by an app that reads plans (the ballot checked after the move, a closing time
+ * moved, the secret ballot linked).
  */
-export function votePlanFor(properties: Readonly<Record<string, string>> | null | undefined, stage: Step | null | undefined): VotePlanRead {
+export function planOnRecord(plan: VotePlanV1, properties: Properties): boolean {
+  if (plan.ballotAt || plan.changes.length > 0) return true;
+  const link = properties?.[BALLOT_LINK_PROPERTY];
+  if (typeof link === 'string' && link.trim() !== '') return true;
+  const setAt = ms(plan.setAt);
+  return parseStageLog(properties?.[STAGE_LOG_PROPERTY]).some((e) => (e.stage === 'vote' || e.stage === 'mandate') && ms(e.at) >= setAt);
+}
+
+/**
+ * Whether a plan counts at the Vote: on record, or written less than PLAN_UNRECORDED_MS before
+ * `now`. A plan neither is stale: written by a try whose move failed, while the issue reached
+ * the Vote another way. It must not block that vote (a secret plan with no ballot, a closing
+ * time from the failed try), so the vote goes on as one without a plan.
+ */
+function planCounts(plan: VotePlanV1, properties: Properties, now: number): boolean {
+  return planOnRecord(plan, properties) || now - ms(plan.setAt) < PLAN_UNRECORDED_MS;
+}
+
+/**
+ * The vote plan that counts for an issue: none unless the issue is in Vote or Mandate, and none
+ * when it is stale (`planOnRecord`). An issue in Vote with no plan votes as before
+ * (`legacyBallot`, today's tally, no closing time). `now` in ms (the clock by default).
+ */
+export function votePlanFor(properties: Properties, stage: Step | null | undefined, now: number = Date.now()): VotePlanRead {
   if (!stage || !PLANNED_VOTE_STEPS.includes(stage)) return NONE;
-  return parseVotePlan(properties?.[VOTE_PLAN_PROPERTY]);
+  const read = parseVotePlan(properties?.[VOTE_PLAN_PROPERTY]);
+  return read.kind === 'plan' && !planCounts(read.plan, properties, now) ? NONE : read;
 }
 
 /**
@@ -145,6 +183,18 @@ export function votePlanFor(properties: Readonly<Record<string, string>> | null 
 export function plannedMode(raw: unknown): 'open' | 'secret' | null {
   const v = parseJson(raw);
   return isObj(v) && (v.mode === 'open' || v.mode === 'secret') ? v.mode : null;
+}
+
+/**
+ * The issue's `vote_plan` names a secret vote that counts, for the guards that refuse an open
+ * ballot while a secret vote is set up: read leniently (a value this app cannot read in full
+ * but that names "secret" counts), except a readable plan that is stale (`votePlanFor`).
+ */
+export function plannedSecret(properties: Properties, now: number = Date.now()): boolean {
+  const raw = properties?.[VOTE_PLAN_PROPERTY];
+  if (plannedMode(raw) !== 'secret') return false;
+  const read = parseVotePlan(raw);
+  return read.kind !== 'plan' || planCounts(read.plan, properties, now);
 }
 
 /** The property value for a plan. Throws on a value that is not a VotePlanV1 (a bug in the caller). */

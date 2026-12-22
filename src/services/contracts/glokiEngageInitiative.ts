@@ -19,7 +19,7 @@ import { isDemoContract } from '../demo/demoRegistry';
 import { currentAgent, deploy, read, write, writesSeen, type ContractHost, type ContractSource } from '../ibc';
 import { INITIATIVE } from '../contractSources';
 import type { IMethod } from '../interfaces';
-import { VOTE_PLAN_PROPERTY, plannedMode } from '../pathway/plan';
+import { plannedSecret } from '../pathway/plan';
 import {
   SECRET_BALLOT_PROPERTY,
   SECRET_VOTE_NOT_COUNTED,
@@ -455,11 +455,12 @@ function initiativeAdapter(
     async write(method: IMethod): Promise<unknown> {
       // An open ballot on an issue that votes in secret would show how its voter voted, and count for nothing.
       // So would one sent while a vote planned as secret is being set up, before its ballot's link is stored
-      // (`vote_plan`, services/pathway/plan.ts; read leniently, so a plan this app cannot read in full still counts).
+      // (`vote_plan`, services/pathway/plan.ts; read leniently, so a plan this app cannot read in full still counts;
+      // a stale plan, left by a move that failed while the issue reached the Vote another way, does not).
       if (method.name === 'allocate') {
         const properties = (await readers.get_properties()) as Record<string, string>;
         const link = issueBallotLink(contractId, properties[SECRET_BALLOT_PROPERTY], secretVoteAvailable());
-        if (link !== 'open' || plannedMode(properties[VOTE_PLAN_PROPERTY]) === 'secret') {
+        if (link !== 'open' || plannedSecret(properties)) {
           const err = new Error('This issue votes by secret ballot');
           err.name = SECRET_BALLOT_REQUIRED;
           throw err;

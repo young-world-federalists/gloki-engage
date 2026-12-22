@@ -14,8 +14,11 @@ import {
   makeVotePlan,
   parseStageLog,
   parseStagePlan,
+  PLAN_UNRECORDED_MS,
   parseVotePlan,
+  planOnRecord,
   plannedMode,
+  plannedSecret,
   plannedUntil,
   stageLogValue,
   stagePlanFor,
@@ -82,13 +85,56 @@ test('a plan holds nothing about members: other fields are dropped when read and
   assert.throws(() => votePlanValue({ ...plan, ballot: 'all' } as unknown as VotePlanV1));
 });
 
+// An hour after the plans below were written.
+const SOON_AFTER = Date.parse(iso(1));
+
 test('a vote plan counts only while the issue is in Vote or Mandate', () => {
   const props = { [VOTE_PLAN_PROPERTY]: votePlanValue(made()) };
   const steps: Step[] = ['problem', 'discussion', 'proposals', 'vote', 'mandate'];
-  assert.deepEqual(steps.map((s) => votePlanFor(props, s).kind), ['none', 'none', 'none', 'plan', 'plan']);
-  assert.equal(votePlanFor(props, null).kind, 'none');
-  assert.equal(votePlanFor({}, 'vote').kind, 'none');
-  assert.equal(votePlanFor({ [VOTE_PLAN_PROPERTY]: '[]' }, 'vote').kind, 'unreadable');
+  assert.deepEqual(steps.map((s) => votePlanFor(props, s, SOON_AFTER).kind), ['none', 'none', 'none', 'plan', 'plan']);
+  assert.equal(votePlanFor(props, null, SOON_AFTER).kind, 'none');
+  assert.equal(votePlanFor({}, 'vote', SOON_AFTER).kind, 'none');
+  assert.equal(votePlanFor({ [VOTE_PLAN_PROPERTY]: '[]' }, 'vote', SOON_AFTER).kind, 'unreadable');
+});
+
+test('a vote plan counts for the move it was written for; a stale one stops counting', () => {
+  const secret = made({ mode: 'secret' });
+  const plan = { [VOTE_PLAN_PROPERTY]: votePlanValue(secret) };
+  const later = Date.parse(T0) + PLAN_UNRECORDED_MS;
+  const log = (stage: Step, at: string) => ({ [STAGE_LOG_PROPERTY]: stageLogValue([{ stage, at, by: AMINA }]) });
+
+  // Written, and the move not on record yet: it counts for a day (the move and its record follow).
+  assert.equal(planOnRecord(secret, plan), false);
+  assert.equal(votePlanFor(plan, 'vote', SOON_AFTER).kind, 'plan');
+  assert.equal(plannedSecret(plan, SOON_AFTER), true);
+  // The move failed and an older app moved the issue on: a day later the plan blocks nothing.
+  assert.equal(votePlanFor(plan, 'vote', later).kind, 'none');
+  assert.equal(plannedSecret(plan, later), false);
+  // A move to Solutions logged before the plan says nothing about the plan.
+  assert.equal(votePlanFor({ ...plan, ...log('proposals', iso(-5)) }, 'vote', later).kind, 'none');
+  assert.equal(votePlanFor({ ...plan, ...log('vote', iso(-1)) }, 'vote', later).kind, 'none');
+
+  // On record: the move to Vote logged at or after the plan (a record saved again keeps its time),
+  // the end of the vote logged, the ballot checked after the move, a moved close, a linked ballot.
+  for (const props of [
+    { ...plan, ...log('vote', T0) },
+    { ...plan, ...log('vote', iso(0.01)) },
+    { ...plan, ...log('mandate', iso(48)) },
+    { ...plan, secret_ballot: '0xBallot' },
+    { [VOTE_PLAN_PROPERTY]: votePlanValue({ ...secret, ballotAt: iso(0.01) }) },
+  ]) {
+    assert.equal(votePlanFor(props, 'vote', later + 1000).kind, 'plan', JSON.stringify(props));
+    assert.equal(plannedSecret(props, later + 1000), true);
+  }
+  const open = made();
+  const moved = extendClose(open, { at: iso(2), by: BEN, closesAt: iso(130) });
+  assert.equal(moved.ok, true);
+  assert.equal(planOnRecord((moved as { plan: VotePlanV1 }).plan, {}), true);
+
+  // A value this app cannot read in full but that names "secret" still counts as secret.
+  assert.equal(plannedSecret({ [VOTE_PLAN_PROPERTY]: JSON.stringify({ v: 2, mode: 'secret' }) }, later), true);
+  assert.equal(plannedSecret({ [VOTE_PLAN_PROPERTY]: votePlanValue(open) }, SOON_AFTER), false);
+  assert.equal(plannedSecret({}, SOON_AFTER), false);
 });
 
 test('makeVotePlan refuses an empty ballot, a missing or too soon fixed close', () => {
@@ -180,7 +226,7 @@ test('a planned date counts only while its step is the issue step', () => {
   assert.equal(parseStagePlan('garbage'), null);
   // A planned date never touches the vote plan.
   const both = { ...props, [VOTE_PLAN_PROPERTY]: votePlanValue(made()) };
-  assert.equal((votePlanFor(both, 'vote') as { plan: VotePlanV1 }).plan.closesAt, iso(120));
+  assert.equal((votePlanFor(both, 'vote', SOON_AFTER) as { plan: VotePlanV1 }).plan.closesAt, iso(120));
 });
 
 // ─── stage_log ─────────────────────────────────────────────────────────────

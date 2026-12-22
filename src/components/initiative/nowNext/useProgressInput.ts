@@ -24,11 +24,10 @@ import { pathwayFormat, type PathwayFormat } from '../../../services/pathway/pro
 import { ruleBallot, votersAmong, type Allocations } from '../../../services/pathway/ballotRule';
 import {
   STAGE_LOG_PROPERTY,
-  VOTE_PLAN_PROPERTY,
   closingTime,
   lastChange,
   parseStageLog,
-  plannedMode,
+  plannedSecret,
   plannedUntil,
   votePlanFor,
   type VotePlanRead,
@@ -264,11 +263,13 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   const ready = snapshot.loadState === 'ready';
   const stage: Step = snapshot.shownStage;
   const properties = snapshot.properties;
-  const votePlan = useMemo(() => votePlanFor(properties, stage), [properties, stage]);
+  // A stale plan (written for a move that failed) stops counting a day after it was written.
+  const nowMs = Date.parse(now);
+  const votePlan = useMemo(() => votePlanFor(properties, stage, nowMs), [properties, stage, nowMs]);
   const plan = votePlan.kind === 'plan' ? votePlan.plan : null;
   const atVote = stage === 'vote' || stage === 'mandate';
   const ballotLink = demo ? 'open' : issueBallotLink(issueId, properties[SECRET_BALLOT_PROPERTY], secretVoteAvailable());
-  const secret = atVote && (ballotLink !== 'open' || plannedMode(properties[VOTE_PLAN_PROPERTY]) === 'secret');
+  const secret = atVote && (ballotLink !== 'open' || plannedSecret(properties, nowMs));
   const log = useMemo(() => parseStageLog(properties[STAGE_LOG_PROPERTY]), [properties]);
   // At the Vote, properties never read say nothing about a plan or a secret ballot: the box
   // reads no ballots and shows no vote until they are in (never the old ballot by mistake).
