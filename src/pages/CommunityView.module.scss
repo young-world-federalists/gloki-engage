@@ -59,9 +59,8 @@
   }
 }
 
-// ─── Loading / error states ──────────────────
-.loadingState,
-.errorState {
+// ─── Loading and "no such page" states ───────
+.loadingState {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -70,16 +69,8 @@
   padding: $spacing-3xl;
   text-align: center;
 
-  h1,
-  h2 {
-    margin-bottom: $spacing-sm;
-    color: $gray-800;
-    font-size: $page-title-size;
-    font-weight: $page-title-weight;
-  }
-
   p {
-    color: $gray-600;
+    color: $text-soft;
     margin-bottom: $spacing-xl;
   }
 
@@ -98,8 +89,23 @@
   }
 }
 
-.errorState h1 {
-  color: $error-text;
+// A page that has nothing to show but one plain sentence and the way out
+// (link without a community, community not found). The title is the page's
+// h1 in the header; this sits under it, left aligned like the rest.
+.pageNote {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-lg;
+  padding-block: $spacing-lg;
+
+  p {
+    max-width: 34rem;
+    margin: 0;
+    color: $text-soft;
+    font-size: $text-base;
+    line-height: $leading-read;
+  }
 }
 
 .spinner {
@@ -133,12 +139,6 @@
         background: $dark-surface;
       }
     }
-  }
-
-  .loadingState,
-  .errorState {
-    h1 { color: $dark-text; }
-    p { color: $dark-text-secondary; }
   }
 }
 

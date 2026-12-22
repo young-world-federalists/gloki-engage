@@ -7,7 +7,7 @@ import { useAllInitiatives, type InitiativeWithMeta } from '../hooks/useAllIniti
 import { formatTimeAgo } from '../utils/formatTimeAgo';
 import type { PipelineStage } from '../types/initiative';
 import AppHeader from '../components/AppHeader';
-import { UserIdentity, Banner } from '../components/shared';
+import { UserIdentity, Banner, EmptyState } from '../components/shared';
 import FeedEngagePanel from '../components/initiative/FeedEngagePanel';
 import { DiscussionStatusPill } from '../components/initiative/DiscussionStatusPill';
 import { useCommunityTrust } from '../hooks/useCommunityTrust';
@@ -75,33 +75,20 @@ const StageFeedCard: React.FC<{
           full-width tint. The title button's stretched ::after still resolves to
           .card (this wrapper is static), so the S20 whole-card hit area holds. */}
       <div className={styles.summary}>
-        <div className={styles.cardMeta}>
-          <button className={styles.communityBadge} onClick={(e) => onCommunityClick(e, item.communityId)}>
+        <div className={styles.cardTop}>
+          <button type="button" className={styles.communityLink} onClick={(e) => onCommunityClick(e, item.communityId)}>
             {item.communityName}
           </button>
           {/* No "In discussion" badge (W3, §5 rule 10): a discussion-stage item in
-              this feed is still a problem — the expanded panel's Discussion pill
-              (with its live count) carries the activity signal. The collapsed
-              summary below carries exactly ONE discussion signal — the five-band
-              Causes status pill (S35 D6) — never a comment count or an
-              "In discussion" label. */}
-          {item.authorName && item.author ? (
-            <UserIdentity
-              name={item.authorName}
-              countryCode={profiles[item.author]?.country}
-              trustState={trust.trustOf(item.author)}
-              size="sm"
-            />
-          ) : item.authorName ? (
-            <span className={styles.author}>{item.authorName}</span>
-          ) : null}
-          {item.createdAt && <span className={styles.time}>{formatTimeAgo(t, item.createdAt)}</span>}
-          {/* Five-band Causes status (S35 D6/F3-F5): renders nothing until the
-              initiative's discussion has actually started. */}
-          <DiscussionStatusPill initiativeId={item.id} communityName={item.communityName} />
+              this feed is still a problem. The collapsed summary carries exactly
+              ONE discussion signal, the five-band Causes status pill (S35 D6/F3-F5),
+              which renders nothing until the discussion has actually started. */}
+          <span className={styles.topEnd}>
+            <DiscussionStatusPill initiativeId={item.id} communityName={item.communityName} />
+          </span>
         </div>
 
-        <h3 className={styles.cardTitle}>
+        <h2 className={styles.cardTitle}>
           <button
             type="button"
             className={styles.cardTitleButton}
@@ -113,8 +100,23 @@ const StageFeedCard: React.FC<{
           </button>
           {expandable &&
             (expanded ? <ChevronUp size={18} aria-hidden /> : <ChevronDown size={18} aria-hidden />)}
-        </h3>
+        </h2>
         {item.description && <p className={styles.cardDescription}>{item.description}</p>}
+        {(item.authorName || item.createdAt) && (
+          <div className={styles.cardFoot}>
+            {item.authorName && item.author ? (
+              <UserIdentity
+                name={item.authorName}
+                countryCode={profiles[item.author]?.country}
+                trustState={trust.trustOf(item.author)}
+                size="sm"
+              />
+            ) : item.authorName ? (
+              <span className={styles.author}>{item.authorName}</span>
+            ) : null}
+            {item.createdAt && <span className={styles.time}>{formatTimeAgo(t, item.createdAt)}</span>}
+          </div>
+        )}
       </div>
 
       {expandable && expanded && (
@@ -225,11 +227,11 @@ const StageFeedView: React.FC = () => {
         )}
 
         {isEmpty && (
-          <div className={styles.empty}>
-            <StageIcon size={48} />
-            <h3>{t('stagefeed.empty.title', 'No initiatives here yet')}</h3>
-            <p>{t('stagefeed.empty.body', 'Start an initiative in one of your communities to see it here.')}</p>
-          </div>
+          <EmptyState
+            icon={<StageIcon size={32} />}
+            title={t('stagefeed.empty.title', 'No initiatives here yet')}
+            message={t('stagefeed.empty.body', 'Start an initiative in one of your communities to see it here.')}
+          />
         )}
 
         {stageInitiatives.map((item) => (

@@ -228,3 +228,16 @@
   }
 }
 
+
+// On paper the page is as tall as its content, on white.
+@media print {
+  .container {
+    min-height: 0;
+    background: none;
+
+    .content {
+      max-width: none;
+      padding-bottom: 0;
+    }
+  }
+}

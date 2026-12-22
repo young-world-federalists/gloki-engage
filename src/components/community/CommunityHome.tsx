@@ -7,9 +7,11 @@ import { fetchCollaborations, fetchInitiativeStage } from '../../store/slices/co
 import { useContractSyncMany } from '../collaboration/flows/shared/useContractSync';
 import { DEMO_COMMUNITIES } from '../../services/demo/fixtures/community';
 import { displayNameFor } from '../../utils/displayName';
+import { isDemoDataMode } from '../../services/dataMode';
+import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
 import { useT } from '../../i18n';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
-import { Card, Badge, Banner, EmptyState } from '../shared';
+import { Card, Badge, Banner, Button, EmptyState } from '../shared';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
 import CommunityCard from './CommunityCard';
 import BallotPaperNotice from './BallotPaperNotice';
@@ -73,9 +75,13 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   const [showCreated, setShowCreated] = useState(
     () => !!(location.state as { initiativeCreated?: boolean } | null)?.initiativeCreated,
   );
+  // The same one-shot note after the community itself was made (CreateCommunityPage).
+  const [showCommunityCreated, setShowCommunityCreated] = useState(
+    () => !!(location.state as { created?: boolean } | null)?.created,
+  );
   useEffect(() => {
-    if (showCreated) window.history.replaceState({}, ''); // don't re-show on refresh
-  }, [showCreated]);
+    if (showCreated || showCommunityCreated) window.history.replaceState({}, ''); // don't re-show on refresh
+  }, [showCreated, showCommunityCreated]);
 
   // Fetch collaborations if not already loaded. For a real gloki-engage
   // community, fetchCollaborations itself reads the community's own
@@ -135,6 +141,24 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
     }
   });
 
+  // Who can read this community, for the line under its name. Real layer only (the demo layer
+  // has no such answer); a community that does not answer shows no line.
+  const demoLayer = isDemoDataMode();
+  const [access, setAccess] = useState<{ id: string; value: 'members' | 'open' } | null>(null);
+  useEffect(() => {
+    if (demoLayer || !communityId) return;
+    let cancelled = false;
+    communityAccess(communityId).then(
+      (a) => {
+        if (!cancelled) setAccess({ id: communityId, value: a.membersOnly ? 'members' : 'open' });
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [communityId, demoLayer]);
+
   const props = communityProperties[communityId] || {};
   const fixture = DEMO_COMMUNITIES.find((c) => c.name === props.name);
   const members = Array.isArray(communityMembers[communityId]) ? communityMembers[communityId] : NO_MEMBERS;
@@ -178,12 +202,22 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
         memberCount={memberCount}
         participation={participation}
         isDemo={isDemo}
+        access={access?.id === communityId ? access.value : undefined}
         onStartInitiative={() => navigate(`/community/${communityId}/create-initiative`)}
         onOpenMenu={onOpenMenu}
       />
 
       <div className={styles.feed}>
         {!isDemo && <BallotPaperNotice communityId={communityId} isMember={isMember} />}
+        {showCommunityCreated && (
+          <Banner
+            tone="success"
+            onDismiss={() => setShowCommunityCreated(false)}
+            dismissLabel={t('common.dismiss', 'Dismiss')}
+          >
+            {t('community.created', 'Your community is ready. You are its first member.')}
+          </Banner>
+        )}
         {showCreated && (
           <Banner
             tone="success"
@@ -253,6 +287,13 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
                   'community.noInitiatives.body',
                   'Be the first to start one and bring your community together around it.',
                 )}
+                action={
+                  isMember ? (
+                    <Button variant="primary" onClick={() => navigate(`/community/${communityId}/create-initiative`)}>
+                      {t('initiative.start', 'Start an initiative')}
+                    </Button>
+                  ) : undefined
+                }
               />
             )}
 

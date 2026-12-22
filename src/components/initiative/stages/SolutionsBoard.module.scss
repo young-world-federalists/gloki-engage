@@ -76,7 +76,7 @@
 .sourceBlock { margin: 0; }
 
 .byline { display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm; flex-wrap: wrap; }
-.reviewedTag { font-size: $text-xs; color: $success-on-surface; } // AA on white (S16: $success was 2.54:1)
+.reviewedTag { font-size: $text-xs; color: $text-soft; } // plain words, not a green seal: a review is not a verdict
 .reviewStatus { margin: $spacing-xs 0 0; font-size: $text-xs; color: $gray-600; }
 
 // ─── Cause alignment chip (S35 F2) — always the first line, above the
@@ -105,26 +105,28 @@
 .credentials { font-size: $text-xs; color: $gray-600; font-style: italic; }
 .assessment { margin: 0; font-size: $text-sm; line-height: 1.5; color: $gray-800; }
 
-.actionRow { display: flex; gap: $spacing-xs; margin-top: $spacing-sm; border-top: 1px solid $gray-200; padding-top: $spacing-sm; }
+.actionRow { display: flex; flex-wrap: wrap; gap: $spacing-xs; margin-top: $spacing-sm; border-top: 1px solid $line; padding-top: $spacing-sm; }
 .actionBtn {
-  flex: 1; min-height: 44px; // floor — the button grows for the caption beneath (S31)
+  flex: 1 1 5.5rem; min-height: 44px; // floor: the button grows for the caption beneath (S31); wraps before a caption is cut
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
   gap: $spacing-xs; padding-block: $spacing-xs;
-  border: 1.5px solid $gray-200; border-radius: $radius-sm;
-  background: none; color: $gray-600; cursor: pointer;
+  border: 1px solid $line; border-radius: $radius-sm;
+  background: none; color: $text-soft; cursor: pointer;
   transition: all $transition-base;
-  &:hover:not(:disabled) { border-color: $text; color: $link; background: $field-wash; }
+  &:hover:not(:disabled) { border-color: $text-soft; color: $text; background: $field; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .actionTop { display: inline-flex; align-items: center; gap: $spacing-xs; font-size: $text-sm; @include tabular-nums; } // icon + count
 .actionCaption { font-size: $text-xs; @include control-label; line-height: 1.15; } // colour inherits from .actionBtn (themed)
-.actionBtnActive { border-color: $primary; color: $link; background: $field-wash; }
+.actionBtnActive { border-color: $primary; box-shadow: inset 0 0 0 1px $primary; color: $text; background: $field; }
+// What happens to a tap on "Back this", said once above the list.
+.recorded { margin: 0; color: $text-soft; font-size: $text-sm; line-height: $leading-read; }
 .expertAddBtn {
   margin-top: $spacing-xs; min-height: 44px; width: 100%;
-  background: none; border: 1.5px solid $primary; color: $link;
+  background: none; border: 1px solid $text; color: $text;
   border-radius: $radius-sm; cursor: pointer; font-size: $text-sm;
-  &:hover { background: $field-wash; }
+  &:hover { background: $field; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
 
@@ -187,7 +189,6 @@
 @include dark {
   .loading, .noData, .progressLabel, .commitHint, .commitments, .metrics, .reviewStatus { color: $dark-text-secondary; }
   .progressCount, .text, .commitPrompt, .metricsLabel, .assessment { color: $dark-text; }
-  .reviewedTag { color: $success; } // the light green IS the AA choice on dark cards
   .solution + .solution { border-top-color: $dark-border; }
   .review + .review { border-top-color: $dark-border; }
   .reviewsLabel { color: $dark-text-secondary; }
@@ -197,8 +198,6 @@
     background: $dark-bg; border-color: $control-border; color: $dark-text;
     &::placeholder { color: $dark-text-secondary; }
   }
-  .actionRow { border-top-color: $dark-border; }
-  .actionBtn { border-color: $dark-border; color: $dark-text-secondary; }
   .mergeSourceCard { opacity: 0.5; }
   .dsummary { color: $dark-text; }
   .impactCount, .impactRungNote { color: $dark-text-secondary; }

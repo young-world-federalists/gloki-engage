@@ -29,13 +29,11 @@
 
 .heading {
   margin: 0;
+  font-family: $font-display;
   font-size: $text-lg;
   font-weight: $font-semibold;
-  color: $gray-900;
-
-  @include dark {
-    color: $dark-text;
-  }
+  line-height: $leading-title;
+  color: $text;
 }
 
 .intro {
@@ -154,5 +152,12 @@
 @keyframes ratify-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+// A control panel, not part of the text: it stays off paper.
+@media print {
+  .panel {
+    display: none;
   }
 }

@@ -111,7 +111,7 @@
   align-items: center;
   justify-content: center;
   background: $field-wash;
-  color: $link;
+  color: $text;
   flex-shrink: 0;
 }
 
@@ -139,49 +139,85 @@
 }
 
 .label {
-  display: block;
-  font-size: $text-sm;
-  font-weight: $font-semibold;
-  color: $gray-800;
-  margin-bottom: $spacing-xs;
+  @include field-label;
+  padding: 0;
 }
 
-.hint {
-  font-size: $text-xs;
-  color: $gray-500;
-  margin: $spacing-xs 0 0 0;
+// `.card .hint`, so it wins over the card's own `p` rule (hints used to render at
+// the body size and colour).
+.card .hint {
+  @include field-hint;
+  font-size: $text-sm;
+  margin: $spacing-xs 0 0;
 }
 
 .inputField {
-  width: 100%;
-  padding: $spacing-md;
-  border: 1px solid $control-border;
-  border-radius: $radius-md;
-  font-size: $text-base;
-  color: $gray-800;
-  background: $surface;
-  transition: border-color $transition-base;
+  @include text-field;
   box-sizing: border-box;
-
-  &:focus {
-    outline: $focus-ring-width solid $focus-ring;
-    outline-offset: 1px;
-    border-color: $text;
-  }
-
-  &::placeholder {
-    color: $gray-500;
-  }
-
-  &:disabled {
-    background: $gray-50;
-    color: $gray-500;
-  }
 }
 
 .textarea {
   resize: vertical;
   min-height: 80px;
+}
+
+// Who can read it: two explained rows, chosen with a radio button.
+.accessGroup {
+  border: 0;
+  padding: 0;
+  margin-inline: 0;
+  min-width: 0;
+}
+
+.card .permanent {
+  margin: 0 0 $spacing-sm;
+  font-size: $text-sm;
+  font-weight: $body-strong;
+  color: $text;
+}
+
+.accessRow {
+  display: flex;
+  gap: $spacing-md;
+  align-items: flex-start;
+  padding: $spacing-md;
+  border: 1px solid $line;
+  border-radius: $radius-md;
+  cursor: pointer;
+
+  & + & {
+    margin-top: $spacing-sm;
+  }
+
+  &:has(input:checked) {
+    border-color: $text;
+    background: $field;
+  }
+
+  input {
+    width: 20px;
+    height: 20px;
+    margin: 2px 0 0;
+    accent-color: $text;
+    flex: none;
+  }
+}
+
+.accessName {
+  display: block;
+  font-family: $font-display;
+  font-weight: $font-semibold;
+  font-size: $text-base;
+  line-height: $leading-heading;
+  color: $text;
+}
+
+.accessWhat {
+  display: block;
+  margin-top: 2px;
+  font-size: $text-sm;
+  line-height: 1.5;
+  color: $text-soft;
 }
 
 // The submit CTA is a kit <Button size="lg" fullWidth>; only the top spacing
@@ -254,30 +290,4 @@
     p { color: $dark-text-secondary; }
   }
 
-  .label {
-    color: $dark-text;
-  }
-
-  .hint {
-    color: $dark-text-secondary;
-  }
-
-  .inputField {
-    background: $dark-surface;
-    border-color: $control-border;
-    color: $dark-text;
-
-    &:focus {
-      border-color: $dark-text;
-    }
-
-    &::placeholder {
-      color: $dark-text-secondary;
-    }
-
-    &:disabled {
-      background: $dark-bg;
-      color: $dark-text-secondary;
-    }
-  }
 }

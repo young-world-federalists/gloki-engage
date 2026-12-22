@@ -6,8 +6,9 @@
 // container box) so the strip stops out-shouting the content around it.
 .strip {
   display: flex;
-  flex-wrap: wrap; // the four pills fit 360px in en; longer fr/sw labels wrap
+  flex-wrap: nowrap; // one line: the four steps read as one path (measured at 320px in en, fr, sw)
   align-items: center;
+  justify-content: space-between;
   gap: $spacing-xs;
   margin: 0 0 $spacing-md;
   padding: 0;
@@ -22,7 +23,7 @@
   display: inline-flex;
   align-items: center;
   gap: $spacing-xs;
-  padding: $spacing-xs $spacing-sm;
+  padding: $spacing-xs 0;
   border: 1px solid transparent;
   border-radius: $radius-full;
   font-family: $font-display;
@@ -31,6 +32,10 @@
   line-height: 1.3;
   color: $ink-soft;
   white-space: nowrap;
+
+  @media (max-width: 359px) {
+    font-size: $text-2xs;
+  }
 }
 
 .dot {
@@ -41,39 +46,48 @@
 }
 
 // Four distinct stage colours from the canonical $stage-* set (variables.scss).
-.stage_problem .dot   { background: $stage-problem; }
-.stage_proposals .dot { background: $stage-solutions; }
-.stage_vote .dot      { background: $stage-vote; }
-.stage_mandate .dot   { background: $stage-mandate; }
+// The colour is set as the dot's text colour, so each state below can use it
+// as a fill or as a ring.
+.stage_problem .dot   { color: $stage-problem; }
+.stage_proposals .dot { color: $stage-solutions; }
+.stage_vote .dot      { color: $stage-vote; }
+.stage_mandate .dot   { color: $stage-mandate; }
 
-// Progress states: done keeps a full-colour dot; upcoming reads as "not yet";
-// the current stage carries "you are here" with its full-colour dot + a darker,
-// semibold label — NO pill fill or border (S30 A-2, D2): the tinted+bordered
-// current pill read as an interactive button (Eston, 2026-07-13), borrowing the
-// grammar of the genuinely-interactive DiscussionPill beside it. Stage colour
-// now rides the dot alone; nothing here navigates (S19 W2 still holds).
+// Three states that differ by shape, not only by shade: a done stage is a
+// solid dot, the current one a larger ring, one still to come an empty grey
+// outline. Nothing here navigates (S19 W2), so no pill fill or border (S30 A-2).
+.dot { background: currentColor; }
+
 .upcoming {
-  .dot { opacity: 0.35; }
-  .pill { color: $gray-500; }
+  .dot {
+    background: transparent;
+    border: 1.5px solid $text-soft;
+  }
+  .pill { color: $text-soft; }
 }
 
 // Current stage (18 Dec 2026): ink, semibold, underlined. Weight, not colour.
-.current .pill {
-  color: $text;
-  font-weight: $font-semibold;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.25em;
+.current {
+  .dot {
+    width: 12px;
+    height: 12px;
+    background: transparent;
+    border: 3px solid currentColor;
+  }
+
+  .pill {
+    color: $text;
+    font-weight: $font-semibold;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.25em;
+  }
 }
 
 @include dark {
-  // De-emphasis rides the dot alone — an opacity'd 12px label fails AA (3.56:1
-  // measured), and order relative to the current pill already says done/upcoming.
-  .pill,
-  .upcoming .pill { color: $dark-text-secondary; }
-  .current .pill { color: $dark-text; }
+  // The stage colours are too dark for a dark card: one light tone for all four.
   .stage_problem .dot,
   .stage_proposals .dot,
   .stage_vote .dot,
-  .stage_mandate .dot { background: $stage-on-dark; }
+  .stage_mandate .dot { color: $stage-on-dark; }
 }

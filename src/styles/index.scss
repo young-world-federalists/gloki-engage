@@ -279,5 +279,36 @@ p {
   }
   body {
     display: block;
+    background: #fff !important;
+    color: #000;
+  }
+  // Paper is light whatever the theme: the theme tokens take their light values,
+  // in black where the light value is ink.
+  :root:root {
+    --gloki-text: #000;
+    --gloki-text-soft: #{$ink-soft-raw};
+    --gloki-line: #9aa1ab;
+    --gloki-ground: #fff;
+    --gloki-surface: #fff;
+    --gloki-field: #{$field-raw};
+    --gloki-track: #{$hairline-raw};
+    --gloki-word-blue: #{$word-blue};
+    --gloki-action: #{$ink};
+    --gloki-on-action: #{$paper};
+    --gloki-error-text: #{$error-dark};
+    --gloki-success-text: #{$success-on-surface};
+    --gloki-warning-text: #{$warning-on-surface};
+    --region-africa: #{$region-africa};
+    --region-asia-pacific: #{$region-asia-pacific};
+    --region-europe: #{$region-europe};
+    --region-latam: #{$region-latam};
+    --region-north-america: #{$region-north-america};
+    --region-mena: #{$region-mena};
+    --region-other: #{$region-other};
+  }
+  // No app chrome on paper: the room the desktop rail takes comes back. The stage
+  // bar and the header hide themselves (StageFooter and AppHeader modules).
+  #root {
+    padding-left: 0 !important;
   }
 }

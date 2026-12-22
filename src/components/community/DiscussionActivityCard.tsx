@@ -75,6 +75,7 @@ const DiscussionActivityCard: React.FC<DiscussionActivityCardProps> = ({
 
   const fullPost: StagePost = {
     stage: 'discussion',
+    title: item.title || undefined,
     headline: post.headline || item.title || t('community.untitled', 'Untitled Initiative'),
     byline: authorName ? t('community.startedBy', 'Started by {name}', { name: authorName }) : undefined,
     authorKey,

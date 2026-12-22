@@ -5,21 +5,17 @@
 // .causeChip/.causeLine pair SolutionsBoard.module.scss carried before this
 // component existed.
 .causeLine { display: flex; align-items: center; gap: $spacing-sm; flex-wrap: wrap; margin-top: $spacing-xs; }
-// A badge holds one short word in English; in French and Swahili its sentence
-// runs past a 360 px card, so it wraps here instead of being cut off.
-.wrap { white-space: normal; line-height: 1.3; max-width: 100%; }
+// "Proposed before any cause was ranked": a plain grey sentence. It sits on
+// most rows of a ballot, where a pill on every row was noise.
+.quiet { margin: 0; font-size: $text-xs; line-height: 1.4; color: $text-soft; }
 .text {
   margin: 0;
   font-size: $text-xs;
-  color: $gray-600;
+  color: $text-soft;
   // Clamp to two lines — cause text can run to a full sentence; the native
   // `title` attribute carries the untruncated text as a tooltip.
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-
-@include dark {
-  .text { color: $dark-text-secondary; }
 }

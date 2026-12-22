@@ -1,7 +1,7 @@
 import React, { useMemo, useEffect, useState, useCallback, Suspense, lazy } from 'react';
 import { Routes, Route, useParams, useNavigate, Navigate, useLocation, matchPath } from 'react-router-dom';
-import { Home, Users2, MessageSquare, Users, Coins, Share2, UserPlus, LogOut, PlusCircle, Shield, Link2, RotateCcw, Settings, PenLine } from 'lucide-react';
-import { SlideOutMenu, type SlideOutMenuItem } from '../components/shared';
+import { Home, Users2, MessageSquare, Users, Coins, Share2, UserPlus, ArrowLeft, PlusCircle, Shield, Link2, RotateCcw, Settings, PenLine } from 'lucide-react';
+import { SlideOutMenu, Button, type SlideOutMenuItem } from '../components/shared';
 import AppHeader from '../components/AppHeader';
 import { useT } from '../i18n';
 import { communitiesForMode, setDemoDataMode } from '../services/dataMode';
@@ -109,6 +109,10 @@ const SECTION_HEADS: Record<string, { title: [string, string]; subtitle?: [strin
   },
 };
 
+// Menu items whose pages exist only as demo variants (DemoOnlyPage below). A
+// real community's menu leaves them out: they would open "not yet implemented".
+const DEMO_ONLY_MENU_KEYS = new Set(['write-together', 'collab', 'chat', 'currency', 'settings']);
+
 // Community sub-pages that exist only on the real network (RealOnlyPage).
 const REAL_ONLY_SUB_PAGES = new Set(['identity', 'create-initiative']);
 
@@ -199,11 +203,15 @@ const CommunityView: React.FC = () => {
   if (!communityId) {
     return (
       <div className={styles.page}>
-        <div className={styles.errorState}>
-          <h2>Invalid Community</h2>
-          <p>No community ID provided.</p>
-          <button onClick={() => navigate('/identity/communities')}>Back to Communities</button>
-        </div>
+        <AppHeader title={t('community.invalid.title', 'This link is not complete')} />
+        <main id="main" tabIndex={-1} className={styles.body}>
+          <div className={styles.pageNote}>
+            <p>{t('community.invalid.body', 'It does not name a community. Ask for the link again, or pick a community from your list.')}</p>
+            <Button variant="primary" onClick={() => navigate('/identity/communities')}>
+              {t('community.notFound.back', 'Back to Communities')}
+            </Button>
+          </div>
+        </main>
       </div>
     );
   }
@@ -228,14 +236,13 @@ const CommunityView: React.FC = () => {
   if (!contract || !props || !props.name) {
     return (
       <div className={styles.page}>
-        <AppHeader />
-        <main id="main" tabIndex={-1}>
-          <div className={styles.errorState}>
-            <h1>{t('community.notFound.title', 'Community not found')}</h1>
+        <AppHeader title={t('community.notFound.title', 'Community not found')} />
+        <main id="main" tabIndex={-1} className={styles.body}>
+          <div className={styles.pageNote}>
             <p>{t('community.notFound.body', "The community doesn't exist or hasn't loaded yet.")}</p>
-            <button onClick={() => navigate('/identity/communities')}>
+            <Button variant="primary" onClick={() => navigate('/identity/communities')}>
               {t('community.notFound.back', 'Back to Communities')}
-            </button>
+            </Button>
           </div>
         </main>
       </div>
@@ -302,8 +309,8 @@ const CommunityView: React.FC = () => {
     setShowMenu(false);
   };
 
-  const menuItems: SlideOutMenuItem[] = [
-    { key: 'home', icon: Home, label: t('community.menu.home', 'Home'), onClick: closeAfter(() => navigate('/stage/problem')) },
+  const menuItems = ([
+    { key: 'home', icon: Home, label: t('community.menu.home', 'Home'), onClick: closeAfter(() => navigate('/')) },
     { key: 'create-initiative', icon: PlusCircle, label: t('initiative.start', 'Start an initiative'), onClick: closeAfter(() => navigate(`/community/${communityId}/create-initiative`)) },
     { key: 'write-together', icon: PenLine, label: t('community.menu.writeTogether', 'Write together'), onClick: closeAfter(() => navigate(`/community/${communityId}/write-together`)) },
     { key: 'collab', icon: Users2, label: t('community.menu.collab', 'Collab'), onClick: closeAfter(() => navigate(`/community/${communityId}/collab`)), dividerBefore: true },
@@ -320,8 +327,8 @@ const CommunityView: React.FC = () => {
           { key: 'reset-demo', icon: RotateCcw, label: t('community.menu.resetDemo', 'Reset Demo'), onClick: handleResetDemo } as SlideOutMenuItem,
         ]
       : []),
-    { key: 'leave', icon: LogOut, label: t('community.menu.leave', 'Leave Community'), onClick: closeAfter(() => navigate('/identity/communities')), variant: 'danger' },
-  ];
+    { key: 'leave', icon: ArrowLeft, label: t('community.menu.leave', 'Leave Community'), onClick: closeAfter(() => navigate('/identity/communities')) },
+  ] as SlideOutMenuItem[]).filter((item) => isDemo || !DEMO_ONLY_MENU_KEYS.has(item.key));
 
   // S23 — universal back for the community area: pop in-app history when it
   // exists (matches the hardware back), else fall back one level up the hierarchy.
@@ -359,6 +366,8 @@ const CommunityView: React.FC = () => {
     <AppHeader showBack onBack={backTo('/')} title={props.name} titleVisuallyHidden />
   );
 
+  const sectionError = t('community.sectionError', 'This part of the page did not load. Try again.');
+
   return (
     <div className={styles.page}>
       {header}
@@ -377,8 +386,8 @@ const CommunityView: React.FC = () => {
 
       {/* Main content */}
       <main id="main" tabIndex={-1} className={styles.body}>
-        <Suspense fallback={<div className={styles.loadingState}>Loading...</div>}>
-          <ErrorBoundary fallbackMessage="This section encountered an error.">
+        <Suspense fallback={<div className={styles.loadingState}><p>{t('common.loading', 'Loading…')}</p></div>}>
+          <ErrorBoundary fallbackMessage={sectionError}>
             <Routes>
               <Route path="activity" element={<Navigate to={`/community/${communityId}`} replace />} />
               <Route path="initiative" element={<Navigate to={`/community/${communityId}`} replace />} />
@@ -390,7 +399,7 @@ const CommunityView: React.FC = () => {
                 path="collab/:collabId"
                 element={
                   <DemoOnlyPage>
-                    <ErrorBoundary fallbackMessage="Couldn't load this collab workspace. Try again or pick a different template.">
+                    <ErrorBoundary fallbackMessage={sectionError}>
                       <CollabPage communityId={communityId!} />
                     </ErrorBoundary>
                   </DemoOnlyPage>
@@ -400,7 +409,7 @@ const CommunityView: React.FC = () => {
                 path="chat"
                 element={
                   <DemoOnlyPage>
-                    <ErrorBoundary fallbackMessage="Chat ran into an error. Try again in a moment.">
+                    <ErrorBoundary fallbackMessage={sectionError}>
                       <ChatTopicList communityId={communityId!} />
                     </ErrorBoundary>
                   </DemoOnlyPage>
@@ -410,13 +419,13 @@ const CommunityView: React.FC = () => {
                 path="chat/:topicId"
                 element={
                   <DemoOnlyPage>
-                    <ErrorBoundary fallbackMessage="Chat ran into an error. Try again in a moment.">
+                    <ErrorBoundary fallbackMessage={sectionError}>
                       <ChatTopic />
                     </ErrorBoundary>
                   </DemoOnlyPage>
                 }
               />
-              <Route path="members" element={<TwoStatePage><Members communityId={communityId!} /></TwoStatePage>} />
+              <Route path="members" element={<TwoStatePage><Members communityId={communityId!} onShareInvite={() => void handleShareJoinCredentials()} /></TwoStatePage>} />
               <Route path="currency" element={<DemoOnlyPage><Currency communityId={communityId!} /></DemoOnlyPage>} />
               <Route path="identity" element={<RealOnlyPage><IdentityTrust communityId={communityId!} /></RealOnlyPage>} />
               <Route path="settings" element={<DemoOnlyPage><CommunitySettings communityId={communityId!} /></DemoOnlyPage>} />

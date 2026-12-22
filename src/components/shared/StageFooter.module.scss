@@ -149,3 +149,10 @@
     }
   }
 }
+
+// No stage bar or rail on paper.
+@media print {
+  .footer {
+    display: none;
+  }
+}
