@@ -43,7 +43,9 @@ const CommunityCard: React.FC<CommunityCardProps> = ({
           </span>
           {participation.length > 0 && (
             <span className={styles.metaItem}>
-              {t('community.countries', '{n} countries', { n: participation.length })}
+              {participation.length === 1
+                ? t('community.countries.one', '1 country')
+                : t('community.countries', '{n} countries', { n: participation.length })}
             </span>
           )}
           {access && (

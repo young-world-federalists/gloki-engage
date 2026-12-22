@@ -10,6 +10,7 @@ import * as approvalApi from './approvalApi';
 import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT } from '../../../../i18n';
 import { Banner, Button, PeopleCount, ProgressBar, UserIdentity } from '../../../shared';
+import { useToast } from '../../../shared/useToast';
 import { displayNameFor } from '../../../../utils/displayName';
 import { formatDateTime } from '../../../../utils/formatDateTime';
 import { REGIONS, regionOf, regionColorVar, type RegionId } from '../../../../utils/regions';
@@ -82,6 +83,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   const { contractId: proposalsContractId, isReady: proposalsReady } =
     useFlowContract(`${parentContractId}_proposals`, 'approval_voting', 'approval_contract.py', '', parentContractId, 'proposalsContractId');
 
+  const toast = useToast();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const profiles = useAppSelector((s) => s.communities.profiles);
@@ -277,6 +279,11 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       castHere.current = false;
       // The hearts stay as set and the button stays enabled: pressing it again is the retry.
       reportError('QVFlow', err);
+      // The vote was ended meanwhile. This card is about to give way to the
+      // mandate, so the news goes where it stays readable.
+      if (err instanceof Error && /voting is not open/i.test(err.message)) {
+        toast.show({ tone: 'error', message: t('mechanisms.qv.endedBefore', 'The vote ended before yours arrived, so it was not counted.') });
+      }
       setOpenCastError(t('mechanisms.qv.castFailed', 'We could not confirm your vote. Your hearts are still here. {detail}', { detail: errorText(err, t) }));
     }
     finally { setSubmitting(false); }

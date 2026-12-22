@@ -16,7 +16,7 @@
 import { NO_PASS, addInitiative, communityAccess, expectIssue, issuePass } from './glokiEngageCommunity';
 import { registerHostedContract } from '../contractHosts';
 import { isDemoContract } from '../demo/demoRegistry';
-import { currentAgent, deploy, read, write, type ContractHost, type ContractSource } from '../ibc';
+import { currentAgent, deploy, read, write, writesSeen, type ContractHost, type ContractSource } from '../ibc';
 import { INITIATIVE } from '../contractSources';
 import type { IMethod } from '../interfaces';
 import {
@@ -275,12 +275,13 @@ function initiativeAdapter(
   // comes in one read, and its discussion in another, from issues deployed
   // with those two views. A contract never changes, so one that lacks them is
   // remembered and read function by function, as before. Readers that mount
-  // together share the answer.
-  const together = new Map<Combined, { at: number; value: Promise<Row | null> }>();
+  // together share the answer, until the issue is written to.
+  const together = new Map<Combined, { at: number; writes: number; value: Promise<Row | null> }>();
   function combined(method: Combined): Promise<Row | null> {
     if (source !== INITIATIVE || lacksCombinedReads(contractId)) return Promise.resolve(null);
     const recent = together.get(method);
-    if (recent && Date.now() - recent.at < COMBINED_SHARE_MS) return recent.value;
+    const writes = writesSeen(contractId);
+    if (recent && recent.writes === writes && Date.now() - recent.at < COMBINED_SHARE_MS) return recent.value;
     // Only an issue without the view is read function by function. Any other
     // failure is the read's own, and is reported as it is.
     const value = (call(method) as Promise<Row>).catch((err) => {
@@ -288,7 +289,7 @@ function initiativeAdapter(
       rememberNoCombinedReads(contractId);
       return null;
     });
-    together.set(method, { at: Date.now(), value });
+    together.set(method, { at: Date.now(), writes, value });
     return value;
   }
 

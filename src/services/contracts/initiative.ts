@@ -14,11 +14,31 @@ import type { IMethod } from '../interfaces';
  * history if a future surface needs them.
  */
 
+/**
+ * An issue's own words. A real issue keeps its title as `description`, the
+ * reason it matters as `explanation` and its evidence as `links`
+ * (CreateInitiativePage); here they carry the names the screens use.
+ */
 export async function getInitiative(
   serverUrl: string,
   publicKey: string,
   contractId: string,
 ) {
+  if (!isDemoDataMode()) {
+    const d = (await contractRead({
+      serverUrl,
+      publicKey,
+      contractId,
+      method: { name: 'get_details', values: {} } as IMethod,
+    })) as { description?: string; explanation?: string; links?: string[]; countries?: string[] } | null;
+    return {
+      ...(d ?? {}),
+      title: d?.description ?? '',
+      description: d?.explanation ?? '',
+      evidence: d?.links ?? [],
+      contributions: [],
+    };
+  }
   const result = await contractRead({
     serverUrl,
     publicKey,
