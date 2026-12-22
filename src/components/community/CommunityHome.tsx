@@ -100,7 +100,8 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   };
   const registry = useVerificationRegistry();
   const meKey = registry.me?.publicKey ?? '';
-  const needsVerifying = !!meKey && !!registry.status?.contractId && !registry.isVerified(meKey);
+  // In a pilot round vouching is never a gate (docs/PILOT.md, decision 8), so nobody is told that voting needs it.
+  const needsVerifying = !isPilot && !!meKey && !!registry.status?.contractId && !registry.isVerified(meKey);
   useEffect(() => {
     // Don't re-show on refresh. Only the router's own `usr` is cleared: wiping the whole
     // entry lost React Router's `idx`, and Back on later pages then went to Home.

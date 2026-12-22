@@ -136,7 +136,10 @@ One round, four steps: **Write, Vote, Result, Thank you.**
     `recordMatchesBallot` lets a member's page refuse a record that names another ballot.
 20. **A ballot paper lives in one browser.** `paperPlace(ref)` answers `here`, `elsewhere` or `none`.
     `takePaperHere(ref)` takes one on this device until voting opens; after that it is refused with
-    `pilot/voters-fixed`, and after too many replacements with `pilot/no-more-papers`.
+    `pilot/voters-fixed`, and after too many replacements with `pilot/no-more-papers`. A paper in another browser
+    is not replaced while any secret vote of the community is open, here or in the full app
+    (`secretVoteOpenIn`, `pilot/other-vote-open`): that would leave the voters of the open vote fewer others to
+    stand among. The app refuses it, the contract does not.
 
 ## Data model
 
@@ -334,7 +337,7 @@ The services refuse with an error whose message starts `pilot/<code>:`. The sent
 | Who you are | `signed-out`, `not-a-member`, `not-let-in`, `not-organizer`, `bad-agent`, `no-profile` |
 | The round | `not-a-round`, `open-community`, `bad-settings`, `voting-open`, `voting-not-closed`, `round-unfinished`, `older-version`, `unreachable` |
 | Writing | `writing-closed`, `too-many-drafts`, `no-title`, `title-too-long`, `no-body`, `text-too-long`, `text-missing`, `own-draft`, `not-your-draft`, `draft-revised`, `no-such-draft`, `empty-comment`, `no-such-comment` |
-| Ballot papers | `no-paper`, `voters-fixed`, `no-more-papers` |
+| Ballot papers | `no-paper`, `voters-fixed`, `other-vote-open`, `no-more-papers` |
 | Opening voting | `no-boxes`, `box-refused`, `already-open`, `no-drafts`, `ballot-too-long`, `closes-in-the-past`, `closes-too-soon`, `settings-changed`, `too-few-voters` |
 | The vote and the record | `no-ballot`, `bad-ballot-link`, `not-counted`, `not-published`, `not-a-record`, `text-mismatch`, `names-unread`, `bad-credit`, `already-published` |
 | The node's approval window | `approval-closed`, `approval-blocked` |

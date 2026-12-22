@@ -26,6 +26,7 @@ import { createInitiativeOnChain, registerInitiativeHost } from '../../contracts
 import {
   ensureBallotPaper, paperPlace as placeOfPaper, readPapers, secretVoteAvailable, takeBallotPaper,
 } from '../../contracts/secretBallot';
+import { secretVoteOpenIn } from '../../openSecretVotes';
 import { findDigitalAgentContract, readDigitalAgentProfile } from '../../../components/identity/agent/digitalAgentContract';
 import { agentInRequest } from '../../../utils/joinRequest';
 import type { IContract, IPartner } from '../../interfaces';
@@ -557,6 +558,8 @@ export function takePaperHere(ref: RoundRef): Promise<void> {
     if (!secretVoteAvailable()) throw pilotError('no-boxes', 'this app was built without ballot boxes');
     try {
       const place = await placeOfPaper(await readPapers(ref.community, true), me);
+      // Another round's voter list may hold the paper this would replace.
+      if (place === 'elsewhere' && (await secretVoteOpenIn(ref.community))) throw pilotError('other-vote-open', 'another secret vote of the community is open');
       if (place !== 'here') await takeBallotPaper(ref.community, place === 'elsewhere');
     } catch (err) {
       if (err instanceof Error && err.name === NO_BALLOT_PAPERS) throw pilotError('older-version', 'the community was made with an earlier version of the app', err);

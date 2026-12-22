@@ -111,6 +111,7 @@ const fr: Dictionary = {
   'pilot.shared.field.required': "(obligatoire)",
   'pilot.shared.error.already-published': "Le résultat est publié avec les choix faits avant sa publication, cela ne peut donc plus être modifié.",
   'pilot.shared.error.voting-not-closed': "Le vote n’est pas encore terminé. Vous pourrez faire cela dès qu’il le sera.",
+  'pilot.shared.error.other-vote-open': "Un autre vote secret est ouvert dans cette communauté et s’appuie sur votre bulletin de vote actuel. Vous pourrez en prendre un sur cet appareil une fois ce vote terminé.",
 };
 
 export default fr;

@@ -1193,6 +1193,7 @@ const sw: Dictionary = {
   'mechanisms.secret.recountDiffers': 'Kifaa hiki kimehesabu kura upya na kupata matokeo tofauti na yanayoonyeshwa hapa. Usiyategemee. Mjulishe mwandaaji na walinzi wa masanduku.',
   'mechanisms.secret.listNote': 'Kwenye orodha ya wapiga kura: {n} kati ya wanachama {m} wanaoruhusiwa kupiga kura.',
   'mechanisms.secret.newPaperNoMore': 'Umechukua karatasi mpya ya kura mara nyingi kadiri jumuiya inavyoruhusu. Badala yake, leta hapa ufunguo wa ile ya mwisho.',
+  'mechanisms.secret.newPaperVoteOpen': 'Kura ya siri inaendelea katika jumuiya hii, na orodha yake ya wapiga kura imefungwa. Ukibadilisha karatasi yako ya kura sasa, kura za wengine hazitafichika vizuri. Unaweza kuchukua mpya baada ya kura hiyo kufungwa.',
   'mechanisms.secret.papersFailed': 'Karatasi za kura za jumuiya hii hazikuweza kusomwa.',
   'mechanisms.secret.elsewhereTitle': 'Karatasi yako ya kura iko kwenye kivinjari kingine',
   'mechanisms.secret.inBoxBody': 'Hakuna anayeweza kuisoma kabla upigaji kura haujafungwa, na hakuna kinachoonyesha kuwa ni yako. Matokeo yataonekana baada ya {date}.',
