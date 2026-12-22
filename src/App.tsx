@@ -15,7 +15,7 @@ import { tryHydrateFromHash } from './services/demo/demoUrlShare';
 import { useAppSelector } from './store/hooks';
 import { useT } from './i18n';
 import { isOrganizationSession } from './services/organizationActor';
-import { HAS_PILOT_ROUTES, isBeta, isPilot } from './appMode';
+import { HAS_PILOT_ROUTES, PILOT_HOME, isBeta, isPilot } from './appMode';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FROZEN ROUTE MAP — the Voices-for-the-Climate journey.
@@ -190,12 +190,12 @@ function AppContent() {
               <DemoFlagUrlSync />
               <Routes>
                 <Route path="/invite" element={<RealOnlyPage><PilotInvitePage signedIn={false} /></RealOnlyPage>} />
-                <Route path="/result/*" element={<TwoStatePage><PilotPublicResultPage /></TwoStatePage>} />
+                <Route path="/result/*" element={<TwoStatePage leaveTo={PILOT_HOME}><PilotPublicResultPage /></TwoStatePage>} />
                 {isPilot && <Route path="/" element={<SampleOrSignIn><TwoStatePage><PilotLanding /></TwoStatePage></SampleOrSignIn>} />}
                 <Route path="/rounds" element={<SampleOrSignIn><TwoStatePage><PilotLanding /></TwoStatePage></SampleOrSignIn>} />
                 <Route
                   path="/round/:host/:agent/:communityId/:roundId/*"
-                  element={<SampleOrSignIn><TwoStatePage><PilotRoundPage /></TwoStatePage></SampleOrSignIn>}
+                  element={<SampleOrSignIn><TwoStatePage leaveTo={PILOT_HOME}><PilotRoundPage /></TwoStatePage></SampleOrSignIn>}
                 />
                 <Route path="*" element={<LoginPage />} />
               </Routes>
@@ -231,8 +231,8 @@ function AppContent() {
               {HAS_PILOT_ROUTES && (
                 <>
                   <Route path="/invite" element={<RealOnlyPage><PilotInvitePage signedIn /></RealOnlyPage>} />
-                  <Route path="/result/*" element={<TwoStatePage><PilotPublicResultPage /></TwoStatePage>} />
-                  <Route path="/round/:host/:agent/:communityId/:roundId/*" element={<TwoStatePage><PilotRoundPage /></TwoStatePage>} />
+                  <Route path="/result/*" element={<TwoStatePage leaveTo={PILOT_HOME}><PilotPublicResultPage /></TwoStatePage>} />
+                  <Route path="/round/:host/:agent/:communityId/:roundId/*" element={<TwoStatePage leaveTo={PILOT_HOME}><PilotRoundPage /></TwoStatePage>} />
                   <Route path="/create-round/:communityId" element={<RealOnlyPage><PilotCreateRoundPage /></RealOnlyPage>} />
                   <Route path="/rounds" element={<TwoStatePage><PilotLanding /></TwoStatePage>} />
                 </>

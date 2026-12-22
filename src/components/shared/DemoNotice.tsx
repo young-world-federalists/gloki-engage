@@ -8,13 +8,14 @@ import styles from './DemoNotice.module.scss';
 /**
  * Shown at the top of every demo variant (docs/DEMO_MODE.md), so sample data
  * is never mistaken for real. Links to the same page without `?demo=true`,
- * leaving demo mode (the flag otherwise sticks to in-app navigation).
+ * leaving demo mode (the flag otherwise sticks to in-app navigation), or to
+ * `leaveTo` where that page would not exist.
  *
  * A slim strip, not a Banner (21 Dec 2026): on a phone the shorter sentence
  * shows, so the notice takes about half the height it did. Not sticky on purpose:
  * with the sticky header it would take a quarter of a phone held on its side.
  */
-const DemoNotice: React.FC = () => {
+const DemoNotice: React.FC<{ leaveTo?: string }> = ({ leaveTo }) => {
   const t = useT();
   const { pathname, search, hash } = useLocation();
   const params = new URLSearchParams(search);
@@ -38,7 +39,7 @@ const DemoNotice: React.FC = () => {
           <span className={styles.short}>
             {t('demoMode.noticeShort', 'Demo: sample data. Nothing here reaches the network.')}
           </span>{' '}
-          <Link className={styles.link} to={realPath} state={LEAVE_DEMO_STATE}>
+          <Link className={styles.link} to={leaveTo ?? realPath} state={LEAVE_DEMO_STATE}>
             {t('demoMode.showReal', 'Leave the demo')}
           </Link>
         </p>

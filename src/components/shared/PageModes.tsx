@@ -18,22 +18,29 @@ import { setDemoDataMode } from '../../services/dataMode';
  * A page with both states. Same component for both (`children`), or a separate
  * demo variant (`real` + `demo`). With `?demo=true` it uses the demo layer and
  * shows the demo notice.
+ *
+ * The two states never share what a component holds: going from one to the other
+ * starts the page afresh, so nothing invented stays on a real page. `leaveTo`: where
+ * "Leave the demo" goes, for a page whose address holds a demo id (it would only
+ * say "not found" without the flag).
  */
 export function TwoStatePage({
   children,
   real,
   demo,
+  leaveTo,
 }: {
   children?: React.ReactNode;
   real?: React.ReactNode;
   demo?: React.ReactNode;
+  leaveTo?: string;
 }) {
   const isDemo = useDemoMode();
   setDemoDataMode(isDemo);
   return (
     <>
-      {isDemo && <DemoNotice />}
-      {isDemo ? (demo ?? children) : (real ?? children)}
+      {isDemo && <DemoNotice leaveTo={leaveTo} />}
+      <React.Fragment key={isDemo ? 'demo' : 'real'}>{isDemo ? (demo ?? children) : (real ?? children)}</React.Fragment>
     </>
   );
 }
