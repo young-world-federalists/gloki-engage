@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Heart, Share2, ArrowRight } from 'lucide-react';
-import { Button, Badge } from '../shared';
+import { Heart, Share2, ArrowRight } from 'lucide-react';
+import { Button, Badge, PeopleCount } from '../shared';
 import { useI18n } from '../../i18n';
+import { useOrganization } from '../../hooks/useOrganization';
 import { getCountryName } from '../../utils/countries';
 import type { PublishedMandate } from '../../services/demo/fixtures/mandate';
 import CauseLine from '../initiative/CauseLine';
@@ -28,9 +29,12 @@ interface MandateCardProps {
   /** Route ids — used to build a clean, pubkey-free share link (S11 P2). */
   communityId: string;
   mandateId: string;
+  /** The community's name, when the store has it: the card then reads "Mandate of {community}". */
+  communityName?: string;
   /** Live backer count, resolved by MandatePage — NOT the fixture's provenance
-   *  figure, which disagreed with the panel directly below this card (S33). */
-  backers: number;
+   *  figure, which disagreed with the panel directly below this card (S33).
+   *  Leave it out when there is no count: the row is then not shown. */
+  backers?: number;
   /** Primary CTA → expands the backing panel below the card. */
   onShowSupport: () => void;
   /** "View full" → scroll/route to the full published document. */
@@ -43,8 +47,10 @@ interface MandateCardProps {
  * jurisdiction, conviction). The primary action drives engagement (conviction),
  * not reading; the full document is one understated "View full" away.
  */
-const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandateId, backers, onShowSupport, onViewFull }) => {
+const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandateId, communityName, backers, onShowSupport, onViewFull }) => {
   const { t, locale } = useI18n();
+  // An organization reads everything but cannot back a mandate (services/organizationActor.ts).
+  const { isOrganization } = useOrganization();
   const [copied, setCopied] = useState(false);
   const [showAllCountries, setShowAllCountries] = useState(false);
   const { provenance } = mandate;
@@ -81,10 +87,13 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
   return (
     <section className={styles.card} aria-labelledby="mandate-summary-eyebrow">
       <div className={styles.eyebrow}>
-        <ShieldCheck size={15} aria-hidden className={styles.eyebrowIcon} />
         {/* Visible eyebrow doubles as the section's accessible name (S32 F2) — the id sits
             on the text span, not the row, so the "Pending" badge isn't swept into the name. */}
-        <span id="mandate-summary-eyebrow" className={styles.brand}>{t('mandate.card.eyebrow', 'Mandate summary')}</span>
+        <span id="mandate-summary-eyebrow" className={styles.brand}>
+          {communityName
+            ? t('mandate.card.of', 'Mandate of {community}', { community: communityName })
+            : t('mandate.card.eyebrow', 'Mandate summary')}
+        </span>
         {mandate.status !== 'ratified' && (
           <Badge tone="warning" size="sm" className={styles.pending}>
             {t('mandate.statusPending', 'Pending ratification')}
@@ -120,6 +129,21 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
           </dd>
         </div>
 
+        {provenance.eligible > 0 && (
+          <div className={styles.row}>
+            <dt className={styles.rowLabel}>{t('mandate.card.voteRow', 'Vote')}</dt>
+            <dd className={styles.rowValue}>
+              <span className={styles.count}>
+                {t('mandate.card.voteValue', '{voters} of {eligible} members voted', {
+                  voters: provenance.voters.toLocaleString(locale),
+                  eligible: provenance.eligible.toLocaleString(locale),
+                })}
+              </span>
+              <PeopleCount className={styles.crowd} total={provenance.eligible} solid={Math.min(provenance.voters, provenance.eligible)} size={10} />
+            </dd>
+          </div>
+        )}
+
         <div className={styles.row}>
           <dt className={styles.rowLabel}>{t('mandate.card.reachLabel', 'Reach')}</dt>
           <dd className={styles.rowValue}>
@@ -127,7 +151,6 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
               people: provenance.participants.toLocaleString(),
               countries: provenance.countries,
             })}
-            <span className={styles.note}>{t('mandate.card.reachNote', 'over a year of open deliberation')}</span>
           </dd>
         </div>
 
@@ -153,13 +176,15 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
           </dd>
         </div>
 
-        <div className={styles.row}>
-          <dt className={styles.rowLabel}>{t('mandate.card.convictionLabel', 'Conviction')}</dt>
-          <dd className={styles.rowValue}>
-            {t('mandate.card.convictionValue', 'Backed by {n}', { n: backers.toLocaleString() })}
-            <span className={styles.note}>{t('mandate.card.convictionNote', 'in sustained conviction')}</span>
-          </dd>
-        </div>
+        {typeof backers === 'number' && (
+          <div className={styles.row}>
+            <dt className={styles.rowLabel}>{t('mandate.card.convictionLabel', 'Conviction')}</dt>
+            <dd className={styles.rowValue}>
+              {t('mandate.card.convictionValue', 'Backed by {n}', { n: backers.toLocaleString() })}
+              <span className={styles.note}>{t('mandate.card.convictionNote', 'in sustained conviction')}</span>
+            </dd>
+          </div>
+        )}
       </dl>
 
       {mandate.assessments != null && mandate.assessments.length > 0 && (
@@ -174,9 +199,11 @@ const MandateCard: React.FC<MandateCardProps> = ({ mandate, communityId, mandate
       )}
 
       <div className={styles.actions}>
-        <Button variant="primary" size="md" className={styles.supportBtn} leftIcon={<Heart size={16} aria-hidden />} onClick={onShowSupport}>
-          {t('mandate.card.showSupport', 'Back this mandate')}
-        </Button>
+        {!isOrganization && (
+          <Button variant="primary" size="md" className={styles.supportBtn} leftIcon={<Heart size={16} aria-hidden />} onClick={onShowSupport}>
+            {t('mandate.card.showSupport', 'Back this mandate')}
+          </Button>
+        )}
         <Button variant="secondary" size="md" className={styles.shareBtn} leftIcon={<Share2 size={16} aria-hidden />} onClick={share}>
           {copied ? t('mandate.copied', 'Copied') : t('mandate.card.share', 'Share')}
         </Button>

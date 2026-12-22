@@ -12,6 +12,7 @@ import { useInitiativeHostReady } from '../../hooks/useInitiativeHostReady';
 import { useInitiativeFound } from '../../hooks/useInitiativeFound';
 import NotFound from '../../pages/NotFound';
 import { useT } from '../../i18n';
+import { useAppSelector } from '../../store/hooks';
 import cs from '../../pages/Container.module.scss';
 import styles from './MandatePage.module.scss';
 
@@ -62,6 +63,11 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
   // the page can never show two different backer counts (S33 review).
   const liveBackers = useLiveBackers(mandateId, backingOpen ? 1 : 0);
   const backers = liveBackers ?? mandate.provenance.convictionBackers;
+  // The community's name, from what the store already holds (no read of its own):
+  // its properties, else the name on the signed-in person's own list.
+  const communityName = useAppSelector(
+    (s) => s.communities.communityProperties?.[communityId ?? '']?.name || s.user.contracts?.find((c) => c.id === communityId)?.name,
+  ) as string | undefined;
   const backingRef = React.useRef<HTMLDivElement>(null);
 
   const onViewFull = () => {
@@ -88,7 +94,7 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
       <main id="main" tabIndex={-1} className={cs.content}>
         <div className={cs.main}>
           <div className={styles.page}>
-            <MandateCard mandate={mandate} communityId={communityId ?? ''} mandateId={mandateId ?? ''} backers={backers} onShowSupport={onShowSupport} onViewFull={onViewFull} />
+            <MandateCard mandate={mandate} communityId={communityId ?? ''} mandateId={mandateId ?? ''} communityName={communityName || undefined} backers={backers} onShowSupport={onShowSupport} onViewFull={onViewFull} />
             {mandateId && (
               <div ref={backingRef} className={styles.backingAnchor}>
                 <MandateBacking
