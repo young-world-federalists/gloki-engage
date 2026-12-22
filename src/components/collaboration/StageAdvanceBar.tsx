@@ -1,20 +1,18 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowRight } from 'lucide-react';
-import { Banner, Button } from '../shared';
+import { Banner, Button, useToast } from '../shared';
 import { useI18n, type TFunction } from '../../i18n';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { setInitiativeStage } from '../../store/slices/communitiesSlice';
 import { contractRead, contractWrite } from '../../services/api';
 import { resolveInitiativeStageContract } from '../../services/contracts/initiative';
-import { getInitiativeRoles, isAuthorOrCoAuthor, type InitiativeRoles } from '../../services/initiativeRoles';
 import { SECRET_VOTE_NOT_COUNTED } from '../../services/contracts/secretBallot';
 import { secretVoteLinkOf, secretVoteOffered } from '../../services/secretVote';
 import { canParticipate } from '../../services/trustModel';
 import { isDemoDataMode } from '../../services/dataMode';
-import { useIssueMovers } from '../../hooks/useIssueMovers';
+import { useIssueMoverDetail, useIssueMovers } from '../../hooks/useIssueMovers';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
-import { displayNameFor } from '../../utils/displayName';
 import { fetchDiscussionSummary, fetchVoteSummary, type VoteSummary } from './flows/shared/stageMetrics';
 import { useContractSync } from './flows/shared/useContractSync';
 import type { IMethod } from '../../services/interfaces';
@@ -46,6 +44,42 @@ async function countSolutions(serverUrl: string, publicKey: string, issueId: str
   } catch {
     return null;
   }
+}
+
+/**
+ * A new count of solutions against the one known. Solutions cannot be deleted,
+ * so the larger wins: a read that left before another person's first solution
+ * may answer after the read that saw it. A failed read (null) keeps the count.
+ */
+const moreSolutions = (known: number | null | undefined, read: number | null): number | null => {
+  if (typeof known !== 'number') return read;
+  return read === null ? known : Math.max(known, read);
+};
+
+/**
+ * Where focus goes after a move. The bar that made the move usually goes with
+ * it (the card or panel changes with the step); the next step's bar for the
+ * same issue claims this when it comes and puts focus on its line. When no bar
+ * comes within a moment (the vote ended, the card left a stage feed, the Causes
+ * page moved on), `focusAfterMove` takes the card's own heading button, else the
+ * page heading.
+ */
+let moveFocus: { issueId: string; stage: PipelineStage; at: number; claimed: boolean } | null = null;
+const MOVE_FOCUS_MS = 5000;
+
+const focusIsLost = (): boolean => !document.activeElement || document.activeElement === document.body;
+
+function focusAfterMove(cardWrap: HTMLElement | null): void {
+  if (!focusIsLost()) return;
+  const cardButton = cardWrap?.isConnected ? cardWrap.querySelector<HTMLElement>('button[aria-expanded]') : null;
+  if (cardButton) {
+    cardButton.focus();
+    return;
+  }
+  const heading = document.querySelector<HTMLElement>('h1');
+  if (!heading) return;
+  if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+  heading.focus({ preventScroll: true });
 }
 
 /**
@@ -168,17 +202,18 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
   onAdvanced,
   showNextLine = true,
 }) => {
-  const { t, tn, locale } = useI18n();
+  const { t, tn } = useI18n();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
+  const toast = useToast();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
-  const profiles = useAppSelector((s) => s.communities.profiles);
-  const movers = useIssueMovers(initiativeId);
+  // The issue's roles, read once for every screen of this issue (useIssueMovers).
+  const movers = useIssueMoverDetail(initiativeId);
+  const roles = movers.roles;
   const titleId = useId();
   const detailsId = useId();
 
-  const [roles, setRoles] = useState<InitiativeRoles | null>(null);
   const [advancing, setAdvancing] = useState(false);
   const [confirm, setConfirm] = useState<MoveFacts | null>(null);
   const [advanceError, setAdvanceError] = useState<string | null>(null);
@@ -190,25 +225,16 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
   const request = useRef(0);
   const titleRef = useRef<HTMLParagraphElement>(null);
   const moveRef = useRef<HTMLButtonElement>(null);
+  const blockRef = useRef<HTMLDivElement>(null);
+  const moverLineRef = useRef<HTMLParagraphElement>(null);
   const focusMove = useRef(false);
-
-  useEffect(() => {
-    if (!serverUrl || !publicKey || !initiativeId) return;
-    let cancelled = false;
-    getInitiativeRoles(serverUrl, publicKey, initiativeId).then((r) => {
-      if (!cancelled) setRoles(r);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [serverUrl, publicKey, initiativeId]);
 
   // Solutions: a vote needs at least one, so the count decides whether it can start.
   useEffect(() => {
     if (stage !== 'proposals' || !serverUrl || !publicKey || !initiativeId) return;
     let cancelled = false;
     void countSolutions(serverUrl, publicKey, initiativeId).then((n) => {
-      if (!cancelled) setSolutionCount((was) => (n === null && typeof was === 'number' ? was : n));
+      if (!cancelled) setSolutionCount((was) => moreSolutions(was, n));
     });
     return () => {
       cancelled = true;
@@ -221,7 +247,8 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
     if (stage !== 'vote' || !serverUrl || !publicKey || !initiativeId) return;
     let cancelled = false;
     secretVoteLinkOf(serverUrl, publicKey, initiativeId).then(
-      (link) => { if (!cancelled) setSecretVote(link !== 'open'); },
+      // A secret vote stays secret: an older read that says open never undoes it.
+      (link) => { if (!cancelled) setSecretVote((was) => (was === true ? true : link !== 'open')); },
       () => { if (!cancelled) setSecretVote((was) => (was === undefined ? null : was)); },
     );
     return () => {
@@ -238,7 +265,10 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
     }
   });
 
-  // The confirmation takes focus when it opens; Cancel gives it back to the move button.
+  // The confirmation takes focus when it opens. When it closes, Cancel gives
+  // focus back to the move button, and so does Move: the button stays
+  // focusable while the move is on its way ("Moving..."), and keeps focus if
+  // the move fails, where the error is read out.
   const confirmOpen = confirm !== null;
   useEffect(() => {
     if (confirmOpen) titleRef.current?.focus();
@@ -248,26 +278,31 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
     }
   }, [confirmOpen]);
 
+  // After a move: this bar, at the step the issue just moved to, takes focus on
+  // the authors' line (see `moveFocus`). Runs after each render, because the
+  // line comes only once the roles are known.
+  useEffect(() => {
+    const want = moveFocus;
+    if (!want || want.issueId !== initiativeId || want.stage !== stage) return;
+    if (Date.now() - want.at > MOVE_FOCUS_MS) {
+      moveFocus = null;
+      return;
+    }
+    want.claimed = true;
+    const line = moverLineRef.current;
+    if (!line) return;
+    moveFocus = null;
+    if (focusIsLost() || blockRef.current?.contains(document.activeElement)) line.focus();
+  });
+
   const nextStage = nextOf(stage);
   const merged = roles?.status === 'merged_into' && roles.mergedInto;
-  const canAdvance = !!nextStage && !!roles && isAuthorOrCoAuthor(roles, publicKey);
+  const canAdvance = !!nextStage && !!roles && movers.isMover;
 
-  // The other people who can move it, for an author's own line. Never an id.
-  const others = roles && publicKey
-    ? [...new Set([roles.author, ...roles.coAuthors])].filter((id) => !!id && id !== publicKey)
-    : [];
-  const otherNames = others.map((id) =>
-    displayNameFor(profiles[id])
-    || (id === roles?.author
-      ? t('pathway.shared.starterFallback', 'the person who started it')
-      : t('pathway.shared.coAuthorFallback', 'a co-author')));
-  const othersText = otherNames.length > 2
-    ? tn('pathway.shared.andOthers', otherNames.length - 2, { one: '{names} and 1 other', other: '{names} and {n} others' }, {
-      names: otherNames.slice(0, 2).join(', '),
-    })
-    : new Intl.ListFormat(locale, { type: 'conjunction' }).format(otherNames);
-
-  const secretNow = confirm?.secret ?? secretVote ?? false;
+  // A secret vote stays secret, whichever read answered last.
+  const secretNow = secretVote === true || confirm?.secret === true;
+  // What the confirmation knows about solutions: its own read, or a newer count.
+  const confirmSolutions = confirm?.solutions === undefined ? undefined : moreSolutions(solutionCount, confirm.solutions);
   const moveLabel = (() => {
     switch (nextStage) {
       case 'discussion': return t('pathway.moving.toCauses', 'Move to Causes');
@@ -292,6 +327,13 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
     : !ready ? notReadyReason : undefined;
 
   // The line for everyone who cannot move the issue on.
+  // At Causes and Solutions everyone gets a line (or the authors' block) once the
+  // reads answer: until then its height is kept, so the content under it does not
+  // jump. Not at Problem (the line is under the count) or Vote (an open vote has
+  // none).
+  const lineWaits = showNextLine && !!serverUrl && !!publicKey
+    && (stage === 'discussion' || stage === 'proposals')
+    && (!movers.loaded || (stage === 'proposals' && !movers.isMover && solutionCount === undefined));
   let memberLine: string | null = null;
   if (showNextLine && movers.loaded && !movers.isMover && nextStage) {
     if (stage === 'vote') {
@@ -317,17 +359,18 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
     if (nextStage === 'proposals') {
       void fetchDiscussionSummary(serverUrl, publicKey, initiativeId).then((d) => done({ causes: d ? d.comments : null }));
     } else if (nextStage === 'vote') {
+      // Both answers are merged with the newer ones above when shown (confirmSolutions, secretNow).
       void countSolutions(serverUrl, publicKey, initiativeId).then((n) => {
-        if (n !== null) setSolutionCount(n);
-        done({ solutions: n ?? solutionCount ?? null });
+        setSolutionCount((was) => moreSolutions(was, n));
+        done({ solutions: n });
       });
     } else if (nextStage === 'mandate') {
       void Promise.all([
         secretVoteLinkOf(serverUrl, publicKey, initiativeId).then((link) => link !== 'open', () => null),
         fetchVoteSummary(serverUrl, publicKey, initiativeId),
       ]).then(([secret, vote]) => {
-        if (secret !== null) setSecretVote(secret);
-        done({ secret: secret ?? secretVote ?? null, vote });
+        if (secret !== null) setSecretVote((was) => (was === true ? true : secret));
+        done({ secret, vote });
       });
     }
   };
@@ -340,7 +383,11 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
 
   const handleAdvance = async () => {
     if (!nextStage || !serverUrl || !publicKey || advancing || !confirm || confirm.loading) return;
-    if (nextStage === 'vote' && confirm.solutions === 0) return;
+    if (nextStage === 'vote' && confirmSolutions === 0) return;
+    // The card's own wrapper, when the card sits alone in one (the community
+    // page): it stays when the card changes with the step.
+    const card = blockRef.current?.closest('article');
+    const cardWrap = card?.parentElement?.childElementCount === 1 ? card.parentElement : null;
     request.current++;
     focusMove.current = true;
     setAdvancing(true);
@@ -353,9 +400,22 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
         contractId: initiativeId,
         method: { name: 'set_stage', values: { stage: nextStage } } as IMethod,
       });
+      // Before the stage changes on screen, so the next step's bar finds it when it comes.
+      const handoff = { issueId: initiativeId, stage: nextStage, at: Date.now(), claimed: false };
+      moveFocus = handoff;
       // Keep Communities mandate counts fresh in this tab without a refetch.
       dispatch(setInitiativeStage({ initiativeId, stage: nextStage }));
       onAdvanced?.(nextStage);
+      // Said politely, wherever focus lands.
+      toast.show({
+        tone: 'success',
+        message: t('pathway.moving.nowAt', 'This issue is now at the {stage} step.', { stage: t(`stage.${nextStage}`) }),
+      });
+      window.setTimeout(() => {
+        if (moveFocus !== handoff || handoff.claimed) return;
+        moveFocus = null;
+        focusAfterMove(cardWrap);
+      }, 150);
     } catch (err) {
       console.error('[StageAdvanceBar] set_stage failed:', err);
       setAdvanceError(err instanceof Error && err.name === SECRET_VOTE_NOT_COUNTED
@@ -377,11 +437,11 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
       if (confirm.causes === 0) warnings.push(t('pathway.moving.warnNoCauses', 'No causes yet. Solutions will not answer a cause.'));
       effects.push(t('pathway.moving.effectSolutions', 'Members can add solutions and back them. Causes stay open.'));
     } else if (nextStage === 'vote') {
-      if (confirm.solutions === 0) {
+      if (confirmSolutions === 0) {
         refused = true;
         warnings.push(t('pathway.moving.refuseNoSolutions', 'There are no solutions yet. A vote needs at least one, and none can be added once it starts.'));
       } else {
-        if (confirm.solutions === 1) warnings.push(t('pathway.moving.warnOneSolution', 'There is only one solution. Voters will have nothing to choose between.'));
+        if (confirmSolutions === 1) warnings.push(t('pathway.moving.warnOneSolution', 'There is only one solution. Voters will have nothing to choose between.'));
         effects.push(t('pathway.moving.effectVote', 'Voting starts at once. Nobody can add or back solutions after this. Anyone who can read this issue will see who gave hearts to what.'));
         if (secretVoteOffered()) {
           effects.push(t('pathway.moving.effectVoteSecretOffer', 'To make it secret, set that up right after it starts, before anyone votes.'));
@@ -390,7 +450,9 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
     } else if (nextStage === 'mandate') {
       const vote = confirm.vote;
       const tied = !!vote && vote.tied.length > 1;
-      if (confirm.secret) {
+      // Only a known lead makes a mandate: not a tie, an empty vote, or a count that could not be read.
+      const solutionWins = !!vote && !tied && vote.winnerCredits > 0;
+      if (secretNow) {
         if (tied) warnings.push(t('dashboard.advance.effect.tied', 'The vote is tied. If you end it now, no solution wins.'));
         effects.push(t('pathway.moving.effectEndSecret', 'This is a secret vote. You can publish the result only after voting closes and the votes are counted.'));
       } else {
@@ -404,7 +466,9 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
         else if (vote && vote.voters === 0) {
           warnings.push(t('dashboard.advance.effect.empty', 'No votes have been counted yet. If you end it now, no solution wins.'));
         }
-        effects.push(t('pathway.moving.effectEndOpen', 'Voting ends now. The solution with the most hearts becomes the mandate. Nobody can vote after this.'));
+        effects.push(solutionWins
+          ? t('pathway.moving.effectEndOpen', 'Voting ends now. The solution with the most hearts becomes the mandate. Nobody can vote after this.')
+          : t('pathway.moving.effectEndOpenNoWinner', 'Voting ends now. Nobody can vote after this.'));
       }
     }
   }
@@ -435,12 +499,18 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
       )}
 
       {memberLine && <NextLine>{memberLine}</NextLine>}
+      {lineWaits && (
+        <p className={`${styles.nextLine} ${styles.reserve}`} aria-hidden="true">
+          {'\u00a0'}
+        </p>
+      )}
 
       {canAdvance && (
-        <div className={styles.advanceBar}>
-          <p className={styles.moverLine}>
-            {otherNames.length > 0
-              ? t('pathway.moving.youAndOthersMove', 'Only you and {names} can move this issue to the next step.', { names: othersText })
+        <div ref={blockRef} className={styles.advanceBar}>
+          {/* Takes focus after the authors' own move (tabIndex -1: not a stop on Tab). */}
+          <p ref={moverLineRef} tabIndex={-1} className={styles.moverLine}>
+            {movers.others
+              ? t('pathway.moving.youAndOthersMove', 'Only you and {names} can move this issue to the next step.', { names: movers.others })
               : t('pathway.moving.youMove', 'Only you can move this issue to the next step.')}
           </p>
           {reason && !confirm && <p className={styles.reason}>{reason}</p>}
@@ -488,7 +558,10 @@ const StageAdvanceBar: React.FC<StageAdvanceBarProps> = ({
               ref={moveRef}
               className={styles.advanceButton}
               onClick={openConfirm}
-              disabled={advancing || blocked}
+              // While the move is on its way the button keeps focus, so it is
+              // aria-disabled, not disabled; openConfirm ignores presses then.
+              disabled={blocked}
+              aria-disabled={advancing || undefined}
             >
               {advancing ? t('dashboard.advance.moving', 'Moving...') : moveLabel}
             </button>

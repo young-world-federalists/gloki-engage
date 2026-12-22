@@ -30,7 +30,9 @@ interface VoteActivityCardProps {
  * {@link InitiativeStageCard} wired to the initiative post. The initiative title
  * rides above the problem-statement headline (voters recognise the ballot by
  * name — S17 N4); the byline shows the author once; the collapsed card
- * shows a "Cast your vote" teaser styled as an affordance, and expanding reveals the full ballot inline
+ * shows a "Send your vote" teaser styled as an affordance (the card does not
+ * know whether the reader has voted: the ballot is read only once it is
+ * open), and expanding reveals the full ballot inline
  * ({@link VoteEngage}, gated) under {@link StageAdvanceBar} (vote → mandate):
  * the authors' move, and for a secret vote a line telling every member who
  * publishes the result (an open ballot says who ends it in its own foot).
@@ -99,7 +101,7 @@ const VoteActivityCard: React.FC<VoteActivityCardProps> = ({
       onToggle={onToggle}
       stageNav={{ communityId, initiativeId: item.id, hostServer, hostAgent }}
       communityName={communityName}
-      collapsedTeaser={t('card.teaserVote', 'Cast your vote')}
+      collapsedTeaser={t('pathway.vote.teaser', 'Send your vote')}
       teaserAction
     >
       {/* Vote → mandate, above the ballot. Readiness is ungated for vote, so omit ready/notReadyReason. */}

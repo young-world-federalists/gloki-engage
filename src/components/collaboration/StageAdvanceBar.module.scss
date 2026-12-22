@@ -32,6 +32,12 @@
   }
 }
 
+// The line's place while its reads answer: one line's height, nothing shown,
+// so the stage's content under it does not move down when the line comes.
+.reserve {
+  visibility: hidden;
+}
+
 // The authors' own block: who can move it, why the button waits, the button
 // and its confirmation. A hairline box, so it reads apart from the stage's
 // content wherever the page puts it.

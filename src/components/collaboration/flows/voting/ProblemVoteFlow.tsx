@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { ThumbsUp, ThumbsDown, Check } from 'lucide-react';
 import { useFlowContract } from '../shared/useFlowContract';
 import { useContractSync } from '../shared/useContractSync';
@@ -53,6 +53,9 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   const [tally, setTally] = useState<Tally>({ up: 0, down: 0, total: 0 });
   const [myVote, setMyVote] = useState<'up' | 'down' | null>(null);
   const [voting, setVoting] = useState(false);
+  // The buttons stay pressable while an answer is on its way (they keep focus);
+  // this stops a second press from sending another.
+  const votingNow = useRef(false);
 
   const fetchData = useCallback(async () => {
     if (!serverUrl || !publicKey || !contractId) return;
@@ -88,7 +91,8 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   useContractSync(contractId, fetchData);
 
   const handleVote = async (direction: 'up' | 'down') => {
-    if (!serverUrl || !publicKey || !contractId || voting) return;
+    if (!serverUrl || !publicKey || !contractId || voting || votingNow.current) return;
+    votingNow.current = true;
     setVoting(true);
 
     // Optimistic update
@@ -131,6 +135,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
       setMyVote(prevVote);
       fail('ProblemVoteFlow', err, 'mechanisms.problem.voteFailed', 'We could not confirm your answer. {detail}');
     } finally {
+      votingNow.current = false;
       setVoting(false);
     }
   };
@@ -196,11 +201,14 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
       {/* Voting */}
       <div className={styles.votingSection}>
         <h3>{t('mechanisms.problem.heading', 'Is this a shared problem?')}</h3>
+        {/* While an answer is on its way the buttons are aria-disabled, not
+            disabled: a disabled button drops keyboard focus to the page.
+            handleVote ignores presses until the answer is in. */}
         <div className={styles.voteButtons}>
           <button
             className={`${styles.voteBtn} ${myVote === 'up' ? styles.active : ''}`}
             onClick={() => handleVote('up')}
-            disabled={voting}
+            aria-disabled={voting || undefined}
             aria-pressed={myVote === 'up'}
           >
             {myVote === 'up' ? <Check size={18} aria-hidden="true" /> : <ThumbsUp size={18} aria-hidden="true" />}
@@ -210,7 +218,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
           <button
             className={`${styles.voteBtn} ${myVote === 'down' ? styles.active : ''}`}
             onClick={() => handleVote('down')}
-            disabled={voting}
+            aria-disabled={voting || undefined}
             aria-pressed={myVote === 'down'}
           >
             {myVote === 'down' ? <Check size={18} aria-hidden="true" /> : <ThumbsDown size={18} aria-hidden="true" />}

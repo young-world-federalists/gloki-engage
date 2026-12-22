@@ -16,10 +16,13 @@ const fr: Dictionary = {
   'pathway.vote.send': "Envoyer mon vote",
   'pathway.vote.final': "Vous ne pourrez plus modifier votre vote après l'avoir envoyé.",
   'pathway.vote.noClose': "Le vote ne peut être clos que par {mover}. Aucune heure de fin n'a été fixée.",
+  'pathway.vote.noCloseYou': "Le vote ne peut être clos que par vous. Aucune heure de fin n'a été fixée.",
+  'pathway.vote.noCloseYouAndOthers': "Le vote ne peut être clos que par vous et {names}. Aucune heure de fin n'a été fixée.",
   'pathway.vote.madeSecret': "Vos cœurs n'ont pas été envoyés : ce vote vient de devenir secret. Placez-les de nouveau sur le bulletin secret.",
   'pathway.vote.addHeartTo': "Ajouter un cœur à : {start}",
   'pathway.vote.takeHeartFrom': "Retirer un cœur à : {start}",
   'pathway.vote.previewHead': "Voici le bulletin de vote, en lecture seule.",
+  'pathway.vote.teaser': "Envoyez votre vote",
 };
 
 export default fr;

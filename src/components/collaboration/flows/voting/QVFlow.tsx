@@ -29,7 +29,7 @@ import SecretVoteOrganizer from './SecretVoteOrganizer';
 import { errorText, reportError } from '../../../../services/errorText';
 import { secretDisclosure } from '../../../../utils/secretDisclosure';
 import { SECRET_BALLOT_REQUIRED } from '../../../../services/contracts/glokiEngageInitiative';
-import { useIssueMovers } from '../../../../hooks/useIssueMovers';
+import { useIssueMoverDetail } from '../../../../hooks/useIssueMovers';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
 interface ExpertReview { expert: string; metrics: string[]; note?: string; timestamp: number }
@@ -70,8 +70,8 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   const { locale, tn } = useI18n();
   // Real pages say "review", never "expert": it is a title anyone can give themselves. Demo keeps its words.
   const real = !isDemoDataMode();
-  // Who can end an open vote, for the line under the ballot.
-  const movers = useIssueMovers(parentContractId ?? '');
+  // Who can end an open vote, for the line under the ballot: "you" to the movers themselves.
+  const movers = useIssueMoverDetail(parentContractId ?? '');
   // An issue can vote by secret ballot instead (services/secretVote.ts). The
   // readers below then answer from that ballot, and this screen swaps its
   // cast step, its privacy line and its results for the secret vote's.
@@ -416,9 +416,13 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
           ? sv.phase === 'open'
             ? t('mechanisms.secret.closesNote', 'Voting closes {date}.', { date: secretDate(sv.poll.closesAt) })
             : t('mechanisms.secret.closedNote', 'Voting closed {date}.', { date: secretDate(sv.poll.closesAt) })
-          : movers.loaded
-            ? t('pathway.vote.noClose', 'Only {mover} can end the vote. No closing time was set.', { mover: movers.names })
-            : null}
+          : !movers.loaded
+            ? null
+            : !movers.isMover
+              ? t('pathway.vote.noClose', 'Only {mover} can end the vote. No closing time was set.', { mover: movers.names })
+              : movers.others
+                ? t('pathway.vote.noCloseYouAndOthers', 'Only you and {names} can end the vote. No closing time was set.', { names: movers.others })
+                : t('pathway.vote.noCloseYou', 'Only you can end the vote. No closing time was set.')}
         {/* While ballots can still be made: afterwards the members change, and the figure would drift. */}
         {sv?.crowd && sv.phase === 'open' && (
           <> {t('mechanisms.secret.listNote', 'On the voter list: {n} of the {m} members who may vote.', { n: sv.crowd.peers, m: Math.max(sv.crowd.electorate, sv.crowd.peers) })}</>
