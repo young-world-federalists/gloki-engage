@@ -4,9 +4,8 @@ import {
   ThumbsUp, ThumbsDown,
 } from 'lucide-react';
 import { useAppSelector } from '../../../../store/hooks';
-import { useI18n, useT, useTn } from '../../../../i18n';
+import { useI18n, useT } from '../../../../i18n';
 import { useCommunityTrust } from '../../../../hooks/useCommunityTrust';
-import { useOrganization } from '../../../../hooks/useOrganization';
 import type { StageRule, TrustState } from '../../../../services/trust';
 import { EmptyState, ErrorState, SegmentedControl, UserIdentity, SourceLinks, SourcesInput, Banner } from '../../../shared';
 import { useAlert } from '../../../shared/useAlert';
@@ -25,9 +24,7 @@ import { isDemoDataMode } from '../../../../services/dataMode';
 import styles from './ThreadedDiscussion.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
 import { errorText } from '../../../../services/errorText';
-
-// How long "Your cause is added." stays under the Causes composer.
-const STATUS_SHOWN_MS = 6000;
+import { CausesList } from '../../../initiative/CausesSection';
 
 // Indent levels 0..DEPTH_CAP render inline; at the cap a node with children
 // collapses behind "Continue this thread →" (re-roots locally — no route).
@@ -92,13 +89,9 @@ const Composer: React.FC<{
   disclosure?: string;
   /** S43 — Enter posts (Causes). Off, Enter is a newline and Ctrl/Cmd+Enter posts (forum). */
   enterPosts?: boolean;
-  /** The Causes page: Enter and Ctrl/Cmd+Enter make a new line, only the button posts. */
-  buttonOnly?: boolean;
-  /** Button label while sending; "Posting…" when left out. */
-  busyLabel?: string;
   /** S43 — show the "+ Add sources" affordance (Causes). Off in the forum. */
   allowSources?: boolean;
-}> = ({ placeholder, submitLabel, onSubmit, onCancel, autoFocus, disclosure, enterPosts = true, buttonOnly = false, busyLabel, allowSources = true }) => {
+}> = ({ placeholder, submitLabel, onSubmit, onCancel, autoFocus, disclosure, enterPosts = true, allowSources = true }) => {
   const t = useT();
   const [text, setText] = useState('');
   const [sources, setSources] = useState<SourceLink[]>([{ url: '' }]);
@@ -142,7 +135,7 @@ const Composer: React.FC<{
           // Causes: Enter in the comment body posts (shift+Enter = newline). Forum
           // (S43 critique): Enter is a newline, as on a phone keyboard; Ctrl/Cmd+Enter
           // posts. Source rows are separate inputs and ride along on submit.
-          if (e.key === 'Enter' && !buttonOnly) {
+          if (e.key === 'Enter') {
             if (enterPosts ? !e.shiftKey : (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); }
           }
           if (e.key === 'Escape' && onCancel) onCancel();
@@ -158,7 +151,7 @@ const Composer: React.FC<{
       {error && <p className={styles.composeError} role="alert">{error}</p>}
       <div className={styles.composeActions}>
         <button type="button" className={styles.btnSubmit} onClick={submit} disabled={!text.trim() || submitting}>
-          {submitting ? (busyLabel ?? t('deliberation.thread.posting', 'Posting…')) : submitLabel}
+          {submitting ? t('deliberation.thread.posting', 'Posting…') : submitLabel}
         </button>
         {onCancel && (
           <button type="button" className={styles.btnCancel} onClick={onCancel}>
@@ -196,11 +189,9 @@ const CommentItem: React.FC<{
   lockedId?: string;
   /** False in the S42 forum variant: roots get a Like like replies, no cause vote or rank. */
   votable: boolean;
-  /** The reply disclosure line (the S42 forum variant and the Causes page). */
+  /** The S42 forum variant's reply disclosure line. */
   disclosure?: string;
-  /** True on an issue's Causes page: counted Agree and Disagree, no hearts, no rank. */
-  causesPage: boolean;
-}> = ({ node, depth, currentUserKey, profiles, trustOf, canParticipate, onReply, onDelete, onLike, onVote, tally, voteOf, rankOf, onFocus, newCommentId, newCommentRef, onNewCommentBlur, lockedId, votable, disclosure, causesPage }) => {
+}> = ({ node, depth, currentUserKey, profiles, trustOf, canParticipate, onReply, onDelete, onLike, onVote, tally, voteOf, rankOf, onFocus, newCommentId, newCommentRef, onNewCommentBlur, lockedId, votable, disclosure }) => {
   const { t, locale } = useI18n();
   const [replying, setReplying] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -220,17 +211,7 @@ const CommentItem: React.FC<{
   const rank = rankOf(node.id);
 
   const isNewComment = node.id === newCommentId;
-  const [voteFailed, setVoteFailed] = useState(false);
-  const react = async (direction: 'up' | 'down') => {
-    setVoteFailed(false);
-    try {
-      await onVote(node.id, direction);
-    } catch (err) {
-      console.error('[ThreadedDiscussion] Failed to record a reaction to a cause:', err);
-      setVoteFailed(true);
-    }
-  };
-  // The forum keeps its own wording; every causes list (the Causes page and the other threads) says it in words.
+  // The forum keeps its own wording; the other threads say it in words.
   const deletedText = votable ? t('pathway.causes.deleted', 'Deleted by its writer') : '[deleted]';
 
   return (
@@ -270,21 +251,7 @@ const CommentItem: React.FC<{
 
         {!node.deleted && (
           <div className={styles.commentActions}>
-            {/* Counts stay readable for someone who cannot take part: aria-disabled, not disabled (faded). */}
-            {causesPage ? (!node.parentId && (
-              <div className={styles.reactGroup} role="group" aria-label={t('pathway.causes.group', 'Agree or disagree with this cause')}>
-                <button type="button" className={`${styles.reactBtn} ${mine === 'up' ? styles.voteOn : ''}`}
-                  aria-pressed={mine === 'up'} aria-disabled={!canParticipate || undefined} aria-describedby={lockedId}
-                  onClick={() => { if (canParticipate) void react('up'); }}>
-                  <ThumbsUp size={16} aria-hidden /> {t('pathway.causes.agreeCount', 'Agree · {n}', { n: nodeTally.up })}
-                </button>
-                <button type="button" className={`${styles.reactBtn} ${mine === 'down' ? styles.voteOn : ''}`}
-                  aria-pressed={mine === 'down'} aria-disabled={!canParticipate || undefined} aria-describedby={lockedId}
-                  onClick={() => { if (canParticipate) void react('down'); }}>
-                  <ThumbsDown size={16} aria-hidden /> {t('pathway.causes.disagreeCount', 'Disagree · {n}', { n: nodeTally.down })}
-                </button>
-              </div>
-            )) : !node.parentId && votable ? (
+            {!node.parentId && votable ? (
               <>
                 <div className={styles.voteGroup} role="group" aria-label={t('causes.vote.group', 'Vote on this cause')}>
                   <button type="button" className={`${styles.voteBtn} ${mine === 'up' ? styles.voteOn : ''}`}
@@ -333,9 +300,6 @@ const CommentItem: React.FC<{
             )}
           </div>
         )}
-        {voteFailed && (
-          <p className={styles.composeError} role="alert">{t('pathway.causes.voteFailed', 'That did not work. Try again.')}</p>
-        )}
 
         {replying && (
           <Composer
@@ -344,7 +308,6 @@ const CommentItem: React.FC<{
             autoFocus
             disclosure={disclosure}
             enterPosts={votable}
-            buttonOnly={causesPage}
             allowSources={votable}
             onCancel={() => setReplying(false)}
             onSubmit={async (text, sources) => { await onReply(node.id, text, sources); setReplying(false); }}
@@ -381,7 +344,6 @@ const CommentItem: React.FC<{
                 onNewCommentBlur={onNewCommentBlur}
                 votable={votable}
                 disclosure={disclosure}
-                causesPage={causesPage}
               />
             ))}
           </div>
@@ -411,8 +373,9 @@ interface ThreadedDiscussionProps {
    */
   variant?: 'causes' | 'forum';
   /**
-   * Set only by an issue's Causes page, with who may act on causes there. The
-   * other users of the default variant (write-together drafts, the collab
+   * Set only by an issue's Causes page, with who may act on causes there: the
+   * list is then the issue's causes list (CausesList, W1-C), not this thread.
+   * The other users of the default variant (write-together drafts, the collab
    * DiscussionFlow) and the forum leave it out.
    */
   causesPage?: { rule: StageRule };
@@ -423,24 +386,18 @@ interface ThreadedDiscussionProps {
  * heart, Top/Newest sort, indent-to-cap then "Continue this thread →". No
  * categories, no participation gate — discussion is conversation, not a threshold.
  */
-const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, communityId, canParticipate, emptyHint, onStatus, variant = 'causes', causesPage }) => {
+const Thread: React.FC<Omit<ThreadedDiscussionProps, 'causesPage'>> = ({ contractId, communityId, canParticipate, emptyHint, onStatus, variant = 'causes' }) => {
   const t = useT();
-  const tn = useTn();
   const votable = variant !== 'forum';
-  const onCausesPage = !!causesPage;
   const disclosure = votable
     ? undefined
     : t('beta.forum.disclosure', 'Anyone can read your post, even without an account.');
-  const replyDisclosure = onCausesPage
-    ? t('pathway.causes.replyDisclosure', 'Anyone who can read this issue sees your reply and your name. Deleting takes it off the page; the issue\'s record keeps it.')
-    : disclosure;
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const profiles = (useAppSelector((s) => s.communities.profiles) || {}) as ProfileMap;
   const currentUserKey = publicKey || '';
-  const { showAlert, showConfirm, alertElement } = useAlert();
+  const { showConfirm, alertElement } = useAlert();
   const trust = useCommunityTrust(communityId);
-  const { isOrganization } = useOrganization();
 
   const [flat, setFlat] = useState<Comment[]>([]);
   const [votes, setVotes] = useState<CommentVote[]>([]);
@@ -543,13 +500,9 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
     // Announce on a separate commit so AT re-fires even on identical repeat
     // posts: the '' reset above and this set must land in distinct DOM commits.
     announceTimer.current = setTimeout(() => {
-      setPostedStatus(onCausesPage
-        ? t('pathway.causes.added', 'Your cause is added.')
-        : votable ? t('deliberation.thread.posted', 'Comment posted') : t('beta.forum.posted', 'Posted'));
-      // On the Causes page the line is visible: it goes again after a few seconds.
-      if (onCausesPage) announceTimer.current = setTimeout(() => setPostedStatus(''), STATUS_SHOWN_MS);
+      setPostedStatus(votable ? t('deliberation.thread.posted', 'Comment posted') : t('beta.forum.posted', 'Posted'));
     }, 60);
-  }, [serverUrl, publicKey, contractId, refresh, t, votable, onCausesPage]);
+  }, [serverUrl, publicKey, contractId, refresh, t, votable]);
 
   const handleReply = useCallback(async (parentId: string, text: string, sources: SourceLink[]) => {
     if (!serverUrl || !publicKey || !contractId) return;
@@ -567,30 +520,9 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
       );
       if (!ok) return;
     }
-    if (onCausesPage) {
-      const isReply = !!flat.find((c) => c.id === id)?.parentId;
-      const ok = await showConfirm(
-        t('pathway.causes.deleteBody', 'It goes off the page for everyone. The issue\'s record keeps it. You cannot undo this.'),
-        {
-          title: isReply
-            ? t('pathway.causes.deleteReplyTitle', 'Delete this reply?')
-            : t('pathway.causes.deleteTitle', 'Delete this cause?'),
-          confirmLabel: t('common.delete', 'Delete'),
-          destructive: true,
-        },
-      );
-      if (!ok) return;
-    }
-    try {
-      await api.deleteComment(serverUrl, publicKey, contractId, id);
-    } catch (err) {
-      if (!onCausesPage) throw err;
-      console.error('[ThreadedDiscussion] Failed to delete:', err);
-      void showAlert(t('pathway.causes.deleteFailed', 'It was not deleted. Try again.'));
-      return;
-    }
+    await api.deleteComment(serverUrl, publicKey, contractId, id);
     if (isDemoDataMode()) await refresh();
-  }, [serverUrl, publicKey, contractId, refresh, votable, onCausesPage, flat, showAlert, showConfirm, t]);
+  }, [serverUrl, publicKey, contractId, refresh, votable, showConfirm, t]);
 
   const handleLike = useCallback(async (id: string) => {
     if (!serverUrl || !publicKey || !contractId) return;
@@ -647,33 +579,18 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
     return focused ? [focused] : tree;
   }, [tree, focusRootId]);
 
-  // Polite live region for announcements (WCAG 4.1.3). Screen readers only,
-  // except on the Causes page, where the line is shown under the composer.
-  const statusLine = (
-    <span
-      className={onCausesPage ? styles.addedStatus : styles.srOnly}
-      aria-live="polite"
-      aria-atomic="true"
-    >
-      {postedStatus}
-    </span>
-  );
-  const causeCount = flat.filter((c) => !c.parentId && !c.deleted).length;
-
   return (
     <div className={styles.container}>
-      {!onCausesPage && statusLine}
+      {/* Polite live region for screen-reader announcements (WCAG 4.1.3) */}
+      <span
+        className={styles.srOnly}
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {postedStatus}
+      </span>
 
-      {canParticipate && causesPage ? (
-        <Composer
-          placeholder={t('pathway.causes.placeholder', 'What causes this problem? One cause per post.')}
-          submitLabel={t('pathway.causes.add', 'Add cause')}
-          busyLabel={t('pathway.causes.adding', 'Adding…')}
-          onSubmit={handleTopLevel}
-          disclosure={t('pathway.causes.disclosure', 'Anyone who can read this issue sees your cause and your name. Deleting takes it off the page; the issue\'s record keeps it.')}
-          buttonOnly
-        />
-      ) : canParticipate ? (
+      {canParticipate ? (
         <Composer
           placeholder={votable
             ? t('causes.composer.placeholder', 'What is causing this problem?')
@@ -686,26 +603,15 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
         />
       ) : (
         <p id={lockedId} className={styles.lockedNote}>
-          {/* The reason that applies: under "anyone" only an organisation is kept out. */}
-          {causesPage
-            ? (isOrganization || causesPage.rule === 'anyone'
-              ? t('gate.org.title', 'Organisations don’t take part here')
-              : causesPage.rule === 'verified'
-              ? t('pathway.causes.lockedVerified', 'Only verified members of this community can add causes and agree or disagree with them.')
-              : t('pathway.causes.lockedMembers', 'Only members of this community can add causes and agree or disagree with them.'))
-            : votable
+          {votable
             ? t('causes.vote.locked', 'Voting on causes is open to verified community members.')
             : t('beta.forum.locked', 'Sign in to post in the forum.')}
         </p>
       )}
 
-      {onCausesPage && statusLine}
-
       <div className={styles.toolbar}>
         <span className={styles.count}>
-          {onCausesPage
-            ? tn('pathway.causes.count', causeCount, { one: '{n} cause', other: '{n} causes' })
-            : votable
+          {votable
             ? t(liveCount === 1 ? 'deliberation.thread.count.one' : 'deliberation.thread.count.many',
                 liveCount === 1 ? '1 comment' : '{n} comments', { n: liveCount })
             : t(liveCount === 1 ? 'beta.forum.count.one' : 'beta.forum.count.many',
@@ -715,20 +621,20 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
         {(votable || liveCount >= 3) && (
           <SegmentedControl<SortMode>
             options={[
-              { value: 'top', label: onCausesPage ? t('pathway.causes.sortTop', 'Most agreed') : t('deliberation.thread.sortTop', 'Top') },
+              { value: 'top', label: t('deliberation.thread.sortTop', 'Top') },
               { value: 'newest', label: t('deliberation.thread.sortNewest', 'Newest') },
             ]}
             value={sort}
             onChange={setSort}
             wrap
-            ariaLabel={onCausesPage ? t('pathway.causes.sortLabel', 'Sort causes') : votable ? t('deliberation.thread.sortLabel', 'Sort comments') : t('beta.forum.sortLabel', 'Sort posts')}
+            ariaLabel={votable ? t('deliberation.thread.sortLabel', 'Sort comments') : t('beta.forum.sortLabel', 'Sort posts')}
           />
         )}
       </div>
 
       {focusRootId && (
         <button type="button" className={styles.backBtn} onClick={() => setFocusRootId(null)}>
-          <ArrowLeft size={16} aria-hidden /> {onCausesPage ? t('pathway.causes.back', 'Back to all causes') : t('deliberation.thread.back', 'Back to full discussion')}
+          <ArrowLeft size={16} aria-hidden /> {t('deliberation.thread.back', 'Back to full discussion')}
         </button>
       )}
 
@@ -741,30 +647,22 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
           onDismiss={() => { markHintSeen('causesVoteHint'); setShowVoteHint(false); }}
           dismissLabel={t('common.dismiss', 'Dismiss')}
         >
-          {onCausesPage
-            ? t('pathway.causes.hint', 'Agree if you think this really causes the problem. Disagree if you think it does not.')
-            : t('causes.hint', "Vote up if this is a real driver of the problem, down if it isn't.")}
+          {t('causes.hint', "Vote up if this is a real driver of the problem, down if it isn't.")}
         </Banner>
       )}
 
       {loadError && !loaded ? (
         <ErrorState
           compact
-          message={onCausesPage
-            ? t('pathway.causes.loadFailed', 'The causes did not load. {detail}', { detail: errorText(loadError, t) })
-            : t('deliberation.thread.loadFailed', 'The posts did not load. {detail}', { detail: errorText(loadError, t) })}
+          message={t('deliberation.thread.loadFailed', 'The posts did not load. {detail}', { detail: errorText(loadError, t) })}
           onRetry={() => { void refresh(); }}
         />
       ) : visibleRoots.length === 0 ? (
         <EmptyState
           compact
           icon={<MessageSquare size={28} aria-hidden />}
-          title={onCausesPage
-            ? t('pathway.causes.emptyTitle', 'No causes yet')
-            : votable ? t('deliberation.thread.emptyTitle', 'No comments yet') : t('beta.forum.emptyTitle', 'No posts yet')}
-          message={onCausesPage
-            ? t('pathway.causes.emptyBody', 'What causes this problem? Add the first cause.')
-            : emptyHint || t('deliberation.thread.empty', 'Start the conversation about this problem.')}
+          title={votable ? t('deliberation.thread.emptyTitle', 'No comments yet') : t('beta.forum.emptyTitle', 'No posts yet')}
+          message={emptyHint || t('deliberation.thread.empty', 'Start the conversation about this problem.')}
         />
       ) : (
         <div className={styles.commentList}>
@@ -790,8 +688,7 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
               onNewCommentBlur={handleNewCommentBlur}
               lockedId={canParticipate ? undefined : lockedId}
               votable={votable}
-              disclosure={replyDisclosure}
-              causesPage={onCausesPage}
+              disclosure={disclosure}
             />
           ))}
         </div>
@@ -800,5 +697,24 @@ const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ contractId, com
     </div>
   );
 };
+
+/**
+ * The discussion of a contract: the issue's causes list when `causesPage` is
+ * set (it never changes for a mounted list), else the thread above, for the
+ * forum, the write-together drafts and the collab DiscussionFlow.
+ */
+const ThreadedDiscussion: React.FC<ThreadedDiscussionProps> = ({ causesPage, ...props }) =>
+  causesPage ? (
+    <CausesList
+      contractId={props.contractId}
+      draftKey={props.contractId}
+      communityId={props.communityId}
+      canParticipate={props.canParticipate}
+      rule={causesPage.rule}
+      onStatus={props.onStatus}
+    />
+  ) : (
+    <Thread {...props} />
+  );
 
 export default ThreadedDiscussion;
