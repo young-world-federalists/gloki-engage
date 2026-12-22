@@ -38,6 +38,14 @@ const JoinCommunity: React.FC = () => {
   const failJoin = (message: string) => {
     setIsJoining(false);
     setJoinSuccess(false);
+    // A browser's own words for "no connection" mean nothing to a person: say it plainly.
+    if (/failed to fetch|networkerror|load failed/i.test(message)) {
+      showAlert(
+        t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.'),
+        { title: t('common.errorTitle', 'Something went wrong') },
+      );
+      return;
+    }
     showAlert(
       t('join.failed', "Couldn't join this community: {error}", { error: message }),
       { title: t('common.errorTitle', 'Something went wrong') },
@@ -150,6 +158,25 @@ const JoinCommunity: React.FC = () => {
       <div className={styles.content}>
         {/* The title renders in the AppHeader block (D3); the intro leads the content. */}
         <p className={styles.introLine}>{t('join.intro', 'To join a community, ask a member to share their invite QR code or credential JSON with you. You can scan the code or paste the JSON below.')}</p>
+        <div className={styles.manualInputSection}>
+          <h3>{t('join.manualTitle', 'Manual Input')}</h3>
+          <p className={styles.tutorialText}>
+            {t('join.manualHelp', 'Paste the community credential JSON that was shared with you. It should contain three fields:')}{' '}
+            <code>server</code>, <code>agent</code>, <code>contract</code>.
+          </p>
+          <div className="form-group">
+            <label htmlFor="qrData">{t('join.credentialsLabel', 'Community Credentials (JSON)')}</label>
+            <textarea
+              id="qrData"
+              value={decodedData}
+              onChange={handleManualInput}
+              placeholder={'{\n  "server": "https://...",\n  "agent": "abc123...",\n  "contract": "def456..."\n}'}
+              className={`input-field ${styles.scrollXNoWrap}`}
+              rows={6}
+            />
+          </div>
+        </div>
+
         <div className={styles.scanSection}>
           <div className={styles.scanArea}>
             {showScanner ? (
@@ -165,9 +192,8 @@ const JoinCommunity: React.FC = () => {
               </div>
             ) : (
               <div className={styles.qrPlaceholder}>
-                <QrCode size={64} />
-                <p>{t('join.scannerPlaceholder', 'QR code scanner placeholder')}</p>
-                <Button variant="primary" leftIcon={<Camera size={20} />} onClick={handleScanQR}>
+                <QrCode size={40} aria-hidden />
+                <Button variant="secondary" leftIcon={<Camera size={20} />} onClick={handleScanQR}>
                   {t('join.scanQr', 'Scan QR Code')}
                 </Button>
               </div>
@@ -215,25 +241,6 @@ const JoinCommunity: React.FC = () => {
             </Button>
           </Banner>
         )}
-
-        <div className={styles.manualInputSection}>
-          <h3>{t('join.manualTitle', 'Manual Input')}</h3>
-          <p className={styles.tutorialText}>
-            {t('join.manualHelp', 'Paste the community credential JSON that was shared with you. It should contain three fields:')}{' '}
-            <code>server</code>, <code>agent</code>, <code>contract</code>.
-          </p>
-          <div className="form-group">
-            <label htmlFor="qrData">{t('join.credentialsLabel', 'Community Credentials (JSON)')}</label>
-            <textarea
-              id="qrData"
-              value={decodedData}
-              onChange={handleManualInput}
-              placeholder={'{\n  "server": "https://...",\n  "agent": "abc123...",\n  "contract": "def456..."\n}'}
-              className={`input-field ${styles.scrollXNoWrap}`}
-              rows={6}
-            />
-          </div>
-        </div>
 
         {joinSuccess && (
           <Banner tone="success" title={t('join.successTitle', 'Successfully joined community!')}>
