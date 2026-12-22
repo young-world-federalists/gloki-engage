@@ -12,7 +12,7 @@
 // InitiativeView decides who may read the issue and where it is kept before
 // this page mounts (IssuePage.access.ts), and that it exists.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavigationType, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import clsx from 'clsx';
 import { Share2 } from 'lucide-react';
 import AppHeader from '../../components/AppHeader';
@@ -43,6 +43,8 @@ import cs from '../Container.module.scss';
 import styles from './IssuePage.module.scss';
 
 const NO_IDS: readonly string[] = [];
+/** The last arrival the issue page scrolled to the top for (see IssuePage). */
+let toppedFor: string | null = null;
 // The Causes section's heading (IssueSection with id "causes": its heading id is `{id}-heading`).
 const CAUSES_HEADING = 'causes-heading';
 // How long `/discussion` waits for the Causes section to appear.
@@ -216,6 +218,18 @@ const IssuePage: React.FC<IssuePageProps> = ({
   const nameOf = usePersonNames(author ? [author] : NO_IDS, holdsCommunity ? communityId : undefined);
   const back = useIssueBack(communityId, holdsCommunity);
   const aboutId = useId();
+
+  // Arriving by a link or a card starts at the top of the issue: <body> is what scrolls in
+  // this app, and it kept the last page's place. Once per arrival, even if the page mounts
+  // again; Back (a POP) keeps the place the browser gives.
+  const navigationType = useNavigationType();
+  useLayoutEffect(() => {
+    if (navigationType !== NavigationType.Push || toppedFor === location.key) return;
+    toppedFor = location.key;
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [navigationType, location.key]);
 
   // The community's name and member list, once per community, for a reader whose node holds it.
   const asked = useRef('');
