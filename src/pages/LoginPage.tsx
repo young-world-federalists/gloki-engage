@@ -109,6 +109,14 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const door = isBeta ? getBetaDoor() : null;
   const newcomer = door !== null;
   const [showServer, setShowServer] = useState(!isBeta);
+  // "I use a different node" is replaced by the field it opens: focus goes to the field.
+  const focusServerField = useRef(false);
+  useEffect(() => {
+    if (showServer && focusServerField.current) {
+      focusServerField.current = false;
+      document.getElementById('serverUrl')?.focus();
+    }
+  }, [showServer]);
 
   // The tab names the screen, and a screen change by the person's own choice
   // moves focus to its heading.
@@ -411,8 +419,11 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
       variant="primary"
       size="lg"
       fullWidth
-      onClick={handleLogin}
-      disabled={!isValid || isSigningIn}
+      // While the other window is open the button waits but is not `disabled`:
+      // focus stays on it, so a keyboard user is not sent to the top of the page.
+      onClick={isSigningIn ? undefined : handleLogin}
+      disabled={!isValid}
+      aria-disabled={isSigningIn || undefined}
       rightIcon={!isSigningIn ? <ArrowRight size={20} /> : undefined}
     >
       {mainLabel}
@@ -487,7 +498,15 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
             (showServer ? (
               serverField
             ) : (
-              <button type="button" className={styles.textButton} onClick={() => setShowServer(true)} disabled={isSigningIn}>
+              <button
+                type="button"
+                className={styles.textButton}
+                onClick={() => {
+                  focusServerField.current = true;
+                  setShowServer(true);
+                }}
+                disabled={isSigningIn}
+              >
                 {t('beta.node.serverToggle', 'I use a different node')}
               </button>
             ))}
