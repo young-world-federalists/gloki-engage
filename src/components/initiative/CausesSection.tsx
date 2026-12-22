@@ -1,0 +1,894 @@
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Plus, Reply, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
+import { useI18n } from '../../i18n';
+import { useAppDispatch, useAppSelector } from '../../store/hooks';
+import { fetchCommunityMembers } from '../../store/slices/communitiesSlice';
+import { useCommunityTrust } from '../../hooks/useCommunityTrust';
+import { useOrganization } from '../../hooks/useOrganization';
+import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
+import { useHeldBack } from '../../hooks/useHeldBack';
+import { useDraft } from '../../hooks/useDraft';
+import { usePersonNames } from '../../hooks/usePersonNames';
+import { useLoadWhenReady } from '../../hooks/useLoadWhenReady';
+import { clearDraft, hasText, readDraft } from '../../services/drafts';
+import { pageStatus } from '../../services/liveSync';
+import { isDemoDataMode } from '../../services/dataMode';
+import { errorText } from '../../services/errorText';
+import { resolveInitiativeStageContract } from '../../services/contracts/initiative';
+import type { StageRule, TrustState } from '../../services/trust';
+import type { Step } from '../../types/pathway';
+import { DiscardDraftDialog, ErrorState, NewItemsPill, SourceLinks, SourcesInput, UserIdentity } from '../shared';
+import { useAlert } from '../shared/useAlert';
+import * as api from '../collaboration/flows/discussion/discussionApi';
+import type { Comment, CommentVote } from '../collaboration/flows/discussion/discussionApi';
+import { useContractSync } from '../collaboration/flows/shared/useContractSync';
+import { useFlowContract } from '../collaboration/flows/shared/useFlowContract';
+import { causeCounts, myVote, orderCauses, repliesByCause, tallyVotes, type CauseSort, type VoteTally } from '../../utils/causes';
+import { computeDiscussionStatus, type DiscussionStatus } from '../../utils/discussionStatus';
+import { formatDateTime } from '../../utils/formatDateTime';
+import { normalizeSources, type SourceLink } from '../../utils/sources';
+import styles from './CausesSection.module.scss';
+
+// How long "Your cause is added." stays on screen under the button.
+const ADDED_SHOWN_MS = 6000;
+// How long the page waits for a cause it just added to arrive before it gives up moving focus to it.
+const FOCUS_WAIT_MS = 15_000;
+
+const STEPS: readonly Step[] = ['problem', 'discussion', 'proposals', 'vote', 'mandate'];
+const stepAt = (step: Step) => STEPS.indexOf(step);
+
+/** "4 causes · 6 replies", for the section's heading (IssueSection's count). */
+export interface CauseCounts {
+  causes: number;
+  replies: number;
+}
+
+/**
+ * What the list lets people do.
+ * - `open`: add, agree, disagree, reply, delete (Causes and Solutions).
+ * - `closedStep`: someone moved the issue to the vote while this page still
+ *   shows the earlier step: "This step is closed. You can still read it.", the
+ *   buttons stay where they were but do nothing, and a draft is kept.
+ * - `closedVote`: from the Vote on: no composer and no buttons, "Causes closed
+ *   when the vote started.", the counts as words.
+ * - `readOnly`: no buttons and no line (an issue still at Problem).
+ */
+export type CausesMode = 'open' | 'closedStep' | 'closedVote' | 'readOnly';
+
+interface DraftForm {
+  text: string;
+  sources: SourceLink[];
+}
+const EMPTY_FORM: DraftForm = { text: '', sources: [{ url: '' }] };
+
+const sameId = (a: string, b: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+/** The new item's id from a write's answer: the id (real) or the stored item (demo). */
+function idFrom(result: unknown): string | null {
+  if (typeof result === 'string' && result) return result;
+  if (result && typeof result === 'object' && 'id' in result) return String((result as { id: unknown }).id);
+  return null;
+}
+
+// ─── Composer ────────────────────────────────────────────────────────────────
+
+interface ComposerProps {
+  /** Drafts are kept per issue (`gloki.draft.{draftKey}.{form}`). */
+  draftKey: string;
+  form: string;
+  placeholder: string;
+  submitLabel: string;
+  busyLabel: string;
+  disclosure: string;
+  failedText: string;
+  allowSources: boolean;
+  /** The step closed under the writer: the text stays, nothing is sent. */
+  blocked: boolean;
+  /** Focus the text when the form opens (not when it comes back with a kept draft on a reload). */
+  autoFocus: boolean;
+  /** Changes to move focus to the text again (the box's "Add a cause"). */
+  focusKey?: number;
+  onSubmit: (text: string, sources: SourceLink[]) => Promise<void>;
+  /** After a send that worked, or "Cancel" (asking first when there is text). */
+  onClose: (sent: boolean) => void;
+}
+
+/**
+ * A cause's or a reply's form. The text is kept in the tab while it is written
+ * (useDraft): a reload, a remount or a closed step loses nothing. Enter makes a
+ * new line; only the button sends. Closing with text asks first.
+ */
+const Composer: React.FC<ComposerProps> = ({
+  draftKey, form, placeholder, submitLabel, busyLabel, disclosure, failedText, allowSources, blocked, autoFocus, focusKey, onSubmit, onClose,
+}) => {
+  const { t } = useI18n();
+  const draft = useDraft<DraftForm>(draftKey, form, EMPTY_FORM);
+  const [showSources, setShowSources] = useState(() => draft.value.sources.some((s) => s.url.trim() !== ''));
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const disclosureId = useId();
+
+  const focusOnOpen = useRef(autoFocus);
+  useEffect(() => {
+    if (focusOnOpen.current) area.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (!focusKey) return;
+    area.current?.focus();
+    area.current?.scrollIntoView?.({ block: 'center' });
+  }, [focusKey]);
+
+  const text = draft.value.text;
+  const submit = async () => {
+    const trimmed = text.trim();
+    if (!trimmed || sending || blocked) return;
+    setSending(true);
+    setFailed(false);
+    try {
+      // SourcesInput keeps blank rows while editing; only filled ones go out.
+      await onSubmit(trimmed, normalizeSources(draft.value.sources));
+      draft.clear();
+      onClose(true);
+    } catch (err) {
+      console.error('[CausesSection] A post was not sent:', err);
+      setFailed(true);
+      setSending(false);
+    }
+  };
+  const close = () => draft.requestClose(() => onClose(false));
+
+  return (
+    <div className={styles.composer}>
+      <textarea
+        ref={area}
+        className={styles.textarea}
+        rows={3}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        aria-describedby={disclosureId}
+        value={text}
+        onChange={(e) => draft.setValue((was) => ({ ...was, text: e.target.value }))}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            close();
+          }
+        }}
+      />
+      {allowSources && (showSources ? (
+        <SourcesInput
+          value={draft.value.sources}
+          onChange={(sources) => draft.setValue((was) => ({ ...was, sources }))}
+          label={t('deliberation.thread.sourcesLabel', 'Sources')}
+        />
+      ) : (
+        <button type="button" className={styles.textBtn} onClick={() => setShowSources(true)}>
+          {t('deliberation.thread.addSources', '+ Add sources')}
+        </button>
+      ))}
+      {failed && <p className={styles.error} role="alert">{failedText}</p>}
+      <div className={styles.composerActions}>
+        <button
+          type="button"
+          className={styles.primaryBtn}
+          onClick={() => void submit()}
+          disabled={!text.trim() || blocked}
+          aria-busy={sending || undefined}
+        >
+          {sending ? busyLabel : submitLabel}
+        </button>
+        <button type="button" className={styles.textBtn} onClick={close}>
+          {t('common.cancel', 'Cancel')}
+        </button>
+      </div>
+      <p id={disclosureId} className={styles.disclosure}>{disclosure}</p>
+      <DiscardDraftDialog {...draft.discardDialog} />
+    </div>
+  );
+};
+
+// ─── One cause, with its replies ─────────────────────────────────────────────
+
+interface CauseItemProps {
+  cause: Comment;
+  replies: Comment[];
+  first: boolean;
+  me: string;
+  draftKey: string;
+  tally: VoteTally;
+  mine: 'up' | 'down' | null;
+  mode: CausesMode;
+  canParticipate: boolean;
+  /** The id of the line that says why someone cannot take part (or that the step closed). */
+  whyId?: string;
+  name: (id: string) => string;
+  countryOf: (id: string) => string | undefined;
+  trustOf: (id: string) => TrustState;
+  register: (id: string, el: HTMLElement | null) => void;
+  onReact: (id: string, direction: 'up' | 'down') => Promise<void>;
+  onDelete: (id: string, isReply: boolean) => void;
+  onReply: (causeId: string, text: string, sources: SourceLink[]) => Promise<void>;
+}
+
+const CauseItem: React.FC<CauseItemProps> = ({
+  cause, replies, first, me, draftKey, tally, mine, mode, canParticipate, whyId, name, countryOf, trustOf, register, onReact, onDelete, onReply,
+}) => {
+  const { t, locale } = useI18n();
+  const replyForm = `reply.${cause.id}`;
+  // A reply that was being written (before a reload) opens again with its text.
+  const [replying, setReplying] = useState(() => hasText(readDraft(draftKey, replyForm)));
+  const [replyByTap, setReplyByTap] = useState(false);
+  const [pending, setPending] = useState<'up' | 'down' | null>(null);
+  const [failed, setFailed] = useState(false);
+  const replyBtn = useRef<HTMLButtonElement>(null);
+
+  const controls = mode === 'open' || mode === 'closedStep';
+  const acts = mode === 'open' && canParticipate;
+
+  const react = async (direction: 'up' | 'down') => {
+    if (!acts || pending) return;
+    setPending(direction);
+    setFailed(false);
+    try {
+      await onReact(cause.id, direction);
+    } catch (err) {
+      console.error('[CausesSection] An agreement was not recorded:', err);
+      setFailed(true);
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const byline = (item: Comment) => (
+    <div className={styles.byline}>
+      <UserIdentity name={name(item.author)} countryCode={countryOf(item.author)} trustState={trustOf(item.author)} size="sm" />
+      <span className={styles.time}>{formatDateTime(item.timestamp, locale)}</span>
+    </div>
+  );
+
+  return (
+    <li className={styles.item}>
+      <article
+        ref={(el) => register(cause.id, el)}
+        tabIndex={-1}
+        className={styles.cause}
+        data-pathway={first ? 'first-item' : undefined}
+      >
+        {cause.deleted ? (
+          <p className={styles.deleted}>{t('pathway.causes.deleted', 'Deleted by its writer')}</p>
+        ) : (
+          <>
+            {byline(cause)}
+            <p className={styles.text}>{cause.text}</p>
+            {(cause.sources?.length ?? 0) > 0 && <SourceLinks sources={cause.sources!} className={styles.sources} />}
+            {controls ? (
+              <div className={styles.actions}>
+                <div className={styles.reactGroup} role="group" aria-label={t('pathway.causes.group', 'Agree or disagree with this cause')}>
+                  {(['up', 'down'] as const).map((direction) => (
+                    <button
+                      key={direction}
+                      type="button"
+                      className={`${styles.reactBtn} ${mine === direction ? styles.reactOn : ''}`}
+                      aria-pressed={mine === direction}
+                      aria-disabled={!acts || undefined}
+                      aria-busy={pending === direction || undefined}
+                      aria-describedby={acts ? undefined : whyId}
+                      onClick={() => void react(direction)}
+                    >
+                      {direction === 'up' ? <ThumbsUp size={16} aria-hidden /> : <ThumbsDown size={16} aria-hidden />}
+                      {direction === 'up'
+                        ? t('pathway.causes.agreeN', 'Agree {n}', { n: tally.up })
+                        : t('pathway.causes.disagreeN', 'Disagree {n}', { n: tally.down })}
+                    </button>
+                  ))}
+                </div>
+                {acts && (
+                  <button
+                    ref={replyBtn}
+                    type="button"
+                    className={styles.textBtn}
+                    aria-expanded={replying}
+                    onClick={() => { setReplyByTap(true); setReplying(true); }}
+                  >
+                    <Reply size={16} aria-hidden /> {t('deliberation.thread.reply', 'Reply')}
+                  </button>
+                )}
+                {acts && sameId(cause.author, me) && (
+                  <button type="button" className={`${styles.textBtn} ${styles.deleteBtn}`} onClick={() => onDelete(cause.id, false)}>
+                    <Trash2 size={16} aria-hidden /> {t('deliberation.thread.delete', 'Delete')}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p className={styles.counts}>
+                <span>{t('pathway.causes.agreeN', 'Agree {n}', { n: tally.up })}</span>
+                <span aria-hidden="true"> · </span>
+                <span>{t('pathway.causes.disagreeN', 'Disagree {n}', { n: tally.down })}</span>
+              </p>
+            )}
+            {failed && <p className={styles.error} role="alert">{t('pathway.causes.voteFailed', 'That did not work. Try again.')}</p>}
+          </>
+        )}
+      </article>
+
+      {replies.length > 0 && (
+        <ul className={styles.replies} aria-label={t('pathway.causes.repliesLabel', 'Replies')}>
+          {replies.map((reply) => (
+            <li key={reply.id} ref={(el) => register(reply.id, el)} tabIndex={-1} className={styles.reply}>
+              {byline(reply)}
+              <p className={styles.text}>{reply.text}</p>
+              {(reply.sources?.length ?? 0) > 0 && <SourceLinks sources={reply.sources!} className={styles.sources} />}
+              {mode === 'open' && canParticipate && sameId(reply.author, me) && (
+                <div className={styles.actions}>
+                  <button type="button" className={`${styles.textBtn} ${styles.deleteBtn}`} onClick={() => onDelete(reply.id, true)}>
+                    <Trash2 size={16} aria-hidden /> {t('deliberation.thread.delete', 'Delete')}
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {replying && controls && !cause.deleted && (
+        <div className={styles.replyComposer}>
+          <Composer
+            draftKey={draftKey}
+            form={replyForm}
+            placeholder={t('deliberation.thread.replyPlaceholder', 'Reply to {name}…', { name: name(cause.author) })}
+            submitLabel={t('deliberation.thread.reply', 'Reply')}
+            busyLabel={t('deliberation.thread.posting', 'Posting…')}
+            disclosure={t('pathway.causes.replyDisclosure', 'Anyone who can read this issue sees your reply and your name. Deleting takes it off the page; the issue\'s record keeps it.')}
+            failedText={t('pathway.causes.replyFailed', 'Your reply was not sent. Your text is still here. Try again.')}
+            allowSources={false}
+            blocked={mode !== 'open'}
+            autoFocus={replyByTap}
+            onSubmit={(text, sources) => onReply(cause.id, text, sources)}
+            onClose={(sent) => {
+              setReplying(false);
+              // Cancel gives the focus back to "Reply"; a sent reply takes it (the list moves it there).
+              if (!sent) setTimeout(() => replyBtn.current?.focus(), 0);
+            }}
+          />
+        </div>
+      )}
+    </li>
+  );
+};
+
+// ─── The list ────────────────────────────────────────────────────────────────
+
+export interface CausesListProps {
+  /** The contract that holds the causes: the issue itself on a real page, its discussion part in demo. */
+  contractId: string;
+  /** The issue's id: drafts are kept under it. */
+  draftKey: string;
+  communityId?: string;
+  /** Whether the reader may add causes and agree with them (the community's Causes rule). */
+  canParticipate: boolean;
+  /** The community's rule for Causes, for the line that says who may take part. */
+  rule: StageRule;
+  /** Default 'open'. */
+  mode?: CausesMode;
+  /** False while the reader's membership or verification is still being read: no button and no "only members" line yet. */
+  accessKnown?: boolean;
+  /** Open the composer on the first render (`?add=1`). */
+  openComposer?: boolean;
+  /** Each new value opens the composer and moves focus to it (the box's "Add a cause"). */
+  addSignal?: number;
+  /** The counts after each read, for the section's heading. */
+  onCounts?: (counts: CauseCounts) => void;
+  /** Demo only: the five-band causes status, for a header that shows it. */
+  onStatus?: (status: DiscussionStatus) => void;
+  /** After each of the reader's own writes that worked (a demo page reads its snapshot again). */
+  onWrote?: () => void;
+}
+
+/**
+ * The causes of one issue (W1-C): the composer behind "Add a cause", the causes
+ * with "Agree 3" and "Disagree 1", one level of replies (oldest first), others'
+ * new causes behind "New causes: 2 · Show", the reader's own at once. Three
+ * grey shapes only while the first read is on its way; a later read keeps
+ * what is shown and changes nothing that is mounted.
+ *
+ * Used by {@link CausesSection} on the issue page, and by ThreadedDiscussion's
+ * `causesPage` path (the Causes page until the issue page replaces it).
+ */
+export const CausesList: React.FC<CausesListProps> = ({
+  contractId, draftKey, communityId, canParticipate, rule, mode = 'open', accessKnown = true, openComposer = false, addSignal, onCounts, onStatus, onWrote,
+}) => {
+  const { t, tn } = useI18n();
+  const serverUrl = useAppSelector((s) => s.user.serverUrl);
+  const publicKey = useAppSelector((s) => s.user.publicKey);
+  const profiles = useAppSelector((s) => s.communities.profiles);
+  const me = publicKey || '';
+  const trust = useCommunityTrust(communityId);
+  const { isOrganization } = useOrganization();
+  const { showAlert, showConfirm, alertElement } = useAlert();
+
+  const [flat, setFlat] = useState<Comment[]>([]);
+  const [votes, setVotes] = useState<CommentVote[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [sort, setSort] = useState<CauseSort>('top');
+  const [composerOpen, setComposerOpen] = useState(() => openComposer || hasText(readDraft(draftKey, 'cause')));
+  const [focusComposer, setFocusComposer] = useState(0);
+  // The composer takes the focus when the reader opens it (or came by an "add" link), not when a kept draft reopens it.
+  const [composerByTap, setComposerByTap] = useState(openComposer);
+  const [added, setAdded] = useState(false);
+  const [keptGone, setKeptGone] = useState(false);
+  const addBtn = useRef<HTMLButtonElement>(null);
+  const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const whyId = useId();
+  const sortLabelId = useId();
+
+  useEffect(() => () => {
+    if (addedTimer.current) clearTimeout(addedTimer.current);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    if (!serverUrl || !publicKey || !contractId) return;
+    try {
+      const [list, v] = await Promise.all([
+        api.getComments(serverUrl, publicKey, contractId),
+        api.getCommentVotes(serverUrl, publicKey, contractId).catch(() => null),
+      ]);
+      setFlat(list);
+      // Agreements that did not read keep their last answer rather than dropping to none.
+      if (v) setVotes(v);
+      setLoaded(true);
+      setLoadError(null);
+    } catch (err) {
+      // A later read that fails keeps what is shown; only the first one says so.
+      console.error('[CausesSection] The causes did not load:', err);
+      setLoadError(err);
+    }
+  }, [serverUrl, publicKey, contractId]);
+
+  useLoadWhenReady(refresh);
+  // Real contracts: every write (anyone's, the reader's own too) arrives as an
+  // event and reads the list again; `catchUp` reads it after a gap in events,
+  // so others' new causes show within a minute. Demo contracts send no events:
+  // each write below reads again itself.
+  useContractSync(contractId, refresh, { catchUp: true });
+
+  const tally = useMemo(() => tallyVotes(votes), [votes]);
+  const replies = useMemo(() => repliesByCause(flat), [flat]);
+  const ordered = useMemo(() => orderCauses(flat, votes, sort), [flat, votes, sort]);
+  const counts = useMemo(() => causeCounts(flat), [flat]);
+  const held = useHeldBack(ordered, (c) => c.id, (c) => sameId(c.author, me), loaded);
+
+  // A new sort takes the list's own order again (and shows what waited).
+  const sortWas = useRef(sort);
+  useEffect(() => {
+    if (sortWas.current === sort) return;
+    sortWas.current = sort;
+    held.showAll();
+  }, [sort, held]);
+
+  useEffect(() => {
+    if (loaded) onCounts?.(counts);
+  }, [loaded, counts, onCounts]);
+  useEffect(() => {
+    if (loaded && onStatus) onStatus(computeDiscussionStatus(flat, votes));
+  }, [loaded, flat, votes, onStatus]);
+
+  const ids = useMemo(() => flat.map((c) => c.author), [flat]);
+  const name = usePersonNames(ids, communityId);
+  const countryOf = useCallback((id: string) => profiles?.[id]?.country, [profiles]);
+
+  // Focus goes to an item once it is on screen: the cause or reply just written,
+  // or the first of the causes the pill showed.
+  const els = useRef(new Map<string, HTMLElement>());
+  const register = useCallback((id: string, el: HTMLElement | null) => {
+    if (el) els.current.set(id, el);
+    else els.current.delete(id);
+  }, []);
+  const focusWanted = useRef<{ id: string; until: number } | null>(null);
+  const [focusTick, setFocusTick] = useState(0);
+  const focusWhenShown = useCallback((id: string | null) => {
+    if (!id) return;
+    focusWanted.current = { id, until: Date.now() + FOCUS_WAIT_MS };
+    setFocusTick((n) => n + 1);
+  }, []);
+  useEffect(() => {
+    const wanted = focusWanted.current;
+    if (!wanted) return;
+    if (Date.now() > wanted.until) {
+      focusWanted.current = null;
+      return;
+    }
+    const el = els.current.get(wanted.id);
+    if (!el) return;
+    focusWanted.current = null;
+    el.focus();
+  }, [focusTick, held.visible, replies]);
+
+  // The box's "Add a cause": open the composer, or bring the focus back to it
+  // (worked out while rendering, when the signal changes).
+  const [signalSeen, setSignalSeen] = useState(addSignal);
+  if (addSignal !== signalSeen) {
+    setSignalSeen(addSignal);
+    if (addSignal && mode === 'open' && canParticipate) {
+      setComposerByTap(true);
+      setComposerOpen(true);
+      setFocusComposer((n) => n + 1);
+    }
+  }
+
+  const afterWrite = useCallback(async () => {
+    if (isDemoDataMode()) await refresh();
+    onWrote?.();
+  }, [refresh, onWrote]);
+
+  const addCause = useCallback(async (text: string, sources: SourceLink[]) => {
+    if (!serverUrl || !publicKey || !contractId) throw new Error('Not signed in');
+    if (addedTimer.current) clearTimeout(addedTimer.current);
+    setAdded(false);
+    const result = await api.addComment(serverUrl, publicKey, contractId, text, null, undefined, sources);
+    await afterWrite();
+    focusWhenShown(idFrom(result));
+    const said = t('pathway.causes.added', 'Your cause is added.');
+    pageStatus.say(said);
+    setAdded(true);
+    addedTimer.current = setTimeout(() => setAdded(false), ADDED_SHOWN_MS);
+  }, [serverUrl, publicKey, contractId, afterWrite, focusWhenShown, t]);
+
+  const addReply = useCallback(async (causeId: string, text: string, sources: SourceLink[]) => {
+    if (!serverUrl || !publicKey || !contractId) throw new Error('Not signed in');
+    const result = await api.addComment(serverUrl, publicKey, contractId, text, causeId, undefined, sources);
+    await afterWrite();
+    focusWhenShown(idFrom(result));
+  }, [serverUrl, publicKey, contractId, afterWrite, focusWhenShown]);
+
+  const react = useCallback(async (id: string, direction: 'up' | 'down') => {
+    if (!serverUrl || !publicKey || !contractId) return;
+    const next = myVote(votes, publicKey, id) === direction ? 'none' : direction; // tap again to clear
+    await api.voteComment(serverUrl, publicKey, contractId, id, next);
+    await afterWrite();
+  }, [serverUrl, publicKey, contractId, votes, afterWrite]);
+
+  const remove = useCallback(async (id: string, isReply: boolean) => {
+    if (!serverUrl || !publicKey || !contractId) return;
+    const ok = await showConfirm(
+      t('pathway.causes.deleteBody', 'It goes off the page for everyone. The issue\'s record keeps it. You cannot undo this.'),
+      {
+        title: isReply
+          ? t('pathway.causes.deleteReplyTitle', 'Delete this reply?')
+          : t('pathway.causes.deleteTitle', 'Delete this cause?'),
+        confirmLabel: t('common.delete', 'Delete'),
+        destructive: true,
+      },
+    );
+    if (!ok) return;
+    try {
+      await api.deleteComment(serverUrl, publicKey, contractId, id);
+    } catch (err) {
+      console.error('[CausesSection] Not deleted:', err);
+      void showAlert(t('pathway.causes.deleteFailed', 'It was not deleted. Try again.'));
+      return;
+    }
+    await afterWrite();
+  }, [serverUrl, publicKey, contractId, afterWrite, showAlert, showConfirm, t]);
+
+  const closeComposer = useCallback((sent: boolean) => {
+    setComposerOpen(false);
+    // "Cancel" gives the focus back to "Add a cause"; after a send it goes to the new cause.
+    if (!sent) setTimeout(() => addBtn.current?.focus(), 0);
+  }, []);
+
+  const controls = mode === 'open' || mode === 'closedStep';
+  const lockedText = isOrganization || rule === 'anyone'
+    ? t('gate.org.title', 'Organisations don’t take part here')
+    : !trust.isMember(me)
+    ? t('pathway.causes.lockedNonMember', 'Only members can add and agree with causes. Join the community to take part.')
+    : rule === 'verified'
+    ? t('pathway.causes.lockedVerified', 'Only verified members of this community can add causes and agree or disagree with them.')
+    : t('pathway.causes.lockedMembers', 'Only members of this community can add causes and agree or disagree with them.');
+  const keptText = mode === 'closedVote' && !keptGone ? readDraft<DraftForm>(draftKey, 'cause') : null;
+
+  const sortOptions: { value: CauseSort; label: string }[] = [
+    { value: 'top', label: t('pathway.causes.sortTop', 'Most agreed') },
+    { value: 'newest', label: t('deliberation.thread.sortNewest', 'Newest') },
+  ];
+
+  let body: React.ReactNode;
+  if (!loaded) {
+    body = loadError ? (
+      <ErrorState
+        compact
+        message={t('pathway.causes.loadFailed', 'The causes did not load. {detail}', { detail: errorText(loadError, t) })}
+        onRetry={() => { void refresh(); }}
+      />
+    ) : (
+      <CausesLoading />
+    );
+  } else if (held.visible.length === 0) {
+    body = held.pending > 0 ? null : mode === 'closedVote' || mode === 'readOnly' ? (
+      <p className={styles.note}>{t('pathway.causes.noneAtAll', 'No causes were named.')}</p>
+    ) : (
+      <div className={styles.empty}>
+        <h3 className={styles.emptyTitle}>{t('pathway.causes.emptyTitle', 'No causes yet')}</h3>
+        <p className={styles.note}>{t('pathway.causes.emptyBody', 'What causes this problem? Add the first cause.')}</p>
+      </div>
+    );
+  } else {
+    body = (
+      <ul className={styles.list}>
+        {held.visible.map((cause, i) => (
+          <CauseItem
+            key={cause.id}
+            cause={cause}
+            replies={replies.get(cause.id) ?? []}
+            first={i === 0}
+            me={me}
+            draftKey={draftKey}
+            tally={tally[cause.id] ?? { up: 0, down: 0 }}
+            mine={myVote(votes, me, cause.id)}
+            mode={mode}
+            canParticipate={canParticipate}
+            whyId={mode === 'closedStep' || (accessKnown && !canParticipate) ? whyId : undefined}
+            name={name}
+            countryOf={countryOf}
+            trustOf={trust.trustOf}
+            register={register}
+            onReact={react}
+            onDelete={(id, isReply) => void remove(id, isReply)}
+            onReply={addReply}
+          />
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <div className={styles.causes}>
+      {mode === 'closedVote' && (
+        <p className={styles.note}>{t('pathway.causes.closedAtVote', 'Causes closed when the vote started.')}</p>
+      )}
+      {mode === 'closedStep' && (
+        <p id={whyId} className={styles.warning}>{t('pathway.causes.stepClosed', 'This step is closed. You can still read it.')}</p>
+      )}
+
+      {controls && accessKnown && (canParticipate ? (
+        composerOpen ? (
+          <Composer
+            draftKey={draftKey}
+            form="cause"
+            placeholder={t('pathway.causes.placeholder', 'What causes this problem? One cause per post.')}
+            submitLabel={t('pathway.causes.add', 'Add cause')}
+            busyLabel={t('pathway.causes.adding', 'Adding…')}
+            disclosure={t('pathway.causes.disclosure', 'Anyone who can read this issue sees your cause and your name. Deleting takes it off the page; the issue\'s record keeps it.')}
+            failedText={t('pathway.causes.addFailed', 'Your cause was not added. Your text is still here. Try again.')}
+            allowSources
+            blocked={mode !== 'open'}
+            autoFocus={composerByTap}
+            focusKey={focusComposer}
+            onSubmit={addCause}
+            onClose={closeComposer}
+          />
+        ) : (
+          <button
+            ref={addBtn}
+            type="button"
+            className={styles.addBtn}
+            disabled={mode !== 'open'}
+            onClick={() => { setComposerByTap(true); setComposerOpen(true); }}
+          >
+            <Plus size={18} aria-hidden /> {t('pathway.causes.addCause', 'Add a cause')}
+          </button>
+        )
+      ) : mode === 'open' && (
+        <p id={whyId} className={styles.note}>{lockedText}</p>
+      ))}
+
+      {keptText && hasText(keptText) && (
+        <div className={styles.kept}>
+          <p className={styles.note}>{t('pathway.causes.keptText', 'Your text is kept on this page: copy it if you want it.')}</p>
+          <textarea className={styles.textarea} readOnly rows={3} value={keptText.text} aria-label={t('pathway.causes.keptLabel', 'What you were writing')} />
+          <button type="button" className={styles.textBtn} onClick={() => { clearDraft(draftKey, 'cause'); setKeptGone(true); }}>
+            {t('pathway.live.discard', 'Discard')}
+          </button>
+        </div>
+      )}
+
+      {added && <p className={styles.added}>{t('pathway.causes.added', 'Your cause is added.')}</p>}
+
+      {loaded && held.visible.length > 0 && (
+        <div className={styles.toolbar}>
+          <p className={styles.countLine}>
+            <span>{tn('pathway.causes.count', counts.causes, { one: '{n} cause', other: '{n} causes' })}</span>
+            {counts.replies > 0 && (
+              <>
+                <span aria-hidden="true"> · </span>
+                <span>{tn('pathway.causes.replyCount', counts.replies, { one: '{n} reply', other: '{n} replies' })}</span>
+              </>
+            )}
+          </p>
+          {held.visible.length + held.pending >= 2 && (
+            <div className={styles.sort} role="group" aria-labelledby={sortLabelId}>
+              <span id={sortLabelId} className={styles.srOnly}>{t('pathway.causes.sortLabel', 'Sort causes')}</span>
+              {sortOptions.map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  className={`${styles.sortBtn} ${sort === o.value ? styles.sortOn : ''}`}
+                  aria-pressed={sort === o.value}
+                  onClick={() => setSort(o.value)}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <NewItemsPill kind="causes" count={held.pending} onShow={() => focusWhenShown(held.showAll())} />
+
+      {body}
+      {alertElement}
+    </div>
+  );
+};
+
+/** Three grey cause shapes while the first read is on its way (no spinner, no shimmer). */
+const CausesLoading: React.FC = () => {
+  const { t } = useI18n();
+  return (
+    <div role="status" className={styles.loading}>
+      <span className={styles.srOnly}>{t('pathway.causes.loading', 'Loading the causes…')}</span>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className={styles.shape} aria-hidden="true">
+          <span className={styles.shapeName} />
+          <span className={styles.shapeLine} />
+          <span className={styles.shapeLineShort} />
+        </div>
+      ))}
+    </div>
+  );
+};
+
+// ─── Where the causes are kept ───────────────────────────────────────────────
+
+interface FoundProps {
+  issueId: string;
+  children: (contractId: string | null) => React.ReactNode;
+}
+
+/**
+ * Causes and Solutions: the issue's causes contract through useFlowContract, as
+ * the Causes page did (on a real page that is the issue itself; a demo issue
+ * gets its discussion part, made on first use).
+ */
+const WritableCauses: React.FC<FoundProps> = ({ issueId, children }) => {
+  const { contractId, isReady, hasError, errorMessage, retry } = useFlowContract(
+    `discussion-${issueId}`,
+    'discussion',
+    'discussion_contract.py',
+    '',
+    issueId,
+    'discussionContractId',
+  );
+  if (hasError) {
+    return <ErrorState compact message={errorMessage} onRetry={retry} />;
+  }
+  if (!isReady || !contractId) return <CausesLoading />;
+  return <>{children(contractId)}</>;
+};
+
+/** From the Vote on (and at Problem): only looks the causes up, never makes a contract (the S11 lesson). */
+const ReadOnlyCauses: React.FC<FoundProps> = ({ issueId, children }) => {
+  const serverUrl = useAppSelector((s) => s.user.serverUrl);
+  const publicKey = useAppSelector((s) => s.user.publicKey);
+  const [found, setFound] = useState<{ issueId: string; contractId: string | null } | null>(null);
+  useEffect(() => {
+    if (!serverUrl || !publicKey || !issueId) return;
+    let cancelled = false;
+    resolveInitiativeStageContract(serverUrl, publicKey, issueId, 'discussionContractId')
+      .then((stage) => { if (!cancelled) setFound({ issueId, contractId: stage?.contractId ?? null }); })
+      .catch(() => { if (!cancelled) setFound({ issueId, contractId: null }); });
+    return () => { cancelled = true; };
+  }, [serverUrl, publicKey, issueId]);
+  if (!found || found.issueId !== issueId) return <CausesLoading />;
+  return <>{children(found.contractId)}</>;
+};
+
+// ─── The section ─────────────────────────────────────────────────────────────
+
+export interface CausesSectionProps {
+  issueId: string;
+  communityId: string;
+  /** The step the page shows (the snapshot's `shownStage`). */
+  stage: Step;
+  /**
+   * The step on the network now (the snapshot's `liveStage`, once it is
+   * 'ready'). When the vote has started there while the page still shows an
+   * earlier step, the list says the step closed and takes nothing more.
+   */
+  liveStage?: Step;
+  /** Each new value opens the composer and focuses it: wire the box's "Add a cause" here. */
+  addSignal?: number;
+  /** The counts after each read: "4 causes · 6 replies" for the section heading. */
+  onCounts?: (counts: CauseCounts) => void;
+  /** After each of the reader's own writes that worked: on a demo page, call the snapshot's `refresh()`. */
+  onWrote?: () => void;
+}
+
+/**
+ * The Causes section of the issue page (W1-C). Renders no heading of its own
+ * (the page's IssueSection gives it its h2): the rule line, then the list. A
+ * link with `?add=1` opens the composer. Open at Causes and Solutions; from the
+ * Vote on the causes are read only, so the mandate cites a fixed list.
+ */
+const CausesSection: React.FC<CausesSectionProps> = ({ issueId, communityId, stage, liveStage, addSignal, onCounts, onWrote }) => {
+  const { t } = useI18n();
+  const dispatch = useAppDispatch();
+  const serverUrl = useAppSelector((s) => s.user.serverUrl);
+  const publicKey = useAppSelector((s) => s.user.publicKey);
+  const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
+  const membersLoading = useAppSelector((s) => s.communities.membersLoading[communityId]);
+  const trust = useCommunityTrust(communityId);
+  const { status: registryStatus, error: registryError } = useVerificationRegistry();
+  const [params] = useSearchParams();
+  const [addFromLink] = useState(() => params.get('add') === '1');
+
+  // Who may take part needs the member list; read it once if the page has not.
+  const askedMembers = useRef(false);
+  useEffect(() => {
+    if (askedMembers.current || !serverUrl || !publicKey || !communityId || Array.isArray(members) || membersLoading) return;
+    askedMembers.current = true;
+    void dispatch(fetchCommunityMembers({ serverUrl, publicKey, contractId: communityId }));
+  }, [serverUrl, publicKey, communityId, members, membersLoading, dispatch]);
+
+  const rule = trust.ruleFor('discussion');
+  const canParticipate = trust.canCurrentUserParticipate('discussion');
+  // Until the answers the rule needs are in, offer nothing and say nothing (StageGate's wait).
+  const accessKnown = trust.isReady
+    && (rule === 'anyone' || Array.isArray(members) || membersLoading === false)
+    && (rule !== 'verified' || !!registryStatus || !!registryError);
+
+  const writable = stage === 'discussion' || stage === 'proposals';
+  const mode: CausesMode = stepAt(stage) >= stepAt('vote')
+    ? 'closedVote'
+    : !writable
+    ? 'readOnly'
+    : liveStage && stepAt(liveStage) >= stepAt('vote')
+    ? 'closedStep'
+    : 'open';
+
+  const list = (contractId: string | null) => contractId ? (
+    <CausesList
+      contractId={contractId}
+      draftKey={issueId}
+      communityId={communityId}
+      canParticipate={canParticipate}
+      rule={rule}
+      mode={mode}
+      accessKnown={accessKnown}
+      openComposer={addFromLink}
+      addSignal={addSignal}
+      onCounts={onCounts}
+      onWrote={onWrote}
+    />
+  ) : (
+    <p className={styles.note}>{t('pathway.causes.noneAtAll', 'No causes were named.')}</p>
+  );
+
+  return (
+    <div className={styles.section}>
+      {mode === 'open' && (
+        <p className={styles.rule}>
+          {t('pathway.causes.ruleLine', 'A cause moves up when someone agrees with it and down when someone disagrees. The top 5 are shown first to people writing a solution.')}
+        </p>
+      )}
+      {writable
+        ? <WritableCauses issueId={issueId}>{list}</WritableCauses>
+        : <ReadOnlyCauses issueId={issueId}>{list}</ReadOnlyCauses>}
+    </div>
+  );
+};
+
+export default CausesSection;

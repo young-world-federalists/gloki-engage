@@ -4,6 +4,7 @@ import { useAppSelector } from '../../store/hooks';
 import { resolveInitiativeStageContract } from '../../services/contracts/initiative';
 import { getComments, getCommentVotes } from '../collaboration/flows/discussion/discussionApi';
 import { computeDiscussionStatus, statusAccessibleName, STATUS_META, type DiscussionStatus } from '../../utils/discussionStatus';
+import { isDemoDataMode } from '../../services/dataMode';
 import Badge from '../shared/Badge';
 import styles from './DiscussionStatusPill.module.scss';
 
@@ -22,9 +23,17 @@ export interface DiscussionStatusBadgeProps {
 }
 
 /**
- * Presentational five-band Causes status badge (S35, rulings D6/F3-F5). Renders
+ * Real pages show no causes status (pathway redesign W1-C): "New" stays for weeks
+ * in a small group and "Divided" alarms. The order of the causes already says
+ * which most people agree with. Demo pages keep the badge.
+ */
+const statusShown = (): boolean => isDemoDataMode();
+
+/**
+ * Presentational five-band Causes status badge (S35, rulings D6/F3-F5), demo
+ * pages only (see `statusShown`). Renders
  * from an already-computed {@link DiscussionStatus} — surfaces that already hold
- * comments+votes (the discussion page, `TopCausesPanel`) use this directly so
+ * comments+votes (the discussion page, `DiscussionPill`) use this directly so
  * they don't fetch twice. Surfaces that only know the initiative id should use
  * {@link DiscussionStatusPill} instead.
  *
@@ -66,6 +75,8 @@ export const DiscussionStatusBadge: React.FC<DiscussionStatusBadgeProps> = ({
     return () => ro.disconnect();
   }, [word]);
 
+  if (!statusShown()) return null;
+
   const badge = (
     <Badge
       tone={meta.tone}
@@ -105,7 +116,8 @@ export interface DiscussionStatusPillProps {
 }
 
 /**
- * Fetching wrapper around {@link DiscussionStatusBadge}: resolves the
+ * Fetching wrapper around {@link DiscussionStatusBadge}, demo pages only (it
+ * reads nothing on a real page): resolves the
  * initiative's discussion sub-contract (read-only, NEVER `useFlowContract` —
  * the S11 lesson) then fetches comments + votes and computes the band.
  *
@@ -127,7 +139,7 @@ export const DiscussionStatusPill: React.FC<DiscussionStatusPillProps> = ({
   const reportStatus = useEffectEvent((next: DiscussionStatus) => onStatus?.(next));
 
   useEffect(() => {
-    if (!serverUrl || !publicKey || !initiativeId) return;
+    if (!serverUrl || !publicKey || !initiativeId || !statusShown()) return;
     let cancelled = false;
     resolveInitiativeStageContract(serverUrl, publicKey, initiativeId, 'discussionContractId')
       .then((stageContract) => {
@@ -150,6 +162,6 @@ export const DiscussionStatusPill: React.FC<DiscussionStatusPillProps> = ({
     };
   }, [serverUrl, publicKey, initiativeId]);
 
-  if (!status) return null;
+  if (!status || !statusShown()) return null;
   return <DiscussionStatusBadge status={status} communityName={communityName} className={className} decorative={decorative} />;
 };
