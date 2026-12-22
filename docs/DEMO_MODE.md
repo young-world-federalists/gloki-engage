@@ -59,9 +59,9 @@ A separate demo variant lives next to its page in a **`*.demo.tsx`** file (e.g.
 **The flag sticks to in-app navigation.** Once a page is shown in demo mode, every link — in the page
 or in the menu — keeps demo mode, and the next page's URL gets `?demo=true`. Demo mode ends only on
 purpose: "Show real data" on the demo banner, "Leave demo mode" on a real-only page, or `?demo=false`.
-The page then starts afresh, so nothing
-invented stays on screen; a pilot round or result, whose address holds a demo id, leads to the pilot's start
-page instead (`leaveTo` on `TwoStatePage`). A fresh page load starts from the URL alone. (So no link needs to carry the flag by hand.)
+The page then starts afresh, so nothing invented stays on screen; a pilot round or result, whose address
+holds a demo id, leads to the pilot's start page instead (`leaveTo` on `TwoStatePage`). A fresh page load
+starts from the URL alone. (So no link needs to carry the flag by hand.)
 
 Pages that depend on the URL's sub-path decide per sub-page: the community page (`CommunityView`) uses
 the real layer for its real-only sub-pages (Identity & Trust, Start an initiative) and the flag for the

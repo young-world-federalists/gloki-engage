@@ -38,11 +38,11 @@ const DemoNotice: React.FC<{ leaveTo?: string }> = ({ leaveTo }) => {
           </span>
           <span className={styles.short}>
             {t('demoMode.noticeShort', 'Demo: sample data. Nothing here reaches the network.')}
-          </span>{' '}
-          <Link className={styles.link} to={leaveTo ?? realPath} state={LEAVE_DEMO_STATE}>
-            {t('demoMode.showReal', 'Leave the demo')}
-          </Link>
+          </span>
         </p>
+        <Link className={styles.link} to={leaveTo ?? realPath} state={LEAVE_DEMO_STATE}>
+          {t('demoMode.showReal', 'Leave the demo')}
+        </Link>
       </div>
     </aside>
   );
