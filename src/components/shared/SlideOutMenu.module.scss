@@ -21,6 +21,12 @@
   flex-direction: column;
   z-index: 101;
   outline: none;
+  // The whole panel scrolls: items, then the settings footer. A footer pinned to
+  // the bottom took the room from the items (Log out was out of sight at 390x844,
+  // everything at 200% text). The title row stays in view.
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 4.5rem;
 }
 
 .panelRight {
@@ -40,6 +46,11 @@
   gap: $spacing-md;
   padding: $spacing-md $spacing-xl;
   border-bottom: 1px solid $line;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: $surface;
 }
 
 .panelTitle {
@@ -78,11 +89,10 @@
 }
 
 .menuItems {
-  flex: 1;
+  flex: 1 0 auto; // takes the spare height, so a short list still pushes the footer down
   margin: 0;
   padding: $spacing-md 0;
   list-style: none;
-  overflow-y: auto;
 }
 
 // A rule above an item that starts a new group.
@@ -162,23 +172,6 @@
   flex-shrink: 0;
   border-top: 1px solid $line;
   padding: $spacing-lg $spacing-xl;
-}
-
-// A short screen (a phone on its side): the whole panel scrolls, so the theme
-// and language controls in the footer can be reached.
-@media (max-height: 32.5rem) {
-  .panel {
-    overflow-y: auto;
-  }
-
-  .menuItems {
-    flex: none;
-    overflow: visible;
-  }
-
-  .footer {
-    flex-shrink: 0;
-  }
 }
 
 .badge {
