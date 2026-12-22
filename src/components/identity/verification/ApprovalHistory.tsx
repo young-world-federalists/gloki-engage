@@ -1,6 +1,6 @@
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { EmptyState, MemberCard } from '../../shared';
+import { EmptyState, LoadingState, MemberCard } from '../../shared';
 import { useT } from '../../../i18n';
 import { formatTimeAgo } from '../../../utils/formatTimeAgo';
 import type { Approval, MemberSummary } from '../../../services/verification';
@@ -35,7 +35,7 @@ const ApprovalHistory: React.FC<Props> = ({ approvals, byKey, loading }) => {
         {t('verification.history.title', 'Your approvals')}
       </h2>
       {loading ? (
-        <p className={pages.intro}>{t('common.loading', 'Loading…')}</p>
+        <LoadingState label={t('common.loading', 'Loading…')} />
       ) : approvals.length === 0 ? (
         <EmptyState
           compact

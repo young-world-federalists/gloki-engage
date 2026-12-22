@@ -46,7 +46,8 @@ const AskByLink: React.FC<AskByLinkProps> = ({ ctx, asked, onAsked }) => {
       // The contract's own words when the id is of a person who is not verified.
       const message = /Only verified people can vouch/.test(reason)
         ? t('verification.ask.notVerified', 'This person is not verified, so they cannot vouch for you.')
-        : reason;
+        : t('verification.ask.failed', 'Your request was not sent. Check your connection and try again.');
+      console.error('[Verification] request failed:', err);
       toast.show({ tone: 'error', message });
     } finally {
       await onAsked();

@@ -1,42 +1,56 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarClock, Inbox, ChevronRight } from 'lucide-react';
-import { Card, Button, Badge, TrustBadge, ProgressBar, useToast } from '../../shared';
+import { Card, Button, Badge, ErrorState, LoadingState, TrustBadge, VouchFigure, useToast } from '../../shared';
 import { useT } from '../../../i18n';
 import { isBeta } from '../../../appMode';
-import { VERIFIED_THRESHOLD } from '../../../services/trustModel';
+import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useVerification, useVerifiedMembers } from '../../../hooks/useVerification';
 import { useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
 import { becomeFounder, resetCandidate } from '../../../services/verificationRegistry';
 import PathwayCards from './PathwayCards';
 import SequentialVerification from './SequentialVerification';
 import ApprovalHistory from './ApprovalHistory';
+import HowToGetVouched from './HowToGetVouched';
+import AskedPeople from './AskedPeople';
 import { vouchLink } from '../../../utils/vouchRequest';
 import pages from './VerificationPages.module.scss';
 import styles from './VerificationHub.module.scss';
 
 /**
- * /identity/verification — the app-wide verification hub (D8, D9). What an
- * unverified person sees depends on how many people are verified app-wide
- * (the verification contract, useVerificationRegistry):
- *   founder     nobody yet — a single "Get verified" button
- *   sequential  1–3 verified — ask every verified person (SequentialVerification)
- *   open        4+ verified — status card ("{X} of 4") and the four pathways
+ * /identity/verification: the app-wide verification hub (D8, D9). One clear
+ * state for each phase, each with one picture (VouchFigure), one title and one
+ * next step. What a person who is not verified sees depends on how many people
+ * are verified app-wide (the verification contract, useVerificationRegistry):
+ *   founder     nobody yet: wait for the project team (their button is tucked away)
+ *   sequential  1 to 3 verified: ask every verified person (SequentialVerification)
+ *   open        4 or more: the status card and how to get vouched for
+ * The number of vouches shown is always the registry's `required`, never a fixed four.
+ * Routes that exist only as a demo (invitation, call, daily) are offered in demo mode only.
  * The AppHeader owns the page h1 (IdentityView titles); headings here are h2.
  */
 const VerificationHub: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
   const toast = useToast();
-  const { state, vouchCount, trust, refetch } = useVerification();
+  const { ctx, state, vouchCount, trust, refetch } = useVerification();
   const registry = useVerificationRegistry({ live: true });
-  const { byKey, loading } = useVerifiedMembers();
+  const { members, byKey, loading } = useVerifiedMembers();
+  const isDemo = useDemoMode();
   const [busy, setBusy] = useState(false);
   const verified = trust === 'verified';
+  // True once this page has shown the person as not verified: if they become
+  // verified while it is open, the picture draws its links once.
+  const [seenUnverified, setSeenUnverified] = useState(false);
+  if (registry.status && !verified && !seenUnverified) setSeenUnverified(true);
   // The founder and the sequential phase's people were not verified by four vouches.
   const myRecord = registry.status?.verified.find((v) => v.key === registry.me?.publicKey);
   const verifiedEarly = !!myRecord && myRecord.method !== 'vouches';
-  const shown = Math.min(vouchCount, VERIFIED_THRESHOLD);
+  // Vouches needed now, from the contract: fewer than four while the network is small.
+  const required = registry.required;
+  const shown = Math.min(vouchCount, required);
+  // What the picture draws: the vouches held (for a verified person, the ones in their record).
+  const held = verified ? (myRecord?.vouchers.length ?? required) : shown;
   const pendingCount = state?.pending.length ?? 0;
 
   const run = async (action: () => Promise<void>) => {
@@ -44,7 +58,8 @@ const VerificationHub: React.FC = () => {
     try {
       await action();
     } catch (err) {
-      toast.show({ tone: 'error', message: err instanceof Error ? err.message : String(err) });
+      console.error('[Verification] action failed:', err);
+      toast.show({ tone: 'error', message: t('verification.action.failed', 'That did not work. Check your connection and try again.') });
     } finally {
       await refetch();
       setBusy(false);
@@ -55,14 +70,12 @@ const VerificationHub: React.FC = () => {
     return (
       <div className={pages.page}>
         {registry.error ? (
-          <Card className={styles.statusCard}>
-            <p className={styles.statusBody}>
-              {t('verification.registry.error', 'Could not reach the verification service. Check your connection and try again.')}
-            </p>
-            <Button onClick={() => void registry.refresh()}>{t('common.retry', 'Try again')}</Button>
-          </Card>
+          <ErrorState
+            message={t('verification.registry.error', 'Could not reach the verification service. Check your connection and try again.')}
+            onRetry={() => void registry.refresh()}
+          />
         ) : (
-          <p className={pages.intro}>{t('common.loading', 'Loading…')}</p>
+          <LoadingState label={t('verification.loading', 'Checking who has vouched for you…')} />
         )}
       </div>
     );
@@ -72,16 +85,35 @@ const VerificationHub: React.FC = () => {
     return (
       <div className={pages.page}>
         <Card className={styles.statusCard}>
-          <p className={styles.statusBody}>
-            {t('verification.founder.body', 'If you are Eston or Ouri, you can become verified by clicking the button.')}
-          </p>
-          <Button
-            disabled={busy || !registry.me}
-            onClick={() => void run(() => becomeFounder(registry.me!))}
-          >
-            {t('gate.getVerified', 'Get verified')}
-          </Button>
+          <div className={styles.status}>
+            <VouchFigure received={0} required={0} verified={false} className={`${styles.figure} ${styles.places0}`} />
+            <div className={styles.statusWords}>
+              <h2 className={styles.statusTitle}>{t('verification.founder.title', 'Nobody is verified on this network yet')}</h2>
+              <p className={styles.statusBody}>
+                {t(
+                  'verification.founder.wait',
+                  'The first verified person is someone from the project team. Come back once they have started. Then you can ask someone who knows you to vouch for you.',
+                )}
+              </p>
+            </div>
+          </div>
         </Card>
+        {/* The first person's button is live for anyone signed in until someone
+            presses it (the contract has no lock yet). It is tucked away so a
+            tester does not meet it as the page's main action. */}
+        <details className={styles.team}>
+          <summary>{t('verification.founder.team', 'For the project team')}</summary>
+          <div className={styles.teamBody}>
+            <p className={styles.statusBody}>
+              {t('verification.founder.body', 'If you are Eston or Ouri, you can become verified by clicking the button.')}
+            </p>
+            <div>
+              <Button variant="secondary" disabled={busy || !registry.me} onClick={() => void run(() => becomeFounder(registry.me!))}>
+                {t('gate.getVerified', 'Get verified')}
+              </Button>
+            </div>
+          </div>
+        </details>
       </div>
     );
   }
@@ -100,52 +132,66 @@ const VerificationHub: React.FC = () => {
   return (
     <div className={pages.page}>
       <Card className={styles.statusCard}>
+        <div className={styles.status}>
+          <VouchFigure
+            received={held}
+            required={required}
+            verified={verified}
+            className={`${styles.figure} ${styles[`places${Math.min(verified ? held : required, 4)}`] ?? ''} ${verified && seenUnverified ? styles.figureJustNow : ''}`}
+          />
+          <div className={styles.statusWords}>
+            <h2 className={styles.statusTitle}>
+              {verified
+                ? t('verification.hub.verifiedTitle', "You're verified")
+                : t('verification.hub.progress', '{count} of {threshold} approvals received', {
+                    count: shown,
+                    threshold: required,
+                  })}
+            </h2>
+            <TrustBadge state={trust} vouchCount={vouchCount} size="md" />
+            {/* S42 — beta wording: "people who know you", and no community or
+                vote to point at. Demo wording unchanged. */}
+            <p className={styles.statusBody}>
+              {verified
+                ? (isBeta
+                    ? verifiedEarly
+                      ? t('beta.verification.verifiedEarlyBody', 'You are one of the first verified people on Gloki. Others can now ask you to vouch for them.')
+                      : t('beta.verification.verifiedBody', 'Four people who know you have confirmed you are a real person. That is what your account stands on.')
+                    : t('verification.hub.verifiedBody', 'Verified members can vote and back mandates in every community they join.'))
+                : (isBeta
+                    ? t('beta.verification.explain', 'Four people who know you vouching that you are a real person makes you Verified everywhere on Gloki — no ID papers, no face scans.')
+                    : t(
+                        'verification.hub.explain',
+                        'Four members vouching that they know you as a real person makes you Verified everywhere on Gloki — no ID papers, no face scans.',
+                      ))}
+            </p>
+            {verified && (
+              <p className={styles.note}>
+                {t('verification.meaning', 'Verified means people on Gloki have vouched that this is a real person. Nobody checked ID papers.')}
+              </p>
+            )}
+          </div>
+        </div>
         {verified && (
-          <div className={styles.confetti} aria-hidden>
-            {Array.from({ length: 12 }, (_, i) => (
-              <span key={i} className={styles.piece} />
-            ))}
+          <div>
+            {isBeta ? (
+              <Button onClick={() => navigate('/forum')}>{t('beta.forum.open', 'Open the forum')}</Button>
+            ) : (
+              <Button onClick={() => navigate('/')}>{t('verification.hub.goHome', 'Go to Home')}</Button>
+            )}
           </div>
         )}
-        <div className={styles.statusHead}>
-          <h2 className={styles.statusTitle}>
-            {verified
-              ? t('verification.hub.verifiedTitle', "You're verified")
-              : t('verification.hub.progress', '{count} of {threshold} approvals received', {
-                  count: shown,
-                  threshold: VERIFIED_THRESHOLD,
-                })}
-          </h2>
-          <TrustBadge state={trust} vouchCount={vouchCount} size="md" />
-        </div>
-        <ProgressBar
-          segments={VERIFIED_THRESHOLD}
-          value={verified ? VERIFIED_THRESHOLD : shown}
-          max={VERIFIED_THRESHOLD}
-          size="md"
-          variant={verified ? 'success' : 'primary'}
-          label={t('trust.your.barLabel', 'Verification progress')}
-        />
-        {/* S42 — beta wording: "people who know you", and no community or
-            vote to point at. Demo wording unchanged. */}
-        <p className={styles.statusBody}>
-          {verified
-            ? (isBeta
-                ? verifiedEarly
-                  ? t('beta.verification.verifiedEarlyBody', 'You are one of the first verified people on Gloki. Others can now ask you to vouch for them.')
-                  : t('beta.verification.verifiedBody', 'Four people who know you have confirmed you are a real person. That is what your account stands on.')
-                : t('verification.hub.verifiedBody', 'Verified members can vote and back mandates in every community they join.'))
-            : (isBeta
-                ? t('beta.verification.explain', 'Four people who know you vouching that you are a real person makes you Verified everywhere on Gloki — no ID papers, no face scans.')
-                : t(
-                    'verification.hub.explain',
-                    'Four members vouching that they know you as a real person makes you Verified everywhere on Gloki — no ID papers, no face scans.',
-                  ))}
-        </p>
-        {verified && (
-          <Button onClick={() => navigate('/')}>{t('verification.hub.goHome', 'Go to Home')}</Button>
-        )}
       </Card>
+
+      {!verified && (
+        <HowToGetVouched
+          ctx={ctx}
+          asked={[...(state?.approvals ?? []).map((a) => a.approver), ...(state?.sent ?? []).map((r) => r.approver)]}
+          onAsked={refetch}
+        />
+      )}
+
+      {!verified && <AskedPeople ctx={ctx} state={state} members={members} loading={loading} refetch={refetch} hideWhenEmpty />}
 
       {registry.isSteward && candidate && (
         <Card className={styles.statusCard}>
@@ -182,7 +228,8 @@ const VerificationHub: React.FC = () => {
         </Card>
       )}
 
-      {verified && (
+      {/* The daily session exists only as a demo: offered in demo mode only. */}
+      {verified && isDemo && (
         <button type="button" className={styles.requestsRow} onClick={() => navigate('/identity/verification/daily')}>
           <CalendarClock size={20} aria-hidden />
           <span className={styles.requestsLabel}>
@@ -192,7 +239,9 @@ const VerificationHub: React.FC = () => {
         </button>
       )}
 
-      {!verified && (
+      {/* Invitations, the video call and the daily session exist only as demos
+          (DemoOnlyPage routes): offered in demo mode only. */}
+      {!verified && isDemo && (
         <section aria-labelledby="verification-pathways-title">
           <h2 id="verification-pathways-title" className={pages.sectionTitle}>
             {isBeta ? t('beta.verification.pathways', 'Get your first approval') : t('verification.hub.pathways', 'Ways to get approvals')}
@@ -201,16 +250,19 @@ const VerificationHub: React.FC = () => {
         </section>
       )}
 
-      <button type="button" className={styles.requestsRow} onClick={() => navigate('/identity/verification/approve')}>
-        <Inbox size={20} aria-hidden />
-        <span className={styles.requestsLabel}>{t('verification.hub.requestsLink', 'Requests to vouch')}</span>
-        {pendingCount > 0 && (
-          <Badge tone="info" size="sm">
-            {t('verification.hub.requestsPending', '{n} waiting', { n: pendingCount })}
-          </Badge>
-        )}
-        <ChevronRight size={18} aria-hidden />
-      </button>
+      {/* Only a verified person can vouch, so only they have requests. */}
+      {verified && (
+        <button type="button" className={styles.requestsRow} onClick={() => navigate('/identity/verification/approve')}>
+          <Inbox size={20} aria-hidden />
+          <span className={styles.requestsLabel}>{t('verification.hub.requestsLink', 'Requests to vouch')}</span>
+          {pendingCount > 0 && (
+            <Badge tone="info" size="sm">
+              {t('verification.hub.requestsPending', '{n} waiting', { n: pendingCount })}
+            </Badge>
+          )}
+          <ChevronRight size={18} aria-hidden />
+        </button>
+      )}
 
       {/* The first verified person has no approvals to show, and nobody to ask. */}
       {!(verified && state?.approvals.length === 0) && (

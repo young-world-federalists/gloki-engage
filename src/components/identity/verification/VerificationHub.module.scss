@@ -1,12 +1,97 @@
-@use 'sass:math';
 @use '../../../styles/variables' as *;
 
+// The verification hub: one picture, one title, one next step per state.
+// Theme-following tokens only, so nothing here needs a dark block.
+
 .statusCard {
-  position: relative;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: $spacing-md;
+  gap: $spacing-lg;
+}
+
+// The picture on the left, the words on the right.
+.status {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: $spacing-lg;
+  align-items: start;
+}
+
+// VouchFigure is 84 by 177 as built; a little smaller on a narrow phone.
+.figure {
+  width: 4.5rem;
+  height: auto;
+
+  @media (min-width: 400px) {
+    width: 5.25rem;
+  }
+}
+
+// The picture shows only as many places as vouches are needed now (fewer than
+// four while the network is small), so it agrees with the number in the title.
+// VouchFigure draws its four places as the first four <g> and "you" as the last.
+.places0 g:not(:last-of-type) {
+  display: none;
+}
+.places1 g:nth-of-type(n + 2):not(:last-of-type) {
+  display: none;
+}
+.places2 g:nth-of-type(n + 3):not(:last-of-type) {
+  display: none;
+}
+.places3 g:nth-of-type(n + 4):not(:last-of-type) {
+  display: none;
+}
+
+// The moment a person becomes verified while the page is open: the links draw,
+// then the middle figure fills. Plays once; the end state is the plain figure.
+.figureJustNow {
+  line {
+    stroke-dasharray: 30;
+    stroke-dashoffset: 30;
+    animation: linkDraw 0.55s ease-out forwards;
+  }
+
+  g:last-of-type {
+    animation: youIn 0.3s ease-out 0.55s backwards;
+  }
+}
+
+@keyframes linkDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes youIn {
+  from {
+    fill-opacity: 0;
+    stroke: $primary;
+    stroke-width: 2;
+  }
+  to {
+    fill-opacity: 1;
+    stroke: $primary;
+    stroke-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .figureJustNow {
+    line,
+    g:last-of-type {
+      animation: none;
+      stroke-dashoffset: 0;
+    }
+  }
+}
+
+.statusWords {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  min-width: 0;
 }
 
 .statusHead {
@@ -17,107 +102,126 @@
   flex-wrap: wrap;
 }
 
-.statusTitle {
-  margin: 0;
-  font-size: $text-lg;
-  font-weight: $font-semibold;
-  color: $gray-900;
+.statusTitle,
+.cardTitle {
+  @include section-heading;
   @include tabular-nums;
-
-  @include dark {
-    color: $dark-text;
-  }
 }
 
 .statusBody {
   margin: 0;
-  font-size: $text-sm;
-  line-height: 1.5;
-  color: $gray-600;
+  font-size: $text-base;
+  line-height: $leading-read;
+  color: $text-soft;
+}
 
-  @include dark {
-    color: $dark-text-secondary;
+// A quiet line under the main words: what a word means, what is planned.
+.note {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: $leading-read;
+  color: $text-soft;
+}
+
+// How to get vouched for: three numbered steps, the field, a message to copy.
+.howCard {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  padding: $spacing-lg;
+  border: 1px solid $line;
+  border-radius: $radius-lg;
+  background: $surface;
+}
+
+.howSteps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.howStep {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  gap: $spacing-md;
+  align-items: start;
+  font-size: $text-base;
+  line-height: $leading-read;
+  color: $text;
+}
+
+.howNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: $radius-full;
+  background: $action;
+  color: $on-action;
+  font-family: $font-display;
+  font-weight: $font-semibold;
+  font-size: $text-sm;
+  line-height: 1;
+}
+
+.howCopy {
+  padding-top: $spacing-lg;
+  border-top: 1px solid $line;
+}
+
+// "For the project team": the first person's button, tucked away.
+.team {
+  font-size: $text-sm;
+  color: $text-soft;
+
+  summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: $touch-target-min;
+    cursor: pointer;
+    font-family: $font-display;
+    font-weight: $font-medium;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 }
 
-// Row to the approve page — a navigation row, not an action button (DS: list-row buttons stay bespoke).
+.teamBody {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  padding: $spacing-md 0 0;
+}
+
+// Row to another page: a navigation row, not an action button (DS: list-row buttons stay bespoke).
 .requestsRow {
   display: flex;
   align-items: center;
   gap: $spacing-md;
   width: 100%;
-  min-height: 44px;
+  min-height: 3rem;
   padding: $spacing-md $spacing-lg;
-  border: 1px solid $hairline;
+  border: 1px solid $line;
   border-radius: $radius-lg;
   background: $surface;
-  color: $gray-900;
+  color: $text;
   font: inherit;
-  font-size: $text-sm;
-  font-weight: $font-normal;
+  font-size: $text-base;
   text-align: left;
   cursor: pointer;
-  box-shadow: $shadow-base;
-  transition: box-shadow $transition-base;
 
-  &:hover {
-    box-shadow: $shadow-md;
-  }
+  @include pressable-card;
 
-  @include dark {
-    background: $dark-bg;
-    border-color: $dark-border;
-    color: $dark-text;
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
   }
 }
 
 .requestsLabel {
   flex: 1;
-}
-
-// CSS-only confetti (spec §3.2): 12 token-coloured pieces, plays once, off under reduced motion.
-.confetti {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.piece {
-  position: absolute;
-  top: -$spacing-md;
-  width: $spacing-sm;
-  height: $spacing-md;
-  border-radius: $radius-sm;
-  opacity: 0;
-  animation: confettiFall 1.8s ease-out forwards;
-
-  @for $i from 1 through 12 {
-    &:nth-child(#{$i}) {
-      left: math.percentage(math.div($i - 0.5, 12));
-      animation-delay: #{($i % 4) * 0.12}s;
-    }
-  }
-
-  &:nth-child(4n + 1) { background: $primary; }
-  &:nth-child(4n + 2) { background: $success; }
-  &:nth-child(4n + 3) { background: $warning; }
-  &:nth-child(4n + 4) { background: $stage-solutions; }
-}
-
-@keyframes confettiFall {
-  0% {
-    opacity: 1;
-    transform: translateY(0) rotate(0deg);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateY(160px) rotate(540deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .confetti {
-    display: none;
-  }
 }
