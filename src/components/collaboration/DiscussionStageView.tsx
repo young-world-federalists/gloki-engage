@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MessageSquare, AlertTriangle } from 'lucide-react';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { fetchCommunityMembers, fetchCommunityProperties, fetchGlokiEngageCommunityDetails } from '../../store/slices/communitiesSlice';
@@ -52,9 +52,9 @@ const DiscussionStageView: React.FC<DiscussionStageViewProps> = ({ title, descri
 
   // Direct/deep-link to this route doesn't pass through the community loader, so
   // pull members + details here (members gate the trust rule + the participation
-  // meter denominator; details carry the community name for the header's eyebrow).
+  // meter denominator; details carry the community name for the header's caption).
   // A real community answers `get_details`; only a demo one has `get_properties` (asking a
-  // real one that failed, and the eyebrow never got the name after a reload).
+  // real one that failed, and the header never got the name after a reload).
   useEffect(() => {
     if (!serverUrl || !publicKey || !communityId) return;
     const args = { serverUrl, publicKey, contractId: communityId };
@@ -101,12 +101,12 @@ const DiscussionStageView: React.FC<DiscussionStageViewProps> = ({ title, descri
   return (
     <div className={cs.container}>
       {/* The discussed item is the headline (S23): h1 = the issue's title,
-          with "Causes · community" demoted to the quiet eyebrow. */}
+          with "Causes · community" in the caption under it. */}
       <AppHeader
         showBack
         onBack={() => navigate(-1)}
-        eyebrow={communityName ? `${section} · ${communityName}` : section}
         title={title}
+        caption={communityName ? <>{section} · <Link to={`/community/${communityId}`}>{communityName}</Link></> : section}
         subtitle={status ? (
           <>
             {statusWord}
