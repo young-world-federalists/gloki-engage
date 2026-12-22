@@ -1,7 +1,6 @@
-import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Megaphone } from 'lucide-react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { useUrlExpandedSet } from '../../hooks/useUrlExpandedSet';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { fetchCollaborations, fetchInitiativeStage } from '../../store/slices/communitiesSlice';
 import { useContractSyncMany } from '../collaboration/flows/shared/useContractSync';
@@ -9,17 +8,18 @@ import { DEMO_COMMUNITIES } from '../../services/demo/fixtures/community';
 import { displayNameFor } from '../../utils/displayName';
 import { isDemoDataMode } from '../../services/dataMode';
 import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
-import { useT } from '../../i18n';
-import { formatTimeAgo } from '../../utils/formatTimeAgo';
+import { useI18n } from '../../i18n';
 import { isPilot } from '../../appMode';
 import { createRoundPath } from '../../services/pilot/paths';
-import { Card, Badge, Banner, Button, EmptyState } from '../shared';
-import { useCommunityTrust } from '../../hooks/useCommunityTrust';
+import { Banner, Button, EmptyState } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
+import type { Step } from '../../types/pathway';
 import CommunityCard from './CommunityCard';
 import BallotPaperNotice from './BallotPaperNotice';
-import { STAGE_META } from './stageMeta';
-import ActivityCard from './ActivityCard';
+import IssueCard from '../initiative/IssueCard';
+import { stepOf } from '../initiative/IssueCard.facts';
+import { useOldIssueLinks, type IssueLinkTarget } from '../initiative/IssueCard.links';
+import { useFeedReturn } from '../initiative/IssueCard.scroll';
 import styles from './CommunityHome.module.scss';
 
 const CommunityRounds = lazy(() => import('../pilot/home/CommunityRounds'));
@@ -28,7 +28,7 @@ interface SampleItem {
   id: string;
   title: string;
   description: string;
-  stage: string;
+  stage: Step;
   authorName: string;
   createdAt: number;
 }
@@ -53,10 +53,9 @@ interface CommunityHomeProps {
 const joinedNotes = new Set<string>();
 
 const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, isDemo }) => {
-  const t = useT();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const [searchParams] = useSearchParams();
   const { serverUrl, publicKey } = useAppSelector((s) => s.user);
   const {
     communityCollaborations,
@@ -65,16 +64,6 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
     profiles,
     initiativeStages,
   } = useAppSelector((s) => s.communities);
-  const trust = useCommunityTrust(communityId);
-  const deepLinked = searchParams.get('initiative');
-  // Expansion lives in the URL (S23) so it survives the discussion round-trip;
-  // the `?initiative=` deep link seeds it below (idempotent add — StrictMode-safe).
-  const { expandedIds, toggleExpanded, expand } = useUrlExpandedSet();
-  useEffect(() => {
-    if (deepLinked) expand(deepLinked);
-  }, [deepLinked, expand]);
-  const deepCardRef = useRef<HTMLDivElement | null>(null);
-  const didFocusDeepLink = useRef(false);
 
   // One-shot "initiative created" confirmation (S18 W1, m3): the new card only
   // appears after its contract deploy resolves, which otherwise reads as silence.
@@ -123,22 +112,6 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
       .filter((c) => c.type === 'initiative')
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   }, [communityCollaborations, communityId]);
-
-  // Open the tapped card *in focus*: when arriving via `?initiative=`, scroll the
-  // matching (already-expanded) card into view and move keyboard focus to its
-  // control — so a tapped Home/feed card lands on that item, not the feed top.
-  useEffect(() => {
-    if (!deepLinked || didFocusDeepLink.current) return;
-    const el = deepCardRef.current;
-    if (!el) return;
-    didFocusDeepLink.current = true;
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-    // Focus the stable wrapper (tabIndex -1), not an inner control: the card
-    // remounts when its stage resolves async (get_stage), which would drop focus
-    // off an inner button. The wrapper survives that swap.
-    el.focus({ preventScroll: true });
-  }, [deepLinked, initiatives]);
 
   // Fetch each initiative's current stage into Redux (not local state): the
   // same initiativeStages slot is written by StageAdvanceBar on a successful
@@ -219,6 +192,28 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   const usingSampleData = !isLoadingInitiatives && isDemo && initiatives.length === 0;
   const showEmptyState = !isLoadingInitiatives && !isDemo && initiatives.length === 0;
 
+  // Old links that opened a card here (`?initiative=X`, `?open=X`) go on to the issue's page.
+  const linkTarget = useCallback(
+    (issueId: string): IssueLinkTarget | null => {
+      const item = initiatives.find((i) => i.id === issueId);
+      return item
+        ? {
+            issueId: item.id,
+            communityId,
+            host: item.hostServer || serverUrl || 'local',
+            agent: item.hostAgent || publicKey || 'local',
+            title: item.title,
+            text: item.description ?? '',
+            createdAt: item.createdAt,
+          }
+        : null;
+    },
+    [initiatives, communityId, serverUrl, publicKey],
+  );
+  useOldIssueLinks(linkTarget, !isLoadingInitiatives);
+  // Back from an issue lands on its card, where it was on the screen.
+  useFeedReturn(!isLoadingInitiatives);
+
   return (
     <div className={styles.home}>
       <CommunityCard
@@ -291,38 +286,31 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
           </div>
         ) : (
           <>
-            {initiatives.map((item) => {
-              const stage = initiativeStages[item.id] || 'problem';
-              const authorProfile = item.author ? profiles[item.author] : undefined;
-              // Inside "Started by {name}": a person with no public name reads "a member".
-              const authorName = item.author ? displayNameFor(authorProfile, item.author, { midSentence: true }) : '';
-              const hostServer = item.hostServer || serverUrl || 'local';
-              const hostAgent = item.hostAgent || publicKey || 'local';
-
-              return (
-                <div
-                  key={item.id}
-                  ref={item.id === deepLinked ? deepCardRef : undefined}
-                  tabIndex={item.id === deepLinked ? -1 : undefined}
-                  className={styles.cardWrap}
-                >
-                  <ActivityCard
-                    item={item}
-                    communityId={communityId}
-                    stage={stage}
-                    authorName={authorName}
-                    authorKey={item.author}
-                    trustState={trust.trustOf(item.author || '')}
-                    vouchCount={trust.vouchCountOf(item.author || '')}
-                    hostServer={hostServer}
-                    hostAgent={hostAgent}
-                    expanded={expandedIds.has(item.id)}
-                    onToggle={() => toggleExpanded(item.id)}
-                    communityName={props.name}
-                  />
-                </div>
-              );
-            })}
+            {initiatives.length > 0 && (
+              <ul className={styles.cards} role="list">
+                {initiatives.map((item) => {
+                  // The list's stage, read for each issue and again on its writes; unknown until then.
+                  const step = stepOf(initiativeStages[item.id]);
+                  const authorProfile = item.author ? profiles[item.author] : undefined;
+                  return (
+                    <li key={item.id}>
+                      <IssueCard
+                        issueId={item.id}
+                        communityId={communityId}
+                        host={item.hostServer || serverUrl || 'local'}
+                        agent={item.hostAgent || publicKey || 'local'}
+                        title={item.title}
+                        text={item.description ?? ''}
+                        stage={step ?? 'problem'}
+                        stepKnown={step !== null}
+                        meta={item.author ? displayNameFor(authorProfile, item.author, { locale, midSentence: true }) : ''}
+                        createdAt={item.createdAt}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
 
             {showEmptyState && (
               <EmptyState
@@ -347,26 +335,24 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
                 <div className={styles.sampleBanner}>
                   {t('community.sampleBanner', 'These are examples. Raise an issue to take part.')}
                 </div>
-                {SAMPLE_FEED.map((sample) => {
-                  const meta = STAGE_META[sample.stage] || STAGE_META.problem;
-                  const Icon = meta.icon;
-                  return (
-                    <Card key={sample.id} as="article" className={`${styles.card} ${styles.sampleCard}`}>
-                      <div className={styles.cardHeader}>
-                        <Badge tone="stage">
-                          <span className={styles.badgeInner}>
-                            <Icon size={12} />
-                            {t(meta.labelKey, meta.labelDefault)}
-                          </span>
-                        </Badge>
-                        <span className={styles.time}>{formatTimeAgo(t, sample.createdAt)}</span>
-                      </div>
-                      <h3 className={styles.cardTitle}>{sample.title}</h3>
-                      <p className={styles.cardDesc}>{sample.description}</p>
-                      <span className={styles.author}>{sample.authorName}</span>
-                    </Card>
-                  );
-                })}
+                <ul className={styles.cards} role="list">
+                  {SAMPLE_FEED.map((sample) => (
+                    <li key={sample.id}>
+                      <IssueCard
+                        sample
+                        issueId={sample.id}
+                        communityId={communityId}
+                        host=""
+                        agent=""
+                        title={sample.title}
+                        text={sample.description}
+                        stage={sample.stage}
+                        meta={sample.authorName}
+                        createdAt={sample.createdAt}
+                      />
+                    </li>
+                  ))}
+                </ul>
               </>
             )}
           </>

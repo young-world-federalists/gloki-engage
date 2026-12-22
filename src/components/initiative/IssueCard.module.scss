@@ -1,0 +1,136 @@
+@use '../../styles/variables' as *;
+
+// An issue in a feed (O1 2.8): one link, padding 12/16, gaps 4. The feeds put
+// 12px between cards. Pathway type roles only: Meta, Heading, Note, Label.
+
+.card {
+  display: block;
+  background-color: $surface;
+  border: 1px solid $line;
+  border-radius: $radius-lg;
+  overflow: hidden; // the last row's ground follows the rounded corners
+  color: $text;
+  text-decoration: none;
+  scroll-margin-top: $sticky-scroll-offset;
+
+  &:hover {
+    color: $text;
+    text-decoration: none;
+  }
+}
+
+a.card {
+  -webkit-tap-highlight-color: transparent;
+  @include pressable-card;
+
+  @media (hover: hover) {
+    &:hover .title {
+      text-decoration: underline;
+      text-underline-offset: 0.18em;
+    }
+  }
+}
+
+.sample {
+  border-style: dashed;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  padding: $spacing-md $spacing-lg;
+}
+
+.step {
+  @include type-meta;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs $spacing-sm;
+  margin: 0;
+}
+
+// Five short bars, the steps done and the one it is at in ink (decorative: the words say it).
+.segments {
+  display: inline-flex;
+  gap: 0.125rem;
+  flex-shrink: 0;
+
+  span {
+    width: 0.625rem;
+    height: 0.1875rem;
+    border-radius: $radius-full;
+  }
+}
+
+.done {
+  background-color: $text;
+}
+
+.todo {
+  background-color: $line;
+}
+
+// The step line's place while the list has not read the step yet.
+.waiting {
+  display: inline-block;
+  width: 7rem;
+  height: 0.75em;
+  border-radius: $radius-sm;
+  background-color: $field;
+}
+
+.title {
+  @include type-heading;
+  overflow-wrap: anywhere;
+}
+
+.text {
+  @include type-note;
+  margin: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.meta {
+  @include type-meta;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.star {
+  vertical-align: -0.1em;
+  margin-inline-end: $spacing-xs;
+}
+
+// The reader's line (NowNextLine, or "You voted."), across the card's foot.
+.last {
+  @include type-label;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  min-height: $touch-target-min;
+  padding: $spacing-sm $spacing-lg;
+  background-color: $field;
+  border-top: 1px solid $line;
+  color: $text;
+
+  // A NowNextLine with nothing to say leaves no empty row.
+  &:has(> .lastWords:empty) {
+    display: none;
+  }
+}
+
+.lastWords {
+  min-width: 0;
+}
+
+.arrow {
+  flex-shrink: 0;
+}
