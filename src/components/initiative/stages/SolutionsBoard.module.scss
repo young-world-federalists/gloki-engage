@@ -110,12 +110,12 @@
   flex: 1 1 5.5rem; min-height: 44px; // floor: the button grows for the caption beneath (S31); wraps before a caption is cut
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
   gap: $spacing-xs; padding-block: $spacing-xs;
-  border: 1px solid $line; border-radius: $radius-sm;
+  border: 1px solid $control-border; border-radius: $radius-sm;
   background: none; color: $text-soft; cursor: pointer;
   transition: all $transition-base;
   &:hover:not(:disabled) { border-color: $text-soft; color: $text; background: $field; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
 }
 .actionTop { display: inline-flex; align-items: center; gap: $spacing-xs; font-size: $text-sm; @include tabular-nums; } // icon + count
 .actionCaption { font-size: $text-xs; @include control-label; line-height: 1.15; } // colour inherits from .actionBtn (themed)
@@ -193,7 +193,7 @@
   .review + .review { border-top-color: $dark-border; }
   .reviewsLabel { color: $dark-text-secondary; }
   .credentials { color: $dark-text-secondary; }
-  .addBtn { border-color: $dark-border; color: $dark-text-secondary; &:hover { color: $dark-text; } }
+  .addBtn { border-color: $control-border; color: $dark-text-secondary; &:hover { color: $dark-text; } }
   .addTextarea, .commitInput {
     background: $dark-bg; border-color: $control-border; color: $dark-text;
     &::placeholder { color: $dark-text-secondary; }

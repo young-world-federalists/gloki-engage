@@ -94,7 +94,7 @@
     outline-offset: 2px;
   }
 
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
 }
 
 .approveBtnActive {

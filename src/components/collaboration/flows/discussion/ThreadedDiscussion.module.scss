@@ -41,7 +41,7 @@
   @include dark {
     color: $dark-text;
     background: $dark-bg;
-    border-color: $dark-border;
+    border-color: $control-border;
     &::placeholder { color: $dark-text-secondary; }
   }
 }
@@ -72,7 +72,7 @@
   font-weight: $font-semibold;
   cursor: pointer;
 
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
   &:hover:not(:disabled) { background: $action-hover; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }

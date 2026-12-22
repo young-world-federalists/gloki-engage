@@ -69,7 +69,7 @@
 
   &::placeholder { color: $gray-500; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; border-color: $text; }
-  @include dark { color: $dark-text; background: $dark-bg; border-color: $dark-border; &::placeholder { color: $dark-text-secondary; } }
+  @include dark { color: $dark-text; background: $dark-bg; border-color: $control-border; &::placeholder { color: $dark-text-secondary; } }
 }
 .sendBtn {
   padding: 0; // undo the global button reset (index.scss) — it crushes the fixed icon box (S18 W1)
@@ -85,7 +85,7 @@
   border-radius: $radius-md;
   cursor: pointer;
 
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
   &:hover:not(:disabled) { background: $action-hover; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }

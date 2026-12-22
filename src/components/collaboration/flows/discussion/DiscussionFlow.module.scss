@@ -54,7 +54,7 @@
   transition: background $transition-base;
 
   &:hover:not(:disabled) { background: $action-hover; }
-  &:disabled { opacity: 0.45; cursor: not-allowed; }
+  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
 }
 
 .btnCancel {
