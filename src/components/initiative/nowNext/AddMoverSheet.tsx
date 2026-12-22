@@ -108,7 +108,7 @@ function Body({ onClose, state, onAdded }: Omit<AddMoverSheetProps, 'open'>) {
           <p className={styles.warningNote}>
             {t(
               'pathway.nowNext.moverMeans',
-              '{name} will be able to do everything you can: move the issue on, set dates, edit the problem while it is a problem, set up and end the vote. They will be named on the mandate. This cannot be undone.',
+              '{name} will be able to do everything you can: move the issue on, set dates, edit the problem while it is a problem, set up and end the vote. Everyone who opens the issue will see their name next to yours. This cannot be undone.',
               { name },
             )}
           </p>

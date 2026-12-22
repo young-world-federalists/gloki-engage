@@ -53,7 +53,7 @@ const sw: Dictionary = {
   'pathway.nowNext.moveUnsure': "Hatukuweza kuthibitisha kwamba suala limesonga mbele. Angalia kabla ya kujaribu tena.",
   'pathway.nowNext.moved': "Limehamia {stage}.",
   'pathway.nowNext.moverNotAdded': "{name} hakuongezwa. Jaribu tena.",
-  'pathway.nowNext.moverMeans': "{name} ataweza kufanya kila unachoweza: kulipeleka suala mbele, kupanga tarehe, kuhariri tatizo likiwa bado tatizo, kuandaa na kufunga kura. Jina lake litaandikwa kwenye agizo. Hili haliwezi kutenduliwa.",
+  'pathway.nowNext.moverMeans': "{name} ataweza kufanya kila unachoweza: kulipeleka suala mbele, kupanga tarehe, kuhariri tatizo likiwa bado tatizo, kuandaa na kufunga kura. Kila anayefungua suala hili ataona jina lake karibu na lako. Hili haliwezi kutenduliwa.",
   'pathway.nowNext.movers': "Wanaoweza kulipeleka suala hili mbele: {names}",
   'pathway.nowNext.newClose': "Muda mpya wa kufunga",
   'pathway.nowNext.newIssueFrom': "Anzisha suala jipya kutokana na hili",

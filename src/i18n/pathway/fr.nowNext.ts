@@ -53,7 +53,7 @@ const fr: Dictionary = {
   'pathway.nowNext.moveUnsure': "Nous n'avons pas pu confirmer que le sujet a avancé. Vérifiez avant de réessayer.",
   'pathway.nowNext.moved': "Passé à l'étape {stage}.",
   'pathway.nowNext.moverNotAdded': "L'ajout de {name} n'a pas fonctionné. Réessayez.",
-  'pathway.nowNext.moverMeans': "{name} pourra faire tout ce que vous pouvez faire : faire avancer le sujet, fixer des dates, modifier le problème tant qu'il en est à l'étape du problème, préparer et clore le vote. Son nom figurera sur le mandat. Cela ne peut pas être annulé.",
+  'pathway.nowNext.moverMeans': "{name} pourra faire tout ce que vous pouvez faire : faire avancer le sujet, fixer des dates, modifier le problème tant qu'il en est à l'étape du problème, préparer et clore le vote. Toute personne qui ouvre le sujet verra son nom à côté du vôtre. Cela ne peut pas être annulé.",
   'pathway.nowNext.movers': "Peuvent faire avancer ce sujet : {names}",
   'pathway.nowNext.newClose': "Nouvelle heure de fin",
   'pathway.nowNext.newIssueFrom': "Lancer un nouveau sujet à partir de celui-ci",
