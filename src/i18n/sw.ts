@@ -1752,7 +1752,7 @@ const sw: Dictionary = {
   'beta.node.know.title': 'Kabla ya kuanza',
   'beta.node.know.read': 'Anayeendesha nodi yako anaweza kusoma unachohifadhi humo. Bado hakijasimbwa kwa njia fiche.',
   'beta.node.know.lost': 'Ukipoteza ufunguo wako wa kuingia (passkey), bado hakuna njia ya kurudi kwenye akaunti hii.',
-  'beta.node.signIn': 'Ingia kwa ufunguo wangu wa kuingia (passkey)',
+  'beta.node.signIn': 'Ingia',
   'login.node.address': 'Anwani ya nodi',
   'verification.planned': 'Simu za video na mialiko vimepangwa. Kwa sasa, watu hudhaminiana kwa kutumia kiungo.',
   'verification.loading': 'Inakagua waliokudhamini…',
