@@ -48,3 +48,18 @@
     display: inline;
   }
 }
+
+// Inside a page's main (a nested route) the notice is a box of its own, with
+// room under it. Above the header it stays a full strip.
+:global(main) .demo {
+  border: 1px solid $line;
+  border-radius: $radius-md;
+  margin-bottom: $spacing-lg;
+}
+
+// On paper the sentence stays (it is honest); the link has nowhere to go.
+@media print {
+  .link {
+    display: none;
+  }
+}
