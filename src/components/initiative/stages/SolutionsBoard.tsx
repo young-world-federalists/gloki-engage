@@ -664,10 +664,6 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
     <div className={styles.container}>
       {closed && <p className={styles.closed}>{t('pathway.solutions.closed', 'This step is closed. You can still read it.')}</p>}
 
-      {!closed && (ruleNeedsBacker
-        ? <p className={styles.note}>{t('pathway.solutions.ruleBacker', 'Write a solution and say who needs to do what. Back the solutions you want on the ballot. A solution goes on the ballot when at least one member other than its writer backs it.')}</p>
-        : <p className={styles.note}>{t('pathway.solutions.allOnBallot', 'Back the solutions you support. Every solution goes on the ballot.')}</p>)}
-      {countLine}
       {closed && ballot.kind === 'legacy' && ballot.reviewed && (
         <p className={styles.note}>
           {t('pathway.solutions.reviewedOnBallot', 'Some solutions have a review, so only those go on the ballot: {k} of {n}.', { k: ballot.on.size, n: proposalList.length })}
@@ -684,30 +680,6 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
       )}
       {!closed && publicKey && !isOrganization && known && isMember && !mayTakePart && (
         <StageGate communityId={communityId} stage="proposals">{null}</StageGate>
-      )}
-
-      <TopCausesPanel
-        initiativeId={initiativeId}
-        solutions={proposalList}
-        onCauses={handleCauses}
-        onDiscussionData={handleDiscussionData}
-      />
-
-      {showAddButton && (
-        <div className={styles.addRow}>
-          <Button
-            variant="secondary"
-            fullWidth
-            leftIcon={<Plus size={18} aria-hidden />}
-            onClick={handleOpenAdd}
-            disabled={!canAct || !discussionReady}
-          >
-            {addLabel}
-          </Button>
-          {!discussionReady && canAct && <p className={styles.meta}>{t('causes.align.loading', 'Loading causes…')}</p>}
-          {added && <p className={styles.note}>{t('pathway.solutions.added', 'Your solution is added. Ask people to back it.')}</p>}
-          {canAct && <p className={styles.note}>{t('mechanisms.approval.recorded', 'Recorded under your account. Anyone who can read this issue can look it up.')}</p>}
-        </div>
       )}
 
       <AddSolutionForm
@@ -924,6 +896,38 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
           })}
         </ul>
       )}
+
+      {/* After the list (the first solution is on a phone's first screen): the second way to add,
+          the rule and the count, then "Main causes". The box holds the main "Add a solution". */}
+      {showAddButton && (
+        <div className={styles.addRow}>
+          <Button
+            variant="secondary"
+            fullWidth
+            leftIcon={<Plus size={18} aria-hidden />}
+            onClick={handleOpenAdd}
+            disabled={!canAct || !discussionReady}
+          >
+            {addLabel}
+          </Button>
+          {!discussionReady && canAct && <p className={styles.meta}>{t('causes.align.loading', 'Loading causes…')}</p>}
+          {added && <p className={styles.note}>{t('pathway.solutions.added', 'Your solution is added. Ask people to back it.')}</p>}
+        </div>
+      )}
+      <div className={styles.rules}>
+        {countLine}
+        {!closed && (ruleNeedsBacker
+          ? <p className={styles.note}>{t('pathway.solutions.ruleBackerShort', 'A solution goes on the ballot when at least one member other than its writer backs it.')}</p>
+          : <p className={styles.note}>{t('pathway.solutions.allOnBallot', 'Back the solutions you support. Every solution goes on the ballot.')}</p>)}
+        {canAct && <p className={styles.note}>{t('mechanisms.approval.recorded', 'Recorded under your account. Anyone who can read this issue can look it up.')}</p>}
+      </div>
+
+      <TopCausesPanel
+        initiativeId={initiativeId}
+        solutions={proposalList}
+        onCauses={handleCauses}
+        onDiscussionData={handleDiscussionData}
+      />
     </div>
   );
 };

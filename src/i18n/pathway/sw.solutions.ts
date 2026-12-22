@@ -5,7 +5,7 @@ import type { Dictionary } from '../types';
 const sw: Dictionary = {
   'pathway.solutions.allOnBallot': "Unga mkono masuluhisho unayoyapenda. Kila suluhisho linaingia kwenye karatasi ya kura.",
   'pathway.solutions.reviewedOnBallot': "Baadhi ya masuluhisho yana tathmini, kwa hiyo hayo tu ndiyo yanaingia kwenye karatasi ya kura: {k} kati ya {n}.",
-  'pathway.solutions.ruleBacker': "Andika suluhisho na useme nani afanye nini. Unga mkono masuluhisho unayotaka yawe kwenye kura. Suluhisho huingia kwenye kura likiungwa mkono na angalau mwanachama mmoja zaidi ya mwandishi wake.",
+  'pathway.solutions.ruleBackerShort': "Suluhisho huingia kwenye kura likiungwa mkono na angalau mwanachama mmoja zaidi ya mwandishi wake.",
   'pathway.solutions.count.one': "Suluhisho {n}",
   'pathway.solutions.count.other': "Suluhisho {n}",
   'pathway.solutions.willBeOnBallot.one': "Litakalokuwa kwenye kura: {n}",

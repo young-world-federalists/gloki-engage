@@ -26,6 +26,8 @@
 .srOnly { @include visually-hidden; }
 
 .addRow { display: flex; flex-direction: column; gap: $spacing-xs; }
+// The rule, the count and what is recorded, after the list: one block of Notes.
+.rules { display: flex; flex-direction: column; gap: $spacing-xs; }
 
 // ─── The list ──────────────────────────────────────────────────────────────
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: $spacing-lg; }

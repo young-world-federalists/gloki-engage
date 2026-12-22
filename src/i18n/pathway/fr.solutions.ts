@@ -5,7 +5,7 @@ import type { Dictionary } from '../types';
 const fr: Dictionary = {
   'pathway.solutions.allOnBallot': "Soutenez les solutions qui vous conviennent. Toutes les solutions vont sur le bulletin de vote.",
   'pathway.solutions.reviewedOnBallot': "Certaines solutions ont une évaluation : seules celles-ci vont sur le bulletin de vote ({k} sur {n}).",
-  'pathway.solutions.ruleBacker': "Écrivez une solution et dites qui doit faire quoi. Soutenez les solutions que vous voulez voir sur le bulletin. Une solution va sur le bulletin quand au moins un membre autre que son auteur la soutient.",
+  'pathway.solutions.ruleBackerShort': "Une solution va sur le bulletin quand au moins un membre autre que son auteur la soutient.",
   'pathway.solutions.count.one': "{n} solution",
   'pathway.solutions.count.other': "{n} solutions",
   'pathway.solutions.willBeOnBallot.one': "{n} sera sur le bulletin",

@@ -279,6 +279,9 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
           <p className={styles.note}>
             {t('pathway.solutions.final', 'Once added, a solution cannot be changed or deleted. If it wins, your name is printed on the mandate.')}
           </p>
+          <p className={styles.note}>
+            {t('mechanisms.approval.recorded', 'Recorded under your account. Anyone who can read this issue can look it up.')}
+          </p>
           {isClosed && (
             <p className={styles.warning}>
               {t('pathway.solutions.closedKept', 'Solutions closed when the vote started. Your text is kept on this page: copy it if you want it.')}
