@@ -96,7 +96,7 @@
 }
 
 .votingSection {
-  h4 {
+  h3 {
     font-size: $text-base;
     font-weight: $font-semibold;
     color: $text;
@@ -107,7 +107,7 @@
 .voteButtons {
   display: flex;
   flex-wrap: wrap;
-  gap: $spacing-md;
+  gap: $spacing-sm;
   margin-bottom: $spacing-sm;
 }
 
@@ -119,7 +119,18 @@
   align-items: center;
   gap: $spacing-sm;
   min-height: $touch-target-min;
-  padding: $spacing-sm $spacing-lg;
+  // The pair shares one row where both labels fit (390px and 360px in English);
+  // where they do not, each takes a full row. They were 3px too wide at 390px.
+  flex: 0 1 auto;
+  padding: $spacing-sm $spacing-md;
+
+  @media (max-width: 479px) {
+    flex-grow: 1;
+  }
+
+  @media (max-width: 389px) {
+    padding-inline: $spacing-sm;
+  }
   border: 1px solid $control-border;
   border-radius: $radius-md;
   background: $surface;
