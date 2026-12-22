@@ -443,7 +443,7 @@ A card's **terminal footer strip that carries provenance or utility content
 rather than an engage row**. Same two-tone vocabulary (`$footer-surface(-dark)` fill, `$footer-
 border(-dark)` hairline top rule, dark-authoring re-declaration), with two points of its own:
 
-- **Content:** it MAY carry non-action content — a short provenance line, a disclosure `(i)`, a view
+- **Content:** it MAY carry non-action content: a short provenance line, a disclosure `(i)`, a view
   toggle. Don't force a `SegmentedControl` or an `(i)` into a pill.
 - **Padded-card bleed variant (the one exception to "no negative-margin hacks"):** a card that deliberately keeps a **uniform inset** (e.g. the mandate document card's `$spacing-lg`,
   kept per W4 4.5) instead bleeds its terminal chin to the card edges with
@@ -498,7 +498,7 @@ design:
   sizes are pills (fixed height + horizontal padding), not squares.
 - **List-row / indicator buttons** — e.g. CollabList's collab rows, ChatTopicList's topic
   rows, the `Stepper` step dots. These are navigation rows and step indicators, not actions.
-- **No-matching-variant subtle/link controls** (W5) — `MandateDocument`'s `copyBtn` (a subtle
+- **No-matching-variant subtle/link controls** (W5): `MandateDocument`'s `copyBtn` (a subtle
   `$primary-dark`-on-tint pill). No `<Button>` variant reproduces it without a contrast regression
   (`secondary` is bordered `$primary` at 3.68:1, `ghost` is gray). It stays bespoke; W5 fixed only its
   44px + 8px floors.
@@ -676,7 +676,7 @@ below so no two share an accessible name. Used on the task-first create + login 
 rule 10). Issue cards, the issue page's steps and the stage badges show **five** steps: Problem,
 Causes, Solutions, Vote, Mandate, and so does the read-only `StageStrip`. The **browse bar and the rail
 stay four** (locked). Causes are a section of the issue page, never a place to browse; `…/discussion`
-opens the page at that section. Enforced rules — a component must not:
+opens the page at that section. Enforced rules: a component must not:
 - render the **banned status wordlist** ("In discussion") anywhere a user reads it;
 - give the discussion step any name but **Causes** (`STAGE_META.discussion`,
   `stage.discussion`), or add it to the browse bar or the rail;
@@ -685,13 +685,13 @@ opens the page at that section. Enforced rules — a component must not:
   sample-feed stage** (sample constants use `problem`);
 - add a discussion button or a second way into the causes on a card: the card is one link.
 
-**Discussion status** (`src/utils/discussionStatus.ts`, S35 D6/F3–F5) — a five-band read of how much
+**Discussion status** (`src/utils/discussionStatus.ts`, S35 D6/F3 to F5): a five-band read of how much
 agreement a problem's causes have reached: **New → Contested → Divided → Converging → Consensus**.
 Computed over **root** comments only (replies aren't votable, D4). Sample = the ≤10 root comments with
 the most total votes; `agreement = Σ|up−down| / Σ(up+down)` over that sample, banded at
 `0.25 / 0.5 / 0.75`. **Floors** below which the band is always `open` ("New"): fewer than 10 total
 votes, fewer than 3 voted-on root comments, or fewer than 3 distinct voters. And because `agreement`
-is sign-blind, a sample whose **net** score is not positive is capped at `Divided` — a unanimously
+is sign-blind, a sample whose **net** score is not positive is capped at `Divided`: a unanimously
 *rejected* causes list must never read "Consensus" (F4). Since 22 Dec 2026 real pages show no band; the
 Causes section hands it up on demo pages only (`onStatus`).
 
@@ -906,7 +906,7 @@ the one frozen in the issue's `vote_plan`; an issue without a plan keeps the bal
 - Sorted by total, compared as the whole numbers shown: equal numbers are "tied", never one "ahead";
   region counts are whole and add up to the total. A solution keeps its ballot number after sorting
 - Focus moves to the "You've voted" heading after sending
-- "Your vote" (hearts, or "—")
+- "Your vote" (hearts, or a dash)
 - Region-coloured horizontal bar per solution (`regbar`, `regionColorVar()`), with a folded region key
 
 **Rules:**

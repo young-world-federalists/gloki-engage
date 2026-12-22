@@ -34,7 +34,7 @@ The app runs on two data layers, chosen **per page** by the URL ([docs/DEMO_MODE
 
 ## App Structure
 
-**Navigation**: Global footer (`StageFooter.tsx`) — fixed bottom "Browse by stage" bar with the **4 browseable stage icons** (Problem, Solutions, Vote, Mandate), navigates to `/stage/:stageId`, appears on all authenticated pages. **An issue has five steps** (Problem, Causes, Solutions, Vote, Mandate; 22 Dec 2026) and its own page; the browse bar stays four, so Causes (the `discussion` data stage) has no stage feed. On the issue page the bar is hidden under 1024 px, and the rail from 1024 px is headed "All issues, by stage". `HomepageMenu` (slide-out) provides access to Profile, Communities, Join, Create, About, Contact.
+**Navigation**: Global footer (`StageFooter.tsx`): fixed bottom "Browse by stage" bar with the **4 browseable stage icons** (Problem, Solutions, Vote, Mandate), navigates to `/stage/:stageId`, appears on all authenticated pages. **An issue has five steps** (Problem, Causes, Solutions, Vote, Mandate; 22 Dec 2026) and its own page; the browse bar stays four, so Causes (the `discussion` data stage) has no stage feed. On the issue page the bar is hidden under 1024 px, and the rail from 1024 px is headed "All issues, by stage". `HomepageMenu` (slide-out) provides access to Profile, Communities, Join, Create, About, Contact.
 
 **Feeds** (community page, `StageFeedView.tsx`, `HomeView.tsx`): every issue is one `IssueCard`, a single link to its page, with no control inside (22 Dec 2026). The app lands on **HomeView at `/`**; first-run users redirect to `/welcome`. Back from an issue returns to the same card (`IssueCard.scroll.ts`), and old links open the issue page (`useOldIssueLinks`). Sample data is shown as an empty-state fallback only.
 
@@ -121,7 +121,7 @@ Earlier steps are context rows (`IssueSection` with `contextRow`), read-only: "T
 - **Gloki contracts re-run `__init__` on every invocation AND disallow writes during read calls**: never do `if not self.counter.exists(): self.counter['x'] = 0` in `__init__` — it will 500 on the first read. Prefer `timestamp()`-keyed IDs over counters (pattern: `discussion_contract.py`, `chat_contract.py`, `concerns_contract.py`).
 - **`deployContract` return value handling**: Returns either `{ id: string }` object or a plain string. Pattern: `const id = (response as { id?: string }).id || (response as string)`.
 - **Optimistic UI pattern**: Snapshot state before async write, update UI immediately, rollback on error. Used in ProblemVoteFlow, StageFeedView inline voting, and ChatTopic message send.
-- **Route sub-views via pathname check**: `InitiativeView` checks the path for `/discussion` (the issue page, at Causes), `/suggest` and `/collaboration` (demo only) — no extra route entries needed since the parent route uses `/*` wildcard.
+- **Route sub-views via pathname check**: `InitiativeView` checks the path for `/discussion` (the issue page, at Causes), `/suggest` and `/collaboration` (demo only). No extra route entries needed since the parent route uses `/*` wildcard.
 
 ## Known Limitations
 
