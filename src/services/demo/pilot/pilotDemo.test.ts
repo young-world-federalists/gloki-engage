@@ -4,8 +4,8 @@
 //   node --test "src/services/demo/pilot/**/*.test.ts"
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TITLE_LIMIT, ballotList, checkLabel, currentDrafts, cosignersBesidesAuthor, draftsOf, joinDraftText, placeCounts, quadraticCost, quadraticProblem, resultOf } from '../../pilot/rules.ts';
-import { DEMO_RECORD, DEMO_ROUND, getDemoPhase, record, resetDemoRound, round, setDemoPhase, twoBallots } from './index.ts';
+import { TITLE_LIMIT, ballotList, checkLabel, currentDrafts, cosignersBesidesAuthor, draftsOf, joinDraftText, placeCounts, quadraticCost, phaseOf, quadraticProblem, resultOf } from '../../pilot/rules.ts';
+import { DEMO_PHASES, DEMO_RECORD, DEMO_ROUND, getDemoPhase, record, resetDemoRound, round, setDemoPhase, twoBallots } from './index.ts';
 import { COMMENTS, PROPOSALS } from './content.ts';
 import { FIRST_SEED, SEED, count } from './model.ts';
 import { PEOPLE, VIEWER } from './people.ts';
@@ -84,11 +84,13 @@ test('the sample texts keep the round’s own rules', () => {
 test('each phase shows a round in that phase', async () => {
   const now = Date.now();
   const seen: Record<string, unknown[]> = {};
-  for (const phase of ['writing', 'voting', 'voted', 'counting', 'result'] as const) {
+  for (const phase of DEMO_PHASES) {
     setDemoPhase(phase);
     assert.equal(getDemoPhase(), phase);
     const r = await round.readRound(R);
     const b = await twoBallots.readTwoBallots(R);
+    // What the screens show: no step of the demo adds a phase to the round's.
+    assert.equal(phaseOf(r, b, Date.now()), phase === 'voted' ? 'voting' : phase === 'published' ? 'result' : phase);
     seen[phase] = [r.phase, b.status, b.approval?.cast, b.quadratic?.cast, (await twoBallots.myReceipts(R)).length, !!r.record, (await twoBallots.readResult(R)) !== null];
     const joinBy = Date.parse(r.settings.joinBy);
     const closes = Date.parse(r.settings.voteCloses);
@@ -104,7 +106,9 @@ test('each phase shows a round in that phase', async () => {
     voting: ['voting', 'open', 11, 11, 0, false, false],
     voted: ['voting', 'open', 12, 12, 2, false, false],
     counting: ['counting', 'closed', 20, 19, 2, false, false],
-    result: ['result', 'counted', 20, 19, 2, true, true],
+    // The round's issue alone knows a result once the record is published, as on the real layer.
+    result: ['counting', 'counted', 20, 19, 2, false, true],
+    published: ['result', 'counted', 20, 19, 2, true, true],
   });
 });
 
@@ -120,7 +124,11 @@ test('writing follows the rules and refuses with their codes', async () => {
   await assert.rejects(round.reviseDraft(R, id, { ...TEXT, body: 'x'.repeat(2600) }), code('text-too-long'));
   await assert.rejects(round.reviseDraft(R, 7, TEXT), code('not-your-draft'));
   await assert.rejects(round.cosign(R, id), code('own-draft'));
-  await assert.rejects(round.cosign(R, 1), code('not-current'));
+  await assert.rejects(round.cosign(R, 1), code('draft-revised'));
+  await assert.rejects(round.cosign(R, 99), code('no-such-draft'));
+  await assert.rejects(round.addDraft(R, { title: ' ', body: 'x' }), code('no-title'));
+  await assert.rejects(round.addDraft(R, { title: 'x', body: '' }), code('no-body'));
+  await assert.rejects(round.addDraft(R, { title: 'x'.repeat(121), body: 'x' }), code('title-too-long'));
   const revised = await round.reviseDraft(R, id, TEXT);
   const mine = (await round.listDrafts(R)).find((d) => d.id === revised);
   assert.deepEqual([mine?.rootId, mine?.revision, mine?.cosigners.length], [id, 2, 0]);
@@ -137,9 +145,14 @@ test('writing follows the rules and refuses with their codes', async () => {
   assert.equal((await round.listComments(R)).at(-1)?.text, 'Hello');
   assert.equal((await round.listComments(R)).length, before + 1);
 
+  await assert.rejects(round.addComment(R, { text: ' ' }), code('empty-comment'));
+  await assert.rejects(round.addComment(R, { text: 'Hello', parentId: 99 }), code('no-such-comment'));
+
   setDemoPhase('voting');
-  await assert.rejects(round.addDraft(R, TEXT), code('writing-closed'));
-  await assert.rejects(round.cosign(R, 7), code('writing-closed'));
+  for (const write of [
+    () => round.addDraft(R, TEXT), () => round.reviseDraft(R, revised, TEXT), () => round.cosign(R, 7),
+    () => round.withdrawCosign(R, 8), () => round.addComment(R, { text: 'Too late' }),
+  ]) await assert.rejects(write(), code('writing-closed'));
   assert.deepEqual((await twoBallots.readTwoBallots(R)).approval?.draftIds, [6, 2, 9, 4, 5, 7, 8]);
   await assert.rejects(round.saveRoundSettings(R, (await round.readRound(R)).settings), code('voting-open'));
   await assert.rejects(round.readRound({ ...R, round: 'demo-other' }), code('not-a-round'));
@@ -151,18 +164,78 @@ test('settings are kept with their dates', async () => {
   await round.saveRoundSettings(R, { ...settings, joinBy, minCosigners: 2 });
   const after = (await round.readRound(R)).settings;
   assert.deepEqual(after, { ...settings, joinBy, minCosigners: 2 });
+  await assert.rejects(round.saveRoundSettings(R, { ...settings, joinBy: settings.voteCloses }), code('bad-settings'));
+  await assert.rejects(round.saveRoundSettings(R, { ...settings, credits: 5 }), code('bad-settings'));
 });
 
-test('the organizer opens the vote, a member votes, the count opens, the record is published', async () => {
+test('writing and talking also end at joinBy, before there is a ballot', async (t) => {
+  const { settings } = await round.readRound(R);
+  const joinBy = Date.now() + 200;
+  await round.saveRoundSettings(R, { ...settings, joinBy: new Date(joinBy).toISOString() });
+  t.mock.method(Date, 'now', () => joinBy + 1);
+  assert.equal((await round.readRound(R)).ballot, null);
+  await assert.rejects(round.addComment(R, { text: 'Too late' }), code('writing-closed'));
+  await assert.rejects(round.cosign(R, 7), code('writing-closed'));
+  await round.setCredit(R, 'first');
+});
+
+test('counted comes before published: names are chosen in between, and fixed by publishing', async () => {
+  setDemoPhase('result');
+  assert.equal((await round.readRound(R)).record, null);
+  await assert.rejects(record.readPublicRecord(DEMO_RECORD), code('not-published'));
+  // The sample members have chosen (one never does); the viewer has not.
+  assert.equal((await round.listCredits(R)).length, 19);
+  await assert.rejects(round.setCredit(R, 'nickname' as 'none'), code('bad-credit'));
+  await round.setCredit(R, 'country');
+  await round.setCredit(R, 'first');
+  assert.equal((await round.listCredits(R)).length, 20);
+
+  await record.publishRecord(R);
+  assert.equal(getDemoPhase(), 'published');
+  await record.publishRecord(R); // again: the same record
+  await assert.rejects(round.setCredit(R, 'full'), code('already-published'));
+  const published = await record.readPublicRecord(DEMO_RECORD);
+  assert.ok(published.credits.some((c) => c.name === 'Sam'));
+  assert.ok(published.closedAt < published.publishedAt && published.publishedAt <= Date.now());
+
+  // A presenter can step back and choose again.
+  setDemoPhase('result');
+  await round.setCredit(R, 'full');
+  setDemoPhase('published');
+  assert.ok((await record.readPublicRecord(DEMO_RECORD)).credits.some((c) => c.name === 'Sam Holm'));
+  await assert.rejects(record.readPublicRecord({ ...DEMO_RECORD, record: 'demo-other' }), code('not-a-record'));
+});
+
+test('a published round looked at a day later still has its publishing in the past', async (t) => {
+  setDemoPhase('result');
+  await record.publishRecord(R);
+  const later = Date.now() + 26 * 3_600_000;
+  t.mock.method(Date, 'now', () => later);
+  assert.equal(getDemoPhase(), 'published');
+  assert.ok((await record.readPublicRecord(DEMO_RECORD)).publishedAt <= later);
+});
+
+test('only a request or an agent id is let in', async () => {
+  await round.letIn(R, round.requestLink(R));
+  await round.letIn(R, `0x${'1'.repeat(40)}`);
+  await assert.rejects(round.letIn(R, 'my friend'), code('bad-agent'));
+});
+
+test('the organizer opens the vote, a member votes, the count opens, the record is published', async (t) => {
   const { settings } = await round.readRound(R);
   const drafts = ballotList(await round.listDrafts(R), settings);
-  const closesAt = Date.now() + 2 * 86_400_000;
-  await assert.rejects(twoBallots.setUpTwoBallots(R, { drafts, closesAt: 1 }), code('closes-in-the-past'));
+  const closesAt = Date.parse(settings.voteCloses);
+  await assert.rejects(twoBallots.setUpTwoBallots(R, { drafts, closesAt: closesAt + 3_600_000 }), code('settings-changed'));
+  await assert.rejects(twoBallots.setUpTwoBallots(R, { drafts: [], closesAt }), code('no-drafts'));
   await twoBallots.setUpTwoBallots(R, { drafts, closesAt });
+  await assert.rejects(twoBallots.setUpTwoBallots(R, { drafts, closesAt }), code('already-open'));
   const open = await twoBallots.readTwoBallots(R);
   assert.equal(open.status, 'open');
   assert.equal(open.approval?.closesAt, closesAt);
   assert.ok(open.approval?.labels.every((label, i) => checkLabel(label, drafts[i])));
+  // Nothing is sent before the boxes have confirmed the vote.
+  const early = await twoBallots.sendBallots(R, { approval: [6], quadratic: { 6: 1 } }, () => {});
+  assert.deepEqual(early.failed, [{ kind: 'approval', reason: 'box' }, { kind: 'quadratic', reason: 'box' }]);
   assert.equal(await twoBallots.checkBoxes(R), 'agree');
 
   const steps: string[] = [];
@@ -172,7 +245,21 @@ test('the organizer opens the vote, a member votes, the count opens, the record 
   assert.deepEqual(steps, ['checking', 'proving', 'sealing', 'sending', 'done']);
   assert.deepEqual([sent.sent, sent.failed], [['approval'], []]);
   const voted = await twoBallots.readTwoBallots(R);
-  assert.deepEqual([getDemoPhase(), voted.approval?.cast, voted.quadratic?.cast], ['voted', 12, 11]);
+  // With the boxes first, and on the ledger a little later.
+  assert.equal(sent.receipts[0].onLedger, null);
+  assert.deepEqual([getDemoPhase(), voted.approval?.cast, voted.quadratic?.cast], ['voted', 11, 11]);
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now + 60_000);
+  const landed = await twoBallots.readTwoBallots(R);
+  assert.deepEqual([landed.approval?.myReceipt?.onLedger, landed.approval?.cast, landed.quadratic?.cast], [true, 12, 11]);
+  t.mock.restoreAll();
+
+  // The same ballot again is answered as sent; another in its place is refused.
+  const again = await twoBallots.sendBallots(R, { approval: [2, 6], quadratic: {} }, () => {}, { decidingOnly: true });
+  assert.deepEqual([again.sent, again.failed, again.receipts[0].receiptCode], [['approval'], [], sent.receipts[0].receiptCode]);
+  const other = await twoBallots.sendBallots(R, { approval: [2], quadratic: {} }, () => {}, { decidingOnly: true });
+  assert.deepEqual([other.sent, other.failed], [[], [{ kind: 'approval', reason: 'refused' }]]);
+  await assert.rejects(twoBallots.openBallots(R), code('not-counted'));
 
   setDemoPhase('counting');
   await assert.rejects(record.publishRecord(R), code('not-counted'));
@@ -197,6 +284,7 @@ test('a ballot that breaks the rules is refused, not counted', async () => {
 test('the public record names people as they asked, and no ids', async () => {
   setDemoPhase('result');
   await round.setCredit(R, 'full');
+  await record.publishRecord(R);
   const { record: r, textMatches, recount, result } = await record.readPublicResult(DEMO_RECORD);
   const text = JSON.stringify(r);
   for (const p of PEOPLE) assert.ok(!text.includes(p.key), p.key);

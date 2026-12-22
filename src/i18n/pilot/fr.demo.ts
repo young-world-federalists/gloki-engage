@@ -10,6 +10,7 @@ const fr: Dictionary = {
   'pilot.demo.phase.voted': "Vote envoyé",
   'pilot.demo.phase.counting': "Dépouillement",
   'pilot.demo.phase.result': "Résultat",
+  'pilot.demo.phase.published': "Publié",
   'pilot.demo.reset': "Recommencer",
 };
 

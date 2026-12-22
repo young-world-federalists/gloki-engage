@@ -10,6 +10,7 @@ const sw: Dictionary = {
   'pilot.demo.phase.voted': "Kura imetumwa",
   'pilot.demo.phase.counting': "Kuhesabu",
   'pilot.demo.phase.result': "Matokeo",
+  'pilot.demo.phase.published': "Yamechapishwa",
   'pilot.demo.reset': "Anza upya",
 };
 

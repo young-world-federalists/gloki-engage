@@ -1,20 +1,17 @@
 #!/usr/bin/env node
-// Makes a SYNTHETIC round and synthetic records, and builds the dataset from
-// them. Nobody voted. The numbers come from a seeded generator, so the same
-// files come out every time.
-//   node tools/pilot-research/sample.mjs <out folder>
+// Makes the SYNTHETIC sample: the finished sample round of the app's demo
+// (demo-round.mjs) and synthetic records for some of its voters. Nobody voted.
+// The records come from a seeded generator, so the same files come out every time.
+//   node tools/pilot-research/sample.mjs [out folder]     (default: sample/ beside this file)
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeCode, recordAsText } from '../../src/services/pilot/researchCore.ts';
 import { SURVEY_VERSION } from '../../src/services/pilot/survey.ts';
 import { DRAFT_CONSENT_VERSION } from '../../src/services/pilot/consentText.ts';
 import { buildDataset } from './dataset.mjs';
+import { demoRound } from './demo-round.mjs';
 
-const CREDITS = 100;
-const ELIGIBLE = 21;
-const DECIDING = 19;
-const COMPARISON = 18;
 const RECORDS = 14;
 
 /** mulberry32: a small seeded generator, for made-up data only. */
@@ -39,47 +36,13 @@ export function makeSample(seed = 20270528) {
     return out;
   };
 
-  const drafts = [1, 2, 4, 5, 7, 8].map((id, i) => ({
-    id, title: `Synthetic draft ${'ABCDEF'[i]}`, cosigners: 1 + below(8), text: `Synthetic text of draft ${'ABCDEF'[i]}. Nobody wrote this.`,
-  }));
-  const appeal = drafts.map(() => random());
-
-  const people = Array.from({ length: DECIDING }, (_, person) => {
-    const liking = appeal.map((a) => a * 0.6 + random() * 0.7);
-    const bar = 0.55 + random() * 0.25;
-    const approval = liking.map((l) => Number(l > bar));
-    // Spends credits one vote at a time on whatever is still worth its price.
-    const votes = drafts.map(() => 0);
-    const budget = CREDITS - below(25);
-    for (;;) {
-      let best = -1;
-      let left = budget - votes.reduce((sum, v) => sum + v * v, 0);
-      votes.forEach((v, i) => {
-        const worth = (liking[i] ** 2) / (2 * v + 1);
-        if (2 * v + 1 <= left && liking[i] > 0.45 && (best < 0 || worth > (liking[best] ** 2) / (2 * votes[best] + 1))) best = i;
-      });
-      if (best < 0) break;
-      votes[best]++;
-      left -= 2 * votes[best] - 1;
-    }
-    return { approval, quadratic: person < COMPARISON ? votes : null };
-  });
-
-  const data = {
-    format: 'pilot-round-export',
-    v: 1,
-    synthetic: true,
-    round: { id: 'SYNTHETIC-ROUND', title: 'SYNTHETIC: which made-up resolution goes forward?', decides: 'approval', credits: CREDITS, eligible: ELIGIBLE, closesAt: '2027-05-28T16:00:00Z' },
-    drafts,
-    ballots: {
-      approval: shuffled(people.map((p) => p.approval)),
-      quadratic: shuffled(people.flatMap((p) => (p.quadratic ? [p.quadratic] : []))),
-    },
-  };
+  const { data, voters } = demoRound();
+  // Each method on its own: the export gives no hint which two ballots are one person's.
+  data.ballots = { approval: shuffled(data.ballots.approval), quadratic: shuffled(data.ballots.quadratic) };
 
   const scale = (centre) => Math.min(5, Math.max(1, Math.round(centre + (random() - 0.5) * 3)));
   const times = ['under-30s', '30s-2m', '2m-5m', 'over-5m'];
-  const texts = shuffled(people).slice(0, RECORDS).map((person, i) => {
+  const texts = shuffled(voters).slice(0, RECORDS).map((person, i) => {
     const survey = {
       understood_approval: scale(4.4), express_approval: scale(3.3), understood_quadratic: scale(3.5), express_quadratic: scale(3.9),
       prefer_method: pick(['approval', 'quadratic', 'quadratic', 'none']), ease_overall: scale(3.8), app_easy: scale(3.9), trust_unseen: scale(3.7),
@@ -99,8 +62,8 @@ export function makeSample(seed = 20270528) {
       // One person shares only the survey, one only the ballots.
       ...(i === 3 ? {} : {
         ballots: {
-          approval: drafts.filter((_, k) => person.approval[k]).map((d) => d.id),
-          quadratic: person.quadratic && Object.fromEntries(drafts.flatMap((d, k) => (person.quadratic[k] ? [[d.id, person.quadratic[k]]] : []))),
+          approval: person.approval,
+          quadratic: person.quadratic,
           time: { approval: times[below(3)], ...(person.quadratic ? { quadratic: times[1 + below(3)] } : {}) },
           changes: { approval: 2 + below(6), ...(person.quadratic ? { quadratic: 6 + below(20) } : {}) },
           explainerOpened: !!person.quadratic && random() < 0.5,
@@ -116,11 +79,7 @@ export function makeSample(seed = 20270528) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const outDir = process.argv[2];
-  if (!outDir) {
-    console.error('Usage: node tools/pilot-research/sample.mjs <out folder>');
-    process.exit(1);
-  }
+  const outDir = process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), 'sample');
   const { files, report } = makeSample();
   mkdirSync(outDir, { recursive: true });
   for (const [name, text] of Object.entries(files)) writeFileSync(join(outDir, name), text);

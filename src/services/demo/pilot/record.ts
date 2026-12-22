@@ -8,23 +8,35 @@ import { COMMUNITY_NAME } from './content.ts';
 import { PEOPLE, nameOf } from './people.ts';
 import { creditsOf } from './round.ts';
 import {
-  BALLOT_LINK, DEMO_RECORD, assertRound, ballotDrafts, ballotLabels, closesAtOf, draftsOfState, loadPublic, resultOfState, update,
+  BALLOT_LINK, DEMO_RECORD, assertRound, ballotDrafts, ballotLabels, closesAtOf, draftsOfState, isCounted, load, loadPublic,
+  resultOfState, update, wait,
   type DemoState,
 } from './state.ts';
 import { recountState } from './twoBallots.ts';
 
 export async function publishRecord(ref: RoundRef): Promise<RecordRef> {
   assertRound(ref);
+  const counted = (s: DemoState) => {
+    if (!isCounted(s)) throw new Error('pilot/not-counted: the record can be published after the count');
+  };
+  const before = load();
+  counted(before);
+  if (before.published !== null) return DEMO_RECORD;
+  await wait(1800);
   update((s, now) => {
-    if (s.phase !== 'result') throw new Error('pilot/not-counted: the record can be published after the count');
-    s.published ??= now - s.start;
+    counted(s);
+    if (s.published !== null) return;
+    // The clock runs on; the phase alone changes.
+    s.phase = 'published';
+    s.published = now - s.start;
   });
   return DEMO_RECORD;
 }
 
 function publishedState(ref: RecordRef): DemoState {
-  const s = ref.record === DEMO_RECORD.record ? loadPublic() : null;
-  if (!s || s.published === null) throw new Error(`pilot/not-published: the demo has no published record ${ref.record}`);
+  if (ref.record !== DEMO_RECORD.record) throw new Error(`pilot/not-a-record: the demo has no record ${ref.record}`);
+  const s = loadPublic();
+  if (s.published === null) throw new Error('pilot/not-published: the sample round is not published in this browser');
   return s;
 }
 
@@ -35,7 +47,7 @@ function recordOf(s: DemoState): PublicRecord {
 
   const choices = new Map(creditsOf(s).map((c) => [c.key, c.choice]));
   const { credits, unlisted } = publishedCredits(PEOPLE.map((p) => ({
-    name: nameOf(p), first: p.firstName, country: p.country, choice: choices.get(p.key), wrote: writers.has(p.key),
+    name: nameOf(p), country: p.country, choice: choices.get(p.key), wrote: writers.has(p.key),
   })));
 
   return {
