@@ -5,7 +5,7 @@ import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { fetchContracts } from '../../store/slices/userSlice';
 import { fetchGlokiEngageCommunityDetails } from '../../store/slices/communitiesSlice';
 import { communitiesForMode } from '../../services/dataMode';
-import { TwoStatePage } from '../shared';
+import { Button, EmptyState, PersonFigure, TwoStatePage } from '../shared';
 import { toggleStar, toggleHide, unhide } from '../../store/slices/preferencesSlice';
 import { useEventStream } from '../../hooks/useEventStream';
 import { useI18n } from '../../i18n';
@@ -102,7 +102,15 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
       <div className={styles.container}>
         {/* The title and the back arrow render in the AppHeader (D3). */}
         {sortedContracts.length === 0 ? (
-          <p className={styles.emptyNote}>{t('communities.hiddenEmpty', 'No hidden communities.')}</p>
+          <EmptyState
+            compact
+            title={t('communities.hiddenEmpty', 'No hidden communities.')}
+            action={
+              <Button variant="secondary" onClick={() => navigate('/identity/communities')}>
+                {t('communities.backToList', 'Back to communities')}
+              </Button>
+            }
+          />
         ) : (
           <div className={styles.grid}>
             {sortedContracts.map((contract) => (
@@ -208,20 +216,32 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
         })}
       </div>
 
-      {/* Create a community card */}
-      <button
-        className={styles.createCard}
-        onClick={() => navigate('/create-community')}
-      >
-        <PlusCircle size={20} />
-        <span>{t('communities.createCommunity', 'Create a community')}</span>
-      </button>
-
-      {sortedContracts.length === 0 && !loading && (
-        <div className={styles.emptyState}>
-          <h3 className={styles.title}>{t('communities.emptyTitle', 'No Communities Yet')}</h3>
-          <p className={styles.description}>{t('communities.emptyDescription', 'Create or join a community to get started')}</p>
-        </div>
+      {sortedContracts.length === 0 && !loading ? (
+        // No community yet: the two ways to get one, as two buttons.
+        <EmptyState
+          icon={<PersonFigure state="notYet" size={28} />}
+          title={t('communities.emptyTitle', 'No Communities Yet')}
+          message={t('communities.emptyDescription', 'Create or join a community to get started')}
+          action={
+            <div className={styles.emptyActions}>
+              <Button onClick={() => navigate('/create-community')}>
+                {t('communities.createCommunity', 'Create a community')}
+              </Button>
+              <Button variant="secondary" onClick={() => navigate('/identity/join')}>
+                {t('menu.join', 'Join Community')}
+              </Button>
+            </div>
+          }
+        />
+      ) : (
+        /* Create a community card */
+        <button
+          className={styles.createCard}
+          onClick={() => navigate('/create-community')}
+        >
+          <PlusCircle size={20} />
+          <span>{t('communities.createCommunity', 'Create a community')}</span>
+        </button>
       )}
 
       {!showHidden && hiddenCount > 0 && (
