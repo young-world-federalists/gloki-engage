@@ -53,6 +53,12 @@ const sw: Dictionary = {
   'pilot.join.signin.lead': "Hakuna nenosiri. Simu yako itakuomba mara kadhaa alama ya kidole, uso au kufungua skrini: kutengeneza akaunti yako, na kuruhusu programu hii itende kwa niaba yako katika raundi.",
   'pilot.join.signin.otherNode': "Tumia seva nyingine",
   'pilot.join.signin.go': "Endelea",
+  // For a person who came with no invite (components/pilot/join/InviteOnlyNote.tsx)
+  'pilot.join.inviteOnly.title': "Jaribio hili ni kwa mwaliko",
+  'pilot.join.inviteOnly.body': "Tovuti hii ni ya raundi ya majaribio iliyopangwa kufanyika 2027, pamoja na kikundi kidogo cha walioalikwa. Ili kushiriki, fungua kiungo cha mwaliko ulichotumiwa na mwandaaji. Bila kiungo hicho, hakuna cha kufanya hapa kwa sasa.",
+  'pilot.join.inviteOnly.returning': "Tayari uko katika raundi? Ingia kwenye ukurasa huu.",
+  'pilot.join.inviteOnly.sample': "Tazama raundi ya mfano",
+  'pilot.join.inviteOnly.about': "Kuhusu mradi",
   'pilot.join.waiting.message': "Habari, mimi ni {name}. Tafadhali niruhusu niingie kwenye raundi: {link}",
   'pilot.join.waiting.messageUnnamed': "Habari. Tafadhali niruhusu niingie kwenye raundi: {link}",
   'pilot.join.waiting.whatsapp': "Tuma kwa WhatsApp",

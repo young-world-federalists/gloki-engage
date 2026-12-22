@@ -53,6 +53,12 @@ const fr: Dictionary = {
   'pilot.join.signin.lead': "Pas de mot de passe. Votre téléphone vous demandera plusieurs fois votre empreinte, votre visage ou le verrouillage de l’écran : pour créer votre compte, puis pour autoriser cette application à agir pour vous dans le tour.",
   'pilot.join.signin.otherNode': "Utiliser un autre serveur",
   'pilot.join.signin.go': "Continuer",
+  // For a person who came with no invite (components/pilot/join/InviteOnlyNote.tsx)
+  'pilot.join.inviteOnly.title': "Ce pilote est sur invitation",
+  'pilot.join.inviteOnly.body': "Ce site sert à un tour pilote prévu en 2027, avec un petit groupe invité. Pour participer, ouvrez le lien d’invitation que la personne qui organise vous a envoyé. Sans ce lien, il n’y a rien à faire ici pour l’instant.",
+  'pilot.join.inviteOnly.returning': "Vous participez déjà à un tour ? Connectez-vous sur cette page.",
+  'pilot.join.inviteOnly.sample': "Voir un tour d’exemple",
+  'pilot.join.inviteOnly.about': "À propos du projet",
   'pilot.join.waiting.message': "Bonjour, je m’appelle {name}. Merci de me faire entrer dans le tour : {link}",
   'pilot.join.waiting.messageUnnamed': "Bonjour. Merci de me faire entrer dans le tour : {link}",
   'pilot.join.waiting.whatsapp': "Envoyer sur WhatsApp",

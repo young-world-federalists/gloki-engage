@@ -4,6 +4,8 @@ import { MailOpen } from 'lucide-react';
 import { Banner, Button, Card, EmptyState } from '../../components/shared';
 import RoundHeader from '../../components/pilot/shared/RoundHeader';
 import { errorText, Section, useLoad } from '../../components/pilot/shared';
+import InviteOnlyNote from '../../components/pilot/join/InviteOnlyNote';
+import { isPilot } from '../../appMode';
 import { useDemoMode } from '../../hooks/useDemoMode';
 import { useT } from '../../i18n';
 import { invite as invites, listRounds, paths, rules } from '../../services/pilot';
@@ -75,6 +77,8 @@ const PilotLanding: React.FC = () => {
           message={t('pilot.shared.rounds.none.body', 'Open the invite link you were sent. It brings you to your round.')}
         />
       )}
+      {/* The pilot's own site: a person who signed in with no invite learns where they are. Not on the sample page. */}
+      {isPilot && !demo && all?.length === 0 && !invited && <InviteOnlyNote />}
       {!!all?.length && (
         <ul className={styles.list}>
           {all.map((r) => (
