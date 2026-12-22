@@ -10,8 +10,10 @@
   @include page-column;
   display: flex;
   align-items: center;
+  // At large text sizes the switcher goes under the mark instead of off the page.
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: $spacing-md;
+  gap: $spacing-xs $spacing-md;
   min-height: $touch-target-min;
   padding-block: $spacing-sm;
   border-bottom: 1px solid $hairline;
@@ -21,6 +23,16 @@
   display: inline-flex;
   align-items: center;
   gap: $spacing-sm;
+}
+
+// The switcher itself must be able to shrink; its select never is wider than the page.
+.bar > :last-child {
+  max-width: 100%;
+
+  select {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 
 .wordmark {

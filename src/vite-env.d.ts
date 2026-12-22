@@ -21,6 +21,18 @@ interface ImportMetaEnv {
    * has not yet been checked by an outside party.
    */
   readonly VITE_BALLOT_CHECK?: string;
+  /**
+   * Pilot: who may publish a result under this site's name, as comma-separated
+   * `<server origin>|<agent id>` pairs. Unset: the result page vouches for
+   * nobody and offers no document (src/components/pilot/result/site.ts, as the next three).
+   */
+  readonly VITE_PILOT_PUBLISHERS?: string;
+  /** Pilot: one sentence on who ran the round, in the words they agreed. Shown for a listed publisher only. */
+  readonly VITE_PILOT_CREDIT_LINE?: string;
+  /** Pilot: an email address or https link for questions and for asking to have a name removed. */
+  readonly VITE_PILOT_CONTACT?: string;
+  /** Pilot: the https address of this site's source code. */
+  readonly VITE_PILOT_SOURCE_URL?: string;
 }
 
 interface ImportMeta {

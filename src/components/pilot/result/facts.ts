@@ -33,6 +33,22 @@ export function totalText(t: TFunction, kind: BallotKind, n: number): string {
   return n === 1 ? t('pilot.result.vote', '1 vote') : t('pilot.result.votes', '{n} votes', { n });
 }
 
+/** What the winner got under one method: "10 of 19 approved it." */
+export function supportText(t: TFunction, method: MethodResult, id: number): string {
+  const n = method.totals[id] ?? 0;
+  if (method.kind === 'quadratic') return t('pilot.result.support.quadratic', 'It got {total} in quadratic voting.', { total: totalText(t, 'quadratic', n) });
+  // The ballots that were read are the ones that can approve; mostly all of them.
+  return method.counted === method.cast
+    ? t('pilot.result.support.approval', '{n} of {v} voters approved it.', { n, v: method.cast })
+    : t('pilot.result.support.approvalCounted', 'It was approved on {n} of the {v} ballots that were counted.', { n, v: method.counted });
+}
+
+/** The winner's support under both methods, the deciding one before the other. */
+export const bothSupportText = (t: TFunction, result: RoundResult): string =>
+  [result.deciding, result.comparison]
+    .map((m) => (m && result.winner !== null ? supportText(t, m, result.winner) : ''))
+    .filter(Boolean).join(' ');
+
 export const turnoutText = (t: TFunction, method: MethodResult, eligible: number): string =>
   t('pilot.result.turnout', '{v} of {e} members voted', { v: method.cast, e: eligible });
 
@@ -110,14 +126,30 @@ export function recordDate(ms: number, lang: string): string {
   }).format(ms);
 }
 
-/** What the page is a record of, its limits, and whether anyone outside checked the software. */
-export function aboutTexts(t: TFunction): string[] {
-  return [
-    t('pilot.result.about.pilot', 'This was a small pilot by Young World Federalists with researchers at the University of Southern Denmark.'),
-    t('pilot.result.about.limits', 'It shows what these members chose, and speaks for nobody else.'),
-    ballotCheckText(t),
-  ];
-}
+/** What the page is a record of and who stands behind it. `credit` is this site's own sentence, or empty. */
+export const aboutTexts = (t: TFunction, record: PublicRecord, credit: string): string[] => [
+  credit,
+  t('pilot.result.about.what', 'Members of {community} wrote draft resolutions together and then voted on them. This is the record of that vote.', { community: record.communityName }),
+  t('pilot.result.about.limits', 'It shows what these members chose, and speaks for nobody else.'),
+].filter(Boolean);
+
+/** What a count that matched has checked, no more than it did. Not "just now": a finished check is kept, so it may be an earlier one. */
+export const checkedText = (t: TFunction, ballots: number): string =>
+  t('pilot.result.check.ballots', 'Your browser checked the {n} ballots served here: each has a valid proof against the voters’ list, none counts twice, and they add up to the totals shown.', { n: ballots });
+
+/** What a count made in this browser cannot tell. Always shown beside the count. */
+export const cannotTellText = (t: TFunction): string =>
+  t('pilot.result.check.cannot', 'It cannot tell who was on the voters’ list, or whether every ballot sent is here.');
+
+/** The limits of the vote itself. The two boxes are known only of the rounds this site stands behind. */
+export const limitTexts = (t: TFunction, listed: boolean): string[] => [
+  ballotCheckText(t),
+  listed ? t('pilot.result.limits.boxes', 'Ballots were sent through two ballot boxes, run by two people. Together those two could have opened ballots before the vote closed.') : '',
+  t('pilot.result.limits.people', 'Members are let in by other members. Nothing here proves that each member is a different person.'),
+].filter(Boolean);
+
+/** The region the record folds a country into (rules.ts, `placeCounts`: South Africa counts with Africa). */
+const regionFor = (code: string): RegionId => (code === 'ZA' ? 'africa' : regionOf(code));
 
 const memberCount = (record: PublicRecord): number => record.credits.length + record.unlisted;
 
@@ -136,7 +168,7 @@ export function countryCount(record: PublicRecord): { n: number; exact: boolean 
   const named = new Set(record.credits.map((c) => c.country).filter((c): c is string => !!c && !listed.has(c)));
   let n = listed.size;
   for (const region of places.filter((p) => p.kind === 'region' && p.code !== 'other')) {
-    const here = [...named].filter((c) => regionOf(c) === region.code);
+    const here = [...named].filter((c) => regionFor(c) === region.code);
     here.forEach((c) => named.delete(c));
     n += Math.max(here.length, Math.ceil(region.count / (SMALLEST_GROUP - 1)));
   }
@@ -145,16 +177,22 @@ export function countryCount(record: PublicRecord): { n: number; exact: boolean 
   return { n, exact: places.every((p) => p.kind === 'country') && counted === memberCount(record) };
 }
 
-/** "21 members in at least 9 countries chose:". */
-export function headlineText(t: TFunction, record: PublicRecord, eligible: number): string {
-  const members = eligible === 1 ? t('pilot.shared.flags.member', '1 member') : t('pilot.shared.flags.members', '{n} members', { n: eligible });
+/** "19 of 21 members voted. They chose:". */
+export const headlineText = (t: TFunction, result: RoundResult): string =>
+  t('pilot.result.headline.voted', '{v} of {e} members voted. They chose:', { v: result.deciding.cast, e: result.eligible });
+
+/**
+ * "The 21 members live in at least 9 countries." Said of the members, never of
+ * the voters: no record tells where those who voted live. Null when it is one
+ * country at the least, or when the places are not those of the voting list
+ * (someone joined or left after it was made).
+ */
+export function countriesText(t: TFunction, record: PublicRecord, eligible: number): string | null {
   const { n, exact } = countryCount(record);
-  // The places are of everyone in the community. When someone joined or left after the voting list was made, they are not the voters' places.
-  if (n === 0 || memberCount(record) !== eligible) return t('pilot.result.headline.members', '{members} chose:', { members });
-  const countries = n === 1 ? t('pilot.shared.flags.country', '1 country') : t('pilot.shared.flags.countries', '{n} countries', { n });
+  if (n < 2 || memberCount(record) !== eligible) return null;
   return exact
-    ? t('pilot.result.headline.countries', '{members} in {countries} chose:', { members, countries })
-    : t('pilot.result.headline.atLeast', '{members} in at least {countries} chose:', { members, countries });
+    ? t('pilot.result.countries.exact', 'The {e} members live in {n} countries.', { e: eligible, n })
+    : t('pilot.result.countries.atLeast', 'The {e} members live in at least {n} countries.', { e: eligible, n });
 }
 
 function regionName(t: TFunction, code: string): string {
@@ -173,7 +211,7 @@ function regionName(t: TFunction, code: string): string {
 /** "Kenya 3, Africa (other countries) 8"; empty when the record gives no places. */
 export function placesText(t: TFunction, record: PublicRecord, lang: string): string {
   const places = shownPlaces(record);
-  const apart = new Set<string>(places.filter((p) => p.kind === 'country').map((p) => regionOf(p.code)));
+  const apart = new Set<string>(places.filter((p) => p.kind === 'country').map((p) => regionFor(p.code)));
   return places.map(({ kind, code, count }) => {
     if (kind === 'country') return `${getCountryName(code, lang)} ${count}`;
     const name = regionName(t, code);
@@ -232,8 +270,12 @@ export function creditGroup(t: TFunction, record: PublicRecord, wrote: boolean, 
   };
 }
 
-export const wroteLabel = (t: TFunction): string => t('pilot.result.credits.wrote', 'Wrote the drafts on the ballot:');
+export const wroteLabel = (t: TFunction): string => t('pilot.result.credits.wrote', 'Wrote one or more of the drafts on the ballot:');
 export const tookPartLabel = (t: TFunction): string => t('pilot.result.credits.tookPart', 'Also took part:');
+
+/** A record says who wrote drafts, not which: nobody is called the author of the chosen text. */
+export const whoWroteText = (t: TFunction): string =>
+  t('pilot.result.credits.notWhich', 'The organizer published each name the way the person asked. The record does not say who wrote which draft.');
 
 export function unlistedText(t: TFunction, record: PublicRecord): string | null {
   if (record.unlisted === 0) return null;
@@ -249,6 +291,6 @@ export function creditLines(t: TFunction, record: PublicRecord, lang: string): s
     const all = [...named.map((c) => (c.country ? `${c.name} (${getCountryName(c.country, lang)})` : c.name)), ...unnamed];
     return all.length > 0 ? [`${label} ${all.join(', ')}.`] : [];
   };
-  const notes = [unlistedText(t, record), noCountryText(t, record)].filter((s): s is string => !!s);
-  return [...line(wroteLabel(t), true), ...line(tookPartLabel(t), false), ...notes];
+  const unlisted = unlistedText(t, record);
+  return [...line(wroteLabel(t), true), ...line(tookPartLabel(t), false), ...(unlisted ? [unlisted] : [])];
 }

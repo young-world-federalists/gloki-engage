@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useDemoMode, withDemo } from '../../../hooks/useDemoMode';
+import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useI18n, type TFunction } from '../../../i18n';
 import {
   listCredits, listDrafts, paths, publishRecord, readRound, rules, type Draft, type Member, type PlaceCount, type RecordRef,
@@ -8,6 +8,8 @@ import {
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { getCountryName } from '../../../utils/countries';
 import { Banner, Button, useToast } from '../../shared';
+import { publicLink } from '../result/publicLink';
+import { publisherLine, standingOf } from '../result/site';
 import { CheckRow, CopyBox, errorText, LoadState, Person, Section, useLoad, type Loaded } from '../shared';
 import { previewCredits } from './credits';
 import Fold from './Fold';
@@ -38,11 +40,19 @@ export const Published: React.FC<{ record: RecordRef }> = ({ record }) => {
   const demo = useDemoMode();
   const { round } = useRound();
   const path = paths.publicResultPath(record);
-  const link = paths.absoluteLink(demo ? withDemo(path) : path, window.location.origin, import.meta.env.BASE_URL);
+  const link = publicLink(record, demo);
+  const listed = standingOf(record, demo) === 'listed';
   return (
     <Section title={t('pilot.organize.published.title', 'The result is public')}>
       <p className={styles.text}>{t('pilot.organize.published.what', 'Anyone with this link can read it, without an account. Send it to the members first, then to everyone else.')}</p>
       <CopyBox text={link} label={t('pilot.organize.published.link', 'Link to the public result')} shareTitle={round.title} />
+      <p className={styles.note}>{t('pilot.result.published.kit', 'A message to send with it, in three languages, is in the reminder kit on this page.')}</p>
+      {!listed && (
+        <Banner tone="warning" title={t('pilot.result.published.unlisted.title', 'The page does not say that you are known here')}>
+          <p>{t('pilot.result.published.unlisted.body', 'Your server is not on this site’s list of publishers, so the page asks readers to treat the result as your claim and offers no document. The people who run this site can add this line to the list:')}</p>
+          <p>{publisherLine(record)}</p>
+        </Banner>
+      )}
       <div className={styles.actions}>
         <Button variant="secondary" onClick={() => navigate(path)}>{t('pilot.organize.published.open', 'Open the public page')}</Button>
       </div>

@@ -11,6 +11,23 @@ interface DraftTextProps {
   matches?: boolean;
 }
 
+/** Whether a text is the ballot's; nothing when it was not checked. */
+export const TextMark: React.FC<{ matches?: boolean }> = ({ matches }) => {
+  const t = useT();
+  if (matches === undefined) return null;
+  return matches ? (
+    <span className={styles.match}>
+      <CircleCheck size={16} aria-hidden />
+      {t('pilot.result.text.matches', 'Same text as on the ballot')}
+    </span>
+  ) : (
+    <span className={styles.mismatch}>
+      <CircleAlert size={16} aria-hidden />
+      {t('pilot.result.text.differs', 'Not the text the ballot was made for. Do not rely on it.')}
+    </span>
+  );
+};
+
 /** A draft's full text behind one tap. A text that is not the ballot's says so without a tap. */
 const DraftText: React.FC<DraftTextProps> = ({ label, body, matches }) => {
   const t = useT();
@@ -19,18 +36,7 @@ const DraftText: React.FC<DraftTextProps> = ({ label, body, matches }) => {
       <summary className={styles.draftSummary}>
         <span className={styles.draftLabel}>
           <span dir="auto">{label}</span>
-          {matches === true && (
-            <span className={styles.match}>
-              <CircleCheck size={16} aria-hidden />
-              {t('pilot.result.text.matches', 'Same text as on the ballot')}
-            </span>
-          )}
-          {matches === false && (
-            <span className={styles.mismatch}>
-              <CircleAlert size={16} aria-hidden />
-              {t('pilot.result.text.differs', 'Not the text the ballot was made for. Do not rely on it.')}
-            </span>
-          )}
+          <TextMark matches={matches} />
         </span>
         <ChevronDown size={20} aria-hidden className={styles.chevron} />
       </summary>

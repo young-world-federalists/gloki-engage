@@ -85,6 +85,7 @@ export interface MomentPhrases {
   voteOpens: string;
   lastDay: string;
   reveal: string;
+  resultOut: string;
   /** Messages: `{title}` is the round's question, `{when}` the date, `{name}` an organizer's own moment. */
   kickoffText: string;
   clinicText: string;
@@ -92,10 +93,12 @@ export interface MomentPhrases {
   voteOpensText: string;
   lastDayText: string;
   revealText: string;
+  resultOutText: string;
   otherText: string;
   localTime: string;
   call: string;
   round: string;
+  result: string;
   /** `{weekday} {day} {month} {year} {time}`; the time is UTC. */
   when: string;
   /** Sunday first, comma separated. */
@@ -274,6 +277,18 @@ export function reminderKit(round: Pick<Round, 'title' | 'settings'>, link: stri
   return messages.sort((a, b) => Date.parse(a.sendAt) - Date.parse(b.sendAt));
 }
 
+/**
+ * The message for when the result is public, with the public page's link. It
+ * is no moment of the round: there is nothing to put in a calendar, and it is
+ * sent once the record is published.
+ */
+export function resultMessage(round: Pick<Round, 'title'>, link: string, say?: Say, options: { phrases?: MomentPhrases } = {}): Omit<ReminderMessage, 'sendAt'> {
+  const words = wordsFrom(say, options.phrases);
+  const write = (title: string) => [words('resultOutText', { title }), words('result', { link })].join('\n');
+  const room = REMINDER_LIMIT - 1 - write('').length;
+  return { key: 'resultOut', title: words('resultOut'), text: write(shorten(oneLine(round.title), Math.max(room, 20))) };
+}
+
 // ─── The phrases ────────────────────────────────────────────────────────────
 // French and Swahili are model-made drafts: a native reader checks them first.
 
@@ -284,16 +299,19 @@ export const ENGLISH: MomentPhrases = {
   voteOpens: 'Voting opens',
   lastDay: 'Voting ends',
   reveal: 'The result opens',
+  resultOut: 'The result is out',
   kickoffText: 'Our round is starting: “{title}”. The kickoff call is on {when}.',
   clinicText: 'Draft clinic for “{title}”: bring a draft, or help with someone else’s. It is on {when}.',
   joinByText: 'Joining and writing for “{title}” end on {when}. Please write or co-sign a draft before then.',
   voteOpensText: 'Voting on “{title}” opens on {when}. Please vote on the phone or computer you joined with.',
   lastDayText: 'Voting on “{title}” ends on {when}. If you have not voted yet, please do it well before the end.',
   revealText: 'The result of “{title}” opens on {when}. Come and see it with us.',
+  resultOutText: 'The result of “{title}” is out. Anyone can read it, without an account. Please pass it on.',
   otherText: '{name}, for “{title}”: {when}.',
   localTime: 'The calendar file shows this in your local time.',
   call: 'Call: {call}',
   round: 'Round: {link}',
+  result: 'Result: {link}',
   when: '{weekday} {day} {month} {year}, {time} UTC',
   weekdays: 'Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday',
   months: 'January,February,March,April,May,June,July,August,September,October,November,December',
@@ -306,16 +324,19 @@ export const FRENCH: MomentPhrases = {
   voteOpens: 'Ouverture du vote',
   lastDay: 'Fin du vote',
   reveal: 'Résultat dévoilé',
+  resultOut: 'Le résultat est public',
   kickoffText: 'Notre tour commence : « {title} ». La réunion de lancement a lieu le {when}.',
   clinicText: 'Atelier d’écriture pour « {title} », le {when}. Apportez un projet, ou aidez à en améliorer un.',
   joinByText: 'Les inscriptions et l’écriture pour « {title} » se terminent le {when}. Écrivez ou cosignez un projet avant.',
   voteOpensText: 'Le vote sur « {title} » ouvre le {when}. Votez sur le téléphone ou l’ordinateur utilisé pour rejoindre le tour.',
   lastDayText: 'Le vote sur « {title} » se termine le {when}. Si vous n’avez pas encore voté, faites-le bien avant la fin.',
   revealText: 'Le résultat de « {title} » est dévoilé le {when}. Venez le découvrir avec nous.',
+  resultOutText: 'Le résultat de « {title} » est public. Tout le monde peut le lire, sans compte. Faites-le circuler.',
   otherText: '{name}, pour « {title} » : {when}.',
   localTime: 'Le fichier de calendrier l’indique à votre heure locale.',
   call: 'Réunion : {call}',
   round: 'Tour : {link}',
+  result: 'Résultat : {link}',
   when: '{weekday} {day} {month} {year}, {time} UTC',
   weekdays: 'dimanche,lundi,mardi,mercredi,jeudi,vendredi,samedi',
   months: 'janvier,février,mars,avril,mai,juin,juillet,août,septembre,octobre,novembre,décembre',
@@ -328,16 +349,19 @@ export const SWAHILI: MomentPhrases = {
   voteOpens: 'Upigaji kura unafunguliwa',
   lastDay: 'Mwisho wa kupiga kura',
   reveal: 'Matokeo yanatangazwa',
+  resultOut: 'Matokeo yametoka',
   kickoffText: 'Raundi yetu inaanza: “{title}”. Mkutano wa uzinduzi ni {when}.',
   clinicText: 'Warsha ya rasimu ya “{title}”: leta rasimu, au msaidie mwingine na rasimu yake. Ni {when}.',
   joinByText: 'Kujiunga na kuandika kwa “{title}” kunaisha {when}. Tafadhali andika rasimu au utie saini moja kabla ya hapo.',
   voteOpensText: 'Upigaji kura wa “{title}” unafunguliwa {when}. Tafadhali piga kura kwa simu au kompyuta uliyotumia kujiunga.',
   lastDayText: 'Upigaji kura wa “{title}” unaisha {when}. Kama bado hujapiga kura, tafadhali piga mapema, kabla ya muda kuisha.',
   revealText: 'Matokeo ya “{title}” yanatangazwa {when}. Karibu tuyaone pamoja.',
+  resultOutText: 'Matokeo ya “{title}” yametoka. Yeyote anaweza kuyasoma bila akaunti. Tafadhali washirikishe wengine.',
   otherText: '{name}, kwa “{title}”: {when}.',
   localTime: 'Faili ya kalenda inaonyesha saa za mahali ulipo.',
   call: 'Mkutano: {call}',
   round: 'Raundi: {link}',
+  result: 'Matokeo: {link}',
   when: '{weekday} {day} {month} {year}, saa {time} UTC',
   weekdays: 'Jumapili,Jumatatu,Jumanne,Jumatano,Alhamisi,Ijumaa,Jumamosi',
   months: 'Januari,Februari,Machi,Aprili,Mei,Juni,Julai,Agosti,Septemba,Oktoba,Novemba,Desemba',
