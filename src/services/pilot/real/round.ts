@@ -505,7 +505,9 @@ export function joinRound(ref: RoundRef): Promise<void> {
     const enrolled = (await holds(ref.community)) && (await read(ref.community, 'is_member', { agent: me }).catch(() => false)) === true;
     if (!enrolled) {
       const profile = await myProfileContract();
-      const enroll = () => joinCommunity({ contractId: ref.community, host: hostOf(ref), serverUrl: myNode(), profile });
+      // A round's link does not say which source its community was made from: always the current one. A
+      // community made by a build from before that source (22 December 2026) takes no new people.
+      const enroll = () => joinCommunity({ contractId: ref.community, host: hostOf(ref), serverUrl: myNode(), profile, edition: 2 });
       try {
         await enroll();
       } catch (err) {

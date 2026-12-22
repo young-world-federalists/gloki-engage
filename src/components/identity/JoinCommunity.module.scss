@@ -196,3 +196,30 @@
     margin-top: 2px;
   }
 }
+
+// After a knock: sending a message by hand is the fallback, folded away.
+.fallback {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  font-size: $text-sm;
+  color: $text-soft;
+
+  > summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    color: $text;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  &[open] > summary {
+    margin-bottom: $spacing-sm;
+  }
+
+  > .message {
+    margin-bottom: $spacing-sm;
+  }
+}

@@ -11,10 +11,10 @@ export async function source(name) {
   return { [`${name}.sol`]: await readFile(new URL(`${name}.sol`, SOL), 'utf8') };
 }
 
-/** A new agent, registered on the node. */
-export async function agent() {
+/** A new agent, registered on the node (or on another one: `node`). */
+export async function agent(node = NODE) {
   const key = await newP256Key();
-  const ibc = await Ibc.connect(NODE, { agent: addressOf(key.publicKey), root: p256Signer(key) });
+  const ibc = await Ibc.connect(node, { agent: addressOf(key.publicKey), root: p256Signer(key) });
   await ibc.register();
   return ibc;
 }

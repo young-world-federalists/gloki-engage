@@ -3,12 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import { Banner, Button } from '../shared';
 import { useT } from '../../i18n';
 import { isPilot } from '../../appMode';
-import { communityAccess, letIn } from '../../services/contracts/glokiEngageCommunity';
-import { agentInRequest, nameInParams, requestInParams } from '../../utils/joinRequest';
+import { communityAccess, communityEdition, letIn, myOpenInvitations, takeBackInvitation } from '../../services/contracts/glokiEngageCommunity';
+import { agentInRequest, knockInParams, nameInParams, requestInParams } from '../../utils/joinRequest';
 import styles from './LetIn.module.scss';
 import { errorText, reportError } from '../../services/errorText';
 import { useRequesterSummaries, useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { vouch } from '../../services/verificationRegistry';
+import { refreshKnocks } from '../../hooks/useDoorKnocks';
 
 interface LetInProps {
   communityId: string;
@@ -28,17 +29,30 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
   const [params, setParams] = useSearchParams();
   const [membersOnly, setMembersOnly] = useState<{ id: string; yes: boolean } | null>(null);
   const [request, setRequest] = useState(() => requestInParams(params));
-  // The request the page was opened with, from the person's own link.
-  const [opened] = useState(() => requestInParams(params));
-  // The name the person put in their link: their own word, used only when the vouch request has none.
-  const [openedName] = useState(() => nameInParams(params));
-  const fromLink = useRef(!!requestInParams(params));
+  // The request the page was opened with, and whose it is:
+  // - from the person's own link, with the name they put there: their own word, used only when the
+  //   vouch request has none;
+  // - or from the menu's row for a knock (`knocked`): they pressed Join on this member's invitation.
+  const read = () => ({ request: requestInParams(params), name: nameInParams(params), knocked: knockInParams(params) });
+  const [{ request: opened, name: openedName, knocked }, setArrived] = useState(read);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   // The person let in last, kept for the vouch that may follow.
   const [admitted, setAdmitted] = useState('');
+  // The menu can bring another request while this page is open.
+  const arriving = requestInParams(params);
+  if (arriving && arriving !== opened) {
+    setArrived(read());
+    setRequest(arriving);
+    setOutcome(null);
+    setAdmitted('');
+  }
   const [vouching, setVouching] = useState(false);
   const [vouchOutcome, setVouchOutcome] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  // This member's own invitations that would still let someone in.
+  const [open, setOpen] = useState<string[]>([]);
+  const [takingBack, setTakingBack] = useState(false);
+  const [takenBack, setTakenBack] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const registry = useVerificationRegistry();
   const names = useRequesterSummaries();
@@ -57,13 +71,22 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
     };
   }, [communityId]);
 
+  useEffect(() => {
+    let cancelled = false;
+    communityEdition(communityId)
+      .then((edition) => (edition === 2 ? myOpenInvitations(communityId) : []))
+      .then((list) => !cancelled && setOpen(list), () => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [communityId]);
+
   const shown = membersOnly?.id === communityId && membersOnly.yes;
   // Opened from a person's request link: the box is what the member came for.
   useEffect(() => {
-    if (!shown || !fromLink.current) return;
-    fromLink.current = false;
+    if (!shown || !opened) return;
     sectionRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }, [shown]);
+  }, [shown, opened]);
 
   if (!shown) return null;
 
@@ -86,6 +109,7 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
     setVouchOutcome(null);
     try {
       await letIn(communityId, agent);
+      void refreshKnocks();
       setAdmitted(agent);
       setRequest('');
       if (requestInParams(params)) setParams({}, { replace: true });
@@ -100,6 +124,22 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
       setOutcome({ tone: 'error', text: t('members.letIn.failed', "They were not let in. {error}", { error: errorText(err, t) }) });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleTakeBack = async () => {
+    setTakingBack(true);
+    setTakenBack(null);
+    try {
+      for (const ticket of open) await takeBackInvitation(communityId, ticket);
+      setTakenBack({ tone: 'success', text: t('members.invites.takenBack', 'Taken back. Those links no longer let anyone in.') });
+    } catch (err) {
+      reportError('LetIn.takeBack', err);
+      setTakenBack({ tone: 'error', text: t('members.invites.failed', 'Not every invitation was taken back. {error}', { error: errorText(err, t) }) });
+    } finally {
+      // What is left, whichever way it went: one may have been used meanwhile.
+      setOpen(await myOpenInvitations(communityId).catch(() => open));
+      setTakingBack(false);
     }
   };
 
@@ -132,7 +172,11 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
           : t('members.letIn.title', 'Let someone in')}
       </h2>
       <p id="letInHelp" className={styles.help}>
-        {opened && agent && request === opened
+        {opened && agent && request === opened && knocked
+          ? requesterName
+            ? t('members.letIn.helpFromKnockNamed', '{name} pressed Join on your invitation. Let them in only if you know them. Once in, they can read everything in this community, and this cannot be undone.', { name: requesterName })
+            : t('members.letIn.helpFromKnock', 'Someone pressed Join on your invitation. Let them in only if you know them. Once in, they can read everything in this community, and this cannot be undone.')
+          : opened && agent && request === opened
           ? t('members.letIn.helpFromLink', 'Let them in only if you know them and they sent you this link themselves. Once in, they can read everything in this community, and this cannot be undone.')
           : t('members.letIn.help', 'A person who wants to join sends you a link or a code. Paste it here. Let in only someone you know, who sent it to you themselves. Once you let them in they can read everything in this community, and this cannot be undone.')}
       </p>
@@ -192,6 +236,26 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
           {vouchOutcome && (
             <Banner tone={vouchOutcome.tone} className={styles.outcome}>{vouchOutcome.text}</Banner>
           )}
+        </div>
+      )}
+      {(open.length > 0 || takenBack) && (
+        <div className={styles.vouch}>
+          <h3 className={styles.title}>{t('members.invites.title', 'Your open invitations')}</h3>
+          {open.length > 0 && (
+            <>
+              <p className={styles.help}>
+                {open.length === 1
+                  ? t('members.invites.one', 'One invitation you made has not been used. Whoever has that link can still join.')
+                  : t('members.invites.many', '{n} invitations you made have not been used. Whoever has one of those links can still join.', { n: open.length })}
+              </p>
+              <Button variant="secondary" loading={takingBack} onClick={handleTakeBack}>
+                {open.length === 1
+                  ? t('members.invites.takeBackOne', 'Take it back')
+                  : t('members.invites.takeBackMany', 'Take them back')}
+              </Button>
+            </>
+          )}
+          {takenBack && <Banner tone={takenBack.tone} className={styles.outcome}>{takenBack.text}</Banner>}
         </div>
       )}
     </section>

@@ -15,9 +15,11 @@ const Share = lazy(() => import('./Share'));
 
 interface IdentityTrustProps {
   communityId: string;
+  /** Makes an invitation and copies it. */
+  onShareInvite: () => void;
 }
 
-const IdentityTrust: React.FC<IdentityTrustProps> = ({ communityId }) => {
+const IdentityTrust: React.FC<IdentityTrustProps> = ({ communityId, onShareInvite }) => {
   const { communityMembers, communityProperties } = useAppSelector((s) => s.communities);
   const { publicKey } = useAppSelector((s) => s.user);
   const t = useT();
@@ -118,7 +120,7 @@ const IdentityTrust: React.FC<IdentityTrustProps> = ({ communityId }) => {
         {showShare && (
           <div className={styles.shareEmbed}>
             <Suspense fallback={<p>{t('common.loading', 'Loading…')}</p>}>
-              <Share communityId={communityId} />
+              <Share communityId={communityId} onCopy={onShareInvite} />
             </Suspense>
           </div>
         )}

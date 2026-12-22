@@ -5,14 +5,16 @@ import styles from './Share.module.scss';
 import { useAppSelector } from '../../store/hooks';
 import { useT } from '../../i18n';
 
-import { encodeCommunityInvitation } from '../../services/encodeDecode';
-import { inviteMessage } from '../../utils/inviteMessage';
+import { inviteLink } from '../../utils/inviteMessage';
+import { useInvitation } from '../../hooks/useInvitation';
 
 interface ShareProps {
   communityId: string;
+  /** Makes an invitation and copies it (the community page's own action). */
+  onCopy: () => void;
 }
 
-const Share: React.FC<ShareProps> = ({ communityId }) => {
+const Share: React.FC<ShareProps> = ({ communityId, onCopy }) => {
   const qrSectionRef = useRef<HTMLDivElement>(null);
   const t = useT();
   const name = useAppSelector((state) => state.communities.communityProperties[communityId]?.name) ?? '';
@@ -27,18 +29,10 @@ const Share: React.FC<ShareProps> = ({ communityId }) => {
   const agent = publicKey || '';
   const contract = communityContract?.id || '';
 
-  // Only include the three fields needed for sharing
-  const credentials = {
-    server,
-    agent,
-    contract,
-  };
-
-  const qrData = encodeCommunityInvitation(server, agent, contract);
-
-  const handleCopyCredentials = () => {
-    navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name, by }));
-  };
+  // The link as a picture anyone may see holds no key: a person who scans it at a members-only
+  // community is let in by a member. The copied invitation is made for one person (onCopy).
+  const { shown } = useInvitation(communityId, !!publicKey);
+  const link = inviteLink({ server, agent, contract, name, by, ...shown });
 
   const handleDownloadQR = () => {
     if (!qrSectionRef.current) {
@@ -160,7 +154,7 @@ const Share: React.FC<ShareProps> = ({ communityId }) => {
           <h3>{t('share.qrTitle', 'QR code for this community')}</h3>
           <div className={styles.qrCodeContainer}>
             <QRCodeSVG
-              value={qrData}
+              value={link}
               size={320}
               level="M"
               // The quiet zone a scanner needs (4 modules), drawn by the code itself,
@@ -178,14 +172,14 @@ const Share: React.FC<ShareProps> = ({ communityId }) => {
           <h3>{t('join.credentialsLabel', 'Invitation text')}</h3>
           <div className={styles.communityDetails}>
             <pre className={styles.scrollXNoWrap}>
-              {JSON.stringify(credentials, null, 2)}
+              {link}
             </pre>
           </div>
         </div>
 
         <div className={styles.actionsSection}>
           <div className={styles.actionButtons}>
-            <button onClick={handleCopyCredentials} className={styles.actionButton}>
+            <button onClick={onCopy} className={styles.actionButton}>
               <Copy size={20} />
               {t('share.copy', 'Copy the invitation')}
             </button>

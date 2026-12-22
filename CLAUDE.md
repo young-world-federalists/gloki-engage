@@ -81,6 +81,19 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   the community lists (`issuePass` in `services/contracts/glokiEngageCommunity.ts`): never send it on
   a link's word, and never create an issue when the community's answer is unknown. It keeps strangers
   out; it hides nothing from the nodes. Not audited. On a node: `tools/ibc-check/members-only.mjs`.
+  Doors (22 Dec 2026, `CommunityDoor.sol`, `services/contracts/communityDoor.ts`): each member who
+  invites to a members-only community has one door on their own node, and the invitation link names
+  it. A refused newcomer knocks there as a guest; the inviter's menu shows the knock (red dot) and
+  opens the let-in page. A knock lets no one in, only the owner reads knocks, the door takes no
+  partners and is never public. Older invitations without a door still work by sending a link.
+  Invitations (22 Dec 2026, later): making one is the member's approval, with their passkey, of one
+  person for 7 days (`invite`). The link carries a key after its `#` (never put it in a query, a log
+  or a QR code); the newcomer signs their agent id with it (`accept_invitation`, `utils/invitationKey.ts`)
+  and is in with no one at the other end. A second person with the same link knocks at the door.
+  While an invitation is open anyone may be a guest, so a members-only community's deploy says its
+  name alone and the rest goes in `set_up`: never add an argument there that strangers may not see.
+  Communities from before (`sol/earlier/GlokiEngageCommunity.sol`, `COMMUNITY_BEFORE`) keep the door;
+  never edit that file, or no one can join them. `tools/ibc-check/invitations.mjs`.
 - **The list of verified people is not public** (2026-12-13; same doc): `GlokiVerification.sol`
   answers the whole list to verified people only (`get_status`), a signed-in person what concerns
   them (`get_mine`) and yes or no for ids they hold (`get_trust`), a visitor a count (`get_summary`).

@@ -17,6 +17,18 @@ export interface Invite extends InviteCode {
   name: string;
   /** The inviter's first name, as their profile gave it. */
   by: string;
+  /**
+   * The inviter's door (CommunityDoor.sol) on their node, where the newcomer's app knocks so the
+   * inviter is asked to let them in; '' in an invitation made before doors.
+   */
+  door: string;
+  /** Which source the community is of (services/contracts/glokiEngageCommunity.ts). */
+  edition: 1 | 2;
+  /**
+   * The key that lets one person into a members-only community (invitationKey.ts), or ''. Whoever
+   * has it can come in, so a link carries it after its "#", which browsers send to no server.
+   */
+  key: string;
 }
 
 /** The query parameter of the join page that holds a link's invitation. */
@@ -25,17 +37,14 @@ export const INVITE_PARAM = 'invite';
 const AGENT = /^0x[0-9a-fA-F]{40}$/;
 /** A contract's id on an ibc-go node: 32 bytes as hex. */
 const CONTRACT = /^0x[0-9a-fA-F]{64}$/;
+/** A link's key, as its fragment gives it. */
+const KEY_IN_HASH = /^#k=([0-9a-f]{64})$/;
 const NAME_LIMIT = 80;
 /** No honest invitation is longer; anything above is not read at all. */
 const CODE_LIMIT = 2000;
 
 function base(): string {
   return `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}`;
-}
-
-/** The address of the page where an invitation is opened or pasted. */
-function joinPageUrl(): string {
-  return `${base()}/identity/join`;
 }
 
 function toBase64Url(text: string): string {
@@ -80,13 +89,19 @@ function nodeOrigin(value: unknown): string {
   return url.origin;
 }
 
-/** The invitation as one query value: base64url of compact JSON. */
-export function encodeInvite(invite: Invite): string {
-  return toBase64Url(JSON.stringify([1, invite.server, invite.agent, invite.contract, plainWords(invite.name), plainWords(invite.by)]));
+/** The invitation as one query value: base64url of compact JSON, without its key. */
+function encodeInvite(invite: Invite): string {
+  const parts: unknown[] = [invite.edition, invite.server, invite.agent, invite.contract, plainWords(invite.name), plainWords(invite.by)];
+  if (CONTRACT.test(invite.door)) parts.push(invite.door);
+  return toBase64Url(JSON.stringify(parts));
 }
 
-/** Reads an invitation code; null when it is not one. A garbled or cut-short code gives null, never a throw. */
-export function parseInvite(code: string | null | undefined): Invite | null {
+/**
+ * Reads an invitation code, and its key from the link's fragment (`hash`, "#k=…"); null when it is
+ * not one. A garbled or cut-short code gives null, never a throw. A fragment that is no key is left
+ * out: the invitation then works as one without a key.
+ */
+export function parseInvite(code: string | null | undefined, hash = ''): Invite | null {
   if (typeof code !== 'string' || !code || code.length > CODE_LIMIT || !/^[\w-]+$/.test(code)) return null;
   let parts: unknown;
   try {
@@ -94,16 +109,24 @@ export function parseInvite(code: string | null | undefined): Invite | null {
   } catch {
     return null;
   }
-  if (!Array.isArray(parts) || parts[0] !== 1 || parts.length < 4) return null;
-  const [, server, agent, contract, name, by] = parts as unknown[];
+  if (!Array.isArray(parts) || (parts[0] !== 1 && parts[0] !== 2) || parts.length < 4) return null;
+  const edition = parts[0];
+  const [, server, agent, contract, name, by, door] = parts as unknown[];
   const origin = nodeOrigin(server);
   if (!origin || typeof agent !== 'string' || !AGENT.test(agent) || typeof contract !== 'string' || !CONTRACT.test(contract)) return null;
-  return { server: origin, agent, contract, name: plainWords(name), by: plainWords(by) };
+  // A door that is not a contract id is left out: the invitation still works, the old way.
+  const doorId = typeof door === 'string' && CONTRACT.test(door) ? door : '';
+  return { server: origin, agent, contract, name: plainWords(name), by: plainWords(by), door: doorId, edition, key: KEY_IN_HASH.exec(hash)?.[1] ?? '' };
+}
+
+/** The page that opens an invitation, inside the app. */
+export function invitePath(invite: Invite): string {
+  return `/identity/join?${INVITE_PARAM}=${encodeInvite(invite)}${invite.key ? `#k=${invite.key}` : ''}`;
 }
 
 /** The link to send: the join page, with the invitation in it. */
-function inviteLink(invite: Invite): string {
-  return `${joinPageUrl()}?${INVITE_PARAM}=${encodeInvite(invite)}`;
+export function inviteLink(invite: Invite): string {
+  return `${base()}${invitePath(invite)}`;
 }
 
 /**
@@ -123,8 +146,8 @@ export function inviteMessage(t: TFunction, invite: Invite): string {
  * it, a community name with a brace in it included, do not matter). Null when there is none.
  */
 export function inviteFromText(text: string): Invite | null {
-  const link = /[?&]invite=([\w-]+)/.exec(text);
-  if (link) return parseInvite(link[1]);
+  const link = /[?&]invite=([\w-]+)(#k=[0-9a-f]{64}(?![0-9a-f]))?/.exec(text);
+  if (link) return parseInvite(link[1], link[2]);
   const to = text.lastIndexOf('}');
   const from = text.lastIndexOf('{', to);
   if (from < 0 || to <= from) return null;
@@ -134,7 +157,7 @@ export function inviteFromText(text: string): Invite | null {
     const { server, agent, contract } = parsed as Record<string, unknown>;
     if (typeof server !== 'string' || typeof agent !== 'string' || typeof contract !== 'string') return null;
     if (!server || !agent || !contract) return null;
-    return { server, agent, contract, name: '', by: '' };
+    return { server, agent, contract, name: '', by: '', door: '', edition: 1, key: '' };
   } catch {
     return null;
   }
@@ -147,21 +170,22 @@ export function inviteFromText(text: string): Invite | null {
 const PENDING_KEY = 'gloki.pendingInvite';
 
 /** Keeps an opened invitation while the person signs in and gives their name. */
-export function rememberInvite(code: string): void {
+export function rememberInvite(invite: Invite): void {
   try {
-    if (parseInvite(code)) localStorage.setItem(PENDING_KEY, code);
+    localStorage.setItem(PENDING_KEY, invitePath(invite));
   } catch {
     /* storage blocked: the address still carries the invitation */
   }
 }
 
-/** The invitation waiting to be finished, as its code; '' when none. */
-export function pendingInvite(): string {
+/** The invitation waiting to be finished; null when none. */
+export function pendingInvite(): Invite | null {
   try {
-    const code = localStorage.getItem(PENDING_KEY) ?? '';
-    return parseInvite(code) ? code : '';
+    const kept = localStorage.getItem(PENDING_KEY) ?? '';
+    // Before keys the bare code was kept.
+    return inviteFromText(kept) ?? parseInvite(kept);
   } catch {
-    return '';
+    return null;
   }
 }
 

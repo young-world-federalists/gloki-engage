@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useState, useCallback, Suspense, lazy } from 'react';
+import React, { useMemo, useEffect, useRef, useState, useCallback, Suspense, lazy } from 'react';
 import { Routes, Route, useParams, useNavigate, Navigate, useLocation, matchPath } from 'react-router-dom';
 import { Home, Users2, MessageSquare, Users, Coins, Share2, UserPlus, ArrowLeft, PlusCircle, Shield, Link2, RotateCcw, Settings, PenLine } from 'lucide-react';
 import { SlideOutMenu, Button, type SlideOutMenuItem } from '../components/shared';
@@ -7,6 +7,7 @@ import { useT } from '../i18n';
 import { isPilot } from '../appMode';
 import { communitiesForMode, setDemoDataMode } from '../services/dataMode';
 import { useDemoMode } from '../hooks/useDemoMode';
+import { useInvitation } from '../hooks/useInvitation';
 import { TwoStatePage, RealOnlyPage, DemoOnlyPage } from '../components/shared';
 import { isGlokiEngageCommunityContract } from '../services/contracts/glokiEngageCommunity';
 import { resetDemoCommunity } from '../services/demo/seedDemoCommunity';
@@ -32,6 +33,8 @@ const CommunitySettings = lazy(() => import('../components/community/CommunitySe
 const WriteTogetherPage = lazy(() => import('../components/community/writeTogether/WriteTogetherPage'));
 import CommunityHome from '../components/community/CommunityHome';
 import { inviteMessage } from '../utils/inviteMessage';
+import { INVITATION_DAYS, withdrawInvitation } from '../services/contracts/glokiEngageCommunity';
+import { errorKind, errorText, reportError } from '../services/errorText';
 
 // ─── Collab page wrapper ────────────────────
 const CollabPage: React.FC<{ communityId: string }> = ({ communityId }) => {
@@ -139,6 +142,7 @@ const CommunityView: React.FC = () => {
   const flag = useDemoMode();
   const isDemo = flag && !REAL_ONLY_SUB_PAGES.has(subPage);
   setDemoDataMode(isDemo);
+  const invitation = useInvitation(communityId ?? '', !isDemo && !!publicKey);
   const contract = useMemo(
     () => communitiesForMode(contracts, isDemo).find((c) => c.id === communityId),
     [contracts, communityId, isDemo],
@@ -154,7 +158,17 @@ const CommunityView: React.FC = () => {
   // the page shows "Loading", after it (still missing) "not found".
   const needsProps = !!communityId && (!props || Object.keys(props).length === 0) && !!publicKey && !!serverUrl;
   const [propsReadFor, setPropsReadFor] = useState<string | null>(null);
-  const fetching = needsProps && propsReadFor !== communityId;
+  // Read again once the community shows up in the person's list: a page opened the moment they
+  // joined can come before the list has it, and that first read goes the wrong way. A refused read
+  // is tried a few more times: a node that has just joined answers from the history it has
+  // replayed so far, and may not have reached the let-in yet.
+  const [propsTry, setPropsTry] = useState(0);
+  const propsTries = useRef<{ id: string; n: number }>({ id: '', n: 0 });
+  const propsInFlight = useRef('');
+  const propsKey = `${communityId}|${contract ? 'listed' : 'unlisted'}|${propsTry}`;
+  // Opened by the join itself: the person's node can take half a minute to catch up.
+  const justJoined = !!(location.state as { joined?: boolean } | null)?.joined;
+  const fetching = needsProps && propsReadFor !== propsKey;
 
   const handleContractWrite = useCallback(
     (event: BlockchainEvent) => {
@@ -177,11 +191,22 @@ const CommunityView: React.FC = () => {
     // them correctly) — calling the demo-era fetchCommunityProperties on one
     // fails silently and leaves this page stuck on "Community not found"
     // forever, even though the community and its contract are both real.
-    if (fetching && publicKey && serverUrl) {
+    // One read per try: the effect runs again on other changes while a read is out.
+    if (fetching && publicKey && serverUrl && propsInFlight.current !== propsKey) {
+      propsInFlight.current = propsKey;
       const fetchProperties = contract && isGlokiEngageCommunityContract(contract)
         ? dispatch(fetchGlokiEngageCommunityDetails({ contractId: communityId, serverUrl, publicKey }))
         : dispatch(fetchCommunityProperties({ contractId: communityId, serverUrl, publicKey }));
-      fetchProperties.finally(() => setPropsReadFor(communityId));
+      void fetchProperties.then((result) => {
+        if (propsTries.current.id !== communityId) propsTries.current = { id: communityId, n: 0 };
+        const n = propsTries.current.n;
+        if (result.type.endsWith('/rejected') && n < (justJoined ? 14 : 2)) {
+          propsTries.current.n = n + 1;
+          window.setTimeout(() => setPropsTry((k) => k + 1), Math.min(1000 * (n + 1), 3000));
+          return;
+        }
+        setPropsReadFor(propsKey);
+      });
     }
 
     if (publicKey && serverUrl && communityId && !communityMembers[communityId]) {
@@ -192,7 +217,7 @@ const CommunityView: React.FC = () => {
     return () => {
       eventStreamService.removeEventListener('contract_write', handleContractWrite);
     };
-  }, [communityId, fetching, contract, dispatch, publicKey, serverUrl, communityMembers, handleContractWrite]);
+  }, [communityId, fetching, contract, propsKey, justJoined, dispatch, publicKey, serverUrl, communityMembers, handleContractWrite]);
 
   // Record user activity + fetch active-member count on community entry.
   // Old communities lack `record_activity` / `get_active_members`; both fall back silently.
@@ -277,8 +302,37 @@ const CommunityView: React.FC = () => {
       agent: publicKey || '',
       contract: communityId,
     };
+    let extras = invitation.ready;
+    if (!extras) {
+      // A members-only community: the invitation is this member's approval of one person, so their
+      // node asks them now. Then the copy needs a fresh press.
+      try {
+        extras = await invitation.prepare();
+      } catch (err) {
+        // Closing the node's window is a choice, not a failure.
+        if (['declined', 'windowClosed'].includes(errorKind(err))) return;
+        reportError('CommunityView.invite', err);
+        showAlert(t('community.inviteFailed', 'The invitation was not made. {error}', { error: errorText(err, t) }));
+        return;
+      }
+      if (extras.key || extras.edition === 1) {
+        const copy = await showConfirm(
+          extras.key
+            ? t('community.inviteKeyBody', 'This invitation lets in one person, who joins without waiting for you. Send it only to them. It works for {n} days. Make a new one for each person.', { n: INVITATION_DAYS })
+            : extras.door
+              ? t('community.inviteReadyBody', 'Your invitation is ready. People who open it and press Join will show up in your menu for you to let in.')
+              : t('community.inviteNoDoorBody', 'Your invitation is ready. The people you invite will send you a link to be let in.'),
+          { title: t('community.inviteReadyTitle', 'Invitation ready'), confirmLabel: t('share.copy', 'Copy the invitation') },
+        );
+        if (!copy) {
+          // Nobody has this link, so nothing should answer to it.
+          if (extras.key) void withdrawInvitation(communityId, extras.key).catch((err) => console.warn('[CommunityView] unused invitation left open:', err));
+          return;
+        }
+      }
+    }
     try {
-      await navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName }));
+      await navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName, ...extras }));
       showAlert(
         t('community.joinLinkCopiedBody', 'Paste it in WhatsApp or an email to the person you want to invite. They open the link and press Join.'),
         { title: t('community.joinCopiedTitle', 'Invitation copied') },
@@ -434,7 +488,7 @@ const CommunityView: React.FC = () => {
               />
               <Route path="members" element={<TwoStatePage><Members communityId={communityId!} onShareInvite={() => void handleShareJoinCredentials()} /></TwoStatePage>} />
               <Route path="currency" element={<DemoOnlyPage><Currency communityId={communityId!} /></DemoOnlyPage>} />
-              <Route path="identity" element={<RealOnlyPage><IdentityTrust communityId={communityId!} /></RealOnlyPage>} />
+              <Route path="identity" element={<RealOnlyPage><IdentityTrust communityId={communityId!} onShareInvite={() => void handleShareJoinCredentials()} /></RealOnlyPage>} />
               <Route path="settings" element={<DemoOnlyPage><CommunitySettings communityId={communityId!} /></DemoOnlyPage>} />
               <Route path="create-initiative" element={<RealOnlyPage><CreateInitiativePage /></RealOnlyPage>} />
               <Route path="write-together" element={<DemoOnlyPage><WriteTogetherPage communityId={communityId!} /></DemoOnlyPage>} />

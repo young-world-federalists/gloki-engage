@@ -34,7 +34,8 @@ async function soon(ask) {
 
 console.log('A members-only community');
 const [organizer, ana, ben, cleo, newcomer] = await Promise.all(Array.from({ length: 5 }, agent));
-const com = await deploy(organizer, C, { name: 'Pilot', description: '', node: NODE, profile: 'p', members_only: true, reader_pass: PASS });
+const com = await deploy(organizer, C, { name: 'Pilot', description: '', node: '', profile: '', members_only: true });
+await organizer.write(com, 'set_up', { reader_pass: PASS, description: '', node: NODE, profile: 'p' });
 const papers = new Map();
 async function comeIn(who) {
   eq((await partnerJoin(who, organizer, com, C)).reply, true);
