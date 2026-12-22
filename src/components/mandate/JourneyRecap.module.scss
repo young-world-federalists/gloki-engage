@@ -1,19 +1,10 @@
 @use '../../styles/variables' as *;
 
+// Flat: the recap sits inside the stage's own card, never a box in a box.
 .recap {
   display: flex;
   flex-direction: column;
   gap: $spacing-md;
-  padding: $spacing-lg;
-  background: $surface;
-  border: 1px solid $gray-200;
-  border-radius: $radius-lg;
-  box-shadow: $shadow-sm;
-
-  @include dark {
-    background: $dark-bg;
-    border-color: $dark-border;
-  }
 }
 
 .title {

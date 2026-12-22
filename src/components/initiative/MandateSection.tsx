@@ -1,0 +1,150 @@
+import React, { useId, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronDown, ChevronUp } from 'lucide-react';
+import ErrorBoundary from '../shared/ErrorBoundary';
+import StageGate from '../community/StageGate';
+import ConvictionStaking from '../collaboration/flows/voting/ConvictionStaking';
+import { useI18n } from '../../i18n';
+import { useMandate, useMandateWords } from '../../hooks/useMandate';
+import { useMandateBacking } from '../../hooks/useMandateBacking';
+import { useIssueMoverDetail } from '../../hooks/useIssueMovers';
+import { isDemoDataMode } from '../../services/dataMode';
+import { msgText } from '../../services/pathway/progressMessages';
+import {
+  BACKERS,
+  BACKING_RULE,
+  SECRET_PEOPLE,
+  decidedLines,
+  methodLine,
+  noWinnerLine,
+  optionLines,
+  optionText,
+  turnoutLines,
+} from '../../services/pathway/mandateRecord';
+import styles from './MandateSection.module.scss';
+
+interface MandateSectionProps {
+  issueId: string;
+  communityId: string;
+}
+
+/**
+ * The issue page's Mandate section (PLAN.md 5.2 W1-G; W2-1 places it). First the decision: the
+ * winning solution, its writer and who decided it, or, when the vote ended with no winner, the
+ * line that says why. Then backing (a winner only), every option's result behind "All results",
+ * and the way to the mandate's own page. It names the winning writer, never a voter.
+ *
+ * The decision carries `data-pathway="first-item"` (tools/ui-check/pathway-layout.mjs).
+ */
+const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId }) => {
+  const { t, tn } = useI18n();
+  const data = useMandate(issueId, communityId);
+  const words = useMandateWords(data, issueId, communityId);
+  const { isMover } = useIssueMoverDetail(issueId);
+  const [open, setOpen] = useState(false);
+  const resultsId = useId();
+  const { record, winner, state, credits } = data;
+  const say = (m: Parameters<typeof msgText>[2]) => msgText(t, tn, m);
+
+  let body: React.ReactNode;
+  if (state === 'error') {
+    body = <p className={styles.note}>{t('pathway.mandate.sectionFailed', 'The result did not load. Reload the page to try again.')}</p>;
+  } else if (state === 'noResult') {
+    body = <p className={styles.note}>{t('mandate.real.noResult', 'This issue has no result yet. The mandate shows here after the vote.')}</p>;
+  } else if (!record) {
+    body = <p className={styles.note} role="status">{t('common.loading', 'Loading…')}</p>;
+  } else {
+    const won = record.outcome === 'winner' && !!winner;
+    const noWinner = noWinnerLine(record, words.fmt);
+    body = (
+      <>
+        {won ? (
+          <div className={styles.decision}>
+            <p className={styles.chosen} data-pathway="first-item">{winner.text}</p>
+            {winner.author && (
+              <p className={styles.meta}>{t('pathway.mandate.writtenBy', 'Written by {name}', { name: words.name(winner.author) })}</p>
+            )}
+            {decidedLines(record, words).map((m, i) => <p key={i} className={styles.note}>{say(m)}</p>)}
+          </div>
+        ) : (
+          <div className={styles.decision}>
+            {noWinner && <p className={styles.chosen} data-pathway="first-item">{say(noWinner)}</p>}
+            {turnoutLines(record).map((m, i) => <p key={i} className={styles.note}>{say(m)}</p>)}
+            {isMover && (
+              <Link className={styles.link} to={`/community/${communityId}/create-initiative?from=${encodeURIComponent(issueId)}`}>
+                {t('pathway.mandate.newIssueFrom', 'Start a new issue from this one')}
+              </Link>
+            )}
+          </div>
+        )}
+
+        {won && <SectionBacking issueId={issueId} communityId={communityId} />}
+
+        {record.options.length > 0 && (
+          <div className={styles.results}>
+            <button
+              type="button"
+              className={styles.fold}
+              aria-expanded={open}
+              aria-controls={open ? resultsId : undefined}
+              onClick={() => setOpen((v) => !v)}
+            >
+              {t('pathway.mandate.allResults', 'All results')}
+              {open ? <ChevronUp size={18} aria-hidden /> : <ChevronDown size={18} aria-hidden />}
+            </button>
+            {open && (
+              <div id={resultsId} className={styles.resultsBody}>
+                <p className={styles.note}>{say(methodLine(credits))}</p>
+                <ul className={styles.options}>
+                  {optionLines(record).map((line) => (
+                    <li key={line.id} className={styles.option}>{optionText(t, tn, line, words.fmt)}</li>
+                  ))}
+                </ul>
+                {record.secret && <p className={styles.note}>{say(SECRET_PEOPLE())}</p>}
+              </div>
+            )}
+          </div>
+        )}
+
+        <Link className={styles.link} to={`/mandate/${communityId}/${issueId}`}>
+          {won ? t('pathway.mandate.read', 'Read the mandate') : t('pathway.mandate.readRecord', 'Read how this was decided')}
+        </Link>
+      </>
+    );
+  }
+
+  return (
+    <section id="mandate" className={styles.section} aria-labelledby="mandate-heading">
+      <h2 id="mandate-heading" tabIndex={-1} className={styles.heading}>{t('pathway.mandate.decisionHeading', 'The decision')}</h2>
+      {body}
+    </section>
+  );
+};
+
+/** Backing, under the decision: a plain count on a real page, the conviction control in the demo. */
+const SectionBacking: React.FC<MandateSectionProps> = ({ issueId, communityId }) => {
+  const { t, tn } = useI18n();
+  const demo = isDemoDataMode();
+  // The count is for everyone who can read the issue; the button sits behind the stage's gate.
+  const { backing } = useMandateBacking(demo ? null : issueId);
+  return (
+    <div className={styles.backing}>
+      <h3 className={styles.subheading}>{t('pathway.mandate.backingHeading', 'Backing')}</h3>
+      {!demo && backing && <p className={styles.body}>{msgText(t, tn, BACKERS(backing.count))}</p>}
+      {!demo && <p className={styles.note}>{msgText(t, tn, BACKING_RULE())}</p>}
+      <ErrorBoundary fallbackMessage={t('mandate.stakeError', 'Backing did not load. This error does not change what you saved before.')}>
+        <StageGate communityId={communityId} stage="mandate">
+          <ConvictionStaking
+            instanceId={`${issueId}_conviction`}
+            parentContractId={issueId}
+            stageKey="convictionContractId"
+            summary={false}
+            compact
+          />
+        </StageGate>
+      </ErrorBoundary>
+    </div>
+  );
+};
+
+export default MandateSection;
