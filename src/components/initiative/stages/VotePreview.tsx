@@ -147,7 +147,9 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
       ? Object.keys(results).length > 0
       : !plan.rules.resultsAfterVoting || closed;
 
-  if (votePlan.state === 'unreadable') {
+  // Not known yet: no ballot rather than the old one for a vote that may be planned.
+  if (votePlan.state === 'loading') return null;
+  if (votePlan.state === 'unreadable' || votePlan.state === 'error') {
     return (
       <div className={styles.preview}>
         <p className={styles.previewHead}>{t('pathway.vote.planUnreadable', 'We could not read how this vote was set up, so no ballot is shown. Try again, or reload the page.')}</p>

@@ -24,7 +24,8 @@ export interface VotePlanView {
   /**
    * 'none': no plan (an issue that voted before plans, or a vote that is not an issue's);
    * 'loading': not known yet; 'plan': `plan` holds it; 'unreadable': there is a value this app
-   * cannot read (no open ballot is offered then); 'error': the issue could not be read at all.
+   * cannot read (no open ballot is offered then); 'error': the issue, or at the Vote its
+   * properties, could not be read.
    */
   state: 'none' | 'loading' | 'plan' | 'unreadable' | 'error';
   plan: VotePlanV1 | null;
@@ -49,12 +50,17 @@ const hasLink = (value: unknown): boolean => typeof value === 'string' && value.
 /** The vote plan of an issue in Vote or Mandate. With no issue id, state 'none'. */
 export function useVotePlan(issueId: string | undefined): VotePlanView {
   const snap = useIssueSnapshot(issueId ?? '');
-  const { loadState, properties, liveStage, refresh } = snap;
+  const { loadState, properties, propertiesKnown, liveStage, refresh } = snap;
   return useMemo((): VotePlanView => {
     const retry = () => void refresh();
     if (!issueId) return { state: 'none', plan: null, secretSaid: false, closesAt: null, lastChange: null, key: '', retry };
     if (loadState === 'loading') return { state: 'loading', plan: null, secretSaid: false, closesAt: null, lastChange: null, key: '', retry };
     if (loadState === 'error') return { state: 'error', plan: null, secretSaid: false, closesAt: null, lastChange: null, key: '', retry };
+    // The issue was read but its properties were not: at the Vote that says nothing about a plan,
+    // so never the old ballot. The screens say the read failed and offer "Try again".
+    if (!propertiesKnown && (liveStage === 'vote' || liveStage === 'mandate')) {
+      return { state: 'error', plan: null, secretSaid: false, closesAt: null, lastChange: null, key: '', retry };
+    }
     const read = votePlanFor(properties, liveStage);
     const raw = properties[VOTE_PLAN_PROPERTY];
     const linked = hasLink(properties[SECRET_BALLOT_PROPERTY]);
@@ -75,7 +81,7 @@ export function useVotePlan(issueId: string | undefined): VotePlanView {
       return { state: 'unreadable', plan: null, secretSaid: linked || plannedMode(raw) !== 'open', closesAt: null, lastChange: null, key: '', retry };
     }
     return { state: 'none', plan: null, secretSaid: linked, closesAt: null, lastChange: null, key: '', retry };
-  }, [issueId, loadState, properties, liveStage, refresh]);
+  }, [issueId, loadState, properties, propertiesKnown, liveStage, refresh]);
 }
 
 /**

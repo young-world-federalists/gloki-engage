@@ -137,6 +137,11 @@ export interface IssueSnapshot {
   roles: InitiativeRoles | null;
   tally: { up: number; down: number } | null;
   properties: Record<string, string>;
+  /**
+   * The properties have been read at least once. Until then `properties` is empty, which is not
+   * "no plan": a vote's screens wait (or say the read failed) instead of showing the old ballot.
+   */
+  propertiesKnown: boolean;
   stream: 'open' | 'reconnecting' | 'closed';
   checkedAt: string | null;
   stageChange: { from: Step; to: Step; at: string } | null;

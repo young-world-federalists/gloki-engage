@@ -19,6 +19,9 @@
 //   issue. Nothing here joins anything.
 // - A new stage shows in `liveStage` at once; `shownStage` stays until the
 //   person calls `show()` (the box's "Show {stage}").
+// - `propertiesKnown`: the properties were read at least once. A first read
+//   whose properties failed is still 'ready' (the words and the stage are
+//   there), but its empty properties say nothing about a vote plan.
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { contractRead } from '../services/api';
 import type { IMethod } from '../services/interfaces';
@@ -56,7 +59,7 @@ const KEEP_MS = 2000;
 
 type Values = Pick<
   IssueSnapshot,
-  'loadState' | 'liveStage' | 'shownStage' | 'details' | 'tally' | 'properties' | 'checkedAt' | 'stageChange'
+  'loadState' | 'liveStage' | 'shownStage' | 'details' | 'tally' | 'properties' | 'propertiesKnown' | 'checkedAt' | 'stageChange'
 >;
 type View = Values & Pick<LiveIssueSnapshot, 'show' | 'refresh'>;
 
@@ -68,6 +71,7 @@ const FIRST: Values = {
   details: null,
   tally: null,
   properties: {},
+  propertiesKnown: false,
   checkedAt: null,
   stageChange: null,
 };
@@ -244,7 +248,10 @@ async function readOnce(entry: Entry): Promise<void> {
   const now = Date.now();
   const next: Partial<Values> = {};
   if (details) next.details = details;
-  if (properties) next.properties = properties;
+  if (properties) {
+    next.properties = properties;
+    next.propertiesKnown = true;
+  }
   if (tallyOk) next.tally = tallyRead.value;
   if (stage) {
     if (!entry.stageKnown || was.loadState !== 'ready') {

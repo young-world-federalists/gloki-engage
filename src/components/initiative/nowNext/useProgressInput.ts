@@ -102,7 +102,10 @@ interface Counts {
 export interface NowNextState {
   issueId: string;
   communityId: string;
-  /** 'ready' once the issue, its roles, the members and the reader's trust are known. */
+  /**
+   * 'ready' once the issue, its roles, the members and the reader's trust are known; 'error' when
+   * the issue (or, at the Vote, its properties) could not be read: "Try again" reads it again.
+   */
   status: 'loading' | 'ready' | 'error';
   /** For progress() and moveEffects(); null until ready. */
   input: ProgressInput | null;
@@ -245,6 +248,9 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   const ballotLink = demo ? 'open' : issueBallotLink(issueId, properties[SECRET_BALLOT_PROPERTY], secretVoteAvailable());
   const secret = atVote && (ballotLink !== 'open' || plannedMode(properties[VOTE_PLAN_PROPERTY]) === 'secret');
   const log = useMemo(() => parseStageLog(properties[STAGE_LOG_PROPERTY]), [properties]);
+  // At the Vote, properties never read say nothing about a plan or a secret ballot: the box
+  // reads no ballots and shows no vote until they are in (never the old ballot by mistake).
+  const planUnknown = atVote && ready && !snapshot.propertiesKnown;
 
   // The counts for the step shown, read again on the issue's events.
   const [counts, setCounts] = useState<Counts | null>(null);
@@ -257,11 +263,11 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   const turn = useRef(0);
 
   const runReads = useCallback(async () => {
-    if (!serverUrl || !publicKey || !ready) return;
+    if (!serverUrl || !publicKey || !ready || planUnknown) return;
     const mine = ++turn.current;
     const read = await readCounts(serverUrl, publicKey, issueId, stage, secret, light);
     if (mine === turn.current) setCounts({ key: countsKey, ...read });
-  }, [serverUrl, publicKey, ready, issueId, stage, secret, light, countsKey]);
+  }, [serverUrl, publicKey, ready, planUnknown, issueId, stage, secret, light, countsKey]);
 
   useEffect(() => {
     void runReads();
@@ -303,7 +309,7 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   const voteRule: ProgressInput['voteRule'] = ruleFor('vote') === 'verified' ? 'verified' : 'members';
   // A verification read that failed ends the wait, as in StageGate: the reader then counts as not verified.
   const selfKnown = voteRule === 'members' || !publicKey || trustKnown(publicKey) || (!registry.status && !!registry.error);
-  const status: NowNextState['status'] = snapshot.loadState === 'error'
+  const status: NowNextState['status'] = snapshot.loadState === 'error' || planUnknown
     ? 'error'
     : ready && movers.loaded && membersKnown && rulesReady && selfKnown
       ? 'ready'
