@@ -34,8 +34,16 @@ interface AppHeaderProps {
    * document, the login/404 heroes, and the onboarding step heroes.
    */
   title?: string;
-  /** A small, quiet line above the title (e.g. a stage/section name). */
-  eyebrow?: string;
+  /**
+   * `'item'` for a title a person wrote (an issue's): 20px on a phone, 28px from
+   * 768px, so a long one stays readable. Default `'page'`.
+   */
+  titleSize?: 'page' | 'item';
+  /**
+   * A quiet line directly under the title, above `subtitle`: where the page
+   * belongs (e.g. the community's name). May hold a `<Link>`.
+   */
+  caption?: React.ReactNode;
   /**
    * The page's intro line, rendered inside the title block directly under the
    * h1 — one box, tight spacing. Page intros live HERE, never as a floating
@@ -54,7 +62,7 @@ interface AppHeaderProps {
  * The single, global app header. One banner landmark per screen:
  * a constant brand anchor (the wordmark renders exactly once), an optional back
  * button, and the always-present notifications bell + account menu. The page
- * title (the page's only `<h1>`, with its quiet eyebrow) renders as a separate
+ * title (the page's only `<h1>`, with its caption and intro under it) renders as a separate
  * block below the bar — divided from it by the bar's full-width rule and
  * scrolling away with content while the bar stays sticky (D3, S19).
  *
@@ -66,7 +74,7 @@ interface AppHeaderProps {
  * Also renders the app's "Skip to content" link (the first focusable element),
  * which targets the `<main id="main">` landmark each page wraps its content in.
  */
-const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, eyebrow, subtitle, titleVisuallyHidden }) => {
+const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, titleSize = 'page', caption, subtitle, titleVisuallyHidden }) => {
   const navigate = useNavigate();
   const t = useT();
   const { logout } = useAuth();
@@ -179,8 +187,14 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
         // S43 (critique): the white ground spans the full width; only the text column is capped.
         <div className={`${styles.titleBand} ${titleVisuallyHidden ? styles.titleHidden : ''}`}>
           <div className={styles.titleBlock}>
-            {eyebrow && <span className={styles.eyebrow}>{eyebrow}</span>}
-            <h1 className={styles.title} ref={h1Ref} tabIndex={-1}>{title}</h1>
+            <h1
+              className={titleSize === 'item' ? `${styles.title} ${styles.titleItem}` : styles.title}
+              ref={h1Ref}
+              tabIndex={-1}
+            >
+              {title}
+            </h1>
+            {caption && <p className={styles.caption}>{caption}</p>}
             {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
           </div>
         </div>
