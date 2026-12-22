@@ -21,6 +21,7 @@
 }
 
 .text {
+  min-width: 0;
   margin: 0;
   font-size: $text-xs;
   line-height: $leading-ui;
@@ -40,6 +41,10 @@
 }
 
 @media (max-width: #{$breakpoint-sm - 1px}) {
+  .link {
+    white-space: normal; // large text on a small phone: the link wraps, it is not cut
+  }
+
   .long {
     display: none;
   }

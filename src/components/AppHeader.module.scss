@@ -39,6 +39,9 @@
   padding: $spacing-sm 0; // full-width sticky bg + rule; the .bar row owns the gutter
   background-color: $surface;
   border-bottom: 1px solid $line; // the full-width bar↔page rule (D3)
+  // The bar is measured in text sizes (see .wordmark), so large text on a small
+  // phone is caught as well as a narrow window. Nothing fixed lives in the header.
+  container-type: inline-size;
 }
 
 .bar {
@@ -49,6 +52,10 @@
   display: flex;
   align-items: center;
   gap: $spacing-sm;
+
+  @media (max-width: 239px) {
+    gap: 0;
+  }
 }
 
 // Brand anchor: GlokiMark + "Gloki" wordmark → home. The wordmark renders once.
@@ -74,6 +81,16 @@
   font-family: $font-display;
   font-size: 1.125rem; // pinned at 18px: the wordmark does not grow with $text-lg
   font-weight: $font-semibold; // Jost 600, as on the parent site
+
+  // 200% page zoom on a small phone, or text at 175% and up on a 320px one:
+  // the mark alone, so the menu button stays on the screen.
+  @media (max-width: 259px) {
+    display: none;
+  }
+
+  @container (max-width: 13rem) {
+    display: none;
+  }
 }
 
 // Icon-only back button — ≥44px hit area, visible focus ring.

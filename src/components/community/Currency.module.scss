@@ -270,9 +270,8 @@
       font-size: $text-sm;
       font-weight: $font-normal;
       color: $gray-800;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      min-width: 0;
+      overflow-wrap: anywhere; // a long account name wraps; it is never cut
     }
 
     .commonsIcon {
