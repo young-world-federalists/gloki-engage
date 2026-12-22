@@ -29,7 +29,7 @@ interface ShareActionsProps {
 }
 
 /** "Send on WhatsApp", "Copy the message" (and the phone's share sheet), then the notes. */
-export function ShareActions({ message, membersOnly, withShare = true }: ShareActionsProps) {
+function ShareActions({ message, membersOnly, withShare = true }: ShareActionsProps) {
   const { t, tn } = useI18n();
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null);
   const canShare = withShare && typeof navigator !== 'undefined' && typeof navigator.share === 'function';
