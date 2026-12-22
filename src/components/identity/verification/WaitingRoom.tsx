@@ -143,10 +143,10 @@ const WaitingRoom: React.FC<WaitingRoomProps> = ({ session, onUpdate, onStart, o
       )}
 
       <div className={clsx(pages.actions, styles.stickyActions)}>
-        <Button fullWidth disabled={!canStart || busy !== null} loading={busy === 'start'} onClick={() => void handleStart()}>
+        <Button fullWidth disabled={!canStart || busy === 'cancel'} loading={busy === 'start'} onClick={() => void handleStart()}>
           {t('verification.call.start', 'Start')}
         </Button>
-        <Button fullWidth variant="ghost" disabled={busy !== null} loading={busy === 'cancel'} onClick={() => void handleCancel()}>
+        <Button fullWidth variant="ghost" disabled={busy === 'start'} loading={busy === 'cancel'} onClick={() => void handleCancel()}>
           {t('common.cancel', 'Cancel')}
         </Button>
       </div>

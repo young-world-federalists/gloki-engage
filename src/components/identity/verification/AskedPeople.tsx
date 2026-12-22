@@ -38,7 +38,8 @@ const AskedPeople: React.FC<AskedPeopleProps> = ({ ctx, state, members, loading,
       // Plain words, never the node's own error text.
       toast.show({ tone: 'error', message: t('verification.ask.failed', 'Your request was not sent. Check your connection and try again.') });
     } finally {
-      await refetch();
+      // Offline, the re-read fails too: the row must not stay on "Requested".
+      await refetch().catch(() => undefined);
       setInFlight((prev) => {
         const next = new Set(prev);
         next.delete(member.publicKey);

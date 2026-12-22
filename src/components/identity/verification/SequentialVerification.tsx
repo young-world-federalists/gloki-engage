@@ -66,11 +66,11 @@ const SequentialVerification: React.FC = () => {
     try {
       await requestVouch(ctx, member.publicKey);
       toast.show({ tone: 'success', message: t('verification.request.sentToast', 'Request sent to {name}', { name: member.name || t('verification.approve.noName', 'Someone without a name yet') }) });
-      await refetch();
+      await refetch().catch(() => undefined);
     } catch {
       // Plain words, never the node's own error text.
       toast.show({ tone: 'error', message: t('verification.ask.failed', 'Your request was not sent. Check your connection and try again.') });
-      await refetch();
+      await refetch().catch(() => undefined);
     } finally {
       setInFlight((prev) => {
         const next = new Set(prev);
