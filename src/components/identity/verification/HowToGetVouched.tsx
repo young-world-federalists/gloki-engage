@@ -55,7 +55,7 @@ const HowToGetVouched: React.FC<HowToGetVouchedProps> = ({ ctx, asked, onAsked }
   ];
   const message = t(
     'verification.how.message',
-    'Hello. I am joining Gloki and I need someone who knows me to vouch that I am a real person. If you are verified on Gloki, could you send me your link? You find it in the menu under "Get verified".',
+    'Hello. I am joining Gloki and I need someone who knows me to vouch that I am a real person. There is no money and no debt. If you are verified on Gloki, could you send me your link? You find it in the menu under "Get verified".',
   );
 
   // The person asked sees a name, so a profile comes before the ask field.

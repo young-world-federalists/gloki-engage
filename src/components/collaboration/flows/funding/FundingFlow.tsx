@@ -267,13 +267,13 @@ const ContributionsList: React.FC<{
   contributions: api.Contribution[];
   currentUser: string;
 }> = ({ contributions, currentUser }) => {
-  const t = useT();
+  const { t, locale } = useI18n();
   const symbol = t('currency.symbol', 'points');
   if (contributions.length === 0) {
     return <p className={styles.noData}>{t('funds.noContributions', 'No contributions yet. You can make the first one.')}</p>;
   }
   const sorted = [...contributions].sort((a, b) => b.timestamp - a.timestamp);
-  const fmt = (ts: number) => new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const fmt = (ts: number) => new Date(ts).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const label = (id: string) => (id === currentUser ? t('funds.you', 'You') : id);
 
   return (

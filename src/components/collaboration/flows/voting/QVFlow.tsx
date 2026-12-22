@@ -391,7 +391,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
         {REGIONS.map((rg) => (
           <div key={rg.id} className={styles.keyitem}>
             <span className={styles.sw} style={{ backgroundColor: regionColorVar(rg.id) }} aria-hidden="true" />
-            {rg.label}
+            {t(`region.${rg.id}`, rg.label)}
           </div>
         ))}
       </div>
@@ -644,7 +644,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                 ? t('mechanisms.qv.tiedFirst', 'tied for first')
                 : sv?.phase === 'results' ? t('mechanisms.qv.mostHearts', 'most hearts') : t('mechanisms.qv.aheadSoFar', 'ahead so far')
               : '';
-            const regionParts = [...REGIONS.map((rg) => ({ id: rg.id, label: rg.label })), { id: 'other' as RegionId, label: t('mechanisms.qv.regionOther', 'Other') }]
+            const regionParts = [...REGIONS.map((rg) => ({ id: rg.id, label: t(`region.${rg.id}`, rg.label) })), { id: 'other' as RegionId, label: t('mechanisms.qv.regionOther', 'Other') }]
               .filter((rg) => (breakdown[rg.id] || 0) > 0);
             return (
               <li key={s.id} className={styles.sol}>

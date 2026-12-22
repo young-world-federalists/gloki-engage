@@ -1766,7 +1766,7 @@ const fr: Dictionary = {
   'verification.how.2': 'Demandez-lui de vous envoyer son lien Gloki. Ouvrez-le, ou collez-le ci-dessous.',
   'verification.how.3': 'Cette personne voit votre nom et décide. Vous verrez le résultat sur cette page.',
   'verification.how.copy': 'Copier un message à envoyer',
-  'verification.how.message': 'Bonjour. Je rejoins Gloki et j’ai besoin qu’une personne qui me connaît se porte garante que je suis une vraie personne. Si votre compte est vérifié sur Gloki, pouvez-vous m’envoyer votre lien ? Il se trouve dans le menu, sous « Se faire vérifier ».',
+  'verification.how.message': 'Bonjour. Je rejoins Gloki et j’ai besoin qu’une personne qui me connaît se porte garante que je suis une vraie personne. Il n’y a ni argent ni dette. Si votre compte est vérifié sur Gloki, pouvez-vous m’envoyer votre lien ? Il se trouve dans le menu, sous « Se faire vérifier ».',
   'verification.noMoney': 'Se porter garant veut seulement dire : je connais cette personne et c’est une vraie personne. Il n’y a ni argent ni dette.',
   'verification.meaning': '« Vérifié » veut dire que des personnes sur Gloki ont confirmé que c’est une vraie personne. Personne n’a contrôlé de papiers d’identité.',
   'verification.ask.failed': 'Votre demande n’a pas été envoyée. Vérifiez votre connexion et réessayez.',
@@ -1910,6 +1910,12 @@ const fr: Dictionary = {
   'onboarding.consent.collect.boxesDirect': 'Les votes secrets passent par une urne. La personne qui la gère pourrait savoir qui a déposé quel bulletin',
   'error.alreadyVoted': 'Votre vote est déjà enregistré. Vous ne pouvez pas voter une deuxième fois.',
   'common.and': 'et',
+  'region.africa': 'Afrique',
+  'region.asiaPacific': 'Asie et Pacifique',
+  'region.europe': 'Europe',
+  'region.latam': 'Amérique latine et Caraïbes',
+  'region.northAmerica': 'Amérique du Nord',
+  'region.mena': 'Moyen-Orient et Afrique du Nord',
 };
 
 export default fr;
