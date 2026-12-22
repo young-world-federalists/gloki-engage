@@ -147,7 +147,9 @@ version, apart from `DEMO_VERSION`. After 20 hours its dates move to the present
 
 - **Steps.** A switch on the page, shown only in demo mode, moves the round through `writing`, `voting`, `voted`,
   `counting`, `result` (counted, not published) and `published`, and starts it over. Going back to `writing` or
-  `voting` drops the viewer's own ballots.
+  `voting` drops the viewer's own ballots; a jump past voting without having voted fills them in, and draws the
+  order they are shown in, so the receipt, the thank-you page and the research record all have something to show.
+  Starting over also forgets the research choices.
 - **Ballot paper.** localStorage `gloki.pilot.demo.paper` = `elsewhere` or `none` shows the round as someone whose
   paper is in another browser, or who has none. Taking a paper on the page removes it.
 - **Failing once.** localStorage `gloki.pilot.demo.failOnce` = `1` makes the next Send fail for both ballots,

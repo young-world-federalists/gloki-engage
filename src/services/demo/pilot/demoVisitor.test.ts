@@ -7,7 +7,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEMO_RECORD, DEMO_ROUND, VISITOR_USER, record, resetDemoRound, round, setDemoPhase, setDemoVisitor, twoBallots } from './index.ts';
+import { resultOf } from '../../pilot/rules.ts';
+import { count } from './model.ts';
 import { VIEWER } from './people.ts';
+import { sampleRound } from './sampleRound.ts';
 
 const R = DEMO_ROUND;
 const kept = new Map<string, string>();
@@ -64,6 +67,14 @@ test('a visitor’s whole walk asks no server and writes only the demo’s own k
   assert.deepEqual(asked, []);
   assert.ok(kept.size > 0);
   for (const key of kept.keys()) assert.match(key, /^gloki\.pilot\.demo\./);
+});
+
+test('a public result opened first shows the sample dataset’s round and stores nothing', async () => {
+  const s = sampleRound();
+  const ids = s.drafts.map((d) => d.id);
+  const { result } = await record.readPublicResult(DEMO_RECORD);
+  assert.deepEqual(result, resultOf(count('approval', ids, s.voters), count('quadratic', ids, s.voters), s.eligible));
+  assert.equal(kept.size, 0);
 });
 
 test('only the demo’s own files know the visitor', () => {

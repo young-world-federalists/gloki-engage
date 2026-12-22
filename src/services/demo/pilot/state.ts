@@ -54,7 +54,7 @@ interface StoredComment {
   about: number | null;
 }
 
-/** A ballot the viewer sent (or that the jump to `voted` made for them). */
+/** A ballot the viewer sent (or that a jump past voting made for them). */
 export interface ViewerBallot<T> {
   choice: T;
   at: number;
@@ -239,23 +239,23 @@ function enter(s: DemoState, phase: DemoPhase, now: number): void {
   else s.ballot ??= ballotList(draftsOfState(s), s.settings).map((d) => d.id);
   if (phase === 'writing' || phase === 'voting') s.mine = { approval: null, quadratic: null };
   anchor(s, phaseTime(s, phase), now);
-  if (phase === 'voted') {
-    // Sent long enough ago to be on the ledger.
-    const at = now - s.start - 10 * MINUTE;
-    const { approval, quadratic } = s.mine;
-    if (approval) approval.at = Math.min(approval.at, at);
-    if (quadratic) quadratic.at = Math.min(quadratic.at, at);
-    if (!approval && !quadratic) {
-      // The presenter skipped the ballot: the model fills one in for them.
-      const ballots = ballotsOf(0, modelDrafts(s), s.settings.decides, s.settings.credits);
-      if (ballots.approval) s.mine.approval = { choice: ballots.approval, at, code: newCode() };
-      if (ballots.quadratic) {
-        const given = Object.entries(ballots.quadratic).filter(([, votes]) => votes > 0);
-        s.mine.quadratic = { choice: Object.fromEntries(given), at, code: newCode() };
-      }
-    }
-  }
   s.published = phase === 'published' ? closesOf(s) + 25 * HOUR : null;
+}
+
+/** The viewer's ballots after a jump past voting: their own, or the model's when the presenter skipped the vote. */
+function fillMine(s: DemoState, now: number): void {
+  // Sent before the close, and long enough ago to be on the ledger.
+  const at = Math.min(now - s.start, closesOf(s)) - 10 * MINUTE;
+  const { approval, quadratic } = s.mine;
+  if (approval) approval.at = Math.min(approval.at, at);
+  if (quadratic) quadratic.at = Math.min(quadratic.at, at);
+  if (approval || quadratic) return;
+  const ballots = ballotsOf(0, modelDrafts(s), s.settings.decides, s.settings.credits);
+  if (ballots.approval) s.mine.approval = { choice: ballots.approval, at, code: newCode() };
+  if (ballots.quadratic) {
+    const given = Object.entries(ballots.quadratic).filter(([, votes]) => votes > 0);
+    s.mine.quadratic = { choice: Object.fromEntries(given), at, code: newCode() };
+  }
 }
 
 /** A receipt code in the real layer's form. Random, so it says nothing about the choices. */
@@ -270,10 +270,17 @@ export function getDemoPhase(): DemoPhase {
 /**
  * Jumps to a phase. Going back to `writing` or `voting` drops the viewer's
  * ballots, and going back from `published` takes the record away; drafts,
- * co-signatures, comments and the credit choice stay.
+ * co-signatures, comments and the credit choice stay. A jump past voting
+ * leaves the viewer as someone who voted, so the receipt, the thank-you page
+ * and the research record have something to show: `drawOrder` draws the order
+ * the two ballots are shown in, as the ballot screens do (research.ts).
  */
-export function setDemoPhase(phase: DemoPhase): void {
-  update((s, now) => enter(s, phase, now));
+export function setDemoPhase(phase: DemoPhase, drawOrder?: () => unknown): void {
+  update((s, now) => {
+    enter(s, phase, now);
+    if (phase !== 'writing' && phase !== 'voting') fillMine(s, now);
+  });
+  if (phase !== 'writing' && phase !== 'voting') drawOrder?.();
 }
 
 /** Starts the sample round again from its first content, in the writing week. */

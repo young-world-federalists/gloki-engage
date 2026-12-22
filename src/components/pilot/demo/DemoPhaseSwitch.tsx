@@ -3,7 +3,9 @@ import { ChevronDown, FlaskConical } from 'lucide-react';
 import { Button } from '../../shared';
 import { useT } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
+import { research } from '../../../services/pilot';
 import { getDemoPhase, resetDemoRound, setDemoPhase, VIEWER_NAME, type DemoPhase } from '../../../services/demo/pilot';
+import { keptChanged } from '../reflect/kept';
 import styles from './DemoPhaseSwitch.module.scss';
 
 /**
@@ -14,7 +16,7 @@ import styles from './DemoPhaseSwitch.module.scss';
  */
 const DemoPhaseSwitch: React.FC = () => {
   const t = useT();
-  const { reload, reloadBallots } = useRound();
+  const { ref, reload, reloadBallots } = useRound();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const line = useRef<HTMLButtonElement>(null);
@@ -41,6 +43,7 @@ const DemoPhaseSwitch: React.FC = () => {
     setBusy(true);
     try {
       change();
+      keptChanged();
       await Promise.all([reload(), reloadBallots()]);
     } finally {
       setBusy(false);
@@ -80,12 +83,12 @@ const DemoPhaseSwitch: React.FC = () => {
                 variant={value === current ? 'secondary' : 'ghost'}
                 aria-pressed={value === current}
                 className={styles.phase}
-                onClick={() => void move(() => setDemoPhase(value))}
+                onClick={() => void move(() => setDemoPhase(value, () => research.ballotOrder(ref)))}
               >
                 {label}
               </Button>
             ))}
-            <Button variant="ghost" className={styles.phase} onClick={() => void move(resetDemoRound)}>
+            <Button variant="ghost" className={styles.phase} onClick={() => void move(() => { resetDemoRound(); research.forgetResearch(ref); })}>
               {t('pilot.demo.reset', 'Start over')}
             </Button>
           </div>
