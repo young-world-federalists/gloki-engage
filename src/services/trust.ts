@@ -20,7 +20,9 @@ interface Ctx {
 }
 
 // Every screen of a page asks for its community's rules (the issue page, its box, each gate, each
-// card): one read per community answers them all, and it is kept a minute. Not kept when it failed.
+// card): one read per community answers them all, and it is kept a minute. Not kept when it failed,
+// unless the community has no such function (a contract never changes): then the defaults are its
+// rules for the session, and each step's new screens do not ask again.
 const RULES_KEPT_MS = 60_000;
 const rulesRead = new Map<string, { at: number; rules: Promise<Record<PipelineStage, StageRule>> }>();
 const rulesKey = ({ serverUrl, publicKey, communityId }: Ctx): string =>
@@ -38,8 +40,12 @@ export function getStagePermissions(ctx: Ctx): Promise<Record<PipelineStage, Sta
     method: { name: 'get_stage_permissions', values: {} } as IMethod,
   }).then(
     (res) => ({ ...DEFAULT_STAGE_PERMISSIONS, ...(res && typeof res === 'object' ? (res as Record<string, StageRule>) : {}) }),
-    () => {
-      if (rulesRead.get(key)?.rules === rules) rulesRead.delete(key);
+    (err: unknown) => {
+      const entry = rulesRead.get(key);
+      if (entry?.rules === rules) {
+        if (/unknown method/i.test(err instanceof Error ? err.message : String(err))) entry.at = Infinity;
+        else rulesRead.delete(key);
+      }
       return { ...DEFAULT_STAGE_PERMISSIONS };
     },
   );
