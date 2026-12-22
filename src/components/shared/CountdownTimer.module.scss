@@ -22,12 +22,8 @@
 
 .label {
   font-size: $text-sm;
-  color: $gray-500;
+  color: $text-soft;
   text-align: center;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
 }
 
 @keyframes pulse {

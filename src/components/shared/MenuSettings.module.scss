@@ -15,7 +15,7 @@
 .caption {
   font-size: $text-sm;
   @include control-label;
-  color: $gray-500; // the AA caption token (DESIGN_SYSTEM)
+  color: $text-soft; // the AA caption token (DESIGN_SYSTEM)
 }
 
 // Stretch the reused LanguageSwitcher to the panel width.

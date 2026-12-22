@@ -19,8 +19,8 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: $gray-200;
-  color: $gray-700;
+  background: $line;
+  color: $text;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -54,7 +54,7 @@
 
 .more {
   font-size: $text-2xs;
-  color: $gray-500;
+  color: $text-soft;
   font-weight: $font-semibold;
 }
 

@@ -15,13 +15,13 @@
 .errorTitle {
   font-size: $text-base;
   font-weight: $font-semibold;
-  color: $gray-700;
+  color: $text;
   margin-bottom: $spacing-sm;
 }
 
 .errorMessage {
   font-size: $text-sm;
-  color: $gray-500;
+  color: $text-soft;
   margin-bottom: $spacing-lg;
   max-width: 400px;
 }

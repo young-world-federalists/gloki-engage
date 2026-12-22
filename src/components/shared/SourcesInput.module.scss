@@ -2,8 +2,8 @@
 
 .wrap { display: flex; flex-direction: column; gap: $spacing-xs; }
 
-.label { margin: $spacing-xs 0 0; font-size: $text-sm; @include control-label; color: $gray-800; }
-.hint { margin: 0 0 $spacing-xs; font-size: $text-xs; color: $gray-600; }
+.label { margin: $spacing-xs 0 0; font-size: $text-sm; @include control-label; color: $text; }
+.hint { margin: 0 0 $spacing-xs; font-size: $text-xs; color: $text-soft; }
 
 .row { display: flex; align-items: flex-start; gap: $spacing-xs; }
 
@@ -18,8 +18,8 @@
   padding: 0; // undo the global button reset (index.scss) — it crushes the fixed icon box (S18 W1)
   flex-shrink: 0; min-width: 44px; min-height: 44px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: none; border: 1px solid $gray-200; border-radius: $radius-md;
-  color: $gray-600; cursor: pointer;
+  background: none; border: 1px solid $line; border-radius: $radius-md;
+  color: $text-soft; cursor: pointer;
   &:hover { border-color: $error; color: $error-text; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }

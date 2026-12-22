@@ -9,7 +9,7 @@
   justify-content: center;
   overflow: hidden;
   border-radius: $radius-lg;
-  background: $gray-100;
+  background: $field;
 
   @include dark {
     background: $dark-border;
@@ -18,11 +18,7 @@
 
 .initials {
   font-weight: $font-semibold;
-  color: $gray-500;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
+  color: $text-soft;
 }
 
 .lg .initials {
@@ -70,11 +66,7 @@
   justify-content: space-between;
   gap: $spacing-xs;
   padding: $spacing-xs $spacing-sm;
-  color: $gray-700;
-
-  @include dark {
-    color: $dark-text;
-  }
+  color: $text;
 }
 
 .identity {

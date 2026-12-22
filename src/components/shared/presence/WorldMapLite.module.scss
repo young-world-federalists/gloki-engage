@@ -7,7 +7,7 @@
 .title {
   font-size: $text-sm;
   @include control-label;
-  color: $gray-700;
+  color: $text;
   margin-bottom: $spacing-sm;
 }
 
@@ -15,8 +15,8 @@
   position: relative;
   width: 100%;
   height: 200px;
-  background: $gray-50;
-  border: 1px solid $hairline;
+  background: $ground;
+  border: 1px solid $line;
   border-radius: $radius-lg;
   overflow: hidden;
 }
@@ -29,7 +29,7 @@
 }
 
 .link {
-  stroke: $gray-200;
+  stroke: $line;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
@@ -51,7 +51,7 @@
 .count {
   font-size: $text-xs;
   font-weight: $font-semibold;
-  color: $gray-700;
+  color: $text;
   background: $surface;
   padding: 0 $spacing-xs;
   border-radius: $radius-full;

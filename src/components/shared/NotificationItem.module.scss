@@ -6,7 +6,7 @@
   gap: $spacing-md;
   padding: $spacing-lg;
   background: $surface;
-  border: 1px solid $gray-200;
+  border: 1px solid $line;
   border-radius: $radius-lg;
   box-shadow: $shadow-sm;
   transition: background-color $transition-base, border-color $transition-base;
@@ -24,7 +24,7 @@
   width: 44px;
   height: 44px;
   color: $link;
-  background: $gray-100;
+  background: $field;
   border-radius: $radius-full;
 }
 
@@ -41,7 +41,7 @@
 
 .title {
   margin: 0;
-  color: $gray-900;
+  color: $text;
   font-family: $font-body;
   font-size: $text-base;
   font-weight: $font-semibold;
@@ -51,14 +51,14 @@
 
 .timestamp {
   flex: 0 0 auto;
-  color: $gray-500;
+  color: $text-soft;
   font-size: $text-xs;
   white-space: nowrap;
 }
 
 .body {
   margin-top: $spacing-xs;
-  color: $gray-600;
+  color: $text-soft;
   font-size: $text-sm;
   line-height: 1.5;
   overflow-wrap: anywhere;

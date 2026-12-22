@@ -8,9 +8,9 @@
   border-radius: $radius-full;
   font-size: $text-2xs;
   font-weight: $font-semibold;
-  background: $gray-50;
-  color: $gray-600;
-  border: 1px solid $gray-200;
+  background: $ground;
+  color: $text-soft;
+  border: 1px solid $line;
   cursor: pointer;
 
   @include pressable-row;

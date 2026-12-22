@@ -6,15 +6,15 @@
   gap: $spacing-md;
   width: 100%;
   padding: $spacing-md;
-  background: $gray-50;
-  border: 1px solid $gray-200;
+  background: $ground;
+  border: 1px solid $line;
   border-radius: $radius-lg;
   cursor: pointer;
   text-align: left;
   transition: border-color $transition-base, background $transition-base;
 
   &:hover {
-    border-color: $gray-300;
+    border-color: $line;
   }
 
   &:focus-visible {
@@ -28,7 +28,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: $gray-500;
+  color: $text-soft;
 }
 
 .text {
@@ -42,12 +42,12 @@
 .label {
   font-size: $text-sm;
   @include control-label;
-  color: $gray-800;
+  color: $text;
 }
 
 .hint {
   font-size: $text-xs;
-  color: $gray-500;
+  color: $text-soft;
 }
 
 .track {

@@ -17,9 +17,9 @@
   align-items: center;
   justify-content: center;
   border-radius: $radius-full;
-  background: $gray-100;
-  border: 2px solid $gray-200;
-  color: $gray-600; // S43: $gray-500 on $gray-100 measured 4.41:1
+  background: $field;
+  border: 2px solid $line;
+  color: $text-soft; // S43: $text-soft on $field measured 4.41:1
   font-size: $text-sm;
   font-weight: $font-semibold;
   z-index: 1;
@@ -38,12 +38,12 @@ button.marker {
 .label {
   font-size: $text-sm;
   @include control-label;
-  color: $gray-700;
+  color: $text;
 }
 
 .description {
   font-size: $text-xs;
-  color: $gray-500;
+  color: $text-soft;
 }
 
 /* States */
@@ -61,15 +61,15 @@ button.marker {
 }
 
 .active .label {
-  color: $gray-900;
+  color: $text;
 }
 
 .upcoming .label {
-  color: $gray-500;
+  color: $text-soft;
 }
 
 .connector {
-  background: $gray-200;
+  background: $line;
 }
 
 .complete .connector {
