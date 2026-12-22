@@ -83,8 +83,10 @@ has set this up yet. The steps, once:
    `.github/workflows/publish.yml` in `gloki-pilot`. It takes the app's source from `gloki-engage` at the branch
    you name, builds the pilot for the root of the domain, and publishes it. Nobody has run it yet.
 3. **Pages.** In `gloki-pilot`: Settings, Pages, Source "GitHub Actions". Then Custom domain
-   `pilot2027.globaldemocracyinitiative.org`.
-4. **The name.** Where the domain's names are kept, add one record: type `CNAME`, name `pilot2027`, target
+   `pilot2027.globaldemocracyinitiative.org`, Save.
+4. **The name, only after step 3.** A name that points at GitHub before a repository has claimed it can be
+   claimed by anyone on GitHub, who could then publish a site of their own under it (GitHub's guide says so).
+   Where the domain's names are kept, add one record: type `CNAME`, name `pilot2027`, target
    `young-world-federalists.github.io`. If the service offers to pass traffic through itself ("proxy"), switch
    that off for this record: GitHub must see the name to give the site its certificate. When the certificate is
    there (minutes to an hour), tick "Enforce HTTPS" in the Pages settings.
@@ -94,8 +96,9 @@ has set this up yet. The steps, once:
    merged). Open the address on a phone that is not signed in. Then open a link to an inner page, such as
    `/rounds`: it must arrive there and not at an error page.
 
-Good to do once: verify the domain for the organization (the organization's Settings, Pages, "Add a domain"), so
-that nobody else on GitHub can claim one of its names.
+Better still, before step 3: verify the domain for the organization (the organization's Settings, Pages, "Add a
+domain"; it asks for one TXT record). After that nobody else on GitHub can claim any of its names, whatever the
+order. Whether this was already done for the main site was not checked.
 
 Two settings are fixed in that workflow and not in the table: `VITE_BASE_PATH=/` (the site is at the root of its
 domain; without it the build is made for `/gloki-engage/`) and `VITE_SITE_URL` (the address a pasted link shows).
