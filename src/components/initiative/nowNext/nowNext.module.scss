@@ -10,7 +10,7 @@
   display: flex;
   flex-direction: column;
   gap: $spacing-sm;
-  padding: $spacing-md $spacing-lg $spacing-lg;
+  padding: $spacing-md $spacing-lg;
   background: $field;
   border-radius: $radius-lg;
   // In flow on phones; the desktop side column makes its own column sticky.
@@ -79,10 +79,11 @@
   gap: $spacing-xs;
 }
 
-// "Second it" and "Not for me": side by side (both labels are short in every language).
+// "Second it" and "Not for me": side by side (both labels are short in every language),
+// one under the other when half the box is too narrow for them (200 percent text).
 .pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   gap: $spacing-sm;
 
   // Half a phone's box each: less side padding, so "Pas pour moi" stays on one line at 360.
@@ -108,20 +109,23 @@
   margin: 0;
 }
 
-// The catch-up line: plain words, not announced.
+// The catch-up line, after the status: plain words, not announced.
 .catchUp {
   @include type-note;
   margin: 0;
 }
 
-// The author row, after a hairline.
+// The author row, after a hairline: one paragraph (who moves it on, why not yet,
+// "More for authors"), then the move button (md, 44px). Kept tight, 4px either side
+// of the hairline: an author's box keeps to 330 px (English) and 370 (French,
+// Swahili), as one mover at a fixed-close vote that cannot end yet.
 .authorRow {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: $spacing-sm;
-  padding-top: $spacing-md;
-  margin-top: $spacing-xs;
+  margin-top: -$spacing-xs;
+  padding-top: $spacing-xs;
   border-top: 1px solid $line;
 }
 
@@ -201,16 +205,18 @@
 }
 
 // A text button at the end of a sentence ("Remind Priya" after the status line):
-// drawn in the line, its target 44 px tall around it. It wraps as one piece.
+// drawn in the line, its target 44 px tall around it. It moves to the next line as
+// one piece, and wraps inside only when one line cannot hold it (200 percent text).
 .inlineButton {
   @include type-label;
   position: relative;
-  display: inline;
+  display: inline-block;
+  max-width: 100%;
   padding: 0;
   background: none;
   border: none;
   color: $link;
-  white-space: nowrap;
+  text-align: start;
   cursor: pointer;
 
   &::after {
@@ -219,6 +225,11 @@
     inset: 50% -0.25rem auto;
     height: $touch-target-min;
     transform: translateY(-50%);
+  }
+
+  svg {
+    margin-inline-start: 0.125rem;
+    vertical-align: -0.1875rem;
   }
 
   @media (hover: hover) {
@@ -262,8 +273,14 @@
   @include type-heading;
   margin: 0;
 
+  // Focus lands here when the confirmation opens: a ring for the keyboard, none for a tap.
   &:focus {
     outline: none;
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+    border-radius: $radius-sm;
   }
 }
 

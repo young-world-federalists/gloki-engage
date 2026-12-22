@@ -74,3 +74,23 @@ export function logEntry(
   entry.ended = ended;
   return entry;
 }
+
+// ─── This reader's own moves ────────────────────────────────────────────────
+// A move made on this page is not news to the person who made it: the live
+// notice says nothing about it (MoveOnPanel and StartVoteSheet show the step
+// once their writes are done, and put focus on the success row).
+
+/** How long a move made here counts as this reader's own, once it is sent. */
+const OWN_MOVE_MS = 2 * 60_000;
+const ownMoves = new Map<string, { stage: Step; at: number }>();
+
+/** Called just before this page asks to move `issueId` to `stage`. */
+export function markOwnMove(issueId: string, stage: Step): void {
+  ownMoves.set(issueId, { stage, at: Date.now() });
+}
+
+/** Whether `stage` is a step this page itself moved the issue to a moment ago. */
+export function isOwnMove(issueId: string, stage: Step): boolean {
+  const own = ownMoves.get(issueId);
+  return !!own && own.stage === stage && Date.now() - own.at < OWN_MOVE_MS;
+}

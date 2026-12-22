@@ -37,7 +37,11 @@
 }
 
 .action {
-  flex-shrink: 0;
+  // Shrinks with the banner and lets its button's label wrap (200 percent text at
+  // 320 px): never wider than the line it sits on.
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   align-self: center;
   margin-left: auto;
 }

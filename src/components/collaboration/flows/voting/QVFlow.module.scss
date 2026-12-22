@@ -26,7 +26,7 @@
   padding: $spacing-md $spacing-lg; background: $field; border: 1px solid $primary; border-radius: $radius-md;
   scroll-margin-top: $sticky-scroll-offset;
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
-  .status { font-size: $text-lg; }
+  .status { @include type-heading; } // "You've voted": the Heading role, not a seventh style
 }
 .votedIcon { color: $primary; flex: none; }
 .statusSub { font-size: $text-sm; line-height: 1.5; color: $text-soft; margin: 0; }
@@ -114,7 +114,7 @@
 
 // ─── Your vote (locked) — flush line, no third box ──────────────────────
 .yourVote { display: flex; align-items: center; gap: $spacing-sm; margin-bottom: $spacing-sm; }
-.yourVoteLbl { font-family: $font-display; font-size: $text-xs; font-weight: $font-medium; color: $text-soft; }
+.yourVoteLbl { @include type-meta; } // "Your vote": a fragment, the Meta role
 .yourVoteHearts { display: flex; align-items: center; gap: 2px; color: $primary; }
 
 // ─── Region results bar ────────────────────────────────────────────────

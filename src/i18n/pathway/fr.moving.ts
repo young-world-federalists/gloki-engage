@@ -3,10 +3,10 @@
 import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
-  'pathway.moving.youMove': "C'est vous qui faites passer ce sujet à l'étape suivante. Personne d'autre ne le peut.",
-  'pathway.moving.youAndOthersMove': "C'est vous et {names} qui faites passer ce sujet à l'étape suivante. Personne d'autre ne le peut.",
-  'pathway.moving.nextWaiting': "Ensuite : {stage}. C'est {mover} qui l'ouvre.",
-  'pathway.moving.nextReady': "Ensuite : {stage}. C'est {mover} qui l'ouvre, et c'est possible dès maintenant.",
+  'pathway.moving.youMove': "Il n'y a que vous pour faire passer ce sujet à l'étape suivante.",
+  'pathway.moving.youAndOthersMove': "Il n'y a que vous et {names} pour faire passer ce sujet à l'étape suivante.",
+  'pathway.moving.nextWaiting': "Ensuite : {stage}. Cette étape ne peut être ouverte que par {mover}.",
+  'pathway.moving.nextReady': "Ensuite : {stage}. Cette étape ne peut être ouverte que par {mover}, et elle peut l'être dès maintenant.",
   'pathway.moving.toCauses': "Passer aux causes",
   'pathway.moving.toSolutions': "Passer aux solutions",
   'pathway.moving.startVote': "Lancer le vote",

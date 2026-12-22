@@ -17,7 +17,7 @@ const fr: Dictionary = {
   'pathway.share.youToo': "Vous faites partie des personnes qui peuvent le faire passer à l'étape suivante : {link}",
   'pathway.share.ready.seconded.one': "appuyé par {up} membre sur {n}",
   'pathway.share.ready.seconded.other': "appuyé par {up} des {n} membres",
-  'pathway.share.ready.planPassed': "la date prévue était le {date}",
+  'pathway.share.ready.planPassed': "le {date} était la date prévue",
   'pathway.share.ready.votingClosed': "le vote s'est terminé le {date}",
   'pathway.share.ready.allVoted': "toutes les personnes qui peuvent voter ont voté",
   'pathway.share.remind.discussion': "Ajoutez une cause au sujet « {title} » dans {community}.",

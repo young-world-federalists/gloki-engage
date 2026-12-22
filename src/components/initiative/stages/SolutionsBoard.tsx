@@ -822,6 +822,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({ initiativeId, community
                           className={`${styles.backBtn} ${backed ? styles.backBtnOn : ''}`}
                           onClick={() => handleToggleBacking(p.id)}
                           disabled={!canAct || togglingId === p.id}
+                          aria-pressed={backed}
                           aria-busy={togglingId === p.id || undefined}
                         >
                           <ThumbsUp size={18} aria-hidden fill={backed ? 'currentColor' : 'none'} />

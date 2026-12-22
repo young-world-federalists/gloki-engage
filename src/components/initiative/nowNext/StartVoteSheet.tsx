@@ -25,7 +25,7 @@ import { Button, Modal } from '../../shared';
 import DateChips from './DateChips';
 import { inDaysAtHour, pickedMoment, type DateChip, type DatePick } from './dates';
 import { moveIssue, readSolutions, readSolutionTexts, shortWords } from './reads';
-import { moveFailure, type MoveFailure } from './moving';
+import { markOwnMove, moveFailure, type MoveFailure } from './moving';
 import type { NowNextState } from './useProgressInput';
 import styles from './nowNext.module.scss';
 
@@ -210,6 +210,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
       pending.current = { first, plan: made.plan };
       // 3. The move (passkey).
       try {
+        markOwnMove(issueId, 'vote');
         await moveIssue(serverUrl, publicKey, issueId, 'vote');
       } catch (err) {
         setFailure(moveFailure(err, t));
