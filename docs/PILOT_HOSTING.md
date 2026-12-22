@@ -74,14 +74,19 @@ storage of its own, which the organization's main site cannot read either. Movin
 because browser storage does not move with a site.
 
 The beta stays where it is, on the beta build. The pilot is a second site: GitHub gives a repository one Pages
-site, so the pilot is published from a small repository of its own that holds one workflow and no code. Nobody
-has set this up yet. The steps, once:
+site, so the pilot is published from a small repository of its own that holds one workflow and no code. Steps 1,
+3 and 4 were done on 22 December 2026 (`young-world-federalists/gloki-pilot`; the name is at Cloudflare). The
+steps, once:
 
 1. **The repository.** In the organization, make a public repository named `gloki-pilot` with a README. (On the
    free plan Pages needs a public repository. It will hold one file.)
 2. **The workflow.** Copy `tools/pilot-site/publish.yml` from this repository to
    `.github/workflows/publish.yml` in `gloki-pilot`. It takes the app's source from `gloki-engage` at the branch
-   you name, builds the pilot for the root of the domain, and publishes it. Nobody has run it yet.
+   you name, builds the pilot for the root of the domain, and publishes it. It publishes only a commit that is
+   already in `gloki-engage`'s `main` (GitHub also serves commits that exist only in a stranger's fork). The job
+   that builds runs other people's packages and holds no right to publish; publishing is a second job. Every
+   action is pinned to a commit. The published site carries `/version.txt`: the source commit and the SHA-256 of
+   every file, the same text as in the run's summary on GitHub, so anyone can tell what is online.
 3. **Pages.** In `gloki-pilot`: Settings, Pages, Source "GitHub Actions". Then Custom domain
    `pilot2027.globaldemocracyinitiative.org`, Save.
 4. **The name, only after step 3.** A name that points at GitHub before a repository has claimed it can be
@@ -90,11 +95,30 @@ has set this up yet. The steps, once:
    `young-world-federalists.github.io`. If the service offers to pass traffic through itself ("proxy"), switch
    that off for this record: GitHub must see the name to give the site its certificate. When the certificate is
    there (minutes to an hour), tick "Enforce HTTPS" in the Pages settings.
-5. **The variables.** In `gloki-pilot`: Settings, Environments, `github-pages` (it appears with step 3), the
-   variables of the table below. They are this site's own; the beta's stay in `gloki-engage`.
-6. **Publish.** Actions, "Publish the pilot app", Run workflow, naming the branch (`main` once the pilot is
-   merged). Open the address on a phone that is not signed in. Then open a link to an inner page, such as
-   `/rounds`: it must arrive there and not at an error page.
+5. **The variables.** In `gloki-pilot`: Settings, Secrets and variables, Actions, Variables, "New repository
+   variable": the variables of the table below. They are this site's own; the beta's stay in `gloki-engage`.
+   None is a secret: each ships to every browser. Write the values down at each publish, because they are not
+   part of the commit.
+6. **Who may publish.** In `gloki-pilot`: Settings, Environments, `github-pages` (it appears with step 3):
+   deployment branches "Selected branches", `main` only. A required reviewer there makes every publish wait for
+   that person's approval; whether to have one is the organizer's choice.
+7. **Publish.** Actions, "Publish the pilot app", Run workflow, with `main` (or a tag or full commit that is in
+   `main`). Open the address on a phone that is not signed in. Then open a link to an inner page, such as
+   `/rounds`: it must arrive there and not at an error page. Read `/version.txt`.
+
+**Taking it down or back.** Down: `gloki-pilot`, Settings, Pages, the menu beside "Your site is live at",
+Unpublish site; keep the custom domain saved (or, while the domain is not verified for the organization, also
+delete the `pilot2027` record). A copy already open in a browser keeps running. Back to a known build: Actions,
+the last good run (kept 30 days), re-run the `deploy` job only. Back to a known commit: run the workflow with
+the full commit from that build's `version.txt`. Never roll back across a change in
+`src/assets/contracts/sol/`, and never publish during a round.
+
+**Still advised, not done (22 December 2026):** verify the domain for the organization (below); a ruleset on
+`main` in `gloki-engage` and in `gloki-pilot` (no direct or forced pushes; the site is built from
+`gloki-engage`'s `main`, so whoever can push there can change what voters run); in `gloki-pilot`, Settings,
+Actions, General: allow only GitHub's own actions, require actions pinned to a full commit, workflow
+permissions "Read repository contents"; a content policy in the pilot's page (tested with one ballot proof in
+Chromium only; try a real sign-in and vote with it first); serve the QR scanner's wasm from the site itself.
 
 Better still, before step 3: verify the domain for the organization (the organization's Settings, Pages, "Add a
 domain"; it asks for one TXT record). After that nobody else on GitHub can claim any of its names, whatever the
@@ -104,9 +128,16 @@ Two settings are fixed in that workflow and not in the table: `VITE_BASE_PATH=/`
 domain; without it the build is made for `/gloki-engage/`) and `VITE_SITE_URL` (the address a pasted link shows).
 The pilot build has words of its own for a pasted link, and no picture.
 
-Not tried, for the dry run: that sign-in on node1 works from this address as it does from the beta's.
+Sign-in from this address, by reading the code (22 December 2026; not yet tried on a phone): the passkey
+window opens on the person's own node and is bound to that node's name, so it works from any app address; the
+"trust this app" approval is per app address, so a person who used the beta approves once more here; the
+ballot paper and receipts live in the browser's storage for this address, so a paper taken on the beta is not
+here (a member can take a new one here until voting opens). The site must be opened over https: sign-in fails
+on plain http, so tick "Enforce HTTPS". Safari may clear a site's storage after seven days without a visit,
+which would lose a ballot paper: tell members to open the round in the week before voting, or to add the site
+to their home screen.
 
-The variables (in `gloki-pilot`, Settings, Environments, `github-pages`):
+The variables (in `gloki-pilot`, Settings, Secrets and variables, Actions, Variables):
 
 | Variable | Value |
 |---|---|
@@ -116,7 +147,7 @@ The variables (in `gloki-pilot`, Settings, Environments, `github-pages`):
 | `VITE_BALLOT_CHECK` | Who checked the ballot code and when, in plain words. Leave it empty until that is true. The pages then say the ballot software has not yet been checked by an outside party. |
 | `VITE_PILOT_PUBLISHERS` | Whose results this site stands behind: `<server origin>\|<agent id>`, more than one separated by commas. Without it a result has the neutral wording, no organization line and no PDF. After a result is published, the organizer's page shows the line to add. Take it from the practice round: the same organizer signed in on the same node gives the same line. |
 | `VITE_PILOT_CREDIT_LINE` | The organization line on the public result. |
-| `VITE_PILOT_CONTACT` | An email address or https link, for questions and for taking a name off the result. |
+| `VITE_PILOT_CONTACT` | An email address or https link, for questions. (A published name cannot be taken off the result: `docs/PILOT.md`.) |
 | `VITE_PILOT_SOURCE_URL` | An https link to the source code. |
 
 All of them except `VITE_BALLOT_CHECK` must be set before real people are invited.
