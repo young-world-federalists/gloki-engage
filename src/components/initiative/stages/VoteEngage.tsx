@@ -4,6 +4,9 @@ import StageGate from '../../community/StageGate';
 import VoteStage from '../../stages/VoteStage';
 import VoteExplainer from './VoteExplainer';
 import VotePreview from './VotePreview';
+import { useDemoLink } from '../../../hooks/useDemoMode';
+import { useIssueSnapshot } from '../../../hooks/useIssueSnapshot';
+import { SECRET_BALLOT_PROPERTY } from '../../../services/contracts/secretBallot';
 import { useCommunityTrust } from '../../../hooks/useCommunityTrust';
 import { useOrganization } from '../../../hooks/useOrganization';
 import { useAppSelector } from '../../../store/hooks';
@@ -28,8 +31,8 @@ interface VoteEngageProps {
 }
 
 /**
- * The Vote stage's **Engage** slot, rendered inside the shared
- * `InitiativeStageCard`. S11 P2: the "how this vote works" explainer and a
+ * The Vote stage's **Engage** slot, the body of the issue page's ballot
+ * section (IssuePage.slots.tsx). S11 P2: the "how this vote works" explainer and a
  * read-only ballot preview live OUTSIDE the `StageGate` so the mechanism is
  * auditable before verifying — but ONLY for visitors who cannot vote (W3 3.7:
  * participants get the ballot's own "How hearts work" guide, so showing both
@@ -40,6 +43,7 @@ interface VoteEngageProps {
 const VoteEngage: React.FC<VoteEngageProps> = ({ initiativeId, communityId, communityMemberCount, onSecretFacts, onDemoWrote }) => {
   const { t, tn } = useI18n();
   const navigate = useNavigate();
+  const demoLink = useDemoLink();
   const { canCurrentUserParticipate, isReady, isMember, ruleFor } = useCommunityTrust(communityId);
   const { isOrganization } = useOrganization();
   const me = useAppSelector((s) => s.user.publicKey);
@@ -48,7 +52,13 @@ const VoteEngage: React.FC<VoteEngageProps> = ({ initiativeId, communityId, comm
   const communityName = typeof nameRead === 'string' ? nameRead : '';
   // Whether the vote is (or is about to be) secret, from the issue's shared reading: the gate's
   // line for a member who is not verified differs. Nothing here reads the ballot.
-  const { secretSaid } = useVotePlan(initiativeId);
+  const { state: planState, secretSaid } = useVotePlan(initiativeId);
+  // A secret vote's voter list exists once the issue links to its ballot (an author's set-up). Until
+  // then the gate says neither "you are not on the list" nor "you can vote until it closes".
+  const link = useIssueSnapshot(initiativeId).properties[SECRET_BALLOT_PROPERTY];
+  const listMade = typeof link === 'string' && link.trim() !== '';
+  const known = planState !== 'loading' && planState !== 'error';
+  const voteMode = !known ? undefined : !secretSaid ? 'open' : listMade ? 'secret' : undefined;
   // Mirror StageGate's loading grace (reads are harmless in the mock): assume
   // participation while permissions load, so we don't flash the preview.
   const canVote = !isReady || canCurrentUserParticipate('vote');
@@ -62,12 +72,12 @@ const VoteEngage: React.FC<VoteEngageProps> = ({ initiativeId, communityId, comm
       ) : notMember && communityName ? (
         <Banner
           tone="info"
-          action={<Button size="sm" onClick={() => navigate('/welcome')}>{t('gate.join', 'Join in')}</Button>}
+          action={<Button size="sm" onClick={() => navigate(demoLink(`/community/${communityId}`))}>{t('gate.join', 'Join in')}</Button>}
         >
           {msgText(t, tn, BOX.join(communityName))}
         </Banner>
       ) : (
-        <StageGate communityId={communityId} stage="vote" voteMode={secretSaid ? 'secret' : 'open'} pathway>
+        <StageGate communityId={communityId} stage="vote" voteMode={voteMode} pathway>
           <VoteStage initiativeId={initiativeId} communityMemberCount={communityMemberCount} communityId={communityId} onSecretFacts={onSecretFacts} onDemoWrote={onDemoWrote} />
         </StageGate>
       )}
