@@ -66,7 +66,8 @@ function normalizeComment(raw: RawComment): Comment {
   return {
     id: String(raw.id ?? ''),
     author: String(raw.author ?? ''),
-    text: deleted ? '[deleted]' : String(raw.text ?? ''),
+    // No words of its own: each screen says in the reader's language that it was deleted.
+    text: deleted ? '' : String(raw.text ?? ''),
     parentId: raw.parentId ? String(raw.parentId) : null,
     timestamp: normalizeTimestamp(raw.timestamp),
     category: raw.category ? (raw.category as CommentCategory) : undefined,

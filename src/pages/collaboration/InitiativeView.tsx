@@ -4,9 +4,9 @@ import DiscussionStageView from '../../components/collaboration/DiscussionStageV
 import CollaborationFullView from '../../components/collaboration/CollaborationFullView';
 import SuggestionDmView from '../../components/collaboration/SuggestionDmView';
 import { useAppSelector } from '../../store/hooks';
-import { contractRead } from '../../services/api';
+import { getInitiative } from '../../services/contracts/initiative';
+import { useT } from '../../i18n';
 import { registerInitiativeHost } from '../../services/contracts/glokiEngageInitiative';
-import type { IMethod } from '../../services/interfaces';
 import type { InitiativeData } from '../../types/initiative';
 import { TwoStatePage, DemoOnlyPage } from '../../components/shared';
 import { useInitiativeFound } from '../../hooks/useInitiativeFound';
@@ -42,6 +42,41 @@ const FoundGate: React.FC<{ initiativeId: string; retried: boolean; onRetry: () 
   return <>{children}</>;
 };
 
+/** The issue's own title and text, for the page that shows them. Until they are
+ *  read: what the link that led here carried, else "Loading the issue…". */
+const WithIssueWords: React.FC<{
+  initiativeId: string;
+  from?: InitiativeData;
+  children: (title: string, description: string) => React.ReactNode;
+}> = ({ initiativeId, from, children }) => {
+  const t = useT();
+  const serverUrl = useAppSelector((s) => s.user.serverUrl);
+  const publicKey = useAppSelector((s) => s.user.publicKey);
+  const [words, setWords] = useState<{ id: string; title?: string; description?: string } | null>(null);
+
+  useEffect(() => {
+    if (!serverUrl || !publicKey) return;
+    let cancelled = false;
+    // Maps the contract's `description` (the title) and `explanation` (the text).
+    getInitiative(serverUrl, publicKey, initiativeId)
+      .then((result) => {
+        const d = result as { title?: unknown; description?: unknown };
+        if (cancelled) return;
+        setWords({
+          id: initiativeId,
+          title: typeof d.title === 'string' ? d.title : undefined,
+          description: typeof d.description === 'string' ? d.description : undefined,
+        });
+      })
+      .catch((err) => console.error('Failed to read the issue:', err));
+    return () => { cancelled = true; };
+  }, [serverUrl, publicKey, initiativeId]);
+
+  const read = words?.id === initiativeId ? words : null;
+  const title = read?.title || from?.title || t('pathway.issue.loading', 'Loading the issue…');
+  return <>{children(title, read?.description ?? from?.description ?? '')}</>;
+};
+
 const InitiativeView: React.FC = () => {
   const { communityId, initiativeId, initiativeHostServer, initiativeHostAgent } = useParams<{
     initiativeHostServer: string;
@@ -56,24 +91,6 @@ const InitiativeView: React.FC = () => {
   }
   const location = useLocation();
   const initiative = (location.state as { initiative?: InitiativeData })?.initiative;
-  const serverUrl = useAppSelector((s) => s.user.serverUrl);
-  const publicKey = useAppSelector((s) => s.user.publicKey);
-
-  const [title, setTitle] = useState(initiative?.title ?? 'Initiative');
-  const [description, setDescription] = useState(initiative?.description ?? '');
-
-  useEffect(() => {
-    if (initiative?.title || !serverUrl || !publicKey || !initiativeId) return;
-    contractRead({
-      serverUrl, publicKey, contractId: initiativeId,
-      method: { name: 'get_details', values: {} } as IMethod,
-    })
-      .then((details: Record<string, unknown>) => {
-        if (details?.title) setTitle(details.title as string);
-        if (typeof details?.description === 'string') setDescription(details.description);
-      })
-      .catch(() => {});
-  }, [initiative?.title, serverUrl, publicKey, initiativeId]);
 
   // Check if we're on a sub-route
   const isDiscussion = location.pathname.endsWith('/discussion');
@@ -94,12 +111,17 @@ const InitiativeView: React.FC = () => {
     return (
       <TwoStatePage>
         <IfInitiativeFound initiativeId={initiativeId!}>
-          <DiscussionStageView
-            title={title}
-            description={description}
-            communityId={communityId!}
-            initiativeId={initiativeId!}
-          />
+          <WithIssueWords initiativeId={initiativeId!} from={initiative}>
+            {(title, description) => (
+              <DiscussionStageView
+                key={initiativeId}
+                title={title}
+                description={description}
+                communityId={communityId!}
+                initiativeId={initiativeId!}
+              />
+            )}
+          </WithIssueWords>
         </IfInitiativeFound>
       </TwoStatePage>
     );
@@ -108,11 +130,15 @@ const InitiativeView: React.FC = () => {
   if (isCollaboration) {
     return (
       <DemoOnlyPage>
-        <CollaborationFullView
-          title={title}
-          collaborationId={initiativeId!}
-          communityId={communityId!}
-        />
+        <WithIssueWords initiativeId={initiativeId!} from={initiative}>
+          {(title) => (
+            <CollaborationFullView
+              title={title}
+              collaborationId={initiativeId!}
+              communityId={communityId!}
+            />
+          )}
+        </WithIssueWords>
       </DemoOnlyPage>
     );
   }

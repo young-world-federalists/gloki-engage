@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { MessageSquare, AlertTriangle } from 'lucide-react';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { fetchCommunityMembers, fetchCommunityProperties } from '../../store/slices/communitiesSlice';
@@ -10,6 +10,13 @@ import ErrorBoundary from '../shared/ErrorBoundary';
 import { useFlowContract } from './flows/shared/useFlowContract';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
 import ThreadedDiscussion from './flows/discussion/ThreadedDiscussion';
+import StageAdvanceBar from './StageAdvanceBar';
+import { useContractSync } from './flows/shared/useContractSync';
+import { useLoadWhenReady } from '../../hooks/useLoadWhenReady';
+import { contractRead } from '../../services/api';
+import { isDemoDataMode } from '../../services/dataMode';
+import type { IMethod } from '../../services/interfaces';
+import type { PipelineStage } from '../../types/initiative';
 import { STATUS_META, statusAccessibleName } from '../../utils/discussionStatus';
 import type { DiscussionStatus } from '../../utils/discussionStatus';
 import cs from '../../pages/Container.module.scss';
@@ -37,13 +44,14 @@ const DiscussionStageView: React.FC<DiscussionStageViewProps> = ({ title, descri
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const communityProps = useAppSelector((s) => s.communities.communityProperties[communityId]);
-  const communityName = communityProps?.name || communityId.slice(0, 8);
+  // Empty until the community's properties are read: never an id on screen.
+  const communityName: string = communityProps?.name || '';
   const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
 
   // Direct/deep-link to this route doesn't pass through the community loader, so
   // pull members + properties here (members gate the trust rule + the participation
   // meter denominator; properties carry the community name shown as the page's <h1>,
-  // which otherwise falls back to a truncated id).
+  // which the header's eyebrow leaves out until then).
   useEffect(() => {
     if (!serverUrl || !publicKey || !communityId) return;
     if (!members) dispatch(fetchCommunityMembers({ serverUrl, publicKey, contractId: communityId }));
@@ -59,25 +67,41 @@ const DiscussionStageView: React.FC<DiscussionStageViewProps> = ({ title, descri
     'discussionContractId',
   );
 
-  const { canCurrentUserParticipate } = useCommunityTrust(communityId);
+  const { canCurrentUserParticipate, ruleFor } = useCommunityTrust(communityId);
   const canParticipate = canCurrentUserParticipate('discussion');
 
-  // Five-band Causes status (S35 D6), mirrored up from ThreadedDiscussion (which
-  // already holds comments+votes) rather than a second fetch. AppHeader's
-  // `subtitle` accepts a ReactNode (F4), so the visible word carries an
-  // sr-only scoped sentence via statusAccessibleName — this is the largest,
-  // most screenshot-prone render of the word, so it must honour F4 too.
+  // The issue's own stage: the move control below belongs to Causes only, so an
+  // issue that has moved on offers nothing from here.
+  const { initiativeHostServer = '', initiativeHostAgent = '' } = useParams();
+  const [stage, setStage] = useState<PipelineStage | null>(null);
+  const readStage = useCallback(async () => {
+    if (!serverUrl || !publicKey) return;
+    try {
+      const value = await contractRead({
+        serverUrl, publicKey, contractId: initiativeId,
+        method: { name: 'get_stage', values: {} } as IMethod,
+      });
+      if (typeof value === 'string') setStage(value as PipelineStage);
+    } catch (err) {
+      console.error('[DiscussionStageView] Failed to read the stage:', err);
+    }
+  }, [serverUrl, publicKey, initiativeId]);
+  useLoadWhenReady(readStage);
+  useContractSync(initiativeId, readStage);
+
+  // The causes-status word under the title is shown in demo mode only.
   const [status, setStatus] = useState<DiscussionStatus | null>(null);
   const statusWord = status ? t(STATUS_META[status.key].labelKey, STATUS_META[status.key].labelDefault) : undefined;
+  const section = t('header.section.discussion', 'Causes');
 
   return (
     <div className={cs.container}>
-      {/* The discussed item is the headline (S23): h1 = the initiative title,
-          with "Discussion — community" demoted to the quiet eyebrow. */}
+      {/* The discussed item is the headline (S23): h1 = the issue's title,
+          with "Causes · community" demoted to the quiet eyebrow. */}
       <AppHeader
         showBack
         onBack={() => navigate(-1)}
-        eyebrow={`${t('header.section.discussion', 'Causes')} · ${communityName}`}
+        eyebrow={communityName ? `${section} · ${communityName}` : section}
         title={title}
         subtitle={status ? (
           <>
@@ -91,13 +115,23 @@ const DiscussionStageView: React.FC<DiscussionStageViewProps> = ({ title, descri
           {/* The item under discussion stays visible (§5 rule 11). Body-only:
               the h1 already carries the initiative title (S23), so passing the
               title here too would double it. */}
-          <ContextCard body={description} ariaLabel={t('context.discussion.aria', 'The problem under discussion')} />
+          <ContextCard body={description} ariaLabel={t('pathway.issue.problemAria', 'The problem')} />
           <p className={styles.explainer}>
             {t(
-              'causes.explainer',
-              'Causes are ranked by votes. The top 15 are carried into Solutions; a solution must address one of the top 5.',
+              'pathway.causes.rule',
+              'A cause moves up when someone agrees with it and down when someone disagrees. Each new solution must answer one of the top 5.',
             )}
           </p>
+          {stage === 'discussion' && (
+            <StageAdvanceBar
+              initiativeId={initiativeId}
+              communityId={communityId}
+              stage="discussion"
+              hostServer={initiativeHostServer}
+              hostAgent={initiativeHostAgent}
+              onAdvanced={setStage}
+            />
+          )}
           <ErrorBoundary fallbackMessage={t('deliberation.error', 'The causes did not load. This error does not change what you saved before.')}>
             {hasError ? (
               <div className={`${styles.status} ${styles.statusError}`}>
@@ -110,15 +144,15 @@ const DiscussionStageView: React.FC<DiscussionStageViewProps> = ({ title, descri
             ) : !isReady ? (
               <div className={styles.status}>
                 <MessageSquare size={36} aria-hidden />
-                <p>{statusMessage || (isDeploying ? t('deliberation.settingUp', 'Setting up the discussion…') : t('deliberation.loading', 'Loading…'))}</p>
+                <p>{statusMessage || (isDeploying ? t('deliberation.settingUp', 'Setting up the discussion…') : t('pathway.issue.loading', 'Loading the issue…'))}</p>
               </div>
             ) : (
               <ThreadedDiscussion
                 contractId={contractId!}
                 communityId={communityId}
                 canParticipate={canParticipate}
-                emptyHint={t('causes.empty', 'Name a cause of this problem to start.')}
-                onStatus={setStatus}
+                causesPage={{ rule: ruleFor('discussion') }}
+                onStatus={isDemoDataMode() ? setStatus : undefined}
               />
             )}
           </ErrorBoundary>
