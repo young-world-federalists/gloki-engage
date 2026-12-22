@@ -26,7 +26,7 @@ const sw: Dictionary = {
   'pilot.organize.invite.link': "Kiungo chako cha mwaliko",
   'pilot.organize.invite.show': "Onyesha kiungo hata hivyo",
   'pilot.organize.invite.what': "Wanakifungua kwenye simu watakayotumia kupiga kura, wanaingia, wanataja jina na nchi, kisha wanakutumia ombi. Unawaruhusu waingie hapa.",
-  'pilot.organize.invite.demo': "Hii ni raundi ya mfano, kwa hiyo kiungo chake cha mwaliko hakielekezi popote.",
+  'pilot.organize.invite.demo': "Hii ni raundi ya mfano, kwa hiyo kiungo chake hufungua mfano wenyewe, si mwaliko.",
   'pilot.organize.letIn.busy': "Tunamruhusu aingie. Nodi yako inaomba ufunguo wako wa kuingia (passkey).",
   'pilot.organize.letIn.doneTitle': "Sasa anaweza kuingia",
   'pilot.organize.letIn.done': "Mwambie arudi kwenye ukurasa aliokuwa ameufungua. Hapo ataweza kujiunga.",
