@@ -32,6 +32,16 @@ const STEP_META = [
   { Icon: ScrollText, labelKey: 'mandate.recapMandateTitle', labelDefault: 'Published as a mandate', shortKey: 'mandate.recapShortMandate', shortDefault: 'Mandate' },
 ] as const;
 
+/** How the vote ended, once its summary is read: null until then, or when it says neither. */
+type Outcome = 'winner' | 'tied' | 'empty' | null;
+function outcomeOf(vote: VoteSummary | null): Outcome {
+  if (!vote) return null;
+  if (vote.winnerText) return 'winner';
+  if (vote.tied.length > 1) return 'tied';
+  if (vote.voters === 0) return 'empty';
+  return null;
+}
+
 /** The per-step narration (full variant only) — enriched by live data where present. */
 function stepTexts(
   t: TFunction,
@@ -40,6 +50,7 @@ function stepTexts(
   proposals: ProposalsSummary | null,
   vote: VoteSummary | null,
 ): string[] {
+  const outcome = outcomeOf(vote);
   return [
     problemUp > 0
       ? t('mandate.recapChoseData', 'Members who agreed this is a shared problem: {n}.', { n: problemUp })
@@ -53,14 +64,23 @@ function stepTexts(
     proposals
       ? t('mandate.recapProposeCount', 'Solutions proposed: {n}.', { n: proposals.proposals })
       : t('mandate.recapProposeGeneric', 'Solutions were proposed, merged, and refined together.'),
+    // Nothing for the vote and its outcome until the vote's summary is read.
     vote?.winnerText
       ? t('mandate.recapVoteData', '“{winner}” received the most hearts.', { winner: vote.winnerText })
       : vote && vote.tied.length > 1
         ? t('mandate.recapVoteTied', 'The vote was a tie, so no solution won.')
         : vote && vote.voters === 0
           ? t('mandate.recapVoteNone', 'No votes were counted, so there is no result.')
-          : t('mandate.recapVoteGeneric', 'The community voted on the strongest solutions.'),
-    t('mandate.recapMandateText', 'Published as a mandate. Members can back it for as long as they choose.'),
+          : vote
+            ? t('mandate.recapVoteGeneric', 'The community voted on the strongest solutions.')
+            : '',
+    outcome === 'winner'
+      ? t('pathway.mandate.recapWinner', "Published as the community's mandate.")
+      : outcome === 'tied'
+        ? t('pathway.mandate.recapTied', 'The vote was tied, so there is no mandate.')
+        : outcome === 'empty'
+          ? t('pathway.mandate.recapEmpty', 'Nobody voted, so there is no mandate.')
+          : '',
   ];
 }
 
@@ -100,6 +120,11 @@ const JourneyRecap: React.FC<JourneyRecapProps> = ({
   }
 
   const texts = stepTexts(t, problemUp, discussion, proposals, vote);
+  const outcome = outcomeOf(vote);
+  // "Published as a mandate" only once the vote is read and a solution won; a tie or an empty vote publishes none.
+  const MANDATE_STEP = STEP_META.length - 1;
+  const labelOf = (s: (typeof STEP_META)[number], i: number) =>
+    i === MANDATE_STEP && outcome !== 'winner' ? t(s.shortKey, s.shortDefault) : t(s.labelKey, s.labelDefault);
 
   return (
     <section className={styles.recap} aria-labelledby="journey-heading">
@@ -118,14 +143,14 @@ const JourneyRecap: React.FC<JourneyRecapProps> = ({
                 {i < STEP_META.length - 1 && <span className={styles.line} aria-hidden />}
               </span>
               <div className={styles.body}>
-                <span className={styles.stepLabel}>{t(s.labelKey, s.labelDefault)}</span>
-                <span className={styles.stepText}>{texts[i]}</span>
+                <span className={styles.stepLabel}>{labelOf(s, i)}</span>
+                {texts[i] && <span className={styles.stepText}>{texts[i]}</span>}
               </div>
             </li>
           );
         })}
       </ol>
-      {onViewMandate && (
+      {onViewMandate && outcome !== 'tied' && outcome !== 'empty' && (
         <Button variant="primary" fullWidth rightIcon={<ArrowRight size={16} aria-hidden />} onClick={onViewMandate}>
           {t('mandate.viewPublished', 'View the published mandate')}
         </Button>

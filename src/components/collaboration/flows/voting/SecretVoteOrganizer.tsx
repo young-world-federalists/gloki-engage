@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAppSelector } from '../../../../store/hooks';
-import { useT } from '../../../../i18n';
+import { useT, useTn } from '../../../../i18n';
 import { Banner, Button } from '../../../shared';
 import { useCommunityTrust } from '../../../../hooks/useCommunityTrust';
 import { canParticipate } from '../../../../services/trustModel';
@@ -39,6 +39,7 @@ const localInput = (date: Date): string => {
  */
 const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId, communityId, canSetUp, solutionIds, credits, onChanged }) => {
   const t = useT();
+  const tn = useTn();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
@@ -136,7 +137,7 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
 
   if (!open) {
     return (
-      <Banner tone="info" title={t('mechanisms.secret.offerTitle', 'This vote is open: everyone can see who voted for what')}>
+      <Banner tone="info" title={t('pathway.voteSetup.offerTitle', 'This vote is not secret: everyone can see who gave hearts to what')}>
         {t('mechanisms.secret.offerBody', 'As an author you can make it a secret ballot, as long as nobody has voted.')}
         <div className={styles.below}>
           <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>{t('mechanisms.secret.offer', 'Make it secret')}</Button>
@@ -149,7 +150,13 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
     <div className={styles.card}>
       <p className={styles.cardTitle}>{t('mechanisms.secret.setupTitle', 'Set up a secret vote')}</p>
       <p className={styles.cardText}>
-        {t('mechanisms.secret.setupBody', 'Members vote with a ballot that names nobody, whenever they like until the closing time. The voter list is made now, from the members who can vote and have a ballot paper, and nobody can be added later. The totals stay sealed until the closing time, then anyone can check the count. The closing time and the solutions on the ballot cannot be changed afterwards.')}
+        {t('pathway.voteSetup.line1', 'No name is attached to a ballot. But if there are few voters, or they all make the same choice, the result can still show how people voted.')}
+      </p>
+      <p className={styles.cardText}>
+        {t('pathway.voteSetup.line2', 'The voter list is made now, from the members counted below. Nobody can be added later.')}
+      </p>
+      <p className={styles.cardText}>
+        {t('pathway.voteSetup.line3', 'Results show after the closing time. You cannot end the vote early, change the closing time or undo this.')}
       </p>
       <label className={styles.field}>
         <span className={styles.label}>{t('mechanisms.secret.closesLabel', 'Voting closes')}</span>
@@ -167,14 +174,28 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
           {t('mechanisms.secret.timesRefused', 'Leave at least 10 minutes for voting.')}
         </p>
       )}
-      {withPaper !== null && (
+      {withPaper !== null && Array.isArray(members) && (
+        <p className={styles.cardText}>
+          {tn('pathway.voteSetup.roll', withPaper, {
+            one: '1 of the {m} members will be on the voter list.',
+            other: '{r} of the {m} members will be on the voter list.',
+          }, { r: withPaper, m: members.length })}
+        </p>
+      )}
+      {withPaper !== null && Array.isArray(members) && members.length > voters.length && (
         <p className={styles.small}>
-          {t('mechanisms.secret.setupSummary', '{voters} members can vote on {solutions} solutions.', { voters: withPaper, solutions: solutionIds.length })}
+          {tn('pathway.voteSetup.unverified', members.length - voters.length, {
+            one: '1 member is not verified yet, so cannot be on it.',
+            other: '{u} members are not verified yet, so cannot be on it.',
+          }, { u: members.length - voters.length })}
         </p>
       )}
       {without > 0 && (
         <p className={styles.small}>
-          {t('mechanisms.secret.withoutPaper', '{n} more could vote but have no ballot paper yet, and would be left out of this vote. They get one the next time they open this community.', { n: without })}
+          {tn('pathway.voteSetup.noPaper', without, {
+            one: '1 other member cannot be on it: they have not opened the community since secret votes began.',
+            other: '{p} other members cannot be on it: they have not opened the community since secret votes began.',
+          }, { p: without })}
         </p>
       )}
       {papersFailed && (

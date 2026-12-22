@@ -1,8 +1,9 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Banner, Button } from '../shared';
-import { useT } from '../../i18n';
+import { useI18n } from '../../i18n';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
+import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { useOrganization } from '../../hooks/useOrganization';
 import type { PipelineStage } from '../../services/trust';
 
@@ -21,10 +22,12 @@ interface Props {
  * gate only needs the rule + the user's vouch count to word the message.
  */
 const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
-  const t = useT();
+  const { t, tn } = useI18n();
   const navigate = useNavigate();
   const { canCurrentUserParticipate, ruleFor, currentUserVouchCount, isReady } = useCommunityTrust(communityId);
   const { isOrganization } = useOrganization();
+  // Vouches needed now, from the verification contract (fewer than four while the network is small).
+  const { required, phase } = useVerificationRegistry();
 
   // S33 — organizations never participate, at any stage, on any rule. This has
   // to come BEFORE the trust checks: pilot communities open their stages to
@@ -63,11 +66,12 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children }) => {
           </Button>
         }
       >
-        {t(
-          'gate.verified.body',
-          'Only verified members can take part here. You have {count} vouches so far. Ask more people who know you.',
-          { count: currentUserVouchCount },
-        )}
+        {required > 0 && phase !== 'founder'
+          ? tn('pathway.verify.gateBody', required, {
+              one: 'Only verified members can take part here. You need 1 vouch from a verified person; you have {n}. Ask people who know you.',
+              other: 'Only verified members can take part here. You need {r} vouches from verified people; you have {n}. Ask people who know you.',
+            }, { r: required, n: Math.min(currentUserVouchCount, required) })
+          : t('pathway.verify.gateBodyNoCount', 'Only verified members can take part here. Ask people who know you to vouch for you.')}
       </Banner>
     );
   }
