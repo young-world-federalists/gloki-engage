@@ -2,6 +2,7 @@ import React from 'react';
 import { Card, Button, Badge, CountryFlag, CountryPresence } from '../shared';
 import { Pencil, History } from 'lucide-react';
 import { useT } from '../../i18n';
+import { relativeTimeKey } from '../../utils/formatTimeAgo';
 import { type DigitalAgent } from './agent/digitalAgentStore';
 import { initialsOf } from '../../utils/initials';
 import { getPersona, DEMO_PARTICIPATION } from '../../services/demo/fixtures/identity';
@@ -18,6 +19,10 @@ interface Props {
 
 const DigitalAgentCard: React.FC<Props> = ({ agent, onEdit }) => {
   const t = useT();
+  const when = (daysAgo: number) => {
+    const k = relativeTimeKey(daysAgo * 24 * 60);
+    return t(k.key, k.def, k.vars);
+  };
   const name = agent.displayName?.trim() || t('agent.unnamed', 'Your profile');
   // Who vouched and the participation list below come from sample people and a
   // sample history (services/demo/fixtures). A real page shows neither: a
@@ -95,7 +100,7 @@ const DigitalAgentCard: React.FC<Props> = ({ agent, onEdit }) => {
                 <Badge tone="info" size="sm">
                   {t(e.stageKey, e.defaultStage)}
                 </Badge>
-                <span className={styles.historyWhen}>{e.when}</span>
+                <span className={styles.historyWhen}>{when(e.daysAgo)}</span>
               </li>
             ))}
           </ul>

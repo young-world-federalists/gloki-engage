@@ -2,7 +2,7 @@ import React, { useState, useCallback, useMemo } from 'react';
 import { Heart, Target, Users, List, PieChart, Plus, ArrowLeft, AlertCircle } from 'lucide-react';
 
 import { useEventStream } from '../../../../hooks/useEventStream';
-import { useT } from '../../../../i18n';
+import { useI18n, useT } from '../../../../i18n';
 import { Button, Modal } from '../../../shared';
 import * as api from './fundingApi';
 import styles from './FundingFlow.module.scss';
@@ -145,7 +145,7 @@ const FundingSetupForm: React.FC<FundingSetupDialogProps> = ({ isOpen, onDone, o
 // Progress bar
 // ---------------------------------------------------------------------------
 const ProgressBar: React.FC<{ raised: number; goal: number | null }> = ({ raised, goal }) => {
-  const t = useT();
+  const { t, locale } = useI18n();
   const symbol = t('currency.symbol', 'points');
   const pct = goal ? Math.min((raised / goal) * 100, 100) : null;
   const complete = pct !== null && pct >= 100;
@@ -153,11 +153,11 @@ const ProgressBar: React.FC<{ raised: number; goal: number | null }> = ({ raised
     <div className={styles.progressSection}>
       <div className={styles.progressNumbers}>
         <span className={styles.raised}>
-          {raised.toLocaleString()} <span className={styles.symbol}>{symbol}</span>
+          {raised.toLocaleString(locale)} <span className={styles.symbol}>{symbol}</span>
         </span>
         {goal && (
           <span className={styles.goal}>
-            {t('funds.ofGoal', 'of {n} {symbol} goal', { n: goal.toLocaleString(), symbol })}
+            {t('funds.ofGoal', 'of {n} {symbol} goal', { n: goal.toLocaleString(locale), symbol })}
           </span>
         )}
       </div>
@@ -479,7 +479,7 @@ const ResultsTab: React.FC<{
 // ---------------------------------------------------------------------------
 const FundingFlow: React.FC<FundingFlowProps> = ({ fundContractId, communityId, currentUser, serverUrl, onBack }) => {
   void communityId; // reserved: page resolves the community→fund mapping
-  const t = useT();
+  const { t, locale } = useI18n();
   const symbol = t('currency.symbol', 'points');
 
   const [fund, setFund] = useState<api.FundState | null>(null);
@@ -602,7 +602,7 @@ const FundingFlow: React.FC<FundingFlowProps> = ({ fundContractId, communityId, 
       <div className={styles.statsRow}>
         <div className={styles.statCard}>
           <Heart size={20} className={styles.statIcon} aria-hidden />
-          <span className={styles.statValue}>{raised.toLocaleString()}</span>
+          <span className={styles.statValue}>{raised.toLocaleString(locale)}</span>
           <span className={styles.statLabel}>{t('funds.statTotalRaised', 'Total raised ({symbol})', { symbol })}</span>
         </div>
         <div className={styles.statCard}>
@@ -613,14 +613,14 @@ const FundingFlow: React.FC<FundingFlowProps> = ({ fundContractId, communityId, 
         {fund.config.goal && (
           <div className={styles.statCard}>
             <Target size={20} className={styles.statIcon} aria-hidden />
-            <span className={styles.statValue}>{fund.config.goal.toLocaleString()}</span>
+            <span className={styles.statValue}>{fund.config.goal.toLocaleString(locale)}</span>
             <span className={styles.statLabel}>{t('funds.statGoal', 'Goal ({symbol})', { symbol })}</span>
           </div>
         )}
         {myContrib > 0 && (
           <div className={`${styles.statCard} ${styles.statCardMe}`}>
             <Heart size={20} className={styles.statIcon} aria-hidden />
-            <span className={styles.statValue}>{myContrib.toLocaleString()}</span>
+            <span className={styles.statValue}>{myContrib.toLocaleString(locale)}</span>
             <span className={styles.statLabel}>{t('funds.statYourContribution', 'Your contribution')}</span>
           </div>
         )}
