@@ -17,6 +17,9 @@
   font-size: $text-lg;
   font-weight: $font-semibold;
 
+  // Focus is moved here by the page, for screen readers: no ring round a heading.
+  &:focus { outline: none; }
+
   @include dark { color: $dark-text; }
 }
 
