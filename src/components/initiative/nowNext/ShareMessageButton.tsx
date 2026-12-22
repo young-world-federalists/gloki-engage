@@ -14,8 +14,11 @@ import styles from './nowNext.module.scss';
 export interface ShareMessageButtonFullProps extends ShareMessageButtonProps, ShareDetails {
   /** The button's words; each kind has its own by default. */
   label?: string;
-  /** 'text': a 44 px text button (the box's "Remind"); 'button': a secondary button. */
-  look?: 'text' | 'button';
+  /**
+   * 'text': a 44 px text button; 'inline': the same, in the flow of a sentence (the box's
+   * "Remind", after its status line); 'button': a secondary button.
+   */
+  look?: 'text' | 'inline' | 'button';
 }
 
 interface ShareActionsProps {
@@ -118,7 +121,7 @@ export default function ShareMessageButton(props: ShareMessageButtonFullProps) {
           {label}
         </Button>
       ) : (
-        <button type="button" className={styles.textButton} onClick={() => setOpen(true)}>
+        <button type="button" className={props.look === 'inline' ? styles.inlineButton : styles.textButton} onClick={() => setOpen(true)}>
           {label}
         </button>
       )}

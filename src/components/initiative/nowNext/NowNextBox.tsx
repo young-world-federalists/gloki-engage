@@ -301,6 +301,19 @@ export default function NowNextBox({
   const next = nextStep(input.stage);
   const ready = view.remind && next ? readyReason(input, format) : null;
   const onlyThem = !(snapshot.roles?.coAuthors?.length);
+  const remind = ready && next ? (
+    <ShareMessageButton
+      kind="remindMover"
+      issueId={issueId}
+      communityId={communityId}
+      stage={input.stage}
+      firstName={state.starterFirst}
+      next={next}
+      ready={ready}
+      onlyThem={onlyThem}
+      look={view.verifyLine ? 'text' : 'inline'}
+    />
+  ) : null;
 
   // At most one strip above the heading.
   const held = snapshot.liveStage !== snapshot.shownStage;
@@ -338,7 +351,13 @@ export default function NowNextBox({
 
       {(view.status.length > 0 || view.verifyLine) && (
         <div className={styles.statusBlock}>
-          {view.status.length > 0 && <p className={styles.status}>{msgsText(t, tn, view.status)}</p>}
+          {view.status.length > 0 && (
+            <p className={styles.status}>
+              {msgsText(t, tn, view.status)}
+              {/* "Remind {name}" ends the status line, unless "Get verified" follows it. */}
+              {remind && !view.verifyLine && <> {remind}</>}
+            </p>
+          )}
           {view.verifyLine && (
             <>
               <p className={styles.status}>{msgsText(t, tn, view.verifyLine)}</p>
@@ -347,18 +366,7 @@ export default function NowNextBox({
               </button>
             </>
           )}
-          {ready && next && (
-            <ShareMessageButton
-              kind="remindMover"
-              issueId={issueId}
-              communityId={communityId}
-              stage={input.stage}
-              firstName={state.starterFirst}
-              next={next}
-              ready={ready}
-              onlyThem={onlyThem}
-            />
-          )}
+          {remind && (view.verifyLine || view.status.length === 0) && remind}
         </div>
       )}
 

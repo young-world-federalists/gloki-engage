@@ -15,6 +15,12 @@
   border-radius: $radius-lg;
   // In flow on phones; the desktop side column makes its own column sticky.
   position: relative;
+  // Under 390 px the sides are 12 px: the Problem box's status line (count, "That is
+  // enough to move on", who starts the next step, Remind) then keeps to three lines,
+  // and the box to its height budget (240 px English, 280 French and Swahili).
+  @media (max-width: 389px) {
+    padding-inline: $spacing-md;
+  }
 }
 
 .heading {
@@ -78,6 +84,11 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: $spacing-sm;
+
+  // Half a phone's box each: less side padding, so "Pas pour moi" stays on one line at 360.
+  > button {
+    padding-inline: $spacing-sm;
+  }
 }
 
 // A strip at the top of the box: the live notice, or "Live updates are off".
@@ -186,6 +197,39 @@
   &:disabled {
     color: $disabled-text;
     cursor: not-allowed;
+  }
+}
+
+// A text button at the end of a sentence ("Remind Priya" after the status line):
+// drawn in the line, its target 44 px tall around it. It wraps as one piece.
+.inlineButton {
+  @include type-label;
+  position: relative;
+  display: inline;
+  padding: 0;
+  background: none;
+  border: none;
+  color: $link;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 50% -0.25rem auto;
+    height: $touch-target-min;
+    transform: translateY(-50%);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+    border-radius: $radius-sm;
   }
 }
 
