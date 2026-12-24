@@ -33,7 +33,7 @@
     "@noble/curves": "2.4.0",
     "@noble/hashes": "2.4.0",
     "@noble/post-quantum": "0.7.1",
-    "@ouripoupko/ibc": "^0.2.0",
+    "@ouripoupko/ibc": "^0.3.0",
     "@reduxjs/toolkit": "^2.13.0",
     "@semaphore-protocol/group": "4.14.5",
     "@semaphore-protocol/identity": "4.14.5",
