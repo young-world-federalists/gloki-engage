@@ -1,9 +1,20 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import StageGate from '../../community/StageGate';
 import VoteStage from '../../stages/VoteStage';
 import VoteExplainer from './VoteExplainer';
 import VotePreview from './VotePreview';
+import { useIssueSnapshot } from '../../../hooks/useIssueSnapshot';
+import { SECRET_BALLOT_PROPERTY } from '../../../services/contracts/secretBallot';
 import { useCommunityTrust } from '../../../hooks/useCommunityTrust';
+import { useOrganization } from '../../../hooks/useOrganization';
+import { useAppSelector } from '../../../store/hooks';
+import { useI18n } from '../../../i18n';
+import { Banner, Button } from '../../shared';
+import { BOX, msgText } from '../../../services/pathway/progressMessages';
+import { useVotePlan } from '../../collaboration/flows/voting/QVFlow.plan';
+import type { BoxFacts } from '../nowNext';
+import { useJoinPath } from '../nowNext/join';
 import styles from './VoteEngage.module.scss';
 
 interface VoteEngageProps {
@@ -13,11 +24,24 @@ interface VoteEngageProps {
   communityId: string;
   /** Active community member count — denominator for the turnout footer. */
   communityMemberCount?: number;
+  /** A secret vote's numbers as the ballot reads them, for the issue page's box. */
+  onSecretFacts?: (facts: BoxFacts | null) => void;
+  /** Demo pages only: after the reader's open ballot went in. */
+  onDemoWrote?: () => void;
+  /**
+   * The issue page's answer on membership: false shows how to join, whatever the member list
+   * says (a reader whose node does not hold the community cannot read it). Left out, the list decides.
+   */
+  member?: boolean | null;
+  /** The reader's node holds the community: where "Join in" goes (`joinPath`). Default true. */
+  holdsCommunity?: boolean;
+  /** The community's name as the page knows it (for a non-member, from its public copy). */
+  communityName?: string;
 }
 
 /**
- * The Vote stage's **Engage** slot, rendered inside the shared
- * `InitiativeStageCard`. S11 P2: the "how this vote works" explainer and a
+ * The Vote stage's **Engage** slot, the body of the issue page's ballot
+ * section (IssuePage.slots.tsx). S11 P2: the "how this vote works" explainer and a
  * read-only ballot preview live OUTSIDE the `StageGate` so the mechanism is
  * auditable before verifying — but ONLY for visitors who cannot vote (W3 3.7:
  * participants get the ballot's own "How hearts work" guide, so showing both
@@ -25,21 +49,55 @@ interface VoteEngageProps {
  * ({@link VoteStage}) stays gated by the community's per-stage trust rule.
  * The preview does pure reads, so no write path leaks past the gate.
  */
-const VoteEngage: React.FC<VoteEngageProps> = ({ initiativeId, communityId, communityMemberCount }) => {
-  const { canCurrentUserParticipate, isReady } = useCommunityTrust(communityId);
+const VoteEngage: React.FC<VoteEngageProps> = ({
+  initiativeId, communityId, communityMemberCount, onSecretFacts, onDemoWrote, member, holdsCommunity = true, communityName: givenName,
+}) => {
+  const { t, tn } = useI18n();
+  const navigate = useNavigate();
+  const joinTo = useJoinPath(communityId, holdsCommunity);
+  const { canCurrentUserParticipate, isReady, isMember, ruleFor } = useCommunityTrust(communityId);
+  const { isOrganization } = useOrganization();
+  const me = useAppSelector((s) => s.user.publicKey);
+  const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
+  const nameRead: unknown = useAppSelector((s) => s.communities.communityProperties[communityId]?.name);
+  const communityName = (typeof nameRead === 'string' ? nameRead : '') || givenName || '';
+  // Whether the vote is (or is about to be) secret, from the issue's shared reading: the gate's
+  // line for a member who is not verified differs. Nothing here reads the ballot.
+  const { state: planState, secretSaid } = useVotePlan(initiativeId);
+  // A secret vote's voter list exists once the issue links to its ballot (an author's set-up). Until
+  // then the gate says neither "you are not on the list" nor "you can vote until it closes".
+  const link = useIssueSnapshot(initiativeId).properties[SECRET_BALLOT_PROPERTY];
+  const listMade = typeof link === 'string' && link.trim() !== '';
+  const known = planState !== 'loading' && planState !== 'error';
+  const voteMode = !known ? undefined : !secretSaid ? 'open' : listMade ? 'secret' : undefined;
   // Mirror StageGate's loading grace (reads are harmless in the mock): assume
   // participation while permissions load, so we don't flash the preview.
   const canVote = !isReady || canCurrentUserParticipate('vote');
+  // The people who cannot act (PLAN.md 5.5.1): an organisation, and someone who has not joined
+  // (by the page's answer when it gives one, as the box does).
+  const listSaysNot = Array.isArray(members) && !!me && !isMember(me);
+  const notMember = isReady && !isOrganization && ruleFor('vote') !== 'anyone' && (member !== undefined ? member === false : listSaysNot);
 
   return (
     <div className={styles.engage}>
-      <StageGate communityId={communityId} stage="vote">
-        <VoteStage initiativeId={initiativeId} communityMemberCount={communityMemberCount} communityId={communityId} />
-      </StageGate>
+      {isOrganization ? (
+        <Banner tone="info">{msgText(t, tn, BOX.organisation())}</Banner>
+      ) : notMember ? (
+        <Banner
+          tone="info"
+          action={<Button size="sm" onClick={() => navigate(joinTo)}>{t('gate.join', 'Join in')}</Button>}
+        >
+          {msgText(t, tn, communityName ? BOX.join(communityName) : BOX.joinThis())}
+        </Banner>
+      ) : (
+        <StageGate communityId={communityId} stage="vote" voteMode={voteMode} pathway>
+          <VoteStage initiativeId={initiativeId} communityMemberCount={communityMemberCount} communityId={communityId} onSecretFacts={onSecretFacts} onDemoWrote={onDemoWrote} />
+        </StageGate>
+      )}
       {!canVote && (
         <>
           <VoteExplainer />
-          <VotePreview initiativeId={initiativeId} communityMemberCount={communityMemberCount} />
+          <VotePreview initiativeId={initiativeId} communityMemberCount={communityMemberCount} communityId={communityId} />
         </>
       )}
     </div>

@@ -72,7 +72,7 @@ const CollaborationFullView: React.FC<CollaborationFullViewProps> = ({
   if (isMerged && mergedInto) {
     return (
       <div className={cs.container}>
-        <AppHeader showBack onBack={() => navigate(-1)} title={communityName} eyebrow={t('header.section.collaboration', 'Issue')} />
+        <AppHeader showBack onBack={() => navigate(-1)} title={communityName} caption={t('header.section.collaboration', 'Issue')} />
         <main id="main" tabIndex={-1} className={cs.content}>
           <div className={cs.main}>
             <div className={styles.mergedBanner}>
@@ -98,7 +98,7 @@ const CollaborationFullView: React.FC<CollaborationFullViewProps> = ({
 
   return (
     <div className={cs.container}>
-      <AppHeader showBack onBack={() => navigate(-1)} title={communityName} eyebrow={t('header.section.collaboration', 'Issue')} />
+      <AppHeader showBack onBack={() => navigate(-1)} title={communityName} caption={t('header.section.collaboration', 'Issue')} />
       <main id="main" tabIndex={-1} className={cs.content}>
         <div className={cs.main}>
           <SegmentedControl<Tab>

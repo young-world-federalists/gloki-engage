@@ -17,6 +17,7 @@ import { useContractSync } from '../../collaboration/flows/shared/useContractSyn
 import { isDemoDataMode } from '../../../services/dataMode';
 import { secretVoteLinkOf } from '../../../services/secretVote';
 import { secretDisclosure } from '../../../utils/secretDisclosure';
+import { usePast, usePlanCheck, useVotePlan } from '../../collaboration/flows/voting/QVFlow.plan';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
 interface ApprovalProposal {
@@ -24,7 +25,12 @@ interface ApprovalProposal {
   commitments?: string[]; metrics?: string[]; expertReviews?: { metrics: string[] }[]; causeId?: string;
 }
 
-interface VotePreviewProps { initiativeId: string; communityMemberCount?: number }
+interface VotePreviewProps {
+  initiativeId: string;
+  communityMemberCount?: number;
+  /** The hosting community: its members judge a plan's "needs a backer" rule (the mismatch line). */
+  communityId?: string;
+}
 
 /**
  * S11 P2 — read-only ballot preview shown OUTSIDE the StageGate, only when the
@@ -35,8 +41,15 @@ interface VotePreviewProps { initiativeId: string; communityMemberCount?: number
  * there is nothing to preview and it renders null — no deploy, no write path past
  * the gate. Mirrors QVFlow's reviewed-only ballot build; no steppers, no Cast.
  */
-const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
+const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) => {
   const t = useT();
+  // How the vote was set up (`vote_plan`): an issue without one previews as before.
+  const votePlan = useVotePlan(initiativeId);
+  const plan = votePlan.state === 'plan' ? votePlan.plan : null;
+  const [solutionsId, setSolutionsId] = useState<string | null>(null);
+  const missed = usePlanCheck(plan, votePlan.key, solutionsId, communityId);
+  // With `resultsAfterVoting`, a person sees the hearts only once the vote has ended; a fixed close ends it by the clock.
+  const closed = usePast(plan?.rules.close === 'fixed' ? votePlan.closesAt : null);
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const profiles = useAppSelector((s) => s.communities.profiles);
@@ -71,6 +84,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
       ]);
       if (!voteRef?.contractId) return; // nothing initialized yet → nothing to preview
       readSecretLink();
+      setSolutionsId(propRef?.contractId ?? null);
       const [p, r, ap, discussion, ia] = await Promise.all([
         getProposals(serverUrl, publicKey, voteRef.contractId),
         getResults(serverUrl, publicKey, voteRef.contractId),
@@ -120,19 +134,42 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
     };
   });
   const reviewed = merged.filter((m) => m.reviewed);
-  const ballot = reviewed.length > 0 ? reviewed : merged;
+  // A planned vote's ballot is the plan's list, in its order; older votes keep the ballot they had.
+  const ballot = plan
+    ? plan.ballot.flatMap((id) => merged.filter((m) => m.id === id))
+    : reviewed.length > 0 ? reviewed : merged;
+  const isSecret = secret || votePlan.secretSaid;
+  // Hearts so far: a secret vote's only once counted (nothing is read before); a planned open vote's
+  // only after the vote ends when its rule shows results after voting (this reader cannot vote).
+  const showHearts = !plan
+    ? true
+    : isSecret
+      ? Object.keys(results).length > 0
+      : !plan.rules.resultsAfterVoting || closed;
 
+  // Not known yet: no ballot rather than the old one for a vote that may be planned.
+  if (votePlan.state === 'loading') return null;
+  if (votePlan.state === 'unreadable' || votePlan.state === 'error') {
+    return (
+      <div className={styles.preview}>
+        <p className={styles.previewHead}>{t('pathway.vote.planUnreadable', 'We could not read how this vote was set up, so no ballot is shown. Try again, or reload the page.')}</p>
+      </div>
+    );
+  }
   if (ballot.length === 0) return null;
 
   return (
     <div className={styles.preview}>
       <p className={styles.previewHead}>{t('pathway.vote.previewHead', 'This is the ballot, for reading only.')}</p>
       <p className={styles.disclosure}>
-        {secret
+        {isSecret
           ? secretDisclosure(t)
           : t('mechanisms.qv.disclosure', 'This vote is not secret. Your hearts are recorded under your account, and anyone who can read this issue can look them up.')}
       </p>
-      {!secret && reviewed.length > 0 && merged.length > reviewed.length && (
+      {missed.length > 0 && (
+        <p className={styles.disclosure}>{t('pathway.vote.planMismatch', 'This ballot leaves out a solution that met the rule.')}</p>
+      )}
+      {!isSecret && !plan && reviewed.length > 0 && merged.length > reviewed.length && (
         <p className={styles.disclosure}>
           {isDemoDataMode()
             ? t('mechanisms.qv.notOnBallot', 'Solutions left off this ballot because no expert has reviewed them: {n}. An expert here is someone at least one person has named as one. Nobody checks it.', { n: merged.length - reviewed.length })
@@ -143,6 +180,8 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
         <div key={s.id} className={styles.sol}>
           <span className={styles.count}>{t('mechanisms.qv.solutionN', 'Solution {i} of {n}', { i: i + 1, n: ballot.length })}</span>
           <p className={styles.solText}>{s.text}</p>
+          {/* A planned ballot reads text, then who wrote it, then what it answers. */}
+          {plan && <UserIdentity name={displayNameFor(profiles[s.author], s.author)} countryCode={profiles[s.author]?.country} size="sm" />}
           <CauseLine
             className={styles.causeChip}
             causeId={s.causeId}
@@ -150,8 +189,8 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId }) => {
             causeRank={s.causeRank}
             causesLoaded={causes.length > 0}
           />
-          <UserIdentity name={displayNameFor(profiles[s.author], s.author)} countryCode={profiles[s.author]?.country} size="sm" />
-          <span className={styles.count}>{t('mechanisms.qv.votesCount', 'Hearts: {n}', { n: Math.round(results[s.id] || 0) })}</span>
+          {!plan && <UserIdentity name={displayNameFor(profiles[s.author], s.author)} countryCode={profiles[s.author]?.country} size="sm" />}
+          {showHearts && <span className={styles.count}>{t('mechanisms.qv.votesCount', 'Hearts: {n}', { n: Math.round(results[s.id] || 0) })}</span>}
           {s.commitments.length > 0 && (
             <details className={styles.dcard}>
               <summary className={styles.dsummary}>

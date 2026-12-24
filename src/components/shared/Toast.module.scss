@@ -4,7 +4,8 @@
   position: fixed;
   left: var(--gloki-rail, 0px); // beside the desktop stage rail, so toasts sit under the content column
   right: 0;
-  bottom: $footer-clearance;
+  // Above an issue's vote bar while it sticks to the bottom (--gloki-vote-bar, set by VoteBar).
+  bottom: max(#{$footer-clearance}, calc(var(--gloki-vote-bar, 0px) + #{$spacing-sm}));
   z-index: 200; // above the sticky header (100), below the modal layer (1000)
   display: flex;
   flex-direction: column;

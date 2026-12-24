@@ -1,167 +1,171 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { useT } from '../../i18n';
+import { useI18n } from '../../i18n';
 import { useAppSelector } from '../../store/hooks';
 import { resolveInitiativeStageContract } from '../../services/contracts/initiative';
 import { getComments, getCommentVotes, type Comment, type CommentVote } from '../collaboration/flows/discussion/discussionApi';
-import { computeDiscussionStatus, statusAccessibleName, type DiscussionStatus } from '../../utils/discussionStatus';
-import { rankCauses, TOP_CAUSES_CARRIED, type CauseRank } from '../../utils/causes';
-import { displayNameFor } from '../../utils/displayName';
-import { Card, Badge, EmptyState, UserIdentity } from '../shared';
-import { DiscussionStatusBadge } from './DiscussionStatusPill';
+import { useContractSync } from '../collaboration/flows/shared/useContractSync';
+import { causeCounts, TOP_CAUSES_ALIGN, rankCauses, type CauseRank } from '../../utils/causes';
 import styles from './TopCausesPanel.module.scss';
 
-interface TopCausesPanelProps {
+interface MainCausesProps {
+  /** The issue. */
   initiativeId: string;
-  /** Community display name — feeds the scoped Consensus sentence on the
-   *  header's DiscussionStatusBadge (S35 F4). Omit to fall back to the
-   *  unscoped sentence. */
+  /**
+   * The issue's solutions, to count how many answer each cause. Left out: no
+   * counts are shown (the panel reads no solutions itself).
+   */
+  solutions?: Array<{ id: string; causeId?: string }>;
+  /** No longer used (the causes status is not shown). Kept so callers stay as they are. */
   communityName?: string;
-  /** The Solutions board's own solution list — used only to count how many
-   *  solutions address each cause; no fetch of its own. */
-  solutions: Array<{ id: string; causeId?: string }>;
-  /** Called with the freshly computed ranks after every fetch, so the
-   *  Solutions board can populate its cause-select without a second
-   *  fetch (S35 D5). */
+  /**
+   * Every cause, ranked, after each read: the Solutions board fills its cause
+   * picker from it without a second read (S35 D5).
+   */
   onCauses?: (ranks: CauseRank[]) => void;
-  /** Called with the raw comments + votes behind those ranks (Task 14) — lets
-   *  the Solutions board compute `rankWriters`/assessor eligibility without a
-   *  second fetch of the discussion sub-contract. */
+  /**
+   * The comments and agreements behind those ranks (Task 14), after each read;
+   * with empty lists when the first read fails, so a caller waiting for it goes on.
+   */
   onDiscussionData?: (d: { comments: Comment[]; votes: CommentVote[] }) => void;
 }
 
+/** Whether the window is a desktop one (the main causes open there when they are few). */
+const wideWindow = (): boolean =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 768px)').matches;
+
 /**
- * Read-only "Top causes" roll-up shown on the Solutions board (S35 rulings
- * D5/F2). Resolves the initiative's discussion sub-contract, fetches
- * comments + votes, and computes the same `rankCauses` ranking the Causes
- * page shows — so the add-solution cause select and this panel are always in
- * lockstep.
+ * "Main causes" at the Solutions step (W1-C): the causes most people agree with,
+ * at most five, each with "Agree 3 · Disagree 1" and how many solutions answer
+ * it. A disclosure row, folded on phones; on a desktop open when there are
+ * three or fewer. With no causes, one line says solutions need not answer one.
  *
- * Read-only on mount by design (mirrors DiscussionPill/DiscussionStatusPill):
- * looks up the stored discussion sub-contract via
- * `resolveInitiativeStageContract` and NEVER deploys one (the S11 lesson —
- * `useFlowContract` in a display component silently deploys). Renders nothing
- * until that lookup + fetch resolves once.
+ * Read-only: it looks up the issue's causes (`resolveInitiativeStageContract`)
+ * and never deploys a contract (the S11 lesson). It reads again on every write
+ * to the causes and catches up after a gap (`catchUp`), keeping what it shows
+ * while it reads. Shows nothing until the first read has answered.
  */
-const TopCausesPanel: React.FC<TopCausesPanelProps> = ({ initiativeId, communityName, solutions, onCauses, onDiscussionData }) => {
-  const t = useT();
+const TopCausesPanel: React.FC<MainCausesProps> = ({ initiativeId, solutions, onCauses, onDiscussionData }) => {
+  const { t, tn } = useI18n();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
-  const profiles = useAppSelector((s) => s.communities.profiles);
 
+  const [causesId, setCausesId] = useState<string | null>(null);
   const [ranks, setRanks] = useState<CauseRank[]>([]);
-  const [status, setStatus] = useState<DiscussionStatus | null>(null);
+  const [total, setTotal] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
+  const decided = useRef(false);
+  const loadedRef = useRef(false);
   const panelId = useId();
+
+  const read = useCallback(async (contractId: string | null) => {
+    if (!serverUrl || !publicKey) return;
+    try {
+      const [comments, votes] = contractId
+        ? await Promise.all([
+            getComments(serverUrl, publicKey, contractId),
+            getCommentVotes(serverUrl, publicKey, contractId),
+          ])
+        : [[], []];
+      const computed = rankCauses(comments, votes);
+      setRanks(computed);
+      setTotal(causeCounts(comments).causes);
+      if (!decided.current) {
+        decided.current = true;
+        setOpen(wideWindow() && Math.min(computed.length, TOP_CAUSES_ALIGN) <= 3);
+      }
+      loadedRef.current = true;
+      setLoaded(true);
+      onCauses?.(computed);
+      onDiscussionData?.({ comments, votes });
+    } catch {
+      // A later read that fails keeps what is shown. The first one says "nothing"
+      // to the board (Task 14 F1), or its wait for the causes would never end.
+      if (loadedRef.current) return;
+      setRanks([]);
+      setTotal(0);
+      loadedRef.current = true;
+      setLoaded(true);
+      onDiscussionData?.({ comments: [], votes: [] });
+    }
+  }, [serverUrl, publicKey, onCauses, onDiscussionData]);
 
   useEffect(() => {
     if (!serverUrl || !publicKey || !initiativeId) return;
     let cancelled = false;
     resolveInitiativeStageContract(serverUrl, publicKey, initiativeId, 'discussionContractId')
-      .then((stageContract) => {
-        if (cancelled || !stageContract) return null;
-        return Promise.all([
-          getComments(serverUrl, publicKey, stageContract.contractId),
-          getCommentVotes(serverUrl, publicKey, stageContract.contractId),
-        ]);
-      })
-      .then((result) => {
+      .then((found) => {
         if (cancelled) return;
-        const [comments, votes] = result ?? [[], []];
-        const computed = rankCauses(comments, votes);
-        setRanks(computed);
-        setStatus(comments.length > 0 ? computeDiscussionStatus(comments, votes) : null);
-        onCauses?.(computed);
-        onDiscussionData?.({ comments, votes });
+        const id = found?.contractId ?? null;
+        setCausesId(id);
+        return read(id);
       })
       .catch(() => {
-        // Task 14 fix-round 1 (F1) — the success path below always calls
-        // onDiscussionData (even with empty arrays, when there's no
-        // discussion sub-contract to resolve); this .catch must match, or
-        // SolutionsBoard's discussionReady flag never flips on a failed
-        // fetch and the eligibility ladder stays stuck waiting forever.
-        if (!cancelled) { setRanks([]); setStatus(null); onDiscussionData?.({ comments: [], votes: [] }); }
-      })
-      .finally(() => {
-        if (!cancelled) setLoaded(true);
+        if (!cancelled) void read(null);
       });
     return () => { cancelled = true; };
-  }, [serverUrl, publicKey, initiativeId, onCauses, onDiscussionData]);
+  }, [serverUrl, publicKey, initiativeId, read]);
+
+  useContractSync(causesId, () => { void read(causesId); }, { catchUp: true });
 
   if (!loaded) return null;
 
-  const rows = ranks.slice(0, TOP_CAUSES_CARRIED);
-  const solutionCountFor = (causeId: string) => solutions.filter((s) => s.causeId === causeId).length;
-  const toggleTitleText = t('causes.panel.title', 'Top causes ({n})', { n: rows.length });
-  // The toggle button's own accessible name (S35 fix-round F4): the status
-  // badge inside it is `decorative`, so its name is folded in here instead of
-  // being announced a second time.
-  const toggleAriaLabel = status
-    ? `${toggleTitleText}. ${statusAccessibleName(t, status, communityName)}`
-    : undefined;
+  if (ranks.length === 0) {
+    return (
+      <p className={styles.none}>
+        {t('pathway.causes.noneNamed', 'No causes were named. Solutions do not have to answer one.')}
+      </p>
+    );
+  }
+
+  const rows = ranks.slice(0, TOP_CAUSES_ALIGN);
+  const answering = (causeId: string) => solutions?.filter((s) => s.causeId === causeId).length ?? null;
 
   return (
-    <Card className={styles.card} padded={false}>
-      <button
-        type="button"
-        className={styles.toggle}
-        aria-expanded={open}
-        aria-controls={panelId}
-        aria-label={toggleAriaLabel}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <span className={styles.toggleTitle}>
-          {toggleTitleText}
-        </span>
-        {status && <DiscussionStatusBadge status={status} communityName={communityName} decorative />}
-        {open ? <ChevronUp size={18} aria-hidden /> : <ChevronDown size={18} aria-hidden />}
-      </button>
-      {open && (
-        <div id={panelId} className={styles.body}>
-          {rows.length === 0 ? (
-            <EmptyState
-              compact
-              title={t('causes.none', 'No causes yet. Name the first one under Causes.')}
-            />
-          ) : (
-            <ul className={styles.list}>
-              {rows.map((r) => (
-                <li key={r.comment.id} className={styles.row}>
-                  <span className={styles.rank}>{t('causes.rank', '#{n}', { n: r.rank })}</span>
-                  <div className={styles.rowMain}>
-                    <p className={styles.rowText}>{r.comment.text}</p>
-                    <div className={styles.rowMeta}>
-                      <UserIdentity
-                        name={displayNameFor(profiles[r.comment.author], r.comment.author)}
-                        countryCode={profiles[r.comment.author]?.country}
-                        size="sm"
-                      />
-                      <span
-                        className={styles.score}
-                        aria-label={t('causes.vote.score', 'Net score {n}', { n: r.score })}
-                      >
-                        {r.score > 0 ? `+${r.score}` : r.score}
-                      </span>
-                      <Badge tone="neutral" size="sm">
-                        {(() => {
-                          const k = solutionCountFor(r.comment.id);
-                          return t(
-                            k === 1 ? 'causes.panel.solutions.one' : 'causes.panel.solutions.many',
-                            k === 1 ? '1 solution' : '{k} solutions',
-                            { k },
-                          );
-                        })()}
-                      </Badge>
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </Card>
+    <div className={styles.panel}>
+      <h3 className={styles.heading}>
+        <button
+          type="button"
+          className={styles.toggle}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <span className={styles.toggleTitle}>{t('pathway.causes.mainTitle', 'Main causes')}</span>
+          <span className={styles.toggleCount}>
+            {tn('pathway.causes.count', total, { one: '{n} cause', other: '{n} causes' })}
+          </span>
+          {open ? <ChevronUp size={18} aria-hidden /> : <ChevronDown size={18} aria-hidden />}
+        </button>
+      </h3>
+      <div id={panelId} hidden={!open} className={styles.body}>
+        <p className={styles.explain}>
+          {t('pathway.causes.mainExplain', 'The causes most people agree with.')}
+        </p>
+        <ol className={styles.list}>
+          {rows.map((r) => {
+            const k = answering(r.comment.id);
+            return (
+              <li key={r.comment.id} className={styles.row}>
+                <p className={styles.rowText}>{r.comment.text}</p>
+                <p className={styles.rowMeta}>
+                  <span>{t('pathway.causes.agreeN', 'Agree {n}', { n: r.up })}</span>
+                  <span aria-hidden="true"> · </span>
+                  <span>{t('pathway.causes.disagreeN', 'Disagree {n}', { n: r.down })}</span>
+                  {k !== null && (
+                    <>
+                      <span aria-hidden="true"> · </span>
+                      <span>{tn('pathway.causes.solutionCount', k, { one: '{n} solution', other: '{n} solutions' })}</span>
+                    </>
+                  )}
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </div>
   );
 };
 

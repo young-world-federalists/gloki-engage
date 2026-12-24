@@ -1,0 +1,503 @@
+@use '../../../styles/variables' as *;
+
+// The issue box and its sheets (PLAN.md 5.2 W1-B; O1-layout 2.4 for the frame).
+// Six type roles only (DESIGN_SYSTEM.md, "Pathway screens"); no side bars, no
+// card in a card, no kicker above a heading.
+
+// ─── The box ────────────────────────────────────────────────────────────────
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  padding: $spacing-md $spacing-lg;
+  background: $field;
+  border-radius: $radius-lg;
+  // In flow on phones; the desktop side column makes its own column sticky.
+  position: relative;
+  // Under 390 px the sides are 12 px: the Problem box's status line (count, "That is
+  // enough to move on", who starts the next step, Remind) then keeps to three lines,
+  // and the box to its height budget (240 px English, 280 French and Swahili).
+  @media (max-width: 389px) {
+    padding-inline: $spacing-md;
+  }
+}
+
+.heading {
+  @include type-heading;
+  // Focus lands here after "Show {stage}": no ring on a heading that is not a control.
+  &:focus {
+    outline: none;
+  }
+}
+
+// A sentence that tells this person what they can do: ink inside the box.
+.you {
+  @include type-note;
+  color: $text;
+  margin: 0;
+}
+
+// What is true so far and what comes next.
+.status {
+  @include type-note;
+  margin: 0;
+}
+
+.statusBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-xs;
+}
+
+.meta {
+  @include type-meta;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: $spacing-sm;
+}
+
+.warningNote {
+  @include type-note;
+  color: $warning-text;
+  margin: 0;
+}
+
+.errorNote {
+  @include type-note;
+  color: $error-text;
+  margin: 0;
+}
+
+// The one primary action, full width.
+.action {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+// "Second it" and "Not for me": side by side (both labels are short in every language),
+// one under the other when half the box is too narrow for them (200 percent text).
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: $spacing-sm;
+
+  // Half a phone's box each: less side padding, so "Pas pour moi" stays on one line at 360.
+  > button {
+    padding-inline: $spacing-sm;
+  }
+}
+
+// A strip at the top of the box: the live notice, or "Live updates are off".
+.strip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-xs;
+  padding: $spacing-sm $spacing-md;
+  background: $surface;
+  border-radius: $radius-md;
+}
+
+.stripText {
+  @include type-note;
+  color: $text;
+  margin: 0;
+}
+
+// The author row, after a hairline: one paragraph (who moves it on, why not yet,
+// "More for authors"), then the move button (md, 44px). Kept tight, 4px either side
+// of the hairline: an author's box keeps to 330 px (English) and 370 (French,
+// Swahili), as one mover at a fixed-close vote that cannot end yet.
+.authorRow {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: $spacing-sm;
+  margin-top: -$spacing-xs;
+  padding-top: $spacing-xs;
+  border-top: 1px solid $line;
+}
+
+// Takes focus after a move (tabIndex -1).
+.focusable:focus {
+  outline: none;
+}
+
+.focusable:focus-visible {
+  @include focus-ring;
+}
+
+// ─── Loading ────────────────────────────────────────────────────────────────
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.bar {
+  height: 0.875rem;
+  border-radius: $radius-sm;
+  background: $line;
+}
+
+.barHeading {
+  height: 1.125rem;
+  width: 60%;
+}
+
+.barShort {
+  width: 45%;
+}
+
+.barAction {
+  height: 3rem;
+  width: 100%;
+  border-radius: $radius-md;
+}
+
+.srOnly {
+  @include visually-hidden;
+}
+
+// ─── Text buttons (44 px targets) ───────────────────────────────────────────
+
+.textButton {
+  @include type-label;
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-height: $touch-target-min;
+  padding: 0;
+  background: none;
+  border: none;
+  color: $link;
+  text-align: start;
+  cursor: pointer;
+  text-decoration: none;
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      text-decoration: underline;
+    }
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+    border-radius: $radius-sm;
+  }
+
+  &:disabled {
+    color: $disabled-text;
+    cursor: not-allowed;
+  }
+}
+
+// A text button at the end of a sentence ("Remind Priya" after the status line):
+// drawn in the line, its target 44 px tall around it. It moves to the next line as
+// one piece, and wraps inside only when one line cannot hold it (200 percent text).
+.inlineButton {
+  @include type-label;
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  color: $link;
+  text-align: start;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 50% -0.25rem auto;
+    height: $touch-target-min;
+    transform: translateY(-50%);
+  }
+
+  svg {
+    margin-inline-start: 0.125rem;
+    vertical-align: -0.1875rem;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+    border-radius: $radius-sm;
+  }
+}
+
+// A text button inside a line of Meta: the line's own size, the target still 44 px tall.
+.metaButton {
+  @include type-meta;
+  color: $link;
+  min-height: $touch-target-min;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+
+  &:focus-visible {
+    @include focus-ring;
+    border-radius: $radius-sm;
+  }
+}
+
+// ─── Move confirmation (inline, in the author row) ──────────────────────────
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.confirmTitle {
+  @include type-heading;
+  margin: 0;
+
+  // Focus lands here when the confirmation opens: a ring for the keyboard, none for a tap.
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+    border-radius: $radius-sm;
+  }
+}
+
+.does {
+  @include type-note;
+  color: $text;
+  margin: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+
+  > * {
+    flex: 1 1 10rem;
+  }
+}
+
+// The row after a move: what happened, then the two ways to tell the members.
+.success {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+// ─── Sheets ─────────────────────────────────────────────────────────────────
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  padding-bottom: $spacing-sm;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.sectionHeading {
+  @include type-label;
+  color: $text;
+  margin: 0;
+  padding: 0;
+}
+
+.sheetNote {
+  @include type-note;
+  margin: 0;
+}
+
+.sheetNoteInk {
+  @include type-note;
+  color: $text;
+  margin: 0;
+}
+
+.message {
+  @include type-body;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+// Chips: one choice of several, as radio buttons.
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+.chip {
+  @include type-label;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  padding: 0 $spacing-md;
+  border: 1px solid $control-border;
+  border-radius: $radius-md;
+  background: $surface;
+  color: $text;
+  cursor: pointer;
+  @include pressable-row;
+
+  input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
+
+  &:has(input:checked) {
+    @include selected-row;
+    border-color: $text;
+  }
+
+  // The focus ring sits off the edge, so it never looks like the chosen edge.
+  &:has(input:focus-visible) {
+    @include focus-ring;
+  }
+}
+
+.field {
+  @include text-field;
+}
+
+.fieldLabel {
+  @include type-label;
+  color: $text;
+}
+
+// A choice with its explanation under it.
+.option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: $spacing-sm;
+  align-items: start;
+  min-height: $touch-target-min;
+  padding: $spacing-sm 0;
+  cursor: pointer;
+
+  input {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0.125rem 0 0;
+    accent-color: $text;
+  }
+
+  &:has(input:disabled) {
+    cursor: not-allowed;
+  }
+}
+
+.optionText {
+  @include type-note;
+  color: $text;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid $line;
+  }
+}
+
+.listButton {
+  @include type-label;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: $touch-target-min;
+  padding: $spacing-sm 0;
+  background: none;
+  border: none;
+  color: $text;
+  text-align: start;
+  cursor: pointer;
+  @include pressable-row;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.shareButtons {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+// A link that looks like a secondary button ("Send on WhatsApp").
+.linkButton {
+  @include type-label;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: $touch-target-min;
+  padding: $spacing-sm $spacing-lg;
+  border: 1px solid $control-border;
+  border-radius: $radius-md;
+  background: $surface;
+  color: $text;
+  text-decoration: none;
+  text-align: center;
+  @include pressable-row;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+@media print {
+  .box {
+    background: none;
+    padding: 0;
+  }
+
+  .authorRow,
+  .strip button,
+  .textButton,
+  .metaButton,
+  .action {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip,
+  .listButton,
+  .linkButton {
+    transition: none;
+  }
+}

@@ -11,6 +11,19 @@ const fr: Dictionary = {
   'pathway.feed.stripLabel': 'Les cinq étapes',
   'pathway.feed.featureName': 'Cinq étapes claires',
   'pathway.feed.featureDesc': 'Problème, causes, solutions, vote, mandat.',
+  'pathway.feed.step': '{stage} · étape {n} sur 5',
+  'pathway.feed.seconded.one': 'Appuyé par {n} membre',
+  'pathway.feed.seconded.other': 'Appuyé par {n} membres',
+  'pathway.feed.causes.one': '{n} cause',
+  'pathway.feed.causes.other': '{n} causes',
+  'pathway.feed.solutions.one': '{n} solution',
+  'pathway.feed.solutions.other': '{n} solutions',
+  'pathway.feed.votedOf.one': '{n} sur {v} a voté',
+  'pathway.feed.votedOf.other': '{n} sur {v} ont voté',
+  'pathway.feed.voted.one': '{n} personne a voté',
+  'pathway.feed.voted.other': '{n} personnes ont voté',
+  'pathway.feed.backers.one': 'Soutenu par {n} personne',
+  'pathway.feed.backers.other': 'Soutenu par {n} personnes',
 };
 
 export default fr;

@@ -1,0 +1,328 @@
+@use '../../styles/variables' as *;
+
+// The issue page (IssuePage.tsx; O1-layout 2.1 and 2.5). Pathway roles only:
+// Meta for the byline, Body for the problem, Label for the text buttons,
+// Heading and Note in "About this issue". Spacing is by margins, so an empty
+// slot leaves no gap.
+
+// Beside the desktop rail the page takes the 1000 px shell: header bar, title
+// and content share it. Below 1024 px it is the 640 px column of every page.
+.page {
+  @media (min-width: $breakpoint-lg) {
+    --page-col: #{$shell-col};
+  }
+}
+
+.main {
+  @include page-column;
+  // No browse bar under the issue page on phones (StageFooter): the clearance is small there.
+  padding-block: 0 calc(#{$footer-clearance} + env(safe-area-inset-bottom, 0px));
+}
+
+// The loading and members-only screens keep the phone column.
+.narrow {
+  max-width: calc(#{$content-max-width} - 2 * #{$content-gutter});
+}
+
+.layout {
+  container: issue / inline-size;
+}
+
+// ─── The byline and the problem ─────────────────────────────────────────────
+
+.byline {
+  margin: 0;
+  @include type-meta;
+  overflow-wrap: anywhere;
+}
+
+// The flag stays with the name at any text size: they wrap as one.
+.person {
+  display: inline-block;
+}
+
+.flag {
+  margin-inline-end: 0.25em;
+}
+
+.problem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.problemBody {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  align-self: stretch;
+}
+
+.problemText {
+  margin: 0;
+  @include type-body;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+// The facts under the problem (nothing while the issue has none), folded with it
+// from Causes on: "Show all" opens both.
+.problemFacts:empty,
+.folded {
+  display: none;
+}
+
+.clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+// "Show all" / "Show less": drawn small, a 44 px hit area.
+.showAll {
+  position: relative;
+  margin-top: $spacing-xs;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  border-radius: $radius-md;
+  @include type-label;
+  color: $link;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -0.625rem -0.5rem;
+  }
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+  }
+}
+
+// ─── The column (phones), then the grid ─────────────────────────────────────
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: calc(#{$content-max-width} - 2 * #{$content-gutter});
+}
+
+.problemArea {
+  margin-top: $spacing-md;
+}
+
+.steps {
+  margin-top: $spacing-sm;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  margin-top: $spacing-sm;
+  min-width: 0;
+}
+
+// Nothing in the side column on a phone when the box slot is empty ("About" is
+// hidden there): no space either.
+@container issue (max-width: 55.99rem) {
+  .side:not(:has(.box)) {
+    margin-top: 0;
+  }
+}
+
+.issueNotice,
+.notice,
+.stage,
+.context {
+  margin-top: $spacing-lg;
+  min-width: 0;
+}
+
+// The ballot paper notice renders nothing most of the time.
+.notice:empty {
+  display: none;
+}
+
+// The box's note in place of an action ("This step is closed…").
+.boxNote {
+  margin: 0;
+  @include type-note;
+}
+
+// The open ballot's send row in the box: the desktop side column only. On a
+// phone the ballot keeps its own sticky bar (VoteSendSlot measures this).
+.sendSlot {
+  display: none;
+}
+
+// "About this issue": the desktop side column only.
+.about {
+  display: none;
+  padding: $spacing-md $spacing-lg $spacing-lg;
+  background: $surface;
+  border: 1px solid $line;
+  border-radius: $radius-lg;
+}
+
+.aboutHeading {
+  @include type-heading;
+}
+
+.aboutList {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: $spacing-sm $spacing-md;
+  margin: $spacing-md 0 0;
+
+  > div {
+    display: contents;
+  }
+
+  dt {
+    @include type-meta;
+    padding-top: 0.125rem;
+  }
+
+  dd {
+    margin: 0;
+    @include type-note;
+    color: $text;
+    overflow-wrap: anywhere;
+
+    a {
+      color: $link;
+      text-decoration: underline;
+    }
+  }
+}
+
+.share {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-height: $touch-target-min;
+  margin-top: $spacing-sm;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: $radius-md;
+  @include type-label;
+  color: $link;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+  }
+}
+
+// From a 56rem column: a 616 px main column and a 320 px side column. The side
+// column spans every row; the last row takes what it needs beyond the others.
+@container issue (min-width: 56rem) {
+  .body {
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-rows: repeat(6, auto) 1fr;
+    column-gap: 2rem;
+  }
+
+  .problemArea {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .steps {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: $spacing-lg;
+  }
+
+  .side {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-self: start;
+    margin-top: $spacing-md;
+  }
+
+  .issueNotice {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .notice {
+    grid-column: 1;
+    grid-row: 4;
+  }
+
+  .stage {
+    grid-column: 1;
+    grid-row: 5;
+  }
+
+  .context {
+    grid-column: 1;
+    grid-row: 6;
+  }
+
+  .about {
+    display: block;
+  }
+
+  // Laid out, so the send row can move here; no gap in the box while it is empty.
+  .sendSlot {
+    display: block;
+
+    &:empty {
+      margin-top: calc(-1 * #{$spacing-sm});
+    }
+  }
+
+  // Sticky only when the window is tall enough to hold it.
+  @media (min-height: 40rem) {
+    .side {
+      position: sticky;
+      top: $sticky-scroll-offset;
+    }
+  }
+}
+
+// ─── Paper ──────────────────────────────────────────────────────────────────
+// No bars, nothing sticky, the problem in full, the box as text.
+@media print {
+  .clamped {
+    display: block;
+    -webkit-line-clamp: none;
+    line-clamp: none;
+    overflow: visible;
+  }
+
+  .folded {
+    display: block;
+  }
+
+  .showAll,
+  .share {
+    display: none;
+  }
+
+  .side {
+    position: static;
+  }
+
+  .box {
+    :where(*) {
+      background: none !important;
+      box-shadow: none !important;
+    }
+
+    :where(button, [role='button']) {
+      display: none !important;
+    }
+  }
+}

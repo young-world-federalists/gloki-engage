@@ -1,16 +1,15 @@
-import React, { useMemo, useState } from 'react';
-import { useParams, useNavigate, Navigate } from 'react-router-dom';
-import { useUrlExpandedSet } from '../hooks/useUrlExpandedSet';
-import { AlertCircle, MessageCircle, Lightbulb, Vote, ScrollText, ChevronDown, ChevronUp } from 'lucide-react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { useParams, Navigate } from 'react-router-dom';
+import { AlertCircle, MessageCircle, Lightbulb, Vote, ScrollText } from 'lucide-react';
 import { useAppSelector } from '../store/hooks';
-import { useAllInitiatives, type InitiativeWithMeta } from '../hooks/useAllInitiatives';
-import { formatTimeAgo } from '../utils/formatTimeAgo';
+import { useAllInitiatives } from '../hooks/useAllInitiatives';
 import type { PipelineStage } from '../types/initiative';
 import AppHeader from '../components/AppHeader';
-import { UserIdentity, Banner, EmptyState, ErrorState } from '../components/shared';
-import FeedEngagePanel from '../components/initiative/FeedEngagePanel';
-import { DiscussionStatusPill } from '../components/initiative/DiscussionStatusPill';
-import { useCommunityTrust } from '../hooks/useCommunityTrust';
+import { Banner, EmptyState, ErrorState } from '../components/shared';
+import IssueCard from '../components/initiative/IssueCard';
+import { stepOf } from '../components/initiative/IssueCard.facts';
+import { useOldIssueLinks, type IssueLinkTarget } from '../components/initiative/IssueCard.links';
+import { useFeedReturn } from '../components/initiative/IssueCard.scroll';
 import { useT } from '../i18n';
 import { getHintSeen, markHintSeen } from '../components/onboarding/welcomeHints';
 import styles from './StageFeedView.module.scss';
@@ -39,107 +38,8 @@ const STAGE_SUBTITLES: Record<string, { key: string; fallback: string }> = {
   mandate: { key: 'stagefeed.mandate.info', fallback: 'Results of votes in communities.' },
 };
 
-// One initiative card in the per-stage browse feed. The compact summary
-// (community badge + author + title + description) stays the collapsed state —
-// it was designed for cross-community scanning (Eston, 2026-07-04). The title is
-// the real control and a stretched ::after makes the whole card its hit area
-// (community badge and expanded panel sit above it via z-index). For
-// problem/discussion/proposals/vote the control expands the S19 engage panel IN
-// PLACE ({@link FeedEngagePanel}); mandate keeps navigating to the published
-// artifact (S18 D1).
-const StageFeedCard: React.FC<{
-  item: InitiativeWithMeta;
-  hostServer: string;
-  hostAgent: string;
-  expandable: boolean;
-  expanded: boolean;
-  onToggle: (item: InitiativeWithMeta) => void;
-  onOpen: (item: InitiativeWithMeta) => void;
-  onCommunityClick: (e: React.MouseEvent, communityId: string) => void;
-}> = ({ item, hostServer, hostAgent, expandable, expanded, onToggle, onOpen, onCommunityClick }) => {
-  const trust = useCommunityTrust(item.communityId);
-  const profiles = useAppSelector((s) => s.communities.profiles);
-  const t = useT();
-  const panelId = `stagefeed-panel-${item.id}`;
-  // Only discussion/proposals/vote items need a remap; everything else in an
-  // expandable feed is problem-stage by the feed filter (the fallback is
-  // hardcoded 'problem', NOT the feed's stage).
-  const panelStage =
-    item.stage === 'discussion' || item.stage === 'proposals' || item.stage === 'vote'
-      ? item.stage
-      : 'problem';
-  return (
-    <div className={styles.card}>
-      {/* The summary owns the card's inset padding (S30 A-5.2): the card itself is
-          padding:0 + overflow:hidden so the expanded panel's chin can bleed a
-          full-width tint. The title button's stretched ::after still resolves to
-          .card (this wrapper is static), so the S20 whole-card hit area holds. */}
-      <div className={styles.summary}>
-        <div className={styles.cardTop}>
-          <button type="button" className={styles.communityLink} onClick={(e) => onCommunityClick(e, item.communityId)}>
-            {item.communityName}
-          </button>
-          {/* No "In discussion" badge (W3, §5 rule 10): a discussion-stage item in
-              this feed is still a problem. The collapsed summary carries exactly
-              ONE discussion signal, the five-band Causes status pill (S35 D6/F3-F5),
-              which renders nothing until the discussion has actually started. */}
-          <span className={styles.topEnd}>
-            <DiscussionStatusPill initiativeId={item.id} communityName={item.communityName} />
-          </span>
-        </div>
-
-        <h2 className={styles.cardTitle}>
-          <button
-            type="button"
-            className={styles.cardTitleButton}
-            onClick={() => (expandable ? onToggle(item) : onOpen(item))}
-            aria-expanded={expandable ? expanded : undefined}
-            aria-controls={expandable && expanded ? panelId : undefined}
-          >
-            {item.title || t('stagefeed.untitled', 'Untitled issue')}
-          </button>
-          {expandable &&
-            (expanded ? <ChevronUp size={18} aria-hidden /> : <ChevronDown size={18} aria-hidden />)}
-        </h2>
-        {item.description && <p className={styles.cardDescription}>{item.description}</p>}
-        {(item.authorName || item.createdAt) && (
-          <div className={styles.cardFoot}>
-            {item.authorName && item.author ? (
-              <UserIdentity
-                name={item.authorName}
-                countryCode={profiles[item.author]?.country}
-                trustState={trust.trustOf(item.author)}
-                size="sm"
-              />
-            ) : item.authorName ? (
-              <span className={styles.author}>{item.authorName}</span>
-            ) : null}
-            {item.createdAt && <span className={styles.time}>{formatTimeAgo(t, item.createdAt)}</span>}
-          </div>
-        )}
-      </div>
-
-      {expandable && expanded && (
-        <div id={panelId} className={styles.panelWrap}>
-          <FeedEngagePanel
-            initiativeId={item.id}
-            title={item.title || ''}
-            stage={panelStage}
-            communityId={item.communityId}
-            hostServer={hostServer}
-            hostAgent={hostAgent}
-            authorKey={item.author}
-            authorName={item.authorName}
-          />
-        </div>
-      )}
-    </div>
-  );
-};
-
 const StageFeedView: React.FC = () => {
   const { stageId } = useParams<{ stageId: string }>();
-  const navigate = useNavigate();
   const t = useT();
   const [showStageIntro, setShowStageIntro] = useState(() => !getHintSeen('stageFeedIntro'));
   const { serverUrl, publicKey } = useAppSelector((s) => s.user);
@@ -154,8 +54,8 @@ const StageFeedView: React.FC = () => {
   // Filter initiatives to the current stage (excludes unresolved / _unknown).
   // Discussion-stage initiatives surface in the Problem feed (Eston,
   // 2026-07-04) — discussion has no feed of its own, and without this they'd
-  // vanish from stage browsing for the whole phase. The collapsed card reads as a
-  // problem; the step strip in its open panel says Causes.
+  // vanish from stage browsing for the whole phase. Their card's step line says
+  // "Causes · step 2 of 5".
   const stageInitiatives = useMemo(
     () =>
       initiatives.filter(
@@ -164,24 +64,30 @@ const StageFeedView: React.FC = () => {
     [initiatives, stage],
   );
 
-  // Expand in place (S20 W3): problem/discussion/proposals/vote cards reveal the
-  // community feed's engage panel right here — browsing a stage never teleports
-  // the visitor into an unfamiliar community. Mandate keeps navigating: a
-  // published mandate is a read-only artifact page (S18 D1).
-  // Expansion lives in the URL (S23): leaving for a discussion and coming back
-  // restores it, and switching stage via the footer drops the param naturally
-  // (one route element serves all four feeds — no reset effect needed).
-  const expandable = stage !== 'mandate';
-  const { expandedIds, toggleExpanded } = useUrlExpandedSet();
-
-  const handleCardOpen = (item: InitiativeWithMeta) => {
-    navigate(`/mandate/${item.communityId}/${item.id}`);
-  };
-
-  const handleCommunityClick = (e: React.MouseEvent, communityId: string) => {
-    e.stopPropagation();
-    navigate(`/community/${communityId}/initiative`);
-  };
+  // Old links that opened a card in place (`?open=X`) go on to the issue's page.
+  const linkTarget = useCallback(
+    (issueId: string): IssueLinkTarget | null => {
+      const item = initiatives.find((i) => i.id === issueId);
+      return item
+        ? {
+            issueId: item.id,
+            communityId: item.communityId,
+            host: item.hostServer || serverUrl || 'local',
+            agent: item.hostAgent || publicKey || 'local',
+            title: item.title,
+            text: item.description ?? '',
+            createdAt: item.createdAt,
+          }
+        : null;
+    },
+    [initiatives, serverUrl, publicKey],
+  );
+  useOldIssueLinks(linkTarget, !isLoading);
+  // A spinner only on the first load: once cards show, a later read (a new
+  // issue whose stage is not read yet) leaves them in place.
+  const showLoading = isLoading && stageInitiatives.length === 0;
+  // Back from an issue lands on its card, where it was on the screen.
+  useFeedReturn(!showLoading);
 
   // No sample fallback here — once loading is done, a stage with no real
   // initiatives just shows the empty state below, never mockup content.
@@ -219,7 +125,7 @@ const StageFeedView: React.FC = () => {
           </Banner>
         )}
 
-        {isLoading && (
+        {showLoading && (
           <div className={styles.feedLoading}>
             <div className="loading-spinner-small" />
             <p>{t('stagefeed.loading.body', 'Loading from your communities…')}</p>
@@ -242,19 +148,26 @@ const StageFeedView: React.FC = () => {
           />
         )}
 
-        {stageInitiatives.map((item) => (
-          <StageFeedCard
-            key={item.id}
-            item={item}
-            hostServer={item.hostServer || serverUrl || 'local'}
-            hostAgent={item.hostAgent || publicKey || 'local'}
-            expandable={expandable}
-            expanded={expandedIds.has(item.id)}
-            onToggle={(it) => toggleExpanded(it.id)}
-            onOpen={handleCardOpen}
-            onCommunityClick={handleCommunityClick}
-          />
-        ))}
+        {/* No h2 sits between the page's h1 and the cards here, so their titles are h2. */}
+        {stageInitiatives.map((item) => {
+          const step = stepOf(item.stage);
+          return step ? (
+            <IssueCard
+              key={item.id}
+              issueId={item.id}
+              communityId={item.communityId}
+              host={item.hostServer || serverUrl || 'local'}
+              agent={item.hostAgent || publicKey || 'local'}
+              title={item.title}
+              text={item.description ?? ''}
+              stage={step}
+              communityName={item.communityName}
+              meta={item.authorName ?? ''}
+              createdAt={item.createdAt}
+              headingLevel={2}
+            />
+          ) : null;
+        })}
       </main>
     </div>
   );

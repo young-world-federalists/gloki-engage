@@ -49,6 +49,7 @@
   font-weight: $font-semibold;
   color: $text;
   margin: 0;
+  text-wrap: balance;
 }
 
 .close {
@@ -83,6 +84,80 @@
   flex-wrap: wrap;
   gap: $spacing-sm;
   padding: $spacing-lg $spacing-xl $spacing-xl;
+}
+
+// `fullScreen`: from 640px it is the ordinary dialog, so the word button is off
+// there and everything else it changes is inside the query below.
+.cancel {
+  display: none;
+}
+
+@media (max-width: 639.98px) {
+  .overlayFull {
+    padding: 0;
+    // The visible screen, above any keyboard (Modal.tsx).
+    top: var(--modal-viewport-top, 0);
+    bottom: auto;
+    height: 100vh;
+    height: var(--modal-viewport-height, 100dvh);
+  }
+
+  .modal.full {
+    max-width: none;
+    height: 100%;
+    max-height: 100%;
+    border: 0;
+    border-radius: 0;
+    // When very little height is left, the whole sheet scrolls, so the footer
+    // can still be reached.
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .full {
+    .header {
+      flex-shrink: 0;
+      justify-content: flex-start;
+      padding: calc(#{$spacing-sm} + env(safe-area-inset-top)) $spacing-lg $spacing-sm;
+    }
+
+    .title {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .close {
+      display: none;
+    }
+
+    .cancel {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      min-height: $touch-target-min;
+      padding: 0;
+      background: transparent;
+      border: none;
+      border-radius: $radius-sm;
+      color: $text;
+      font-size: $text-sm;
+      @include control-label;
+      cursor: pointer;
+      @include pressable-row;
+    }
+
+    .body {
+      flex: 1 1 auto;
+      min-height: 6rem;
+      padding: 0 $spacing-lg $spacing-lg;
+    }
+
+    .footer {
+      flex-shrink: 0;
+      padding: $spacing-md $spacing-lg calc(#{$spacing-lg} + env(safe-area-inset-bottom));
+    }
+  }
 }
 
 @keyframes fade {

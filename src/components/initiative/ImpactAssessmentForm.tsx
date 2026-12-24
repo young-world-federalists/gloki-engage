@@ -1,196 +1,161 @@
-import React, { useId, useState } from 'react';
+import React, { useId } from 'react';
 import { Modal, Button, SegmentedControl } from '../shared';
+import DiscardDraftDialog from '../shared/DiscardDraftDialog';
 import { useT } from '../../i18n';
+import { useDraft } from '../../hooks/useDraft';
 import type { ImpactAssessment, TargetsCause } from '../collaboration/flows/voting/approvalApi';
 import styles from './ImpactAssessmentForm.module.scss';
 
+type Answers = Omit<ImpactAssessment, 'author' | 'timestamp' | 'proposalId'>;
+
 interface ImpactAssessmentFormProps {
   isOpen: boolean;
+  /** Closes the sheet; what was written stays for this solution (Cancel, X, Escape). */
   onClose: () => void;
-  onSubmit: (values: Omit<ImpactAssessment, 'author' | 'timestamp' | 'proposalId'>) => void;
+  /** Saves the answers: true once saved (the form then forgets its draft and closes), false on a failure shown in `error`. */
+  onSubmit: (values: Answers) => Promise<boolean>;
   /** The solution's own text, shown at the top of the form for context. */
   solutionText: string;
   submitting: boolean;
-  /** F13: a contract-thrown error message (e.g. "max 3 per proposal", "one
-   *  per author") from the last submit attempt — shown above the footer and
-   *  the modal stays open so the user's draft isn't lost. Null/undefined
-   *  renders nothing. */
+  /** The last failed save, in words (the contract's "already three" or "one each" included). */
   error?: string | null;
+  /** The issue and the solution: the draft is kept per solution (`gloki.draft.{issueId}.effects.{proposalId}`). */
+  issueId: string;
+  proposalId: string;
 }
 
 const FIELD_MAX = 700;
+/** The answers while they are written: nothing is chosen for the cause question until someone chooses. */
+type DraftAnswers = Omit<Answers, 'targetsCause'> & { targetsCause: TargetsCause | '' };
+const EMPTY: DraftAnswers = {
+  target: '',
+  targetsCause: '',
+  mechanism: '',
+  broaderEffects: '',
+  risks: '',
+  opportunityCosts: '',
+  timeHorizon: '',
+};
+
+type TextField = Exclude<keyof Answers, 'targetsCause'>;
 
 /**
- * Task 14 — the "Assess impact" form. Seven fields, each a label + a helper
- * prompt (helper copy is the brief's verbatim text — D7/D12): what this
- * targets, whether that's the cause or a symptom (SegmentedControl), the
- * mechanism, broader effects, risks, opportunity costs, and time horizon.
- * Submit stays disabled until every text field is non-empty after trim.
- * The fields mount only while the modal is open, so a later re-open (a
- * different solution, or the same one again) never leaks a stale draft.
+ * "Check its effects" (the impact assessment, PLAN.md 1.1 row 21): seven plain
+ * questions, six written and one choice; the contract needs every answer. A
+ * full-height sheet on phones; the backdrop never closes it, and what is
+ * written is kept per solution until it is saved or discarded. The fields
+ * mount only while it is open.
  */
 const ImpactAssessmentForm: React.FC<ImpactAssessmentFormProps> = (props) =>
   props.isOpen ? <ImpactAssessmentFields {...props} /> : null;
 
-const ImpactAssessmentFields: React.FC<ImpactAssessmentFormProps> = ({ isOpen, onClose, onSubmit, solutionText, submitting, error }) => {
+const ImpactAssessmentFields: React.FC<ImpactAssessmentFormProps> = ({
+  isOpen, onClose, onSubmit, solutionText, submitting, error, issueId, proposalId,
+}) => {
   const t = useT();
-  // Task 14 fix-round 1 (Minor 6) — prefix every element id from useId() so
-  // the form stays safe to mount twice (e.g. two SolutionsBoard instances,
-  // or a future side-by-side review layout) without id collisions.
+  // Every element id from useId(), so two forms can mount at once without a clash.
   const uid = useId();
-  const [target, setTarget] = useState('');
-  const [targetsCause, setTargetsCause] = useState<TargetsCause>('cause');
-  const [mechanism, setMechanism] = useState('');
-  const [broaderEffects, setBroaderEffects] = useState('');
-  const [risks, setRisks] = useState('');
-  const [opportunityCosts, setOpportunityCosts] = useState('');
-  const [timeHorizon, setTimeHorizon] = useState('');
+  const draft = useDraft<DraftAnswers>(issueId, `effects.${proposalId}`, EMPTY);
+  const answers = { ...EMPTY, ...draft.value };
 
-  const canSubmit = [target, mechanism, broaderEffects, risks, opportunityCosts, timeHorizon]
-    .every((v) => v.trim().length > 0);
+  const chosen = answers.targetsCause;
+  const canSubmit = chosen !== '' && (['target', 'mechanism', 'broaderEffects', 'risks', 'opportunityCosts', 'timeHorizon'] as const)
+    .every((f) => answers[f].trim().length > 0);
 
-  const handleSubmit = () => {
-    if (!canSubmit) return;
-    onSubmit({
-      target: target.trim(),
-      targetsCause,
-      mechanism: mechanism.trim(),
-      broaderEffects: broaderEffects.trim(),
-      risks: risks.trim(),
-      opportunityCosts: opportunityCosts.trim(),
-      timeHorizon: timeHorizon.trim(),
+  const handleSubmit = async () => {
+    if (!canSubmit || submitting) return;
+    const saved = await onSubmit({
+      target: answers.target.trim(),
+      targetsCause: chosen,
+      mechanism: answers.mechanism.trim(),
+      broaderEffects: answers.broaderEffects.trim(),
+      risks: answers.risks.trim(),
+      opportunityCosts: answers.opportunityCosts.trim(),
+      timeHorizon: answers.timeHorizon.trim(),
     });
+    if (saved) {
+      draft.clear();
+      onClose();
+    }
   };
 
+  const question = (field: TextField, label: string) => (
+    <div className={styles.field}>
+      <label className={styles.label} htmlFor={`${uid}-${field}`}>{label}</label>
+      <textarea
+        id={`${uid}-${field}`}
+        className={styles.textarea}
+        value={answers[field]}
+        maxLength={FIELD_MAX}
+        rows={3}
+        onChange={(e) => draft.setValue((was) => ({ ...EMPTY, ...was, [field]: e.target.value }))}
+      />
+    </div>
+  );
+
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      size="lg"
-      title={t('impact.formTitle', 'Assess this solution’s impact')}
-      closeLabel={t('common.close', 'Close')}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel', 'Cancel')}</Button>
-          <Button variant="primary" onClick={handleSubmit} loading={submitting} disabled={!canSubmit} aria-describedby={`${uid}-required`}>
-            {t('impact.submit', 'Submit assessment')}
-          </Button>
-        </>
-      }
-    >
-      <div className={styles.form}>
-        <p className={styles.solutionText}>{solutionText}</p>
-        <p className={styles.intro}>
-          {t('impact.intro', 'Summarise, in plain words, what this solution is meant to change and what it will cost.')}
-        </p>
-        <p id={`${uid}-required`} className={styles.helper}>{t('impact.allRequired', 'All fields are required.')}</p>
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        fullScreen
+        closeOnBackdrop={false}
+        size="lg"
+        title={t('pathway.solutions.effectsTitle', 'Check its effects')}
+        closeLabel={t('common.close', 'Close')}
+      >
+        <div className={styles.form}>
+          <p className={styles.solutionText}>{solutionText}</p>
+          <p id={`${uid}-lead`} className={styles.lead}>
+            {t('pathway.solutions.effectsLead', 'All the answers are needed. Short answers are fine.')}
+          </p>
 
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor={`${uid}-target`}>{t('impact.field.targetLabel', 'Target')}</label>
-          <p className={styles.helper} id={`${uid}-target-helper`}>{t('impact.field.target', 'What cause or mechanism does this solution target?')}</p>
-          <textarea
-            id={`${uid}-target`}
-            aria-describedby={`${uid}-target-helper`}
-            className={styles.textarea}
-            value={target}
-            maxLength={FIELD_MAX}
-            rows={3}
-            onChange={(e) => setTarget(e.target.value)}
-          />
+          {question('target', t('pathway.solutions.effectsTarget', 'What does it try to change?'))}
+
+          <div className={styles.field}>
+            <span className={styles.label} id={`${uid}-targets`}>
+              {t('pathway.solutions.effectsCauseOrEffects', 'Does it fix the cause, or only ease the effects?')}
+            </span>
+            <SegmentedControl<TargetsCause | ''>
+              options={[
+                { value: 'cause', label: t('pathway.solutions.effectsTheCause', 'The cause') },
+                { value: 'symptom', label: t('pathway.solutions.effectsTheEffects', 'The effects') },
+                { value: 'both', label: t('pathway.solutions.effectsBoth', 'Both') },
+              ]}
+              value={chosen}
+              onChange={(v) => draft.setValue((was) => ({ ...EMPTY, ...was, targetsCause: v }))}
+              ariaLabel={t('pathway.solutions.effectsCauseOrEffects', 'Does it fix the cause, or only ease the effects?')}
+              fullWidth
+            />
+          </div>
+
+          {question('mechanism', t('pathway.solutions.effectsHow', 'How would it work?'))}
+          {question('broaderEffects', t('pathway.solutions.effectsElse', 'What else could change because of it?'))}
+          {question('risks', t('pathway.solutions.effectsWrong', 'What could go wrong?'))}
+          {question('opportunityCosts', t('pathway.solutions.effectsGiveUp', 'What would we give up to do it?'))}
+          {question('timeHorizon', t('pathway.solutions.effectsWhen', 'How soon would it work, and for how long?'))}
+
+          {error && <p role="alert" className={styles.error}>{error}</p>}
+          <div className={styles.actions}>
+            {draft.hasText && (
+              <Button variant="secondary" onClick={() => draft.requestClose(onClose)}>
+                {t('pathway.live.discard', 'Discard')}
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              onClick={handleSubmit}
+              loading={submitting}
+              disabled={!canSubmit}
+              aria-describedby={`${uid}-lead`}
+            >
+              {t('pathway.solutions.effectsSubmit', 'Add your answers')}
+            </Button>
+          </div>
         </div>
-
-        <div className={styles.field}>
-          {/* Minor 5 (fix-round 1) — SegmentedControl takes ariaLabel (a text
-              string), not aria-describedby/aria-labelledby, so this label span
-              needs no id: an id here would be dead weight, not a11y wiring. */}
-          <span className={styles.label}>{t('impact.field.targetsCauseLabel', 'Cause or symptom')}</span>
-          <p className={styles.helper}>{t('impact.field.targetsCause', 'Does it target the cause or a symptom?')}</p>
-          <SegmentedControl<TargetsCause>
-            options={[
-              { value: 'cause', label: t('impact.targets.cause', 'Cause') },
-              { value: 'symptom', label: t('impact.targets.symptom', 'Symptom') },
-              { value: 'both', label: t('impact.targets.both', 'Both') },
-            ]}
-            value={targetsCause}
-            onChange={setTargetsCause}
-            ariaLabel={t('impact.field.targetsCauseLabel', 'Cause or symptom')}
-            fullWidth
-          />
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor={`${uid}-mechanism`}>{t('impact.field.mechanismLabel', 'Mechanism')}</label>
-          <p className={styles.helper} id={`${uid}-mechanism-helper`}>{t('impact.field.mechanism', 'How is it expected to produce its intended effect?')}</p>
-          <textarea
-            id={`${uid}-mechanism`}
-            aria-describedby={`${uid}-mechanism-helper`}
-            className={styles.textarea}
-            value={mechanism}
-            maxLength={FIELD_MAX}
-            rows={3}
-            onChange={(e) => setMechanism(e.target.value)}
-          />
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor={`${uid}-broader-effects`}>{t('impact.field.broaderEffectsLabel', 'Broader effects')}</label>
-          <p className={styles.helper} id={`${uid}-broader-effects-helper`}>{t('impact.field.broaderEffects', 'Expected broader effects and consequences')}</p>
-          <textarea
-            id={`${uid}-broader-effects`}
-            aria-describedby={`${uid}-broader-effects-helper`}
-            className={styles.textarea}
-            value={broaderEffects}
-            maxLength={FIELD_MAX}
-            rows={3}
-            onChange={(e) => setBroaderEffects(e.target.value)}
-          />
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor={`${uid}-risks`}>{t('impact.field.risksLabel', 'Risks')}</label>
-          <p className={styles.helper} id={`${uid}-risks-helper`}>{t('impact.field.risks', 'Potential risks and trade-offs')}</p>
-          <textarea
-            id={`${uid}-risks`}
-            aria-describedby={`${uid}-risks-helper`}
-            className={styles.textarea}
-            value={risks}
-            maxLength={FIELD_MAX}
-            rows={3}
-            onChange={(e) => setRisks(e.target.value)}
-          />
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor={`${uid}-opportunity-costs`}>{t('impact.field.opportunityCostsLabel', 'Opportunity costs')}</label>
-          <p className={styles.helper} id={`${uid}-opportunity-costs-helper`}>{t('impact.field.opportunityCosts', 'What do we give up by choosing this?')}</p>
-          <textarea
-            id={`${uid}-opportunity-costs`}
-            aria-describedby={`${uid}-opportunity-costs-helper`}
-            className={styles.textarea}
-            value={opportunityCosts}
-            maxLength={FIELD_MAX}
-            rows={3}
-            onChange={(e) => setOpportunityCosts(e.target.value)}
-          />
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor={`${uid}-time-horizon`}>{t('impact.field.timeHorizonLabel', 'Time horizon')}</label>
-          <p className={styles.helper} id={`${uid}-time-horizon-helper`}>{t('impact.field.timeHorizon', 'How soon should it work, and how long should it last?')}</p>
-          <textarea
-            id={`${uid}-time-horizon`}
-            aria-describedby={`${uid}-time-horizon-helper`}
-            className={styles.textarea}
-            value={timeHorizon}
-            maxLength={FIELD_MAX}
-            rows={3}
-            onChange={(e) => setTimeHorizon(e.target.value)}
-          />
-        </div>
-
-        {error && <p role="alert" className={styles.error}>{error}</p>}
-      </div>
-    </Modal>
+      </Modal>
+      <DiscardDraftDialog {...draft.discardDialog} />
+    </>
   );
 };
 

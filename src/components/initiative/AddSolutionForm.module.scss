@@ -1,0 +1,44 @@
+@use '../../styles/variables' as *;
+
+// "Add a solution" (W1-D): the sheet's fields, top to bottom, with the button
+// after the last field (no submit in a fixed bar). Pathway type roles only.
+.form { display: flex; flex-direction: column; gap: $spacing-xl; }
+
+.group {
+  display: flex; flex-direction: column; gap: $spacing-sm;
+  margin: 0; padding: 0; border: 0; min-width: 0; // a fieldset without its frame
+}
+.label { @include type-label; color: $text; margin: 0; padding: 0; }
+.hint { @include type-note; margin: 0; }
+.counter { @include type-meta; margin: 0; }
+.note { @include type-note; margin: 0; }
+.warning { @include type-note; color: $warning-text; margin: 0; }
+.error { @include type-note; color: $error-text; margin: 0; }
+
+.textarea, .input { @include text-field; box-sizing: border-box; }
+.textarea { resize: vertical; line-height: $leading-read; }
+
+// "Step 1" over its box.
+.line { display: flex; flex-direction: column; gap: $spacing-xs; }
+.lineLabel { @include type-label; color: $text-soft; }
+
+// The cause picker: radio rows, the main five first. Each row is the whole
+// 44px target; the cause's own words are what someone wrote (Body).
+.causeGroup { display: flex; flex-direction: column; gap: $spacing-xs; }
+.groupName { @include type-meta; margin: $spacing-xs 0 0; }
+.option {
+  display: flex; align-items: flex-start; gap: $spacing-sm;
+  min-height: $touch-target-min; padding: $spacing-sm $spacing-xs;
+  border-radius: $radius-md; cursor: pointer;
+  @include pressable-row;
+
+  input {
+    flex: 0 0 auto; width: 20px; height: 20px; margin: 2px 0 0;
+    accent-color: $text;
+  }
+  input[aria-invalid='true'] { outline: 2px solid $error-text; outline-offset: 2px; }
+  &:has(input:checked) { background: $field; }
+}
+.optionText { @include type-body; overflow-wrap: anywhere; }
+
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: $spacing-sm; }

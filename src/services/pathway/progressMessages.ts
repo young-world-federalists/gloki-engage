@@ -1,0 +1,355 @@
+// Every sentence of the issue box (PLAN.md 5.5.1) and of the move confirmations
+// (5.5.2), as a `Msg`: its key, its English default and what fills it. French
+// and Swahili are in src/i18n/pathway/{fr,sw}.box.ts and {fr,sw}.moving.ts.
+//
+// Pure: no React, no reads, nothing from the app's i18n at run time, so Node's
+// test runner reads it (npm run test:pathway).
+//
+// A component turns a Msg into text with `msgText(t, tn, msg)`. A counted Msg
+// (`count` set) carries the English already chosen for its count, and fr and sw
+// have `.one` and `.other` forms of its key (tools/pathway-i18n-check.mjs knows a
+// key is counted when it is made with `msgN(`).
+import type { TFunction, TnFunction } from '../../i18n';
+import type { PluralForms } from '../../i18n/types';
+import type { MoveId, Msg, Step } from '../../types/pathway';
+
+type Params = Record<string, string | number>;
+
+/** A sentence. */
+export function msg(key: string, en: string, params?: Params): Msg {
+  return params ? { key, en, params } : { key, en };
+}
+
+/** A sentence that changes with `count`; `en` is the English form for that count. */
+export function msgN(key: string, count: number, forms: PluralForms, params?: Params): Msg {
+  const en = new Intl.PluralRules('en').select(count) === 'one' ? forms.one : forms.other;
+  return params ? { key, en, params, count } : { key, en, count };
+}
+
+/** A Msg in the reader's language: `msgText(t, tn, view.heading)`. */
+export function msgText(t: TFunction, tn: TnFunction, m: Msg): string {
+  return m.count === undefined
+    ? t(m.key, m.en, m.params)
+    : tn(m.key, m.count, { one: m.en, other: m.en }, m.params);
+}
+
+/** Several Msgs as one paragraph (the box's status line). */
+export function msgsText(t: TFunction, tn: TnFunction, ms: Msg[]): string {
+  return ms.map((m) => msgText(t, tn, m)).join(' ');
+}
+
+// ---------------------------------------------------------------------------
+// Names, dates and quotes that go into the sentences.
+
+/**
+ * What the sentences need from the reader's language and place. Build one with
+ * {@link pathwayFormat}; the default is English with this device's time zone.
+ */
+export interface PathwayFormat {
+  /** A step's name ("Causes"): pass `(s) => t(\`stage.${s}\`)`. */
+  stage(step: Step): string;
+  /** A planned day: "Fri 9 Jan". */
+  day(iso: string): string;
+  /** A moment with its time zone: "Fri 9 Jan, 18:00 EAT". */
+  time(iso: string): string;
+  /** A solution's words in quotes: “Clean the well” / « Nettoyer le puits ». */
+  quote(text: string): string;
+  /** "A, B and C" in the reader's language. */
+  list(items: string[]): string;
+}
+
+const ENGLISH_STAGES: Record<Step, string> = {
+  problem: 'Problem',
+  discussion: 'Causes',
+  proposals: 'Solutions',
+  vote: 'Vote',
+  mandate: 'Mandate',
+};
+
+// Browsers name a zone by its letters (EAT, CET) only in the English of the
+// places that use them, and write GMT+3 elsewhere: the first with letters wins
+// (as the pilot's `whenText`).
+const ZONE_LANGS = ['en-GB', 'en-US', 'en-KE', 'en-ZA', 'en-NG', 'en-IN', 'en-AU', 'en-NZ'];
+const OFFSET_NAME = /^(GMT|UTC)\s?[+\-−]/;
+
+function zoneName(date: Date, intlLocale: string, timeZone: string | undefined): string {
+  const nameIn = (l: string) =>
+    new Intl.DateTimeFormat(l, { timeZone, timeZoneName: 'short' }).formatToParts(date).find((p) => p.type === 'timeZoneName')?.value ?? '';
+  const own = nameIn(intlLocale);
+  if (own && !OFFSET_NAME.test(own)) return own;
+  return ZONE_LANGS.map(nameIn).find((name) => name && !OFFSET_NAME.test(name)) ?? own;
+}
+
+/**
+ * Names, dates and quotes in `locale` ('en', 'fr', 'sw'). Dates are in
+ * `timeZone` (default: this device's), and a time always names its zone. Pure:
+ * it reads no clock. Make one per locale and keep it (it holds its formatters).
+ */
+export function pathwayFormat(
+  locale: string,
+  stageName: (step: Step) => string = (s) => ENGLISH_STAGES[s],
+  timeZone?: string,
+): PathwayFormat {
+  const intlLocale = locale === 'en' ? 'en-GB' : locale;
+  const dayFormat = new Intl.DateTimeFormat(intlLocale, { weekday: 'short', day: 'numeric', month: 'short', timeZone });
+  const clockFormat = new Intl.DateTimeFormat(intlLocale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone });
+  const listFormat = typeof Intl.ListFormat === 'function' ? new Intl.ListFormat(intlLocale, { type: 'conjunction' }) : null;
+  // A zone's name can change with the date (summer time): one per moment read.
+  const zones = new Map<number, string>();
+  const dateOf = (iso: string): Date | null => {
+    const ms = Date.parse(iso);
+    return Number.isNaN(ms) ? null : new Date(ms);
+  };
+  return {
+    stage: stageName,
+    day: (iso) => {
+      const d = dateOf(iso);
+      return d ? dayFormat.format(d) : iso;
+    },
+    time: (iso) => {
+      const d = dateOf(iso);
+      if (!d) return iso;
+      let zone = zones.get(d.getTime());
+      if (zone === undefined) {
+        zone = zoneName(d, intlLocale, timeZone);
+        zones.set(d.getTime(), zone);
+      }
+      return `${dayFormat.format(d)}, ${clockFormat.format(d)} ${zone}`;
+    },
+    quote: (text) => (locale === 'fr' ? `«\u00a0${text}\u00a0»` : `“${text}”`),
+    list: (items) => (listFormat ? listFormat.format(items) : items.join(', ')),
+  };
+}
+
+let english: PathwayFormat | null = null;
+
+/** English, in this device's time zone: the default where no format is given. */
+export function englishFormat(): PathwayFormat {
+  english ??= pathwayFormat('en');
+  return english;
+}
+
+// ---------------------------------------------------------------------------
+// The box (5.5.1): `pathway.box.*`.
+
+export const BOX = {
+  // Headings.
+  problemHeading: () => msg('pathway.box.problemHeading', 'Is this a shared problem?'),
+  causesHeading: () => msg('pathway.box.causesHeading', 'What causes this problem?'),
+  solutionsHeading: () => msg('pathway.box.solutionsHeading', 'What would solve it?'),
+  voteHeading: () => msg('pathway.box.voteHeading', 'Which solutions do you want?'),
+  mandateHeading: () => msg('pathway.box.mandateHeading', 'The community chose a solution'),
+  mandateHeadingTied: () => msg('pathway.box.mandateHeadingTied', 'The vote was tied. No solution won.'),
+  mandateHeadingEmpty: () => msg('pathway.box.mandateHeadingEmpty', 'Nobody voted. No solution won.'),
+  /** The Mandate step before the outcome is known. */
+  mandateHeadingUnknown: () => msg('pathway.box.mandateHeadingUnknown', 'The vote has ended.'),
+
+  // "You", for people who can act.
+  problemYou: () => msg('pathway.box.problemYou', 'Second it if it affects you too. Others see your name. You can undo it.'),
+  problemYouSeconded: () => msg('pathway.box.problemYouSeconded', 'You seconded it. You can undo it.'),
+  problemYouNotForMe: () => msg('pathway.box.problemYouNotForMe', 'You said it is not for you. You can undo it.'),
+  causesYou: () => msg('pathway.box.causesYou', 'Add a cause, or agree with the causes you think are true.'),
+  solutionsYou: () => msg('pathway.box.solutionsYou', 'Add a solution, or back the ones you want.'),
+  solutionsYouBallot: () => msg('pathway.box.solutionsYouBallot', 'Add a solution, or back the ones you want on the ballot.'),
+  voteYou: () => msg('pathway.box.voteYou', 'Give hearts to the solutions you want. You vote once.'),
+  voteYouVoted: () => msg('pathway.box.voteYouVoted', 'You voted.'),
+  voteYouVotedResults: () => msg('pathway.box.voteYouVotedResults', 'You voted. See the results so far.'),
+  voteYouVotedSecret: (date: string) => msg('pathway.box.voteYouVotedSecret', 'You voted. Results after {date}.', { date }),
+  mandateYou: () => msg('pathway.box.mandateYou', 'Back it to show you still agree with it. It does not use your points.'),
+
+  // "You", for people who cannot act.
+  join: (community: string) => msg('pathway.box.join', 'To take part, join {community}.', { community }),
+  /** The same, while the community's name is not known. */
+  joinThis: () => msg('pathway.box.joinThis', 'To take part, join this community.'),
+  organisation: () =>
+    msg('pathway.box.organisation', 'Organisations can read, but only people take part. Each person has an equal say.'),
+  verifyVote: (r: number, n: number) =>
+    msgN('pathway.box.verifyVote', r, {
+      one: 'Only verified members can vote. You need 1 vouch; you have {n}. If you are verified before voting closes, you can still vote.',
+      other: 'Only verified members can vote. You need {r} vouches; you have {n}. If you are verified before voting closes, you can still vote.',
+    }, { r, n }),
+  verifyVoteNoCount: () =>
+    msg('pathway.box.verifyVoteNoCount', 'Only verified members can vote. If you are verified before voting closes, you can still vote.'),
+  verifyMandate: (r: number, n: number) =>
+    msgN('pathway.box.verifyMandate', r, {
+      one: 'Only verified members can back the mandate. You need 1 vouch; you have {n}.',
+      other: 'Only verified members can back the mandate. You need {r} vouches; you have {n}.',
+    }, { r, n }),
+  verifyMandateNoCount: () => msg('pathway.box.verifyMandateNoCount', 'Only verified members can back the mandate.'),
+  notOnList: () =>
+    msg('pathway.box.notOnList', "You are not on this vote's voter list. It was fixed when the secret vote was set up. You can follow the result."),
+  notOnListUnverified: () =>
+    msg(
+      'pathway.box.notOnListUnverified',
+      "You are not on this vote's voter list. It was fixed when the secret vote was set up. You can follow the result. Getting verified now lets you vote next time.",
+    ),
+
+  // The line under the status for a member who is not verified yet, from Solutions on.
+  verifyToVote: (r: number, n: number) =>
+    msgN('pathway.box.verifyToVote', r, {
+      one: 'To vote on this issue you need 1 vouch from a verified person. You have {n}.',
+      other: 'To vote on this issue you need {r} vouches from verified people. You have {n}.',
+    }, { r, n }),
+  verifyToVoteNoCount: () => msg('pathway.box.verifyToVoteNoCount', 'To vote on this issue you need to be verified.'),
+  verifySecretList: () => msg('pathway.box.verifySecretList', "A secret vote's voter list is fixed when an author sets the vote up. Nobody can be added later."),
+
+  // Status: what is true so far.
+  problemSeconded: (up: number, m: number, needed: number) =>
+    msgN('pathway.box.problemSeconded', m, {
+      one: 'Seconded: {up} of {m} member. Needed: {needed}.',
+      other: 'Seconded: {up} of {m} members. Needed: {needed}.',
+    }, { up, m, needed }),
+  problemSecondedMet: (up: number, m: number) =>
+    msgN('pathway.box.problemSecondedMet', m, {
+      one: 'Seconded: {up} of {m} member. That is enough to move on.',
+      other: 'Seconded: {up} of {m} members. That is enough to move on.',
+    }, { up, m }),
+  causesCount: (c: number) => msg('pathway.box.causesCount', 'Causes so far: {c}.', { c }),
+  causesNone: () => msg('pathway.box.causesNone', 'No causes yet.'),
+  solutionsCount: (s: number) => msg('pathway.box.solutionsCount', 'Solutions so far: {s}.', { s }),
+  onBallot: (k: number) => msg('pathway.box.onBallot', 'On the ballot: {k}.', { k }),
+  voteVoted: (n: number, v: number) =>
+    msgN('pathway.box.voteVoted', v, {
+      one: 'Voted: {n} of the {v} member who can vote.',
+      other: 'Voted: {n} of the {v} members who can vote.',
+    }, { n, v }),
+  voteVotedRoll: (n: number, r: number) =>
+    msgN('pathway.box.voteVotedRoll', r, {
+      one: 'Voted: {n} of the {r} person on the voter list.',
+      other: 'Voted: {n} of the {r} people on the voter list.',
+    }, { n, r }),
+  mandateStatus: () => msg('pathway.box.mandateStatus', 'Not binding: it says what the voters want done. This is the last step.'),
+  mandateStatusNone: () => msg('pathway.box.mandateStatusNone', 'There is no mandate. This is the last step.'),
+  lastStep: () => msg('pathway.box.lastStep', 'This is the last step.'),
+
+  // Status: what comes next, and who starts it (people who cannot move it on).
+  nextPlanned: (stage: string, date: string, mover: string) =>
+    msg('pathway.box.nextPlanned', 'Next: {stage}, planned for {date}. Only {mover} can start it.', { stage, date, mover }),
+  nextPlannedPast: (stage: string, date: string, mover: string) =>
+    msg('pathway.box.nextPlannedPast', 'Next: {stage}. It was planned for {date}. Only {mover} can start it.', { stage, date, mover }),
+  solutionsThenClosed: () => msg('pathway.box.solutionsThenClosed', 'Then nobody can add or back solutions.'),
+  voteNoClose: (mover: string) =>
+    msg('pathway.box.voteNoClose', 'Only {mover} can end the vote. No closing time was set.', { mover }),
+  voteAdvisory: (date: string, mover: string) =>
+    msg('pathway.box.voteAdvisory', 'Planned to close {date}. Only {mover} can end the vote, at any time.', { date, mover }),
+  voteFixed: (date: string, mover: string) =>
+    msg('pathway.box.voteFixed', 'Voting closes {date}. Then only {mover} can publish the result.', { date, mover }),
+  voteFixedPast: (date: string, mover: string) =>
+    msg('pathway.box.voteFixedPast', 'Voting closed {date}. Only {mover} can publish the result.', { date, mover }),
+  voteAfterCount: (mover: string) =>
+    msg('pathway.box.voteAfterCount', 'After the count, only {mover} can publish the result.', { mover }),
+  closeMoved: (date: string, name: string) =>
+    msg('pathway.box.closeMoved', 'Closing time moved to {date} by {name}.', { date, name }),
+
+  // Status for the people who move it on: dates without "Only {mover}".
+  planned: (date: string) => msg('pathway.box.planned', 'Planned: {date}.', { date }),
+  plannedPast: (date: string) => msg('pathway.box.plannedPast', 'It was planned for {date}.', { date }),
+  voteCloses: (date: string) => msg('pathway.box.voteCloses', 'Voting closes {date}.', { date }),
+  voteClosed: (date: string) => msg('pathway.box.voteClosed', 'Voting closed {date}.', { date }),
+  votePlannedClose: (date: string) => msg('pathway.box.votePlannedClose', 'Planned to close {date}.', { date }),
+  voteNoCloseSet: () => msg('pathway.box.voteNoCloseSet', 'No closing time was set.'),
+
+  // The author row at the last step.
+  tellResult: () => msg('pathway.box.tellResult', 'Tell the members the result, so they know.'),
+};
+
+// ---------------------------------------------------------------------------
+// Moving on (5.5.2): `pathway.moving.*`. The keys from PR1 keep their English.
+
+const MOVE_LABELS: Record<MoveId, () => Msg> = {
+  toCauses: () => msg('pathway.moving.toCauses', 'Move to Causes'),
+  toSolutions: () => msg('pathway.moving.toSolutions', 'Move to Solutions'),
+  startVote: () => msg('pathway.moving.startVote', 'Start the vote'),
+  endVote: () => msg('pathway.moving.endVote', 'End the vote and publish'),
+  publish: () => msg('pathway.moving.publish', 'Publish the result'),
+};
+
+export const MOVING = {
+  /** The move button's words. */
+  label: (move: MoveId) => MOVE_LABELS[move](),
+  /** The confirmation's title: pass the button's words, already translated. */
+  title: (action: string) => msg('pathway.moving.confirmTitle', '{action}?', { action }),
+  /** Last line of every confirmation, in the warning colour. */
+  noReturn: () => msg('pathway.moving.noReturn', 'It cannot go back a step.'),
+
+  // The author row's sentence.
+  youMove: () => msg('pathway.moving.youMove', 'Only you can move this issue to the next step.'),
+  youAndOthersMove: (names: string) =>
+    msg('pathway.moving.youAndOthersMove', 'Only you and {names} can move this issue to the next step.', { names }),
+  // What comes next, for everyone else.
+  nextWaiting: (stage: string, mover: string) =>
+    msg('pathway.moving.nextWaiting', 'Next: {stage}. Only {mover} can start it.', { stage, mover }),
+  nextReady: (stage: string, mover: string) =>
+    msg('pathway.moving.nextReady', 'Next: {stage}. Only {mover} can start it, and can do so now.', { stage, mover }),
+
+  // What a move does.
+  effectCauses: () =>
+    msg('pathway.moving.effectCauses', 'Seconding closes, and the problem text can no longer be edited. Members name what causes the problem.'),
+  effectSolutionsUntilVote: () =>
+    msg('pathway.moving.effectSolutionsUntilVote', 'Members can add solutions and back them. Causes stay open until the vote starts.'),
+  ballotOn: (k: number, list: string) =>
+    msgN('pathway.moving.ballotOn', k, {
+      one: '1 solution goes on the ballot: {list}.',
+      other: '{k} solutions go on the ballot: {list}.',
+    }, { k, list }),
+  ballotOff: (k: number, list: string) =>
+    msgN('pathway.moving.ballotOff', k, {
+      one: 'Not on the ballot: {list} (no backer other than its writer).',
+      other: 'Not on the ballot: {list} (no backer other than their writers).',
+    }, { k, list }),
+  effectVoteCloses: () => msg('pathway.moving.effectVoteCloses', 'Nobody can add or back solutions after this. Causes close.'),
+  effectVoteOpen: () => msg('pathway.moving.effectVoteOpen', 'Anyone who can read this issue will see who gave hearts to what.'),
+  effectEndOpen: () =>
+    msg('pathway.moving.effectEndOpen', 'Voting ends now. The solution with the most hearts becomes the mandate. Nobody can vote after this.'),
+  effectEndOpenNoWinner: () => msg('pathway.moving.effectEndOpenNoWinner', 'Voting ends now. Nobody can vote after this.'),
+  effectPublish: () => msg('pathway.moving.effectPublish', 'The result is published as counted.'),
+
+  // Warnings.
+  warnNoCauses: () => msg('pathway.moving.warnNoCauses', 'No causes yet. Solutions will not answer a cause.'),
+  warnFewCauses: (p: number, m: number) =>
+    msgN('pathway.moving.warnFewCauses', p, {
+      one: 'So far 1 of the {m} members has added or agreed with a cause.',
+      other: 'So far {p} of the {m} members have added or agreed with a cause.',
+    }, { p, m }),
+  warnOneOnBallot: () =>
+    msg('pathway.moving.warnOneOnBallot', 'Only one solution is on the ballot. Voters will have nothing to choose between.'),
+  warnUnverifiedLate: (u: number, m: number) =>
+    msgN('pathway.moving.warnUnverifiedLate', u, {
+      one: '1 of the {m} members is not verified yet. They can vote only if they are verified before voting closes.',
+      other: '{u} of the {m} members are not verified yet. They can vote only if they are verified before voting closes.',
+    }, { u, m }),
+  warnUnverifiedSecret: (u: number, m: number) =>
+    msgN('pathway.moving.warnUnverifiedSecret', u, {
+      one: '1 of the {m} members is not verified yet and will not be on the voter list.',
+      other: '{u} of the {m} members are not verified yet and will not be on the voter list.',
+    }, { u, m }),
+  warnLeftOut: (n: number, v: number) =>
+    msgN('pathway.moving.warnLeftOut', v, {
+      one: 'Voted: {n} of the {v} member who can vote. Ending now leaves the others out.',
+      other: 'Voted: {n} of the {v} members who can vote. Ending now leaves the others out.',
+    }, { n, v }),
+  warnPlannedClose: (date: string) => msg('pathway.moving.warnPlannedClose', 'Voting was planned to close {date}.', { date }),
+  warnTied: (list: string) =>
+    msg('pathway.moving.warnTied', '{list} are tied. If you end it now, no solution wins. You could wait for more votes.', { list }),
+  warnEmpty: () => msg('pathway.moving.warnEmpty', 'Nobody has voted. If you end it now, there is no result.'),
+  warnTiedFinal: (list: string) => msg('pathway.moving.warnTiedFinal', '{list} are tied, so no solution wins.', { list }),
+  warnEmptyFinal: () => msg('pathway.moving.warnEmptyFinal', 'Nobody voted, so there is no result.'),
+
+  // Why a move cannot happen (the button is disabled with this reason).
+  moreNeeded: (k: number) =>
+    msgN('pathway.moving.moreNeeded', k, {
+      one: '1 more member needs to second it.',
+      other: '{k} more members need to second it.',
+    }, { k }),
+  refuseNoSolutions: () =>
+    msg('pathway.moving.refuseNoSolutions', 'There are no solutions yet. A vote needs at least one, and none can be added once it starts.'),
+  refuseEmptyBallot: () => msg('pathway.moving.refuseEmptyBallot', 'No solution can go on the ballot, so the vote cannot start.'),
+  refuseEarly: (date: string) =>
+    msg('pathway.moving.refuseEarly', 'Voting closes {date}. You can end it earlier only when everyone who can vote has voted.', { date }),
+  refuseUncounted: (date: string) =>
+    msg('pathway.moving.refuseUncounted', 'Voting closes {date}. You can publish the result after the votes are counted.', { date }),
+  refuseUncountedPast: (date: string) =>
+    msg('pathway.moving.refuseUncountedPast', 'Voting closed {date}. You can publish the result after the votes are counted.', { date }),
+  refuseUncountedNoDate: () =>
+    msg('pathway.moving.refuseUncountedNoDate', 'You can publish the result after the votes are counted.'),
+};

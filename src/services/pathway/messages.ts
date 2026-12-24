@@ -1,0 +1,219 @@
+// Share messages (PLAN.md 5.5.5): what a member sends from their own phone (the
+// phone's share sheet, else a WhatsApp link and copy). Gloki sends no message
+// itself. In the sender's UI language: the caller passes its `t` and `tn`.
+// Pure: no React, no reads (W1-B's ShareMessageButton shows and sends them).
+//
+// A members-only community's message never carries the issue's title or text:
+// "an issue" stands in for the title, and nothing else of the issue is said.
+import type { TFunction, TnFunction } from '../../i18n';
+import type { Step } from '../../types/pathway';
+import { bareTitle } from '../../utils/bareTitle.ts';
+
+/** The sender's translate functions (`useI18n()`). */
+export interface Translator {
+  t: TFunction;
+  tn: TnFunction;
+}
+
+interface ShareBase {
+  /** The issue's title (its `description`). Never used when `membersOnly`. */
+  title: string;
+  /** The community's name. */
+  community: string;
+  /** A members-only community: the message names no title. */
+  membersOnly: boolean;
+  /** The issue page's address. */
+  link: string;
+}
+
+/** A vote's closing time as a message names it, already formatted (weekday, day, month, time and its zone). */
+export interface ShareClose {
+  kind: 'fixed' | 'advisory';
+  date: string;
+}
+
+/** Why an issue looks ready to move on, for "Remind {first name}". */
+export type ReadyReason =
+  | { why: 'seconded'; up: number; members: number }
+  | { why: 'planPassed'; date: string }
+  | { why: 'votingClosed'; date: string }
+  | { why: 'allVoted' };
+
+export type ShareInput =
+  | (ShareBase & { kind: 'tellMembers'; stage: Step; close?: ShareClose | null })
+  | (ShareBase & {
+    kind: 'remindMover';
+    /** The mover's first name. */
+    firstName: string;
+    /** The step the issue would move to. */
+    next: Step;
+    ready: ReadyReason;
+    /** The person reminded is the only one who can move it (no co-authors). */
+    onlyThem: boolean;
+  })
+  | (ShareBase & {
+    kind: 'remindPeople';
+    stage: Step;
+    close?: ShareClose | null;
+    /** Vote only: ballots so far, of the members who can vote (secret: of the people on the voter list). */
+    turnout?: { voted: number; of: number } | null;
+  })
+  | (ShareBase & { kind: 'askBackers' });
+
+const TITLE_MAX = 120;
+
+/** The title as a message quotes it: one line, without its closing stop, cut at a word near TITLE_MAX. */
+function quoted(title: string): string {
+  const line = bareTitle(title.replace(/\s+/g, ' '));
+  if (line.length <= TITLE_MAX) return line;
+  const cut = line.slice(0, TITLE_MAX - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > TITLE_MAX * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/** A date inside a sentence: an abbreviation's dot at its end ("janv.") merges with the sentence's own stop. */
+const dated = (date: string): string => date.trim().replace(/\.$/, '');
+
+function stageName(stage: Step, { t }: Translator): string {
+  switch (stage) {
+    case 'problem':
+      return t('stage.problem', 'Problem');
+    case 'discussion':
+      return t('stage.discussion', 'Causes');
+    case 'proposals':
+      return t('stage.proposals', 'Solutions');
+    case 'vote':
+      return t('stage.vote', 'Vote');
+    default:
+      return t('stage.mandate', 'Mandate');
+  }
+}
+
+function closeLine(close: ShareClose | null | undefined, { t }: Translator): string | null {
+  if (!close) return null;
+  return close.kind === 'fixed'
+    ? t('pathway.share.closes', 'Voting closes {date}.', { date: dated(close.date) })
+    : t('pathway.share.plannedClose', 'Planned to close {date}.', { date: dated(close.date) });
+}
+
+function tellMembers(input: Extract<ShareInput, { kind: 'tellMembers' }>, tr: Translator): string | null {
+  const { t } = tr;
+  let what: string;
+  switch (input.stage) {
+    case 'discussion':
+      what = t('pathway.share.what.discussion', 'Add the causes you see.');
+      break;
+    case 'proposals':
+      what = t('pathway.share.what.proposals', 'Add solutions and back the ones you want.');
+      break;
+    case 'vote':
+      what = input.close?.kind === 'fixed'
+        ? t('pathway.share.closes', 'Voting closes {date}.', { date: dated(input.close.date) })
+        : t('pathway.share.what.vote', 'Give hearts to the solutions you want.');
+      break;
+    case 'mandate':
+      what = t('pathway.share.what.mandate', 'See the result.');
+      break;
+    default:
+      return null; // An issue starts at Problem: nothing has moved.
+  }
+  const stage = stageName(input.stage, tr);
+  const lead = input.membersOnly
+    ? t('pathway.share.movedMo', 'An issue in {community} has moved to {stage}.', { community: input.community, stage })
+    : t('pathway.share.moved', '“{title}” in {community} has moved to {stage}.', { title: quoted(input.title), community: input.community, stage });
+  return [lead, what, input.link].join(' ');
+}
+
+function readyStatus(ready: ReadyReason, { t, tn }: Translator): string {
+  switch (ready.why) {
+    case 'seconded':
+      return tn('pathway.share.ready.seconded', ready.members, {
+        one: 'seconded by {up} of {n} member',
+        other: 'seconded by {up} of the {n} members',
+      }, { up: ready.up });
+    case 'planPassed':
+      return t('pathway.share.ready.planPassed', 'the date planned for it was {date}', { date: dated(ready.date) });
+    case 'votingClosed':
+      return t('pathway.share.ready.votingClosed', 'voting closed {date}', { date: dated(ready.date) });
+    default:
+      return t('pathway.share.ready.allVoted', 'everyone who can vote has voted');
+  }
+}
+
+function remindMover(input: Extract<ShareInput, { kind: 'remindMover' }>, tr: Translator): string {
+  const { t } = tr;
+  const values = { first: input.firstName, next: stageName(input.next, tr), status: readyStatus(input.ready, tr) };
+  const lead = input.membersOnly
+    ? t('pathway.share.remindMoverMo', 'Hi {first}, an issue on Gloki looks ready to move to {next}: {status}.', values)
+    : t('pathway.share.remindMover', 'Hi {first}, “{title}” on Gloki looks ready to move to {next}: {status}.', { ...values, title: quoted(input.title) });
+  const who = input.onlyThem
+    ? t('pathway.share.onlyYou', 'Only you can move it to the next step: {link}', { link: input.link })
+    : t('pathway.share.youToo', 'You are one of the people who can move it to the next step: {link}', { link: input.link });
+  return `${lead} ${who}`;
+}
+
+function remindPeople(input: Extract<ShareInput, { kind: 'remindPeople' }>, tr: Translator): string | null {
+  const { t, tn } = tr;
+  const { community, membersOnly } = input;
+  const title = membersOnly ? '' : quoted(input.title);
+  let lead: string;
+  const rest: (string | null)[] = [];
+  switch (input.stage) {
+    case 'discussion':
+      lead = membersOnly
+        ? t('pathway.share.remindMo.discussion', 'Add a cause to an issue in {community}.', { community })
+        : t('pathway.share.remind.discussion', 'Add a cause to “{title}” in {community}.', { title, community });
+      break;
+    case 'proposals':
+      lead = membersOnly
+        ? t('pathway.share.remindMo.proposals', 'Add or back a solution for an issue in {community}.', { community })
+        : t('pathway.share.remind.proposals', 'Add or back a solution for “{title}” in {community}.', { title, community });
+      break;
+    case 'vote':
+      lead = membersOnly
+        ? t('pathway.share.remindMo.vote', 'Vote on an issue in {community}.', { community })
+        : t('pathway.share.remind.vote', 'Vote on “{title}” in {community}.', { title, community });
+      rest.push(closeLine(input.close, tr));
+      if (input.turnout) {
+        rest.push(tn('pathway.share.voted', input.turnout.voted, {
+          one: '{n} of {v} has voted so far.',
+          other: '{n} of {v} have voted so far.',
+        }, { v: input.turnout.of }));
+      }
+      break;
+    default:
+      return null;
+  }
+  return [lead, ...rest.filter((s): s is string => !!s), input.link].join(' ');
+}
+
+function askBackers(input: Extract<ShareInput, { kind: 'askBackers' }>, { t }: Translator): string {
+  const lead = input.membersOnly
+    ? t('pathway.share.askBackersMo', 'I added a solution to an issue in {community}. It needs one backer other than me to go on the ballot.', { community: input.community })
+    : t('pathway.share.askBackers', 'I added a solution to “{title}” in {community}. It needs one backer other than me to go on the ballot.', { title: quoted(input.title), community: input.community });
+  return `${lead} ${input.link}`;
+}
+
+/**
+ * The message to share, or null where the kind has none at this step (telling members about
+ * Problem; reminding people outside Causes, Solutions and the Vote).
+ */
+export function shareMessage(input: ShareInput, tr: Translator): string | null {
+  switch (input.kind) {
+    case 'tellMembers':
+      return tellMembers(input, tr);
+    case 'remindMover':
+      return remindMover(input, tr);
+    case 'remindPeople':
+      return remindPeople(input, tr);
+    default:
+      return askBackers(input, tr);
+  }
+}
+
+/** The lines every share sheet shows under the message; a members-only one adds where it goes. */
+export function shareNotes(membersOnly: boolean, { t }: Translator): string[] {
+  const notes = [t('pathway.share.noSending', 'Gloki sends no messages itself.')];
+  if (membersOnly) notes.unshift(t('pathway.share.outside', 'This goes to WhatsApp, outside Gloki.'));
+  return notes;
+}

@@ -163,6 +163,21 @@ Kept here so we don't accidentally build them early (progressive-decentralizatio
 
 ### Open work (carried from the archived tiers)
 
+**Issue pathway, deferred (22 Dec 2026)**
+- **PR3, in this order if resumed:** the writer's "Combine" (during Solutions only, frozen ballot
+  unchanged); "Send it on" with "Addressed to" and follow-up (block "Sent on by the authors", "The
+  authors plan to report back by {date}.", no "What we ask"); "Revise my solution"; a public copy of a
+  mandate (only "Anyone" communities, read live and recounted, `docs/PILOT.md` decision 10); editing a
+  cause; an in-app notice of a move; a calendar file; a slashed zero.
+- **Next issue contract version** (Ouri; new issues only): `remove_co_author`; `set_stage` stamps its
+  time; no `decide_merge_suggestion` once the vote starts; no `set_details` after another person's
+  second; a close the contract keeps; `ready()` / `unready()`; membership and verification checked on
+  each act; expert naming that refuses yourself, or removed. Ready notes wait for `ready()`.
+- **Native review before the federalist round** (Eston to find readers): every pathway fr and sw area;
+  Swahili verbs for second, agree, back and back-the-mandate must differ ("kuunga mkono" serves four);
+  "Agizo" (reads "order") beside "not binding"; French « appuyer » for seconding with « Touchez » for
+  taps; « bulletin » for both ballot paper and ballot (with Ouri).
+
 **Code health**
 - **Lint debt:** `npx eslint src` reports 44 errors and 7 warnings at `67ac268` (S45 cleared the
   five `rules-of-hooks` errors, all one early return in `CommunityView`). Left: 14
@@ -268,6 +283,20 @@ and the H0 threat-model spec. H1–H4 wait for G2 so key UX isn't built twice.
 ---
 
 ## 8. Changelog
+
+- **2026-12-22: the issue pathway redesign (branch `pw/redesign`; not merged or deployed).** An issue
+  has its own page with five steps ("Step 2 of 5 · Causes") and a box under them that tells each person
+  what they can do now, what comes next and who moves it on. Feed cards are one link to it; the
+  expanding cards, the dashboard and the separate discussion view are gone. Causes have Agree and
+  Disagree with counts; typing is kept when others post, and their new items wait behind "New causes: 2
+  · Show". Eston answered both questions A: a solution needs a backer besides its writer; voting closes
+  at a set time, with results after you vote; the starter may name people who can also move the issue
+  on. A vote records its rules and frozen ballot (`vote_plan`), with `stage_plan` and `stage_log` beside
+  it; a vote started before has no plan and behaves as before. The mandate is a record ("not binding",
+  how it was decided, how many could vote); backing is a plain count. Expert review, members' merge
+  suggestions, conviction strength and "Suggest" are demo only. No contract or node change;
+  `add_co_author` and `mark_merged_into` now ask for the passkey (Ouri to agree; `FOR_OURI_seam.md`).
+  French and Swahili are drafts for native review.
 
 - **2026-12-18: blue words follow the theme (dark-mode fix after the reskin went live).** The live
   check of the reskin found the beta doors page white around its dark card, and blue text buttons at

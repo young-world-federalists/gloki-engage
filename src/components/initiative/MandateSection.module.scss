@@ -1,0 +1,110 @@
+@use '../../styles/variables' as *;
+
+// The issue page's Mandate section: the six type roles only (DESIGN_SYSTEM.md, "Pathway screens").
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  scroll-margin-top: $sticky-scroll-offset;
+}
+
+.heading,
+.subheading {
+  @include type-heading;
+}
+
+.heading:focus,
+.subheading:focus {
+  outline: none;
+}
+
+// The box's "Back this mandate" brings the reader here: below the app bar.
+.backing {
+  scroll-margin-top: $sticky-scroll-offset;
+}
+
+.decision,
+.backing,
+.resultsBody {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.chosen,
+.body {
+  @include type-body;
+  margin: 0;
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.meta {
+  @include type-meta;
+  margin: 0;
+}
+
+.note {
+  @include type-note;
+  margin: 0;
+  max-width: 66ch;
+}
+
+.options {
+  @include type-note;
+  color: $text;
+  margin: 0;
+  padding-left: $spacing-lg;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  max-width: 66ch;
+}
+
+.option {
+  overflow-wrap: anywhere;
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.fold {
+  @include type-label;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-height: $touch-target-min;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: $link;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+    border-radius: $radius-sm;
+  }
+}
+
+.link {
+  @include type-label;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  color: $link;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+    border-radius: $radius-sm;
+  }
+}

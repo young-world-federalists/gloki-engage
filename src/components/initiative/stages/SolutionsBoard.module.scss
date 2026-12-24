@@ -1,196 +1,113 @@
 @use '../../../styles/variables' as *;
+@use '../../../styles/notice' as *;
 
-.container { display: flex; flex-direction: column; gap: $spacing-lg; }
-.loading { display: flex; flex-direction: column; align-items: center; gap: $spacing-md; padding: $spacing-xl; color: $gray-600; font-size: $text-sm; }
-.noData { font-size: $text-sm; color: $gray-600; font-style: italic; padding: $spacing-lg 0; }
+// The Solutions step (W1-D). Pathway type roles only (DESIGN_SYSTEM.md
+// "Pathway screens"); solutions are flush list items with a hairline between
+// them, never cards in a card.
+.container { display: flex; flex-direction: column; gap: $spacing-md; }
 
-// What goes on the ballot, said once at the top of the board (it replaced the "backed" and
-// "reviewed" bars, which gated nothing).
-.ballotLine { margin: 0; color: $text-soft; font-size: $text-sm; line-height: $leading-read; }
-
-// ─── Add solution (Task 6) ─────────────────────────────────────────────
-// Add button + its (i) explainer on one row (S23).
-.addRow {
-  display: flex;
-  align-items: center;
-  gap: $spacing-xs;
-
-  .addBtn { flex: 1; }
+.note { @include type-note; margin: 0; }
+.meta { @include type-meta; }
+.label { @include type-label; color: $text; margin: 0; }
+.inlineLink {
+  @include type-note;
+  color: $link;
+  display: inline-flex; align-items: center; min-height: $touch-target-min;
+  text-decoration: underline; text-underline-offset: 2px;
 }
 
-.addBtn {
-  width: 100%; min-height: 44px; text-align: left;
-  display: flex; align-items: center; gap: 8px;
-  border: 1px dashed $gray-200; border-radius: $radius-md;
-  background: none; color: $gray-600; cursor: pointer;
-  padding: 0 $spacing-md; font-size: $text-base;
-  &:hover { background: $field-wash; color: $gray-800; }
+// "This step is closed. You can still read it."
+.closed { @include notice-box(info); @include type-note; color: $text; margin: 0; padding: $spacing-sm $spacing-md; }
+
+// First load only: three grey shapes, no motion. Later reads keep what is shown.
+.state { display: flex; flex-direction: column; align-items: flex-start; gap: $spacing-sm; }
+.loading { display: flex; flex-direction: column; gap: $spacing-md; }
+.shape { height: 5.5rem; border-radius: $radius-md; background: $field; }
+.srOnly { @include visually-hidden; }
+
+.addRow { display: flex; flex-direction: column; gap: $spacing-xs; }
+// The rule, the count and what is recorded, after the list: one block of Notes.
+.rules { display: flex; flex-direction: column; gap: $spacing-xs; }
+
+// ─── The list ──────────────────────────────────────────────────────────────
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: $spacing-lg; }
+.solution {
+  display: flex; flex-direction: column; gap: $spacing-xs;
+  border-radius: $radius-sm;
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 4px; }
+}
+.solution + .solution { border-top: 1px solid $line; padding-top: $spacing-lg; }
+.text { @include type-body; margin: 0; overflow-wrap: anywhere; }
+.byline { @include type-meta; margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: $spacing-sm; }
+.cause { margin: 0; }
+.onBallot { @include type-note; color: $text; margin: 0; }
+.askBackers { margin-top: $spacing-xs; }
+
+// Back, and the text buttons beside it: one row, the icon beside the word.
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: $spacing-sm; margin-top: $spacing-sm; }
+.backBtn {
+  @include type-label;
+  display: inline-flex; align-items: center; justify-content: center; gap: $spacing-sm;
+  min-height: $touch-target-min; padding: $spacing-xs $spacing-lg;
+  border: 1px solid $control-border; border-radius: $radius-full;
+  background: $surface; color: $text; cursor: pointer;
+  @include pressable-row;
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
+  @include disabled-control;
+}
+// Backed: the ink edge and a filled thumb, on the field ground (the focus ring stays offset).
+.backBtnOn { border-color: $text; box-shadow: inset 0 0 0 1px $text; background: $field; }
+.textBtn {
+  @include type-label;
+  display: inline-flex; align-items: center; gap: $spacing-xs;
+  min-height: $touch-target-min; padding: 0 $spacing-xs;
+  background: none; border: none; color: $link; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px;
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
+  @include disabled-control;
+}
+
+// ─── Details ───────────────────────────────────────────────────────────────
+.details { display: flex; flex-direction: column; }
+.detailsToggle {
+  @include type-label;
+  align-self: flex-start;
+  display: inline-flex; align-items: center; gap: $spacing-sm;
+  min-height: $touch-target-min; padding: 0;
+  background: none; border: none; color: $link; cursor: pointer;
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
-.addForm { display: flex; flex-direction: column; gap: $spacing-sm; }
-.addTextarea, .commitInput {
-  width: 100%; box-sizing: border-box; padding: $spacing-sm $spacing-md;
-  border: 1px solid $control-border; border-radius: $radius-md; font-size: $text-base; color: $gray-800;
-  &:focus { border-color: $text; outline: $focus-ring-width solid $focus-ring; outline-offset: 1px; }
-  &::placeholder { color: $gray-500; }
+.detailsPanel { display: flex; flex-direction: column; gap: $spacing-md; padding-bottom: $spacing-xs; }
+.detailBlock { display: flex; flex-direction: column; gap: $spacing-xs; }
+.detailHead { @include type-label; color: $text; margin: 0; }
+.detailList {
+  @include type-note; color: $text;
+  margin: 0; padding-inline-start: $spacing-lg;
+  li + li { margin-top: $spacing-xs; }
 }
-.addTextarea { resize: vertical; }
-.commitPrompt { margin: $spacing-xs 0 0; font-size: $text-sm; font-weight: $font-normal; color: $gray-800; }
-.commitHint { margin: 0 0 $spacing-xs; font-size: $text-xs; color: $gray-600; }
+.review { display: flex; flex-direction: column; gap: $spacing-xs; }
+.review + .review { border-top: 1px solid $line; padding-top: $spacing-sm; }
+.reviewByline { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: $spacing-sm; }
+.reviewText { @include type-note; color: $text; margin: 0; }
 
-.causeSelect {
-  margin-bottom: $spacing-sm;
-  // The trigger shows a full sentence; keep it to two lines (F2/D5 label, 360px).
-  button {
-    white-space: normal;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    text-align: left;
-  }
-}
-
-// ─── Solution list — flush items, hairline divider (S15: no card-in-a-card) ─
-.list { display: flex; flex-direction: column; gap: $spacing-lg; }
-.solution { display: flex; flex-direction: column; }
-.solution + .solution { border-top: 1px solid $hairline; padding-top: $spacing-lg; }
-.text { margin: 0 0 $spacing-sm; font-size: $text-base; line-height: 1.5; color: $gray-800; font-weight: $font-normal; }
-.commitments {
-  margin: 0 0 $spacing-sm; padding-left: $spacing-md;
-  font-size: $text-xs; color: $gray-600; line-height: 1.6;
-  li { margin: 0; }
-}
-.metrics { margin: 0; font-size: $text-xs; color: $gray-600;
-  ul { margin: 2px 0 0; padding-left: $spacing-md; line-height: 1.6; }
-}
-.metricsLabel { margin: 0; @include control-label; color: $gray-800; font-size: $text-xs; }
-.sourceBlock { margin: 0; }
-
-.byline { display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm; flex-wrap: wrap; }
-.reviewedTag { font-size: $text-xs; color: $text-soft; } // plain words, not a green seal: a review is not a verdict
-.reviewStatus { margin: $spacing-xs 0 0; font-size: $text-xs; color: $gray-600; }
-
-// ─── Cause alignment chip (S35 F2) — always the first line, above the
-// folded "Details" toggle; every solution has one of the three cause states.
-// Rendered via the shared <CauseLine> (Task 11); .causeChip only threads
-// this block's margin-top into CauseLine's own flex row via className.
-.causeChip { margin-top: $spacing-xs; }
-
-// ─── Evidence & expert review — inline expand (S15: was nested green box) ─
-.evidence { margin-top: $spacing-xs; }
-.evidenceToggle {
-  display: inline-flex; align-items: center; gap: $spacing-sm; // icon→label floor (W5)
-  min-height: 44px; padding: 0;
-  background: none; border: none; cursor: pointer;
-  font-size: $text-sm; @include control-label; color: $link;
-  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
-}
-.evidencePanel { display: flex; flex-direction: column; gap: $spacing-sm; padding-bottom: $spacing-xs; }
-
-// Expert reviews now render flush inside the panel (no filled panel / no green box).
-.reviews { display: flex; flex-direction: column; gap: $spacing-sm; margin: 0; }
-.reviewsLabel { margin: 0; font-size: $text-xs; font-weight: $font-semibold; color: $gray-700; }
-.review { display: flex; flex-direction: column; gap: 4px; }
-.review + .review { border-top: 1px solid $hairline; padding-top: $spacing-sm; }
-.reviewByline { display: flex; align-items: baseline; gap: $spacing-xs; flex-wrap: wrap; }
-.credentials { font-size: $text-xs; color: $gray-600; font-style: italic; }
-.assessment { margin: 0; font-size: $text-sm; line-height: 1.5; color: $gray-800; }
-
-.actionRow { display: flex; flex-wrap: wrap; gap: $spacing-xs; margin-top: $spacing-sm; border-top: 1px solid $line; padding-top: $spacing-sm; }
-.actionBtn {
-  flex: 1 1 5.5rem; min-height: 44px; // floor: the button grows for the caption beneath (S31); wraps before a caption is cut
-  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: $spacing-xs; padding-block: $spacing-xs;
-  border: 1px solid $control-border; border-radius: $radius-sm;
-  background: none; color: $text-soft; cursor: pointer;
-  transition: all $transition-base;
-  &:hover:not(:disabled) { border-color: $text-soft; color: $text; background: $field; }
-  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
-  @include disabled-control; // the pale slot, not a faded slab that still looks pressable
-}
-.actionTop { display: inline-flex; align-items: center; gap: $spacing-xs; font-size: $text-sm; @include tabular-nums; } // icon + count
-.actionCaption { font-size: $text-xs; @include control-label; line-height: 1.15; } // colour inherits from .actionBtn (themed)
-.actionBtnActive { border-color: $primary; box-shadow: inset 0 0 0 1px $primary; color: $text; background: $field; }
-// What happens to a tap on "Back this", said once above the list.
-.recorded { margin: 0; color: $text-soft; font-size: $text-sm; line-height: $leading-read; }
-.expertAddBtn {
-  margin-top: $spacing-xs; min-height: 44px; width: 100%;
-  background: none; border: 1px solid $text; color: $text;
-  border-radius: $radius-sm; cursor: pointer; font-size: $text-sm;
-  &:hover { background: $field; }
-  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
-}
-
-// ─── Merge "pick a target" mode (Task 9) ───────────────────────────────
-// Merge is a transient interaction; boxing the tap targets here aids the
-// affordance and does not violate the default-state "no card-in-a-card" rule.
+// ─── Demo only: members' merge suggestions and expert review ──────────────
 .mergeBanner {
-  display: flex; align-items: center; gap: 8px;
-  padding: $spacing-sm $spacing-md; border-radius: $radius-sm;
-  background: $field-wash; color: $link; font-size: $text-sm;
+  @include notice-box(info);
+  @include type-note;
+  color: $text;
+  display: flex; align-items: center; gap: $spacing-sm;
+  padding: $spacing-xs $spacing-md;
 }
 .mergeCancel {
-  margin-left: auto; background: none; border: none; cursor: pointer;
-  color: $link; text-decoration: underline; font-size: $text-sm;
-  min-height: 44px; padding: 0 $spacing-xs;
+  @include type-label;
+  margin-inline-start: auto; min-height: $touch-target-min; padding: 0 $spacing-xs;
+  background: none; border: none; cursor: pointer; color: $link; text-decoration: underline;
 }
-.mergeSourceCard { background: $field; } // set apart by its ground: faded text fell under 4.5:1
+.mergeSourceCard { background: $field; padding: $spacing-sm; }
+// A target to tap: a plain ink edge, no motion.
 .mergeTargetCard {
-  border: 2px solid $primary; border-radius: $radius-md; padding: $spacing-md; cursor: pointer;
-  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
-  animation: mergeRingPulse 1.6s ease-in-out infinite;
-}
-.mergeHint { margin: 0 0 $spacing-xs; font-size: $text-sm; color: $text; }
-@keyframes mergeRingPulse { 0%, 100% { border-color: $primary; } 50% { border-color: $gray-200; } }
-@media (prefers-reduced-motion: reduce) { .mergeTargetCard { animation: none; } }
-
-// ─── Impact assessments fold (Task 14) — inside SolutionEvidence, right after
-// the cause chip. Native <details>, same flush-row vocabulary QVFlow's
-// commitments/metrics folds use (.dcard/.dsummary/.chev/.dinner) — one fold
-// pattern shared across the board and the three voter surfaces.
-.dcard { margin-top: $spacing-xs; }
-.dsummary {
-  list-style: none; cursor: pointer; min-height: 44px;
-  display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm;
-  font-size: $text-sm; @include control-label; color: $gray-700;
-  &::-webkit-details-marker { display: none; }
-  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: -2px; }
-}
-.chev { flex: 0 0 auto; transition: transform $transition-base; }
-.dcard[open] > .dsummary .chev { transform: rotate(180deg); }
-.dinner { padding: 0 0 $spacing-sm; display: flex; flex-direction: column; }
-@media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
-
-// ─── Impact assessments chin (Task 14, D12) — count + eligibility-gated CTA
-// pill, below the evidence fold and above the approve/review/merge row. The
-// pill follows the chin-pill law: outlined, fully rounded, ≥44px target.
-.impactChin { display: flex; align-items: center; flex-wrap: wrap; gap: $spacing-sm; margin-top: $spacing-sm; }
-.impactCount { font-size: $text-xs; color: $gray-600; }
-.impactCta {
-  margin-left: auto; min-height: 44px; padding: 0 $spacing-md;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: none; border: 1.5px solid $primary; border-radius: $radius-full;
-  color: $link; font-size: $text-xs; font-weight: $font-semibold; cursor: pointer;
-  &:hover { background: $field-wash; }
+  border: 1px solid $text; border-radius: $radius-md; padding: $spacing-md; cursor: pointer;
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
 }
-.impactRungNote { flex-basis: 100%; margin: 0; font-size: $text-xs; color: $gray-600; font-style: italic; }
-
-// ─── Dark mode ─────────────────────────────────────────────────────────
-@include dark {
-  .loading, .noData, .commitHint, .commitments, .metrics, .reviewStatus { color: $dark-text-secondary; }
-  .text, .commitPrompt, .metricsLabel, .assessment { color: $dark-text; }
-  .solution + .solution { border-top-color: $dark-border; }
-  .review + .review { border-top-color: $dark-border; }
-  .reviewsLabel { color: $dark-text-secondary; }
-  .credentials { color: $dark-text-secondary; }
-  .addBtn { border-color: $control-border; color: $dark-text-secondary; &:hover { color: $dark-text; } }
-  .addTextarea, .commitInput {
-    background: $dark-bg; border-color: $control-border; color: $dark-text;
-    &::placeholder { color: $dark-text-secondary; }
-  }
-  .dsummary { color: $dark-text; }
-  .impactCount, .impactRungNote { color: $dark-text-secondary; }
-  .impactCta { color: $primary-on-dark; border-color: $primary-on-dark; &:hover { background: rgba($primary-on-dark, 0.12); } }
-}
+.reviewForm { display: flex; flex-direction: column; gap: $spacing-sm; }
+.input { @include text-field; box-sizing: border-box; }

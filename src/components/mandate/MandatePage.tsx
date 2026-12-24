@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import AppHeader from '../AppHeader';
-import MandateCard, { MANDATE_DOC_ANCHOR_ID } from './MandateCard';
+import MandateCard from './MandateCard';
 import MandateDocument from './MandateDocument';
 import AdoptionFramework from './AdoptionFramework';
 import MandateBacking from './MandateBacking';
@@ -18,20 +18,15 @@ import ErrorState from '../shared/ErrorState';
 import { useT } from '../../i18n';
 import { useDemoMode } from '../../hooks/useDemoMode';
 import { errorText } from '../../services/errorText';
-import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { fetchInitiativeStage } from '../../store/slices/communitiesSlice';
+import { useIssueMoverDetail } from '../../hooks/useIssueMovers';
 import cs from '../../pages/Container.module.scss';
-import { bareTitle } from '../../utils/bareTitle';
 import styles from './MandatePage.module.scss';
 
 /**
- * Lane E — Mandate & Impact. Routed at `/mandate/:communityId/:mandateId/*`.
- *
- * The published Mandate artifact (E1) + adoption framework (E2). `useMandate`
- * derives the articles/indicators from the winning solution's spine (S6 consume),
- * falling back to the hand-authored fixture. FOR OURI: `:mandateId` is the
- * initiative contract id; the derivation reads the same qv/approval contracts the
- * vote card uses (see useMandate).
+ * The mandate of an issue, routed at `/mandate/:communityId/:mandateId/*` (`:mandateId` is the
+ * issue's contract id). One column: the record (MandateDocument, in its print order), with backing,
+ * sharing and printing under its first lines; then the targets (RatificationPanel) and who adopted
+ * it (AdoptionFramework). `useMandate` reads the issue itself, on both data layers, and deploys nothing.
  */
 // The page while it waits: the header and one loading line, never a blank page.
 const MandateLoading: React.FC = () => {
@@ -96,47 +91,13 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
   const [ratifyToken, setRatifyToken] = React.useState(0);
   const t = useT();
   const demo = useDemoMode();
-  const { mandate: read, state, voteTied, tiedWith, error } = useMandate(mandateId, communityId, ratifyToken);
-  // A tie has no winner: the decision row says so and names the solutions that share first place.
-  const mandate = React.useMemo(() => {
-    if (!voteTied || tiedWith.length < 2) return read;
-    const tie = t('mandate.tied', 'Tied: {a} and {b}', { a: tiedWith.slice(0, -1).map(bareTitle).join(', '), b: bareTitle(tiedWith[tiedWith.length - 1]) });
-    return { ...read, provenance: { ...read.provenance, voteWinner: tie } };
-  }, [read, voteTied, tiedWith, t]);
+  const data = useMandate(mandateId, communityId, ratifyToken);
+  const { mandate, state, record, error } = data;
+  // The issue's authors may start a new issue from a vote that ended with no winner.
+  const { isMover } = useIssueMoverDetail(mandateId ?? '');
+  // Demo page: the conviction control and its live count stay as they were.
   const [backingOpen, setBackingOpen] = React.useState(false);
-  // One live read, shared by the hero card and the backing panel below it, so
-  // the page can never show two different backer counts (S33 review).
-  const liveBackers = useLiveBackers(mandateId, backingOpen ? 1 : 0);
-  // The sample's own figure only on a demo page: a real page shows the live count or no row.
-  const backers = liveBackers ?? (demo ? mandate.provenance.convictionBackers : undefined);
-  // The community's name, from what the store already holds (no read of its own):
-  // its properties, else the name on the signed-in person's own list.
-  const communityName = useAppSelector(
-    (s) => s.communities.communityProperties?.[communityId ?? '']?.name || s.user.contracts?.find((c) => c.id === communityId)?.name,
-  ) as string | undefined;
-  const backingRef = React.useRef<HTMLDivElement>(null);
-
-  // Real layer: has the issue's vote ended? Read once when the page opens (the store may hold
-  // a stage from before the author ended the vote). An empty result is "no mandate yet" while
-  // the vote is on, and "no winner" once it has ended.
-  const dispatch = useAppDispatch();
-  const serverUrl = useAppSelector((s) => s.user.serverUrl);
-  const publicKey = useAppSelector((s) => s.user.publicKey);
-  const stage = useAppSelector((s) => s.communities.initiativeStages[mandateId ?? '']);
-  const [stageRead, setStageRead] = React.useState(false);
-  React.useEffect(() => {
-    if (demo || !mandateId || !serverUrl || !publicKey) return;
-    let cancelled = false;
-    void dispatch(fetchInitiativeStage({ serverUrl, publicKey, initiativeId: mandateId })).then(() => {
-      if (!cancelled) setStageRead(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [demo, mandateId, serverUrl, publicKey, dispatch]);
-  // A tie is read as a result, so it needs no stage; an empty result does.
-  const noWinner = !demo && ((state === 'ready' && voteTied) || (state === 'noResult' && stageRead && stage === 'mandate'));
-  const waitForStage = !demo && state === 'noResult' && !stageRead;
+  const liveBackers = useLiveBackers(demo ? mandateId : undefined, backingOpen ? 1 : 0);
 
   // A saved PDF takes its name from the tab title. (After AppHeader's own effect, which runs first.)
   React.useEffect(() => {
@@ -149,52 +110,14 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
 
   // Printing in the light theme is done once for the whole app (hooks/useTheme.ts, installPrintTheme).
 
-  const onViewFull = () => {
-    const el = document.getElementById(MANDATE_DOC_ANCHOR_ID);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  // S33: backing happens HERE now. It used to navigate to the community page and
-  // lean on the initiative card auto-expanding into MandateStage — the same
-  // control, three screens away. The panel below resolves the same shared
-  // conviction contract, so this is one surface moved, not a second copy.
-  const onShowSupport = () => {
-    setBackingOpen(true);
-    // Let the panel render before scrolling to it.
-    window.requestAnimationFrame(() => {
-      backingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  };
-
-  // A vote that ended with no winner published no mandate: say so plainly, in the recap's words.
-  // Nothing to back, nothing to ratify.
-  if (noWinner) {
-    const tie = voteTied && tiedWith.length > 1
-      ? t('mandate.tied', 'Tied: {a} and {b}', { a: tiedWith.slice(0, -1).map(bareTitle).join(', '), b: bareTitle(tiedWith[tiedWith.length - 1]) })
-      : '';
-    const why = voteTied
-      ? `${t('pathway.mandate.recapTied', 'The vote was tied, so there is no mandate.')}${tie ? ` ${tie}` : ''}`
-      : mandate.provenance.voters === 0
-        ? t('pathway.mandate.recapEmpty', 'Nobody voted, so there is no mandate.')
-        : t('pathway.mandate.recapNoWinner', 'No solution won, so there is no mandate.');
-    return (
-      <div className={cs.container}>
-        <AppHeader showBack onBack={() => navigate(-1)} title={mandate.title || undefined} />
-        <main id="main" tabIndex={-1} className={cs.content}>
-          <EmptyState title={t('pathway.mandate.noWinnerTitle', 'The vote ended with no winner')} message={why} />
-        </main>
-      </div>
-    );
-  }
-
   // A real page with nothing to show yet says so. It never fills the gap with a sample.
-  if (state === 'loading' || state === 'noResult' || state === 'error') {
+  if (state !== 'ready' || !record) {
     return (
       <div className={cs.container}>
         <AppHeader showBack onBack={() => navigate(-1)} title={mandate.title || undefined} />
         <main id="main" tabIndex={-1} className={cs.content}>
-          {(state === 'loading' || waitForStage) && <LoadingState className={styles.loading} />}
-          {state === 'noResult' && !waitForStage && (
+          {(state === 'loading' || state === 'sample' || (state === 'ready' && !record)) && <LoadingState className={styles.loading} />}
+          {state === 'noResult' && (
             <EmptyState
               title={t('mandate.real.noResultTitle', 'No mandate yet')}
               message={t('mandate.real.noResult', 'This issue has no result yet. The mandate shows here after the vote.')}
@@ -211,41 +134,47 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
     );
   }
 
-  return (
-    <div className={`${cs.container} ${styles.wide}`}>
-      <AppHeader showBack onBack={() => navigate(-1)} />
+  // A vote with no winner (a tie, nobody voted, no hearts given) published no mandate: the
+  // document then holds the decision row and how it was decided. Nothing to back or ratify.
+  const won = record.outcome === 'winner';
+  const actions = won && mandateId ? (
+    <>
+      <MandateBacking
+        mandateId={mandateId}
+        communityId={communityId ?? ''}
+        backers={liveBackers ?? undefined}
+        expanded={backingOpen}
+        onToggle={() => setBackingOpen((v) => !v)}
+      />
+      <MandateCard title={mandate.title} communityId={communityId ?? ''} mandateId={mandateId} />
+    </>
+  ) : undefined;
 
+  return (
+    <div className={cs.container}>
+      <AppHeader showBack onBack={() => navigate(-1)} />
       <main id="main" tabIndex={-1} className={cs.content}>
-        <div className={cs.main}>
-          <div className={styles.page}>
-            <div className={styles.aside}>
-            <MandateCard mandate={mandate} communityId={communityId ?? ''} mandateId={mandateId ?? ''} communityName={communityName || undefined} backers={backers} onShowSupport={onShowSupport} onViewFull={onViewFull} />
-            {mandateId && (
-              <div ref={backingRef} className={styles.backingAnchor}>
-                <MandateBacking
-                  mandateId={mandateId}
-                  communityId={communityId ?? ''}
-                  backers={backers}
-                  expanded={backingOpen}
-                  onToggle={() => setBackingOpen((v) => !v)}
-                />
-              </div>
-            )}
+        <div className={styles.page}>
+          <MandateDocument
+            data={data}
+            issueId={mandateId ?? ''}
+            communityId={communityId ?? ''}
+            actions={actions}
+            canStartFrom={isMover}
+          />
+          {won && mandateId && (
+            <RatificationPanel
+              initiativeId={mandateId}
+              mandate={mandate}
+              onSaved={() => setRatifyToken((n) => n + 1)}
+            />
+          )}
+          {/* Off paper: the printed record ends with the line that says where the copy came from. */}
+          {won && (
+            <div className={styles.screenOnly}>
+              <AdoptionFramework mandateId={mandateId ?? ''} />
             </div>
-            <div className={styles.body}>
-            {mandateId && (
-              <RatificationPanel
-                initiativeId={mandateId}
-                mandate={mandate}
-                onSaved={() => setRatifyToken((n) => n + 1)}
-              />
-            )}
-            <div id={MANDATE_DOC_ANCHOR_ID} className={styles.docAnchor}>
-              <MandateDocument mandate={mandate} />
-            </div>
-            <AdoptionFramework mandateId={demo ? mandate.id : (mandateId ?? '')} />
-            </div>
-          </div>
+          )}
         </div>
       </main>
     </div>

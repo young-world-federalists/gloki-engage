@@ -1,0 +1,96 @@
+@use '../../styles/variables' as *;
+
+// The send row of an open ballot (VoteBar.tsx). On a phone the one sticky bar of a pathway
+// screen (DESIGN_SYSTEM.md "Pathway screens"); in the box's slot on a wide screen.
+
+.wrap {
+  // The halves stack when the bar is narrow for its text: at 150 % text and more on a phone,
+  // and always in the 320 px side column.
+  container-type: inline-size;
+}
+
+// In the page: sticky to the bottom of the window while the ballot is on screen, at rest at the
+// ballot's end. Its ground runs to the window's edges; the layout keeps the column's width.
+.inPage {
+  position: sticky;
+  bottom: 0;
+  z-index: 10; // over the ballot rows, under the app bar and the toasts
+  background: $surface;
+  box-shadow: 0 0 0 100vmax $surface; // the ground only, out to the window's edges
+  clip-path: inset(0 -100vmax);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100vmax;
+    right: -100vmax;
+    height: 1px;
+    background: $line;
+  }
+
+  .bar {
+    padding-block: $spacing-sm calc(#{$spacing-sm} + env(safe-area-inset-bottom, 0px));
+  }
+
+  // A short window (a phone held sideways, a keyboard): the bar rests at the ballot's end.
+  @media (max-height: 35em) {
+    position: relative;
+  }
+}
+
+// While a field has focus, no submit button floats over the page.
+.hidden {
+  display: none;
+}
+
+.inSlot .bar {
+  padding-top: $spacing-md;
+  border-top: 1px solid $line;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm $spacing-md;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.points {
+  @include type-label;
+  margin: 0;
+  color: $text;
+  @include tabular-nums;
+}
+
+.note {
+  @include type-note;
+  margin: 0;
+}
+
+.send {
+  flex: none;
+}
+
+@container (max-width: 20rem) {
+  .bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .send {
+    width: 100%;
+  }
+}
+
+// Empty, the slot is a block of no height; the page hides it with `display: none` where it is
+// not wanted.
+.slot {
+  min-width: 0;
+}

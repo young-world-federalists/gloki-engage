@@ -1,0 +1,340 @@
+@use '../../styles/variables' as *;
+
+// The Causes section of the issue page (W1-C). Pathway type roles only
+// (DESIGN_SYSTEM.md, "Pathway screens"): Body for what people wrote, Note for
+// sentences, Meta for names and times, Label for controls, Heading for the
+// empty state's title. No cards: causes are a list with hairlines between.
+// Every colour is a theme token, so dark mode needs nothing of its own.
+
+.section,
+.causes {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  min-width: 0;
+}
+
+.srOnly { @include visually-hidden; }
+
+// ── Lines ───────────────────────────────────────────────────────────────────
+
+.rule,
+.note,
+.disclosure {
+  @include type-note;
+  margin: 0;
+}
+.warning {
+  @include type-note;
+  color: $warning-text;
+  margin: 0;
+}
+// "Join", after "To take part, join {community}." (as on the Solutions board).
+.inlineLink {
+  @include type-note;
+  color: $link;
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.error {
+  @include type-note;
+  color: $error-text;
+  margin: 0;
+}
+// "Your cause is added.": also said by the page's status region.
+.added {
+  @include type-note;
+  color: $text;
+  margin: 0;
+}
+
+// ── Buttons ─────────────────────────────────────────────────────────────────
+
+%button-base {
+  @include type-label;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-sm;
+  min-height: $touch-target-min;
+  max-width: 100%;
+  border-radius: $radius-md;
+  cursor: pointer;
+  white-space: normal;
+  text-align: start;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
+}
+
+.addBtn {
+  @extend %button-base;
+  align-self: flex-start;
+  padding: $spacing-sm $spacing-lg;
+  border: 1px solid $control-border;
+  background: $surface;
+  color: $text;
+
+  &:hover:not(:disabled) { border-color: $text; }
+  &:disabled {
+    background: $disabled-bg;
+    color: $disabled-text;
+    border-color: $line;
+    cursor: not-allowed;
+  }
+}
+
+.primaryBtn {
+  @extend %button-base;
+  padding: $spacing-sm $spacing-lg;
+  border: 1px solid transparent;
+  background: $action;
+  color: $on-action;
+
+  &:hover:not(:disabled) { background: $action-hover; }
+  &[aria-busy='true'] { cursor: progress; }
+  &:disabled {
+    background: $disabled-bg;
+    color: $disabled-text;
+    border-color: $line;
+    cursor: not-allowed;
+  }
+}
+
+.textBtn {
+  @extend %button-base;
+  min-width: $touch-target-min;
+  padding: $spacing-xs $spacing-sm;
+  border: none;
+  background: none;
+  color: $text-soft;
+
+  &:hover { color: $text; text-decoration: underline; }
+}
+.deleteBtn:hover { color: $error-text; }
+
+// ── Composer ────────────────────────────────────────────────────────────────
+
+.composer,
+.kept {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-sm;
+}
+
+.textarea {
+  @include text-field;
+  @include type-body;
+  min-height: 6rem;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.composerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+// ── Toolbar: counts and sort ────────────────────────────────────────────────
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-xs $spacing-sm;
+}
+
+.countLine {
+  @include type-meta;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.sort {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-xs;
+}
+
+.sortBtn {
+  @extend %button-base;
+  padding: $spacing-xs $spacing-md;
+  border: 1px solid transparent;
+  background: none;
+  color: $text-soft;
+
+  &:hover { color: $text; }
+}
+// The chosen order: the field tint, ink words. The focus ring stays apart (offset).
+.sortOn {
+  background: $field;
+  color: $text;
+}
+
+// In the section's heading row (36 px): drawn as tall as the row, each still a 44 px target.
+.sortInRow .sortBtn {
+  position: relative;
+  min-height: 2.25rem;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -0.25rem 0;
+  }
+}
+
+// ── The list ────────────────────────────────────────────────────────────────
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item { min-width: 0; }
+.item + .item {
+  border-top: 1px solid $line;
+  margin-top: $spacing-md;
+  padding-top: $spacing-md;
+}
+
+.cause,
+.reply {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  min-width: 0;
+  border-radius: $radius-sm;
+
+  // A focus target for "the cause you added" and "Show": the ring only for the keyboard.
+  &:focus { outline: none; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 4px; }
+}
+
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 $spacing-sm;
+  min-width: 0;
+  font-family: $font-body;
+}
+
+.time { @include type-meta; }
+
+.text {
+  @include type-body;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.deleted {
+  @include type-note;
+  margin: 0;
+}
+
+.sources { margin: 0; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs $spacing-sm;
+  margin-top: $spacing-xs;
+}
+
+.reactGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+  max-width: 100%;
+}
+
+.reactBtn {
+  @extend %button-base;
+  padding: 0 $spacing-md;
+  border: 1px solid $line;
+  background: none;
+  color: $text-soft;
+  font-variant-numeric: tabular-nums;
+
+  &:hover:not([aria-disabled='true']) { color: $text; border-color: $control-border; }
+  &[aria-busy='true'] { cursor: progress; }
+
+  // For someone who cannot take part the counts are still words to read: full
+  // contrast, no edge (it is no control for them). The line above says why.
+  &[aria-disabled='true'] {
+    cursor: default;
+    border-color: transparent;
+    color: $text-soft;
+  }
+}
+// Agreed (or disagreed): the field tint and an ink edge. The focus ring is offset, so it stays apart.
+.reactOn,
+.reactOn[aria-disabled='true'] {
+  background: $field;
+  border-color: $text;
+  color: $text;
+}
+
+.counts {
+  @include type-meta;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+// Replies: one level, under their cause, indented with no rail beside them.
+.replies {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  margin: $spacing-md 0 0;
+  padding: 0 0 0 $spacing-lg;
+  list-style: none;
+}
+
+.replyComposer {
+  margin-top: $spacing-sm;
+  padding-left: $spacing-lg;
+}
+
+// ── Empty and loading ───────────────────────────────────────────────────────
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+.emptyTitle { @include type-heading; }
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+}
+
+// Three grey cause shapes: a name, two lines of text. Flat, no shimmer.
+.shape {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+%bar {
+  display: block;
+  height: 0.75rem;
+  border-radius: $radius-sm;
+  background: $field;
+}
+.shapeName { @extend %bar; width: 8rem; max-width: 40%; }
+.shapeLine { @extend %bar; width: 100%; height: 1rem; }
+.shapeLineShort { @extend %bar; width: 70%; height: 1rem; }

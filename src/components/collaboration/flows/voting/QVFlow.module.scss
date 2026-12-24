@@ -26,7 +26,7 @@
   padding: $spacing-md $spacing-lg; background: $field; border: 1px solid $primary; border-radius: $radius-md;
   scroll-margin-top: $sticky-scroll-offset;
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; }
-  .status { font-size: $text-lg; }
+  .status { @include type-heading; } // "You've voted": the Heading role, not a seventh style
 }
 .votedIcon { color: $primary; flex: none; }
 .statusSub { font-size: $text-sm; line-height: 1.5; color: $text-soft; margin: 0; }
@@ -37,7 +37,7 @@
   display: inline-flex; align-items: center; gap: $spacing-sm; // icon→label floor (W5)
   min-height: 44px; padding: 0 $spacing-xs; margin: -$spacing-sm 0; // full tap height without growing the row
   background: none; border: none; cursor: pointer; flex: 0 1 auto; white-space: normal; text-align: left; // a long label (French at large text) wraps inside the card
-  font-size: $text-sm; @include control-label; color: $text; text-decoration: underline;
+  @include type-label; color: $text; text-decoration: underline; // Label role (pathway type roles)
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; border-radius: $radius-sm; }
   .chev { transition: transform $transition-base; }
   &[aria-expanded='true'] .chev { transform: rotate(180deg); }
@@ -102,7 +102,7 @@
 .dsummary {
   list-style: none; cursor: pointer; min-height: 44px;
   display: flex; align-items: center; justify-content: space-between; gap: $spacing-sm;
-  font-size: $text-sm; @include control-label; color: $gray-700;
+  @include type-label; color: $text;
   &::-webkit-details-marker { display: none; }
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: -2px; }
 }
@@ -114,7 +114,7 @@
 
 // ─── Your vote (locked) — flush line, no third box ──────────────────────
 .yourVote { display: flex; align-items: center; gap: $spacing-sm; margin-bottom: $spacing-sm; }
-.yourVoteLbl { font-family: $font-display; font-size: $text-xs; font-weight: $font-medium; color: $text-soft; }
+.yourVoteLbl { @include type-meta; } // "Your vote": a fragment, the Meta role
 .yourVoteHearts { display: flex; align-items: center; gap: 2px; color: $primary; }
 
 // ─── Region results bar ────────────────────────────────────────────────
@@ -152,7 +152,7 @@
 
 // ─── Turnout footer ────────────────────────────────────────────────────
 .turnout { display: flex; flex-direction: column; gap: 4px; padding-top: $spacing-lg; border-top: 1px solid $gray-200; }
-.turnoutCount { font-family: $font-display; font-size: $text-lg; font-weight: $font-semibold; line-height: $leading-heading; color: $text; margin: 0 0 $spacing-sm; text-wrap: balance; @include tabular-nums; }
+.turnoutCount { @include type-heading; margin: 0 0 $spacing-sm; text-wrap: balance; @include tabular-nums; } // Heading role: a count that stands alone
 .turnoutNote { font-size: $text-sm; line-height: 1.5; color: $text-soft; margin-top: 2px; }
 
 // ─── Dark mode ─────────────────────────────────────────────────────────

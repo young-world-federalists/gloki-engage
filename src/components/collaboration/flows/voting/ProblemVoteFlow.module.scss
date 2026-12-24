@@ -5,11 +5,13 @@
 }
 
 .loading {
+  @include type-note;
   text-align: center;
   padding: $spacing-2xl;
-  color: $gray-500;
 
   .retryBtn {
+    @include type-label;
+    min-height: $touch-target-min;
     margin-top: $spacing-sm;
     padding: $spacing-sm $spacing-lg;
     background: $action;
@@ -38,70 +40,14 @@
   to { transform: rotate(360deg); }
 }
 
-.description {
-  font-size: $text-base;
-  color: $gray-700;
-  line-height: 1.6;
-  margin-bottom: $spacing-lg;
+.heading {
+  @include type-heading;
+  margin: 0 0 $spacing-md;
 }
 
-.evidence {
-  margin-bottom: $spacing-lg;
-
-  h4 {
-    font-size: $text-sm;
-    font-weight: $font-semibold;
-    color: $gray-600;
-    margin-bottom: $spacing-sm;
-  }
-
-  ul {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: $spacing-xs;
-  }
-
-  li a {
-    color: $link;
-    font-size: $text-sm;
-    text-decoration: none;
-    word-break: break-all;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-}
-
-.countries {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-xs;
-  margin-bottom: $spacing-xl;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  padding: $spacing-xs $spacing-sm;
-  border-radius: $radius-full;
-  background: $gray-100;
-  color: $gray-700;
-  font-size: $text-xs;
-  @include control-label;
-  border: 1px solid $gray-200;
-}
-
-.votingSection {
-  h3 {
-    font-size: $text-base;
-    font-weight: $font-semibold;
-    color: $text;
-    margin-bottom: $spacing-md;
-  }
+.closed {
+  @include type-note;
+  margin: 0 0 $spacing-md;
 }
 
 .voteButtons {
@@ -135,9 +81,7 @@
   border-radius: $radius-md;
   background: $surface;
   color: $text;
-  font-family: $font-display;
-  font-size: $text-base;
-  font-weight: $font-semibold;
+  @include type-label;
   cursor: pointer;
   transition: border-color $transition-base, background-color $transition-base,
     transform $transition-fast;
@@ -185,79 +129,34 @@
 
 .voteCount {
   color: $text-soft;
-  font-size: $text-base;
-  font-weight: $font-semibold;
   @include tabular-nums;
 }
 
 // What happens to the answer, said where it is given.
 .recorded {
+  @include type-note;
   margin: 0 0 $spacing-lg;
-  color: $text-soft;
-  font-size: $text-sm;
-  line-height: $leading-read;
 }
 
 .thresholdSection {
   margin-top: $spacing-lg;
 }
 
-// S30 A-3: the bespoke .progressTrack/.progressFill/.thresholdMarker were
-// replaced by the shared <ProgressBar size="md"> (8px track, token colours, the
-// conditional success/primary variant, and role=progressbar ARIA the bespoke bar
-// never had). The gray end-line marker (left:100%) is gone with them.
-
-.thresholdLabels {
-  display: flex;
-  justify-content: space-between;
-  margin-top: $spacing-xs;
-  font-size: $text-xs;
-  color: $gray-500;
+// Who seconded, by name, above the bar.
+.seconded {
+  @include type-note;
+  color: $text;
+  margin: 0 0 $spacing-sm;
 }
 
-.thresholdTarget {
-  font-weight: $font-normal;
-}
-
-// A-4: the relocated "agreed by half…" hint, captioning the bar it explains.
-.thresholdCaption {
+// The rule with its numbers, under the bar it explains.
+.rule {
+  @include type-note;
   margin: $spacing-xs 0 0;
-  font-size: $text-xs;
-  line-height: 1.5;
-  color: $gray-500;
 }
 
 .yourVote {
-  margin-top: $spacing-sm;
-  font-size: $text-xs;
-  color: $gray-500;
+  @include type-note;
+  margin: $spacing-sm 0 0;
 }
 
-.undoHint {
-  color: $gray-500;
-}
-
-// Dark mode
-@include dark {
-  .description {
-    color: $dark-text;
-  }
-
-  .evidence h4 {
-    color: $dark-text-secondary;
-  }
-
-  .chip {
-    background: $dark-border;
-    color: $dark-text;
-    border-color: transparent;
-  }
-
-  // Captions were $gray-500 (≈3.0:1 on the dark surface) with no dark override.
-  .thresholdLabels,
-  .thresholdCaption,
-  .yourVote,
-  .undoHint {
-    color: $dark-text-secondary;
-  }
-}
