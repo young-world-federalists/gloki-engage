@@ -35,8 +35,10 @@ interface ImportMetaEnv {
   readonly VITE_PILOT_SOURCE_URL?: string;
   /** Read by vite.config.ts only: the path the site is served under ("/" on a domain of its own). */
   readonly VITE_BASE_PATH?: string;
-  /** Read by vite.config.ts only: the pilot site's address, for its link preview. */
+  /** Read by vite.config.ts only: the site's own address (pilot, main or staging), for its link preview. */
   readonly VITE_SITE_URL?: string;
+  /** Staging build: the main site's address, which the staging line links to. Without it the line names none. */
+  readonly VITE_MAIN_SITE_URL?: string;
 }
 
 interface ImportMeta {

@@ -8,6 +8,7 @@ import HomepageMenu from './identity/HomepageMenu';
 import { useT } from '../i18n';
 import { useDoorKnocks } from '../hooks/useDoorKnocks';
 import { isPilot } from '../appMode';
+import { has } from '../features';
 import { isDemoDataMode } from '../services/dataMode';
 import { HeaderReader, useVerificationRegistry } from '../hooks/useVerificationRegistry';
 import styles from './AppHeader.module.scss';
@@ -161,7 +162,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
 
           <div className={styles.actions}>
             {/* The pilot build has no notifications page to open (docs/PILOT.md). */}
-            {!isPilot && <NotificationsBell />}
+            {!isPilot && has('notifications') && <NotificationsBell />}
             <button
               type="button"
               className={styles.menuButton}

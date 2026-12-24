@@ -7,6 +7,7 @@ import {
 import { useAppSelector } from '../../store/hooks';
 import { useT } from '../../i18n';
 import { isBeta, isPilot } from '../../appMode';
+import { has, hasCommunitySection } from '../../features';
 import { createRoundPath } from '../../services/pilot/paths';
 import { MenuSettings, SlideOutMenu, type SlideOutMenuItem } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
@@ -99,7 +100,7 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
         { key: 'c-members', icon: Users, label: t('community.menu.members', 'Members'), onClick: close(() => navigate(`/community/${communityId}/members`)), current: at(`/community/${communityId}/members`) },
         { key: 'c-identity', icon: Shield, label: t('community.menu.identity', 'Who is verified'), onClick: close(() => navigate(`/community/${communityId}/identity`)), current: at(`/community/${communityId}/identity`) },
         { key: 'c-settings', icon: Settings, label: t('community.menu.settings', 'Settings'), onClick: close(() => navigate(`/community/${communityId}/settings`)), current: at(`/community/${communityId}/settings`) },
-      ]
+      ].filter((item) => hasCommunitySection(item.key.replace(/^c-/, '')))
     : [];
 
   // The newest few: the rest wait their turn (each row goes once the person is let in).
@@ -144,6 +145,10 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
       ? []
       : [{ key: 'verification', icon: ShieldCheck, label: t('menu.verification', 'Get verified'), onClick: close(() => onNavigate('verification')), badge: vouchRequests, current: at('/identity/verification') } as SlideOutMenuItem]),
     ...(isBeta ? [] : communityItems),
+    // The shared forum, after the communities (staging and main; the beta lists it above).
+    ...(!isBeta && !isPilot && has('forum')
+      ? [{ key: 'forum', icon: MessageSquare, label: t('beta.menu.forum', 'Forum'), onClick: close(() => navigate('/forum')), current: at('/forum') } as SlideOutMenuItem]
+      : []),
     ...(isBeta || isPilot
       ? []
       : [{ key: 'hidden', icon: EyeOff, label: t('menu.hidden', 'Hidden communities'), onClick: close(() => onNavigate('hidden')), badge: hiddenCount, dividerBefore: true, current: at('/identity/hidden') } as SlideOutMenuItem]),

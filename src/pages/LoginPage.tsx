@@ -7,6 +7,7 @@ import OrganizationSignIn, { type OrganizationSignInInput } from '../components/
 import { saveOrganization, clearOrganization } from '../services/organizationActor';
 import { notifyOrganizationChanged } from '../hooks/useOrganization';
 import { isBeta, isPilot } from '../appMode';
+import { has } from '../features';
 import { getBetaDoor } from '../components/onboarding/betaDoor';
 import { accountKindLabel } from '../components/onboarding/accountKinds';
 import ProvenanceLine from '../components/identity/ProvenanceLine';
@@ -559,8 +560,9 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
           {/* S33 — the other kind of actor. Organizations don't deliberate or
               vote; they respond to mandates communities have already decided.
               Kept as a quiet secondary path so the person flow stays primary.
-              S42: hidden in the beta — "organisation" is one of its doors. */}
-          {!isBeta && !isPilot && (
+              S42: hidden in the beta — "organisation" is one of its doors.
+              Hidden on the main site too (src/features.ts): answering works in the demo only. */}
+          {!isBeta && !isPilot && has('organizations') && (
             <div className={styles.orgRow}>
               <span className={styles.orgDivider}>{t('login.or', 'or')}</span>
               <button type="button" className={styles.orgButton} onClick={() => setOrgOpen(true)} disabled={isSigningIn}>

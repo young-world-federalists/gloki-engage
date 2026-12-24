@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { NavigationType, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { has } from '../features';
 
 // Per-page demo switch (docs/DEMO_MODE.md). Every URL has two states:
 //   /identity/communities            → the real page, on real data
@@ -15,10 +16,14 @@ import { NavigationType, useLocation, useNavigate, useNavigationType } from 'rea
 
 const DEMO_PARAM = 'demo';
 
+// The main site has no demo layer (src/features.ts): `?demo=true` is ignored there.
+const DEMO_LAYER = has('sampleData');
+
 let stickyDemo = false;
 
 /** Updates the carried-over flag from a location and returns it. */
 function resolveDemoFlag(search: string, state: unknown, navigationType: NavigationType): boolean {
+  if (!DEMO_LAYER) return false;
   const param = new URLSearchParams(search).get(DEMO_PARAM);
   if (navigationType === NavigationType.Pop) stickyDemo = param === 'true';
   else if (param === 'true') stickyDemo = true;

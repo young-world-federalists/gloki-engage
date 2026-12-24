@@ -8,6 +8,7 @@ import ApprovalPrompt from './components/shared/ApprovalPrompt';
 import { OfflineBanner } from './components/shared/connectivity';
 import NotFound from './pages/NotFound';
 import { TwoStatePage, RealOnlyPage, StageFooter, ToastProvider } from './components/shared';
+import StagingNotice from './components/shared/StagingNotice';
 import { setDemoDataMode } from './services/dataMode';
 import { DemoFlagUrlSync, useDemoMode } from './hooks/useDemoMode';
 import { useI18n } from './i18n';
@@ -16,6 +17,7 @@ import { useAppSelector } from './store/hooks';
 import { useT } from './i18n';
 import { isOrganizationSession } from './services/organizationActor';
 import { HAS_PILOT_ROUTES, PILOT_HOME, isBeta, isPilot } from './appMode';
+import { has, type Feature } from './features';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FROZEN ROUTE MAP — the Voices-for-the-Climate journey.
@@ -35,8 +37,11 @@ import { HAS_PILOT_ROUTES, PILOT_HOME, isBeta, isPilot } from './appMode';
 //   /initiative/:host/:agent/:cid/:iid/*      → Lanes B/C/D/E via stage components
 //   /mandate/:communityId/:mandateId/*        → Lane E   published mandate + adoption
 //   /lab/presence                             → dev verification page for presence primitives
+//   /forum                                    → the shared forum (beta, staging, main)
 //
-// The pilot round (docs/PILOT.md), in the pilot build and the full app, never in the beta:
+// The main site leaves out the parts src/features.ts keeps on staging (FeatureGate below).
+//
+// The pilot round (docs/PILOT.md), in the pilot build and the full app, never in the beta or on the main site:
 //   /invite?i=…                               → the invite page; ALSO before the sign-in gate
 //   /result/:host/:agent/:recordId            → a round's public result; ALSO before the sign-in gate
 //   /round/:host/:agent/:communityId/:roundId/* → a round (home, write, draft/:id, talk, vote, result, thanks, organize)
@@ -80,6 +85,14 @@ const PilotLanding = lazy(() => import('./pages/pilot/PilotLanding'));
 const PilotDemoVisitor = lazy(() => import('./components/pilot/demo/DemoVisitor.demo'));
 const PilotCreateRoundPage = lazy(() => import('./components/pilot/organize/CreateRoundPage'));
 
+// The pilot's routes: the pilot build and the full app (staging included), not the main site.
+const PILOT_ROUTES = HAS_PILOT_ROUTES && has('pilotRounds');
+
+// A part the main site does not show (src/features.ts): its address is "not found" there.
+function FeatureGate({ feature, children }: { feature: Feature; children: React.ReactElement }) {
+  return has(feature) ? children : <NotFound />;
+}
+
 // Entry point for `/`: an organization session goes to its own home (it has no
 // member journey to onboard into — S33); a newcomer who hasn't deployed their
 // gloki-engage Digital Agent profile contract yet is guided to the /welcome
@@ -97,7 +110,7 @@ function RootRoute() {
   // The sample round needs no profile, so it does not wait for one.
   if (isPilot && demo) return <TwoStatePage><PilotLanding /></TwoStatePage>;
   // The pilot build has no organization home (PilotGate sends it back here).
-  if (!isBeta && !isPilot && isOrganizationSession()) return <Navigate to="/organization" replace />;
+  if (!isBeta && !isPilot && has('organizations') && isOrganizationSession()) return <Navigate to="/organization" replace />;
   // Don't guess: wait for the real server's answer before deciding
   // onboarding vs. skip, rather than flashing one and then the other.
   if (!digitalAgentProfileChecked) {
@@ -148,7 +161,8 @@ function SampleOrSignIn({ children }: { children: React.ReactElement }) {
 function AppContent() {
   const { isAuthenticated, isLoading } = useAuth();
   const { t, locale } = useI18n();
-  const [hydratingDemo, setHydratingDemo] = useState(true);
+  // The main site has no demo layer, so it has nothing to hydrate.
+  const [hydratingDemo, setHydratingDemo] = useState(() => has('sampleData'));
 
   // The browser tab title is set per page by AppHeader ("<page title> | Gloki");
   // pages without it keep the static "Gloki" from index.html.
@@ -156,6 +170,7 @@ function AppContent() {
   // Hydrate demo state from URL hash before rendering routes so a shared demo
   // link lands straight on populated content.
   useEffect(() => {
+    if (!has('sampleData')) return;
     tryHydrateFromHash().finally(() => setHydratingDemo(false));
   }, []);
 
@@ -170,7 +185,7 @@ function AppContent() {
 
   if (!isAuthenticated) {
     const loading = <div className="loading-container"><div className="loading-spinner"></div><p>{t('common.loading', 'Loading…')}</p></div>;
-    if (!HAS_PILOT_ROUTES) {
+    if (isBeta) {
       return (
         <Suspense fallback={loading}>
           <BetaDoorsPage />
@@ -180,23 +195,29 @@ function AppContent() {
     // Two pilot pages work with no session: an invite, and a round's public
     // result. In demo mode the sample round does too. Every other address shows
     // the sign-in page, as before; the address itself is kept, so a deep link
-    // survives signing in.
+    // survives signing in. The main site has no pilot pages: every address there
+    // is the sign-in page.
     return (
       <ErrorBoundary locale={locale} fallbackMessage={t('errorBoundary.appMessage', 'Gloki encountered an unexpected error. Please refresh the page.')}>
         <Router basename={getBasename()}>
           <ToastProvider>
+            <StagingNotice />
             <Suspense fallback={loading}>
               <DataModeReset />
               <DemoFlagUrlSync />
               <Routes>
-                <Route path="/invite" element={<RealOnlyPage><PilotInvitePage signedIn={false} /></RealOnlyPage>} />
-                <Route path="/result/*" element={<TwoStatePage leaveTo={PILOT_HOME}><PilotPublicResultPage /></TwoStatePage>} />
-                {isPilot && <Route path="/" element={<SampleOrSignIn><TwoStatePage><PilotLanding /></TwoStatePage></SampleOrSignIn>} />}
-                <Route path="/rounds" element={<SampleOrSignIn><TwoStatePage><PilotLanding /></TwoStatePage></SampleOrSignIn>} />
-                <Route
-                  path="/round/:host/:agent/:communityId/:roundId/*"
-                  element={<SampleOrSignIn><TwoStatePage leaveTo={PILOT_HOME}><PilotRoundPage /></TwoStatePage></SampleOrSignIn>}
-                />
+                {PILOT_ROUTES && (
+                  <>
+                    <Route path="/invite" element={<RealOnlyPage><PilotInvitePage signedIn={false} /></RealOnlyPage>} />
+                    <Route path="/result/*" element={<TwoStatePage leaveTo={PILOT_HOME}><PilotPublicResultPage /></TwoStatePage>} />
+                    {isPilot && <Route path="/" element={<SampleOrSignIn><TwoStatePage><PilotLanding /></TwoStatePage></SampleOrSignIn>} />}
+                    <Route path="/rounds" element={<SampleOrSignIn><TwoStatePage><PilotLanding /></TwoStatePage></SampleOrSignIn>} />
+                    <Route
+                      path="/round/:host/:agent/:communityId/:roundId/*"
+                      element={<SampleOrSignIn><TwoStatePage leaveTo={PILOT_HOME}><PilotRoundPage /></TwoStatePage></SampleOrSignIn>}
+                    />
+                  </>
+                )}
                 <Route path="*" element={<LoginPage />} />
               </Routes>
             </Suspense>
@@ -210,6 +231,7 @@ function AppContent() {
     <ErrorBoundary locale={locale} fallbackMessage={t('errorBoundary.appMessage', 'Gloki stopped working on this page. Reload the page to carry on. What you sent before is not affected.')}>
       <Router basename={getBasename()}>
         <ToastProvider>
+          <StagingNotice />
           <OfflineBanner />
           <Suspense fallback={<div className="loading-container"><div className="loading-spinner"></div><p>{t('common.loading', 'Loading…')}</p></div>}>
             <DataModeReset />
@@ -226,9 +248,9 @@ function AppContent() {
                 element={<PilotGate><InitiativeView /></PilotGate>}
               />
               <Route path="/mandate/:communityId/:mandateId/*" element={<PilotGate><TwoStatePage><MandatePage /></TwoStatePage></PilotGate>} />
-              <Route path="/organization" element={<PilotGate><TwoStatePage><OrganizationHome /></TwoStatePage></PilotGate>} />
-              {isBeta && <Route path="/forum" element={<TwoStatePage><ForumPage /></TwoStatePage>} />}
-              {HAS_PILOT_ROUTES && (
+              <Route path="/organization" element={<PilotGate><FeatureGate feature="organizations"><TwoStatePage><OrganizationHome /></TwoStatePage></FeatureGate></PilotGate>} />
+              {(isBeta || (!isPilot && has('forum'))) && <Route path="/forum" element={<TwoStatePage><ForumPage /></TwoStatePage>} />}
+              {PILOT_ROUTES && (
                 <>
                   <Route path="/invite" element={<RealOnlyPage><PilotInvitePage signedIn /></RealOnlyPage>} />
                   <Route path="/result/*" element={<TwoStatePage leaveTo={PILOT_HOME}><PilotPublicResultPage /></TwoStatePage>} />
@@ -237,7 +259,7 @@ function AppContent() {
                   <Route path="/rounds" element={<TwoStatePage><PilotLanding /></TwoStatePage>} />
                 </>
               )}
-              <Route path="/lab/presence" element={<PresenceLabRoute />} />
+              <Route path="/lab/presence" element={<FeatureGate feature="labs"><PresenceLabRoute /></FeatureGate>} />
               <Route path="*" element={<NotFound />} />
             </Routes>
             {/* S42 — the beta has no stages to browse; nor has the pilot build. */}

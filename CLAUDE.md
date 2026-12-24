@@ -172,8 +172,12 @@ docs/DEMO_MODE.md).
 
 ## Deployment
 
-- GitHub Pages is deployed by hand (`.github/workflows/deploy.yml`, Actions → Run workflow, choosing the
-  branch): one app, `build:beta` at the site root. A push never deploys.
+- **Staging and main** (22 Dec 2026, `docs/STAGING_AND_MAIN.md`): the staging site is this repository's
+  Pages site (`deploy.yml`, Actions → "Deploy the staging site", any branch, `build:staging`): every part and
+  `?demo=true`. The main site is published from its own repository (`tools/main-site/publish.yml`, `main` only,
+  `build:main`) and shows only what `src/features.ts` lets on, real network only. Both use the same network.
+  New work: merge, staging from `main`, try it, then main. A change in `sol/` goes to both in one sitting
+  (the node refuses joins made with another source). A push never deploys.
 - Build settings: `.env` holds the required `VITE_APPLICATION_SERVER_URL` / `VITE_APPLICATION_AGENT`
   (the central application account); `.env.local` and the `github-pages` environment variables override
   them; `vite.config.ts` refuses to build without them. They are baked in at build time.
@@ -194,7 +198,7 @@ docs/DEMO_MODE.md).
   `VITE_BALLOT_NETWORK` among the `github-pages` variables (the workflow passes it on when set);
   without it the app offers none.
 - The beta trim is a build mode (`VITE_APP_MODE=beta`, `npm run dev:beta` / `build:beta`), separate
-  from `?demo=true`. On a beta build, localStorage `gloki.fullApp` = `'true'` turns the whole app into the
+  from `?demo=true`. Since 22 Dec 2026 it is no longer published (staging and main replace it). On a beta build, localStorage `gloki.fullApp` = `'true'` turns the whole app into the
   full app in that browser (the beta writes the key as `'false'` on first load; reload after changing
   it). A private switch, not access control (`src/appMode.ts`). Since 22 Dec 2026 a link from the full app
   (an invitation `/identity/join?invite=`, or any `/community/`, `/initiative/` or `/mandate/` address) sets it
