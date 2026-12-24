@@ -167,6 +167,18 @@
   }
 }
 
+// An issue page (/initiative/...) below the rail's width: no bottom bar, it would
+// read as the issue's own steps. The page keeps only a little air at its foot.
+@media (max-width: #{$breakpoint-lg - 0.02px}) {
+  .onIssue {
+    display: none;
+  }
+
+  :global(:root):has(.onIssue) {
+    --gloki-footer-clearance: #{$spacing-2xl};
+  }
+}
+
 // No stage bar or rail on paper.
 @media print {
   .footer {

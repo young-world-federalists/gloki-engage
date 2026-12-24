@@ -357,6 +357,60 @@ $sticky-scroll-offset: 76px;
   color: $text-soft;
 }
 
+// The six type roles of the issue pathway screens (22 Dec 2026; DESIGN_SYSTEM.md,
+// "Pathway screens"). Include one per text element and add no size, weight or family of
+// your own: a screen holds at most these six. Margins and layout stay yours, except
+// that the two heading roles clear the browser's margin. To change a colour (ink for a
+// note inside the box, $link, $warning-text), set `color` after the include.
+
+// Title: the issue's h1, nothing else. 20px, and 28px from 768px.
+@mixin type-title {
+  font-family: $font-display;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+  line-height: $leading-heading;
+  color: $text;
+  margin: 0;
+  @media (min-width: $breakpoint-md) {
+    font-size: $text-2xl;
+    line-height: $leading-title;
+  }
+}
+// Heading: every h2 and h3, a card's title, a large number that stands alone.
+@mixin type-heading {
+  @include card-title;
+  margin: 0;
+}
+// Label: buttons, pills, the step row, field labels. No colour: the control's own
+// colour stays (white on an ink button).
+@mixin type-label {
+  font-family: $font-display;
+  font-size: $text-sm;
+  font-weight: $font-semibold;
+  line-height: $leading-ui;
+}
+// Body: what people wrote and what they came to read.
+@mixin type-body {
+  font-family: $font-body;
+  font-size: $text-base;
+  font-weight: $font-normal;
+  line-height: $leading-read;
+  color: $text;
+}
+// Note: any sentence that explains. $text inside the now-and-next box;
+// $warning-text or $error-text for a warning or an error.
+@mixin type-note {
+  font-family: $font-body;
+  font-size: $text-sm;
+  font-weight: $font-normal;
+  line-height: $leading-ui;
+  color: $text-soft;
+}
+// Meta: fragments only (a name, a time, a caption), never a sentence.
+@mixin type-meta {
+  @include caption;
+}
+
 // Form fields (21 Dec 2026). One look for every input, textarea and select: the
 // edge is $control-border (3:1 on every ground), 44px tall at least, 17px text.
 // The global :focus-visible ring is added on top of the darker focus edge.

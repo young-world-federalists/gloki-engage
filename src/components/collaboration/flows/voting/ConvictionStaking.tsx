@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Clock, TrendingUp, Check, Pencil } from 'lucide-react';
+import { Clock, TrendingUp, Check, Pencil, ThumbsUp } from 'lucide-react';
 import { useFlowContract } from '../shared/useFlowContract';
 import { useContractSync } from '../shared/useContractSync';
 import { isDemoDataMode } from '../../../../services/dataMode';
@@ -22,6 +22,11 @@ import styles from './ConvictionStaking.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
 import { reportError } from '../../../../services/errorText';
 import { useFailure } from '../../../../hooks/useFailure';
+import { useMandateBacking } from '../../../../hooks/useMandateBacking';
+import { useOrganization } from '../../../../hooks/useOrganization';
+import { Button } from '../../../shared';
+import { BACKERS, BACKING_RULE } from '../../../../services/pathway/mandateRecord';
+import { msgText } from '../../../../services/pathway/progressMessages';
 
 const convictionCode = '';
 
@@ -30,6 +35,11 @@ interface ConvictionStakingProps {
   parentContractId?: string;
   stageKey?: string;
   compact?: boolean;
+  /**
+   * Real pages: show the count of people and the rule above the button (default). The mandate
+   * page shows them itself, outside the stage's gate, and passes `false`.
+   */
+  summary?: boolean;
 }
 
 const MAX_STRENGTH = CONVICTION_CAPS['1y'];
@@ -41,7 +51,79 @@ const DURATIONS: Array<{ value: ConvictionDuration; label: string; labelKey: str
   { value: '1y', label: '1 year', labelKey: 'mechanisms.conviction.dur1y' },
 ];
 
-const ConvictionStaking: React.FC<ConvictionStakingProps> = ({
+/**
+ * Backing a mandate. A real page counts people: each person backs once, and every backing counts
+ * the same (PLAN.md 2.3, W1-G); the write stays `stake(1, '1y', country)`, and nothing shows a
+ * duration or a strength. A demo page keeps the conviction control (how long, strength, share).
+ */
+const ConvictionStaking: React.FC<ConvictionStakingProps> = (props) =>
+  isDemoDataMode() ? <ConvictionDemo {...props} /> : <PlainBacking {...props} />;
+
+// A real issue holds its own backing: the parent is the issue, and nothing is deployed or joined.
+const PlainBacking: React.FC<ConvictionStakingProps> = ({ parentContractId, summary = true }) => {
+  const { t, tn, locale } = useI18n();
+  const fail = useFailure();
+  // An organization reads the count but does not back (services/organizationActor.ts).
+  const { isOrganization } = useOrganization();
+  const { backing, failed, busy, back, stop } = useMandateBacking(parentContractId ?? null);
+
+  const act = async (what: 'back' | 'stop') => {
+    try {
+      await (what === 'back' ? back() : stop());
+    } catch (err) {
+      fail('ConvictionStaking', err, 'mechanisms.conviction.failed', 'We could not confirm your backing. {detail}');
+    }
+  };
+
+  if (failed) {
+    return <p className={styles.plainRule}>{t('mandate.stakeError', 'Backing did not load. This error does not change what you saved before.')}</p>;
+  }
+  if (!backing) {
+    return <p className={styles.plainRule} role="status">{t('common.loading', 'Loading…')}</p>;
+  }
+  const countries = Object.entries(backing.byCountry).sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+  return (
+    <div className={styles.plain}>
+      {summary && (
+        <>
+          <p className={styles.plainCount}>{msgText(t, tn, BACKERS(backing.count))}</p>
+          <p className={styles.plainRule}>{msgText(t, tn, BACKING_RULE())}</p>
+        </>
+      )}
+      {!isOrganization && (
+        <div className={styles.plainActions} aria-busy={busy}>
+          {backing.mine ? (
+            <>
+              <p className={styles.plainMine}>
+                <ThumbsUp size={16} aria-hidden /> {t('pathway.mandate.youBack', 'You back this mandate')}
+              </p>
+              <Button variant="ghost" size="md" onClick={() => void act('stop')} disabled={busy}>
+                {t('pathway.mandate.stopBacking', 'Stop backing')}
+              </Button>
+            </>
+          ) : (
+            <Button variant="primary" size="md" leftIcon={<ThumbsUp size={16} aria-hidden />} onClick={() => void act('back')} disabled={busy}>
+              {t('pathway.mandate.back', 'Back this mandate')}
+            </Button>
+          )}
+        </div>
+      )}
+      {countries.length > 1 && (
+        <ul className={styles.plainCountries} aria-label={t('pathway.mandate.backersByCountry', 'People backing it, by country')}>
+          {countries.map(([country, n]) => (
+            <li key={country} className={styles.plainCountry}>
+              <CountryFlag code={country} showName size="sm" />
+              <span>{tn('pathway.mandate.people', n, { one: '{n} person', other: '{n} people' }, { n: n.toLocaleString(locale) })}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
+
+// The demo's conviction control: how long, strength, share of the community's support.
+const ConvictionDemo: React.FC<ConvictionStakingProps> = ({
   instanceId, parentContractId, stageKey, compact = false,
 }) => {
   const { t, locale } = useI18n();

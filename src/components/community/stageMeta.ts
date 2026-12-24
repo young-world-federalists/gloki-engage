@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertCircle, MessageCircle, Lightbulb, Vote, ScrollText } from 'lucide-react';
+import type { Step } from '../../types/pathway';
 
 export interface StageMeta {
   icon: React.ComponentType<{ size?: number }>;
@@ -16,3 +17,11 @@ export const STAGE_META: Record<string, StageMeta> = {
   vote:       { icon: Vote,          labelKey: 'stage.vote',       labelDefault: 'Vote' },
   mandate:    { icon: ScrollText,    labelKey: 'stage.mandate',    labelDefault: 'Mandate' },
 };
+
+/** An issue's five steps, in order (the contract's stages). The browse bar keeps four. */
+export const ISSUE_STEPS: readonly Step[] = ['problem', 'discussion', 'proposals', 'vote', 'mandate'];
+
+/** "Step {n} of 5": an issue's step, counted from 1. */
+export function stepNumberOf(step: Step): number {
+  return ISSUE_STEPS.indexOf(step) + 1;
+}

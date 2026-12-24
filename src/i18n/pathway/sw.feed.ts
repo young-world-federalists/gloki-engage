@@ -11,6 +11,19 @@ const sw: Dictionary = {
   'pathway.feed.stripLabel': 'Hatua tano',
   'pathway.feed.featureName': 'Hatua tano zilizo wazi',
   'pathway.feed.featureDesc': 'Tatizo, sababu, suluhisho, kura, agizo.',
+  'pathway.feed.step': '{stage} · hatua {n} kati ya 5',
+  'pathway.feed.seconded.one': 'Limeungwa mkono na mwanachama {n}',
+  'pathway.feed.seconded.other': 'Limeungwa mkono na wanachama {n}',
+  'pathway.feed.causes.one': 'sababu {n}',
+  'pathway.feed.causes.other': 'sababu {n}',
+  'pathway.feed.solutions.one': 'suluhisho {n}',
+  'pathway.feed.solutions.other': 'masuluhisho {n}',
+  'pathway.feed.votedOf.one': '{n} kati ya {v} amepiga kura',
+  'pathway.feed.votedOf.other': '{n} kati ya {v} wamepiga kura',
+  'pathway.feed.voted.one': 'mtu {n} amepiga kura',
+  'pathway.feed.voted.other': 'watu {n} wamepiga kura',
+  'pathway.feed.backers.one': 'Linaungwa mkono na mtu {n}',
+  'pathway.feed.backers.other': 'Linaungwa mkono na watu {n}',
 };
 
 export default sw;

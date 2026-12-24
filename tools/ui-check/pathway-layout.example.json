@@ -1,0 +1,9 @@
+{
+  "issues": [
+    { "stage": "problem", "demo": "Universal Access to Clean Drinking Water" },
+    { "stage": "discussion", "demo": "Algorithmic Misinformation & Election Integrity" },
+    { "stage": "proposals", "demo": "Reining In Data Brokers" },
+    { "stage": "vote", "demo": "A Global Baseline for Digital Privacy" },
+    { "stage": "mandate", "demo": "A Universal Climate Adaptation Fund" }
+  ]
+}

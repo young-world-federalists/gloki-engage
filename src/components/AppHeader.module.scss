@@ -1,7 +1,7 @@
 // AppHeader.module.scss
 // The single global app header — light, sticky, one banner landmark per screen:
 // [back?] [brand anchor] … [bell] [menu]. The page-title block (the single
-// <h1> + quiet eyebrow) sits BELOW the sticky bar as a normal-flow sibling,
+// <h1>, its caption and intro) sits BELOW the sticky bar as a normal-flow sibling,
 // separated by the bar's full-width rule (D3, S19) — it scrolls away with
 // content. Supersedes the former dual-header setup. Tokens only; no page CTA
 // lives here by design.
@@ -163,7 +163,7 @@
 .titleBlock {
   display: flex;
   flex-direction: column;
-  gap: $spacing-xs; // eyebrow→h1→subtitle rhythm on the spacing scale (was raw 2px)
+  gap: $spacing-xs; // h1→caption→subtitle rhythm on the spacing scale (was raw 2px)
   min-width: 0; // let the h1 wrap instead of pushing the row
   @include page-column; // centre + gutter with content on desktop
   // Header vertical rhythm: top air $spacing-lg (16px), bottom $heading-gap (8px)
@@ -192,11 +192,19 @@
   border: 0;
 }
 
-.eyebrow {
-  font-size: $text-xs;
-  @include control-label;
-  line-height: 1.2;
-  color: $text-soft;
+// Under the title, never over it (a label above a heading is an AI design tell).
+.caption {
+  margin: 0;
+  @include caption;
+  overflow-wrap: anywhere;
+
+  a {
+    position: relative; // above the subtitle, so its whole hit area is its own
+    padding-block: 0.8125rem; // a 44px hit area; inline padding moves nothing
+    box-decoration-break: clone;
+    color: $link;
+    text-decoration: underline;
+  }
 }
 
 // The page intro, inside the same title block as the h1 (S23) — one box,
@@ -230,6 +238,16 @@
   // It takes focus after a page change (AppHeader.tsx) but is not a control: no ring.
   &:focus {
     outline: none;
+  }
+}
+
+// A title a person wrote (`titleSize="item"`): smaller, so it takes fewer lines.
+.titleItem {
+  font-size: $text-lg;
+  line-height: $leading-heading;
+
+  @media (min-width: $breakpoint-md) {
+    font-size: $text-2xl;
   }
 }
 

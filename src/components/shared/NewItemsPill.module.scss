@@ -1,0 +1,24 @@
+@use '../../styles/variables' as *;
+
+// One in-flow button above a list: no shadow, no animation, no colour of its own.
+.pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: $spacing-sm;
+  max-width: 100%;
+  min-height: $touch-target-min;
+  margin: 0 0 $spacing-md;
+  padding: $spacing-xs $spacing-lg;
+  font-family: $font-display;
+  font-size: $text-sm;
+  font-weight: $font-semibold;
+  line-height: $leading-ui;
+  text-align: start;
+  color: $text;
+  background: $surface;
+  border: 1px solid $control-border;
+  border-radius: $radius-full;
+  cursor: pointer;
+  @include pressable-row;
+}

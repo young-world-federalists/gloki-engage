@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
+import { useT } from '../../i18n';
 import styles from './Modal.module.scss';
 
 interface ModalProps {
@@ -13,17 +14,34 @@ interface ModalProps {
   /** Right-aligned action row (usually <Button>s). */
   footer?: React.ReactNode;
   size?: 'sm' | 'md' | 'lg';
+  /** A tap outside the dialog closes it. Ignored (never closes) with `fullScreen`. */
   closeOnBackdrop?: boolean;
+  /**
+   * For long forms. Under 640px the dialog fills the visible screen, scrolls by
+   * itself and has a "Cancel" word button at top left in place of the X; its
+   * footer stays above the keyboard. At every width a tap outside does nothing,
+   * so what was typed is not lost.
+   */
+  fullScreen?: boolean;
+  /** The word on the `fullScreen` button. Defaults to the translated "Cancel". */
+  cancelLabel?: string;
   /** Accessible label for the close button — pass a translated string. */
   closeLabel?: string;
   /** Accessible name for the dialog when no `title` is rendered. */
   ariaLabel?: string;
 }
 
+// The modals open now, the last opened on top. Only the top one answers
+// Escape and keeps Tab inside it: a dialog opened over a sheet ("Discard what
+// you wrote?") closes alone, and its own buttons take Tab.
+const openModals: symbol[] = [];
+const isTopModal = (id: symbol): boolean => openModals[openModals.length - 1] === id;
+
 /**
  * Centered modal dialog: backdrop blur, Esc to close, body-scroll lock,
  * focus-on-open + Tab trap + focus-restore (same pattern as SlideOutMenu),
- * portal to <body>.
+ * portal to <body>. One opened over another is on top of it: only the top
+ * one answers Escape and traps Tab.
  */
 const Modal: React.FC<ModalProps> = ({
   isOpen,
@@ -33,12 +51,28 @@ const Modal: React.FC<ModalProps> = ({
   footer,
   size = 'md',
   closeOnBackdrop = true,
+  fullScreen = false,
+  cancelLabel,
   closeLabel = 'Close',
   ariaLabel,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const t = useT();
+  const stackId = useRef<symbol>(Symbol('modal'));
+
+  // On the stack while open; a later modal goes above it.
+  useEffect(() => {
+    if (!isOpen) return;
+    const id = stackId.current;
+    openModals.push(id);
+    return () => {
+      const at = openModals.lastIndexOf(id);
+      if (at >= 0) openModals.splice(at, 1);
+    };
+  }, [isOpen]);
 
   // Move focus into the dialog on open; restore it to the trigger on close.
   useEffect(() => {
@@ -55,6 +89,8 @@ const Modal: React.FC<ModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
+      // A modal opened over this one answers for both.
+      if (!isTopModal(stackId.current)) return;
       if (e.key === 'Escape') {
         onClose();
         return;
@@ -91,18 +127,53 @@ const Modal: React.FC<ModalProps> = ({
     };
   }, [isOpen, onClose]);
 
+  // A phone's keyboard covers the page without resizing it (100dvh included), so
+  // a full-screen sheet is fitted to the visual viewport: its footer stays above
+  // the keyboard. Only the CSS under 640px reads these values.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const overlay = overlayRef.current;
+    if (!isOpen || !fullScreen || !viewport || !overlay) return;
+    const fit = () => {
+      // Zoomed in by pinching: the sheet stays put, or it could not be panned.
+      if (Math.abs(viewport.scale - 1) > 0.01) {
+        overlay.style.removeProperty('--modal-viewport-height');
+        overlay.style.removeProperty('--modal-viewport-top');
+        return;
+      }
+      overlay.style.setProperty('--modal-viewport-height', `${viewport.height}px`);
+      overlay.style.setProperty('--modal-viewport-top', `${viewport.offsetTop}px`);
+    };
+    // The keyboard opening can leave the field being typed in out of sight.
+    const onResize = () => {
+      fit();
+      const active = document.activeElement;
+      if (active?.matches('input, textarea, select') && overlay.contains(active)) {
+        active.scrollIntoView({ block: 'nearest' });
+      }
+    };
+    fit();
+    viewport.addEventListener('resize', onResize);
+    viewport.addEventListener('scroll', fit);
+    return () => {
+      viewport.removeEventListener('resize', onResize);
+      viewport.removeEventListener('scroll', fit);
+    };
+  }, [isOpen, fullScreen]);
+
   if (!isOpen) return null;
 
   return createPortal(
     <div
-      className={styles.overlay}
-      onClick={closeOnBackdrop ? onClose : undefined}
+      ref={overlayRef}
+      className={clsx(styles.overlay, fullScreen && styles.overlayFull)}
+      onClick={closeOnBackdrop && !fullScreen ? onClose : undefined}
       role="presentation"
     >
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className={clsx(styles.modal, styles[size])}
+        className={clsx(styles.modal, styles[size], fullScreen && styles.full)}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title != null ? titleId : undefined}
@@ -110,6 +181,11 @@ const Modal: React.FC<ModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className={styles.header}>
+          {fullScreen && (
+            <button type="button" className={styles.cancel} onClick={onClose}>
+              {cancelLabel ?? t('common.cancel', 'Cancel')}
+            </button>
+          )}
           {title != null && (
             <h2 id={titleId} className={styles.title}>
               {title}

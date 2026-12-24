@@ -9,10 +9,11 @@
 // passkey: the acts that commit them (a ballot, a stake, a stage change, a
 // vouch, a registration, replacing a ballot paper, letting a person into a
 // members-only community or inviting one there), and the calls that would
-// undo one of those (changing or withdrawing a stake, resetting a candidate). Still silent, on purpose for
-// now: `add_co_author` and `mark_merged_into`. A co-author may change the
-// stage, so the stage prompt can be got around; but the merge and suggestion
-// flows call them in a chain and would open one prompt per call. The list
+// undo one of those (changing or withdrawing a stake, resetting a candidate).
+// Since 22 Dec 2026 naming a co-author (`add_co_author`) and marking an issue
+// merged (`mark_merged_into`) ask too: a co-author may change the stage, so a
+// silent grant got around the stage prompt. The members' merge and suggestion
+// flows that called them in a chain are off real pages. The list
 // guards against a slip in this app, not against another app or the node: a
 // person can change it on their node's page. Someone who trusted the app
 // before a change here keeps the permissions they approved. `public` lets the
@@ -79,7 +80,10 @@ export const INITIATIVE: ContractSource = {
   source: { 'GlokiEngageInitiative.sol': initiativeSol },
   contractName: 'GlokiEngageInitiative',
   isPublic: true,
-  exclude: ['allocate', 'stake', 'update_stake', 'withdraw_stake', 'set_stage'],
+  // `add_co_author` and `mark_merged_into` (22 Dec 2026, CO_AUTHORS 'A' in
+  // services/pathway/decisions.ts): naming a co-author gives them every move, for
+  // good, so the node asks each time like the stage change itself.
+  exclude: ['allocate', 'stake', 'update_stake', 'withdraw_stake', 'set_stage', 'add_co_author', 'mark_merged_into'],
 };
 
 export const FORUM: ContractSource = {

@@ -17,8 +17,10 @@ import { NO_PASS, addInitiative, communityAccess, expectIssue, issuePass } from 
 import { registerHostedContract } from '../contractHosts';
 import { isDemoContract } from '../demo/demoRegistry';
 import { currentAgent, deploy, read, write, writesSeen, type ContractHost, type ContractSource } from '../ibc';
+import { unchangedBy } from './issueWrites';
 import { INITIATIVE } from '../contractSources';
 import type { IMethod } from '../interfaces';
+import { plannedSecret } from '../pathway/plan';
 import {
   SECRET_BALLOT_PROPERTY,
   SECRET_VOTE_NOT_COUNTED,
@@ -245,7 +247,8 @@ function initiativeAdapter(
   const here = `${contractId} ${nodeOf(host.server)} ${host.agent}`.toLowerCase();
   let passless = source !== INITIATIVE || kept(NO_PASS_READS).includes(here);
   const call = async (method: string, values: Row = {}): Promise<unknown> => {
-    const where = { host, at: await at(partOf(method)) };
+    // An issue's read keeps its answer through the writes that cannot change it (issueWrites.ts).
+    const where = { host, at: await at(partOf(method)), ...(source === INITIATIVE ? { unchangedBy: unchangedBy(partOf(method), method) } : {}) };
     if (passless || PASSLESS.has(method)) return read(contractId, method, values, where);
     try {
       return await read(contractId, method, { ...values, pass: await pass() }, where);
@@ -453,10 +456,17 @@ function initiativeAdapter(
     },
     async write(method: IMethod): Promise<unknown> {
       // An open ballot on an issue that votes in secret would show how its voter voted, and count for nothing.
-      if (method.name === 'allocate' && (await ballotLink()) !== 'open') {
-        const err = new Error('This issue votes by secret ballot');
-        err.name = SECRET_BALLOT_REQUIRED;
-        throw err;
+      // So would one sent while a vote planned as secret is being set up, before its ballot's link is stored
+      // (`vote_plan`, services/pathway/plan.ts; read leniently, so a plan this app cannot read in full still counts;
+      // a stale plan, left by a move that failed while the issue reached the Vote another way, does not).
+      if (method.name === 'allocate') {
+        const properties = (await readers.get_properties()) as Record<string, string>;
+        const link = issueBallotLink(contractId, properties[SECRET_BALLOT_PROPERTY], secretVoteAvailable());
+        if (link !== 'open' || plannedSecret(properties)) {
+          const err = new Error('This issue votes by secret ballot');
+          err.name = SECRET_BALLOT_REQUIRED;
+          throw err;
+        }
       }
       // Once an issue points to its ballot, this app does not move or remove that link: ballots cast there would be set aside.
       if (method.name === 'set_property' && method.values?.key === SECRET_BALLOT_PROPERTY && (await ballotLink()) !== 'open') {

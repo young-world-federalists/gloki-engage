@@ -1,27 +1,17 @@
 @use '../../styles/variables' as *;
 
-// One impact assessment (Task 14) — header row (position badge + author +
-// timestamp) over a labelled dl of the seven fields. Flush, no card-in-a-card
-// (mirrors SolutionsBoard's .review inside .evidencePanel).
+// One "Check its effects": who and when, over the answers. Flush (no card in
+// a card), a hairline between two of them. Pathway type roles only.
 .card { display: flex; flex-direction: column; gap: $spacing-xs; }
-.card + .card { border-top: 1px solid $hairline; padding-top: $spacing-sm; margin-top: $spacing-xs; }
+.card + .card { border-top: 1px solid $line; padding-top: $spacing-sm; margin-top: $spacing-xs; }
 
-.header { display: flex; align-items: center; gap: $spacing-sm; flex-wrap: wrap; }
-.badge { font-size: $text-xs; font-weight: $font-semibold; color: $gray-700; }
-.timestamp { font-size: $text-xs; color: $gray-500; margin-left: auto; }
+.header { @include type-meta; margin: 0; display: flex; align-items: center; gap: $spacing-sm; flex-wrap: wrap; }
+.timestamp { @include type-meta; margin-inline-start: auto; }
 
-.rows { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.rows { display: flex; flex-direction: column; gap: $spacing-sm; margin: 0; }
 .row {
   display: flex; flex-direction: column; gap: 2px;
 
-  dt { font-size: $text-xs; font-weight: $font-normal; color: $gray-600; }
-  dd { margin: 0; font-size: $text-sm; line-height: 1.45; color: $gray-800; }
-}
-
-@include dark {
-  .card + .card { border-top-color: $dark-border; }
-  .badge { color: $dark-text; }
-  .timestamp { color: $dark-text-secondary; }
-  .row dt { color: $dark-text-secondary; }
-  .row dd { color: $dark-text; }
+  dt { @include type-meta; }
+  dd { @include type-note; color: $text; margin: 0; overflow-wrap: anywhere; }
 }

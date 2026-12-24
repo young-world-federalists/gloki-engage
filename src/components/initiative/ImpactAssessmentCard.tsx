@@ -6,80 +6,58 @@ import { formatDateTime } from '../../utils/formatDateTime';
 import { UserIdentity } from '../shared';
 import type { ImpactAssessment, TargetsCause } from '../collaboration/flows/voting/approvalApi';
 import type { TrustState } from '../../services/trustModel';
-import { ASSESSORS_PER_SOLUTION } from '../../utils/writerRank';
 import styles from './ImpactAssessmentCard.module.scss';
 
 interface ImpactAssessmentCardProps {
   assessment: ImpactAssessment;
-  /** 1-based position among this solution's assessments (header reads "Assessment {i} of {max}"). */
+  /** 1-based position among this solution's checks. Kept for the callers; the list's heading gives the count. */
   index: number;
+  /** Kept for the callers (the most checks a solution takes). */
   max?: number;
   trustState?: TrustState;
 }
 
-const TARGETS_KEY: Record<TargetsCause, string> = {
-  cause: 'impact.targets.cause',
-  symptom: 'impact.targets.symptom',
-  both: 'impact.targets.both',
-};
-
 /**
- * Task 14 — one impact assessment, rendered as a labelled `<dl>` of its seven
- * fields (target, targets-cause, mechanism, broader effects, risks,
- * opportunity costs, time horizon). Self-contained: resolves the author's
- * byline (profiles + "You") and locale-formatted timestamp itself, so callers
- * only need to pass the raw `assessment` plus its position/cap and (where in
- * scope) the author's trust state — mirrors how `CauseLine` is a shared,
- * self-contained renderer across the four surfaces that show assessments
- * (SolutionsBoard, QVFlow ballot + results, VotePreview, MandateCard).
+ * One "Check its effects" (an impact assessment): who checked and when, then
+ * the seven answers under the questions they answer, in plain words. Used on
+ * the Solutions board, the ballot, the vote preview and the mandate card.
+ * Resolves the writer's name itself ("You" for the reader).
  */
-const ImpactAssessmentCard: React.FC<ImpactAssessmentCardProps> = ({ assessment, index, max = ASSESSORS_PER_SOLUTION, trustState }) => {
+const ImpactAssessmentCard: React.FC<ImpactAssessmentCardProps> = ({ assessment, trustState }) => {
   const { t, locale } = useI18n();
   const profiles = useAppSelector((s) => s.communities.profiles);
   const publicKey = useAppSelector((s) => s.user.publicKey);
 
-  const authorName = publicKey && assessment.author === publicKey
-    ? t('mechanisms.approval.author.you', 'You')
-    : displayNameFor(profiles[assessment.author], assessment.author);
+  const authorName = displayNameFor(profiles[assessment.author], assessment.author, { readerId: publicKey ?? undefined, locale });
 
-  const targetsCauseWord = t(TARGETS_KEY[assessment.targetsCause], assessment.targetsCause);
+  const targets: Record<TargetsCause, string> = {
+    cause: t('pathway.solutions.effectsTheCause', 'The cause'),
+    symptom: t('pathway.solutions.effectsTheEffects', 'The effects'),
+    both: t('pathway.solutions.effectsBoth', 'Both'),
+  };
+  const rows: [string, string][] = [
+    [t('pathway.solutions.effectsRowTarget', 'What it tries to change'), assessment.target],
+    [t('pathway.solutions.effectsRowCause', 'The cause, or only the effects'), targets[assessment.targetsCause] ?? assessment.targetsCause],
+    [t('pathway.solutions.effectsRowHow', 'How it would work'), assessment.mechanism],
+    [t('pathway.solutions.effectsRowElse', 'What else could change'), assessment.broaderEffects],
+    [t('pathway.solutions.effectsRowWrong', 'What could go wrong'), assessment.risks],
+    [t('pathway.solutions.effectsRowGiveUp', 'What we would give up'), assessment.opportunityCosts],
+    [t('pathway.solutions.effectsRowWhen', 'How soon, and for how long'), assessment.timeHorizon],
+  ];
 
   return (
     <div className={styles.card}>
-      <div className={styles.header}>
-        <span className={styles.badge}>{t('impact.nOfMax', 'Assessment {i} of {max}', { i: index, max })}</span>
+      <p className={styles.header}>
         <UserIdentity name={authorName} countryCode={profiles[assessment.author]?.country} trustState={trustState} size="sm" />
         <span className={styles.timestamp}>{formatDateTime(assessment.timestamp, locale)}</span>
-      </div>
+      </p>
       <dl className={styles.rows}>
-        <div className={styles.row}>
-          <dt>{t('impact.field.targetLabel', 'Target')}</dt>
-          <dd>{assessment.target}</dd>
-        </div>
-        <div className={styles.row}>
-          <dt>{t('impact.field.targetsCauseLabel', 'Cause or symptom')}</dt>
-          <dd>{targetsCauseWord}</dd>
-        </div>
-        <div className={styles.row}>
-          <dt>{t('impact.field.mechanismLabel', 'Mechanism')}</dt>
-          <dd>{assessment.mechanism}</dd>
-        </div>
-        <div className={styles.row}>
-          <dt>{t('impact.field.broaderEffectsLabel', 'Broader effects')}</dt>
-          <dd>{assessment.broaderEffects}</dd>
-        </div>
-        <div className={styles.row}>
-          <dt>{t('impact.field.risksLabel', 'Risks')}</dt>
-          <dd>{assessment.risks}</dd>
-        </div>
-        <div className={styles.row}>
-          <dt>{t('impact.field.opportunityCostsLabel', 'Opportunity costs')}</dt>
-          <dd>{assessment.opportunityCosts}</dd>
-        </div>
-        <div className={styles.row}>
-          <dt>{t('impact.field.timeHorizonLabel', 'Time horizon')}</dt>
-          <dd>{assessment.timeHorizon}</dd>
-        </div>
+        {rows.map(([label, answer]) => (
+          <div key={label} className={styles.row}>
+            <dt>{label}</dt>
+            <dd>{answer}</dd>
+          </div>
+        ))}
       </dl>
     </div>
   );

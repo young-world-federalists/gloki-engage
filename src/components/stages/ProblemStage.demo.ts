@@ -13,34 +13,6 @@ import { mockDeployDirect } from '../../services/demo/mockApi';
 import { initInitiative, initiativeWrite } from '../../services/demo/demoContracts/initiative';
 import { initProblemVote } from '../../services/demo/demoContracts/problemVote';
 import { communityWrite } from '../../services/demo/demoContracts/community';
-import {
-  INITIATIVES,
-  toProblemFraming,
-  type ProblemFraming,
-  type ProblemScope,
-  type SdgTag,
-} from '../../services/demo/fixtures/problems';
-
-// Session-scoped framing for issues proposed during this session. The deployed
-// initiative persists (localStorage), but these display extras live in memory —
-// after a reload a proposed issue degrades to a basic candidate card, which is
-// fine for a mockup.
-const proposedFraming = new Map<string, ProblemFraming>();
-
-/**
- * Resolve the framing record for a candidate issue. Checks session-proposed
- * issues first (by initiative id), then the static slate (by title). Returns
- * `undefined` when nothing matches, so callers can degrade gracefully.
- */
-export function getProblemFraming(initiativeId: string, title?: string): ProblemFraming | undefined {
-  const proposed = proposedFraming.get(initiativeId);
-  if (proposed) return proposed;
-  if (title) {
-    const match = INITIATIVES.find((i) => i.title === title);
-    if (match) return toProblemFraming(match);
-  }
-  return undefined;
-}
 
 export interface ProposeIssueInput {
   publicKey: string;
@@ -53,12 +25,6 @@ export interface ProposeIssueInput {
   countries: string[];
   /** Source links (gently required at the form level). */
   evidence: string[];
-  /** Optional "who it affects and why now". */
-  whoWhy?: string;
-  /** Optional light SDG tag. */
-  sdg?: SdgTag;
-  /** Global-reach vs single-community framing. */
-  scope?: ProblemScope;
   /** Optional credited co-authors carried from a co-owned draft (Write Together, S3). */
   coAuthors?: string[];
 }
@@ -76,7 +42,7 @@ export interface ProposeIssueInput {
 // No card calls this after S2 (the problem card's
 // "Propose a different framing" became "Send suggestion to author").
 export function proposeCandidateIssue(input: ProposeIssueInput): string {
-  const { publicKey, communityId, title, description, countries, evidence, whoWhy, sdg, scope, coAuthors } = input;
+  const { publicKey, communityId, title, description, countries, evidence, coAuthors } = input;
   const now = Date.now();
 
   const { id: initiativeId } = mockDeployDirect({
@@ -142,17 +108,6 @@ export function proposeCandidateIssue(input: ProposeIssueInput): string {
     } as IMethod,
     publicKey,
   );
-
-  proposedFraming.set(initiativeId, {
-    title,
-    scope: scope ?? 'community',
-    description,
-    countries,
-    evidence,
-    whoWhy,
-    sdg,
-    voices: [],
-  });
 
   return initiativeId;
 }

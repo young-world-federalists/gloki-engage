@@ -1,0 +1,211 @@
+@use '../../styles/variables' as *;
+
+// The issue's five steps (IssueSteps.tsx). Pathway roles only: Label for the
+// row and the step names, Note for the lines. The segments say nothing the
+// words do not: decoration, hidden from screen readers.
+.steps {
+  container-type: inline-size;
+}
+
+// ─── Phones: one row that opens the list in place ──────────────────────────
+
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap; // at large text the segments go under the words
+  gap: $spacing-xs $spacing-md;
+  width: 100%;
+  min-height: $touch-target-min;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: $radius-md;
+  color: $text;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+  }
+}
+
+.rowLabel {
+  @include type-label;
+  color: $text;
+}
+
+.segments {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+  width: 6.5rem;
+  margin-left: auto;
+}
+
+.segment {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: $track;
+}
+
+.segmentOn {
+  background: $text;
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: $text;
+}
+
+.expanded {
+  margin-top: $spacing-md;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  column-gap: $spacing-md;
+  padding-bottom: $spacing-md;
+
+  // A hairline from one marker to the next.
+  &:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: calc(0.625rem - 0.5px);
+    top: 1.25rem;
+    bottom: 0;
+    width: 1px;
+    background: $line;
+  }
+
+  &.done:not(:last-child)::before {
+    background: $text;
+  }
+}
+
+// Filled: done. Ringed: now. Hollow: still to come.
+.marker {
+  position: relative;
+  z-index: 1;
+  width: 1.25rem;
+  height: 1.25rem;
+  box-sizing: border-box;
+  border-radius: $radius-full;
+  border: 2px solid $control-border;
+  background: $surface;
+
+  .done & {
+    background: $text;
+    border-color: $text;
+  }
+
+  .now & {
+    border-color: $text;
+    box-shadow: inset 0 0 0 3px $surface, inset 0 0 0 1rem $text;
+  }
+}
+
+.itemText {
+  min-width: 0;
+}
+
+.itemName {
+  margin: 0;
+  @include type-label;
+  color: $text;
+
+  .up & {
+    color: $text-soft;
+  }
+}
+
+.itemLine {
+  margin: 0;
+  @include type-note;
+}
+
+.rule {
+  margin: 0;
+  @include type-note;
+}
+
+// ─── Wider: the five names ──────────────────────────────────────────────────
+
+.wide {
+  display: none;
+}
+
+.wideLabel {
+  margin: 0 0 $spacing-sm;
+  @include type-label;
+  color: $text;
+}
+
+.names {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: $spacing-xs;
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  @include type-note;
+
+  &.done {
+    color: $text;
+  }
+
+  // The current step: ink and the heavier Label role. No underline.
+  &.now {
+    @include type-label;
+    color: $text;
+  }
+}
+
+.srOnly {
+  @include visually-hidden;
+}
+
+@container (min-width: 36rem) {
+  .compact {
+    display: none;
+  }
+
+  .wide {
+    display: block;
+  }
+}
+
+// On paper: the names, never the button.
+@media print {
+  .compact {
+    display: none;
+  }
+
+  .wide {
+    display: block;
+  }
+}

@@ -1,71 +1,29 @@
 @use '../../styles/variables' as *;
 
+// One column: the record, then its targets and who adopted it.
 .page {
   display: flex;
   flex-direction: column;
   gap: $spacing-xl;
-  // Top air so the hero card clears the sticky bar (it tucked -2.5px under it — S32 F1).
-  // Owned here, not in Container.module.scss — five other pages add their own top air there.
+  // Top air so the sheet clears the sticky bar (S32 F1). Owned here, not in Container.module.scss.
   padding-top: $spacing-lg;
-}
-
-// The summary and its backing, then the document and what follows it. One
-// column up to 1279px; from 1280px the summary sits left of the document.
-// (Not from 1024px: beside the stage rail the document would be 360px wide.)
-.aside,
-.body {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-xl;
-  min-width: 0;
 }
 
 .loading {
   padding-block: $spacing-2xl;
 }
 
-@media (min-width: $breakpoint-xl) {
-  .wide {
-    --page-col: #{$shell-col}; // the shell's width, so the page lines up with the header bar
-  }
-
-  .page {
-    display: grid;
-    grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
-    gap: $spacing-2xl;
-    align-items: start;
-  }
-}
-
-/* "Read the full mandate" scroll target — clears the sticky header.
-   ($spacing-2xl = 32px was shorter than the ~61px bar: titles landed cut off — S23.) */
-.docAnchor {
-  scroll-margin-top: $sticky-scroll-offset;
-}
-
-/* "Back this mandate" scroll target — same sticky-header clearance as .docAnchor
-   so the backing card's heading isn't tucked under the bar (S33). */
-.backingAnchor {
-  scroll-margin-top: $sticky-scroll-offset;
-}
-
 @media print {
+  .screenOnly {
+    display: none;
+  }
+
   .page {
     display: block;
     padding-top: 0;
 
-  }
-
-  .aside,
-  .body {
-    display: block;
-
     > * + * {
       margin-top: 18pt;
     }
-  }
-
-  .body {
-    margin-top: 18pt;
   }
 }

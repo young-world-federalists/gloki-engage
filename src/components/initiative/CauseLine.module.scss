@@ -1,23 +1,20 @@
 @use '../../styles/variables' as *;
 
-// Shared cause-alignment line (S35 F2, Task 11) — reused by SolutionsBoard,
-// the QV ballot + results, VotePreview and MandateCard. Mirrors the
-// .causeChip/.causeLine pair SolutionsBoard.module.scss carried before this
-// component existed.
-.causeLine { display: flex; align-items: center; gap: $spacing-sm; flex-wrap: wrap; margin-top: $spacing-xs; }
-// "Cause now ranked #1" stays inside a 320 px screen at 200% text.
-.causeLine > :last-child { max-width: 100%; white-space: normal; line-height: 1.3; }
-// "Proposed before any cause was ranked": a plain grey sentence. It sits on
-// most rows of a ballot, where a pill on every row was noise.
-.quiet { margin: 0; font-size: $text-xs; line-height: 1.4; color: $text-soft; }
-.text {
+// The cause a solution answers (W1-C): one Note line on a solution, a ballot
+// row and the mandate. No badge, no rank.
+.causeLine { margin-top: $spacing-xs; min-width: 0; }
+.quiet {
+  @include type-note;
   margin: 0;
-  font-size: $text-xs;
-  color: $text-soft;
-  // Clamp to two lines — cause text can run to a full sentence; the native
-  // `title` attribute carries the untruncated text as a tooltip.
+}
+.text {
+  @include type-note;
+  margin: 0;
+  // Two lines at most: a cause can run to a full sentence; the `title`
+  // attribute carries the whole text.
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }

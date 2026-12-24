@@ -235,6 +235,26 @@ export function initiativeWrite(contractId: string, method: IMethod, caller: str
       }));
       return null;
     }
+    case 'add_co_author': {
+      // As GlokiEngageInitiative.sol: the author or a co-author adds someone
+      // who can move the issue on; adding someone twice changes nothing.
+      const target = method.values?.public_key as string | undefined;
+      if (!target) return { error: 'Invalid key' };
+      const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+      let result: unknown = null;
+      updateState<InitiativeState>(contractId, (s) => {
+        const base = { ...defaultState(), ...s };
+        const roles = base.roles ?? defaultRoles();
+        const author = typeof base.details.author === 'string' ? base.details.author : '';
+        if (!same(author, caller) && !roles.coAuthors.some((k) => same(k, caller))) {
+          result = { error: 'Only the author or a co-author can add a co-author' };
+          return s;
+        }
+        if (roles.coAuthors.some((k) => same(k, target))) return s;
+        return { ...base, roles: { ...roles, coAuthors: [...roles.coAuthors, target] } };
+      });
+      return result;
+    }
     case 'endorse_expert': {
       const publicKey = method.values?.public_key as string | undefined;
       if (!publicKey) return null;

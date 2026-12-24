@@ -1,75 +1,32 @@
 @use '../../styles/variables' as *;
 
-/* Sibling card chrome — matches AdoptionFramework (S32 F6/D8) so the mandate
-   page reads as one stack of peer cards. */
+// Inside the mandate's own sheet, under its first lines: flat, no card of its own.
 .backing {
   display: flex;
   flex-direction: column;
-  gap: $spacing-lg;
-  padding: $spacing-lg;
-  background: $surface;
-  border: 1px solid $gray-200;
-  border-radius: $radius-lg;
-  box-shadow: $shadow-sm;
-
-  @include dark {
-    background: $dark-bg;
-    border-color: $dark-border;
-  }
-}
-
-/* ----- Header ----- */
-.header {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-xs;
-}
-
-.headingRow {
-  display: flex;
-  align-items: center;
   gap: $spacing-sm;
-}
-
-.headingIcon {
-  color: inherit;
-  flex-shrink: 0;
+  scroll-margin-top: $sticky-scroll-offset;
 }
 
 .heading {
-  margin: 0;
-  font-family: $font-display;
-  font-size: $text-lg;
-  font-weight: $font-semibold;
-  line-height: $leading-title;
-  color: $text;
+  @include section-heading;
 }
 
-.intro {
+.count {
   margin: 0;
+  font-size: $text-base;
+  line-height: 1.5;
+  color: $text;
+  @include tabular-nums;
+}
+
+.intro,
+.orgNote {
+  margin: 0;
+  max-width: 66ch;
   font-size: $text-sm;
   line-height: 1.5;
-  color: $gray-600;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
-}
-
-/* The count stays visible while the control folds. */
-.summary {
-  margin: 0;
-  padding: $spacing-lg;
-  background: $info-surface;
-  border-radius: $radius-lg;
-  font-size: $text-base;
-  font-weight: $font-semibold;
-  color: $info-on-surface;
-
-  @include dark {
-    background: $info-surface-dark;
-    color: $dark-text;
-  }
+  color: $text-soft;
 }
 
 .toggle {
@@ -94,10 +51,6 @@
     outline-offset: 2px;
     border-radius: $radius-sm;
   }
-
-  @include dark {
-    color: $primary-on-dark;
-  }
 }
 
 .chevron {
@@ -116,20 +69,7 @@
   }
 }
 
-/* Shown to an organization instead of the staking control: backing is a
-   person's act; organizations endorse or subscribe (S33). */
-.orgNote {
-  margin: 0;
-  font-size: $text-sm;
-  line-height: 1.5;
-  color: $gray-600;
-
-  @include dark {
-    color: $dark-text-secondary;
-  }
-}
-
-// A control panel, not part of the text: it stays off paper.
+// A control, not part of the text: it stays off paper.
 @media print {
   .backing {
     display: none;

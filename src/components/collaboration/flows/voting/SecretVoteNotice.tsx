@@ -127,7 +127,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
       </summary>
       <div className={styles.foldBody}>
         <p className={styles.small}>
-          {t('mechanisms.secret.keyOutBody', 'Your ballot paper for this community is kept in this browser. To vote from another device, copy this ballot key and enter it there, on this same page. Keep it to yourself: whoever has it can cast your ballot.')}
+          {t('mechanisms.secret.keyOutBody', 'Your ballot paper for this community is kept in this browser. To vote from another device, copy this ballot key and enter it there, on this same page. Keep it to yourself: whoever has it can vote in your place.')}
         </p>
         <textarea
           className={styles.code}
@@ -149,7 +149,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
     if (mine.recorded) {
       return (
         <Banner tone="success" title={t('mechanisms.secret.inBoxTitle', 'Your ballot is in the box')}>
-          {t('mechanisms.secret.inBoxBody', 'Nobody can read it before the vote closes, and nothing on it says it is yours. Results appear after {date}.', { date: when(poll.opensAt) })}
+          {t('pathway.vote.inBoxBody', 'No name is attached to it, and it stays sealed until voting closes. Results appear after {date}.', { date: when(poll.opensAt) })}
         </Banner>
       );
     }
@@ -193,7 +193,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
             : t('mechanisms.secret.notSentTitle', 'Your ballot is made but not handed in yet')}
         >
           {lost
-            ? t('mechanisms.secret.lostBody', 'A ballot box took it, but it does not show among the ballots cast. Send it again, or hand it in yourself before {date}.', { date: when(poll.closesAt) })
+            ? t('mechanisms.secret.lostBody', 'A ballot box took it, but it does not show among the ballots recorded for this vote. Send it again, or hand it in yourself before {date}.', { date: when(poll.closesAt) })
             : t('mechanisms.secret.notSentBody', 'It is kept on this device. Send it from here, or hand it in yourself before {date}.', { date: when(poll.closesAt) })}
           {lost && mine.page && (
             <p className={styles.small}>

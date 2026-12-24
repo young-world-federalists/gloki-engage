@@ -25,6 +25,6 @@ export function sealedBoxCount(): number {
 /** The line under a secret vote: with a pair of boxes, or with boxes that take ballots directly. */
 export function secretDisclosure(t: TFunction): string {
   return sealedBoxCount() >= 2
-    ? t('mechanisms.secret.disclosure', 'This vote is secret. Your ballot carries no name and stays sealed until the vote closes. Who is on the voter list can be seen. Ballot boxes carry the ballots. Normally two boxes share the work, and neither alone can tell who cast which ballot. If a box is away, or in the last minutes of the vote, one box may be able to tell. The two together always could. This has not been audited.')
-    : t('mechanisms.secret.disclosure.direct', 'This vote is secret. Your ballot carries no name and stays sealed until the vote closes. Who is on the voter list can be seen. Ballot boxes carry the ballots. In this version a box may be able to tell who cast which ballot. This has not been audited.');
+    ? t('pathway.vote.secretDisclosure', 'This vote is secret. No name is attached to your ballot, and it stays sealed until voting closes. Who is on the voter list can be seen. Ballot boxes carry the ballots. Normally two boxes share the work, and neither alone can tell which ballot is whose. If a box is away, or in the last minutes of the vote, one box may be able to tell. The two together always could. This has not been audited.')
+    : t('pathway.vote.secretDisclosureDirect', 'This vote is secret. No name is attached to your ballot, and it stays sealed until voting closes. Who is on the voter list can be seen. Ballot boxes carry the ballots. In this version a box may be able to tell which ballot is whose. This has not been audited.');
 }

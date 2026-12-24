@@ -1,7 +1,12 @@
 import React from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import ErrorBoundary from '../../shared/ErrorBoundary';
-import ProblemVoteFlow from '../../collaboration/flows/voting/ProblemVoteFlow';
+import ProblemVoteFlow, { type ProblemAnswer } from '../../collaboration/flows/voting/ProblemVoteFlow';
 import StageGate from '../../community/StageGate';
+import { Button } from '../../shared';
+import { useDemoLink } from '../../../hooks/useDemoMode';
+import { useIssueMoverDetail } from '../../../hooks/useIssueMovers';
+import { isDemoDataMode } from '../../../services/dataMode';
 import { useT } from '../../../i18n';
 import styles from './ProblemEngage.module.scss';
 
@@ -12,37 +17,66 @@ interface ProblemEngageProps {
   communityId: string;
   /** Active community member count — passed through to the vote flow's bar. */
   communityMemberCount: number;
+  /** The issue has moved on from the Problem step: the answers stay readable, the buttons do nothing. */
+  closed?: boolean;
+  /** The issue page's box holds "Second it" and "Not for me"; they answer through `onAnswer`. */
+  answerInBox?: boolean;
+  onAnswer?: (answer: ProblemAnswer | null) => void;
+  /** After each of the reader's own answers that went through. */
+  onWrote?: () => void;
 }
 
 /**
- * The Problem stage's Engage slot inside the shared InitiativeStageCard. Flush
- * (no card-in-a-card): the "Is this a shared problem?" vote ({@link ProblemVoteFlow},
- * gated by {@link StageGate}) with its threshold bar + caption is the whole body
- * now. The "Suggest" action and the problem-code chip moved to the card chin
- * (S30 A-5, {@link ProblemChinExtras}); discussion is the chin's DiscussionPill.
+ * The Problem step's answers: "Is this a shared problem?" ({@link ProblemVoteFlow},
+ * gated by {@link StageGate}), who seconded it and the rule with its numbers.
+ * Flush, no card in a card. The issue's own facts are {@link IssueFacts}. On a
+ * demo page, while the step is open, it also offers a private suggestion to
+ * the author (`…/suggest`); real pages do not (docs/DEMO_MODE.md).
  */
 const ProblemEngage: React.FC<ProblemEngageProps> = ({
   initiativeId,
   communityId,
   communityMemberCount,
+  closed = false,
+  answerInBox,
+  onAnswer,
+  onWrote,
 }) => {
   const t = useT();
+  const navigate = useNavigate();
+  const demoLink = useDemoLink();
+  const { initiativeHostServer = '', initiativeHostAgent = '' } = useParams();
+  // The issue's shared roles read: who the suggestion goes to.
+  const author = useIssueMoverDetail(initiativeId).roles?.author;
+  const suggest = () => {
+    const base = `/initiative/${encodeURIComponent(initiativeHostServer)}/${encodeURIComponent(initiativeHostAgent)}/${communityId}/${initiativeId}`;
+    navigate(demoLink(`${base}/suggest`), { state: { authorKey: author } });
+  };
+  const flow = (
+    <ErrorBoundary fallbackMessage={t('problems.voteError', 'The vote on this problem did not load. This error does not change what you saved before.')}>
+      <ProblemVoteFlow
+        instanceId={`${initiativeId}_problem_vote`}
+        communityMemberCount={communityMemberCount}
+        parentContractId={initiativeId}
+        stageKey="problemVoteContractId"
+        communityId={communityId}
+        closed={closed}
+        answerInBox={answerInBox}
+        onAnswer={onAnswer}
+        onWrote={onWrote}
+      />
+    </ErrorBoundary>
+  );
 
+  // A closed step only shows who seconded it: anyone who can read the issue may read that.
   return (
     <div className={styles.engage}>
-      <StageGate communityId={communityId} stage="problem">
-        <ErrorBoundary fallbackMessage={t('problems.voteError', 'The vote on this problem did not load. This error does not change what you saved before.')}>
-          <ProblemVoteFlow
-            instanceId={`${initiativeId}_problem_vote`}
-            description=""
-            evidenceLinks={[]}
-            countries={[]}
-            communityMemberCount={communityMemberCount}
-            parentContractId={initiativeId}
-            stageKey="problemVoteContractId"
-          />
-        </ErrorBoundary>
-      </StageGate>
+      {closed ? flow : <StageGate communityId={communityId} stage="problem">{flow}</StageGate>}
+      {!closed && isDemoDataMode() && (
+        <Button size="sm" variant="secondary" className={styles.suggest} onClick={suggest}>
+          {t('pathway.problem.suggest', 'Send the author a suggestion')}
+        </Button>
+      )}
     </div>
   );
 };

@@ -39,9 +39,13 @@ function payloadText(notification: AppNotification, key: string): string | null 
   return typeof value === 'string' && value.trim() ? value : null;
 }
 
+/** Where an issue is kept, as an issue page address segment: `{node}/{agent}`. */
+type IssueHostOf = (communityId: string, issueId: string) => string;
+
 function presentNotification(
   notification: AppNotification,
   t: TFunction,
+  issueHostOf: IssueHostOf,
 ): NotificationPresentation | null {
   const memberFallback = t('notifications.memberFallback', 'a member');
 
@@ -62,7 +66,7 @@ function presentNotification(
         action: communityId && targetId
           ? {
               label: t('notifications.mergeAccepted.action', 'View issue'),
-              to: `/initiative/_/_/${encodeURIComponent(communityId)}/${encodeURIComponent(targetId)}`,
+              to: `/initiative/${issueHostOf(communityId, targetId)}/${encodeURIComponent(communityId)}/${encodeURIComponent(targetId)}`,
             }
           : undefined,
       };
@@ -207,9 +211,18 @@ const NotificationCenter: React.FC = () => {
     setLiveStatusT(() => t);
     setLiveStatus('');
   }
+  const collaborations = useAppSelector((state) => state.communities.communityCollaborations);
+  // The issue page's address names the node and agent that keep the issue: from the
+  // community's list when it is loaded, else `_/_` and the page finds them there.
+  const issueHostOf: IssueHostOf = (communityId, issueId) => {
+    const listed = collaborations[communityId]?.find((c) => c.id === issueId);
+    return listed?.hostServer && listed.hostAgent
+      ? `${encodeURIComponent(listed.hostServer)}/${encodeURIComponent(listed.hostAgent)}`
+      : '_/_';
+  };
   const unreadCount = items.filter((notification) => !notification.read).length;
   const presented = items.flatMap((notification) => {
-    const presentation = presentNotification(notification, t);
+    const presentation = presentNotification(notification, t, issueHostOf);
     return presentation ? [{ notification, presentation }] : [];
   });
 

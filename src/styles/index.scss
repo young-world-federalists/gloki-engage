@@ -106,10 +106,12 @@ body {
   height: 100%;
   overflow-x: hidden;
   // A control reached by Tab or by a link to an id stops clear of the sticky
-  // header and of the stage bar (which browser scrolls, html or body, differs).
-  // A toast, while one shows, adds its own height at the bottom (--gloki-toast-room,
-  // set by ToastProvider).
-  scroll-padding-block: $sticky-scroll-offset calc(#{$footer-clearance} + var(--gloki-toast-room, 0px));
+  // header and of the stage bar (which browser scrolls, html or body, differs),
+  // or of an issue's vote bar while it sticks to the bottom (--gloki-vote-bar, set
+  // by VoteBar). A toast, while one shows, adds its own height at the bottom
+  // (--gloki-toast-room, set by ToastProvider).
+  scroll-padding-block: $sticky-scroll-offset
+    calc(max(#{$footer-clearance}, var(--gloki-vote-bar, 0px)) + var(--gloki-toast-room, 0px));
 }
 
 body {

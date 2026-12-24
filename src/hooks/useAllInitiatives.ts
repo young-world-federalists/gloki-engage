@@ -10,9 +10,13 @@ import {
 import { useContractSyncMany } from '../components/collaboration/flows/shared/useContractSync';
 import { communitiesForMode, isDemoDataMode } from '../services/dataMode';
 import { displayNameFor } from '../utils/displayName';
+import { useI18n } from '../i18n';
 import type { Collaboration } from '../services/contracts/community';
 
-export interface InitiativeWithMeta extends Collaboration {
+// Who has seen every list load once (person and data layer): their feeds never spin again.
+const loadedOnce = new Set<string>();
+
+interface InitiativeWithMeta extends Collaboration {
   communityId: string;
   communityName: string;
   authorName?: string;
@@ -23,7 +27,12 @@ export interface InitiativeWithMeta extends Collaboration {
 export interface UseAllInitiativesResult {
   /** Every initiative across the user's visible communities, newest first, each with `.stage`. */
   initiatives: InitiativeWithMeta[];
-  /** True while at least one initiative's stage is still being resolved. */
+  /**
+   * True on the first load only, until every community's list and every listed
+   * issue's stage have been read. A later read (a new issue whose stage is not
+   * read yet, a community joined since) leaves it false: the lists show what they
+   * have, and nothing is swapped for a spinner (O2 2.6 C1).
+   */
   isLoading: boolean;
   /** True when at least one community's list of issues was asked for and did not arrive. */
   hasError: boolean;
@@ -96,6 +105,7 @@ export function useAllInitiatives(): UseAllInitiativesResult {
   ]);
 
   // Collect all initiatives across communities, newest first.
+  const { locale } = useI18n();
   const baseInitiatives: InitiativeWithMeta[] = useMemo(() => {
     const result: InitiativeWithMeta[] = [];
     for (const c of communityContracts) {
@@ -109,16 +119,16 @@ export function useAllInitiatives(): UseAllInitiativesResult {
           // reimplementing first+last concatenation here (as this used to)
           // rendered literally "undefined undefined" for every real author.
           const authorProfile = collab.author ? profiles[collab.author] : undefined;
-          const authorName = collab.author ? displayNameFor(authorProfile, collab.author) : undefined;
+          const authorName = collab.author ? displayNameFor(authorProfile, collab.author, { locale, midSentence: true }) : undefined;
           result.push({ ...collab, communityId: c.id, communityName: name, authorName });
         }
       }
     }
     return result.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  }, [communityContracts, communityCollaborations, communityProperties, profiles]);
+  }, [communityContracts, communityCollaborations, communityProperties, profiles, locale]);
 
   // Resolve each initiative's pipeline stage into the SAME Redux slot
-  // StageAdvanceBar writes on advance — one source of truth, not a separate
+  // the issue page writes on a move (MoveOnPanel, StartVoteSheet) — one source of truth, not a separate
   // local cache. Fetched once per id on mount (page load); refreshed after
   // that only in reaction to a contract_write SSE event (below), never by
   // directly refetching after our own action.
@@ -161,7 +171,13 @@ export function useAllInitiatives(): UseAllInitiativesResult {
     (c) => communityCollaborations[c.id] !== undefined || collaborationsLoading[c.id] === false,
   );
   const stagesLoaded = baseInitiatives.every((i) => reduxStages[i.id] !== undefined);
-  const isLoading = !collaborationsLoaded || !stagesLoaded;
+  const loadingNow = !collaborationsLoaded || !stagesLoaded;
+  // Once loaded for this person and layer, for the page's life.
+  const who = `${demo ? 'demo' : 'real'} ${serverUrl} ${publicKey}`;
+  useEffect(() => {
+    if (!loadingNow) loadedOnce.add(who);
+  }, [loadingNow, who]);
+  const isLoading = loadingNow && !loadedOnce.has(who);
 
   // A list that was asked for, is no longer being read and still is not there: the read failed.
   // Without this a refused read looked the same as a community with no issues.
