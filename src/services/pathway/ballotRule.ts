@@ -13,7 +13,7 @@
 //
 // Solutions, backings and the member list are inputs only: nothing here is
 // stored, and the plan keeps ids of solutions, never anything about members.
-import type { VotePlanV1, VoteRules } from '../../types/pathway';
+import type { VotePlan, VoteRules } from '../../types/pathway';
 
 /** Why a solution is not on a planned ballot. */
 type LeftOffWhy = 'merged' | 'noBacker';
@@ -169,7 +169,7 @@ export interface PlanCheck {
  * lists it as left off or not at all. A solution on the ballot that no longer meets the rule is
  * not flagged: the contract still lets a writer accept a merge during the vote.
  */
-export function checkPlan(plan: VotePlanV1, input: RuleBallotInput): PlanCheck {
+export function checkPlan(plan: VotePlan, input: RuleBallotInput): PlanCheck {
   const asOf = input.asOf ?? Date.parse(plan.ballotAt ?? plan.setAt);
   const now = ruleBallot({ ...input, asOf }, plan.rules);
   const on = new Set(plan.ballot);
@@ -187,14 +187,27 @@ export interface BallotTally {
   totals: Record<string, number>;
   /** Ballots that gave hearts to a solution not on the ballot. Those hearts are not counted. */
   offBallotBallots: number;
+  /** A members vote: ballots from people who are not on its list. They are not counted. Else 0. */
+  notOnListBallots: number;
 }
 
-/** The count of a planned open vote: hearts for the solutions on its ballot only. Older votes count as before. */
-export function tallyOnBallot(allocations: Allocations, ballot: readonly string[]): BallotTally {
+/** Only the ballots of `voters` (ids in any letter case). */
+export function ballotsOf(allocations: Allocations, voters: readonly string[]): Allocations {
+  const may = new Set(voters.map((id) => id.toLowerCase()));
+  return Object.fromEntries(Object.entries(allocations).filter(([voter]) => may.has(voter.toLowerCase())));
+}
+
+/**
+ * The count of a planned open vote: hearts for the solutions on its ballot only. Older votes count
+ * as before. With `voters` (a members vote's list), a ballot from anyone else adds nothing and is
+ * counted in `notOnListBallots`; without it every ballot counts, as it always did.
+ */
+export function tallyOnBallot(allocations: Allocations, ballot: readonly string[], voters?: readonly string[]): BallotTally {
   const on = new Set(ballot);
+  const counted = voters ? ballotsOf(allocations, voters) : allocations;
   const totals: Record<string, number> = {};
   let offBallotBallots = 0;
-  for (const given of Object.values(allocations)) {
+  for (const given of Object.values(counted)) {
     let elsewhere = false;
     for (const [id, credits] of Object.entries(given ?? {})) {
       if (!(credits > 0)) continue;
@@ -203,7 +216,7 @@ export function tallyOnBallot(allocations: Allocations, ballot: readonly string[
     }
     if (elsewhere) offBallotBallots++;
   }
-  return { totals, offBallotBallots };
+  return { totals, offBallotBallots, notOnListBallots: Object.keys(allocations).length - Object.keys(counted).length };
 }
 
 /**

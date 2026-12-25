@@ -16,6 +16,9 @@
 //                  own answer on membership; the Problem's count is left out
 //                  when the community's members cannot be counted);
 //   'organisation' an organisation's account.
+// In a members vote (`voteRule` 'members' from its plan) nobody is 'unverified' to the
+// Vote: `joinedLate` is a member who joined after it started, and `votersUnread` says that
+// this device could not read who can vote. Both read their own sentence and get no action.
 // `isMover` adds the author row. `me.vouches` and `me.vouchesNeeded` are the
 // registry's numbers (`requiredVouches`); 0 needed means "not known".
 // `plannedUntil` is the plan's date only when the plan's step is the issue's
@@ -25,7 +28,7 @@
 // heading, `you`, `action`, and the status part (`status`, then `verifyLine`
 // in the same block, with a "Get verified" text button after it).
 import type { ActionId, AuthorTool, Msg, ProgressInput, ProgressView } from '../../types/pathway';
-import { BOX, MOVING, englishFormat, type PathwayFormat } from './progressMessages.ts';
+import { BOX, MOVING, VOTERS, englishFormat, type PathwayFormat } from './progressMessages.ts';
 import { CO_AUTHORS, coAuthorsOn } from './decisions.ts';
 import { everyoneVoted, isPast, moveRefusal, nextMove, nextStep, voteClosedNow } from './moveEffects.ts';
 
@@ -213,8 +216,12 @@ export function progress(
   } else if (person === 'organisation') {
     you = BOX.organisation();
     action = null;
+  } else if (stage === 'vote' && (input.votersUnread || input.joinedLate)) {
+    // A members vote: its list closed when it started, or this device could not read it.
+    you = input.votersUnread ? VOTERS.unread() : voteClosedNow(input) ? null : VOTERS.joinedLate();
+    action = null;
   } else if (secretVote && vote.listMade !== false && (person === 'notOnList' || blocked)) {
-    you = blocked || lacksVouches ? BOX.notOnListUnverified() : BOX.notOnList();
+    you = blocked || (lacksVouches && input.voteRule === 'verified') ? BOX.notOnListUnverified() : BOX.notOnList();
     action = null;
   } else if (blocked && stage === 'proposals') {
     verifyLine = [me.vouchesNeeded > 0 ? BOX.verifyToVote(me.vouchesNeeded, me.vouches) : BOX.verifyToVoteNoCount()];

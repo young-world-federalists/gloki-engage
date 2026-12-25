@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { resolveInitiativeStageContract } from '../../../services/contracts/initiative';
-import { getProposals, getResults } from '../../collaboration/flows/voting/qvApi';
+import { getAllocations, getProposals, getResults } from '../../collaboration/flows/voting/qvApi';
 import { getProposals as getApprovalProposals, getImpactAssessments, type ImpactAssessment } from '../../collaboration/flows/voting/approvalApi';
 import { getComments, getCommentVotes } from '../../collaboration/flows/discussion/discussionApi';
 import { rankCauses, type CauseRank } from '../../../utils/causes';
@@ -17,6 +17,8 @@ import { useContractSync } from '../../collaboration/flows/shared/useContractSyn
 import { isDemoDataMode } from '../../../services/dataMode';
 import { secretVoteLinkOf } from '../../../services/secretVote';
 import { secretDisclosure } from '../../../utils/secretDisclosure';
+import { useVoters } from '../../../hooks/useVoters';
+import { tallyOnBallot, type Allocations } from '../../../services/pathway/ballotRule';
 import { usePast, usePlanCheck, useVotePlan } from '../../collaboration/flows/voting/QVFlow.plan';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
@@ -46,6 +48,10 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
   // How the vote was set up (`vote_plan`): an issue without one previews as before.
   const votePlan = useVotePlan(initiativeId);
   const plan = votePlan.state === 'plan' ? votePlan.plan : null;
+  // An open members vote counts the ballots of the people on its list alone (services/pathway/voters.ts).
+  const ofMembers = plan?.v === 2 && plan.mode === 'open';
+  const { ids: voterIds } = useVoters(initiativeId, communityId, { want: 'rule' });
+  const [allocations, setAllocations] = useState<Allocations | null>(null);
   const [solutionsId, setSolutionsId] = useState<string | null>(null);
   const missed = usePlanCheck(plan, votePlan.key, solutionsId, communityId);
   // With `resultsAfterVoting`, a person sees the hearts only once the vote has ended; a fixed close ends it by the clock.
@@ -85,7 +91,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
       if (!voteRef?.contractId) return; // nothing initialized yet → nothing to preview
       readSecretLink();
       setSolutionsId(propRef?.contractId ?? null);
-      const [p, r, ap, discussion, ia] = await Promise.all([
+      const [p, r, ap, discussion, ia, ballots] = await Promise.all([
         getProposals(serverUrl, publicKey, voteRef.contractId),
         getResults(serverUrl, publicKey, voteRef.contractId),
         propRef?.contractId ? getApprovalProposals(serverUrl, publicKey, propRef.contractId) : Promise.resolve(null),
@@ -98,7 +104,9 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
         propRef?.contractId
           ? getImpactAssessments(serverUrl, publicKey, propRef.contractId).catch(() => [])
           : Promise.resolve([]),
+        ofMembers ? getAllocations(serverUrl, publicKey, voteRef.contractId) : Promise.resolve(null),
       ]);
+      setAllocations((ballots as Allocations | null) ?? null);
       setQv((p as Record<string, QvProposal>) || {});
       setResults((r as Record<string, number>) || {});
       if (ap) setApproval(ap as Record<string, ApprovalProposal>);
@@ -108,7 +116,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
       }
       setAssessments((ia as ImpactAssessment[]) || []);
     } catch (err) { console.error('VotePreview fetch failed:', err); }
-  }, [serverUrl, publicKey, initiativeId, readSecretLink]);
+  }, [serverUrl, publicKey, initiativeId, readSecretLink, ofMembers]);
 
   useLoadWhenReady(fetchData);
   useContractSync(initiativeId, readSecretLink);
@@ -141,11 +149,12 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
   const isSecret = secret || votePlan.secretSaid;
   // Hearts so far: a secret vote's only once counted (nothing is read before); a planned open vote's
   // only after the vote ends when its rule shows results after voting (this reader cannot vote).
+  const counted = ofMembers && plan ? (allocations && voterIds ? tallyOnBallot(allocations, plan.ballot, voterIds).totals : null) : results;
   const showHearts = !plan
     ? true
     : isSecret
       ? Object.keys(results).length > 0
-      : !plan.rules.resultsAfterVoting || closed;
+      : counted !== null && (!plan.rules.resultsAfterVoting || closed);
 
   // Not known yet: no ballot rather than the old one for a vote that may be planned.
   if (votePlan.state === 'loading') return null;
@@ -190,7 +199,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
             causesLoaded={causes.length > 0}
           />
           {!plan && <UserIdentity name={displayNameFor(profiles[s.author], s.author)} countryCode={profiles[s.author]?.country} size="sm" />}
-          {showHearts && <span className={styles.count}>{t('mechanisms.qv.votesCount', 'Hearts: {n}', { n: Math.round(results[s.id] || 0) })}</span>}
+          {showHearts && <span className={styles.count}>{t('mechanisms.qv.votesCount', 'Hearts: {n}', { n: Math.round(counted?.[s.id] || 0) })}</span>}
           {s.commitments.length > 0 && (
             <details className={styles.dcard}>
               <summary className={styles.dsummary}>

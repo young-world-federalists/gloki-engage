@@ -49,7 +49,7 @@ const RealBacking: React.FC<MandateBackingProps> = ({ mandateId, communityId }) 
       ) : (
         <ErrorBoundary fallbackMessage={t('mandate.stakeError', 'Backing did not load. This error does not change what you saved before.')}>
           {/* The issue page gates the same act (stage "mandate"): so does this page. */}
-          <StageGate communityId={communityId} stage="mandate">
+          <StageGate communityId={communityId} issueId={mandateId} stage="mandate">
             <ConvictionStaking
               instanceId={`${mandateId}_conviction`}
               parentContractId={mandateId}

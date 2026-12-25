@@ -30,8 +30,8 @@ interface IssueStepsProps {
   stage: Step;
   /** Who can move the issue on, ready for a sentence ("Amina Wanjiru and Ben Otieno"); '' until known. */
   movers?: string;
-  /** Who gives hearts in this community's vote. Default 'verified'. */
-  voteRule?: 'members' | 'verified';
+  /** Who gives hearts in this issue's vote. Default 'verified'; null while not known: no line about it. */
+  voteRule?: 'members' | 'verified' | null;
   counts?: IssueStepCounts;
   className?: string;
 }
@@ -55,6 +55,7 @@ const IssueSteps: React.FC<IssueStepsProps> = ({ stage, movers = '', voteRule = 
       case 'proposals':
         return t('pathway.issue.line.proposals', 'Members add solutions and back the ones they want.');
       case 'vote':
+        if (voteRule === null) return '';
         return voteRule === 'members'
           ? t('pathway.issue.line.voteMembers', 'Members give hearts to the solutions they want.')
           : t('pathway.issue.line.vote', 'Verified members give hearts to the solutions they want.');

@@ -45,7 +45,7 @@ import StartVoteSheet, { type VoteStarted } from './StartVoteSheet';
 import ShareMessageButton, { ShareSheet } from './ShareMessageButton';
 import { useShareMessage } from './share';
 import { heartsOf, leadersOf, moveIssue, readCauses, readOpenVote, shortWords } from './reads';
-import { clearOwnMove, isLater, logEntry, markOwnMove, moveFailure, type MoveFailure } from './moving';
+import { clearOwnMove, countedBallots, isLater, logEntry, markOwnMove, moveFailure, type MoveFailure } from './moving';
 import type { BoxFacts, NowNextState } from './useProgressInput';
 import styles from './nowNext.module.scss';
 
@@ -215,7 +215,8 @@ export default function MoveOnPanel({
         if (vote) {
           allocations = vote.allocations;
           const ballot = state.votePlan.kind === 'plan' ? state.votePlan.plan.ballot : undefined;
-          moveFacts.leaders = leadersOf(heartsOf(vote.allocations, ballot));
+          const counted = countedBallots(state, vote.allocations);
+          moveFacts.leaders = counted ? leadersOf(heartsOf(counted, ballot)) : null;
           moveFacts.labels = Object.fromEntries(Object.entries(vote.labels).map(([id, text]) => [id, shortWords(text)]));
         }
       }

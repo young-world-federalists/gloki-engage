@@ -9,7 +9,7 @@
 // the issue's solutions and backings, and the caller's member list.
 import { contractRead, contractWrite } from '../api';
 import type { IMethod } from '../interfaces';
-import type { StageLogEntry, StagePlanV1, Step, VoteChange, VotePlanV1 } from '../../types/pathway';
+import type { StageLogEntry, StagePlanV1, Step, VoteChange, VotePlan } from '../../types/pathway';
 import type { Backings, BallotResult, RuleSolution } from '../pathway/ballotRule';
 import {
   STAGE_LOG_PROPERTY,
@@ -80,7 +80,7 @@ export async function readIssuePlans(serverUrl: string, publicKey: string, issue
 }
 
 /** The vote plan as stored, whatever the issue's step (to rewrite one). */
-async function storedPlan(serverUrl: string, publicKey: string, issueId: string): Promise<VotePlanV1> {
+async function storedPlan(serverUrl: string, publicKey: string, issueId: string): Promise<VotePlan> {
   const read = parseVotePlan((await properties(serverUrl, publicKey, issueId))[VOTE_PLAN_PROPERTY]);
   if (read.kind !== 'plan') throw new PlanRefused(read.kind === 'none' ? 'noPlan' : 'unreadable');
   return read.plan;
@@ -90,7 +90,7 @@ async function storedPlan(serverUrl: string, publicKey: string, issueId: string)
  * Writes the vote plan, before the move to Vote (`makeVotePlan`). A plan left by a failed move
  * is overwritten by the next try.
  */
-export async function saveVotePlan(serverUrl: string, publicKey: string, issueId: string, plan: VotePlanV1): Promise<void> {
+export async function saveVotePlan(serverUrl: string, publicKey: string, issueId: string, plan: VotePlan): Promise<void> {
   await setProperty(serverUrl, publicKey, issueId, VOTE_PLAN_PROPERTY, votePlanValue(plan));
 }
 
@@ -98,7 +98,7 @@ export async function saveVotePlan(serverUrl: string, publicKey: string, issueId
  * After the move to Vote: writes the ballot computed again, once, if it differs from the plan's
  * (`sameBallot`). Refused with `alreadyRewritten` when it was written before.
  */
-export async function saveBallotOnce(serverUrl: string, publicKey: string, issueId: string, ballot: BallotResult, at: string): Promise<VotePlanV1> {
+export async function saveBallotOnce(serverUrl: string, publicKey: string, issueId: string, ballot: BallotResult, at: string): Promise<VotePlan> {
   const next = withBallot(await storedPlan(serverUrl, publicKey, issueId), ballot, at);
   if (!next.ok) throw new PlanRefused(next.why);
   await setProperty(serverUrl, publicKey, issueId, VOTE_PLAN_PROPERTY, votePlanValue(next.plan));
@@ -106,7 +106,7 @@ export async function saveBallotOnce(serverUrl: string, publicKey: string, issue
 }
 
 /** Moves a fixed close of an open vote later (`extendClose`), from the plan as stored now. */
-export async function saveCloseChange(serverUrl: string, publicKey: string, issueId: string, change: VoteChange): Promise<VotePlanV1> {
+export async function saveCloseChange(serverUrl: string, publicKey: string, issueId: string, change: VoteChange): Promise<VotePlan> {
   const next = extendClose(await storedPlan(serverUrl, publicKey, issueId), change);
   if (!next.ok) throw new PlanRefused(next.why);
   await setProperty(serverUrl, publicKey, issueId, VOTE_PLAN_PROPERTY, votePlanValue(next.plan));
@@ -114,7 +114,7 @@ export async function saveCloseChange(serverUrl: string, publicKey: string, issu
 }
 
 /** Makes a secret plan open: the secret set-up failed because someone voted openly first. */
-export async function saveOpenVote(serverUrl: string, publicKey: string, issueId: string): Promise<VotePlanV1> {
+export async function saveOpenVote(serverUrl: string, publicKey: string, issueId: string): Promise<VotePlan> {
   const plan = asOpenVote(await storedPlan(serverUrl, publicKey, issueId));
   await setProperty(serverUrl, publicKey, issueId, VOTE_PLAN_PROPERTY, votePlanValue(plan));
   return plan;

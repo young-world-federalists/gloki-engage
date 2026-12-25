@@ -4,12 +4,15 @@ import { GitBranch, Shield, Globe, AlertCircle } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { createCommunityOnChain } from '../services/contracts/glokiEngageCommunity';
 import { fetchContracts } from '../store/slices/userSlice';
-import { useT } from '../i18n';
+import { useI18n } from '../i18n';
+import { VOTERS, msgText } from '../services/pathway/progressMessages';
+import { sinceMembersVote } from '../services/pathway/voters';
 import { Button, InfoDisclosure, StageStrip } from '../components/shared';
 import AppHeader from '../components/AppHeader';
 import styles from './CreateCommunityPage.module.scss';
 import { errorText } from '../services/errorText';
 import { isPilot } from '../appMode';
+import { isDemoDataMode } from '../services/dataMode';
 
 // English here is the source copy; the render wires each field through t()
 // (each entry's nameKey and descKey). Only what a real community has today: the
@@ -44,7 +47,9 @@ const FEATURES = [
 const CreateCommunityPage: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const t = useT();
+  const { t, tn } = useI18n();
+  // Who will vote on this community's issues, by the choice made below. The pilot's rounds have their own rule.
+  const [saysWhoVotes] = useState(() => !isPilot && !isDemoDataMode() && sinceMembersVote(new Date().toISOString()));
   const { publicKey, serverUrl, digitalAgentContractId } = useAppSelector((s) => s.user);
 
   const [name, setName] = useState('');
@@ -227,6 +232,9 @@ const CreateCommunityPage: React.FC = () => {
                     ? t('createCommunity.form.accessHint.members', 'Only members can read its problems, solutions and comments, and see who its members are. A person can join once a member has let them in. The people who run the members’ nodes can read it too.')
                     : t('createCommunity.form.accessHint.open', 'Anyone who has a link can read its problems, solutions and comments, and see who its members are. Anyone who is given an invite can join.')}
                 </span>
+                {saysWhoVotes && (
+                  <span className={styles.accessWhat}>{msgText(t, tn, v === 'members' ? VOTERS.ruleMembers() : VOTERS.ruleOpen())}</span>
+                )}
               </span>
             </label>
           ))}

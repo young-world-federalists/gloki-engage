@@ -11,19 +11,19 @@ import {
   SECRET_PEOPLE,
   auditLines,
   dateLines,
-  decidedLines,
   endingLines,
   methodLine,
   noWinnerLine,
   optionLines,
   optionText,
   quoteLine,
-  turnoutLines,
+  votedLines,
   type MandateRecord,
 } from '../../services/pathway/mandateRecord';
 import { msgText } from '../../services/pathway/progressMessages';
 import type { PublishedMandate } from '../../services/demo/fixtures/mandate';
 import ImpactAssessmentCard from '../initiative/ImpactAssessmentCard';
+import ResultReach from './ResultReach';
 import styles from './MandateDocument.module.scss';
 
 type MandateView = 'plain' | 'spec';
@@ -62,6 +62,13 @@ function buildSpec(mandate: PublishedMandate, record: MandateRecord) {
       voters: record.voters,
       // Null when the app that ended the vote did not record it: never today's count in its place.
       could_vote: record.eligible,
+      // 'verified': verified members; 'members': every member on the list when the vote started.
+      who_could_vote: record.who,
+      ...(record.who === 'members' ? {
+        members_at_start: record.listed,
+        joined_in_the_7_days_before: record.recent,
+        not_on_list_ballots: record.notOnListBallots,
+      } : {}),
       not_verified_ballots: record.nonVerifiedBallots,
       off_ballot_ballots: record.offBallotBallots,
       secret: record.secret,
@@ -70,7 +77,9 @@ function buildSpec(mandate: PublishedMandate, record: MandateRecord) {
       options: record.options.map((o) => ({ text: o.text, hearts: o.hearts, people: o.people })),
       // As recorded by the app of the person who moved the issue on.
       moved: record.moves.map((e) => ({ stage: e.stage, at: e.at })),
-      verification: VERIFICATION_STATEMENT,
+      audited: false,
+      binding: false,
+      ...(record.who === 'members' ? {} : { verification: VERIFICATION_STATEMENT }),
     },
   };
 }
@@ -88,14 +97,14 @@ interface MandateDocumentProps {
 
 /**
  * The record of a mandate, in its document and print order (PLAN.md 5.2 W1-G):
- * 1 the title, under it "Mandate of {community}"; 2 who decided it, of how many, and that it
- * binds nobody; 3 the problem; 4 what the community chose, with its writer and the cause it
- * answers; 5 who does what; 6 how we will know it worked; 7 how this was decided (method, every
+ * 1 the title, under it "Mandate of {community}"; 2 who voted, of how many, and how far the
+ * result reaches (ResultReach); 3 the problem; 4 what the voters chose, with its writer and the
+ * cause it answers; 5 who does what; 6 how we will know it worked; 7 how the vote went (method, every
  * option's hearts and people, dates, how voting ended, the closing time, the audit); 8 the line
  * to quote it by, and on paper where and when the copy was made.
  *
  * It names the issue's movers and the winning solution's writer, nobody else, and never a
- * voter. A vote with no winner prints its decision row and how it was decided, and no mandate.
+ * voter. A vote with no winner prints the line that says so and how the vote went, and no mandate.
  */
 const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, communityId, actions, canStartFrom = false }) => {
   const { t, tn, locale } = useI18n();
@@ -129,9 +138,9 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
     }
   };
 
-  const howDecided = (
+  const howVoted = (
     <section className={styles.decided} aria-labelledby="mandate-how-decided">
-      <h2 id="mandate-how-decided" className={styles.sectionTitle}>{t('pathway.mandate.howHeading', 'How this was decided')}</h2>
+      <h2 id="mandate-how-decided" className={styles.sectionTitle}>{t('council.a.howHeading', 'How the vote went')}</h2>
       <p className={styles.decidedNote}>{say(methodLine(credits))}</p>
       {record.options.length > 0 && (
         <ul className={styles.options}>
@@ -147,11 +156,14 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
       {endingLines(record, words).map((m, i) => <p key={`e${i}`} className={styles.decidedNote}>{say(m)}</p>)}
       {auditLines(record, words).map((m, i) => <p key={`a${i}`} className={styles.decidedNote}>{say(m)}</p>)}
       <div className={styles.verifyRow}>
-        <InfoDisclosure label={t('mandate.verification.title', 'How people are verified')} className={styles.verifyInfo}>
-          <p>{t('mandate.verification.body', VERIFICATION_STATEMENT)}</p>
-        </InfoDisclosure>
+        {/* A members vote does not ask whether anyone is verified. */}
+        {record.who !== 'members' && (
+          <InfoDisclosure label={t('mandate.verification.title', 'How people are verified')} className={styles.verifyInfo}>
+            <p>{t('mandate.verification.body', VERIFICATION_STATEMENT)}</p>
+          </InfoDisclosure>
+        )}
         <p className={styles.decidedNote}>
-          {t('mandate.pilotNote', 'Gloki is built by the Global Democracy Initiative, a project of Young World Federalists. It is a pilot. The software has not been audited.')}{' '}
+          {t('council.a.earlyNote', 'Gloki is the app. The Global Democracy Initiative is the volunteer team that makes it, a project of Young World Federalists. This is an early version. The software has not been audited.')}{' '}
           <a href="https://globaldemocracyinitiative.org" target="_blank" rel="noopener noreferrer">globaldemocracyinitiative.org</a>
         </p>
       </div>
@@ -177,14 +189,15 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
         </header>
         <div className={styles.lead}>
           {noWinner && <p className={styles.decision}>{say(noWinner)}</p>}
-          {turnoutLines(record).map((m, i) => <p key={i} className={styles.leadNote}>{say(m)}</p>)}
+          {votedLines(record, words).map((m, i) => <p key={i} className={styles.leadNote}>{say(m)}</p>)}
           {canStartFrom && (
             <Link className={styles.newIssue} to={`/community/${communityId}/create-initiative?from=${encodeURIComponent(issueId)}`}>
               {t('pathway.mandate.newIssueFrom', 'Start a new issue from this one')}
             </Link>
           )}
         </div>
-        {howDecided}
+        <ResultReach record={record} community={words.community} />
+        {howVoted}
         {printedLine}
       </article>
     );
@@ -205,10 +218,12 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
         </p>
       </header>
 
-      {/* 2. Who decided it, of how many, and that it binds nobody. */}
+      {/* 2. Who voted, of how many, then how far that reaches. */}
       <div className={styles.lead}>
-        {decidedLines(record, words).map((m, i) => <p key={i} className={i === 0 ? styles.leadFirst : styles.leadNote}>{say(m)}</p>)}
+        {votedLines(record, words).map((m, i) => <p key={i} className={i === 0 ? styles.leadFirst : styles.leadNote}>{say(m)}</p>)}
       </div>
+
+      <ResultReach record={record} community={words.community} />
 
       {actions && <div className={styles.actions}>{actions}</div>}
 
@@ -227,9 +242,9 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
             )}
           </section>
 
-          {/* 4. What the community chose: the winning solution in full, its writer, the cause it answers. */}
+          {/* 4. What the voters chose: the winning solution in full, its writer, the cause it answers. */}
           <section className={styles.section} aria-labelledby="mandate-chosen">
-            <h2 id="mandate-chosen" className={styles.sectionTitle}>{t('pathway.mandate.chosenHeading', 'What the community chose')}</h2>
+            <h2 id="mandate-chosen" className={styles.sectionTitle}>{t('council.a.chosenHeading', 'What the voters chose')}</h2>
             <p className={styles.chosen}>{winner?.text}</p>
             {winner?.author && (
               <p className={styles.sectionNote}>{t('pathway.mandate.writtenBy', 'Written by {name}', { name: words.name(winner.author) })}</p>
@@ -329,8 +344,8 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
         </div>
       )}
 
-      {/* 7. How this was decided. */}
-      {howDecided}
+      {/* 7. How the vote went. */}
+      {howVoted}
 
       {/* 8. The line to quote it by, then (on paper) where and when this copy was made. */}
       <p className={styles.quote}>{say(quoteLine(record, words))}</p>

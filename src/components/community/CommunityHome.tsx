@@ -8,6 +8,7 @@ import { DEMO_COMMUNITIES } from '../../services/demo/fixtures/community';
 import { displayNameFor } from '../../utils/displayName';
 import { isDemoDataMode } from '../../services/dataMode';
 import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
+import { sinceMembersVote } from '../../services/pathway/voters';
 import { useI18n } from '../../i18n';
 import { isPilot } from '../../appMode';
 import { createRoundPath } from '../../services/pilot/paths';
@@ -156,6 +157,10 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
     };
   }, [communityId, demoLayer]);
 
+  // In a members-only community every member votes on an issue raised now: no word about being verified.
+  const [membersVote] = useState(() => sinceMembersVote(new Date().toISOString()));
+  const sayVerify = needsVerifying && !(membersVote && !demoLayer && (access?.id !== communityId || access.value === 'members'));
+
   const props = communityProperties[communityId] || {};
   // A sample community's mission and countries belong to the demo layer only: a real
   // community that happens to carry a sample's name borrows nothing from it.
@@ -237,13 +242,13 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
             title={t('community.joined.title', 'You are in')}
             onDismiss={dismissJoined}
             dismissLabel={t('common.dismiss', 'Dismiss')}
-            action={needsVerifying ? (
+            action={sayVerify ? (
               <Button size="sm" variant="secondary" onClick={() => navigate('/identity/verification')}>
                 {t('gate.getVerified', 'Get verified')}
               </Button>
             ) : undefined}
           >
-            {needsVerifying
+            {sayVerify
               ? t('community.joined.verify', 'You can read and write here now. To vote, you also need to be verified: people who know you vouch for you.')
               : t('community.joined.body', 'You can read and write here now.')}
           </Banner>

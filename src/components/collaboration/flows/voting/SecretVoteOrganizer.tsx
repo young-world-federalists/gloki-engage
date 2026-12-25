@@ -2,16 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT, useTn } from '../../../../i18n';
 import { Banner, Button } from '../../../shared';
-import { useCommunityTrust } from '../../../../hooks/useCommunityTrust';
-import { canParticipate } from '../../../../services/trustModel';
+import { useVoters } from '../../../../hooks/useVoters';
 import { getInitiativeRoles, isAuthorOrCoAuthor } from '../../../../services/initiativeRoles';
 import { startSecretVote } from '../../../../services/secretVote';
 import { MIN_VOTERS, papersFor, readPapers, type SetupStep } from '../../../../services/contracts/secretBallot';
 import { NO_BALLOT_PAPERS } from '../../../../services/contracts/glokiEngageCommunity';
 import { saveOpenVote } from '../../../../services/contracts/issuePlan';
 import { closingTime } from '../../../../services/pathway/plan';
-import { BOX, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
-import type { VotePlanV1 } from '../../../../types/pathway';
+import { BOX, VOTERS, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
+import type { VotePlan } from '../../../../types/pathway';
 import styles from './SecretVote.module.scss';
 
 interface SecretVoteOrganizerProps {
@@ -28,7 +27,7 @@ interface SecretVoteOrganizerProps {
    * A vote started as secret (`vote_plan`, PLAN.md W1-E): its authors finish the set-up here, with
    * the plan's ballot and closing time. Absent or null: the old offer, for an issue with no plan.
    */
-  plan?: VotePlanV1 | null;
+  plan?: VotePlan | null;
   /** Open ballots already on the issue. With a plan, any at all means the vote can only be open now. */
   openBallots?: number;
 }
@@ -55,7 +54,8 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
-  const { ruleFor, trustOf, trustKnown, isReady } = useCommunityTrust(communityId);
+  const communityName = useAppSelector((s) => String(s.communities.communityProperties[communityId]?.name ?? ''));
+  const { ids, who } = useVoters(initiativeId, communityId);
   const [isAuthor, setIsAuthor] = useState(false);
   // A vote planned as secret needs its set-up: the card is open from the start.
   const [open, setOpen] = useState(!!plan);
@@ -84,13 +84,11 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
     return () => { cancelled = true; };
   }, [serverUrl, publicKey, initiativeId]);
 
-  // Who may vote: the members the community's rule for the Vote stage lets take part. Known only once every
-  // member's trust is: a list written while answers were missing would leave people out for good.
-  const settled = isReady && Array.isArray(members) && members.every(trustKnown);
-  const voters = useMemo(
-    () => (settled && Array.isArray(members) ? members.filter((m) => canParticipate(ruleFor('vote'), trustOf(m), true)) : []),
-    [settled, members, ruleFor, trustOf],
-  );
+  // Who may vote, by the vote's own rule (hooks/useVoters.ts). Known only once every answer is in: a list
+  // written while answers were missing would leave people out for good.
+  const settled = ids !== null;
+  const voters = useMemo(() => ids ?? [], [ids]);
+  const membersVote = who === 'members';
 
   // Counted when the card is opened, from the author's own copy of the community.
   useEffect(() => {
@@ -160,7 +158,7 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
   const labels = plan ? plan.ballot : solutionIds;
   const enough = withPaper !== null && withPaper >= MIN_VOTERS;
   const timeFits = Number.isFinite(closesAt) && closesAt > shownAt / 1000 + MIN_OPEN_SECONDS;
-  const valid = timeFits && enough && labels.length > 0;
+  const valid = settled && timeFits && enough && labels.length > 0;
   const without = withPaper === null ? 0 : voters.length - withPaper;
 
   const stepText: Record<SetupStep, string> = {
@@ -252,10 +250,10 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
           {tn('pathway.voteSetup.roll', withPaper, {
             one: '1 of the {m} members will be on the voter list.',
             other: '{r} of the {m} members will be on the voter list.',
-          }, { r: withPaper, m: members.length })}
+          }, { r: withPaper, m: membersVote ? voters.length : members.length })}
         </p>
       )}
-      {withPaper !== null && Array.isArray(members) && members.length > voters.length && (
+      {withPaper !== null && !membersVote && Array.isArray(members) && members.length > voters.length && (
         <p className={styles.small}>
           {tn('pathway.voteSetup.unverified', members.length - voters.length, {
             one: '1 member is not verified yet, so cannot be on it.',
@@ -263,7 +261,12 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
           }, { u: members.length - voters.length })}
         </p>
       )}
-      {without > 0 && (
+      {without > 0 && membersVote && (
+        <p className={styles.small}>
+          {msgText(t, tn, VOTERS.noPaper(without, voters.length, communityName || t('pathway.mandate.theCommunity', 'the community')))}
+        </p>
+      )}
+      {without > 0 && !membersVote && (
         <p className={styles.small}>
           {tn('pathway.voteSetup.noPaper', without, {
             one: '1 other member cannot be on it: they have not opened the community since secret votes began.',

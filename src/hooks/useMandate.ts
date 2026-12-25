@@ -4,13 +4,15 @@ import { readIssueDetails } from './useIssueDetails';
 import { useContractSync } from '../components/collaboration/flows/shared/useContractSync';
 import { isDemoDataMode } from '../services/dataMode';
 import { SECRET_BALLOT_PROPERTY } from '../services/contracts/secretBallot';
-import { mandateRecord, signsOf, type MandateRecord, type RecordSolution, type RecordWords } from '../services/pathway/mandateRecord';
+import { mandateRecord, needsVoterList, signsOf, type MandateRecord, type RecordSolution, type RecordWords } from '../services/pathway/mandateRecord';
 import { pathwayFormat } from '../services/pathway/progressMessages';
+import { votersOf } from '../services/pathway/voters';
+import { useCommunityTrust } from './useCommunityTrust';
+import { useMemberList } from './useVoters';
 import { usePersonNames } from './usePersonNames';
 import { useI18n } from '../i18n';
 import { parseStageLog, votePlanFor, STAGE_LOG_PROPERTY } from '../services/pathway/plan';
 import {
-  fetchCommunityMembers,
   fetchCommunityProperties,
   fetchGlokiEngageCommunityDetails,
 } from '../store/slices/communitiesSlice';
@@ -26,10 +28,13 @@ import type { IssueDetails, Step } from '../types/pathway';
 
 /**
  * Where the mandate stands: 'loading' (first read), 'noResult' (the vote has not ended),
- * 'ready' (the issue is in Mandate: `record` says how the vote ended), 'error' (the read failed).
+ * 'ready' (the issue is in Mandate: `record` says how the vote ended), 'error' (the read failed),
+ * 'noList' (a members vote whose voter list this device could not read: no record, no winner).
  * 'sample' is no longer produced: a demo page reads its own issue like a real one.
  */
-export type MandateState = 'sample' | 'loading' | 'noResult' | 'ready' | 'error';
+export type MandateState = 'sample' | 'loading' | 'noResult' | 'ready' | 'error' | 'noList';
+
+const VOTE = 'vote' as const;
 
 /** The winning solution's cause: its words, deleted by its writer, or not known. */
 type WinnerCause = { kind: 'text'; text: string } | { kind: 'deleted' } | null;
@@ -49,8 +54,6 @@ export interface UseMandateResult {
   details: IssueDetails | null;
   /** The community's name, '' until known. */
   communityName: string;
-  /** How many members the community has now; null until known. */
-  members: number | null;
   /** The two solutions with the most hearts have the same number: there is no winner. */
   voteTied: boolean;
   /** The words of the solutions that share first place, when `voteTied`. */
@@ -110,7 +113,6 @@ export function useMandate(
   const dispatch = useAppDispatch();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
-  const communityMembers = useAppSelector((s) => (communityId ? s.communities.communityMembers[communityId] : undefined));
   const communityName = useAppSelector(
     (s) => (communityId
       ? (s.communities.communityProperties?.[communityId] as { name?: string } | undefined)?.name
@@ -123,15 +125,14 @@ export function useMandate(
   const [details, setDetails] = useState<{ id: string; value: IssueDetails | null } | null>(null);
   const [failure, setFailure] = useState<{ id: string; error: unknown } | null>(null);
   const [reads, setReads] = useState(0);
-  const refresh = useCallback(() => setReads((n) => n + 1), []);
+  const readAgain = useCallback(() => setReads((n) => n + 1), []);
 
-  // The community's name and size, for the record's first lines.
+  // The community's name, for the record's first lines.
   useEffect(() => {
     if (!serverUrl || !publicKey || !communityId) return;
     const args = { serverUrl, publicKey, contractId: communityId };
-    if (!communityMembers) void dispatch(fetchCommunityMembers(args));
     if (!haveProps) void dispatch(demo ? fetchCommunityProperties(args) : fetchGlokiEngageCommunityDetails(args));
-  }, [serverUrl, publicKey, communityId, communityMembers, haveProps, demo, dispatch]);
+  }, [serverUrl, publicKey, communityId, haveProps, demo, dispatch]);
 
   useEffect(() => {
     if (!initiativeId || !serverUrl || !publicKey) return;
@@ -156,25 +157,48 @@ export function useMandate(
   }, [initiativeId, serverUrl, publicKey, refreshToken, reads]);
 
   // Real issues tell when they are written to (the vote ending, targets set). Demo issues do not.
-  useContractSync(demo ? null : initiativeId, refresh);
+  useContractSync(demo ? null : initiativeId, readAgain);
 
   const src = sources && sources.id === initiativeId ? sources.value : null;
   const own = details && details.id === initiativeId ? details.value : null;
   const failed = failure && failure.id === initiativeId ? failure.error : null;
 
+  const plan = useMemo(() => {
+    const stage: Step | null = src?.stage ?? null;
+    return src ? votePlanFor(src.properties, stage) : null;
+  }, [src]);
+  const ballotLink = src?.properties[SECRET_BALLOT_PROPERTY];
+  const secret = typeof ballotLink === 'string' && ballotLink.trim() !== '';
+  // An open members vote is counted from the ballots of the people on its list (services/pathway/voters.ts).
+  const wantsList = !!plan && needsVoterList(plan, secret);
+  const listed = wantsList && plan?.kind === 'plan' && plan.plan.v === 2 ? plan.plan.listed : null;
+  const { members, state: listState, reload } = useMemberList(wantsList ? communityId : undefined, listed ?? 0);
+  const voters = useMemo(
+    () => (listed === null ? null : votersOf({ who: 'members', listed, members, isVerified: () => false, trustKnown: () => false })),
+    [listed, members],
+  );
+  // A demo community may open its votes to anyone: then the record does not say "verified members".
+  const { ruleFor, isReady: rulesReady } = useCommunityTrust(demo ? communityId : undefined);
+  const demoOpen = demo && rulesReady && ruleFor(VOTE) !== 'verified';
+  const refresh = useCallback(() => {
+    if (wantsList) void reload();
+    readAgain();
+  }, [wantsList, reload, readAgain]);
+
   const record = useMemo<MandateRecord | null>(() => {
-    if (!src) return null;
-    const stage: Step | null = src.stage;
+    if (!src || !plan || (wantsList && !voters)) return null;
     return mandateRecord({
-      plan: votePlanFor(src.properties, stage),
+      plan,
       log: parseStageLog(src.properties[STAGE_LOG_PROPERTY]),
-      secret: typeof src.properties[SECRET_BALLOT_PROPERTY] === 'string' && src.properties[SECRET_BALLOT_PROPERTY].trim() !== '',
+      secret,
+      voters,
+      ...(demoOpen ? { who: null } : {}),
       solutions: src.solutions,
       results: src.results,
       allocations: src.allocations,
       credits: src.credits,
     });
-  }, [src]);
+  }, [src, plan, wantsList, voters, secret, demoOpen]);
 
   const winner = record?.winner ?? null;
   const winnerCause = useMemo(() => causeOf(winner, src?.causes ?? null), [winner, src]);
@@ -216,9 +240,10 @@ export function useMandate(
 
   let state: MandateState;
   if (failed && !src) state = 'error';
-  else if (!src || !record) state = 'loading';
+  else if (!src) state = 'loading';
   // The vote is still open (or has not started): leading is not winning.
   else if (src.stage !== 'mandate') state = 'noResult';
+  else if (!record) state = listState === 'unread' ? 'noList' : 'loading';
   else state = 'ready';
 
   const voteTied = record?.outcome === 'tied';
@@ -233,7 +258,6 @@ export function useMandate(
     credits: src?.credits ?? null,
     details: own,
     communityName,
-    members: Array.isArray(communityMembers) ? communityMembers.length : null,
     voteTied,
     tiedWith,
     error: failed,
@@ -270,10 +294,9 @@ export function useMandateWords(data: UseMandateResult, issueId: string, communi
   const personName = usePersonNames(ids, communityId);
   return useMemo<RecordWords>(() => ({
     community: data.communityName || t('pathway.mandate.theCommunity', 'the community'),
-    members: data.members,
     title: details?.title || data.mandate.title,
     link: mandateLink(communityId, issueId),
     fmt,
     name: (id: string) => personName(id, { midSentence: true }),
-  }), [data.communityName, data.members, data.mandate.title, details, communityId, issueId, fmt, personName, t]);
+  }), [data.communityName, data.mandate.title, details, communityId, issueId, fmt, personName, t]);
 }

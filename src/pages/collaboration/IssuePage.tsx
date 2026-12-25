@@ -34,6 +34,7 @@ import { useIssueSnapshot } from '../../hooks/useIssueSnapshot';
 import { useIssueMovers } from '../../hooks/useIssueMovers';
 import { usePersonNames } from '../../hooks/usePersonNames';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
+import { useVoters } from '../../hooks/useVoters';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import {
   fetchCommunityMembers,
@@ -234,6 +235,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
   const stage = snapshot.shownStage;
   const { names: movers } = useIssueMovers(issueId);
   const trust = useCommunityTrust(holdsCommunity ? communityId : undefined);
+  const voters = useVoters(issueId, holdsCommunity ? communityId : undefined, { want: 'rule' });
   const author = details?.author ?? '';
   const nameOf = usePersonNames(author ? [author] : NO_IDS, holdsCommunity ? communityId : undefined);
   const back = useIssueBack(communityId, holdsCommunity);
@@ -424,7 +426,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
               className={styles.steps}
               stage={stage}
               movers={movers}
-              voteRule={trust.ruleFor('vote') === 'verified' ? 'verified' : 'members'}
+              voteRule={holdsCommunity && voters.status !== 'ready' ? null : voters.rule === 'verified' ? 'verified' : 'members'}
               counts={counts}
             />
             <div className={styles.side}>
