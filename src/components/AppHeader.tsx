@@ -89,6 +89,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
   const waitingVouches = me && registry.isVerified(me)
     ? (registry.status?.requests ?? []).filter((r) => r.approver === me && r.status === 'pending').length
     : 0;
+  // The same dot for the steward, once one person has held the verification place for more than a day.
+  const placeHeld = registry.stewardShouldLook;
 
   // The browser tab names the page (WCAG 2.4.2): "<page title> | Gloki". The
   // title is already translated, so the tab follows the language too. A page
@@ -171,12 +173,14 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
                 ? t('nav.openMenuKnock', 'Open menu. Someone you invited is waiting to be let in.')
                 : waitingVouches
                   ? t('nav.openMenuVouch', 'Open menu. Someone is asking you to vouch for them.')
-                  : t('nav.openMenu', 'Open menu')}
+                  : placeHeld
+                    ? t('council.b.steward.openMenu', 'Open menu. One person has held the verification place for more than a day.')
+                    : t('nav.openMenu', 'Open menu')}
               aria-expanded={menuOpen}
               aria-haspopup="dialog"
             >
               <Menu size={22} strokeWidth={2.5} aria-hidden />
-              {(waitingVouches > 0 || knocks > 0) && <span className={styles.menuDot} aria-hidden />}
+              {(waitingVouches > 0 || knocks > 0 || placeHeld) && <span className={styles.menuDot} aria-hidden />}
             </button>
           </div>
         </div>

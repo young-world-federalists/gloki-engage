@@ -14,6 +14,7 @@ import { currentAgent, deploy, join, leave, myContracts, read, write, type Contr
 import { COMMUNITY, COMMUNITY_BEFORE } from '../contractSources';
 import { coded } from '../errorText';
 import { newInvitationKey, signInvitation, ticketOf } from '../../utils/invitationKey';
+import { cleanAgents } from '../../utils/waitingList';
 import type { IContract, IPartner } from '../interfaces';
 
 // How a node lists a contract of this source (its root contract, "path:Name").
@@ -162,6 +163,14 @@ function listedIssues(communityId: string, again: boolean): Promise<IssueRef[]> 
 /** Lets a person join a members-only community, by their agent id. */
 export async function letIn(communityId: string, agent: string): Promise<void> {
   await write(communityId, 'let_in', { who: [agent] });
+}
+
+/**
+ * Lets several people into a members-only community with one approval. At most 20.
+ * The member's node opens its page inside the click that calls this.
+ */
+export async function letInMany(communityId: string, agents: string[]): Promise<void> {
+  await write(communityId, 'let_in', { who: cleanAgents(agents) }, { ask: true });
 }
 
 // ─── Invitations ────────────────────────────────────────────────────────────

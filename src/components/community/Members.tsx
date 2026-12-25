@@ -13,8 +13,12 @@ import { displayNameFor } from '../../utils/displayName';
 import type { TrustState } from '../../services/trustModel';
 import { eventStreamService } from '../../services/eventStream';
 import type { BlockchainEvent } from '../../services/eventStream';
-import { useT } from '../../i18n';
+import { useT, useTn } from '../../i18n';
+import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
 import LetIn from './LetIn';
+import GroupLink from './GroupLink';
+import WaitingList from './WaitingList';
+import VoteRuleNote from './VoteRuleNote';
 
 interface MemberItemProps {
   publicKey: string;
@@ -98,6 +102,7 @@ interface MembersProps {
 
 const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
   const t = useT();
+  const tn = useTn();
   const { communityMembers, communityTasks, communityNominates, profiles } = useAppSelector((state) => state.communities);
   const { publicKey, serverUrl } = useAppSelector((state) => state.user);
   const trust = useCommunityTrust(communityId);
@@ -173,6 +178,22 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
     nominates.includes(publicKey)
   );
 
+  // A members-only community takes in only people a member let in: its members get a link for a
+  // group and the list of who waits. An open one refuses nobody, so it shows neither.
+  const [membersOnly, setMembersOnly] = useState('');
+  useEffect(() => {
+    let current = true;
+    communityAccess(communityId).then(
+      (access) => current && setMembersOnly(access.membersOnly ? communityId : ''),
+      // A community that does not answer shows neither; the page's own reads report the trouble.
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [communityId]);
+  const letsPeopleIn = !!currentUserInList && membersOnly === communityId;
+
   const joinRequestResponseRef = useRef<unknown>(null);
   const contractWriteListenerRef = useRef<((event: BlockchainEvent) => void) | null>(null);
 
@@ -233,9 +254,8 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
             member count stays in content. */}
         <div className={styles.head}>
           <PeopleCount total={allMembers.length} solid={allMembers.length} size={12} />
-          <p className={styles.memberCount}>{allMembers.length === 1
-            ? t('members.count.one', '1 community member')
-            : t('members.count.many', '{n} community members', { n: allMembers.length })}</p>
+          <p className={styles.memberCount}>{tn('council.b.members.count', allMembers.length, { one: '{n} member.', other: '{n} members.' })}</p>
+          <VoteRuleNote communityId={communityId} className={styles.memberCount} />
         </div>
 
         {currentUserInList && onShareInvite && (
@@ -244,6 +264,13 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
               {t('members.shareInvite', 'Share an invitation')}
             </Button>
           </div>
+        )}
+
+        {letsPeopleIn && (
+          <>
+            <GroupLink key={`link-${communityId}`} communityId={communityId} />
+            <WaitingList key={`waiting-${communityId}`} communityId={communityId} />
+          </>
         )}
 
         {currentUserInList && <LetIn communityId={communityId} members={allMembers} />}

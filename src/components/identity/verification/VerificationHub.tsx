@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarClock, Inbox, ChevronRight } from 'lucide-react';
 import { Card, Button, Badge, ErrorState, LoadingState, TrustBadge, VouchFigure, useToast } from '../../shared';
-import { useT } from '../../../i18n';
+import { useI18n } from '../../../i18n';
 import { isBeta, isPilot } from '../../../appMode';
 import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useVerification, useVerifiedMembers } from '../../../hooks/useVerification';
-import { useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
+import { useRequesterSummaries, useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
 import { becomeFounder, resetCandidate } from '../../../services/verificationRegistry';
 import PathwayCards from './PathwayCards';
 import SequentialVerification from './SequentialVerification';
@@ -15,6 +15,7 @@ import HowToGetVouched from './HowToGetVouched';
 import AskedPeople from './AskedPeople';
 import { nameOrNull } from './personName';
 import { vouchLink } from '../../../utils/vouchRequest';
+import { formatDateTime } from '../../../utils/formatDateTime';
 import pages from './VerificationPages.module.scss';
 import styles from './VerificationHub.module.scss';
 
@@ -31,12 +32,14 @@ import styles from './VerificationHub.module.scss';
  * The AppHeader owns the page h1 (IdentityView titles); headings here are h2.
  */
 const VerificationHub: React.FC = () => {
-  const t = useT();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const toast = useToast();
   const { ctx, state, vouchCount, trust, refetch } = useVerification();
   const registry = useVerificationRegistry({ live: true });
   const { members, byKey, loading } = useVerifiedMembers();
+  // The candidate is not verified yet, so their name comes with their request, not with the list.
+  const requesters = useRequesterSummaries();
   const isDemo = useDemoMode();
   const [busy, setBusy] = useState(false);
   const verified = trust === 'verified';
@@ -135,7 +138,7 @@ const VerificationHub: React.FC = () => {
 
   const candidate = registry.status.candidate;
   const candidateName = candidate
-    ? (nameOrNull(byKey.get(candidate), candidate) ?? t('verification.approve.noName', 'Someone without a name yet'))
+    ? (nameOrNull(requesters.get(candidate), candidate) ?? t('verification.approve.noName', 'Someone without a name yet'))
     : '';
 
   return (
@@ -213,9 +216,20 @@ const VerificationHub: React.FC = () => {
               name: candidateName,
             })}
           </p>
+          {registry.status.candidateSince > 0 && (
+            <p className={styles.statusBody}>
+              {t('council.b.steward.since', '{name} has held the place since {date}.', {
+                name: candidateName,
+                date: formatDateTime(registry.status.candidateSince, locale),
+              })}
+            </p>
+          )}
           <Button variant="secondary" disabled={busy} onClick={() => void run(() => resetCandidate())}>
             {t('verification.steward.reset', 'Reset current candidate')}
           </Button>
+          <p className={styles.note}>
+            {t('council.b.steward.reset', "Reset frees the place and removes this person's requests. They can ask again.")}
+          </p>
         </Card>
       )}
 
