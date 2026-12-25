@@ -27,7 +27,7 @@ import { BOXES_DIFFER, BOXES_UNCHECKED, SCOPE_REPEATED, castSecretVote, type Vot
 import SecretVoteNotice from './SecretVoteNotice';
 import SecretVoteOrganizer from './SecretVoteOrganizer';
 import { errorText, reportError } from '../../../../services/errorText';
-import { secretDisclosure } from '../../../../utils/secretDisclosure';
+import { sealedBoxCount, secretDisclosure } from '../../../../utils/secretDisclosure';
 import { SECRET_BALLOT_REQUIRED } from '../../../../services/contracts/glokiEngageInitiative';
 import { useIssueMoverDetail } from '../../../../hooks/useIssueMovers';
 import { usePersonNames } from '../../../../hooks/usePersonNames';
@@ -704,6 +704,12 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // "Your vote" on a secret ballot comes from this device's own receipts; an open one from the issue.
   const myHeartsOf = (id: string): number => (sv ? mineHearts[id] || 0 : draft[id] || 0);
   const castNoteId = `${instanceId}-castnote`;
+  // Where a sent vote went, said under "You voted", because the ballot paper note and the
+  // word "ballot box" left a tester unsure whether a vote had landed (25 Dec 2026).
+  const openVoteWhere = t('pathway.vote.openWhere', 'Your vote is in. This vote is open, so your hearts are kept on the issue itself, under your name. It does not matter which browser you used, and no ballot box takes part.');
+  const secretVoteWhere = sealedBoxCount() >= 2
+    ? t('pathway.vote.secretWhere', 'This page sealed your ballot and handed it to the ballot boxes. There is no box app to open and no box to choose: every secret ballot passes through both boxes, so that neither one alone can tell whose it is.')
+    : t('pathway.vote.secretWhereDirect', 'This page handed your ballot to the ballot boxes. There is no box app to open and no box to choose.');
 
   return (
     <div className={styles.container}>
@@ -867,6 +873,9 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                 {t('pathway.vote.disclosure', 'This vote is not secret. Anyone who can read this issue can see who gave hearts to what. You cannot change your vote after you send it.')}
               </p>
             )}
+            {sv && sv.enrolment === 'elsewhere' && !sv.mine && (
+              <p>{t('mechanisms.secret.sendNeedsPaper', 'Sending waits for your ballot paper: see the note at the top of this vote.')}</p>
+            )}
             {spent === 0 && <p>{t('mechanisms.qv.castNote.none', 'Give at least one heart to vote.')}</p>}
           </div>
           {useBar ? (
@@ -921,6 +930,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
               </div>
               <p className={styles.statusSub}>{t('pathway.vote.youGaveHearts', 'Solutions you gave hearts to: {n} of {total}.', { n: Object.values(draft).filter((h) => h > 0).length, total: shownBallot.length })}</p>
               <p className={styles.statusSub}>{t('mechanisms.qv.votedSub', 'You cannot change your vote. Results so far are below.')}</p>
+              <p className={styles.statusSub}>{openVoteWhere}</p>
             </div>
           )}
           {!sv && planned && (
@@ -937,6 +947,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
               {!hasVoted && Object.values(draft).some((h) => h > 0) && (
                 <p className={styles.statusSub}>{t('pathway.vote.closedUnsent', 'Your hearts were not sent before voting closed.')}</p>
               )}
+              {hasVoted && <p className={styles.statusSub}>{openVoteWhere}</p>}
             </div>
           )}
           {sv && mineInBox && (
@@ -946,6 +957,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                 <Heart size={18} fill="currentColor" aria-hidden="true" className={styles.votedIcon} />
                 {line(BOX.voteYouVotedSecret(fmt.time(new Date(sv.poll.opensAt * 1000).toISOString())))}
               </div>
+              <p className={styles.statusSub}>{secretVoteWhere}</p>
             </div>
           )}
 

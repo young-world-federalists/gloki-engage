@@ -513,11 +513,8 @@ const IssuePage: React.FC<IssuePageProps> = ({
               </section>
             </div>
             {slots.notice && <div className={styles.issueNotice}>{slots.notice}</div>}
-            {!demo && isMember && (
-              <div className={styles.notice}>
-                <BallotPaperNotice communityId={communityId} isMember />
-              </div>
-            )}
+            {/* Takes the member's ballot paper if they have none; shows nothing here (BallotPaperNotice, quiet). */}
+            {!demo && isMember && <BallotPaperNotice communityId={communityId} isMember quiet />}
             {slots.stage && <div className={styles.stage}>{slots.stage}</div>}
             {slots.context && <div className={styles.context}>{slots.context}</div>}
             {/* On a phone "About this issue" is not shown, so its link to share stands at the end. */}

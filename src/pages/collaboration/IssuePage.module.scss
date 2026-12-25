@@ -137,16 +137,10 @@
 }
 
 .issueNotice,
-.notice,
 .stage,
 .context {
   margin-top: $spacing-lg;
   min-width: 0;
-}
-
-// The ballot paper notice renders nothing most of the time.
-.notice:empty {
-  display: none;
 }
 
 // The box's note in place of an action ("This step is closed…").
@@ -262,11 +256,6 @@
   .issueNotice {
     grid-column: 1;
     grid-row: 3;
-  }
-
-  .notice {
-    grid-column: 1;
-    grid-row: 4;
   }
 
   .stage {
