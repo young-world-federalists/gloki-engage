@@ -9,6 +9,8 @@ import {
   ONBOARDING_SEED,
   type PipelineStage,
 } from '../../services/trustModel';
+import { sinceMembersVote } from '../../services/pathway/voters';
+import { isPilot } from '../../appMode';
 import styles from './HowGlokiWorks.module.scss';
 
 interface HowGlokiWorksProps {
@@ -55,6 +57,11 @@ const HowGlokiWorks: React.FC<HowGlokiWorksProps> = ({ variant, vouchCount }) =>
   const open = listJoin(PIPELINE_STAGES.filter((s) => DEFAULT_STAGE_PERMISSIONS[s] !== 'verified').map(nameOf));
   const gated = listJoin(PIPELINE_STAGES.filter((s) => DEFAULT_STAGE_PERMISSIONS[s] === 'verified').map(nameOf));
 
+  // True of an issue started today, once the rule is in force.
+  const membersVote = !isPilot && sinceMembersVote(new Date().toISOString())
+    ? t('council.a.howMembersVote', 'In a members-only community, every member can vote, with or without vouches.')
+    : null;
+
   return (
     <section className={clsx(styles.root, isFull ? styles.full : styles.compact)}>
       {isFull && (
@@ -99,6 +106,7 @@ const HowGlokiWorks: React.FC<HowGlokiWorksProps> = ({ variant, vouchCount }) =>
               gated,
             })}
           </li>
+          {membersVote && <li className={styles.state}>{membersVote}</li>}
         </ul>
       ) : (
         <p className={styles.trustLine}>
@@ -107,6 +115,7 @@ const HowGlokiWorks: React.FC<HowGlokiWorksProps> = ({ variant, vouchCount }) =>
             'Vouches so far: {count}. In communities you join, you can take part in {open}. Once you are verified, you can also take part in {gated}.',
             { count: vouchCount ?? ONBOARDING_SEED, open, threshold: VERIFIED_THRESHOLD, gated },
           )}
+          {membersVote && ` ${membersVote}`}
         </p>
       )}
 

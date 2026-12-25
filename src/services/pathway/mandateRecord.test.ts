@@ -26,8 +26,8 @@ import type { Allocations } from './ballotRule.ts';
 import { interpolate, translatePlural } from '../../i18n/plural.ts';
 import frMandate from '../../i18n/pathway/fr.mandate.ts';
 import swMandate from '../../i18n/pathway/sw.mandate.ts';
-import frCouncil from '../../i18n/council/fr.a.ts';
-import swCouncil from '../../i18n/council/sw.a.ts';
+import frCouncil from '../../i18n/council/fr-a.ts';
+import swCouncil from '../../i18n/council/sw-a.ts';
 import type { Dictionary, Locale } from '../../i18n/types.ts';
 import type { Msg, StageLogEntry, VotePlan, VotePlanV1 } from '../../types/pathway.ts';
 

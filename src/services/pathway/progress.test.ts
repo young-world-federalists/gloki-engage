@@ -11,8 +11,8 @@ import frBox from '../../i18n/pathway/fr.box.ts';
 import swBox from '../../i18n/pathway/sw.box.ts';
 import frMoving from '../../i18n/pathway/fr.moving.ts';
 import swMoving from '../../i18n/pathway/sw.moving.ts';
-import frCouncil from '../../i18n/council/fr.a.ts';
-import swCouncil from '../../i18n/council/sw.a.ts';
+import frCouncil from '../../i18n/council/fr-a.ts';
+import swCouncil from '../../i18n/council/sw-a.ts';
 import type { Dictionary, Locale } from '../../i18n/types.ts';
 import type { MoveId, Msg, Person, ProgressInput, ProgressView, Step } from '../../types/pathway.ts';
 

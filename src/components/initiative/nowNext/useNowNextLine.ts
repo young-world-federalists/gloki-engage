@@ -8,6 +8,7 @@ import { progress } from '../../../services/pathway/progress';
 import { isPast, nextStep } from '../../../services/pathway/moveEffects';
 import { msgText } from '../../../services/pathway/progressMessages';
 import type { Msg } from '../../../types/pathway';
+import { useIssueSnapshot } from '../../../hooks/useIssueSnapshot';
 import { useProgressInput } from './useProgressInput';
 
 // Counts are the box's; a card's line says what comes next.
@@ -21,6 +22,12 @@ export function useNowNextLine(issueId: string, communityId: string): string | n
   const { t, tn } = useI18n();
   const state = useProgressInput(issueId, communityId, { light: true });
   const { input, format } = state;
+  // The same shared reading useProgressInput uses: no request of its own.
+  const { properties } = useIssueSnapshot(issueId);
+  // A pilot round is an issue on the network, and nothing of the pathway applies to it.
+  if (state.status === 'ready' && properties.pilot_round) {
+    return t('council.f.issue.isRound', 'This is a round. It runs on its own page.');
+  }
   if (state.status !== 'ready' || !input || input.stage === 'mandate') return null;
   const view = progress(input, format);
   const next = nextStep(input.stage);

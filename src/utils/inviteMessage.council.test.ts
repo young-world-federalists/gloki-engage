@@ -7,7 +7,7 @@ import type { Dictionary } from '../i18n/types.ts';
 
 // Read by address: TypeScript takes a file named `*.d.ts` for a declaration file and refuses to import it.
 const strings = async (locale: string): Promise<Dictionary> =>
-  ((await import(new URL(`../i18n/council/${locale}.d.ts`, import.meta.url).href)) as { default: Dictionary }).default;
+  ((await import(new URL(`../i18n/council/${locale}-d.ts`, import.meta.url).href)) as { default: Dictionary }).default;
 const fr = await strings('fr');
 const sw = await strings('sw');
 

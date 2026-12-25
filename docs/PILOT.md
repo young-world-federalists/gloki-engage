@@ -458,7 +458,7 @@ Where this differs from the text above, this is newer.
   day an approved text is added.
 - **A round's issue address** (`/initiative/…`) says that it is a round and links to it where the build has the
   round's pages. The main site has none, so there it is a sentence without a link.
-- New words are `council.f.*`, in `src/i18n/council/fr.f.ts` and `sw.f.ts`. They are drafts for native review.
+- New words are `council.f.*`, in `src/i18n/council/fr-f.ts` and `sw-f.ts`. They are drafts for native review.
 
 Not solved: in the full app a person who opens an invite and has no profile yet is not brought back to it after the
 welcome steps, as the pilot build does; they open the link again.

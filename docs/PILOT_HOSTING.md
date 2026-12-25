@@ -146,6 +146,7 @@ The variables (in `gloki-pilot`, Settings, Secrets and variables, Actions, Varia
 | `VITE_BALLOT_NETWORK` | One line with the boxes' addresses and public keys (box README, section 3). It needs two boxes, each with its key. Without that the app offers no vote. |
 | `VITE_BALLOT_CHECK` | Who checked the ballot code and when, in plain words. Leave it empty until that is true. The pages then say the ballot software has not yet been checked by an outside party. |
 | `VITE_PILOT_PUBLISHERS` | Whose results this site stands behind: `<server origin>\|<agent id>`, more than one separated by commas. Without it a result has the neutral wording, no organization line and no PDF. After a result is published, the organizer's page shows the line to add. Take it from the practice round: the same organizer signed in on the same node gives the same line. |
+| `VITE_PILOT_BOX_KEEPERS` | The two people who keep the ballot boxes, `A Person\|B Person`, with their agreement. Without it the vote page names nobody and the organizer's page warns. |
 | `VITE_PILOT_CREDIT_LINE` | The organization line on the public result. |
 | `VITE_PILOT_CONTACT` | An email address or https link, for questions. (A published name cannot be taken off the result: `docs/PILOT.md`.) |
 | `VITE_PILOT_SOURCE_URL` | An https link to the source code. |

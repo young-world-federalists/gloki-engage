@@ -69,6 +69,7 @@ const sw: Dictionary = {
   'council.a.quoteSecretNoTotal': "Kunukuu matokeo haya: {community}, {title}, {date}, kura ya siri, waliopiga kura {n}, hayajakaguliwa, si ya lazima. {link}",
   'council.a.quoteOpenNoDate': "Kunukuu matokeo haya: {community}, {title}, kura ya wazi, waliopiga kura {n}, hayajakaguliwa, si ya lazima. {link}",
   'council.a.quoteSecretNoDate': "Kunukuu matokeo haya: {community}, {title}, kura ya siri, waliopiga kura {n}, hayajakaguliwa, si ya lazima. {link}",
+  'council.a.howMembersVote': "Katika jumuiya ya wanachama pekee, kila mwanachama anaweza kupiga kura, akiwa na wadhamini au bila wadhamini.",
 };
 
 export default sw;

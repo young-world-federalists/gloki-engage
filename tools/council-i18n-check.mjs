@@ -14,7 +14,7 @@
 // A key is counted (fr and sw need `.one` and `.other`) when it is the first
 // argument of `tn(` or `msgN(`, or the `key` of an object literal that also has
 // a `count` field, such as { key: 'council.x.y', en: '…', count: n }.
-// French and Swahili are src/i18n/council/fr.<area>.ts and sw.<area>.ts, one
+// French and Swahili are src/i18n/council/fr-<area>.ts and sw-<area>.ts (a dot before the letter would make fr.d.ts a type declaration), one
 // entry per line. Exit status 1 on any FAIL line. Unused entries are a warning.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -74,7 +74,7 @@ for (const file of files(src)) {
 const dict = { fr: new Map(), sw: new Map() };
 for (const lang of LANGS) {
   for (const area of AREAS) {
-    const name = `${lang}.${area}.ts`;
+    const name = `${lang}-${area}.ts`;
     let lines;
     try {
       lines = readFileSync(join(dictDir, name), 'utf8').split('\n');
@@ -97,7 +97,7 @@ for (const lang of LANGS) {
   }
 }
 for (const name of readdirSync(dictDir)) {
-  const m = name.match(/^(fr|sw)\.(.+)\.ts$/);
+  const m = name.match(/^(fr|sw)-(.+)\.ts$/);
   if (m && !AREAS.includes(m[2])) fail(`src/i18n/council/${name}: unknown area "${m[2]}"`);
 }
 

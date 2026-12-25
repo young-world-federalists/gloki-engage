@@ -520,6 +520,11 @@ const IssuePage: React.FC<IssuePageProps> = ({
             )}
             {slots.stage && <div className={styles.stage}>{slots.stage}</div>}
             {slots.context && <div className={styles.context}>{slots.context}</div>}
+            {/* On a phone "About this issue" is not shown, so its link to share stands at the end. */}
+            <button type="button" className={clsx(styles.share, styles.shareAtEnd)} onClick={() => void share()}>
+              <Share2 size={18} aria-hidden="true" />
+              {t('pathway.issue.share', 'Share this issue')}
+            </button>
           </div>
         </div>
       </main>
