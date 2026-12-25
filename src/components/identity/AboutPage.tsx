@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
 import { isBeta } from '../../appMode';
 import { useAppSelector } from '../../store/hooks';
@@ -51,8 +52,8 @@ const AboutPage: React.FC = () => {
                   'This is a test version. It has sign-up with a passkey, vouching by people who know you, and one shared forum. Communities, issues and voting are being built and are not part of this test.',
                 )
               : t(
-                  'about.today.full',
-                  'This is a pilot. Communities can raise an issue, discuss it, propose solutions and vote. A result here is a test result. It is not a binding decision, and it is not a law.',
+                  'council.c.about.today',
+                  'This is an early version. Communities can raise an issue, discuss it, propose solutions and vote. A result here is a test result. It is not a binding decision, and it is not a law.',
                 )}
           </p>
           <p className={styles.text}>
@@ -61,12 +62,18 @@ const AboutPage: React.FC = () => {
               'Not done yet: what you store is not encrypted, so whoever runs your node can read it. A lost passkey cannot be recovered. The software has not had a security audit.',
             )}
           </p>
+          {/* Not in the beta: the page speaks of communities and votes, which the beta does not have. */}
+          {!isBeta && (
+            <p className={styles.text}>
+              <Link className={styles.link} to="/identity/keeps">{t('council.c.keeps.title', 'What Gloki keeps')}</Link>
+            </p>
+          )}
         </section>
 
         <section className={styles.block} aria-labelledby="about-who">
           <h2 id="about-who" className={styles.blockTitle}>{t('about.who.title', 'Who makes it')}</h2>
           <p className={styles.text}>
-            {t('provenance.lineShort', 'Gloki is built by the Global Democracy Initiative, a project of Young World Federalists.')}
+            {t('council.c.provenance.short', 'Gloki is the app. The Global Democracy Initiative is the team that makes it.')}
           </p>
           <p className={styles.text}>
             <a className={styles.link} href={SITE_URL} target="_blank" rel="noopener noreferrer">

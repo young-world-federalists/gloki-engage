@@ -148,7 +148,9 @@ const OnboardingFlow: React.FC = () => {
   };
   const next = () => go(Math.min(index + 1, stepKeys.length - 1));
   const back = () => go(Math.max(index - 1, 0));
-  const exploreTo = isPilot ? pilotNext() : isBeta ? '/forum' : '/stage/problem';
+  // Home, which says how to join or start a community. It opens only with a saved profile (without one it
+  // leads back here), so after a save that failed: the problems.
+  const exploreTo = isPilot ? pilotNext() : isBeta ? '/forum' : saveState === 'failed' ? '/stage/problem' : '/';
   // An invitation the person opened before they had a profile: the last step takes them back to it.
   const [invite] = useState(() => pendingInvite());
   // The shared verification snapshot (the menu reads the same one). Unknown counts as "do not offer".
@@ -175,7 +177,8 @@ const OnboardingFlow: React.FC = () => {
               <Button fullWidth onClick={() => navigate(exploreTo)}>
                 {isBeta ? t('beta.forum.open', 'Open the forum') : t('onboarding.cta.explore', 'Explore Gloki')}
               </Button>
-              {notVerifiedYet && (
+              {/* The beta only: elsewhere being verified is never the next step (council plan, 25 Dec 2026). */}
+              {isBeta && notVerifiedYet && (
                 <Button variant="secondary" fullWidth onClick={() => navigate('/identity/verification')}>
                   {t('gate.getVerified', 'Get verified')}
                 </Button>

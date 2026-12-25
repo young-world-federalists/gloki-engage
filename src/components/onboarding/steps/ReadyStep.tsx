@@ -39,7 +39,7 @@ const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, 
       : t('onboarding.ready.failedTitle', 'Your profile is not saved');
   return (
     <section className={styles.step} aria-busy={saving || undefined}>
-      {/* You, not yet in: being verified is the next step, not this one. */}
+      {/* You, not yet in. */}
       <div className={styles.readyIcon}>
         <PersonFigure state="notYet" size={28} />
       </div>

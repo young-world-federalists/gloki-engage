@@ -1,0 +1,7 @@
+@use '../../styles/variables' as *;
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-md;
+}

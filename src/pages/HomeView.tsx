@@ -1,10 +1,11 @@
 import React, { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, Lightbulb, Vote, ScrollText, ArrowRight, Megaphone } from 'lucide-react';
+import { AlertCircle, Lightbulb, Vote, ScrollText, ArrowRight } from 'lucide-react';
 import { useAppSelector } from '../store/hooks';
 import { useAllInitiatives } from '../hooks/useAllInitiatives';
 import AppHeader from '../components/AppHeader';
-import { EmptyState, ErrorState } from '../components/shared';
+import { ErrorState } from '../components/shared';
+import EmptyHome from '../components/home/EmptyHome';
 import IssueCard from '../components/initiative/IssueCard';
 import { stepOf } from '../components/initiative/IssueCard.facts';
 import { useFeedReturn } from '../components/initiative/IssueCard.scroll';
@@ -154,12 +155,7 @@ const HomeView: React.FC = () => {
             <p>{t('home.loading', 'Loading what your communities are working on…')}</p>
           </div>
         ) : isEmpty && hasError ? null : isEmpty ? (
-          <EmptyState
-            className={styles.fullRow}
-            icon={<Megaphone size={32} aria-hidden />}
-            title={t('home.empty.title', 'Nothing here yet')}
-            message={t('home.empty.body', 'Join or create a community. Its problems, solutions and votes will show here.')}
-          />
+          <EmptyHome className={styles.fullRow} />
         ) : (
           <>
             {SECTIONS.map((section) => {

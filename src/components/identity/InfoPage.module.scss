@@ -56,6 +56,17 @@
   color: $text-soft;
 }
 
+.list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  font-size: $text-base;
+  line-height: 1.6;
+  color: $text;
+}
+
 // "The steps below are the plan": on the field tint, so it is read first and
 // stands apart from the steps it qualifies. No rule down the side.
 .planned {
