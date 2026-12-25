@@ -447,7 +447,7 @@ Where this differs from the text above, this is newer.
 - **The keepers' names** come from the build: `VITE_PILOT_BOX_KEEPERS`, two different names as `A Person|B Person`,
   each at most 80 characters. Unset or malformed, the pages name nobody and the organizer sees a warning before
   opening the vote. Set it before a real round, once both people have agreed to be named. The site's workflow
-  reads it from the variable `PILOT_BOX_KEEPERS`.
+  reads it from the repository variable of the same name.
 - **Two more reminders:** voting is open (no fixed time, so the kit says when to send it) and choose your name. The
   second goes out when voting closes, because the choice opens only then (decision 18), and names no deadline,
   because the organizer publishes by hand. They are in `moments.momentlessReminders`; `wholeKit` puts them in
