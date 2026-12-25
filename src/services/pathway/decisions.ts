@@ -51,3 +51,10 @@ export function coAuthorsOn(letter: 'A' | 'B' | 'C' = CO_AUTHORS): boolean {
 /** Default and shortest time a vote stays open under a fixed close. */
 export const VOTE_DEFAULT_DAYS = 5;
 export const VOTE_MIN_HOURS = 24;
+
+/**
+ * An issue created at or after this time in a members-only community is voted on
+ * by every member on the list when the vote starts. Issues from before keep
+ * verified members only. Set to the time of the publish that brings the rule.
+ */
+export const MEMBERS_VOTE_FROM = '2099-01-01T00:00:00Z';

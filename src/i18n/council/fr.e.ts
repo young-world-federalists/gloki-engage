@@ -1,0 +1,7 @@
+// Council plan, December 2026, French: keys `council.e.*`. Drafts, for native review.
+// One entry per line; `npm run check:council-i18n` checks it.
+import type { Dictionary } from '../types';
+
+const fr: Dictionary = {};
+
+export default fr;

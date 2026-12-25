@@ -5,9 +5,9 @@ import fr from './fr';
 import sw from './sw';
 import { pilotFr, pilotSw } from './pilot';
 import { pathwayFr, pathwaySw } from './pathway';
+import { councilFr, councilSw } from './council';
 import { interpolate, translatePlural } from './plural';
 import { startLocale } from './browserLocale';
-import { isPilot } from '../appMode';
 
 export type { Locale, Vars } from './types';
 
@@ -32,21 +32,21 @@ function frenchSpacing(dict: Dictionary): Dictionary {
   return out;
 }
 
-// The pilot round's and the issue pathway's strings live in their own files
-// (src/i18n/pilot/, src/i18n/pathway/), merged here.
+// The pilot round's, the issue pathway's and the council plan's strings live in
+// their own files (src/i18n/pilot/, src/i18n/pathway/, src/i18n/council/), merged here.
 const DICTS: Record<Locale, Dictionary> = {
   en,
-  fr: frenchSpacing({ ...fr, ...pilotFr, ...pathwayFr }),
-  sw: { ...sw, ...pilotSw, ...pathwaySw },
+  fr: frenchSpacing({ ...fr, ...pilotFr, ...pathwayFr, ...councilFr }),
+  sw: { ...sw, ...pilotSw, ...pathwaySw, ...councilSw },
 };
 
 export const STORAGE_KEY = 'gloki.locale';
 
 /**
  * Read the persisted locale outside React (for class components / pre-provider
- * code such as ErrorBoundary). When storage is blocked or empty: English, and in
- * the pilot build the browser's language where that is French or Swahili. That
- * one is not stored, so only a choice the person makes is remembered.
+ * code such as ErrorBoundary). When storage is blocked or empty: the browser's
+ * language where the app speaks it, else English. That one is not stored, so
+ * only a choice the person makes is remembered.
  * Components inside the tree should use `useI18n().locale` instead.
  */
 export function getStoredLocale(): Locale {
@@ -56,7 +56,7 @@ export function getStoredLocale(): Locale {
   } catch {
     /* localStorage unavailable: nothing was chosen */
   }
-  return startLocale(chosen, isPilot ? navigator.languages : []);
+  return startLocale(chosen, navigator.languages);
 }
 
 /**
