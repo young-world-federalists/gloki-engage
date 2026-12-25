@@ -46,7 +46,6 @@ const fr: Dictionary = {
   'pilot.join.device.why': "Pourquoi cet appareil ?",
   'pilot.join.waiting.yourself': "L’application ne prévient personne que vous attendez. Envoyez-le donc vous-même.",
   'pilot.join.inApp.copy': "Copier le lien",
-  'pilot.join.seen': "Les membres du tour voient votre nom, votre pays, ainsi que tous vos projets, cosignatures et commentaires. Les projets soumis au vote sont publiés avec le résultat. Ce que vous publiez dans le tour y reste et ne peut pas être effacé.",
   'pilot.join.host': "Ce tour est hébergé sur {host}.",
   'pilot.join.signin.title': "Se connecter",
   'pilot.join.signin.join': "Rejoindre « {title} »",

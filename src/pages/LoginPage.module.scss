@@ -78,13 +78,6 @@
   color: $text;
 }
 
-.trustNote {
-  margin: 0;
-  font-size: $text-sm;
-  line-height: $leading-read;
-  color: $text-soft;
-}
-
 .block {
   display: flex;
   flex-direction: column;
@@ -172,8 +165,7 @@
   color: $text;
 }
 
-// The node address field (always shown in the full app, behind "Use a
-// different node" in the beta).
+// The node address field, behind "I use a different node".
 .inputGroup {
   display: flex;
   flex-direction: column;
@@ -275,6 +267,48 @@
     outline: $focus-ring-width solid $focus-ring;
     outline-offset: 2px;
     border-radius: $radius-sm;
+  }
+}
+
+// The front door (main, staging, the plain dev build): two buttons right under
+// the title, everything that explains below them.
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.more,
+.moreColumn {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xl;
+  min-width: 0;
+}
+
+.footLink {
+  margin: 0 0 (-$spacing-lg);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: $touch-target-min;
+    font-family: $font-display;
+    font-weight: $font-medium;
+    font-size: $text-sm;
+    color: $text;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+
+    &:hover {
+      text-decoration-thickness: 2px;
+    }
+
+    &:focus-visible {
+      outline: $focus-ring-width solid $focus-ring;
+      outline-offset: 2px;
+      border-radius: $radius-sm;
+    }
   }
 }
 
@@ -382,6 +416,20 @@
   .act {
     max-width: 30rem;
     padding-top: $spacing-sm;
+  }
+
+  // What explains sits under both columns, on the same two columns.
+  .more {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    column-gap: 3.5rem; // the page's own gap: `gap` above would narrow it
+    align-items: start;
+    margin-top: $spacing-lg;
+  }
+
+  .footLink {
+    grid-column: 1 / -1;
   }
 
   .provenance {

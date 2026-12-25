@@ -244,8 +244,8 @@ test('tallyOnBallot counts hearts on the ballot only, and the ballots that gave 
     [CAROL]: { 1: 4, 3: 25 },
     [WRITER]: { 3: 1, 4: 0 },
   };
-  assert.deepEqual(tallyOnBallot(allocations, ['1', '2']), { totals: { 1: 5, 2: 4 }, offBallotBallots: 2 });
-  assert.deepEqual(tallyOnBallot({}, ['1']), { totals: {}, offBallotBallots: 0 });
+  assert.deepEqual(tallyOnBallot(allocations, ['1', '2']), { totals: { 1: 5, 2: 4 }, offBallotBallots: 2, notOnListBallots: 0 });
+  assert.deepEqual(tallyOnBallot({}, ['1']), { totals: {}, offBallotBallots: 0, notOnListBallots: 0 });
 });
 
 // ─── votersAmong ───────────────────────────────────────────────────────────

@@ -2,24 +2,12 @@ import React from 'react';
 import { CalendarPlus, Video } from 'lucide-react';
 import { Button, useToast } from '../../shared';
 import { Countdown, Section, WhatIs, whenText } from '../shared';
+import { downloadCalendar } from '../shared/calendarFile';
 import { useI18n } from '../../../i18n';
 import { useDemoLink } from '../../../hooks/useDemoMode';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { moments, paths, type Moment } from '../../../services/pilot';
 import styles from './RoundHome.module.scss';
-
-/** Hands a calendar file to the browser. */
-function download(text: string, name: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  // Some phones read the file only after the tap has ended.
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 /** The way into a call shows this long before it starts: earlier it would lead to an empty room. */
 const DOOR_MS = 30 * 60_000;
@@ -41,7 +29,7 @@ const LiveMoments: React.FC<{ now: number }> = ({ now }) => {
       const page = paths.absoluteLink(demoLink(paths.roundPath(ref)), window.location.origin, import.meta.env.BASE_URL);
       const text = moments.icsFor(m, round, page, undefined, { phrases });
       if (!text) throw new Error('this moment has no usable time');
-      download(text, `gloki-${m.key.replace(/[^\w-]+/g, '-')}.ics`);
+      downloadCalendar(text, `gloki-${m.key.replace(/[^\w-]+/g, '-')}.ics`);
       toast.show({ message: t('pilot.home.live.saved', 'Calendar file saved. Open it to add the date.'), tone: 'success' });
     } catch (error) {
       console.error('[Pilot] could not make the calendar file', error);

@@ -43,7 +43,6 @@ const fr: Dictionary = {
   'pathway.issue.aboutStep': "Étape",
   'pathway.issue.aboutStepValue': "{n} sur 5, {stage}",
   'pathway.issue.share': "Partager ce sujet",
-  'pathway.issue.linkCopied': "Le lien vers ce sujet est copié.",
   'pathway.issue.linkNotCopied': "Le lien n'a pas été copié. Copiez-le depuis la barre d'adresse.",
   'pathway.issue.railHeading': "Tous les sujets, par étape",
   'pathway.issue.secondedHeading': "Qui l'a appuyé",

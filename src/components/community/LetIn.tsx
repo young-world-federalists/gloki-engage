@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Banner, Button } from '../shared';
 import { useT } from '../../i18n';
-import { isPilot } from '../../appMode';
 import { communityAccess, communityEdition, letIn, myOpenInvitations, takeBackInvitation } from '../../services/contracts/glokiEngageCommunity';
 import { agentInRequest, knockInParams, nameInParams, requestInParams } from '../../utils/joinRequest';
 import styles from './LetIn.module.scss';
@@ -22,7 +21,7 @@ interface LetInProps {
  * a person who may join, from the link or code that person sent them. Renders
  * nothing for an open community. Opened from a person's link, it names them
  * where it can, and, when they also asked this member to vouch for them, offers
- * that vouch on the same page: a newcomer from an invitation asks for both.
+ * that vouch on the same page.
  */
 const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
   const t = useT();
@@ -164,7 +163,7 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
   return (
     <section ref={sectionRef} className={styles.letIn} aria-labelledby="letInTitle">
       <p className={styles.note}>
-        {t('members.membersOnlyNote', 'Only members can read this community: its problems, solutions and comments, and this list.')}
+        {t('council.b.membersOnlyNote', "Only members can read this community: its problems, solutions and comments, and this list. The people who run the members' servers can read it too.")}
       </p>
       <h2 id="letInTitle" className={styles.title}>
         {requesterName
@@ -224,9 +223,7 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
               : t('members.letIn.vouchTitle', 'Vouch for them?')}
           </h3>
           <p className={styles.help}>
-            {isPilot
-              ? t('pilot.shared.vouchHelp', 'Vouch only if you know this person and that this account is theirs.')
-              : t('members.letIn.vouchHelp', 'Vouch only if you know this person and that this account is theirs. Voting needs people others have vouched for.')}
+            {t('council.b.vouch.meaning', 'Vouch only for someone you know: you have met them, or worked with them over time. One video call with a stranger is not enough. You cannot take a vouch back.')}
           </p>
           {vouchOutcome?.tone !== 'success' && (
             <Button variant="primary" loading={vouching} onClick={handleVouch}>

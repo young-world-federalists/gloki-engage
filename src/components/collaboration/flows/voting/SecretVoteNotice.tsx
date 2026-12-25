@@ -273,9 +273,6 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
       </Banner>
     );
   }
-  if (enrolment === 'elsewhere') {
-    return <BallotPaperElsewhere papers={papers} place={view.paper} inVote onChanged={onLocalChange} />;
-  }
   if (!poll.safe) {
     return (
       <Banner tone="error" title={t('mechanisms.secret.unsafeTitle', 'This vote cannot be trusted from here')}>
@@ -291,6 +288,10 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
         {t('mechanisms.secret.thinBody', 'Only {n} of the voters on the list are members who may vote here with the ballot paper they hold now, as far as this device can tell, and it takes {min} to keep a ballot secret. The list cannot change, so this app will not make a ballot here. Tell the organiser.', { n: crowd.peers, min: view.peersNeeded })}
       </Banner>
     );
+  }
+  // After the checks that stop every voter alike: a vote no ballot can be made for never points to a key to bring.
+  if (enrolment === 'elsewhere') {
+    return <BallotPaperElsewhere papers={papers} place={view.paper} inVote onChanged={onLocalChange} />;
   }
   const strangers = !!crowd && crowd.strangers > 0;
   // A list that leaves most members out hides each voter among few: said before they vote, not refused, because members who came after the set-up are left out by design.

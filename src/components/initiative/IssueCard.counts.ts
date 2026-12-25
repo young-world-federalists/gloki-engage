@@ -47,8 +47,11 @@ interface Where {
   demo: boolean;
 }
 
+/** A count, and at the Vote whose open ballots it counted: a members vote counts its list alone. */
+type CountRead = CardCount & { voters?: string[] };
+
 interface Entry {
-  value: CardCount | null;
+  value: CountRead | null;
   /** When it was last read, and how many writes to the issue this browser had seen then. */
   at: number;
   writes: number;
@@ -72,7 +75,7 @@ function entryFor(key: string): Entry {
 const stale = (entry: Entry, where: Where): boolean =>
   where.demo || entry.value === null || entry.writes !== writesSeen(where.issueId) || Date.now() - entry.at > OLD_MS;
 
-async function countOf({ serverUrl, publicKey, issueId, step }: Where): Promise<CardCount | null> {
+async function countOf({ serverUrl, publicKey, issueId, step }: Where): Promise<CountRead | null> {
   const part = await resolveInitiativeStageContract(serverUrl, publicKey, issueId, READ[step].part);
   if (!part?.contractId) return null;
   const raw = await contractRead({
@@ -81,7 +84,8 @@ async function countOf({ serverUrl, publicKey, issueId, step }: Where): Promise<
     contractId: part.contractId,
     method: { name: READ[step].method, values: {} } as IMethod,
   });
-  return countIn(step, raw, publicKey);
+  const count = countIn(step, raw, publicKey);
+  return count && step === 'vote' ? { ...count, voters: Object.keys(raw as object) } : count;
 }
 
 function read(entry: Entry, where: Where): Promise<void> {
@@ -117,7 +121,7 @@ function read(entry: Entry, where: Where): Promise<void> {
  * One count of an issue at a step (null `step`: none). Shared by every card of
  * the issue; null until read, or when the issue has nothing to count there.
  */
-function useIssueCount(issueId: string, step: CountedStep | null): CardCount | null {
+function useIssueCount(issueId: string, step: CountedStep | null): CountRead | null {
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const demo = isDemoDataMode();
@@ -155,6 +159,8 @@ function useIssueCount(issueId: string, step: CountedStep | null): CardCount | n
 export interface IssueCardFacts {
   /** The one count that fits the step (seconds, causes, solutions, people who voted, backers); null until read or when there is none. */
   count: number | null;
+  /** At an open vote: the ids `count` counted; null for the other steps or until read. */
+  voters: readonly string[] | null;
   /** At an open vote the reader voted in: "You voted. See the results so far." or "You voted.". */
   afterVote: Msg | null;
 }
@@ -176,10 +182,11 @@ export function useIssueCardFacts(issueId: string, step: Step | null, enabled: b
     !enabled || !step || step === 'problem' ? null : step === 'vote' ? (overview && !secret ? 'vote' : null) : step;
   const counted = useIssueCount(issueId, countStep);
 
-  if (step === 'problem') return { count: overview && snapshot.tally ? snapshot.tally.up : null, afterVote: null };
-  if (!countStep) return { count: null, afterVote: null };
+  if (step === 'problem') return { count: overview && snapshot.tally ? snapshot.tally.up : null, voters: null, afterVote: null };
+  if (!countStep) return { count: null, voters: null, afterVote: null };
   return {
     count: counted?.n ?? null,
+    voters: counted?.voters ?? null,
     afterVote: countStep === 'vote' && counted?.mine ? afterVoteNow(votePlanFor(properties, 'vote')) : null,
   };
 }

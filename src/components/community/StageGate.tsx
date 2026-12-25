@@ -6,12 +6,20 @@ import { useAppSelector } from '../../store/hooks';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { useOrganization } from '../../hooks/useOrganization';
+import { useMemberList, useVoters } from '../../hooks/useVoters';
 import type { PipelineStage } from '../../services/trust';
-import { BOX, msgText } from '../../services/pathway/progressMessages';
+import { BOX, VOTERS, msgText } from '../../services/pathway/progressMessages';
+import { isAmong } from '../../services/pathway/voters';
 
 interface Props {
   communityId: string;
   stage: PipelineStage;
+  /**
+   * The issue, at its Vote and Mandate: the gate then follows the vote's own rule (hooks/useVoters.ts).
+   * In a members vote the people on its list may vote and any member may back the mandate. Left out,
+   * the community's rule for the stage.
+   */
+  issueId?: string;
   /** The participation flow to gate. Always-visible read-only content stays OUTSIDE this. */
   children: React.ReactNode;
   /**
@@ -34,7 +42,7 @@ interface Props {
  * The hook's canCurrentUserParticipate already encodes membership + trust, so the
  * gate only needs the rule + the user's vouch count to word the message.
  */
-const StageGate: React.FC<Props> = ({ communityId, stage, children, voteMode, pathway = false }) => {
+const StageGate: React.FC<Props> = ({ communityId, stage, issueId, children, voteMode, pathway = false }) => {
   const { t, tn } = useI18n();
   const navigate = useNavigate();
   const { canCurrentUserParticipate, ruleFor, isMember, currentUserVouchCount, isReady } = useCommunityTrust(communityId);
@@ -42,8 +50,25 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children, voteMode, pa
   const me = useAppSelector((s) => s.user.publicKey);
   const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
   const membersLoading = useAppSelector((s) => s.communities.membersLoading[communityId]);
+  const ofVote = stage === 'vote' || stage === 'mandate' ? issueId : undefined;
+  const voters = useVoters(ofVote, ofVote ? communityId : undefined, { want: 'rule' });
+  const { members: memberList } = useMemberList(ofVote ? communityId : undefined);
   // Vouches needed now, from the verification contract (fewer than four while the network is small).
   const { required, phase, status: registryStatus, error: registryError } = useVerificationRegistry();
+
+  const join = (
+    <Banner
+      tone="info"
+      title={pathway ? undefined : t('gate.members.title', 'Members only')}
+      action={
+        <Button size="sm" variant={pathway ? 'secondary' : 'primary'} onClick={() => navigate('/welcome')}>
+          {t('gate.join', 'Join in')}
+        </Button>
+      }
+    >
+      {t('gate.members.body', 'Join this community to take part here. You can keep reading either way.')}
+    </Banner>
+  );
 
   // S33 — organizations never participate, at any stage, on any rule. This has
   // to come BEFORE the trust checks: pilot communities open their stages to
@@ -66,6 +91,28 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children, voteMode, pa
         )}
       </Banner>
     );
+  }
+
+  // The vote's own rule. While it is read, and when its plan cannot be, the ballot below says so itself.
+  if (ofVote && (voters.status === 'loading' || (stage === 'vote' && voters.missing === 'plan'))) return <>{children}</>;
+  if (ofVote && voters.who === 'members') {
+    if (stage === 'mandate' ? isAmong(memberList, me) : voters.mayVote(me ?? '')) return <>{children}</>;
+    if (voters.missing === 'list') {
+      return (
+        <Banner
+          tone="warning"
+          action={
+            <Button size="sm" variant={pathway ? 'secondary' : 'primary'} onClick={() => void voters.retry()}>
+              {t('common.retry', 'Try again')}
+            </Button>
+          }
+        >
+          {msgText(t, tn, VOTERS.unread())}
+        </Banner>
+      );
+    }
+    if (voters.joinedLate) return <Banner tone="info">{msgText(t, tn, VOTERS.joinedLate())}</Banner>;
+    return join;
   }
 
   // While loading, don't flash a block: show the flow (reads are harmless in the mock).
@@ -109,19 +156,7 @@ const StageGate: React.FC<Props> = ({ communityId, stage, children, voteMode, pa
   }
 
   // The user isn't a member, under 'members' or 'verified' ('anyone' never blocks)
-  return (
-    <Banner
-      tone="info"
-      title={pathway ? undefined : t('gate.members.title', 'Members only')}
-      action={
-        <Button size="sm" variant={pathway ? 'secondary' : 'primary'} onClick={() => navigate('/welcome')}>
-          {t('gate.join', 'Join in')}
-        </Button>
-      }
-    >
-      {t('gate.members.body', 'Join this community to take part here. You can keep reading either way.')}
-    </Banner>
-  );
+  return join;
 };
 
 export default StageGate;

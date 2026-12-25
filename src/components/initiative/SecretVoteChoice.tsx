@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useAppSelector } from '../../store/hooks';
 import { useT, useTn } from '../../i18n';
 import { Button } from '../shared';
-import { useCommunityTrust } from '../../hooks/useCommunityTrust';
-import { canParticipate } from '../../services/trustModel';
+import { useVoters } from '../../hooks/useVoters';
+import { VOTERS, msgText } from '../../services/pathway/progressMessages';
 import { secretVoteOffered } from '../../services/secretVote';
 import { MIN_VOTERS, papersFor, readPapers } from '../../services/contracts/secretBallot';
 import { NO_BALLOT_PAPERS } from '../../services/contracts/glokiEngageCommunity';
@@ -24,6 +24,7 @@ export interface SecretChoiceState {
 }
 
 interface SecretVoteChoiceProps {
+  issueId: string;
   communityId: string;
   /** Told whenever the state changes, so the sheet can offer "Secret" or say why not. */
   onChange?: (state: SecretChoiceState) => void;
@@ -36,24 +37,23 @@ interface SecretVoteChoiceProps {
  * vote is and is not. The list itself is made at an author's set-up (SecretVoteOrganizer). Reads
  * the same as the old set-up card did, and writes nothing.
  */
-const SecretVoteChoice: React.FC<SecretVoteChoiceProps> = ({ communityId, onChange }) => {
+const SecretVoteChoice: React.FC<SecretVoteChoiceProps> = ({ issueId, communityId, onChange }) => {
   const t = useT();
   const tn = useTn();
   const offered = secretVoteOffered();
   const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
-  const { ruleFor, trustOf, trustKnown, isReady } = useCommunityTrust(communityId);
+  const communityName = useAppSelector((s) => String(s.communities.communityProperties[communityId]?.name ?? ''));
+  const { ids, who } = useVoters(offered ? issueId : undefined, offered ? communityId : undefined);
   const [withPaper, setWithPaper] = useState<number | null>(null);
   const [noPapers, setNoPapers] = useState(false);
   const [failed, setFailed] = useState(false);
   const [asked, setAsked] = useState(0);
 
-  // Who may vote: the members the community's rule for the Vote stage lets take part, once every
-  // member's trust is known (a count from half the answers would leave people out).
-  const settled = isReady && Array.isArray(members) && members.every(trustKnown);
-  const voters = useMemo(
-    () => (settled && Array.isArray(members) ? members.filter((m) => canParticipate(ruleFor('vote'), trustOf(m), true)) : []),
-    [settled, members, ruleFor, trustOf],
-  );
+  // Who may vote if the vote started now (hooks/useVoters.ts), once every answer is in (a count from
+  // half the answers would leave people out).
+  const settled = ids !== null;
+  const voters = useMemo(() => ids ?? [], [ids]);
+  const membersVote = who === 'members';
 
   useEffect(() => {
     if (!offered || !settled) return undefined;
@@ -110,7 +110,7 @@ const SecretVoteChoice: React.FC<SecretVoteChoiceProps> = ({ communityId, onChan
               other: '{r} of the {m} members will be on the voter list.',
             }, { r: withPaper, m: memberCount })}
           </p>
-          {unverified > 0 && (
+          {!membersVote && unverified > 0 && (
             <p className={styles.line}>
               {tn('pathway.voteSetup.unverified', unverified, {
                 one: '1 member is not verified yet, so cannot be on it.',
@@ -118,7 +118,12 @@ const SecretVoteChoice: React.FC<SecretVoteChoiceProps> = ({ communityId, onChan
               }, { u: unverified })}
             </p>
           )}
-          {without > 0 && (
+          {without > 0 && membersVote && (
+            <p className={styles.line}>
+              {msgText(t, tn, VOTERS.noPaper(without, voters.length, communityName || t('pathway.mandate.theCommunity', 'the community')))}
+            </p>
+          )}
+          {without > 0 && !membersVote && (
             <p className={styles.line}>
               {tn('pathway.voteSetup.noPaper', without, {
                 one: '1 other member cannot be on it: they have not opened the community since secret votes began.',

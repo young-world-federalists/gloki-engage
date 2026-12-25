@@ -34,15 +34,24 @@ import { useIssueSnapshot } from '../../hooks/useIssueSnapshot';
 import { useIssueMovers } from '../../hooks/useIssueMovers';
 import { usePersonNames } from '../../hooks/usePersonNames';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
+import { useVoters } from '../../hooks/useVoters';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import {
   fetchCommunityMembers,
   fetchCommunityProperties,
   fetchGlokiEngageCommunityDetails,
 } from '../../store/slices/communitiesSlice';
+import { HAS_PILOT_ROUTES } from '../../appMode';
+import { has } from '../../features';
 import { isDemoDataMode } from '../../services/dataMode';
+import { roundPath } from '../../services/pilot/paths';
+import type { RoundRef } from '../../services/pilot/types';
 import { TEXT_EDITED_PROPERTY } from '../../services/contracts/issueText';
+import { shareMessage } from '../../services/pathway/messages';
+import { closingTime, votePlanFor } from '../../services/pathway/plan';
+import { pathwayFormat } from '../../services/pathway/progressMessages';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
+import { shareOrCopy } from '../../utils/shareText';
 import PageUnreachable from '../PageUnreachable';
 import { useIssueSlots } from './IssuePage.slots';
 import cs from '../Container.module.scss';
@@ -133,6 +142,32 @@ export const IssueMembersOnly: React.FC<{ communityId: string }> = ({ communityI
   );
 };
 
+/** A pilot round opened at an issue's address: where it is, and none of the pathway's steps, ballots or moves. */
+const IssueIsRound: React.FC<{ round: RoundRef; title: string; communityName?: string }> = ({ round, title, communityName }) => {
+  const t = useT();
+  const navigate = useNavigate();
+  const back = useIssueBack(round.community, true);
+  // Some builds have no round pages (the main site, the beta): the sentence stands alone there.
+  const opens = HAS_PILOT_ROUTES && has('pilotRounds');
+  return (
+    <div className={clsx(cs.container, styles.page)}>
+      <AppHeader showBack onBack={back} title={title} titleSize="item" titleMark="h1" caption={<IssueCaption name={communityName} />} />
+      <main id="main" tabIndex={-1} className={styles.main}>
+        <div className={styles.narrow}>
+          <Banner
+            tone="info"
+            action={opens && (
+              <Button size="sm" variant="secondary" onClick={() => navigate(roundPath(round))}>{t('council.f.issue.openRound', 'Open the round')}</Button>
+            )}
+          >
+            {t('council.f.issue.isRound', 'This is a round. It runs on its own page.')}
+          </Banner>
+        </div>
+      </main>
+    </div>
+  );
+};
+
 /**
  * The problem: in full at the Problem step, with its facts under it; from Causes on two lines,
  * and "Show all" / "Show less" opens the rest and the facts. The facts stay mounted while folded
@@ -214,7 +249,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
   focus,
   titleHint,
 }) => {
-  const { t, tn } = useI18n();
+  const { t, tn, locale } = useI18n();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -234,6 +269,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
   const stage = snapshot.shownStage;
   const { names: movers } = useIssueMovers(issueId);
   const trust = useCommunityTrust(holdsCommunity ? communityId : undefined);
+  const voters = useVoters(issueId, holdsCommunity ? communityId : undefined, { want: 'rule' });
   const author = details?.author ?? '';
   const nameOf = usePersonNames(author ? [author] : NO_IDS, holdsCommunity ? communityId : undefined);
   const back = useIssueBack(communityId, holdsCommunity);
@@ -348,21 +384,22 @@ const IssuePage: React.FC<IssuePageProps> = ({
     const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     // The address names the issue's node and agent, never anything the reader wrote.
     const url = `${window.location.origin}${base}/initiative/${encodeURIComponent(host)}/${encodeURIComponent(agent)}/${communityId}/${issueId}${demo ? '?demo=true' : ''}`;
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ url });
-      } catch {
-        /* the person closed the share sheet */
-      }
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.show({ message: t('pathway.issue.linkCopied', 'The link to this issue is copied.'), tone: 'success' });
-    } catch {
+    const plan = votePlanFor(snapshot.properties, snapshot.liveStage);
+    const at = plan.kind === 'plan' ? closingTime(plan.plan) : null;
+    const about = { title, community: communityName || t('pathway.mandate.theCommunity', 'the community'), membersOnly, link: url };
+    const message = shareMessage({
+      ...about,
+      kind: 'tellMembers',
+      stage: snapshot.liveStage,
+      close: plan.kind === 'plan' && at ? { kind: plan.plan.rules.close, date: pathwayFormat(locale).time(at) } : null,
+    }, { t, tn }) ?? shareMessage({ ...about, kind: 'issue' }, { t, tn });
+    const sent = await shareOrCopy(message ?? url);
+    if (sent === 'copied') {
+      toast.show({ message: t('council.d.issue.copied', 'The message with the link is copied.'), tone: 'success' });
+    } else if (sent === 'failed') {
       toast.show({ message: t('pathway.issue.linkNotCopied', 'The link was not copied. Copy it from the address bar.'), tone: 'error' });
     }
-  }, [host, agent, communityId, issueId, demo, toast, t]);
+  }, [host, agent, communityId, issueId, demo, toast, t, tn, locale, title, communityName, membersOnly, snapshot.properties, snapshot.liveStage]);
 
   const createdMs = details?.createdAt ? Date.parse(details.createdAt) : NaN;
   const time = Number.isFinite(createdMs) ? formatTimeAgo(t, createdMs) : '';
@@ -380,6 +417,11 @@ const IssuePage: React.FC<IssuePageProps> = ({
   }
   if (!ready || !details) {
     return <IssueLoading communityId={communityId} title={titleHint} communityName={communityName} />;
+  }
+
+  // A pilot round is an ordinary issue on the network, and nothing of the issue pathway applies to it.
+  if (snapshot.properties.pilot_round) {
+    return <IssueIsRound round={{ server: host, agent, community: communityId, round: issueId }} title={title} communityName={communityName} />;
   }
 
   const counts = { seconded: snapshot.tally?.up ?? null, ...slots.counts };
@@ -424,7 +466,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
               className={styles.steps}
               stage={stage}
               movers={movers}
-              voteRule={trust.ruleFor('vote') === 'verified' ? 'verified' : 'members'}
+              voteRule={holdsCommunity && voters.status !== 'ready' ? null : voters.rule === 'verified' ? 'verified' : 'members'}
               counts={counts}
             />
             <div className={styles.side}>
@@ -471,13 +513,21 @@ const IssuePage: React.FC<IssuePageProps> = ({
               </section>
             </div>
             {slots.notice && <div className={styles.issueNotice}>{slots.notice}</div>}
+            {slots.stage && <div className={styles.stage}>{slots.stage}</div>}
+            {/* Takes the member's ballot paper if they have none. Says where it is only before the Vote step, while a new
+                paper can still count: at Vote a secret ballot says it for itself, and above an open ballot the note
+                read as "your vote here does not count". It is a note for later, so it stands after the step's own content. */}
             {!demo && isMember && (
               <div className={styles.notice}>
-                <BallotPaperNotice communityId={communityId} isMember />
+                <BallotPaperNotice communityId={communityId} isMember quiet={stage === 'vote' || stage === 'mandate'} />
               </div>
             )}
-            {slots.stage && <div className={styles.stage}>{slots.stage}</div>}
             {slots.context && <div className={styles.context}>{slots.context}</div>}
+            {/* On a phone "About this issue" is not shown, so its link to share stands at the end. */}
+            <button type="button" className={clsx(styles.share, styles.shareAtEnd)} onClick={() => void share()}>
+              <Share2 size={18} aria-hidden="true" />
+              {t('pathway.issue.share', 'Share this issue')}
+            </button>
           </div>
         </div>
       </main>

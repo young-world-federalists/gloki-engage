@@ -15,8 +15,10 @@ import NotFound from '../../pages/NotFound';
 import LoadingState from '../shared/LoadingState';
 import EmptyState from '../shared/EmptyState';
 import ErrorState from '../shared/ErrorState';
-import { useT } from '../../i18n';
+import { useI18n } from '../../i18n';
+import { VOTERS, msgText } from '../../services/pathway/progressMessages';
 import { useDemoMode } from '../../hooks/useDemoMode';
+import { useMembersOnly } from '../initiative/nowNext/shareBasics';
 import { errorText } from '../../services/errorText';
 import { useIssueMoverDetail } from '../../hooks/useIssueMovers';
 import cs from '../../pages/Container.module.scss';
@@ -89,12 +91,13 @@ const MandateIfFound: React.FC<MandateRouteProps> = ({ communityId, mandateId, r
 const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }> = ({ communityId, mandateId }) => {
   const navigate = useNavigate();
   const [ratifyToken, setRatifyToken] = React.useState(0);
-  const t = useT();
+  const { t, tn } = useI18n();
   const demo = useDemoMode();
   const data = useMandate(mandateId, communityId, ratifyToken);
   const { mandate, state, record, error } = data;
   // The issue's authors may start a new issue from a vote that ended with no winner.
   const { isMover } = useIssueMoverDetail(mandateId ?? '');
+  const membersOnly = useMembersOnly(communityId ?? '');
   // Demo page: the conviction control and its live count stay as they were.
   const [backingOpen, setBackingOpen] = React.useState(false);
   const liveBackers = useLiveBackers(demo ? mandateId : undefined, backingOpen ? 1 : 0);
@@ -123,6 +126,9 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
               message={t('mandate.real.noResult', 'This issue has no result yet. The mandate shows here after the vote.')}
             />
           )}
+          {state === 'noList' && (
+            <ErrorState message={msgText(t, tn, VOTERS.unread())} onRetry={data.refresh} />
+          )}
           {state === 'error' && (
             <ErrorState
               message={t('mandate.real.loadFailed', 'The mandate did not load. {detail}', { detail: errorText(error, t) })}
@@ -146,7 +152,7 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
         expanded={backingOpen}
         onToggle={() => setBackingOpen((v) => !v)}
       />
-      <MandateCard title={mandate.title} communityId={communityId ?? ''} mandateId={mandateId} />
+      <MandateCard title={mandate.title} record={record} community={data.communityName} membersOnly={membersOnly} communityId={communityId ?? ''} mandateId={mandateId} />
     </>
   ) : undefined;
 

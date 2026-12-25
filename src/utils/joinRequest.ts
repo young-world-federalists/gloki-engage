@@ -43,7 +43,8 @@ export function nameInParams(params: URLSearchParams): string {
   return cleanName(params.get(NAME_PARAM) ?? '');
 }
 
-function cleanName(value: string): string {
+/** A name a person typed, as one short line of plain text: no control or direction marks. */
+export function cleanName(value: string): string {
   const line = value
     .slice(0, NAME_LIMIT * 4)
     .replace(/[\u202A-\u202E\u2066-\u2069]/g, '')

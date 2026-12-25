@@ -21,6 +21,8 @@ const sw: Dictionary = {
   'pathway.vote.barPoints': "Pointi: {used} kati ya {pool}",
   'pathway.vote.barNote': "Si ya siri. Huwezi kuibadilisha baadaye.",
   'pathway.vote.disclosure': "Kura hii si ya siri. Yeyote anayeweza kusoma suala hili anaweza kuona nani alitoa mioyo kwa nini. Huwezi kubadilisha kura yako baada ya kuituma.",
+  'pathway.vote.openWhere': "Kura yako imepokelewa. Kura hii si ya siri, kwa hiyo mioyo yako inahifadhiwa kwenye suala lenyewe, kwa jina lako. Haijalishi ulitumia kivinjari gani, na hakuna sanduku la kura linalohusika.",
+  'pathway.vote.secretWhere': "Ukurasa huu ulikabidhi kura yako kwa masanduku ya kura kwa niaba yako. Hakuna programu ya sanduku ya kufungua wala sanduku la kuchagua: ukurasa unafanya hivyo wenyewe.",
   'pathway.vote.settingUp': "Kura ya siri inaandaliwa. Utaweza kupiga kura itakapofunguliwa.",
   'pathway.vote.planUnreadable': "Hatukuweza kusoma jinsi kura hii ilivyoandaliwa, kwa hiyo hakuna karatasi ya kura inayoonyeshwa. Jaribu tena, au pakia upya ukurasa.",
   'pathway.vote.planMismatch': "Karatasi hii ya kura inaacha nje suluhisho lililotimiza kanuni.",

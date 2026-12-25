@@ -110,6 +110,13 @@ export async function letIn(ref: RoundRef, agent: string): Promise<void> {
   await wait(WRITE_MS);
 }
 
+/** A made-up key for the sample round's link, which opens the sample whatever is after its `#`. */
+export async function makePersonalInvite(ref: RoundRef): Promise<string> {
+  assertRound(ref);
+  await wait(WRITE_MS);
+  return 'demo'.padEnd(64, '0');
+}
+
 /** The viewer is a member already. */
 export async function joinRound(ref: RoundRef): Promise<void> {
   assertRound(ref);

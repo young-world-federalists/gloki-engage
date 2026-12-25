@@ -1,0 +1,24 @@
+@use '../../styles/variables' as *;
+
+.text {
+  margin: 0;
+  font-size: $text-base;
+  line-height: $leading-ui;
+
+  & + & {
+    margin-top: $spacing-sm;
+  }
+}
+
+// Shown only when the browser refused to copy: one tap selects all of it.
+.link {
+  display: block;
+  margin-top: $spacing-sm;
+  padding: $spacing-sm;
+  border-radius: $radius-sm;
+  background: $surface;
+  color: $text;
+  font-size: $text-sm;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

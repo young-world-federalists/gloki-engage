@@ -21,6 +21,8 @@ const fr: Dictionary = {
   'pathway.vote.barPoints': "Points : {used} sur {pool}",
   'pathway.vote.barNote': "Pas secret. Vous ne pourrez plus le modifier.",
   'pathway.vote.disclosure': "Ce vote n'est pas secret. Toute personne qui peut lire ce sujet peut voir qui a donné des cœurs à quoi. Vous ne pourrez plus modifier votre vote après l'avoir envoyé.",
+  'pathway.vote.openWhere': "Votre vote est enregistré. Ce vote n'est pas secret : vos cœurs sont gardés sur le sujet lui-même, à votre nom. Peu importe le navigateur que vous avez utilisé, et aucune urne n'intervient.",
+  'pathway.vote.secretWhere': "Cette page a remis votre bulletin aux urnes pour vous. Il n'y a pas d'application d'urne à ouvrir ni d'urne à choisir : la page s'en charge.",
   'pathway.vote.settingUp': "Le vote secret est en cours de préparation. Vous pourrez voter dès qu'il sera ouvert.",
   'pathway.vote.planUnreadable': "Nous n'avons pas pu lire comment ce vote a été organisé, donc aucun bulletin n'est affiché. Réessayez ou rechargez la page.",
   'pathway.vote.planMismatch': "Ce bulletin laisse de côté une solution qui remplissait la règle.",

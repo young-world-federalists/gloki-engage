@@ -222,6 +222,11 @@
   }
 }
 
+.shareAtEnd {
+  justify-self: start;
+  margin-top: $spacing-lg;
+}
+
 // From a 56rem column: a 616 px main column and a 320 px side column. The side
 // column spans every row; the last row takes what it needs beyond the others.
 @container issue (min-width: 56rem) {
@@ -230,6 +235,10 @@
     grid-template-columns: minmax(0, 1fr) 20rem;
     grid-template-rows: repeat(6, auto) 1fr;
     column-gap: 2rem;
+  }
+
+  .shareAtEnd {
+    display: none;
   }
 
   .problemArea {
@@ -255,12 +264,12 @@
     grid-row: 3;
   }
 
-  .notice {
+  .stage {
     grid-column: 1;
     grid-row: 4;
   }
 
-  .stage {
+  .notice {
     grid-column: 1;
     grid-row: 5;
   }

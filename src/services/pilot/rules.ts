@@ -407,6 +407,17 @@ export function placeCounts(countries: string[], smallest = SMALLEST_PLACE_GROUP
   return out;
 }
 
+/**
+ * Whether a person wrote or co-signed the draft that was chosen: only they
+ * "helped write" the result. A co-signature counts on the chosen text itself,
+ * not on a version before it. Nobody did when no draft was chosen. (Not the
+ * published record's `wrote`, which says who wrote any draft on the ballot.)
+ */
+export function wroteChosen(drafts: Draft[], chosenId: number | null | undefined, agent: string | null | undefined): boolean {
+  const chosen = drafts.find((d) => d.id === chosenId);
+  return !!chosen && (sameAgent(chosen.author, agent) || chosen.cosigners.some((c) => sameAgent(c.agent, agent)));
+}
+
 // ─── Credits ────────────────────────────────────────────────────────────────
 
 /** One member, as the credits are made from. */

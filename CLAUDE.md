@@ -115,6 +115,10 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   the real layer until an approved consent text is in the build, and its form's address never comes from a
   round's settings. Its own site is `pilot2027.globaldemocracyinitiative.org`, published from a repository of
   its own with `VITE_BASE_PATH=/` (`tools/pilot-site/publish.yml`); `deploy.yml` stays the beta's.
+  Any member can make a link that lets one person in (`makePersonalInvite`); its key stands after the `#` only.
+  `VITE_PILOT_BOX_KEEPERS` names the two box keepers; never write a keeper's name in code or translations.
+  A new round takes the one approved consent text in the build; there is none, so research is off
+  (`researchOff.council.test.ts`).
   Every string in English, French and Swahili (`src/i18n/pilot/`). Never write "mandate",
   "DAO", "blockchain", "secure", "verified humans" or "first" about the pilot, nor that nobody can see a
   ballot: say "sealed until voting closes".
@@ -148,6 +152,29 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   issue property `vote_plan`; **an issue without `vote_plan` keeps today's ballot**. Code:
   `services/pathway/` (rules and words), `services/contracts/issuePlan.ts`, `components/initiative/`,
   `hooks/useIssueSnapshot.ts`, `i18n/pathway/`. See `ARCHITECTURE.md` and `docs/FOR_OURI_seam.md`.
+- **Who votes** (25 Dec 2026): in a members-only community, an issue raised from `MEMBERS_VOTE_FROM` on is
+  voted on by every member on the list when the vote starts, recorded as a `v: 2` plan whose voters are the
+  leading `listed` people of the community's own member list, in its order. Never sort that list on the way.
+  A `v: 1` plan or none keeps verified members, for good; so do open communities and pilot rounds.
+  `services/pathway/voters.ts` and `hooks/useVoters.ts` are the only place that says who may vote: never ask
+  `ruleFor('vote')` on a real page. A result says how far it reaches (`components/mandate/ResultReach.tsx`):
+  who could vote, who did, not audited, not binding. Never write that a community or the voters "decided".
+- **Joining never files a vouch request.** While fewer than four people are verified a request takes the
+  network's one place, so only the person asks, on "Get verified". The steward sees a dot when the place has
+  been held for a day (`services/stewardWatch.ts`); there is no automatic reset.
+- **Letting a group in:** a group link carries the member's door and never a key; at most 20 people per
+  approval, each ticked by hand, no "select all" (`components/community/WaitingList.tsx`).
+- **Links and previews** (`vite.config.ts` `PREVIEWS`, `tools/site-pages.mjs`): one general card per site, and
+  real pages for a few fixed addresses. Never a page per community, person, issue or result: it would name a
+  members-only community to strangers. A link with a key (`#k=`) goes by copy or the share sheet, never inside
+  a `wa.me` address. A members-only community's message has no title and no result (`utils/shareText.ts`).
+- **"What Gloki keeps"** (`/identity/keeps`, `KeepsPage.tsx`): each sentence names the code that makes it true
+  in a comment. Change that code, and check the sentence.
+- **Dates:** home lists open votes at the top; an issue card names the closing time. A card of a secret vote never
+  knows that its reader voted: same requests, same words. The calendar file (`services/calendar.ts`) of a
+  members-only community names neither the issue nor the community.
+- Words added by the council plan have keys `council.<letter>.*` in `src/i18n/council/`
+  (`npm run check:council-i18n`, `npm run test:council`). The app starts in the phone's language on every site.
 - Country utilities: `src/utils/countries.ts` — 197 countries (ISO 3166-1), `getCountryByCode()`, `getCountryColor()`, `getCountryName()`, `getCountryFlag()`
 - `SearchableSelect` (`components/shared/SearchableSelect.tsx`): reusable searchable dropdown
 

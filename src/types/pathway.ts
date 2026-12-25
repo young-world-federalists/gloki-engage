@@ -66,6 +66,10 @@ export interface ProgressInput {
   plannedUntil: string | null;
   rules: VoteRules;
   voteRule: 'members' | 'verified';
+  /** A members vote that started before this reader joined: they cannot vote in it. */
+  joinedLate?: boolean;
+  /** Who can vote could not be read on this device: nothing is said about it, and no ballot is offered. */
+  votersUnread?: boolean;
   secretOffered: boolean;
   community: string;
   now: string;
@@ -88,7 +92,7 @@ export interface MoveEffects {
   ballot: { on: string[]; off: { id: string; why: 'merged' | 'noBacker' }[] } | null;
 }
 
-/** Stored in the issue's `vote_plan` property when a vote starts. Holds nothing about members. */
+/** Stored in the issue's `vote_plan` property when a vote starts. Names no member. */
 export interface VotePlanV1 {
   v: 1;
   mode: 'open' | 'secret';
@@ -101,6 +105,22 @@ export interface VotePlanV1 {
   ballotAt?: string;
   changes: VoteChange[];
 }
+
+/**
+ * The plan of a members vote (`v: 2`): every member on the community's list when it started may
+ * vote. An app from before it cannot read it, so it offers no ballot and rewrites nothing.
+ */
+export interface VotePlanV2 extends Omit<VotePlanV1, 'v'> {
+  v: 2;
+  who: 'members';
+  /** How many members the community had when the vote started: the first `listed` of its list may vote. */
+  listed: number;
+  /** How many of them joined in the 7 days before. Left out when the join times could not be read. */
+  recent?: number;
+}
+
+/** What `vote_plan` holds. A `v: 1` plan, and a vote with no plan, is a vote of verified members, for good. */
+export type VotePlan = VotePlanV1 | VotePlanV2;
 
 /** A step's planned end, set by a mover ("planned until"). */
 export interface StagePlanV1 {
@@ -117,6 +137,8 @@ export interface StageLogEntry {
   voters?: number;
   nonVerifiedBallots?: number;
   offBallotBallots?: number;
+  /** A members vote: ballots from people who were not on its list. They are not counted. */
+  notOnListBallots?: number;
   ended?: 'atClose' | 'allVoted' | 'byMover';
 }
 

@@ -12,13 +12,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppSelector } from '../../../../store/hooks';
 import { useIssueSnapshot } from '../../../../hooks/useIssueSnapshot';
-import { useCommunityTrust } from '../../../../hooks/useCommunityTrust';
-import { canParticipate } from '../../../../services/trustModel';
 import { SECRET_BALLOT_PROPERTY } from '../../../../services/contracts/secretBallot';
 import { readBallotSources } from '../../../../services/contracts/issuePlan';
 import { checkPlan } from '../../../../services/pathway/ballotRule';
 import { VOTE_PLAN_PROPERTY, closingTime, lastChange, plannedMode, votePlanFor } from '../../../../services/pathway/plan';
-import type { VoteChange, VotePlanV1 } from '../../../../types/pathway';
+import type { VoteChange, VotePlan } from '../../../../types/pathway';
 
 export interface VotePlanView {
   /**
@@ -28,7 +26,7 @@ export interface VotePlanView {
    * properties, could not be read.
    */
   state: 'none' | 'loading' | 'plan' | 'unreadable' | 'error';
-  plan: VotePlanV1 | null;
+  plan: VotePlan | null;
   /**
    * The issue says its vote is, or is about to be, secret: a ballot link, or a plan whose mode
    * reads "secret" (read leniently, as the adapter's guard does). While true, nothing names the
@@ -89,7 +87,7 @@ export function useVotePlan(issueId: string | undefined): VotePlanView {
  * that met the plan's rule and are not on its ballot. Read once per plan (backings cannot change
  * once the vote has started). Empty while unknown, and for an issue without a plan.
  */
-export function usePlanCheck(plan: VotePlanV1 | null, planKey: string, solutionsContractId: string | null | undefined, communityId: string | undefined): string[] {
+export function usePlanCheck(plan: VotePlan | null, planKey: string, solutionsContractId: string | null | undefined, communityId: string | undefined): string[] {
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const members = useAppSelector((s) => (communityId ? s.communities.communityMembers[communityId] : undefined));
@@ -131,17 +129,4 @@ export function usePast(iso: string | null): boolean {
     return () => clearTimeout(timer);
   }, [at, now]);
   return Number.isFinite(at) && now >= at;
-}
-
-/**
- * How many members may vote under the community's rule for the Vote stage, or null until every
- * member's trust is known (a count from half the answers would be wrong). A count only.
- */
-export function useCanVoteCount(communityId: string | undefined): number | null {
-  const members = useAppSelector((s) => (communityId ? s.communities.communityMembers[communityId] : undefined));
-  const { ruleFor, trustOf, trustKnown, isReady } = useCommunityTrust(communityId);
-  return useMemo(() => {
-    if (!isReady || !Array.isArray(members) || !members.every(trustKnown)) return null;
-    return members.filter((m) => canParticipate(ruleFor('vote'), trustOf(m), true)).length;
-  }, [isReady, members, trustKnown, ruleFor, trustOf]);
 }

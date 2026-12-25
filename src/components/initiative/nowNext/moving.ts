@@ -6,7 +6,8 @@ import { SECRET_VOTE_NOT_COUNTED } from '../../../services/contracts/secretBallo
 import { errorKind, errorText } from '../../../services/errorText';
 import { canParticipate } from '../../../services/trustModel';
 import { everyoneVoted, voteClosedNow } from '../../../services/pathway/moveEffects';
-import { tallyOnBallot, votersAmong, type Allocations } from '../../../services/pathway/ballotRule';
+import { ballotsOf, type Allocations } from '../../../services/pathway/ballotRule';
+import { endCounts } from '../../../services/pathway/voters';
 import type { ProgressInput, StageLogEntry, Step } from '../../../types/pathway';
 import type { BoxFacts, NowNextState } from './useProgressInput';
 
@@ -38,6 +39,15 @@ const STEPS: readonly Step[] = ['problem', 'discussion', 'proposals', 'vote', 'm
 export const isLater = (a: Step | null, b: Step): boolean => a !== null && STEPS.indexOf(a) > STEPS.indexOf(b);
 
 /**
+ * The open ballots that count: in a members vote those of the people on its list (null while the
+ * list is not known), in any other vote every one.
+ */
+export function countedBallots(state: Pick<NowNextState, 'voters' | 'canVoteIds'>, allocations: Allocations): Allocations | null {
+  if (state.voters.who !== 'members') return allocations;
+  return state.canVoteIds ? ballotsOf(allocations, state.canVoteIds) : null;
+}
+
+/**
  * The log entry for a move to `stage`. For the Mandate it adds the vote's
  * counts: from the open ballots read when the confirmation opened, or for a
  * secret vote from the poll's numbers the page passed in.
@@ -47,7 +57,7 @@ export function logEntry(
   by: string,
   at: string,
   input: ProgressInput,
-  state: Pick<NowNextState, 'secret' | 'votePlan' | 'canVoteIds' | 'trust' | 'members'>,
+  state: Pick<NowNextState, 'secret' | 'votePlan' | 'canVoteIds' | 'trust'>,
   allocations: Allocations | null,
   facts: BoxFacts,
 ): StageLogEntry {
@@ -60,19 +70,14 @@ export function logEntry(
     entry.ended = ended;
     return entry;
   }
-  if (state.canVoteIds) entry.eligible = state.canVoteIds.length;
-  if (allocations) {
-    // Of the people who could vote (as `eligible`); every ballot when they are not known. The
-    // non-verified count is taken from the same people, so it never exceeds `voters`.
-    const eligible = state.canVoteIds ? new Set(state.canVoteIds.map((id) => id.toLowerCase())) : null;
-    const voters = Object.keys(allocations).filter((v) => !eligible || eligible.has(v.toLowerCase()));
-    entry.voters = votersAmong(allocations, state.canVoteIds) ?? voters.length;
-    const { trustKnown, trustOf } = state.trust;
-    if (voters.every((v) => trustKnown(v))) {
-      entry.nonVerifiedBallots = voters.filter((v) => !canParticipate('verified', trustOf(v), true)).length;
-    }
-    if (state.votePlan.kind === 'plan') entry.offBallotBallots = tallyOnBallot(allocations, state.votePlan.plan.ballot).offBallotBallots;
-  }
+  const { trustKnown, trustOf } = state.trust;
+  Object.assign(entry, endCounts({
+    read: state.votePlan,
+    ids: state.canVoteIds,
+    allocations,
+    isVerified: (v) => canParticipate('verified', trustOf(v), true),
+    trustKnown,
+  }));
   entry.ended = ended;
   return entry;
 }

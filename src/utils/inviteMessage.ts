@@ -130,14 +130,29 @@ export function inviteLink(invite: Invite): string {
 }
 
 /**
- * The invitation as a message a person can read: who invites them where, then one link. Opening
- * the link is all they do; the page takes them through signing in and back to joining.
+ * The words that go with an invitation's link: who invites the person where, and for a link with a
+ * key, that it lets in one person and for how long (`days`, INVITATION_DAYS). Never the key itself.
  */
-export function inviteMessage(t: TFunction, invite: Invite): string {
-  const link = inviteLink(invite);
-  return invite.name
-    ? t('community.inviteLinkMessage', 'Join {name} on Gloki. Open this link and press Join: {link}', { name: invite.name, link })
-    : t('community.inviteLinkMessageUnnamed', 'Join my community on Gloki. Open this link and press Join: {link}', { link });
+export function inviteWords(t: TFunction, { name, by, key }: Pick<Invite, 'name' | 'by' | 'key'>, days: number): string {
+  if (!key) {
+    return name
+      ? t('council.d.invite.open', 'Join {name} on Gloki. Open this link and press Join:', { name })
+      : t('council.d.invite.openUnnamed', 'Join my community on Gloki. Open this link and press Join:');
+  }
+  const vars = { by, name: name || t('council.d.invite.aCommunity', 'a community'), n: days };
+  return by
+    ? t('council.d.invite.key', '{by} invites you to {name} on Gloki. Open the link and press Join. The link is for you alone and works for {n} days.', vars)
+    : t('council.d.invite.keyNoName', 'You are invited to {name} on Gloki. Open the link and press Join. The link is for you alone and works for {n} days.', vars);
+}
+
+/**
+ * The invitation as a message a person can read, then its link alone on the last line, where chat
+ * apps make it a link and draw its card. Opening the link is all they do; the page takes them
+ * through signing in and back to joining. A link may carry a key: this goes by copy or by the
+ * phone's share sheet, never inside another web address (a `wa.me` link would send the key to a server).
+ */
+export function inviteMessage(t: TFunction, invite: Invite, days: number): string {
+  return `${inviteWords(t, invite, days)}\n${inviteLink(invite)}`;
 }
 
 /**

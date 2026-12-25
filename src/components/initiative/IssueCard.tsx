@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Star } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { useDemoLink } from '../../hooks/useDemoMode';
-import { useCanVoteCount } from '../collaboration/flows/voting/QVFlow.plan';
+import { useVoters } from '../../hooks/useVoters';
+import { isAmong } from '../../services/pathway/voters';
 import { useNowNextLine } from './nowNext/useNowNextLine';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
 import { msgText } from '../../services/pathway/progressMessages';
@@ -111,9 +112,12 @@ const IssueCard: React.FC<IssueCardProps> = ({
   const ref = useRef<HTMLElement | null>(null);
   const seen = useSeen(ref, !sample && stepKnown);
   const facts = useIssueCardFacts(issueId, stepKnown && !sample ? stage : null, seen && !sample);
-  // "7 of 12 voted": who may vote, worked out from the community's members and rules (no read of its own
+  // "7 of 12 voted": who may vote (hooks/useVoters.ts), from the community's members and rules (no read of its own
   // beyond the community's rules and members' trust, shared by every card of the community).
-  const votersHere = useCanVoteCount(stage === 'vote' && stepKnown && seen && !sample && canVote == null ? communityId : undefined);
+  const atVote = stage === 'vote' && stepKnown && seen && !sample && canVote == null;
+  const voters = useVoters(atVote ? issueId : undefined, atVote ? communityId : undefined);
+  // A members vote counts the ballots of the people on its list alone.
+  const voted = voters.who === 'members' ? (voters.ids && facts.voters ? facts.voters.filter((id) => isAmong(voters.ids, id)).length : null) : facts.count;
   const ids = useId();
   const titleId = `${ids}-title`;
   const stepId = `${ids}-step`;
@@ -129,7 +133,7 @@ const IssueCard: React.FC<IssueCardProps> = ({
   const parts = [
     communityName ?? '',
     meta,
-    countText(tn, stage, facts.count, canVote ?? votersHere),
+    countText(tn, stage, atVote ? voted : facts.count, canVote ?? voters.ids?.length ?? null),
     createdAt ? formatTimeAgo(t, createdAt) : '',
   ].filter(Boolean);
   const Heading = headingLevel === 2 ? 'h2' : 'h3';

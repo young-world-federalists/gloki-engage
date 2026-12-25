@@ -43,12 +43,12 @@ const SequentialVerification: React.FC = () => {
           <VouchFigure received={0} required={required} verified={false} className={`${styles.figure} ${styles[`places${Math.min(required, 4)}`] ?? ''}`} />
           <div className={styles.statusWords}>
             <h2 className={styles.statusTitle}>
-              {t('verification.sequential.busyTitle', 'Someone else is being verified right now')}
+              {t('council.b.busy.title', 'Someone else is being verified now')}
             </h2>
             <p className={styles.statusBody}>
               {t(
-                'verification.sequential.busyBody',
-                'While Gloki has fewer than four verified people, only one person can be verified at a time. Please come back once they have finished.',
+                'council.b.busy.body',
+                'While fewer than four people are verified, only one person can be verified at a time. You can do everything else meanwhile. Only votes for verified members wait.',
               )}
             </p>
           </div>

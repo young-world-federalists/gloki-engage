@@ -424,3 +424,41 @@ A demo walk is `/rounds?demo=true`; the sample round and its switches are in `do
 checks, `tools/ibc-check/pilot.mjs` and `pilot-ballot.mjs`, need a local node (README there). Code that Node's
 test runner imports uses `.ts` on relative imports and nothing from the app's stateful modules (`dataMode.ts`,
 the store).
+
+## 25 December 2026: the first sitting, repairs and reminders
+
+Where this differs from the text above, this is newer.
+
+- **A link for one person.** On `…/organize`, any member (not the organizer alone: the community's `invite` is
+  `onlyMembers`, checked in the contract) can make a link that lets one person in, once, within
+  `INVITATION_DAYS`. Their passkey approves it. The link is the ordinary invite with a key after its `#`. The key
+  never goes into a query, a request, a log, an error, a QR code or a `wa.me` address; copying and the phone's
+  share sheet are the only ways out, and it is shown once. The newcomer's device keeps it with the invite
+  (localStorage `gloki.pilot.inviteKey`) until they are in or the link turns out to be used or too old. Then the
+  page says so and goes on as an ordinary request to join. The shared link is unchanged: it lets nobody in.
+- **Before joining,** the invite page answers who sees a vote, what comes next and what is kept. **After joining,**
+  "You are in" stays until the person goes on, and gives every date as one calendar file (`moments.icsForAll`, the
+  same UIDs as the single files).
+- **What the pages say.** Neither keeper of a ballot box can open a ballot alone; together the two could, before
+  voting closes, and the vote page says so. This app cannot change a published result or take a name off it, and
+  the organizer confirms that before publishing. A new version of a draft loses its co-signatures, and the page
+  says how many. "I helped write this" is offered only to the writer and the co-signers of the chosen draft
+  (`rules.wroteChosen`).
+- **The keepers' names** come from the build: `VITE_PILOT_BOX_KEEPERS`, two different names as `A Person|B Person`,
+  each at most 80 characters. Unset or malformed, the pages name nobody and the organizer sees a warning before
+  opening the vote. Set it before a real round, once both people have agreed to be named. The site's workflow
+  reads it from the repository variable of the same name.
+- **Two more reminders:** voting is open (no fixed time, so the kit says when to send it) and choose your name. The
+  second goes out when voting closes, because the choice opens only then (decision 18), and names no deadline,
+  because the organizer publishes by hand. They are in `moments.momentlessReminders`; `wholeKit` puts them in
+  their places. `reminderKit` and `icsFor` give what they gave before.
+- **Research** is still off on the real network. A new round takes the version of the one approved consent text in
+  the build (`newRound.ts`, `approvedConsentVersion`), and there is none. With two approved texts it takes neither.
+  An existing round never changes. `researchOff.council.test.ts` proves it, and is to be changed on purpose on the
+  day an approved text is added.
+- **A round's issue address** (`/initiative/…`) says that it is a round and links to it where the build has the
+  round's pages. The main site has none, so there it is a sentence without a link.
+- New words are `council.f.*`, in `src/i18n/council/fr-f.ts` and `sw-f.ts`. They are drafts for native review.
+
+Not solved: in the full app a person who opens an invite and has no profile yet is not brought back to it after the
+welcome steps, as the pilot build does; they open the link again.

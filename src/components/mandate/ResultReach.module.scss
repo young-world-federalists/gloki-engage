@@ -1,0 +1,30 @@
+@use '../../styles/variables' as *;
+
+// A quiet box that is always open: what the result does and does not say.
+.reach {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  padding: $spacing-md;
+  border: 1px solid $line;
+  border-radius: $radius-md;
+  break-inside: avoid;
+}
+
+.heading {
+  @include type-heading;
+  margin: 0;
+}
+
+.lines {
+  @include type-note;
+  @include tabular-nums;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  max-width: 66ch;
+  margin: 0;
+  padding-left: $spacing-lg;
+  color: $text;
+  overflow-wrap: anywhere;
+}

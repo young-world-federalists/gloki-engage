@@ -83,8 +83,6 @@ const fr: Dictionary = {
   'pilot.write.form.kept': "Ce que vous tapez reste sur cet appareil jusqu’à l’enregistrement.",
   'pilot.write.form.notKept': "Ce navigateur ne peut pas garder votre texte pendant que vous écrivez. Enregistrez-le avant de quitter cette page.",
   'pilot.write.form.carryNone': "Les cosignatures ne passent pas à une nouvelle version. Personne n’a encore cosigné celle-ci.",
-  'pilot.write.form.carryOne': "Les cosignatures ne passent pas à une nouvelle version. La personne qui a cosigné devra cosigner à nouveau.",
-  'pilot.write.form.carry': "Les cosignatures ne passent pas à une nouvelle version. Les {n} personnes qui ont cosigné devront cosigner à nouveau.",
   'pilot.write.form.failed': "Votre projet n’a pas été enregistré",
   'pilot.write.form.save': "Enregistrer",
   'pilot.write.form.saveRevision': "Enregistrer cette version",

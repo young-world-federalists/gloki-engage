@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useI18n } from '../../../i18n';
 import {
-  listDrafts, listMembers, readRound, rules, setUpTwoBallots, type Draft, type Member, type Round,
+  boxKeepers, listDrafts, listMembers, readRound, rules, setUpTwoBallots, type Draft, type Member, type Round,
 } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner, Button, useToast } from '../../shared';
@@ -182,6 +182,9 @@ const OpenBallots: React.FC<{ members: Loaded<Member[]> }> = ({ members }) => {
         <p className={styles.text}>
           {t('pilot.organize.open.later', 'Writing ends {when}. Come back then. This is how the ballot would look now.', { when: whenBoth(t, settings.joinBy, locale) })}
         </p>
+      )}
+      {!boxKeepers() && (
+        <Banner tone="warning">{t('council.f.boxes.unnamed', 'The ballot box keepers are not named in this build. Name them before a real round votes.')}</Banner>
       )}
       {changed && !busy && (
         <div ref={changedNote} tabIndex={-1} className={styles.target}><Banner tone="warning" title={t('pilot.organize.open.changedTitle', 'Voting has not opened')} onDismiss={() => setChanged(false)} dismissLabel={t('pilot.organize.dismiss', 'Close this message')}>

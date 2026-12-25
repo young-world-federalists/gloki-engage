@@ -83,10 +83,17 @@ const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, pla
 
   return (
     <div className={styles.stack}>
-      <Banner tone="warning" title={t('mechanisms.secret.elsewhereTitle', 'Your ballot paper is in another browser')}>
+      {/* Outside a secret vote this is a note for later, never a warning: an open vote works from any browser, and saying
+          "vote from that browser" above an open ballot left a tester unsure where their vote went (25 Dec 2026). */}
+      <Banner
+        tone={inVote ? 'warning' : 'info'}
+        title={inVote
+          ? t('mechanisms.secret.elsewhereTitle', 'Your ballot paper is in another browser')
+          : t('mechanisms.secret.elsewhereLaterTitle', 'For secret votes: your ballot paper is in another browser')}
+      >
         {inVote
-          ? t('mechanisms.secret.elsewhereBody', 'Vote from the device and browser where you took it, or bring its ballot key here.')
-          : t('mechanisms.secret.elsewhereCommunity', 'Secret votes in this community go by it. Vote from the device and browser where you took it, or bring its ballot key here.')}
+          ? t('mechanisms.secret.elsewhereVoteBody', 'This vote is secret, and a ballot can only be sent with your ballot paper. You can choose your hearts here, but the vote goes out only from the browser where you took the paper, or from here once you bring its ballot key. That browser shows the key on this page, under "Vote from another device".')
+          : t('mechanisms.secret.elsewhereLaterBody', 'This matters only for secret votes. Votes that are not secret work from any browser. When a secret vote opens, vote from the browser where you took your paper, or bring its ballot key here. That browser shows the key on the vote\'s page.')}
         {inVote && place === 'here' && (
           <p className={styles.small}>
             {t('mechanisms.secret.newPaperLater', 'The new ballot paper you took in this browser counts from the next vote on. This vote was set up before it.')}

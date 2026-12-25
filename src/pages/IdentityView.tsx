@@ -6,6 +6,7 @@ import Profile from '../components/identity/Profile';
 import JoinCommunity from '../components/identity/JoinCommunity';
 import AboutPage from '../components/identity/AboutPage';
 import ContactPage from '../components/identity/ContactPage';
+import KeepsPage from '../components/identity/KeepsPage';
 import { RealOnlyPage, DemoOnlyPage } from '../components/shared';
 import VerificationHub from '../components/identity/verification/VerificationHub';
 import RequestPage from '../components/identity/verification/RequestPage';
@@ -34,6 +35,7 @@ const IdentityView: React.FC = () => {
     profile: { title: t('profile.title', 'Profile') },
     join: { title: t('join.title', 'Join a community') },
     about: { title: t('about.title', 'About Gloki') },
+    keeps: { title: t('council.c.keeps.title', 'What Gloki keeps') },
     contact: { title: t('contact.title', 'Contact Gloki') },
     verification: { title: t('verification.title', 'Get verified') },
     notifications: { title: t('notifications.title', 'Notifications') },
@@ -79,6 +81,7 @@ const IdentityView: React.FC = () => {
             <Route path="profile" element={<RealOnlyPage><Profile /></RealOnlyPage>} />
             <Route path="join" element={isBeta ? <Navigate to="/" replace /> : <RealOnlyPage><JoinCommunity /></RealOnlyPage>} />
             <Route path="about" element={<AboutPage />} />
+            <Route path="keeps" element={<KeepsPage />} />
             <Route path="contact" element={<ContactPage />} />
             <Route path="verification" element={<RealOnlyPage><VerificationHub /></RealOnlyPage>} />
             <Route path="verification/request" element={<RealOnlyPage><RequestPage /></RealOnlyPage>} />

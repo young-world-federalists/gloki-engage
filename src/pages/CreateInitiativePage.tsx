@@ -11,7 +11,7 @@ import { Banner, Button, InfoDisclosure, StageStrip } from '../components/shared
 import ProblemFields from '../components/initiative/ProblemFields';
 import { useOrganization } from '../hooks/useOrganization';
 import { useDraft } from '../hooks/useDraft';
-import { useCommunityTrust } from '../hooks/useCommunityTrust';
+import { useVoteRuleNow } from '../hooks/useVoters';
 import styles from './CreateInitiativePage.module.scss';
 import { errorText } from '../services/errorText';
 
@@ -32,8 +32,8 @@ const issuePath = (host: string, agent: string, communityId: string, issueId: st
  */
 const StepLines: React.FC<{ communityId: string }> = ({ communityId }) => {
   const { t } = useI18n();
-  const { ruleFor, isReady } = useCommunityTrust(communityId);
-  const verifiedVote = !isReady || ruleFor('vote') === 'verified';
+  // Who will vote on an issue started now; without an answer the Vote step says nothing of it.
+  const voteRule = useVoteRuleNow(communityId);
   const lines: { id: string; name: string; line: string }[] = [
     {
       id: 'problem',
@@ -53,7 +53,9 @@ const StepLines: React.FC<{ communityId: string }> = ({ communityId }) => {
     {
       id: 'vote',
       name: t('stage.vote', 'Vote'),
-      line: verifiedVote
+      line: voteRule === null
+        ? ''
+        : voteRule === 'verified'
         ? t('pathway.problem.howVoteVerified', 'Verified members give hearts to the solutions they want.')
         : t('pathway.problem.howVoteMembers', 'Members give hearts to the solutions they want.'),
     },
@@ -69,7 +71,7 @@ const StepLines: React.FC<{ communityId: string }> = ({ communityId }) => {
         {lines.map((l) => (
           <li key={l.id} className={styles.stepItem}>
             <span className={styles.stepName}>{l.name}</span>
-            <span className={styles.stepLine}>{l.line}</span>
+            {l.line && <span className={styles.stepLine}>{l.line}</span>}
           </li>
         ))}
       </ol>

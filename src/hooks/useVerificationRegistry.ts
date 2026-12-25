@@ -3,6 +3,7 @@ import { isPilot } from '../appMode';
 import { useAppSelector } from '../store/hooks';
 import { isDemoDataMode } from '../services/dataMode';
 import { eventStreamService } from '../services/eventStream';
+import { stewardShouldLook } from '../services/stewardWatch';
 import {
   canRegister,
   forgetReader,
@@ -50,11 +51,13 @@ interface Snapshot {
   error: string | null;
   /** Counts the answers about other people, so readers look again when one arrives. */
   answers: number;
+  /** When the contract last answered, in ms. */
+  readAt: number;
 }
 
 const POLL_MS = 15000;
 
-let snapshot: Snapshot = { status: null, error: null, answers: 0 };
+let snapshot: Snapshot = { status: null, error: null, answers: 0, readAt: 0 };
 let inFlight: Promise<void> | null = null;
 let registering = false;
 let identity: RegistryIdentity | null = null;
@@ -163,7 +166,7 @@ function refreshVerificationRegistry(): Promise<void> {
       if (await registerIfEligible(status)) status = await getRegistryStatus();
       if (!current()) return;
       if (status.whole) forgetOthers();
-      emit({ status, error: null, answers: snapshot.answers });
+      emit({ status, error: null, answers: snapshot.answers, readAt: Date.now() });
       // What was asked about other people may have changed with the contract.
       if (!status.whole) void askAbout([...others.keys()]);
     } catch (err) {
@@ -183,7 +186,7 @@ function changeReader(me: RegistryIdentity | null): void {
   forgetOthers();
   forgetReader();
   inFlight = null;
-  emit({ status: null, error: null, answers: 0 });
+  emit({ status: null, error: null, answers: 0, readAt: 0 });
 }
 
 export interface VerificationRegistry {
@@ -201,6 +204,8 @@ export interface VerificationRegistry {
   /** Vouches needed now: everyone verified (sequential) or four (open). */
   required: number;
   isSteward: boolean;
+  /** The reader is the steward, and one person has held the verification place for more than a day. */
+  stewardShouldLook: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -208,7 +213,7 @@ export function useVerificationRegistry({ live = false, header = false }: { live
   const forHeader = useContext(HeaderReader) || header;
   const demo = isDemoDataMode();
   const { serverUrl, publicKey, digitalAgentContractId } = useAppSelector((s) => s.user);
-  const { status, error, answers } = useSyncExternalStore(subscribe, () => snapshot);
+  const { status, error, answers, readAt } = useSyncExternalStore(subscribe, () => snapshot);
 
   const me = useMemo<RegistryIdentity | null>(
     () => (serverUrl && publicKey ? { publicKey, address: serverUrl, profile: digitalAgentContractId ?? '' } : null),
@@ -269,6 +274,7 @@ export function useVerificationRegistry({ live = false, header = false }: { live
     vouchCountOf,
     required: status ? requiredVouches(status) : 0,
     isSteward: !!status && !!publicKey && status.steward === publicKey,
+    stewardShouldLook: stewardShouldLook(status, publicKey ?? '', readAt),
     refresh: refreshVerificationRegistry,
   };
 }

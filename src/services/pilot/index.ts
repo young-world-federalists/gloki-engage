@@ -21,6 +21,10 @@ export * as paths from './paths';
 export * as research from './research';
 export { surveyItems, SURVEY_VERSION } from './survey';
 export { consentText } from './consentText';
+export { newRoundSettings } from './newRound';
+export { boxKeepers } from './boxKeepers';
+/** How long a link for one person lets its person in, in days. */
+export { INVITATION_DAYS as PERSONAL_INVITE_DAYS } from '../contracts/glokiEngageCommunity';
 export { inAppBrowser } from './inAppBrowser';
 export type { ConsentText } from './consentText';
 
@@ -43,7 +47,8 @@ export const saveRoundSettings: RoundApi['saveRoundSettings'] = (ref, settings) 
 export const membership: RoundApi['membership'] = (ref) => layer().round.membership(ref);
 export const requestLink: RoundApi['requestLink'] = (ref) => layer().round.requestLink(ref);
 export const letIn: RoundApi['letIn'] = (ref, agent) => layer().round.letIn(ref, agent);
-export const joinRound: RoundApi['joinRound'] = (ref) => layer().round.joinRound(ref);
+export const makePersonalInvite: RoundApi['makePersonalInvite'] = (ref) => layer().round.makePersonalInvite(ref);
+export const joinRound: RoundApi['joinRound'] = (ref, key) => layer().round.joinRound(ref, key);
 export const listMembers: RoundApi['listMembers'] = (ref) => layer().round.listMembers(ref);
 export const paperPlace: PaperApi['paperPlace'] = (ref) => paper().paperPlace(ref);
 export const takePaperHere: PaperApi['takePaperHere'] = (ref) => paper().takePaperHere(ref);

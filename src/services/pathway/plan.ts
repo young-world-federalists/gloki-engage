@@ -2,14 +2,16 @@
 // with the issue's silent `set_property`, read from `get_properties`. Pure: no
 // React, no reads (services/contracts/issuePlan.ts reads and writes them).
 //
-// - `vote_plan` (VotePlanV1): the vote's record, written when the vote starts:
+// - `vote_plan` (VotePlan): the vote's record, written when the vote starts:
 //   mode, the rules in force, closing time, who set it and when, the frozen
 //   ballot and what was left off, and the later closing times. It counts only
 //   while the issue is in Vote or Mandate, and only for the move it was
 //   written for (`planOnRecord`): one left by a failed move is rewritten on the
 //   next try, and if the issue reached the Vote another way (an older app) it
-//   stops counting a day after it was written. Never anything about members or
-//   the roll.
+//   stops counting a day after it was written. It names no member. A vote of
+//   every member (`v: 2`) also holds how many members there were when it started, and
+//   how many of them had just joined; `v: 1` is a vote of verified members, for good
+//   (who may vote: services/pathway/voters.ts).
 // - `stage_plan` (StagePlanV1): an advisory date for Causes or Solutions. It
 //   counts only while its step is the issue's step, and never touches `vote_plan`.
 // - `stage_log` (StageLogEntry[]): when the issue moved on, and by whom; the
@@ -17,7 +19,7 @@
 //
 // The contract checks none of this: any author can rewrite a property at any
 // time, silently. What is checked here is what every honest app agrees to read.
-import type { StageLogEntry, StagePlanV1, Step, VoteChange, VotePlanV1, VoteRules } from '../../types/pathway';
+import type { StageLogEntry, StagePlanV1, Step, VoteChange, VotePlan, VotePlanV1, VotePlanV2, VoteRules } from '../../types/pathway';
 import type { BallotResult } from './ballotRule.ts';
 import { VOTE_MIN_HOURS } from './decisions.ts';
 
@@ -34,6 +36,7 @@ const PLANNABLE_STEPS: readonly Step[] = ['discussion', 'proposals'];
 const MAX_IDS = 1000;
 const MAX_CHANGES = 200;
 const MAX_LOG = 200;
+const MAX_LISTED = 100_000;
 const HOUR = 60 * 60 * 1000;
 /** The issue's link to its secret ballot (services/contracts/secretBallot.ts SECRET_BALLOT_PROPERTY). */
 const BALLOT_LINK_PROPERTY = 'secret_ballot';
@@ -87,17 +90,26 @@ function idsOf(v: unknown): string[] | null {
 // ─── vote_plan ─────────────────────────────────────────────────────────────
 
 /** What an issue's `vote_plan` says: nothing, a plan, or a value this app cannot read. */
-export type VotePlanRead = { kind: 'none' } | { kind: 'plan'; plan: VotePlanV1 } | { kind: 'unreadable' };
+export type VotePlanRead = { kind: 'none' } | { kind: 'plan'; plan: VotePlan } | { kind: 'unreadable' };
 
 const NONE: VotePlanRead = { kind: 'none' };
 const UNREADABLE: VotePlanRead = { kind: 'unreadable' };
 
+/** Who may vote, as a `v: 2` value says it, or null when it does not say it right. */
+function listOf(v: Obj): Pick<VotePlanV2, 'who' | 'listed' | 'recent'> | null {
+  if (v.who !== 'members' || !isCount(v.listed) || v.listed < 1 || v.listed > MAX_LISTED) return null;
+  if (v.recent === undefined) return { who: 'members', listed: v.listed };
+  return isCount(v.recent) && v.recent <= v.listed ? { who: 'members', listed: v.listed, recent: v.recent } : null;
+}
+
 /**
- * The plan in a value, as a clean copy holding only VotePlanV1's fields (anything else a value
+ * The plan in a value, as a clean copy holding only its version's fields (anything else a value
  * carries is dropped, so nothing else is ever written back), or null when it is not one.
  */
-function votePlanOf(v: unknown): VotePlanV1 | null {
-  if (!isObj(v) || v.v !== 1) return null;
+function votePlanOf(v: unknown): VotePlan | null {
+  if (!isObj(v) || (v.v !== 1 && v.v !== 2)) return null;
+  const list = v.v === 2 ? listOf(v) : null;
+  if (v.v === 2 && !list) return null;
   const rules = rulesOf(v.rules);
   if (!rules || (v.mode !== 'open' && v.mode !== 'secret')) return null;
   if (v.closesAt !== null && !isTime(v.closesAt)) return null;
@@ -107,7 +119,7 @@ function votePlanOf(v: unknown): VotePlanV1 | null {
   if (v.ballotAt !== undefined && !isTime(v.ballotAt)) return null;
   const ballot = idsOf(v.ballot);
   if (!ballot || !Array.isArray(v.leftOff) || v.leftOff.length > MAX_IDS) return null;
-  const leftOff: VotePlanV1['leftOff'] = [];
+  const leftOff: VotePlan['leftOff'] = [];
   const seen = new Set(ballot);
   for (const o of v.leftOff) {
     if (!isObj(o) || !isId(o.id) || seen.has(o.id) || (o.why !== 'merged' && o.why !== 'noBacker')) return null;
@@ -117,7 +129,7 @@ function votePlanOf(v: unknown): VotePlanV1 | null {
   if (!Array.isArray(v.changes) || v.changes.length > MAX_CHANGES) return null;
   const changes = v.changes.map(changeOf);
   if (changes.some((c) => c === null)) return null;
-  return {
+  const plan: VotePlanV1 = {
     v: 1,
     mode: v.mode,
     rules,
@@ -129,6 +141,7 @@ function votePlanOf(v: unknown): VotePlanV1 | null {
     ...(v.ballotAt !== undefined ? { ballotAt: v.ballotAt } : {}),
     changes: changes as VoteChange[],
   };
+  return list ? { ...plan, v: 2, ...list } : plan;
 }
 
 /** Reads a `vote_plan` value (the property's string), whatever the issue's step. */
@@ -146,7 +159,7 @@ type Properties = Readonly<Record<string, string>> | null | undefined;
  * at the Vote by an app that reads plans (the ballot checked after the move, a closing time
  * moved, the secret ballot linked).
  */
-export function planOnRecord(plan: VotePlanV1, properties: Properties): boolean {
+export function planOnRecord(plan: VotePlan, properties: Properties): boolean {
   if (plan.ballotAt || plan.changes.length > 0) return true;
   const link = properties?.[BALLOT_LINK_PROPERTY];
   if (typeof link === 'string' && link.trim() !== '') return true;
@@ -161,16 +174,17 @@ export function planOnRecord(plan: VotePlanV1, properties: Properties): boolean 
  * vote"). An open plan counts when on record, or when written less than PLAN_UNRECORDED_MS before
  * `now`; one that is neither is stale (written by a try whose move failed, while the issue reached
  * the Vote another way), and the vote goes on as one without a plan rather than take a closing
- * time from the failed try.
+ * time from the failed try. A members vote's plan (`v: 2`) always counts too: "no plan" would mean
+ * that only verified members may vote.
  */
-function planCounts(plan: VotePlanV1, properties: Properties, now: number): boolean {
-  if (plan.mode === 'secret') return true;
+function planCounts(plan: VotePlan, properties: Properties, now: number): boolean {
+  if (plan.mode === 'secret' || plan.v === 2) return true;
   return planOnRecord(plan, properties) || now - ms(plan.setAt) < PLAN_UNRECORDED_MS;
 }
 
 /**
  * The vote plan that counts for an issue: none unless the issue is in Vote or Mandate, and none
- * when it is an open plan gone stale (`planCounts`; a secret plan never goes stale). An issue in Vote with no plan votes as before
+ * when it is an open plan gone stale (`planCounts`; a secret or a members plan never goes stale). An issue in Vote with no plan votes as before
  * (`legacyBallot`, today's tally, no closing time). `now` in ms (the clock by default).
  */
 export function votePlanFor(properties: Properties, stage: Step | null | undefined, now: number = Date.now()): VotePlanRead {
@@ -201,8 +215,8 @@ export function plannedSecret(properties: Properties, now: number = Date.now()):
   return read.kind !== 'plan' || planCounts(read.plan, properties, now);
 }
 
-/** The property value for a plan. Throws on a value that is not a VotePlanV1 (a bug in the caller). */
-export function votePlanValue(plan: VotePlanV1): string {
+/** The property value for a plan. Throws on a value that is not a VotePlan (a bug in the caller). */
+export function votePlanValue(plan: VotePlan): string {
   const clean = votePlanOf(plan);
   if (!clean) throw new Error('Not a valid vote plan');
   return JSON.stringify(clean);
@@ -222,11 +236,17 @@ export interface MakeVotePlanInput {
   setBy: string;
   /** `ruleBallot(…, rules)`. */
   ballot: BallotResult;
+  /** Who may vote (`whoAtStart`). Left out: verified members, and the plan is a `v: 1` one. */
+  who?: 'verified' | 'members';
+  /** A members vote: how many members the community's list holds now. */
+  listed?: number;
+  /** A members vote: how many of them joined in the 7 days before now, when that is known. */
+  recent?: number;
 }
 
 /** A new vote plan, or why the vote cannot start with it. A vote with nothing on its ballot never starts. */
-export function makeVotePlan(input: MakeVotePlanInput): { ok: true; plan: VotePlanV1 } | { ok: false; why: MakeVotePlanRefusal } {
-  const { mode, rules, closesAt, setAt, setBy, ballot } = input;
+export function makeVotePlan(input: MakeVotePlanInput): { ok: true; plan: VotePlan } | { ok: false; why: MakeVotePlanRefusal } {
+  const { who = 'verified', listed, recent, mode, rules, closesAt, setAt, setBy, ballot } = input;
   if (ballot.ballot.length === 0) return { ok: false, why: 'emptyBallot' };
   if (rules.close === 'fixed') {
     if (!closesAt) return { ok: false, why: 'noClose' };
@@ -245,6 +265,11 @@ export function makeVotePlan(input: MakeVotePlanInput): { ok: true; plan: VotePl
     leftOff: ballot.leftOff.map((o) => ({ ...o })),
     changes: [],
   };
+  if (who === 'members') {
+    const members = votePlanOf({ ...plan, v: 2, who, listed, ...(recent !== undefined ? { recent } : {}) });
+    if (!members) throw new Error('Not a valid vote plan');
+    return { ok: true, plan: members };
+  }
   if (!votePlanOf(plan)) throw new Error('Not a valid vote plan');
   return { ok: true, plan };
 }
@@ -253,13 +278,13 @@ export function makeVotePlan(input: MakeVotePlanInput): { ok: true; plan: VotePl
  * The ballot computed again after the stage moved, written once (`ballotAt`): backings could
  * change between the plan's write and the move, never after it.
  */
-export function withBallot(plan: VotePlanV1, ballot: BallotResult, at: string): { ok: true; plan: VotePlanV1 } | { ok: false; why: 'alreadyRewritten' } {
+export function withBallot(plan: VotePlan, ballot: BallotResult, at: string): { ok: true; plan: VotePlan } | { ok: false; why: 'alreadyRewritten' } {
   if (plan.ballotAt) return { ok: false, why: 'alreadyRewritten' };
   return { ok: true, plan: { ...plan, ballot: [...ballot.ballot], leftOff: ballot.leftOff.map((o) => ({ ...o })), ballotAt: at } };
 }
 
 /** A secret plan made open: the set-up failed because someone voted openly before the secret ballot was ready. */
-export function asOpenVote(plan: VotePlanV1): VotePlanV1 {
+export function asOpenVote(plan: VotePlan): VotePlan {
   return plan.mode === 'open' ? plan : { ...plan, mode: 'open' };
 }
 
@@ -268,7 +293,7 @@ export function asOpenVote(plan: VotePlanV1): VotePlanV1 {
  * the close before it and made before that close had passed. Any other entry (an earlier time,
  * a reopened vote) is not read.
  */
-function heldChanges(plan: VotePlanV1): VoteChange[] {
+function heldChanges(plan: VotePlan): VoteChange[] {
   if (plan.rules.close !== 'fixed' || plan.mode !== 'open' || !plan.closesAt) return [];
   const held: VoteChange[] = [];
   let close = ms(plan.closesAt);
@@ -282,17 +307,17 @@ function heldChanges(plan: VotePlanV1): VoteChange[] {
 }
 
 /** When the vote closes now: the plan's time, moved by the changes that hold. Null when no time was set. */
-export function closingTime(plan: VotePlanV1): string | null {
+export function closingTime(plan: VotePlan): string | null {
   return heldChanges(plan).at(-1)?.closesAt ?? plan.closesAt;
 }
 
 /** The last change of the closing time that holds, for "Closing time moved to {date} by {name}.". */
-export function lastChange(plan: VotePlanV1): VoteChange | null {
+export function lastChange(plan: VotePlan): VoteChange | null {
   return heldChanges(plan).at(-1) ?? null;
 }
 
 /** Whether a planned vote's closing time has passed. False when no time was set. */
-export function hasClosed(plan: VotePlanV1, now: number): boolean {
+export function hasClosed(plan: VotePlan, now: number): boolean {
   const close = closingTime(plan);
   return close !== null && now >= ms(close);
 }
@@ -303,7 +328,7 @@ export type ExtendRefusal = 'notFixed' | 'secret' | 'noClose' | 'closed' | 'notL
  * Moves a fixed close of an open vote later: appended to `changes`, the first time kept.
  * Never earlier, never after it has passed, never for a secret vote (its poll's time is fixed).
  */
-export function extendClose(plan: VotePlanV1, change: VoteChange): { ok: true; plan: VotePlanV1 } | { ok: false; why: ExtendRefusal } {
+export function extendClose(plan: VotePlan, change: VoteChange): { ok: true; plan: VotePlan } | { ok: false; why: ExtendRefusal } {
   if (plan.rules.close !== 'fixed') return { ok: false, why: 'notFixed' };
   if (plan.mode !== 'open') return { ok: false, why: 'secret' };
   const close = closingTime(plan);
@@ -353,7 +378,7 @@ const ENDINGS = ['atClose', 'allVoted', 'byMover'] as const;
 function logEntryOf(v: unknown): StageLogEntry | null {
   if (!isObj(v) || !isStep(v.stage) || !isTime(v.at) || !isId(v.by)) return null;
   const entry: StageLogEntry = { stage: v.stage, at: v.at, by: v.by };
-  for (const field of ['eligible', 'voters', 'nonVerifiedBallots', 'offBallotBallots'] as const) {
+  for (const field of ['eligible', 'voters', 'nonVerifiedBallots', 'offBallotBallots', 'notOnListBallots'] as const) {
     const value = v[field];
     if (value === undefined) continue;
     if (!isCount(value)) return null;

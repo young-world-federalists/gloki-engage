@@ -1,0 +1,34 @@
+import React, { useId } from 'react';
+import { useI18n } from '../../i18n';
+import { msgText } from '../../services/pathway/progressMessages';
+import { reachLines, type MandateRecord } from '../../services/pathway/mandateRecord';
+import styles from './ResultReach.module.scss';
+
+interface ResultReachProps {
+  record: MandateRecord;
+  /** The community's name, as the record's other sentences say it. */
+  community: string;
+  /** The heading's level: under the page's title (2), or inside a section (3). */
+  level?: 2 | 3;
+}
+
+/**
+ * "How far this result reaches" (council plan, December 2026, decision 3): who could vote, who
+ * did, whether ballots carry names, and that the result is neither audited nor binding. Built from
+ * the record alone, on every mandate and every vote with no winner. Never folded, and printed.
+ */
+const ResultReach: React.FC<ResultReachProps> = ({ record, community, level = 2 }) => {
+  const { t, tn } = useI18n();
+  const id = useId();
+  const Heading = level === 2 ? 'h2' : 'h3';
+  return (
+    <section className={styles.reach} aria-labelledby={id} data-pathway="result-reach">
+      <Heading id={id} className={styles.heading}>{t('council.a.reachHeading', 'How far this result reaches')}</Heading>
+      <ul className={styles.lines}>
+        {reachLines(record, { community }).map((m) => <li key={m.key}>{msgText(t, tn, m)}</li>)}
+      </ul>
+    </section>
+  );
+};
+
+export default ResultReach;

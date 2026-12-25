@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLoadWhenReady } from './useLoadWhenReady';
-import { useCommunityTrust } from './useCommunityTrust';
+import { useVoters } from './useVoters';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { fetchCommunityMembers } from '../store/slices/communitiesSlice';
-import { canParticipate } from '../services/trustModel';
 import { isDemoDataMode } from '../services/dataMode';
 import { secretVoteLinkOf, secretVoteOffered } from '../services/secretVote';
 import { NO_BALLOT_PAPERS, listsIssue } from '../services/contracts/glokiEngageCommunity';
@@ -111,7 +110,6 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const members = useAppSelector((s) => (communityId ? s.communities.communityMembers[communityId] : undefined));
-  const { ruleFor, trustOf, trustKnown, isReady } = useCommunityTrust(communityId);
   const offered = secretVoteOffered();
   // Any real page looks for the link, in a build without ballot boxes too: an issue that votes in secret must say so everywhere.
   // Without a signed-in member or an issue there is nothing to read.
@@ -215,14 +213,15 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
     return () => window.clearInterval(again);
   }, [voting, communityId, serverUrl, publicKey, members, dispatch]);
 
+  // The people who may vote, by the vote's own rule (hooks/useVoters.ts). Asked once the ballot was read, as before.
+  const { ids: voters } = useVoters(initiativeId, communityId, { want: active && reading ? 'people' : 'rule' });
+
   const view = useMemo((): SecretVoteView | null => {
     if (!active || !reading) return null;
-    // Counted once every member's trust is known: a figure from half the answers would warn, or refuse, for nothing.
-    const crowd = isReady && Array.isArray(members) && members.every(trustKnown)
-      ? crowdOf(reading.state, reading.papers, members.filter((m) => canParticipate(ruleFor('vote'), trustOf(m), true)))
-      : null;
+    // Counted once they are all known: a figure from half the answers would warn, or refuse, for nothing.
+    const crowd = voters ? crowdOf(reading.state, reading.papers, voters) : null;
     return { ...reading, crowd, peersNeeded: Math.max(reading.poll.minRoll, MIN_VOTERS) };
-  }, [active, reading, members, isReady, ruleFor, trustOf, trustKnown]);
+  }, [active, reading, voters]);
 
   return { status: active ? status : 'off', offered, view, refresh, reread };
 }

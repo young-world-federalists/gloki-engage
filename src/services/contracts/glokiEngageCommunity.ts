@@ -14,6 +14,7 @@ import { currentAgent, deploy, join, leave, myContracts, read, write, type Contr
 import { COMMUNITY, COMMUNITY_BEFORE } from '../contractSources';
 import { coded } from '../errorText';
 import { newInvitationKey, signInvitation, ticketOf } from '../../utils/invitationKey';
+import { cleanAgents } from '../../utils/waitingList';
 import type { IContract, IPartner } from '../interfaces';
 
 // How a node lists a contract of this source (its root contract, "path:Name").
@@ -164,6 +165,14 @@ export async function letIn(communityId: string, agent: string): Promise<void> {
   await write(communityId, 'let_in', { who: [agent] });
 }
 
+/**
+ * Lets several people into a members-only community with one approval. At most 20.
+ * The member's node opens its page inside the click that calls this.
+ */
+export async function letInMany(communityId: string, agents: string[]): Promise<void> {
+  await write(communityId, 'let_in', { who: cleanAgents(agents) }, { ask: true });
+}
+
 // ─── Invitations ────────────────────────────────────────────────────────────
 // A member approves one person ahead, with their passkey, when they make the
 // invitation; the person who opens it comes in with no one at the other end.
@@ -256,6 +265,12 @@ export async function getCommunityDetails({
 export async function getCommunityMembers(contractId: string): Promise<IPartner[]> {
   const members = (await read(contractId, 'get_members')) as { agent: string; node: string; profile: string }[];
   return (members ?? []).map((m) => ({ address: m.node, agent: m.agent, profile: m.profile }));
+}
+
+/** Each member and when they joined (ms), in the community's order. */
+export async function getMemberTimes(contractId: string): Promise<{ agent: string; at: number }[]> {
+  const members = (await read(contractId, 'get_members')) as { agent: string; at: number | string }[];
+  return (members ?? []).map((m) => ({ agent: m.agent, at: Number(m.at) * 1000 }));
 }
 
 /**

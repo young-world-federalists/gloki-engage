@@ -1,10 +1,11 @@
 import React, { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, Lightbulb, Vote, ScrollText, ArrowRight, Megaphone } from 'lucide-react';
+import { AlertCircle, Lightbulb, Vote, ScrollText, ArrowRight } from 'lucide-react';
 import { useAppSelector } from '../store/hooks';
 import { useAllInitiatives } from '../hooks/useAllInitiatives';
 import AppHeader from '../components/AppHeader';
-import { EmptyState, ErrorState } from '../components/shared';
+import { ErrorState } from '../components/shared';
+import EmptyHome from '../components/home/EmptyHome';
 import IssueCard from '../components/initiative/IssueCard';
 import { stepOf } from '../components/initiative/IssueCard.facts';
 import { useFeedReturn } from '../components/initiative/IssueCard.scroll';
@@ -40,14 +41,15 @@ const SECTIONS: {
   titleFallback: string;
   limit: number;
 }[] = [
+  // Open votes first: they are the ones with a closing time.
+  { stage: 'vote', icon: Vote, titleKey: 'home.votes', titleFallback: 'Open votes', limit: 3 },
   { stage: 'problem', icon: AlertCircle, titleKey: 'home.problems', titleFallback: 'Problems', limit: 3 },
   { stage: 'proposals', icon: Lightbulb, titleKey: 'home.proposals', titleFallback: 'Solutions', limit: 2 },
-  { stage: 'vote', icon: Vote, titleKey: 'home.votes', titleFallback: 'Open votes', limit: 2 },
 ];
 
 /**
- * The front door — a cross-community overview that mixes a few Problems,
- * Solutions and Votes drawn from across all of the user's communities (each
+ * The front door — a cross-community overview that mixes a few open Votes,
+ * Problems and Solutions (in that order) drawn from across all of the user's communities (each
  * card labelled with its community), plus a slim "Recent decisions" strip for
  * mandates. Discussion-stage initiatives list under Problems (W3, §5 rule 10 —
  * mirrors the stage feed: a problem being discussed is still a problem).
@@ -154,12 +156,7 @@ const HomeView: React.FC = () => {
             <p>{t('home.loading', 'Loading what your communities are working on…')}</p>
           </div>
         ) : isEmpty && hasError ? null : isEmpty ? (
-          <EmptyState
-            className={styles.fullRow}
-            icon={<Megaphone size={32} aria-hidden />}
-            title={t('home.empty.title', 'Nothing here yet')}
-            message={t('home.empty.body', 'Join or create a community. Its problems, solutions and votes will show here.')}
-          />
+          <EmptyHome className={styles.fullRow} />
         ) : (
           <>
             {SECTIONS.map((section) => {

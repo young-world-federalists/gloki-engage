@@ -29,6 +29,8 @@ interface ImportMetaEnv {
   readonly VITE_PILOT_PUBLISHERS?: string;
   /** Pilot: one sentence on who ran the round, in the words they agreed. Shown for a listed publisher only. */
   readonly VITE_PILOT_CREDIT_LINE?: string;
+  /** The two people who keep the ballot boxes, `A Person|B Person` (services/pilot/boxKeepers.ts). Unset: the pages name nobody and the organizer sees a warning. */
+  readonly VITE_PILOT_BOX_KEEPERS?: string;
   /** Pilot: an email address or https link for questions about a result. */
   readonly VITE_PILOT_CONTACT?: string;
   /** Pilot: the https address of this site's source code. */
