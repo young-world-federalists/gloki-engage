@@ -69,6 +69,7 @@ const sw: Dictionary = {
   'council.a.quoteSecretNoTotal': "Kunukuu matokeo haya: {community}, {title}, {date}, kura ya siri, waliopiga kura {n}, hayajakaguliwa, si ya lazima. {link}",
   'council.a.quoteOpenNoDate': "Kunukuu matokeo haya: {community}, {title}, kura ya wazi, waliopiga kura {n}, hayajakaguliwa, si ya lazima. {link}",
   'council.a.quoteSecretNoDate': "Kunukuu matokeo haya: {community}, {title}, kura ya siri, waliopiga kura {n}, hayajakaguliwa, si ya lazima. {link}",
+  'council.a.joinedOlder': "Sasa unaweza kusoma na kuandika hapa. Ili kupiga kura kwenye masuala yaliyoanzishwa hapa kabla ya {date}, unahitaji pia kuthibitishwa: watu wanaokufahamu wanakudhamini.",
 };
 
 export default sw;

@@ -240,7 +240,6 @@ const fr: Dictionary = {
   'login.orgHint': 'Pour les organisations qui veulent lire les mandats publiés. Y répondre ne fonctionne pour l’instant que dans la démo. Elles ne votent pas.',
   'login.connecting': 'Connexion…',
   'login.help.title': 'Comment fonctionne Gloki',
-  'login.help.server': 'La plupart des gens utilisent le nœud déjà choisi ici. Changez-le seulement si votre compte est sur un autre.',
   'login.server.placeholder': 'https://votre-serveur.com',
   'login.server.errorInvalid': 'Saisissez une adresse complète, comme https://votre-noeud.org.',
   'login.server.errorProtocol': 'L’adresse doit commencer par https:// ou http://.',

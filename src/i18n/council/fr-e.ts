@@ -11,6 +11,7 @@ const fr: Dictionary = {
   'council.e.cal.descriptionClosed': "Un vote dans une de vos communautés se termine à cette heure. Ouvrez Gloki pour voter.",
   'council.e.turnVoteBefore': "À vous : votez avant le {date}.",
   'council.e.turnVotePlanned': "À vous : votez. Fin prévue le {date}.",
+  'council.e.secretOpenUntil': "Vote secret, ouvert jusqu’à cette date : {date}.",
 };
 
 export default fr;

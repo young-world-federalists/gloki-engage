@@ -55,6 +55,7 @@ export const VOTE_MIN_HOURS = 24;
 /**
  * An issue created at or after this time in a members-only community is voted on
  * by every member on the list when the vote starts. Issues from before keep
- * verified members only. Set to the time of the publish that brings the rule.
+ * verified members only. A full UTC hour, later than the moment staging and main both
+ * serve the build that brings the rule (docs/STAGING_AND_MAIN.md, rule 7).
  */
 export const MEMBERS_VOTE_FROM = '2099-01-01T00:00:00Z';

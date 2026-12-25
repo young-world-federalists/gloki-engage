@@ -43,10 +43,11 @@ export function useNowNextLine(issueId: string, communityId: string): string | n
   if (view.action === 'addSolution') return t('pathway.nowNext.turnSolution', 'Your turn: add a solution, or back one.');
   if (view.action === 'toBallot') {
     // The day the vote closes, while it is ahead. A secret vote planned but not set up yet takes no ballots: no date.
-    // In a secret vote the card never knows that this reader voted, so it says and asks the same either way.
+    // In a secret vote the card never knows that this reader voted, so its words are true, and its requests the same, either way.
     const { closesAt, close, mode, listMade } = input.vote;
     if (closesAt && !isPast(closesAt, input.now) && !(mode === 'secret' && listMade === false)) {
       const date = format.time(closesAt);
+      if (mode === 'secret') return t('council.e.secretOpenUntil', 'Secret vote, open until {date}.', { date });
       if (close === 'fixed') return t('council.e.turnVoteBefore', 'Your turn: vote before {date}.', { date });
       if (close === 'advisory') return t('council.e.turnVotePlanned', 'Your turn: vote. Planned to close {date}.', { date });
     }

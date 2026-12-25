@@ -11,6 +11,7 @@ const sw: Dictionary = {
   'council.e.cal.descriptionClosed': "Kura katika mojawapo ya jumuiya zako inafungwa saa hii. Fungua Gloki ili upige kura.",
   'council.e.turnVoteBefore': "Zamu yako: piga kura kabla ya {date}.",
   'council.e.turnVotePlanned': "Zamu yako: piga kura. Imepangwa kufungwa {date}.",
+  'council.e.secretOpenUntil': "Kura ya siri, iko wazi hadi {date}.",
 };
 
 export default sw;

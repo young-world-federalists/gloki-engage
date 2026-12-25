@@ -45,8 +45,9 @@ const KeepsPage: React.FC = () => {
         // holds the contract. An issue takes guests only: `approve_partner` in sol/GlokiEngageInitiative.sol.
         t('council.c.keeps.copies', 'A community is copied to the node of each of its members. An issue is kept on the node of the person who raised it.'),
         // `STORAGE_KEY` in i18n/index.ts; services/drafts.ts (this tab's storage); `keyName` in
-        // services/contracts/secretBallot.ts. All three are the browser's own storage for this site.
-        t('council.c.keeps.browser', "In this browser: your language, drafts you have not sent, and your ballot paper for secret votes. Clearing the browser's data removes them."),
+        // services/contracts/secretBallot.ts. The receipts there (`gloki.ballot.receipts`) hold the choices.
+        // All are the browser's own storage for this site.
+        t('council.c.keeps.browser', "In this browser: your language, drafts you have not sent, your ballot paper for secret votes, and what you chose in them. Anyone who can use this browser can find it. Clearing the browser's data removes them."),
       ],
     },
     {

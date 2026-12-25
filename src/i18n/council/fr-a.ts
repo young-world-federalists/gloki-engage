@@ -69,6 +69,7 @@ const fr: Dictionary = {
   'council.a.quoteSecretNoTotal': "Pour citer ce résultat : {community}, {title}, {date}, vote secret, votants : {n}, non audité, non contraignant. {link}",
   'council.a.quoteOpenNoDate': "Pour citer ce résultat : {community}, {title}, vote ouvert, votants : {n}, non audité, non contraignant. {link}",
   'council.a.quoteSecretNoDate': "Pour citer ce résultat : {community}, {title}, vote secret, votants : {n}, non audité, non contraignant. {link}",
+  'council.a.joinedOlder': "Vous pouvez maintenant lire et écrire ici. Pour voter sur les sujets soulevés ici avant cette date : {date}, vous devez aussi être vérifié·e : des personnes qui vous connaissent se portent garantes pour vous.",
 };
 
 export default fr;

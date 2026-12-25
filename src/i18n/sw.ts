@@ -239,7 +239,6 @@ const sw: Dictionary = {
   'login.orgHint': 'Kwa mashirika yanayotaka kusoma maagizo yaliyokamilika. Kwa sasa kuyajibu kunafanya kazi kwenye demo tu. Hayapigi kura.',
   'login.connecting': 'Inaunganisha…',
   'login.help.title': 'Jinsi Gloki inavyofanya kazi',
-  'login.help.server': 'Watu wengi hutumia nodi iliyochaguliwa hapa. Ibadilishe tu kama akaunti yako iko kwenye nyingine.',
   'login.server.placeholder': 'https://seva-yako.com',
   'login.server.errorInvalid': 'Weka anwani kamili, kama https://nodi-yako.org.',
   'login.server.errorProtocol': 'Anwani lazima ianze na https:// au http://.',

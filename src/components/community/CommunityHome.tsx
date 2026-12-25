@@ -9,6 +9,7 @@ import { displayNameFor } from '../../utils/displayName';
 import { isDemoDataMode } from '../../services/dataMode';
 import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
 import { sinceMembersVote } from '../../services/pathway/voters';
+import { MEMBERS_VOTE_FROM } from '../../services/pathway/decisions';
 import { useI18n } from '../../i18n';
 import { isPilot } from '../../appMode';
 import { createRoundPath } from '../../services/pilot/paths';
@@ -160,9 +161,11 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   // In a members-only community from since the members' vote, every member votes: no word about being
   // verified. An older one still holds issues that ask for it, and an unread kind changes nothing.
   const createdAt = communityProperties[communityId]?.createdAt;
-  const membersVote = access?.id === communityId && access.value === 'members'
+  const membersOnlyHere = !demoLayer && access?.id === communityId && access.value === 'members';
+  const membersVote = membersOnlyHere
     && typeof createdAt === 'number' && createdAt > 0 && sinceMembersVote(new Date(createdAt).toISOString());
-  const sayVerify = needsVerifying && !(membersVote && !demoLayer);
+  const sayVerify = needsVerifying && !membersVote;
+  const [ruleInForce] = useState(() => sinceMembersVote(new Date().toISOString()));
 
   const props = communityProperties[communityId] || {};
   // A sample community's mission and countries belong to the demo layer only: a real
@@ -252,7 +255,11 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
             ) : undefined}
           >
             {sayVerify
-              ? t('community.joined.verify', 'You can read and write here now. To vote, you also need to be verified: people who know you vouch for you.')
+              ? membersOnlyHere && ruleInForce
+                ? t('council.a.joinedOlder', 'You can read and write here now. To vote on issues raised here before {date}, you also need to be verified: people who know you vouch for you.', {
+                    date: new Date(MEMBERS_VOTE_FROM).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }),
+                  })
+                : t('community.joined.verify', 'You can read and write here now. To vote, you also need to be verified: people who know you vouch for you.')
               : t('community.joined.body', 'You can read and write here now.')}
           </Banner>
         )}
