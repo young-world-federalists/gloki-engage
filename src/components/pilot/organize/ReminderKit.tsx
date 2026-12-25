@@ -7,6 +7,7 @@ import { useRound } from '../../../pages/pilot/RoundContext';
 import { Button, SegmentedControl } from '../../shared';
 import { publicLink } from '../result/publicLink';
 import { CopyBox, Section, whenText } from '../shared';
+import { downloadCalendar } from '../shared/calendarFile';
 import Fold from './Fold';
 import styles from './organize.module.scss';
 
@@ -15,21 +16,6 @@ const LANGUAGES: { value: Locale; label: string }[] = [
   { value: 'fr', label: 'Français' },
   { value: 'sw', label: 'Kiswahili' },
 ];
-
-/** A deadline's place in a calendar, in minutes: it is a moment, not a call. */
-const DEADLINE_MINUTES = 15;
-
-function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  // Some phones read the file after the tap has ended.
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 /** A ready message and a calendar file for each moment and deadline, in the language the organizer picks. */
 const ReminderKit: React.FC = () => {
@@ -42,14 +28,26 @@ const ReminderKit: React.FC = () => {
   const phrases = moments.PHRASES[language];
   const path = paths.roundPath(ref);
   const link = paths.absoluteLink(demo ? withDemo(path) : path, window.location.origin, import.meta.env.BASE_URL);
-  const kit = moments.reminderKit(round, link, undefined, { phrases });
+  const kit = moments.wholeKit(round, link, undefined, { phrases });
   const next = kit.find((m) => Date.parse(m.sendAt) > openedAt);
   // Once the result is public there is one more message, and it is the one to send now.
   const out = round.record && moments.resultMessage(round, publicLink(round.record, demo), undefined, { phrases });
 
-  const momentFor = (key: string): Moment =>
-    round.settings.moments.find((m) => m.key === key)
-    ?? { key, at: key === 'joinBy' ? round.settings.joinBy : round.settings.voteCloses, minutes: DEADLINE_MINUTES };
+  /** The date a message is about; none for the two that go with something people do. */
+  const dates = moments.datesOf(round);
+  const dateOf = (key: string): Moment | undefined => dates.find((m) => m.key === key);
+
+  const sendWhen = ({ sendAt }: moments.ReminderMessage): string => {
+    if (!sendAt) {
+      return Date.parse(round.settings.voteCloses) > openedAt
+        ? t('council.f.kit.whenOpen', 'Send it when you open voting')
+        : t('council.f.kit.wasOpen', 'Was due when voting opened');
+    }
+    const when = whenText(sendAt, locale);
+    return Date.parse(sendAt) > openedAt
+      ? t('pilot.organize.kit.send', 'Send around {when}', { when })
+      : t('pilot.organize.kit.past', 'Was due {when}', { when });
+  };
 
   return (
     <Section title={t('pilot.organize.kit.title', 'Reminder kit')}>
@@ -70,26 +68,26 @@ const ReminderKit: React.FC = () => {
           </Fold>
         )}
         {kit.map((message) => {
-          const when = whenText(message.sendAt, locale);
+          const date = dateOf(message.key);
           return (
             <Fold
               key={message.key}
               title={message.title}
               open={!out && message === next}
-              note={Date.parse(message.sendAt) > openedAt
-                ? t('pilot.organize.kit.send', 'Send around {when}', { when })
-                : t('pilot.organize.kit.past', 'Was due {when}', { when })}
+              note={sendWhen(message)}
             >
               <CopyBox text={message.text} label={message.title} shareTitle={message.title} />
-              <div className={styles.actions}>
-                <Button
-                  variant="secondary"
-                  leftIcon={<Download size={16} />}
-                  onClick={() => download(`${message.key.replace(/[^\w-]+/g, '-')}-${language}.ics`, moments.icsFor(momentFor(message.key), round, link, undefined, { phrases }))}
-                >
-                  {t('pilot.organize.kit.calendar', 'Calendar file')}
-                </Button>
-              </div>
+              {date && (
+                <div className={styles.actions}>
+                  <Button
+                    variant="secondary"
+                    leftIcon={<Download size={16} />}
+                    onClick={() => downloadCalendar(moments.icsFor(date, round, link, undefined, { phrases }), `${message.key.replace(/[^\w-]+/g, '-')}-${language}.ics`)}
+                  >
+                    {t('pilot.organize.kit.calendar', 'Calendar file')}
+                  </Button>
+                </div>
+              )}
             </Fold>
           );
         })}
