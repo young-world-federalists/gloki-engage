@@ -2,6 +2,46 @@
 // One entry per line; `npm run check:council-i18n` checks it.
 import type { Dictionary } from '../types';
 
-const sw: Dictionary = {};
+const sw: Dictionary = {
+  'council.f.boxes.what': "Sanduku la kura ni kompyuta inayopokea kura zilizofungwa. Yako mawili. Hakuna mtunzaji anayeweza kufungua kura peke yake. Wakishirikiana, watunzaji wawili wangeweza kufungua kura kabla ya upigaji kura kufungwa.",
+  'council.f.boxes.named': "Watunzaji ni {a} na {b}.",
+  'council.f.boxes.unnamed': "Watunzaji wa masanduku ya kura hawajatajwa kwenye toleo hili la programu. Wataje kabla ya raundi halisi kupiga kura.",
+  'council.f.names.stays': "Matokeo yakishachapishwa, programu hii haina njia ya kuyabadilisha wala kuondoa jina. Chagua kana kwamba yatabaki daima: nakili ambazo watu wamehifadhi haziwezi kurudishwa. Ukiwa na shaka, chagua chaguo lisilo na jina lako.",
+  'council.f.names.published': "Programu hii haina njia ya kubadilisha matokeo yaliyochapishwa wala kuondoa jina.",
+  'council.f.publish.what': "Hiki ndicho hasa ambacho mtu yeyote kwenye intaneti ataweza kusoma. Programu hii haina njia ya kukibadilisha, kukirudisha wala kuondoa jina baadaye.",
+  'council.f.publish.agreed': "Watu wanaowajibika kwa raundi hii wamekubali kuchapisha matokeo haya.",
+  'council.f.revise.removes.one': "Hii inaondoa saini iliyo kwenye toleo hili. Mtu huyo lazima atie saini toleo jipya kabla ya kuandika kufungwa {time}.",
+  'council.f.revise.removes.other': "Hii inaondoa saini {n} zilizo kwenye toleo hili. Watu hao lazima watie saini toleo jipya kabla ya kuandika kufungwa {time}.",
+  'council.f.start.device': "Unapiga kura kwenye kifaa hiki na kivinjari hiki.",
+  'council.f.kit.whenOpen': "Utume unapofungua upigaji kura",
+  'council.f.kit.wasOpen': "Ulitakiwa kutumwa upigaji kura ulipofunguliwa",
+  'council.f.join.closed': "Kiungo hiki kimeshatumika au ni cha zamani mno. Bado unaweza kuomba kujiunga.",
+  'council.f.join.dates': "Tarehe",
+  'council.f.join.calendar': "Ongeza tarehe kwenye kalenda yangu",
+  'council.f.join.saved': "Faili ya kalenda imehifadhiwa. Ifungue ili kuongeza tarehe.",
+  'council.f.invite.who': "Nani anaona kura yangu?",
+  'council.f.invite.whoAnswer': "Kura hubaki zimefungwa hadi upigaji kura ufungwe. Baada ya hapo hesabu ni za wazi kwa wote na kura haina jina. Kura zako hupitia masanduku mawili ya kura. Watunzaji wawili wakishirikiana wangeweza kulinganisha kura na anwani ya intaneti.",
+  'council.f.invite.next': "Nini kinafuata?",
+  'council.f.invite.nextIn': "Unaingia kwa ufunguo wa kuingia (passkey), unataja jina na nchi, kisha unajiunga.",
+  'council.f.invite.nextAsk': "Unaingia kwa ufunguo wa kuingia (passkey), unataja jina na nchi, kisha unaomba kujiunga. Mwanachama anakuruhusu kuingia.",
+  'council.f.invite.nextThen': "Hadi {joinBy} wanachama wanaandika rasimu za maazimio na kuzitia saini. Kisha kila mtu anapiga kura mbili hadi {voteCloses}. Matokeo yanachapishwa baada ya hapo.",
+  'council.f.invite.nextThenUndated': "Wanachama wanaandika rasimu za maazimio na kuzitia saini. Kisha kila mtu anapiga kura mbili. Matokeo yanachapishwa baada ya hapo.",
+  'council.f.invite.kept': "Kinachohifadhiwa",
+  'council.f.invite.keptAnswer': "Jina na nchi yako, unachoandika na rasimu unazotia saini huhifadhiwa pamoja na raundi, na wanachama wanaweza kuvisoma. Unachochapisha humo hakiwezi kufutwa, na rasimu zilizo kwenye kura huchapishwa pamoja na matokeo. Mwishoni unachagua jinsi unavyotajwa kwenye matokeo yaliyochapishwa.",
+  'council.f.invite.shared': "{by} anakualika kwenye “{title}”, raundi kwenye Gloki. Fungua kiungo kwenye simu utakayotumia kupiga kura, kisha uombe kujiunga kabla ya {joinBy}.",
+  'council.f.invite.sharedUnnamed': "Umealikwa kwenye “{title}”, raundi kwenye Gloki. Fungua kiungo kwenye simu utakayotumia kupiga kura, kisha uombe kujiunga kabla ya {joinBy}.",
+  'council.f.invite.sharedLabel': "Ujumbe wenye kiungo chako cha mwaliko",
+  'council.f.invite.personal': "{by} anakualika kwenye “{title}”, raundi kwenye Gloki. Fungua kiungo kwenye simu utakayotumia kupiga kura. Ni chako peke yako na kinafanya kazi kwa siku {days}.",
+  'council.f.invite.personalUnnamed': "Umealikwa kwenye “{title}”, raundi kwenye Gloki. Fungua kiungo kwenye simu utakayotumia kupiga kura. Ni chako peke yako na kinafanya kazi kwa siku {days}.",
+  'council.f.invite.oneTitle': "Kiungo cha mtu mmoja",
+  'council.f.invite.oneWhat': "Ni cha mtu mmoja. Kinafanya kazi mara moja, kwa siku {days}. Tengeneza kipya kwa kila mtu. Kitume kwa faragha: anayekifungua kwanza anaingia.",
+  'council.f.invite.oneLabel': "Ujumbe wenye kiungo cha mtu mmoja",
+  'council.f.invite.oneMake': "Tengeneza kiungo cha mtu mmoja",
+  'council.f.invite.oneMore': "Tengeneza kiungo cha mtu mwingine",
+  'council.f.invite.oneBusy': "Tunatengeneza kiungo. Seva yako inaomba ufunguo wako wa kuingia (passkey).",
+  'council.f.invite.oneDone': "Kiungo kiko tayari. Kinaonyeshwa hapa tu, kwa hiyo kinakili kabla ya kuondoka kwenye ukurasa huu.",
+  'council.f.issue.isRound': "Hii ni raundi. Ina ukurasa wake yenyewe.",
+  'council.f.issue.openRound': "Fungua raundi",
+};
 
 export default sw;
