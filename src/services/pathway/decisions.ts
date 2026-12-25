@@ -58,4 +58,4 @@ export const VOTE_MIN_HOURS = 24;
  * verified members only. A full UTC hour, later than the moment staging and main both
  * serve the build that brings the rule (docs/STAGING_AND_MAIN.md, rule 7).
  */
-export const MEMBERS_VOTE_FROM = '2099-01-01T00:00:00Z';
+export const MEMBERS_VOTE_FROM = '2026-12-25T15:00:00Z';
