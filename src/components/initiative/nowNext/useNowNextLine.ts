@@ -5,7 +5,7 @@
 // reader's own answer at the Problem or an open vote's ballots).
 import { useI18n } from '../../../i18n';
 import { progress } from '../../../services/pathway/progress';
-import { nextStep } from '../../../services/pathway/moveEffects';
+import { isPast, nextStep } from '../../../services/pathway/moveEffects';
 import { msgText } from '../../../services/pathway/progressMessages';
 import type { Msg } from '../../../types/pathway';
 import { useProgressInput } from './useProgressInput';
@@ -34,7 +34,17 @@ export function useNowNextLine(issueId: string, communityId: string): string | n
   }
   if (view.action === 'addCause') return t('pathway.nowNext.turnCause', 'Your turn: add a cause, or agree with one.');
   if (view.action === 'addSolution') return t('pathway.nowNext.turnSolution', 'Your turn: add a solution, or back one.');
-  if (view.action === 'toBallot') return t('pathway.nowNext.turnVote', 'Your turn: give hearts to the solutions you want.');
+  if (view.action === 'toBallot') {
+    // The day the vote closes, while it is ahead. A secret vote planned but not set up yet takes no ballots: no date.
+    // In a secret vote the card never knows that this reader voted, so it says and asks the same either way.
+    const { closesAt, close, mode, listMade } = input.vote;
+    if (closesAt && !isPast(closesAt, input.now) && !(mode === 'secret' && listMade === false)) {
+      const date = format.time(closesAt);
+      if (close === 'fixed') return t('council.e.turnVoteBefore', 'Your turn: vote before {date}.', { date });
+      if (close === 'advisory') return t('council.e.turnVotePlanned', 'Your turn: vote. Planned to close {date}.', { date });
+    }
+    return t('pathway.nowNext.turnVote', 'Your turn: give hearts to the solutions you want.');
+  }
   const nextLine: Msg | undefined = row?.disabledReason ?? view.status.find((m) => !COUNT_KEYS.has(m.key));
   return nextLine ? msgText(t, tn, nextLine) : null;
 }

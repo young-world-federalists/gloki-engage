@@ -28,6 +28,7 @@ import { Banner, Button } from '../../components/shared';
 import type { IssueStepCounts } from '../../components/initiative/IssueSteps';
 import IssueSection from '../../components/initiative/IssueSection';
 import IssueFacts from '../../components/initiative/IssueFacts';
+import AddToCalendar from '../../components/initiative/AddToCalendar';
 import EditIssueSheet from '../../components/initiative/EditIssueSheet';
 import CausesSection, { CauseSortControl, type CauseCounts } from '../../components/initiative/CausesSection';
 import SolutionsSection from '../../components/initiative/SolutionsSection';
@@ -38,6 +39,8 @@ import ProblemEngage from '../../components/initiative/stages/ProblemEngage';
 import VoteEngage from '../../components/initiative/stages/VoteEngage';
 import { NowNextBox, ShareMessageButton, type BoxFacts } from '../../components/initiative/nowNext';
 import { useJoinPath } from '../../components/initiative/nowNext/join';
+import { useIssueLink } from '../../components/initiative/nowNext/shareBasics';
+import { useVotePlan } from '../../components/collaboration/flows/voting/QVFlow.plan';
 import type { ProblemAnswer } from '../../components/collaboration/flows/voting/ProblemVoteFlow';
 import { useI18n } from '../../i18n';
 import { useAppSelector } from '../../store/hooks';
@@ -116,7 +119,7 @@ function land(id: string, control = false): void {
 
 /** The slots' contents. A hook, so a slot may read what it needs (a count, a list) through its own hooks. */
 export function useIssueSlots(context: IssueSlotContext): IssueSlots {
-  const { issueId, communityId, host, agent, stage, snapshot, isMember, holdsCommunity, openComposer, composerOpened, trust, communityName: pageName } = context;
+  const { issueId, communityId, host, agent, stage, snapshot, isMember, holdsCommunity, membersOnly, openComposer, composerOpened, trust, communityName: pageName } = context;
   const { t } = useI18n();
   const navigate = useNavigate();
   const demoLink = useDemoLink();
@@ -282,6 +285,14 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
     </>
   );
 
+  // When the open vote closes, for "Add to calendar": an open vote's fixed time from the page's own
+  // snapshot, a secret vote's from its ballot (secretFacts). Nothing is read for it.
+  const votePlan = useVotePlan(issueId);
+  const issueLink = useIssueLink(issueId, communityId);
+  const fixedClose = votePlan.plan?.rules.close === 'fixed' ? votePlan.closesAt : null;
+  const pollClose = secretFacts && !secretFacts.closed ? secretFacts.closesAt : null;
+  const voteCloses = liveStage !== 'vote' ? null : (secretFacts || votePlan.secretSaid ? pollClose : fixedClose) ?? null;
+
   // An issue merged into another: say so after the box, with the way there.
   const mergedInto = roles?.status === 'merged_into' ? roles.mergedInto : null;
   const noticeSlot = mergedInto ? (
@@ -387,6 +398,9 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
             onSecretFacts={setSecretFacts}
             onDemoWrote={demoWrote}
           />
+          {voteCloses && (
+            <AddToCalendar issueId={issueId} closesAt={voteCloses} title={snapshot.details?.title ?? ''} link={issueLink} membersOnly={membersOnly} />
+          )}
         </IssueSection>
       );
       break;
