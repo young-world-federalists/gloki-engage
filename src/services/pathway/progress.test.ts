@@ -11,6 +11,8 @@ import frBox from '../../i18n/pathway/fr.box.ts';
 import swBox from '../../i18n/pathway/sw.box.ts';
 import frMoving from '../../i18n/pathway/fr.moving.ts';
 import swMoving from '../../i18n/pathway/sw.moving.ts';
+import frCouncil from '../../i18n/council/fr.a.ts';
+import swCouncil from '../../i18n/council/sw.a.ts';
 import type { Dictionary, Locale } from '../../i18n/types.ts';
 import type { MoveId, Msg, Person, ProgressInput, ProgressView, Step } from '../../types/pathway.ts';
 
@@ -58,8 +60,8 @@ function input(over: Over = {}): ProgressInput {
 
 const DICTS: Record<Locale, Dictionary> = {
   en: {},
-  fr: { ...frBox, ...frMoving },
-  sw: { ...swBox, ...swMoving },
+  fr: { ...frBox, ...frMoving, ...frCouncil },
+  sw: { ...swBox, ...swMoving, ...swCouncil },
 };
 
 /** A Msg as the app shows it, in `lang`, through the same plural rules. */
@@ -428,7 +430,7 @@ test('Vote, secret: not on the voter list, with "next time" for people who are n
 
 test('Mandate with a winner: back it; not binding; the last step', () => {
   const v = box({ stage: 'mandate', vote: { outcome: 'winner' } });
-  assert.equal(say(v.heading), 'The community chose a solution');
+  assert.equal(say(v.heading), 'The voters chose a solution');
   assert.equal(you(v), 'Back it to show you still agree with it. It does not use your points.');
   assert.equal(v.action, 'backMandate');
   assert.equal(status(v), 'Not binding: it says what the voters want done. This is the last step.');
@@ -609,6 +611,34 @@ function everyMsg(): Msg[] {
   return out;
 }
 
+test('a members vote never asks anyone to get verified', () => {
+  for (const stage of ['proposals', 'vote', 'mandate'] as Step[]) {
+    for (const mode of stage === 'vote' ? (['open', 'secret'] as const) : (['open'] as const)) {
+      const v = box({ stage, voteRule: 'members', person: 'member', vote: { mode, listMade: true, closesAt: SOON, close: 'fixed', outcome: stage === 'mandate' ? 'winner' : null } });
+      assert.equal(v.verifyLine, null);
+      assert.notEqual(v.action, 'getVerified');
+      assert.doesNotMatch([v.you ? say(v.you) : '', status(v)].join(' '), /verif/i);
+    }
+  }
+  const left = box({ stage: 'vote', voteRule: 'members', person: 'notOnList', vote: { mode: 'secret', listMade: true, closesAt: SOON } });
+  assert.doesNotMatch(you(left) ?? '', /verified/);
+});
+
+test('a members vote: who joined after it started, and a list this device could not read', () => {
+  const vote = { mode: 'open' as const, close: 'fixed' as const, closesAt: SOON };
+  const late = box({ stage: 'vote', voteRule: 'members', joinedLate: true, vote });
+  assert.equal(you(late), 'You joined after this vote started, so you cannot vote in it. You can vote in the next one.');
+  assert.equal(late.action, null);
+  const secretLate = box({ stage: 'vote', voteRule: 'members', person: 'notOnList', joinedLate: true, vote: { mode: 'secret', listMade: true, closesAt: SOON } });
+  assert.equal(you(secretLate), you(late));
+  const over = box({ stage: 'vote', voteRule: 'members', joinedLate: true, vote: { ...vote, closesAt: GONE } });
+  assert.equal(over.you, null);
+  assert.equal(over.action, null);
+  const unread = box({ stage: 'vote', voteRule: 'members', votersUnread: true, vote });
+  assert.equal(you(unread), 'This device could not read the voter list, so it shows no ballot and no result. Try again.');
+  assert.equal(unread.action, null);
+});
+
 test('every message has French and Swahili, fills every {token}, and uses no dash', () => {
   const seen = new Map<string, Msg>();
   for (const m of everyMsg()) seen.set(`${m.key} ${m.count ?? ''} ${JSON.stringify(m.params ?? {})}`, m);
@@ -627,10 +657,12 @@ test('every message has French and Swahili, fills every {token}, and uses no das
     }
     assert.doesNotMatch(m.en, /\binitiative\b|\bcast\b|moves it on|\bDAO\b/i, m.key);
   }
-  // Every box and moving entry in the dictionaries is reached by some state.
+  // Every box and moving entry in the dictionaries is reached by some state. The council plan's words
+  // (`council.a.*`) took the place of one; its translation stays until the old key is cleared away.
+  const replaced = new Set(['pathway.box.mandateHeading']);
   for (const key of Object.keys(DICTS.fr)) {
     const base = key.replace(/\.(one|other)$/, '');
-    if (key.startsWith('pathway.box.')) assert.ok(keys.has(base), `${key} is never shown`);
+    if (key.startsWith('pathway.box.') && !replaced.has(base)) assert.ok(keys.has(base), `${key} is never shown`);
   }
 });
 

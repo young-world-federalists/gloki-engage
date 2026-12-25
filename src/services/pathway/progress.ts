@@ -218,7 +218,7 @@ export function progress(
     action = null;
   } else if (stage === 'vote' && (input.votersUnread || input.joinedLate)) {
     // A members vote: its list closed when it started, or this device could not read it.
-    if (!me.voted) you = voteClosedNow(input) ? null : input.votersUnread ? VOTERS.unread() : VOTERS.joinedLate();
+    you = input.votersUnread ? VOTERS.unread() : voteClosedNow(input) ? null : VOTERS.joinedLate();
     action = null;
   } else if (secretVote && vote.listMade !== false && (person === 'notOnList' || blocked)) {
     you = blocked || (lacksVouches && input.voteRule === 'verified') ? BOX.notOnListUnverified() : BOX.notOnList();

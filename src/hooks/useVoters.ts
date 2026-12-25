@@ -120,6 +120,17 @@ export function useCommunityKind(communityId: string | undefined): { kind: boole
   return { kind: key && found?.key === key ? found.kind : 'loading', retry };
 }
 
+/** The rule the vote of an issue started now would get; null while it is not known. */
+export function useVoteRuleNow(communityId: string): StageRule | null {
+  const demo = isDemoDataMode();
+  const { ruleFor, isReady } = useCommunityTrust(communityId);
+  const { kind } = useCommunityKind(demo ? undefined : communityId);
+  const [now] = useState(() => new Date().toISOString());
+  const who = whoAtStart({ demo, membersOnly: typeof kind === 'boolean' ? kind : null, issueCreatedAt: now });
+  if (who === null || !isReady) return null;
+  return who === 'members' ? 'members' : ruleFor(VOTE);
+}
+
 // ─── The voters ─────────────────────────────────────────────────────────────
 
 export interface Voters {

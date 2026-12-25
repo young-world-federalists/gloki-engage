@@ -261,6 +261,10 @@ const NOT_CHECKED = (): Msg =>
   msg('council.a.notChecked', 'Gloki has not checked that each account is a different person.');
 
 export const VOTERS = {
+  /** Who can vote in a community, by its kind (VoteRuleNote, and the choice when one is created). */
+  ruleMembers: () => msg('council.a.ruleMembers', 'Who can vote here: every member who is in when a vote starts.'),
+  ruleOpen: () =>
+    msg('council.a.ruleOpen', 'Who can vote here: verified members. Anyone can join this community, so a vote needs people that others have vouched for.'),
   /** The start sheet of a members vote: who can vote, who joined lately, and what is not checked. */
   startLines: (v: number, k: number | null, community: string): Msg[] => [
     msgN('council.a.startWho', v, {
