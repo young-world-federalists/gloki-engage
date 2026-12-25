@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n';
 import { mandateLink } from '../../hooks/useMandate';
 import { shareMessage } from '../../services/pathway/messages';
 import type { MandateRecord } from '../../services/pathway/mandateRecord';
+import { isDemoDataMode } from '../../services/dataMode';
 import { shareOrCopy } from '../../utils/shareText';
 import styles from './MandateCard.module.scss';
 
@@ -33,7 +34,7 @@ const MandateCard: React.FC<MandateCardProps> = ({ title, record, community, mem
 
   const share = async () => {
     // Never the key that rides in an issue page's path (S11 P2).
-    const link = mandateLink(communityId, mandateId);
+    const link = `${mandateLink(communityId, mandateId)}${isDemoDataMode() ? '?demo=true' : ''}`;
     const message = shareMessage({
       kind: 'result',
       title,
