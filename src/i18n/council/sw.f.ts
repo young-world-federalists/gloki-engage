@@ -20,7 +20,7 @@ const sw: Dictionary = {
   'council.f.join.calendar': "Ongeza tarehe kwenye kalenda yangu",
   'council.f.join.saved': "Faili ya kalenda imehifadhiwa. Ifungue ili kuongeza tarehe.",
   'council.f.invite.who': "Nani anaona kura yangu?",
-  'council.f.invite.whoAnswer': "Kura hubaki zimefungwa hadi upigaji kura ufungwe. Baada ya hapo hesabu ni za wazi kwa wote na kura haina jina. Kura zako hupitia masanduku mawili ya kura. Watunzaji wawili wakishirikiana wangeweza kulinganisha kura na anwani ya intaneti.",
+  'council.f.invite.whoAnswer': "Kura hubaki zimefungwa hadi upigaji kura ufungwe. Baada ya hapo hesabu ni za wazi kwa wote na kura haina jina. Kura zako hupitia masanduku mawili ya kura. Watunzaji wawili wakishirikiana wangeweza kulinganisha kura na anwani ya intaneti. Mmoja peke yake angeweza kufanya hivyo kwa kura iliyotumwa katika dakika kumi za mwisho za upigaji kura.",
   'council.f.invite.next': "Nini kinafuata?",
   'council.f.invite.nextIn': "Unaingia kwa ufunguo wa kuingia (passkey), unataja jina na nchi, kisha unajiunga.",
   'council.f.invite.nextAsk': "Unaingia kwa ufunguo wa kuingia (passkey), unataja jina na nchi, kisha unaomba kujiunga. Mwanachama anakuruhusu kuingia.",

@@ -20,7 +20,7 @@ const fr: Dictionary = {
   'council.f.join.calendar': "Ajouter les dates à mon calendrier",
   'council.f.join.saved': "Fichier de calendrier enregistré. Ouvrez-le pour ajouter les dates.",
   'council.f.invite.who': "Qui voit mon vote ?",
-  'council.f.invite.whoAnswer': "Les bulletins restent scellés jusqu’à la fin du vote. Ensuite, les totaux sont publics et un bulletin ne porte aucun nom. Vos bulletins passent par deux urnes. Ensemble, les deux personnes qui les gardent pourraient relier un bulletin à une adresse internet.",
+  'council.f.invite.whoAnswer': "Les bulletins restent scellés jusqu’à la fin du vote. Ensuite, les totaux sont publics et un bulletin ne porte aucun nom. Vos bulletins passent par deux urnes. Ensemble, les deux personnes qui les gardent pourraient relier un bulletin à une adresse internet. Une seule d’entre elles le pourrait pour un bulletin envoyé dans les dix dernières minutes du vote.",
   'council.f.invite.next': "Que se passe-t-il ensuite ?",
   'council.f.invite.nextIn': "Vous vous connectez avec une clé d’accès (passkey), vous donnez un nom et un pays, et vous rejoignez le tour.",
   'council.f.invite.nextAsk': "Vous vous connectez avec une clé d’accès (passkey), vous donnez un nom et un pays, et vous demandez à rejoindre le tour. Un membre vous fait entrer.",

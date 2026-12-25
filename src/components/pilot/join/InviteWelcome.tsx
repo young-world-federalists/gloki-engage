@@ -106,7 +106,7 @@ const InviteWelcome: React.FC<{ invite: Invite; personal: boolean; member?: bool
       {!ended && (
         <div className={styles.questions}>
           <WhatIs question={t('council.f.invite.who', 'Who sees my vote?')}>
-            <p>{t('council.f.invite.whoAnswer', 'Ballots stay sealed until voting closes. After that the counts are public and a ballot carries no name. Your ballots pass through two ballot boxes; the two keepers together could match a ballot to an internet address.')}</p>
+            <p>{t('council.f.invite.whoAnswer', 'Ballots stay sealed until voting closes. After that the counts are public and a ballot carries no name. Your ballots pass through two ballot boxes; the two keepers together could match a ballot to an internet address. One alone could do so for a ballot sent in the last ten minutes of voting.')}</p>
           </WhatIs>
           {!late && !member && (
             <WhatIs question={t('council.f.invite.next', 'What comes next?')}>
