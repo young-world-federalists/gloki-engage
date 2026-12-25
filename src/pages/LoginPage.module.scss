@@ -423,6 +423,7 @@
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: subgrid;
+    column-gap: 3.5rem; // the page's own gap: `gap` above would narrow it
     align-items: start;
     margin-top: $spacing-lg;
   }

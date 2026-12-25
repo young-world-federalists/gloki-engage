@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import { Server, ArrowLeft, ArrowRight, Building2, AlertCircle, X } from 'lucide-react';
@@ -13,7 +13,6 @@ import { getBetaDoor } from '../components/onboarding/betaDoor';
 import { accountKindLabel } from '../components/onboarding/accountKinds';
 import ProvenanceLine from '../components/identity/ProvenanceLine';
 import SignedOutTop from '../components/identity/SignedOutTop';
-import InAppHint from '../components/identity/InAppHint';
 import { openNode } from '../services/ibc';
 import { pilotSignIn } from '../components/pilot/join/signIn';
 import InviteOnlyNote from '../components/pilot/join/InviteOnlyNote';
@@ -22,6 +21,9 @@ import { CONTACT_EMAIL } from '../components/identity/projectLinks';
 import { INVITE_PARAM, parseInvite } from '../utils/inviteMessage';
 import { openedLinkKind } from '../utils/openedLink';
 import styles from './LoginPage.module.scss';
+
+// Loaded after the page: it reads the pilot's facade, which the sign-in page must not wait for.
+const InAppHint = lazy(() => import('../components/identity/InAppHint'));
 
 // An invitation link opened while signed out: the page says where signing in leads.
 // In the beta the sign-in page renders outside the router, so the address is read directly.
@@ -541,7 +543,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
       </div>
 
       <div className={styles.act}>
-        <InAppHint />
+        <Suspense fallback={null}><InAppHint /></Suspense>
         {!problemAtTop && problemBlock}
         {waitingBlock}
         <div className={styles.choices}>
