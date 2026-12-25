@@ -258,6 +258,12 @@ export async function getCommunityMembers(contractId: string): Promise<IPartner[
   return (members ?? []).map((m) => ({ address: m.node, agent: m.agent, profile: m.profile }));
 }
 
+/** Each member and when they joined (ms), in the community's order. */
+export async function getMemberTimes(contractId: string): Promise<{ agent: string; at: number }[]> {
+  const members = (await read(contractId, 'get_members')) as { agent: string; at: number | string }[];
+  return (members ?? []).map((m) => ({ agent: m.agent, at: Number(m.at) * 1000 }));
+}
+
 /**
  * Joins a community through a member's node (unless already holding it), then
  * enrolls in its member list. `key`: the invitation's own, which lets its

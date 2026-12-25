@@ -3,24 +3,25 @@ import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import StageGate from '../community/StageGate';
+import ResultReach from '../mandate/ResultReach';
+import Button from '../shared/Button';
 import ConvictionStaking from '../collaboration/flows/voting/ConvictionStaking';
 import { useI18n } from '../../i18n';
 import { useMandate, useMandateWords } from '../../hooks/useMandate';
 import { useMandateBacking } from '../../hooks/useMandateBacking';
 import { useIssueMoverDetail } from '../../hooks/useIssueMovers';
 import { isDemoDataMode } from '../../services/dataMode';
-import { msgText } from '../../services/pathway/progressMessages';
+import { VOTERS, msgText } from '../../services/pathway/progressMessages';
 import type { MandateRecord } from '../../services/pathway/mandateRecord';
 import {
   BACKERS,
   BACKING_RULE,
   SECRET_PEOPLE,
-  decidedLines,
   methodLine,
   noWinnerLine,
   optionLines,
   optionText,
-  turnoutLines,
+  votedLines,
 } from '../../services/pathway/mandateRecord';
 import styles from './MandateSection.module.scss';
 
@@ -36,8 +37,8 @@ export const MANDATE_BACKING_ID = 'mandate-backing';
 
 /**
  * The issue page's Mandate section (PLAN.md 5.2 W1-G; W2-1 places it). First the decision: the
- * winning solution, its writer and who decided it, or, when the vote ended with no winner, the
- * line that says why. Then backing (a winner only), every option's result behind "All results",
+ * winning solution, its writer and how many voted, or, when the vote ended with no winner, the
+ * line that says why. Then how far the result reaches (never folded), backing (a winner only), every option's result behind "All results",
  * and the way to the mandate's own page. It names the winning writer, never a voter.
  *
  * The decision carries `data-pathway="first-item"` (tools/ui-check/pathway-layout.mjs).
@@ -61,6 +62,13 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
     body = <p className={styles.note}>{t('pathway.mandate.sectionFailed', 'The result did not load. Reload the page to try again.')}</p>;
   } else if (state === 'noResult') {
     body = <p className={styles.note}>{t('mandate.real.noResult', 'This issue has no result yet. The mandate shows here after the vote.')}</p>;
+  } else if (state === 'noList') {
+    body = (
+      <>
+        <p className={styles.note}>{say(VOTERS.unread())}</p>
+        <Button size="sm" variant="secondary" onClick={data.refresh}>{t('common.retry', 'Try again')}</Button>
+      </>
+    );
   } else if (!record) {
     body = <p className={styles.note} role="status">{t('common.loading', 'Loading…')}</p>;
   } else {
@@ -74,12 +82,12 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
             {winner.author && (
               <p className={styles.meta}>{t('pathway.mandate.writtenBy', 'Written by {name}', { name: words.name(winner.author) })}</p>
             )}
-            {decidedLines(record, words).map((m, i) => <p key={i} className={styles.note}>{say(m)}</p>)}
+            {votedLines(record, words).map((m, i) => <p key={i} className={styles.note}>{say(m)}</p>)}
           </div>
         ) : (
           <div className={styles.decision}>
             {noWinner && <p className={styles.chosen} data-pathway="first-item">{say(noWinner)}</p>}
-            {turnoutLines(record).map((m, i) => <p key={i} className={styles.note}>{say(m)}</p>)}
+            {votedLines(record, words).map((m, i) => <p key={i} className={styles.note}>{say(m)}</p>)}
             {isMover && (
               <Link className={styles.link} to={`/community/${communityId}/create-initiative?from=${encodeURIComponent(issueId)}`}>
                 {t('pathway.mandate.newIssueFrom', 'Start a new issue from this one')}
@@ -87,6 +95,8 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
             )}
           </div>
         )}
+
+        <ResultReach record={record} community={words.community} level={3} />
 
         {won && <SectionBacking issueId={issueId} communityId={communityId} />}
 
@@ -117,7 +127,7 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
         )}
 
         <Link className={styles.link} to={`/mandate/${communityId}/${issueId}`}>
-          {won ? t('pathway.mandate.read', 'Read the mandate') : t('pathway.mandate.readRecord', 'Read how this was decided')}
+          {won ? t('pathway.mandate.read', 'Read the mandate') : t('council.a.readRecord', 'Read how the vote went')}
         </Link>
       </>
     );
@@ -125,13 +135,13 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
 
   return (
     <section id="mandate" className={styles.section} aria-labelledby="mandate-heading">
-      <h2 id="mandate-heading" tabIndex={-1} className={styles.heading}>{t('pathway.mandate.decisionHeading', 'The decision')}</h2>
+      <h2 id="mandate-heading" tabIndex={-1} className={styles.heading}>{t('council.a.resultHeading', 'The result')}</h2>
       {body}
     </section>
   );
 };
 
-/** Backing, under the decision: a plain count on a real page, the conviction control in the demo. */
+/** Backing, under the result: a plain count on a real page, the conviction control in the demo. */
 const SectionBacking: React.FC<Omit<MandateSectionProps, 'onRecord'>> = ({ issueId, communityId }) => {
   const { t, tn } = useI18n();
   const demo = isDemoDataMode();
@@ -143,7 +153,7 @@ const SectionBacking: React.FC<Omit<MandateSectionProps, 'onRecord'>> = ({ issue
       {!demo && backing && <p className={styles.body}>{msgText(t, tn, BACKERS(backing.count))}</p>}
       {!demo && <p className={styles.note}>{msgText(t, tn, BACKING_RULE())}</p>}
       <ErrorBoundary fallbackMessage={t('mandate.stakeError', 'Backing did not load. This error does not change what you saved before.')}>
-        <StageGate communityId={communityId} stage="mandate" pathway>
+        <StageGate communityId={communityId} issueId={issueId} stage="mandate" pathway>
           <ConvictionStaking
             instanceId={`${issueId}_conviction`}
             parentContractId={issueId}

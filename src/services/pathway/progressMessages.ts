@@ -138,7 +138,7 @@ export const BOX = {
   causesHeading: () => msg('pathway.box.causesHeading', 'What causes this problem?'),
   solutionsHeading: () => msg('pathway.box.solutionsHeading', 'What would solve it?'),
   voteHeading: () => msg('pathway.box.voteHeading', 'Which solutions do you want?'),
-  mandateHeading: () => msg('pathway.box.mandateHeading', 'The community chose a solution'),
+  mandateHeading: () => msg('council.a.boxMandateHeading', 'The voters chose a solution'),
   mandateHeadingTied: () => msg('pathway.box.mandateHeadingTied', 'The vote was tied. No solution won.'),
   mandateHeadingEmpty: () => msg('pathway.box.mandateHeadingEmpty', 'Nobody voted. No solution won.'),
   /** The Mandate step before the outcome is known. */
@@ -251,6 +251,63 @@ export const BOX = {
 
   // The author row at the last step.
   tellResult: () => msg('pathway.box.tellResult', 'Tell the members the result, so they know.'),
+};
+
+// ---------------------------------------------------------------------------
+// Who can vote (council plan, December 2026, decision 1): `council.a.*`. French and
+// Swahili are in src/i18n/council/{fr,sw}.a.ts.
+
+const NOT_CHECKED = (): Msg =>
+  msg('council.a.notChecked', 'Gloki has not checked that each account is a different person.');
+
+export const VOTERS = {
+  /** The start sheet of a members vote: who can vote, who joined lately, and what is not checked. */
+  startLines: (v: number, k: number | null, community: string): Msg[] => [
+    msgN('council.a.startWho', v, {
+      one: 'Who can vote: the {v} person who is a member of {community} now. People who join later can vote in the next vote.',
+      other: 'Who can vote: the {v} people who are members of {community} now. People who join later can vote in the next vote.',
+    }, { v, community }),
+    ...(k !== null && k > 0
+      ? [msgN('council.a.startRecent', k, {
+        one: '{k} of them joined in the last 7 days.',
+        other: '{k} of them joined in the last 7 days.',
+      }, { k })]
+      : []),
+    NOT_CHECKED(),
+  ],
+  /** The start sheet when the community's kind could not be read. */
+  startUnread: (community: string) =>
+    msg('council.a.startUnread', 'We could not read whether {community} is for members only, so the vote cannot start yet. Try again.', { community }),
+  /** The ballot of a members vote. */
+  ballotMembers: (v: number, community: string) =>
+    msgN('council.a.ballotMembers', v, {
+      one: 'Who can vote: the {v} person who was a member of {community} when this vote started. Gloki has not checked that each account is a different person.',
+      other: 'Who can vote: the {v} people who were members of {community} when this vote started. A member let each of them in. Gloki has not checked that each account is a different person.',
+    }, { v, community }),
+  /** The ballot of a vote of verified members. */
+  ballotVerified: (community: string) =>
+    msg('council.a.ballotVerified', 'Who can vote: verified members of {community}.', { community }),
+  /** A member who joined after a members vote started. */
+  joinedLate: () =>
+    msg('council.a.joinedLate', 'You joined after this vote started, so you cannot vote in it. You can vote in the next one.'),
+  /** The list of a members vote could not be read on this device. */
+  unread: () =>
+    msg('council.a.votersUnread', 'This device could not read the voter list, so it shows no ballot and no result. Try again.'),
+  /** A secret members vote's ballot, when some of its people had no ballot paper at the set-up. */
+  ballotPapers: (r: number, v: number, community: string) =>
+    msg('council.a.ballotPapers', 'Who can vote: {r} of the {v} people who were members of {community} when this vote started, the ones with a ballot paper. A member let each of them in. Gloki has not checked that each account is a different person.', { r, v, community }),
+  /** Open ballots in a members vote from people who are not on its list. */
+  notOnList: (n: number) =>
+    msgN('council.a.notOnList', n, {
+      one: '{n} ballot came from a person who could not vote. It is not counted.',
+      other: '{n} ballots came from people who could not vote. They are not counted.',
+    }, { n }),
+  /** A secret members vote: people who can vote and have no ballot paper. */
+  noPaper: (p: number, v: number, community: string) =>
+    msgN('council.a.noPaper', p, {
+      one: '{p} of the {v} people who can vote has no ballot paper yet, so they could not vote in a secret vote. Ask them to open {community} once before you start.',
+      other: '{p} of the {v} people who can vote have no ballot paper yet, so they could not vote in a secret vote. Ask them to open {community} once before you start.',
+    }, { p, v, community }),
 };
 
 // ---------------------------------------------------------------------------

@@ -21,7 +21,7 @@ import { secretVoteOffered } from '../../../services/secretVote';
 import { canParticipate } from '../../../services/trustModel';
 import { voteRules } from '../../../services/pathway/decisions';
 import { pathwayFormat, type PathwayFormat } from '../../../services/pathway/progressMessages';
-import { ruleBallot, votersAmong, type Allocations } from '../../../services/pathway/ballotRule';
+import { ballotsOf, ruleBallot, votersAmong, type Allocations } from '../../../services/pathway/ballotRule';
 import {
   STAGE_LOG_PROPERTY,
   closingTime,
@@ -36,6 +36,7 @@ import { useContractSync } from '../../collaboration/flows/shared/useContractSyn
 import { useIssueSnapshot, type LiveIssueSnapshot } from '../../../hooks/useIssueSnapshot';
 import { useIssueMoverDetail } from '../../../hooks/useIssueMovers';
 import { useCommunityTrust, type CommunityTrust } from '../../../hooks/useCommunityTrust';
+import { useVoters, type Voters } from '../../../hooks/useVoters';
 import { useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
 import { useOrganization } from '../../../hooks/useOrganization';
 import { displayNameFor, publicNameFor } from '../../../utils/displayName';
@@ -146,7 +147,9 @@ export interface NowNextState {
   allocations: Allocations | null;
   /** The solutions and backings as last read (Solutions). */
   solutions: SolutionsRead | null;
-  /** Members who may vote by the community's rule, once every answer is in. */
+  /** Who may vote: the vote's rule and its list (hooks/useVoters.ts). */
+  voters: Voters;
+  /** Members who may vote, once every answer is in. */
   canVoteIds: string[] | null;
   /** Members who are not verified, once every answer is in. */
   unverified: number | null;
@@ -310,11 +313,18 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   // Whether the reader is a member is known: from the page when it says, else from the list.
   const membershipKnown = pageMember !== undefined ? pageMember !== null || membersFailed : membersKnown;
 
+  // Who may vote. Everyone's trust is asked from Solutions on only, and never for a card's line.
+  const wantTrust = !light && (stage === 'proposals' || atVote);
+  const voters = useVoters(issueId, outsider ? undefined : communityId, { want: wantTrust ? 'people' : 'started' });
+  const membersVote = voters.who === 'members';
+  const retryVoters = voters.missing === 'kind' || voters.missing === 'list' ? voters.retry : null;
+
   const reread = useCallback(async () => {
     if (membersFailed) setMembersTurn((n) => n + 1);
+    if (retryVoters) await retryVoters();
     await snapshot.refresh();
     await runReads();
-  }, [membersFailed, snapshot, runReads]);
+  }, [membersFailed, retryVoters, snapshot, runReads]);
 
   const nameOf = useCallback(
     (id: string) => displayNameFor(profiles[id], id, { readerId: publicKey, locale }),
@@ -327,27 +337,26 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   const starterFirst = (starterProfile?.firstName?.trim() || publicNameFor(starterProfile).split(/\s+/)[0] || '').trim();
 
   // Who may vote, and who is not verified: only once every member's answer is in
-  // (a count made while answers are missing would be wrong). Not for a card's line.
-  const wantTrust = !light && (stage === 'proposals' || atVote);
-  const { ruleFor, trustOf, trustKnown, isReady: rulesReady } = trust;
+  // (a count made while answers are missing would be wrong).
+  const { trustOf, trustKnown, isReady: rulesReady } = trust;
   const everyoneKnown = wantTrust && rulesReady && members.length > 0 && members.every((m) => trustKnown(m));
-  const canVoteIds = useMemo(
-    () => (everyoneKnown ? members.filter((m) => canParticipate(ruleFor('vote'), trustOf(m), true)) : null),
-    [everyoneKnown, members, ruleFor, trustOf],
-  );
+  // A members vote's list needs nobody's trust; a vote of verified members, everyone's.
+  const canVoteIds = membersVote || everyoneKnown ? voters.ids : null;
   const unverified = useMemo(
     () => (everyoneKnown ? members.filter((m) => !canParticipate('verified', trustOf(m), true)).length : null),
     [everyoneKnown, members, trustOf],
   );
 
-  const voteRule: ProgressInput['voteRule'] = ruleFor('vote') === 'verified' ? 'verified' : 'members';
+  const voteRule: ProgressInput['voteRule'] = voters.rule === 'verified' ? 'verified' : 'members';
   // A verification read that failed ends the wait, as in StageGate: the reader then counts as not verified.
   const selfKnown = voteRule === 'members' || !publicKey || trustKnown(publicKey) || (!registry.status && !!registry.error);
+  // From Solutions on the box says who can vote: it waits for the rule (a reader outside the community has none).
+  const votersKnown = outsider || (stage !== 'proposals' && !atVote) || (light && !atVote) || voters.status !== 'loading';
   // The page waits for the member list to say whether the reader is a member, and it failed.
   const membershipFailed = pageMember === null && membersFailed;
   const status: NowNextState['status'] = snapshot.loadState === 'error' || planUnknown || membershipFailed
     ? 'error'
-    : ready && movers.loaded && membersKnown && membershipKnown && rulesReady && selfKnown
+    : ready && movers.loaded && membersKnown && membershipKnown && rulesReady && selfKnown && votersKnown
       ? 'ready'
       : 'loading';
 
@@ -355,7 +364,8 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
     if (status !== 'ready') return null;
     const isMember = pageMember !== undefined ? pageMember === true : !!publicKey && members.some((m) => same(m, publicKey));
     const verified = trust.currentUserTrust === 'verified';
-    const blocked = voteRule === 'verified' && !verified;
+    // Never on a rule that could not be read.
+    const blocked = voteRule === 'verified' && !verified && voters.status !== 'unknown';
     let person: Person;
     if (isOrganization) person = 'organisation';
     // Without the page's answer (a card), an empty list says nothing: such a reader stays a member.
@@ -377,10 +387,12 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
     let outcome: ProgressInput['vote']['outcome'] = null;
     if (stage === 'mandate') {
       if (secret) outcome = facts.outcome ?? null;
-      else if (allocations) {
-        const voters = Object.keys(allocations).length;
-        const leaders = leadersOf(heartsOf(allocations, plan?.ballot));
-        outcome = voters === 0 || leaders.length === 0 ? 'empty' : leaders.length > 1 ? 'tied' : 'winner';
+      // A members vote counts the ballots of its list alone: without the list there is no outcome to say.
+      else if (allocations && !(membersVote && !canVoteIds)) {
+        const counted = membersVote && canVoteIds ? ballotsOf(allocations, canVoteIds) : allocations;
+        const cast = Object.keys(counted).length;
+        const leaders = leadersOf(heartsOf(counted, plan?.ballot));
+        outcome = cast === 0 || leaders.length === 0 ? 'empty' : leaders.length > 1 ? 'tied' : 'winner';
       }
     }
     const change = plan && !secret ? lastChange(plan) : null;
@@ -424,6 +436,8 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
       plannedUntil: plannedUntil(properties, stage),
       rules,
       voteRule,
+      joinedLate: voters.joinedLate,
+      votersUnread: atVote && voters.missing === 'list',
       secretOffered: secretVoteOffered(),
       community: communityName,
       now,
@@ -432,7 +446,7 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
     status, pageMember, publicKey, members, trust.currentUserTrust, trust.currentUserVouchCount, voteRule, isOrganization, movers,
     secret, ballotLink, stage, facts.onList, facts.seconded, facts.voted, facts.voters, facts.roll, facts.closesAt, facts.resultsAt, facts.closed,
     facts.counted, facts.outcome, isStarter, atVote, activeCount, plan, shown, starterFirst, registry.required,
-    snapshot.tally, canVoteIds, nameOf, properties, communityName, now,
+    snapshot.tally, canVoteIds, voters, membersVote, nameOf, properties, communityName, now,
   ]);
 
   return {
@@ -457,6 +471,7 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
     nameOf,
     allocations: shown?.vote?.allocations ?? null,
     solutions: shown?.solutions ?? null,
+    voters,
     canVoteIds,
     unverified,
     trust,

@@ -273,7 +273,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
         actionSlot={actionSlot}
         actionBusy={stage === 'problem' && !!problem?.busy}
         onEditProblem={stage === 'problem' && editCheck.editable ? openEdit : undefined}
-        secretChoice={stage === 'proposals' ? <SecretVoteChoice communityId={communityId} onChange={setSecretChoice} /> : undefined}
+        secretChoice={stage === 'proposals' ? <SecretVoteChoice issueId={issueId} communityId={communityId} onChange={setSecretChoice} /> : undefined}
         secretReady={secretChoice ? secretChoice.status === 'ready' : undefined}
         extra={stage === 'vote' ? <VoteSendSlot className={styles.sendSlot} /> : undefined}
         onCounts={onBoxCounts}

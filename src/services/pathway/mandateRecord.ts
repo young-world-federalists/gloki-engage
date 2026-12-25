@@ -9,14 +9,23 @@
 // cannot know ("Dates not recorded.", "How many members could vote was not
 // recorded …") and never fills the gap with today's numbers.
 //
+// It reports voters, not decisions (council plan, December 2026, decision 3): how
+// many of the people who could vote voted, what they chose, and how far that
+// reaches (`reachLines`), on every mandate, old or new.
+//
+// A members vote (`v: 2`) counts the ballots of the people on its list alone
+// (services/pathway/voters.ts). Without that list there is no record to make:
+// `needsVoterList` says so, and the caller waits or says it could not read it.
+//
 // Names: only the issue's movers (who appear in the log and the closing-time
 // changes) and the winning solution's writer. Never a voter: an open ballot's
 // voters are counted, never named.
 import type { TFunction, TnFunction } from '../../i18n';
 import type { Msg, StageLogEntry, VotePlan } from '../../types/pathway';
-import { legacyBallot, tallyOnBallot, type Allocations } from './ballotRule.ts';
+import { ballotsOf, legacyBallot, tallyOnBallot, type Allocations } from './ballotRule.ts';
 import { closingTime, logEntryFor, type VotePlanRead } from './plan.ts';
-import { msg, msgN, msgText, type PathwayFormat } from './progressMessages.ts';
+import { whoOf, type VoteWho } from './voters.ts';
+import { VOTERS, msg, msgN, msgText, type PathwayFormat } from './progressMessages.ts';
 import { bareTitle } from '../../utils/bareTitle.ts';
 
 /** A solution as the record needs it: the vote's `get_proposals`, with the solutions' contract's fields. */
@@ -50,6 +59,15 @@ export interface MandateRecordInput {
   allocations: Allocations;
   /** `get_config().credits_per_voter`; null when it was not read. */
   credits: number | null;
+  /** A members vote's list (`votersOf`); needed when `needsVoterList` says so. */
+  voters?: readonly string[] | null;
+  /** Who could vote, when the caller knows better than the plan (a demo community's own rule); null: not known. */
+  who?: VoteWho | null;
+}
+
+/** An open members vote is counted from the people on its list: no list, no record. */
+export function needsVoterList(plan: VotePlanRead, secret: boolean): boolean {
+  return !secret && whoOf(plan) === 'members';
 }
 
 /** How the vote ended. 'none': people voted and nobody gave a heart. Only 'winner' makes a mandate. */
@@ -79,8 +97,14 @@ export interface MandateRecord {
   tied: RecordSolution[];
   /** What was on the ballot, most hearts first; equal hearts keep the ballot's order. */
   options: RecordOption[];
-  /** The ballots the vote holds now. */
+  /** The ballots the vote holds now (a members vote: those of the people on its list). */
   ballots: number;
+  /** Who could vote: 'verified' for a `v: 1` plan and for no plan; null when the plan cannot be read. */
+  who: VoteWho | null;
+  /** A members vote: how many members there were when it started; null for any other vote. */
+  listed: number | null;
+  /** A members vote: how many of them had joined in the 7 days before; null when not known. */
+  recent: number | null;
   /** n: who voted, as recorded when the vote ended, else the ballots held. */
   voters: number;
   /** v: who could vote, as recorded when the vote ended (a secret vote's roll); null when not recorded. */
@@ -89,6 +113,8 @@ export interface MandateRecord {
   nonVerifiedBallots: number | null;
   /** Ballots that gave hearts off the ballot; null when the vote has no such rule or it is not known. */
   offBallotBallots: number | null;
+  /** A members vote: ballots from people who were not on its list, which are not counted. Null for any other vote, or when not known. */
+  notOnListBallots: number | null;
   /** The log's entry for the move to Mandate: when and by whom the vote ended. */
   ending: StageLogEntry | null;
   /** The issue's moves, in order, as the movers' apps recorded them. */
@@ -125,16 +151,23 @@ const hasHeart = (credits: unknown): boolean => typeof credits === 'number' && c
 /** The record of an issue's vote. */
 export function mandateRecord(input: MandateRecordInput): MandateRecord {
   const plan = input.plan.kind === 'plan' ? input.plan.plan : null;
-  const ballots = Object.keys(input.allocations).length;
+  const members = plan?.v === 2 ? plan : null;
+  if (needsVoterList(input.plan, input.secret) && !input.voters) throw new Error('A members vote is counted from its voter list');
+  const list = members && !input.secret ? (input.voters ?? []) : null;
+  // The ballots that count: every one, except in a members vote, where those of the list do.
+  const allocations = list ? ballotsOf(input.allocations, list) : input.allocations;
+  const ballots = Object.keys(allocations).length;
 
   // The count. A planned open vote counts hearts for its ballot only; a secret one counts its poll,
   // which was made from that ballot; an older vote counts as it always did.
   let totals: Record<string, number>;
   let offBallot: number | null = null;
+  let notOnList: number | null = null;
   if (plan && !input.secret) {
-    const tally = tallyOnBallot(input.allocations, plan.ballot);
+    const tally = tallyOnBallot(input.allocations, plan.ballot, list ?? undefined);
     totals = tally.totals;
     offBallot = tally.offBallotBallots;
+    if (list) notOnList = tally.notOnListBallots;
   } else if (plan) {
     const on = new Set(plan.ballot);
     totals = Object.fromEntries(Object.entries(input.results).filter(([id]) => on.has(id)));
@@ -159,7 +192,7 @@ export function mandateRecord(input: MandateRecordInput): MandateRecord {
   for (const [id, hearts] of Object.entries(totals)) if (hearts > 0 && !ids.includes(id)) ids.push(id);
 
   const people = (id: string): number | null =>
-    input.secret ? null : Object.values(input.allocations).filter((given) => hasHeart(given?.[id])).length;
+    input.secret ? null : Object.values(allocations).filter((given) => hasHeart(given?.[id])).length;
   const order = new Map(ids.map((id, i) => [id, i]));
   const options: RecordOption[] = ids
     .map((id) => ({ id, text: input.solutions[id]?.text ?? '', hearts: Math.round(totals[id] ?? 0), people: people(id) }))
@@ -189,9 +222,14 @@ export function mandateRecord(input: MandateRecordInput): MandateRecord {
     options,
     ballots,
     voters: ending?.voters ?? ballots,
-    eligible: ending?.eligible ?? null,
+    // An open members vote's plan holds how many could vote: it needs no record of the end.
+    eligible: ending?.eligible ?? (members && !input.secret ? members.listed : null),
+    who: input.who !== undefined ? input.who : whoOf(input.plan),
+    listed: members?.listed ?? null,
+    recent: members?.recent ?? null,
     nonVerifiedBallots: ending?.nonVerifiedBallots ?? null,
     offBallotBallots: offBallot ?? ending?.offBallotBallots ?? null,
+    notOnListBallots: notOnList ?? (members ? ending?.notOnListBallots ?? null : null),
     ending,
     moves: [...input.log],
     plan,
@@ -202,15 +240,13 @@ export function mandateRecord(input: MandateRecordInput): MandateRecord {
 }
 
 // ---------------------------------------------------------------------------
-// The record's sentences: `pathway.mandate.*`. French and Swahili are in
-// src/i18n/pathway/{fr,sw}.mandate.ts.
+// The record's sentences: `pathway.mandate.*` and `council.a.*`. French and Swahili are in
+// src/i18n/pathway/{fr,sw}.mandate.ts and src/i18n/council/{fr,sw}.a.ts.
 
 /** What the sentences need beside the record. */
 export interface RecordWords {
   /** The community's name. */
   community: string;
-  /** How many members the community has now; null when not known. */
-  members: number | null;
   /** The issue's title. */
   title: string;
   /** The mandate's address, to quote it by. */
@@ -224,42 +260,84 @@ export interface RecordWords {
 const quoted = (solutions: readonly RecordSolution[], fmt: PathwayFormat): string =>
   fmt.list(solutions.map((s) => fmt.quote(bareTitle(s.text))));
 
-const NOT_BINDING = (): Msg => msg('pathway.mandate.notBinding', 'Not binding: it says what the voters want done.');
 const ELIGIBLE_UNRECORDED = (): Msg =>
   msg('pathway.mandate.eligibleUnrecorded', 'How many members could vote was not recorded when the vote ended.');
 
-/** Item 2, the first lines of a mandate: who decided it, of how many, and that it binds nobody. */
-export function decidedLines(rec: MandateRecord, w: RecordWords): Msg[] {
+/** The first line of a result: how many of the people who could vote voted. */
+export function votedLines(rec: MandateRecord, w: RecordWords): Msg[] {
   const n = rec.voters;
-  const { community, members: m } = w;
-  if (rec.eligible !== null) {
-    const v = rec.eligible;
+  const { community } = w;
+  if (rec.eligible === null) {
     return [
-      m !== null
-        ? msgN('pathway.mandate.decidedBy', v, {
-          one: 'Decided by {n} of the {v} member who could vote in {community}, a community of {m}.',
-          other: 'Decided by {n} of the {v} members who could vote in {community}, a community of {m}.',
-        }, { n, v, community, m })
-        : msgN('pathway.mandate.decidedByNoSize', v, {
-          one: 'Decided by {n} of the {v} member who could vote in {community}.',
-          other: 'Decided by {n} of the {v} members who could vote in {community}.',
-        }, { n, v, community }),
-      NOT_BINDING(),
+      msgN('council.a.votedUnrecorded', n, {
+        one: '{n} person voted in {community}.',
+        other: '{n} people voted in {community}.',
+      }, { n, community }),
+      ELIGIBLE_UNRECORDED(),
     ];
   }
+  const v = rec.eligible;
   return [
-    m !== null
-      ? msgN('pathway.mandate.decidedByUnrecorded', n, {
-        one: 'Decided by {n} voter in {community}, a community of {m}.',
-        other: 'Decided by {n} voters in {community}, a community of {m}.',
-      }, { n, community, m })
-      : msgN('pathway.mandate.decidedByUnrecordedNoSize', n, {
-        one: 'Decided by {n} voter in {community}.',
-        other: 'Decided by {n} voters in {community}.',
-      }, { n, community }),
-    ELIGIBLE_UNRECORDED(),
-    NOT_BINDING(),
+    rec.who === 'verified'
+      ? msgN('council.a.votedVerified', v, {
+        one: '{n} of the {v} verified member who could vote in {community} voted.',
+        other: '{n} of the {v} verified members who could vote in {community} voted.',
+      }, { n, v, community })
+      : msgN('council.a.votedMembers', v, {
+        one: '{n} of the {v} member who could vote in {community} voted.',
+        other: '{n} of the {v} members who could vote in {community} voted.',
+      }, { n, v, community }),
   ];
+}
+
+/** Who could vote, from the record alone. */
+function whoCouldVote(rec: MandateRecord, community: string): Msg {
+  const v = rec.eligible;
+  if (v !== null && rec.who === 'verified') {
+    return msgN('council.a.reachWhoVerified', v, {
+      one: 'Who could vote: {v} verified member of {community}.',
+      other: 'Who could vote: {v} verified members of {community}.',
+    }, { v, community });
+  }
+  if (v !== null && rec.who === 'members' && rec.listed !== null) {
+    // A secret vote's voter list holds only the members who had a ballot paper when it was set up.
+    return rec.secret && v < rec.listed
+      ? msg('council.a.reachWhoPapers', 'Who could vote: {v} of the {m} people who were members of {community} when the vote started, the ones with a ballot paper. A member let each of them in. Gloki has not checked that each account is a different person.', { v, m: rec.listed, community })
+      : msgN('council.a.reachWhoMembers', v, {
+        one: 'Who could vote: the {v} person who was a member of {community} when the vote started. Gloki has not checked that each account is a different person.',
+        other: 'Who could vote: the {v} people who were members of {community} when the vote started. A member let each of them in. Gloki has not checked that each account is a different person.',
+      }, { v, community });
+  }
+  return msg('council.a.reachWhoUnknown', 'Who could vote: not recorded.');
+}
+
+/** "How far this result reaches": who could vote, who did, how, and that it is neither audited nor binding. */
+export function reachLines(rec: MandateRecord, w: Pick<RecordWords, 'community'>): Msg[] {
+  const out: Msg[] = [
+    whoCouldVote(rec, w.community),
+    msg('council.a.reachVoted', 'Who voted: {n}.', { n: rec.voters }),
+    rec.secret
+      ? msg('council.a.reachSecret', 'Secret vote: ballots carry no name.')
+      : msg('council.a.reachOpen', 'Open vote: anyone who can read this issue can see who voted for what.'),
+  ];
+  const k = rec.recent;
+  if (rec.who === 'members' && rec.listed !== null && k !== null && k > 0) {
+    // `recent` was counted among the members at the start: in a secret vote not all of them may be on its list.
+    out.push(rec.eligible === rec.listed
+      ? msgN('council.a.reachRecent', k, {
+        one: '{k} of the people who could vote joined in the 7 days before the vote started.',
+        other: '{k} of the people who could vote joined in the 7 days before the vote started.',
+      }, { k })
+      : msgN('council.a.reachRecentListed', k, {
+        one: '{k} of the {m} people who were members when the vote started had joined in the 7 days before.',
+        other: '{k} of the {m} people who were members when the vote started had joined in the 7 days before.',
+      }, { k, m: rec.listed }));
+  }
+  out.push(
+    msg('council.a.reachAudit', 'Not audited: nobody outside the project has checked this software.'),
+    msg('council.a.reachBinding', 'Not binding: it speaks for the people who voted.'),
+  );
+  return out;
 }
 
 /** The decision row of a vote with no winner. Null when there is a winner. */
@@ -274,22 +352,6 @@ export function noWinnerLine(rec: MandateRecord, fmt: PathwayFormat): Msg | null
     default:
       return null;
   }
-}
-
-/** Who voted, for a vote with no winner (which has no "Decided by" line). */
-export function turnoutLines(rec: MandateRecord): Msg[] {
-  const n = rec.voters;
-  if (rec.eligible !== null) {
-    const v = rec.eligible;
-    return [msgN('pathway.mandate.turnout', v, {
-      one: '{n} of the {v} member who could vote voted.',
-      other: '{n} of the {v} members who could vote voted.',
-    }, { n, v })];
-  }
-  return [
-    msgN('pathway.mandate.turnoutUnrecorded', n, { one: '{n} person voted.', other: '{n} people voted.' }, { n }),
-    ELIGIBLE_UNRECORDED(),
-  ];
 }
 
 /** The method: equal points for everyone, hearts that cost more the more of them one solution gets. */
@@ -385,10 +447,17 @@ export function endingLines(rec: MandateRecord, w: RecordWords): Msg[] {
 /** Whose ballots were counted, from the record; and hearts given off the ballot. */
 export function auditLines(rec: MandateRecord, w: RecordWords): Msg[] {
   const n = rec.voters;
-  if (n === 0) return [];
+  const outside = rec.notOnListBallots ?? 0;
+  if (n === 0) return outside > 0 ? [VOTERS.notOnList(outside)] : [];
   const out: Msg[] = [];
   const k = rec.nonVerifiedBallots;
-  if (k === null) {
+  if (rec.who === 'members') {
+    out.push(msgN('council.a.auditMembers', n, {
+      one: 'The one counted ballot came from a person on the voter list.',
+      other: 'All {n} counted ballots came from people on the voter list.',
+    }, { n }));
+    if (outside > 0) out.push(VOTERS.notOnList(outside));
+  } else if (k === null) {
     out.push(msg('pathway.mandate.auditUnrecorded', 'Whether every ballot came from a verified member was not recorded when the vote ended.'));
   } else if (k === 0) {
     out.push(msgN('pathway.mandate.auditAll', n, {
@@ -411,26 +480,24 @@ export function auditLines(rec: MandateRecord, w: RecordWords): Msg[] {
   return out;
 }
 
-/** Item 8: how to quote the mandate. */
+/** Item 8: how to quote the result. */
 export function quoteLine(rec: MandateRecord, w: RecordWords): Msg {
-  const n = rec.voters;
-  const title = w.fmt.quote(bareTitle(w.title));
-  const end = rec.ending;
-  if (end && rec.eligible !== null) {
-    return msg('pathway.mandate.quote', 'To quote this mandate: {community}, {title}, decided {date} by {n} of {v}. {link}', {
-      community: w.community, title, date: w.fmt.day(end.at), n, v: rec.eligible, link: w.link,
-    });
+  const base = { community: w.community, title: w.fmt.quote(bareTitle(w.title)), n: rec.voters, link: w.link };
+  const { ending, eligible: v, secret } = rec;
+  if (!ending) {
+    return secret
+      ? msg('council.a.quoteSecretNoDate', 'To quote this result: {community}, {title}, secret vote, {n} voted, not audited, not binding. {link}', base)
+      : msg('council.a.quoteOpenNoDate', 'To quote this result: {community}, {title}, open vote, {n} voted, not audited, not binding. {link}', base);
   }
-  if (end) {
-    return msgN('pathway.mandate.quoteNoEligible', n, {
-      one: 'To quote this mandate: {community}, {title}, decided {date} by {n} voter. {link}',
-      other: 'To quote this mandate: {community}, {title}, decided {date} by {n} voters. {link}',
-    }, { community: w.community, title, date: w.fmt.day(end.at), n, link: w.link });
+  const date = w.fmt.day(ending.at);
+  if (v === null) {
+    return secret
+      ? msg('council.a.quoteSecretNoTotal', 'To quote this result: {community}, {title}, {date}, secret vote, {n} voted, not audited, not binding. {link}', { ...base, date })
+      : msg('council.a.quoteOpenNoTotal', 'To quote this result: {community}, {title}, {date}, open vote, {n} voted, not audited, not binding. {link}', { ...base, date });
   }
-  return msgN('pathway.mandate.quoteUnrecorded', n, {
-    one: 'To quote this mandate: {community}, {title}, decided by {n} voter. {link}',
-    other: 'To quote this mandate: {community}, {title}, decided by {n} voters. {link}',
-  }, { community: w.community, title, n, link: w.link });
+  return secret
+    ? msg('council.a.quoteSecret', 'To quote this result: {community}, {title}, {date}, secret vote, {n} of {v} voted, not audited, not binding. {link}', { ...base, date, v })
+    : msg('council.a.quoteOpen', 'To quote this result: {community}, {title}, {date}, open vote, {n} of {v} voted, not audited, not binding. {link}', { ...base, date, v });
 }
 
 /** "How we will know it worked": the winning solution's own signs, then any old review's, once each. */

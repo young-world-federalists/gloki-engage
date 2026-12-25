@@ -15,7 +15,8 @@ import NotFound from '../../pages/NotFound';
 import LoadingState from '../shared/LoadingState';
 import EmptyState from '../shared/EmptyState';
 import ErrorState from '../shared/ErrorState';
-import { useT } from '../../i18n';
+import { useI18n } from '../../i18n';
+import { VOTERS, msgText } from '../../services/pathway/progressMessages';
 import { useDemoMode } from '../../hooks/useDemoMode';
 import { errorText } from '../../services/errorText';
 import { useIssueMoverDetail } from '../../hooks/useIssueMovers';
@@ -89,7 +90,7 @@ const MandateIfFound: React.FC<MandateRouteProps> = ({ communityId, mandateId, r
 const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }> = ({ communityId, mandateId }) => {
   const navigate = useNavigate();
   const [ratifyToken, setRatifyToken] = React.useState(0);
-  const t = useT();
+  const { t, tn } = useI18n();
   const demo = useDemoMode();
   const data = useMandate(mandateId, communityId, ratifyToken);
   const { mandate, state, record, error } = data;
@@ -122,6 +123,9 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
               title={t('mandate.real.noResultTitle', 'No mandate yet')}
               message={t('mandate.real.noResult', 'This issue has no result yet. The mandate shows here after the vote.')}
             />
+          )}
+          {state === 'noList' && (
+            <ErrorState message={msgText(t, tn, VOTERS.unread())} onRetry={data.refresh} />
           )}
           {state === 'error' && (
             <ErrorState

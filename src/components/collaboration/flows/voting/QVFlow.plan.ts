@@ -12,8 +12,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppSelector } from '../../../../store/hooks';
 import { useIssueSnapshot } from '../../../../hooks/useIssueSnapshot';
-import { useCommunityTrust } from '../../../../hooks/useCommunityTrust';
-import { canParticipate } from '../../../../services/trustModel';
 import { SECRET_BALLOT_PROPERTY } from '../../../../services/contracts/secretBallot';
 import { readBallotSources } from '../../../../services/contracts/issuePlan';
 import { checkPlan } from '../../../../services/pathway/ballotRule';
@@ -131,17 +129,4 @@ export function usePast(iso: string | null): boolean {
     return () => clearTimeout(timer);
   }, [at, now]);
   return Number.isFinite(at) && now >= at;
-}
-
-/**
- * How many members may vote under the community's rule for the Vote stage, or null until every
- * member's trust is known (a count from half the answers would be wrong). A count only.
- */
-export function useCanVoteCount(communityId: string | undefined): number | null {
-  const members = useAppSelector((s) => (communityId ? s.communities.communityMembers[communityId] : undefined));
-  const { ruleFor, trustOf, trustKnown, isReady } = useCommunityTrust(communityId);
-  return useMemo(() => {
-    if (!isReady || !Array.isArray(members) || !members.every(trustKnown)) return null;
-    return members.filter((m) => canParticipate(ruleFor('vote'), trustOf(m), true)).length;
-  }, [isReady, members, trustKnown, ruleFor, trustOf]);
 }

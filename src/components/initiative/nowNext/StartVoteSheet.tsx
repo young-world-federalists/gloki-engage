@@ -6,6 +6,9 @@
 //   3. `set_stage('vote')` (the mover's passkey);
 //   4. the ballot again: if backings changed in between, rewrite it once;
 //   5. append `stage_log` (a failure never undoes the move; the panel says so).
+// Who can vote (services/pathway/voters.ts `whoAtStart`): in a members vote the plan
+// also holds how many members step 1 read, and how many of them joined lately. When
+// the community's kind cannot be read the vote cannot start: neither rule is guessed.
 // A secret vote's poll is built afterwards by W1-E's organizer from the plan.
 //
 // Reads after the writes: the page holds the issue's reads from the plan to the
@@ -17,6 +20,7 @@ import { useI18n } from '../../../i18n';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { fetchCommunityMembers, setInitiativeStage } from '../../../store/slices/communitiesSlice';
 import { holdContract } from '../../collaboration/flows/shared/useContractSync';
+import { getMemberTimes } from '../../../services/contracts/glokiEngageCommunity';
 import { appendStageLog, readIssuePlans, saveBallotOnce, saveVotePlan } from '../../../services/contracts/issuePlan';
 import { secretVoteOffered } from '../../../services/secretVote';
 import { pageStatus } from '../../../services/liveSync';
@@ -25,7 +29,8 @@ import { voteRules, VOTE_DEFAULT_DAYS, VOTE_MIN_HOURS } from '../../../services/
 import { ruleBallot, sameBallot, type BallotResult } from '../../../services/pathway/ballotRule';
 import { makeVotePlan, type MakeVotePlanRefusal } from '../../../services/pathway/plan';
 import { moveEffects } from '../../../services/pathway/moveEffects';
-import { BOX, MOVING, msgText } from '../../../services/pathway/progressMessages';
+import { recentAmong } from '../../../services/pathway/voters';
+import { BOX, MOVING, VOTERS, msgText } from '../../../services/pathway/progressMessages';
 import type { StartVoteSheetProps, VotePlan } from '../../../types/pathway';
 import { Button, Modal } from '../../shared';
 import DateChips from './DateChips';
@@ -60,6 +65,18 @@ interface Fresh {
   labels: Record<string, string>;
   /** The members it was ruled with. */
   members: string[];
+  /** A members vote: how many of them joined in the last 7 days; null when not known, or for any other vote. */
+  recent: number | null;
+}
+
+/** How many of `members` joined in the last 7 days; null when their join times could not be read. */
+async function recentJoiners(communityId: string, members: string[]): Promise<number | null> {
+  try {
+    return recentAmong(members, await getMemberTimes(communityId), Date.now());
+  } catch (err) {
+    console.error('[NowNext] join times not read:', err);
+    return null;
+  }
 }
 
 async function freshBallot(
@@ -68,6 +85,8 @@ async function freshBallot(
   publicKey: string,
   issueId: string,
   withLabels: boolean,
+  /** The community, in a members vote: its recent joiners are counted too. */
+  recentIn: string | null = null,
 ): Promise<Fresh> {
   const [members, solutions] = await Promise.all([readMembers(), readSolutions(serverUrl, publicKey, issueId)]);
   if (!solutions) throw new Error('The solutions could not be read');
@@ -77,7 +96,7 @@ async function freshBallot(
     const texts = await readSolutionTexts(serverUrl, publicKey, solutions.contractId);
     labels = Object.fromEntries(Object.entries(texts).map(([id, text]) => [id, shortWords(text)]));
   }
-  return { ballot, labels, members };
+  return { ballot, labels, members, recent: recentIn ? await recentJoiners(recentIn, members) : null };
 }
 
 function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, secretReady, state }: Omit<StartVoteSheetFullProps, 'open'>) {
@@ -111,12 +130,19 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
     return Array.isArray(read.members) ? read.members : [];
   }, [dispatch, serverUrl, publicKey, communityId]);
 
+  // The rule a vote started now gets, as the box read it: the community's kind and the issue's age.
+  const { voters } = state;
+  const whoKnown = voters.status === 'ready';
+  const membersVote = whoKnown && voters.who === 'members';
+  const community = state.communityName || t('pathway.mandate.theCommunity', 'the community');
+  const recentIn = membersVote ? communityId : null;
+
   // The ballot as it would be now, read when the sheet opens.
   const [readTurn, setReadTurn] = useState(0);
   useEffect(() => {
     if (!serverUrl || !publicKey) return undefined;
     let cancelled = false;
-    freshBallot(readMembers, serverUrl, publicKey, issueId, true).then(
+    freshBallot(readMembers, serverUrl, publicKey, issueId, true, recentIn).then(
       (f) => { if (!cancelled) { setFresh(f); setReadFailed(false); } },
       (err: unknown) => {
         console.error('[NowNext] ballot read failed:', err);
@@ -124,7 +150,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
       },
     );
     return () => { cancelled = true; };
-  }, [readMembers, serverUrl, publicKey, issueId, readTurn]);
+  }, [readMembers, serverUrl, publicKey, issueId, recentIn, readTurn]);
 
   const effects = useMemo(
     () => (input && fresh
@@ -194,7 +220,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
   };
 
   const start = async () => {
-    if (!serverUrl || !publicKey || !input || busy) return;
+    if (!serverUrl || !publicKey || !input || !whoKnown || busy) return;
     setBusy(true);
     setFailure(null);
     setRefused(null);
@@ -204,7 +230,9 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
       // 1. The ballot, members read fresh.
       let first: Fresh;
       try {
-        first = await freshBallot(readMembers, serverUrl, publicKey, issueId, false);
+        first = await freshBallot(readMembers, serverUrl, publicKey, issueId, false, recentIn);
+        // A members vote is held among the people on this list: an empty one is a read that failed.
+        if (membersVote && first.members.length === 0) throw new Error('The members could not be read');
       } catch (err) {
         const why = moveFailure(err, t);
         setFailure({ text: why.unsure ? t('pathway.nowNext.ballotUnread', 'We could not read the solutions just now. Nothing was changed. Try again.') : why.text, unsure: false });
@@ -212,6 +240,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
       }
       const made = makeVotePlan({
         mode, rules, closesAt: typeof moment === 'string' ? moment : null, setAt: new Date().toISOString(), setBy: publicKey, ballot: first.ballot,
+        ...(membersVote ? { who: 'members' as const, listed: first.members.length, ...(first.recent !== null ? { recent: first.recent } : {}) } : {}),
       });
       if (!made.ok) {
         setRefused(refusalText(made.why));
@@ -274,7 +303,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
   };
 
   const refusal = effects?.refusal ? msgText(t, tn, effects.refusal) : null;
-  const ready = !otherMoved && !!effects && !refusal && !closeMissing && !tooSoon && !secretWaits;
+  const ready = !otherMoved && whoKnown && !!effects && !refusal && !closeMissing && !tooSoon && !secretWaits;
   const preview = typeof moment === 'string' && !tooSoon
     ? msgText(t, tn, fixed ? BOX.voteCloses(format.time(moment)) : BOX.votePlannedClose(format.time(moment)))
     : null;
@@ -300,6 +329,15 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
         {t('pathway.nowNext.otherMoved', 'Someone else already moved it to {stage}.', { stage: format.stage(state.snapshot.liveStage) })}
       </p>
     );
+  } else if (voters.status === 'unknown') {
+    content = (
+      <div className={styles.statusBlock}>
+        <p className={styles.errorNote}>{msgText(t, tn, VOTERS.startUnread(community))}</p>
+        <button type="button" className={styles.textButton} onClick={() => void voters.retry()}>
+          {t('pathway.nowNext.tryAgain', 'Try again')}
+        </button>
+      </div>
+    );
   } else if (readFailed && !fresh) {
     content = (
       <div className={styles.statusBlock}>
@@ -309,7 +347,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
         </button>
       </div>
     );
-  } else if (!effects) {
+  } else if (!effects || !whoKnown) {
     content = <p className={styles.sheetNote} aria-busy="true">{t('pathway.nowNext.readingBallot', 'Reading the solutions…')}</p>;
   } else if (refusal) {
     content = <p className={styles.sheetNoteInk}>{refusal}</p>;
@@ -317,6 +355,9 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
     content = (
       <>
         {effects.warnings.map((w) => <p key={w.key} className={styles.warningNote}>{msgText(t, tn, w)}</p>)}
+        {membersVote && fresh && VOTERS.startLines(fresh.members.length, fresh.recent, community).map((m) => (
+          <p key={m.key} className={styles.does}>{msgText(t, tn, m)}</p>
+        ))}
         {effects.does.map((d) => <p key={d.key} className={styles.does}>{msgText(t, tn, d)}</p>)}
         <DateChips
           legend={fixed ? t('pathway.nowNext.votingCloses', 'Voting closes') : t('pathway.nowNext.plannedClose', 'Planned close (optional)')}

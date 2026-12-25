@@ -8,6 +8,7 @@ import { useIssueSnapshot } from '../../../hooks/useIssueSnapshot';
 import { SECRET_BALLOT_PROPERTY } from '../../../services/contracts/secretBallot';
 import { useCommunityTrust } from '../../../hooks/useCommunityTrust';
 import { useOrganization } from '../../../hooks/useOrganization';
+import { useVoters } from '../../../hooks/useVoters';
 import { useAppSelector } from '../../../store/hooks';
 import { useI18n } from '../../../i18n';
 import { Banner, Button } from '../../shared';
@@ -55,7 +56,9 @@ const VoteEngage: React.FC<VoteEngageProps> = ({
   const { t, tn } = useI18n();
   const navigate = useNavigate();
   const joinTo = useJoinPath(communityId, holdsCommunity);
-  const { canCurrentUserParticipate, isReady, isMember, ruleFor } = useCommunityTrust(communityId);
+  const { canCurrentUserParticipate, isReady, isMember } = useCommunityTrust(communityId);
+  // Nothing of the community can be read by someone whose node does not hold it.
+  const voters = useVoters(initiativeId, member === false ? undefined : communityId, { want: 'rule' });
   const { isOrganization } = useOrganization();
   const me = useAppSelector((s) => s.user.publicKey);
   const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
@@ -72,11 +75,14 @@ const VoteEngage: React.FC<VoteEngageProps> = ({
   const voteMode = !known ? undefined : !secretSaid ? 'open' : listMade ? 'secret' : undefined;
   // Mirror StageGate's loading grace (reads are harmless in the mock): assume
   // participation while permissions load, so we don't flash the preview.
-  const canVote = !isReady || canCurrentUserParticipate('vote');
+  // In a members vote the people on its list can; while the list is unknown the gate says so, alone.
+  const canVote = !isReady || (voters.who === 'members'
+    ? !isOrganization && (voters.status !== 'ready' || voters.mayVote(me ?? ''))
+    : canCurrentUserParticipate('vote'));
   // The people who cannot act (PLAN.md 5.5.1): an organisation, and someone who has not joined
   // (by the page's answer when it gives one, as the box does).
   const listSaysNot = Array.isArray(members) && !!me && !isMember(me);
-  const notMember = isReady && !isOrganization && ruleFor('vote') !== 'anyone' && (member !== undefined ? member === false : listSaysNot);
+  const notMember = isReady && !isOrganization && voters.rule !== 'anyone' && (member !== undefined ? member === false : listSaysNot);
 
   return (
     <div className={styles.engage}>
@@ -90,7 +96,7 @@ const VoteEngage: React.FC<VoteEngageProps> = ({
           {msgText(t, tn, communityName ? BOX.join(communityName) : BOX.joinThis())}
         </Banner>
       ) : (
-        <StageGate communityId={communityId} stage="vote" voteMode={voteMode} pathway>
+        <StageGate communityId={communityId} stage="vote" issueId={initiativeId} voteMode={voteMode} pathway>
           <VoteStage initiativeId={initiativeId} communityMemberCount={communityMemberCount} communityId={communityId} onSecretFacts={onSecretFacts} onDemoWrote={onDemoWrote} />
         </StageGate>
       )}

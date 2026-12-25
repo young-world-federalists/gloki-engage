@@ -31,12 +31,13 @@ import { secretDisclosure } from '../../../../utils/secretDisclosure';
 import { SECRET_BALLOT_REQUIRED } from '../../../../services/contracts/glokiEngageInitiative';
 import { useIssueMoverDetail } from '../../../../hooks/useIssueMovers';
 import { usePersonNames } from '../../../../hooks/usePersonNames';
+import { useVoters } from '../../../../hooks/useVoters';
 import { pageStatus } from '../../../../services/liveSync';
-import { tallyOnBallot } from '../../../../services/pathway/ballotRule';
-import { BOX, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
+import { ballotsOf, tallyOnBallot } from '../../../../services/pathway/ballotRule';
+import { BOX, VOTERS, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
 import type { Msg } from '../../../../types/pathway';
 import VoteBar from '../../../initiative/VoteBar';
-import { useCanVoteCount, usePast, usePlanCheck, useVotePlan } from './QVFlow.plan';
+import { usePast, usePlanCheck, useVotePlan } from './QVFlow.plan';
 import type { BoxFacts } from '../../../initiative/nowNext';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
@@ -99,6 +100,11 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   const votePlan = useVotePlan(parentContractId);
   const plan = votePlan.plan;
   const planned = votePlan.state === 'plan' && !!plan;
+  // Who can vote (hooks/useVoters.ts). In an open members vote only the ballots of the people on its
+  // list count: every figure below is taken from `counted`. Members' trust is asked for an open vote
+  // of verified members alone: a secret one counts the people on its list, and asks nothing more.
+  const voters = useVoters(parentContractId, communityId, { want: sv || votePlan.secretSaid || secret.status !== 'off' ? 'rule' : 'people' });
+  const ofMembers = !sv && plan?.v === 2;
   // While the issue says its vote is, or is about to be, secret, nothing names this reader to the
   // issue's node: the open ballot's `get_my_allocation` is not asked (5.5.3, R-B ruling 4). This
   // follows what the issue says, never what this device did with a ballot.
@@ -123,6 +129,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const profiles = useAppSelector((s) => s.communities.profiles);
+  const communityName = useAppSelector((s) => (communityId ? String(s.communities.communityProperties[communityId]?.name ?? '') : ''));
 
   const [qvProposals, setQvProposals] = useState<Record<string, QvProposal>>({});
   const [approvalProposals, setApprovalProposals] = useState<Record<string, ApprovalProposal>>({});
@@ -247,6 +254,10 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // The secret ballot's reads keep their rhythm: one per event, no debounce (W0-4).
   useContractSync(contractId, secret.refresh, { debounceMs: 0 });
 
+  const voterIds = ofMembers ? voters.ids : null;
+  const counted = ofMembers ? ballotsOf(allAllocations, voterIds ?? []) : allAllocations;
+  const notOnList = voterIds ? Object.keys(allAllocations).length - Object.keys(counted).length : 0;
+
   // ── Build the ballot: join qv (mechanics) + approval (spine), reviewed-only ──
   const qvList = Object.values(qvProposals).sort(
     (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
@@ -294,7 +305,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // screen reads again every few seconds: the issue's own events say nothing of it.
   // A planned open vote counts the hearts for the solutions on its ballot only.
   const results: Record<string, number> = !sv
-    ? (planned && plan ? tallyOnBallot(allAllocations, plan.ballot).totals : openResults)
+    ? (planned && plan ? tallyOnBallot(counted, plan.ballot).totals : openResults)
     : sv.phase === 'results'
       ? Object.fromEntries(sv.poll.labels.map((id, i) => [id, sv.poll.totals[i]]))
       : {};
@@ -394,12 +405,10 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   };
 
   // ── Turnout: the people who voted, over the people who can vote (5.5.1) ──
-  const allocators = sv ? sv.poll.cast : Object.keys(allAllocations).length;
-  // Counted for an open vote only: a secret one counts the people on its list, and asks nothing more.
-  const canVoteCount = useCanVoteCount(sv || votePlan.secretSaid || secret.status !== 'off' ? undefined : communityId);
+  const allocators = sv ? sv.poll.cast : Object.keys(counted).length;
   // A secret vote's voters are the people on its list, fixed when it was set up; an open vote's are the
-  // members the community's rule lets vote (unknown until every member's trust is: no line until then).
-  const voterCount = sv ? sv.state.commitments.length : communityId ? (canVoteCount ?? 0) : communityMemberCount;
+  // members who may vote (unknown until every member's trust is: no line until then), or a members vote's list.
+  const voterCount = sv ? sv.state.commitments.length : communityId ? (voters.ids?.length ?? 0) : communityMemberCount;
   const turnoutPct = voterCount > 0 ? Math.round((allocators / voterCount) * 100) : 0;
 
   // The issue page's box says a secret vote's numbers from this screen's one reading of it (the
@@ -423,7 +432,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // ── Region breakdown of a solution's votes (sqrt(credits) = whole votes) ──
   const regionBreakdown = (id: string): Partial<Record<RegionId, number>> => {
     const out: Partial<Record<RegionId, number>> = {};
-    for (const [voter, alloc] of Object.entries(allAllocations)) {
+    for (const [voter, alloc] of Object.entries(counted)) {
       const credits = alloc[id];
       if (!credits) continue;
       const region = regionOf(profiles[voter]?.country);
@@ -484,7 +493,8 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   const showBallot = settingUp || unreadable
     ? false
     : sv ? sv.phase === 'open' && !sv.mine && !leftOut : !hasVoted && !closedNow;
-  const showResults = !sv || sv.phase === 'results';
+  // Without a members vote's list there is nothing to count: no totals and no winner.
+  const showResults = ofMembers ? voterIds !== null : !sv || sv.phase === 'results';
   const canCast = !sv || canCastSecretVote(sv);
   const refreshAll = async () => { await Promise.all([secret.refresh(), fetchData()]); };
   // After the planned set-up or its change to an open vote: the issue's plan is read again too (demo has no events).
@@ -508,6 +518,17 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   const headerClose: string | null = !useBar || !votePlan.closesAt
     ? null
     : plan?.rules.close === 'fixed' ? line(BOX.voteCloses(closeDate)) : line(BOX.votePlannedClose(closeDate));
+
+  // Who can vote, said on the ballot of a real issue. A secret vote of verified members says it by its
+  // voter list alone (below): not every verified member need be on it.
+  const community = communityName || t('pathway.mandate.theCommunity', 'the community');
+  let whoCanVote: string | null = null;
+  if (real && communityId && voters.status === 'ready') {
+    if (voters.who === 'members' && voters.listed !== null) {
+      const roll = sv ? sv.state.commitments.length : voters.listed;
+      whoCanVote = line(roll < voters.listed ? VOTERS.ballotPapers(roll, voters.listed, community) : VOTERS.ballotMembers(voters.listed, community));
+    } else if (!sv && voters.rule === 'verified') whoCanVote = line(VOTERS.ballotVerified(community));
+  }
 
   const turnoutFooter = (
     <div className={styles.turnout}>
@@ -539,6 +560,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
         {sv?.crowd && sv.phase === 'open' && (
           <> {t('mechanisms.secret.listNote', 'On the voter list: {n} of the {m} members who may vote.', { n: sv.crowd.peers, m: Math.max(sv.crowd.electorate, sv.crowd.peers) })}</>
         )}
+        {notOnList > 0 && <> {line(VOTERS.notOnList(notOnList))}</>}
         {recounted === 'agrees' && <> {t('mechanisms.secret.recountAgrees', 'Counted again on this device: every ballot checks out and the totals match.')}</>}
       </div>
       {recounted === 'differs' && (
@@ -639,19 +661,21 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       <p>{t('mechanisms.secret.unusable', 'This issue has a secret vote that this app cannot open. You cannot vote on it here.')}</p>
     </div>
   );
-  if (secret.status === 'loading' || votePlan.state === 'loading' || (loading && !loadedOnce)) return <div className={styles.loading}>{t('common.loading', 'Loading…')}</div>;
+  if (secret.status === 'loading' || votePlan.state === 'loading' || (ofMembers && voters.status === 'loading') || (loading && !loadedOnce)) return <div className={styles.loading}>{t('common.loading', 'Loading…')}</div>;
 
   // The old "Make it secret" card, for issues with no plan; the planned set-up, for a vote planned as secret.
+  // Every open ballot stands in its way, whoever sent it: the issue refuses the link then.
+  const ballotsSent = sv ? sv.poll.cast : Object.keys(allAllocations).length;
   const organizer = secret.offered && communityId && parentContractId && (!planned || settingUp) && !unreadable ? (
     <SecretVoteOrganizer
       initiativeId={parentContractId}
       communityId={communityId}
-      canSetUp={secret.status === 'off' && allocators === 0}
+      canSetUp={secret.status === 'off' && ballotsSent === 0}
       solutionIds={openBallot.map((s) => s.id)}
       credits={pool}
       onChanged={afterSetUp}
       plan={settingUp ? plan : null}
-      openBallots={allocators}
+      openBallots={ballotsSent}
     />
   ) : null;
 
@@ -719,6 +743,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                 : tn('pathway.vote.statusOpen', shownBallot.length, { one: 'Voting open · 1 solution', other: 'Voting open · {n} solutions' })}
             </div>
             {headerClose && <p className={styles.hint}>{headerClose}</p>}
+            {whoCanVote && <p className={styles.hint}>{whoCanVote}</p>}
             <ProgressBar
               size="md"
               value={poolUsedPct}
@@ -928,7 +953,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             const total = results[s.id] || 0;
             const breakdown = regionBreakdown(s.id);
             const myHearts = myHeartsOf(s.id);
-            const people = Object.values(allAllocations).filter((a) => (a[s.id] || 0) > 0).length;
+            const people = Object.values(counted).filter((a) => (a[s.id] || 0) > 0).length;
             const place = top > 0 && r1(total) === top
               ? leaders > 1
                 ? t('mechanisms.qv.tiedFirst', 'tied for first')
