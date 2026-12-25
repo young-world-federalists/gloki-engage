@@ -15,7 +15,8 @@
          two addresses if the app moves to its own domain. The words describe the beta
          build, which is what is deployed (22 Dec 2026): a forum and vouching, no
          communities or votes yet. og.png carries the same sentence; change both when
-         the full app goes live. -->
+         the full app goes live. The staging, main and pilot builds have words and
+         pictures of their own (vite.config.ts, PREVIEWS). -->
     <meta name="description" content="Gloki is a pilot app of the Global Democracy Initiative, a project of Young World Federalists. Today it has one forum and identities confirmed by people who know you. Communities, issues and voting are being built. Not yet audited." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Gloki" />
@@ -45,12 +46,20 @@
             for (var i = 0; i < m.length; i++) m[i].setAttribute('content', t === 'dark' ? '#1b2027' : '#ffffff');
           }
         } catch (e) { /* storage blocked — stay on Auto */ }
-        // The language of the first paint (the provider keeps it in sync afterwards,
-        // src/i18n/I18nProvider.tsx).
-        try {
-          var l = localStorage.getItem('gloki.locale');
-          if (l === 'fr' || l === 'sw') document.documentElement.lang = l;
-        } catch (e) { /* storage blocked: stay on English */ }
+        // The language of the first paint: the one chosen by hand, else the first of the
+        // phone's that the app speaks, else English. The same rule as src/i18n/browserLocale.ts
+        // (the provider keeps it in sync afterwards, src/i18n/I18nProvider.tsx).
+        var known = /^(en|fr|sw)$/, l = null;
+        try { l = localStorage.getItem('gloki.locale'); } catch (e) { /* storage blocked: nothing chosen */ }
+        if (!known.test(l)) {
+          l = 'en';
+          var tags = navigator.languages || [];
+          for (var k = 0; k < tags.length; k++) {
+            var tag = String(tags[k]).toLowerCase().split(/[-_]/)[0];
+            if (known.test(tag)) { l = tag; break; }
+          }
+        }
+        document.documentElement.lang = l;
       })();
     </script>
     <!-- GitHub Pages SPA redirect handler -->

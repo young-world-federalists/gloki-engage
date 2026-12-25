@@ -58,7 +58,20 @@ export type ShareInput =
     /** Vote only: ballots so far, of the members who can vote (secret: of the people on the voter list). */
     turnout?: { voted: number; of: number } | null;
   })
-  | (ShareBase & { kind: 'askBackers' });
+  | (ShareBase & { kind: 'askBackers' })
+  /** The issue as it stands, for the Problem step, where nothing has moved yet. */
+  | (ShareBase & { kind: 'issue' })
+  | (ShareBase & {
+    kind: 'result';
+    /** How the vote ended (MandateRecord). */
+    outcome: 'winner' | 'tied' | 'empty' | 'none';
+    /** The winning solution's words; '' when none or unreadable. */
+    winner: string;
+    voted: number;
+    /** Who could vote; null when not recorded. */
+    of: number | null;
+    secret: boolean;
+  });
 
 const TITLE_MAX = 120;
 
@@ -194,6 +207,49 @@ function askBackers(input: Extract<ShareInput, { kind: 'askBackers' }>, { t }: T
   return `${lead} ${input.link}`;
 }
 
+function issue(input: Extract<ShareInput, { kind: 'issue' }>, { t }: Translator): string {
+  const words = input.membersOnly
+    ? t('council.d.issue.shareMo', 'There is an issue in {community} on Gloki. Members can read it here:', { community: input.community })
+    : t('council.d.issue.share', '“{title}” is an issue in {community} on Gloki. Read it here:', { title: quoted(input.title), community: input.community });
+  return `${words}\n${input.link}`;
+}
+
+/**
+ * A finished vote. A members-only community's message says that a vote ended and how many voted,
+ * and nothing of what it was about or what won.
+ */
+function result(input: Extract<ShareInput, { kind: 'result' }>, { t, tn }: Translator): string {
+  const community = input.community || t('council.d.result.aCommunity', 'A community');
+  // More ballots than people who could vote (an old open vote counts everyone's): "7 of 5" says nothing.
+  const turnout = input.of !== null && input.voted <= input.of
+    ? tn('council.d.result.turnout', input.voted, {
+      one: '{n} of {v} who could vote voted.',
+      other: '{n} of {v} who could vote voted.',
+    }, { v: input.of })
+    : tn('council.d.result.people', input.voted, { one: '{n} person voted.', other: '{n} people voted.' });
+  const plainNote = t('council.d.result.note', 'Not audited, not binding.');
+  let parts: string[];
+  if (input.membersOnly) {
+    parts = [
+      t('council.d.result.finished', '{community} finished a vote on Gloki.', { community }),
+      turnout,
+      plainNote,
+      t('council.d.result.membersRead', 'Members can read the result here:'),
+    ];
+  } else {
+    parts = [t('council.d.result.votedOn', '{community} voted on “{title}”.', { community, title: quoted(input.title) })];
+    if (input.outcome === 'winner') {
+      if (input.winner.trim()) parts.push(t('council.d.result.winner', 'Most hearts: “{winner}”.', { winner: quoted(input.winner) }));
+      parts.push(turnout, input.secret
+        ? t('council.d.result.noteSecret', 'Secret vote, not audited, not binding.')
+        : t('council.d.result.noteOpen', 'Open vote, not audited, not binding.'));
+    } else {
+      parts.push(t('council.d.result.noWinner', 'No solution won.'), turnout, plainNote);
+    }
+  }
+  return `${parts.join(' ')}\n${input.link}`;
+}
+
 /**
  * The message to share, or null where the kind has none at this step (telling members about
  * Problem; reminding people outside Causes, Solutions and the Vote).
@@ -206,6 +262,10 @@ export function shareMessage(input: ShareInput, tr: Translator): string | null {
       return remindMover(input, tr);
     case 'remindPeople':
       return remindPeople(input, tr);
+    case 'issue':
+      return issue(input, tr);
+    case 'result':
+      return result(input, tr);
     default:
       return askBackers(input, tr);
   }

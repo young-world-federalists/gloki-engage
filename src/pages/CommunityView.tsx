@@ -339,7 +339,7 @@ const CommunityView: React.FC = () => {
       }
     }
     try {
-      await navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName, ...extras }));
+      await navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName, ...extras }, INVITATION_DAYS));
       showAlert(
         t('community.joinLinkCopiedBody', 'Paste it in WhatsApp or an email to the person you want to invite. They open the link and press Join.'),
         { title: t('community.joinCopiedTitle', 'Invitation copied') },

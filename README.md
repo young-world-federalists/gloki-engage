@@ -1,6 +1,7 @@
 # Gloki
 
-A pilot app for communities that work through shared problems: members raise issues, discuss
+Gloki is the app of the Global Democracy Initiative, a project of Young World Federalists. An
+early version, for communities that work through shared problems: members raise issues, discuss
 them, propose solutions, vote, and publish the result as a mandate. A result here is a test
 result, not a binding decision: there will be no binding vote on this network before an
 independent security audit. One app on a real network of IBC nodes. Each person signs in through
