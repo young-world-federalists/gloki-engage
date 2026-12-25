@@ -2,7 +2,7 @@
 // and from `RoundSettings`. Shared by the page that starts a round and the
 // organize page. Pure but for the clock passed in.
 import type { BallotKind, Moment, RoundSettings } from '../../../services/pilot';
-import { moments, rules } from '../../../services/pilot';
+import { moments, newRoundSettings, rules } from '../../../services/pilot';
 
 /** The four live moments the form asks for, in order. */
 export const LIVE_MOMENTS = ['kickoff', 'clinic', 'voteOpens', 'reveal'] as const;
@@ -56,14 +56,15 @@ export function formFrom(settings: RoundSettings): SettingsForm {
 }
 
 /** A new round's form: the default rules, no dates. */
-export const emptyForm = (): SettingsForm => formFrom(rules.defaultSettings('', ''));
+export const emptyForm = (): SettingsForm => formFrom(newRoundSettings());
 
 /**
  * The settings the form says. What the form does not show (a moment's length,
  * the organizer's own moments, the research part) stays as it is in `base`,
- * and so does a time that was not touched, to the second.
+ * and so does a time that was not touched, to the second. Without `base` it is
+ * a new round, which takes the build's approved consent text if there is one.
  */
-export function settingsFrom(form: SettingsForm, base: RoundSettings = rules.defaultSettings('', '')): RoundSettings {
+export function settingsFrom(form: SettingsForm, base: RoundSettings = newRoundSettings()): RoundSettings {
   const time = (local: string, before: string) => (before && toLocalInput(before) === local ? before : toIso(local));
   const own = base.moments.filter((m) => !(LIVE_MOMENTS as readonly string[]).includes(m.key));
   const live = LIVE_MOMENTS.flatMap((key): Moment[] => {

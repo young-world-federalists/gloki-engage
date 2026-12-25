@@ -66,13 +66,14 @@ jobs:
           BALLOT_CHECK: ${{ vars.VITE_BALLOT_CHECK }}
           PILOT_PUBLISHERS: ${{ vars.VITE_PILOT_PUBLISHERS }}
           PILOT_CREDIT_LINE: ${{ vars.VITE_PILOT_CREDIT_LINE }}
+          PILOT_BOX_KEEPERS: ${{ vars.VITE_PILOT_BOX_KEEPERS }}
           PILOT_CONTACT: ${{ vars.VITE_PILOT_CONTACT }}
           PILOT_SOURCE_URL: ${{ vars.VITE_PILOT_SOURCE_URL }}
         run: |
           for name in APPLICATION_SERVER_URL APPLICATION_AGENT APPLICATION_SETTINGS_CONTRACT; do
             if [ -z "${!name}" ]; then echo "::error::VITE_$name is not set among this repository's variables."; exit 1; fi
           done
-          for name in APPLICATION_SERVER_URL APPLICATION_AGENT APPLICATION_SETTINGS_CONTRACT BALLOT_NETWORK BALLOT_CHECK PILOT_PUBLISHERS PILOT_CREDIT_LINE PILOT_CONTACT PILOT_SOURCE_URL; do
+          for name in APPLICATION_SERVER_URL APPLICATION_AGENT APPLICATION_SETTINGS_CONTRACT BALLOT_NETWORK BALLOT_CHECK PILOT_PUBLISHERS PILOT_CREDIT_LINE PILOT_BOX_KEEPERS PILOT_CONTACT PILOT_SOURCE_URL; do
             if [ -n "${!name}" ]; then export "VITE_$name=${!name}"; else echo "::warning::VITE_$name is not set."; fi
           done
           # The site is at the root of a domain of its own, and says so in its link preview.

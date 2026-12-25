@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import PublicFrame from '../../components/pilot/shared/PublicFrame';
 import BrokenInvite from '../../components/pilot/join/BrokenInvite';
 import InviteWelcome from '../../components/pilot/join/InviteWelcome';
@@ -25,6 +25,9 @@ const LoginPage = lazy(() => import('../LoginPage'));
  * - Signed in without a profile: to `/welcome` (one "You" step in the pilot
  *   build), which comes back here because the invite is remembered.
  * - Signed in with a profile: joining (JoinRound), then the round's home.
+ *
+ * A link for one person carries a key after its `#` (services/pilot/invite.ts).
+ * It is kept with the invite until the person is in, and goes nowhere else.
  */
 const InvitePage: React.FC<{ signedIn: boolean }> = ({ signedIn }) => {
   const code = useSearchParams()[0].get(invites.INVITE_PARAM);
@@ -41,6 +44,8 @@ const InvitePage: React.FC<{ signedIn: boolean }> = ({ signedIn }) => {
 
 const Visit: React.FC<{ code: string; invite: Invite; signedIn: boolean }> = ({ code, invite, signedIn }) => {
   const t = useT();
+  const { hash } = useLocation();
+  const key = invites.inviteKeyIn(hash) || invites.pendingInviteKey(code);
   const [tapped, setTapped] = useState(() => wasTapped(code));
   const [showSignIn, setShowSignIn] = useState(false);
   const { digitalAgentProfile, digitalAgentProfileChecked, contracts } = useAppSelector((s) => s.user);
@@ -49,7 +54,7 @@ const Visit: React.FC<{ code: string; invite: Invite; signedIn: boolean }> = ({ 
   const [joining, setJoining] = useState(false);
   if (signedIn && tapped && digitalAgentProfile && !joining) setJoining(true);
 
-  useEffect(() => { invites.rememberInvite(code); }, [code]);
+  useEffect(() => { invites.rememberInvite(code, invites.inviteKeyIn(hash)); }, [code, hash]);
 
   const go = () => {
     noteTapped(code);
@@ -68,7 +73,7 @@ const Visit: React.FC<{ code: string; invite: Invite; signedIn: boolean }> = ({ 
     const member = signedIn && contracts.some((c) => rules.sameAgent(c.id, invite.community));
     return (
       <PublicFrame>
-        <InviteWelcome invite={invite} member={member} onContinue={go} />
+        <InviteWelcome invite={invite} personal={key !== ''} member={member} onContinue={go} />
       </PublicFrame>
     );
   }
@@ -79,7 +84,7 @@ const Visit: React.FC<{ code: string; invite: Invite; signedIn: boolean }> = ({ 
   return (
     <PublicFrame>
       {joining ? (
-        <JoinRound invite={invite} />
+        <JoinRound invite={invite} inviteKey={key} />
       ) : (
         <div className="loading-container" role="status">
           <div className="loading-spinner"></div>

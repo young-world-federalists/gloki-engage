@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ChartNoAxesColumn, PenLine, Smartphone, Vote } from 'lucide-react';
 import { Banner, Button } from '../../shared';
-import { PaperInfo, whenText } from '../shared';
+import { PaperInfo, WhatIs, whenText } from '../shared';
 import { useI18n } from '../../../i18n';
 import { inAppBrowser, type Invite } from '../../../services/pilot';
 import { creditLine, standingOf } from '../result/site';
@@ -15,8 +15,9 @@ const isPast = (iso: string, now: number) => iso !== '' && Date.parse(iso) <= no
  * What an invited person sees before anything else, signed in or not.
  * Everything here comes from the link, so it is the inviter's word: nothing
  * has been read from the network. Only the tap on the button goes on.
+ * `personal`: the link has a key, so nobody has to let this person in.
  */
-const InviteWelcome: React.FC<{ invite: Invite; member?: boolean; onContinue: () => void }> = ({ invite, member, onContinue }) => {
+const InviteWelcome: React.FC<{ invite: Invite; personal: boolean; member?: boolean; onContinue: () => void }> = ({ invite, personal, member, onContinue }) => {
   const { t, locale } = useI18n();
   const [now] = useState(() => Date.now());
   const inApp = inAppBrowser(navigator.userAgent, window.matchMedia('(display-mode: standalone)').matches) !== null;
@@ -102,6 +103,31 @@ const InviteWelcome: React.FC<{ invite: Invite; member?: boolean; onContinue: ()
         </ol>
       )}
 
+      {!ended && (
+        <div className={styles.questions}>
+          <WhatIs question={t('council.f.invite.who', 'Who sees my vote?')}>
+            <p>{t('council.f.invite.whoAnswer', 'Ballots stay sealed until voting closes. After that the counts are public and a ballot carries no name. Your ballots pass through two ballot boxes; the two keepers together could match a ballot to an internet address. One alone could do so for a ballot sent in the last ten minutes of voting.')}</p>
+          </WhatIs>
+          {!late && !member && (
+            <WhatIs question={t('council.f.invite.next', 'What comes next?')}>
+              <p>
+                {personal
+                  ? t('council.f.invite.nextIn', 'You sign in with a passkey, give a name and a country, and join.')
+                  : t('council.f.invite.nextAsk', 'You sign in with a passkey, give a name and a country, and ask to join. A member lets you in.')}{' '}
+                {invite.joinBy && invite.voteCloses
+                  ? t('council.f.invite.nextThen', 'Until {joinBy} members write draft resolutions and co-sign them. Then everyone votes with two ballots until {voteCloses}. The result is published after that.', { joinBy: whenText(invite.joinBy, locale), voteCloses: whenText(invite.voteCloses, locale) })
+                  : t('council.f.invite.nextThenUndated', 'Members write draft resolutions and co-sign them. Then everyone votes with two ballots. The result is published after that.')}
+              </p>
+            </WhatIs>
+          )}
+          <p className={styles.small}>
+            <span className={styles.kept}>{t('council.f.invite.kept', 'What is kept')}</span>
+            <br />
+            {t('council.f.invite.keptAnswer', 'Your name and country, what you write and which drafts you co-sign are kept with the round and members can read them. What you post there cannot be deleted, and drafts on the ballot are published with the result. How you are named on the published result is your choice at the end.')}
+          </p>
+        </div>
+      )}
+
       <div className={styles.go}>
         {!ended && (
           <div className={styles.device}>
@@ -111,11 +137,6 @@ const InviteWelcome: React.FC<{ invite: Invite; member?: boolean; onContinue: ()
               <PaperInfo question={t('pilot.join.device.why', 'Why this device?')} />
             </div>
           </div>
-        )}
-        {!ended && !member && (
-          <p className={styles.small}>
-            {t('pilot.join.seen', 'The round’s members see your name, your country, and every draft, co-signature and comment of yours. Drafts on the ballot are published with the result. What you post in the round stays there and cannot be deleted.')}
-          </p>
         )}
         <p className={styles.small}>
           {t('pilot.join.host', 'This round is kept on {host}.', { host: new URL(invite.server).host })}

@@ -14,5 +14,6 @@ export type { Loaded } from './useLoad';
 export { default as LoadState } from './LoadState';
 export { errorCode, errorText } from './errorText';
 export { ballotCheckText } from './ballotCheck';
+export { boxText } from './boxText';
 export { default as WhatIs } from './WhatIs';
 export { default as PaperInfo } from './PaperInfo';

@@ -182,6 +182,59 @@
   }
 }
 
+// Takes focus on arrival. Not a control.
+.target:focus {
+  outline: none;
+}
+
+.dates {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.datesTitle {
+  margin: 0;
+  font-size: $text-lg;
+  font-weight: $font-bold;
+  line-height: 1.35;
+  color: $text;
+}
+
+.dateList {
+  margin: 0;
+}
+
+.date {
+  padding-block: $spacing-sm;
+  border-bottom: 1px solid $hairline;
+  font-size: $text-base;
+  line-height: 1.5;
+
+  dt {
+    font-weight: $font-bold;
+    color: $text;
+    overflow-wrap: anywhere;
+  }
+
+  dd {
+    margin: 0;
+    font-size: $text-sm;
+    color: $ink-soft;
+  }
+}
+
+.questions {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.kept {
+  font-weight: $font-bold;
+  color: $text;
+}
+
 // The flags come a moment later: their room is kept, so the button stays put.
 .people {
   min-height: $spacing-3xl;
@@ -189,6 +242,9 @@
 
 @include dark {
   .title,
+  .datesTitle,
+  .date dt,
+  .kept,
   .stepTitle,
   .stepIcon {
     color: $dark-text;
@@ -197,6 +253,7 @@
   .lead,
   .small,
   .stepWhen,
+  .date dd,
   .progress {
     color: $dark-text-secondary;
   }
@@ -207,6 +264,10 @@
     background: $dark-tint-subtle;
     border-color: $dark-border;
     color: $dark-text;
+  }
+
+  .date {
+    border-bottom-color: $dark-border;
   }
 
   .device {

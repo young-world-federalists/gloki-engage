@@ -678,8 +678,20 @@ export interface RoundApi {
   requestLink(ref: RoundRef): string;
   /** Member: lets a person in. */
   letIn(ref: RoundRef, agent: string): Promise<void>;
-  /** Joins the community, enrolls the profile and takes a ballot paper. */
-  joinRound(ref: RoundRef): Promise<void>;
+  /**
+   * Member: makes an invitation for one person, good for 7 days, and answers its
+   * key. The member's node asks for their passkey in a window of its own, so call
+   * it straight from a click. The key belongs after the `#` of the invite link
+   * (`invite.withInviteKey`) and nowhere else.
+   */
+  makePersonalInvite(ref: RoundRef): Promise<string>;
+  /**
+   * Joins the community, enrolls the profile and takes a ballot paper. `key`: the
+   * one of a link for one person; with a good one nobody has to let them in.
+   * Refused with `pilot/not-let-in` when a member has to, a key that was used or
+   * is too old included: the person can then ask, as with the round's link.
+   */
+  joinRound(ref: RoundRef, key?: string): Promise<void>;
   /** The community's members, with whether each holds a ballot paper. */
   listMembers(ref: RoundRef): Promise<Member[]>;
   /** Every proposal on the round as a draft, revisions included (`currentDrafts` picks the live ones). */

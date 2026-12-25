@@ -20,7 +20,7 @@ import { COMMUNITY } from '../../contractSources';
 import { hostedContract, type HostedContract } from '../../contractHosts';
 import {
   NO_BALLOT_PAPERS, answersVisitors, communityAccess, getBallotPapers, getCommunityDetails, getCommunityMembers,
-  getInitiativeRefs, isGlokiEngageCommunityContract, joinCommunity, letIn as letIntoCommunity,
+  getInitiativeRefs, isGlokiEngageCommunityContract, joinCommunity, letIn as letIntoCommunity, makeInvitation,
 } from '../../contracts/glokiEngageCommunity';
 import { createInitiativeOnChain, registerInitiativeHost } from '../../contracts/glokiEngageInitiative';
 import {
@@ -485,6 +485,18 @@ export function letIn(ref: RoundRef, agent: string): Promise<void> {
   });
 }
 
+/**
+ * Makes an invitation for one person: any member may (the community's `invite`),
+ * not the organizer alone. Nothing is waited for before the call, because the
+ * member's node opens its window inside their click.
+ */
+export function makePersonalInvite(ref: RoundRef): Promise<string> {
+  return coded(() => {
+    signedIn();
+    return makeInvitation(ref.community);
+  });
+}
+
 async function myProfileContract(): Promise<string> {
   const known = store.getState().user.digitalAgentContractId;
   if (known) return known;
@@ -496,18 +508,19 @@ async function myProfileContract(): Promise<string> {
 /**
  * Joins the community, enrolls the profile and takes a ballot paper. Does only
  * what is still missing, so a join that stopped half-way is finished by
- * calling it again.
+ * calling it again. A `key` that lets nobody in any more is a refused join like
+ * any other (`pilot/not-let-in`): from then on the person waits to be let in.
  */
-export function joinRound(ref: RoundRef): Promise<void> {
+export function joinRound(ref: RoundRef, key = ''): Promise<void> {
   return coded(async () => {
     const me = signedIn();
-    const key = askKey(me, ref.community);
+    const asked = askKey(me, ref.community);
     const enrolled = (await holds(ref.community)) && (await read(ref.community, 'is_member', { agent: me }).catch(() => false)) === true;
     if (!enrolled) {
       const profile = await myProfileContract();
       // A round's link does not say which source its community was made from: always the current one. A
       // community made by a build from before that source (22 December 2026) takes no new people.
-      const enroll = () => joinCommunity({ contractId: ref.community, host: hostOf(ref), serverUrl: myNode(), profile, edition: 2 });
+      const enroll = () => joinCommunity({ contractId: ref.community, host: hostOf(ref), serverUrl: myNode(), profile, edition: 2, key });
       try {
         await enroll();
       } catch (err) {
@@ -519,12 +532,12 @@ export function joinRound(ref: RoundRef): Promise<void> {
           const open = await answersVisitors(ref.community, hostOf(ref)).catch(() => null);
           if (open === null) throw pilotError('unreachable', 'the community could not be reached', err);
           if (open) throw pilotError('older-version', 'the community was made with an earlier version of the app', err);
-          noteAsk(key, true);
+          noteAsk(asked, true);
           throw pilotError('not-let-in', 'a member has to let you in first', err);
         } else throw err;
       }
     }
-    noteAsk(key, false);
+    noteAsk(asked, false);
     if (!secretVoteAvailable()) return; // a build without ballot boxes holds no vote
     try {
       await onceReplayed(() => ensureBallotPaper(ref.community));

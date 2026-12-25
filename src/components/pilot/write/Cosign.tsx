@@ -4,8 +4,9 @@ import { Banner, Button, Modal, useToast } from '../../shared';
 import { cosign, paths, rules, withdrawCosign, type Draft } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { useDemoLink } from '../../../hooks/useDemoMode';
-import { useT } from '../../../i18n';
-import { CopyBox, Section, errorText } from '../shared';
+import { useI18n, useT } from '../../../i18n';
+import { CopyBox, Section, errorText, whenText } from '../shared';
+import { removesCosignatures } from './carry';
 import Signer from './Signer';
 import Standing from './Standing';
 import { cosignedBy, readKept, useKeptName, useMe } from './writing';
@@ -106,7 +107,7 @@ const Sign: React.FC<{ draft: Draft; me: string; onChanged: () => void }> = ({ d
 };
 
 const Own: React.FC<{ draft: Draft; onRevise: () => void }> = ({ draft, onRevise }) => {
-  const t = useT();
+  const { t, tn, locale } = useI18n();
   const demoLink = useDemoLink();
   const { ref: address, round: { settings } } = useRound();
   const kept = readKept(useKeptName(`draft-${draft.rootId}`));
@@ -133,9 +134,7 @@ const Own: React.FC<{ draft: Draft; onRevise: () => void }> = ({ draft, onRevise
         )}
       >
         <p className={styles.ask}>
-          {cosigners === 1
-            ? t('pilot.write.form.carryOne', 'Co-signatures do not carry over to a new version. The person who co-signed will need to co-sign again.')
-            : t('pilot.write.form.carry', 'Co-signatures do not carry over to a new version. The {n} people who co-signed will need to co-sign again.', { n: cosigners })}
+          {removesCosignatures(tn, cosigners, whenText(settings.joinBy, locale))}
         </p>
         <p className={styles.ask}>{t('pilot.write.reviseAsk.until', 'This version keeps its co-signers until you save a new one.')}</p>
       </Modal>

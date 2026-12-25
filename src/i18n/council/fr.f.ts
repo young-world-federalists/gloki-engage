@@ -2,6 +2,46 @@
 // One entry per line; `npm run check:council-i18n` checks it.
 import type { Dictionary } from '../types';
 
-const fr: Dictionary = {};
+const fr: Dictionary = {
+  'council.f.boxes.what': "Une urne est un ordinateur qui reçoit des bulletins de vote scellés. Il y en a deux. Aucune des deux personnes qui les gardent ne peut ouvrir seule un bulletin. En agissant ensemble, elles pourraient ouvrir des bulletins avant la fin du vote.",
+  'council.f.boxes.named': "Les urnes sont gardées par {a} et {b}.",
+  'council.f.boxes.unnamed': "Les personnes qui gardent les urnes ne sont pas nommées dans cette version de l’application. Nommez-les avant le vote d’un vrai tour.",
+  'council.f.names.stays': "Une fois le résultat publié, cette application n’a aucun moyen de le modifier ni d’en retirer un nom. Choisissez comme s’il restait pour toujours : les copies que des personnes ont enregistrées ne peuvent pas être reprises. Si vous hésitez, choisissez une option sans votre nom.",
+  'council.f.names.published': "Cette application n’a aucun moyen de modifier le résultat publié ni d’en retirer un nom.",
+  'council.f.publish.what': "Voici exactement ce que tout le monde pourra lire sur internet. Cette application n’a aucun moyen de le modifier, de l’annuler ou d’en retirer un nom ensuite.",
+  'council.f.publish.agreed': "Les personnes responsables de ce tour ont accepté de publier ce résultat.",
+  'council.f.revise.removes.one': "Cela retire la cosignature de cette version. La personne qui a cosigné doit cosigner la nouvelle version avant la fin de l’écriture, le {time}.",
+  'council.f.revise.removes.other': "Cela retire les {n} cosignatures de cette version. Les personnes qui ont cosigné doivent cosigner la nouvelle version avant la fin de l’écriture, le {time}.",
+  'council.f.start.device': "Vous votez sur cet appareil et dans ce navigateur.",
+  'council.f.kit.whenOpen': "À envoyer quand vous ouvrez le vote",
+  'council.f.kit.wasOpen': "C’était à envoyer à l’ouverture du vote",
+  'council.f.join.closed': "Ce lien a déjà été utilisé ou est trop ancien. Vous pouvez quand même demander à rejoindre le tour.",
+  'council.f.join.dates': "Les dates",
+  'council.f.join.calendar': "Ajouter les dates à mon calendrier",
+  'council.f.join.saved': "Fichier de calendrier enregistré. Ouvrez-le pour ajouter les dates.",
+  'council.f.invite.who': "Qui voit mon vote ?",
+  'council.f.invite.whoAnswer': "Les bulletins restent scellés jusqu’à la fin du vote. Ensuite, les totaux sont publics et un bulletin ne porte aucun nom. Vos bulletins passent par deux urnes. Ensemble, les deux personnes qui les gardent pourraient relier un bulletin à une adresse internet. Une seule d’entre elles le pourrait pour un bulletin envoyé dans les dix dernières minutes du vote.",
+  'council.f.invite.next': "Que se passe-t-il ensuite ?",
+  'council.f.invite.nextIn': "Vous vous connectez avec une clé d’accès (passkey), vous donnez un nom et un pays, et vous rejoignez le tour.",
+  'council.f.invite.nextAsk': "Vous vous connectez avec une clé d’accès (passkey), vous donnez un nom et un pays, et vous demandez à rejoindre le tour. Un membre vous fait entrer.",
+  'council.f.invite.nextThen': "Jusqu’à cette date, les membres écrivent des projets de résolution et les cosignent : {joinBy}. Ensuite, tout le monde vote avec deux bulletins, jusqu’à la fin du vote : {voteCloses}. Le résultat est publié après.",
+  'council.f.invite.nextThenUndated': "Les membres écrivent des projets de résolution et les cosignent. Ensuite, tout le monde vote avec deux bulletins. Le résultat est publié après.",
+  'council.f.invite.kept': "Ce qui est conservé",
+  'council.f.invite.keptAnswer': "Votre nom et votre pays, ce que vous écrivez et les projets que vous cosignez sont conservés avec le tour, et les membres peuvent les lire. Ce que vous y publiez ne peut pas être effacé, et les projets soumis au vote sont publiés avec le résultat. À la fin, vous choisissez comment votre nom figure sur le résultat publié, ou qu’il n’y figure pas.",
+  'council.f.invite.shared': "{by} vous invite à « {title} », un tour sur Gloki. Ouvrez le lien sur le téléphone avec lequel vous voterez et demandez à rejoindre le tour avant cette date : {joinBy}.",
+  'council.f.invite.sharedUnnamed': "Voici une invitation à « {title} », un tour sur Gloki. Ouvrez le lien sur le téléphone avec lequel vous voterez et demandez à rejoindre le tour avant cette date : {joinBy}.",
+  'council.f.invite.sharedLabel': "Message avec votre lien d’invitation",
+  'council.f.invite.personal': "{by} vous invite à « {title} », un tour sur Gloki. Ouvrez le lien sur le téléphone avec lequel vous voterez. Il n’est que pour vous et fonctionne pendant {days} jours.",
+  'council.f.invite.personalUnnamed': "Voici une invitation à « {title} », un tour sur Gloki. Ouvrez le lien sur le téléphone avec lequel vous voterez. Il n’est que pour vous et fonctionne pendant {days} jours.",
+  'council.f.invite.oneTitle': "Un lien pour une seule personne",
+  'council.f.invite.oneWhat': "Pour une seule personne. Il fonctionne une fois, pendant {days} jours. Faites-en un nouveau pour chaque personne. Envoyez-le en privé : la première personne qui l’ouvre entre.",
+  'council.f.invite.oneLabel': "Message avec un lien pour une seule personne",
+  'council.f.invite.oneMake': "Créer un lien pour une seule personne",
+  'council.f.invite.oneMore': "Créer un lien pour une autre personne",
+  'council.f.invite.oneBusy': "Création du lien. Votre serveur demande votre clé d’accès (passkey).",
+  'council.f.invite.oneDone': "Le lien est prêt. Il ne s’affiche qu’ici : copiez-le avant de quitter cette page.",
+  'council.f.issue.isRound': "Ceci est un tour. Il a sa propre page.",
+  'council.f.issue.openRound': "Ouvrir le tour",
+};
 
 export default fr;

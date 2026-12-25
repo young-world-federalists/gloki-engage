@@ -5,19 +5,28 @@
 // inviter's word and the page says so; nothing in it is a secret, and it lets
 // nobody in (a member still approves each person).
 //
+// A link for one person has a key as well, after its `#`, where browsers send
+// it to no server. The key lets its holder in with no one at the other end
+// (services/contracts/glokiEngageCommunity.ts, "Invitations"), so it goes
+// nowhere but into the copied or shared link: never into the query, a log, an
+// error, a QR code or a wa.me address.
+//
 // Checks: every field is checked by shape and cut to a length when a link is
 // read. A link that is cut short or garbled gives null, never a throw. There
 // is no signature: a person who writes their own link can put any names in it,
 // so show names as text only, and send nobody to an address from it but
 // `server`, which is an https origin and nothing more.
 //
-// Pure but for the three small functions at the end, which keep a tapped
+// Pure but for the small functions at the end, which keep a tapped
 // invite on this device while the person signs in and gives their name.
 import { parseIsoTime } from './moments.ts';
 import type { Invite, RoundRef } from './types.ts';
 
 /** The query parameter of `/invite` that holds the invite. */
 export const INVITE_PARAM = 'i';
+
+/** A link's key, as its fragment gives it (the pattern of utils/inviteMessage.ts). */
+const KEY_IN_HASH = /^#k=([0-9a-f]{64})$/;
 
 const AGENT = /^0x[0-9a-fA-F]{40}$/;
 /** A contract's id on an ibc-go node: 32 bytes as hex. */
@@ -116,6 +125,14 @@ export function makeInviteLink(invite: Invite, origin: string, basePath = '/'): 
   return `${origin}${basePath.replace(/\/$/, '')}${invitePath(invite)}`;
 }
 
+/** The link for one person: an invite link with its key after the `#`. */
+export const withInviteKey = (link: string, key: string): string => `${link}#k=${key}`;
+
+/** The key in an address's fragment (`location.hash`); '' when there is none, or something that is no key. */
+export function inviteKeyIn(hash: string | null | undefined): string {
+  return KEY_IN_HASH.exec(hash ?? '')?.[1] ?? '';
+}
+
 /** The round an invite leads to. */
 export function roundOfInvite(invite: Invite): RoundRef {
   return { server: invite.server, agent: invite.agent, community: invite.community, round: invite.round };
@@ -124,12 +141,38 @@ export function roundOfInvite(invite: Invite): RoundRef {
 // ─── Kept on the device between the tap and the join ────────────────────────
 
 const PENDING_KEY = 'gloki.pilot.invite';
+/** The waiting invite's key, stored behind the code it came with, so that it is never used for another invite. */
+const PENDING_SECRET = 'gloki.pilot.inviteKey';
 
-/** Keeps a tapped invite while the person signs in and gives their name. */
-export function rememberInvite(code: string): void {
+/**
+ * Keeps a tapped invite while the person signs in and gives their name, and the
+ * key of a link for one person with it. Opened again without its key (coming
+ * back from the welcome steps), the same invite keeps the one it had.
+ */
+export function rememberInvite(code: string, key = ''): void {
   try {
-    if (parseInvite(code)) localStorage.setItem(PENDING_KEY, code);
+    if (!parseInvite(code)) return;
+    localStorage.setItem(PENDING_KEY, code);
+    if (key) localStorage.setItem(PENDING_SECRET, `${code}#k=${key}`);
+    else if (!pendingInviteKey(code)) localStorage.removeItem(PENDING_SECRET);
   } catch { /* storage blocked: the URL still carries the invite */ }
+}
+
+/** The key kept for this invite; '' when none is. */
+export function pendingInviteKey(code: string): string {
+  try {
+    const kept = localStorage.getItem(PENDING_SECRET) ?? '';
+    return kept.startsWith(`${code}#`) ? inviteKeyIn(kept.slice(code.length)) : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Forgets the key alone: it lets nobody in any more, and the invite goes on without it. */
+export function forgetInviteKey(): void {
+  try {
+    localStorage.removeItem(PENDING_SECRET);
+  } catch { /* nothing to forget */ }
 }
 
 /** The invite waiting to be finished, as its code; null when none. */
@@ -144,6 +187,7 @@ export function pendingInvite(): string | null {
 
 /** Forgets the waiting invite: the person joined, or turned it down. */
 export function forgetInvite(): void {
+  forgetInviteKey();
   try {
     localStorage.removeItem(PENDING_KEY);
   } catch { /* nothing to forget */ }
