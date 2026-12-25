@@ -7,9 +7,10 @@ interface BallotPaperNoticeProps {
   /** Whether the signed-in person is a member of the community. */
   isMember: boolean;
   /**
-   * Takes a paper when the member has none, and shows nothing. For the issue page: there a
-   * secret vote says for itself where the member's paper is (SecretVoteNotice), and a note
-   * about papers above an open ballot read as "your vote here does not count".
+   * Takes a paper when the member has none, and shows nothing. For the issue page from the
+   * Vote step on: there a secret vote says for itself where the member's paper is
+   * (SecretVoteNotice), and a note about papers above an open ballot read as "your vote
+   * here does not count".
    */
   quiet?: boolean;
 }

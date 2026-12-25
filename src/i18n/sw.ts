@@ -1160,7 +1160,7 @@ const sw: Dictionary = {
   'mechanisms.secret.papersFailed': 'Karatasi za kura za jumuiya hii hazikuweza kusomwa.',
   'mechanisms.secret.elsewhereTitle': 'Karatasi yako ya kura iko kwenye kivinjari kingine',
   'mechanisms.secret.elsewhereLaterTitle': 'Kwa kura za siri: karatasi yako ya kura iko kwenye kivinjari kingine',
-  'mechanisms.secret.elsewhereLaterBody': 'Hili linahusu kura za siri pekee. Kura za wazi zinafanya kazi kutoka kivinjari chochote. Kura ya siri ikifunguliwa, piga kura kutoka kwenye kivinjari ulipochukua karatasi yako, au leta ufunguo wake wa kura hapa. Kivinjari hicho kinaonyesha ufunguo kwenye ukurasa wa kura.',
+  'mechanisms.secret.elsewhereLaterBody': 'Hili linahusu kura za siri pekee. Kura zisizo za siri zinafanya kazi kutoka kivinjari chochote. Kura ya siri ikifunguliwa, piga kura kutoka kwenye kivinjari ulipochukua karatasi yako, au leta ufunguo wake wa kura hapa. Kivinjari hicho kinaonyesha ufunguo kwenye ukurasa wa kura.',
   'mechanisms.secret.elsewhereVoteBody': 'Kura hii ni ya siri, na kura inaweza kutumwa tu kwa karatasi yako ya kura. Unaweza kuchagua mioyo yako hapa, lakini kura inatumwa tu kutoka kwenye kivinjari ulipochukua karatasi, au kutoka hapa ukishaleta ufunguo wake wa kura. Kivinjari hicho kinaonyesha ufunguo kwenye ukurasa huu, chini ya "Piga kura kutoka kifaa kingine".',
   'mechanisms.secret.sendNeedsPaper': 'Kutuma kunasubiri karatasi yako ya kura: angalia maelezo yaliyo juu ya kura hii.',
   'mechanisms.secret.inBoxTitle': 'Kura yako imo sandukuni',
