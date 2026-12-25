@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import { Server, ArrowLeft, ArrowRight, Building2, AlertCircle, X } from 'lucide-react';
 import { useT } from '../i18n';
@@ -12,16 +13,18 @@ import { getBetaDoor } from '../components/onboarding/betaDoor';
 import { accountKindLabel } from '../components/onboarding/accountKinds';
 import ProvenanceLine from '../components/identity/ProvenanceLine';
 import SignedOutTop from '../components/identity/SignedOutTop';
+import InAppHint from '../components/identity/InAppHint';
 import { openNode } from '../services/ibc';
 import { pilotSignIn } from '../components/pilot/join/signIn';
 import InviteOnlyNote from '../components/pilot/join/InviteOnlyNote';
 import { APPLICATION_SERVER_URL } from '../services/applicationServer';
 import { CONTACT_EMAIL } from '../components/identity/projectLinks';
 import { INVITE_PARAM, parseInvite } from '../utils/inviteMessage';
+import { openedLinkKind } from '../utils/openedLink';
 import styles from './LoginPage.module.scss';
 
 // An invitation link opened while signed out: the page says where signing in leads.
-// The sign-in page renders outside the router, so the address is read directly.
+// In the beta the sign-in page renders outside the router, so the address is read directly.
 function openedInvite() {
   try {
     return parseInvite(new URLSearchParams(window.location.search).get(INVITE_PARAM));
@@ -130,7 +133,21 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   // node moves behind a disclosure.
   const door = isBeta ? getBetaDoor() : null;
   const newcomer = door !== null;
-  const [showServer, setShowServer] = useState(!isBeta && !isPilot);
+  const [showServer, setShowServer] = useState(false);
+  // The front door: main, staging and the plain dev build. The beta and the pilot
+  // keep their own words and order.
+  const frontDoor = !isBeta && !isPilot;
+  // Which of the door's two buttons comes first: an invited person is most likely
+  // new. Without an invitation nobody can join from here, and a page that opened with
+  // a problem had a session on this device: those people have an account, and must not
+  // be led to make a second.
+  const [newFirst] = useState(invite !== null && problem === null);
+  // The button that was pressed; until then, the first one. Both start the same sign-in: the node's own window offers making and
+  // using a passkey, and takes no word from here about which. The choice
+  // decides only which "What happens next" shows.
+  const [asNew, setAsNew] = useState(newFirst);
+  // A link to something inside, opened signed out: only its kind, never its title.
+  const [opened] = useState(() => (invite ? null : openedLinkKind(window.location.pathname, import.meta.env.BASE_URL)));
   // "I use a different node" is replaced by the field it opens: focus goes to the field.
   const focusServerField = useRef(false);
   useEffect(() => {
@@ -147,6 +164,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     ? pilot.title
     : isBeta
     ? newcomer ? t('beta.node.title', 'Create your account') : t('beta.node.titleReturning', 'Welcome back')
+    : invite
+    ? invite.by && invite.name
+      ? t('council.c.door.invited', '{by} invites you to {name}', { by: invite.by, name: invite.name })
+      : t('council.c.door.invitedUnnamed', 'You are invited to a community on Gloki')
     : t('login.title', 'Welcome to Gloki');
   useEffect(() => {
     document.title = `${headingText} | Gloki`;
@@ -274,11 +295,12 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     ],
   };
 
-  // ── The pieces, in reading order. Every explanation comes before the button. ──
+  // ── The pieces. In the beta and the pilot every explanation comes before the button; at the
+  //    front door the buttons come first and the explanations follow (council plan, 25 Dec 2026). ──
 
   const nodeUrl = serverUrl || DEFAULT_SERVER_URL;
 
-  const steps = newcomer
+  const steps = (frontDoor ? asNew : newcomer)
     ? [
         t('beta.node.steps.1', 'A second window opens. It belongs to your node, the small server that keeps your account.'),
         t('beta.node.steps.2', 'Your device asks for your fingerprint, face or PIN. That creates your passkey.'),
@@ -436,11 +458,9 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     ? t('beta.node.waiting.button', 'Waiting for the other window…')
     : pilot
       ? pilot.go
-    : isBeta
-      ? newcomer
+      : newcomer
         ? t('beta.node.create', 'Create my account')
-        : t('beta.node.signIn', 'Sign in with my passkey')
-      : t('login.connect', 'Sign in');
+        : t('beta.node.signIn', 'Sign in with my passkey');
 
   const mainButton = (
     <Button
@@ -459,6 +479,126 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     </Button>
   );
 
+  // "I use a different node", or the field it opened.
+  const nodeSwitch = showServer ? (
+    serverField
+  ) : (
+    <button
+      type="button"
+      className={styles.textButton}
+      onClick={() => {
+        focusServerField.current = true;
+        setShowServer(true);
+      }}
+      disabled={isSigningIn}
+    >
+      {pilot?.otherNode ?? t('beta.node.serverToggle', 'I use a different node')}
+    </button>
+  );
+
+  const doorButton = (forNew: boolean, first: boolean) => {
+    const waiting = isSigningIn && asNew === forNew;
+    return (
+      <Button
+        type="button"
+        variant={first ? 'primary' : 'secondary'}
+        size="lg"
+        fullWidth
+        // As mainButton: it waits without being `disabled`, so focus stays where it is.
+        onClick={isSigningIn ? undefined : () => { setAsNew(forNew); void handleLogin(); }}
+        disabled={!isValid}
+        aria-disabled={isSigningIn || undefined}
+      >
+        {waiting
+          ? t('beta.node.waiting.button', 'Waiting for the other window…')
+          : forNew
+            ? t('council.c.door.makeAccount', 'Make my account')
+            : t('council.c.door.haveAccount', 'I already have an account')}
+      </Button>
+    );
+  };
+
+  const openedWords = opened && {
+    issue: t('council.c.door.openedIssue', 'You opened a link to an issue. Sign in to see it.'),
+    community: t('council.c.door.openedCommunity', 'You opened a link to a community. Sign in to see it.'),
+    result: t('council.c.door.openedResult', 'You opened a link to a result. Sign in to see it.'),
+  }[opened];
+
+  const frontDoorPage = () => (
+    <>
+      <div className={styles.explain}>
+        <h1 className={styles.h1} tabIndex={-1} ref={headingRef}>{headingText}</h1>
+        {problemAtTop && problemBlock}
+        {openedWords && <p className={styles.lead}>{openedWords}</p>}
+        {/* An invited person whose session ended reads that above; "make an account" is not for them. */}
+        {(!invite || newFirst) && (
+          <p className={styles.lead}>
+            {invite
+              ? t('council.c.door.invitedLead', 'Make an account, then you come back here to join.')
+              : t('council.c.door.lead', 'Gloki is open in an early version. You join a community through an invitation from a member: open the link you were sent.')}
+          </p>
+        )}
+      </div>
+
+      <div className={styles.act}>
+        <InAppHint />
+        {!problemAtTop && problemBlock}
+        {waitingBlock}
+        <div className={styles.choices}>
+          {doorButton(newFirst, true)}
+          {doorButton(!newFirst, false)}
+        </div>
+        {nodeRow}
+        {nodeSwitch}
+      </div>
+
+      <div className={styles.more}>
+        {stepsBlock}
+        <div className={styles.moreColumn}>
+          {knowBlock}
+          <section className={styles.block} aria-labelledby="signin-how">
+            <div className={styles.titleRow}>
+              <h2 id="signin-how" className={styles.blockTitle}>{t('login.help.title', 'How Gloki works')}</h2>
+              <InfoDisclosure className={styles.infoTrigger} size="md" label={t('login.help.title', 'How Gloki works')}>
+                <div className={styles.helpBody}>
+                  {/* The acts that ask every time are the `exclude` lists in services/contractSources.ts. */}
+                  <p>{t('council.c.help.node', 'A node is a small server that keeps your account. There is no password: you sign in with a passkey, a key kept on your device. Your node asks once if you trust Gloki. After that, Gloki can post, join communities and comment for you. Some acts ask for your passkey every time. Among them: your ballot when the vote is not secret, a vouch, backing a mandate, moving an issue on, naming a co-author, and letting a person into a members-only community or inviting them.')}</p>
+                  <p>{t('login.help.server', 'Most people use the node already chosen here. Change it only if you have an account on another one.')}</p>
+                </div>
+              </InfoDisclosure>
+            </div>
+            <StageStrip />
+          </section>
+          {/* S33 — the other kind of actor. Organizations don't deliberate or
+              vote; they respond to mandates communities have already decided.
+              Kept as a quiet secondary path so the person flow stays primary.
+              S42: hidden in the beta — "organisation" is one of its doors.
+              Hidden on the main site too (src/features.ts): answering works in the demo only. */}
+          {has('organizations') && (
+            <div className={styles.orgRow}>
+              <span className={styles.orgDivider}>{t('login.or', 'or')}</span>
+              <button type="button" className={styles.orgButton} onClick={() => setOrgOpen(true)} disabled={isSigningIn}>
+                <Building2 size={18} aria-hidden />
+                {t('login.orgCta', 'Sign in as an organisation')}
+              </button>
+              <p className={styles.orgHint}>
+                {t('login.orgHint', 'For organisations that want to read finished mandates. Answering one works in the demo only for now. They do not vote.')}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* The same tab, so "Back" returns to this address, an invitation's key included. Not while
+          the other window is open: signing in would then finish on the wrong page. */}
+      <p className={styles.footLink}>
+        <Link to="/identity/keeps" aria-disabled={isSigningIn || undefined} onClick={(e) => { if (isSigningIn) e.preventDefault(); }}>
+          {t('council.c.keeps.title', 'What Gloki keeps')}
+        </Link>
+      </p>
+    </>
+  );
+
   return (
     <div className={styles.page}>
       <SignedOutTop wide />
@@ -472,6 +612,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
           </div>
         )}
 
+        {frontDoor ? frontDoorPage() : (<>
         <div className={styles.explain}>
           {pilot ? (
             // Pilot: the invite's own words, and nothing about the pathway.
@@ -484,7 +625,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
               {/* No invite waiting: say what this site is before an account is made. */}
               {!pilot.invited && <InviteOnlyNote signedOut />}
             </>
-          ) : isBeta ? (
+          ) : (
             <>
               <h1 className={styles.h1} tabIndex={-1} ref={headingRef}>
                 {headingText}
@@ -502,79 +643,18 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
               </p>
               {stepsBlock}
             </>
-          ) : (
-            <>
-              {/* Task-first: the explainer prose lives behind the (i) next to the title. */}
-              <div className={styles.titleRow}>
-                <h1 className={styles.h1} tabIndex={-1} ref={headingRef}>{headingText}</h1>
-                <InfoDisclosure className={styles.infoTrigger} size="md" label={t('login.help.title', 'How Gloki works')}>
-                  <div className={styles.helpBody}>
-                    <p>{t('login.help.node', 'A node is a small server that keeps your account. There is no password: you sign in with a passkey, a key kept on your device. Your node asks once if you trust Gloki. After that, Gloki can post, join communities and comment for you. Some acts ask for your passkey every time: your vote when the vote is not secret, a vouch, backing a mandate and moving an issue on.')}</p>
-                    <p>{t('login.help.server', 'Most people use the node already chosen here. Change it only if you have an account on another one.')}</p>
-                  </div>
-                </InfoDisclosure>
-              </div>
-              {problemAtTop && problemBlock}
-              <p className={styles.lead}>
-                {invite
-                  ? invite.by && invite.name
-                    ? t('login.invited', '{by} invites you to {name}. Sign in, or make your account if you are new. Then you come back here to join.', { by: invite.by, name: invite.name })
-                    : t('login.invitedUnnamed', 'You are invited to a community. Sign in, or make your account if you are new. Then you come back here to join.')
-                  : t('login.subtitle', 'Decide together across borders. Every member has the same say.')}
-              </p>
-              {/* The governance stages: pipeline context before the person signs in. */}
-              <StageStrip />
-              {/* One-click trust (ibc 0.2.0): this click is also the one approval that
-                  lets the node sign for the person, so say it before the click. */}
-              <p className={styles.trustNote}>
-                {t('login.trust.note', 'Next, a page opens on your node, the small server that keeps your account. It asks once if you trust Gloki. After that, Gloki can post and join communities for you. Your vote when the vote is not secret, a vouch, backing a mandate and a few other acts ask for your passkey every time.')}
-              </p>
-            </>
           )}
         </div>
 
         <div className={styles.act}>
-          {isBeta || isPilot ? nodeRow : serverField}
+          {nodeRow}
           {knowBlock}
           {!problemAtTop && problemBlock}
           {waitingBlock}
           {mainButton}
-
-          {(isBeta || isPilot) &&
-            (showServer ? (
-              serverField
-            ) : (
-              <button
-                type="button"
-                className={styles.textButton}
-                onClick={() => {
-                  focusServerField.current = true;
-                  setShowServer(true);
-                }}
-                disabled={isSigningIn}
-              >
-                {pilot?.otherNode ?? t('beta.node.serverToggle', 'I use a different node')}
-              </button>
-            ))}
-
-          {/* S33 — the other kind of actor. Organizations don't deliberate or
-              vote; they respond to mandates communities have already decided.
-              Kept as a quiet secondary path so the person flow stays primary.
-              S42: hidden in the beta — "organisation" is one of its doors.
-              Hidden on the main site too (src/features.ts): answering works in the demo only. */}
-          {!isBeta && !isPilot && has('organizations') && (
-            <div className={styles.orgRow}>
-              <span className={styles.orgDivider}>{t('login.or', 'or')}</span>
-              <button type="button" className={styles.orgButton} onClick={() => setOrgOpen(true)} disabled={isSigningIn}>
-                <Building2 size={18} aria-hidden />
-                {t('login.orgCta', 'Sign in as an organisation')}
-              </button>
-              <p className={styles.orgHint}>
-                {t('login.orgHint', 'For organisations that want to read finished mandates. Answering one works in the demo only for now. They do not vote.')}
-              </p>
-            </div>
-          )}
+          {nodeSwitch}
         </div>
+        </>)}
 
         <ProvenanceLine as="footer" className={styles.provenance} />
       </main>

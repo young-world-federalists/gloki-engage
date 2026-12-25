@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Button, SearchableSelect } from '../../shared';
-import { useI18n } from '../../../i18n';
+import { LOCALES, STORAGE_KEY, useI18n, type Locale } from '../../../i18n';
 import { isBeta, isPilot } from '../../../appMode';
 import PhotoPicker from '../../identity/PhotoPicker';
 import { type DigitalAgent } from '../../identity/agent/digitalAgentStore';
@@ -27,10 +27,22 @@ interface Props {
   headingRef: React.RefObject<HTMLHeadingElement | null>;
 }
 
-/** The browser's first language, if the list of options has it. */
-function browserLanguage(): string {
-  const code = (navigator.language || '').toLowerCase().split('-')[0];
-  return LANGUAGE_OPTIONS.some((o) => o.value === code) ? code : '';
+/**
+ * The language to offer first: the one the app is in, which is the person's own
+ * choice when they made one and their phone's otherwise. Only when the app fell
+ * back to English, because it speaks none of the phone's languages, the phone's
+ * first one instead (Danish, say): the profile knows more languages than the app.
+ */
+function startLanguage(locale: Locale): string {
+  const theirs = navigator.languages.map((tag) => tag.toLowerCase().split('-')[0]);
+  let chosen = false;
+  try {
+    chosen = localStorage.getItem(STORAGE_KEY) !== null;
+  } catch {
+    /* storage blocked: nothing was chosen */
+  }
+  if (chosen || LOCALES.some((l) => theirs.includes(l.code))) return locale;
+  return theirs.find((code) => LANGUAGE_OPTIONS.some((o) => o.value === code)) ?? locale;
 }
 
 // No "Skip for now" here: "already onboarded" is decided by the real profile
@@ -42,11 +54,8 @@ const AgentStep: React.FC<Props> = ({ agent, onContinue, onBack, saving, failed,
   const [photo, setPhoto] = useState(agent?.photo ?? '');
   const [country, setCountry] = useState(agent?.country ?? '');
   // Single primary language (legacy multi-language agents collapse to their first).
-  // The default is the browser's language when it is one of the options, never a sample person's.
-  // Pilot: the language the person is reading the app in comes first.
-  const [language, setLanguage] = useState(
-    () => agent?.languages?.[0] || (isPilot && LANGUAGE_OPTIONS.some((o) => o.value === locale) ? locale : browserLanguage()),
-  );
+  // The default is never a sample person's.
+  const [language, setLanguage] = useState(() => agent?.languages?.[0] || startLanguage(locale));
 
   // S42 — an organisation account's name is the organisation's, not a person's.
   const isOrganisation = agent?.accountKind === 'organisation';

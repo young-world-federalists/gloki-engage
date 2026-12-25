@@ -59,6 +59,8 @@ const getBasename = () => {
 };
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+// About and "What Gloki keeps" for a visitor who is not signed in.
+const SignedOutInfo = lazy(() => import('./components/identity/SignedOutInfo'));
 // S42 — the beta's signed-out entry: two sentences and three doors, then the keys screen.
 const BetaDoorsPage = lazy(() => import('./pages/beta/BetaDoorsPage'));
 const HomeView = lazy(() => import('./pages/HomeView'));
@@ -218,6 +220,8 @@ function AppContent() {
                     />
                   </>
                 )}
+                <Route path="/identity/keeps" element={<SignedOutInfo page="keeps" />} />
+                <Route path="/identity/about" element={<SignedOutInfo page="about" />} />
                 <Route path="*" element={<LoginPage />} />
               </Routes>
             </Suspense>

@@ -227,6 +227,16 @@
   color: $gray-600;
 }
 
+.keepsLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  font-size: $text-sm;
+  color: $text;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 /* Ready */
 .readyIcon {
   display: flex;

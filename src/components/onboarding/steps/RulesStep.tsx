@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '../../shared';
 import { MessagesSquare, Scale, HeartHandshake, Lock } from 'lucide-react';
 import { useT } from '../../../i18n';
@@ -15,8 +16,8 @@ interface Props {
 /**
  * Consent step (S11 P2). No longer skippable — core consent is required. Beyond
  * the four community promises it names what we collect (also who runs the
- * ballot boxes, since 2026-12-14). There is no privacy notice to link to yet, so
- * it links to none; the foot says who is behind the pilot. The single primary
+ * ballot boxes, since 2026-12-14). There is no privacy notice to link to yet; it
+ * links to "What Gloki keeps", which says so. The foot says who is behind Gloki. The single primary
  * action records consent. The beta build does not show it.
  */
 const RulesStep: React.FC<Props> = ({ onAgree, onBack, headingRef }) => {
@@ -25,15 +26,15 @@ const RulesStep: React.FC<Props> = ({ onAgree, onBack, headingRef }) => {
     { icon: <MessagesSquare aria-hidden />, text: t('onboarding.rules.discuss', 'We discuss before we vote.') },
     { icon: <Scale aria-hidden />, text: t('onboarding.rules.equal', "Everyone gets the same say, and nobody can buy more. One person, one vote is what we are working toward.") },
     { icon: <HeartHandshake aria-hidden />, text: t('onboarding.rules.kind', 'Disagree kindly. Question ideas, not people.') },
-    { icon: <Lock aria-hidden />, text: t('onboarding.rules.data', 'You decide what you share. What you share is kept on the servers your community runs on.') },
+    { icon: <Lock aria-hidden />, text: t('council.c.rules.data', "You decide what you share. What you share is kept on your node and on the nodes of your community's members, and the people who run them can read it.") },
   ];
   const collected = [
-    t('onboarding.consent.collect.key', 'Your network ID, which identifies your account'),
+    t('council.c.collect.key', 'A number that identifies your account'),
     t('onboarding.consent.collect.profile', 'Your profile: display name, photo, country, language'),
     t('onboarding.consent.collect.votes', "What you post, and how you vote. If a vote is not secret, anyone who can read the issue can see yours. In a secret vote your ballot carries no name"),
     // Said only of a build that has the boxes: the pair by name, or boxes that take ballots directly.
     ...(sealedBoxCount() >= 2
-      ? [t('onboarding.consent.collect.boxes', "Secret votes pass through two ballot boxes, one run by Eston McKeague and one by Ouri Poupko. Neither can tell alone who sent which ballot; the two together could")]
+      ? [t('council.c.collect.boxes', 'Secret votes pass through two ballot boxes, one run by Eston McKeague and one by Ouri Poupko. One box sees the internet address a ballot comes from, the other sees the ballot. Together the two keepers could match a ballot to an address. One alone could do so for a ballot sent in the last ten minutes of voting.')]
       : ballotBoxesNamed()
         ? [t('onboarding.consent.collect.boxesDirect', 'Secret votes pass through a ballot box. Whoever runs it may be able to tell who sent which ballot')]
         : []),
@@ -64,7 +65,11 @@ const RulesStep: React.FC<Props> = ({ onAgree, onBack, headingRef }) => {
         {collected.map((c, i) => <li key={i}>{c}</li>)}
       </ul>
       <p className={styles.consentNote}>
-        {t('onboarding.consent.pilotNote', 'This is an early pilot. What you share is kept on the nodes your community runs on. The people who run them can read it.')}
+        {t('council.c.consent.early', 'This is an early version. What you share is kept on the nodes your community runs on. The people who run them can read it.')}
+      </p>
+      {/* A new tab: this guide keeps its place in memory only, and would start over. */}
+      <p className={styles.consentNote}>
+        <Link className={styles.keepsLink} to="/identity/keeps" target="_blank">{t('council.c.keeps.title', 'What Gloki keeps')}</Link>
       </p>
 
       <div className={styles.actions}>
