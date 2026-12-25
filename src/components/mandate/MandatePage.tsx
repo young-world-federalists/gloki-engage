@@ -18,6 +18,7 @@ import ErrorState from '../shared/ErrorState';
 import { useI18n } from '../../i18n';
 import { VOTERS, msgText } from '../../services/pathway/progressMessages';
 import { useDemoMode } from '../../hooks/useDemoMode';
+import { useMembersOnly } from '../initiative/nowNext/shareBasics';
 import { errorText } from '../../services/errorText';
 import { useIssueMoverDetail } from '../../hooks/useIssueMovers';
 import cs from '../../pages/Container.module.scss';
@@ -96,6 +97,7 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
   const { mandate, state, record, error } = data;
   // The issue's authors may start a new issue from a vote that ended with no winner.
   const { isMover } = useIssueMoverDetail(mandateId ?? '');
+  const membersOnly = useMembersOnly(communityId ?? '');
   // Demo page: the conviction control and its live count stay as they were.
   const [backingOpen, setBackingOpen] = React.useState(false);
   const liveBackers = useLiveBackers(demo ? mandateId : undefined, backingOpen ? 1 : 0);
@@ -150,7 +152,7 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
         expanded={backingOpen}
         onToggle={() => setBackingOpen((v) => !v)}
       />
-      <MandateCard title={mandate.title} communityId={communityId ?? ''} mandateId={mandateId} />
+      <MandateCard title={mandate.title} record={record} community={data.communityName} membersOnly={membersOnly} communityId={communityId ?? ''} mandateId={mandateId} />
     </>
   ) : undefined;
 

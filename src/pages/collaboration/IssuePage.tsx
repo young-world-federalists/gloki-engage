@@ -43,7 +43,11 @@ import {
 } from '../../store/slices/communitiesSlice';
 import { isDemoDataMode } from '../../services/dataMode';
 import { TEXT_EDITED_PROPERTY } from '../../services/contracts/issueText';
+import { shareMessage } from '../../services/pathway/messages';
+import { closingTime, votePlanFor } from '../../services/pathway/plan';
+import { pathwayFormat } from '../../services/pathway/progressMessages';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
+import { shareOrCopy } from '../../utils/shareText';
 import PageUnreachable from '../PageUnreachable';
 import { useIssueSlots } from './IssuePage.slots';
 import cs from '../Container.module.scss';
@@ -215,7 +219,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
   focus,
   titleHint,
 }) => {
-  const { t, tn } = useI18n();
+  const { t, tn, locale } = useI18n();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -350,21 +354,22 @@ const IssuePage: React.FC<IssuePageProps> = ({
     const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     // The address names the issue's node and agent, never anything the reader wrote.
     const url = `${window.location.origin}${base}/initiative/${encodeURIComponent(host)}/${encodeURIComponent(agent)}/${communityId}/${issueId}${demo ? '?demo=true' : ''}`;
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ url });
-      } catch {
-        /* the person closed the share sheet */
-      }
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.show({ message: t('pathway.issue.linkCopied', 'The link to this issue is copied.'), tone: 'success' });
-    } catch {
+    const plan = votePlanFor(snapshot.properties, snapshot.liveStage);
+    const at = plan.kind === 'plan' ? closingTime(plan.plan) : null;
+    const about = { title, community: communityName || t('pathway.mandate.theCommunity', 'the community'), membersOnly, link: url };
+    const message = shareMessage({
+      ...about,
+      kind: 'tellMembers',
+      stage: snapshot.liveStage,
+      close: plan.kind === 'plan' && at ? { kind: plan.plan.rules.close, date: pathwayFormat(locale).time(at) } : null,
+    }, { t, tn }) ?? shareMessage({ ...about, kind: 'issue' }, { t, tn });
+    const sent = await shareOrCopy(message ?? url);
+    if (sent === 'copied') {
+      toast.show({ message: t('council.d.issue.copied', 'The message with the link is copied.'), tone: 'success' });
+    } else if (sent === 'failed') {
       toast.show({ message: t('pathway.issue.linkNotCopied', 'The link was not copied. Copy it from the address bar.'), tone: 'error' });
     }
-  }, [host, agent, communityId, issueId, demo, toast, t]);
+  }, [host, agent, communityId, issueId, demo, toast, t, tn, locale, title, communityName, membersOnly, snapshot.properties, snapshot.liveStage]);
 
   const createdMs = details?.createdAt ? Date.parse(details.createdAt) : NaN;
   const time = Number.isFinite(createdMs) ? formatTimeAgo(t, createdMs) : '';
