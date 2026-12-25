@@ -17,6 +17,21 @@ words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
 
+## 2026-12-25: members vote in members-only communities, no contract or node change
+
+- `vote_plan` has a second form, `v: 2`, with `who: "members"`, `listed` (how many members the community had when
+  the vote started) and, when join times could be read, `recent` (how many joined in the 7 days before). The
+  voters are the leading `listed` entries of `get_members`. This rests on that list keeping its order and only
+  growing, as it does today. Please tell us before that changes.
+- The app writes it only for issues created from `MEMBERS_VOTE_FROM` on in a members-only community. Every
+  other vote keeps `v: 1`.
+- The contract checks none of it. An author with their own tools can raise `listed`, or write a `v: 2` plan on
+  an older issue, and the app would follow it. `allocate` still takes a ballot from anyone; the app leaves out
+  ballots from people who are not on the list and says how many.
+- `let_in` is now called with up to 20 ids in one transaction. `get_members` is read for its `at`, and
+  `get_status` for `candidateSince`.
+- Joining a community no longer files a vouch request.
+
 ## 2026-12-22 (the issue pathway): three issue properties, no contract or node change
 
 An issue now has its own page and five steps. Nothing is deployed differently: the app writes three

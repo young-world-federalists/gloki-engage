@@ -10,7 +10,7 @@ its own site (`docs/PILOT_HOSTING.md`) and is not part of this.
 
 | | Staging | Main |
 |---|---|---|
-| Address | `https://young-world-federalists.github.io/gloki-engage/` (the app's address until now) | A domain of its own, suggested `https://app.globaldemocracyinitiative.org` |
+| Address | `https://young-world-federalists.github.io/gloki-engage/` (the app's address until now) | `https://app.globaldemocracyinitiative.org` |
 | Shows | Every part, the demo layer (`?demo=true`) and the pilot round pages, with a line at the top saying it is the test site | The parts marked `true` in `src/features.ts`, on the real network only |
 | Built with | `npm run build:staging` | `npm run build:main` |
 | Built from | Any branch | `main` only (the workflow refuses any other commit) |
@@ -51,6 +51,11 @@ organization can read (the same reason the pilot has its own domain, `docs/PILOT
    `main` and try it, then publish main. A part that is still a demo (`DemoOnlyPage`) needs its real page
    first.
 6. **Secret votes** need `VITE_BALLOT_NETWORK` on each site that should offer them.
+
+7. **The date of the members' vote.** `MEMBERS_VOTE_FROM` (`src/services/pathway/decisions.ts`) is a full UTC
+   time that must fall after staging and main both carry the build that brought it (25 December 2026), the
+   same on both. A page from before that build cannot read a members' vote and can count a finished one
+   differently. So once a members' vote exists, never roll a site back to a build from before it.
 
 ## What the main site leaves out (state 22 December 2026)
 
