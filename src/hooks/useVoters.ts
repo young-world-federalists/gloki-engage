@@ -89,7 +89,11 @@ export function useMemberList(communityId: string | undefined, needed = 0): Memb
   }, [shortKey, reload]);
   useContractSync(short ? communityId : null, () => void reload());
 
-  const unread = missing ? loading === false : short && triedShort === shortKey;
+  // Once a read has failed, "could not be read" stands until a read succeeds: going back to 'loading'
+  // while it is tried again would take down the box, and with it a sheet the person has open.
+  const [failedFor, setFailedFor] = useState('');
+  if (missing && communityId && loading === false && failedFor !== communityId) setFailedFor(communityId);
+  const unread = missing ? loading === false || (!!communityId && failedFor === communityId) : short && triedShort === shortKey;
   return { members, state: unread ? 'unread' : missing || short ? 'loading' : 'ready', reload };
 }
 
@@ -102,22 +106,22 @@ export function useMemberList(communityId: string | undefined, needed = 0): Memb
  */
 export function useCommunityKind(communityId: string | undefined): { kind: boolean | 'loading' | 'failed'; retry: () => void } {
   const [turn, setTurn] = useState(0);
-  const key = communityId ? `${communityId} ${turn}` : '';
-  const [found, setFound] = useState<{ key: string; kind: boolean | 'failed' } | null>(null);
+  const [found, setFound] = useState<{ id: string; kind: boolean | 'failed' } | null>(null);
   useEffect(() => {
     if (!communityId) return undefined;
     let cancelled = false;
     communityAccess(communityId).then(
-      ({ membersOnly }) => { if (!cancelled) setFound({ key, kind: membersOnly }); },
+      ({ membersOnly }) => { if (!cancelled) setFound({ id: communityId, kind: membersOnly }); },
       (err: unknown) => {
         console.error('[Voters] the kind of the community could not be read:', err);
-        if (!cancelled) setFound({ key, kind: 'failed' });
+        if (!cancelled) setFound({ id: communityId, kind: 'failed' });
       },
     );
     return () => { cancelled = true; };
-  }, [communityId, key]);
+  }, [communityId, turn]);
   const retry = useCallback(() => setTurn((n) => n + 1), []);
-  return { kind: key && found?.key === key ? found.kind : 'loading', retry };
+  // While it is tried again the last answer stands (see useMemberList).
+  return { kind: communityId && found?.id === communityId ? found.kind : 'loading', retry };
 }
 
 /** The rule the vote of an issue started now would get; null while it is not known. */

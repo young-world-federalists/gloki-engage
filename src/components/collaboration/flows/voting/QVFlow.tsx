@@ -557,8 +557,9 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
           : closeNote}
         {change && <> {line(BOX.closeMoved(fmt.time(change.closesAt), personName(change.by)))}</>}
         {/* While ballots can still be made: afterwards the members change, and the figure would drift. */}
+        {/* The crowd leaves out who has no ballot paper; in a members vote all the listed members may vote. */}
         {sv?.crowd && sv.phase === 'open' && (
-          <> {t('mechanisms.secret.listNote', 'On the voter list: {n} of the {m} members who may vote.', { n: sv.crowd.peers, m: Math.max(sv.crowd.electorate, sv.crowd.peers) })}</>
+          <> {t('mechanisms.secret.listNote', 'On the voter list: {n} of the {m} members who may vote.', { n: sv.crowd.peers, m: Math.max((ofMembers && voters.listed) || sv.crowd.electorate, sv.crowd.peers) })}</>
         )}
         {notOnList > 0 && <> {line(VOTERS.notOnList(notOnList))}</>}
         {recounted === 'agrees' && <> {t('mechanisms.secret.recountAgrees', 'Counted again on this device: every ballot checks out and the totals match.')}</>}
