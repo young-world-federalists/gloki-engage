@@ -83,8 +83,6 @@ const sw: Dictionary = {
   'pilot.write.form.kept': "Unachoandika kinabaki kwenye kifaa hiki hadi ukihifadhi.",
   'pilot.write.form.notKept': "Kivinjari hiki hakiwezi kutunza maandishi yako unapoandika. Yahifadhi kabla ya kuondoka kwenye ukurasa huu.",
   'pilot.write.form.carryNone': "Saini hazihamii kwenye toleo jipya. Bado hakuna aliyetia saini toleo hili.",
-  'pilot.write.form.carryOne': "Saini hazihamii kwenye toleo jipya. Mtu aliyetia saini atahitaji kutia saini tena.",
-  'pilot.write.form.carry': "Saini hazihamii kwenye toleo jipya. Watu {n} waliotia saini watahitaji kutia saini tena.",
   'pilot.write.form.failed': "Rasimu yako haikuhifadhiwa",
   'pilot.write.form.save': "Hifadhi rasimu",
   'pilot.write.form.saveRevision': "Hifadhi toleo jipya",

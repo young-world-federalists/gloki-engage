@@ -116,8 +116,6 @@ const sw: Dictionary = {
   'pilot.shared.community.open': "Mtu yeyote mwenye kiungo anaweza kusoma yaliyomo na kuona wanachama ni nani. Huwezi kuanzisha raundi ndani yake.",
   'pilot.shared.verify.vouched': "Watu wanaokujua wamekudhamini.",
   'pilot.shared.verify.notNeeded': "Huhitaji hili ili kuandika au kupiga kura katika raundi.",
-  'pilot.shared.vouchHelp': "Thibitisha tu ikiwa unamjua mtu huyu na akaunti hii ni yake.",
-  'pilot.shared.joinVouch': "Kujiunga pia kunamwomba {by} akuthibitishe kwamba anakujua. Huhitaji hili ili kuandika au kupiga kura katika raundi.",
 };
 
 export default sw;

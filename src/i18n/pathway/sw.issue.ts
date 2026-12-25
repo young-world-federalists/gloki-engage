@@ -43,7 +43,6 @@ const sw: Dictionary = {
   'pathway.issue.aboutStep': "Hatua",
   'pathway.issue.aboutStepValue': "{n} kati ya 5, {stage}",
   'pathway.issue.share': "Shiriki suala hili",
-  'pathway.issue.linkCopied': "Kiungo cha suala hili kimenakiliwa.",
   'pathway.issue.linkNotCopied': "Kiungo hakikunakiliwa. Nakili kiungo kutoka kwenye upau wa anwani.",
   'pathway.issue.railHeading': "Masuala yote, kwa hatua",
   'pathway.issue.secondedHeading': "Nani ameliunga mkono",

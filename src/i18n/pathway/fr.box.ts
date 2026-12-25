@@ -7,7 +7,6 @@ const fr: Dictionary = {
   'pathway.box.causesHeading': "Qu'est-ce qui cause ce problème ?",
   'pathway.box.solutionsHeading': "Qu'est-ce qui le résoudrait ?",
   'pathway.box.voteHeading': "Quelles solutions voulez-vous ?",
-  'pathway.box.mandateHeading': "La communauté a choisi une solution",
   'pathway.box.mandateHeadingTied': "Le vote est à égalité. Aucune solution n'a gagné.",
   'pathway.box.mandateHeadingEmpty': "Personne n'a voté. Aucune solution n'a gagné.",
   'pathway.box.mandateHeadingUnknown': "Le vote est terminé.",

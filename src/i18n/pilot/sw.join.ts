@@ -46,7 +46,6 @@ const sw: Dictionary = {
   'pilot.join.device.why': "Kwa nini kifaa hiki?",
   'pilot.join.waiting.yourself': "Programu haimjulishi mtu yeyote kwamba unasubiri, kwa hiyo tafadhali utume wewe mwenyewe.",
   'pilot.join.inApp.copy': "Nakili kiungo",
-  'pilot.join.seen': "Wanachama wa raundi wanaona jina lako, nchi yako, na kila rasimu, saini na maoni yako. Rasimu zilizo kwenye kura huchapishwa pamoja na matokeo. Unachochapisha kwenye raundi kinabaki humo na hakiwezi kufutwa.",
   'pilot.join.host': "Raundi hii imehifadhiwa kwenye {host}.",
   'pilot.join.signin.title': "Ingia",
   'pilot.join.signin.join': "Jiunge na “{title}”",

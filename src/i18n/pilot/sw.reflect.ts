@@ -231,9 +231,7 @@ const sw: Dictionary = {
   'pilot.reflect.published.open': "Fungua matokeo ya umma",
   'pilot.reflect.credit.places': "Ukichagua jina, nchi yako huandikwa kando yake kila mara. Ukichagua “Nchi pekee”, jina lako halitajwi, na nchi yako huandikwa tu ikiwa angalau wanachama watatu wanatoka huko. Vinginevyo ukurasa hutaja eneo lako, au hautaji mahali popote ikiwa wanachama wa huko pia ni wachache mno.",
   'pilot.reflect.credit.also': "Ukiorodheshwa na uliandika rasimu iliyopigiwa kura, ukurasa unasema hivyo. Ukurasa pia huhesabu wanachama wote kwa nchi au eneo, bila majina.",
-  'pilot.reflect.credit.stays': "Matokeo yakishachapishwa, hakuna anayeweza kuyabadilisha wala kuondoa jina. Ukiwa na shaka, chagua chaguo lisilo na jina lako.",
   'pilot.reflect.survey.inviteResult': "Kwa kuwa sasa matokeo yanajulikana, kuna maswali {n} kuyahusu. Jibu yale unayopenda.",
-  'pilot.reflect.credit.staysPublished': "Matokeo yaliyochapishwa hayawezi kubadilishwa, na hakuna anayeweza kuondoa jina.",
 };
 
 export default sw;

@@ -116,8 +116,6 @@ const fr: Dictionary = {
   'pilot.shared.community.open': "Toute personne qui a un lien peut lire ce qui s’y trouve et voir qui est membre. On ne peut pas y lancer de tour.",
   'pilot.shared.verify.vouched': "Des personnes qui vous connaissent se sont portées garantes de vous.",
   'pilot.shared.verify.notNeeded': "Ce n’est pas nécessaire pour écrire ou voter dans un tour.",
-  'pilot.shared.vouchHelp': "Portez-vous garant·e seulement si vous connaissez cette personne et que ce compte est bien le sien.",
-  'pilot.shared.joinVouch': "En rejoignant la communauté, vous demandez aussi à {by} de confirmer qu’il s’agit bien de vous. Ce n’est pas nécessaire pour écrire ou voter dans un tour.",
 };
 
 export default fr;

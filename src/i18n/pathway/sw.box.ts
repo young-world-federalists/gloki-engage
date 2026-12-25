@@ -7,7 +7,6 @@ const sw: Dictionary = {
   'pathway.box.causesHeading': "Nini kinasababisha tatizo hili?",
   'pathway.box.solutionsHeading': "Nini kingetatua tatizo hili?",
   'pathway.box.voteHeading': "Unataka suluhisho gani?",
-  'pathway.box.mandateHeading': "Jumuiya imechagua suluhisho",
   'pathway.box.mandateHeadingTied': "Kura zililingana. Hakuna suluhisho lililoshinda.",
   'pathway.box.mandateHeadingEmpty': "Hakuna aliyepiga kura. Hakuna suluhisho lililoshinda.",
   'pathway.box.mandateHeadingUnknown': "Kura imekwisha.",

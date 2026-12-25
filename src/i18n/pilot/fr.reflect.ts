@@ -230,9 +230,7 @@ const fr: Dictionary = {
   'pilot.reflect.published.open': "Ouvrir le résultat public",
   'pilot.reflect.credit.places': "Avec un nom, votre pays est toujours écrit à côté. Avec «\u00a0Pays seulement\u00a0», votre nom n’est pas donné, et votre pays n’est écrit que si au moins trois membres en viennent. Sinon, la page donne votre région, ou aucun lieu si trop peu de membres en viennent aussi.",
   'pilot.reflect.credit.also': "Si vous figurez dans la liste et avez écrit un projet soumis au vote, la page l’indique. Elle compte aussi tous les membres par pays ou par région, sans noms.",
-  'pilot.reflect.credit.stays': "Une fois le résultat publié, personne ne peut le modifier ni en retirer un nom. Si vous hésitez, choisissez une option sans votre nom.",
   'pilot.reflect.survey.inviteResult': "Maintenant que le résultat est connu, voici {n} questions à son sujet. Répondez à celles que vous voulez.",
-  'pilot.reflect.credit.staysPublished': "Le résultat publié ne peut pas être modifié, et personne ne peut en retirer un nom.",
 };
 
 export default fr;
