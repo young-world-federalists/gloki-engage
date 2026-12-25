@@ -6,9 +6,11 @@
 //
 // To switch research on: add the approved text to TEXTS under its own version
 // with `status: 'approved'`, its survey version and the form's address, its
-// French and Swahili in the reflect area files, and name that version in the
-// round's settings. A draft is always shown as a draft and never switches
-// research on in the real layer; nor does a version this build does not carry.
+// French and Swahili in the reflect area files. A round started with that build
+// takes the version into its settings by itself, if it is the only approved one
+// (`approvedConsentVersion`, newRound.ts); a round that exists already never
+// changes. A draft is always shown as a draft and never switches research on in
+// the real layer; nor does a version this build does not carry.
 import { SURVEY_VERSION, type Phrase } from './survey.ts';
 
 export interface ConsentSection {
@@ -209,6 +211,12 @@ export function consentText(version: string): ConsentText {
 /** Whether this build carries that version and it is approved. */
 export function consentIsApproved(version: string): boolean {
   return Object.hasOwn(TEXTS, version) && TEXTS[version].status === 'approved';
+}
+
+/** The one approved consent text this build carries, or '' when it has none or more than one. A draft never counts. */
+export function approvedConsentVersion(texts: Readonly<Record<string, Pick<ConsentText, 'status'>>> = TEXTS): string {
+  const approved = Object.keys(texts).filter((version) => texts[version].status === 'approved' && !version.startsWith('draft'));
+  return approved.length === 1 ? approved[0] : '';
 }
 
 /** Whether a version of the text is known to be a draft, also one this build no longer carries. */

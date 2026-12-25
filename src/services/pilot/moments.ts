@@ -14,7 +14,7 @@ export type Say = (key: string, fallback: string, vars?: Record<string, string |
 export interface ReminderMessage {
   /** Which moment or deadline it is for (`kickoff`, `joinBy`, `voteOpens`, `lastDay`, `reveal`, …). */
   key: string;
-  /** When to send it, ISO. */
+  /** When to send it, ISO; empty when that is the moment the organizer opens voting. */
   sendAt: string;
   /** A short title for the organizer's list. */
   title: string;
@@ -86,6 +86,8 @@ export interface MomentPhrases {
   lastDay: string;
   reveal: string;
   resultOut: string;
+  votingOpen: string;
+  chooseName: string;
   /** Messages: `{title}` is the round's question, `{when}` the date, `{name}` an organizer's own moment. */
   kickoffText: string;
   clinicText: string;
@@ -94,6 +96,8 @@ export interface MomentPhrases {
   lastDayText: string;
   revealText: string;
   resultOutText: string;
+  votingOpenText: string;
+  chooseNameText: string;
   otherText: string;
   localTime: string;
   call: string;
@@ -174,17 +178,10 @@ export interface IcsOptions {
   stamp?: number;
 }
 
-/**
- * An iCalendar file (RFC 5545, text/calendar) for one moment, in UTC, with an
- * alarm 30 minutes before. `link` is the round's page. The UID is made of the
- * round and the moment's key, so a file downloaded again after a change of
- * time moves the entry instead of adding one (which also means two moments of
- * one round need different keys). An empty string when the moment has no valid time.
- */
-export function icsFor(moment: Moment, round: Pick<Round, 'title' | 'ref'>, link = '', say?: Say, options: IcsOptions = {}): string {
+/** One moment as the lines of a VEVENT; none when it has no valid time. */
+function eventLines(moment: Moment, round: Pick<Round, 'title' | 'ref'>, link: string, words: Words, stamp: number): string[] {
   const at = parseIsoTime(moment.at);
-  if (at === null) return '';
-  const words = wordsFrom(say, options.phrases);
+  if (at === null) return [];
   const name = isNamed(moment.key) ? words(moment.key) : oneLine(moment.key);
   const title = oneLine(round.title);
   const call = httpsLink(moment.link);
@@ -193,14 +190,9 @@ export function icsFor(moment: Moment, round: Pick<Round, 'title' | 'ref'>, link
   const description = [title, call && words('call', { call }), link && words('round', { link })].filter(Boolean).join('\n');
   const id = (text: string) => encodeURIComponent(text).replace(/[^\w.-]/g, '_');
   return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Gloki//Pilot round//EN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     `UID:${id(moment.key)}.${id(round.ref.round)}@gloki`,
-    `DTSTAMP:${utcStamp(options.stamp ?? Date.now())}`,
+    `DTSTAMP:${utcStamp(stamp)}`,
     `DTSTART:${utcStamp(at)}`,
     `DTEND:${utcStamp(at + (moment.minutes ?? MOMENT_MINUTES) * 60_000)}`,
     `SUMMARY:${icsText(summary)}`,
@@ -213,8 +205,63 @@ export function icsFor(moment: Moment, round: Pick<Round, 'title' | 'ref'>, link
     'TRIGGER:-PT30M',
     'END:VALARM',
     'END:VEVENT',
+  ];
+}
+
+/** A calendar file around its events' lines; an empty string when there are none. */
+function calendarFile(events: string[]): string {
+  if (events.length === 0) return '';
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Gloki//Pilot round//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    ...events,
     'END:VCALENDAR',
   ].map((line) => `${fold(line)}\r\n`).join('');
+}
+
+/**
+ * An iCalendar file (RFC 5545, text/calendar) for one moment, in UTC, with an
+ * alarm 30 minutes before. `link` is the round's page. The UID is made of the
+ * round and the moment's key, so a file downloaded again after a change of
+ * time moves the entry instead of adding one (which also means two moments of
+ * one round need different keys). An empty string when the moment has no valid time.
+ */
+export function icsFor(moment: Moment, round: Pick<Round, 'title' | 'ref'>, link = '', say?: Say, options: IcsOptions = {}): string {
+  return calendarFile(eventLines(moment, round, link, wordsFrom(say, options.phrases), options.stamp ?? Date.now()));
+}
+
+/** A deadline's place in a calendar, in minutes: it is a moment, not a call. */
+export const DEADLINE_MINUTES = 15;
+
+/**
+ * Every date of a round in time order: its moments and its two deadlines
+ * (`joinBy`, and `lastDay` for the close of voting). A key comes once: two
+ * entries with one key would be one entry in a calendar.
+ */
+export function datesOf(round: Pick<Round, 'settings'>): Moment[] {
+  const { joinBy, voteCloses, moments } = round.settings;
+  const all: Moment[] = [
+    { key: 'joinBy', at: joinBy, minutes: DEADLINE_MINUTES },
+    { key: 'lastDay', at: voteCloses, minutes: DEADLINE_MINUTES },
+    ...moments,
+  ];
+  return all
+    .filter((m, i) => parseIsoTime(m.at) !== null && all.findIndex((other) => other.key === m.key) === i)
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
+/**
+ * One calendar file with every moment and both deadlines of a round; '' when
+ * none can be read. Each entry has the UID `icsFor` gives it, so a person who
+ * adds both files has each date once.
+ */
+export function icsForAll(round: Pick<Round, 'title' | 'ref' | 'settings'>, link: string, say?: Say, options: IcsOptions = {}): string {
+  const words = wordsFrom(say, options.phrases);
+  const stamp = options.stamp ?? Date.now();
+  return calendarFile(datesOf(round).flatMap((moment) => eventLines(moment, round, link, words, stamp)));
 }
 
 // ─── The reminder kit ───────────────────────────────────────────────────────
@@ -278,6 +325,39 @@ export function reminderKit(round: Pick<Round, 'title' | 'settings'>, link: stri
 }
 
 /**
+ * The kit's two messages that no date of the round sets off:
+ * - `votingOpen`, for when the organizer opens voting. That has no fixed time,
+ *   so `sendAt` is empty.
+ * - `chooseName`, for when voting closes: the choice of a name opens then and
+ *   not before (`creditProblem`, rules.ts). It ends when the organizer
+ *   publishes, which has no fixed time either, so the message names none.
+ * The same text for every member, as in the rest of the kit.
+ */
+export function momentlessReminders(round: Pick<Round, 'title' | 'settings'>, link: string, say?: Say, options: { phrases?: MomentPhrases } = {}): ReminderMessage[] {
+  const closes = parseIsoTime(round.settings.voteCloses);
+  if (closes === null) return [];
+  const words = wordsFrom(say, options.phrases);
+  const when = whenInWords(closes, words);
+  return (['votingOpen', 'chooseName'] as const).map((key) => {
+    const write = (title: string) => [words(`${key}Text`, { title, when }), words('round', { link })].join('\n');
+    const room = REMINDER_LIMIT - 1 - write('').length;
+    return {
+      key,
+      sendAt: key === 'votingOpen' ? '' : new Date(closes).toISOString(),
+      title: words(key),
+      text: write(shorten(oneLine(round.title), Math.max(room, 20))),
+    };
+  });
+}
+
+/** Every message of the kit in the order to send them: `reminderKit` with the two above in their places. */
+export function wholeKit(round: Pick<Round, 'title' | 'settings'>, link: string, say?: Say, options: { phrases?: MomentPhrases } = {}): ReminderMessage[] {
+  // The organizer opens voting once writing has ended.
+  const place = (m: ReminderMessage) => Date.parse(m.sendAt || round.settings.joinBy);
+  return [...reminderKit(round, link, say, options), ...momentlessReminders(round, link, say, options)].sort((a, b) => place(a) - place(b));
+}
+
+/**
  * The message for when the result is public, with the public page's link. It
  * is no moment of the round: there is nothing to put in a calendar, and it is
  * sent once the record is published.
@@ -300,6 +380,8 @@ export const ENGLISH: MomentPhrases = {
   lastDay: 'Voting ends',
   reveal: 'The result opens',
   resultOut: 'The result is out',
+  votingOpen: 'Voting is open',
+  chooseName: 'Choose your name on the result',
   kickoffText: 'Our round is starting: “{title}”. The kickoff call is on {when}.',
   clinicText: 'Draft clinic for “{title}”: bring a draft, or help with someone else’s. It is on {when}.',
   joinByText: 'Joining and writing for “{title}” end on {when}. Please write or co-sign a draft before then.',
@@ -307,6 +389,8 @@ export const ENGLISH: MomentPhrases = {
   lastDayText: 'Voting on “{title}” ends on {when}. If you have not voted yet, please do it well before the end.',
   revealText: 'The result of “{title}” opens on {when}. Come and see it with us.',
   resultOutText: 'The result of “{title}” is out. Anyone can read it, without an account. Please pass it on.',
+  votingOpenText: 'Voting is open: “{title}”. Two ballots, sealed until voting closes on {when}.',
+  chooseNameText: 'Before the result of “{title}” is published, choose how you are named on it. You can do it on the round’s page.',
   otherText: '{name}, for “{title}”: {when}.',
   localTime: 'The calendar file shows this in your local time.',
   call: 'Call: {call}',
@@ -325,6 +409,8 @@ export const FRENCH: MomentPhrases = {
   lastDay: 'Fin du vote',
   reveal: 'Résultat dévoilé',
   resultOut: 'Le résultat est public',
+  votingOpen: 'Le vote est ouvert',
+  chooseName: 'Votre nom sur le résultat',
   kickoffText: 'Notre tour commence : « {title} ». La réunion de lancement a lieu le {when}.',
   clinicText: 'Atelier d’écriture pour « {title} », le {when}. Apportez un projet, ou aidez à en améliorer un.',
   joinByText: 'Les inscriptions et l’écriture pour « {title} » se terminent le {when}. Écrivez ou cosignez un projet avant.',
@@ -332,6 +418,8 @@ export const FRENCH: MomentPhrases = {
   lastDayText: 'Le vote sur « {title} » se termine le {when}. Si vous n’avez pas encore voté, faites-le bien avant la fin.',
   revealText: 'Le résultat de « {title} » est dévoilé le {when}. Venez le découvrir avec nous.',
   resultOutText: 'Le résultat de « {title} » est public. Tout le monde peut le lire, sans compte. Faites-le circuler.',
+  votingOpenText: 'Le vote est ouvert : « {title} ». Deux bulletins, scellés jusqu’à la fin du vote, le {when}.',
+  chooseNameText: 'Avant la publication du résultat de « {title} », choisissez comment y figurer. Vous pouvez le faire sur la page du tour.',
   otherText: '{name}, pour « {title} » : {when}.',
   localTime: 'Le fichier de calendrier l’indique à votre heure locale.',
   call: 'Réunion : {call}',
@@ -350,6 +438,8 @@ export const SWAHILI: MomentPhrases = {
   lastDay: 'Mwisho wa kupiga kura',
   reveal: 'Matokeo yanatangazwa',
   resultOut: 'Matokeo yametoka',
+  votingOpen: 'Upigaji kura umefunguliwa',
+  chooseName: 'Jina lako kwenye matokeo',
   kickoffText: 'Raundi yetu inaanza: “{title}”. Mkutano wa uzinduzi ni {when}.',
   clinicText: 'Warsha ya rasimu ya “{title}”: leta rasimu, au msaidie mwingine na rasimu yake. Ni {when}.',
   joinByText: 'Kujiunga na kuandika kwa “{title}” kunaisha {when}. Tafadhali andika rasimu au utie saini moja kabla ya hapo.',
@@ -357,6 +447,8 @@ export const SWAHILI: MomentPhrases = {
   lastDayText: 'Upigaji kura wa “{title}” unaisha {when}. Kama bado hujapiga kura, tafadhali piga mapema, kabla ya muda kuisha.',
   revealText: 'Matokeo ya “{title}” yanatangazwa {when}. Karibu tuyaone pamoja.',
   resultOutText: 'Matokeo ya “{title}” yametoka. Yeyote anaweza kuyasoma bila akaunti. Tafadhali washirikishe wengine.',
+  votingOpenText: 'Upigaji kura umefunguliwa: “{title}”. Kura mbili, zimefungwa hadi upigaji kura uishe {when}.',
+  chooseNameText: 'Kabla ya matokeo ya “{title}” kuchapishwa, chagua jinsi utakavyotajwa. Unaweza kufanya hivyo kwenye ukurasa wa raundi.',
   otherText: '{name}, kwa “{title}”: {when}.',
   localTime: 'Faili ya kalenda inaonyesha saa za mahali ulipo.',
   call: 'Mkutano: {call}',
