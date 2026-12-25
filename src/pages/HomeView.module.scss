@@ -165,7 +165,7 @@
 }
 
 // ─── Desktop: two columns from 1024px ───────────────────────────────────
-// Problems fill the left column; solutions and open votes stack on the right;
+// The first section (open votes, when there are any) fills the left column; the others stack on the right;
 // decisions span both. The wider column is set on the wrapper so the header
 // bar and the title block share it.
 @media (min-width: $breakpoint-lg) {

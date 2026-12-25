@@ -41,14 +41,15 @@ const SECTIONS: {
   titleFallback: string;
   limit: number;
 }[] = [
+  // Open votes first: they are the ones with a closing time.
+  { stage: 'vote', icon: Vote, titleKey: 'home.votes', titleFallback: 'Open votes', limit: 3 },
   { stage: 'problem', icon: AlertCircle, titleKey: 'home.problems', titleFallback: 'Problems', limit: 3 },
   { stage: 'proposals', icon: Lightbulb, titleKey: 'home.proposals', titleFallback: 'Solutions', limit: 2 },
-  { stage: 'vote', icon: Vote, titleKey: 'home.votes', titleFallback: 'Open votes', limit: 2 },
 ];
 
 /**
- * The front door — a cross-community overview that mixes a few Problems,
- * Solutions and Votes drawn from across all of the user's communities (each
+ * The front door — a cross-community overview that mixes a few open Votes,
+ * Problems and Solutions (in that order) drawn from across all of the user's communities (each
  * card labelled with its community), plus a slim "Recent decisions" strip for
  * mandates. Discussion-stage initiatives list under Problems (W3, §5 rule 10 —
  * mirrors the stage feed: a problem being discussed is still a problem).

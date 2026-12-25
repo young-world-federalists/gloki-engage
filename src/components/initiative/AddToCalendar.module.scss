@@ -1,0 +1,15 @@
+@use '../../styles/variables' as *;
+
+// Under the ballot's closing time: the button, then what it does not do.
+.calendar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-xs;
+  margin-top: $spacing-md;
+}
+
+.note {
+  @include type-note;
+  margin: 0;
+}
