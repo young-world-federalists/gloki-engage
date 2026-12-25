@@ -40,7 +40,11 @@ import {
   fetchCommunityProperties,
   fetchGlokiEngageCommunityDetails,
 } from '../../store/slices/communitiesSlice';
+import { HAS_PILOT_ROUTES } from '../../appMode';
+import { has } from '../../features';
 import { isDemoDataMode } from '../../services/dataMode';
+import { roundPath } from '../../services/pilot/paths';
+import type { RoundRef } from '../../services/pilot/types';
 import { TEXT_EDITED_PROPERTY } from '../../services/contracts/issueText';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
 import PageUnreachable from '../PageUnreachable';
@@ -126,6 +130,32 @@ export const IssueMembersOnly: React.FC<{ communityId: string }> = ({ communityI
             )}
           >
             {t('pathway.issue.membersOnlyBody', 'Only members of this community can read its issues. If you know a member, ask them to invite you.')}
+          </Banner>
+        </div>
+      </main>
+    </div>
+  );
+};
+
+/** A pilot round opened at an issue's address: where it is, and none of the pathway's steps, ballots or moves. */
+const IssueIsRound: React.FC<{ round: RoundRef; title: string; communityName?: string }> = ({ round, title, communityName }) => {
+  const t = useT();
+  const navigate = useNavigate();
+  const back = useIssueBack(round.community, true);
+  // Some builds have no round pages (the main site, the beta): the sentence stands alone there.
+  const opens = HAS_PILOT_ROUTES && has('pilotRounds');
+  return (
+    <div className={clsx(cs.container, styles.page)}>
+      <AppHeader showBack onBack={back} title={title} titleSize="item" titleMark="h1" caption={<IssueCaption name={communityName} />} />
+      <main id="main" tabIndex={-1} className={styles.main}>
+        <div className={styles.narrow}>
+          <Banner
+            tone="info"
+            action={opens && (
+              <Button size="sm" variant="secondary" onClick={() => navigate(roundPath(round))}>{t('council.f.issue.openRound', 'Open the round')}</Button>
+            )}
+          >
+            {t('council.f.issue.isRound', 'This is a round. It runs on its own page.')}
           </Banner>
         </div>
       </main>
@@ -380,6 +410,11 @@ const IssuePage: React.FC<IssuePageProps> = ({
   }
   if (!ready || !details) {
     return <IssueLoading communityId={communityId} title={titleHint} communityName={communityName} />;
+  }
+
+  // A pilot round is an ordinary issue on the network, and nothing of the issue pathway applies to it.
+  if (snapshot.properties.pilot_round) {
+    return <IssueIsRound round={{ server: host, agent, community: communityId, round: issueId }} title={title} communityName={communityName} />;
   }
 
   const counts = { seconded: snapshot.tally?.up ?? null, ...slots.counts };
