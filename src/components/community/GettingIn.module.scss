@@ -1,0 +1,73 @@
+// The two blocks a group comes in by, on a members-only community's member page:
+// the group link (GroupLink.tsx) and the people waiting (WaitingList.tsx).
+// Theme tokens throughout, so there is no dark block.
+@use '../../styles/variables' as *;
+
+.block {
+  margin-bottom: $spacing-2xl;
+  padding: $spacing-lg;
+  background: $surface;
+  border: 1px solid $line;
+  border-radius: $radius-lg;
+}
+
+.title {
+  @include type-heading;
+  margin: 0 0 $spacing-xs 0;
+}
+
+.help {
+  @include type-note;
+  margin: 0 0 $spacing-md 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+.list {
+  margin: 0 0 $spacing-md 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid $line;
+}
+
+// The whole row is the target.
+.row {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  min-height: $touch-target-min;
+  padding: $spacing-xs 0;
+  border-top: 1px solid $line;
+  color: $text;
+  cursor: pointer;
+}
+
+.rowOff {
+  color: $text-soft;
+  cursor: default;
+}
+
+.box {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  cursor: inherit;
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.noName {
+  color: $text-soft;
+}
+
+.outcome {
+  margin-top: $spacing-md;
+}

@@ -9,7 +9,6 @@ import { fetchContracts } from '../../store/slices/userSlice';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { answersVisitors, joinCommunity } from '../../services/contracts/glokiEngageCommunity';
 import { useT } from '../../i18n';
-import { isPilot } from '../../appMode';
 import { useAlert } from '../shared/useAlert';
 import { Banner, Button } from '../shared';
 import { joinRequestLink } from '../../utils/joinRequest';
@@ -27,8 +26,6 @@ import {
   rememberInvite,
   type Invite,
 } from '../../utils/inviteMessage';
-import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
-import { requestVouch } from '../../services/verificationRegistry';
 import { knock } from '../../services/contracts/communityDoor';
 
 /**
@@ -43,9 +40,11 @@ const LOOK_AGAIN_MS = 10_000;
 /**
  * Joining a community. Opened from an invitation link (`?invite=`), it names
  * the community and who invites, and joins on one press. A members-only
- * community takes only people a member has let in: then the page also asks
- * the inviter to vouch for the person (voting needs it), gives them one
- * message to send back, and finishes joining by itself once they are let in.
+ * community takes only people a member has let in: then the page knocks at the
+ * inviter's door or gives them one message to send back, and finishes joining
+ * by itself once they are let in. Joining never asks anyone for a vouch: while
+ * fewer than four people are verified a request takes the one verification
+ * place, so a person asks for it themself, on Get verified.
  * Without a link, an invitation is pasted or scanned, as before.
  */
 const JoinCommunity: React.FC = () => {
@@ -74,8 +73,6 @@ const JoinCommunity: React.FC = () => {
   // `spent`: the invitation was to let them in by itself, and no longer does.
   const [askIn, setAskIn] = useState<{ link: string; copied: boolean; knocked: boolean; spent: boolean } | null>(null);
   const [missedCheck, setMissedCheck] = useState(false);
-  const registry = useVerificationRegistry();
-  const me = registry.me;
 
   // A newcomer gives their name first: the member list shows members by it. The welcome steps
   // bring them back here with the invitation.
@@ -147,18 +144,6 @@ const JoinCommunity: React.FC = () => {
     setShowScanner(false);
   };
 
-  // The person this invitation came from is asked to vouch, once, if the person joining is not
-  // verified yet: a vote needs verified members. Best effort: the person can still ask on Get verified.
-  const askedVouch = useRef(false);
-  const askInviterToVouch = (invite: Invite) => {
-    if (askedVouch.current || !me || !registry.status?.contractId) return;
-    if (registry.isVerified(me.publicKey) || invite.agent.toLowerCase() === me.publicKey.toLowerCase()) return;
-    askedVouch.current = true;
-    requestVouch(me, invite.agent)
-      .then(() => registry.refresh())
-      .catch((err) => console.info('[Join] no vouch request sent:', err instanceof Error ? err.message : err));
-  };
-
   const handleJoinCommunity = async () => {
     if (!parsedInvite || !serverUrl || !publicKey) return;
     const { server, agent, contract } = parsedInvite;
@@ -178,7 +163,6 @@ const JoinCommunity: React.FC = () => {
         edition: parsedInvite.edition,
         key: parsedInvite.key,
       });
-      askInviterToVouch(parsedInvite);
       await finishJoin(contract);
     } catch (error) {
       finishing.current = false;
@@ -199,7 +183,6 @@ const JoinCommunity: React.FC = () => {
         // A members-only community lets in only people a member has named.
         setIsJoining(false);
         noteAskedToJoin(publicKey, contract, true);
-        askInviterToVouch(parsedInvite);
         keyShown.current = true;
         const link = joinRequestLink(contract, publicKey, digitalAgentProfile?.displayName ?? '');
         // The inviter's door, when the invitation names one: their app shows them who knocked.
@@ -340,8 +323,6 @@ const JoinCommunity: React.FC = () => {
         ? t('join.ctaNamed', 'Join {name}', { name: communityName })
         : t('join.cta', 'Join community');
 
-  const notVerified = !!me && !!registry.status?.contractId && !registry.isVerified(me.publicKey);
-
   // The page from a link: who invites, where, and one button.
   if (linked && !waiting) {
     return (
@@ -360,13 +341,6 @@ const JoinCommunity: React.FC = () => {
                 ? t('join.link.leadKey', 'Press Join and you are in. This invitation is for you: it lets in one person.')
                 : t('join.link.lead', 'Press Join. If the community is for members only, the person who invited you lets you in, and this page finishes by itself.')}
             </p>
-            {notVerified && linked.by && (
-              <p className={styles.small}>
-                {isPilot
-                  ? t('pilot.shared.joinVouch', 'Joining also asks {by} to vouch that they know you. You do not need this to write or vote in a round.', { by: linked.by })
-                  : t('join.link.vouchNote', 'Joining also asks {by} to vouch for you: to vote, people who know you confirm you are a real person.', { by: linked.by })}
-              </p>
-            )}
             <div className={styles.joinActions}>
               <Button
                 variant="primary"

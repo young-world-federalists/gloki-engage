@@ -135,13 +135,6 @@
   overflow-wrap: anywhere;
 }
 
-.small {
-  margin: 0;
-  font-size: $text-sm;
-  line-height: 1.5;
-  color: $text-soft;
-}
-
 // The message a person sends back to be let in, shown whole: on the field tint
 // inside the card, with no border of its own (no box in a box).
 .message {

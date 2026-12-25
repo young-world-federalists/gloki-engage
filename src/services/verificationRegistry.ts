@@ -72,6 +72,8 @@ export interface RegistryStatus {
   whole: boolean;
   /** The sequential phase's one candidate, '' when the slot is free; SOMEONE_ELSE when it is taken and the reader may not know by whom. */
   candidate: string;
+  /** When the candidate took the slot, in ms; 0 when it is free, or when the reader may not know. */
+  candidateSince: number;
   requests: RegistryRequest[];
   vouches: RegistryVouch[];
 }
@@ -92,6 +94,7 @@ const EMPTY_STATUS: RegistryStatus = {
   verifiedCount: 0,
   whole: false,
   candidate: '',
+  candidateSince: 0,
   requests: [],
   vouches: [],
 };
@@ -260,6 +263,7 @@ async function readClosedStatus(target: NonNullable<Awaited<ReturnType<typeof fi
         verifiedCount: Number(mine.verifiedCount ?? 0),
         whole: false,
         candidate: mine.candidate === true ? me : mine.candidateTaken === true ? SOMEONE_ELSE : '',
+        candidateSince: 0,
         requests: rows(mine.requests).map(toRequest),
         vouches: rows(mine.vouches).map(toVouch),
       };
@@ -272,13 +276,16 @@ async function readClosedStatus(target: NonNullable<Awaited<ReturnType<typeof fi
 /** The whole list, as `get_status` gives it. */
 function statusFrom(contractId: string, s: Row): RegistryStatus {
   const verified = rows(s.verified).map(toVerified);
+  const free = !s.candidate || s.candidate === NOBODY;
   return {
     contractId,
     steward: String(s.steward ?? ''),
     verified,
     verifiedCount: verified.length,
     whole: true,
-    candidate: s.candidate === NOBODY ? '' : String(s.candidate ?? ''),
+    candidate: free ? '' : String(s.candidate),
+    // The contract counts in seconds.
+    candidateSince: free ? 0 : Number(s.candidateSince ?? 0) * 1000,
     requests: rows(s.requests).map(toRequest),
     vouches: rows(s.vouches).map(toVouch),
   };

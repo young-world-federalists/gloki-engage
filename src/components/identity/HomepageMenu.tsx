@@ -5,7 +5,7 @@ import {
   PlusCircle, PenLine, Users2, MessageSquare, Coins, Users, Shield, Settings, FlaskConical, ShieldCheck, UserPlus,
 } from 'lucide-react';
 import { useAppSelector } from '../../store/hooks';
-import { useT } from '../../i18n';
+import { useT, useTn } from '../../i18n';
 import { isBeta, isPilot } from '../../appMode';
 import { has, hasCommunitySection } from '../../features';
 import { createRoundPath } from '../../services/pilot/paths';
@@ -13,6 +13,7 @@ import { MenuSettings, SlideOutMenu, type SlideOutMenuItem } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { useDoorKnocks } from '../../hooks/useDoorKnocks';
 import { letInPath } from '../../utils/joinRequest';
+import { mostWaiting } from '../../utils/waitingList';
 import { useAlert } from '../shared/useAlert';
 import ProvenanceLine from './ProvenanceLine';
 import menuStyles from './HomepageMenu.module.scss';
@@ -45,6 +46,7 @@ interface HomepageMenuProps {
  */
 const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate, onLogout }) => {
   const t = useT();
+  const tn = useTn();
   const navigate = useNavigate();
   const location = useLocation();
   const hiddenCount = useAppSelector((s) => s.preferences.hidden.length);
@@ -55,6 +57,9 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   const vouchRequests = me && registry.isVerified(me)
     ? (registry.status?.requests ?? []).filter((r) => r.approver === me && r.status === 'pending').length
     : 0;
+  // What the "Get verified" row counts: those requests, and for the steward one more when somebody
+  // has held the one verification place for more than a day (they can free it there).
+  const verificationWaiting = vouchRequests + (registry.stewardShouldLook ? 1 : 0);
   // People this person invited who knocked and wait to be let in: each row opens the page that lets them in.
   const knocks = useDoorKnocks(me);
   const [demoOpen, setDemoOpen] = useState(false);
@@ -103,8 +108,11 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
       ].filter((item) => hasCommunitySection(item.key.replace(/^c-/, '')))
     : [];
 
-  // The newest few: the rest wait their turn (each row goes once the person is let in).
-  const knockRows: SlideOutMenuItem[] = knocks.slice(0, 5).map((k) => ({
+  // The newest few, each to be let in alone. When more wait, a last row opens the list where several
+  // can be let in at once, in the community where the most people wait.
+  const KNOCK_ROWS = 5;
+  const moreKnocks = knocks.length - KNOCK_ROWS;
+  const knockRows: SlideOutMenuItem[] = knocks.slice(0, KNOCK_ROWS).map((k) => ({
     key: `knock-${k.community}-${k.agent}`,
     icon: UserPlus,
     label: k.name && k.communityName
@@ -114,12 +122,20 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
         : t('menu.knock', 'Someone asks to join your community'),
     onClick: close(() => navigate(letInPath(k.community, k.agent, k.name, true))),
   }));
+  if (moreKnocks > 0) {
+    knockRows.push({
+      key: 'knock-more',
+      icon: Users,
+      label: tn('council.b.menu.more', moreKnocks, { one: '{n} more is waiting', other: '{n} more are waiting' }),
+      onClick: close(() => navigate(`/community/${mostWaiting(knocks)}/members`)),
+    });
+  }
 
   // S42 — the beta menu: forum, verification, profile. Community entries are
   // hidden by the flag, not removed.
   const betaItems: SlideOutMenuItem[] = [
     { key: 'forum', icon: MessageSquare, label: t('beta.menu.forum', 'Forum'), onClick: close(() => navigate('/forum')), current: at('/forum') },
-    { key: 'verification', icon: ShieldCheck, label: t('beta.menu.verification', 'Get verified'), onClick: close(() => onNavigate('verification')), badge: vouchRequests, current: at('/identity/verification') },
+    { key: 'verification', icon: ShieldCheck, label: t('beta.menu.verification', 'Get verified'), onClick: close(() => onNavigate('verification')), badge: verificationWaiting, current: at('/identity/verification') },
   ];
   const communityItems: SlideOutMenuItem[] = [
     { key: 'communities', icon: LayoutGrid, label: t('menu.communities', 'Communities'), onClick: close(() => onNavigate('communities')), current: at('/identity/communities') },
@@ -143,7 +159,7 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
     // answering requests to vouch (the badge) and the steward's tools.
     ...(isBeta
       ? []
-      : [{ key: 'verification', icon: ShieldCheck, label: t('menu.verification', 'Get verified'), onClick: close(() => onNavigate('verification')), badge: vouchRequests, current: at('/identity/verification') } as SlideOutMenuItem]),
+      : [{ key: 'verification', icon: ShieldCheck, label: t('menu.verification', 'Get verified'), onClick: close(() => onNavigate('verification')), badge: verificationWaiting, current: at('/identity/verification') } as SlideOutMenuItem]),
     ...(isBeta ? [] : communityItems),
     // The shared forum, after the communities (staging and main; the beta lists it above).
     ...(!isBeta && !isPilot && has('forum')
