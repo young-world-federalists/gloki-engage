@@ -12,8 +12,8 @@ const NameStays: React.FC<{ published?: boolean }> = ({ published }) => {
   return (
     <p className={published ? styles.note : styles.text}>
       {published
-        ? t('pilot.reflect.credit.staysPublished', 'The published result cannot be changed, and nobody can take a name off it.')
-        : t('pilot.reflect.credit.stays', 'Once the result is published, nobody can change it or take a name off it. If you are unsure, choose an option without your name.')}
+        ? t('council.f.names.published', 'This app has no way to change the published result or take a name off it.')
+        : t('council.f.names.stays', 'Once the result is published, this app has no way to change it or take a name off it. Choose as if it stays for good: copies people saved cannot be taken back. If you are unsure, choose an option without your name.')}
     </p>
   );
 };

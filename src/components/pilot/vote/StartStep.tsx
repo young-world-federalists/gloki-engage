@@ -3,7 +3,7 @@ import { EyeOff, Files, UserRoundX } from 'lucide-react';
 import { Button } from '../../shared';
 import { useI18n } from '../../../i18n';
 import type { BallotKind } from '../../../services/pilot';
-import { ballotCheckText, WhatIs, whenText } from '../shared';
+import { ballotCheckText, boxText, WhatIs, whenText } from '../shared';
 import AloneWarning from './AloneWarning';
 import ResearchChoiceCard from '../reflect/ResearchChoiceCard';
 import styles from './vote.module.scss';
@@ -68,14 +68,14 @@ const StartStep: React.FC<StartStepProps> = ({ drafts, decides, closesAt, absent
       {alone && <AloneWarning />}
       <WhatIs question={t('pilot.vote.start.why', 'Why two ballots, and where do they go?')}>
         <p>{t('pilot.vote.start.whyTwo', 'Two, so that the result can show whether another way of voting would have chosen a different draft.')}</p>
-        <p>{t('pilot.vote.boxes.box', 'A ballot box is a computer that takes in sealed ballots. There are two, kept by different people, and neither can open a ballot alone.')}</p>
+        <p>{boxText(t)}</p>
         <p>{t('pilot.vote.boxes.ledger', 'The boxes put the ballots on the public ledger, the round’s public record of ballots. Anyone can read it and, after voting closes, count the ballots there again.')}</p>
         <p>{t('pilot.vote.start.fewAtOnce', 'If few people vote around the same time as you, one of the people who run the boxes may be able to work out which ballot is yours, and read it after voting closes.')}</p>
       </WhatIs>
       <ResearchChoiceCard />
       <div className={styles.actions}>
         <Button size="lg" fullWidth onClick={onStart}>{t('pilot.vote.start.go', 'Start')}</Button>
-        <p className={styles.quiet}>{t('pilot.vote.start.device', 'About five minutes, on this device and in this browser.')}</p>
+        <p className={styles.quiet}>{t('council.f.start.device', 'You vote on this device and in this browser.')}</p>
       </div>
     </>
   );

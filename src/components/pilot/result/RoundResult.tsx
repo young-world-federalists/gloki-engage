@@ -71,7 +71,7 @@ const RoundResult: React.FC = () => {
         return (
           <>
             <Winner data={data} textMatches={textMatches} />
-            {data.result.winner !== null && round.record && <PassOn record={round.record} drafts={data.drafts} />}
+            {data.result.winner !== null && round.record && <PassOn record={round.record} drafts={data.drafts} chosenId={data.result.winner} />}
             <Section title={t('pilot.result.check.title', 'What was checked')}>
               <RecountLine roundRef={ref} />
               <p className={styles.note}>{ballotCheckText(t)}</p>
@@ -134,14 +134,13 @@ const Winner: React.FC<{ data: { result: Result; drafts: Draft[] }; textMatches:
 };
 
 /** Once it is public: a member's own words and the link, to send to anyone. */
-const PassOn: React.FC<{ record: RecordRef; drafts: Draft[] }> = ({ record, drafts }) => {
+const PassOn: React.FC<{ record: RecordRef; drafts: Draft[]; chosenId: number }> = ({ record, drafts, chosenId }) => {
   const { t } = useI18n();
   const demo = useDemoMode();
   const { round } = useRound();
   const me = useAppSelector((s) => s.user.publicKey);
   const ours = useRecordIsOurs();
-  const wrote = drafts.some((d) => rules.sameAgent(d.author, me) || d.cosigners.some((c) => rules.sameAgent(c.agent, me)));
-  const words = wrote ? t('pilot.result.share.wrote', 'I helped write this:') : t('pilot.result.share.tookPart', 'I took part in this:');
+  const words = rules.wroteChosen(drafts, chosenId, me) ? t('pilot.result.share.wrote', 'I helped write this:') : t('pilot.result.share.tookPart', 'I took part in this:');
   if (ours === false) return <OtherBallot />;
   return (
     <Section title={t('pilot.result.share.title', 'Show it to someone')}>

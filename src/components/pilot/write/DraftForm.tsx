@@ -2,8 +2,9 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Banner, Button, useToast } from '../../shared';
 import { addDraft, listDrafts, reviseDraft, rules, type Draft, type DraftText } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
-import { useT } from '../../../i18n';
-import { Field, Section, errorCode, errorText } from '../shared';
+import { useI18n } from '../../../i18n';
+import { Field, Section, errorCode, errorText, whenText } from '../shared';
+import { removesCosignatures } from './carry';
 import { forgetKept, readKept, useKeptName, useKeptText, useMe, type KeptText } from './writing';
 import styles from './write.module.scss';
 
@@ -20,7 +21,7 @@ const sameText = (a: DraftText, b: DraftText) => rules.joinDraftText(a) === rule
 
 /** Write a draft, or a new version of one's own. The text stays on this device until it is saved. */
 const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel }) => {
-  const t = useT();
+  const { t, tn, locale } = useI18n();
   const toast = useToast();
   const { ref: address, round: { settings } } = useRound();
   const me = useMe();
@@ -169,9 +170,7 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
           <Banner tone="warning">
             {cosigners === 0
               ? t('pilot.write.form.carryNone', 'Co-signatures do not carry over to a new version. Nobody has co-signed this one yet.')
-              : cosigners === 1
-                ? t('pilot.write.form.carryOne', 'Co-signatures do not carry over to a new version. The person who co-signed will need to co-sign again.')
-                : t('pilot.write.form.carry', 'Co-signatures do not carry over to a new version. The {n} people who co-signed will need to co-sign again.', { n: cosigners })}
+              : removesCosignatures(tn, cosigners, whenText(settings.joinBy, locale))}
           </Banner>
         )}
         {failed !== undefined && (
