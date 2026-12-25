@@ -11,7 +11,7 @@ import { NO_BALLOT_PAPERS } from '../../../../services/contracts/glokiEngageComm
 import { saveOpenVote } from '../../../../services/contracts/issuePlan';
 import { closingTime } from '../../../../services/pathway/plan';
 import { BOX, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
-import type { VotePlanV1 } from '../../../../types/pathway';
+import type { VotePlan } from '../../../../types/pathway';
 import styles from './SecretVote.module.scss';
 
 interface SecretVoteOrganizerProps {
@@ -28,7 +28,7 @@ interface SecretVoteOrganizerProps {
    * A vote started as secret (`vote_plan`, PLAN.md W1-E): its authors finish the set-up here, with
    * the plan's ballot and closing time. Absent or null: the old offer, for an issue with no plan.
    */
-  plan?: VotePlanV1 | null;
+  plan?: VotePlan | null;
   /** Open ballots already on the issue. With a plan, any at all means the vote can only be open now. */
   openBallots?: number;
 }

@@ -13,7 +13,7 @@
 // changes) and the winning solution's writer. Never a voter: an open ballot's
 // voters are counted, never named.
 import type { TFunction, TnFunction } from '../../i18n';
-import type { Msg, StageLogEntry, VotePlanV1 } from '../../types/pathway';
+import type { Msg, StageLogEntry, VotePlan } from '../../types/pathway';
 import { legacyBallot, tallyOnBallot, type Allocations } from './ballotRule.ts';
 import { closingTime, logEntryFor, type VotePlanRead } from './plan.ts';
 import { msg, msgN, msgText, type PathwayFormat } from './progressMessages.ts';
@@ -93,7 +93,7 @@ export interface MandateRecord {
   ending: StageLogEntry | null;
   /** The issue's moves, in order, as the movers' apps recorded them. */
   moves: StageLogEntry[];
-  plan: VotePlanV1 | null;
+  plan: VotePlan | null;
   /** The vote's closing time as it stood at the end; null when none was set. */
   closesAt: string | null;
   /** Later closing times of a fixed close, each from the one before. */
@@ -107,7 +107,7 @@ const ms = (time: string): number => Date.parse(time);
  * A fixed close's changes that hold, as `plan.ts` reads them (`closingTime`): each later than
  * the close before it and made before that close had passed. With the time each one replaced.
  */
-function heldChanges(plan: VotePlanV1): CloseChange[] {
+function heldChanges(plan: VotePlan): CloseChange[] {
   if (plan.rules.close !== 'fixed' || plan.mode !== 'open' || !plan.closesAt) return [];
   const out: CloseChange[] = [];
   let close = plan.closesAt;

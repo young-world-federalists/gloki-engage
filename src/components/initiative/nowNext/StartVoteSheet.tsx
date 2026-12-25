@@ -26,7 +26,7 @@ import { ruleBallot, sameBallot, type BallotResult } from '../../../services/pat
 import { makeVotePlan, type MakeVotePlanRefusal } from '../../../services/pathway/plan';
 import { moveEffects } from '../../../services/pathway/moveEffects';
 import { BOX, MOVING, msgText } from '../../../services/pathway/progressMessages';
-import type { StartVoteSheetProps, VotePlanV1 } from '../../../types/pathway';
+import type { StartVoteSheetProps, VotePlan } from '../../../types/pathway';
 import { Button, Modal } from '../../shared';
 import DateChips from './DateChips';
 import { inDaysAtHour, pickedMoment, type DateChip, type DatePick } from './dates';
@@ -37,7 +37,7 @@ import styles from './nowNext.module.scss';
 
 /** How the start went, for the panel's success row. */
 export interface VoteStarted {
-  plan: VotePlanV1;
+  plan: VotePlan;
   /** The `stage_log` entry was written. */
   logSaved: boolean;
 }
@@ -154,14 +154,14 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
   };
 
   // The plan written for this try, to tell our own move from another mover's after an unsure answer.
-  const pending = useRef<{ first: Fresh; plan: VotePlanV1 } | null>(null);
+  const pending = useRef<{ first: Fresh; plan: VotePlan } | null>(null);
   const [otherMoved, setOtherMoved] = useState(false);
 
   /**
    * Steps 4 and 5, once the issue is at the Vote by this mover's hand. `held` lets go of the
    * issue's reads held since the plan was written; without it they are held from here.
    */
-  const finish = async (first: Fresh, made: VotePlanV1, held?: () => void) => {
+  const finish = async (first: Fresh, made: VotePlan, held?: () => void) => {
     if (!serverUrl || !publicKey) return;
     const release = held ?? holdContract(issueId);
     dispatch(setInitiativeStage({ initiativeId: issueId, stage: 'vote' }));
