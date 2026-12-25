@@ -48,7 +48,7 @@ const MembersRule: React.FC<VoteRuleNoteProps> = ({ communityId, className }) =>
       {members && <> {tn('council.a.membersToday', members.length, { one: '{n} member today.', other: '{n} members today.' }, { n: members.length })}</>}
       {earlier && (
         <> {t('council.a.ruleEarlier', 'Issues raised before {date} keep the earlier rule: verified members only.', {
-          date: new Date(MEMBERS_VOTE_FROM).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }),
+          date: new Date(MEMBERS_VOTE_FROM).toLocaleString(locale, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
         })}</>
       )}
     </p>

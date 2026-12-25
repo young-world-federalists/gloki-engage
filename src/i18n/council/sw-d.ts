@@ -8,7 +8,7 @@ const sw: Dictionary = {
   'council.d.invite.aCommunity': "jumuiya",
   'council.d.invite.key': "{by} anakualika ujiunge na {name} kwenye Gloki. Fungua kiungo na ubonyeze Jiunge. Kiungo hiki ni chako peke yako na kinafanya kazi kwa siku {n}.",
   'council.d.invite.keyNoName': "Umealikwa ujiunge na {name} kwenye Gloki. Fungua kiungo na ubonyeze Jiunge. Kiungo hiki ni chako peke yako na kinafanya kazi kwa siku {n}.",
-  'council.d.vouch.message': "Nimethibitishwa kwenye Gloki. Kama unanijua na unataka nithibitishe kuwa wewe ni mtu halisi, fungua kiungo hiki uniombe:",
+  'council.d.vouch.message': "Nimethibitishwa kwenye Gloki. Kama tunajuana na unataka nithibitishe kuwa wewe ni mtu halisi, fungua kiungo hiki uniombe:",
   'council.d.issue.share': "“{title}” ni suala katika {community} kwenye Gloki. Lisome hapa:",
   'council.d.issue.shareMo': "Kuna suala katika {community} kwenye Gloki. Wanachama wanaweza kulisoma hapa:",
   'council.d.issue.copied': "Ujumbe wenye kiungo umenakiliwa.",

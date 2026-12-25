@@ -19,6 +19,7 @@ import LetIn from './LetIn';
 import GroupLink from './GroupLink';
 import WaitingList from './WaitingList';
 import VoteRuleNote from './VoteRuleNote';
+import { isPilot } from '../../appMode';
 
 interface MemberItemProps {
   publicKey: string;
@@ -192,7 +193,8 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
       current = false;
     };
   }, [communityId]);
-  const letsPeopleIn = !!currentUserInList && membersOnly === communityId;
+  // The pilot build invites people to a round, on the round's own page.
+  const letsPeopleIn = !isPilot && !!currentUserInList && membersOnly === communityId;
 
   const joinRequestResponseRef = useRef<unknown>(null);
   const contractWriteListenerRef = useRef<((event: BlockchainEvent) => void) | null>(null);

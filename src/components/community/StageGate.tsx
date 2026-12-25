@@ -97,7 +97,7 @@ const StageGate: React.FC<Props> = ({ communityId, stage, issueId, children, vot
   if (ofVote && (voters.status === 'loading' || (stage === 'vote' && voters.missing === 'plan'))) return <>{children}</>;
   if (ofVote && voters.who === 'members') {
     if (stage === 'mandate' ? isAmong(memberList, me) : voters.mayVote(me ?? '')) return <>{children}</>;
-    if (stage === 'vote' && voters.missing === 'list') {
+    if (voters.missing === 'list') {
       return (
         <Banner
           tone="warning"

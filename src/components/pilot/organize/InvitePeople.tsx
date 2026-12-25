@@ -70,44 +70,56 @@ const InvitePeople: React.FC<{ members: Loaded<Member[]> }> = ({ members }) => {
   );
 };
 
-type Making = { state: 'idle' | 'busy' } | { state: 'made'; key: string } | { state: 'failed'; error: unknown };
+type Making = { state: 'idle' | 'busy' | 'made' } | { state: 'failed'; error: unknown };
+/** One link made on this page: its key, and until when it lets its person in (ms). */
+type Made = { key: string; until: number };
 
 /**
  * A link that lets one person in at once: the member approves them now, with
  * their passkey. Its key goes into the copied or shared text and nowhere else.
  */
 const OnePerson: React.FC<{ link: string; by: string }> = ({ link, by }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { ref, round } = useRound();
   const [making, setMaking] = useState<Making>({ state: 'idle' });
+  // The newest at the top. An earlier one stays: its invitation is open, and it may not have been copied yet.
+  const [links, setLinks] = useState<Made[]>([]);
 
   const make = async () => {
     setMaking({ state: 'busy' });
     try {
-      setMaking({ state: 'made', key: await makePersonalInvite(ref) });
+      const key = await makePersonalInvite(ref);
+      // It works for some days, and nobody joins after the round's own end of joining.
+      const until = Math.min(Date.now() + PERSONAL_INVITE_DAYS * 86_400_000, Date.parse(round.settings.joinBy));
+      setLinks((before) => [{ key, until }, ...before]);
+      setMaking({ state: 'made' });
     } catch (error) {
       console.error('[Pilot] could not make a link for one person', error);
       setMaking({ state: 'failed', error });
     }
   };
 
-  const vars = { by, title: round.title, days: PERSONAL_INVITE_DAYS };
-  const message = by
-    ? t('council.f.invite.personal', '{by} invites you to "{title}", a round on Gloki. Open the link on the phone you will vote from. It is for you alone and works for {days} days.', vars)
-    : t('council.f.invite.personalUnnamed', 'You are invited to "{title}", a round on Gloki. Open the link on the phone you will vote from. It is for you alone and works for {days} days.', { title: round.title, days: PERSONAL_INVITE_DAYS });
+  const messageFor = (until: string) => by
+    ? t('council.f.invite.personal', '{by} invites you to "{title}", a round on Gloki. Open the link on the phone you will vote from. It is for you alone. Join by {until}.', { by, title: round.title, until })
+    : t('council.f.invite.personalUnnamed', 'You are invited to "{title}", a round on Gloki. Open the link on the phone you will vote from. It is for you alone. Join by {until}.', { title: round.title, until });
 
   return (
     <Section level={3} title={t('council.f.invite.oneTitle', 'A link for one person')}>
       <p className={styles.text}>
-        {t('council.f.invite.oneWhat', 'For one person. It works once, for {days} days. Make a new one for each person. Send it privately: whoever opens it first is in.', { days: PERSONAL_INVITE_DAYS })}
+        {t('council.f.invite.oneWhat', 'For one person. It works once, for {days} days. Make a new one for each person. Send it privately: it lets in whoever opens it, once.', { days: PERSONAL_INVITE_DAYS })}
       </p>
-      {making.state === 'made' && (
-        <CopyBox text={`${message}\n${invite.withInviteKey(link, making.key)}`} label={t('council.f.invite.oneLabel', 'Message with a link for one person')} shareTitle={round.title} />
-      )}
+      {links.map(({ key, until }) => (
+        <CopyBox
+          key={key}
+          text={`${messageFor(whenText(new Date(until).toISOString(), locale))}\n${invite.withInviteKey(link, key)}`}
+          label={t('council.f.invite.oneLabel', 'Message with a link for one person')}
+          shareTitle={round.title}
+        />
+      ))}
       {making.state === 'failed' && <Banner tone="error">{errorText(t, making.error)}</Banner>}
       <div className={styles.actions}>
         <Button variant="secondary" loading={making.state === 'busy'} onClick={() => void make()}>
-          {making.state === 'made' ? t('council.f.invite.oneMore', 'Make a link for another person') : t('council.f.invite.oneMake', 'Make a link for one person')}
+          {links.length > 0 ? t('council.f.invite.oneMore', 'Make a link for another person') : t('council.f.invite.oneMake', 'Make a link for one person')}
         </Button>
       </div>
       <p className={styles.note} role="status">

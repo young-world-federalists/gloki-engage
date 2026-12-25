@@ -157,9 +157,12 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
     };
   }, [communityId, demoLayer]);
 
-  // In a members-only community every member votes on an issue raised now: no word about being verified.
-  const [membersVote] = useState(() => sinceMembersVote(new Date().toISOString()));
-  const sayVerify = needsVerifying && !(membersVote && !demoLayer && (access?.id !== communityId || access.value === 'members'));
+  // In a members-only community from since the members' vote, every member votes: no word about being
+  // verified. An older one still holds issues that ask for it, and an unread kind changes nothing.
+  const createdAt = communityProperties[communityId]?.createdAt;
+  const membersVote = access?.id === communityId && access.value === 'members'
+    && typeof createdAt === 'number' && createdAt > 0 && sinceMembersVote(new Date(createdAt).toISOString());
+  const sayVerify = needsVerifying && !(membersVote && !demoLayer);
 
   const props = communityProperties[communityId] || {};
   // A sample community's mission and countries belong to the demo layer only: a real

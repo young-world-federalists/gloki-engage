@@ -27,7 +27,7 @@ const sw: Dictionary = {
   'council.b.waiting.body': "Watu hawa walibonyeza Jiunge kwenye kiungo chako. Waruhusu tu watu unaowajua.",
   'council.b.waiting.noName': "Hakuna jina lililotolewa",
   'council.b.waiting.max': "Wasiozidi {max} kwa wakati mmoja.",
-  'council.b.waiting.warning': "Kila mtu anaweza kusoma kila kitu hapa na anaweza kupiga kura katika kura zinazoanza baada ya yeye kujiunga. Hakuna anayeweza kuondolewa. Majina ni yale ambayo watu waliandika.",
+  'council.b.waiting.warning': "Kila mtu anaweza kusoma kila kitu hapa. Hakuna anayeweza kuondolewa. Majina ni yale ambayo watu waliandika.",
   'council.b.waiting.cta.one': "Waruhusu niliowachagua ({n})",
   'council.b.waiting.cta.other': "Waruhusu niliowachagua ({n})",
   'council.b.waiting.done.one': "Mtu {n} ameruhusiwa kuingia. Ikiwa ukurasa wake uko wazi, utamuunganisha wenyewe. La sivyo, atafungua kiungo chako tena.",

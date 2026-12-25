@@ -59,6 +59,9 @@ const KeepsPage: React.FC = () => {
         // `isPublic: true` for an open community, `false` for a members-only one: `createCommunityOnChain` in
         // services/contracts/glokiEngageCommunity.ts; `insiders` on every read in sol/GlokiEngageCommunity.sol.
         t('council.c.keeps.community', "An open community can be read by anyone who has its link. A members-only community by its members, and by the people who run its members' nodes."),
+        // `get_status` answers verified people only; `get_mine` shows the list to a candidate someone has vouched for,
+        // and there is a candidate only while fewer than four are verified: sol/GlokiVerification.sol.
+        t('council.c.keeps.verifiedList', 'The list of verified people is shown to verified people. While fewer than four people are verified, the person being verified sees it too, once one of them has vouched for that person.'),
       ],
     },
     {
@@ -67,6 +70,11 @@ const KeepsPage: React.FC = () => {
       items: [
         // Node: docs/open-issues.md, "Recovering an identity whose passkey is lost: future work".
         t('council.c.keeps.passkey', 'A lost passkey cannot be recovered yet.'),
+        // `delete_comment` in sol/GlokiEngageInitiative.sol blanks the text in the contract; the node keeps every
+        // record of a contract (ibc-go docs/architecture.md, docs/api.md `get_ledger`).
+        t('council.c.keeps.record', "What you write in an issue stays in that issue's record, on the node of the person who raised it. You can delete a comment you wrote: it leaves the page, but Gloki has no way to erase it from the record today."),
+        // `allocate` in sol/GlokiEngageInitiative.sol; `cast` in sol/ballot/SecretBallot.sol.
+        t('council.c.keeps.ballot', 'In the Vote step, a ballot cannot be changed after you send it.'),
       ],
     },
     {

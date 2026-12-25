@@ -27,7 +27,7 @@ const fr: Dictionary = {
   'council.b.waiting.body': "Ces personnes ont appuyé sur Rejoindre dans votre lien. Laissez entrer seulement les personnes que vous connaissez.",
   'council.b.waiting.noName': "Aucun nom donné",
   'council.b.waiting.max': "{max} au plus à la fois.",
-  'council.b.waiting.warning': "Chaque personne peut tout lire ici et peut voter dans les votes qui commencent après son arrivée. Personne ne peut être retiré. Les noms sont ceux que les personnes ont écrits.",
+  'council.b.waiting.warning': "Chaque personne peut tout lire ici. Personne ne peut être retiré. Les noms sont ceux que les personnes ont écrits.",
   'council.b.waiting.cta.one': "Laisser entrer les personnes cochées ({n})",
   'council.b.waiting.cta.other': "Laisser entrer les personnes cochées ({n})",
   'council.b.waiting.done.one': "{n} personne peut entrer. Si sa page est ouverte, elle rejoint toute seule. Sinon, elle rouvre votre lien.",

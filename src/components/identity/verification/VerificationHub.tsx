@@ -244,7 +244,7 @@ const VerificationHub: React.FC = () => {
             variant="secondary"
             onClick={() => {
               // Where the browser will not copy, the link stays on the page to copy by hand.
-              const words = t('council.d.vouch.message', 'I am verified on Gloki. If you know me and want me to vouch that you are a real person, open this link and ask me:');
+              const words = t('council.d.vouch.message', 'I am verified on Gloki. If we know each other and you want me to vouch that you are a real person, open this link and ask me:');
               void navigator.clipboard?.writeText(`${words}\n${vouchLink(registry.me!.publicKey)}`).then(
                 () => toast.show({ tone: 'success', message: t('join.askIn.copied', 'Copied') }),
                 () => undefined,

@@ -9,7 +9,7 @@ import {
   stageLogValue, votePlanFor, votePlanValue, withBallot, withLogEntry, type VotePlanRead,
 } from './plan.ts';
 import { ballotsOf, tallyOnBallot, votersAmong, type Allocations } from './ballotRule.ts';
-import { voteRules } from './decisions.ts';
+import { MEMBERS_VOTE_FROM, voteRules } from './decisions.ts';
 import { votePlanOf } from './planBefore.fixture.ts';
 import type { VotePlan } from '../../types/pathway';
 
@@ -177,4 +177,9 @@ test('the end of a vote of verified members is recorded as before', () => {
   assert.deepEqual(endCounts({ read: { kind: 'none' }, ids: null, allocations: BALLOTS, ...verified }), { voters: 3, nonVerifiedBallots: 2 });
   assert.deepEqual(endCounts({ read: v1, ids: [AMINA], allocations: BALLOTS, isVerified: () => false, trustKnown: () => false }), { eligible: 1, voters: 1, offBallotBallots: 2 });
   assert.deepEqual(endCounts({ read: v1, ids: null, allocations: null, ...nobody }), {});
+});
+
+test('the date of the members rule is a full UTC time, the same on every device', () => {
+  assert.match(MEMBERS_VOTE_FROM, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+  assert.ok(Number.isFinite(Date.parse(MEMBERS_VOTE_FROM)));
 });

@@ -6,7 +6,7 @@ const fr: Dictionary = {
   'council.c.door.invited': '{by} vous invite dans {name}',
   'council.c.door.invitedUnnamed': 'Vous êtes invité·e dans une communauté sur Gloki',
   'council.c.door.invitedLead': 'Créez un compte, puis vous revenez ici pour rejoindre la communauté.',
-  'council.c.door.lead': 'Gloki est ouvert, dans une première version. On rejoint une communauté sur invitation d’un membre : ouvrez le lien que vous avez reçu.',
+  'council.c.door.lead': 'Gloki est ouvert, dans une version préliminaire. On rejoint une communauté sur invitation d’un membre : ouvrez le lien que vous avez reçu.',
   'council.c.door.makeAccount': 'Créer mon compte',
   'council.c.door.haveAccount': 'J’ai déjà un compte',
   'council.c.door.openedIssue': 'Vous avez ouvert un lien vers un sujet. Connectez-vous pour le voir.',
@@ -25,10 +25,10 @@ const fr: Dictionary = {
   'council.c.rules.data': 'Vous décidez de ce que vous partagez. Ce que vous partagez est conservé sur votre nœud et sur les nœuds des membres de votre communauté, et les personnes qui les gèrent peuvent le lire.',
   'council.c.collect.key': 'Un numéro qui identifie votre compte',
   'council.c.collect.boxes': 'Les votes secrets passent par deux urnes, l’une gérée par Eston McKeague, l’autre par Ouri Poupko. Une urne voit l’adresse internet d’où vient un bulletin, l’autre voit le bulletin. Ensemble, les deux responsables pourraient relier un bulletin à une adresse. Un seul pourrait le faire pour un bulletin envoyé dans les dix dernières minutes du vote.',
-  'council.c.consent.early': 'Ceci est une première version. Ce que vous partagez est gardé sur les nœuds de votre communauté. Les personnes qui les gèrent peuvent le lire.',
-  'council.c.provenance.line': 'Gloki est l’application. La Global Democracy Initiative est l’équipe bénévole qui la développe, un projet des Young World Federalists. Ceci est une première version, sans audit de sécurité à ce jour.',
+  'council.c.consent.early': 'Ceci est une version préliminaire. Ce que vous partagez est gardé sur les nœuds de votre communauté. Les personnes qui les gèrent peuvent le lire.',
+  'council.c.provenance.line': 'Gloki est l’application. La Global Democracy Initiative est l’équipe bénévole qui la développe, un projet des Young World Federalists. Ceci est une version préliminaire, sans audit de sécurité à ce jour.',
   'council.c.provenance.short': 'Gloki est l’application. La Global Democracy Initiative est l’équipe qui la développe.',
-  'council.c.about.today': 'Ceci est une première version. Les communautés peuvent soulever un sujet, en discuter, proposer des solutions et voter. Un résultat ici est un résultat d’essai. Ce n’est pas une décision contraignante, et ce n’est pas une loi.',
+  'council.c.about.today': 'Ceci est une version préliminaire. Les communautés peuvent soulever un sujet, en discuter, proposer des solutions et voter. Un résultat ici est un résultat d’essai. Ce n’est pas une décision contraignante, et ce n’est pas une loi.',
   'council.c.keeps.title': 'Ce que Gloki conserve',
   'council.c.keeps.intro': 'Cette page dit ce que Gloki enregistre et qui peut le lire. Ce n’est pas une politique de confidentialité. Un texte complet est en cours de rédaction.',
   'council.c.keeps.stored': 'Ce qui est enregistré',
@@ -51,6 +51,10 @@ const fr: Dictionary = {
   'council.c.keeps.noAds': 'Pas de publicité et pas de suivi de ce que vous faites.',
   'council.c.keeps.noMail': 'Gloki ne vous envoie ni e-mail ni notification.',
   'council.c.keeps.questions': 'Questions, ou demande au sujet de vos données :',
+  'council.c.keeps.verifiedList': "La liste des personnes vérifiées est montrée aux personnes vérifiées. Tant que moins de quatre personnes sont vérifiées, la personne en cours de vérification la voit aussi, dès que l’une d’elles s’est portée garante pour elle.",
+  'council.c.keeps.record': "Ce que vous écrivez dans un sujet reste dans le registre de ce sujet, sur le nœud de la personne qui l’a soulevé. Vous pouvez supprimer un commentaire que vous avez écrit : il disparaît de la page, mais Gloki n’a aujourd’hui aucun moyen de l’effacer du registre.",
+  'council.c.keeps.ballot': "À l’étape du vote, un bulletin ne peut plus être modifié après son envoi.",
+  'council.c.help.server': "Utilisez le nœud déjà choisi ici, sauf si vous avez un compte sur un autre.",
 };
 
 export default fr;

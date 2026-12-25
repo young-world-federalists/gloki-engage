@@ -8,7 +8,7 @@ const fr: Dictionary = {
   'council.d.invite.aCommunity': "une communauté",
   'council.d.invite.key': "{by} vous invite à rejoindre {name} sur Gloki. Ouvrez le lien et appuyez sur Rejoindre. Ce lien est pour vous seul et fonctionne pendant {n} jours.",
   'council.d.invite.keyNoName': "On vous invite à rejoindre {name} sur Gloki. Ouvrez le lien et appuyez sur Rejoindre. Ce lien est pour vous seul et fonctionne pendant {n} jours.",
-  'council.d.vouch.message': "Mon identité est vérifiée sur Gloki. Si vous me connaissez et voulez que je confirme que vous êtes une personne réelle, ouvrez ce lien et demandez-le-moi :",
+  'council.d.vouch.message': "Mon identité est vérifiée sur Gloki. Si nous nous connaissons et que vous voulez que je confirme que vous êtes une personne réelle, ouvrez ce lien et demandez-le-moi :",
   'council.d.issue.share': "« {title} » est un sujet dans {community} sur Gloki. Lisez-le ici :",
   'council.d.issue.shareMo': "Il y a un sujet dans {community} sur Gloki. Les membres peuvent le lire ici :",
   'council.d.issue.copied': "Le message avec le lien est copié.",

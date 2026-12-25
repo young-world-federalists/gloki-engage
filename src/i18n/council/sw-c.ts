@@ -51,6 +51,10 @@ const sw: Dictionary = {
   'council.c.keeps.noAds': 'Hakuna matangazo na hakuna kufuatilia unachofanya.',
   'council.c.keeps.noMail': 'Haikutumii barua pepe wala arifa.',
   'council.c.keeps.questions': 'Maswali, au ombi kuhusu data yako:',
+  'council.c.keeps.verifiedList': "Orodha ya watu waliothibitishwa huonyeshwa kwa watu waliothibitishwa. Wakiwa chini ya wanne, mtu anayethibitishwa naye huiona, mara mmoja wao akishamdhamini.",
+  'council.c.keeps.record': "Unachoandika kwenye suala hubaki katika kumbukumbu ya suala hilo, kwenye nodi ya mtu aliyeliibua. Unaweza kufuta maoni uliyoandika: yanaondoka kwenye ukurasa, lakini leo Gloki haina njia ya kuyafuta kwenye kumbukumbu hiyo.",
+  'council.c.keeps.ballot': "Katika hatua ya Kura, kura haiwezi kubadilishwa baada ya kuituma.",
+  'council.c.help.server': "Tumia nodi iliyochaguliwa hapa, isipokuwa kama una akaunti kwenye nodi nyingine.",
 };
 
 export default sw;
