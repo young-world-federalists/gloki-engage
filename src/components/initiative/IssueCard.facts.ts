@@ -5,6 +5,7 @@ import type { Msg, Step } from '../../types/pathway';
 import { voteRules } from '../../services/pathway/decisions.ts';
 import { hasClosed, plannedMode, VOTE_PLAN_PROPERTY, type VotePlanRead } from '../../services/pathway/plan.ts';
 import { BOX } from '../../services/pathway/progressMessages.ts';
+import { SHORT_STEPS, shortStepNumber } from '../../services/pathway/shortPath.ts';
 
 export const STEPS: readonly Step[] = ['problem', 'discussion', 'proposals', 'vote', 'mandate'];
 
@@ -82,3 +83,23 @@ export function afterVoteMsg(plan: VotePlanRead, now: number): Msg {
 
 /** {@link afterVoteMsg} at this moment. */
 export const afterVoteNow = (plan: VotePlanRead): Msg => afterVoteMsg(plan, Date.now());
+
+/** The step line of a card: its number, and one bar per step (true: done, or the step it is at). */
+export interface CardSteps {
+  /** "step {n} of 3" or "of 5"; null when there is no number to say (a short issue's result, or steps not known). */
+  number: number | null;
+  /** Empty when it is not known how many steps the issue has. */
+  bars: boolean[];
+}
+
+/**
+ * `short`: true for a short issue (three steps, all behind it at the result),
+ * false for five, null when the issue's properties could not be read: five
+ * steps are never guessed.
+ */
+export function cardSteps(stage: Step, short: boolean | null): CardSteps {
+  if (short === null) return { number: null, bars: [] };
+  if (!short) return { number: stepNumber(stage), bars: STEPS.map((s) => stepNumber(s) <= stepNumber(stage)) };
+  const number = shortStepNumber(stage);
+  return { number, bars: SHORT_STEPS.map((_, i) => number === null || i < number) };
+}

@@ -11,6 +11,8 @@ import { useContractSyncMany } from '../components/collaboration/flows/shared/us
 import { communitiesForMode, isDemoDataMode } from '../services/dataMode';
 import { displayNameFor } from '../utils/displayName';
 import { useI18n } from '../i18n';
+import { pathStage } from '../services/pathway/shortPath';
+import { stepOf } from '../components/initiative/IssueCard.facts';
 import type { Collaboration } from '../services/contracts/community';
 
 // Who has seen every list load once (person and data layer): their feeds never spin again.
@@ -20,8 +22,10 @@ interface InitiativeWithMeta extends Collaboration {
   communityId: string;
   communityName: string;
   authorName?: string;
-  /** Resolved pipeline stage; `'_unknown'` until the read resolves (or if it fails). */
+  /** The step to show; `'_unknown'` until the read resolves (or if it fails). A short issue at `discussion` is at Solutions. */
   stage?: string;
+  /** A short issue (three steps and a result); null when its properties could not be read. */
+  short: boolean | null;
 }
 
 export interface UseAllInitiativesResult {
@@ -106,8 +110,8 @@ export function useAllInitiatives(): UseAllInitiativesResult {
 
   // Collect all initiatives across communities, newest first.
   const { locale } = useI18n();
-  const baseInitiatives: InitiativeWithMeta[] = useMemo(() => {
-    const result: InitiativeWithMeta[] = [];
+  const baseInitiatives = useMemo(() => {
+    const result: Omit<InitiativeWithMeta, 'stage' | 'short'>[] = [];
     for (const c of communityContracts) {
       const collabs = communityCollaborations[c.id] ?? [];
       const name = communityProperties[c.id]?.name || c.name || c.id.slice(0, 8);
@@ -133,14 +137,17 @@ export function useAllInitiatives(): UseAllInitiativesResult {
   // that only in reaction to a contract_write SSE event (below), never by
   // directly refetching after our own action.
   const reduxStages = useAppSelector((s) => s.communities.initiativeStages);
+  const reduxShort = useAppSelector((s) => s.communities.initiativeShort);
   useEffect(() => {
     if (!serverUrl || !publicKey || baseInitiatives.length === 0) return;
     baseInitiatives.forEach((item) => {
-      if (reduxStages[item.id] || !askOnce(`stage ${item.id}`)) return;
+      // A move made on the issue's page writes the stage alone: the steps are asked for then too.
+      const known = reduxStages[item.id] && (reduxStages[item.id] === '_unknown' || reduxShort[item.id] !== undefined);
+      if (known || !askOnce(`stage ${item.id}`)) return;
       dispatch(fetchInitiativeStage({ serverUrl, publicKey, initiativeId: item.id }));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverUrl, publicKey, baseInitiatives, reduxStages, dispatch]);
+  }, [serverUrl, publicKey, baseInitiatives, reduxStages, reduxShort, dispatch]);
 
   // Re-read an initiative's stage whenever ANY write lands on it — including
   // a stage advance from someone else's client.
@@ -152,8 +159,12 @@ export function useAllInitiatives(): UseAllInitiativesResult {
   });
 
   const initiatives = useMemo(
-    () => baseInitiatives.map((i) => ({ ...i, stage: reduxStages[i.id] })),
-    [baseInitiatives, reduxStages],
+    () => baseInitiatives.map((i): InitiativeWithMeta => {
+      const step = stepOf(reduxStages[i.id]);
+      const short = reduxShort[i.id] ?? null;
+      return { ...i, stage: step ? pathStage(step, short === true) : reduxStages[i.id], short };
+    }),
+    [baseInitiatives, reduxStages, reduxShort],
   );
 
   // "Loading" must stay true until every community's collaborations AND

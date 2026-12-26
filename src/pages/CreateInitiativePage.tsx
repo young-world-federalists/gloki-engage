@@ -6,9 +6,15 @@ import { createInitiative } from '../services/contracts/community';
 import { isGlokiEngageCommunityContract } from '../services/contracts/glokiEngageCommunity';
 import { createInitiativeOnChain } from '../services/contracts/glokiEngageInitiative';
 import { checkProblem, EMPTY_PROBLEM, type ProblemCheck, type ProblemFormValue } from '../services/pathway/problemForm';
+import { addTimetable, TimetableRefused } from '../services/contracts/timetable';
+import type { MeetingRefusal, Timetable } from '../services/pathway/shortPath';
+import { clearDraft } from '../services/drafts';
 import { useI18n } from '../i18n';
 import { Banner, Button, InfoDisclosure, StageStrip } from '../components/shared';
+import { RESULT_LABEL } from '../components/community/stageMeta';
 import ProblemFields from '../components/initiative/ProblemFields';
+import TimetableFields from '../components/initiative/TimetableFields';
+import { EMPTY_TIMETABLE, timetableFrom, type TimetableFormValue } from '../components/initiative/timetableForm';
 import { useOrganization } from '../hooks/useOrganization';
 import { useDraft } from '../hooks/useDraft';
 import { useVoteRuleNow } from '../hooks/useVoters';
@@ -19,7 +25,8 @@ import { shareIssueLink } from '../components/initiative/nowNext/shareBasics';
 
 // ─── Vocabulary (PLAN.md 3): the object is an "issue", its first step the
 // problem. The single create verb is "Start" ("Start an issue"), never
-// "Create". The five steps are Problem, Causes, Solutions, Vote, Mandate.
+// "Create". Every issue started here gets a timetable, so it has three steps
+// (Problem, Solutions, Vote) and a Result (docs/SHORT_PATHWAY.md).
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
@@ -28,9 +35,8 @@ const issuePath = (host: string, agent: string, communityId: string, issueId: st
   `/initiative/${encodeURIComponent(host)}/${encodeURIComponent(agent)}/${communityId}/${issueId}`;
 
 /**
- * What happens to an issue, step by step (the (i) panel). These are W1-A's
- * step lines (PLAN.md 5.2), kept here in area `problem` until W1-A exports
- * its own; then the panel should use those.
+ * What happens to an issue, step by step (the (i) panel): the three steps of a
+ * short issue, which every issue started here is, then its result.
  */
 const StepLines: React.FC<{ communityId: string }> = ({ communityId }) => {
   const { t } = useI18n();
@@ -40,17 +46,12 @@ const StepLines: React.FC<{ communityId: string }> = ({ communityId }) => {
     {
       id: 'problem',
       name: t('stage.problem', 'Problem'),
-      line: t('pathway.problem.howProblem', 'Members second it if they share the problem. It can move on when at least half of the members have seconded it.'),
-    },
-    {
-      id: 'discussion',
-      name: t('stage.discussion', 'Causes'),
-      line: t('pathway.problem.howCauses', 'Members name what causes the problem and agree or disagree with each cause.'),
+      line: t('council.p.step.problem', 'Members say if the problem matters to them and name its causes. Solutions can open once one in five members, and at least two, besides the person who started it, say it matters.'),
     },
     {
       id: 'proposals',
       name: t('stage.proposals', 'Solutions'),
-      line: t('pathway.problem.howSolutions', 'Members add solutions and back the ones they want.'),
+      line: t('council.p.step.solutions', 'Members add solutions and back the ones they want.'),
     },
     {
       id: 'vote',
@@ -58,20 +59,20 @@ const StepLines: React.FC<{ communityId: string }> = ({ communityId }) => {
       line: voteRule === null
         ? ''
         : voteRule === 'verified'
-        ? t('pathway.problem.howVoteVerified', 'Verified members give hearts to the solutions they want.')
-        : t('pathway.problem.howVoteMembers', 'Members give hearts to the solutions they want.'),
+        ? t('council.p.step.voteVerified', 'Verified members give hearts to the solutions they want.')
+        : t('council.p.step.vote', 'Members give hearts to the solutions they want.'),
     },
     {
       id: 'mandate',
-      name: t('stage.mandate', 'Mandate'),
-      line: t('pathway.problem.howMandate', "The solution with the most hearts becomes the community's mandate. If the vote is tied or nobody votes, there is no mandate."),
+      name: t(RESULT_LABEL.labelKey, RESULT_LABEL.labelDefault),
+      line: t('council.p.step.result.line', 'Everyone sees which solution got the most hearts and who will do what. If the vote is tied or nobody votes, no solution wins.'),
     },
   ];
   return (
     <>
       <ol className={styles.stepList}>
         {lines.map((l) => (
-          <li key={l.id} className={styles.stepItem}>
+          <li key={l.id} className={l.id === 'mandate' ? `${styles.stepItem} ${styles.resultItem}` : styles.stepItem}>
             <span className={styles.stepName}>{l.name}</span>
             {l.line && <span className={styles.stepLine}>{l.line}</span>}
           </li>
@@ -79,6 +80,58 @@ const StepLines: React.FC<{ communityId: string }> = ({ communityId }) => {
       </ol>
       <p className={styles.moverLine}>{t('pathway.problem.howMover', 'You will move it from one step to the next. It cannot go back a step.')}</p>
     </>
+  );
+};
+
+/** An issue that is posted while its dates are not saved. */
+interface Undated {
+  issueId: string;
+  timetable: Timetable;
+  /** The last try's reason, for the reader; '' before a second try. */
+  error: string;
+  /** Someone moved the issue on: no dates can be added any more. */
+  leftProblem: boolean;
+}
+
+/**
+ * In place of the form once the issue is posted and its dates were not saved.
+ * Nothing here can start an issue: the only ways on are saving the dates of the
+ * one that exists, and going to it.
+ */
+const DatesUnsaved: React.FC<{ undated: Undated; saving: boolean; onSave: () => void; onGo: () => void }> = ({ undated, saving, onSave, onGo }) => {
+  const { t } = useI18n();
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The form and its pressed button are gone: the focus goes to what happened, and again when dates are no longer possible.
+  useEffect(() => {
+    heading.current?.focus();
+  }, [undated.leftProblem]);
+  return (
+    <div className={styles.page}>
+      <div className={styles.card}>
+        <h2 ref={heading} tabIndex={-1} className={styles.unsavedTitle}>
+          {t('council.p.create.unsavedTitle', 'Your issue is posted, but its dates were not saved')}
+        </h2>
+        <p className={styles.unsavedBody}>
+          {undated.leftProblem
+            ? t('council.p.create.leftProblem', 'The issue has moved on, so dates can no longer be added.')
+            : t('council.p.create.unsavedBody', 'Try again to save them. Without dates, the issue has five steps and no timetable, and dates cannot be added after it leaves the Problem step.')}
+        </p>
+        {/* Kept in the page, so a second failure is read out. */}
+        <div role="alert">
+          {undated.error && !undated.leftProblem && !saving && <p className={styles.errorMessage}>{undated.error}</p>}
+        </div>
+        <div className={styles.unsavedActions}>
+          {!undated.leftProblem && (
+            <Button size="lg" fullWidth loading={saving} onClick={onSave}>
+              {t('council.p.create.retry', 'Save the dates')}
+            </Button>
+          )}
+          <Button size="lg" fullWidth variant={undated.leftProblem ? 'primary' : 'secondary'} disabled={saving} onClick={onGo}>
+            {t('council.p.create.without', 'Go on without dates')}
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 };
 
@@ -100,11 +153,20 @@ const CreateInitiativePage: React.FC = () => {
   const isMember = Array.isArray(members) && publicKey ? members.some((m) => same(m, publicKey)) : Array.isArray(members) ? false : null;
 
   // Kept in this tab until the issue is started (a reload, a look elsewhere and back).
-  const draft = useDraft<ProblemFormValue>(`community-${communityId}`, fromId ? `newIssue-${fromId}` : 'newIssue', EMPTY_PROBLEM);
+  const draftOf = `community-${communityId}`;
+  const issueForm = fromId ? `newIssue-${fromId}` : 'newIssue';
+  const draft = useDraft<ProblemFormValue>(draftOf, issueForm, EMPTY_PROBLEM);
+  // Its own form: an issue's text alone says whether the form is empty (`prefilled` below).
+  const dates = useDraft<TimetableFormValue>(draftOf, fromId ? `timetable-${fromId}` : 'timetable', EMPTY_TIMETABLE);
   const [check, setCheck] = useState<ProblemCheck | null>(null);
+  const [datesRefusal, setDatesRefusal] = useState<MeetingRefusal | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The issue is posted and its dates are not: this takes the form's place for good.
+  const [undated, setUndated] = useState<Undated | null>(null);
+  // Two presses in one moment both see the state from before: the ref stops the second.
+  const busy = useRef(false);
 
   // `?from=<issue>`: a new issue from one whose vote had no winner (the mandate
   // page links it). Only an issue this community lists, and only into an empty form.
@@ -137,18 +199,57 @@ const CreateInitiativePage: React.FC = () => {
     return fetchCommunityMembers.fulfilled.match(result) && Array.isArray(result.payload.members) ? result.payload.members : null;
   };
 
+  /** To the issue's own page; it was started by this person, on their node. */
+  const goToIssue = (issueId: string) => {
+    if (!serverUrl || !publicKey) return;
+    navigate(issuePath(serverUrl, publicKey, communityId, issueId), { state: { issueStarted: true } });
+  };
+
+  /** Gives the posted issue its dates and goes to it; when that fails, the page says so and offers to try again. */
+  const saveDates = async (issueId: string, timetable: Timetable, again: boolean) => {
+    if (!serverUrl || !publicKey) return;
+    try {
+      await addTimetable(serverUrl, publicKey, issueId, timetable);
+    } catch (err) {
+      console.error('[CreateInitiative] The timetable was not saved:', err);
+      setUndated({
+        issueId,
+        timetable,
+        error: again ? errorText(err, t) : '',
+        leftProblem: err instanceof TimetableRefused && err.why === 'leftProblem',
+      });
+      return;
+    }
+    goToIssue(issueId);
+  };
+
+  const handleRetry = async () => {
+    if (busy.current || !undated) return;
+    busy.current = true;
+    setIsSubmitting(true);
+    try {
+      await saveDates(undated.issueId, undated.timetable, true);
+    } finally {
+      busy.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
   const handleSubmit = async () => {
-    if (isSubmitting) return;
+    if (busy.current || undated) return;
     setError(null);
     const checked = checkProblem(draft.value);
+    const planned = timetableFrom(dates.value, Date.now());
     setCheck(checked);
+    setDatesRefusal(planned.ok ? null : planned.why);
     setAttempt((n) => n + 1);
-    if (!checked.value) return;
+    if (!checked.value || !planned.ok) return;
     if (!serverUrl || !publicKey || !communityId) {
       setError(t('common.notLoggedIn', 'Not logged in'));
       return;
     }
 
+    busy.current = true;
     setIsSubmitting(true);
     try {
       // A non-member's issue would be deployed and then refused by the community.
@@ -173,16 +274,27 @@ const CreateInitiativePage: React.FC = () => {
         // These communities send no events: the list is read again here.
         void dispatch(fetchCollaborations({ serverUrl, publicKey, contractId: communityId }));
       }
+      // The issue exists: a reload from here on must not bring its text back into an empty form.
+      clearDraft(draftOf, issueForm);
+      // A fixed length counts from now, when the issue is there. Picked dates were checked before the
+      // send and stay as picked, also when the first has passed while the issue was being posted.
+      const made = timetableFrom(dates.value, Date.now());
+      await saveDates(issueId, made.ok ? made.timetable : planned.timetable, false);
       draft.clear();
-      // The new issue's own page; it was started by this person, on their node.
-      navigate(issuePath(serverUrl, publicKey, communityId, issueId), { state: { issueStarted: true } });
+      dates.clear();
     } catch (err) {
       console.error('[CreateInitiative] Submit failed:', err);
       setError(t('initiative.error.submitFailed', 'We could not confirm that your issue was posted. What you wrote is still here. {detail}', { detail: errorText(err, t) }));
     } finally {
+      busy.current = false;
       setIsSubmitting(false);
     }
   };
+
+  // Before every other answer: whatever is read again meanwhile, the posted issue is not forgotten.
+  if (undated) {
+    return <DatesUnsaved undated={undated} saving={isSubmitting} onSave={() => void handleRetry()} onGo={() => goToIssue(undated.issueId)} />;
+  }
 
   // S33: an organisation does not start issues (see StageGate).
   if (isOrganization) {
@@ -226,7 +338,7 @@ const CreateInitiativePage: React.FC = () => {
   return (
     <div className={styles.page}>
       {/* The page title and back button are in the AppHeader. */}
-      <StageStrip />
+      <StageStrip short />
 
       <div className={styles.card}>
         <div className={styles.formTitleRow}>
@@ -241,8 +353,8 @@ const CreateInitiativePage: React.FC = () => {
                 <h3>{t('initiative.whatTitle', 'What is an issue?')}</h3>
                 <p>
                   {t(
-                    'initiative.whatBody',
-                    'An issue starts with a problem you name. Members say if they share it, look for causes, suggest solutions and vote. The winning solution becomes a mandate.',
+                    'council.p.create.what',
+                    'An issue starts with a problem you name. Members say if it matters to them, name causes, suggest solutions and vote. The result shows what most voters want and who will do what.',
                   )}
                 </p>
                 <p>{t('initiative.whatBody2', 'Every member can follow each step.')}</p>
@@ -273,6 +385,21 @@ const CreateInitiativePage: React.FC = () => {
           onChange={draft.setValue}
           check={check}
           attempt={attempt}
+          disabled={isSubmitting}
+        />
+        <TimetableFields
+          value={dates.value}
+          onChange={(next) => {
+            dates.setValue(next);
+            // From the first press on, the refusal follows what is picked.
+            if (attempt > 0) {
+              const planned = timetableFrom(next, Date.now());
+              setDatesRefusal(planned.ok ? null : planned.why);
+            }
+          }}
+          refusal={datesRefusal}
+          attempt={attempt}
+          takeFocus={!!check?.value}
           disabled={isSubmitting}
         />
 

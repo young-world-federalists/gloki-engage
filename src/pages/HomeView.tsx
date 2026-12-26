@@ -23,8 +23,9 @@ interface HomeCard {
   id: string;
   title: string;
   description: string;
-  /** The issue's own step (a Causes issue lists under Problems). */
+  /** The step the issue shows (a Causes issue lists under Problems; a short issue has no Causes step). */
   stage: Step;
+  short: boolean | null;
   communityName: string;
   communityId: string;
   authorName?: string;
@@ -91,6 +92,7 @@ const HomeView: React.FC = () => {
         title: i.title || t('community.untitled', 'Untitled issue'),
         description: i.description || '',
         stage: step,
+        short: i.short,
         communityName: i.communityName,
         communityId: i.communityId,
         authorName: i.authorName,
@@ -150,6 +152,7 @@ const HomeView: React.FC = () => {
         title={card.title}
         text={card.description}
         stage={card.stage}
+        short={card.short}
         communityName={card.communityName}
         meta={card.authorName ?? ''}
         createdAt={card.createdAt}

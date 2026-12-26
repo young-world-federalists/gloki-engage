@@ -21,6 +21,7 @@ import {
 import { registerInitiativeHost } from '../../services/contracts/glokiEngageInitiative';
 import { readDigitalAgentProfile } from '../../components/identity/agent/digitalAgentContract';
 import { isDemoDataMode } from '../../services/dataMode';
+import { isShortIssue } from '../../services/pathway/shortPath';
 import { safePhoto } from '../../utils/safePhoto';
 import type { RootState } from '../index';
 
@@ -41,6 +42,7 @@ interface CommunitiesState {
   communityMembers: Record<string, string[]>; // contractId -> array of member public keys
   communityActiveMembers: Record<string, number>; // contractId -> active member count (last N days)
   initiativeStages: Record<string, string>; // initiativeContractId -> stage ('problem' | 'discussion' | 'proposals' | 'vote' | 'mandate' | '_unknown')
+  initiativeShort: Record<string, boolean>; // initiativeContractId -> it carries a timetable (three steps, not five); absent until its properties were read
   initiativeTallies: Record<string, { up: number; down: number; total: number }>; // initiativeContractId -> problem-vote tally
   communityTasks: Record<string, Record<string, boolean>>; // contractId -> agentId -> approval status
   communityNominates: Record<string, string[]>; // contractId -> array of candidate public keys
@@ -57,6 +59,7 @@ const initialState: CommunitiesState = {
   communityMembers: {},
   communityActiveMembers: {},
   initiativeStages: {},
+  initiativeShort: {},
   initiativeTallies: {},
   communityTasks: {},
   communityNominates: {},
@@ -208,18 +211,23 @@ export const fetchCollaborations = createAsyncThunk(
 
 export const fetchInitiativeStage = createAsyncThunk(
   'communities/fetchInitiativeStage',
-  async (args: { serverUrl: string; publicKey: string; initiativeId: string }) => {
-    try {
-      const result = await contractRead({
+  async (args: { serverUrl: string; publicKey: string; initiativeId: string }): Promise<{ initiativeId: string; stage: string; short?: boolean }> => {
+    const ask = (name: string) =>
+      contractRead({
         serverUrl: args.serverUrl,
         publicKey: args.publicKey,
         contractId: args.initiativeId,
-        method: { name: 'get_stage', values: {} } as IMethod,
+        method: { name, values: {} } as IMethod,
       });
-      return { initiativeId: args.initiativeId, stage: typeof result === 'string' ? result : '_unknown' };
-    } catch {
-      return { initiativeId: args.initiativeId, stage: '_unknown' };
-    }
+    // Asked in one moment: on a real issue the two are one overview read. Either may fail alone.
+    const [stage, properties] = await Promise.allSettled([ask('get_stage'), ask('get_properties')]);
+    const held: unknown = properties.status === 'fulfilled' ? properties.value : null;
+    return {
+      initiativeId: args.initiativeId,
+      stage: stage.status === 'fulfilled' && typeof stage.value === 'string' ? stage.value : '_unknown',
+      // Properties that did not arrive say nothing about a timetable: left out, never "five steps".
+      ...(held && typeof held === 'object' && !Array.isArray(held) ? { short: isShortIssue(held as Record<string, unknown>) } : {}),
+    };
   },
 );
 
@@ -438,7 +446,9 @@ const communitiesSlice = createSlice({
     // Fetch initiative stage
     builder
       .addCase(fetchInitiativeStage.fulfilled, (state, action) => {
-        const { initiativeId, stage } = action.payload;
+        const { initiativeId, stage, short } = action.payload;
+        // With the stage, in one step: no list shows five steps and then three.
+        if (short !== undefined) state.initiativeShort[initiativeId] = short;
         const known = state.initiativeStages[initiativeId];
         // A read that failed says nothing about the stage: keep the one already known.
         if (stage === '_unknown' && known && known !== '_unknown') return;
