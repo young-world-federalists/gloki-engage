@@ -178,7 +178,8 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   reader's turns, what changed since their last visit (`services/homeSeen.ts`, kept per person in this browser,
   never sent) and open votes with one calendar file. It asks no more than the cards would. Under a result,
   authors post "What happened next" notes (`followup_*` issue properties, `services/pathway/followUps.ts`);
-  the starter may add a co-author at the Mandate for that. Gloki still sends nothing itself.
+  the starter may add a co-author at the Mandate for that. Gloki sends no email or chat message; its only notices are push
+  notifications, below.
 - **Home screen and passkeys** (26 Dec 2026, `utils/homeScreen.ts`): on an iPhone or iPad the home screen icon
   keeps storage of its own, apart from Safari or Chrome (sign-in, waiting invitation, ballot papers). So the sign-in page
   and the pilot's invite page suggest the icon before this browser has had an account (`HomeScreenFirst.tsx`), the
@@ -187,6 +188,11 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   end of the welcome steps (`AddToHomeScreen.tsx`, `services/installPrompt.ts`). The manifest says `standalone` and has
   square 192 and 512 pixel icons; an icon already saved on an iPhone keeps its old picture until removed, and removing it
   deletes what it keeps. The sign-in page names where the passkey is kept and warns a phone with no screen lock (`PasskeyCheck.tsx`).
+- **Push notifications** (26 Dec 2026, `docs/PUSH.md`; not audited): only in a build with `VITE_PUSH_RELAY` and
+  `VITE_PUSH_RELAY_KEY`, never the pilot or beta. One mailbox per members-only community, keys from its pass
+  (`services/push/`, `public/push-sw.js`, `tools/push-relay`; screens `components/push/`). A member's act sends
+  one sealed code, no text; names show only if the person chose them. **Never send, ask or change anything
+  because someone seconded, backed, approved or voted.** Message codes are append only. `npm run test:push`.
 - **Dates:** home lists open votes at the top; an issue card names the closing time. A card of a secret vote never
   knows that its reader voted: same requests, same words. The calendar file (`services/calendar.ts`) of a
   members-only community names neither the issue nor the community.

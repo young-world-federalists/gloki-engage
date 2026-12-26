@@ -35,6 +35,10 @@ interface ImportMetaEnv {
   readonly VITE_PILOT_CONTACT?: string;
   /** Pilot: the https address of this site's source code. */
   readonly VITE_PILOT_SOURCE_URL?: string;
+  /** Push notifications: the relay's address (tools/push-relay). Without it and the key, the app has none. */
+  readonly VITE_PUSH_RELAY?: string;
+  /** Push notifications: the relay's public VAPID key. */
+  readonly VITE_PUSH_RELAY_KEY?: string;
   /** Read by vite.config.ts only: the path the site is served under ("/" on a domain of its own). */
   readonly VITE_BASE_PATH?: string;
   /** Read by vite.config.ts only: the site's own address (pilot, main or staging), for its link preview. */

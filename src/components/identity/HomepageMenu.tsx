@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, matchPath } from 'react-router-dom';
 import {
   User, QrCode, Plus, LogOut, EyeOff, Info, Mail, LayoutGrid, Sparkles,
-  PlusCircle, PenLine, Users2, MessageSquare, Coins, Users, Shield, Settings, FlaskConical, ShieldCheck, UserPlus,
+  PlusCircle, PenLine, Bell, Users2, MessageSquare, Coins, Users, Shield, Settings, FlaskConical, ShieldCheck, UserPlus,
 } from 'lucide-react';
 import { useAppSelector } from '../../store/hooks';
 import { useT, useTn } from '../../i18n';
 import { isBeta, isPilot } from '../../appMode';
 import { has, hasCommunitySection } from '../../features';
+import { pushOffered } from '../../services/push/config';
 import { createRoundPath } from '../../services/pilot/paths';
 import { MenuSettings, SlideOutMenu, type SlideOutMenuItem } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
@@ -155,6 +156,10 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
     ...(isBeta ? betaItems : []),
     ...(isPilot && !communityId ? [{ key: 'start-round', icon: PlusCircle, label: t('pilot.home.start.go', 'Start a round'), onClick: close(() => navigate('/rounds?start=1')) } as SlideOutMenuItem] : []),
     { key: 'profile', icon: User, label: t('menu.profile', 'Profile'), onClick: close(() => onNavigate('profile')), current: at('/identity/profile') },
+    // Only in a build with a notification server: the page is where the switch is.
+    ...(pushOffered()
+      ? [{ key: 'notifications', icon: Bell, label: t('notifications.title', 'Notifications'), onClick: close(() => onNavigate('notifications')), current: at('/identity/notifications') } as SlideOutMenuItem]
+      : []),
     // The hub serves everyone: getting verified, and, once verified,
     // answering requests to vouch (the badge) and the steward's tools.
     ...(isBeta

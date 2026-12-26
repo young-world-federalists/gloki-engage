@@ -13,6 +13,7 @@ import { notifyOrganizationChanged } from '../hooks/useOrganization';
 import { clearPendingAsk } from '../components/identity/verification/pendingAsk';
 import { setBetaDoor } from '../components/onboarding/betaDoor';
 import { startNotificationRuntime } from '../services/notifications';
+import { pushOffered } from '../services/push/config';
 import { AuthContext, type AuthContextType } from './useAuth';
 import { getStoredLocale, translate } from '../i18n';
 
@@ -156,7 +157,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // passes of members-only communities, issues entered, the verification
     // list): a fresh page is the one place that drops all of it, so the next
     // person to sign in on this device starts with none of it.
-    void signOut().finally(() => window.location.reload());
+    // Push notifications are forgotten first: they belong to this person, not to
+    // the next one here. It gives up by itself and never keeps anyone signed in.
+    const forgotten = pushOffered()
+      ? import('../services/push/device').then((device) => device.forgetOnSignOut()).catch(() => {})
+      : Promise.resolve();
+    void forgotten.then(signOut).finally(() => window.location.reload());
   };
 
   const value: AuthContextType = {

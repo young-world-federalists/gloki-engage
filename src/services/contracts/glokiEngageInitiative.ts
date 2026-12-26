@@ -18,6 +18,7 @@ import { registerHostedContract } from '../contractHosts';
 import { isDemoContract } from '../demo/demoRegistry';
 import { currentAgent, deploy, read, write, writesSeen, type ContractHost, type ContractSource } from '../ibc';
 import { unchangedBy } from './issueWrites';
+import { afterIssueWrite } from '../push/onWrite';
 import { INITIATIVE } from '../contractSources';
 import type { IMethod } from '../interfaces';
 import { plannedSecret } from '../pathway/plan';
@@ -496,6 +497,7 @@ function initiativeAdapter(
       } finally {
         together.clear();
       }
+      afterIssueWrite({ issueId: contractId, host, communityId, method: method.name, values: method.values, result });
       // New comments and proposals are known to the flows by string ids.
       return method.name === 'add_comment' || method.name === 'add_proposal' ? String(result) : result;
     },

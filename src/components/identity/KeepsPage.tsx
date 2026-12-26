@@ -1,6 +1,7 @@
 import React from 'react';
 import { useT } from '../../i18n';
 import { CONTACT_EMAIL } from './projectLinks';
+import { pushOffered } from '../../services/push/config';
 import styles from './InfoPage.module.scss';
 
 /**
@@ -14,6 +15,8 @@ import styles from './InfoPage.module.scss';
  */
 const KeepsPage: React.FC = () => {
   const t = useT();
+  // Whether this build has a notification server (services/push/config.ts).
+  const push = pushOffered();
 
   const sections: { id: string; title: string; items: string[] }[] = [
     {
@@ -49,6 +52,8 @@ const KeepsPage: React.FC = () => {
         // services/contracts/secretBallot.ts. The receipts there (`gloki.ballot.receipts`) hold the choices.
         // All are the browser's own storage for this site.
         t('council.c.keeps.browser', "In this browser: your language, drafts you have not sent, what you last saw (so Gloki can show what changed), your ballot paper for secret votes, and what you chose in them. Anyone who can use this browser can find it. Clearing the browser's data removes them."),
+        // `register` and `wipe` in services/push/device.ts; the 60 days are tools/push-relay's.
+        ...(push ? [t('council.j.keeps.stored', "If you turn notifications on: a notification server keeps this device's notification address and which of your communities it listens for, until you turn them off or for 60 days.")] : []),
       ],
     },
     {
@@ -64,6 +69,15 @@ const KeepsPage: React.FC = () => {
         // `get_status` answers verified people only; `get_mine` shows the list to a candidate someone has vouched for,
         // and there is a candidate only while fewer than four are verified: sol/GlokiVerification.sol.
         t('council.c.keeps.verifiedList', 'The list of verified people is shown to verified people. While fewer than four people are verified, the person being verified sees it too, once one of them has vouched for that person.'),
+        // The relay holds registrations by mailbox and sees sends; messages are sealed (services/push/seal.ts) with a
+        // key it never gets, and it encrypts them to each device (tools/push-relay).
+        ...(push ? [
+          t('council.j.keeps.readers', "Whoever runs the notification server can see which devices share a community and when a message goes out, not what it says. Apple, Google or your browser's maker sees that this device got one."),
+          // `afterIssueWrite` and `afterIssueCreated` in services/push/onWrite.ts; services/push/send.ts sends it
+          // whether or not the sender's own switch is on, and names no one. It sends `except` (the sender's own registration),
+          // and its gap and scheduled time differ by kind of message.
+          t('council.j.keeps.sends', 'When you raise an issue, add a solution or run a vote in a members-only community, your browser tells the notification server to send a notice. It is not told your name or what you wrote. It sees your network address, and which registered device is yours if notifications are on, and can often guess what kind of step you took.'),
+        ] : []),
       ],
     },
     {
@@ -86,9 +100,11 @@ const KeepsPage: React.FC = () => {
         // No advertising or analytics code in src/, index.html or package.json. The app talks to nodes and to its
         // ballot boxes only (services/ibc.ts, services/contracts/secretBallot.ts).
         t('council.c.keeps.noAds', 'No advertising and no tracking of what you do.'),
-        // No email address is asked for (`struct Profile`), there is no mail code here or in the node, and no push:
-        // no service worker, no Notification API.
-        t('council.c.keeps.noMail', 'It sends you no email and no notification.'),
+        // No email address is asked for (`struct Profile`) and there is no mail code here or in the node. Push exists
+        // only in a build with a notification server, and only after `turnOn` in services/push/device.ts.
+        push
+          ? t('council.j.keeps.noMail', 'It sends you no email. It sends notifications only if you turn them on.')
+          : t('council.c.keeps.noMail', 'It sends you no email and no notification.'),
       ],
     },
   ];

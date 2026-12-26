@@ -7,7 +7,7 @@ import JoinCommunity from '../components/identity/JoinCommunity';
 import AboutPage from '../components/identity/AboutPage';
 import ContactPage from '../components/identity/ContactPage';
 import KeepsPage from '../components/identity/KeepsPage';
-import { RealOnlyPage, DemoOnlyPage } from '../components/shared';
+import { RealOnlyPage, DemoOnlyPage, TwoStatePage } from '../components/shared';
 import VerificationHub from '../components/identity/verification/VerificationHub';
 import RequestPage from '../components/identity/verification/RequestPage';
 import ApprovePage from '../components/identity/verification/ApprovePage';
@@ -17,7 +17,10 @@ import DailySession from '../components/identity/verification/DailySession';
 import NotificationCenter from '../components/identity/notifications/NotificationCenter';
 import { useT } from '../i18n';
 import { isBeta } from '../appMode';
+import { pushOffered } from '../services/push/config';
 import styles from './Container.module.scss';
+
+const PushSettings = React.lazy(() => import('../components/push/PushSettings'));
 
 const IdentityView: React.FC = () => {
   const navigate = useNavigate();
@@ -89,7 +92,13 @@ const IdentityView: React.FC = () => {
             <Route path="verification/invite" element={<DemoOnlyPage><InvitePage /></DemoOnlyPage>} />
             <Route path="verification/call" element={<DemoOnlyPage><CallFlow /></DemoOnlyPage>} />
             <Route path="verification/daily" element={<DemoOnlyPage><DailySession /></DemoOnlyPage>} />
-            <Route path="notifications" element={<DemoOnlyPage><NotificationCenter /></DemoOnlyPage>} />
+            {/* With a notification server in the build, the real page is its switch; without one, as before. */}
+            <Route
+              path="notifications"
+              element={pushOffered()
+                ? <TwoStatePage real={<React.Suspense fallback={null}><PushSettings /></React.Suspense>} demo={<NotificationCenter />} />
+                : <DemoOnlyPage><NotificationCenter /></DemoOnlyPage>}
+            />
             <Route path="hidden" element={isBeta ? <Navigate to="/" replace /> : <Communities showHidden />} />
             <Route path="*" element={<Navigate to={isBeta ? '/identity/profile' : '/identity/communities'} replace />} />
           </Routes>
