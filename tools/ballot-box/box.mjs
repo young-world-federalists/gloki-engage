@@ -39,7 +39,9 @@
 //   node tools/ballot-box/box.mjs busy   <dir>     (is a vote it carries open or being counted?)
 //
 // README.md in this folder is the steward's guide.
+import { realpathSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { pathToFileURL } from 'node:url';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { API_VERSION, Ibc, addressOf, p256Signer, servesClient } from '@ouripoupko/ibc';
@@ -48,6 +50,8 @@ import { ballotSource } from './source.mjs';
 
 /** This box's release (tools/ballot-box/VERSION), shown in /health so keepers and the updater can compare boxes. */
 export const BOX_VERSION = (await readFile(new URL('./VERSION', import.meta.url), 'utf8').catch(() => 'unknown')).trim();
+/** When this program started: the updater of a partner box waits until a new version has run a while. */
+const STARTED_AT = Math.floor(Date.now() / 1000);
 const VERIFICATION_KEY = JSON.parse(await readFile(new URL('../../src/services/ballot/semaphore-16.json', import.meta.url), 'utf8'));
 const PAGE_SIZE = 200; // ballots per read
 const BATCH_SIZE = 50; // openings per write
@@ -1038,7 +1042,10 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   await lookAtNode();
 
   async function health() {
-    const out = { ok: true, version: BOX_VERSION, client_api: API_VERSION, agent: ibc.agent, chain: chain.hash, serving: settings.contracts.length, node: 'ok', client, beacon: 'ok', count: state.last_error ? 'failing' : 'ok' };
+    const out = { ok: true, version: BOX_VERSION, started_at: STARTED_AT, client_api: API_VERSION, agent: ibc.agent, chain: chain.hash, serving: settings.contracts.length, node: 'ok', client, beacon: 'ok', count: state.last_error ? 'failing' : 'ok' };
+    // What the updater last did (release/updater.mjs writes it): not part of `ok`.
+    const update = await readJsonOr(join(dir, 'update.json'), null).catch(() => null);
+    if (update && typeof update === 'object') out.update = update;
     // "waiting": this box holds sealed ballots it could not pass on to its partner when it last tried.
     if (settings.peers.length > 0) out.pair = pairError ? 'waiting' : 'ok';
     // What this box found when it last looked at each partner; not part of `ok`, which is about this box alone.
@@ -1293,7 +1300,9 @@ export async function busy(dir) {
 
 // ─── Command line ────────────────────────────────────────────────────────────
 
-if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
+// Run as a program, also through a link (the installer starts the box as /opt/gloki-ballot-box/current/…,
+// a link to the release's folder): Node names a module by its real path, so the path given is resolved first.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const [command, dir, ...rest] = process.argv.slice(2);
   if (command === 'init' && dir && rest.length >= 2) {
     const made = await init(dir, ...rest);

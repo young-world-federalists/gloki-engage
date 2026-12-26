@@ -102,3 +102,24 @@ test('check says what would keep a box from starting, before it is restarted', a
   assert.match(client.text, /^refused/);
   assert.ok(again.some((f) => f.what === 'node address' && f.level === 'warn'), 'a loopback node address is named');
 });
+
+test('run through a link, as the installer starts it, the box and its updater still act as programs', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { symlink } = await import('node:fs/promises');
+  const { fileURLToPath } = await import('node:url');
+  const link = join(await mkdtemp(join(tmpdir(), 'box-link-')), 'current');
+  await symlink(fileURLToPath(new URL('../..', import.meta.url)), link);
+  for (const script of ['tools/ballot-box/box.mjs', 'tools/ballot-box/release/updater.mjs']) {
+    let code = 0;
+    let said = '';
+    try {
+      execFileSync(process.execPath, [join(link, script)], { stdio: 'pipe' });
+    } catch (err) {
+      code = err.status;
+      said = String(err.stderr);
+    }
+    // No command: it answers with its usage. A module that did not see it was run would say nothing and exit 0.
+    assert.equal(code, 2, script);
+    assert.match(said, /usage/, script);
+  }
+});

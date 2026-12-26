@@ -74,6 +74,13 @@ export async function look(target, fetcher = fetch) {
     for (const [peer, state] of Object.entries(h.peers ?? {})) {
       if (state !== 'ok') problems.push({ code: `peer ${peer} ${state}`, text: `says its partner ${peer} is ${state === 'down' ? 'down' : `${state}: voters' devices cannot use the pair for that vote`}` });
     }
+    // What its updater last did (tools/ballot-box/release/updater.mjs). A release waiting its 48 hours, or for its
+    // partner, is no trouble; one that was refused or rolled back is, and so is one held back by votes for two weeks.
+    const u = h.update && typeof h.update === 'object' ? h.update : null;
+    if (u?.status === 'rolled back') problems.push({ code: `update-rolled-back ${u.refused ?? ''}`, text: `went back to ${u.version ?? 'its previous release'} by itself: release ${u.refused ?? '?'} did not come up healthy` });
+    if (u?.status === 'refused') problems.push({ code: `update-refused ${u.next ?? ''}`, text: `refused release ${u.next ?? '?'}, which failed its check before it was installed` });
+    if (Array.isArray(u?.held_back) && u.held_back.length > 0 && u.status !== 'rolled back' && u.status !== 'refused') problems.push({ code: `update-held-back ${u.held_back.join(',')}`, text: `stays on ${u.version ?? 'its release'}: it refused or rolled back release ${u.held_back.join(', ')}, and waits for a later one` });
+    if (u?.status === 'held by votes') problems.push({ code: 'update-held', text: `has not installed release ${u.next ?? '?'} for two weeks because a vote was always running` });
     if (problems.length === 0 && h.ok !== true) problems.push({ code: 'not-ok', text: 'says it is not ok' });
   }
   const serving = h && typeof h.serving === 'number' ? h.serving : null;

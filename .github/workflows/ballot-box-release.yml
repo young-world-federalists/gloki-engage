@@ -1,0 +1,38 @@
+# Publishes a ballot box release when a tag box-v<version> is pushed:
+#
+#   git tag box-v1.0.1 && git push origin box-v1.0.1
+#
+# It builds the release from the tag (tools/ballot-box/release/build.mjs) and
+# attaches the tar and its manifest, unsigned. No box installs it until enough
+# signers have checked it against their own build and signed it (sign.sh), and
+# 48 hours have passed (release/updater.mjs). It deploys nothing.
+name: ballot box release
+
+on:
+  push:
+    tags: ['box-v*']
+
+permissions:
+  contents: write # to create the release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build
+        run: |
+          version="${GITHUB_REF_NAME#box-v}"
+          test "$(tr -d '[:space:]' < tools/ballot-box/VERSION)" = "$version" || { echo "tools/ballot-box/VERSION does not say $version"; exit 1; }
+          node tools/ballot-box/release/build.mjs dist "$GITHUB_SHA"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#box-v}"
+          gh release create "$GITHUB_REF_NAME" --latest=false --title "Ballot box $version" \
+            --notes "Not installed anywhere until enough signers sign it (tools/ballot-box/release/README.md). Manifest: ballot-box-$version.json." \
+            dist/*

@@ -343,6 +343,13 @@ the setting stays the same (resharing was not run by us).
 
 ## 4. Keeping it alive
 
+**Install once and let it update itself:** `release/README.md`. The installer
+sets the box up from a signed release, with restart settings for the box,
+drand, the web front and the node, and an updater that installs a new release
+only when two signers signed it, 48 hours after it came out, one box of a pair
+at a time, never while a vote runs, and rolls it back by itself if the box is
+not healthy afterwards. What follows is for a box run by hand from a checkout.
+
 Back up, and keep off the server:
 
 - `/var/lib/drand` (the daemon's key and **its share**). If a share is lost and

@@ -106,3 +106,17 @@ test('a box says which release it runs', async () => {
   assert.deepEqual(seen.problems, []);
   assert.match(seen.info, /runs box 1\.0\.0/);
 });
+
+test('an update that was rolled back or refused reaches the keeper; one that waits does not', async () => {
+  const back = await look(box, async () => answer(200, { ...healthy, update: { status: 'rolled back', version: '1.0.0', refused: '1.0.1' } }));
+  assert.match(back.problems[0].text, /went back to 1\.0\.0 by itself: release 1\.0\.1/);
+  const refused = await look(box, async () => answer(200, { ...healthy, update: { status: 'refused', version: '1.0.0', next: '1.0.1' } }));
+  assert.match(refused.problems[0].text, /refused release 1\.0\.1/);
+  const after = await look(box, async () => answer(200, { ...healthy, update: { status: 'current', version: '1.0.0', held_back: ['1.0.1'] } }));
+  assert.match(after.problems[0].text, /rolled back release 1\.0\.1/);
+  const held = await look(box, async () => answer(200, { ...healthy, update: { status: 'held by votes', next: '1.0.1' } }));
+  assert.equal(held.problems[0].code, 'update-held');
+  for (const status of ['waiting', 'waiting for partner', 'waiting for votes', 'current', 'paused']) {
+    assert.deepEqual((await look(box, async () => answer(200, { ...healthy, update: { status } }))).problems, [], status);
+  }
+});
