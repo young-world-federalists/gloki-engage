@@ -192,7 +192,8 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   `VITE_PUSH_RELAY_KEY`, never the pilot or beta. One mailbox per members-only community, keys from its pass
   (`services/push/`, `public/push-sw.js`, `tools/push-relay`; screens `components/push/`). A member's act sends
   one sealed code, no text; names show only if the person chose them. **Never send, ask or change anything
-  because someone seconded, backed, approved or voted.** Message codes are append only. `npm run test:push`.
+  because someone seconded, backed, approved or voted.** Message codes are append only. The relay is to run on node1
+  beside a ballot box (Eston's choice): three sentences in the app say so and are true only there (`docs/PUSH.md`). `npm run test:push`.
 - **Dates:** home lists open votes at the top; an issue card names the closing time. A card of a secret vote never
   knows that its reader voted: same requests, same words. The calendar file (`services/calendar.ts`) of a
   members-only community names neither the issue nor the community.

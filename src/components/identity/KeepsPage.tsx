@@ -73,6 +73,8 @@ const KeepsPage: React.FC = () => {
         // key it never gets, and it encrypts them to each device (tools/push-relay).
         ...(push ? [
           t('council.j.keeps.readers', "Whoever runs the notification server can see which devices share a community and when a message goes out and when a vote is due to close, not what the message says. Apple, Google or your browser's maker sees that this device got one."),
+          // Where the relay is installed: docs/PUSH.md, "Where the relay runs". Take it out if the relay moves.
+          t('council.j.keeps.machine', "The notification server runs on the same computer as one of Gloki's nodes and one of its ballot boxes. Whoever runs that computer could compare the times and network addresses each of them sees."),
           // `afterIssueWrite` and `afterIssueCreated` in services/push/onWrite.ts; services/push/send.ts sends it
           // whether or not the sender's own switch is on, and names no one. It sends `except` (the sender's own registration),
           // and its gap and scheduled time differ by kind of message.

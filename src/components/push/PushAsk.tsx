@@ -113,6 +113,8 @@ const Ask: React.FC = () => {
     <section className={styles.ask} aria-labelledby={titleId}>
       <h2 id={titleId} className={styles.askTitle}>{t('council.j.ask.title', "Get told when you're needed")}</h2>
       <p className={styles.askText}>{t('council.j.ask.body', 'A notice when a vote opens or is about to close, or when an issue needs people. Nothing else.')}</p>
+      {/* True while the relay is on node1: docs/PUSH.md, "Where the relay runs". */}
+      <p className={styles.askText}>{t('council.j.ask.tradeoff', 'One small trade-off: it makes secret votes very slightly less private, because the notices come from the same computer as one of the ballot boxes.')}</p>
       {failed && <p className={styles.askError} role="alert">{t('council.j.failed', 'Notifications could not be turned on. Try again.')}</p>}
       <div className={styles.askActions}>
         {state === 'needsHomeScreen' ? (

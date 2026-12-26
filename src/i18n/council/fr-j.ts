@@ -6,6 +6,7 @@ import type { Dictionary } from '../types';
 const fr: Dictionary = {
   'council.j.switch': "Prévenez-moi quand on a besoin de moi",
   'council.j.switch.hint': "Pour vos communautés réservées aux membres, sur cet appareil.",
+  'council.j.tradeoff': "Un petit compromis : cela rend les votes secrets très légèrement moins privés. Les avis partent du même ordinateur que l'une des urnes, géré par les Young World Federalists. Ils pourraient comparer les moments où votre appareil se connecte et ceux où des bulletins arrivent. Vous leur faites déjà confiance pour gérer cette urne honnêtement, et ceci en demande un peu plus.",
   'council.j.names': "Afficher les noms",
   'council.j.names.hint': "Désactivé : un avis dit seulement qu'il s'est passé quelque chose. Activé : il nomme la communauté et le sujet, et toute personne qui voit votre écran peut le lire.",
   'council.j.told.title': "Ce dont vous êtes prévenu",
@@ -17,6 +18,7 @@ const fr: Dictionary = {
   'council.j.told.note': "Voter n'envoie jamais d'avis, et un rappel arrive à tout le monde, qu'on ait voté ou non.",
   'council.j.shares.title': "Ce que cela partage",
   'council.j.shares.server': "Un serveur de notifications conserve l'adresse de notification de cet appareil et les communautés qu'il suit parmi les vôtres. Il peut voir quels appareils partagent une communauté, quand un message part et votre adresse réseau. Il ne peut pas lire le message, mais la personne qui le gère pourrait envoyer un avis avec ses propres mots.",
+  'council.j.keeps.machine': "Le serveur de notifications tourne sur le même ordinateur que l'un des nœuds de Gloki et l'une de ses urnes. La personne qui gère cet ordinateur pourrait comparer les heures et les adresses réseau que chacun d'eux voit.",
   'council.j.shares.maker': "Apple, Google ou l'éditeur de votre navigateur distribue l'avis. Ils apprennent que Gloki a envoyé quelque chose à cet appareil, et quand, mais pas quoi.",
   'council.j.shares.acts': "Même si ceci est désactivé : quand vous lancez un sujet, ajoutez une solution ou menez un vote dans une communauté réservée aux membres, votre navigateur demande au serveur de prévenir les autres.",
   'council.j.shares.off': "Désactiver les notifications supprime cet enregistrement. Il est aussi supprimé après 60 jours sans ouvrir Gloki.",
@@ -31,6 +33,7 @@ const fr: Dictionary = {
   'council.j.failed': "Les notifications n'ont pas pu être activées. Réessayez.",
   'council.j.ask.title': "Soyez prévenu quand on a besoin de vous",
   'council.j.ask.body': "Un avis quand un vote s'ouvre ou va se terminer, ou quand un sujet a besoin de monde. Rien d'autre.",
+  'council.j.ask.tradeoff': "Un petit compromis : cela rend les votes secrets très légèrement moins privés, car les avis partent du même ordinateur que l'une des urnes.",
   'council.j.ask.on': "Activer",
   'council.j.ask.how': "Montrez-moi comment",
   'council.j.ask.notNow': "Pas maintenant",

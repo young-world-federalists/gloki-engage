@@ -141,23 +141,29 @@ const PushSettings: React.FC = () => {
       return <p className={styles.text}>{t('council.j.unsupported', 'This browser cannot show notifications from Gloki.')}</p>;
     }
     return (
-      <div className={styles.switches}>
-        <PushSwitch
-          checked={state === 'on'}
-          busy={busy}
-          onToggle={() => void toggle()}
-          label={t('council.j.switch', "Tell me when I'm needed")}
-          hint={t('council.j.switch.hint', 'For your members-only communities, on this device.')}
-        />
-        {state === 'on' && (
+      <>
+        <div className={styles.switches}>
           <PushSwitch
-            checked={showNames}
-            onToggle={() => void toggleNames().catch(() => setTrouble('failed'))}
-            label={t('council.j.names', 'Show names')}
-            hint={t('council.j.names.hint', 'Off: a notice says only that something happened. On: it names the community and the issue, and anyone who sees your screen can read it.')}
+            checked={state === 'on'}
+            busy={busy}
+            onToggle={() => void toggle()}
+            label={t('council.j.switch', "Tell me when I'm needed")}
+            hint={t('council.j.switch.hint', 'For your members-only communities, on this device.')}
           />
-        )}
-      </div>
+          {state === 'on' && (
+            <PushSwitch
+              checked={showNames}
+              onToggle={() => void toggleNames().catch(() => setTrouble('failed'))}
+              label={t('council.j.names', 'Show names')}
+              hint={t('council.j.names.hint', 'Off: a notice says only that something happened. On: it names the community and the issue, and anyone who sees your screen can read it.')}
+            />
+          )}
+        </div>
+        {/* True while the relay is on node1 (docs/PUSH.md, "Where the relay runs"). Eston, 26 Dec 2026: say it where people opt in. */}
+        <p className={styles.text}>
+          {t('council.j.tradeoff', 'One small trade-off: this makes secret votes very slightly less private. The notices come from the same computer as one of the ballot boxes, run by Young World Federalists. They could compare when your device connects with when ballots arrive. You already trust them to run that box honestly, and this adds a little to it.')}
+        </p>
+      </>
     );
   };
 

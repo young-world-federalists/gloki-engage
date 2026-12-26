@@ -9,6 +9,7 @@ let me = '0xME';
 let subscribed: unknown = null;
 let permission = 'granted';
 let relayDown = false;
+let exp = 1;
 const asked: string[] = [];
 
 const subscription = {
@@ -27,13 +28,13 @@ Object.defineProperty(globalThis, 'navigator', {
   value: { serviceWorker: { register: async () => registration, ready: Promise.resolve(registration), getRegistration: async () => registration } },
 });
 Object.assign(globalThis, {
-  window: { PushManager: 1, Notification: 1, indexedDB: 1 },
+  window: { PushManager: 1, Notification: 1, indexedDB: 1, location: { pathname: '/' } },
   indexedDB: {},
   Notification: { get permission() { return permission; }, requestPermission: async () => permission },
   fetch: async (url: string, init: RequestInit) => {
     if (relayDown) throw new TypeError('down');
     asked.push(`${init.method} ${url.replace('https://relay.test', '')}`);
-    return init.method === 'DELETE' ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ exp: 1 }));
+    return init.method === 'DELETE' ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ exp }));
   },
 });
 
@@ -107,4 +108,27 @@ test('names are kept only while on, and sign-out never rejects', async () => {
   relayDown = true;
   await device.forgetOnSignOut();
   assert.equal(held.issues.size + held.boxes.size + held.kv.size, 0);
+});
+
+test('a renewal waits while an issue is on the screen, unless the registration is about to end', async (t) => {
+  const day = 24 * 60 * 60;
+  const now = Date.now();
+  const place = (globalThis as unknown as { window: { location: { pathname: string } } }).window.location;
+  const opened = async (pathname: string, days: number) => {
+    place.pathname = pathname;
+    t.mock.method(Date, 'now', () => now + days * day * 1000);
+    asked.length = 0;
+    await device.renewOnOpen(['closed']);
+    return asked.length;
+  };
+  t.after(() => { place.pathname = '/'; exp = 1; });
+  exp = Math.floor(now / 1000) + 60 * day;
+  await device.turnOn(['closed']);
+  // A renewal starts at a random moment; here at once.
+  const later = globalThis.setTimeout;
+  t.mock.method(globalThis, 'setTimeout', (run: () => void) => later(run, 0));
+  assert.equal(await opened('/', 3), 0);
+  assert.equal(await opened('/initiative/h/a/c/i', 8), 0);
+  assert.equal(await opened('/initiative/h/a/c/i', 50), 1);
+  assert.equal(await opened('/', 58), 1);
 });

@@ -6,6 +6,7 @@ import type { Dictionary } from '../types';
 const sw: Dictionary = {
   'council.j.switch': "Niambie ninapohitajika",
   'council.j.switch.hint': "Kwa jumuiya zako za wanachama pekee, kwenye kifaa hiki.",
+  'council.j.tradeoff': "Kuna gharama ndogo: hii inapunguza kidogo sana usiri wa kura za siri. Arifa zinatoka kwenye kompyuta ileile yenye mojawapo ya masanduku ya kura, inayoendeshwa na Young World Federalists. Wangeweza kulinganisha wakati kifaa chako kinapounganisha na wakati kura zinapofika. Tayari unawaamini kuendesha sanduku hilo kwa uaminifu, na hii inaongeza kidogo tu.",
   'council.j.names': "Onyesha majina",
   'council.j.names.hint': "Ikiwa imezimwa: arifa inasema tu kwamba kuna kitu kimetokea. Ikiwa imewashwa: inataja jumuiya na suala, na yeyote anayeona skrini yako anaweza kuisoma.",
   'council.j.told.title': "Utakayojulishwa",
@@ -17,6 +18,7 @@ const sw: Dictionary = {
   'council.j.told.note': "Kupiga kura hakutumi arifa kamwe, na kikumbusho kinamfikia kila mtu, awe amepiga kura au la.",
   'council.j.shares.title': "Kinachoshirikiwa",
   'council.j.shares.server': "Seva ya arifa inahifadhi anwani ya arifa ya kifaa hiki na jumuiya zako ambazo kifaa hiki kinazisikiliza. Inaweza kuona ni vifaa gani vinashiriki jumuiya moja, ujumbe unatumwa lini na anwani yako ya mtandao. Haiwezi kusoma ujumbe, lakini anayeiendesha angeweza kutuma arifa kwa maneno yake mwenyewe.",
+  'council.j.keeps.machine': "Seva ya arifa inaendeshwa kwenye kompyuta ileile yenye nodi mojawapo ya Gloki na mojawapo ya masanduku yake ya kura. Anayeendesha kompyuta hiyo angeweza kulinganisha nyakati na anwani za mtandao ambazo kila kimoja kinaona.",
   'council.j.shares.maker': "Apple, Google au mtengenezaji wa kivinjari chako ndiye anayefikisha arifa. Wanajua kwamba Gloki imetuma kitu kwa kifaa hiki, na lini, lakini si nini.",
   'council.j.shares.acts': "Hata kama hii imezimwa: unapoanzisha suala, kuongeza suluhisho au kuendesha kura katika jumuiya ya wanachama pekee, kivinjari chako kinaiomba seva iwaarifu wengine.",
   'council.j.shares.off': "Ukizima, rekodi hiyo inafutwa. Pia inafutwa baada ya siku 60 bila kufungua Gloki.",
@@ -31,6 +33,7 @@ const sw: Dictionary = {
   'council.j.failed': "Arifa hazikuweza kuwashwa. Jaribu tena.",
   'council.j.ask.title': "Julishwa unapohitajika",
   'council.j.ask.body': "Arifa wakati kura inafunguliwa au inakaribia kufungwa, au suala linapohitaji watu. Hakuna kingine.",
+  'council.j.ask.tradeoff': "Kuna gharama ndogo: hii inapunguza kidogo sana usiri wa kura za siri, kwa sababu arifa zinatoka kwenye kompyuta ileile yenye mojawapo ya masanduku ya kura.",
   'council.j.ask.on': "Washa",
   'council.j.ask.how': "Nionyeshe jinsi",
   'council.j.ask.notNow': "Si sasa",

@@ -45,9 +45,12 @@ It **could** also:
 Members, anyone who was let into the community once, and whoever runs a
 member's node can derive the keys. The sealing does not protect against them.
 
-**Do not run it on a machine that runs an ibc node or a ballot box.** Seeing
+**A machine that runs no ibc node and no ballot box is the better place.** Seeing
 when a device acts, next to what arrives on a node or a box at the same time,
-could tie a person to an action or to a ballot.
+gives whoever runs the machine more to tie a person to an action or to a
+ballot with. Gloki's own relay is to run next to both, by choice, and the app
+says so where people turn notifications on (`docs/PUSH.md`, "Where the relay
+runs"). If yours does too, follow "Next to a node or a ballot box" below.
 
 ## Limits it keeps
 
@@ -61,7 +64,7 @@ The daily counts (of addresses, only a scrambled form) are kept in memory and st
 
 ## Install on a small Ubuntu server
 
-You need a server of its own, a DNS name that points at it (here
+You need a server, a DNS name that points at it (here
 `push.example.org`), Node 22 in `/usr/bin/node`, and Caddy.
 
 1. Make a user and the folders, and copy this folder to the server:
@@ -118,6 +121,46 @@ You need a server of its own, a DNS name that points at it (here
 6. Check it: `curl https://push.example.org/health` answers
    `{"ok":true,"version":"1", ...}`. `ok` is false when the state file cannot be
    written, or when the push services refuse the relay's key.
+
+## Next to a node or a ballot box
+
+Do this only when no secret vote is open on that machine, and keep a copy of the
+Caddyfile first. Follow the steps above with these changes:
+
+- **In step 3**, leave `port` out and add a socket file:
+
+      "socket": "/run/gloki-push-relay/relay.sock",
+
+- **In step 4**, before the relay starts, add the two files that shut it off from
+  its neighbours. The second lists the machine's own public addresses, because a
+  program can reach a port on its own machine through those too:
+
+      sudo install -d /etc/systemd/system/gloki-push-relay.service.d
+      sudo cp shared-machine.conf /etc/systemd/system/gloki-push-relay.service.d/
+      printf '[Service]\nIPAddressDeny=%s\n' "$(hostname -I | xargs)" | \
+        sudo tee /etc/systemd/system/gloki-push-relay.service.d/own-addresses.conf
+
+  Look at the folders named under `InaccessiblePaths` in `shared-machine.conf`
+  and add any other that the node, the box or drand uses. If the machine asks a
+  name server other than 127.0.0.53 (`cat /etc/resolv.conf`) and it is on a
+  denied address, add it to `IPAddressAllow`.
+
+- **In step 5**, do not replace the Caddyfile: it serves the node and the box.
+  Add only the site, and the `log default` lines if the block at the top does not
+  have them. The site's line is
+
+      reverse_proxy unix//run/gloki-push-relay/relay.sock
+
+  Run `sudo caddy validate --config /etc/caddy/Caddyfile` before the reload.
+  Reload, never restart: a restart drops the node's open connections.
+
+- **After step 6**, check that the wall stands. Each of these has to fail, with
+  the port of the node, then of the box:
+
+      sudo systemd-run --pipe --wait -p IPAddressDeny="localhost $(hostname -I | xargs)" \
+        -p IPAddressAllow=127.0.0.53 curl -m 5 http://127.0.0.1:<port>/
+
+  and open the box's own `/health` page: it has to say `"ok": true` as before.
 
 ## Settings for the app build
 

@@ -18,6 +18,8 @@ import { currentPlace } from '../../utils/homeScreen.ts';
 export type PushState = 'absent' | 'needsHomeScreen' | 'unsupported' | 'blocked' | 'off' | 'on';
 
 const RENEW_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+/** From here on a registration is renewed on any page. */
+const RENEW_ANYWHERE_S = 14 * 24 * 60 * 60;
 const FORGET_WITHIN_MS = 3000;
 /** A browser whose worker or push service never answers must not leave the switch turning. */
 const TURN_ON_WITHIN_MS = 20_000;
@@ -195,6 +197,16 @@ export async function turnOff(): Promise<void> {
   await wipe(false);
 }
 
+/**
+ * True while a renewal should wait for another visit: the person is reading an issue, where they may
+ * be about to vote. The relay can share a machine with a ballot box, and its request must not stand
+ * beside a ballot. The same whether or not there is a vote, or the person has voted.
+ */
+function readingAnIssue(held: Box[]): boolean {
+  if (!/\/initiative\//.test(window.location.pathname)) return false;
+  return held.every((box) => box.exp - Date.now() / 1000 > RENEW_ANYWHERE_S);
+}
+
 async function renew(communityIds: string[]): Promise<void> {
   // Not at the moment of opening: the requests would mark when this person opened the app.
   await new Promise((resolve) => setTimeout(resolve, 5000 + Math.random() * 35000));
@@ -206,9 +218,10 @@ async function renew(communityIds: string[]): Promise<void> {
   }
   const mine = generation;
   await keepCurrentWords();
+  const held = await all<Box>('boxes');
+  if (readingAnIssue(held)) return;
   const subscription = await subscribe();
   const changed = (await get('kv', 'endpoint')) !== subscription.endpoint || (await get('kv', 'stale')) === true;
-  const held = await all<Box>('boxes');
   const open = (await get<string[]>('kv', 'open')) ?? [];
   let done = true;
   for (const communityId of communityIds) {

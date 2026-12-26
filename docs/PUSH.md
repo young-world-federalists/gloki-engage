@@ -24,7 +24,7 @@ pilot or the beta, and never in demo mode.
 
 | Who | Can see |
 |---|---|
-| Relay | Which devices share a mailbox, their push addresses, network addresses, when messages go out, which registered device sent one, scheduled times (a vote's closing), and so often what kind of act it was. Not the message. |
+| Whoever runs the relay's machine | Which devices share a mailbox, their push addresses, network addresses, when messages go out, which registered device sent one, scheduled times (a vote's closing), and so often what kind of act it was. Not the message. |
 | Apple, Google, Mozilla, Microsoft | That this device got something from Gloki, and when. |
 | Anyone at the device's screen | The notice. With "Show names" on, the community and the issue. |
 
@@ -36,6 +36,28 @@ pilot or the beta, and never in demo mode.
 - Whoever runs the relay could send a notice in their own words, or drop, delay or repeat one.
 - A notice can be lost: it is not a record of anything.
 - On an iPhone notifications work only from the home screen icon.
+
+## Where the relay runs
+
+On node1, next to a node and a ballot box (Eston, 26 Dec 2026: no second server is paid for, and the
+opt-in says what that costs). A machine of its own would be better, for this reason:
+
+- node1 already sees the network addresses of the people who use it, and when a device hands a
+  ballot to its box. With the relay it also sees which addresses belong to registered devices, and
+  when each registers, renews or sends. A device's push address stays the same, so visits months
+  apart can be tied together. That gives more to compare with the moment a ballot arrives.
+- It opens no ballot, and matching a ballot to an address still takes both boxes, except in the last
+  ten minutes of a vote (`services/ballot/README.md`). It matters most in a small community and then.
+- What the app does about it: nothing is sent or asked because someone voted, and a registration is
+  not renewed while an issue is on the screen (`readingAnIssue` in `device.ts`), unless it would soon
+  end. Turning on from the ask card is not offered at the Vote step.
+- What the setup does (`tools/push-relay/shared-machine.conf`): a relay that is broken into cannot
+  reach the node, the box or drand on that machine, nor take its memory. It hides nothing from
+  whoever runs the machine.
+
+Three sentences in the app are true only while it runs there: `council.j.tradeoff`,
+`council.j.ask.tradeoff` and `council.j.keeps.machine`. **Take them out if the relay moves, and put
+them back if it returns.**
 - Relay caps (registrations, sends a day, notices a device): `tools/push-relay/README.md`.
 
 ## Messages
@@ -64,8 +86,8 @@ An act that is a vote must never send.
 
 ## Switching it on
 
-1. Run the relay on a server of its own, not one with a node or a ballot box
-   (`tools/push-relay/README.md`).
+1. Install the relay (`tools/push-relay/README.md`; on node1 the section "Next to a node or a
+   ballot box"). Never while a secret vote is open there.
 2. Build the app with `VITE_PUSH_RELAY` (its address) and `VITE_PUSH_RELAY_KEY` (its public key),
    and hand both to the publish workflow. Without both the build has no notifications.
 

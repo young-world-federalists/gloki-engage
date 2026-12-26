@@ -22,8 +22,8 @@
 //   node tools/push-relay/relay.mjs check <dir>
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { chmod, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { isAbsolute, join } from 'node:path';
 import { makeDelivery } from './delivery.mjs';
 import { openStore } from './store.mjs';
 import { b64u, bytesOf, checkSubscription, keyedHash, newVapidKey, vapidPublicKey, vapidSigner } from './webpush.mjs';
@@ -100,8 +100,9 @@ const isSubject = (value) => {
 /** Reads and checks the settings and the key. Throws with what is wrong, in words. */
 export async function load(dir) {
   const settings = JSON.parse(await readFile(join(dir, 'relay.json'), 'utf8'));
-  const { port = DEFAULT_PORT, origins, subject, testHosts = [] } = settings;
+  const { port = DEFAULT_PORT, socket, origins, subject, testHosts = [] } = settings;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('relay.json: port is not a port number');
+  if (socket !== undefined && (typeof socket !== 'string' || !isAbsolute(socket) || !socket.endsWith('.sock'))) throw new Error('relay.json: socket must be a full path that ends in .sock');
   if (!Array.isArray(origins) || origins.length === 0 || !origins.every(originOf)) {
     throw new Error('relay.json: origins must list the addresses of the app, such as "https://app.example.org"');
   }
@@ -112,7 +113,7 @@ export async function load(dir) {
   const keyFile = join(dir, 'vapid.key');
   if ((await stat(keyFile)).mode & 0o077) throw new Error('vapid.key can be read by others: chmod 600 it');
   const jwk = JSON.parse(await readFile(keyFile, 'utf8'));
-  return { port, origins: origins.map(originOf), subject, testHosts, jwk };
+  return { port, socket, origins: origins.map(originOf), subject, testHosts, jwk };
 }
 
 // ─── Requests ────────────────────────────────────────────────────────────────
@@ -151,10 +152,13 @@ async function body(req, most) {
 
 const isLoopback = (address) => address === '::1' || /^(::ffff:)?127\./.test(address ?? '');
 
-/** Who a request comes from. Behind the proxy on this machine, the last address the proxy added. */
+/**
+ * Who a request comes from. Behind the proxy on this machine, the last address the proxy added.
+ * A socket file has no address of its own: only programs on this machine can reach it.
+ */
 function addressOf(req) {
   const socket = req.socket.remoteAddress ?? '';
-  const forwarded = isLoopback(socket) ? String(req.headers['x-forwarded-for'] ?? '').split(',').pop().trim() : '';
+  const forwarded = socket === '' || isLoopback(socket) ? String(req.headers['x-forwarded-for'] ?? '').split(',').pop().trim() : '';
   return forwarded || socket;
 }
 
@@ -357,14 +361,23 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
   });
   server.headersTimeout = 10_000;
   server.requestTimeout = 15_000;
-  await new Promise((resolve, reject) => server.once('error', reject).listen(port ?? settings.port, '127.0.0.1', resolve));
+  // A socket file instead of a port lets the system close this machine's own ports to the relay
+  // (shared-machine.conf). One left by a crash is in the way, and is not a running relay: systemd runs one.
+  if (settings.socket) {
+    await rm(settings.socket, { force: true });
+    await new Promise((resolve, reject) => server.once('error', reject).listen(settings.socket, resolve));
+    await chmod(settings.socket, 0o666); // the proxy runs as another user, as it could use a port
+  } else {
+    await new Promise((resolve, reject) => server.once('error', reject).listen(port ?? settings.port, '127.0.0.1', resolve));
+  }
 
   const ticker = setInterval(tick, limits.tickMs);
   tick(); // what came due while the relay was down
 
   return {
     server,
-    port: server.address().port,
+    port: settings.socket ? null : server.address().port,
+    where: settings.socket ?? `127.0.0.1:${server.address().port}`,
     vapid,
     tick,
     idle: delivery.idle,
@@ -393,13 +406,13 @@ if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
       console.log('now set origins and subject in relay.json, then run check');
     } else if (command === 'serve' && dir) {
       const relay = await serve(dir);
-      console.log(`push relay on 127.0.0.1:${relay.port}`);
+      console.log(`push relay on ${relay.where}`);
       const stop = () => void relay.stop().then(() => process.exit(0));
       process.once('SIGTERM', stop);
       process.once('SIGINT', stop);
     } else if (command === 'check' && dir) {
       const settings = await load(dir);
-      console.log(`settings are fine; port ${settings.port}, sites ${settings.origins.join(', ')}, contact ${settings.subject}`);
+      console.log(`settings are fine; ${settings.socket ? `socket ${settings.socket}` : `port ${settings.port}`}, sites ${settings.origins.join(', ')}, contact ${settings.subject}`);
       console.log(`public key, for VITE_PUSH_RELAY_KEY: ${vapidPublicKey(settings.jwk)}`);
       if (settings.testHosts.length > 0) console.log(`warning: testHosts is set (${settings.testHosts.join(', ')})`);
     } else {

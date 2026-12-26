@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createDecipheriv, createECDH, createHash, createPublicKey, hkdfSync, randomBytes, verify } from 'node:crypto';
 import { once } from 'node:events';
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -453,10 +453,29 @@ test('sixty requests a minute from one address, by what the proxy added last', a
   assert.equal((await from('192.0.2.1')).status, 200);
 });
 
+test('on a socket file: any program here may connect, and the address is what the proxy added', async (t) => {
+  const dir = await folder(t, []);
+  const socket = join(dir, 'relay.sock');
+  await writeFile(join(dir, 'relay.json'), JSON.stringify({ socket, origins: [APP], subject: 'https://relay.example.org' }));
+  // What a crash leaves behind must not stop the next start.
+  await writeFile(socket, '');
+  const relay = await serve(dir, { limits: { perIpPerMinute: 2 } });
+  t.after(() => relay.stop());
+  assert.equal(relay.where, socket);
+  assert.equal((await stat(socket)).mode & 0o777, 0o666);
+  const from = (address) => new Promise((resolve, reject) => {
+    request({ socketPath: socket, path: '/v1/info', headers: { 'x-forwarded-for': address } }, (res) => {
+      res.resume();
+      resolve(res.statusCode);
+    }).on('error', reject).end();
+  });
+  assert.deepEqual([await from('192.0.2.1'), await from('192.0.2.1'), await from('192.0.2.1'), await from('192.0.2.2')], [200, 200, 429, 200]);
+});
+
 test('will not start without its settings', async (t) => {
   const dir = await folder(t, []);
   const write = (more) => writeFile(join(dir, 'relay.json'), JSON.stringify({ port: 0, origins: [APP], subject: 'mailto:relay@example.org', ...more }));
-  for (const more of [{ origins: [] }, { origins: ['*'] }, { origins: [`${APP}/path`] }, { subject: '' }, { subject: 'relay@example.org' }, { testHosts: ['https://example.org'] }]) {
+  for (const more of [{ origins: [] }, { origins: ['*'] }, { origins: [`${APP}/path`] }, { subject: '' }, { subject: 'relay@example.org' }, { testHosts: ['https://example.org'] }, { socket: 'relay.sock' }, { socket: '/etc/passwd' }]) {
     await write(more);
     await assert.rejects(serve(dir), JSON.stringify(more));
   }
