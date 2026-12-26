@@ -6,6 +6,7 @@ import { isDemoDataMode } from '../services/dataMode';
 import { SECRET_BALLOT_PROPERTY } from '../services/contracts/secretBallot';
 import { mandateRecord, needsVoterList, signsOf, type MandateRecord, type RecordSolution, type RecordWords } from '../services/pathway/mandateRecord';
 import { pathwayFormat } from '../services/pathway/progressMessages';
+import { solutionAnswer } from '../services/pathway/solutionFields';
 import { votersOf } from '../services/pathway/voters';
 import { useCommunityTrust } from './useCommunityTrust';
 import { useMemberList } from './useVoters';
@@ -37,8 +38,8 @@ export type MandateState = 'sample' | 'loading' | 'noResult' | 'ready' | 'error'
 
 const VOTE = 'vote' as const;
 
-/** The winning solution's cause: its words, deleted by its writer, or not known. */
-type WinnerCause = { kind: 'text'; text: string } | { kind: 'deleted' } | null;
+/** What the winning solution answers: a cause's words, a cause its writer deleted, "something else", or not known. */
+type WinnerCause = { kind: 'text'; text: string } | { kind: 'deleted' } | { kind: 'other'; reason: string } | null;
 
 export interface UseMandateResult {
   /** The mandate's words, in the shape the document and its data view use. */
@@ -92,8 +93,11 @@ function emptyMandate(id: string | undefined): PublishedMandate {
 }
 
 function causeOf(winner: RecordSolution | null, causes: MandateCause[] | null): WinnerCause {
-  if (!winner?.causeId || causes === null) return null;
-  const found = causes.find((c) => c.id === winner.causeId);
+  const answer = solutionAnswer(winner?.causeId);
+  // The solution holds the reason itself, so it shows even when the causes could not be read.
+  if (answer.kind === 'other') return answer;
+  if (answer.kind === 'none' || causes === null) return null;
+  const found = causes.find((c) => c.id === answer.causeId);
   if (found && !found.deleted && found.text) return { kind: 'text', text: found.text };
   return { kind: 'deleted' };
 }
@@ -205,6 +209,7 @@ export function useMandate(
   const winnerCause = useMemo(() => causeOf(winner, src?.causes ?? null), [winner, src]);
 
   const mandate = useMemo<PublishedMandate>(() => {
+    const answer = solutionAnswer(winner?.causeId);
     const base = emptyMandate(initiativeId);
     const words: PublishedMandate = {
       ...base,
@@ -232,7 +237,7 @@ export function useMandate(
         eligible: record.eligible ?? 0,
         voters: record.voters,
       },
-      causeId: winner?.causeId,
+      causeId: answer.kind === 'cause' ? answer.causeId : undefined,
       causeText: winnerCause?.kind === 'text' ? winnerCause.text : undefined,
       causeResolvable: src.causes !== null,
       assessments: winner ? src.assessments.filter((a) => a.proposalId === winner.id) : [],

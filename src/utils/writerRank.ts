@@ -2,6 +2,7 @@ import type { Comment, CommentVote } from '../components/collaboration/flows/dis
 import { normalizeTimestamp } from '../components/collaboration/flows/discussion/discussionApi';
 
 import type { ImpactAssessment } from '../components/collaboration/flows/voting/approvalApi';
+import { sameCause } from '../services/pathway/solutionFields';
 import { tallyVotes } from './causes';
 
 /** Plain UTF-16 code-unit comparison (reproducible across locales, no locale-sensitive collation). */
@@ -113,8 +114,9 @@ function orderByRank(keys: string[], writers: WriterScore[]): string[] {
 
 /**
  * F8 eligibility ladder. `excluded(k)` — the solution's author/co-authors, the author/co-authors
- * of every OTHER solution sharing its `causeId` (only when `causeId` is non-empty), and every
- * existing assessor's author — is NEVER relaxed at any rung. Rungs, in order: `strict` (top 10
+ * of every OTHER solution answering the same cause (`sameCause`: solutions that name no cause, or
+ * answer "something else", share none), and every existing assessor's author — is NEVER relaxed at
+ * any rung. Rungs, in order: `strict` (top 10
  * by `total` ∧ `causeScore > 0`) → `no-floor` (top 10, no floor) → `top-25` (top 25) →
  * `any-verified` (`verifiedKeys`). Returns the first rung whose filtered set has at least
  * `ASSESSORS_PER_SOLUTION − existing.length` members; if none does, returns the last rung
@@ -133,11 +135,9 @@ export function eligibleAssessors(args: {
   if (existing.length >= ASSESSORS_PER_SOLUTION) return { keys: [], rung: 'strict' };
 
   const excluded = new Set<string>(authorsOf(proposal));
-  if (proposal.causeId) {
-    for (const p of allProposals) {
-      if (p.causeId === proposal.causeId) {
-        for (const k of authorsOf(p)) excluded.add(k);
-      }
+  for (const p of allProposals) {
+    if (sameCause(p.causeId, proposal.causeId)) {
+      for (const k of authorsOf(p)) excluded.add(k);
     }
   }
   for (const a of existing) excluded.add(a.author);
