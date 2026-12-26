@@ -16,6 +16,8 @@ const fr: Dictionary = {
   'approval.prompt.go': 'Continuer',
   'approval.prompt.verifyTitle': 'Vous avez vos garants',
   'approval.prompt.verifyBody': 'Il reste une étape. Confirmez avec votre clé d’accès (passkey) et votre compte sera vérifié.',
+  'approval.prompt.renewTitle': 'Gloki a été mis à jour',
+  'approval.prompt.renewBody': 'Approuvez une fois la nouvelle version avec votre clé d’accès (passkey). Ensuite, Gloki ne vous la demande plus à chaque étape.',
   'common.cancel': 'Annuler',
   'common.save': 'Enregistrer',
   'common.confirm': 'Confirmer',

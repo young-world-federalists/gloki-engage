@@ -15,6 +15,8 @@ const sw: Dictionary = {
   'approval.prompt.go': 'Endelea',
   'approval.prompt.verifyTitle': 'Umepata wadhamini wako',
   'approval.prompt.verifyBody': 'Imebaki hatua moja. Thibitisha kwa ufunguo wako wa kuingia (passkey) na utakuwa umethibitishwa.',
+  'approval.prompt.renewTitle': 'Gloki imesasishwa',
+  'approval.prompt.renewBody': 'Idhinisha toleo jipya mara moja kwa ufunguo wako wa kuingia (passkey). Baada ya hapo Gloki haitauliza tena kila hatua.',
   'common.cancel': 'Ghairi',
   'common.save': 'Hifadhi',
   'common.confirm': 'Thibitisha',

@@ -35,6 +35,8 @@ const ApprovalPrompt: React.FC = () => {
   };
 
   const finishing = ask.purpose === 'finishVerification';
+  // Gloki changed a contract since the user trusted it (services/ibc.ts, renewTrust).
+  const renewing = ask.purpose === 'renewTrust';
 
   return (
     <Modal
@@ -43,7 +45,7 @@ const ApprovalPrompt: React.FC = () => {
       closeOnBackdrop={false}
       onClose={() => done(ask.dismiss)}
       closeLabel={t('common.close', 'Close')}
-      title={finishing ? t('approval.prompt.verifyTitle', 'You have your vouches') : ask.again ? t('approval.prompt.againTitle', 'Confirm once more') : t('approval.prompt.title', 'Confirm with your passkey')}
+      title={finishing ? t('approval.prompt.verifyTitle', 'You have your vouches') : renewing ? t('approval.prompt.renewTitle', 'Gloki has been updated') : ask.again ? t('approval.prompt.againTitle', 'Confirm once more') : t('approval.prompt.title', 'Confirm with your passkey')}
       footer={
         <div data-approval-prompt>
           {/* Opens the node's page from this click: browsers allow it only here. */}
@@ -54,6 +56,8 @@ const ApprovalPrompt: React.FC = () => {
       <p>
         {finishing
           ? t('approval.prompt.verifyBody', 'One step is left. Confirm with your passkey and you are verified.')
+          : renewing
+          ? t('approval.prompt.renewBody', 'Approve the new version once with your passkey. Then Gloki stops asking at every step.')
           : ask.again
           ? t('approval.prompt.againBody', 'This step needs your passkey a second time. Nothing has gone wrong.')
           : t('approval.prompt.body', 'Your node will open and ask for your passkey. Gloki never does this without you.')}
