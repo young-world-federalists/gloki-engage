@@ -9,6 +9,7 @@ import { errorText, reportError } from '../../services/errorText';
 import { useRequesterSummaries, useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { vouch } from '../../services/verificationRegistry';
 import { refreshKnocks } from '../../hooks/useDoorKnocks';
+import { inTap } from '../../services/ibc';
 
 interface LetInProps {
   communityId: string;
@@ -202,7 +203,7 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
       {already && (
         <p id="letInProblem" className={styles.problem} role="alert">{t('members.letIn.already', 'This person is already a member.')}</p>
       )}
-      <Button variant="primary" loading={busy} disabled={!agent || already} onClick={handleLetIn} className={styles.cta}>
+      <Button variant="primary" loading={busy} disabled={!agent || already} onClick={() => void inTap(handleLetIn)} className={styles.cta}>
         {requesterName
           ? t('members.letIn.ctaNamed', 'Let {name} in', { name: requesterName })
           : t('members.letIn.cta', 'Let them in')}
@@ -226,7 +227,7 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
             {t('council.b.vouch.meaning', 'Vouch only for someone you know: you have met them, or worked with them over time. One video call with a stranger is not enough. You cannot take a vouch back.')}
           </p>
           {vouchOutcome?.tone !== 'success' && (
-            <Button variant="primary" loading={vouching} onClick={handleVouch}>
+            <Button variant="primary" loading={vouching} onClick={() => void inTap(handleVouch)}>
               {t('members.letIn.vouchCta', 'Yes, I know them: vouch')}
             </Button>
           )}

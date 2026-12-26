@@ -48,6 +48,7 @@ import { heartsOf, leadersOf, moveIssue, readCauses, readOpenVote, shortWords } 
 import { clearOwnMove, countedBallots, isLater, logEntry, markOwnMove, moveFailure, type MoveFailure } from './moving';
 import type { BoxFacts, NowNextState } from './useProgressInput';
 import styles from './nowNext.module.scss';
+import { inTap } from '../../../services/ibc';
 
 export interface MoveOnPanelProps {
   state: NowNextState;
@@ -440,7 +441,7 @@ export default function MoveOnPanel({
               size="lg"
               loading={moving}
               disabled={!!effects.refusal || (planPick.kind === 'pick' && typeof pickedMoment(planPick, chips, false) !== 'string')}
-              onClick={() => void doMove()}
+              onClick={() => void inTap(doMove)}
             >
               {label}
             </Button>

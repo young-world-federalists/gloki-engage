@@ -12,6 +12,7 @@
 // A contract is read from the user's own copy when they hold it (as a partner
 // or a guest); otherwise from its host's public copy. A write needs a copy, so
 // writing to a contract the user doesn't hold joins it as a guest first.
+import * as ibcClient from '@ouripoupko/ibc';
 import {
   Ibc,
   IbcApp,
@@ -29,6 +30,8 @@ import {
   type StreamStatus,
 } from '@ouripoupko/ibc';
 import { TRUSTED_SOURCES } from './contractSources';
+import { getStoredLocale, translate } from '../i18n';
+import { isDemoDataMode } from './dataMode';
 import { coded, errorCode } from './errorText';
 import { CLIENT_FIRST_DELAY_MS, reconnectPacer, visibilityCatchUp } from './liveSync';
 import { readGates } from './readGate';
@@ -117,7 +120,7 @@ if (typeof document !== 'undefined') {
  * closing it calls `dismiss`. `purpose` names a step the app starts by itself,
  * so the dialog can say why it opened.
  */
-export type ApprovalPurpose = 'finishVerification';
+export type ApprovalPurpose = 'finishVerification' | 'renewTrust';
 type ApprovalPrompter = (again: boolean, proceed: () => void, dismiss: () => void, purpose?: ApprovalPurpose) => void;
 let prompter: ApprovalPrompter | null = null;
 
@@ -151,9 +154,183 @@ function connected(): IbcApp {
 
 const appKeyOf = (a: IbcApp): string => toHex(a.ibc!.appKey!.publicKey);
 
-/** Opens the node's approval page for `request`, from a click (see Approvals). */
+// ─── Trust after an update ──────────────────────────────────────────────────
+//
+// The node keeps the user's trust per contract source, as it was when they
+// approved it. When this app ships a changed source (a contract's new version,
+// or a new contract), nothing of it is trusted yet: every read, write, join or
+// deploy on it would open the node's page, one passkey each. So the first
+// such action asks once to trust the app's sources as they are now, and then
+// carries on silently. The node's page shows what the user approved before as
+// it was, so a source or function they left out stays out. It asks at most
+// once per set of sources (TRUSTED_SOURCES), per agent, in this browser.
+
+const RENEWED_KEY = 'gloki.trustRenewed';
+// The functions the node asks about each time, whatever the user trusts:
+// needing the passkey for these says nothing about an update.
+const ASKED_ANYWAY = new Set(TRUSTED_SOURCES.flatMap((s) => s.exclude ?? []));
+let sourcesStampCache: string | null = null;
+// Asked on this page already (or being asked: `renewing`).
+let trustAskedThisPage = false;
+let renewing: Promise<boolean> | null = null;
+
+function sourcesStamp(): string {
+  sourcesStampCache ??= TRUSTED_SOURCES.map((s) => sourceHashOf(s.source)).join(',');
+  return sourcesStampCache;
+}
+
+function renewedMark(a: IbcApp): string {
+  return `${(a.agent ?? '').toLowerCase()}|${sourcesStamp()}`;
+}
+
+function markTrustCurrent(a: IbcApp): void {
+  try {
+    localStorage.setItem(RENEWED_KEY, renewedMark(a));
+  } catch {
+    /* without storage it may ask once more, after a reload */
+  }
+  trustAskedThisPage = true;
+}
+
+function trustRenewalDue(a: IbcApp): boolean {
+  if (trustAskedThisPage) return false;
+  try {
+    return localStorage.getItem(RENEWED_KEY) !== renewedMark(a);
+  } catch {
+    return true;
+  }
+}
+
+function trustRequest(): Parameters<IbcApp['trust']>[0] {
+  return TRUSTED_SOURCES.map(({ source, contractName, isPublic, exclude }) => ({
+    source,
+    contract: contractName,
+    ...(isPublic ? { public: true } : {}),
+    ...(exclude ? { exclude } : {}),
+  }));
+}
+
+/**
+ * After a silent action needed the user's approval: if that may be because
+ * this app's sources changed since the user trusted it, asks them once to
+ * trust the current ones. Resolves true when they did (try the action
+ * silently again), false when it should go to the node's page as before.
+ * Throws when the user dismissed the one-more-click dialog: nothing was sent.
+ */
+async function renewTrust(a: IbcApp, method?: string): Promise<boolean> {
+  if (method && ASKED_ANYWAY.has(method)) return false;
+  // Actions that need it at the same moment (a page's reads) wait for the one ask.
+  if (renewing) return renewing;
+  if (!trustRenewalDue(a)) return false;
+  // Asked once per page whatever the outcome: a user who says no here is
+  // asked for this one action on the node's page, and not again for trust.
+  trustAskedThisPage = true;
+  renewing = (async () => {
+    try {
+      await approval(() => a.trust(trustRequest()), 'renewTrust');
+    } catch (err) {
+      if (errorCode(err) === 'dismissed') {
+        trustAskedThisPage = false;
+        throw err;
+      }
+      return false;
+    }
+    markTrustCurrent(a);
+    return true;
+  })().finally(() => {
+    renewing = null;
+  });
+  return renewing;
+}
+
+/**
+ * What the node's page may use to ask less, and which a node that does not
+ * know them ignores (see GDI-Private notes/2026-12-26-passkey-prompts.md):
+ * the agent the app acts for, so a page that has to sign the browser in again
+ * asks for that passkey at once (one prompt instead of two: on a phone, a
+ * Home Screen app opens the node's page in a browser of its own that keeps
+ * nothing); and the theme the person chose in Gloki, if not Auto.
+ */
+function pageHints(a: IbcApp): { agent?: string; theme?: 'light' | 'dark' } {
+  const theme = typeof document === 'undefined' ? null : document.documentElement.getAttribute('data-theme');
+  return {
+    ...(a.agent ? { agent: a.agent } : {}),
+    ...(theme === 'light' || theme === 'dark' ? { theme } : {}),
+  };
+}
+
+// ─── The node's page, opened in the tap ─────────────────────────────────────
+//
+// A step the node always asks about (a stage move, a vouch, letting someone
+// in) usually reaches the node only after the app asked the network
+// something, too late for the browser to open a window: the person then
+// taps "Continue" in a dialog first. A client that has `openApproval`
+// (ibc-go, GDI-Private notes/2026-12-26-passkey-prompts.md) lets the app open
+// the node's page in the tap itself, before it knows the request; the page
+// then asks for the passkey by itself. With today's client nothing changes.
+
+type OpenApproval = (node: string, options?: { theme?: 'light' | 'dark' }) => Window | null;
+type ApproveWith = (node: string, request: unknown, options?: { popup?: Window | null }) => Promise<ApprovalResult>;
+const openApprovalWindow = (ibcClient as unknown as { openApproval?: OpenApproval }).openApproval;
+
+let openedInTap: Window | null = null;
+
+/**
+ * Call first thing in the click handler of a step the node always asks
+ * about: opens the node's page now, if the client can, for the step's
+ * approval. Returns a function to call when the step is over, which closes
+ * the page if nothing used it.
+ */
+export function openNodeInTap(): () => void {
+  const a = app;
+  if (!openApprovalWindow || !clickTask || !a?.ibc || !a.agent || isDemoDataMode()) return () => {};
+  openedInTap?.close();
+  const { theme } = pageHints(a);
+  const popup = openApprovalWindow(a.node, theme ? { theme } : {});
+  openedInTap = popup;
+  return () => {
+    if (openedInTap === popup) {
+      openedInTap = null;
+      popup?.close();
+    }
+  };
+}
+
+/** Runs a click's step with the node's page opened in the tap (openNodeInTap). Call it straight from onClick. */
+export async function inTap<T>(step: () => Promise<T>): Promise<T> {
+  const close = openNodeInTap();
+  try {
+    return await step();
+  } finally {
+    close();
+  }
+}
+
+/** Takes the page opened in the tap, if it is still there. */
+function takeOpenedPage(): Window | null {
+  const popup = openedInTap && !openedInTap.closed ? openedInTap : null;
+  openedInTap = null;
+  return popup;
+}
+
+/**
+ * The app's own words for a call, which the node's page shows as Gloki's,
+ * above its own account of the call (a node that does not know them ignores
+ * them). Only for the steps the node always asks about.
+ */
+function sayFor(request: ApprovalRequest): string | undefined {
+  if (request.type !== 'call' || !ASKED_ANYWAY.has(request.method)) return undefined;
+  const words = translate(getStoredLocale(), `approval.say.${request.method}`, '');
+  return words && words !== `approval.say.${request.method}` ? words.slice(0, 140) : undefined;
+}
+
+/** Opens the node's approval page for `request`: in the page opened in the tap, or from a click (see Approvals). */
 function askNode(a: IbcApp, request: ApprovalRequest, purpose?: ApprovalPurpose): Promise<ApprovalResult> {
-  return approval(() => approve(a.node, { ...request, appKey: appKeyOf(a), appName: APP_NAME }), purpose);
+  const say = sayFor(request);
+  const sent = { ...request, appKey: appKeyOf(a), appName: APP_NAME, ...pageHints(a), ...(say ? { say } : {}) };
+  const popup = takeOpenedPage();
+  if (popup) return (approve as unknown as ApproveWith)(a.node, sent, { popup });
+  return approval(() => approve(a.node, sent as Parameters<typeof approve>[1]), purpose);
 }
 
 // How many writes to each contract the stream has told of. A read that others
@@ -282,17 +459,11 @@ export async function openNode(node: string): Promise<void> {
 export async function signIn(node: string): Promise<string> {
   await openNode(node);
   const a = app!;
-  await approval(() =>
-    a.trust(TRUSTED_SOURCES.map(({ source, contractName, isPublic, exclude }) => ({
-      source,
-      contract: contractName,
-      ...(isPublic ? { public: true } : {}),
-      ...(exclude ? { exclude } : {}),
-    }))),
-  ).catch((err) => {
+  await approval(() => a.trust(trustRequest())).catch((err) => {
     throw contractError(err);
   });
   if (!a.agent) throw coded('Your node did not sign you in', 'signed-out');
+  markTrustCurrent(a);
   attachStream(a);
   return checksum(a.agent);
 }
@@ -385,6 +556,13 @@ async function ownRead(contract: string, method: string, values: Record<string, 
     return await a.ibc!.read(contract, method, values, { at });
   } catch (err) {
     if (!needsApproval(err)) throw err;
+  }
+  if (await renewTrust(a)) {
+    try {
+      return await a.ibc!.read(contract, method, values, { at });
+    } catch (err) {
+      if (!needsApproval(err)) throw err;
+    }
   }
   const { value } = await askNode(a, { type: 'read', contract, method, values, ...(at ? { at } : {}) });
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 1 && 'error' in value) {
@@ -541,6 +719,15 @@ export async function write(
       } catch (err) {
         if (!needsApproval(err)) throw err;
       }
+      if (await renewTrust(a, method)) {
+        try {
+          const reply = await a.ibc!.writeSilently(contract, method, values, { at });
+          counted = true;
+          return reply;
+        } catch (err) {
+          if (!needsApproval(err)) throw err;
+        }
+      }
     }
     const { reply, error } = await askNode(a, { type: 'call', contract, method, values, ...(at ? { at } : {}) }, purpose);
     if (typeof error === 'string' && error) throw new Error(error);
@@ -580,6 +767,13 @@ export async function deploy({
       // `quiet`: never open the node's page, for a deploy with no click behind it.
       if (quiet) throw new Error('The deploy needs the user', { cause: err });
     }
+    if (await renewTrust(a)) {
+      try {
+        return await a.ibc!.deploySilently({ ...request, ...(isPublic ? { public: true } : {}) });
+      } catch (err) {
+        if (!needsApproval(err)) throw err;
+      }
+    }
     const { contract } = await askNode(a, { type: 'deploy', ...request, public: isPublic, ...(exclude ? { exclude } : {}) });
     if (!contract) throw coded('Your node did not deploy the contract', 'refused');
     return contract;
@@ -599,11 +793,17 @@ async function sendJoin(
   guest: boolean,
   quiet = false,
 ): Promise<string | null> {
+  const silently = () => a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest });
   try {
-    return await a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest });
+    return await silently();
   } catch (err) {
     if (!needsApproval(err)) throw contractError(err);
     if (quiet) throw new Error('The join needs the user', { cause: err });
+  }
+  try {
+    if (await renewTrust(a)) return await silently();
+  } catch (err) {
+    if (!needsApproval(err)) throw contractError(err);
   }
   const { request } = await askNode(a, {
     type: 'join', contract, source, contractName, memberNode: host.server, memberAgent: host.agent, guest,
