@@ -279,6 +279,12 @@ await ok('a device that was told another roll or another scope sees that the box
   eq(B.agreement(digests, B.voteDigest(id2, { ...poll2, scope: poll2.scope + 1n }, roll2.root, 'check')), 'differ');
   eq(B.agreement([null, null], B.voteDigest(id2, poll2, roll2.root, 'check')), 'unknown');
 });
+await ok('each box looks at its partner and finds it carries the vote, read the same way', async () => {
+  const before = pair.map((r) => r.reads());
+  for (const r of pair) await r.lookAtPeers();
+  for (const [i, url] of at.entries()) eq((await (await fetch(`${url}/health`)).json()).peers, { [at[1 - i]]: 'ok' });
+  eq(pair.map((r) => r.reads()), before);
+});
 await ok('the contract made the scope from the subject and the poll\'s number, as a device works it out', async () => eq(String(poll2.scope), String(B.pollScope('check', poll2Id))));
 await roomy();
 await ok('two devices give their ballots to each box, sealed to the other: the boxes hold them, and ask their node nothing as the ballots come', async () => {

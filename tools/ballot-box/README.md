@@ -290,8 +290,16 @@ box.example.org {
 Check it: `curl https://box.example.org/health` answers
 `{"ok":true,"node":"ok","beacon":"ok","count":"ok", ...}`. `beacon` is not ok
 when the daemon is behind (a steward is down); `count` is `failing` when the
-last count did not go through, with the reason in the box's output. Point an
-uptime check at this URL.
+last count did not go through, with the reason in the box's output. A box
+with a partner also says what it found when it last looked at it (every five
+minutes): `"peers":{"https://box.example.net":"ok"}`, or `down`, or
+`missing a vote` (the partner has not carried an open vote of this box's for
+15 minutes), or `reads a vote differently` (voters' devices then refuse to
+vote). `ok` is about this box alone.
+
+Point an uptime check at this URL. `tools/watch/` is one: it reads `/health`
+from outside and emails the keepers through a GitHub issue when a box or a
+node is down, or when a box says its partner is in trouble.
 
 `https://box.example.org/` is the paste-in page: no scripts, no cookies. A
 member can open it in Tor Browser and paste a ballot code there.
