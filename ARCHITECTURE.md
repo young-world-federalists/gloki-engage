@@ -87,7 +87,7 @@ Earlier steps are context rows (`IssueSection` with `contextRow`), read-only: "T
 
 **Identity** (`IdentityView.tsx`): At `/identity/*`, default `/identity/communities`. Communities list (two states: the real list, `Communities.tsx`; the seeded demo communities at `?demo=true`, `Communities.demo.tsx`) with "Your Communities" title/description, single-column cards with description, member count (Users icon), mandate count (ScrollText icon), star/hide controls (high-contrast buttons), and "Create a community" dashed card linking to `/create-community`. Profile page with identity info hints. Join page with tutorial text. About, Contact pages.
 
-**Create Initiative** (`CreateInitiativePage.tsx`): Full onboarding page at `/community/:communityId/create-initiative`. Educates users with "What is an Initiative?", 5-stage stepper, tips, then form (title, description, evidence URLs, countries). Replaces the old `CreateInitiativeDialog` modal.
+**Create Initiative** (`CreateInitiativePage.tsx`): Full onboarding page at `/community/:communityId/create-initiative`. The short pathway's steps, then the form (title, description, sources, countries, how long it takes). Works on the demo too since 26 Dec 2026. Replaces the old `CreateInitiativeDialog` modal.
 
 **Create Community** (`CreateCommunityPage.tsx`): Full onboarding page at `/create-community`. Explains communities, features, then form (name, description). Replaces the old `CreateCommunityDialog` modal.
 
