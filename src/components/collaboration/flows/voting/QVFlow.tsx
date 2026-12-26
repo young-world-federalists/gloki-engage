@@ -561,6 +561,11 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
         {sv?.crowd && sv.phase === 'open' && (
           <> {t('mechanisms.secret.listNote', 'On the voter list: {n} of the {m} members who may vote.', { n: sv.crowd.peers, m: Math.max((plan?.v === 2 && voters.listed) || sv.crowd.electorate, sv.crowd.peers) })}</>
         )}
+        {/* The count is of ballots on the record; boxes hold ballots and hand them in together. Said to every
+            member alike, whether or not they voted: it tells nobody's choice to anyone. */}
+        {sv && sv.phase === 'open' && (
+          <> {t('mechanisms.secret.countLags', 'This counts ballots on the public record. The ballot boxes hand ballots in together, a few at a time or shortly before voting closes, so a ballot can take a while to show here.')}</>
+        )}
         {notOnList > 0 && <> {line(VOTERS.notOnList(notOnList))}</>}
         {recounted === 'agrees' && <> {t('mechanisms.secret.recountAgrees', 'Counted again on this device: every ballot checks out and the totals match.')}</>}
       </div>
