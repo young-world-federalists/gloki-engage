@@ -11,6 +11,7 @@ import { useHeldBack } from '../../hooks/useHeldBack';
 import { useDraft } from '../../hooks/useDraft';
 import { usePersonNames } from '../../hooks/usePersonNames';
 import { useLoadWhenReady } from '../../hooks/useLoadWhenReady';
+import { useIssueSnapshot } from '../../hooks/useIssueSnapshot';
 import { clearDraft, hasText, readDraft } from '../../services/drafts';
 import { pageStatus } from '../../services/liveSync';
 import { isDemoDataMode } from '../../services/dataMode';
@@ -18,7 +19,7 @@ import { errorText } from '../../services/errorText';
 import { resolveInitiativeStageContract } from '../../services/contracts/initiative';
 import type { StageRule, TrustState } from '../../services/trust';
 import type { Step } from '../../types/pathway';
-import { DiscardDraftDialog, ErrorState, NewItemsPill, SourceLinks, SourcesInput, UserIdentity } from '../shared';
+import { ContextCard, DiscardDraftDialog, ErrorState, Modal, NewItemsPill, SourceLinks, SourcesInput, UserIdentity } from '../shared';
 import { useAlert } from '../shared/useAlert';
 import * as api from '../collaboration/flows/discussion/discussionApi';
 import type { Comment, CommentVote } from '../collaboration/flows/discussion/discussionApi';
@@ -75,20 +76,36 @@ function idFrom(result: unknown): string | null {
 
 // ─── Composer ────────────────────────────────────────────────────────────────
 
+/** What a post answers, shown right above the text: the problem for a cause, the cause for a reply. */
+export interface WritingAbout {
+  /** The card's first line: the problem's title, or "{name}'s cause". */
+  title: string;
+  /** The problem's text, or the cause's. */
+  text: string;
+  /** The card's name for screen readers ("The problem", "The cause you reply to"). */
+  label: string;
+}
+
 interface ComposerProps {
   /** Drafts are kept per issue (`gloki.draft.{draftKey}.{form}`). */
   draftKey: string;
   form: string;
+  /** The sheet's title: "Add a cause", "Reply". */
+  title: string;
+  /** What the post answers, right above the text, so a phone's keyboard leaves it in sight. */
+  about: WritingAbout | null;
+  /** The text's label: "Your cause", "Your reply". */
+  fieldLabel: string;
   placeholder: string;
   submitLabel: string;
   busyLabel: string;
   disclosure: string;
   failedText: string;
+  /** Said in the sheet when the step closed under the writer. */
+  blockedText: string;
   allowSources: boolean;
   /** The step closed under the writer: the text stays, nothing is sent. */
   blocked: boolean;
-  /** Focus the text when the form opens (not when it comes back with a kept draft on a reload). */
-  autoFocus: boolean;
   /** Changes to move focus to the text again (the box's "Add a cause"). */
   focusKey?: number;
   onSubmit: (text: string, sources: SourceLink[]) => Promise<void>;
@@ -97,12 +114,15 @@ interface ComposerProps {
 }
 
 /**
- * A cause's or a reply's form. The text is kept in the tab while it is written
- * (useDraft): a reload, a remount or a closed step loses nothing. Enter makes a
- * new line; only the button sends. Closing with text asks first.
+ * A cause's or a reply's writing sheet (Modal `fullScreen`: on a phone it fills
+ * the screen above the keyboard). From the top: what the post answers, the
+ * text, sources, a short line on who sees it; the send button stays above the
+ * keyboard. The text is kept in the tab while it is written (useDraft): a
+ * reload, Cancel or a closed step loses nothing. Enter makes a new line; only
+ * the button sends. Closing with text asks first.
  */
 const Composer: React.FC<ComposerProps> = ({
-  draftKey, form, placeholder, submitLabel, busyLabel, disclosure, failedText, allowSources, blocked, autoFocus, focusKey, onSubmit, onClose,
+  draftKey, form, title, about, fieldLabel, placeholder, submitLabel, busyLabel, disclosure, failedText, blockedText, allowSources, blocked, focusKey, onSubmit, onClose,
 }) => {
   const { t } = useI18n();
   const draft = useDraft<DraftForm>(draftKey, form, EMPTY_FORM);
@@ -110,16 +130,16 @@ const Composer: React.FC<ComposerProps> = ({
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
+  const fieldId = useId();
   const disclosureId = useId();
 
-  const focusOnOpen = useRef(autoFocus);
+  // The sheet focuses itself when it opens (Modal); the text takes the focus after it.
   useEffect(() => {
-    if (focusOnOpen.current) area.current?.focus();
+    area.current?.focus();
   }, []);
   useEffect(() => {
     if (!focusKey) return;
     area.current?.focus();
-    area.current?.scrollIntoView?.({ block: 'center' });
   }, [focusKey]);
 
   const text = draft.value.text;
@@ -142,52 +162,59 @@ const Composer: React.FC<ComposerProps> = ({
   const close = () => draft.requestClose(() => onClose(false));
 
   return (
-    <div className={styles.composer}>
-      <textarea
-        ref={area}
-        className={styles.textarea}
-        rows={3}
-        placeholder={placeholder}
-        aria-label={placeholder}
-        aria-describedby={disclosureId}
-        value={text}
-        onChange={(e) => draft.setValue((was) => ({ ...was, text: e.target.value }))}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.preventDefault();
-            close();
-          }
-        }}
-      />
-      {allowSources && (showSources ? (
-        <SourcesInput
-          value={draft.value.sources}
-          onChange={(sources) => draft.setValue((was) => ({ ...was, sources }))}
-          label={t('deliberation.thread.sourcesLabel', 'Sources')}
-        />
-      ) : (
-        <button type="button" className={styles.textBtn} onClick={() => setShowSources(true)}>
-          {t('deliberation.thread.addSources', '+ Add sources')}
-        </button>
-      ))}
-      {failed && <p className={styles.error} role="alert">{failedText}</p>}
-      <div className={styles.composerActions}>
-        <button
-          type="button"
-          className={styles.primaryBtn}
-          onClick={() => void submit()}
-          disabled={!text.trim() || blocked}
-          aria-busy={sending || undefined}
-        >
-          {sending ? busyLabel : submitLabel}
-        </button>
-        <button type="button" className={styles.textBtn} onClick={close}>
-          {t('common.cancel', 'Cancel')}
-        </button>
-      </div>
-      <p id={disclosureId} className={styles.disclosure}>{disclosure}</p>
+    <>
+      <Modal
+        isOpen
+        onClose={close}
+        fullScreen
+        closeOnBackdrop={false}
+        title={title}
+        closeLabel={t('common.close', 'Close')}
+        footer={(
+          <button
+            type="button"
+            className={styles.primaryBtn}
+            onClick={() => void submit()}
+            disabled={!text.trim() || blocked}
+            aria-busy={sending || undefined}
+          >
+            {sending ? busyLabel : submitLabel}
+          </button>
+        )}
+      >
+        <div className={styles.composer}>
+          {blocked && <p className={styles.warning} role="status">{blockedText}</p>}
+          {about && (
+            <ContextCard title={about.title} body={about.text} ariaLabel={about.label} titleAs="p" lines={5} className={styles.about} />
+          )}
+          <label htmlFor={fieldId} className={styles.fieldLabel}>{fieldLabel}</label>
+          <textarea
+            ref={area}
+            id={fieldId}
+            className={styles.textarea}
+            rows={4}
+            placeholder={placeholder}
+            aria-describedby={disclosureId}
+            value={text}
+            onChange={(e) => draft.setValue((was) => ({ ...was, text: e.target.value }))}
+          />
+          {allowSources && (showSources ? (
+            <SourcesInput
+              value={draft.value.sources}
+              onChange={(sources) => draft.setValue((was) => ({ ...was, sources }))}
+              label={t('deliberation.thread.sourcesLabel', 'Sources')}
+            />
+          ) : (
+            <button type="button" className={styles.textBtn} onClick={() => setShowSources(true)}>
+              {t('deliberation.thread.addSources', '+ Add sources')}
+            </button>
+          ))}
+          {failed && <p className={styles.error} role="alert">{failedText}</p>}
+          <p id={disclosureId} className={styles.disclosure}>{disclosure}</p>
+        </div>
+      </Modal>
       <DiscardDraftDialog {...draft.discardDialog} />
-    </div>
+    </>
   );
 };
 
@@ -212,16 +239,18 @@ interface CauseItemProps {
   onReact: (id: string, direction: 'up' | 'down') => Promise<void>;
   onDelete: (id: string, isReply: boolean) => void;
   onReply: (causeId: string, text: string, sources: SourceLink[]) => Promise<void>;
+  /** After the reply sheet closes (sent or not): the list moves the focus to a sent reply. */
+  onReplyClosed: (sent: boolean) => void;
 }
 
 const CauseItem: React.FC<CauseItemProps> = ({
-  cause, replies, first, me, draftKey, tally, mine, mode, canParticipate, whyId, name, countryOf, trustOf, register, onReact, onDelete, onReply,
+  cause, replies, first, me, draftKey, tally, mine, mode, canParticipate, whyId, name, countryOf, trustOf, register, onReact, onDelete, onReply, onReplyClosed,
 }) => {
   const { t, locale } = useI18n();
   const replyForm = `reply.${cause.id}`;
-  // A reply that was being written (before a reload) opens again with its text.
-  const [replying, setReplying] = useState(() => hasText(readDraft(draftKey, replyForm)));
-  const [replyByTap, setReplyByTap] = useState(false);
+  // A reply that was being written (before a reload) waits behind "Continue your reply".
+  const [replying, setReplying] = useState(false);
+  const replyKept = !replying && hasText(readDraft(draftKey, replyForm));
   const [pending, setPending] = useState<'up' | 'down' | null>(null);
   const [failed, setFailed] = useState(false);
   const replyBtn = useRef<HTMLButtonElement>(null);
@@ -292,9 +321,11 @@ const CauseItem: React.FC<CauseItemProps> = ({
                     type="button"
                     className={styles.textBtn}
                     aria-expanded={replying}
-                    onClick={() => { setReplyByTap(true); setReplying(true); }}
+                    onClick={() => setReplying(true)}
                   >
-                    <Reply size={16} aria-hidden /> {t('deliberation.thread.reply', 'Reply')}
+                    <Reply size={16} aria-hidden /> {replyKept
+                      ? t('pathway.causes.continueReply', 'Continue your reply')
+                      : t('deliberation.thread.reply', 'Reply')}
                   </button>
                 )}
                 {acts && sameId(cause.author, me) && (
@@ -335,26 +366,31 @@ const CauseItem: React.FC<CauseItemProps> = ({
       )}
 
       {replying && controls && !cause.deleted && (
-        <div className={styles.replyComposer}>
-          <Composer
-            draftKey={draftKey}
-            form={replyForm}
-            placeholder={t('deliberation.thread.replyPlaceholder', 'Reply to {name}…', { name: name(cause.author) })}
-            submitLabel={t('deliberation.thread.reply', 'Reply')}
-            busyLabel={t('deliberation.thread.posting', 'Posting…')}
-            disclosure={t('pathway.causes.replyDisclosure', 'Anyone who can read this issue sees your reply and your name. Deleting takes it off the page; the issue\'s record keeps it.')}
-            failedText={t('pathway.causes.replyFailed', 'Your reply was not sent. Your text is still here. Try again.')}
-            allowSources={false}
-            blocked={mode !== 'open'}
-            autoFocus={replyByTap}
-            onSubmit={(text, sources) => onReply(cause.id, text, sources)}
-            onClose={(sent) => {
-              setReplying(false);
-              // Cancel gives the focus back to "Reply"; a sent reply takes it (the list moves it there).
-              if (!sent) setTimeout(() => replyBtn.current?.focus(), 0);
-            }}
-          />
-        </div>
+        <Composer
+          draftKey={draftKey}
+          form={replyForm}
+          title={t('deliberation.thread.reply', 'Reply')}
+          about={{
+            title: t('pathway.causes.causeBy', 'Cause by {name}', { name: name(cause.author) }),
+            text: cause.text,
+            label: t('pathway.causes.aboutCause', 'The cause you are replying to'),
+          }}
+          fieldLabel={t('pathway.causes.yourReply', 'Your reply')}
+          placeholder=""
+          submitLabel={t('pathway.causes.postReply', 'Post reply')}
+          busyLabel={t('deliberation.thread.posting', 'Posting…')}
+          disclosure={t('pathway.causes.replyDisclosure', 'Anyone who can read this issue sees your reply and your name. Deleting takes it off the page; the issue\'s record keeps it.')}
+          failedText={t('pathway.causes.replyFailed', 'Your reply was not sent. Your text is still here. Try again.')}
+          blockedText={t('pathway.causes.stepClosed', 'This step is closed. You can still read it.')}
+          allowSources={false}
+          blocked={mode !== 'open'}
+          onSubmit={(text, sources) => onReply(cause.id, text, sources)}
+          // The sheet gives the focus back to "Reply"; a sent reply takes it once it shows.
+          onClose={(sent) => {
+            setReplying(false);
+            onReplyClosed(sent);
+          }}
+        />
       )}
     </li>
   );
@@ -426,6 +462,8 @@ interface CausesListProps {
   onStatus?: (status: DiscussionStatus) => void;
   /** After each of the reader's own writes that worked (a demo page reads its snapshot again). */
   onWrote?: () => void;
+  /** The problem, shown right above a new cause's text. */
+  problem?: { title: string; text: string } | null;
 }
 
 /**
@@ -438,7 +476,7 @@ interface CausesListProps {
  * Used by {@link CausesSection} on the issue page.
  */
 const CausesList: React.FC<CausesListProps> = ({
-  contractId, draftKey, communityId, canParticipate, rule, mode = 'open', accessKnown = true, join, openComposer = false, addSignal, sort: sortGiven, onCounts, onStatus, onWrote,
+  contractId, draftKey, communityId, canParticipate, rule, mode = 'open', accessKnown = true, join, openComposer = false, addSignal, sort: sortGiven, onCounts, onStatus, onWrote, problem,
 }) => {
   const { t, tn } = useI18n();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
@@ -455,10 +493,9 @@ const CausesList: React.FC<CausesListProps> = ({
   const [loadError, setLoadError] = useState<unknown>(null);
   const [ownSort, setSort] = useState<CauseSort>('top');
   const sort = sortGiven ?? ownSort;
-  const [composerOpen, setComposerOpen] = useState(() => openComposer || hasText(readDraft(draftKey, 'cause')));
+  // A cause that was being written (before a reload) waits behind "Continue your cause".
+  const [composerOpen, setComposerOpen] = useState(openComposer);
   const [focusComposer, setFocusComposer] = useState(0);
-  // The composer takes the focus when the reader opens it (or came by an "add" link), not when a kept draft reopens it.
-  const [composerByTap, setComposerByTap] = useState(openComposer);
   const [added, setAdded] = useState(false);
   const [keptGone, setKeptGone] = useState(false);
   const addBtn = useRef<HTMLButtonElement>(null);
@@ -529,6 +566,9 @@ const CausesList: React.FC<CausesListProps> = ({
   }, []);
   const focusWanted = useRef<{ id: string; until: number } | null>(null);
   const [focusTick, setFocusTick] = useState(0);
+  // The post a sheet just sent. The sheet gives the focus back to the button that opened it as it
+  // closes; in the same commit the focus then goes on to the new post, once it is on screen.
+  const sentId = useRef<string | null>(null);
   const focusWhenShown = useCallback((id: string | null) => {
     if (!id) return;
     focusWanted.current = { id, until: Date.now() + FOCUS_WAIT_MS };
@@ -553,7 +593,6 @@ const CausesList: React.FC<CausesListProps> = ({
   if (addSignal !== signalSeen) {
     setSignalSeen(addSignal);
     if (addSignal && mode === 'open' && canParticipate) {
-      setComposerByTap(true);
       setComposerOpen(true);
       setFocusComposer((n) => n + 1);
     }
@@ -570,19 +609,19 @@ const CausesList: React.FC<CausesListProps> = ({
     setAdded(false);
     const result = await api.addComment(serverUrl, publicKey, contractId, text, null, undefined, sources);
     await afterWrite();
-    focusWhenShown(idFrom(result));
+    sentId.current = idFrom(result);
     const said = t('pathway.causes.added', 'Your cause is added.');
     pageStatus.say(said);
     setAdded(true);
     addedTimer.current = setTimeout(() => setAdded(false), ADDED_SHOWN_MS);
-  }, [serverUrl, publicKey, contractId, afterWrite, focusWhenShown, t]);
+  }, [serverUrl, publicKey, contractId, afterWrite, t]);
 
   const addReply = useCallback(async (causeId: string, text: string, sources: SourceLink[]) => {
     if (!serverUrl || !publicKey || !contractId) throw new Error('Not signed in');
     const result = await api.addComment(serverUrl, publicKey, contractId, text, causeId, undefined, sources);
     await afterWrite();
-    focusWhenShown(idFrom(result));
-  }, [serverUrl, publicKey, contractId, afterWrite, focusWhenShown]);
+    sentId.current = idFrom(result);
+  }, [serverUrl, publicKey, contractId, afterWrite]);
 
   const react = useCallback(async (id: string, direction: 'up' | 'down') => {
     if (!serverUrl || !publicKey || !contractId) return;
@@ -614,11 +653,16 @@ const CausesList: React.FC<CausesListProps> = ({
     await afterWrite();
   }, [serverUrl, publicKey, contractId, afterWrite, showAlert, showConfirm, t]);
 
+  const afterSheet = useCallback((sent: boolean) => {
+    const id = sentId.current;
+    sentId.current = null;
+    if (sent) focusWhenShown(id);
+  }, [focusWhenShown]);
   const closeComposer = useCallback((sent: boolean) => {
     setComposerOpen(false);
-    // "Cancel" gives the focus back to "Add a cause"; after a send it goes to the new cause.
-    if (!sent) setTimeout(() => addBtn.current?.focus(), 0);
-  }, []);
+    afterSheet(sent);
+  }, [afterSheet]);
+  const causeKept = !composerOpen && hasText(readDraft(draftKey, 'cause'));
 
   const controls = mode === 'open' || mode === 'closedStep';
   const lockedText = isOrganization || rule === 'anyone'
@@ -674,6 +718,7 @@ const CausesList: React.FC<CausesListProps> = ({
             onReact={react}
             onDelete={(id, isReply) => void remove(id, isReply)}
             onReply={addReply}
+            onReplyClosed={afterSheet}
           />
         ))}
       </ul>
@@ -694,14 +739,17 @@ const CausesList: React.FC<CausesListProps> = ({
           <Composer
             draftKey={draftKey}
             form="cause"
-            placeholder={t('pathway.causes.placeholder', 'What causes this problem? One cause per post.')}
-            submitLabel={t('pathway.causes.add', 'Add cause')}
+            title={t('pathway.nowNext.addCause', 'Add a cause')}
+            about={problem ? { title: problem.title, text: problem.text, label: t('pathway.causes.aboutProblem', 'The problem') } : null}
+            fieldLabel={t('pathway.causes.yourCause', 'Your cause')}
+            placeholder={t('pathway.causes.placeholderShort', 'One cause per post.')}
+            submitLabel={t('pathway.causes.postCause', 'Post cause')}
             busyLabel={t('pathway.causes.adding', 'Adding…')}
             disclosure={t('pathway.causes.disclosure', 'Anyone who can read this issue sees your cause and your name. Deleting takes it off the page; the issue\'s record keeps it.')}
             failedText={t('pathway.causes.addFailed', 'Your cause was not added. Your text is still here. Try again.')}
+            blockedText={t('pathway.causes.stepClosed', 'This step is closed. You can still read it.')}
             allowSources
             blocked={mode !== 'open'}
-            autoFocus={composerByTap}
             focusKey={focusComposer}
             onSubmit={addCause}
             onClose={closeComposer}
@@ -747,16 +795,18 @@ const CausesList: React.FC<CausesListProps> = ({
 
       {body}
 
-      {/* The box holds the main "Add a cause"; this one waits after the last cause. The form opens above the list. */}
-      {controls && accessKnown && canParticipate && !composerOpen && (
+      {/* The box holds the main "Add a cause"; this one waits after the last cause. Both open the writing sheet. */}
+      {controls && accessKnown && canParticipate && (
         <button
           ref={addBtn}
           type="button"
           className={styles.addBtn}
           disabled={mode !== 'open'}
-          onClick={() => { setComposerByTap(true); setComposerOpen(true); }}
+          onClick={() => setComposerOpen(true)}
         >
-          <Plus size={18} aria-hidden /> {t('pathway.causes.addCause', 'Add a cause')}
+          <Plus size={18} aria-hidden /> {causeKept
+            ? t('pathway.causes.continueCause', 'Continue your cause')
+            : t('pathway.causes.addCause', 'Add a cause')}
         </button>
       )}
       {alertElement}
@@ -879,6 +929,9 @@ const CausesSection: React.FC<CausesSectionProps> = ({
   const { status: registryStatus, error: registryError } = useVerificationRegistry();
   const [params] = useSearchParams();
   const [addFromLink] = useState(() => params.get('add') === '1');
+  // The problem above a new cause: the issue's shared snapshot, read anyway by the page.
+  const details = useIssueSnapshot(issueId).details;
+  const problem = useMemo(() => (details ? { title: details.title, text: details.text } : null), [details]);
 
   // Who may take part needs the member list; read it once if the page has not.
   const askedMembers = useRef(false);
@@ -926,6 +979,7 @@ const CausesSection: React.FC<CausesSectionProps> = ({
       sort={sort}
       onCounts={onCounts}
       onWrote={onWrote}
+      problem={problem}
     />
   ) : (
     <p className={styles.note}>{t('pathway.causes.noneAtAll', 'No causes were named.')}</p>

@@ -660,7 +660,17 @@ already carries the item title passes **body-only** to avoid a double-title (the
 discussion page does this — the `<h1>` is the initiative title, S23); a page whose
 header names something else (suggest-to-author's `<h1>` is the recipient) passes
 **title + body**. Renders nothing when empty. Props: `title?`, `body?`, `ariaLabel?`,
-`className?`.
+`titleAs?` (`h2` default, `h3`/`p` inside a sheet), `lines?` (clamp, default 4), `className?`.
+
+**Writing in answer to something (26 Dec 2026):** every text a person writes in answer to
+another idea opens as a full-screen writing sheet (`Modal fullScreen`) whose first thing is a
+`ContextCard` of that idea, with the field ("Your cause", "Your reply", "Your solution") right
+under it, so a phone's keyboard leaves the idea in sight: the problem above a new cause, the
+cause above a reply, the chosen cause above a solution (the list of causes folds into it after a
+tap; "Change" opens it again), the solution above an expert review. No explainer text goes
+between the idea and the field. The button that opens a sheet says "Add a …"; the one that
+sends says "Post …", and sits in the sheet's footer, above the keyboard. A kept draft never
+reopens a sheet by itself: its button says "Continue your …".
 
 **"Open the full item" affordance is intentionally per-context** (campaign §6 #7).
 The control that opens an item's full surface is a *solid `Button` CTA* on dense

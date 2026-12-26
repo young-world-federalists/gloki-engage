@@ -25,6 +25,25 @@
 // The cause picker: radio rows, the main five first. Each row is the whole
 // 44px target; the cause's own words are what someone wrote (Body).
 .causeGroup { display: flex; flex-direction: column; gap: $spacing-xs; }
+.chosenHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+}
+.chosen { margin-bottom: $spacing-sm; }
+.change {
+  flex: 0 0 auto;
+  min-height: $touch-target-min;
+  padding: 0;
+  border: 0;
+  background: none;
+  @include type-note;
+  color: $link;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
 .groupName { @include type-meta; margin: $spacing-xs 0 0; }
 .option {
   display: flex; align-items: flex-start; gap: $spacing-sm;
