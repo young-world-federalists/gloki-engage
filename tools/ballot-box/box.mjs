@@ -218,9 +218,27 @@ export async function allow(dir, organizer, node) {
 const allowed = (settings, agent, node) =>
   settings.organizers.some((o) => o === '*' || (sameAgent(o?.agent, agent) && !!o.node && nodeAddress(o.node) === nodeAddress(node)));
 
+/** Whether a node address only means "this machine" (127.0.0.1, localhost, ::1). */
+const isLoopback = (url) => {
+  try {
+    const host = new URL(String(url)).hostname.replace(/^\[|\]$/g, '');
+    return host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127\./.test(host);
+  } catch {
+    return false;
+  }
+};
+
+// The join tells the host which node to answer: the address this box connected with. A host on
+// another machine that is told "127.0.0.1" answers itself, and the join never completes (26 Dec 2026).
+const LOOPBACK_HINT = 'box.json names your node by a loopback address, so a host on another machine cannot answer it: ' +
+  'set "node" to your node\'s public address (https://…), restart the box and join again';
+
 async function joinAsGuest(ibc, hostUrl, hostAgent, contract) {
+  const loopback = isLoopback(ibc.url) && nodeAddress(hostUrl) !== nodeAddress(ibc.url);
+  if (loopback) console.warn(`warning: ${LOOPBACK_HINT} (unless ${hostUrl} is this same node)`);
   const joined = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { off(); reject(new Error('the join did not complete in time')); }, 120_000);
+    const late = loopback ? `the join did not complete in time: ${LOOPBACK_HINT}` : 'the join did not complete in time';
+    const timer = setTimeout(() => { off(); reject(new Error(late)); }, 120_000);
     const off = ibc.onEvent((e) => {
       if (e.action !== 'join_contract') return;
       clearTimeout(timer);

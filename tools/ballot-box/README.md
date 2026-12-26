@@ -115,8 +115,15 @@ Check from another steward's server: `drand util check --id gloki-ballot box.exa
 
 ```sh
 node tools/ballot-box/box.mjs init /var/lib/ballot-box \
-  http://127.0.0.1:2611 http://127.0.0.1:8081
+  https://node.example.org http://127.0.0.1:8081
 ```
+
+Name your node by its **public address**, never `127.0.0.1` or `localhost`. The
+box tells a ballot's host to answer its joins at that address, so a host on
+another machine that is told "127.0.0.1" answers itself and the join never
+completes (it times out after two minutes with no refusal). A box set up
+that way: change `"node"` in `box.json`, restart it, and join again. The
+drand address may stay local.
 
 This makes the box's own agent on the node (its key is
 `/var/lib/ballot-box/agent.key`), reads the one chain the daemon serves, and
