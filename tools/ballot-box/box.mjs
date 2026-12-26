@@ -35,15 +35,19 @@
 //   node tools/ballot-box/box.mjs serve  <dir> [port]
 //   node tools/ballot-box/box.mjs count  <dir> <contract id> <poll id>
 //   node tools/ballot-box/box.mjs status <dir>
+//   node tools/ballot-box/box.mjs check  <dir>     (before a restart: would the box start and work?)
+//   node tools/ballot-box/box.mjs busy   <dir>     (is a vote it carries open or being counted?)
 //
 // README.md in this folder is the steward's guide.
 import { createServer } from 'node:http';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Ibc, addressOf, p256Signer } from '@ouripoupko/ibc';
+import { API_VERSION, Ibc, addressOf, p256Signer, servesClient } from '@ouripoupko/ibc';
 import * as B from '../../src/services/ballot/index.ts';
 import { ballotSource } from './source.mjs';
 
+/** This box's release (tools/ballot-box/VERSION), shown in /health so keepers and the updater can compare boxes. */
+export const BOX_VERSION = (await readFile(new URL('./VERSION', import.meta.url), 'utf8').catch(() => 'unknown')).trim();
 const VERIFICATION_KEY = JSON.parse(await readFile(new URL('../../src/services/ballot/semaphore-16.json', import.meta.url), 'utf8'));
 const PAGE_SIZE = 200; // ballots per read
 const BATCH_SIZE = 50; // openings per write
@@ -62,6 +66,8 @@ const MAX_HELD_PER_POLL = 500; // and for one poll, so that one poll cannot fill
 const PASS_TIMEOUT_MS = 120_000; // the other box checks every proof in a request before it answers
 const PEER_CHECK_MS = 5 * 60_000; // how often a box looks at its partner
 const PEER_GRACE_S = 15 * 60; // how long a partner may lack an open vote before /health says so
+const NODE_CHECK_MS = 5 * 60_000; // how often a box looks at its node's API version
+const START_RETRY_MS = 60_000; // how long a box that could not start says why before it tries again
 const now = () => Date.now() / 1000;
 const sameAgent = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
 
@@ -88,9 +94,9 @@ async function loadAgentKey(dir) {
 }
 
 async function connect(dir) {
-  const settings = await readJson(join(dir, 'box.json'));
-  const key = await loadAgentKey(dir);
-  const ibc = await Ibc.connect(settings.node, { agent: addressOf(key.publicKey), root: p256Signer(key) });
+  const settings = await readJson(join(dir, 'box.json')).catch(atStage('settings'));
+  const key = await loadAgentKey(dir).catch(atStage('settings'));
+  const ibc = await Ibc.connect(settings.node, { agent: addressOf(key.publicKey), root: p256Signer(key) }).catch(atStage('node'));
   return { settings, ibc };
 }
 
@@ -106,6 +112,53 @@ const nodeAddress = (url) => {
 };
 const withTimeout = (promise, ms, what) =>
   Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`${what} did not answer in time`)), ms).unref())]);
+
+// ─── The box's ibc client and its node ───────────────────────────────────────
+// The client checks the node's API version only when it connects. A node
+// upgraded under a running box leaves the box working until its next restart,
+// which an automatic system update can bring at any hour (box1, 25 December
+// 2026: down for 31 hours). So a running box looks at its node's version
+// itself and says in /health what it found, before a restart stops it.
+
+/** What a node says of itself (node_info): what anyone may ask. */
+export async function nodeInfo(url, fetcher = fetch) {
+  const res = await fetcher(`${trimSlash(url)}/ibc/app?action=node_info`, { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`the node answered ${res.status}`);
+  return res.json();
+}
+
+/**
+ * Whether this box's ibc client fits the node, from the node's node_info:
+ * 'ok'; 'behind: …' (the node still serves it, a later node upgrade may not);
+ * or 'refused: …' (the box cannot start against this node). In words a
+ * keeper can act on; `client` (API_VERSION) is the box's own, for tests.
+ */
+export function clientFits(info, client = API_VERSION) {
+  const api = info?.apiVersion;
+  if (!Number.isInteger(api)) return 'unknown: the node did not say its API version';
+  const min = Number.isInteger(info.minApiVersion) ? info.minApiVersion : api;
+  const speaks = min === api ? `API ${api}` : `API ${min} to ${api}`;
+  const fits = client === API_VERSION ? servesClient(api, info.minApiVersion) : min <= client && client <= api;
+  if (!fits && client > api) return `refused: the node speaks ${speaks}, older than this box's ibc client (API ${client}). Upgrade the node, or put the box back on its previous version`;
+  if (!fits) return `refused: the node speaks ${speaks}; this box's ibc client speaks API ${client}. Update the box (tools/ballot-box/update.sh)`;
+  if (api > client) return `behind: the node speaks ${speaks}; this box's ibc client speaks API ${client}. It still works, but a later node upgrade will stop it: update the box when no vote is open`;
+  return 'ok';
+}
+
+/** Why a box could not start, in words anyone may read: no path, key or setting. */
+export function startFailure(err) {
+  const message = String(err?.message ?? err);
+  const version = message.match(/speaks (API versions? [0-9]+(?: to [0-9]+)?); this client speaks ([0-9]+)/);
+  if (version) return `its node refuses its ibc client: the node speaks ${version[1]}; the box's client speaks API ${version[2]}. Update the box (tools/ballot-box/update.sh)`;
+  if (err?.stage === 'settings') return 'it cannot read its own settings or keys; its log says which';
+  if (err?.stage === 'node') return 'its ibc node does not answer it';
+  if (err?.stage === 'drand') return 'its drand daemon does not answer, or serves another chain than box.json names';
+  return 'it failed while starting; its log says why';
+}
+
+const atStage = (stage) => (err) => {
+  throw Object.assign(err instanceof Error ? err : new Error(String(err)), { stage: err?.stage ?? stage });
+};
 
 // ─── The drand daemon next to the box ────────────────────────────────────────
 
@@ -374,8 +427,17 @@ async function body(req, most = MAX_BODY) {
 }
 
 /** Runs a box. Returns its server and a function that stops it. */
-export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TICK_MS, handin = {} } = {}) {
+export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TICK_MS, handin = {}, fetcher = fetch } = {}) {
   const { settings, ibc } = await connect(dir);
+  let handinKey;
+  let chain;
+  try {
+    handinKey = await loadHandinKey(dir).catch(atStage('settings'));
+    chain = await drandChain(settings.drand.url, settings.drand.hash).catch(atStage('drand'));
+  } catch (err) {
+    ibc.close();
+    throw err;
+  }
   // How often this box has asked its node for something a contract holds: a check can then show that a ballot's arrival sets off no such request.
   let nodeReads = 0;
   const readNode = ibc.read.bind(ibc);
@@ -383,10 +445,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     nodeReads += 1;
     return readNode(...args);
   };
-  const handinKey = await loadHandinKey(dir);
   // Every box of a network keeps the same rules; box.json may set them ("handin") for a network that agreed on others.
   const rules = { ...B.HANDIN_RULES, ...(settings.handin ?? {}), ...handin };
-  const chain = await drandChain(settings.drand.url, settings.drand.hash);
   if (settings.organizers.some((o) => o !== '*' && !o?.node)) console.warn('box.json lists organizers without their node; they are not served until allowed again: allow <dir> <organizer agent> <node url>');
   if (settings.organizers.includes('*')) console.warn('this box serves anyone\'s ballots ("*"): for trying it out only');
   // The steward may run `allow` or `join` while the box serves: the lists are read again before each use.
@@ -963,8 +1023,22 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   const peerTicker = tickMs > 0 ? setInterval(() => void lookAtPeers().catch(() => {}), PEER_CHECK_MS) : null;
   peerTicker?.unref();
 
+  // ── Its node's version ──
+  // Looked at on a timer, never because someone asked: /health only reports what was found.
+  let client = 'ok';
+  async function lookAtNode() {
+    try {
+      client = clientFits(await nodeInfo(settings.node, fetcher));
+    } catch {
+      // A node that does not answer shows as `node` in /health; the version is looked at again next time.
+    }
+  }
+  const nodeTicker = tickMs > 0 ? setInterval(() => void lookAtNode(), NODE_CHECK_MS) : null;
+  nodeTicker?.unref();
+  await lookAtNode();
+
   async function health() {
-    const out = { ok: true, agent: ibc.agent, chain: chain.hash, serving: settings.contracts.length, node: 'ok', beacon: 'ok', count: state.last_error ? 'failing' : 'ok' };
+    const out = { ok: true, version: BOX_VERSION, client_api: API_VERSION, agent: ibc.agent, chain: chain.hash, serving: settings.contracts.length, node: 'ok', client, beacon: 'ok', count: state.last_error ? 'failing' : 'ok' };
     // "waiting": this box holds sealed ballots it could not pass on to its partner when it last tried.
     if (settings.peers.length > 0) out.pair = pairError ? 'waiting' : 'ok';
     // What this box found when it last looked at each partner; not part of `ok`, which is about this box alone.
@@ -982,7 +1056,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     } catch {
       out.beacon = 'unreachable';
     }
-    out.ok = out.node === 'ok' && out.beacon === 'ok' && out.count === 'ok';
+    // "behind" still works, and is not part of `ok`; "refused" means the box stops at its next restart.
+    out.ok = out.node === 'ok' && !client.startsWith('refused') && out.beacon === 'ok' && out.count === 'ok';
     return out;
   }
 
@@ -1082,11 +1157,138 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     stop: async () => {
       clearInterval(refill);
       if (ticker) clearInterval(ticker);
+      if (nodeTicker) clearInterval(nodeTicker);
       if (peerTicker) clearInterval(peerTicker);
       await new Promise((resolve) => server.close(resolve));
       ibc.close();
     },
   };
+}
+
+// ─── Starting, checking, waiting for a quiet time ────────────────────────────
+
+/**
+ * A stand-in for a box that could not start: it answers /health with why
+ * (503, `start: "failed"`), and everything else with 503. Without it the web
+ * front answers 502 and nobody outside can tell a box that is off from one
+ * whose node refuses it.
+ */
+export async function standIn(port, host, reason) {
+  const body = JSON.stringify({ ok: false, start: 'failed', reason, version: BOX_VERSION, client_api: API_VERSION, retry_s: Math.round(START_RETRY_MS / 1000) });
+  const server = createServer((req, res) => {
+    const path = new URL(req.url, 'http://box').pathname;
+    res.writeHead(503, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' });
+    res.end(path === '/health' ? body : JSON.stringify({ ok: false, message: 'this box could not start; its /health says why' }));
+  });
+  await new Promise((resolve, reject) => server.once('error', reject).listen(port, host, resolve));
+  return server;
+}
+
+/**
+ * Starts the box; if it cannot, says why on /health and tries again a minute
+ * later, for as long as it takes. A box that exits instead is restarted by
+ * systemd in a loop that nobody outside can see into.
+ */
+export async function serveOrExplain(dir, port, host, { retryMs = START_RETRY_MS, signal, ...options } = {}) {
+  for (;;) {
+    try {
+      return await serve(dir, port, host, options);
+    } catch (err) {
+      if (err?.code === 'EADDRINUSE') throw err;
+      const reason = startFailure(err);
+      console.error(`the box could not start: ${String(err?.message ?? err)}`);
+      const stand = await standIn(port, host, reason);
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, retryMs);
+        signal?.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+      });
+      stand.closeAllConnections?.();
+      await new Promise((resolve) => stand.close(resolve));
+      if (signal?.aborted) throw new Error('stopped');
+    }
+  }
+}
+
+/**
+ * Would this box start and work? What `serve` needs, looked at without
+ * serving: run before a restart (the updater does), so a box is never stopped
+ * for a version that cannot start. Returns [{ what, level: 'ok' | 'warn' | 'fail', text }].
+ */
+export async function check(dir, { fetcher = fetch } = {}) {
+  const out = [];
+  const say = (what, level, text) => out.push({ what, level, text });
+  let settings;
+  try {
+    settings = await readJson(join(dir, 'box.json'));
+    await loadAgentKey(dir);
+    await loadHandinKey(dir);
+    say('settings', 'ok', 'box.json, agent.key and handin.key read');
+  } catch (err) {
+    say('settings', 'fail', `cannot read the box's settings or keys: ${err.message}`);
+    return out;
+  }
+  try {
+    const fits = clientFits(await nodeInfo(settings.node, fetcher));
+    say('client', fits === 'ok' ? 'ok' : fits.startsWith('behind') ? 'warn' : 'fail', fits === 'ok' ? `the node serves this box's ibc client (API ${API_VERSION})` : fits);
+  } catch (err) {
+    say('node', 'fail', `the node at ${settings.node} does not answer: ${err.message}`);
+  }
+  if (isLoopback(settings.node)) say('node address', 'warn', LOOPBACK_HINT);
+  if (!out.some((o) => o.level === 'fail')) {
+    try {
+      const { ibc } = await connect(dir);
+      try {
+        const there = await ibc.exists();
+        say('agent', there ? 'ok' : 'fail', there ? `the box's agent ${ibc.agent} is on its node` : 'the box\'s agent is not on its node');
+      } finally {
+        ibc.close();
+      }
+    } catch (err) {
+      say('agent', 'fail', startFailure(err));
+    }
+  }
+  try {
+    const chain = await drandChain(settings.drand.url, settings.drand.hash);
+    const latest = await drandJson(`${settings.drand.url}/${chain.hash}/public/latest`);
+    const expected = B.firstRoundFrom(chain, now()) - 1;
+    say('drand', latest.round >= expected - 2 ? 'ok' : 'warn', latest.round >= expected - 2 ? `the daemon serves chain ${chain.hash.slice(0, 12)}…, up to date` : `the daemon is behind (round ${latest.round} of ${expected}): is the other steward's daemon up?`);
+  } catch (err) {
+    say('drand', 'fail', `the drand daemon: ${err.message}`);
+  }
+  if ((settings.organizers ?? []).length === 0) say('organizers', 'warn', 'this box serves no organizer yet (allow <dir> <agent> <node>)');
+  for (const url of settings.peers ?? []) {
+    try {
+      const res = await fetcher(`${url}/health`, { signal: AbortSignal.timeout(20_000) });
+      say(`partner ${url}`, res.status === 200 ? 'ok' : res.status === 503 ? 'warn' : 'fail', res.status === 200 ? 'answers' : res.status === 503 ? 'answers that it is not ok' : `answers ${res.status}`);
+    } catch (err) {
+      say(`partner ${url}`, 'warn', `does not answer (${err.message}); this box still starts`);
+    }
+  }
+  return out;
+}
+
+/**
+ * The votes this box carries that are open, or closed and not yet counted
+ * to the end (until each poll's opening_ends_at). An update or a restart waits
+ * until there are none. Returns [{ contract, poll, until }].
+ */
+export async function busy(dir) {
+  const { settings, ibc } = await connect(dir);
+  try {
+    const t = now();
+    const out = [];
+    for (const { id: contract } of settings.contracts) {
+      const total = Math.min(MAX_POLLS, Number(await ibc.read(contract, 'poll_count')));
+      for (let id = 1; id <= total; id++) {
+        const record = await ibc.read(contract, 'get_poll', { poll_id: id });
+        const until = Number(record?.opening_ends_at);
+        if (Number.isFinite(until) && t < until) out.push({ contract, poll: id, until });
+      }
+    }
+    return out;
+  } finally {
+    ibc.close();
+  }
 }
 
 // ─── Command line ────────────────────────────────────────────────────────────
@@ -1107,8 +1309,18 @@ if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
     await joinContract(dir, ...rest);
     console.log(`serving ${rest[2]}`);
   } else if (command === 'serve' && dir) {
-    const box = await serve(dir, Number(rest[0] ?? 2700), process.env.BOX_HOST ?? '127.0.0.1');
-    console.log(`ballot box ${box.agent} on port ${box.port}, chain ${box.chain.hash}`);
+    const box = await serveOrExplain(dir, Number(rest[0] ?? 2700), process.env.BOX_HOST ?? '127.0.0.1');
+    console.log(`ballot box ${BOX_VERSION}, agent ${box.agent}, on port ${box.port}, chain ${box.chain.hash}`);
+  } else if (command === 'check' && dir) {
+    const found = await check(dir);
+    for (const f of found) console.log(`${f.level === 'ok' ? 'ok  ' : f.level === 'warn' ? 'warn' : 'FAIL'}  ${f.what}: ${f.text}`);
+    process.exit(found.some((f) => f.level === 'fail') ? 1 : 0);
+  } else if (command === 'busy' && dir) {
+    const open = await busy(dir);
+    for (const v of open) console.log(`${v.contract} poll ${v.poll}: open or being counted until ${new Date(v.until * 1000).toISOString()}`);
+    if (open.length === 0) console.log('no vote this box carries is open or being counted');
+    // 0: quiet, an update may go ahead; 3: a vote is running.
+    process.exit(open.length === 0 ? 0 : 3);
   } else if (command === 'count' && rest.length === 2) {
     console.log(JSON.stringify(await count(dir, rest[0], rest[1]), null, 2));
     await B.shutdownProver();
@@ -1117,7 +1329,7 @@ if (import.meta.url === new URL(process.argv[1] ?? '', 'file:').href) {
     const key = await loadAgentKey(dir);
     console.log(JSON.stringify({ agent: addressOf(key.publicKey), node: settings.node, drand: settings.drand, handin_key: B.handinPublicKey(await loadHandinKey(dir)), peers: settings.peers ?? [], organizers: settings.organizers, contracts: settings.contracts }, null, 2));
   } else {
-    console.error('usage: box.mjs init <dir> <node url> <drand url> [chain hash] | allow <dir> <organizer agent> <organizer node url> | peer <dir> <box url> | join <dir> <host url> <host agent> <contract id> | serve <dir> [port] | count <dir> <contract id> <poll id> | status <dir>');
+    console.error('usage: box.mjs init <dir> <node url> <drand url> [chain hash] | allow <dir> <organizer agent> <organizer node url> | peer <dir> <box url> | join <dir> <host url> <host agent> <contract id> | serve <dir> [port] | count <dir> <contract id> <poll id> | status <dir> | check <dir> | busy <dir>');
     process.exit(2);
   }
 }

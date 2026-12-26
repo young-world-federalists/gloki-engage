@@ -27,7 +27,7 @@
     "check:council-i18n": "node tools/council-i18n-check.mjs",
     "test:council": "node --test \"src/**/*.council.test.ts\" \"tools/**/*.council.test.mjs\"",
     "test:watch": "node --test tools/watch/watch.test.mjs",
-    "test:ballot": "node tools/ballot-box/fetch-artifacts.mjs && node --test \"src/services/ballot/**/*.test.ts\" tools/ballot-box/peer.test.mjs",
+    "test:ballot": "node tools/ballot-box/fetch-artifacts.mjs && node --test \"src/services/ballot/**/*.test.ts\" tools/ballot-box/peer.test.mjs tools/ballot-box/start.test.mjs",
     "preview": "vite preview",
     "preview:prod": "vite preview --mode production"
   },
