@@ -189,6 +189,9 @@ const PushSettings: React.FC = () => {
           {t('council.j.shares.maker', "Apple, Google or your browser's maker delivers the notice. They learn that Gloki sent this device something, and when, not what.")}
         </p>
         <p className={styles.text}>
+          {t('council.j.shares.acts', 'Even with this off: when you raise an issue, add a solution or run a vote in a members-only community, your browser asks the server to tell the others.')}
+        </p>
+        <p className={styles.text}>
           {t('council.j.shares.off', 'Turning this off deletes the record. It is also deleted after 60 days without opening Gloki.')}
         </p>
       </section>

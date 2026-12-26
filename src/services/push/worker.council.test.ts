@@ -10,7 +10,7 @@ import { buildWords } from './words.ts';
 import { loadStubbed } from '../pilot/real/stubbed.testSupport.ts';
 
 type Notice = { title: string; body: string; tag: string; path: string; lang: string };
-type Store = { get(name: string, key: string): Promise<unknown>; firstSeen(n: string, now: number): Promise<boolean> };
+type Store = { get(name: string, key: string): Promise<unknown> };
 
 const handlers = new Map<string, (event: unknown) => void>();
 const shown: { title: string; options: Record<string, unknown> }[] = [];
@@ -36,7 +36,6 @@ const keys = await deriveKeys('pass', 'community');
 const words = buildWords((_key, english) => english);
 
 function device(over: { showNames?: boolean; name?: string; title?: string; words?: unknown } = {}): Store {
-  const seen = new Set<string>();
   const held: Record<string, unknown> = {
     'kv lang': 'en',
     'kv words': 'words' in over ? over.words : words,
@@ -46,7 +45,6 @@ function device(over: { showNames?: boolean; name?: string; title?: string; word
   };
   return {
     get: async (name, key) => held[`${name} ${key}`],
-    firstSeen: async (n) => !seen.has(n) && !!seen.add(n),
   };
 }
 
@@ -73,7 +71,7 @@ test('names are shown only when the person chose them', async () => {
   assert.match(off.body, /^It closes .*27.*\.$/);
   const on = await read((await push(3, { e })).data, device({ showNames: true, name: 'Ourtown', title: 'Water $&' }));
   assert.equal(on.title, 'Ourtown: voting has opened');
-  assert.match(on.body, /^“Water \$&” closes /);
+  assert.match(on.body, /^Voting on “Water \$&” closes /);
 });
 
 test('a missing title, name or closing time falls back to what can be said', async () => {
@@ -87,15 +85,18 @@ test('a missing title, name or closing time falls back to what can be said', asy
   assert.equal(noTime.body, 'Open Gloki to read the solutions and vote.');
 });
 
-test('garbage, another mailbox, an old and a repeated message give the general notice', async () => {
+test('garbage, another mailbox and an old message give the general notice', async () => {
   isGeneral(await read({}, device()));
   isGeneral(await read({ m: keys.mailbox, s: 'AAAA' }, device()));
   isGeneral(await read({ m: 'elsewhere', s: (await push(1)).data.s }, device()));
   isGeneral(await read((await push(1, { at: NOW / 1000 - 49 * 3600 })).data, device()));
+});
+
+test('a message that comes twice gives the same notice under the same tag', async () => {
+  const { msg, data } = await push(1);
   const store = device();
-  const { data } = await push(1);
-  assert.equal((await read(data, store)).title, 'A new issue was raised');
-  isGeneral(await read(data, store));
+  assert.equal((await read(data, store)).tag, msg.n);
+  assert.deepEqual(await read(data, store), await read(data, store));
 });
 
 test('with no database the worker still shows exactly one notice, in the device’s language', async () => {
@@ -104,7 +105,7 @@ test('with no database the worker still shows exactly one notice, in the device�
   await waited;
   assert.equal(shown.length, 1);
   assert.equal(shown[0].title, 'Gloki');
-  assert.equal(shown[0].options.body, 'Il y a peut-être quelque chose pour vous.');
+  assert.equal(shown[0].options.body, 'Quelque chose vous attend peut-être.');
   assert.equal(shown[0].options.icon, 'https://site.test/app/gloki-icon-192.png');
 });
 

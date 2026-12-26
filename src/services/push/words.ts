@@ -38,7 +38,7 @@ export function buildWords(t: Translate): PushWords {
       title: t('council.j.notice.3.title', 'Voting has opened'),
       body: t('council.j.notice.3.body', 'It closes {time}.'),
       namedTitle: t('council.j.notice.3.named.title', '{community}: voting has opened'),
-      namedBody: t('council.j.notice.3.named.body', '“{title}” closes {time}.'),
+      namedBody: t('council.j.notice.3.named.body', 'Voting on “{title}” closes {time}.'),
       bodyNoTime: t('council.j.notice.3.bodyNoTime', 'Open Gloki to read the solutions and vote.'),
     },
     4: {

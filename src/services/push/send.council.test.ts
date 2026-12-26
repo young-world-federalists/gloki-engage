@@ -222,3 +222,16 @@ test('nothing for a pilot round’s pages, an issue the community does not list,
   await settle();
   assert.equal(calls.length, 0);
 });
+
+test('a planned date that nothing enforces is never announced as a closing time', async () => {
+  const rules = app();
+  const loose = plan(NOW + 48 * HOUR, { rules: { needsBacker: true, close: 'advisory', resultsAfterVoting: true } });
+  await rules.write(planWrite(loose));
+  await rules.write(move('vote'));
+  assert.deepEqual(await codes(), ['now 3']);
+});
+
+test('a secret vote whose closing time cannot be read cancels the reminders set before it', async () => {
+  await app({ pollClose: async () => null }).write(linkWrite);
+  assert.deepEqual(await codes(), ['cancel', 'cancel', 'now 3']);
+});

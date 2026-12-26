@@ -52,11 +52,12 @@ could tie a person to an action or to a ballot.
 ## Limits it keeps
 
 A registration lasts 60 days unless renewed. One mailbox holds 400 devices and
-sends 12 messages a day. One device gets 8 notices a day over all its mailboxes,
+sends 12 messages a day, and 12 scheduled ones. One device gets 8 notices a day over all its mailboxes,
 2 of them kept for scheduled ones. A mailbox holds 40 scheduled messages, at most
-35 days ahead. One network address may make 60 requests a minute. Over all
+35 days ahead. One network address may make 60 requests a minute,
+and add 200 registrations and 100 scheduled messages a day. Over all
 mailboxes there is room for 50000 registrations and 20000 scheduled messages.
-The daily counts are kept in memory and start again when the relay restarts.
+The daily counts (of addresses, only a scrambled form) are kept in memory and start again when the relay restarts.
 
 ## Install on a small Ubuntu server
 

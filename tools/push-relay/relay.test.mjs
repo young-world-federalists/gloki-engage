@@ -83,11 +83,12 @@ async function folder(t, testHosts, first = async () => {}) {
 /** Requests to a relay, each from an address of its own unless one is given. */
 function client(port) {
   let n = 0;
+  let fixed;
   const call = async (method, path, value, headers = {}) => {
     n += 1;
     const res = await fetch(`http://127.0.0.1:${port}${path}`, {
       method,
-      headers: { 'x-forwarded-for': `10.0.${n >> 8}.${n & 255}`, ...(value === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
+      headers: { 'x-forwarded-for': fixed ?? `10.0.${n >> 8}.${n & 255}`, ...(value === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
       body: value === undefined ? undefined : typeof value === 'string' ? value : JSON.stringify(value),
     });
     const text = await res.text();
@@ -96,6 +97,8 @@ function client(port) {
   const secretHash = (device) => createHash('sha256').update(device.secret).digest('base64url');
   return {
     call,
+    /** From here on every request comes from this address. */
+    from: (address) => { fixed = address; },
     register: (keys, device, more = {}) => call('PUT', '/v1/reg', { mailbox: keys.mailbox, reg: device.reg, secretHash: secretHash(device), sub: device.sub, ...more }),
     unregister: (keys, device, secret = device.secret) => call('DELETE', '/v1/reg', { mailbox: keys.mailbox, reg: device.reg, secret: secret.toString('base64url') }),
     async send(keys, more = {}) {
@@ -256,6 +259,29 @@ test('a scheduled message waits, is replaced by the same slot and can be cancell
   await run.after(600);
   assert.equal(run.service.got.length, 1);
   assert.deepEqual(await unseal(keys, device.open(run.service.got[0].body).s), second);
+});
+
+test('scheduling for now does not get round the daily limit', async (t) => {
+  const run = await setup(t, { limits: { scheduledPerDay: 3 } });
+  const keys = await run.keys();
+  await run.api.register(keys, run.device());
+  for (let i = 0; i < 6; i += 1) await run.api.send(keys, { slot: `s${i}`, at: run.now() + 10 });
+  await run.after(11);
+  assert.equal(run.service.got.length, 3);
+});
+
+test('one address can add only so many registrations and scheduled messages a day', async (t) => {
+  const run = await setup(t, { limits: { newRegsPerAddress: 2, newSlotsPerAddress: 2 } });
+  run.api.from('10.9.9.9');
+  const [a, b] = [await run.keys('a'), await run.keys('b')];
+  await run.api.register(a, run.device());
+  await run.api.register(b, run.device());
+  assert.equal((await run.api.register(a, run.device())).status, 409);
+  for (const slot of ['one', 'two', 'three']) await run.api.send(a, { slot, at: run.now() + 10 });
+  await run.after(11);
+  assert.equal(run.service.got.length, 2);
+  await run.after(DAY);
+  assert.equal((await run.api.register(a, run.device())).status, 200);
 });
 
 test('a time in the past or beyond the horizon is ignored, and a mailbox holds only so many slots', async (t) => {

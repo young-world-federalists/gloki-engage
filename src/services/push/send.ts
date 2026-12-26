@@ -95,7 +95,8 @@ interface Known {
 }
 
 function planOf(plan: VotePlan): Plan {
-  const close = closingTime(plan);
+  // A planned date that nothing enforces (an 'advisory' close) is no closing time to announce.
+  const close = plan.rules.close === 'fixed' || plan.mode === 'secret' ? closingTime(plan) : null;
   return { mode: plan.mode, moved: plan.changes.length > 0, ...(close ? { close: Math.floor(Date.parse(close) / 1000) } : {}) };
 }
 
@@ -169,15 +170,17 @@ export function createRules(deps: RuleDeps) {
     if (keys) await reminders(keys, issue, close, 'change');
   }
 
+  async function cancelReminders(keys: PushKeys, issueId: string): Promise<void> {
+    await Promise.all([CODE.voteSoon, CODE.voteClosed].map(async (code) => cancel(keys, await slotFor(keys, issueId, code))));
+  }
+
   async function onStage(write: IssueWrite, entry: Known): Promise<void> {
     const stage = write.values?.stage;
     if (stage === 'mandate') {
       entry.voting = false;
       const keys = await deps.keysFor(write);
       if (!keys) return;
-      await Promise.all(
-        [CODE.voteSoon, CODE.voteClosed].map(async (code) => cancel(keys, await slotFor(keys, write.issueId, code))),
-      );
+      await cancelReminders(keys, write.issueId);
       return;
     }
     if (stage !== 'vote') return;
@@ -213,6 +216,11 @@ export function createRules(deps: RuleDeps) {
   async function onBallotLink(write: IssueWrite, entry: Known): Promise<void> {
     entry.voting = true;
     const close = (await deps.pollClose(write, write.values?.value).catch(() => null)) ?? undefined;
+    if (close === undefined) {
+      // When it closes is not known: reminders set for the open vote it was before must not go out.
+      const keys = await deps.keysFor(write);
+      if (keys) await cancelReminders(keys, write.issueId);
+    }
     if (entry.announced) await moved(write, entry, close);
     else await opened(write, entry, close);
   }

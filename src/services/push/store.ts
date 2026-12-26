@@ -4,8 +4,7 @@
 //   kv      `on`, `showNames`, `lang`, `words`, `agent`, `endpoint`, `stale`, `open`
 //   boxes   by mailbox: one registration for each members-only community
 //   issues  by issue id (lower case): its title, for notices that name it
-//   seen    by message id: when the worker showed it (the worker writes it)
-export type StoreName = 'kv' | 'boxes' | 'issues' | 'seen';
+export type StoreName = 'kv' | 'boxes' | 'issues';
 
 export interface Box {
   mailbox: string;
@@ -22,7 +21,7 @@ export interface Box {
 }
 
 const DB = 'gloki-push';
-const STORES: readonly StoreName[] = ['kv', 'boxes', 'issues', 'seen'];
+const STORES: readonly StoreName[] = ['kv', 'boxes', 'issues'];
 
 let opening: Promise<IDBDatabase> | null = null;
 

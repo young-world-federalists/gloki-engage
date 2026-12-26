@@ -53,7 +53,7 @@ const KeepsPage: React.FC = () => {
         // All are the browser's own storage for this site.
         t('council.c.keeps.browser', "In this browser: your language, drafts you have not sent, what you last saw (so Gloki can show what changed), your ballot paper for secret votes, and what you chose in them. Anyone who can use this browser can find it. Clearing the browser's data removes them."),
         // `register` and `wipe` in services/push/device.ts; the 60 days are tools/push-relay's.
-        ...(push ? [t('council.j.keeps.stored', "If you turn notifications on: a notification server keeps this device's notification address and which of your communities it listens for, until you turn them off or for 60 days.")] : []),
+        ...(push ? [t('council.j.keeps.stored', "If you turn notifications on: a notification server keeps this device's notification address and which of your communities it listens for, until you turn them off or for 60 days. This browser then also keeps the names of your communities and their issues, for the notices.")] : []),
       ],
     },
     {
@@ -72,7 +72,7 @@ const KeepsPage: React.FC = () => {
         // The relay holds registrations by mailbox and sees sends; messages are sealed (services/push/seal.ts) with a
         // key it never gets, and it encrypts them to each device (tools/push-relay).
         ...(push ? [
-          t('council.j.keeps.readers', "Whoever runs the notification server can see which devices share a community and when a message goes out, not what it says. Apple, Google or your browser's maker sees that this device got one."),
+          t('council.j.keeps.readers', "Whoever runs the notification server can see which devices share a community and when a message goes out and when a vote is due to close, not what the message says. Apple, Google or your browser's maker sees that this device got one."),
           // `afterIssueWrite` and `afterIssueCreated` in services/push/onWrite.ts; services/push/send.ts sends it
           // whether or not the sender's own switch is on, and names no one. It sends `except` (the sender's own registration),
           // and its gap and scheduled time differ by kind of message.

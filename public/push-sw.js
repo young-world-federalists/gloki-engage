@@ -9,17 +9,16 @@
 'use strict';
 
 const DB = 'gloki-push';
-const STORES = ['kv', 'boxes', 'issues', 'seen'];
+const STORES = ['kv', 'boxes', 'issues'];
 const STALE_S = 48 * 60 * 60;
-const SEEN_MS = 7 * 24 * 60 * 60 * 1000;
 const WAIT_MS = 3000;
 const PLAIN_BYTES = 480;
 const SEALED_BYTES = 12 + PLAIN_BYTES + 16;
 // Said only when the app left no words here.
 const FALLBACK = {
   en: 'Something may be waiting for you.',
-  fr: 'Il y a peut-être quelque chose pour vous.',
-  sw: 'Huenda kuna jambo linakusubiri.',
+  fr: 'Quelque chose vous attend peut-être.',
+  sw: 'Huenda kuna kitu kinakusubiri.',
 };
 
 function bytesOf(text) {
@@ -64,7 +63,6 @@ function fallback(words, lang) {
     title: (said && said.title) || 'Gloki',
     body: (said && said.body) || FALLBACK[lang] || FALLBACK.en,
     lang,
-    // Not the message's own tag: a repeated push must not replace the true notice.
     tag: 'gloki-fallback',
     path: '/',
   };
@@ -85,8 +83,8 @@ function timeText(seconds, lang) {
 const fill = (text, values) => text.replace(/\{(community|title|time)\}/g, (all, name) => values[name] || '');
 
 /**
- * The notice for a push. `store` reads this device's memory: `get(name, key)`,
- * and `firstSeen(n, now)`, which notes a message and says whether it is new.
+ * The notice for a push. `store` reads this device's memory: `get(name, key)`.
+ * A message that comes twice gives the same notice under the same tag, so it takes its own place.
  */
 async function noticeFor(data, store, now, defaultLang) {
   let lang = defaultLang;
@@ -97,7 +95,6 @@ async function noticeFor(data, store, now, defaultLang) {
     const box = await store.get('boxes', data.m);
     const msg = await unseal(box.sealKey, box.mailbox, data.s);
     if (now / 1000 - msg.t > STALE_S) return fallback(words, lang);
-    if (!(await store.firstSeen(msg.n, now))) return fallback(words, lang);
 
     const path = msg.i
       ? `/initiative/${[msg.i[0], msg.i[1], box.communityId, msg.i[2]].map(encodeURIComponent).join('/')}`
@@ -154,25 +151,6 @@ async function openDb() {
 function deviceStore(db) {
   return {
     get: (name, key) => done(db.transaction(name).objectStore(name).get(key)),
-    firstSeen: (n, now) =>
-      new Promise((resolve, reject) => {
-        const tx = db.transaction('seen', 'readwrite');
-        const seen = tx.objectStore('seen');
-        let first = true;
-        seen.openCursor().onsuccess = (event) => {
-          const cursor = event.target.result;
-          if (!cursor) {
-            if (first) seen.put(now, n);
-            return;
-          }
-          if (now - cursor.value > SEEN_MS) cursor.delete();
-          else if (cursor.key === n) first = false;
-          cursor.continue();
-        };
-        tx.oncomplete = () => resolve(first);
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error);
-      }),
   };
 }
 

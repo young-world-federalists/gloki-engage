@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadStubbed } from '../pilot/real/stubbed.testSupport.ts';
 
-const held: Record<string, Map<string, unknown>> = { kv: new Map(), boxes: new Map(), issues: new Map(), seen: new Map() };
+const held: Record<string, Map<string, unknown>> = { kv: new Map(), boxes: new Map(), issues: new Map() };
 let me = '0xME';
 let subscribed: unknown = null;
 let permission = 'granted';
@@ -71,6 +71,12 @@ test('turning on registers members-only communities alone, and turning off takes
   assert.equal(asked.at(-1), 'DELETE /v1/reg');
   assert.equal(subscribed, null);
   assert.equal(held.boxes.size, 0);
+});
+
+test('nothing is called on when no community could be registered', async () => {
+  await assert.rejects(device.turnOn(['open']), /nothing-registered/);
+  assert.equal(subscribed, null);
+  assert.equal(await device.pushState(), 'off');
 });
 
 test('a relay that is down leaves everything off and unsubscribed', async () => {

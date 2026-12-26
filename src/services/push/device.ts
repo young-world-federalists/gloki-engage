@@ -19,6 +19,8 @@ export type PushState = 'absent' | 'needsHomeScreen' | 'unsupported' | 'blocked'
 
 const RENEW_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 const FORGET_WITHIN_MS = 3000;
+/** A browser whose worker or push service never answers must not leave the switch turning. */
+const TURN_ON_WITHIN_MS = 20_000;
 
 /** Counted up when the device is wiped, so that work still running writes nothing afterwards. */
 let generation = 0;
@@ -119,7 +121,7 @@ async function wipe(everything: boolean): Promise<void> {
   const boxes = await all<Box>('boxes').catch(() => [] as Box[]);
   await currentSubscription().then((s) => s?.unsubscribe()).catch(() => {});
   await Promise.all([clear('boxes'), clear('issues'), ...['on', 'agent', 'endpoint', 'stale', 'open'].map((key) => remove('kv', key))]);
-  if (everything) await Promise.all([clear('kv'), clear('seen')]);
+  if (everything) await Promise.all([clear('kv')]);
   await Promise.all(boxes.map(unregister));
 }
 
@@ -145,11 +147,23 @@ export async function turnOn(communityIds: string[]): Promise<PushState> {
   if (permission !== 'granted') return permission === 'denied' ? 'blocked' : 'off';
   const me = currentAgent();
   if (!me) return 'off';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooLong = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      void wipe(false).catch(() => {});
+      reject(new Error('timed-out'));
+    }, TURN_ON_WITHIN_MS);
+  });
+  return Promise.race([setUp(communityIds, me), tooLong]).finally(() => clearTimeout(timer));
+}
+
+async function setUp(communityIds: string[], me: string): Promise<PushState> {
   if (!(await relay('GET', '/v1/info').then((r) => r.ok, () => false))) throw new Error('relay-unreachable');
   if (!sameAgent(await get('kv', 'agent'), me)) await wipe(true);
   const mine = generation;
   const subscription = await subscribe();
   const held = await all<Box>('boxes');
+  let registered = 0;
   try {
     for (const communityId of communityIds) {
       // A community whose node does not answer now is registered at a later open.
@@ -157,13 +171,18 @@ export async function turnOn(communityIds: string[]): Promise<PushState> {
       if (!box) continue;
       const answer = await register(box, subscription);
       if (mine !== generation) return 'off';
-      if (answer === 'ok') await put('boxes', box);
+      if (answer !== 'ok') continue;
+      await put('boxes', box);
+      registered += 1;
     }
+    // "On" that hears of nothing would be a lie.
+    if (registered === 0) throw new Error('nothing-registered');
   } catch (err) {
     await wipe(false);
     throw err;
   }
   await keepCurrentWords().catch((err) => console.warn('[Push] the notices’ words were not kept:', err));
+  if (mine !== generation) return 'off';
   await put('kv', me, 'agent');
   await put('kv', subscription.endpoint, 'endpoint');
   await remove('kv', 'stale');

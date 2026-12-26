@@ -37,6 +37,9 @@ export const LIMITS = {
   regDays: 60,
   perMailbox: 400, // devices in one mailbox
   sendsPerDay: 12, // messages sent at once, per mailbox
+  scheduledPerDay: 12, // scheduled messages that go out, per mailbox
+  newRegsPerAddress: 200, // a day; many phones can share one address
+  newSlotsPerAddress: 100, // a day
   perDevice: 8, // notices per device and day, over all mailboxes
   reserved: 2, // of those, kept for scheduled messages
   gap: 1800,
@@ -175,10 +178,11 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
 
   // ── Counts of sends, in memory ──
   const sends = new Map(); // mailbox -> times of the messages sent at once
+  const reminded = new Map(); // mailbox -> times of the scheduled ones
   const quiet = new Map(); // "mailbox collapse" -> until when the same message again is dropped
 
   // ── Registrations ──
-  function register({ mailbox, reg, secretHash, sub }) {
+  function register({ mailbox, reg, secretHash, sub }, from) {
     const device = checkSubscription(sub, settings.testHosts);
     if (!isMailbox(mailbox) || !isReg(reg) || !bytesOf(secretHash, 32) || !device) throw bad();
     // The mailbox is made only once the registration is taken: a refused one leaves nothing behind.
@@ -188,7 +192,7 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
     if (own && own.secretHash !== secretHash) throw fail(403, 'that registration belongs to another device');
     // One endpoint once per mailbox.
     const older = [...box.regs].filter(([id, known]) => id !== reg && known.endpoint === device.endpoint).map(([id]) => id);
-    if (!own && older.length === 0 && (box.regs.size >= limits.perMailbox || total('regs') >= limits.maxRegs)) throw fail(409, 'full');
+    if (!own && older.length === 0 && (box.regs.size >= limits.perMailbox || total('regs') >= limits.maxRegs || !mayAdd(from, 'reg', limits.newRegsPerAddress))) throw fail(409, 'full');
     for (const id of older) box.regs.delete(id);
     // The end of the day, so the file does not say when somebody registered.
     const exp = Math.ceil((seconds() + limits.regDays * DAY_S) / DAY_S) * DAY_S;
@@ -210,16 +214,18 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
   }
 
   // ── Messages ──
-  function send({ mailbox, sealed, except, collapse, gap, ttl, at, slot }) {
+  const recent = (list) => (list ?? []).filter((then) => clock() - then < DAY_S * 1000);
+
+  function send({ mailbox, sealed, except, collapse, gap, ttl, at, slot }, from) {
     if (!isMailbox(mailbox) || !bytesOf(sealed, SEALED_BYTES) || !isId(collapse)) throw bad();
     if (except !== undefined && !isReg(except)) throw bad();
     const message = { sealed, collapse, ttl: clamp(ttl, limits.ttlMin, limits.ttlMax, limits.ttl) };
     const wait = clamp(gap, 0, limits.gapMax, limits.gap);
-    if (at !== undefined) return schedule(mailbox, slot, at, message);
+    if (at !== undefined) return schedule(mailbox, slot, at, message, from);
     const t = clock();
     const key = `${mailbox} ${collapse}`;
     if (t < (quiet.get(key) ?? 0)) return;
-    const today = (sends.get(mailbox) ?? []).filter((then) => t - then < DAY_S * 1000);
+    const today = recent(sends.get(mailbox));
     if (today.length >= limits.sendsPerDay) return;
     // A mailbox nobody is in is not counted: made-up ones must not fill the memory.
     if (!store.box(mailbox)) return;
@@ -228,12 +234,12 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
     delivery.deliver(mailbox, message, { except });
   }
 
-  function schedule(mailbox, slot, at, message) {
+  function schedule(mailbox, slot, at, message, from) {
     if (!isId(slot) || !Number.isSafeInteger(at)) throw bad();
     // Too old or too far ahead: nothing happens, and the sender is not told.
     if (at < seconds() - 60 || at > seconds() + limits.horizonDays * DAY_S) return;
     const slots = store.box(mailbox)?.slots;
-    if (!slots?.has(slot) && ((slots?.size ?? 0) >= limits.slotsPerMailbox || total('slots') >= limits.maxSlots)) return;
+    if (!slots?.has(slot) && ((slots?.size ?? 0) >= limits.slotsPerMailbox || total('slots') >= limits.maxSlots || !mayAdd(from, 'slot', limits.newSlotsPerAddress))) return;
     store.box(mailbox, true).slots.set(slot, { ...message, at });
     store.save();
     if (at <= seconds()) setImmediate(tick);
@@ -261,13 +267,17 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
         if (item.at > t) continue;
         box.slots.delete(slot);
         changed = true;
-        if (t - item.at < limits.lateMax) delivery.deliver(mailbox, item, { scheduled: true });
+        // Counted when they go out: a member could else schedule for "now" to get round the daily limit.
+        const today = recent(reminded.get(mailbox));
+        if (t - item.at >= limits.lateMax || today.length >= limits.scheduledPerDay) continue;
+        reminded.set(mailbox, [...today, clock()]);
+        delivery.deliver(mailbox, item, { scheduled: true });
       }
     }
     // Also when nothing changed but the last write failed: it is tried again.
     if (changed || !store.writable()) store.save();
     for (const [key, until] of quiet) if (clock() >= until) quiet.delete(key);
-    for (const [mailbox, list] of sends) if (list.every((then) => clock() - then >= DAY_S * 1000)) sends.delete(mailbox);
+    for (const counts of [sends, reminded]) for (const [mailbox, list] of counts) if (recent(list).length === 0) counts.delete(mailbox);
     delivery.prune();
   }
 
@@ -275,16 +285,32 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
   const addressKey = randomBytes(32);
   let minute = 0;
   let asked = new Map();
-  function tooMany(req) {
+  function tooMany(id) {
     const now = Math.floor(clock() / 60_000);
     if (now !== minute) {
       minute = now;
       asked = new Map();
     }
-    const id = keyedHash(addressKey, addressOf(req));
     const count = (asked.get(id) ?? 0) + 1;
     asked.set(id, count);
     return count > limits.perIpPerMinute;
+  }
+
+  // New registrations and new scheduled messages per address, one day at a time: one address must
+  // not be able to use up the room for everybody.
+  let day = 0;
+  let added = new Map();
+  function mayAdd(from, what, most) {
+    const now = Math.floor(clock() / (DAY_S * 1000));
+    if (now !== day) {
+      day = now;
+      added = new Map();
+    }
+    const id = `${what} ${from}`;
+    const count = added.get(id) ?? 0;
+    if (count >= most) return false;
+    added.set(id, count + 1);
+    return true;
   }
 
   const server = createServer(async (req, res) => {
@@ -305,16 +331,17 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
         const ok = store.writable() && !delivery.keyRefused();
         return answer(ok ? 200 : 503, { ok, version: VERSION, started });
       }
-      if (tooMany(req)) return answer(429, { ok: false, message: 'too many requests; try again in a minute' });
+      const from = keyedHash(addressKey, addressOf(req));
+      if (tooMany(from)) return answer(429, { ok: false, message: 'too many requests; try again in a minute' });
       if (route === 'GET /v1/info') return answer(200, { v: 1, vapid });
       const read = () => body(req, limits.bodyBytes);
-      if (route === 'PUT /v1/reg') return answer(200, register(await read()));
+      if (route === 'PUT /v1/reg') return answer(200, register(await read(), from));
       if (route === 'DELETE /v1/reg') {
         unregister(await read());
         return answer(204);
       }
       if (route === 'POST /v1/send') {
-        send(await read());
+        send(await read(), from);
         return answer(200, { ok: true });
       }
       if (route === 'DELETE /v1/slot') {

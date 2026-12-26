@@ -160,7 +160,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // Push notifications are forgotten first: they belong to this person, not to
     // the next one here. It gives up by itself and never keeps anyone signed in.
     const forgotten = pushOffered()
-      ? import('../services/push/device').then((device) => device.forgetOnSignOut()).catch(() => {})
+      ? Promise.race([
+        import('../services/push/device').then((device) => device.forgetOnSignOut()).catch(() => {}),
+        new Promise<void>((resolve) => setTimeout(resolve, 4000)),
+      ])
       : Promise.resolve();
     void forgotten.then(signOut).finally(() => window.location.reload());
   };
