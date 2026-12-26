@@ -41,7 +41,7 @@ const sw: Dictionary = {
   'council.c.keeps.where': 'Kinahifadhiwa wapi',
   'council.c.keeps.node': 'Kwenye nodi yako, seva ndogo inayotunza akaunti yako.',
   'council.c.keeps.copies': 'Jumuiya hunakiliwa kwenye nodi ya kila mwanachama wake. Suala huhifadhiwa kwenye nodi ya mtu aliyeliibua.',
-  'council.c.keeps.browser': 'Katika kivinjari hiki: lugha yako, rasimu ambazo hujatuma, karatasi yako ya kura kwa kura za siri, na ulichochagua katika kura hizo. Yeyote anayeweza kutumia kivinjari hiki anaweza kuipata. Kufuta data ya kivinjari huziondoa.',
+  'council.c.keeps.browser': 'Katika kivinjari hiki: lugha yako, rasimu ambazo hujatuma, ulichoona mara ya mwisho (ili Gloki ionyeshe kilichobadilika), karatasi yako ya kura kwa kura za siri, na ulichochagua katika kura hizo. Yeyote anayeweza kutumia kivinjari hiki anaweza kuipata. Kufuta data ya kivinjari huziondoa.',
   'council.c.keeps.readers': 'Nani anaweza kukisoma',
   'council.c.keeps.operator': 'Anayeendesha nodi anaweza kusoma kilichohifadhiwa humo. Bado hakijasimbwa kwa njia fiche.',
   'council.c.keeps.community': 'Jumuiya ya wazi inaweza kusomwa na yeyote aliye na kiungo chake. Jumuiya ya wanachama pekee inaweza kusomwa na wanachama wake, na watu wanaoendesha nodi za wanachama wake.',

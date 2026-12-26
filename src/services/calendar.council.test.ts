@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TFunction } from '../i18n';
-import { closeEntryFor, closeIcs, type CloseEntry, type ClosingVote } from './calendar.ts';
+import { closeEntryFor, closeIcs, closesIcs, type CloseEntry, type ClosingVote } from './calendar.ts';
 
 const entry: CloseEntry = {
   issueId: 'ab12',
@@ -102,4 +102,18 @@ test('only a community known to be open puts the title and the issue link in the
     assert.ok(!lines(ics).join('').includes('Clean water'));
     assert.ok(!lines(ics).join('').includes('/initiative/'));
   }
+});
+
+test('one file can hold several votes; an entry with an unreadable time is left out', () => {
+  const second: CloseEntry = { ...entry, issueId: 'cd34', closesAt: '2027-01-12T18:00:00+01:00', words: { summary: 'Gloki: voting closes', description: 'Open Gloki.' } };
+  const ics = closesIcs([entry, { ...entry, issueId: 'bad', closesAt: 'next week' }, second]);
+  const all = lines(ics);
+  assert.equal(all.filter((l) => l === 'BEGIN:VEVENT').length, 2);
+  assert.equal(all.filter((l) => l === 'BEGIN:VCALENDAR').length, 1);
+  assert.deepEqual(all.filter((l) => l.startsWith('UID:')), ['UID:close.ab12@gloki', 'UID:close.cd34@gloki']);
+  assert.ok(all.includes('DTEND:20270112T170000Z'));
+  assert.equal(closesIcs([{ ...entry, closesAt: 'never' }]), '');
+  assert.equal(closesIcs([]), '');
+  // One vote alone gives the same file either way.
+  assert.equal(closesIcs([entry]), closeIcs(entry));
 });

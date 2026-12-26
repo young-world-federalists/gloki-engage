@@ -526,6 +526,7 @@ export default function MoveOnPanel({
         canEditProblem={!!onEditProblem}
         isStarter={state.isStarter}
         canTell={!!tell.message}
+        atMandate={state.stage === 'mandate'}
       />
       <PlanDateSheet open={sheet === 'planDate'} onClose={() => setSheet(null)} state={state} />
       <CloseTimeSheet open={sheet === 'changeClose'} onClose={() => setSheet(null)} state={state} />

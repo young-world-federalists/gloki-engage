@@ -1,0 +1,102 @@
+@use '../../styles/variables' as *;
+
+// Home's "For you": what is the reader's turn, what changed, what closes soon.
+// The home's sections start under an ink rule; this one too, so it reads as the first of them.
+.forYou {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  min-width: 0;
+  padding-top: $spacing-sm;
+  border-top: 1px solid $text;
+}
+
+.heading {
+  margin: 0;
+  font-family: $font-display;
+  font-size: $text-lg;
+  font-weight: $font-semibold;
+  line-height: $leading-heading;
+  color: $text;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  min-width: 0;
+}
+
+.groupHeading {
+  @include type-label;
+  margin: 0;
+  color: $text-soft;
+}
+
+.calm {
+  @include type-body;
+  margin: 0;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+// A whole row is the link: 44 px or more, a line under each but the last.
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: $touch-target-min;
+  padding: $spacing-sm 0;
+  color: $text;
+  text-decoration: none;
+  border-bottom: 1px solid $line;
+  overflow-wrap: anywhere;
+
+  @media (hover: hover) {
+    &:hover .rowTitle,
+    &:hover .rowText {
+      text-decoration: underline;
+    }
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.rows > li:last-child .row {
+  border-bottom: none;
+}
+
+.rowTitle {
+  @include type-label;
+  color: $text;
+}
+
+.rowText {
+  @include type-body;
+}
+
+.rowMeta {
+  @include type-meta;
+}
+
+.more,
+.note {
+  @include type-note;
+  margin: 0;
+}
+
+.calendar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-xs;
+  margin-top: $spacing-xs;
+}

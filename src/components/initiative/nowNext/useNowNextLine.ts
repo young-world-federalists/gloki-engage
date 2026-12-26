@@ -17,16 +17,41 @@ const COUNT_KEYS = new Set([
   'pathway.box.solutionsCount', 'pathway.box.onBallot', 'pathway.box.voteVoted', 'pathway.box.voteVotedRoll',
 ]);
 
+/** The reader's line on an issue, with what home needs to sort it. */
+export interface NowNext {
+  text: string;
+  /** "Your turn: …": the reader can act now. */
+  turn: boolean;
+  /** An open vote's closing time (ISO), while it is ahead; a secret vote's too. */
+  closesAt: string | null;
+}
+
 /** The line for this reader, or null (nothing to say, not read yet, or the Mandate). */
 export function useNowNextLine(issueId: string, communityId: string): string | null {
-  const { t, tn } = useI18n();
+  return useNowNextRead(issueId, communityId).line?.text || null;
+}
+
+/**
+ * The same line, with whether it is the reader's turn and when the vote closes, and whether the issue
+ * has been read (`settled`: read, or its read failed). Home's "For you" uses it: it makes the requests a
+ * card makes, no more, and the same whether or not the reader voted in a secret vote.
+ */
+export function useNowNextRead(issueId: string, communityId: string): { settled: boolean; line: NowNext | null } {
   const state = useProgressInput(issueId, communityId, { light: true });
+  const line = useLineOf(state);
+  return { settled: state.status !== 'loading', line };
+}
+
+function useLineOf(state: ReturnType<typeof useProgressInput>): NowNext | null {
+  const { t, tn } = useI18n();
+  const { issueId } = state;
   const { input, format } = state;
   // The same shared reading useProgressInput uses: no request of its own.
   const { properties } = useIssueSnapshot(issueId);
+  const line = (text: string, turn = false, closesAt: string | null = null): NowNext => ({ text, turn, closesAt });
   // A pilot round is an issue on the network, and nothing of the pathway applies to it.
   if (state.status === 'ready' && properties.pilot_round) {
-    return t('council.f.issue.isRound', 'This is a round. It runs on its own page.');
+    return line(t('council.f.issue.isRound', 'This is a round. It runs on its own page.'));
   }
   if (state.status !== 'ready' || !input || input.stage === 'mandate') return null;
   const view = progress(input, format);
@@ -34,25 +59,29 @@ export function useNowNextLine(issueId: string, communityId: string): string | n
 
   const row = view.authorRow;
   if (row?.move && !row.disabledReason && next) {
-    return t('pathway.nowNext.turnMove', 'Your turn: move it to {next}.', { next: format.stage(next) });
+    return line(t('pathway.nowNext.turnMove', 'Your turn: move it to {next}.', { next: format.stage(next) }), true);
   }
   if (view.action === 'second' && input.me.seconded === null) {
-    return t('pathway.nowNext.turnSecond', 'Your turn: second it, or say it is not for you.');
+    return line(t('pathway.nowNext.turnSecond', 'Your turn: second it, or say it is not for you.'), true);
   }
-  if (view.action === 'addCause') return t('pathway.nowNext.turnCause', 'Your turn: add a cause, or agree with one.');
-  if (view.action === 'addSolution') return t('pathway.nowNext.turnSolution', 'Your turn: add a solution, or back one.');
+  if (view.action === 'addCause') return line(t('pathway.nowNext.turnCause', 'Your turn: add a cause, or agree with one.'), true);
+  if (view.action === 'addSolution') return line(t('pathway.nowNext.turnSolution', 'Your turn: add a solution, or back one.'), true);
   if (view.action === 'toBallot') {
     // The day the vote closes, while it is ahead. A secret vote planned but not set up yet takes no ballots: no date.
     // In a secret vote the card never knows that this reader voted, so its words are true, and its requests the same, either way.
     const { closesAt, close, mode, listMade } = input.vote;
     if (closesAt && !isPast(closesAt, input.now) && !(mode === 'secret' && listMade === false)) {
       const date = format.time(closesAt);
-      if (mode === 'secret') return t('council.e.secretOpenUntil', 'Secret vote, open until {date}.', { date });
-      if (close === 'fixed') return t('council.e.turnVoteBefore', 'Your turn: vote before {date}.', { date });
-      if (close === 'advisory') return t('council.e.turnVotePlanned', 'Your turn: vote. Planned to close {date}.', { date });
+      if (mode === 'secret') return line(t('council.e.secretOpenUntil', 'Secret vote, open until {date}.', { date }), false, closesAt);
+      if (close === 'fixed') return line(t('council.e.turnVoteBefore', 'Your turn: vote before {date}.', { date }), true, closesAt);
+      if (close === 'advisory') return line(t('council.e.turnVotePlanned', 'Your turn: vote. Planned to close {date}.', { date }), true, closesAt);
     }
-    return t('pathway.nowNext.turnVote', 'Your turn: give hearts to the solutions you want.');
+    return line(t('pathway.nowNext.turnVote', 'Your turn: give hearts to the solutions you want.'), true);
   }
+  // A vote the reader has answered, or cannot answer: its closing time still counts for "Coming up".
+  const { closesAt } = input.vote;
+  const ahead = input.stage === 'vote' && closesAt && !isPast(closesAt, input.now) && !(input.vote.mode === 'secret' && input.vote.listMade === false) ? closesAt : null;
   const nextLine: Msg | undefined = row?.disabledReason ?? view.status.find((m) => !COUNT_KEYS.has(m.key));
-  return nextLine ? msgText(t, tn, nextLine) : null;
+  if (nextLine) return line(msgText(t, tn, nextLine), false, ahead);
+  return ahead ? line('', false, ahead) : null;
 }

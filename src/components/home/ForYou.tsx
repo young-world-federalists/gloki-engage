@@ -1,0 +1,300 @@
+// Home's answer to "anything for me?" (council e4, recommendations 2 and 8):
+// what is the reader's turn, what changed since their last visit, and which
+// votes close soon, with one tap to put those dates in their own calendar.
+// Then the calm line when nothing needs them.
+//
+// Requests: the "Your turn" lines are the cards' own (useNowNext), asked for the
+// issues home shows as cards and every open vote, so home asks what it would
+// ask anyway, only sooner. News on results reads the overview of the six newest
+// results. "What changed" compares the lists home has already read with what
+// this browser kept of the last visit (services/homeSeen.ts). In a secret vote
+// nothing here knows whether the reader voted: the same requests, the same words.
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CalendarPlus } from 'lucide-react';
+import { useI18n } from '../../i18n';
+import { useAppSelector } from '../../store/hooks';
+import { useDemoLink } from '../../hooks/useDemoMode';
+import { useIssueSnapshot } from '../../hooks/useIssueSnapshot';
+import { useNowNextRead, type NowNext } from '../initiative/nowNext/useNowNextLine';
+import { issuePath } from '../initiative/IssueCard.links';
+import { FOLLOW_UPS_ID } from '../mandate/FollowUps';
+import { Button } from '../shared';
+import { isDemoDataMode } from '../../services/dataMode';
+import { deviceStorage, readLastSeen, seenScope } from '../../services/lastSeen';
+import { homeNews, notesSince, readHomeSeen, writeHomeSeen, type HomeNews, type HomeSeen } from '../../services/homeSeen';
+import { followUpsOf, type FollowUp } from '../../services/pathway/followUps';
+import { pathwayFormat } from '../../services/pathway/progressMessages';
+import { closeEntryFor, closesIcs } from '../../services/calendar';
+import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
+import { downloadCalendar } from '../../utils/downloadCalendar';
+import type { Step } from '../../types/pathway';
+import styles from './ForYou.module.scss';
+
+export interface ForYouIssue {
+  id: string;
+  title: string;
+  stage: Step;
+  communityId: string;
+  communityName: string;
+  hostServer?: string;
+  hostAgent?: string;
+}
+
+interface ForYouProps {
+  /** Every issue home lists, newest first, with its step. */
+  issues: ForYouIssue[];
+  /** The issues whose line is read: the ones home shows as cards, and every open vote. */
+  probe: string[];
+}
+
+/** The six newest results: their news is read. */
+const NOTES_FROM = 6;
+const MAX_TURNS = 4;
+const MAX_NEWS = 5;
+const MAX_COMING = 3;
+const SHORT = 140;
+
+// What this browser kept of the last visit, read once per person and page life: going back to home
+// within a visit shows the same news (the record is already rewritten for the next visit).
+const baselines = new Map<string, HomeSeen | null>();
+
+/** The last visit's record of this person, as it was when this page first showed home. */
+function baselineOf(scope: string): HomeSeen | null {
+  if (!scope) return null;
+  if (!baselines.has(scope)) baselines.set(scope, readHomeSeen(scope, deviceStorage()));
+  return baselines.get(scope) ?? null;
+}
+
+/** The last visit was today, on this phone's clock: a date would say nothing. */
+const sameDay = (iso: string): boolean => new Date(iso).toDateString() === new Date().toDateString();
+
+const short = (text: string): string => {
+  const chars = [...text.replace(/\s+/g, ' ')];
+  return chars.length > SHORT ? `${chars.slice(0, SHORT - 1).join('')}…` : chars.join('');
+};
+
+/** Reads one issue's line and hands it up. Renders nothing. */
+const TurnProbe: React.FC<{ issue: ForYouIssue; onRead: (id: string, settled: boolean, line: NowNext | null) => void }> = ({ issue, onRead }) => {
+  const { settled, line } = useNowNextRead(issue.id, issue.communityId);
+  const key = line ? `${line.turn} ${line.closesAt} ${line.text}` : '';
+  useEffect(() => {
+    onRead(issue.id, settled, line);
+    // `key` stands for `line`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [issue.id, settled, key, onRead]);
+  return null;
+};
+
+/** Reads one result's news and hands it up. Renders nothing. */
+const NotesProbe: React.FC<{ issueId: string; onNotes: (id: string, notes: FollowUp[]) => void }> = ({ issueId, onNotes }) => {
+  const { properties, propertiesKnown } = useIssueSnapshot(issueId);
+  const notes = useMemo(() => followUpsOf(properties), [properties]);
+  const key = notes.map((n) => n.key).join(' ');
+  useEffect(() => {
+    if (propertiesKnown) onNotes(issueId, notes);
+    // `key` stands for `notes`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [issueId, propertiesKnown, key, onNotes]);
+  return null;
+};
+
+const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
+  const { t, locale } = useI18n();
+  const demoLink = useDemoLink();
+  const publicKey = useAppSelector((s) => s.user.publicKey) ?? '';
+  const demo = isDemoDataMode();
+  const scope = seenScope(demo, publicKey);
+  const format = useMemo(() => pathwayFormat(locale, (s) => t(`stage.${s}`)), [locale, t]);
+
+  // The last visit, then this one kept for the next.
+  const [base] = useState(() => ({ scope, seen: baselineOf(scope) }));
+  const before = base.scope === scope ? base.seen : baselineOf(scope);
+  const stagesKey = issues.map((i) => `${i.id}:${i.stage}`).join(' ');
+  useEffect(() => {
+    if (!scope || !stagesKey) return;
+    // Issues of a community whose list did not load this time keep their last step, so they are not "new" next time.
+    const stages: Record<string, Step> = { ...(baselineOf(scope)?.stages ?? {}) };
+    for (const pair of stagesKey.split(' ')) {
+      const [id, stage] = pair.split(':');
+      stages[id] = stage as Step;
+    }
+    writeHomeSeen(scope, { at: new Date().toISOString(), stages }, deviceStorage());
+  }, [scope, stagesKey]);
+
+  const byId = new Map(issues.map((i) => [i.id, i]));
+  const opened = (id: string) => readLastSeen(id, deviceStorage(), scope);
+
+  // Lines read so far.
+  const [lines, setLines] = useState<Record<string, { settled: boolean; line: NowNext | null }>>({});
+  const onRead = useCallback((id: string, settled: boolean, line: NowNext | null) => {
+    setLines((was) => ({ ...was, [id]: { settled, line } }));
+  }, []);
+  const [notes, setNotes] = useState<Record<string, FollowUp[]>>({});
+  const onNotes = useCallback((id: string, list: FollowUp[]) => {
+    setNotes((was) => ({ ...was, [id]: list }));
+  }, []);
+
+  const probed = probe.map((id) => byId.get(id)).filter((i): i is ForYouIssue => !!i);
+  const results = issues.filter((i) => i.stage === 'mandate').slice(0, NOTES_FROM);
+
+  // Your turn, in the order home lists the issues (open votes first).
+  const turns = probed.filter((i) => lines[i.id]?.line?.turn);
+  // Coming up: open votes by closing time.
+  const coming = probed
+    .map((i) => ({ issue: i, closesAt: lines[i.id]?.line?.closesAt ?? null }))
+    .filter((c): c is { issue: ForYouIssue; closesAt: string } => !!c.closesAt)
+    .sort((a, b) => Date.parse(a.closesAt) - Date.parse(b.closesAt));
+  // Whether every issue that could need the reader was read: only then can home say nothing does.
+  const active = issues.filter((i) => i.stage !== 'mandate');
+  const allRead = active.every((i) => lines[i.id]?.settled);
+
+  const news: HomeNews[] = (() => {
+    const listed = homeNews(before, issues.map((i) => ({ issueId: i.id, stage: i.stage })), opened);
+    const posted = results.flatMap((r) => notesSince(before, r.id, notes[r.id] ?? [], publicKey, opened(r.id)));
+    // Notes first: they are what people come back for. Then the lists' order.
+    return [...posted.sort((a, b) => (a.kind === 'note' && b.kind === 'note' ? Date.parse(b.at) - Date.parse(a.at) : 0)), ...listed];
+  })();
+
+  // Which communities are members-only, for the calendar's words. Unknown counts as members-only.
+  const comingCommunities = [...new Set(coming.map((c) => c.issue.communityId))].sort().join(' ');
+  const [access, setAccess] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (demo || !comingCommunities) return undefined;
+    let cancelled = false;
+    for (const id of comingCommunities.split(' ')) {
+      communityAccess(id).then(
+        (a) => { if (!cancelled) setAccess((was) => ({ ...was, [id]: a.membersOnly })); },
+        () => { if (!cancelled) setAccess((was) => ({ ...was, [id]: true })); },
+      );
+    }
+    return () => { cancelled = true; };
+  }, [comingCommunities, demo]);
+
+  const pathOf = (i: ForYouIssue) =>
+    demoLink(issuePath(i.hostServer && i.hostAgent ? i.hostServer : '_', i.hostServer && i.hostAgent ? i.hostAgent : '_', i.communityId, i.id));
+  const fullLink = (path: string) => `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}${path}`;
+
+  const addToCalendar = () => {
+    const appLink = `${window.location.origin}${import.meta.env.BASE_URL}`;
+    const file = closesIcs(coming.map(({ issue, closesAt }) => closeEntryFor({
+      issueId: issue.id,
+      closesAt,
+      title: issue.title,
+      issueLink: fullLink(pathOf(issue)),
+      appLink,
+      membersOnly: demo ? false : access[issue.communityId] ?? null,
+    }, t)));
+    if (file) downloadCalendar(file, coming.length > 1 ? 'gloki-votes.ics' : 'gloki-vote.ics');
+  };
+
+  const newsText = (item: HomeNews, issue: ForYouIssue): string => {
+    switch (item.kind) {
+      case 'note':
+        return t('council.h.home.note', 'News on “{title}”: {news}', { title: issue.title, news: short(item.text) });
+      case 'new':
+        return t('council.h.home.new', 'New in {community}: “{title}”', { community: issue.communityName, title: issue.title });
+      default:
+        return item.to === 'mandate'
+          ? t('council.h.home.result', '“{title}” has a result.', { title: issue.title })
+          : t('council.h.home.moved', '“{title}” moved to {stage}.', { title: issue.title, stage: format.stage(item.to) });
+    }
+  };
+  const newsPath = (item: HomeNews, issue: ForYouIssue): string =>
+    item.kind === 'note' ? demoLink(`/mandate/${issue.communityId}/${issue.id}#${FOLLOW_UPS_ID}`) : pathOf(issue);
+
+  // One line per issue: its newest news first (a note before "has a result").
+  const shownNews = news.filter((n, i) => byId.has(n.issueId) && news.findIndex((m) => m.issueId === n.issueId) === i);
+  const calm = turns.length === 0 && allRead;
+  const nothing = turns.length === 0 && shownNews.length === 0 && coming.length === 0 && !calm;
+
+  return (
+    <>
+      {probed.map((i) => <TurnProbe key={i.id} issue={i} onRead={onRead} />)}
+      {results.map((r) => <NotesProbe key={r.id} issueId={r.id} onNotes={onNotes} />)}
+      {!nothing && (
+        <section className={styles.forYou} aria-labelledby="for-you-heading">
+          <h2 id="for-you-heading" className={styles.heading}>{t('council.h.home.heading', 'For you')}</h2>
+
+          {/* What comes next is under "Coming up". */}
+          {calm && <p className={styles.calm}>{t('council.h.home.calm', 'Nothing needs you now.')}</p>}
+
+          {/* Each line says "Your turn: …" itself: no heading over them. */}
+          {turns.length > 0 && (
+            <div className={styles.group}>
+              <ul className={styles.rows} role="list">
+                {turns.slice(0, MAX_TURNS).map((i) => (
+                  <li key={i.id}>
+                    <Link to={pathOf(i)} className={styles.row}>
+                      <span className={styles.rowTitle}>{i.title}</span>
+                      <span className={styles.rowText}>{lines[i.id]?.line?.text}</span>
+                      <span className={styles.rowMeta}>{i.communityName}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {shownNews.length > 0 && before && (
+            <div className={styles.group}>
+              <h3 className={styles.groupHeading}>
+                {sameDay(before.at)
+                  ? t('council.h.home.sinceLast', 'Since your last visit')
+                  : t('council.h.home.since', 'Since {date}', { date: format.day(before.at) })}
+              </h3>
+              <ul className={styles.rows} role="list">
+                {shownNews.slice(0, MAX_NEWS).map((item) => {
+                  const issue = byId.get(item.issueId)!;
+                  return (
+                    <li key={`${item.kind} ${item.issueId} ${item.kind === 'note' ? item.at : ''}`}>
+                      <Link to={newsPath(item, issue)} className={styles.row}>
+                        <span className={styles.rowText}>{newsText(item, issue)}</span>
+                        {item.kind !== 'new' && <span className={styles.rowMeta}>{issue.communityName}</span>}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+              {shownNews.length > MAX_NEWS && (
+                <p className={styles.more}>
+                  {t('council.h.home.more', 'And {n} more. They are in the lists below.', { n: shownNews.length - MAX_NEWS })}
+                </p>
+              )}
+            </div>
+          )}
+
+          {coming.length > 0 && (
+            <div className={styles.group}>
+              <h3 className={styles.groupHeading}>{t('council.h.home.coming', 'Coming up')}</h3>
+              <ul className={styles.rows} role="list">
+                {coming.slice(0, MAX_COMING).map(({ issue, closesAt }) => (
+                  <li key={issue.id}>
+                    <Link to={pathOf(issue)} className={styles.row}>
+                      <span className={styles.rowText}>
+                        {t('council.h.home.closes', 'Voting closes {date}: “{title}”', { date: format.time(closesAt), title: issue.title })}
+                      </span>
+                      <span className={styles.rowMeta}>{issue.communityName}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <div className={styles.calendar}>
+                <Button variant="secondary" leftIcon={<CalendarPlus size={18} aria-hidden />} onClick={addToCalendar}>
+                  {coming.length > 1
+                    ? t('council.h.home.addAll', 'Add these dates to my calendar')
+                    : t('council.e.addToCalendar', 'Add to calendar')}
+                </Button>
+                <p className={styles.note}>
+                  {t('council.e.calendarNote', 'If the closing time is moved, this entry does not move. Add it again.')}
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+    </>
+  );
+};
+
+export default ForYou;

@@ -6,6 +6,7 @@ import MandateDocument from './MandateDocument';
 import AdoptionFramework from './AdoptionFramework';
 import MandateBacking from './MandateBacking';
 import RatificationPanel from './RatificationPanel';
+import FollowUps from './FollowUps';
 import { useMandate } from '../../hooks/useMandate';
 import { useLiveBackers } from '../../hooks/useLiveBackers';
 import { useInitiativeHostReady } from '../../hooks/useInitiativeHostReady';
@@ -168,6 +169,12 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
             actions={actions}
             canStartFrom={isMover}
           />
+          {/* What the authors posted after the vote. Off paper: the printed record is the vote's. */}
+          {mandateId && (
+            <div className={styles.screenOnly}>
+              <FollowUps issueId={mandateId} communityId={communityId ?? ''} level={2} />
+            </div>
+          )}
           {won && mandateId && (
             <RatificationPanel
               initiativeId={mandateId}

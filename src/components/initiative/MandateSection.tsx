@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import StageGate from '../community/StageGate';
 import ResultReach from '../mandate/ResultReach';
+import FollowUps from '../mandate/FollowUps';
 import Button from '../shared/Button';
 import ConvictionStaking from '../collaboration/flows/voting/ConvictionStaking';
 import { useI18n } from '../../i18n';
@@ -97,6 +98,8 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
         )}
 
         <ResultReach record={record} community={words.community} level={3} />
+
+        <FollowUps issueId={issueId} communityId={communityId} level={3} />
 
         {won && <SectionBacking issueId={issueId} communityId={communityId} />}
 
