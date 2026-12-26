@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/gloki-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- The home screen icon (26 Dec 2026): opened as an app of its own, the "standalone" in the
+         manifest. On an iPhone it keeps storage apart from Safari, so the sign-in page suggests it
+         before an account exists (src/utils/homeScreen.ts). Square: iOS rounds the corners itself. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" href="/fonts/AtkinsonHyperlegible-400.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- The static title. AppHeader sets "<page title> | Gloki" on each page. -->

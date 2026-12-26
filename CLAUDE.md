@@ -179,6 +179,14 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   never sent) and open votes with one calendar file. It asks no more than the cards would. Under a result,
   authors post "What happened next" notes (`followup_*` issue properties, `services/pathway/followUps.ts`);
   the starter may add a co-author at the Mandate for that. Gloki still sends nothing itself.
+- **Home screen and passkeys** (26 Dec 2026, `utils/homeScreen.ts`): on an iPhone or iPad the home screen icon
+  keeps storage of its own, apart from Safari or Chrome (sign-in, waiting invitation, ballot papers). So the sign-in page
+  and the pilot's invite page suggest the icon before this browser has had an account (`HomeScreenFirst.tsx`), the
+  invitation goes along by copy and paste (`PasteLink.tsx` in the icon opens only links to this site), and "Stay in
+  Safari" puts it away for good. Never make it a gate. On Android the icon shares the browser's storage: offered at the
+  end of the welcome steps (`AddToHomeScreen.tsx`, `services/installPrompt.ts`). The manifest says `standalone` and has
+  square 192 and 512 pixel icons; an icon already saved on an iPhone keeps its old picture until removed, and removing it
+  deletes what it keeps. The sign-in page names where the passkey is kept and warns a phone with no screen lock (`PasskeyCheck.tsx`).
 - **Dates:** home lists open votes at the top; an issue card names the closing time. A card of a secret vote never
   knows that its reader voted: same requests, same words. The calendar file (`services/calendar.ts`) of a
   members-only community names neither the issue nor the community.
