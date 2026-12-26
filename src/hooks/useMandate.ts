@@ -337,7 +337,7 @@ export function useMandateWords(data: UseMandateResult, issueId: string, communi
   return useMemo<RecordWords>(() => ({
     community: data.communityName || t('pathway.mandate.theCommunity', 'the community'),
     title: details?.title || data.mandate.title,
-    link: mandateLink(communityId, issueId),
+    link: mandateLink(communityId, issueId, isDemoDataMode()),
     fmt,
     name: (id: string) => personName(id, { midSentence: true }),
   }), [data.communityName, data.mandate.title, details, communityId, issueId, fmt, personName, t]);

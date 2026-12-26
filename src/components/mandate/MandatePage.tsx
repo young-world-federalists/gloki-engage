@@ -17,6 +17,7 @@ import EmptyState from '../shared/EmptyState';
 import ErrorState from '../shared/ErrorState';
 import { useI18n } from '../../i18n';
 import { VOTERS, msgText } from '../../services/pathway/progressMessages';
+import { isShortIssue } from '../../services/pathway/shortPath';
 import { useDemoMode } from '../../hooks/useDemoMode';
 import { useMembersOnly } from '../initiative/nowNext/shareBasics';
 import { errorText } from '../../services/errorText';
@@ -94,6 +95,7 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
   const data = useMandate(mandateId, communityId);
   const { mandate, state, record, error } = data;
   const demo = useDemoMode();
+  const short = isShortIssue(data.properties);
   const pledges = usePledges(mandateId ?? '', communityId ?? '', data);
   // The issue's authors may start a new issue from a vote that ended with no winner.
   const { isMover } = useIssueMoverDetail(mandateId ?? '');
@@ -162,8 +164,8 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
               <FollowUps issueId={mandateId} communityId={communityId ?? ''} level={2} />
             </div>
           )}
-          {/* Designed, not built: the sample list of organisations, on the demo page only. */}
-          {won && demo && mandateId && (
+          {/* Designed, not built: the sample list of organisations, on the demo page of an older issue only. */}
+          {won && demo && !short && mandateId && (
             <div className={styles.screenOnly}><AdoptionFramework mandateId={mandateId} /></div>
           )}
         </div>

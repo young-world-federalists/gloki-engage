@@ -64,8 +64,10 @@ function deployStageContract(
   contractFile: string,
   parentId: string,
   initiativeTitle: string,
+  fixed?: string,
 ): string {
   const { id } = mockDeployDirect({
+    id: fixed,
     name: `${contractFile.replace('_contract.py', '')}__${initiativeTitle.slice(0, 20)}`,
     contract: contractFile,
     parentId,
@@ -251,7 +253,11 @@ function seedDemoCommunity(
     const author = PERSONAS[((globalIdx >= 0 ? globalIdx : idx) * 5) % PERSONAS.length];
 
     // 1. Deploy the initiative contract itself
+    // In its own community an issue and its parts have the same ids in every browser, and after a reset.
+    const atHome = communityId === fixedId('comm', seed.community);
+    const partId = (stageKey: string) => (atHome ? fixedId('stage', `${seed.key}-${stageKey}`) : undefined);
     const { id: initiativeId } = mockDeployDirect({
+      id: atHome ? fixedId('init', seed.key) : undefined,
       name: seed.title,
       contract: 'initiative_contract.py',
       parentId: communityId,
@@ -274,7 +280,7 @@ function seedDemoCommunity(
     const voters = pick(PERSONAS, 18, seedInt);
 
     // Problem vote
-    const pvId = deployStageContract('problem_vote_contract.py', initiativeId, seed.title);
+    const pvId = deployStageContract('problem_vote_contract.py', initiativeId, seed.title, partId('problemVoteContractId'));
     initProblemVote(pvId, votePattern(voters, seedInt + 1));
     initiativeWrite(initiativeId, {
       name: 'register_stage_contract',
@@ -282,7 +288,7 @@ function seedDemoCommunity(
     } as IMethod, publicKey);
 
     // Discussion modifications
-    const dmId = deployStageContract('modification_contract.py', initiativeId, seed.title);
+    const dmId = deployStageContract('modification_contract.py', initiativeId, seed.title, partId('discussionModsContractId'));
     initModification(dmId, [], publicKey);
     initiativeWrite(initiativeId, {
       name: 'register_stage_contract',
@@ -298,7 +304,7 @@ function seedDemoCommunity(
       ? adaptationDiscussionSeed(author.publicKey, publicKey)
       : DISCUSSION_SEED_BY_KEY[seed.key];
     if (discSeed) {
-      const discId = deployStageContract('discussion_contract.py', initiativeId, seed.title);
+      const discId = deployStageContract('discussion_contract.py', initiativeId, seed.title, partId('discussionContractId'));
       // S35 (F3): seeded comment votes, keyed by the same initiative `key`, spread
       // onto the discussion seed so the causes-status pill reads a real band.
       initDiscussion(discId, { ...discSeed, votes: DISCUSSION_VOTES_BY_KEY[seed.key] });
@@ -398,7 +404,7 @@ function seedDemoCommunity(
       };
     });
 
-    const propId = deployStageContract('approval_contract.py', initiativeId, seed.title);
+    const propId = deployStageContract('approval_contract.py', initiativeId, seed.title, partId('proposalsContractId'));
     initApproval(propId, propProposals, approvalPattern(voters, propProposals.map((p) => p.id), seedInt + 2), impactAssessments);
     initiativeWrite(initiativeId, {
       name: 'register_stage_contract',
@@ -406,7 +412,7 @@ function seedDemoCommunity(
     } as IMethod, publicKey);
 
     // Proposals modifications
-    const pmId = deployStageContract('modification_contract.py', initiativeId, seed.title);
+    const pmId = deployStageContract('modification_contract.py', initiativeId, seed.title, partId('proposalsModsContractId'));
     initModification(pmId, [], publicKey);
     initiativeWrite(initiativeId, {
       name: 'register_stage_contract',
@@ -415,7 +421,7 @@ function seedDemoCommunity(
 
     // QV (vote stage)
     const qvProposals = propProposals.slice(0, 4).map((p, i) => ({ ...p, id: 'p' + i }));
-    const qvId = deployStageContract('qv_contract.py', initiativeId, seed.title);
+    const qvId = deployStageContract('qv_contract.py', initiativeId, seed.title, partId('voteContractId'));
     initQV(
       qvId,
       publicKey,
@@ -429,7 +435,7 @@ function seedDemoCommunity(
     } as IMethod, publicKey);
 
     // Conviction (mandate stage)
-    const convId = deployStageContract('conviction_contract.py', initiativeId, seed.title);
+    const convId = deployStageContract('conviction_contract.py', initiativeId, seed.title, partId('convictionContractId'));
     initConviction(
       convId,
       convictionPattern(voters, conviction.participationRate, conviction.maxAmount, seedInt + 4),

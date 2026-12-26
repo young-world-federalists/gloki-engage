@@ -142,7 +142,8 @@ test('a short issue: its dates name its own steps, and solutions opened in two m
     'Moved to Result on Sat 9 Jan by Amina Wanjiru.',
   ]);
   // The count written when the issue left Problem comes back from the stored property, on either entry.
-  for (const stored of [log, [at('proposals', -72, AMINA, 14), at('vote', 0, AMINA)]]) {
+  const again = [at('proposals', -72, AMINA, 14), at('proposals', -71, BEN), at('vote', 0, AMINA)];
+  for (const stored of [log, [again[0], again[2]], again]) {
     const took = tookPartOf({ seconders: [AMINA, BEN], starter: AMINA, log: parseStageLog(stageLogValue(stored)), comments: [] });
     assert.equal(took.members, 14);
     assert.equal(say(tookPartLines(rec, took, WORDS)[0]), '1 of 14 members agreed that the problem matters, not counting the starter.');

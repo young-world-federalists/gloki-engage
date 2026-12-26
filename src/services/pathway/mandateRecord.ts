@@ -384,7 +384,8 @@ export function tookPartOf({ seconders, starter, log, comments }: TookPartInput)
   }
   // The move out of Problem carries the count. A short issue normally logs that move as
   // `proposals`: it has a `discussion` entry only when its opening stopped halfway.
-  const members = logEntryFor(log, 'discussion')?.members ?? logEntryFor(log, 'proposals')?.members ?? null;
+  // Finishing it writes a second entry without the count: the first that has one is the one.
+  const members = log.find((e) => (e.stage === 'discussion' || e.stage === 'proposals') && e.members !== undefined)?.members ?? null;
   const causes = comments?.filter((c) => !c.parentId && !c.deleted && c.category !== 'ready' && !isPledgeCategory(c.category)) ?? null;
   return {
     agreed,

@@ -683,7 +683,7 @@ export default function MoveOnPanel({
             )}
             {moreTools.length > 0 && (
               <>
-                {' '}
+                {row.offerCoAuthor ? ' · ' : ' '}
                 <button type="button" className={styles.inlineButton} onClick={() => setSheet('menu')}>
                   {t('pathway.nowNext.moreForAuthors', 'More for authors')}
                 </button>

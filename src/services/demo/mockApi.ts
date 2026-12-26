@@ -81,6 +81,7 @@ export function mockDeployAny({
 
 // Direct deploy helper used by the seeder (bypasses any handling logic).
 export function mockDeployDirect({
+  id,
   name,
   contract,
   parentId,
@@ -88,6 +89,8 @@ export function mockDeployDirect({
   publicKey,
   properties,
 }: {
+  /** The seeder's own id, the same in every browser; left out: a new one. */
+  id?: string;
   name: string;
   contract: string;
   parentId?: string;
@@ -95,12 +98,12 @@ export function mockDeployDirect({
   publicKey?: string;
   properties?: Record<string, unknown>;
 }): { id: string } {
-  const id = newDemoId(kind);
-  registerDemoContract({ id, name, contract, parentId, createdAt: Date.now() });
+  const made = id ?? newDemoId(kind);
+  registerDemoContract({ id: made, name, contract, parentId, createdAt: Date.now() });
   if (contract === 'community_contract.py' && publicKey) {
-    initCommunity(id, publicKey, properties ?? { name, description: '' });
+    initCommunity(made, publicKey, properties ?? { name, description: '' });
   }
-  return { id };
+  return { id: made };
 }
 
 export async function mockJoinContract(): Promise<unknown> {
