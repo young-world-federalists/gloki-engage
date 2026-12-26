@@ -49,3 +49,11 @@
 .optionText { @include type-body; overflow-wrap: anywhere; }
 
 .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: $spacing-sm; }
+// Two lines each: the whole text stands at its choice further down, and the first box stays near the top.
+.topCause {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}

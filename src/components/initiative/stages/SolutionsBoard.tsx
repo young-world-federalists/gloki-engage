@@ -472,13 +472,17 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
   }
   const addButton = useRef<HTMLButtonElement>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
-  const showCausesFailed = short && causesFailed && canAct;
-  // The box asked for the form and the causes did not load: "Try again" is what the person can do.
-  // Again on each press of the box (`openAdd`), and once the board itself is on screen.
+  // The issue was read, but not its properties: which form it needs is not known, and nothing
+  // else may read them again for a long while.
+  const issueFailed = snapReady && !snap.propertiesKnown;
+  const [retryingIssue, setRetryingIssue] = useState(false);
+  const showFailed = canAct && (issueFailed || (short && causesFailed));
+  // The box asked for the form and something it needs did not load: "Try again" is what the person
+  // can do. Again on each press of the box (`openAdd`), and once the board itself is on screen.
   useEffect(() => {
-    if (addWanted && showCausesFailed && loadedOnce) retryButton.current?.focus();
-  }, [addWanted, showCausesFailed, loadedOnce, openAdd]);
-  // "Try again" goes away once the causes are read. A keyboard's place moves to the add button,
+    if (addWanted && showFailed && loadedOnce) retryButton.current?.focus();
+  }, [addWanted, showFailed, loadedOnce, openAdd]);
+  // "Try again" goes away once that is read. A keyboard's place moves to the add button,
   // after the form when that opened.
   const retried = useRef(false);
   useEffect(() => {
@@ -486,10 +490,16 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
     retried.current = false;
     if (!document.activeElement || document.activeElement === document.body) addButton.current?.focus();
   }, [canOpenAdd, addOpen]);
-  const handleRetryCauses = () => {
+  const handleRetry = () => {
     retried.current = true;
-    setRetryingCauses(true);
-    setCausesRetry((n) => n + 1);
+    if (issueFailed) {
+      setRetryingIssue(true);
+      void snap.refresh().finally(() => setRetryingIssue(false));
+    }
+    if (causesFailed) {
+      setRetryingCauses(true);
+      setCausesRetry((n) => n + 1);
+    }
   };
 
   const handleAdd = async (s: NewSolution) => {
@@ -874,7 +884,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
                       causeId={p.causeId}
                       causeText={found?.comment.text}
                       causeRank={found?.rank}
-                      causesLoaded={discussionReady && !(short && causesFailed)}
+                      causesLoaded={discussionReady && !(causesFailed && (short || !snap.propertiesKnown))}
                     />
                     <p className={styles.note}>{backersLine(p)}</p>
                     {status && <p className={status.on ? styles.onBallot : styles.note}>{status.text}</p>}
@@ -984,18 +994,20 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
           >
             {addLabel}
           </Button>
-          {canAct && !(discussionReady && snap.propertiesKnown) && <p className={styles.meta}>{t('causes.align.loading', 'Loading causes…')}</p>}
-          {showCausesFailed && (
+          {canAct && !showFailed && !(discussionReady && snap.propertiesKnown) && <p className={styles.meta}>{t('causes.align.loading', 'Loading causes…')}</p>}
+          {showFailed && (
             <div className={styles.state}>
-              <p id={`${uid}-causes-failed`} role="status" className={styles.note}>
-                {t('council.s.causesFailed', 'The causes did not load, so you cannot add a solution yet.')}
+              <p id={`${uid}-failed`} role="status" className={styles.note}>
+                {issueFailed
+                  ? t('council.s.issueFailed', 'Part of this issue did not load, so you cannot add a solution yet.')
+                  : t('council.s.causesFailed', 'The causes did not load, so you cannot add a solution yet.')}
               </p>
               <Button
                 ref={retryButton}
                 variant="secondary"
-                loading={retryingCauses}
-                aria-describedby={`${uid}-causes-failed`}
-                onClick={handleRetryCauses}
+                loading={retryingCauses || retryingIssue}
+                aria-describedby={`${uid}-failed`}
+                onClick={handleRetry}
               >
                 {t('common.retry', 'Try again')}
               </Button>
@@ -1018,7 +1030,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
         onCauses={handleCauses}
         onDiscussionData={handleDiscussionData}
         retry={causesRetry}
-        needCauses={short}
+        needCauses={snap.propertiesKnown ? short : null}
       />
     </div>
   );

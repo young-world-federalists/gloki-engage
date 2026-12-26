@@ -33,9 +33,10 @@ interface MainCausesProps {
   retry?: number;
   /**
    * A solution must say what it answers (a short-pathway issue): the panel then never says that it
-   * need not, and shows nothing when the causes did not load, because the board says so.
+   * need not, and shows nothing when the causes did not load, because the board says so. Null while
+   * the board does not know which issue this is: with no causes, nothing is said yet.
    */
-  needCauses?: boolean;
+  needCauses?: boolean | null;
 }
 
 /** Whether the window is a desktop one (the main causes open there when they are few). */
@@ -127,6 +128,7 @@ const TopCausesPanel: React.FC<MainCausesProps> = ({ initiativeId, solutions, on
   if (!loaded || (needCauses && failed)) return null;
 
   if (ranks.length === 0) {
+    if (needCauses === null) return null;
     return (
       <p className={styles.none}>
         {needCauses

@@ -23,6 +23,7 @@ const sw: Dictionary = {
   'council.s.missingCount': "tutakachohesabu",
   'council.s.missingNow': "hali ilivyo sasa",
   'council.s.causesFailed': "Sababu hazikupakia, kwa hiyo bado huwezi kuongeza suluhisho.",
+  'council.s.issueFailed': "Sehemu ya suala hili haikupakia, kwa hiyo bado huwezi kuongeza suluhisho.",
 };
 
 export default sw;

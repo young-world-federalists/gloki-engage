@@ -295,7 +295,9 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
                 <>
                   <p id={`${uid}-top`} className={styles.label}>{t('council.s.topCauses', 'Top causes named so far')}</p>
                   <ul className={styles.topCauses} aria-labelledby={`${uid}-top`}>
-                    {causes.slice(0, TOP_CAUSES_LISTED).map((c) => <li key={c.comment.id}>{c.comment.text}</li>)}
+                    {causes.slice(0, TOP_CAUSES_LISTED).map((c) => (
+                      <li key={c.comment.id}><span className={styles.topCause}>{c.comment.text}</span></li>
+                    ))}
                   </ul>
                 </>
               ) : (

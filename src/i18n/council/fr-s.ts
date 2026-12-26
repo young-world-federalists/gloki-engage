@@ -23,6 +23,7 @@ const fr: Dictionary = {
   'council.s.missingCount': "ce que nous allons compter",
   'council.s.missingNow': "où on en est aujourd'hui",
   'council.s.causesFailed': "Les causes ne se sont pas chargées : vous ne pouvez pas encore ajouter de solution.",
+  'council.s.issueFailed': "Une partie de ce sujet ne s'est pas chargée : vous ne pouvez pas encore ajouter de solution.",
 };
 
 export default fr;
