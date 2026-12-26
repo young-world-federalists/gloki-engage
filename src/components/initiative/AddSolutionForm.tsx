@@ -5,6 +5,9 @@ import { useI18n } from '../../i18n';
 import { errorText, reportError } from '../../services/errorText';
 import { normalizeSources, type SourceLink } from '../../utils/sources';
 import { TOP_CAUSES_ALIGN, type CauseRank } from '../../utils/causes';
+import {
+  COUNT_MAX, NOW_MAX, OTHER_CHOICE, OTHER_REASON_MAX, shortSolutionFields, shortSolutionGaps, type ShortGap,
+} from '../../services/pathway/solutionFields';
 import type { Draft } from '../../hooks/useDraft';
 import styles from './AddSolutionForm.module.scss';
 
@@ -14,7 +17,7 @@ import styles from './AddSolutionForm.module.scss';
  * say "Continue your solution".
  */
 export interface SolutionDraft {
-  /** The cause it answers: a cause's id, or '' while none is chosen. */
+  /** The cause it answers: a cause's id, `OTHER_CHOICE` for "Something else" (short issues), or '' while none is chosen. */
   causeId: string;
   text: string;
   /** "Who needs to do what?": three boxes, at least one filled in. */
@@ -22,8 +25,14 @@ export interface SolutionDraft {
   /** "How will we know it worked?": two boxes, optional. */
   signs: string[];
   sources: SourceLink[];
+  // The short form's own boxes. A draft kept from before they existed lacks them.
+  /** What it answers when it answers no named cause. */
+  otherReason?: string;
+  /** "What will we count to know it worked?" */
+  count?: string;
+  /** "Where is it now?" */
+  now?: string;
 }
-
 
 /** A solution ready to add (`add_proposal`'s values). */
 export interface NewSolution {
@@ -31,7 +40,7 @@ export interface NewSolution {
   commitments: string[];
   metrics: string[];
   sources: SourceLink[];
-  /** '' when the issue has no causes. */
+  /** '' when the issue has no causes; on a short issue it may carry a reason instead (services/pathway/solutionFields.ts). */
   causeId: string;
 }
 
@@ -45,6 +54,8 @@ interface AddSolutionFormProps {
   causes: CauseRank[];
   /** The step has closed (the vote started): nothing can be added, the text stays to copy. */
   closed: boolean;
+  /** The issue follows the short pathway (docs/SHORT_PATHWAY.md): the count and where it is now are asked. Default false. */
+  short?: boolean;
   /** Adds the solution. Rejects with the write's error; the form then stays open with the text. */
   onSubmit: (solution: NewSolution) => Promise<void>;
 }
@@ -54,6 +65,8 @@ const TEXT_COUNT_FROM = 400;
 const LINE_MAX = 280;
 const STEPS = 3;
 const SIGNS = 2;
+/** How many of the best agreed causes the short form lists at its top. */
+const TOP_CAUSES_LISTED = 3;
 
 const padded = (rows: readonly string[] | undefined, n: number): string[] =>
   Array.from({ length: n }, (_, i) => (rows && typeof rows[i] === 'string' ? rows[i] : ''));
@@ -65,7 +78,7 @@ const withScheme = (url: string): string => {
   return `https://${trimmed}`;
 };
 
-type Field = 'cause' | 'text' | 'steps';
+type Field = ShortGap;
 
 /**
  * "Add a solution": a full-height sheet on phones (Modal `fullScreen`), the
@@ -74,8 +87,12 @@ type Field = 'cause' | 'text' | 'steps';
  * puts the focus on the first such field. What is typed is kept in the tab
  * (useDraft) through Cancel, X, Escape and a reload; a tap on the backdrop does
  * nothing. Only "Discard" (after asking) and a successful add forget it.
+ *
+ * `short` is the same sheet for a short-pathway issue: it opens with the causes
+ * named so far, offers "Something else" with a reason, and asks what will be
+ * counted and where that is now. Without it nothing here differs from before.
  */
-const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draft, causes, closed, onSubmit }) => {
+const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draft, causes, closed, short = false, onSubmit }) => {
   const { t, locale } = useI18n();
   const uid = useId();
   const [missing, setMissing] = useState<Field[]>([]);
@@ -85,6 +102,9 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
   const firstCause = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const firstStep = useRef<HTMLInputElement>(null);
+  const reasonRef = useRef<HTMLInputElement>(null);
+  const countRef = useRef<HTMLInputElement>(null);
+  const nowRef = useRef<HTMLInputElement>(null);
 
   const value = draft.value;
   const steps = padded(value.steps, STEPS);
@@ -94,12 +114,19 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
   const other = causes.slice(TOP_CAUSES_ALIGN);
   const hasCauses = causes.length > 0;
   // A kept draft may name a cause its writer has since deleted: then none is chosen.
-  const causeId = hasCauses && causes.some((c) => c.comment.id === value.causeId) ? value.causeId : '';
+  const known = hasCauses && causes.some((c) => c.comment.id === value.causeId) ? value.causeId : '';
+  const otherReason = value.otherReason ?? '';
+  const count = value.count ?? '';
+  const now = value.now ?? '';
+  // A reason written while the issue had no causes stays in sight when one is named meanwhile.
+  const choseOther = short && hasCauses && (value.causeId === OTHER_CHOICE || (!value.causeId && !!otherReason.trim()));
+  const causeId = choseOther ? OTHER_CHOICE : known;
 
   const set = (patch: Partial<SolutionDraft>) => {
     draft.setValue((was) => ({ ...was, ...patch }));
     setFailure(null);
   };
+  const filled = (...fields: Field[]) => setMissing((was) => was.filter((f) => !fields.includes(f)));
 
   const close = () => {
     setMissing([]);
@@ -111,24 +138,30 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
 
   const handleSubmit = async () => {
     if (submitting || isClosed) return;
+    const shortInput = { text: value.text, hasCauses, causeId, otherReason, steps, count, now };
     const gaps: Field[] = [];
-    if (hasCauses && !causeId) gaps.push('cause');
-    if (!value.text.trim()) gaps.push('text');
-    if (!steps.some((s) => s.trim())) gaps.push('steps');
+    if (short) {
+      gaps.push(...shortSolutionGaps(shortInput));
+    } else {
+      if (hasCauses && !causeId) gaps.push('cause');
+      if (!value.text.trim()) gaps.push('text');
+      if (!steps.some((s) => s.trim())) gaps.push('steps');
+    }
     setMissing(gaps);
     setFailure(null);
     if (gaps.length > 0) {
-      const target = gaps[0] === 'cause' ? firstCause.current : gaps[0] === 'text' ? textRef.current : firstStep.current;
-      target?.focus();
+      const boxes = { cause: firstCause, text: textRef, steps: firstStep, reason: reasonRef, count: countRef, now: nowRef };
+      boxes[gaps[0]].current?.focus();
       return;
     }
     setSubmitting(true);
     try {
-      await onSubmit({
+      const links = normalizeSources(sources.map((s) => ({ ...s, url: withScheme(s.url) })));
+      await onSubmit(short ? { ...shortSolutionFields(shortInput), sources: links } : {
         text: value.text.trim(),
         commitments: steps.map((s) => s.trim()).filter(Boolean),
         metrics: signs.map((s) => s.trim()).filter(Boolean),
-        sources: normalizeSources(sources.map((s) => ({ ...s, url: withScheme(s.url) }))),
+        sources: links,
         causeId: hasCauses ? causeId : '',
       });
       draft.clear();
@@ -147,17 +180,26 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
     cause: t('pathway.solutions.missingCause', 'the cause it answers'),
     text: t('pathway.solutions.missingText', 'your solution'),
     steps: t('pathway.solutions.missingSteps', 'at least one step'),
+    reason: t('council.s.missingReason', 'what it answers'),
+    count: t('council.s.missingCount', 'what we will count'),
+    now: t('council.s.missingNow', 'where it is now'),
   };
   const listed = missing.map((f) => fieldName[f]);
-  const missingLine = listed.length > 0
-    ? t('pathway.solutions.missing', 'Still needed: {fields}.', {
-        fields: typeof Intl.ListFormat === 'function'
-          ? new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(listed)
-          : listed.join(', '),
-      })
-    : null;
+  const fields = typeof Intl.ListFormat === 'function'
+    ? new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(listed)
+    : listed.join(', ');
+  const missingLine = listed.length === 0
+    ? null
+    : short
+      ? t('council.s.missing', 'Still needed: {fields}. What you typed is kept.', { fields })
+      : t('pathway.solutions.missing', 'Still needed: {fields}.', { fields });
   const missingId = `${uid}-missing`;
   const invalid = (f: Field) => (missing.includes(f) ? { 'aria-invalid': true as const, 'aria-describedby': missingId } : {});
+  /** The same for a box with a hint, which is always read with it. */
+  const hinted = (f: Field, hintId: string) => ({
+    ...invalid(f),
+    'aria-describedby': missing.includes(f) ? `${hintId} ${missingId}` : hintId,
+  });
 
   const causeRadio = (c: CauseRank, i: number, first: boolean) => (
     <label key={c.comment.id} className={styles.option}>
@@ -169,12 +211,70 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
         checked={causeId === c.comment.id}
         onChange={() => {
           set({ causeId: c.comment.id });
-          setMissing((was) => was.filter((f) => f !== 'cause'));
+          filled('cause', 'reason');
         }}
         {...(first && i === 0 ? invalid('cause') : {})}
       />
       <span className={styles.optionText}>{c.comment.text}</span>
     </label>
+  );
+
+  /** One line for what it answers besides a named cause; the short form alone asks it. */
+  const reasonBox = (label: string) => (
+    <div className={styles.group}>
+      <label className={styles.label} htmlFor={`${uid}-reason`}>{label}</label>
+      <input
+        ref={reasonRef}
+        id={`${uid}-reason`}
+        className={styles.input}
+        type="text"
+        value={otherReason}
+        maxLength={OTHER_REASON_MAX}
+        onChange={(e) => {
+          // The choice is kept with the words, so that emptying the box does not close it.
+          set(hasCauses ? { causeId: OTHER_CHOICE, otherReason: e.target.value } : { otherReason: e.target.value });
+          if (e.target.value.trim()) filled('reason');
+        }}
+        {...invalid('reason')}
+      />
+    </div>
+  );
+
+  // Asked first, or on a short issue after the solution itself.
+  const causeField = hasCauses && (
+    <fieldset className={styles.group}>
+      <legend className={styles.label}>{t('pathway.solutions.causeLabel', 'Which cause does it answer?')}</legend>
+      {main.length > 0 && (
+        <div className={styles.causeGroup} role="group" aria-labelledby={`${uid}-main`}>
+          <p id={`${uid}-main`} className={styles.groupName}>{t('pathway.solutions.mainCauses', 'Main causes')}</p>
+          {main.map((c, i) => causeRadio(c, i, true))}
+        </div>
+      )}
+      {other.length > 0 && (
+        <div className={styles.causeGroup} role="group" aria-labelledby={`${uid}-other`}>
+          <p id={`${uid}-other`} className={styles.groupName}>{t('pathway.solutions.otherCauses', 'Other causes')}</p>
+          {other.map((c, i) => causeRadio(c, i, false))}
+        </div>
+      )}
+      {short && (
+        <div className={styles.causeGroup}>
+          <label className={styles.option}>
+            <input
+              type="radio"
+              name={`${uid}-cause`}
+              value={OTHER_CHOICE}
+              checked={choseOther}
+              onChange={() => {
+                set({ causeId: OTHER_CHOICE });
+                filled('cause');
+              }}
+            />
+            <span className={styles.optionText}>{t('council.s.other', 'Something else')}</span>
+          </label>
+          {choseOther && reasonBox(t('council.s.otherLabel', 'Say what it answers instead'))}
+        </div>
+      )}
+    </fieldset>
   );
 
   return (
@@ -189,23 +289,22 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
         closeLabel={t('common.close', 'Close')}
       >
         <div className={styles.form}>
-          {hasCauses && (
-            <fieldset className={styles.group}>
-              <legend className={styles.label}>{t('pathway.solutions.causeLabel', 'Which cause does it answer?')}</legend>
-              {main.length > 0 && (
-                <div className={styles.causeGroup} role="group" aria-labelledby={`${uid}-main`}>
-                  <p id={`${uid}-main`} className={styles.groupName}>{t('pathway.solutions.mainCauses', 'Main causes')}</p>
-                  {main.map((c, i) => causeRadio(c, i, true))}
-                </div>
+          {short ? (
+            <div className={styles.group}>
+              {hasCauses ? (
+                <>
+                  <p id={`${uid}-top`} className={styles.label}>{t('council.s.topCauses', 'Top causes named so far')}</p>
+                  <ul className={styles.topCauses} aria-labelledby={`${uid}-top`}>
+                    {causes.slice(0, TOP_CAUSES_LISTED).map((c) => (
+                      <li key={c.comment.id}><span className={styles.topCause}>{c.comment.text}</span></li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className={styles.note}>{t('council.s.noCauses', 'No causes have been named yet.')}</p>
               )}
-              {other.length > 0 && (
-                <div className={styles.causeGroup} role="group" aria-labelledby={`${uid}-other`}>
-                  <p id={`${uid}-other`} className={styles.groupName}>{t('pathway.solutions.otherCauses', 'Other causes')}</p>
-                  {other.map((c, i) => causeRadio(c, i, false))}
-                </div>
-              )}
-            </fieldset>
-          )}
+            </div>
+          ) : causeField}
 
           <div className={styles.group}>
             <label className={styles.label} htmlFor={`${uid}-text`}>{t('pathway.solutions.textLabel', 'Your solution')}</label>
@@ -218,7 +317,7 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
               rows={4}
               onChange={(e) => {
                 set({ text: e.target.value });
-                if (e.target.value.trim()) setMissing((was) => was.filter((f) => f !== 'text'));
+                if (e.target.value.trim()) filled('text');
               }}
               {...invalid('text')}
             />
@@ -229,8 +328,15 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
             )}
           </div>
 
+          {short && (hasCauses ? causeField : reasonBox(t('council.s.otherLabelNoCause', 'What does it answer?')))}
+
           <fieldset className={styles.group}>
             <legend className={styles.label}>{t('pathway.solutions.stepsLabel', 'Who needs to do what? One step per box.')}</legend>
+            {short && (
+              <p id={`${uid}-steps-hint`} className={styles.hint}>
+                {t('council.s.stepsHint', 'For example: our network trains the committees.')}
+              </p>
+            )}
             {steps.map((s, i) => (
               <div key={i} className={styles.line}>
                 <label className={styles.lineLabel} htmlFor={`${uid}-step-${i}`}>
@@ -245,31 +351,74 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
                   maxLength={LINE_MAX}
                   onChange={(e) => {
                     set({ steps: steps.map((v, j) => (j === i ? e.target.value : v)) });
-                    if (e.target.value.trim()) setMissing((was) => was.filter((f) => f !== 'steps'));
+                    if (e.target.value.trim()) filled('steps');
                   }}
-                  {...(i === 0 ? invalid('steps') : {})}
+                  {...(i !== 0 ? {} : short ? hinted('steps', `${uid}-steps-hint`) : invalid('steps'))}
                 />
               </div>
             ))}
           </fieldset>
 
-          <fieldset className={styles.group} aria-describedby={`${uid}-signs-hint`}>
-            <legend className={styles.label}>{t('pathway.solutions.signsLabel', 'How will we know it worked? (optional)')}</legend>
-            <p id={`${uid}-signs-hint`} className={styles.hint}>
-              {t('pathway.solutions.signsHint', 'Something people can see or count, for example: fewer lorries idling at 8 am.')}
-            </p>
-            {signs.map((s, i) => (
-              <input
-                key={i}
-                className={styles.input}
-                type="text"
-                value={s}
-                maxLength={LINE_MAX}
-                aria-label={t('pathway.solutions.signN', 'Sign {n}', { n: i + 1 })}
-                onChange={(e) => set({ signs: signs.map((v, j) => (j === i ? e.target.value : v)) })}
-              />
-            ))}
-          </fieldset>
+          {short ? (
+            <>
+              <div className={styles.group}>
+                <label className={styles.label} htmlFor={`${uid}-count`}>{t('council.s.countLabel', 'What will we count to know it worked?')}</label>
+                <p id={`${uid}-count-hint`} className={styles.hint}>
+                  {t('council.s.countHint', 'For example: schools with working safe water.')}
+                </p>
+                <input
+                  ref={countRef}
+                  id={`${uid}-count`}
+                  className={styles.input}
+                  type="text"
+                  value={count}
+                  maxLength={COUNT_MAX}
+                  onChange={(e) => {
+                    set({ count: e.target.value });
+                    if (e.target.value.trim()) filled('count');
+                  }}
+                  {...hinted('count', `${uid}-count-hint`)}
+                />
+              </div>
+              <div className={styles.group}>
+                <label className={styles.label} htmlFor={`${uid}-now`}>{t('council.s.nowLabel', 'Where is it now?')}</label>
+                <p id={`${uid}-now-hint`} className={styles.hint}>
+                  {t('council.s.nowHint', 'For example: 3 of 14. If nobody knows yet, write that.')}
+                </p>
+                <input
+                  ref={nowRef}
+                  id={`${uid}-now`}
+                  className={styles.input}
+                  type="text"
+                  value={now}
+                  maxLength={NOW_MAX}
+                  onChange={(e) => {
+                    set({ now: e.target.value });
+                    if (e.target.value.trim()) filled('now');
+                  }}
+                  {...hinted('now', `${uid}-now-hint`)}
+                />
+              </div>
+            </>
+          ) : (
+            <fieldset className={styles.group} aria-describedby={`${uid}-signs-hint`}>
+              <legend className={styles.label}>{t('pathway.solutions.signsLabel', 'How will we know it worked? (optional)')}</legend>
+              <p id={`${uid}-signs-hint`} className={styles.hint}>
+                {t('pathway.solutions.signsHint', 'Something people can see or count, for example: fewer lorries idling at 8 am.')}
+              </p>
+              {signs.map((s, i) => (
+                <input
+                  key={i}
+                  className={styles.input}
+                  type="text"
+                  value={s}
+                  maxLength={LINE_MAX}
+                  aria-label={t('pathway.solutions.signN', 'Sign {n}', { n: i + 1 })}
+                  onChange={(e) => set({ signs: signs.map((v, j) => (j === i ? e.target.value : v)) })}
+                />
+              ))}
+            </fieldset>
+          )}
 
           <div className={styles.group}>
             <p className={styles.label}>{t('pathway.solutions.sourcesLabel', 'Sources (optional)')}</p>
@@ -277,7 +426,9 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
           </div>
 
           <p className={styles.note}>
-            {t('pathway.solutions.final', 'Once added, a solution cannot be changed or deleted. If it wins, your name is printed on the mandate.')}
+            {short
+              ? t('council.s.final', 'Once added, a solution cannot be changed or deleted. If it wins, your name is shown with the result.')
+              : t('pathway.solutions.final', 'Once added, a solution cannot be changed or deleted. If it wins, your name is printed on the mandate.')}
           </p>
           <p className={styles.note}>
             {t('mechanisms.approval.recorded', 'Recorded under your account. Anyone who can read this issue can look it up.')}

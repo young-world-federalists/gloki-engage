@@ -7,6 +7,12 @@
   @include type-note;
   margin: 0;
 }
+// Never cut: a reason written on the solution itself, and a cause on the result.
+.whole {
+  @include type-note;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .text {
   @include type-note;
   margin: 0;
