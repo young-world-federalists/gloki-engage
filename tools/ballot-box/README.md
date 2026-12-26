@@ -115,8 +115,15 @@ Check from another steward's server: `drand util check --id gloki-ballot box.exa
 
 ```sh
 node tools/ballot-box/box.mjs init /var/lib/ballot-box \
-  http://127.0.0.1:2611 http://127.0.0.1:8081
+  https://node.example.org http://127.0.0.1:8081
 ```
+
+Name your node by its **public address**, never `127.0.0.1` or `localhost`. The
+box tells a ballot's host to answer its joins at that address, so a host on
+another machine that is told "127.0.0.1" answers itself and the join never
+completes (it times out after two minutes with no refusal). A box set up
+that way: change `"node"` in `box.json`, restart it, and join again. The
+drand address may stay local.
 
 This makes the box's own agent on the node (its key is
 `/var/lib/ballot-box/agent.key`), reads the one chain the daemon serves, and
@@ -368,6 +375,15 @@ starts, and when it is asked to serve a ballot. Until then it answers "this
 box is not ready for that vote yet" and asks the node nothing: a request at
 the moment a ballot arrives would tell that node when a voter was at the box.
 After a restart that lasts a few seconds.
+
+**When the ibc node is upgraded, upgrade the box's client too.** A node of a
+new API version refuses an older `@ouripoupko/ibc` client, and the box then
+stops at its next restart (an automatic system update is enough) and keeps
+failing with "the node … speaks API version N; this client speaks N-1". In the
+box's checkout: `npm install @ouripoupko/ibc@^<new version> --omit=dev`, then
+restart the box. Before a vote, open each box's `/health`: `ok` should be
+true, with `node`, `beacon` and `pair` "ok". (26 December 2026: box1 was down
+for 31 hours after node1 went to ibc-go 0.3.0.)
 
 ## Checking a setup
 

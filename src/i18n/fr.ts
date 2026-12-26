@@ -1213,6 +1213,8 @@ const fr: Dictionary = {
   'mechanisms.secret.stepCreating': 'Création du scrutin sur votre nœud…',
   'mechanisms.secret.stepLinking': 'Rattachement à ce sujet…',
   'mechanisms.secret.stepOpening': 'Ouverture du vote…',
+  'mechanisms.secret.countLags': 'Ce nombre compte les bulletins inscrits au registre public. Les urnes y remettent les bulletins ensemble, quelques-uns à la fois ou peu avant la clôture : un bulletin peut donc mettre un moment à apparaître ici.',
+  'mechanisms.secret.stepChecking': 'Vérification du vote auprès des urnes',
   'mechanisms.secret.stepPreparing': 'Préparation de votre bulletin. Cela peut prendre quelques secondes…',
   'mechanisms.secret.stepSending': 'Dépôt dans les urnes…',
   'mechanisms.secret.tooFew': 'Un vote secret nécessite au moins {n} membres qui peuvent voter et ont un bulletin.',

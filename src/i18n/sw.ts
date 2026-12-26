@@ -1212,6 +1212,8 @@ const sw: Dictionary = {
   'mechanisms.secret.stepCreating': 'Inaunda kura kwenye nodi yako…',
   'mechanisms.secret.stepLinking': 'Inaiunganisha na suala hili…',
   'mechanisms.secret.stepOpening': 'Inafungua upigaji kura…',
+  'mechanisms.secret.countLags': 'Hesabu hii ni ya kura zilizo kwenye rekodi ya umma. Masanduku ya kura huziwasilisha kura pamoja, chache kwa wakati mmoja au muda mfupi kabla ya kufunga, kwa hiyo kura inaweza kuchukua muda kuonekana hapa.',
+  'mechanisms.secret.stepChecking': 'Inakagua kura na masanduku ya kura',
   'mechanisms.secret.stepPreparing': 'Inaandaa kura yako. Hii inaweza kuchukua sekunde chache…',
   'mechanisms.secret.stepSending': 'Inaiwasilisha kwenye masanduku ya kura…',
   'mechanisms.secret.tooFew': 'Kura ya siri inahitaji angalau wanachama {n} wanaoweza kupiga kura na wenye karatasi ya kura.',

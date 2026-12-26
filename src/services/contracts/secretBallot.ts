@@ -25,6 +25,7 @@ import { SECRET_BALLOT } from '../contractSources';
 import { getBallotPapers, registerBallotPaper, type BallotPaper } from './glokiEngageCommunity';
 import type { BallotReceipt, BeaconChain, BoxAnswer, PassedBallot, Poll, PollRecord, Recount, SealRules } from '../ballot/index.ts';
 import { crowd, rollFrom, type Crowd } from '../ballot/crowd.ts';
+import { settleWithGrace } from '../ballot/settle.ts';
 
 const lib = () => import('../ballot/index.ts');
 
@@ -656,10 +657,16 @@ const SERVE_TIMEOUT_MS = 30_000;
 /** A box joins the ballot before it answers, which takes a node a while the first time. */
 const FIRST_SERVE_TIMEOUT_MS = 180_000;
 
-/** Asks each box to serve a ballot. A box that already does, or whose steward allowed the organizer, answers ok. */
-async function askBoxesToServe(link: BallotLink, boxes: readonly string[], timeoutMs: number): Promise<boolean[]> {
-  return Promise.all(
-    boxes.map(async (url) => {
+/**
+ * Once one box carries a new ballot, how much longer its set-up waits for the
+ * others. A box that is down answers at once; one that is slow keeps joining
+ * after the set-up stops waiting, and the vote page asks it again.
+ */
+const OTHER_BOXES_GRACE_MS = 20_000;
+
+/** Asks each box to serve a ballot, each on its own: one answer per box. A box that already does, or whose steward allowed the organizer, answers ok. */
+function askEachBox(link: Pick<BallotLink, 'contract' | 'server' | 'agent'>, boxes: readonly string[], timeoutMs: number): Promise<boolean>[] {
+  return boxes.map(async (url) => {
       try {
         const res = await fetch(new URL('serve', url.endsWith('/') ? url : `${url}/`), {
           method: 'POST',
@@ -673,11 +680,15 @@ async function askBoxesToServe(link: BallotLink, boxes: readonly string[], timeo
       } catch {
         return false;
       }
-    }),
-  );
+  });
 }
 
-export type VoteStep = 'preparing' | 'sending';
+/** Asks each box to serve a ballot, and waits for every answer. */
+function askBoxesToServe(link: Pick<BallotLink, 'contract' | 'server' | 'agent'>, boxes: readonly string[], timeoutMs: number): Promise<boolean[]> {
+  return Promise.all(askEachBox(link, boxes, timeoutMs));
+}
+
+export type VoteStep = 'checking' | 'preparing' | 'sending';
 
 /** The name of the error when the ballot boxes read a vote differently from this device: no ballot is made. */
 export const BOXES_DIFFER = 'BallotBoxesDiffer';
@@ -837,7 +848,7 @@ export async function castSecretVote(
   };
   let code = kept?.code;
   if (!kept) {
-    onStep?.('preparing');
+    onStep?.('checking');
     const key = await keyOnRoll(state, communityId, agent);
     if (!key) throw new Error('This device holds no ballot paper for this vote');
     const roll = rollOf(state.commitments);
@@ -850,6 +861,7 @@ export async function castSecretVote(
     const agreed = await checkWithBoxes(state);
     if (agreed === 'differ') throw refuse(BOXES_DIFFER, 'The ballot boxes read this vote differently from this page');
     if (agreed === 'unknown') throw refuse(BOXES_UNCHECKED, 'The ballot boxes could not say how they read this vote');
+    onStep?.('preparing');
     claimScope(agent, link, poll.poll.scope);
     const identity = voterIdentityFromKey(key);
     const { ballot, receipt } = await makeBallot({ identity, roll, poll: poll.poll, choices: choices.map(BigInt), artifacts: artifacts(), rules: await sealRules() });
@@ -1070,6 +1082,9 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
 
   setup.onStep?.('creating');
   const contract = await deploy({ ...SECRET_BALLOT, name: setup.title, args: { title_: setup.title, subject_: setup.initiativeId } });
+  // The boxes are asked now, while the roll and the poll are written: joining the ballot is what takes a
+  // box long, and it needs only the contract. A box reads the poll and roll on its own rounds afterwards.
+  const asked = askEachBox({ contract, server: serverUrl, agent }, boxes, FIRST_SERVE_TIMEOUT_MS);
 
   setup.onStep?.('admitting');
   for (let i = 0; i < roll.length; i += ROLL_BATCH) {
@@ -1092,7 +1107,8 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
   const link: BallotLink = { contract, server: serverUrl, agent, poll };
 
   setup.onStep?.('boxes');
-  const serving = await askBoxesToServe(link, boxes, FIRST_SERVE_TIMEOUT_MS);
+  // One box is enough to start (a device can vote through it); the others get a short while more.
+  const serving = await settleWithGrace(asked, 1, OTHER_BOXES_GRACE_MS);
   if (!serving.some(Boolean)) throw new Error('No ballot box agreed to carry this vote. Ask a box steward to allow you as an organizer, then try again.');
   return link;
 }
@@ -1133,6 +1149,8 @@ export async function setUpTwoPolls(setup: TwoPollSetup, serverUrl: string): Pro
   if (roll.length < MIN_VOTERS) throw new Error(`A secret vote needs at least ${MIN_VOTERS} voters with a ballot paper`);
 
   const contract = await deploy({ ...SECRET_BALLOT, name: setup.title, args: { title_: setup.title, subject_: setup.subject } });
+  // Asked now, while the roll and polls are written (as in setUpSecretVote). A round needs every box.
+  const asked = askBoxesToServe({ contract, server: serverUrl, agent }, boxes, FIRST_SERVE_TIMEOUT_MS);
   for (let i = 0; i < roll.length; i += ROLL_BATCH) {
     const batch = roll.slice(i, i + ROLL_BATCH);
     await write(contract, 'add_voters', { key_xs: batch.map((p) => p.x.toString()), key_ys: batch.map((p) => p.y.toString()) });
@@ -1154,7 +1172,7 @@ export async function setUpTwoPolls(setup: TwoPollSetup, serverUrl: string): Pro
     if (poll !== i + 1) throw new Error('The node did not open the round\'s two polls in order');
   }
 
-  const serving = await askBoxesToServe({ contract, server: serverUrl, agent, poll: 1 }, boxes, FIRST_SERVE_TIMEOUT_MS);
+  const serving = await asked;
   if (!serving.every(Boolean)) throw new Error('Not every ballot box agreed to carry this vote. Ask the box stewards to allow you as an organizer, then try again.');
   return contract;
 }
