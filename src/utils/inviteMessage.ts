@@ -1,4 +1,5 @@
 import type { TFunction } from '../i18n';
+import { decodeInviteRef, encodeInviteRef, shortCodeIn, shortLink, siteBase } from './shortLink.ts';
 
 /** What a person needs to join a community: the sharer's node and id, and the community's id. */
 interface InviteCode {
@@ -42,10 +43,6 @@ const KEY_IN_HASH = /^#k=([0-9a-f]{64})$/;
 const NAME_LIMIT = 80;
 /** No honest invitation is longer; anything above is not read at all. */
 const CODE_LIMIT = 2000;
-
-function base(): string {
-  return `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}`;
-}
 
 function toBase64Url(text: string): string {
   let binary = '';
@@ -124,9 +121,12 @@ export function invitePath(invite: Invite): string {
   return `/identity/join?${INVITE_PARAM}=${encodeInvite(invite)}${invite.key ? `#k=${invite.key}` : ''}`;
 }
 
-/** The link to send: the join page, with the invitation in it. */
+/**
+ * The link to send: the short one (`/j#…`, utils/shortLink.ts), which this device turns back into
+ * the join page with the invitation in it; the long join page address when the facts do not fit one.
+ */
 export function inviteLink(invite: Invite): string {
-  return `${base()}${invitePath(invite)}`;
+  return shortLink('invite', encodeInviteRef(invite)) ?? `${siteBase()}${invitePath(invite)}`;
 }
 
 /**
@@ -156,11 +156,14 @@ export function inviteMessage(t: TFunction, invite: Invite, days: number): strin
 }
 
 /**
- * The code inside a pasted invitation: an invitation link, or an older invitation, whose code is
+ * The code inside a pasted invitation: a short invitation link, a long one, or an older invitation, whose code is
  * one flat JSON object at its end (so it runs from the last "{" to the last "}", and words before
  * it, a community name with a brace in it included, do not matter). Null when there is none.
  */
 export function inviteFromText(text: string): Invite | null {
+  const short = shortCodeIn(text, '/j');
+  const ref = short ? decodeInviteRef(short) : null;
+  if (ref) return parseInvite(encodeInvite(ref), ref.key ? `#k=${ref.key}` : '');
   const link = /[?&]invite=([\w-]+)(#k=[0-9a-f]{64}(?![0-9a-f]))?/.exec(text);
   if (link) return parseInvite(link[1], link[2]);
   const to = text.lastIndexOf('}');

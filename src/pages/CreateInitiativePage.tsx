@@ -14,6 +14,8 @@ import { useDraft } from '../hooks/useDraft';
 import { useVoteRuleNow } from '../hooks/useVoters';
 import styles from './CreateInitiativePage.module.scss';
 import { errorText } from '../services/errorText';
+import { isDemoDataMode } from '../services/dataMode';
+import { shareIssueLink } from '../components/initiative/nowNext/shareBasics';
 
 // ─── Vocabulary (PLAN.md 3): the object is an "issue", its first step the
 // problem. The single create verb is "Start" ("Start an issue"), never
@@ -117,7 +119,7 @@ const CreateInitiativePage: React.FC = () => {
     prefilled.current = fromIssue.id;
     if (draft.hasText) return;
     const link = fromIssue.hostServer && fromIssue.hostAgent
-      ? `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}${issuePath(fromIssue.hostServer, fromIssue.hostAgent, communityId, fromIssue.id)}`
+      ? shareIssueLink({ server: fromIssue.hostServer, agent: fromIssue.hostAgent, communityId, issueId: fromIssue.id, demo: isDemoDataMode() })
       : '';
     draft.setValue({
       title: fromIssue.title ?? '',

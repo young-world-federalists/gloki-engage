@@ -71,6 +71,14 @@ const MAIN_PAGES: SitePage[] = [
     description: 'Open the link to send your request. They see your name and decide.',
   },
 ];
+// The short share links (src/utils/shortLink.ts): one fixed page each, whose code stands after the
+// "#", so the card is the same for every link and names nothing.
+MAIN_PAGES.push(
+  { ...MAIN_PAGES[0], path: 'j' },
+  { ...MAIN_PAGES[1], path: 'v' },
+  { path: 'i', title: 'An issue on Gloki', description: 'Open the link to see it in Gloki. Gloki is an early version, not audited.' },
+  { path: 'r', title: 'A result on Gloki', description: 'Open the link to see who could vote, who did, and the result. Gloki is an early version, not audited.' },
+);
 const PILOT_TITLE = 'Gloki pilot round';
 const PILOT_PAGES: SitePage[] = [
   {

@@ -8,8 +8,12 @@ import { I18nProvider } from './i18n/I18nProvider'
 import { installPrintTheme } from './hooks/useTheme'
 import { watchForUpdate } from './services/appUpdate'
 import UpdateNotice from './components/shared/UpdateNotice'
+import { expandShortLinkInPlace } from './utils/shortLink'
+import { invitePath } from './utils/inviteMessage'
 
 installPrintTheme()
+// A short share link (/i#…, /j#…, /r#…, /v#…) becomes the address it stands for, on this device.
+expandShortLinkInPlace(invitePath)
 // A publish while a page is open: reload once, or ask (services/appUpdate.ts).
 watchForUpdate()
 

@@ -168,6 +168,10 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   real pages for a few fixed addresses. Never a page per community, person, issue or result: it would name a
   members-only community to strangers. A link with a key (`#k=`) goes by copy or the share sheet, never inside
   a `wa.me` address. A members-only community's message has no title and no result (`utils/shareText.ts`).
+  Short links (26 Dec 2026, `utils/shortLink.ts`): what the app gives people to send is `/i#…` (issue), `/r#…`
+  (result), `/j#…` (invitation, its key inside) and `/v#…` (vouch request): the same ids as bytes after the `#`,
+  turned back into the long address on the device before the app renders (`main.tsx`). No lookup, no
+  shortening service. Never renumber its node table or change a layout; long links keep working.
 - **"What Gloki keeps"** (`/identity/keeps`, `KeepsPage.tsx`): each sentence names the code that makes it true
   in a comment. Change that code, and check the sentence.
 - **Reasons to come back** (26 Dec 2026): home opens with "For you" (`components/home/ForYou.tsx`): the
