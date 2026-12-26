@@ -240,9 +240,26 @@ async function renewTrust(a: IbcApp, method?: string): Promise<boolean> {
   return renewing;
 }
 
+/**
+ * What the node's page may use to ask less, and which a node that does not
+ * know them ignores (see GDI-Private notes/2026-12-26-passkey-prompts.md):
+ * the agent the app acts for, so a page that has to sign the browser in again
+ * asks for that passkey at once (one prompt instead of two: on a phone, a
+ * Home Screen app opens the node's page in a browser of its own that keeps
+ * nothing); and the theme the person chose in Gloki, if not Auto.
+ */
+function pageHints(a: IbcApp): { agent?: string; theme?: 'light' | 'dark' } {
+  const theme = typeof document === 'undefined' ? null : document.documentElement.getAttribute('data-theme');
+  return {
+    ...(a.agent ? { agent: a.agent } : {}),
+    ...(theme === 'light' || theme === 'dark' ? { theme } : {}),
+  };
+}
+
 /** Opens the node's approval page for `request`, from a click (see Approvals). */
 function askNode(a: IbcApp, request: ApprovalRequest, purpose?: ApprovalPurpose): Promise<ApprovalResult> {
-  return approval(() => approve(a.node, { ...request, appKey: appKeyOf(a), appName: APP_NAME }), purpose);
+  const sent = { ...request, appKey: appKeyOf(a), appName: APP_NAME, ...pageHints(a) };
+  return approval(() => approve(a.node, sent as Parameters<typeof approve>[1]), purpose);
 }
 
 // How many writes to each contract the stream has told of. A read that others
