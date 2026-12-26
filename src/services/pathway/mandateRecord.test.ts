@@ -368,7 +368,7 @@ test('how many members there were: as recorded when the issue left Problem, or n
   // One whose opening stopped halfway has both: the first of them left Problem.
   assert.equal(took({ log: [{ ...LOG[0], members: 9 }, LOG[1]] }).members, 9);
   // More people than members: never "2 of 1 members".
-  assert.match(saidOf(rec, took({ log: [{ ...LOG[0], members: 1 }] }))[0], /^2 people agreed/);
+  assert.equal(saidOf(rec, took({ log: [{ ...LOG[0], members: 1 }] }))[0], '2 people agreed that the problem matters, not counting the starter. Members when the issue moved on: 1.');
   assert.equal(saidOf(rec, took({ seconders: null }))[0], 'How many people agreed that the problem matters could not be read.');
 });
 
@@ -388,7 +388,6 @@ test('who took part, an open vote', () => {
     'Causes named: 2, by 1 person.',
     '3 of the 9 verified members who could vote in Kibera Water voted.',
     '2 voters gave hearts to the winning solution.',
-    'Who could vote: 9 verified members of Kibera Water.',
     'Open vote: anyone who can read this issue can see who voted for what.',
     BINDS,
   ]);
@@ -399,7 +398,6 @@ test('who took part, a secret vote: how many gave hearts to the winner is not kn
   assert.deepEqual(saidOf(rec, took()).slice(2), [
     '3 of the 9 verified members who could vote in Kibera Water voted.',
     'A secret ballot does not show how many people gave hearts to each solution.',
-    'Who could vote: 9 verified members of Kibera Water.',
     'Secret vote: ballots carry no name.',
     BINDS,
   ]);
@@ -416,7 +414,7 @@ test('who took part, a members vote with recent joiners', () => {
 test('who took part, a vote with no winner: no line about the winner', () => {
   for (const secret of [false, true]) {
     const lines = saidOf(mandateRecord(input({ results: { '1': 4, '2': 4 }, secret })), took());
-    assert.equal(lines.length, 7);
+    assert.equal(lines.length, 6);
     assert.ok(!lines.some((l) => /winning|does not show/.test(l)));
     assert.equal(lines.at(-1), BINDS);
   }

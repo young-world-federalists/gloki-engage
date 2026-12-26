@@ -397,7 +397,13 @@ export function tookPartOf({ seconders, starter, log, comments }: TookPartInput)
 function agreedLine({ agreed: n, members: m }: TookPart): Msg {
   if (n === null) return msg('council.r.who.agreedUnread', 'How many people agreed that the problem matters could not be read.');
   // More people than members (someone left, or was never one): "of the members" would be false.
-  if (m !== null && n <= m) {
+  if (m !== null && n > m) {
+    return msgN('council.r.took.moreAgreed', n, {
+      one: '{n} person agreed that the problem matters, not counting the starter. Members when the issue moved on: {m}.',
+      other: '{n} people agreed that the problem matters, not counting the starter. Members when the issue moved on: {m}.',
+    }, { n, m });
+  }
+  if (m !== null) {
     return msgN('council.r.who.agreedOf', n, {
       one: '{n} of {m} members agreed that the problem matters, not counting the starter.',
       other: '{n} of {m} members agreed that the problem matters, not counting the starter.',
@@ -437,7 +443,8 @@ export function tookPartLines(rec: MandateRecord, took: TookPart, w: RecordWords
     causesLine(took),
     ...votedLines(rec, w),
     ...winnerHeartsLines(rec),
-    whoCouldVote(rec, w.community),
+    // Any other vote's line would say again what `votedLines` just said.
+    ...(rec.who === 'members' && rec.listed !== null ? [whoCouldVote(rec, w.community)] : []),
     openOrSecret(rec),
     ...recentLines(rec),
     msg('council.r.who.binds', 'Not audited. It binds no one, pledges included.'),

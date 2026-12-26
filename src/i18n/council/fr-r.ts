@@ -4,7 +4,7 @@ import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
   'council.r.result.caption': "Le résultat d'un vote dans {community}",
-  'council.r.result.captionClosed': "Le résultat d'un vote dans {community}. Le vote s'est terminé le {date}.",
+  'council.r.result.captionClosed': "Le résultat d'un vote dans {community}. Fin du vote : {date}",
   'council.r.result.answersOther': 'Répond à autre chose : {reason}',
   'council.r.result.read': 'Lire le résultat, les engagements et les points',
   'council.r.who.heading': 'Qui a participé',
@@ -12,6 +12,8 @@ const fr: Dictionary = {
   'council.r.who.agreedOf.other': "{n} membres sur {m} ont dit que le problème compte, sans compter la personne qui l'a soulevé.",
   'council.r.who.agreed.one': "{n} personne a dit que le problème compte, sans compter la personne qui l'a soulevé. Le nombre de membres à ce moment-là n'a pas été enregistré.",
   'council.r.who.agreed.other': "{n} personnes ont dit que le problème compte, sans compter la personne qui l'a soulevé. Le nombre de membres à ce moment-là n'a pas été enregistré.",
+  'council.r.took.moreAgreed.one': "{n} personne a dit que le problème compte, sans compter la personne qui l'a soulevé. Membres quand le sujet est passé à la suite : {m}.",
+  'council.r.took.moreAgreed.other': "{n} personnes ont dit que le problème compte, sans compter la personne qui l'a soulevé. Membres quand le sujet est passé à la suite : {m}.",
   'council.r.who.agreedUnread': "Le nombre de personnes qui ont dit que le problème compte n'a pas pu être lu.",
   'council.r.who.causes.one': 'Causes nommées : {c}, par {n} personne.',
   'council.r.who.causes.other': 'Causes nommées : {c}, par {n} personnes.',
@@ -105,7 +107,6 @@ const fr: Dictionary = {
   'council.r.update.earlier.other': 'Voir {n} points plus anciens',
   'council.r.form.part': 'Quelle partie ?',
   'council.r.form.partChoose': 'Choisir une partie',
-  'council.r.form.partWhole': 'Le résultat dans son ensemble',
   'council.r.form.text': 'Que ferez-vous ?',
   'council.r.form.textHint': 'Une phrase.',
   'council.r.form.scope': 'Combien ? (facultatif)',

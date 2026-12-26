@@ -139,7 +139,7 @@ export const INITIATIVES: SeedInitiative[] = [
     community: 'climate',
     title: 'A Universal Climate Adaptation Fund',
     description:
-      'After a year of cross-border deliberation, this initiative reached a mandate: a community-governed adaptation fund that frontline towns and islands can apply to directly for resilience infrastructure.',
+      'Towns and islands on the front line of climate change wait years for adaptation money, and many never see it. Floods and storms come back before the drains, sea walls and warnings are paid for.',
     stage: 'mandate',
     scope: 'global',
     countries: ['BD', 'PH', 'MX', 'KE', 'FJ'],

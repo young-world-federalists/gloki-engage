@@ -33,7 +33,6 @@ const sw: Dictionary = {
   // The result.
   'council.a.resultHeading': "Matokeo",
   'council.a.boxMandateHeading': "Wapiga kura wamechagua suluhisho",
-  'council.a.chosenHeading': "Wapiga kura walichochagua",
   'council.a.howHeading': "Jinsi kura ilivyokwenda",
   'council.a.readRecord': "Soma jinsi kura ilivyokwenda",
   'council.a.earlyNote': "Gloki ni programu. Global Democracy Initiative ni timu ya wanaojitolea inayoitengeneza, mradi wa Young World Federalists. Hili ni toleo la awali. Programu haijafanyiwa ukaguzi.",

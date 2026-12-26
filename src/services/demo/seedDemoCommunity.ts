@@ -14,7 +14,7 @@ import { initModification } from './demoContracts/modification';
 import { initDiscussion } from './demoContracts/discussion';
 import { PERSONAS, pick } from './fixtures/identity';
 import { INITIATIVES, type SeedInitiative } from './fixtures/problems';
-import { PROPOSALS_BY_KEY, DISCUSSION_SEED_BY_KEY, type DiscussionSeed, PROPOSAL_COMMITMENTS_BY_KEY, PROPOSAL_EXPERT_REVIEWS_BY_KEY, PROPOSAL_AUTHOR_EXTRAS_BY_KEY, PROPOSAL_IMPACT_ASSESSMENTS_BY_KEY, DISCUSSION_VOTES_BY_KEY, EXPERTS, adaptationDiscussionSeed } from './fixtures/deliberation';
+import { PROPOSALS_BY_KEY, DISCUSSION_SEED_BY_KEY, type DiscussionSeed, PROPOSAL_COMMITMENTS_BY_KEY, PROPOSAL_EXPERT_REVIEWS_BY_KEY, PROPOSAL_AUTHOR_EXTRAS_BY_KEY, PROPOSAL_IMPACT_ASSESSMENTS_BY_KEY, DISCUSSION_VOTES_BY_KEY, EXPERTS, adaptationDiscussionSeed, adaptationStageLog } from './fixtures/deliberation';
 import { CONVICTION_BY_KEY } from './fixtures/mandate';
 import {
   votePattern,
@@ -24,6 +24,7 @@ import {
 } from './fixtures/mechanisms';
 import { DEMO_COMMUNITIES, DEFAULT_COMMUNITY } from './fixtures/community';
 import { updateState } from './demoState';
+import { STAGE_LOG_PROPERTY } from '../pathway/plan';
 import type { IMethod } from '../interfaces';
 import type { PipelineStage, StageRule } from '../trustModel';
 
@@ -356,6 +357,12 @@ function seedDemoCommunity(
       initiativeWrite(initiativeId, {
         name: 'add_co_author',
         values: { public_key: publicKey },
+      } as IMethod, author.publicKey);
+      // When its vote ended, and so when it is reviewed. Its members then: the personas, the expert and the viewer.
+      const log = adaptationStageLog(author.publicKey, PERSONAS.length + 2, new Set(voters.map((v) => v.publicKey)).size);
+      initiativeWrite(initiativeId, {
+        name: 'set_property',
+        values: { key: STAGE_LOG_PROPERTY, value: JSON.stringify(log) },
       } as IMethod, author.publicKey);
     }
 

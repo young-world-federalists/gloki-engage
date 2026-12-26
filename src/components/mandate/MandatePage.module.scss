@@ -1,7 +1,10 @@
 @use '../../styles/variables' as *;
 
-// One column: the record, then its targets and who adopted it.
+// One column: the result; after a vote with no winner, what happened next.
 .page {
+  // Holds the unseen status lines inside it. Placed against the body, one makes the window scroll
+  // past the end of the page into an empty screen.
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: $spacing-xl;

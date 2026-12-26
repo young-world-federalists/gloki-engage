@@ -14,6 +14,7 @@
 import { PERSONAS } from './identity';
 import { PLEDGE, PLEDGE_CHANGE, PLEDGE_UPDATE, dayOf } from '../../pathway/pledges';
 import type { SourceLink } from '../../../utils/sources';
+import type { StageLogEntry } from '../../../types/pathway';
 
 // ---------------------------------------------------------------------------
 // Proposals per initiative (consumed by the seed orchestrator).
@@ -521,8 +522,9 @@ export const PROPOSAL_AUTHOR_EXTRAS_BY_KEY: Record<string, Record<number, { metr
     // p2 (index 2) intentionally has no causeId.
   },
   // The winning solution answers the first cause of adaptationDiscussionSeed.
+  // It also says what to count, and where that stood (`countMetrics` in services/pathway/solutionFields.ts).
   adaptation: {
-    2: { causeId: 'ad-c1' },
+    2: { causeId: 'ad-c1', metrics: ['Frontline communities funded each year', 'now: 3 last year'] },
   },
 };
 
@@ -718,4 +720,15 @@ export function adaptationDiscussionSeed(starter: string, viewer: string, now = 
     edits: [],
     comments,
   };
+}
+
+/** When that issue moved on, as its starter's app recorded it: the vote ended before the first pledge. */
+export function adaptationStageLog(starter: string, members: number, voters: number, now = Date.now()): StageLogEntry[] {
+  const at = (daysAgo: number) => new Date(now - daysAgo * DAY_MS).toISOString();
+  return [
+    { stage: 'discussion', at: at(214), by: starter, members },
+    { stage: 'proposals', at: at(200), by: starter },
+    { stage: 'vote', at: at(176), by: starter },
+    { stage: 'mandate', at: at(160), by: starter, eligible: members, voters, nonVerifiedBallots: 0, offBallotBallots: 0, ended: 'byMover' },
+  ];
 }

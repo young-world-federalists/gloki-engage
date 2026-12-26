@@ -33,7 +33,6 @@ const fr: Dictionary = {
   // The result.
   'council.a.resultHeading': "Le résultat",
   'council.a.boxMandateHeading': "Les votants ont choisi une solution",
-  'council.a.chosenHeading': "Ce que les votants ont choisi",
   'council.a.howHeading': "Comment le vote s'est passé",
   'council.a.readRecord': "Lire comment le vote s'est passé",
   'council.a.earlyNote': "Gloki est l'application. La Global Democracy Initiative est l'équipe de bénévoles qui la fait, un projet des Young World Federalists. C'est une version précoce. Le logiciel n'a pas été audité.",
