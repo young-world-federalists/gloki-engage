@@ -8,12 +8,17 @@
 // move), `MOVING.noReturn` in the warning colour, then the button and "Cancel".
 // With a `refusal` the button is disabled and the refusal is the reason.
 import type { MoveEffects, MoveId, Msg, ProgressInput, Step } from '../../types/pathway';
-import { MOVING, englishFormat, type PathwayFormat } from './progressMessages.ts';
+import { openedTimetable } from './shortPath.ts';
+import { MOVING, SHORT, englishFormat, type PathwayFormat } from './progressMessages.ts';
 
 /** What a confirmation reads when it opens, beyond the box's input. All optional. */
 export interface MoveFacts {
   /** To Solutions: members who added or agreed with a cause. */
   causePeople?: number | null;
+  /** Open solutions (a short issue): the causes named so far; 0 gives the warning. */
+  causes?: number | null;
+  /** Open solutions: when the vote can start once they are open (`openedTimetable`). Left out: worked out here. */
+  solutionsUntil?: string | null;
   /** Start the vote: members who are not verified yet (only counted when the Vote rule is "verified"). */
   unverified?: number | null;
   /** Start the vote: the ballot the rules in force give (W0-3b `ruleBallot`). */
@@ -36,6 +41,21 @@ const NEXT_STEP: Record<Step, Step | null> = {
 
 /** The step after this one; null at the Mandate. */
 export const nextStep = (step: Step): Step | null => NEXT_STEP[step];
+
+/** The step a person sees next: a short issue goes from Problem to Solutions. */
+export function nextShown(input: ProgressInput): Step | null {
+  return input.short && input.stage === 'problem' ? 'proposals' : nextStep(input.stage);
+}
+
+/**
+ * Short issues: how many more people must say it matters before solutions can open. A member
+ * list that could not be counted (0) asks for one person, never none: only a list with one
+ * name on it is a community of one.
+ */
+export function secondsMissing(input: ProgressInput): number {
+  const { members, seconds, needed } = input.counts;
+  return Math.max((members > 0 ? needed : Math.max(needed, 1)) - seconds, 0);
+}
 
 /** The moment `iso` is at or before `now`. False when either cannot be read. */
 export function isPast(iso: string | null, now: string): boolean {
@@ -69,6 +89,8 @@ export function everyoneVoted(input: ProgressInput): boolean {
  * Mandate.
  */
 export function nextMove(input: ProgressInput): MoveId | null {
+  if (input.short?.opening) return 'finishSolutions';
+  if (input.short && input.stage === 'problem') return 'openSolutions';
   switch (input.stage) {
     case 'problem':
       return 'toCauses';
@@ -112,7 +134,19 @@ export function moveRefusal(
       return counts.seconds < counts.needed ? MOVING.moreNeeded(counts.needed - counts.seconds) : null;
     case 'toSolutions':
       return null;
+    case 'openSolutions': {
+      // People first, then the date.
+      const missing = secondsMissing(input);
+      const agreeBy = input.short?.timetable.agreeBy ?? null;
+      const early = agreeBy !== null && !isPast(agreeBy, input.now);
+      if (missing > 0) return early ? SHORT.needDate(missing, format.time(agreeBy)) : SHORT.needOnly(missing);
+      return early ? SHORT.dateOnly(format.time(agreeBy)) : null;
+    }
     case 'startVote': {
+      // A short issue's dates only move later, so its vote never starts before the one members were shown.
+      if (input.short && !isPast(input.short.timetable.solutionsUntil, input.now)) {
+        return SHORT.moveVoteFrom(format.time(input.short.timetable.solutionsUntil));
+      }
       if (counts.solutions === 0) return MOVING.refuseNoSolutions();
       return ballotSize(input, facts) === 0 ? MOVING.refuseEmptyBallot() : null;
     }
@@ -170,6 +204,19 @@ export function moveEffects(
       does.push(MOVING.effectSolutionsUntilVote());
       break;
     }
+
+    case 'openSolutions': {
+      if (facts.causes === 0) warnings.push(MOVING.warnNoCauses());
+      does.push(SHORT.opens(), SHORT.opensClosed());
+      const voteFrom = facts.solutionsUntil
+        ?? (input.short ? openedTimetable(input.short.timetable, Date.parse(input.now)).solutionsUntil : null);
+      if (voteFrom) does.push(SHORT.voteThen(format.time(voteFrom)));
+      break;
+    }
+
+    case 'finishSolutions':
+      does.push(SHORT.finishDoes());
+      break;
 
     case 'startVote': {
       const mode = facts.mode ?? 'open';

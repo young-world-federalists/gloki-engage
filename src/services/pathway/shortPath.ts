@@ -11,6 +11,7 @@
 // Pure: no network, no storage, no clock (the time is passed in), nothing from
 // the app's i18n, so Node's test runner reads it (npm run test:pathway).
 import type { Step } from '../../types/pathway';
+import { VOTE_MIN_HOURS } from './decisions.ts';
 
 export const TIMETABLE_PROPERTY = 'timetable';
 
@@ -113,9 +114,159 @@ export function shortStepOf(stage: Step): ShortStep {
 /**
  * People besides the starter who must say the problem matters before a short
  * issue's solutions open: one in five members, at least two, never more than
- * everyone else.
+ * everyone else. A community of one needs nobody else, so it is never stuck. An
+ * uncounted list (0) reads 0 here too: the box and the move never take that for
+ * agreement (`secondsMissing` in moveEffects.ts).
  */
 export function shortSecondsNeeded(members: number): number {
-  if (!(members > 1)) return 1;
+  if (!(members > 1)) return 0;
   return Math.max(1, Math.min(members - 1, Math.max(2, Math.ceil(members / 5))));
+}
+
+// ---------------------------------------------------------------------------
+// The step a short issue shows.
+
+/**
+ * The step to show for the contract's stage: a short issue at `discussion` reads
+ * as Solutions. Only the code that writes `set_stage`, or compares with the
+ * contract, uses the stage itself.
+ */
+export function pathStage(stage: Step, short: boolean): Step {
+  return short && stage === 'discussion' ? 'proposals' : stage;
+}
+
+/** A short issue's three steps, as stages; its result has no number. */
+export const SHORT_STEPS = ['problem', 'proposals', 'vote'] as const;
+
+/** 1, 2 or 3, for "Step {n} of 3"; null at the result. */
+export function shortStepNumber(stage: Step): number | null {
+  const at = (SHORT_STEPS as readonly Step[]).indexOf(pathStage(stage, true));
+  return at < 0 ? null : at + 1;
+}
+
+// ---------------------------------------------------------------------------
+// Who agreed that it matters.
+
+/**
+ * How many people besides the starter say the problem matters (`votes`: id to
+ * 'up' or 'down'). With `members`, only people on that list count: someone who
+ * left does not. Pass null, never an empty list, while the list is not read.
+ */
+export function othersSeconding(
+  votes: Readonly<Record<string, string>>,
+  starterId: string,
+  members: readonly string[] | null,
+): number {
+  const starter = starterId.toLowerCase();
+  const list = members ? new Set(members.map((m) => m.toLowerCase())) : null;
+  const people = new Set<string>();
+  for (const [id, vote] of Object.entries(votes)) {
+    const person = id.toLowerCase();
+    if (vote === 'up' && person !== starter && (!list || list.has(person))) people.add(person);
+  }
+  return people.size;
+}
+
+// ---------------------------------------------------------------------------
+// The dates.
+
+const HOUR_MS = 60 * 60 * 1000;
+/** Opening solutions this late or less changes no date. */
+const OPEN_GRACE_MS = DAY_MS;
+/** Starting the vote this late or less keeps its planned close. */
+const VOTE_GRACE_MS = HOUR_MS;
+const MIN_VOTE_MS = VOTE_MIN_HOURS * HOUR_MS;
+
+/** The whole hour at or after `at` (ms). */
+const nextHour = (at: number): number => Math.ceil(at / HOUR_MS) * HOUR_MS;
+
+export type MeetingRefusal = 'missing' | 'past' | 'order' | 'shortVote';
+
+/** The timetable of "Around our meetings" from the dates the starter picked, or why it cannot be one. */
+export function meetingTimetable(
+  d: { agreeBy: string | null; solutionsUntil: string | null; voteUntil: string | null },
+  now: number,
+): { ok: true; timetable: Timetable } | { ok: false; why: MeetingRefusal } {
+  if (!isTime(d.agreeBy) || !isTime(d.solutionsUntil) || !isTime(d.voteUntil)) return { ok: false, why: 'missing' };
+  const [agree, solutions, vote] = [d.agreeBy, d.solutionsUntil, d.voteUntil].map((v) => Date.parse(v));
+  if (agree <= now) return { ok: false, why: 'past' };
+  if (solutions <= agree) return { ok: false, why: 'order' };
+  if (vote - solutions < MIN_VOTE_MS) return { ok: false, why: 'shortVote' };
+  const iso = (at: number) => new Date(at).toISOString();
+  return { ok: true, timetable: { v: 1, kind: 'meetings', agreeBy: iso(agree), solutionsUntil: iso(solutions), voteUntil: iso(vote) } };
+}
+
+/**
+ * The timetable once solutions open at `now` (ms). Opened over a day late, the
+ * dates after it move along, so solutions keep the days their kind gives them;
+ * the days are the kind's own, so asking again never adds more. `t` itself when
+ * nothing changes. "Around our meetings" never moves by itself: its dates are meetings.
+ */
+export function openedTimetable(t: Timetable, now: number): Timetable {
+  if (t.kind === 'meetings' || now - Date.parse(t.agreeBy) <= OPEN_GRACE_MS) return t;
+  const until = nextHour(now + TIMETABLE_DAYS[t.kind][1] * DAY_MS);
+  if (until <= Date.parse(t.solutionsUntil)) return t;
+  return moveDate(t, 'solutionsUntil', new Date(until).toISOString()) ?? t;
+}
+
+/**
+ * When a vote started at `now` (ms) closes: the planned time, or, over an hour
+ * late, its full length from now. Never under 24 hours away, so a vote planned
+ * for exactly 24 hours and started some minutes late closes a little later.
+ */
+export function voteCloseFor(t: Timetable, now: number): string {
+  const planned = Date.parse(t.voteUntil);
+  const late = now - Date.parse(t.solutionsUntil) > VOTE_GRACE_MS;
+  const close = late ? nextHour(now + voteLengthMs(t)) : planned;
+  if (close - now < MIN_VOTE_MS) return new Date(nextHour(now + MIN_VOTE_MS)).toISOString();
+  return late ? new Date(close).toISOString() : t.voteUntil;
+}
+
+/** Which planned dates are still ahead, for the line under the steps: all three, the vote's, or none. */
+export function datesAhead(t: Timetable, stage: Step, now: number): 'all' | 'vote' | null {
+  const step = shortStepOf(stage);
+  if (step !== 'problem' && step !== 'solutions') return null;
+  if (step === 'problem' && now < Date.parse(t.agreeBy)) return 'all';
+  return now < Date.parse(t.solutionsUntil) ? 'vote' : null;
+}
+
+// ---------------------------------------------------------------------------
+// What a write of the property does (services/contracts/timetable.ts makes it):
+// `stage` and `stored` are read from the issue just before.
+
+/** 'none': the issue holds no timetable this app can read. */
+export type TimetableRefusal = 'leftProblem' | 'none' | 'earlier' | 'closed';
+
+export type TimetableChoice =
+  | { do: 'write'; timetable: Timetable }
+  /** Nothing to write: the issue holds this one already. */
+  | { do: 'keep'; timetable: Timetable }
+  | { do: 'refuse'; why: TimetableRefusal };
+
+/**
+ * Adding a timetable to an issue: once, and only at Problem. One that is there
+ * already is kept (a lost answer, a second press). A value this app cannot read
+ * is never overwritten: a later version may have written it.
+ */
+export function addChoice(stage: Step | null, stored: unknown, t: Timetable): TimetableChoice {
+  const there = parseTimetable(stored);
+  if (there) return { do: 'keep', timetable: there };
+  if (stored !== undefined && stored !== null && stored !== '') return { do: 'refuse', why: 'none' };
+  return stage === 'problem' ? { do: 'write', timetable: t } : { do: 'refuse', why: 'leftProblem' };
+}
+
+/** Moving a date later: `agreeBy` only at Problem, `solutionsUntil` until the vote starts. */
+export function moveChoice(
+  stage: Step | null,
+  stored: unknown,
+  which: 'agreeBy' | 'solutionsUntil',
+  to: string,
+): TimetableChoice {
+  const there = parseTimetable(stored);
+  if (!there) return { do: 'refuse', why: 'none' };
+  const open = stage === 'problem' || (which === 'solutionsUntil' && (stage === 'discussion' || stage === 'proposals'));
+  if (!open) return { do: 'refuse', why: 'closed' };
+  const moved = moveDate(there, which, to);
+  if (!moved) return { do: 'refuse', why: 'earlier' };
+  return Date.parse(moved[which]) === Date.parse(there[which]) ? { do: 'keep', timetable: there } : { do: 'write', timetable: moved };
 }

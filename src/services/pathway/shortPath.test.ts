@@ -54,8 +54,8 @@ test('steps of a short issue', () => {
 });
 
 test('one in five members, at least two, never more than everyone else', () => {
-  assert.equal(shortSecondsNeeded(0), 1);
-  assert.equal(shortSecondsNeeded(1), 1);
+  assert.equal(shortSecondsNeeded(0), 0);
+  assert.equal(shortSecondsNeeded(1), 0);
   assert.equal(shortSecondsNeeded(2), 1);
   assert.equal(shortSecondsNeeded(3), 2);
   assert.equal(shortSecondsNeeded(5), 2);

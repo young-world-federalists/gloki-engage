@@ -121,6 +121,24 @@ export function pathwayFormat(
   };
 }
 
+/**
+ * The same format for a short issue: its `discussion` is Solutions, and its last
+ * step is the Result.
+ */
+export function shortFormat(format: PathwayFormat, t: TFunction): PathwayFormat {
+  return {
+    ...format,
+    stage: (step) =>
+      step === 'mandate' ? t('council.p.step.result', 'Result') : format.stage(step === 'discussion' ? 'proposals' : step),
+  };
+}
+
+/** "A or B" in the reader's language: any one of them can do it. */
+export function eitherOf(items: string[], locale: string): string {
+  if (typeof Intl.ListFormat !== 'function') return items.join(', ');
+  return new Intl.ListFormat(locale === 'en' ? 'en-GB' : locale, { type: 'disjunction' }).format(items);
+}
+
 let english: PathwayFormat | null = null;
 
 /** English, in this device's time zone: the default where no format is given. */
@@ -323,6 +341,8 @@ const MOVE_LABELS: Record<MoveId, () => Msg> = {
   startVote: () => msg('pathway.moving.startVote', 'Start the vote'),
   endVote: () => msg('pathway.moving.endVote', 'End the vote and publish'),
   publish: () => msg('pathway.moving.publish', 'Publish the result'),
+  openSolutions: () => msg('council.p.move.open', 'Open solutions'),
+  finishSolutions: () => msg('council.p.move.finish', 'Finish opening solutions'),
 };
 
 export const MOVING = {
@@ -413,4 +433,86 @@ export const MOVING = {
     msg('pathway.moving.refuseUncountedPast', 'Voting closed {date}. You can publish the result after the votes are counted.', { date }),
   refuseUncountedNoDate: () =>
     msg('pathway.moving.refuseUncountedNoDate', 'You can publish the result after the votes are counted.'),
+};
+
+// ---------------------------------------------------------------------------
+// The short pathway (services/pathway/shortPath.ts): `council.p.*`. French and
+// Swahili are in src/i18n/council/{fr,sw}-p.ts. The labels of its two moves are
+// in MOVE_LABELS above.
+
+export const SHORT = {
+  // The box at Problem.
+  matterHeading: () => msg('council.p.box.matterHeading', 'Does this matter to you?'),
+  matterYou: () => msg('council.p.box.matterYou', 'Say so if it does. Others see your name. You can undo it.'),
+  matterYouUp: () => msg('council.p.box.matterYouUp', 'You said it matters to you. You can undo it.'),
+  /** The button. */
+  matterYes: () => msg('council.p.box.matterYes', 'This matters to me'),
+  /**
+   * How many say it matters (`a`, the starter left out) of the `n` needed. `starter` is the
+   * starter's name, 'you' when the reader is the starter, '' when the name is not known.
+   */
+  matters: (a: number, n: number, starter: string | 'you' | ''): Msg => {
+    if (starter === 'you') return msg('council.p.box.matterCountYou', 'Say it matters: {a}. Needed: {n}, not counting you.', { a, n });
+    return starter
+      ? msg('council.p.box.matterCount', 'Say it matters: {a}. Needed: {n}, not counting {starter}.', { a, n, starter })
+      : msg('council.p.box.matterCountAnon', 'Say it matters: {a}. Needed: {n}, not counting the person who started it.', { a, n });
+  },
+  /** The same once enough people agree. */
+  mattersMet: (a: number, starter: string | 'you' | ''): Msg => {
+    if (starter === 'you') return msg('council.p.box.matterMetYou', 'Say it matters: {a}, not counting you. That is enough.', { a });
+    return starter
+      ? msg('council.p.box.matterMet', 'Say it matters: {a}, not counting {starter}. That is enough.', { a, starter })
+      : msg('council.p.box.matterMetAnon', 'Say it matters: {a}, not counting the person who started it. That is enough.', { a });
+  },
+  /** In place of the count in a community of one. */
+  matterAlone: () => msg('council.p.box.matterAlone', 'You are the only member here, so nobody else has to agree.'),
+  nextIfAgreed: (date: string) => msg('council.p.box.nextIfAgreed', 'Next: Solutions, from {date}, once enough people agree.', { date }),
+  nextOpens: (by: string, date: string) => msg('council.p.box.nextOpens', 'Next: Solutions. {by} can open them from {date}.', { by, date }),
+  stillOpen: (date: string) =>
+    msg('council.p.box.stillOpen', 'The date to agree by was {date}. Not enough people have agreed yet, so the issue stays open here.', { date }),
+  waitOpen: (by: string) => msg('council.p.box.waitOpen', 'Waiting for {by} to open solutions.', { by }),
+
+  // The box at Solutions.
+  boxVoteFrom: (by: string, date: string) =>
+    msg('council.p.box.voteFrom', '{by} can start the vote from {date}. Solutions stay open until then.', { by, date }),
+  waitVote: (by: string) => msg('council.p.box.waitVote', 'Waiting for {by} to start the vote. Solutions stay open until then.', { by }),
+  voteCould: (date: string) =>
+    msg('council.p.box.voteCould', 'The vote was planned for {date}. Solutions stay open until you start it.', { date }),
+  halfOpen: () =>
+    msg('council.p.box.halfOpen', 'Members can add and back solutions. One part of opening them is left, and the vote cannot start before it is done.'),
+
+  // The starter's offer at Problem.
+  coAuthorWhy: () => msg('council.p.box.coAuthorWhy', 'Add a co-author, so the issue moves on if you are away.'),
+  coAuthorAdd: () => msg('council.p.box.coAuthorAdd', 'Add a co-author'),
+
+  // Why a move waits.
+  needDate: (k: number, date: string) =>
+    msgN('council.p.move.needDate', k, {
+      one: 'Solutions can open from {date}, once 1 more person agrees.',
+      other: 'Solutions can open from {date}, once {k} more people agree.',
+    }, { k, date }),
+  needOnly: (k: number) =>
+    msgN('council.p.move.needOnly', k, {
+      one: 'Solutions can open once 1 more person agrees.',
+      other: 'Solutions can open once {k} more people agree.',
+    }, { k }),
+  dateOnly: (date: string) => msg('council.p.move.dateOnly', 'You can open solutions from {date}.', { date }),
+  moveVoteFrom: (date: string) => msg('council.p.move.voteFrom', 'You can start the vote from {date}.', { date }),
+
+  // What a move does.
+  opens: () => msg('council.p.move.opens', 'Members can add solutions and back them. Causes stay open until the vote starts.'),
+  opensClosed: () =>
+    msg('council.p.move.opensClosed', 'Nobody can say it matters after this, and the problem text can no longer be edited.'),
+  voteThen: (date: string) => msg('council.p.move.voteThen', 'You can start the vote from {date}.', { date }),
+  /** Real pages only: the panel adds it, `moveEffects` does not. */
+  twoPasskeys: () =>
+    msg('council.p.move.twoPasskeys', 'This is done in two parts, so your device asks for your passkey twice.'),
+  finishDoes: () =>
+    msg('council.p.move.finishDoes', 'Members can already add and back solutions. This makes the vote possible.'),
+
+  // What came of it.
+  halfDone: () =>
+    msg('council.p.move.halfDone', 'Solutions are open. The second part did not go through. You can finish it now or later.'),
+  opened: () => msg('council.p.move.opened', 'Solutions are open.'),
+  datesUnsaved: () => msg('council.p.move.datesUnsaved', 'Solutions are open, but the new dates were not saved.'),
 };
