@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Heart, Plus, Minus, ChevronDown, Eye } from 'lucide-react';
+import { Heart, Plus, Minus, ChevronDown } from 'lucide-react';
 import type { FlowProps } from '../types';
 import { useFlowContract } from '../shared/useFlowContract';
 import { useContractSync } from '../shared/useContractSync';
@@ -9,7 +9,7 @@ import * as api from './qvApi';
 import * as approvalApi from './approvalApi';
 import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT } from '../../../../i18n';
-import { Banner, Button, PeopleCount, ProgressBar, UserIdentity } from '../../../shared';
+import { Banner, Button, FactList, PeopleCount, ProgressBar, UserIdentity } from '../../../shared';
 import { useToast } from '../../../shared/useToast';
 import { displayNameFor } from '../../../../utils/displayName';
 import { formatDateTime } from '../../../../utils/formatDateTime';
@@ -27,7 +27,7 @@ import { BOXES_DIFFER, BOXES_UNCHECKED, SCOPE_REPEATED, castSecretVote, type Vot
 import SecretVoteNotice from './SecretVoteNotice';
 import SecretVoteOrganizer from './SecretVoteOrganizer';
 import { errorText, reportError } from '../../../../services/errorText';
-import { secretDisclosure } from '../../../../utils/secretDisclosure';
+import { secretDisclosureLines } from '../../../../utils/secretDisclosure';
 import { SECRET_BALLOT_REQUIRED } from '../../../../services/contracts/glokiEngageInitiative';
 import { useIssueMoverDetail } from '../../../../hooks/useIssueMovers';
 import { usePersonNames } from '../../../../hooks/usePersonNames';
@@ -775,7 +775,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                   {t('mechanisms.qv.guide', 'Give hearts to the solutions you support. Each extra heart on the same solution costs more points: 1, then 3, then 5, then 7. Everyone has the same number of points.')}
                 </p>
                 {/* Who can see the hearts is said once, above "Send my vote"; a secret vote with no plan keeps its line here. */}
-                {sv && !planned && <p className={styles.guidePrivacy}>{secretDisclosure(t)}</p>}
+                {sv && !planned && <FactList lines={secretDisclosureLines(t)} className={styles.guidePrivacy} />}
               </div>
             )}
             {!sv && !planned && reviewedList.length > 0 && merged.length > reviewedList.length && (
@@ -861,17 +861,15 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
 
           {/* The plain truth at the button, said once before sending. The button is described by it. */}
           <div id={castNoteId} className={styles.castNote}>
-            {sv ? (
-              <>
-                {planned && <p>{secretDisclosure(t)}</p>}
-                <p>{t('pathway.vote.final', 'You cannot change your vote after you send it.')}</p>
-              </>
-            ) : (
-              <p>
-                <Eye size={16} aria-hidden="true" />{' '}
-                {t('pathway.vote.disclosure', 'This vote is not secret. Anyone who can read this issue can see who gave hearts to what. You cannot change your vote after you send it.')}
-              </p>
-            )}
+            {/* One fact per line, each led by its label (26 Dec 2026): secret or not, then that it is final. */}
+            <FactList
+              lines={[
+                ...(sv
+                  ? (planned ? secretDisclosureLines(t) : [])
+                  : [t('pathway.vote.factOpen', 'Not secret: anyone who can read this issue can see who gave hearts to what.')]),
+                t('pathway.vote.factFinal', 'Final: you cannot change your vote after you send it.'),
+              ]}
+            />
             {sv && sv.enrolment === 'elsewhere' && !sv.mine && (
               <p>{t('mechanisms.secret.sendNeedsPaper', 'Sending waits for your ballot paper: see the note at the top of this vote.')}</p>
             )}

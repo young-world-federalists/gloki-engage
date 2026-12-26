@@ -23,7 +23,7 @@
     "check:pilot-i18n": "node tools/pilot-i18n-check.mjs",
     "test:i18n": "node --test \"src/i18n/**/*.test.ts\"",
     "check:pathway-i18n": "node tools/pathway-i18n-check.mjs",
-    "test:pathway": "node --test \"src/services/pathway/**/*.test.ts\" src/services/liveSync.test.ts src/services/drafts.test.ts src/hooks/useHeldBack.test.ts src/utils/causes.test.ts src/services/lastSeen.test.ts src/components/initiative/IssueCard.facts.test.ts",
+    "test:pathway": "node --test \"src/services/pathway/**/*.test.ts\" src/services/liveSync.test.ts src/services/drafts.test.ts src/hooks/useHeldBack.test.ts src/utils/causes.test.ts src/services/lastSeen.test.ts src/components/initiative/IssueCard.facts.test.ts src/utils/leadText.test.ts",
     "check:council-i18n": "node tools/council-i18n-check.mjs",
     "test:council": "node --test \"src/**/*.council.test.ts\" \"tools/**/*.council.test.mjs\"",
     "test:ballot": "node tools/ballot-box/fetch-artifacts.mjs && node --test \"src/services/ballot/**/*.test.ts\"",

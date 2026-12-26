@@ -44,6 +44,8 @@ export type { SlideOutMenuItem } from './SlideOutMenu';
 export { default as MenuSettings } from './MenuSettings';
 
 export { default as Banner } from './Banner';
+export { default as FactList } from './FactList';
+export { default as WhyFold } from './WhyFold';
 ;
 export { TwoStatePage, RealOnlyPage, DemoOnlyPage } from './PageModes';
 

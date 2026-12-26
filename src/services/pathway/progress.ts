@@ -269,6 +269,7 @@ export function progress(
     action,
     // The author row replaces "who starts it next" for the people who move it on.
     status: [...content.count, ...(mover ? content.moverNext : content.next)],
+    facts: content.count,
     remind: !mover && person !== 'nonMember' && person !== 'organisation' && content.ready,
     verifyLine,
     authorRow,

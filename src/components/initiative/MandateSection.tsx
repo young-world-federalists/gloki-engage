@@ -22,7 +22,6 @@ import {
   noWinnerLine,
   optionLines,
   optionText,
-  votedLines,
 } from '../../services/pathway/mandateRecord';
 import styles from './MandateSection.module.scss';
 
@@ -83,12 +82,11 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
             {winner.author && (
               <p className={styles.meta}>{t('pathway.mandate.writtenBy', 'Written by {name}', { name: words.name(winner.author) })}</p>
             )}
-            {votedLines(record, words).map((m, i) => <p key={i} className={styles.note}>{say(m)}</p>)}
+            {/* Who voted and who could is said once, in "How far this result reaches" right below (26 Dec 2026). */}
           </div>
         ) : (
           <div className={styles.decision}>
             {noWinner && <p className={styles.chosen} data-pathway="first-item">{say(noWinner)}</p>}
-            {votedLines(record, words).map((m, i) => <p key={i} className={styles.note}>{say(m)}</p>)}
             {isMover && (
               <Link className={styles.link} to={`/community/${communityId}/create-initiative?from=${encodeURIComponent(issueId)}`}>
                 {t('pathway.mandate.newIssueFrom', 'Start a new issue from this one')}

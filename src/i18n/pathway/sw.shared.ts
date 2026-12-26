@@ -11,6 +11,7 @@ const sw: Dictionary = {
   'pathway.shared.aMemberInline': "mwanachama",
   'pathway.shared.you': "Wewe",
   'pathway.shared.youInline': "wewe",
+  'pathway.shared.why': "Kwa nini?",
 };
 
 export default sw;

@@ -22,9 +22,19 @@ export function sealedBoxCount(): number {
   }
 }
 
-/** The line under a secret vote: with a pair of boxes, or with boxes that take ballots directly. */
-export function secretDisclosure(t: TFunction): string {
-  return sealedBoxCount() >= 2
-    ? t('pathway.vote.secretDisclosure', 'This vote is secret. No name is attached to your ballot, and it stays sealed until voting closes. Who is on the voter list can be seen. Ballot boxes carry the ballots. Normally two boxes share the work, and neither alone can tell which ballot is whose. If a box is away, or in the last minutes of the vote, one box may be able to tell. The two together always could. This has not been audited.')
-    : t('pathway.vote.secretDisclosureDirect', 'This vote is secret. No name is attached to your ballot, and it stays sealed until voting closes. Who is on the voter list can be seen. Ballot boxes carry the ballots. In this version a box may be able to tell which ballot is whose. This has not been audited.');
+/**
+ * What a secret vote's screen says before anyone votes: one fact per line, each led by its
+ * label (26 Dec 2026, "walls of text"; shown with FactList). Every sentence of the one
+ * paragraph it replaces is still here, with a pair of boxes or with boxes that take ballots
+ * directly.
+ */
+export function secretDisclosureLines(t: TFunction): string[] {
+  return [
+    t('pathway.vote.factSecret', 'Secret: no name is attached to your ballot. It stays sealed until voting closes.'),
+    t('pathway.vote.factList', 'Visible: who is on the voter list.'),
+    sealedBoxCount() >= 2
+      ? t('pathway.vote.factBoxes', 'Ballot boxes: two boxes carry the ballots, and neither alone can tell which ballot is whose. If a box is away, or in the last minutes of the vote, one box may be able to tell. The two together always could.')
+      : t('pathway.vote.factBoxesDirect', 'Ballot boxes: they carry the ballots. In this version a box may be able to tell which ballot is whose.'),
+    t('council.a.reachAudit', 'Not audited: nobody outside the project has checked this software.'),
+  ];
 }
