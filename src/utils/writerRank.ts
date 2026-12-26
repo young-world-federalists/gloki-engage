@@ -2,6 +2,7 @@ import type { Comment, CommentVote } from '../components/collaboration/flows/dis
 import { normalizeTimestamp } from '../components/collaboration/flows/discussion/discussionApi';
 
 import type { ImpactAssessment } from '../components/collaboration/flows/voting/approvalApi';
+import { withoutPledges } from '../services/pathway/pledges.ts';
 import { tallyVotes } from './causes';
 
 /** Plain UTF-16 code-unit comparison (reproducible across locales, no locale-sensitive collation). */
@@ -10,7 +11,7 @@ const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0
 /**
  * Writer ranking + assessor eligibility ladder (S35, rulings D7/F7/F8/D12). Pure; no I/O.
  *
- * `causeScore` = Σ (up − down) over the writer's ROOT, non-deleted comments (replies don't
+ * `causeScore` = Σ (up − down) over the writer's ROOT, non-deleted comments (replies and pledges don't
  * count — the contract refuses votes on them, same as `rankCauses` in `causes.ts`).
  * `solutionScore` = Σ `approvalCounts[p.id]` over every solution where the writer is author
  * or co-author (each co-author gets the solution's full approval count, not a split share).
@@ -59,7 +60,7 @@ export function rankWriters(
     return acc;
   };
 
-  for (const c of comments) {
+  for (const c of withoutPledges(comments)) {
     if (c.parentId || c.deleted) continue; // only root, non-deleted comments count as causes
     const t = tally[c.id] ?? { up: 0, down: 0 };
     const acc = get(c.author);

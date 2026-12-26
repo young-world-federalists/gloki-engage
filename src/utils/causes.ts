@@ -1,9 +1,11 @@
 import type { Comment, CommentVote } from '../components/collaboration/flows/discussion/discussionApi';
+import { withoutPledges } from '../services/pathway/pledges.ts';
 
 /**
  * Causes of an issue (S35, rulings D4/D5; pathway redesign W1-C). A cause is a
  * ROOT comment of the issue's discussion; a reply is conversation, and the
- * contract refuses agreeing or disagreeing with a reply. Pure; no I/O.
+ * contract refuses agreeing or disagreeing with a reply. A pledge on the result
+ * is kept as a root comment too, and is never a cause. Pure; no I/O.
  */
 
 /** How many causes the Solutions step shows as "Main causes", and lists first to someone writing a solution. */
@@ -31,7 +33,7 @@ export function myVote(votes: CommentVote[], publicKey: string, commentId: strin
 /** score = up − down; ties → older first; deleted roots excluded. rank is 1-based. */
 export function rankCauses(comments: Comment[], votes: CommentVote[]): CauseRank[] {
   const tally = tallyVotes(votes);
-  return comments
+  return withoutPledges(comments)
     .filter((c) => !c.parentId && !c.deleted)
     .map((c) => { const t = tally[c.id] ?? { up: 0, down: 0 }; return { comment: c, up: t.up, down: t.down, score: t.up - t.down, rank: 0 }; })
     .sort((a, b) => b.score - a.score || a.comment.timestamp - b.comment.timestamp)
@@ -57,7 +59,8 @@ function rootOf(comment: Comment, byId: Map<string, Comment>): Comment {
  * first; deleted replies are left out (deleting takes a reply off the page).
  * A reply whose chain does not reach a cause is left out too.
  */
-export function repliesByCause(comments: Comment[]): Map<string, Comment[]> {
+export function repliesByCause(all: Comment[]): Map<string, Comment[]> {
+  const comments = withoutPledges(all);
   const byId = new Map(comments.map((c) => [c.id, c] as const));
   const out = new Map<string, Comment[]>();
   for (const c of comments) {
@@ -80,7 +83,8 @@ export type CauseSort = 'top' | 'newest';
  * with none it goes. 'top' ("Most agreed"): agrees minus disagrees, then older
  * first, the order of {@link rankCauses}; 'newest': newest first.
  */
-export function orderCauses(comments: Comment[], votes: CommentVote[], sort: CauseSort): Comment[] {
+export function orderCauses(all: Comment[], votes: CommentVote[], sort: CauseSort): Comment[] {
+  const comments = withoutPledges(all);
   const replies = repliesByCause(comments);
   const roots = comments.filter((c) => !c.parentId && (!c.deleted || (replies.get(c.id)?.length ?? 0) > 0));
   if (sort === 'newest') return roots.sort((a, b) => b.timestamp - a.timestamp || (a.id < b.id ? -1 : 1));
@@ -90,7 +94,8 @@ export function orderCauses(comments: Comment[], votes: CommentVote[], sort: Cau
 }
 
 /** "4 causes · 6 replies": the causes and replies on the page (not deleted). */
-export function causeCounts(comments: Comment[]): { causes: number; replies: number } {
+export function causeCounts(all: Comment[]): { causes: number; replies: number } {
+  const comments = withoutPledges(all);
   let causes = 0;
   const replies = [...repliesByCause(comments).values()].reduce((n, list) => n + list.length, 0);
   for (const c of comments) if (!c.parentId && !c.deleted) causes += 1;

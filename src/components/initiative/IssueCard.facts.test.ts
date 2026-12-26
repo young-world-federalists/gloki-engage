@@ -28,6 +28,25 @@ test('causes: roots only, deleted ones left out', () => {
   assert.deepEqual(countIn('discussion', comments, ME), { n: 2, mine: null });
 });
 
+test('causes: the demo answers an array', () => {
+  assert.deepEqual(countIn('discussion', [{ id: 'a', parentId: null }, { id: 'b', parentId: 'a' }, null, 'junk'], ME), { n: 1, mine: null });
+  assert.deepEqual(countIn('discussion', [], ME), { n: 0, mine: null });
+});
+
+test('causes: pledges, their updates and replies to them are not counted', () => {
+  const causes = [{ id: '1', parentId: '', category: '' }, { id: '2', parentId: '1' }, { id: '3', parentId: '', category: 'impact' }];
+  const mixed = [
+    ...causes,
+    { id: '4', parentId: '', category: 'pledge' },
+    { id: '5', parentId: '4', category: 'pledge-update' },
+    { id: '6', parentId: '4', category: 'pledge-change' },
+    { id: '7', parentId: '4', category: '' },
+  ];
+  const byId = (list: { id: string }[]) => Object.fromEntries(list.map((c) => [c.id, c]));
+  assert.deepEqual(countIn('discussion', byId(mixed), ME), countIn('discussion', byId(causes), ME));
+  assert.deepEqual(countIn('discussion', mixed, ME), { n: 2, mine: null });
+});
+
 test('solutions, backers, and answers in another shape', () => {
   assert.deepEqual(countIn('proposals', { 1: { text: 'x' }, 2: { text: 'y' } }, ME), { n: 2, mine: null });
   assert.deepEqual(countIn('mandate', { total: 3, count: 3 }, ME), { n: 3, mine: null });

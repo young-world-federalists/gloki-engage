@@ -29,6 +29,7 @@ import {
 import { secretVoteOpenIn } from '../../openSecretVotes';
 import { findDigitalAgentContract, readDigitalAgentProfile } from '../../../components/identity/agent/digitalAgentContract';
 import { agentInRequest } from '../../../utils/joinRequest';
+import { withoutPledges } from '../../pathway/pledges';
 import type { IContract, IPartner } from '../../interfaces';
 import { absoluteLink, roundPath } from '../paths';
 import {
@@ -727,10 +728,10 @@ interface StoredComment {
   deleted: boolean;
 }
 
-/** The issue's comments that still stand, in the order they were written. */
+/** The issue's comments that still stand, in the order they were written. Pledges on its result are no part of a round's talk. */
 async function commentsIn(issue: HostedContract): Promise<StoredComment[]> {
   const all = Object.values((await issue.read({ name: 'get_comments' })) as Record<string, StoredComment>);
-  return all.filter((c) => !c.deleted).sort((a, b) => Number(a.id) - Number(b.id));
+  return withoutPledges(all).filter((c) => !c.deleted).sort((a, b) => Number(a.id) - Number(b.id));
 }
 
 const aboutDraft = (category: string): number | null => {
