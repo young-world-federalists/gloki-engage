@@ -3,7 +3,7 @@ import { Button, DiscardDraftDialog, Modal } from '../shared';
 import { useI18n } from '../../i18n';
 import { useAppSelector } from '../../store/hooks';
 import { usePledgeForm } from '../../hooks/usePledgeForm';
-import { AIM_MAX, newAim } from '../../services/pathway/resultDates';
+import { AIM_MAX, newAim, type Aim } from '../../services/pathway/resultDates';
 import { saveIssueProperty } from '../../services/contracts/pledges';
 import { coded } from '../../services/errorText';
 import { Field } from './PledgeFields';
@@ -13,13 +13,15 @@ interface AimSheetProps {
   issueId: string;
   /** The aim as it stands; '' when there is none. */
   current: string;
+  /** The same as it was saved; null when there is none, or it came from the old panel. */
+  before: Aim | null;
   onClose: () => void;
   /** Reads the result again, also after a save that is not known to have worked. */
   onSaved: () => void;
 }
 
 /** "Set the aim", for the starter and the co-authors. The aim before it stays on the page as "was". Mounted while open. */
-const AimSheet: React.FC<AimSheetProps> = ({ issueId, current, onClose, onSaved }) => {
+const AimSheet: React.FC<AimSheetProps> = ({ issueId, current, before, onClose, onSaved }) => {
   const { t } = useI18n();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
@@ -29,13 +31,13 @@ const AimSheet: React.FC<AimSheetProps> = ({ issueId, current, onClose, onSaved 
     empty: { aim: current },
     typed: (v) => v.aim.trim() !== '' && v.aim.trim() !== current,
     check: ({ aim }) => {
-      const made = newAim(aim, publicKey ?? '');
+      const made = newAim(aim, publicKey ?? '', before);
       return made.ok ? { ok: true, value: aim } : { ok: false, why: { text: made.why === 'long' ? 'long' : 'missing' } };
     },
     order: ['text'],
     send: async (value) => {
       if (!serverUrl || !publicKey) throw coded('Not signed in', 'signed-out');
-      const made = newAim(value, publicKey);
+      const made = newAim(value, publicKey, before);
       if (!made.ok) return;
       try {
         await saveIssueProperty(serverUrl, publicKey, issueId, made.key, made.value);

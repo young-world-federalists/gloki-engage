@@ -3,7 +3,7 @@
 // leaves behind: the sheet open, with every word in it.
 import { useId, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
-import { errorText, reportError } from '../services/errorText';
+import { errorKind, errorText, reportError } from '../services/errorText';
 import { pageStatus } from '../services/liveSync';
 import { dayOf, type Checked, type FieldWhy, type PledgeField } from '../services/pathway/pledges';
 import type { DiscardDraftDialogProps } from '../components/shared/DiscardDraftDialog';
@@ -80,7 +80,8 @@ export function usePledgeForm<T extends object>(o: PledgeFormOptions<T>): Pledge
       o.onClose();
     } catch (err) {
       reportError('usePledgeForm', err);
-      setFailure(o.failed(errorText(err, t)));
+      // "That did not go through" would deny the sentence it follows, and a second pledge be sent on its word.
+      setFailure(o.failed(errorKind(err) === 'generic' ? '' : errorText(err, t)).trim());
     } finally {
       busy.current = false;
       setSending(false);

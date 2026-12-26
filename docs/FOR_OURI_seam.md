@@ -39,7 +39,7 @@ These are never counted or listed as causes.
 
 **Issue properties**, a new key for every change (`services/pathway/resultDates.ts`), the latest wins:
 
-- `aim_<ms>_<writer8>` = `{ "v": 1, "aim": "…", "setAt": "<ISO>", "by": "<agent id>" }`
+- `aim_<ms>_<writer8>` = `{ "v": 1, "aim": "…", "setAt": "<ISO>", "by": "<agent id>", "n": 2 }` (`n`: one more than the aim it replaces; it settles which is latest)
 - `review_<ms>_<writer8>` = `{ "v": 1, "on": "2027-06-01", "setAt": "<ISO>", "by": "<agent id>" }`. It can only
   move later.
 

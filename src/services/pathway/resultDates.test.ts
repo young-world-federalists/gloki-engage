@@ -8,7 +8,7 @@ const OTHER = '0x2222222222222222222222222222222222222222';
 const at = (day: number) => new Date(Date.UTC(2027, 1, day, 12));
 const aims = (...list: [string, number, string?][]): Record<string, string> =>
   Object.fromEntries(list.map(([text, day, by]) => {
-    const made = newAim(text, by ?? ME, at(day));
+    const made = newAim(text, by ?? ME, null, at(day));
     assert.ok(made.ok);
     return [made.key, made.value];
   }));
@@ -18,10 +18,10 @@ test('the aim: none, one, and what it was before', () => {
   assert.equal(aimOf({ vote_plan: '{"v":1}' }), null);
   const first = aims([' 10 of 14 schools ', 3]);
   assert.deepEqual(Object.keys(first), [`aim_${at(3).getTime()}_abcdef01`]);
-  const was = { aim: '10 of 14 schools', setAt: at(3).toISOString(), by: ME };
+  const was = { aim: '10 of 14 schools', setAt: at(3).toISOString(), by: ME, n: 1 };
   assert.deepEqual(aimOf(first), { now: was, was: null });
   // The latest wins, whatever order the properties come in.
-  const now = { aim: '12 of 14 schools', setAt: at(5).toISOString(), by: OTHER };
+  const now = { aim: '12 of 14 schools', setAt: at(5).toISOString(), by: OTHER, n: 1 };
   assert.deepEqual(aimOf({ ...aims(['12 of 14 schools', 5, OTHER]), ...first }), { now, was });
   // Saved again with the same words: "was" is still the other aim.
   assert.equal(aimOf({ ...aims(['12 of 14 schools', 5], ['12 of 14 schools', 6]), ...first })?.was?.aim, '10 of 14 schools');
@@ -38,9 +38,9 @@ test('an aim this app did not write is ignored; a long one is cut; empty and lon
     assert.equal(aimOf({ aim_1_x: value }), null, value);
   }
   assert.equal(aimOf({ aim_1_x: JSON.stringify({ ...good, aim: '🌍'.repeat(200) }) })?.now.aim, '🌍'.repeat(AIM_MAX));
-  assert.deepEqual(newAim('  ', ME), { ok: false, why: 'empty' });
-  assert.deepEqual(newAim('a'.repeat(AIM_MAX + 1), ME), { ok: false, why: 'long' });
-  assert.equal(newAim('🌍'.repeat(AIM_MAX), ME).ok, true);
+  assert.deepEqual(newAim('  ', ME, null), { ok: false, why: 'empty' });
+  assert.deepEqual(newAim('a'.repeat(AIM_MAX + 1), ME, null), { ok: false, why: 'long' });
+  assert.equal(newAim('🌍'.repeat(AIM_MAX), ME, null).ok, true);
 });
 
 test('the vote closed at the earlier of the two times that are known', () => {
@@ -78,4 +78,14 @@ test('newReviewDate: a day, after today, later than the one it has; it reads bac
   assert.deepEqual(newReviewDate('2028-02-29', START, '2027-09-01', ME), { ok: false, why: 'notLater' });
   assert.deepEqual(newReviewDate('2028-05-01', START, '2028-05-01', ME), { ok: false, why: 'notLater' });
   assert.equal(newReviewDate('2027-09-02', null, '2027-09-01', ME).ok, true);
+});
+
+test('an aim set after one from a device whose clock runs ahead still counts', () => {
+  const ahead = aims(['From a fast clock', 25]);
+  const made = newAim('Set later', OTHER, aimOf(ahead)?.now ?? null, at(5));
+  assert.ok(made.ok);
+  const read = aimOf({ ...ahead, [made.key]: made.value });
+  assert.equal(read?.now.aim, 'Set later');
+  assert.equal(read?.now.setAt, at(5).toISOString());
+  assert.equal(read?.was?.aim, 'From a fast clock');
 });

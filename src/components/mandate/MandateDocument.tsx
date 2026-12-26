@@ -56,7 +56,7 @@ function buildSpec({ mandate, count, oldTarget, properties }: UseMandateResult, 
     status: mandate.status,
     ...(mandate.ratifiedOn ? { ratified_on: mandate.ratifiedOn } : {}),
     jurisdictions: mandate.countries,
-    chosen: mandate.provenance.voteWinner,
+    winning_solution: mandate.provenance.voteWinner,
     articles: mandate.articles.map((a) => ({ id: a.id, title: a.title, commitment: a.body })),
     indicators: mandate.indicators.map((i) => ({
       metric: i.label,
@@ -225,12 +225,23 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
 
   const steps = winner?.commitments ?? [];
   const closed = closedAt(record);
-  /** Everyone whose pledge on this step has not ended, once each. */
+  /**
+   * Who pledged on this step and has not ended it; those without a name as one number. Once for each way
+   * a person is shown: leaving out the "a member" of someone also named here would tell whose it is.
+   */
   const pledgersOf = (part: number): string[] => {
     const seen = new Set<string>();
-    return pledges.pledges
-      .filter((p) => p.part === part && p.state !== 'ended' && !seen.has(p.author) && !!seen.add(p.author))
+    const names = pledges.pledges
+      .filter((p) => {
+        const shown = `${p.show} ${p.author}`;
+        return p.part === part && p.state !== 'ended' && !seen.has(shown) && !!seen.add(shown);
+      })
       .map((p) => pledges.nameOf(p, { midSentence: true }));
+    const unnamed = t('pathway.shared.aMemberInline', 'a member');
+    const named = names.filter((name) => name !== unnamed);
+    const n = names.length - named.length;
+    if (n < 2) return names;
+    return [...named, tn('council.r.steps.members', n, { one: '{n} member', other: '{n} members' }, { n })];
   };
 
   return (

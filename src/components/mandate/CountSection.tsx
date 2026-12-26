@@ -126,7 +126,7 @@ const CountSection: React.FC<CountSectionProps> = ({ issueId, communityId, data,
         )}
       </div>
 
-      {setting && <AimSheet issueId={issueId} current={aim?.now.aim ?? oldTarget} onClose={() => setSetting(false)} onSaved={data.refresh} />}
+      {setting && <AimSheet issueId={issueId} current={aim?.now.aim ?? oldTarget} before={aim?.now ?? null} onClose={() => setSetting(false)} onSaved={data.refresh} />}
     </section>
   );
 };

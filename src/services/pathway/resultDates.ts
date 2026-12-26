@@ -19,7 +19,13 @@ const REVIEW_MONTHS = 6;
 type Properties = Readonly<Record<string, unknown>> | null | undefined;
 
 /** `setAt` and `by` are as the writer's app said. Only an author can write, so `by` is one of them. */
-export interface Aim { aim: string; setAt: string; by: string }
+export interface Aim {
+  aim: string;
+  setAt: string;
+  by: string;
+  /** Its place among the changes, from 1; 0 when the writer gave none. */
+  n: number;
+}
 
 export interface ReviewDate {
   /** The day it is now. */
@@ -58,28 +64,34 @@ const keyOf = (prefix: string, by: string, at: Date): string => {
   return `${prefix}${at.getTime()}_${writer || 'x'}`;
 };
 
-/** The aim now, and the one before it when it said something else; null when none was set. */
+/**
+ * The aim now, and the one before it when it said something else; null when none was set. The
+ * changes go by the number each writer gave (one more than the aim they saw), then by time: by time
+ * alone, an aim from a device whose clock runs ahead would hide every later one.
+ */
 export function aimOf(properties: Properties): { now: Aim; was: Aim | null } | null {
   const aims: Aim[] = [];
   for (const { v, setAt, by } of entriesOf(properties, AIM_PREFIX)) {
     const aim = typeof v.aim === 'string' ? [...v.aim.trim()].slice(0, AIM_MAX).join('').trimEnd() : '';
-    if (aim) aims.push({ aim, setAt, by });
+    if (aim) aims.push({ aim, setAt, by, n: typeof v.n === 'number' && Number.isSafeInteger(v.n) && v.n > 0 ? v.n : 0 });
   }
+  aims.sort((a, b) => a.n - b.n);
   const now = aims.pop();
   if (!now) return null;
   return { now, was: aims.reverse().find((a) => a.aim !== now.aim) ?? null };
 }
 
-/** The property to write for a new aim, or why not. `by` is the writer's agent id. */
+/** The property to write for a new aim, or why not. `by` is the writer's agent id; `current`, the aim it replaces. */
 export function newAim(
   typed: string,
   by: string,
+  current: Aim | null,
   at: Date = new Date(),
 ): { ok: true; key: string; value: string } | { ok: false; why: 'empty' | 'long' } {
   const aim = typed.trim();
   if (!aim) return { ok: false, why: 'empty' };
   if ([...aim].length > AIM_MAX) return { ok: false, why: 'long' };
-  return { ok: true, key: keyOf(AIM_PREFIX, by, at), value: JSON.stringify({ v: 1, aim, setAt: at.toISOString(), by }) };
+  return { ok: true, key: keyOf(AIM_PREFIX, by, at), value: JSON.stringify({ v: 1, aim, setAt: at.toISOString(), by, n: (current?.n ?? 0) + 1 }) };
 }
 
 /** When the vote closed: the earlier of its closing time and its recorded end, of those that are known. */
