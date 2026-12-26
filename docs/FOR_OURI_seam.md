@@ -17,6 +17,43 @@ words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
 
+## 2026-12-26: pledges, updates, aim and review date on a result, no contract or node change
+
+A result page (`/mandate/:communityId/:mandateId`) now takes pledges. Everything is written with methods the
+issue contract already has (`add_comment` with a category, `set_property`); **no file in `sol/` changed**.
+
+**Three comment categories** (`services/pathway/pledges.ts`), the comment's `text` being this JSON:
+
+- `pledge`, a top-level comment:
+  `{ "v": 1, "part": 0, "text": "…", "scope": "…", "cond": "…", "by": "2027-03-01", "every": "3m", "show": "full" }`.
+  `part` is the step's index in the winning solution's list, or -1 for the result as a whole; `scope` and
+  `cond` may be missing; `every` is `1m`, `3m`, `6m` or `once`; `show` is `full`, `first` or `member`.
+- `pledge-update`, a reply to a pledge:
+  `{ "v": 1, "status": "underway", "text": "…", "count": "…", "link": "https://…", "logged": true }`.
+  `status` is `done`, `underway`, `stuck` or `notstarted`; `count` and `link` may be missing; `logged` is there
+  only when the starter or a co-author writes it for the pledger.
+- `pledge-change`, a reply to a pledge: `{ "v": 1, "kind": "date", "to": "2027-04-01", "why": "…" }`.
+  `kind` is `date`, `pause` or `end`; `end` has no `to`; `why` may be missing.
+
+These are never counted or listed as causes.
+
+**Issue properties**, a new key for every change (`services/pathway/resultDates.ts`), the latest wins:
+
+- `aim_<ms>_<writer8>` = `{ "v": 1, "aim": "…", "setAt": "<ISO>", "by": "<agent id>" }`
+- `review_<ms>_<writer8>` = `{ "v": 1, "on": "2027-06-01", "setAt": "<ISO>", "by": "<agent id>" }`. It can only
+  move later.
+
+**`stage_log`**: the entry for leaving Problem may carry `members`, the number of members the community had
+then. A result without it says the number was not recorded.
+
+**These rules are kept by the app, not the contract.** The contract takes a comment with any category and any
+reply from anyone who may comment, and a property from any co-author. The app ignores what breaks the rules (an
+update by someone who is neither the pledger nor, with `logged`, a mover; a change by anyone but the pledger;
+JSON it cannot read). A person with their own tool can still write such a comment, or a pledge in an open
+community, and a co-author can put any id in `by`. "A member" or a first name changes only what the page shows:
+the comment keeps its author's id. The next update day is also kept in the reader's browser
+(`services/pledgeDue.ts`) for home; it is never sent anywhere.
+
 ## 2026-12-26: news after a vote, no contract or node change
 
 - Under a result, the issue's author and co-authors can post short dated notes ("Sent to the council
