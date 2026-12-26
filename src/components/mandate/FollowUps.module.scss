@@ -1,0 +1,120 @@
+@use '../../styles/variables' as *;
+
+// "What happened next" under a result: the six type roles only (DESIGN_SYSTEM.md, "Pathway screens").
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  scroll-margin-top: $sticky-scroll-offset;
+}
+
+.heading {
+  @include type-heading;
+  margin: 0;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+}
+
+.item,
+.form,
+.after {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.form {
+  gap: $spacing-sm;
+}
+
+.after {
+  align-items: flex-start;
+}
+
+.meta,
+.counter {
+  @include type-meta;
+  margin: 0;
+}
+
+.text {
+  @include type-body;
+  margin: 0;
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.note,
+.hint {
+  @include type-note;
+  margin: 0;
+  max-width: 66ch;
+}
+
+.label {
+  @include type-label;
+  color: $text;
+}
+
+.textarea {
+  @include text-field;
+  box-sizing: border-box;
+  resize: vertical;
+  line-height: $leading-read;
+}
+
+.warning {
+  @include type-note;
+  color: $warning-text;
+  margin: 0;
+}
+
+.error {
+  @include type-note;
+  color: $error-text;
+  margin: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+// A 44 px text button, like the issue box's.
+.textButton {
+  @include type-label;
+  align-self: flex-start;
+  min-height: $touch-target-min;
+  padding: 0;
+  background: none;
+  border: none;
+  color: $link;
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      text-decoration: underline;
+    }
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+
+  @include disabled-control;
+}
+
+@media print {
+  .textButton {
+    display: none;
+  }
+}

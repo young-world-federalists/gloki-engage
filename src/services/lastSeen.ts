@@ -3,8 +3,9 @@
 // it with what it shows now for "Since you last looked: …" and for "{starter}
 // added you as someone who can move this issue on."
 //
-// Kept in this browser's localStorage, per issue, and never sent anywhere.
-// Pure apart from the storage, which tests pass in (lastSeen.test.ts).
+// Kept in this browser's localStorage, per person, data layer and issue, and
+// never sent anywhere: on a shared phone one person's catch-up is not shown to
+// the next. Pure apart from the storage, which tests pass in (lastSeen.test.ts).
 import type { Step } from '../types/pathway';
 
 /** The browser storage a record needs. */
@@ -32,11 +33,18 @@ export interface CatchUp {
 }
 
 const KEY = 'gloki.lastSeen';
+/** The storage key of one person on one data layer (`scope`, see seenScope); the bare key without one. */
+const keyOf = (scope: string): string => (scope ? `${KEY}.${scope}` : KEY);
+
+/** Whose records: the data layer and the signed-in person's id. '' when nobody is signed in. */
+export function seenScope(demo: boolean, publicKey: string | null | undefined): string {
+  return publicKey ? `${demo ? 'demo' : 'real'}.${publicKey.toLowerCase()}` : '';
+}
 /** The most issues kept; the oldest go first. */
 const MAX_ISSUES = 300;
 const STEPS: readonly Step[] = ['problem', 'discussion', 'proposals', 'vote', 'mandate'];
 
-function deviceStorage(): SeenStorage | null {
+export function deviceStorage(): SeenStorage | null {
   try {
     return typeof localStorage === 'undefined' ? null : localStorage;
   } catch {
@@ -54,10 +62,10 @@ function recordOf(v: unknown): LastSeen | null {
   return { stage: r.stage as Step, causes: count(r.causes), solutions: count(r.solutions), mover: r.mover === true, at: r.at };
 }
 
-function readAll(storage: SeenStorage | null): Record<string, LastSeen> {
+function readAll(storage: SeenStorage | null, scope: string): Record<string, LastSeen> {
   if (!storage) return {};
   try {
-    const raw = JSON.parse(storage.getItem(KEY) ?? '{}') as unknown;
+    const raw = JSON.parse(storage.getItem(keyOf(scope)) ?? '{}') as unknown;
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
     const out: Record<string, LastSeen> = {};
     for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
@@ -71,22 +79,22 @@ function readAll(storage: SeenStorage | null): Record<string, LastSeen> {
 }
 
 /** The record of an issue, or null when this device has none. */
-export function readLastSeen(issueId: string, storage: SeenStorage | null = deviceStorage()): LastSeen | null {
-  return readAll(storage)[issueId] ?? null;
+export function readLastSeen(issueId: string, storage: SeenStorage | null = deviceStorage(), scope = ''): LastSeen | null {
+  return readAll(storage, scope)[issueId] ?? null;
 }
 
 /** Keeps what the reader sees of an issue now. A full storage keeps nothing, quietly. */
-export function writeLastSeen(issueId: string, seen: LastSeen, storage: SeenStorage | null = deviceStorage()): void {
+export function writeLastSeen(issueId: string, seen: LastSeen, storage: SeenStorage | null = deviceStorage(), scope = ''): void {
   if (!storage || !issueId) return;
   const clean = recordOf(seen);
   if (!clean) return;
-  const all = readAll(storage);
+  const all = readAll(storage, scope);
   delete all[issueId];
   all[issueId] = clean;
   const ids = Object.keys(all);
   for (const id of ids.slice(0, Math.max(0, ids.length - MAX_ISSUES))) delete all[id];
   try {
-    storage.setItem(KEY, JSON.stringify(all));
+    storage.setItem(keyOf(scope), JSON.stringify(all));
   } catch {
     // Storage full or refused: the line is a convenience.
   }

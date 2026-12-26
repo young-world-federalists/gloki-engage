@@ -44,6 +44,8 @@ function Body({ onClose, state, onAdded }: Omit<AddMoverSheetProps, 'open'>) {
     [state, movers],
   );
   const name = chosen ? state.nameOf(chosen) : '';
+  // At the Mandate nothing moves on: the person added keeps the result's news going.
+  const atMandate = state.stage === 'mandate';
 
   const add = async () => {
     if (!serverUrl || !publicKey || !chosen || adding) return;
@@ -82,7 +84,7 @@ function Body({ onClose, state, onAdded }: Omit<AddMoverSheetProps, 'open'>) {
     <Modal
       isOpen
       onClose={adding ? () => {} : onClose}
-      title={t('pathway.nowNext.addMover', 'Add someone who can move it on')}
+      title={atMandate ? t('council.h.addNewsWriter', 'Add someone who can post news') : t('pathway.nowNext.addMover', 'Add someone who can move it on')}
       size="sm"
       footer={footer}
       closeOnBackdrop={false}
@@ -104,7 +106,16 @@ function Body({ onClose, state, onAdded }: Omit<AddMoverSheetProps, 'open'>) {
             <p className={styles.sheetNote}>{t('pathway.nowNext.noOneToAdd', 'There is no other member to add.')}</p>
           )}
         </div>
-        {chosen && (
+        {chosen && atMandate && (
+          <p className={styles.warningNote}>
+            {t(
+              'council.h.newsWriterMeans',
+              '{name} will be able to post news on this result and do everything else you can. Everyone who opens the issue will see their name next to yours. This cannot be undone.',
+              { name },
+            )}
+          </p>
+        )}
+        {chosen && !atMandate && (
           <p className={styles.warningNote}>
             {t(
               'pathway.nowNext.moverMeans',

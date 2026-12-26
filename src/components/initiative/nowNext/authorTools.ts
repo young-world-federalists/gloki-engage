@@ -3,7 +3,7 @@ import type { TFunction } from '../../../i18n';
 import type { AuthorTool } from '../../../types/pathway';
 
 /** The words of an author tool. */
-export function toolLabel(tool: AuthorTool, hasPlan: boolean, t: TFunction): string {
+export function toolLabel(tool: AuthorTool, hasPlan: boolean, t: TFunction, atMandate = false): string {
   switch (tool) {
     case 'planDate':
       return hasPlan ? t('pathway.nowNext.changeDate', 'Change the date') : t('pathway.nowNext.planDate', 'Plan a date');
@@ -12,7 +12,10 @@ export function toolLabel(tool: AuthorTool, hasPlan: boolean, t: TFunction): str
     case 'editProblem':
       return t('pathway.nowNext.editProblem', 'Edit the problem');
     case 'addMover':
-      return t('pathway.nowNext.addMover', 'Add someone who can move it on');
+      // At the Mandate nothing moves on: the person added can post news on the result.
+      return atMandate
+        ? t('council.h.addNewsWriter', 'Add someone who can post news')
+        : t('pathway.nowNext.addMover', 'Add someone who can move it on');
     default:
       return t('pathway.nowNext.tellMembers', 'Tell the members');
   }

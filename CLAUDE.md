@@ -170,6 +170,11 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   a `wa.me` address. A members-only community's message has no title and no result (`utils/shareText.ts`).
 - **"What Gloki keeps"** (`/identity/keeps`, `KeepsPage.tsx`): each sentence names the code that makes it true
   in a comment. Change that code, and check the sentence.
+- **Reasons to come back** (26 Dec 2026): home opens with "For you" (`components/home/ForYou.tsx`): the
+  reader's turns, what changed since their last visit (`services/homeSeen.ts`, kept per person in this browser,
+  never sent) and open votes with one calendar file. It asks no more than the cards would. Under a result,
+  authors post "What happened next" notes (`followup_*` issue properties, `services/pathway/followUps.ts`);
+  the starter may add a co-author at the Mandate for that. Gloki still sends nothing itself.
 - **Dates:** home lists open votes at the top; an issue card names the closing time. A card of a secret vote never
   knows that its reader voted: same requests, same words. The calendar file (`services/calendar.ts`) of a
   members-only community names neither the issue nor the community.

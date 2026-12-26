@@ -17,6 +17,19 @@ words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
 
+## 2026-12-26: news after a vote, no contract or node change
+
+- Under a result, the issue's author and co-authors can post short dated notes ("Sent to the council
+  today"). Each note is one issue property, `followup_<ms>_<writer>`, written with the existing
+  `set_property` (silent, authors only) and read with `get_properties`. Value: JSON
+  `{ v: 1, text, at, by }`, text at most 280 characters (`src/services/pathway/followUps.ts`). A note is
+  taken back by writing `''` to its key; the node keeps the earlier value.
+- The starter can now add a co-author at the Mandate too, so news does not stop when the starter moves
+  on. `add_co_author` always allowed it; only the app held back.
+- The contract checks none of this: `by` is what the writer's app says, and any author can overwrite any
+  note. Fine for a trial; a later contract could keep notes with their sender.
+- Home reads `get_overview` of the six newest results to find new notes. Nothing else new is asked of a node.
+
 ## 2026-12-25: members vote in members-only communities, no contract or node change
 
 - `vote_plan` has a second form, `v: 2`, with `who: "members"`, `listed` (how many members the community had when

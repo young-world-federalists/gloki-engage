@@ -6,6 +6,7 @@ import { useAllInitiatives } from '../hooks/useAllInitiatives';
 import AppHeader from '../components/AppHeader';
 import { ErrorState } from '../components/shared';
 import EmptyHome from '../components/home/EmptyHome';
+import ForYou, { type ForYouIssue } from '../components/home/ForYou';
 import IssueCard from '../components/initiative/IssueCard';
 import { stepOf } from '../components/initiative/IssueCard.facts';
 import { useFeedReturn } from '../components/initiative/IssueCard.scroll';
@@ -33,6 +34,8 @@ interface HomeCard {
 }
 
 type ActiveStage = 'problem' | 'proposals' | 'vote';
+/** Open votes whose line home reads for "For you", though it shows three as cards: each has a closing date. */
+const OPEN_VOTES_READ = 6;
 
 const SECTIONS: {
   stage: ActiveStage;
@@ -114,6 +117,27 @@ const HomeView: React.FC = () => {
   const source = realByStage;
   const mandates = (source.mandate || []).slice(0, 4);
 
+  // "For you" reads the lines of the issues home shows as cards, and of every open vote (they have dates).
+  const forYouIssues: ForYouIssue[] = useMemo(
+    () => Object.values(realByStage).flat()
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      .map((c) => ({
+        id: c.id,
+        title: c.title,
+        stage: c.stage,
+        communityId: c.communityId,
+        communityName: c.communityName,
+        hostServer: c.hostServer,
+        hostAgent: c.hostAgent,
+      })),
+    [realByStage],
+  );
+  const probe = useMemo(
+    () => SECTIONS.flatMap((section) =>
+      (realByStage[section.stage] || []).slice(0, section.stage === 'vote' ? OPEN_VOTES_READ : section.limit).map((c) => c.id)),
+    [realByStage],
+  );
+
   // The feeds' card: one link to the issue's page, at the node and agent that keep it. Without them
   // (`_/_`) the page finds them in the community's list. Titles are h3, under the sections' h2.
   const renderCard = (card: HomeCard) => (
@@ -159,6 +183,7 @@ const HomeView: React.FC = () => {
           <EmptyHome className={styles.fullRow} />
         ) : (
           <>
+            <ForYou issues={forYouIssues} probe={probe} />
             {SECTIONS.map((section) => {
               const cards = (source[section.stage] || []).slice(0, section.limit);
               if (cards.length === 0) return null;

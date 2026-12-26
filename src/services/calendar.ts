@@ -52,27 +52,17 @@ function folded(line: string): string {
   return [...out, current].join('\r\n');
 }
 
-/**
- * A calendar file (RFC 5545, text/calendar) with one entry that ends when the
- * vote closes, and alerts one day and two hours before that. '' when the time
- * cannot be read. The same issue always gives the same UID, so a calendar that
- * honours it replaces the entry instead of adding a second one.
- */
-export function closeIcs(entry: CloseEntry): string {
+/** One entry's lines (VEVENT), or null when its time cannot be read. */
+function eventLines(entry: CloseEntry, stamp: number): string[] | null {
   const closes = ZONED.test(entry.closesAt) ? Date.parse(entry.closesAt) : Number.NaN;
-  if (!Number.isFinite(closes)) return '';
+  if (!Number.isFinite(closes)) return null;
   const { summary, description } = entry.words;
   // An alert counts from the start, half an hour before the close: 90 minutes there is two hours before the close.
   const alert = (trigger: string) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escaped(summary)}`, `TRIGGER:${trigger}`, 'END:VALARM'];
   return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Gloki//Vote//EN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     `UID:close.${entry.issueId.replace(/[^\w.-]/g, '_')}@gloki`,
-    `DTSTAMP:${utcStamp(entry.stamp ?? Date.now())}`,
+    `DTSTAMP:${utcStamp(stamp)}`,
     `DTSTART:${utcStamp(closes - ENTRY_MINUTES * MINUTE)}`,
     `DTEND:${utcStamp(closes)}`,
     `SUMMARY:${escaped(summary)}`,
@@ -81,8 +71,33 @@ export function closeIcs(entry: CloseEntry): string {
     ...alert('-P1D'),
     ...alert('-PT90M'),
     'END:VEVENT',
+  ];
+}
+
+/**
+ * A calendar file (RFC 5545, text/calendar) with one entry per vote, each
+ * ending when its vote closes and alerting one day and two hours before that.
+ * An entry whose time cannot be read is left out; '' when none is left. The
+ * same issue always gives the same UID, so a calendar that honours it replaces
+ * the entry instead of adding a second one.
+ */
+export function closesIcs(entries: readonly CloseEntry[]): string {
+  const events = entries.flatMap((entry) => eventLines(entry, entry.stamp ?? Date.now()) ?? []);
+  if (events.length === 0) return '';
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Gloki//Vote//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    ...events,
     'END:VCALENDAR',
   ].map((line) => `${folded(line)}\r\n`).join('');
+}
+
+/** The calendar file of one vote (closesIcs with one entry). */
+export function closeIcs(entry: CloseEntry): string {
+  return closesIcs([entry]);
 }
 
 export interface ClosingVote {

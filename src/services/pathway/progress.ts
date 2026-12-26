@@ -186,7 +186,9 @@ function authorTools(input: ProgressInput, coAuthors: 'A' | 'B' | 'C'): AuthorTo
   if (stage === 'vote' && vote.mode !== 'secret' && vote.close === 'fixed' && !voteClosedNow(input)) tools.push('changeClose');
   // Edit only until someone other than an author has answered: W1-F's sheet keeps that rule.
   if (stage === 'problem') tools.push('editProblem');
-  if (stage !== 'mandate' && input.person === 'author' && coAuthorsOn(coAuthors)) tools.push('addMover');
+  // At the Mandate too (council e4, 26 Dec 2026; Eston has not been asked yet, one line to take back): whoever is added can post news on the
+  // result, so it does not stop when its starter moves on. The contract has always allowed it (`add_co_author`).
+  if (input.person === 'author' && coAuthorsOn(coAuthors)) tools.push('addMover');
   tools.push('tellMembers');
   return tools;
 }

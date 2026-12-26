@@ -454,7 +454,8 @@ test('Mandate, tied and empty: no mandate; the authors may start a new issue fro
     assert.equal(say(author.authorRow!.sentence), 'Tell the members the result, so they know.');
     assert.equal(author.authorRow!.move, null);
     assert.equal(author.authorRow!.disabledReason, null);
-    assert.deepEqual(author.authorRow!.more, ['tellMembers']);
+    // Since 26 Dec 2026 the starter may add someone at the Mandate too, who can then post news on the result.
+    assert.deepEqual(author.authorRow!.more, ['addMover', 'tellMembers']);
   }
   const unknown = box({ stage: 'mandate' });
   assert.equal(say(unknown.heading), 'The vote has ended.');

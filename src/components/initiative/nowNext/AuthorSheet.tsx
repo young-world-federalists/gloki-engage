@@ -21,9 +21,11 @@ export interface AuthorSheetProps {
   isStarter: boolean;
   /** There is a message to tell the members at this step. */
   canTell: boolean;
+  /** The issue is at the Mandate: the person added posts news instead of moving it on. */
+  atMandate?: boolean;
 }
 
-export default function AuthorSheet({ open, onClose, tools, onPick, hasPlan, ...can }: AuthorSheetProps) {
+export default function AuthorSheet({ open, onClose, tools, onPick, hasPlan, atMandate = false, ...can }: AuthorSheetProps) {
   const { t } = useI18n();
   const shown = usableTools(tools, can);
   return (
@@ -32,7 +34,7 @@ export default function AuthorSheet({ open, onClose, tools, onPick, hasPlan, ...
         {shown.map((tool) => (
           <li key={tool}>
             <button type="button" className={styles.listButton} onClick={() => onPick(tool)}>
-              {toolLabel(tool, hasPlan, t)}
+              {toolLabel(tool, hasPlan, t, atMandate)}
             </button>
           </li>
         ))}

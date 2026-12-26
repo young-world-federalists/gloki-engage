@@ -4,6 +4,7 @@ import { Button } from '../shared';
 import { useI18n } from '../../i18n';
 import { usePast } from '../collaboration/flows/voting/QVFlow.plan';
 import { closeEntryFor, closeIcs } from '../../services/calendar';
+import { downloadCalendar } from '../../utils/downloadCalendar';
 import styles from './AddToCalendar.module.scss';
 
 interface AddToCalendarProps {
@@ -17,19 +18,6 @@ interface AddToCalendarProps {
   membersOnly: boolean | null;
 }
 
-/** Hands a calendar file to the browser. */
-function download(text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'gloki-vote.ics';
-  document.body.append(a);
-  a.click();
-  a.remove();
-  // Some phones read the file only after the tap has ended.
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
 /** An open vote's closing time as an entry for the reader's own calendar. The file is made here: nothing is asked of a node. */
 const AddToCalendar: React.FC<AddToCalendarProps> = ({ issueId, closesAt, title, link, membersOnly }) => {
   const { t } = useI18n();
@@ -39,7 +27,7 @@ const AddToCalendar: React.FC<AddToCalendarProps> = ({ issueId, closesAt, title,
   const add = () => {
     const appLink = `${window.location.origin}${import.meta.env.BASE_URL}`;
     const file = closeIcs(closeEntryFor({ issueId, closesAt, title, issueLink: link, appLink, membersOnly }, t));
-    if (file) download(file);
+    if (file) downloadCalendar(file);
   };
 
   return (

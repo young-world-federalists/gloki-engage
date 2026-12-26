@@ -6,7 +6,9 @@
 // box shows the issue.
 import { useEffect, useState } from 'react';
 import { useI18n } from '../../../i18n';
-import { catchUp, readLastSeen, writeLastSeen, type CatchUp, type LastSeen } from '../../../services/lastSeen';
+import { catchUp, deviceStorage, readLastSeen, seenScope, writeLastSeen, type CatchUp, type LastSeen } from '../../../services/lastSeen';
+import { isDemoDataMode } from '../../../services/dataMode';
+import { useAppSelector } from '../../../store/hooks';
 import type { NowNextState } from './useProgressInput';
 
 export interface CatchUpNews {
@@ -23,8 +25,11 @@ export interface CatchUpNews {
 export function useCatchUp(state: NowNextState, remember = true): CatchUpNews {
   const { t } = useI18n();
   const { input, issueId } = state;
+  // This person's records on this data layer: a shared phone keeps each person's apart.
+  const publicKey = useAppSelector((s) => s.user.publicKey);
+  const scope = seenScope(isDemoDataMode(), publicKey);
   // The record as it was when the box first showed this issue.
-  const [before] = useState<{ id: string; seen: LastSeen | null }>(() => ({ id: issueId, seen: readLastSeen(issueId) }));
+  const [before] = useState<{ id: string; seen: LastSeen | null }>(() => ({ id: issueId, seen: readLastSeen(issueId, deviceStorage(), scope) }));
   const record = before.id === issueId ? before.seen : null;
 
   const ready = state.status === 'ready' && !!input;
@@ -32,10 +37,10 @@ export function useCatchUp(state: NowNextState, remember = true): CatchUpNews {
   const nowKey = now ? JSON.stringify(now) : '';
 
   useEffect(() => {
-    if (!remember || !nowKey) return;
+    if (!remember || !nowKey || !scope) return;
     const seen = JSON.parse(nowKey) as Omit<LastSeen, 'at'>;
-    writeLastSeen(issueId, { ...seen, at: new Date().toISOString() });
-  }, [remember, nowKey, issueId]);
+    writeLastSeen(issueId, { ...seen, at: new Date().toISOString() }, deviceStorage(), scope);
+  }, [remember, nowKey, issueId, scope]);
 
   // Worked out once, when the counts of the step are in: what the reader does
   // or sees happen during this visit is not news to them.

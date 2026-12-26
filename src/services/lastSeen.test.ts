@@ -75,3 +75,14 @@ test('being a mover already is not news again', () => {
   const before = seen({ mover: true });
   assert.equal(catchUp(before, { stage: 'discussion', causes: 2, solutions: null, mover: true }, false), null);
 });
+
+test('each person on each data layer keeps records of their own', async () => {
+  const { seenScope } = await import('./lastSeen.ts');
+  const store = memory();
+  const seen: LastSeen = { stage: 'vote', causes: 2, solutions: 3, mover: false, at: '2027-01-05T09:00:00.000Z' };
+  writeLastSeen('0xissue', seen, store, seenScope(false, '0xAAA'));
+  assert.deepEqual(readLastSeen('0xissue', store, seenScope(false, '0xaaa')), seen);
+  assert.equal(readLastSeen('0xissue', store, seenScope(false, '0xbbb')), null);
+  assert.equal(readLastSeen('0xissue', store, seenScope(true, '0xaaa')), null);
+  assert.equal(seenScope(false, null), '');
+});
