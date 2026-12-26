@@ -239,11 +239,14 @@ What this does and does not give:
   collection, the other keeps its ballots and tries again every few seconds
   (`/health` then says `"pair":"waiting"`). If it stays away until the close,
   those ballots are not handed in. A device that finds a box away when it
-  votes hands the ballot to the other box unsealed as well, so that vote is
-  safe. A ballot both boxes took before one went away is the one at risk: the
-  member's page says so once the promised time has passed and sends it again,
-  unsealed, but only if the member comes back. So: watch both boxes while a
-  vote runs, above all in its last hours. With three boxes or more each
+  votes keeps the ballot, sealed, and sends it again when the member tries
+  again: since 26 December 2026 a ballot never goes to one box unsealed, and
+  no ballot is made until both boxes confirm the vote. So a box that is away
+  stops everyone from voting until it is back. A ballot both boxes took
+  before one went away is the one at risk: the member's page says so once
+  the promised time has passed and offers to send it again, sealed, but only
+  if the member comes back. So: watch both boxes while a vote runs, above all
+  in its last hours (`tools/watch` does, and emails the keepers). With three boxes or more each
   ballot has a way that avoids any one box (the code sends through every box
   with a key, sealed to the next; we ran two).
 

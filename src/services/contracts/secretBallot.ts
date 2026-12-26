@@ -700,6 +700,29 @@ export const BOXES_UNCHECKED = 'BallotBoxesUnchecked';
 const checked = new Map<string, Promise<'agree' | 'differ' | 'unknown'>>();
 const checkKey = (link: BallotLink, digest: string): string => `${link.contract} ${link.poll} ${digest}`.toLowerCase();
 
+// Boxes that did not yet say how they read a vote, by "contract poll", from the last check.
+const notReady = new Map<string, string[]>();
+const linkKey = (link: BallotLink): string => `${link.contract} ${link.poll}`.toLowerCase();
+
+/**
+ * The boxes that had not said how they read this vote when the page last
+ * asked (checkWithBoxes): a secret vote waits for them. Their addresses, as
+ * the build names them; empty when every box answered or nothing was asked.
+ */
+export function boxesNotReady(link: BallotLink): string[] {
+  return notReady.get(linkKey(link)) ?? [];
+}
+
+/**
+ * Whether the build's boxes can seal a ballot between them (two or more with
+ * hand-in keys). Then a secret ballot goes sealed or waits (Eston, 26 December
+ * 2026: "Wait for both boxes"): no box alone ever gets one unsealed.
+ */
+async function sealedNetwork(): Promise<boolean> {
+  const { boxes, keys } = await ballotNetwork();
+  return boxes.filter((url) => keys[url]).length >= 2;
+}
+
 /**
  * How the ballot boxes read this vote, against this device's reading
  * (handin.ts, voteDigest): `agree`, `differ` (one box or more read something
@@ -707,6 +730,10 @@ const checkKey = (link: BallotLink, digest: string): string => `${link.contract}
  * shows an open vote, for every member who opens it, whether or not they vote:
  * so the question tells a box nothing about who is about to vote, and a ballot
  * made later uses the answer already given. An `unknown` is asked again.
+ *
+ * Where the boxes seal ballots between them, `agree` needs every box: a vote
+ * that one box does not carry cannot take a sealed ballot, and a secret
+ * ballot is never sent another way (boxesNotReady names the missing ones).
  */
 export function checkWithBoxes(state: SecretBallotState): Promise<'agree' | 'differ' | 'unknown'> {
   const { link, poll } = state;
@@ -721,7 +748,11 @@ export function checkWithBoxes(state: SecretBallotState): Promise<'agree' | 'dif
       const { boxes } = await ballotNetwork();
       // A box that has not been told about this ballot yet has nothing to compare: asked first.
       await askBoxesToServe(link, boxes, SERVE_TIMEOUT_MS);
-      return B.agreement(await B.boxDigests(boxes, link.contract, link.poll), mine);
+      const digests = await B.boxDigests(boxes, link.contract, link.poll);
+      const missing = boxes.filter((_, i) => digests[i] === null);
+      notReady.set(linkKey(link), missing);
+      const said = B.agreement(digests, mine);
+      return said === 'agree' && missing.length > 0 && (await sealedNetwork()) ? 'unknown' : said;
     })().catch(() => 'unknown' as const);
     checked.set(key, answer);
     void answer.then((a) => { if (a === 'unknown') checked.delete(key); });
@@ -816,12 +847,12 @@ export interface CastOptions {
  * it sees only the other box. The boxes hand ballots in together, so `sent`
  * means a box holds it, not that it is on the ledger yet (myBallot's `by`).
  *
- * A sealed ballot needs both boxes of its way to reach the ledger. So when a
- * box does not take its part, and when a ballot sent before is sent again
- * (the page offers that once the promised time has passed without it), the
- * ballot also goes to every box unsealed, as it would without hand-in keys:
- * the vote counts for more than hiding this device's address from one box.
- * With `sealedOnly` it never does (CastOptions).
+ * A sealed ballot needs both boxes of its way to reach the ledger. When a box
+ * does not take its part, the hand-in is `failed` and the ballot is kept, to
+ * go again, sealed, at the next try. It never goes to a box unsealed where
+ * the build has two boxes with hand-in keys (Eston, 26 December 2026, after
+ * his own ballot went to one box unsealed while the other lacked the vote).
+ * Only a build with fewer such boxes sends it straight to every box.
  */
 export async function castSecretVote(
   state: SecretBallotState,
@@ -829,7 +860,7 @@ export async function castSecretVote(
   choices: readonly number[],
   onStep?: (step: VoteStep) => void,
   send = true,
-  { sealedOnly = false }: CastOptions = {},
+  { sealedOnly: asked = false }: CastOptions = {},
 ): Promise<CastOutcome> {
   const agent = currentAgent();
   if (!agent) throw new Error('Not signed in to a node');
@@ -840,6 +871,9 @@ export async function castSecretVote(
   const { makeBallot, encodeBallotCode, encodePassCode, passBallot, rollOf, sealForBox, voterIdentityFromKey, submitBallotCode, toHex } = B;
   const { boxes, keys } = await ballotNetwork();
   const openers = boxes.filter((url) => keys[url]);
+  // Where the build's boxes can seal a ballot between them, it goes sealed or not at all, for every vote
+  // (Eston, 26 December 2026): a box that is away makes the ballot wait, never go to one box unsealed.
+  const sealedOnly = asked || openers.length >= 2;
   if (sealedOnly && openers.length < 2) throw new Error('This build has no two ballot boxes to seal a ballot between');
   /** The ballot sealed to the box after `carrier` among those with a key. */
   const sealedPast = (carrier: string, text: string) => {

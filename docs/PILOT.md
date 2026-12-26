@@ -114,7 +114,7 @@ One round, four steps: **Write, Vote, Result, Thank you.**
     not go (`castSecretVote` with `sealedOnly`). Both boxes are needed to vote. If the boxes had not both
     confirmed the vote when the page opened, no ballot is made. If a ballot was made and a box cannot take its
     part, the send has failed: the ballot stays on the device, can be sent again, and has a sealed code to
-    paste into a box's page. It is never handed in unsealed. (The full app's secret vote does fall back.) A
+    paste into a box's page. It is never handed in unsealed. (Since 26 December 2026 the full app's secret vote does the same.) A
     build without two boxes that have hand-in keys offers no pilot vote.
 17. **When writing closes (2026-12-22).** At `settings.joinBy`, or as soon as the round has a ballot. Drafts,
     revisions, co-signing, withdrawing a co-signature and comments are then refused with
