@@ -104,7 +104,7 @@ functions there are three raw constants: `$ink-soft-raw` #3b424b, `$hairline-raw
 | `$action` / `$action-hover` / `$on-action` | The primary button: ink ground, paper label. Custom properties that flip to a light slab with an ink label in dark mode, so a button needs no dark rule of its own. Never pass them to Sass colour functions |
 | `$word-blue` | Blue WORDS: links, text buttons, the focus ring, selection (6.7:1 on paper, 6.1:1 on the field). `$primary-dark` now has the same value |
 | `$focus-ring` / `$focus-ring-width` | The one focus ring: 3px, `$word-blue` on light, `$primary-on-dark` on dark |
-| `$primary` | Brand blue `#3b82f6`, a graphics colour only: hearts, your own choice, verified marks, the logo device. Its value is fixed. Never text, never a button ground |
+| `$primary` | Brand blue `#3b82f6`, a graphics colour only: hearts, your own choice, verified marks. Its value is fixed. Never text, never a button ground. The logo device has its own blue, `$logo-blue` |
 | `$success` | Positive outcomes, thresholds met, completion |
 | `$warning` | Caution states, unresolved concerns, pending actions |
 | `$error` | Destructive actions, failures, blocking errors |
@@ -612,7 +612,10 @@ inline-numbers rules the redesign is built on.
 **`AppHeader`** (`src/components/AppHeader.tsx`) — the single light top bar and the
 app's only `banner` landmark; render **exactly one per page**. Self-manages (callers
 never pass them) the "Skip to content" link → `#main`, the `GlokiMark` + "Gloki"
-wordmark (rendered once), the notifications bell, and the account menu. Props:
+wordmark (rendered once, at the centre of the bar: Eston, 26 Dec 2026), the notifications bell,
+and the account menu. The bar is three cells, back (or nothing), brand, bell and menu; the two
+outer cells share what is left equally, so the brand stays at the centre with or without a back
+button. Below 308px it falls back to a row from the left. Props:
 `showBack`/`onBack` (icon back button; `onBack` defaults to `navigate(-1)`),
 `title` (the page's single `<h1>` — **omit** on top-level pages and standalone
 artifact pages like the published mandate, where an in-content heading is the `<h1>`),
@@ -877,7 +880,7 @@ scratch** — they already encode the tokens above.
 | `LanguageSwitcher` | i18n language picker. |
 | `NotificationsBell` | Notifications indicator. |
 | `CountryFlag` / `CountryPresence` | Country flag glyph / presence display. |
-| `GlokiMark` | The Gloki logo mark. Rendered in the `AppHeader` wordmark (once per page) and the onboarding invite step. |
+| `GlokiMark` | The Gloki device (a person under a broadcast arc), alone in the logo blue `$logo-blue` `#165a99` (`$logo-blue-on-dark` `#6ba5dc` on dark), no square round it (Eston, 26 Dec 2026). Beside the wordmark in every header. `tile` gives the app icon (white device on the blue square), only where the mark stands alone: the onboarding invite step. |
 | `RoleChip` / `RoleDisplay` | Role label chip / role display. |
 | `ExpertEndorseButton` | Expert endorsement action. |
 | `AITools` | `ShowInMyLanguage` (seeded translations, demo). |
