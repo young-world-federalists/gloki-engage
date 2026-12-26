@@ -12,6 +12,7 @@
 // A contract is read from the user's own copy when they hold it (as a partner
 // or a guest); otherwise from its host's public copy. A write needs a copy, so
 // writing to a contract the user doesn't hold joins it as a guest first.
+import * as ibcClient from '@ouripoupko/ibc';
 import {
   Ibc,
   IbcApp,
@@ -29,6 +30,8 @@ import {
   type StreamStatus,
 } from '@ouripoupko/ibc';
 import { TRUSTED_SOURCES } from './contractSources';
+import { getStoredLocale, translate } from '../i18n';
+import { isDemoDataMode } from './dataMode';
 import { coded, errorCode } from './errorText';
 import { CLIENT_FIRST_DELAY_MS, reconnectPacer, visibilityCatchUp } from './liveSync';
 import { readGates } from './readGate';
@@ -256,9 +259,77 @@ function pageHints(a: IbcApp): { agent?: string; theme?: 'light' | 'dark' } {
   };
 }
 
-/** Opens the node's approval page for `request`, from a click (see Approvals). */
+// ─── The node's page, opened in the tap ─────────────────────────────────────
+//
+// A step the node always asks about (a stage move, a vouch, letting someone
+// in) usually reaches the node only after the app asked the network
+// something, too late for the browser to open a window: the person then
+// taps "Continue" in a dialog first. A client that has `openApproval`
+// (ibc-go, GDI-Private notes/2026-12-26-passkey-prompts.md) lets the app open
+// the node's page in the tap itself, before it knows the request; the page
+// then asks for the passkey by itself. With today's client nothing changes.
+
+type OpenApproval = (node: string, options?: { theme?: 'light' | 'dark' }) => Window | null;
+type ApproveWith = (node: string, request: unknown, options?: { popup?: Window | null }) => Promise<ApprovalResult>;
+const openApprovalWindow = (ibcClient as unknown as { openApproval?: OpenApproval }).openApproval;
+
+let openedInTap: Window | null = null;
+
+/**
+ * Call first thing in the click handler of a step the node always asks
+ * about: opens the node's page now, if the client can, for the step's
+ * approval. Returns a function to call when the step is over, which closes
+ * the page if nothing used it.
+ */
+export function openNodeInTap(): () => void {
+  const a = app;
+  if (!openApprovalWindow || !clickTask || !a?.ibc || !a.agent || isDemoDataMode()) return () => {};
+  openedInTap?.close();
+  const { theme } = pageHints(a);
+  const popup = openApprovalWindow(a.node, theme ? { theme } : {});
+  openedInTap = popup;
+  return () => {
+    if (openedInTap === popup) {
+      openedInTap = null;
+      popup?.close();
+    }
+  };
+}
+
+/** Runs a click's step with the node's page opened in the tap (openNodeInTap). Call it straight from onClick. */
+export async function inTap<T>(step: () => Promise<T>): Promise<T> {
+  const close = openNodeInTap();
+  try {
+    return await step();
+  } finally {
+    close();
+  }
+}
+
+/** Takes the page opened in the tap, if it is still there. */
+function takeOpenedPage(): Window | null {
+  const popup = openedInTap && !openedInTap.closed ? openedInTap : null;
+  openedInTap = null;
+  return popup;
+}
+
+/**
+ * The app's own words for a call, which the node's page shows as Gloki's,
+ * above its own account of the call (a node that does not know them ignores
+ * them). Only for the steps the node always asks about.
+ */
+function sayFor(request: ApprovalRequest): string | undefined {
+  if (request.type !== 'call' || !ASKED_ANYWAY.has(request.method)) return undefined;
+  const words = translate(getStoredLocale(), `approval.say.${request.method}`, '');
+  return words && words !== `approval.say.${request.method}` ? words.slice(0, 140) : undefined;
+}
+
+/** Opens the node's approval page for `request`: in the page opened in the tap, or from a click (see Approvals). */
 function askNode(a: IbcApp, request: ApprovalRequest, purpose?: ApprovalPurpose): Promise<ApprovalResult> {
-  const sent = { ...request, appKey: appKeyOf(a), appName: APP_NAME, ...pageHints(a) };
+  const say = sayFor(request);
+  const sent = { ...request, appKey: appKeyOf(a), appName: APP_NAME, ...pageHints(a), ...(say ? { say } : {}) };
+  const popup = takeOpenedPage();
+  if (popup) return (approve as unknown as ApproveWith)(a.node, sent, { popup });
   return approval(() => approve(a.node, sent as Parameters<typeof approve>[1]), purpose);
 }
 

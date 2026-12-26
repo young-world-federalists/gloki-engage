@@ -12,6 +12,7 @@ import { refreshIssueRoles } from '../../../hooks/useIssueMovers';
 import { Button, Modal, SearchableSelect } from '../../shared';
 import type { NowNextState } from './useProgressInput';
 import styles from './nowNext.module.scss';
+import { inTap } from '../../../services/ibc';
 
 export interface AddMoverSheetProps {
   open: boolean;
@@ -71,7 +72,7 @@ function Body({ onClose, state, onAdded }: Omit<AddMoverSheetProps, 'open'>) {
 
   const footer = chosen ? (
     <div className={styles.buttons}>
-      <Button type="button" variant="primary" size="lg" loading={adding} onClick={() => void add()}>
+      <Button type="button" variant="primary" size="lg" loading={adding} onClick={() => void inTap(add)}>
         {t('pathway.nowNext.addName', 'Add {name}', { name })}
       </Button>
       <Button type="button" variant="secondary" size="lg" disabled={adding} onClick={onClose}>

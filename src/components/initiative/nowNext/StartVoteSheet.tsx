@@ -39,6 +39,7 @@ import { moveIssue, readSolutions, readSolutionTexts, shortWords } from './reads
 import { clearOwnMove, markOwnMove, moveFailure, type MoveFailure } from './moving';
 import type { NowNextState } from './useProgressInput';
 import styles from './nowNext.module.scss';
+import { inTap } from '../../../services/ibc';
 
 /** How the start went, for the panel's success row. */
 export interface VoteStarted {
@@ -313,7 +314,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
 
   const footer = (
     <div className={styles.buttons}>
-      <Button type="button" variant="primary" size="lg" loading={busy} disabled={!ready} onClick={() => void start()}>
+      <Button type="button" variant="primary" size="lg" loading={busy} disabled={!ready} onClick={() => void inTap(start)}>
         {label}
       </Button>
       <Button type="button" variant="secondary" size="lg" disabled={busy} onClick={onClose}>
