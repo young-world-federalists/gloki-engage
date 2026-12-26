@@ -72,7 +72,7 @@ const fr: Dictionary = {
   'pathway.nowNext.plannedClose': "Fin prévue (facultatif)",
   'pathway.nowNext.plannedFor': "Le {date} sera la date prévue.",
   'pathway.nowNext.readFailed': "Nous n'avons pas pu lire ce sujet pour l'instant. Votre connexion ou le serveur qui le garde est peut-être en panne.",
-  'pathway.nowNext.readMandate': "Lire le mandat",
+  'pathway.nowNext.readMandate': "Lire le résultat",
   'pathway.nowNext.readingBallot': "Lecture des solutions…",
   'pathway.nowNext.reconnecting': "Reconnexion…",
   'pathway.nowNext.remindFirst': "Relancer {first}",

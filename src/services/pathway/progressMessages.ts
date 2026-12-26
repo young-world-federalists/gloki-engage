@@ -237,7 +237,7 @@ export const BOX = {
       other: 'Voted: {n} of the {r} people on the voter list.',
     }, { n, r }),
   mandateStatus: () => msg('pathway.box.mandateStatus', 'Not binding: it says what the voters want done. This is the last step.'),
-  mandateStatusNone: () => msg('pathway.box.mandateStatusNone', 'There is no mandate. This is the last step.'),
+  mandateStatusNone: () => msg('pathway.box.mandateStatusNone', 'There is nothing to act on. This is the last step.'),
   lastStep: () => msg('pathway.box.lastStep', 'This is the last step.'),
 
   // Status: what comes next, and who starts it (people who cannot move it on).

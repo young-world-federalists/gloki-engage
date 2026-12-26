@@ -119,6 +119,11 @@ const fr: Dictionary = {
   'council.p.box.agreeByWas': "La date limite pour se dire d'accord était le {date}.",
   'council.p.page.ruleCount.one': "Il faut qu'une personne dise que cela compte, sans compter la personne qui a lancé le sujet.",
   'council.p.page.ruleCount.other': "Disent que cela compte : {a} sur les {n} personnes nécessaires, sans compter la personne qui a lancé le sujet.",
+  'council.p.general.issue': "Un nouveau sujet passe par trois étapes : problème, solutions et vote. Vient ensuite un résultat : on peut dire qu'on est d'accord, s'engager à agir et donner des nouvelles. La personne qui a lancé le sujet le fait avancer.",
+  'council.p.general.community': "Un nouveau sujet a trois étapes : problème, solutions et vote. Vient ensuite un résultat : on peut dire qu'on est d'accord, s'engager à agir et donner des nouvelles.",
+  'council.p.general.movesOn': "Personne ne peut acheter plus de voix. Les solutions ne s'ouvrent que si assez de membres disent que le problème compte pour eux.",
+  'council.p.general.featureName': "Trois étapes claires",
+  'council.p.general.featureDesc': "Problème, solutions, vote. Puis le résultat.",
 };
 
 export default fr;

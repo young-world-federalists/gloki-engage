@@ -25,9 +25,9 @@ import {
   type TookPart,
   type TookPartInput,
 } from './mandateRecord.ts';
-import { makeVotePlan, extendClose, type VotePlanRead } from './plan.ts';
+import { makeVotePlan, extendClose, parseStageLog, stageLogValue, type VotePlanRead } from './plan.ts';
 import { issueCommentsOf } from './pledges.ts';
-import { pathwayFormat } from './progressMessages.ts';
+import { pathwayFormat, shortFormat } from './progressMessages.ts';
 import { voteRules } from './decisions.ts';
 import type { Allocations } from './ballotRule.ts';
 import { interpolate, translatePlural } from '../../i18n/plural.ts';
@@ -130,6 +130,25 @@ test('an older vote: today\'s count, a winner, and the record says what it does 
   assert.equal(say(quoteLine(rec, WORDS)), 'To quote this result: Kibera Water, “Our well is dirty”, open vote, 3 voted, not audited, not binding. https://gloki.example/mandate/c/i');
 });
 
+test('a short issue: its dates name its own steps, and solutions opened in two moves are said once', () => {
+  const fmt = shortFormat(FMT, ((_key: string, en: string) => en) as never);
+  const at = (stage: StageLogEntry['stage'], hours: number, by: string, members?: number): StageLogEntry =>
+    ({ stage, at: iso(hours), by, ...(members === undefined ? {} : { members }) });
+  const log = [at('discussion', -72, AMINA, 14), at('proposals', -71, BEN), at('vote', 0, AMINA), at('mandate', 120, AMINA)];
+  const rec = mandateRecord(input({ log }));
+  assert.deepEqual(dateLines(rec, { ...WORDS, fmt }).map((m) => say(m)).slice(0, -1), [
+    'Moved to Solutions on Fri 1 Jan by Amina Wanjiru.',
+    'Moved to Vote on Mon 4 Jan by Amina Wanjiru.',
+    'Moved to Result on Sat 9 Jan by Amina Wanjiru.',
+  ]);
+  // The count written when the issue left Problem comes back from the stored property, on either entry.
+  for (const stored of [log, [at('proposals', -72, AMINA, 14), at('vote', 0, AMINA)]]) {
+    const took = tookPartOf({ seconders: [AMINA, BEN], starter: AMINA, log: parseStageLog(stageLogValue(stored)), comments: [] });
+    assert.equal(took.members, 14);
+    assert.equal(say(tookPartLines(rec, took, WORDS)[0]), '1 of 14 members agreed that the problem matters, not counting the starter.');
+  }
+});
+
 test('a planned open vote: the ballot\'s hearts only, the recorded counts, dates and ending', () => {
   const plan = planned();
   // Ballot c gave a heart to "Buy filters", which was not on the ballot: not counted.
@@ -205,7 +224,7 @@ test('nobody voted; people voted and gave no heart', () => {
   assert.deepEqual(auditLines(empty, WORDS), []);
   const none = mandateRecord(input({ results: {}, allocations: { a: {} } }));
   assert.equal(none.outcome, 'none');
-  assert.equal(say(noWinnerLine(none, FMT)!), 'No solution won, so there is no mandate.');
+  assert.equal(say(noWinnerLine(none, FMT)!), 'No solution won, so there is nothing to act on.');
   const withLog = mandateRecord(input({ results: { '1': 1, '2': 1 }, log: LOG }));
   assert.deepEqual(votedLines(withLog, WORDS).map((m) => say(m)), ['3 of the 9 verified members who could vote in Kibera Water voted.']);
 });

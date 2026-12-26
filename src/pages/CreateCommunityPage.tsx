@@ -20,11 +20,11 @@ import { isDemoDataMode } from '../services/dataMode';
 const FEATURES = [
   {
     id: 'governance',
-    name: 'Five clear steps',
-    nameKey: 'pathway.feed.featureName',
+    name: 'Three clear steps',
+    nameKey: 'council.p.general.featureName',
     icon: GitBranch,
-    description: 'Problem, causes, solutions, vote, mandate.',
-    descKey: 'pathway.feed.featureDesc',
+    description: 'Problem, solutions, vote. Then the result.',
+    descKey: 'council.p.general.featureDesc',
   },
   {
     id: 'trust',
@@ -126,8 +126,8 @@ const CreateCommunityPage: React.FC = () => {
               </p>
               <p>
                 {t(
-                  'pathway.feed.createFiveSteps',
-                  'Every community follows the same five steps: problem, causes, solutions, vote and mandate.',
+                  'council.p.general.community',
+                  'A new issue has three steps: problem, solutions and vote. Then comes a result that people can agree with, pledge to act on and post updates under.',
                 )}
               </p>
             </section>
@@ -141,11 +141,11 @@ const CreateCommunityPage: React.FC = () => {
               </p>
               <p>
                 <strong>{t('createCommunity.why.voice.lead', 'Everyone has the same say.')}</strong>{' '}
-                {t('pathway.feed.createMovesOn', 'Nobody can buy more votes. A problem can move on once at least half of the members have seconded it.')}
+                {t('council.p.general.movesOn', 'Nobody can buy more votes. Solutions open only once enough members say the problem matters to them.')}
               </p>
               <p>
-                <strong>{t('createCommunity.why.mandates.lead', 'From problems to mandates.')}</strong>{' '}
-                {t('createCommunity.why.mandates.body', "Members choose a problem, look for its causes, compare solutions and vote. The result is a mandate you can act on.")}
+                <strong>{t('createCommunity.why.mandates.lead', 'From problem to action.')}</strong>{' '}
+                {t('createCommunity.why.mandates.body', 'Members name a problem and its causes, compare solutions and vote. Then anyone can pledge to act on the result.')}
               </p>
             </section>
 
@@ -174,7 +174,7 @@ const CreateCommunityPage: React.FC = () => {
 
       {/* Compact, read-only pipeline strip — the governance context stays
           visible even though the explainer prose is now behind the (i). */}
-      {!isPilot && <StageStrip />}
+      {!isPilot && <StageStrip short />}
 
       {/* Form */}
       <div className={styles.card}>

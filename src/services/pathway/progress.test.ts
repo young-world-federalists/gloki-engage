@@ -447,10 +447,10 @@ test('Mandate, tied and empty: no mandate; the authors may start a new issue fro
     assert.equal(say(member.heading), heading);
     assert.equal(member.you, null);
     assert.equal(member.action, null);
-    assert.equal(status(member), 'There is no mandate. This is the last step.');
+    assert.equal(status(member), 'There is nothing to act on. This is the last step.');
     const author = box({ stage: 'mandate', person: 'author', isMover: true, vote: { outcome } });
     assert.equal(author.action, 'newIssueFrom');
-    assert.equal(status(author), 'There is no mandate. This is the last step.');
+    assert.equal(status(author), 'There is nothing to act on. This is the last step.');
     assert.equal(say(author.authorRow!.sentence), 'Tell the members the result, so they know.');
     assert.equal(author.authorRow!.move, null);
     assert.equal(author.authorRow!.disabledReason, null);

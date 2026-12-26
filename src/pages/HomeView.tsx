@@ -127,6 +127,7 @@ const HomeView: React.FC = () => {
         id: c.id,
         title: c.title,
         stage: c.stage,
+        short: c.short === true,
         communityId: c.communityId,
         communityName: c.communityName,
         hostServer: c.hostServer,
@@ -165,7 +166,7 @@ const HomeView: React.FC = () => {
     <div className={`${cs.container} ${styles.wide}`}>
       <AppHeader
         title={t('home.title', 'Across your communities')}
-        subtitle={t('home.subtitle', 'What people in your communities are working on now, from problems to mandates.')}
+        subtitle={t('home.subtitle', 'What people in your communities are working on now, from problems to results.')}
       />
 
       <main id="main" tabIndex={-1} className={styles.home}>
@@ -213,7 +214,7 @@ const HomeView: React.FC = () => {
                 <div className={styles.sectionHeader}>
                   <h2 className={styles.sectionTitle}>
                     <ScrollText size={18} aria-hidden />
-                    {t('home.mandates', 'Recent mandates')}
+                    {t('home.mandates', 'Recent results')}
                   </h2>
                   <button className={styles.seeAll} onClick={() => navigate('/stage/mandate')}>
                     {t('home.seeAll', 'See all')}

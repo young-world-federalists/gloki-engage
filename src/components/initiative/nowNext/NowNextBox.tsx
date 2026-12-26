@@ -409,7 +409,7 @@ export default function NowNextBox({
   // "Read the mandate" ends the status line, as "Remind" does at the other steps.
   const readMandate = view.action === 'backMandate' && !actionSlot?.backMandate && onAction ? (
     <button type="button" className={styles.inlineButton} onClick={() => go(`/mandate/${communityId}/${issueId}`)}>
-      {t('pathway.nowNext.readMandate', 'Read the mandate')}
+      {t('pathway.nowNext.readMandate', 'Read the result')}
       <ArrowRight size={16} aria-hidden="true" />
     </button>
   ) : null;

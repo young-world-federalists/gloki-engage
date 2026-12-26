@@ -297,8 +297,8 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
           <h2 className={styles.feedTitle}>{t('community.activityTitle', 'Issues in this community')}</h2>
           <p className={styles.feedDescription}>
             {t(
-              'pathway.feed.fiveSteps',
-              'Each issue moves through five steps: problem, causes, solutions, vote and mandate. The person who started it moves it from one step to the next.',
+              'council.p.general.issue',
+              'A new issue has three steps: problem, solutions and vote. Then comes a result that people can agree with, pledge to act on and post updates under. The person who started the issue moves it on.',
             )}
           </p>
         </div>

@@ -72,7 +72,7 @@ const sw: Dictionary = {
   'pathway.nowNext.plannedClose': "Muda uliopangwa wa kufunga (si lazima)",
   'pathway.nowNext.plannedFor': "Imepangwa: {date}.",
   'pathway.nowNext.readFailed': "Hatukuweza kusoma suala hili kwa sasa. Huenda mtandao wako au seva inayolihifadhi haifanyi kazi.",
-  'pathway.nowNext.readMandate': "Soma agizo",
+  'pathway.nowNext.readMandate': "Soma matokeo",
   'pathway.nowNext.readingBallot': "Inasoma suluhisho…",
   'pathway.nowNext.reconnecting': "Inaunganisha upya…",
   'pathway.nowNext.remindFirst': "Mkumbushe {first}",

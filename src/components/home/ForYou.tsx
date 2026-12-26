@@ -28,7 +28,7 @@ import { homeNews, notesSince, readHomeSeen, writeHomeSeen, type HomeNews, type 
 import { readPledgeDues, type PledgeDue } from '../../services/pledgeDue';
 import { dayOf, dayWords } from '../../services/pathway/pledges';
 import { followUpsOf, type FollowUp } from '../../services/pathway/followUps';
-import { pathwayFormat } from '../../services/pathway/progressMessages';
+import { pathwayFormat, shortFormat } from '../../services/pathway/progressMessages';
 import { closeEntryFor, closesIcs } from '../../services/calendar';
 import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
 import { downloadCalendar } from '../../utils/downloadCalendar';
@@ -40,6 +40,8 @@ export interface ForYouIssue {
   id: string;
   title: string;
   stage: Step;
+  /** A short issue: its steps are Problem, Solutions, Vote and its Result. */
+  short?: boolean;
   communityId: string;
   communityName: string;
   hostServer?: string;
@@ -112,6 +114,7 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
   const demo = isDemoDataMode();
   const scope = seenScope(demo, publicKey);
   const format = useMemo(() => pathwayFormat(locale, (s) => t(`stage.${s}`)), [locale, t]);
+  const formatShort = useMemo(() => shortFormat(format, t), [format, t]);
 
   // The last visit, then this one kept for the next.
   const [base] = useState(() => ({ scope, seen: baselineOf(scope) }));
@@ -214,7 +217,7 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
       default:
         return item.to === 'mandate'
           ? t('council.h.home.result', '“{title}” has a result.', { title: issue.title })
-          : t('council.h.home.moved', '“{title}” moved to {stage}.', { title: issue.title, stage: format.stage(item.to) });
+          : t('council.h.home.moved', '“{title}” moved to {stage}.', { title: issue.title, stage: (issue.short ? formatShort : format).stage(item.to) });
     }
   };
   const newsPath = (item: HomeNews, issue: ForYouIssue): string =>

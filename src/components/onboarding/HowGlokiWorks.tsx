@@ -1,7 +1,8 @@
 import React from 'react';
 import clsx from 'clsx';
-import { AlertCircle, MessageCircle, Lightbulb, Vote, ScrollText, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { AlertCircle, Lightbulb, Vote, ScrollText, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { useT } from '../../i18n';
+import { RESULT_LABEL } from '../community/stageMeta';
 import {
   PIPELINE_STAGES,
   DEFAULT_STAGE_PERMISSIONS,
@@ -26,14 +27,14 @@ interface StageGuide {
   descDefault: string;
 }
 
-// Icons mirror StageFooter's stage iconography (StageFooter stays untouched);
+// What a new issue does (docs/SHORT_PATHWAY.md): causes are named at the Problem step, so they
+// are no step of their own here. Icons mirror StageFooter's stage iconography (StageFooter stays untouched);
 // stage NAMES stay single-source via the already-localized `nav.*` keys.
 const STAGE_GUIDE: StageGuide[] = [
-  { stage: 'problem', icon: AlertCircle, labelKey: 'nav.problem', labelDefault: 'Problem', descKey: 'howGloki.problem.desc', descDefault: 'Name a problem and see who shares it.' },
-  { stage: 'discussion', icon: MessageCircle, labelKey: 'nav.discussion', labelDefault: 'Causes', descKey: 'howGloki.discussion.desc', descDefault: 'Say what causes it and vote on the causes. This happens before solutions.' },
+  { stage: 'problem', icon: AlertCircle, labelKey: 'nav.problem', labelDefault: 'Problem', descKey: 'howGloki.problem.desc', descDefault: 'Name a problem and what causes it, and see who it matters to.' },
   { stage: 'proposals', icon: Lightbulb, labelKey: 'nav.proposals', labelDefault: 'Solutions', descKey: 'howGloki.proposals.desc', descDefault: 'Suggest solutions and back the ones you support.' },
   { stage: 'vote', icon: Vote, labelKey: 'nav.vote', labelDefault: 'Vote', descKey: 'howGloki.vote.desc', descDefault: 'Everyone gets the same say.' },
-  { stage: 'mandate', icon: ScrollText, labelKey: 'nav.mandate', labelDefault: 'Mandate', descKey: 'howGloki.mandate.desc', descDefault: 'The winning solution is published. Organisations can take it up.' },
+  { stage: 'mandate', icon: ScrollText, ...RESULT_LABEL, descKey: 'howGloki.mandate.desc', descDefault: 'The winning solution is published. People say if they agree, pledge to act and post updates.' },
 ];
 
 /**
@@ -52,8 +53,9 @@ const HowGlokiWorks: React.FC<HowGlokiWorksProps> = ({ variant, vouchCount }) =>
   const listJoin = (items: string[]): string =>
     items.length <= 1 ? items[0] ?? '' : `${items.slice(0, -1).join(', ')} ${t('common.and', 'and')} ${items[items.length - 1]}`;
 
-  const open = listJoin(PIPELINE_STAGES.filter((s) => DEFAULT_STAGE_PERMISSIONS[s] !== 'verified').map(nameOf));
-  const gated = listJoin(PIPELINE_STAGES.filter((s) => DEFAULT_STAGE_PERMISSIONS[s] === 'verified').map(nameOf));
+  const steps = PIPELINE_STAGES.filter((s) => STAGE_GUIDE.some((g) => g.stage === s));
+  const open = listJoin(steps.filter((s) => DEFAULT_STAGE_PERMISSIONS[s] !== 'verified').map(nameOf));
+  const gated = listJoin(steps.filter((s) => DEFAULT_STAGE_PERMISSIONS[s] === 'verified').map(nameOf));
 
   return (
     <section className={clsx(styles.root, isFull ? styles.full : styles.compact)}>

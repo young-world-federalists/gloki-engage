@@ -25,6 +25,7 @@ import { msgText } from '../../services/pathway/progressMessages';
 import { dayOf, dayWords, isStanding } from '../../services/pathway/pledges';
 import { aimOf, reviewOf, voteClosedAt } from '../../services/pathway/resultDates';
 import type { UsePledges } from '../../hooks/usePledges';
+import CauseLine from '../initiative/CauseLine';
 import CountSection from './CountSection';
 import FollowUps from './FollowUps';
 import PledgesSection from './PledgesSection';
@@ -265,14 +266,9 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
           {winner?.author && (
             <p className={styles.sectionNote}>{t('pathway.mandate.writtenBy', 'Written by {name}', { name: words.name(winner.author) })}</p>
           )}
-          {winnerCause?.kind === 'text' && (
-            <p className={styles.sectionNote}>{t('pathway.mandate.answers', 'Answers: {cause}', { cause: words.fmt.quote(winnerCause.text) })}</p>
-          )}
-          {winnerCause?.kind === 'deleted' && (
-            <p className={styles.sectionNote}>{t('pathway.mandate.answersDeleted', 'Answers a cause its writer deleted.')}</p>
-          )}
-          {winnerCause?.kind === 'other' && (
-            <p className={styles.sectionNote}>{t('council.r.result.answersOther', 'Answers something else: {reason}', { reason: winnerCause.reason })}</p>
+          {/* The same words as on its card and its ballot row. Nothing while what it answers is not known. */}
+          {winnerCause && (
+            <CauseLine full causeId={winner?.causeId} causeText={winnerCause.kind === 'text' ? winnerCause.text : undefined} />
           )}
         </div>
       </section>

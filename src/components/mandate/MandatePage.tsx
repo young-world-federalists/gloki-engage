@@ -119,8 +119,8 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
           {(state === 'loading' || state === 'sample' || (state === 'ready' && !record)) && <LoadingState className={styles.loading} />}
           {state === 'noResult' && (
             <EmptyState
-              title={t('mandate.real.noResultTitle', 'No mandate yet')}
-              message={t('mandate.real.noResult', 'This issue has no result yet. The mandate shows here after the vote.')}
+              title={t('mandate.real.noResultTitle', 'No result yet')}
+              message={t('mandate.real.noResult', 'This issue has no result yet. It shows here after the vote.')}
             />
           )}
           {state === 'noList' && (
@@ -128,7 +128,7 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
           )}
           {state === 'error' && (
             <ErrorState
-              message={t('mandate.real.loadFailed', 'The mandate did not load. {detail}', { detail: errorText(error, t) })}
+              message={t('mandate.real.loadFailed', 'The result did not load. {detail}', { detail: errorText(error, t) })}
               onRetry={data.refresh}
             />
           )}

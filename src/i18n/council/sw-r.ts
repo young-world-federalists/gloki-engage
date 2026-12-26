@@ -5,7 +5,6 @@ import type { Dictionary } from '../types';
 const sw: Dictionary = {
   'council.r.result.caption': 'Matokeo ya kura katika {community}',
   'council.r.result.captionClosed': 'Matokeo ya kura katika {community}. Kura ilifungwa {date}.',
-  'council.r.result.answersOther': 'Inajibu jambo lingine: {reason}',
   'council.r.result.read': 'Soma matokeo, ahadi na taarifa',
   'council.r.who.heading': 'Nani alishiriki',
   'council.r.who.agreedOf.one': 'Mwanachama {n} kati ya {m} alikubali kwamba tatizo hili ni muhimu, bila kumhesabu aliyeliibua.',

@@ -459,7 +459,7 @@ export function noWinnerLine(rec: MandateRecord, fmt: PathwayFormat): Msg | null
     case 'empty':
       return msg('pathway.mandate.nobodyVoted', 'Nobody voted, so there is no result.');
     case 'none':
-      return msg('pathway.mandate.recapNoWinner', 'No solution won, so there is no mandate.');
+      return msg('pathway.mandate.recapNoWinner', 'No solution won, so there is nothing to act on.');
     default:
       return null;
   }
@@ -514,8 +514,10 @@ export const AGREE_RULE = (): Msg => msg('council.r.agree.rule', 'Agreeing is no
 /** When the issue moved from step to step, as the movers' apps recorded it; or that it was not recorded. */
 export function dateLines(rec: MandateRecord, w: RecordWords): Msg[] {
   if (rec.moves.length === 0) return [msg('pathway.mandate.datesNone', 'Dates not recorded.')];
+  // A short issue's solutions can open in two moves (`discussion`, then `proposals`): one step, said once, by whoever opened it.
+  const moves = rec.moves.filter((e, i) => i === 0 || w.fmt.stage(e.stage) !== w.fmt.stage(rec.moves[i - 1].stage));
   return [
-    ...rec.moves.map((e) =>
+    ...moves.map((e) =>
       msg('pathway.mandate.moved', 'Moved to {stage} on {date} by {name}.', { stage: w.fmt.stage(e.stage), date: w.fmt.day(e.at), name: w.name(e.by) })),
     msg('pathway.mandate.datesSource', 'Dates as recorded by the app of the person who moved the issue on.'),
   ];

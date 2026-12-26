@@ -48,7 +48,7 @@ const fr: Dictionary = {
   'pathway.box.voteVotedRoll.one': "Votants : {n} sur {r} personne de la liste électorale.",
   'pathway.box.voteVotedRoll.other': "Votants : {n} sur les {r} personnes de la liste électorale.",
   'pathway.box.mandateStatus': "Non contraignant : il dit ce que veulent les votants. Dernière étape.",
-  'pathway.box.mandateStatusNone': "Il n'y a pas de mandat. Dernière étape.",
+  'pathway.box.mandateStatusNone': "Il n'y a rien à mettre en œuvre. Dernière étape.",
   'pathway.box.lastStep': "Dernière étape.",
   'pathway.box.nextPlanned': "Ensuite : {stage}, prévue le {date} ; elle ne peut être ouverte que par {mover}.",
   'pathway.box.nextPlannedPast': "Ensuite : {stage}, qui était prévue le {date} ; elle ne peut être ouverte que par {mover}.",

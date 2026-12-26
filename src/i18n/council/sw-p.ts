@@ -119,6 +119,11 @@ const sw: Dictionary = {
   'council.p.box.agreeByWas': "Tarehe ya mwisho ya kukubali ilikuwa {date}.",
   'council.p.page.ruleCount.one': "Mtu 1 anahitajika kusema ni muhimu, bila kumhesabu aliyelianzisha suala.",
   'council.p.page.ruleCount.other': "Wanaosema ni muhimu: {a} kati ya watu {n} wanaohitajika, bila kumhesabu aliyelianzisha suala.",
+  'council.p.general.issue': "Suala jipya linapitia hatua tatu: tatizo, suluhisho na kura. Kisha kuna matokeo: watu wanaweza kusema wanakubaliana nayo, kuahidi kuchukua hatua na kutoa taarifa za maendeleo. Aliyelianzisha suala ndiye analisogeza mbele.",
+  'council.p.general.community': "Suala jipya lina hatua tatu: tatizo, suluhisho na kura. Kisha kuna matokeo: watu wanaweza kusema wanakubaliana nayo, kuahidi kuchukua hatua na kutoa taarifa za maendeleo.",
+  'council.p.general.movesOn': "Hakuna anayeweza kununua kura zaidi. Suluhisho hufunguliwa tu wanachama wa kutosha wakisema tatizo ni muhimu kwao.",
+  'council.p.general.featureName': "Hatua tatu zilizo wazi",
+  'council.p.general.featureDesc': "Tatizo, suluhisho, kura. Kisha matokeo.",
 };
 
 export default sw;

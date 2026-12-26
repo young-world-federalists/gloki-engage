@@ -7,7 +7,8 @@ import { SECRET_BALLOT_PROPERTY } from '../services/contracts/secretBallot';
 import { mandateRecord, needsVoterList, signsOf, tookPartOf, type MandateRecord, type RecordSolution, type RecordWords, type TookPart } from '../services/pathway/mandateRecord';
 import { withoutPledges, type IssueComment } from '../services/pathway/pledges';
 import { solutionAnswer, solutionCount, type SolutionCount } from '../services/pathway/solutionFields';
-import { pathwayFormat } from '../services/pathway/progressMessages';
+import { pathwayFormat, shortFormat } from '../services/pathway/progressMessages';
+import { isShortIssue } from '../services/pathway/shortPath';
 import { votersOf } from '../services/pathway/voters';
 import { useCommunityTrust } from './useCommunityTrust';
 import { useMemberList } from './useVoters';
@@ -316,8 +317,13 @@ export function mandateLink(communityId: string, issueId: string, demo = false):
  */
 export function useMandateWords(data: UseMandateResult, issueId: string, communityId: string): RecordWords {
   const { t, locale } = useI18n();
-  const fmt = useMemo(() => pathwayFormat(locale, (s) => t(`stage.${s}`)), [locale, t]);
   const { record, winner, details } = data;
+  // A short issue's dates name its own steps: Solutions for `discussion`, and the Result.
+  const short = isShortIssue(data.properties);
+  const fmt = useMemo(() => {
+    const format = pathwayFormat(locale, (s) => t(`stage.${s}`));
+    return short ? shortFormat(format, t) : format;
+  }, [locale, t, short]);
   const ids = useMemo(
     () => [
       ...(record?.moves ?? []).map((e) => e.by),

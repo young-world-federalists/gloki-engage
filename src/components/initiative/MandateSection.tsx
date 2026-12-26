@@ -61,7 +61,7 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
   if (state === 'error') {
     body = <p className={styles.note}>{t('pathway.mandate.sectionFailed', 'The result did not load. Reload the page to try again.')}</p>;
   } else if (state === 'noResult') {
-    body = <p className={styles.note}>{t('mandate.real.noResult', 'This issue has no result yet. The mandate shows here after the vote.')}</p>;
+    body = <p className={styles.note}>{t('mandate.real.noResult', 'This issue has no result yet. It shows here after the vote.')}</p>;
   } else if (state === 'noList') {
     body = (
       <>

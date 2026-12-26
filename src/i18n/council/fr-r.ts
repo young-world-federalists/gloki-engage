@@ -5,7 +5,6 @@ import type { Dictionary } from '../types';
 const fr: Dictionary = {
   'council.r.result.caption': "Le résultat d'un vote dans {community}",
   'council.r.result.captionClosed': "Le résultat d'un vote dans {community}. Fin du vote : {date}",
-  'council.r.result.answersOther': 'Répond à autre chose : {reason}',
   'council.r.result.read': 'Lire le résultat, les engagements et les nouvelles',
   'council.r.who.heading': 'Qui a participé',
   'council.r.who.agreedOf.one': "{n} membre sur {m} a dit que le problème compte, sans compter la personne qui l'a soulevé.",
