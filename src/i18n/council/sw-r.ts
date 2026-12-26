@@ -100,6 +100,7 @@ const sw: Dictionary = {
   'council.r.update.count': 'Hesabu: {count}',
   'council.r.update.link': 'Kiungo: {site}',
   'council.r.update.loggedFor': 'Imeandikwa na {logger} kwa niaba ya {name}, ilitolewa mkutanoni',
+  'council.r.update.ended': 'Ahadi hii imekomeshwa. Hakuna kinachoweza kuongezwa.',
   'council.r.update.earlier.one': 'Onyesha taarifa {n} ya awali',
   'council.r.update.earlier.other': 'Onyesha taarifa {n} za awali',
   'council.r.form.part': 'Sehemu gani?',

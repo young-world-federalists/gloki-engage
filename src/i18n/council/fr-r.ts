@@ -100,6 +100,7 @@ const fr: Dictionary = {
   'council.r.update.count': 'Chiffre : {count}',
   'council.r.update.link': 'Lien : {site}',
   'council.r.update.loggedFor': "Noté par {logger} pour {name}, d'après ce qui a été dit en réunion",
+  'council.r.update.ended': "Cet engagement est arrêté. On ne peut plus rien y ajouter.",
   'council.r.update.earlier.one': 'Voir {n} point plus ancien',
   'council.r.update.earlier.other': 'Voir {n} points plus anciens',
   'council.r.form.part': 'Quelle partie ?',
