@@ -18,6 +18,13 @@
 .textarea, .input { @include text-field; box-sizing: border-box; }
 .textarea { resize: vertical; line-height: $leading-read; }
 
+// The best agreed causes at the top of the short form: read only, so plain notes.
+.topCauses {
+  @include type-note;
+  margin: 0; padding-inline-start: $spacing-lg; overflow-wrap: anywhere;
+  li + li { margin-top: $spacing-xs; }
+}
+
 // "Step 1" over its box.
 .line { display: flex; flex-direction: column; gap: $spacing-xs; }
 .lineLabel { @include type-label; color: $text-soft; }
