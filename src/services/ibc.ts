@@ -167,6 +167,9 @@ const RENEWED_KEY = 'gloki.trustRenewed';
 // needing the passkey for these says nothing about an update.
 const ASKED_ANYWAY = new Set(TRUSTED_SOURCES.flatMap((s) => s.exclude ?? []));
 let sourcesStampCache: string | null = null;
+// Asked on this page already (or being asked: `renewing`).
+let trustAskedThisPage = false;
+let renewing: Promise<boolean> | null = null;
 
 function sourcesStamp(): string {
   sourcesStampCache ??= TRUSTED_SOURCES.map((s) => sourceHashOf(s.source)).join(',');
@@ -185,8 +188,6 @@ function markTrustCurrent(a: IbcApp): void {
   }
   trustAskedThisPage = true;
 }
-
-let trustAskedThisPage = false;
 
 function trustRenewalDue(a: IbcApp): boolean {
   if (trustAskedThisPage) return false;
@@ -214,21 +215,29 @@ function trustRequest(): Parameters<IbcApp['trust']>[0] {
  * Throws when the user dismissed the one-more-click dialog: nothing was sent.
  */
 async function renewTrust(a: IbcApp, method?: string): Promise<boolean> {
-  if ((method && ASKED_ANYWAY.has(method)) || !trustRenewalDue(a)) return false;
+  if (method && ASKED_ANYWAY.has(method)) return false;
+  // Actions that need it at the same moment (a page's reads) wait for the one ask.
+  if (renewing) return renewing;
+  if (!trustRenewalDue(a)) return false;
   // Asked once per page whatever the outcome: a user who says no here is
   // asked for this one action on the node's page, and not again for trust.
   trustAskedThisPage = true;
-  try {
-    await approval(() => a.trust(trustRequest()), 'renewTrust');
-  } catch (err) {
-    if (errorCode(err) === 'dismissed') {
-      trustAskedThisPage = false;
-      throw err;
+  renewing = (async () => {
+    try {
+      await approval(() => a.trust(trustRequest()), 'renewTrust');
+    } catch (err) {
+      if (errorCode(err) === 'dismissed') {
+        trustAskedThisPage = false;
+        throw err;
+      }
+      return false;
     }
-    return false;
-  }
-  markTrustCurrent(a);
-  return true;
+    markTrustCurrent(a);
+    return true;
+  })().finally(() => {
+    renewing = null;
+  });
+  return renewing;
 }
 
 /** Opens the node's approval page for `request`, from a click (see Approvals). */
