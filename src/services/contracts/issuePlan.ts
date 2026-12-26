@@ -26,8 +26,10 @@ import {
   votePlanValue,
   withBallot,
   withLogEntry,
+  withSecretClose,
   type VotePlanRead,
 } from '../pathway/plan';
+import { SECRET_BALLOT_PROPERTY } from './secretBallot';
 
 /** A plan write this app refuses, by its reason (for the screen to word). */
 export class PlanRefused extends Error {
@@ -118,6 +120,21 @@ export async function saveOpenVote(serverUrl: string, publicKey: string, issueId
   const plan = asOpenVote(await storedPlan(serverUrl, publicKey, issueId));
   await setProperty(serverUrl, publicKey, issueId, VOTE_PLAN_PROPERTY, votePlanValue(plan));
   return plan;
+}
+
+/**
+ * Sets a secret plan's closing time again, before its ballot is set up (`withSecretClose`).
+ * Refused with `alreadySetUp` once the issue links a secret ballot: its poll holds the time then.
+ */
+export async function saveSecretClose(serverUrl: string, publicKey: string, issueId: string, closesAt: string): Promise<VotePlan> {
+  const props = await properties(serverUrl, publicKey, issueId);
+  if (props[SECRET_BALLOT_PROPERTY]) throw new PlanRefused('alreadySetUp');
+  const read = parseVotePlan(props[VOTE_PLAN_PROPERTY]);
+  if (read.kind !== 'plan') throw new PlanRefused(read.kind === 'none' ? 'noPlan' : 'unreadable');
+  const next = withSecretClose(read.plan, closesAt);
+  if (!next.ok) throw new PlanRefused(next.why);
+  await setProperty(serverUrl, publicKey, issueId, VOTE_PLAN_PROPERTY, votePlanValue(next.plan));
+  return next.plan;
 }
 
 /** Writes a planned date for Causes or Solutions (`makeStagePlan`); never touches the vote plan. */

@@ -19,6 +19,8 @@ const sw: Dictionary = {
   'pathway.voteSetup.plannedBody': "Kura hii ilianzishwa kama kura ya siri. Wanachama hawawezi kupiga kura hadi mwandishi aiandae hapa.",
   'pathway.voteSetup.openedFirst': "Mtu alipiga kura kwa wazi kabla kura ya siri haijawa tayari, kwa hiyo kura hii inaweza kuwa ya wazi tu sasa.",
   'pathway.voteSetup.makeOpenFailed': "Kura haikuweza kubadilishwa kuwa kura ya wazi kwa sasa.",
+  'pathway.voteSetup.closeUntilSetUp': "Unaweza kubadilisha muda wa kufunga hadi kura iandaliwe.",
+  'pathway.voteSetup.closeSaveFailed': "Muda mpya wa kufunga haukuweza kuhifadhiwa. Hakuna kilichobadilika kwenye suala hili. Jaribu tena.",
 };
 
 export default sw;

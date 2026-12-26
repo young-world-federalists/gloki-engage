@@ -361,6 +361,15 @@ box is not ready for that vote yet" and asks the node nothing: a request at
 the moment a ballot arrives would tell that node when a voter was at the box.
 After a restart that lasts a few seconds.
 
+**When the ibc node is upgraded, upgrade the box's client too.** A node of a
+new API version refuses an older `@ouripoupko/ibc` client, and the box then
+stops at its next restart (an automatic system update is enough) and keeps
+failing with "the node … speaks API version N; this client speaks N-1". In the
+box's checkout: `npm install @ouripoupko/ibc@^<new version> --omit=dev`, then
+restart the box. Before a vote, open each box's `/health`: `ok` should be
+true, with `node`, `beacon` and `pair` "ok". (26 December 2026: box1 was down
+for 31 hours after node1 went to ibc-go 0.3.0.)
+
 ## Checking a setup
 
 Against a local node and two daemons:
