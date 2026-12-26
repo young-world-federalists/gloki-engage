@@ -135,7 +135,8 @@ ballot paper and receipts live in the browser's storage for this address, so a p
 here (a member can take a new one here until voting opens). The site must be opened over https: sign-in fails
 on plain http, so tick "Enforce HTTPS". Safari may clear a site's storage after seven days without a visit,
 which would lose a ballot paper: tell members to open the round in the week before voting, or to add the site
-to their home screen.
+to their home screen. On an iPhone the home screen icon has storage of its own, so it must come before joining
+(see the checklist below).
 
 The variables (in `gloki-pilot`, Settings, Secrets and variables, Actions, Variables):
 
@@ -197,8 +198,11 @@ chat app's browser and says what happened.
 - [ ] The settings are right: deciding method, credits, co-signers, join deadline, closing time.
 - [ ] The invite link was tested on a phone that is not signed in.
 - [ ] Say on the call: "Use one browser on one device for the whole round. Do not clear it, and do not use a shared phone: it keeps your choices."
-- [ ] Say on the call: "On an iPhone, stay in the browser you joined with." An icon on the home screen has its own
-      storage there, so the ballot paper may not be in it.
+- [ ] Say on the call: "On an iPhone, put Gloki on your home screen before you join, and from then on open it only
+      from the icon. If you already joined in Safari, stay in Safari." The icon has storage of its own there, so a
+      ballot paper taken in Safari is not in it. The invite page shows the steps (26 Dec 2026,
+      `components/identity/HomeScreenFirst.tsx`): copy the invitation, add the icon, paste it in the icon.
+      Do not remove the icon during a round: removing it deletes the web app, and with it the ballot paper.
 - [ ] Say on the call when joining ends, and that people who join later cannot vote.
 
 During the writing week, look once a day: do the node and the boxes answer, is there a new copy, is anyone waiting

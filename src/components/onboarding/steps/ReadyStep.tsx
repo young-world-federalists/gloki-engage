@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Button, Card, CountryFlag, Badge, Banner, PersonFigure } from '../../shared';
 import { useT } from '../../../i18n';
 import { type DigitalAgent } from '../../identity/agent/digitalAgentStore';
@@ -6,6 +6,8 @@ import { initialsOf } from '../../../utils/initials';
 import { getLanguageNative } from '../../../utils/languages';
 import { SmartImage } from '../../shared/connectivity';
 import { accountKindLabel } from '../accountKinds';
+import AddToHomeScreen from '../../identity/AddToHomeScreen';
+import { currentPlace } from '../../../utils/homeScreen';
 import styles from './steps.module.scss';
 
 interface Props {
@@ -28,6 +30,8 @@ interface Props {
 
 const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, onConsentNudge, onVerify, onJoin, joinName, saveState, onRetry, headingRef }) => {
   const t = useT();
+  // On Android the end of the welcome steps offers the home screen icon (on an iPhone it came before signing in).
+  const [place] = useState(currentPlace);
   const name = agent?.displayName?.trim();
   const saving = saveState === 'saving';
   const saved = saveState === 'saved';
@@ -135,6 +139,7 @@ const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, 
           </>
         )}
       </div>
+      {saved && <AddToHomeScreen place={place} />}
     </section>
   );
 };

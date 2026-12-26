@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = join(root, 'src');
 const dictDir = join(src, 'i18n', 'council');
-const AREAS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+const AREAS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
 const LANGS = ['fr', 'sw'];
 const FORMS = ['zero', 'one', 'other', 'many'];
 

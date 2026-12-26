@@ -18,12 +18,28 @@ import { pilotSignIn } from '../components/pilot/join/signIn';
 import InviteOnlyNote from '../components/pilot/join/InviteOnlyNote';
 import { APPLICATION_SERVER_URL } from '../services/applicationServer';
 import { CONTACT_EMAIL } from '../components/identity/projectLinks';
-import { INVITE_PARAM, parseInvite } from '../utils/inviteMessage';
+import { INVITE_PARAM, inviteLink, parseInvite } from '../utils/inviteMessage';
+import { currentPlace, onPhone, passkeyKeeper, signedInHereBefore, staysInBrowser } from '../utils/homeScreen';
 import { openedLinkKind } from '../utils/openedLink';
 import styles from './LoginPage.module.scss';
 
 // Loaded after the page: it reads the pilot's facade, which the sign-in page must not wait for.
 const InAppHint = lazy(() => import('../components/identity/InAppHint'));
+// Gloki on the home screen (26 Dec 2026): on an iPhone before an account exists here, and the
+// paste field in the icon. And whether this phone can make a passkey.
+const HomeScreenFirst = lazy(() => import('../components/identity/HomeScreenFirst'));
+const PasteLink = lazy(() => import('../components/identity/PasteLink'));
+const PasskeyCheck = lazy(() => import('../components/identity/PasskeyCheck'));
+
+/** The invitation in the address as a link to send on, its key included; null when there is none. */
+function invitationToCopy(): string | null {
+  try {
+    const invite = parseInvite(new URLSearchParams(window.location.search).get(INVITE_PARAM), window.location.hash);
+    return invite ? inviteLink(invite) : null;
+  } catch {
+    return null;
+  }
+}
 
 // An invitation link opened while signed out: the page says where signing in leads.
 // In the beta the sign-in page renders outside the router, so the address is read directly.
@@ -106,6 +122,14 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   // Pilot only: the words of this page, and the node the waiting invite names.
   const pilot = isPilot ? pilotSignIn(t) : null;
   const [invite] = useState(openedInvite);
+  // Where this page runs, for the home screen and passkey words (utils/homeScreen.ts).
+  const [place] = useState(currentPlace);
+  const phone = onPhone(place, navigator.userAgent);
+  const keeper = passkeyKeeper(place, navigator.userAgent);
+  // On an iPhone, the icon first: only while this browser has had no account, and until the person chooses to stay.
+  const [homeFirst, setHomeFirst] = useState(() => place.kind === 'iphone' && !staysInBrowser() && !signedInHereBefore());
+  // In the icon, signed out, nothing opened yet: the invitation comes in by paste.
+  const pasteHere = place.kind === 'installed' && invite === null && !(pilot?.invited ?? false);
   const [serverUrl, setServerUrl] = useState(pilot?.node ?? DEFAULT_SERVER_URL);
   const [serverUrlHistory, setServerUrlHistory] = useState<string[]>(() => {
     const history = localStorage.getItem('serverUrlHistory');
@@ -302,14 +326,18 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
 
   const nodeUrl = serverUrl || DEFAULT_SERVER_URL;
 
+  // On a phone the node's page opens over Gloki and closes by itself (ibc-go web/static/approve.mjs).
+  const firstStep = phone
+    ? t('council.i.steps.phone1', 'A page from your node opens over Gloki. Your node is the small server that keeps your account.')
+    : t('beta.node.steps.1', 'A second window opens. It belongs to your node, the small server that keeps your account.');
   const steps = (frontDoor ? asNew : newcomer)
     ? [
-        t('beta.node.steps.1', 'A second window opens. It belongs to your node, the small server that keeps your account.'),
+        firstStep,
         t('beta.node.steps.2', 'Your device asks for your fingerprint, face or PIN. That creates your passkey.'),
         t('beta.node.steps.3', 'The window asks if Gloki may use your account. If you approve, Gloki can post and comment for you without asking again. Then you come back here.'),
       ]
     : [
-        t('beta.node.steps.1', 'A second window opens. It belongs to your node, the small server that keeps your account.'),
+        firstStep,
         t('beta.node.steps.2Returning', 'Your device asks for your fingerprint, face or PIN.'),
         t('beta.node.steps.3Returning', 'If the window asks whether Gloki may use your account, approve. Then you come back here.'),
       ];
@@ -352,6 +380,13 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
       <p className={styles.know}>
         {pilot?.nodeReads ?? t('beta.node.know.read', 'Whoever runs your node can read what you store on it. It is not encrypted yet.')}
       </p>
+      {(newcomer || !isBeta) && keeper && (
+        <p className={styles.know}>
+          {keeper === 'apple'
+            ? t('council.i.keeper.apple', 'Your passkey is kept in Apple’s Passwords. With iCloud Keychain on, it is also on your other Apple devices and comes back on a new iPhone.')
+            : t('council.i.keeper.google', 'Your passkey is kept in Google Password Manager. A new Android phone signed in to the same Google account gets it back.')}
+        </p>
+      )}
       {(newcomer || !isBeta) && (
         <p className={styles.know}>
           {t('beta.node.know.lost', 'If you lose your passkey, there is no way back into this account yet.')}
@@ -451,7 +486,9 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     <div className={styles.waiting} role="status">
       <p className={styles.waitingTitle}>{t('beta.node.waiting.title', 'Finish in the other window')}</p>
       <p className={styles.waitingBody}>
-        {t('beta.node.waiting.body', 'Gloki opened a second window. Approve there with your passkey, then come back here. If you do not see it, look behind this window. It can take up to half a minute before you can approve.')}
+        {phone
+          ? t('council.i.waiting.phone', 'Approve on your node’s page with your passkey. It closes by itself and brings you back here. It can take up to half a minute before you can approve.')
+          : t('beta.node.waiting.body', 'Gloki opened a second window. Approve there with your passkey, then come back here. If you do not see it, look behind this window. It can take up to half a minute before you can approve.')}
       </p>
     </div>
   );
@@ -526,6 +563,23 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     result: t('council.c.door.openedResult', 'You opened a link to a result. Sign in to see it.'),
   }[opened];
 
+  // The home screen and passkey hints, above the buttons. Not while the node's window is open.
+  // The beta keeps its own page (not published since 22 Dec 2026); the pilot's invitation page
+  // shows the icon itself (InviteWelcome), so here the pilot gets only the paste field.
+  const homeScreenBlock = !isSigningIn && !isBeta && (
+    <Suspense fallback={null}>
+      {pasteHere && <PasteLink />}
+      {homeFirst && !pilot && (
+        <HomeScreenFirst
+          place={place}
+          link={invite ? invitationToCopy() ?? window.location.href : undefined}
+          onStay={() => setHomeFirst(false)}
+        />
+      )}
+      {phone && <PasskeyCheck />}
+    </Suspense>
+  );
+
   const frontDoorPage = () => (
     <>
       <div className={styles.explain}>
@@ -544,6 +598,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
 
       <div className={styles.act}>
         <Suspense fallback={null}><InAppHint /></Suspense>
+        {homeScreenBlock}
         {!problemAtTop && problemBlock}
         {waitingBlock}
         <div className={styles.choices}>
@@ -649,6 +704,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
         </div>
 
         <div className={styles.act}>
+          {homeScreenBlock}
           {nodeRow}
           {knowBlock}
           {!problemAtTop && problemBlock}

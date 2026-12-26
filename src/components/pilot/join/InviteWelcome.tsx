@@ -6,6 +6,9 @@ import { useI18n } from '../../../i18n';
 import { inAppBrowser, type Invite } from '../../../services/pilot';
 import { creditLine, standingOf } from '../result/site';
 import CopyButton from './CopyButton';
+import HomeScreenFirst from '../../identity/HomeScreenFirst';
+import AddToHomeScreen from '../../identity/AddToHomeScreen';
+import { currentPlace, staysInBrowser } from '../../../utils/homeScreen';
 import styles from './Join.module.scss';
 
 /** Whether a date of the invite is behind us; false when the invite gives none. */
@@ -21,6 +24,10 @@ const InviteWelcome: React.FC<{ invite: Invite; personal: boolean; member?: bool
   const { t, locale } = useI18n();
   const [now] = useState(() => Date.now());
   const inApp = inAppBrowser(navigator.userAgent, window.matchMedia('(display-mode: standalone)').matches) !== null;
+  // Gloki on the home screen (26 Dec 2026): on an iPhone the icon keeps its own ballot paper, so it
+  // comes before joining; on Android it shares the browser's, so it is only offered.
+  const [place] = useState(currentPlace);
+  const [homeFirst, setHomeFirst] = useState(() => !member && !staysInBrowser());
   const ended = isPast(invite.voteCloses, now);
   const late = !ended && isPast(invite.joinBy, now);
   // Anyone can write a link that names any server, so this site's own line on who runs the round
@@ -127,6 +134,11 @@ const InviteWelcome: React.FC<{ invite: Invite; personal: boolean; member?: bool
           </p>
         </div>
       )}
+
+      {!ended && homeFirst && (
+        <HomeScreenFirst place={place} link={window.location.href} onStay={() => setHomeFirst(false)} />
+      )}
+      {!ended && <AddToHomeScreen place={place} />}
 
       <div className={styles.go}>
         {!ended && (
