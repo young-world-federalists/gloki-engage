@@ -1,0 +1,139 @@
+@use '../../styles/variables' as *;
+
+// The home screen suggestion and the paste field: one bordered block, nothing nested in it.
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  padding: $spacing-lg;
+  border: 1px solid $line;
+  border-radius: $radius-md;
+  background: $surface;
+  min-width: 0;
+}
+
+.title {
+  @include section-heading;
+}
+
+.text {
+  margin: 0;
+  font-size: $text-base;
+  line-height: $leading-read;
+  color: $text;
+}
+
+.small {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: $leading-ui;
+  color: $text-soft;
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  gap: $spacing-md;
+  align-items: start;
+  font-size: $text-base;
+  line-height: $leading-read;
+  color: $text;
+}
+
+.stepWords {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  min-width: 0;
+}
+
+.stepNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: $radius-full;
+  border: 1px solid $text;
+  color: $text;
+  font-family: $font-display;
+  font-weight: $font-semibold;
+  font-size: $text-sm;
+  line-height: 1;
+}
+
+.done {
+  margin: 0;
+  font-size: $text-sm;
+  color: $success-text;
+}
+
+.error {
+  margin: 0;
+  font-size: $text-sm;
+  line-height: $leading-ui;
+  color: $error-text;
+}
+
+// Shown only when the browser refused to copy: one tap selects all of it.
+.link {
+  display: block;
+  padding: $spacing-sm;
+  border-radius: $radius-sm;
+  border: 1px solid $line;
+  color: $text;
+  font-size: $text-sm;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+  align-items: center;
+}
+
+.field {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: $touch-target-min;
+  padding: $spacing-sm $spacing-md;
+  border: 1px solid $control-border;
+  border-radius: $radius-md;
+  background: $surface;
+  color: $text;
+  font: inherit;
+  font-size: $text-base;
+}
+
+.label {
+  font-family: $font-display;
+  font-weight: $font-medium;
+  font-size: $text-sm;
+  color: $text;
+}
+
+.textButton {
+  align-self: flex-start;
+  min-height: $touch-target-min;
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: $font-display;
+  font-weight: $font-medium;
+  font-size: $text-sm;
+  color: $text;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
