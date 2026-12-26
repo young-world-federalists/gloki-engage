@@ -11,7 +11,8 @@
 //
 // targets.json:
 //   { "tell": ["github-login", …],          // mentioned on every outage
-//     "targets": [ { "kind": "box" | "node", "name": "box1", "url": "https://…", "keeper": "github-login" }, … ] }
+//     "targets": [ { "kind": "box" | "node", "name": "box1", "url": "https://…", "keeper": "github-login",
+//                    "partner": "name of the other box of its pair" (boxes, optional) }, … ] }
 //
 // It asks each box only GET /health and each node only GET /ibc/app?action=node_info:
 // what anyone may ask. No ballot, vote or person is named in either answer.
@@ -68,7 +69,26 @@ export async function look(target, fetcher = fetch) {
     }
     if (problems.length === 0 && h.ok !== true) problems.push({ code: 'not-ok', text: 'says it is not ok' });
   }
-  return { problems, info: h && typeof h.serving === 'number' ? `carries ${h.serving} ballot contract${h.serving === 1 ? '' : 's'}` : '' };
+  const serving = h && typeof h.serving === 'number' ? h.serving : null;
+  return { problems, serving, info: serving !== null ? `carries ${serving} ballot contract${serving === 1 ? '' : 's'}` : '' };
+}
+
+/**
+ * Two boxes of a pair are asked to carry the same votes. One that carries none
+ * while its partner carries some missed at least one: its /health cannot show
+ * that, and a box from before the partner check (box.mjs, `peers`) does not
+ * say it of its partner. A target names its partner by name ("partner").
+ */
+function comparePairs(targets, seen) {
+  for (const t of targets) {
+    const partner = t.kind === 'box' && t.partner && targets.find((o) => o.name === t.partner);
+    if (!partner) continue;
+    const mine = seen.get(t);
+    const theirs = seen.get(partner);
+    if (mine.serving === 0 && theirs.serving > 0) {
+      mine.problems.push({ code: 'carries-none', text: `carries no ballot contract while its partner ${partner.name} carries ${theirs.serving}: it missed a vote's set-up, and ballots cannot go sealed through the pair for that vote` });
+    }
+  }
 }
 
 /** Looks at every target, and again after a pause at those that were not fine. */
@@ -80,6 +100,7 @@ export async function lookAtAll(targets, { fetcher = fetch, recheckMs = RECHECK_
     await new Promise((r) => setTimeout(r, recheckMs));
     for (const t of troubled) seen.set(t, await look(t, fetcher));
   }
+  comparePairs(targets, seen);
   return seen;
 }
 

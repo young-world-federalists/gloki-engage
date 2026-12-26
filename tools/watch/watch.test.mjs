@@ -71,3 +71,15 @@ test('when it answers again the issue gets a comment and closes', () => {
   assert.deepEqual(back.map((a) => a.do), ['comment', 'close']);
   assert.match(back[0].body, /about 2 hours/);
 });
+
+test('a box that carries no vote while its partner carries some is named', async () => {
+  const a = { kind: 'box', name: 'A', url: 'https://a.example', keeper: 'k1', partner: 'B' };
+  const b = { kind: 'box', name: 'B', url: 'https://b.example', keeper: 'k2', partner: 'A' };
+  const fetcher = async (url) => answer(200, { ...healthy, peers: undefined, serving: url.startsWith('https://a.') ? 2 : 0 });
+  const seen = await lookAtAll([a, b], { fetcher, recheckMs: 1 });
+  assert.deepEqual(seen.get(a).problems, []);
+  assert.equal(seen.get(b).problems[0].code, 'carries-none');
+  // Both carrying some, even different numbers (an abandoned set-up stays on one box), is fine.
+  const both = await lookAtAll([a, b], { fetcher: async (url) => answer(200, { ...healthy, peers: undefined, serving: url.startsWith('https://a.') ? 2 : 1 }), recheckMs: 1 });
+  assert.deepEqual(both.get(b).problems, []);
+});

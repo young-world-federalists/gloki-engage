@@ -13,6 +13,10 @@ did not carry the live vote. This catches both.
   answers for it (502). Trouble if its node, its drand daemon or its last
   count is not ok, if it holds ballots it could not pass to its partner, or if
   it says its **partner** is down or lacks an open vote (`peers` in `/health`).
+- Two boxes of a **pair** (each names the other as `partner`): trouble if one
+  carries no ballot contract while the other carries some. That is how the
+  watcher sees, from outside, a box that missed a vote's set-up before the
+  boxes run the partner check below.
 - Each **node**: `GET /ibc/app?action=node_info`. Down if it does not give the
   node's own reply.
 
@@ -57,7 +61,8 @@ there either.
 {
   "tell": ["github-login-1", "github-login-2"],
   "targets": [
-    { "kind": "box",  "name": "box1",  "url": "https://box.example.org", "keeper": "github-login-1" },
+    { "kind": "box",  "name": "box1",  "url": "https://box.example.org", "keeper": "github-login-1", "partner": "box2" },
+    { "kind": "box",  "name": "box2",  "url": "https://box.example.net", "keeper": "github-login-2", "partner": "box1" },
     { "kind": "node", "name": "node1", "url": "https://node.example.org", "keeper": "github-login-1" }
   ]
 }
