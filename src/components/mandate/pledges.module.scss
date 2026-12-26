@@ -1,0 +1,218 @@
+@use '../../styles/variables' as *;
+
+// Pledges on a result, and the three sheets that write them: the six type roles only
+// (DESIGN_SYSTEM.md, "Pathway screens"). Nothing here has a colour of its own but links and
+// the errors of a form: a late update looks like every other line.
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  scroll-margin-top: $sticky-scroll-offset;
+}
+
+.heading,
+.name {
+  @include type-heading;
+  overflow-wrap: anywhere;
+}
+
+.unread {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-sm;
+}
+
+// Rows divided by a hairline, no boxes.
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  padding: $spacing-lg 0;
+  // "Show all" and a row whose buttons went away hand the focus here.
+  scroll-margin-top: $sticky-scroll-offset;
+
+  & + & {
+    border-top: 1px solid $line;
+  }
+
+  &:first-child {
+    padding-top: 0;
+  }
+}
+
+.facts,
+.update,
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.update {
+  margin-top: $spacing-xs;
+}
+
+.updates {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.words {
+  @include type-body;
+  margin: 0;
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.note,
+.hint,
+.status {
+  @include type-note;
+  margin: 0;
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  color: $text;
+}
+
+.link {
+  @include type-label;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  color: $link;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.fold {
+  @include type-label;
+  width: fit-content;
+  min-height: $touch-target-min;
+  padding: $spacing-md 0;
+  box-sizing: border-box;
+  color: $link;
+  cursor: pointer;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.acts {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin-top: $spacing-xs;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+// ─── The sheets ─────────────────────────────────────────────────────────────
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xl;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0; // a fieldset without its frame, which may shrink
+}
+
+.label {
+  @include type-label;
+  color: $text;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  @include type-note;
+  color: $error-text;
+  margin: 0;
+}
+
+.input,
+.textarea {
+  @include text-field;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.textarea {
+  resize: vertical;
+  line-height: $leading-read;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+}
+
+.option {
+  @include pressable-row;
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  min-height: $touch-target-min;
+  padding: $spacing-sm $spacing-xs;
+  box-sizing: border-box;
+  border-radius: $radius-md;
+  cursor: pointer;
+
+  input {
+    flex: 0 0 auto;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0.125rem 0 0;
+    accent-color: $text;
+  }
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.optionLabel {
+  @include type-body;
+}
+
+.optionNote {
+  @include type-note;
+}
+
+// Off paper: a pledge changes, and paper leaves the group.
+@media print {
+  .section {
+    display: none;
+  }
+}

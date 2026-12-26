@@ -12,6 +12,7 @@ import frG from './fr-g';
 import frH from './fr-h';
 import frP from './fr-p';
 import frS from './fr-s';
+import frR from './fr-r';
 import swA from './sw-a';
 import swB from './sw-b';
 import swC from './sw-c';
@@ -22,6 +23,7 @@ import swG from './sw-g';
 import swH from './sw-h';
 import swP from './sw-p';
 import swS from './sw-s';
+import swR from './sw-r';
 
 export const councilFr: Dictionary = {
   ...frA,
@@ -34,6 +36,7 @@ export const councilFr: Dictionary = {
   ...frH,
   ...frP,
   ...frS,
+  ...frR,
 };
 
 export const councilSw: Dictionary = {
@@ -47,4 +50,5 @@ export const councilSw: Dictionary = {
   ...swH,
   ...swP,
   ...swS,
+  ...swR,
 };

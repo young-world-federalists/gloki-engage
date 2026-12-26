@@ -13,18 +13,21 @@
   @include type-heading;
 }
 
-.heading:focus,
-.subheading:focus {
+.heading:focus {
   outline: none;
 }
 
-// The box's "Back this mandate" brings the reader here: below the app bar.
-.backing {
+// The box brings the reader here: below the app bar.
+.respond {
   scroll-margin-top: $sticky-scroll-offset;
+
+  &:focus {
+    outline: none;
+  }
 }
 
-.decision,
-.backing,
+.outcome,
+.respond,
 .resultsBody {
   display: flex;
   flex-direction: column;

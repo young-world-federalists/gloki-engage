@@ -1,7 +1,8 @@
 // Home's answer to "anything for me?" (council e4, recommendations 2 and 8):
 // what is the reader's turn, what changed since their last visit, and which
 // votes close soon, with one tap to put those dates in their own calendar.
-// Then the calm line when nothing needs them.
+// The reader's own pledge updates show here too (overdue with their turns, the
+// next ones under "Coming up"). Then the calm line when nothing needs them.
 //
 // Requests: the "Your turn" lines are the cards' own (useNowNext), asked for the
 // issues home shows as cards and every open vote, so home asks what it would
@@ -9,6 +10,7 @@
 // results. "What changed" compares the lists home has already read with what
 // this browser kept of the last visit (services/homeSeen.ts). In a secret vote
 // nothing here knows whether the reader voted: the same requests, the same words.
+// The pledge days come from this browser too (services/pledgeDue.ts): no request.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarPlus } from 'lucide-react';
@@ -23,6 +25,8 @@ import { Button } from '../shared';
 import { isDemoDataMode } from '../../services/dataMode';
 import { deviceStorage, readLastSeen, seenScope } from '../../services/lastSeen';
 import { homeNews, notesSince, readHomeSeen, writeHomeSeen, type HomeNews, type HomeSeen } from '../../services/homeSeen';
+import { readPledgeDues, type PledgeDue } from '../../services/pledgeDue';
+import { dayOf, dayWords } from '../../services/pathway/pledges';
 import { followUpsOf, type FollowUp } from '../../services/pathway/followUps';
 import { pathwayFormat } from '../../services/pathway/progressMessages';
 import { closeEntryFor, closesIcs } from '../../services/calendar';
@@ -54,6 +58,7 @@ const NOTES_FROM = 6;
 const MAX_TURNS = 4;
 const MAX_NEWS = 5;
 const MAX_COMING = 3;
+const MAX_DUE = 2;
 const SHORT = 140;
 
 // What this browser kept of the last visit, read once per person and page life: going back to home
@@ -124,6 +129,18 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
   }, [scope, stagesKey]);
 
   const byId = new Map(issues.map((i) => [i.id, i]));
+  // The reader's pledge updates on issues home lists (the title comes from there), soonest first.
+  const [dues] = useState(() => ({ scope, list: readPledgeDues(scope, deviceStorage()) }));
+  const myDues = (dues.scope === scope ? dues.list : readPledgeDues(scope, deviceStorage()))
+    .flatMap((d: PledgeDue) => {
+      const issue = byId.get(d.issueId);
+      return issue ? [{ issue, due: d.due }] : [];
+    });
+  const [now] = useState(() => Date.now());
+  const today = dayOf(now);
+  const overdue = myDues.filter((d) => d.due < today);
+  const dueNext = myDues.filter((d) => d.due >= today).slice(0, MAX_DUE);
+  const pledgePath = (i: ForYouIssue) => demoLink(`/mandate/${i.communityId}/${i.id}#pledges`);
   const opened = (id: string) => readLastSeen(id, deviceStorage(), scope);
 
   // Lines read so far.
@@ -205,8 +222,9 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
 
   // One line per issue: its newest news first (a note before "has a result").
   const shownNews = news.filter((n, i) => byId.has(n.issueId) && news.findIndex((m) => m.issueId === n.issueId) === i);
-  const calm = turns.length === 0 && allRead;
-  const nothing = turns.length === 0 && shownNews.length === 0 && coming.length === 0 && !calm;
+  const yours = turns.length + overdue.length;
+  const calm = yours === 0 && allRead;
+  const nothing = yours === 0 && shownNews.length === 0 && coming.length === 0 && dueNext.length === 0 && !calm;
 
   return (
     <>
@@ -220,7 +238,7 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
           {calm && <p className={styles.calm}>{t('council.h.home.calm', 'Nothing needs you now.')}</p>}
 
           {/* Each line says "Your turn: …" itself: no heading over them. */}
-          {turns.length > 0 && (
+          {yours > 0 && (
             <div className={styles.group}>
               <ul className={styles.rows} role="list">
                 {turns.slice(0, MAX_TURNS).map((i) => (
@@ -229,6 +247,16 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
                       <span className={styles.rowTitle}>{i.title}</span>
                       <span className={styles.rowText}>{lines[i.id]?.line?.text}</span>
                       <span className={styles.rowMeta}>{i.communityName}</span>
+                    </Link>
+                  </li>
+                ))}
+                {overdue.slice(0, MAX_TURNS).map(({ issue, due }) => (
+                  <li key={`pledge ${issue.id}`}>
+                    <Link to={pledgePath(issue)} className={styles.row}>
+                      <span className={styles.rowText}>
+                        {t('council.r.home.overdue', 'Your update on “{title}” was due {date}', { title: issue.title, date: dayWords(due, locale, now) })}
+                      </span>
+                      <span className={styles.rowMeta}>{issue.communityName}</span>
                     </Link>
                   </li>
                 ))}
@@ -264,7 +292,7 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
             </div>
           )}
 
-          {coming.length > 0 && (
+          {(coming.length > 0 || dueNext.length > 0) && (
             <div className={styles.group}>
               <h3 className={styles.groupHeading}>{t('council.h.home.coming', 'Coming up')}</h3>
               <ul className={styles.rows} role="list">
@@ -278,17 +306,30 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
                     </Link>
                   </li>
                 ))}
+                {dueNext.map(({ issue, due }) => (
+                  <li key={`pledge ${issue.id}`}>
+                    <Link to={pledgePath(issue)} className={styles.row}>
+                      <span className={styles.rowText}>
+                        {t('council.r.home.due', 'Your next update on “{title}” is due {date}', { title: issue.title, date: dayWords(due, locale, now) })}
+                      </span>
+                      <span className={styles.rowMeta}>{issue.communityName}</span>
+                    </Link>
+                  </li>
+                ))}
               </ul>
-              <div className={styles.calendar}>
-                <Button variant="secondary" leftIcon={<CalendarPlus size={18} aria-hidden />} onClick={addToCalendar}>
-                  {coming.length > 1
-                    ? t('council.h.home.addAll', 'Add these dates to my calendar')
-                    : t('council.e.addToCalendar', 'Add to calendar')}
-                </Button>
-                <p className={styles.note}>
-                  {t('council.e.calendarNote', 'If the closing time is moved, this entry does not move. Add it again.')}
-                </p>
-              </div>
+              {/* The calendar file is for votes only. */}
+              {coming.length > 0 && (
+                <div className={styles.calendar}>
+                  <Button variant="secondary" leftIcon={<CalendarPlus size={18} aria-hidden />} onClick={addToCalendar}>
+                    {coming.length > 1
+                      ? t('council.h.home.addAll', 'Add these dates to my calendar')
+                      : t('council.e.addToCalendar', 'Add to calendar')}
+                  </Button>
+                  <p className={styles.note}>
+                    {t('council.e.calendarNote', 'If the closing time is moved, this entry does not move. Add it again.')}
+                  </p>
+                </div>
+              )}
             </div>
           )}
         </section>

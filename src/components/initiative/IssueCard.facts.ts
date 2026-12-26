@@ -4,6 +4,7 @@
 import type { Msg, Step } from '../../types/pathway';
 import { voteRules } from '../../services/pathway/decisions.ts';
 import { hasClosed, plannedMode, VOTE_PLAN_PROPERTY, type VotePlanRead } from '../../services/pathway/plan.ts';
+import { isPledgeCategory } from '../../services/pathway/pledges.ts';
 import { BOX } from '../../services/pathway/progressMessages.ts';
 import { SHORT_STEPS, shortStepNumber } from '../../services/pathway/shortPath.ts';
 
@@ -31,17 +32,19 @@ const sameId = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerC
 
 /**
  * The count in one read's answer, in the shapes both layers give:
- * - Causes, `get_comments`: the causes are the comments that answer nothing (replies are talk), not deleted.
+ * - Causes, `get_comments`: the causes are the comments that answer nothing (replies are talk), not deleted, and not
+ *   pledges. The demo answers an array.
  * - Solutions, `get_proposals`: every solution added.
  * - Vote, `get_allocations`: one entry per person who sent an open ballot, by their id.
  * - Mandate, `get_total_conviction`: `count`, the people who back it.
  * Null when the answer is not in that shape.
  */
 export function countIn(step: CountedStep, raw: unknown, reader: string): CardCount | null {
+  if (step === 'discussion' && Array.isArray(raw)) return countIn(step, { ...(raw as unknown[]) }, reader);
   if (!isObj(raw)) return null;
   switch (step) {
     case 'discussion': {
-      const roots = Object.values(raw).filter((c) => isObj(c) && !c.parentId && !c.deleted);
+      const roots = Object.values(raw).filter((c) => isObj(c) && !c.parentId && !c.deleted && !isPledgeCategory(c.category));
       return { n: roots.length, mine: null };
     }
     case 'proposals':

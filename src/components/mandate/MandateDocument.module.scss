@@ -48,7 +48,7 @@
   color: $text-soft;
 }
 
-/* ----- Who decided it, of how many; that it binds nobody ----- */
+/* ----- A vote with no winner: the line that says so, and who voted ----- */
 .lead {
   display: flex;
   flex-direction: column;
@@ -56,8 +56,7 @@
   max-width: 66ch;
 }
 
-.leadFirst,
-.decision {
+.outcome {
   margin: 0;
   font-size: $text-base;
   line-height: 1.6;
@@ -91,11 +90,27 @@
   }
 }
 
-// Backing, sharing, printing: on screen only, never on paper.
-.actions {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-lg;
+// A result with a winner. Its parts come from several files, some shared with the issue page,
+// where an h2 is smaller: here every h2 is one size, so the h3 under it reads as under it.
+.result {
+  h2 {
+    @include section-heading;
+  }
+
+  > * + * {
+    padding-top: $spacing-xl;
+    border-top: 1px solid $line;
+  }
+
+  // The line under the title belongs to it.
+  > .masthead {
+    gap: $spacing-sm;
+  }
+
+  // What happened next: nothing at all until there is a note, or an author to write one.
+  > .slot:empty {
+    display: none;
+  }
 }
 
 .section {
@@ -139,13 +154,6 @@
   margin: 0;
 }
 
-.assessments {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-sm;
-  padding-top: $spacing-sm;
-}
-
 .articles {
   list-style: none;
   margin: 0;
@@ -176,79 +184,39 @@
   }
 }
 
-.articleTitle {
-  @include card-title;
-  margin: 0 0 $spacing-xs;
-}
-
 .articleBody {
-  margin: 0;
+  margin: 0 0 $spacing-xs;
   font-size: $text-base;
   line-height: 1.6;
   color: $text;
   max-width: 66ch;
 }
 
-.indicators {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-// Each measure is a ruled row: the name, then its target and how it is measured.
-.indicator {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: $spacing-xs $spacing-md;
-  padding: $spacing-md 0;
-  border-top: 1px solid $line;
-}
-
-.indicatorLabel {
-  margin: 0;
-  flex: 1 1 12rem;
-  font-size: $text-base;
-  line-height: 1.5;
-  color: $text;
-}
-
-.indicatorTarget {
-  margin: 0 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  font-family: $font-display;
-  font-size: $text-sm;
-  font-weight: $font-semibold;
-  text-align: right;
-  color: $text;
-}
-
-.indicatorMeta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-
-.indicatorMetaItem {
-  font-family: $font-body;
-  font-size: $text-xs;
-  font-weight: $font-normal;
-  color: $text-soft;
-}
-
-/* ----- How this was decided ----- */
-.decided {
+/* ----- Who took part, and how the vote went ----- */
+.howVoted {
   display: flex;
   flex-direction: column;
   gap: $spacing-sm;
-  padding-top: $spacing-xl;
-  border-top: 1px solid $text;
 }
 
+.howSummary {
+  width: fit-content;
+  min-height: $touch-target-min;
+  padding: $spacing-md 0;
+  box-sizing: border-box;
+  color: $text;
+  cursor: pointer;
+
+  h3 {
+    display: inline;
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.facts,
 .options,
 .dates {
   margin: 0;
@@ -285,7 +253,7 @@
   overflow-wrap: anywhere;
 }
 
-.decidedNote {
+.votedNote {
   margin: 0;
   max-width: 66ch;
   font-size: $text-sm;
@@ -307,6 +275,9 @@
 // The quiet switch between the text and its data form.
 .dataLink {
   align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
   background: none;
   border: 0;
   padding: 0;
@@ -323,7 +294,12 @@
   }
 }
 
-.printOnly {
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.printOnly,
+.printLine {
   display: none;
 }
 
@@ -437,8 +413,8 @@
   border: 0;
 }
 
-// On paper: the whole text, measures included, no switches, and a last line that
-// says where and when the copy was made.
+// On paper: the vote's record, what we count and the steps, no switches and nobody's pledge, and a
+// last line that says where and when the copy was made.
 @media print {
   .document {
     border: 0;
@@ -446,17 +422,21 @@
     padding: 0;
   }
 
+  .howSummary {
+    list-style: none;
+  }
+
   .dataLink,
   .verifyInfo,
-  .actions,
-  .copyBtn {
+  .screenOnly,
+  .slot,
+  .spec {
     display: none;
   }
 
   .article,
-  .indicator,
   .option,
-  .decidedNote {
+  .votedNote {
     break-inside: avoid;
   }
 
@@ -472,12 +452,10 @@
     overflow-wrap: anywhere;
   }
 
-  .specCode {
-    max-height: none;
-    overflow: visible;
-    white-space: pre-wrap;
-    background: none;
+  .printLine {
+    display: block;
+    margin: 0;
+    font-size: 10pt;
     color: #000;
-    border-color: #000;
   }
 }

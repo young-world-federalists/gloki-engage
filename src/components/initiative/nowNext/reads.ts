@@ -11,6 +11,7 @@ import type { IMethod } from '../../../services/interfaces';
 import { resolveInitiativeStageContract } from '../../../services/contracts/initiative';
 import { readBallotSources } from '../../../services/contracts/issuePlan';
 import type { Allocations, Backings, RuleSolution } from '../../../services/pathway/ballotRule';
+import { isPledgeCategory } from '../../../services/pathway/pledges';
 import type { Step } from '../../../types/pathway';
 
 type StageKey = 'problemVoteContractId' | 'discussionContractId' | 'proposalsContractId' | 'voteContractId';
@@ -53,7 +54,7 @@ export async function readCauses(serverUrl: string, publicKey: string, issueId: 
   ]);
   const list = rawComments && typeof rawComments === 'object' ? Object.values(rawComments as Record<string, unknown>) : [];
   const causes = list.filter(
-    (c): c is Record<string, unknown> => isObj(c) && !c.deleted && !c.parentId && c.category !== 'ready',
+    (c): c is Record<string, unknown> => isObj(c) && !c.deleted && !c.parentId && c.category !== 'ready' && !isPledgeCategory(c.category),
   );
   const ids = new Set(causes.map((c) => String(c.id)));
   const people = new Set(causes.map((c) => String(c.author ?? '').toLowerCase()).filter(Boolean));

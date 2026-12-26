@@ -14,7 +14,7 @@ import { initModification } from './demoContracts/modification';
 import { initDiscussion } from './demoContracts/discussion';
 import { PERSONAS, pick } from './fixtures/identity';
 import { INITIATIVES, type SeedInitiative } from './fixtures/problems';
-import { PROPOSALS_BY_KEY, DISCUSSION_SEED_BY_KEY, type DiscussionSeed, PROPOSAL_COMMITMENTS_BY_KEY, PROPOSAL_EXPERT_REVIEWS_BY_KEY, PROPOSAL_AUTHOR_EXTRAS_BY_KEY, PROPOSAL_IMPACT_ASSESSMENTS_BY_KEY, DISCUSSION_VOTES_BY_KEY, EXPERTS } from './fixtures/deliberation';
+import { PROPOSALS_BY_KEY, DISCUSSION_SEED_BY_KEY, type DiscussionSeed, PROPOSAL_COMMITMENTS_BY_KEY, PROPOSAL_EXPERT_REVIEWS_BY_KEY, PROPOSAL_AUTHOR_EXTRAS_BY_KEY, PROPOSAL_IMPACT_ASSESSMENTS_BY_KEY, DISCUSSION_VOTES_BY_KEY, EXPERTS, adaptationDiscussionSeed, adaptationStageLog } from './fixtures/deliberation';
 import { CONVICTION_BY_KEY } from './fixtures/mandate';
 import {
   votePattern,
@@ -44,6 +44,9 @@ const SEED_FLAG = 'gloki_demo_seeded_';
 const VIEWER_AUTHORED_KEY = 'databroker';
 const VIEWER_AUTHORED_SOLUTION =
   'Give every person one place to see, correct, and delete what brokers hold on them — a single request that reaches every registered broker at once, answered in plain language within 14 days.';
+
+/** The one result with pledges on it, whose co-author the viewer is. */
+const PLEDGED_KEY = 'adaptation';
 
 function isAlreadySeeded(communityId: string): boolean {
   return localStorage.getItem(SEED_FLAG + communityId) === 'true';
@@ -290,7 +293,10 @@ function seedDemoCommunity(
     // have a seed (today: misinfo). Registering the contract id makes
     // useFlowContract JOIN it and read the rich seed; un-seeded initiatives have
     // no stored id, so their discussion deploys fresh and opens empty.
-    const discSeed = DISCUSSION_SEED_BY_KEY[seed.key];
+    // The issue with a result also has pledges, dated from now (adaptationDiscussionSeed).
+    const discSeed = seed.key === PLEDGED_KEY
+      ? adaptationDiscussionSeed(author.publicKey, publicKey)
+      : DISCUSSION_SEED_BY_KEY[seed.key];
     if (discSeed) {
       const discId = deployStageContract('discussion_contract.py', initiativeId, seed.title);
       // S35 (F3): seeded comment votes, keyed by the same initiative `key`, spread
@@ -459,6 +465,20 @@ function seedDemoCommunity(
         },
       },
     } as IMethod, publicKey);
+
+    // The viewer can move the pledged result on: log an update, set the aim.
+    if (seed.key === PLEDGED_KEY) {
+      initiativeWrite(initiativeId, {
+        name: 'add_co_author',
+        values: { public_key: publicKey },
+      } as IMethod, author.publicKey);
+      // When its vote ended, and so when it is reviewed. Its members then: the personas, the expert and the viewer.
+      const log = adaptationStageLog(author.publicKey, PERSONAS.length + 2, new Set(voters.map((v) => v.publicKey)).size);
+      initiativeWrite(initiativeId, {
+        name: 'set_property',
+        values: { key: STAGE_LOG_PROPERTY, value: JSON.stringify(log) },
+      } as IMethod, author.publicKey);
+    }
 
     // Capture the 'water' initiative id for the Write-Together draft tag below.
     if (seed.key === 'water') waterInitiativeId = initiativeId;

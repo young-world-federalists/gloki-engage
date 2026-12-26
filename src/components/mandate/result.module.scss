@@ -1,0 +1,176 @@
+@use '../../styles/variables' as *;
+
+// The parts of the result page: agreeing, pledging, the count, the review, organisations. Only
+// the six type roles (DESIGN_SYSTEM.md, "Pathway screens"), because AgreeWithResult is on the
+// issue page too. On the result page MandateDocument sets the size of every h2 of its sheet.
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+// Groups inside a section stand further apart than the lines of one.
+.groups {
+  gap: $spacing-xl;
+}
+
+.heading,
+.subheading {
+  @include type-heading;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.text {
+  @include type-body;
+  @include tabular-nums;
+  margin: 0;
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  @include type-note;
+  margin: 0;
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+}
+
+.act {
+  margin-top: $spacing-sm;
+}
+
+// Agreeing: the state, its one button, and the rule on a line of its own.
+.answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs $spacing-md;
+  margin-top: $spacing-xs;
+}
+
+.mine {
+  @include type-body;
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin: 0;
+
+  svg {
+    flex: none;
+  }
+}
+
+.rule {
+  @include type-note;
+  flex-basis: 100%;
+  margin: 0;
+}
+
+// The promise stands apart from the tap that promises nothing.
+.apart {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  margin-top: $spacing-lg;
+}
+
+.fold {
+  @include type-label;
+  width: fit-content;
+  min-height: $touch-target-min;
+  padding: $spacing-md 0;
+  box-sizing: border-box;
+  color: $link;
+  cursor: pointer;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.countries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  max-width: 24rem;
+}
+
+.country {
+  @include type-note;
+  @include tabular-nums;
+  color: $text;
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-md;
+}
+
+.reports {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-sm $spacing-lg;
+}
+
+.link {
+  @include type-label;
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  color: $link;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+
+  &:focus-visible {
+    @include focus-ring;
+    border-radius: $radius-sm;
+  }
+}
+
+// ─── The two small sheets ───────────────────────────────────────────────────
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  padding-bottom: $spacing-xl;
+}
+
+.input {
+  @include text-field;
+  box-sizing: border-box;
+  min-width: 0;
+  resize: vertical;
+}
+
+.error {
+  @include type-note;
+  color: $error-text;
+  margin: 0;
+}
+
+@media print {
+  .section {
+    break-inside: avoid;
+  }
+
+  .screenOnly {
+    display: none;
+  }
+}

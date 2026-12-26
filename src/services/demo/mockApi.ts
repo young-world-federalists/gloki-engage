@@ -8,7 +8,7 @@ import { initCommunity } from './demoContracts/community';
 import { seedAllDemoCommunities } from './seedDemoCommunity';
 import { clearStageContractCache } from '../contracts/initiative';
 
-export const DEMO_VERSION = 'global-v23';
+export const DEMO_VERSION = 'global-v24';
 const DEMO_VERSION_KEY = 'gloki_demo_version';
 
 // Remove all demo-owned localStorage (registry, per-contract state, seed flags)

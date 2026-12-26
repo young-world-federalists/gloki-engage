@@ -1,5 +1,6 @@
 import { contractRead, contractWrite } from '../../../../services/api';
 import type { IMethod } from '../../../../services/interfaces';
+import { withoutPledges, type PledgeCategory } from '../../../../services/pathway/pledges';
 import { normalizeSources, type SourceLink } from '../../../../utils/sources';
 
 export type CommentCategory = 'evidence' | 'impact' | 'solutions' | 'concerns';
@@ -83,7 +84,7 @@ export async function addComment(
   contractId: string,
   text: string,
   parentId: string | null,
-  category?: CommentCategory,
+  category?: CommentCategory | PledgeCategory,
   sources: SourceLink[] = [],
 ) {
   return await contractWrite({
@@ -156,6 +157,7 @@ export async function getCommentVotes(serverUrl: string, publicKey: string, cont
     .map((v) => ({ voter: v.voter, commentId: v.commentId, direction: v.direction as 'up' | 'down' }) as CommentVote);
 }
 
+/** The discussion's comments. Pledges are kept as comments too, and are never part of it (services/pathway/pledges.ts). */
 export async function getComments(
   serverUrl: string,
   publicKey: string,
@@ -168,7 +170,7 @@ export async function getComments(
     method: { name: 'get_comments', values: {} } as IMethod,
   });
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, RawComment>;
-  return Object.values(obj).map(normalizeComment);
+  return withoutPledges(Object.values(obj).map(normalizeComment));
 }
 
 // ===========================================================================
