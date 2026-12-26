@@ -358,7 +358,8 @@
   display: inline-flex;
   align-items: center;
   min-height: $touch-target-min;
-  padding: 0 $spacing-md;
+  // The block padding shows only where a chip names a whole date and takes two lines.
+  padding: $spacing-xs $spacing-md;
   border: 1px solid $control-border;
   border-radius: $radius-md;
   background: $surface;

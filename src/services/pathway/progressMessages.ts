@@ -173,7 +173,7 @@ export const BOX = {
   voteYouVoted: () => msg('pathway.box.voteYouVoted', 'You voted.'),
   voteYouVotedResults: () => msg('pathway.box.voteYouVotedResults', 'You voted. See the results so far.'),
   voteYouVotedSecret: (date: string) => msg('pathway.box.voteYouVotedSecret', 'You voted. Results after {date}.', { date }),
-  mandateYou: () => msg('pathway.box.mandateYou', 'Back it to show you still agree with it. It does not use your points.'),
+  mandateYou: () => msg('pathway.box.mandateYou', 'You can say you agree with the result. It does not use your points.'),
 
   // "You", for people who cannot act.
   join: (community: string) => msg('pathway.box.join', 'To take part, join {community}.', { community }),
@@ -190,10 +190,10 @@ export const BOX = {
     msg('pathway.box.verifyVoteNoCount', 'Only verified members can vote. If you are verified before voting closes, you can still vote.'),
   verifyMandate: (r: number, n: number) =>
     msgN('pathway.box.verifyMandate', r, {
-      one: 'Only verified members can back the mandate. You need 1 vouch; you have {n}.',
-      other: 'Only verified members can back the mandate. You need {r} vouches; you have {n}.',
+      one: 'Only verified members can say they agree with the result. You need 1 vouch; you have {n}.',
+      other: 'Only verified members can say they agree with the result. You need {r} vouches; you have {n}.',
     }, { r, n }),
-  verifyMandateNoCount: () => msg('pathway.box.verifyMandateNoCount', 'Only verified members can back the mandate.'),
+  verifyMandateNoCount: () => msg('pathway.box.verifyMandateNoCount', 'Only verified members can say they agree with the result.'),
   notOnList: () =>
     msg('pathway.box.notOnList', "You are not on this vote's voter list. It was fixed when the secret vote was set up. You can follow the result."),
   notOnListUnverified: () =>
@@ -381,7 +381,7 @@ export const MOVING = {
   effectVoteCloses: () => msg('pathway.moving.effectVoteCloses', 'Nobody can add or back solutions after this. Causes close.'),
   effectVoteOpen: () => msg('pathway.moving.effectVoteOpen', 'Anyone who can read this issue will see who gave hearts to what.'),
   effectEndOpen: () =>
-    msg('pathway.moving.effectEndOpen', 'Voting ends now. The solution with the most hearts becomes the mandate. Nobody can vote after this.'),
+    msg('pathway.moving.effectEndOpen', 'Voting ends now. The solution with the most hearts is the result. Nobody can vote after this.'),
   effectEndOpenNoWinner: () => msg('pathway.moving.effectEndOpenNoWinner', 'Voting ends now. Nobody can vote after this.'),
   effectPublish: () => msg('pathway.moving.effectPublish', 'The result is published as counted.'),
 

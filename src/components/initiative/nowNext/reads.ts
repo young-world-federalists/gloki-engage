@@ -166,3 +166,19 @@ export async function moveIssue(serverUrl: string, publicKey: string, issueId: s
   });
   if (isObj(result) && typeof result.error === 'string') throw new Error(result.error);
 }
+
+/**
+ * Who said the problem matters to them, and who said it is not for them: 'up' or 'down' by id. A short
+ * issue's Problem reads this in place of the reader's own answer (`readMySecond`): the starter is left out
+ * of its count, which the tally alone cannot do. The same single request for every reader. A demo issue
+ * whose part does not exist yet has no answers.
+ */
+export async function readSeconds(serverUrl: string, publicKey: string, issueId: string): Promise<Record<string, 'up' | 'down'>> {
+  const contractId = await partOf(serverUrl, publicKey, issueId, 'problemVoteContractId');
+  if (!contractId) return {};
+  const raw = await ask(serverUrl, publicKey, contractId, 'get_votes');
+  if (!isObj(raw)) throw new Error('Who said it matters could not be read');
+  const out: Record<string, 'up' | 'down'> = {};
+  for (const [id, vote] of Object.entries(raw)) if (vote === 'up' || vote === 'down') out[id] = vote;
+  return out;
+}

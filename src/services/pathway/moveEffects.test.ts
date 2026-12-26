@@ -165,7 +165,7 @@ test('End an open vote with a fixed close: refused before it unless everyone vot
   const allIn = effects('endVote', openVote('fixed', SOON, { voters: 5 }));
   assert.equal(allIn.refusal, null);
   assert.deepEqual(allIn.warnings, []);
-  assert.deepEqual(allIn.does, ['Voting ends now. The solution with the most hearts becomes the mandate. Nobody can vote after this.']);
+  assert.deepEqual(allIn.does, ['Voting ends now. The solution with the most hearts is the result. Nobody can vote after this.']);
 });
 
 test('End an open vote with a planned close, or none: who is left out, and the planned date', () => {
@@ -175,7 +175,7 @@ test('End an open vote with a planned close, or none: who is left out, and the p
     'Voting was planned to close Fri 8 Jan, 18:00 EAT.',
     'Voted: 2 of the 5 members who can vote. Ending now leaves the others out.',
   ]);
-  assert.deepEqual(advisory.does, ['Voting ends now. The solution with the most hearts becomes the mandate. Nobody can vote after this.']);
+  assert.deepEqual(advisory.does, ['Voting ends now. The solution with the most hearts is the result. Nobody can vote after this.']);
   // After the planned date only the count is said.
   assert.deepEqual(effects('endVote', openVote('advisory', GONE)).warnings, [
     'Voted: 2 of the 5 members who can vote. Ending now leaves the others out.',
@@ -200,7 +200,7 @@ test('End an open vote: a tie and an empty vote say no solution would win', () =
   // No one who may vote has voted, but someone else's hearts make a leader: there is a result.
   const others = effects('endVote', openVote('none', null, { voters: 0 }), { leaders: ['a'] });
   assert.deepEqual(others.warnings, ['Voted: 0 of the 5 members who can vote. Ending now leaves the others out.']);
-  assert.deepEqual(others.does, ['Voting ends now. The solution with the most hearts becomes the mandate. Nobody can vote after this.']);
+  assert.deepEqual(others.does, ['Voting ends now. The solution with the most hearts is the result. Nobody can vote after this.']);
 });
 
 test('Publish a secret vote: refused until counted, then published as counted', () => {

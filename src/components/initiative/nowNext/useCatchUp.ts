@@ -9,6 +9,7 @@ import { useI18n } from '../../../i18n';
 import { catchUp, deviceStorage, readLastSeen, seenScope, writeLastSeen, type CatchUp, type LastSeen } from '../../../services/lastSeen';
 import { isDemoDataMode } from '../../../services/dataMode';
 import { useAppSelector } from '../../../store/hooks';
+import { heldBack } from './moving';
 import type { NowNextState } from './useProgressInput';
 
 export interface CatchUpNews {
@@ -55,7 +56,7 @@ export function useCatchUp(state: NowNextState, remember = true): CatchUpNews {
 
   // The step the reader is held on is not news yet: the live notice speaks for it.
   const news = frozen?.id === issueId ? frozen.news : null;
-  if (!news || state.snapshot.liveStage !== state.snapshot.shownStage) return { text: null, addedYou: null };
+  if (!news || heldBack(state)) return { text: null, addedYou: null };
 
   const parts: string[] = [];
   if (news.movedTo) parts.push(t('pathway.nowNext.sinceMoved', 'It moved to {stage}.', { stage: state.format.stage(news.movedTo) }));

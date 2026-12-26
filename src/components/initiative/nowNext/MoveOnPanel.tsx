@@ -19,6 +19,10 @@
 // while it writes (the move, its record, its planned date), then reads once
 // on their events, as every page does; only if no event brought the new step
 // within a few seconds does it read itself (snapshot.settle).
+//
+// A short issue opens its solutions with two moves (openSolutions.ts), under one
+// hold of the reads. When only the first goes through, solutions work already:
+// the row says so, and the move button says "Finish opening solutions".
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../../i18n';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
@@ -29,7 +33,9 @@ import { appendStageLog, readIssuePlans, saveStagePlan } from '../../../services
 import { pageStatus } from '../../../services/liveSync';
 import { closingTime, logEntryFor, makeStagePlan } from '../../../services/pathway/plan';
 import { moveEffects, nextStep, type MoveFacts } from '../../../services/pathway/moveEffects';
-import { MOVING, msgText } from '../../../services/pathway/progressMessages';
+import { openedTimetable } from '../../../services/pathway/shortPath';
+import { saveOpenedTimetable } from '../../../services/contracts/timetable';
+import { MOVING, SHORT, msgText } from '../../../services/pathway/progressMessages';
 import type { ShareClose } from '../../../services/pathway/messages';
 import type { Allocations } from '../../../services/pathway/ballotRule';
 import type { AuthorTool, MoveId, ProgressView, StageLogEntry, StagePlanV1, Step } from '../../../types/pathway';
@@ -40,6 +46,8 @@ import AddMoverSheet from './AddMoverSheet';
 import CloseTimeSheet from './CloseTimeSheet';
 import DateChips from './DateChips';
 import { defaultPlanChip, pickedMoment, planChips, type DatePick } from './dates';
+import MoveDateSheet from './MoveDateSheet';
+import { openSolutions } from './openSolutions';
 import PlanDateSheet from './PlanDateSheet';
 import StartVoteSheet, { type VoteStarted } from './StartVoteSheet';
 import ShareMessageButton, { ShareSheet } from './ShareMessageButton';
@@ -69,12 +77,16 @@ export interface MoveOnPanelProps {
   addedYou?: string | null;
 }
 
-type Sheet = 'menu' | 'planDate' | 'changeClose' | 'addMover' | 'tell' | 'startVote' | null;
+type Sheet = 'menu' | 'planDate' | 'moveDate' | 'changeClose' | 'addMover' | 'tell' | 'startVote' | null;
 
 interface Confirm {
   move: Exclude<MoveId, 'startVote'>;
   facts: MoveFacts;
   allocations: Allocations | null;
+  /** The contract's stage when it opened: a short issue's confirmation closes once someone else moved it on. */
+  from: Step;
+  /** Finishing solutions whose opening is not on record: the dates still have to move along with it. */
+  datesDue?: boolean;
 }
 
 interface Done {
@@ -84,32 +96,47 @@ interface Done {
   entry: StageLogEntry | null;
   /** The planned date that was not saved, to try again. */
   plan: StagePlanV1 | null;
+  /** A short issue's solutions: open, or half open (the second move is left). */
+  opened?: 'open' | 'half';
+  /** The time solutions opened (ms), while the dates that move along with it are not saved. */
+  datesFrom?: number | null;
 }
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
 /** The success row: what happened, and "Tell the members" (the message opens in a sheet). */
-function MovedRow({ state, done, onRetryLog, onRetryPlan, retrying, rowRef }: {
+function MovedRow({ state, done, onRetryLog, onRetryPlan, onRetryDates, retrying, rowRef }: {
   state: NowNextState;
   done: Done;
   onRetryLog: () => void;
   onRetryPlan: () => void;
+  onRetryDates: () => void;
   retrying: boolean;
   rowRef: React.RefObject<HTMLDivElement | null>;
 }) {
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
+  // Someone else may finish the opening while this row still shows.
+  const half = done.opened === 'half' && state.contractStage === 'discussion';
   return (
     <div ref={rowRef} tabIndex={-1} className={`${styles.success} ${styles.focusable}`}>
       <p className={styles.does}>
-        {t('pathway.nowNext.moved', 'Moved to {stage}.', { stage: state.format.stage(done.stage) })}{' '}
-        <ShareMessageButton
-          kind="tellMembers"
-          issueId={state.issueId}
-          communityId={state.communityId}
-          stage={done.stage}
-          close={done.close}
-          look="inline"
-        />
+        {done.opened
+          ? msgText(t, tn, half ? SHORT.halfDone() : SHORT.opened())
+          : t('pathway.nowNext.moved', 'Moved to {stage}.', { stage: state.format.stage(done.stage) })}
+        {/* Half open: what is left to do comes first, its button is right below. */}
+        {!half && (
+          <>
+            {' '}
+            <ShareMessageButton
+              kind="tellMembers"
+              issueId={state.issueId}
+              communityId={state.communityId}
+              stage={done.stage}
+              close={done.close}
+              look="inline"
+            />
+          </>
+        )}
       </p>
       {done.entry && (
         <div className={styles.statusBlock}>
@@ -127,6 +154,14 @@ function MovedRow({ state, done, onRetryLog, onRetryPlan, retrying, rowRef }: {
           </button>
         </div>
       )}
+      {typeof done.datesFrom === 'number' && (
+        <div className={styles.statusBlock}>
+          <p className={styles.warningNote}>{msgText(t, tn, SHORT.datesUnsaved())}</p>
+          <button type="button" className={styles.textButton} disabled={retrying} onClick={onRetryDates}>
+            {t('pathway.nowNext.tryAgain', 'Try again')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -138,7 +173,7 @@ export default function MoveOnPanel({
   const dispatch = useAppDispatch();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
-  const { input, format, stage } = state;
+  const { input, format, stage, contractStage, short } = state;
   const row = view.authorRow;
 
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -180,7 +215,12 @@ export default function MoveOnPanel({
 
   if (!row || !input) return null;
   const move = row.move;
-  const label = move ? msgText(t, tn, MOVING.label(move)) : '';
+  // A short issue's confirmation is for the stage it opened at: once the issue is past it (someone else
+  // moved it), the row below says what is left. Not while this page's own moves are on their way.
+  const asking = confirm && short && !moving && confirm.from !== contractStage ? null : confirm;
+  const opening = asking?.move === 'openSolutions' || asking?.move === 'finishSolutions' ? asking.move : null;
+  const shownMove = opening ?? move;
+  const label = shownMove ? msgText(t, tn, MOVING.label(shownMove)) : '';
   const next = nextStep(stage);
 
   /** Reads the stage and counts again, then opens the confirmation (or the start sheet). */
@@ -192,10 +232,10 @@ export default function MoveOnPanel({
     setChecking(true);
     try {
       const [plans] = await Promise.all([readIssuePlans(serverUrl, publicKey, state.issueId), state.reread()]);
-      if (isLater(plans.stage, stage)) {
+      if (isLater(plans.stage, contractStage)) {
         const moved = plans.stage as Step;
         setOtherMoved(moved);
-        pageStatus.say(t('pathway.nowNext.otherMoved', 'Someone else already moved it to {stage}.', { stage: format.stage(moved) }));
+        pageStatus.say(otherMovedText(moved));
         state.snapshot.show();
         return;
       }
@@ -204,12 +244,19 @@ export default function MoveOnPanel({
         return;
       }
       const moveFacts: MoveFacts = {};
+      let datesDue = false;
       let allocations: Allocations | null = null;
       if (move === 'toSolutions') {
         const causes = await readCauses(serverUrl, publicKey, state.issueId, true);
         if (causes && state.members.length > 0) {
           moveFacts.causePeople = causes.people.filter((p) => state.members.some((m) => same(m, p))).length;
         }
+      } else if (move === 'openSolutions') {
+        // Null is a demo issue nobody has named a cause on yet (its part does not exist).
+        moveFacts.causes = (await readCauses(serverUrl, publicKey, state.issueId))?.causes ?? 0;
+      } else if (move === 'finishSolutions') {
+        // Whoever opened them left before the record and the dates were written (a closed page).
+        datesDue = logEntryFor(plans.log, 'discussion') === null;
       } else if ((move === 'endVote' || move === 'publish') && !state.secret) {
         const vote = await readOpenVote(serverUrl, publicKey, state.issueId, true);
         if (vote) {
@@ -222,7 +269,7 @@ export default function MoveOnPanel({
       }
       const target = nextStep(stage);
       setPlanPick(target === 'discussion' || target === 'proposals' ? { kind: 'chip', id: defaultPlanChip(target) } : { kind: 'none' });
-      setConfirm({ move, facts: moveFacts, allocations });
+      setConfirm({ move, facts: moveFacts, allocations, from: contractStage, datesDue });
       focusNext.current = 'title';
     } catch (err) {
       console.error('[NowNext] check before a move failed:', err);
@@ -231,6 +278,13 @@ export default function MoveOnPanel({
       setChecking(false);
     }
   };
+
+  /** Someone else (or this mover, on another page) got there first. */
+  const otherMovedText = (moved: Step): string =>
+    // From half open to open, the step on screen is the same: say what is true now.
+    short && moved === 'proposals'
+      ? msgText(t, tn, SHORT.opened())
+      : t('pathway.nowNext.otherMoved', 'Someone else already moved it to {stage}.', { stage: format.stage(moved) });
 
   const cancel = () => {
     setConfirm(null);
@@ -295,6 +349,137 @@ export default function MoveOnPanel({
     } finally {
       release();
       setMoving(false);
+    }
+  };
+
+  // ─── A short issue's solutions ───
+
+  /**
+   * Solutions are open (`at` 'proposals') or half open ('discussion'): the record, the dates that
+   * move along when they opened late, the step on screen, focus on the row that says so.
+   */
+  const afterOpening = async (at: 'discussion' | 'proposals', how: { skipLog: boolean; leavesProblem: boolean; dates: boolean }, release: () => void) => {
+    if (!serverUrl || !publicKey) return;
+    const now = Date.now();
+    dispatch(setInitiativeStage({ initiativeId: state.issueId, stage: at }));
+    let entryLeft: StageLogEntry | null = null;
+    if (!how.skipLog) {
+      const entry = logEntry(at, publicKey, new Date(now).toISOString(), input, state, null, facts, how.leavesProblem);
+      try {
+        await appendStageLog(serverUrl, publicKey, state.issueId, entry);
+      } catch (err) {
+        console.error('[NowNext] stage log append failed:', err);
+        entryLeft = entry;
+      }
+    }
+    // Opened on time, no date changes: nothing to read or write.
+    let datesFrom: number | null = null;
+    if (how.dates && short && openedTimetable(short, now) !== short) {
+      try {
+        await saveOpenedTimetable(serverUrl, publicKey, state.issueId, now);
+      } catch (err) {
+        console.error('[NowNext] dates not saved after opening solutions:', err);
+        datesFrom = now;
+      }
+    }
+    release();
+    await state.snapshot.settle(at);
+    state.snapshot.show();
+    setConfirm(null);
+    setDone({ stage: at, close: null, entry: entryLeft, plan: null, opened: at === 'proposals' ? 'open' : 'half', datesFrom });
+    focusNext.current = 'done';
+    onMoved?.('proposals');
+  };
+
+  const doOpen = async () => {
+    if (!asking || !opening || !serverUrl || !publicKey || moving) return;
+    // The page's own events already say that someone else moved it: no passkey is asked for nothing.
+    const live = state.snapshot.liveStage;
+    if (isLater(live, asking.from)) {
+      setConfirm(null);
+      setFailure(null);
+      setOtherMoved(live);
+      state.snapshot.show();
+      return;
+    }
+    const from = opening === 'openSolutions' ? 'problem' : 'discussion';
+    setMoving(true);
+    setFailure(null);
+    const release = holdContract(state.issueId);
+    try {
+      const outcome = await openSolutions(async (to) => {
+        markOwnMove(state.issueId, to);
+        await moveIssue(serverUrl, publicKey, state.issueId, to);
+      }, from);
+      if (outcome.at === 'proposals') {
+        await afterOpening('proposals', { skipLog: false, leavesProblem: from === 'problem', dates: from === 'problem' || !!asking.datesDue }, release);
+        return;
+      }
+      console.error('[NowNext] opening solutions stopped:', outcome.error);
+      clearOwnMove(state.issueId, outcome.at === 'problem' ? 'discussion' : 'proposals');
+      const why = moveFailure(outcome.error, t);
+      if (outcome.at === 'discussion' && from === 'problem' && !why.unsure) {
+        // Not an error: solutions work already, and the rest can be done at any time.
+        await afterOpening('discussion', { skipLog: false, leavesProblem: true, dates: true }, release);
+        return;
+      }
+      setFailure(why);
+    } finally {
+      release();
+      setMoving(false);
+    }
+  };
+
+  // "Check again" after a lost answer to either move: the stage says how far it got.
+  const checkOpening = async () => {
+    if (!confirm || !serverUrl || !publicKey || moving) return;
+    const { from } = confirm;
+    setMoving(true);
+    try {
+      const plans = await readIssuePlans(serverUrl, publicKey, state.issueId);
+      const noted = logEntryFor(plans.log, 'discussion') !== null;
+      if (plans.stage === 'proposals' || (plans.stage === 'discussion' && from === 'problem')) {
+        const at = plans.stage;
+        setFailure(null);
+        const release = holdContract(state.issueId);
+        try {
+          await afterOpening(at, {
+            skipLog: logEntryFor(plans.log, at) !== null,
+            leavesProblem: from === 'problem' && (at === 'discussion' || !noted),
+            dates: from === 'problem' ? !noted : !!confirm.datesDue,
+          }, release);
+        } finally {
+          release();
+        }
+      } else if (isLater(plans.stage, 'proposals')) {
+        clearOwnMove(state.issueId);
+        setFailure(null);
+        setConfirm(null);
+        setOtherMoved(plans.stage);
+        await state.snapshot.refresh();
+        state.snapshot.show();
+      } else if (plans.stage === from) {
+        // Nothing happened: the confirmation is there to try again.
+        setFailure(null);
+      }
+    } catch (err) {
+      setFailure(moveFailure(err, t));
+    } finally {
+      setMoving(false);
+    }
+  };
+
+  const retryDates = async () => {
+    if (typeof done?.datesFrom !== 'number' || !serverUrl || !publicKey) return;
+    setRetrying(true);
+    try {
+      await saveOpenedTimetable(serverUrl, publicKey, state.issueId, done.datesFrom);
+      if (isDemoDataMode()) await state.snapshot.refresh();
+      setDone({ ...done, datesFrom: null });
+    } catch (err) {
+      console.error('[NowNext] dates not saved again:', err);
+    } finally {
+      setRetrying(false);
     }
   };
 
@@ -377,7 +562,11 @@ export default function MoveOnPanel({
     setSheet(tool === 'tellMembers' ? 'tell' : tool);
   };
 
-  const effects = confirm ? moveEffects(confirm.move, input, confirm.facts, format) : null;
+  const effects = asking ? moveEffects(asking.move, input, asking.facts, format) : null;
+  // Finishing an opening that is not on record moves the dates along too: say from when the vote can start.
+  const finishDates = asking?.datesDue && short ? openedTimetable(short, Date.parse(input.now)) : null;
+  // An answer was lost: another try waits until "Check again" has read how far it got (short issues).
+  const mustCheck = !!opening && !!failure?.unsure;
   const tools = usableTools(row.more, { canEditProblem: !!onEditProblem, isStarter: state.isStarter, canTell: !!tell.message });
   // At the Mandate the one thing left is telling the members: its button is in the row
   // (after a move the success row has it), so "More for authors" is not needed for it.
@@ -395,16 +584,17 @@ export default function MoveOnPanel({
           retrying={retrying}
           onRetryLog={() => void retryLog()}
           onRetryPlan={() => void retryPlan()}
+          onRetryDates={() => void retryDates()}
           rowRef={doneRef}
         />
       )}
       {otherMoved && (
         <p className={styles.does}>
-          {t('pathway.nowNext.otherMoved', 'Someone else already moved it to {stage}.', { stage: format.stage(otherMoved) })}
+          {otherMovedText(otherMoved)}
         </p>
       )}
 
-      {confirm && effects ? (
+      {asking && effects ? (
         <div className={styles.confirm}>
           <h3 ref={titleRef} tabIndex={-1} className={styles.confirmTitle}>{msgText(t, tn, MOVING.title(label))}</h3>
           {effects.refusal ? (
@@ -413,6 +603,10 @@ export default function MoveOnPanel({
             <>
               {effects.warnings.map((w) => <p key={w.key} className={styles.warningNote}>{msgText(t, tn, w)}</p>)}
               {effects.does.map((d) => <p key={d.key} className={styles.does}>{msgText(t, tn, d)}</p>)}
+              {finishDates && finishDates !== short && (
+                <p className={styles.does}>{msgText(t, tn, SHORT.voteThen(format.time(finishDates.solutionsUntil)))}</p>
+              )}
+              {opening === 'openSolutions' && !isDemoDataMode() && <p className={styles.does}>{msgText(t, tn, SHORT.twoPasskeys())}</p>}
               {planTarget && (
                 <DateChips
                   legend={nextStep(planTarget)
@@ -439,8 +633,8 @@ export default function MoveOnPanel({
               variant="primary"
               size="lg"
               loading={moving}
-              disabled={!!effects.refusal || (planPick.kind === 'pick' && typeof pickedMoment(planPick, chips, false) !== 'string')}
-              onClick={() => void doMove()}
+              disabled={!!effects.refusal || mustCheck || (planPick.kind === 'pick' && typeof pickedMoment(planPick, chips, false) !== 'string')}
+              onClick={() => void (opening ? doOpen() : doMove())}
             >
               {label}
             </Button>
@@ -455,11 +649,22 @@ export default function MoveOnPanel({
               Right after the move to the Mandate the success row says it all. */}
           {!(done && stage === 'mandate' && moreTools.length === 0) && (
           <p className={styles.you}>
-            {sentence}
+            {/* The offer of a co-author says already that this person moves it on alone, and the box keeps to its height. */}
+            {!row.offerCoAuthor && sentence}
             {move && row.disabledReason && (
               <>
                 {' '}
                 <span id={whyId}>{msgText(t, tn, row.disabledReason)}</span>
+              </>
+            )}
+            {row.offerCoAuthor && (
+              <>
+                {' '}
+                {/* Once the date has passed without enough people, the status line is long already: the button alone. */}
+                {view.status.length < 2 && <>{msgText(t, tn, row.offerCoAuthor)}{' '}</>}
+                <button type="button" className={styles.inlineButton} onClick={() => setSheet('addMover')}>
+                  {msgText(t, tn, SHORT.coAuthorAdd())}
+                </button>
               </>
             )}
             {tellHere && (
@@ -510,7 +715,7 @@ export default function MoveOnPanel({
         <div className={styles.statusBlock}>
           <p className={styles.errorNote} role="alert">{failure.text}</p>
           {failure.unsure && (
-            <button type="button" className={styles.textButton} disabled={moving} onClick={() => void checkAgain()}>
+            <button type="button" className={styles.textButton} disabled={moving} onClick={() => void (short && (confirm?.move === 'openSolutions' || confirm?.move === 'finishSolutions') ? checkOpening() : checkAgain())}>
               {t('pathway.nowNext.checkAgain', 'Check again')}
             </button>
           )}
@@ -529,6 +734,7 @@ export default function MoveOnPanel({
         atMandate={state.stage === 'mandate'}
       />
       <PlanDateSheet open={sheet === 'planDate'} onClose={() => setSheet(null)} state={state} />
+      <MoveDateSheet open={sheet === 'moveDate'} onClose={() => setSheet(null)} state={state} />
       <CloseTimeSheet open={sheet === 'changeClose'} onClose={() => setSheet(null)} state={state} />
       <AddMoverSheet open={sheet === 'addMover'} onClose={() => setSheet(null)} state={state} />
       {tell.message && (

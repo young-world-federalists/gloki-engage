@@ -414,7 +414,7 @@ const fr: Dictionary = {
   'mandate.card.convictionLabel': 'Soutien',
   'mandate.card.convictionValue': '{n}',
   'mandate.card.convictionNote': 'personnes qui le soutiennent aujourd’hui',
-  'mandate.card.showSupport': 'Soutenir ce mandat',
+  'mandate.card.showSupport': "Je suis d'accord avec le résultat",
   'mandate.card.share': 'Partager',
   'mandate.card.copiedStatus': 'Lien copié dans le presse-papiers',
   'mandate.specCodeLabel': 'Spécification du mandat lisible par machine',

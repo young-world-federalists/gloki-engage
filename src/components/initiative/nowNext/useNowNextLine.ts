@@ -5,16 +5,19 @@
 // reader's own answer at the Problem or an open vote's ballots).
 import { useI18n } from '../../../i18n';
 import { progress } from '../../../services/pathway/progress';
-import { isPast, nextStep } from '../../../services/pathway/moveEffects';
+import { isPast, nextShown } from '../../../services/pathway/moveEffects';
 import { msgText } from '../../../services/pathway/progressMessages';
 import type { Msg } from '../../../types/pathway';
 import { useIssueSnapshot } from '../../../hooks/useIssueSnapshot';
+import { openWithCapital } from './moving';
 import { useProgressInput } from './useProgressInput';
 
 // Counts are the box's; a card's line says what comes next.
 const COUNT_KEYS = new Set([
   'pathway.box.problemSeconded', 'pathway.box.problemSecondedMet', 'pathway.box.causesCount', 'pathway.box.causesNone',
   'pathway.box.solutionsCount', 'pathway.box.onBallot', 'pathway.box.voteVoted', 'pathway.box.voteVotedRoll',
+  'council.p.box.matterCount', 'council.p.box.matterCountAnon', 'council.p.box.matterCountYou', 'council.p.box.matterMet',
+  'council.p.box.matterMetAnon', 'council.p.box.matterMetYou', 'council.p.box.matterAlone',
 ]);
 
 /** The reader's line on an issue, with what home needs to sort it. */
@@ -55,13 +58,16 @@ function useLineOf(state: ReturnType<typeof useProgressInput>): NowNext | null {
   }
   if (state.status !== 'ready' || !input || input.stage === 'mandate') return null;
   const view = progress(input, format);
-  const next = nextStep(input.stage);
+  const next = nextShown(input);
 
   const row = view.authorRow;
   if (row?.move && !row.disabledReason && next) {
+    if (row.move === 'openSolutions') return line(t('council.p.line.open', 'Your turn: open solutions.'), true);
+    if (row.move === 'finishSolutions') return line(t('council.p.line.finish', 'Your turn: finish opening solutions.'), true);
     return line(t('pathway.nowNext.turnMove', 'Your turn: move it to {next}.', { next: format.stage(next) }), true);
   }
   if (view.action === 'second' && input.me.seconded === null) {
+    if (input.short) return line(t('council.p.line.matter', 'Your turn: say if this matters to you.'), true);
     return line(t('pathway.nowNext.turnSecond', 'Your turn: second it, or say it is not for you.'), true);
   }
   if (view.action === 'addCause') return line(t('pathway.nowNext.turnCause', 'Your turn: add a cause, or agree with one.'), true);
@@ -82,6 +88,6 @@ function useLineOf(state: ReturnType<typeof useProgressInput>): NowNext | null {
   const { closesAt } = input.vote;
   const ahead = input.stage === 'vote' && closesAt && !isPast(closesAt, input.now) && !(input.vote.mode === 'secret' && input.vote.listMade === false) ? closesAt : null;
   const nextLine: Msg | undefined = row?.disabledReason ?? view.status.find((m) => !COUNT_KEYS.has(m.key));
-  if (nextLine) return line(msgText(t, tn, nextLine), false, ahead);
+  if (nextLine) return line(openWithCapital(msgText(t, tn, nextLine), input.short), false, ahead);
   return ahead ? line('', false, ahead) : null;
 }

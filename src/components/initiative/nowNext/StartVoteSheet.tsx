@@ -9,6 +9,10 @@
 // Who can vote (services/pathway/voters.ts `whoAtStart`): in a members vote the plan
 // also holds how many members step 1 read, and how many of them joined lately. When
 // the community's kind cannot be read the vote cannot start: neither rule is guessed.
+// A short issue's vote closes at its planned time, or keeps its full length when it
+// starts late (`voteCloseFor`): that is the first choice and the earliest one. It is
+// worked out again just before the plan is written, so a sheet left open never starts
+// a vote that is too short.
 // A secret vote's poll is built afterwards by W1-E's organizer from the plan.
 //
 // Reads after the writes: the page holds the issue's reads from the plan to the
@@ -29,6 +33,7 @@ import { voteRules, VOTE_DEFAULT_DAYS, VOTE_MIN_HOURS } from '../../../services/
 import { ruleBallot, sameBallot, type BallotResult } from '../../../services/pathway/ballotRule';
 import { makeVotePlan, type MakeVotePlanRefusal } from '../../../services/pathway/plan';
 import { moveEffects } from '../../../services/pathway/moveEffects';
+import { voteCloseFor } from '../../../services/pathway/shortPath';
 import { recentAmong } from '../../../services/pathway/voters';
 import { BOX, MOVING, VOTERS, msgText } from '../../../services/pathway/progressMessages';
 import type { StartVoteSheetProps, VotePlan } from '../../../types/pathway';
@@ -59,6 +64,14 @@ export interface StartVoteSheetFullProps extends StartVoteSheetProps {
 }
 
 const HOUR_MS = 60 * 60 * 1000;
+/** The first choice of a short issue: the planned close, or the full length from now. */
+const SOONEST = 'soonest';
+
+/** A picked time as the plan keeps it: a field has no seconds, so the soonest close's own minute is that close. */
+function fromSoonest(picked: string, soonest: string): string {
+  const missing = Date.parse(soonest) - Date.parse(picked);
+  return missing > 0 && missing < 60_000 ? soonest : picked;
+}
 
 interface Fresh {
   ballot: BallotResult;
@@ -104,19 +117,28 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
   const dispatch = useAppDispatch();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
-  const { format, input } = state;
+  const { format, input, short } = state;
   const rules = useMemo(() => voteRules(), []);
   const fixed = rules.close === 'fixed';
   const offered = secretVoteOffered();
   const demo = isDemoDataMode();
 
   const [openedAt] = useState(() => Date.now());
-  const chips = useMemo<DateChip[]>(() => [
+  // A short issue: when a vote started at `closeFrom` closes. Moved along at the press of the button.
+  const [closeFrom, setCloseFrom] = useState(openedAt);
+  const soonest = short ? voteCloseFor(short, closeFrom) : null;
+  const onTime = !!short && soonest === short.voteUntil;
+  const soonestLabel = soonest === null
+    ? ''
+    : onTime
+      ? t('council.p.vote.planned', 'As planned, {date}', { date: format.time(soonest) })
+      : t('council.p.vote.full', 'Full length, until {date}', { date: format.time(soonest) });
+  const chips = useMemo<DateChip[]>(() => (soonest !== null ? [{ id: SOONEST, label: soonestLabel, iso: soonest }] : [
     { id: '3', label: t('pathway.nowNext.inDays3', 'In 3 days'), iso: inDaysAtHour(openedAt, 3) },
     { id: '5', label: t('pathway.nowNext.inDays5', 'In 5 days'), iso: inDaysAtHour(openedAt, 5) },
     { id: '7', label: t('pathway.nowNext.inDays7', 'In 7 days'), iso: inDaysAtHour(openedAt, 7) },
-  ], [openedAt, t]);
-  const [pick, setPick] = useState<DatePick>(() => (fixed ? { kind: 'chip', id: String(VOTE_DEFAULT_DAYS) } : { kind: 'none' }));
+  ]), [openedAt, t, soonest, soonestLabel]);
+  const [pick, setPick] = useState<DatePick>(() => (short ? { kind: 'chip', id: SOONEST } : fixed ? { kind: 'chip', id: String(VOTE_DEFAULT_DAYS) } : { kind: 'none' }));
   const [mode, setMode] = useState<'open' | 'secret'>('open');
   const [fresh, setFresh] = useState<Fresh | null>(null);
   const [readFailed, setReadFailed] = useState(false);
@@ -159,13 +181,16 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
     [input, fresh, state.unverified, mode, format],
   );
 
-  const moment = pickedMoment(pick, chips, true);
-  const earliest = openedAt + VOTE_MIN_HOURS * HOUR_MS;
-  const tooSoon = typeof moment === 'string' && Date.parse(moment) < (fixed ? earliest : openedAt);
-  const closeMissing = fixed && typeof moment !== 'string';
+  const picked = pickedMoment(pick, chips, true);
+  const moment = typeof picked === 'string' && soonest !== null ? fromSoonest(picked, soonest) : picked;
+  const earliest = soonest !== null ? Date.parse(soonest) : openedAt + VOTE_MIN_HOURS * HOUR_MS;
+  const tooSoon = typeof moment === 'string' && Date.parse(moment) < (fixed || short ? earliest : openedAt);
+  const closeMissing = (fixed || !!short) && typeof moment !== 'string';
   const secretWaits = mode === 'secret' && secretReady === false;
   const label = msgText(t, tn, MOVING.label('startVote'));
 
+  const tooSoonText = (soonestNow: string): string =>
+    t('council.p.vote.tooSoon', 'Pick a time no earlier than {date}.', { date: format.time(soonestNow) });
   const refusalText = (why: MakeVotePlanRefusal): string => {
     switch (why) {
       case 'emptyBallot':
@@ -173,6 +198,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
       case 'noClose':
         return t('pathway.nowNext.closeMissing', 'Choose when voting closes.');
       default:
+        if (soonest !== null) return tooSoonText(soonest);
         return fixed
           ? t('pathway.nowNext.closeTooSoon', 'Pick a time at least 24 hours from now.')
           : t('pathway.nowNext.closeInPast', 'Pick a time after now.');
@@ -238,8 +264,21 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
         setFailure({ text: why.unsure ? t('pathway.nowNext.ballotUnread', 'We could not read the solutions just now. Nothing was changed. Try again.') : why.text, unsure: false });
         return;
       }
+      const startsAt = Date.now();
+      let closesAt = typeof moment === 'string' ? moment : null;
+      if (short) {
+        // The time as it is now, not as it was when the sheet opened: what was chosen may have become too soon.
+        const now = voteCloseFor(short, startsAt);
+        const planned = pick.kind === 'chip';
+        if (closesAt !== null && !planned) closesAt = fromSoonest(closesAt, now);
+        if (planned ? now !== soonest : closesAt === null || Date.parse(closesAt) < Date.parse(now)) {
+          setCloseFrom(startsAt);
+          setRefused(planned ? tooSoonText(now) : null);
+          return;
+        }
+      }
       const made = makeVotePlan({
-        mode, rules, closesAt: typeof moment === 'string' ? moment : null, setAt: new Date().toISOString(), setBy: publicKey, ballot: first.ballot,
+        mode, rules, closesAt, setAt: new Date(startsAt).toISOString(), setBy: publicKey, ballot: first.ballot,
         ...(membersVote ? { who: 'members' as const, listed: first.members.length, ...(first.recent !== null ? { recent: first.recent } : {}) } : {}),
       });
       if (!made.ok) {
@@ -367,10 +406,12 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
           pickLabel={t('pathway.nowNext.pickDateTime', 'Pick a date and time')}
           fieldLabel={t('pathway.nowNext.dateTimeField', 'Date and time, in your time zone')}
           withTime
-          noneLabel={fixed ? undefined : t('pathway.nowNext.noDate', 'No date')}
-          min={new Date(fixed ? earliest : openedAt).toISOString()}
-          preview={preview}
-          error={tooSoon ? (fixed ? t('pathway.nowNext.closeTooSoon', 'Pick a time at least 24 hours from now.') : t('pathway.nowNext.closeInPast', 'Pick a time after now.')) : null}
+          noneLabel={fixed || short ? undefined : t('pathway.nowNext.noDate', 'No date')}
+          min={new Date(fixed || short ? earliest : openedAt).toISOString()}
+          // A short issue's first choice names its date itself.
+          preview={short && pick.kind === 'chip' ? null : preview}
+          help={short && !onTime ? t('council.p.vote.lateWhy', 'The vote starts later than planned, so it keeps its full length.') : undefined}
+          error={tooSoon ? (soonest !== null ? tooSoonText(soonest) : fixed ? t('pathway.nowNext.closeTooSoon', 'Pick a time at least 24 hours from now.') : t('pathway.nowNext.closeInPast', 'Pick a time after now.')) : null}
           disabled={busy}
         />
         <fieldset className={styles.section} disabled={busy}>

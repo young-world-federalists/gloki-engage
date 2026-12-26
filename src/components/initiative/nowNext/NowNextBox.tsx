@@ -22,8 +22,8 @@ import { pageStatus } from '../../../services/liveSync';
 import { isDemoDataMode } from '../../../services/dataMode';
 import { useDemoLink } from '../../../hooks/useDemoMode';
 import { progress } from '../../../services/pathway/progress';
-import { everyoneVoted, isPast, nextStep, voteClosedNow } from '../../../services/pathway/moveEffects';
-import { BOX, msg, msgText, msgsText } from '../../../services/pathway/progressMessages';
+import { everyoneVoted, isPast, nextShown, secondsMissing, voteClosedNow } from '../../../services/pathway/moveEffects';
+import { BOX, SHORT, msg, msgText, msgsText } from '../../../services/pathway/progressMessages';
 import type { ReadyReason } from '../../../services/pathway/messages';
 import type { PathwayFormat } from '../../../services/pathway/progressMessages';
 import type { ActionId, ProgressInput, ProgressView, Step } from '../../../types/pathway';
@@ -32,6 +32,7 @@ import CatchUpLine from './CatchUpLine';
 import { useCatchUp } from './useCatchUp';
 import LiveNotice from './LiveNotice';
 import MoveOnPanel from './MoveOnPanel';
+import { heldBack, openWithCapital } from './moving';
 import ShareMessageButton from './ShareMessageButton';
 import type { VoteStarted } from './StartVoteSheet';
 import { useProgressInput, type BoxFacts, type NowNextState } from './useProgressInput';
@@ -44,7 +45,7 @@ export interface NowNextBoxProps {
   facts?: BoxFacts;
   /**
    * The box's primary action was pressed. 'second' comes with the answer
-   * ('up': "Second it", 'down': "Not for me"; the same answer again undoes it).
+   * ('up': "Second it", or "This matters to me" on a short issue; 'down': "Not for me"; the same answer again undoes it).
    * Without a handler, 'getVerified', 'newIssueFrom' and 'join' open their
    * pages, and the other actions are not shown.
    */
@@ -158,6 +159,7 @@ class KeepWorkInPlace extends Component<{ box: HTMLElement | null; children: Rea
 function readyReason(input: ProgressInput, format: PathwayFormat): ReadyReason | null {
   switch (input.stage) {
     case 'problem':
+      if (input.short) return { why: 'agreed', up: input.counts.seconds };
       return { why: 'seconded', up: input.counts.seconds, members: input.counts.members };
     case 'discussion':
     case 'proposals':
@@ -243,16 +245,30 @@ export default function NowNextBox({
 
   // "That is enough to move on.": said once when it becomes true during the visit.
   // Not when the members cannot be counted (a non-member's page): never "1 of 0 members".
-  const met = !!input && input.stage === 'problem' && input.counts.members > 0 && input.counts.seconds >= input.counts.needed;
+  const met = !!input && input.stage === 'problem' && input.counts.members > 0
+    && (input.short ? secondsMissing(input) === 0 : input.counts.seconds >= input.counts.needed);
   const wasMet = useRef<boolean | null>(null);
   useEffect(() => {
     if (!input || input.stage !== 'problem') {
       wasMet.current = null;
       return;
     }
-    if (wasMet.current === false && met) pageStatus.say(msgText(t, tn, BOX.problemSecondedMet(input.counts.seconds, input.counts.members)));
+    if (wasMet.current === false && met) {
+      pageStatus.say(msgText(t, tn, input.short
+        ? SHORT.mattersMet(input.counts.seconds, input.person === 'author' ? 'you' : input.short.starter)
+        : BOX.problemSecondedMet(input.counts.seconds, input.counts.members)));
+    }
     wasMet.current = met;
   }, [met, input, t, tn]);
+
+  // The step on screen and the live one can be the same step of a short issue (its solutions are open
+  // in both): the page takes the new one at once, with no notice.
+  const held = heldBack(state);
+  const caughtUp = snapshot.loadState === 'ready' && snapshot.propertiesKnown && !held && snapshot.liveStage !== snapshot.shownStage;
+  const { show } = snapshot;
+  useEffect(() => {
+    if (caughtUp) show();
+  }, [caughtUp, show]);
 
   // The event stream: off for a while, or reconnecting for over 10 s.
   const closed = useHeldFor(!demo && state.status === 'ready' && snapshot.stream === 'closed', CLOSED_SHOWN_MS);
@@ -330,7 +346,7 @@ export default function NowNextBox({
               data-pathway="box-action"
               onClick={() => onAction('second', 'up')}
             >
-              {t('mechanisms.problem.second', 'Second it')}
+              {input.short ? msgText(t, tn, SHORT.matterYes()) : t('mechanisms.problem.second', 'Second it')}
             </Button>
             <Button
               type="button"
@@ -374,7 +390,7 @@ export default function NowNextBox({
             ? t('pathway.nowNext.addSolution', 'Add a solution')
             : action === 'toBallot'
               ? t('pathway.nowNext.toBallot', 'Go to the ballot')
-              : t('mandate.card.showSupport', 'Back this mandate');
+              : t('mandate.card.showSupport', 'I agree with the result');
         return (
           <>
             <Button type="button" variant="primary" size="lg" fullWidth loading={actionBusy} data-pathway="box-action" onClick={() => onAction(action)}>
@@ -397,7 +413,7 @@ export default function NowNextBox({
       <ArrowRight size={16} aria-hidden="true" />
     </button>
   ) : null;
-  const next = nextStep(input.stage);
+  const next = nextShown(input);
   const ready = view.remind && next ? readyReason(input, format) : null;
   const onlyThem = !(snapshot.roles?.coAuthors?.length);
   const remind = ready && next ? (
@@ -415,7 +431,6 @@ export default function NowNextBox({
   ) : null;
 
   // At most one strip above the heading.
-  const held = snapshot.liveStage !== snapshot.shownStage;
   let top: ReactNode = null;
   if (held) {
     top = <LiveNotice state={state} onShown={() => headingRef.current?.focus()} />;
@@ -453,7 +468,7 @@ export default function NowNextBox({
             {statusLine && (
               <p className={styles.status}>
                 <CatchUpLine text={news.text} />
-                {msgsText(t, tn, status)}
+                {openWithCapital(msgsText(t, tn, status), input.short)}
                 {/* "Remind {name}" ends the status line, unless "Get verified" follows it. */}
                 {remind && !view.verifyLine && <> {remind}</>}
                 {readMandate && <> {readMandate}</>}

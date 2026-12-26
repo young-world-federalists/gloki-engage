@@ -413,7 +413,7 @@ const sw: Dictionary = {
   'mandate.card.convictionLabel': 'Uungaji mkono',
   'mandate.card.convictionValue': '{n}',
   'mandate.card.convictionNote': 'watu wanaoliunga mkono sasa',
-  'mandate.card.showSupport': 'Unga mkono agizo hili',
+  'mandate.card.showSupport': 'Nakubaliana na matokeo',
   'mandate.card.share': 'Shiriki',
   'mandate.card.copiedStatus': 'Kiungo kimenakiliwa',
   'mandate.specCodeLabel': 'Maelezo ya agizo yanayosomeka kimashine',
