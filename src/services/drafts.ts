@@ -50,6 +50,17 @@ export function writeDraft<T>(issueId: string, form: string, value: T, storage: 
   }
 }
 
+/** Forgets every draft in the tab: at sign-out, so the next person finds none. */
+export function clearAllDrafts(storage: (DraftStorage & Pick<Storage, 'length' | 'key'>) | null = tabStorage() as Storage | null): void {
+  if (!storage) return;
+  try {
+    const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
+    for (const key of keys) if (key?.startsWith('gloki.draft.')) storage.removeItem(key);
+  } catch {
+    // Nothing kept, nothing to forget.
+  }
+}
+
 /** Forgets a draft: after the form succeeded, or "Discard". */
 export function clearDraft(issueId: string, form: string, storage: DraftStorage | null = tabStorage()): void {
   if (!storage) return;

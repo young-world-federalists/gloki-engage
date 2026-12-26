@@ -90,6 +90,22 @@ const StageFooter: React.FC = () => {
   const t = useT();
   const tucked = useTuckOnScroll(pathname);
 
+  // The bar's real height (it grows with the text size and the safe area), for
+  // what has to stand on top of it: the box to write a message in.
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = bar.current;
+    if (!nav || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => root.style.setProperty('--gloki-bar-height', `${nav.offsetHeight}px`));
+    // The border box: the safe area is padding, and can change when the phone turns.
+    observer.observe(nav, { box: 'border-box' });
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--gloki-bar-height');
+    };
+  }, [pathname]);
+
   // Hide on the first-run onboarding flow — its stepper frames the journey on its own.
   if (pathname.startsWith('/welcome')) return null;
   // A pilot round has no stages to browse (docs/PILOT.md): its pages show their own three steps.
@@ -108,6 +124,7 @@ const StageFooter: React.FC = () => {
 
   return (
     <nav
+      ref={bar}
       className={`${styles.footer} ${onIssue ? styles.onIssue : ''} ${tucked ? styles.tucked : ''}`}
       aria-label={t('nav.main', 'Main sections')}
     >

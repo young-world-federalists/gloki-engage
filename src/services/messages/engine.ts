@@ -5,14 +5,15 @@
 // Another person's node is called only to send, to open Messages or a
 // conversation or their page, and at the once-a-session check that home and
 // /identity pages start: never on a timer. Only turnOn().finish and
-// startAgain().finish ask for trust; every other write is quiet and throws
-// rather than open the node's page. What another person wrote into a contract
+// startAgain().finish ask for trust, and only when the node refuses them for
+// want of it, and turnOff() is from a click; every other write is quiet and
+// throws rather than open the node's page. What another person wrote into a contract
 // is a stranger's data: one bad entry is left out, never the whole list. No
 // message text goes into a log or an error.
 import { checksum } from '@ouripoupko/ibc';
 import { hasPeople } from '../../features';
 import { CONVERSATION, INBOX, PEOPLE_SOURCES } from '../contractSources';
-import { currentAgent, deploy, join, leave, myContracts, onEvent, read, trustSources, write, writesSeen } from '../ibc';
+import { currentAgent, deploy, join, leave, myContracts, needsTrust, onEvent, read, trustSources, write, writesSeen } from '../ibc';
 import { coded, errorCode } from '../errorText';
 import { isDemoDataMode } from '../dataMode';
 import { fromHex, toHex } from '../crypto/index';
@@ -27,9 +28,10 @@ import {
 } from './crypto';
 import { forgetState, loadState, updateState, type DeviceState } from './store';
 import {
-  buildLines, canWriteTo as judgeWrite, emptyNotes, isBlocked, isDeclined, isPaused, judgeRequest, keyChanged, length,
-  mergeNotes, parseNotes, pickConversation, same, sharedCommunity, storedSeq, unreadCount, withBlock, withDeclined,
-  withResumed, withUnblock, type Community, type Notes, type Sent, type StoredLine, type WriteFacts,
+  buildLines, canWriteTo as judgeWrite, emptyNotes, isBlocked, isDeclined, isPaused, judgeRequest, keyChanged,
+  keysForEpoch, lastShown, length, mayWriteAgain, mergeNotes, messageAt, parseNotes, pickConversation, replacedPin, same,
+  sharedCommunity, storedSeq, threadTaken, unreadCount, withBlock, withDeclined, withResumed, withUnblock,
+  type Community, type Notes, type Pin, type Sent, type StoredLine, type WriteFacts,
 } from './rules';
 import {
   MAX_MESSAGE_CHARS, MAX_REQUEST_CHARS, type CanWrite, type ConversationSummary, type ConversationView,
@@ -37,7 +39,6 @@ import {
 } from './types';
 
 // The store's records, with what only the engine reads.
-type Pin = DeviceState['pins'][string] & { older?: string[] };
 type Thread = DeviceState['threads'][string] & { answered?: number };
 type Request = DeviceState['requests'][string] & { node?: string };
 
@@ -51,9 +52,10 @@ const enabled = (): boolean => hasPeople('messages') && !isDemoDataMode();
 // What is kept in memory belongs to one person; another signing in starts empty.
 let cacheOf = '';
 const states = new Map<string, { writes: number; value: ConvState }>();
-const lastTimes = new Map<string, { writes: number; at: number }>();
-const opened = new Map<string, string | null>();
+const lastTimes = new Map<string, { writes: number; blocks: string; at: number }>();
+const opened = new Map<string, { text: string; at: number } | null>();
 const rejected = new Set<string>();
+const nudged = new Set<string>();
 const sending = new Set<string>();
 let keysOfRoot: { root: string; keys: Promise<{ mine: PersonKeys; pub: PublicKeys }> } | null = null;
 let communitiesRead: { at: number; list: Promise<Community[]> } | null = null;
@@ -63,6 +65,7 @@ function forget(): void {
   lastTimes.clear();
   opened.clear();
   rejected.clear();
+  nudged.clear();
   sending.clear();
   failedAt.clear();
   keysOfRoot = null;
@@ -234,12 +237,12 @@ async function epochRecord(contract: string, n: number): Promise<string> {
   return Array.isArray(page) ? str(page[0]) : '';
 }
 
-/** Epoch `n`, checked against the peer's pinned key and the ones pinned before it. Null: it cannot be opened here. */
+/** Epoch `n`, checked against the peer's pinned key (an older one only for what was seen under it). Null: it cannot be opened here. */
 async function epochOf(k: On, contract: string, thread: string, peer: string, pin: Pin | undefined, n: number): Promise<OpenEpoch | null> {
   const record = decodeEpoch(await epochRecord(contract, n));
   if (record.epoch !== n) return null;
   // An epoch of the reader's own opens without the peer's key.
-  const candidates = [pin?.keyRecord, ...(pin?.older ?? [])].filter((r): r is string => !!r);
+  const candidates = keysForEpoch(pin, thread, n);
   for (const candidate of candidates.length ? candidates : [null]) {
     try {
       return await openEpoch({ thread, me: k.me, peer }, record, k.mine, k.pub, candidate ? parseKeyRecord(candidate) : k.pub);
@@ -309,20 +312,20 @@ async function discover(k: On, held: Map<string, boolean>): Promise<boolean> {
       const st = await convState(contract);
       if (!same(hosted ? st.host : st.peer, k.me)) continue;
       const peer = hosted ? st.peer : st.host;
-      if (!hosted && !isPaused(notes, st.thread) && !(await iStarted(k, contract, st.thread, peer))) {
-        rejected.add(contract);
-        continue;
-      }
+      // Not set down as rejected: it is held, and the notes that make it good may not be here yet.
+      if (!hosted && !isPaused(notes, st.thread) && !(await iStarted(k, contract, st.thread, peer))) continue;
       await updateState(k.me, (d) => {
         const before = d.threads[st.thread];
+        if (threadTaken(d.threads, d.requests, st.thread, peer)) return;
         // Two contracts for one thread (two devices accepted): the lowest.
+        // `found` only when something is written: a look that finds it again says nothing new.
         if (before?.contract && low(before.contract) <= low(contract)) return;
         const theirs = hosted ? st.peerCount : st.hostCount;
         const mine = hosted ? st.hostCount : st.peerCount;
         d.threads[st.thread] = { peer: checksum(peer), contract, epoch: st.epoch, ownSeq: mine, fetched: theirs, read: theirs };
         if (d.requests[low(peer)]?.thread === st.thread) delete d.requests[low(peer)];
+        found = true;
       });
-      found = true;
     } catch {
       // Not readable now; the others are.
     }
@@ -342,21 +345,21 @@ const usableKey = (card: PersonCardView | null): card is PersonCardView => {
   }
 };
 
-/** Pins the key on first use, or (after the warning, or an accept) the new one, keeping the old to open history. */
+/** Pins the key on first use. Never replaces one: a different key is the reader's to accept (repinKey). */
 function pinKey(s: DeviceState, peer: string, keyRecord: string): void {
+  const before = s.pins[low(peer)];
+  if (!before) s.pins[low(peer)] = { keyRecord, comparedAt: null, changedAt: [] };
+  else if (!same(before.keyRecord, keyRecord)) throw new MessageError('bad-key');
+}
+
+/** After the warning: the new key, with the old one kept for the epochs already seen. */
+function repinKey(s: DeviceState, peer: string, keyRecord: string): void {
   const before = s.pins[low(peer)] as Pin | undefined;
-  if (!before) {
-    s.pins[low(peer)] = { keyRecord, comparedAt: null, changedAt: [] };
-    return;
-  }
-  if (same(before.keyRecord, keyRecord)) return;
-  const next: Pin = {
-    keyRecord,
-    comparedAt: null,
-    changedAt: [...before.changedAt, Date.now()],
-    older: [before.keyRecord, ...(before.older ?? [])].slice(0, 5),
-  };
-  s.pins[low(peer)] = next;
+  if (!before || same(before.keyRecord, keyRecord)) return pinKey(s, peer, keyRecord);
+  const seen = Object.fromEntries(
+    Object.entries(s.threads).filter(([, t]) => same(t.peer, peer)).map(([thread, t]) => [thread, t.epoch]),
+  );
+  s.pins[low(peer)] = replacedPin(before, keyRecord, seen, Date.now());
 }
 
 /** The members-only communities of the reader, from their own copies. */
@@ -467,11 +470,11 @@ async function inbox(k: On): Promise<Left[]> {
 const requestsIn = (left: Left[]): Asked[] => left.filter((l): l is Asked => l.intro.kind === 'request');
 
 /** A request's text, if its signature and its seal hold. */
-async function requestText(k: On, asked: Asked): Promise<string | null> {
+async function requestText(k: On, asked: Asked): Promise<{ text: string; at: number } | null> {
   const key = `${asked.from} ${asked.serial} ${k.root}`;
   const known = opened.get(key);
   if (known !== undefined) return known;
-  let text: string | null = null;
+  let found: { text: string; at: number } | null = null;
   try {
     const { intro, from } = asked;
     const record = decodeEpoch(intro.epoch1);
@@ -479,13 +482,15 @@ async function requestText(k: On, asked: Asked): Promise<string | null> {
       const c = { thread: intro.thread, me: k.me, peer: from };
       const epoch = await openEpoch(c, record, k.mine, k.pub, parseKeyRecord(intro.keyRecord));
       const message = openMessage(c, epoch, from, 1, intro.envelope);
-      if (message.text.trim() && length(message.text) <= MAX_REQUEST_CHARS) text = message.text;
+      if (message.text.trim() && length(message.text) <= MAX_REQUEST_CHARS) {
+        found = { text: message.text, at: messageAt(asked.at, message.sentAt, true) };
+      }
     }
   } catch {
     // Not for this key, or made up: it does not show.
   }
-  opened.set(key, text);
-  return text;
+  opened.set(key, found);
+  return found;
 }
 
 /** What rules.ts says about a request, from what this browser and the reader's copies hold. */
@@ -502,6 +507,7 @@ async function judge(k: On, s: DeviceState, held: Map<string, boolean>, asked: A
     joined: convs.some((c) => !c.hosted),
     community,
     ownRequestOpen: !!s.requests[low(asked.from)],
+    foreignThread: threadTaken(s.threads, s.requests, asked.intro.thread, asked.from),
   });
   return { action, community, convs };
 }
@@ -514,6 +520,8 @@ async function takePointer(k: On, left: Left): Promise<boolean> {
   const request = s.requests[low(left.from)] as Request | undefined;
   if (Object.values(s.threads).some((t) => t.contract && same(t.contract, contract))) return false;
   if (rejected.has(contract) || isBlocked(parseNotes(s.notes), left.from)) return false;
+  // Never over a thread that is someone else's.
+  if (threadTaken(s.threads, s.requests, thread, left.from)) return false;
   // No call to the node of someone who was not asked and could not have been.
   if (!request && !sharedCommunity(await communities(), k.me, left.from)) return false;
   const node = (await findPointer(left.from))?.node ?? request?.node;
@@ -527,11 +535,15 @@ async function takePointer(k: On, left: Left): Promise<boolean> {
     good = same(await epochRecord(contract, 1), request.epoch1) && !!first && same(first.envelope, request.envelope)
       && same(first.sender, k.me) && first.seq === 1;
   } else if (good) {
-    good = await iStarted(k, contract, st.thread, left.from);
+    // Set aside by starting again: its first epoch was signed with the key that was lost.
+    good = isPaused(parseNotes(s.notes), st.thread) || (await iStarted(k, contract, st.thread, left.from));
   }
   if (!good) {
-    rejected.add(contract);
-    if (!held) await leave(contract, { quiet: true }).catch(() => undefined);
+    // One the node held before is left as it is.
+    if (!held) {
+      rejected.add(contract);
+      await leave(contract, { quiet: true }).catch(() => undefined);
+    }
     return false;
   }
   await updateState(k.me, (d) => {
@@ -562,17 +574,21 @@ async function acceptAsked(k: On, asked: Asked, say?: { text: string; at: number
   const { thread, keyRecord, epoch1, envelope } = asked.intro;
   const card = await readCard(peer);
   if (!usableKey(card)) throw coded('They have not turned on messages', 'refused');
-  if (!same(card.keyRecord, keyRecord)) throw coded('Their key is not the one the request was made with', 'refused');
+  // Their key is not the one the request was made with.
+  if (!same(card.keyRecord, keyRecord)) throw new MessageError('bad-key');
   const held = await heldConversations();
   await discover(k, held);
-  const mine = conversations(k.me, await loadState(k.me), held, peer).filter((c) => c.hosted);
+  const before = await loadState(k.me);
+  if (threadTaken(before.threads, before.requests, thread, peer)) throw coded('That conversation is with someone else', 'refused');
+  const mine = conversations(k.me, before, held, peer).filter((c) => c.hosted);
   const reused = pickConversation(mine.filter((c) => c.thread === thread)) ?? pickConversation(mine);
   const contract = reused?.contract ?? (await deploy({
     ...CONVERSATION, name: 'Conversation', args: { peer, thread, epoch1, first: envelope }, quiet: true,
   }));
   const used = reused?.thread ?? thread;
   await updateState(k.me, (d) => {
-    pinKey(d, peer, keyRecord);
+    // A different key pinned before stays: the conversation opens with the warning, and what waits goes after it.
+    if (!d.pins[low(peer)]) pinKey(d, peer, keyRecord);
     // The first message was read as the request.
     d.threads[used] ??= { peer, contract, epoch: 1, ownSeq: 0, fetched: 1, read: 1 };
     d.threads[used].contract = contract;
@@ -586,6 +602,20 @@ async function acceptAsked(k: On, asked: Asked, say?: { text: string; at: number
 }
 
 // ─── A look at everything ───────────────────────────────────────────────────
+
+/**
+ * Both wrote first and they are the one to accept: the reader's own request goes
+ * to their inbox again, once a session, in case theirs lost it (a full or new inbox).
+ */
+async function nudge(k: On, s: DeviceState, asked: Asked): Promise<void> {
+  const request = s.requests[low(asked.from)] as Request | undefined;
+  const key = `${asked.from} ${request?.thread}`;
+  if (!request?.delivered || nudged.has(key) || (await requestText(k, asked)) === null) return;
+  const card = await readCard(asked.from);
+  if (!usableKey(card) || keyChanged(s.pins[low(asked.from)]?.keyRecord, card.keyRecord)) return;
+  await introduce(asked.from, card.inbox, request.data);
+  nudged.add(key);
+}
 
 /** What waits for this person, taken in. `only`: what concerns that one person. */
 async function takeIn(me: string, only?: string): Promise<void> {
@@ -610,6 +640,8 @@ async function takeIn(me: string, only?: string): Promise<void> {
         if ((await requestText(k, asked)) === null) continue;
         await acceptAsked(k, asked, { text: request.text, at: request.at });
         news = true;
+      } else if (action === 'wait') {
+        await nudge(k, s, asked);
       } else if (action === 'resend-pointer') {
         const conv = pickConversation(convs.filter((c) => c.hosted));
         if (!conv) continue;
@@ -789,14 +821,30 @@ function flushShown(me: string, peer: string): Promise<void> {
 
 // ─── Turning on and off ─────────────────────────────────────────────────────
 
+/**
+ * Sign-in already trusts the app with the three contracts, so turning on asks
+ * nothing. Where the node refuses a step for want of that trust (a source left
+ * out then), it is asked for once, and the step goes again, on the node's page
+ * if it still has to.
+ */
+async function trusted<T>(step: (quiet: boolean) => Promise<T>): Promise<T> {
+  try {
+    return await step(true);
+  } catch (err) {
+    if (!needsTrust(err)) throw err;
+    await trustSources(PEOPLE_SOURCES);
+    return step(false);
+  }
+}
+
 async function publish(me: string, cardId: string, keys: PersonKeys, inboxId: string, profile: string): Promise<void> {
-  // The person's own approval, with their passkey.
-  await write(cardId, 'set_messages', { record: toHex(keys.record), box: inboxId }, { ask: true });
+  await trusted((quiet) => write(cardId, 'set_messages', { record: toHex(keys.record), box: inboxId }, { quiet }));
   await setProfileMarker(profile, cardId);
   if (currentAgent() !== me) throw coded('Signed out', 'signed-out');
 }
 
-const newInbox = (): Promise<string> => deploy({ ...INBOX, name: 'Inbox', args: {}, quiet: true });
+const newInbox = (): Promise<string> => trusted((quiet) => deploy({ ...INBOX, name: 'Inbox', args: {}, quiet }));
+const theCard = (): Promise<string> => trusted((quiet) => ensureCard({ quiet }));
 
 /** The code to save, and the step that turns messages on: call `finish` from the click on Continue. */
 export async function turnOn(): Promise<{ code: string; finish: () => Promise<void> }> {
@@ -807,12 +855,10 @@ export async function turnOn(): Promise<{ code: string; finish: () => Promise<vo
   return {
     code: formatRecoveryCode(root),
     finish: async () => {
-      // First, inside the click: the one approval that trusts the app with the three contracts.
-      await trustSources(PEOPLE_SOURCES);
       const profile = await findOwnProfileId();
       if (!profile) throw coded('Set up your profile first', 'not-found');
       await exclusive(me, async () => {
-        const cardId = await ensureCard({ quiet: true });
+        const cardId = await theCard();
         const inboxId = await newInbox();
         const keys = await personKeys(root);
         // Kept before it is published: a published key with no root here would be lost.
@@ -849,11 +895,10 @@ export async function startAgain(): Promise<{ code: string; finish: () => Promis
   return {
     code: formatRecoveryCode(root),
     finish: async () => {
-      await trustSources(PEOPLE_SOURCES);
       const profile = await findOwnProfileId();
       if (!profile) throw coded('Set up your profile first', 'not-found');
       await exclusive(me, async () => {
-        const cardId = await ensureCard({ quiet: true });
+        const cardId = await theCard();
         const card = await myCard();
         const inboxId = card?.inbox || (await newInbox());
         const keys = await personKeys(root);
@@ -887,7 +932,7 @@ export async function turnOff(): Promise<void> {
   const me = session();
   const card = await myCard();
   if (!card) return;
-  await write(card.id, 'set_messages', { record: '0x', box: '' }, { ask: true });
+  await write(card.id, 'set_messages', { record: '0x', box: '' });
   if (card.inbox) await write(card.inbox, 'set_open', { on: false }, { quiet: true }).catch(() => undefined);
   if (currentAgent() === me) changed();
 }
@@ -919,32 +964,58 @@ export async function listRequests(): Promise<MessageRequest[]> {
   for (const asked of requestsIn(await inbox(k))) {
     const { action, community } = await judge(k, s, held, asked);
     if (action !== 'show') continue;
-    const text = await requestText(k, asked);
-    if (text !== null) out.set(low(asked.from), { from: asked.from, thread: asked.intro.thread, text, at: asked.at, community });
+    const found = await requestText(k, asked);
+    if (found) out.set(low(asked.from), { from: asked.from, thread: asked.intro.thread, ...found, community, reopened: false });
   }
   // Conversations set aside by starting again come back as requests, without their words.
   for (const peer of peersOf(s)) {
     const { conv, aside } = current(me, s, held, peer);
     if (!conv || !aside || out.has(low(peer)) || isBlocked(notes, peer) || isDeclined(notes, conv.thread)) continue;
-    out.set(low(peer), { from: checksum(peer), thread: conv.thread, text: '', at: 0, community: sharedCommunity(await communities(), me, peer) });
+    const community = sharedCommunity(await communities(), me, peer);
+    out.set(low(peer), { from: checksum(peer), thread: conv.thread, text: '', at: 0, community, reopened: true });
   }
   return [...out.values()].sort((a, b) => b.at - a.at);
 }
 
-async function lastAt(contract: string, total: number): Promise<number> {
-  const writes = writesSeen(contract);
-  const held = lastTimes.get(contract);
-  if (held?.writes === writes) return held.at;
-  const [last] = total ? await messages(contract, total - 1, total) : [];
-  lastTimes.set(contract, { writes, at: last?.at ?? 0 });
-  return last?.at ?? 0;
+/** The first message's time (rules.messageAt): the sender's own is inside it. */
+async function firstAt(k: On, conv: Conv, pin: Pin | undefined, m: Msg): Promise<number> {
+  try {
+    const epoch = await epochOf(k, conv.contract, conv.thread, conv.peer, pin, messageEpoch(m.envelope));
+    if (!epoch) return m.at;
+    const c = { thread: conv.thread, me: k.me, peer: conv.peer };
+    const sender = same(m.sender, k.me) ? k.me : conv.peer;
+    return messageAt(m.at, openMessage(c, epoch, sender, m.seq, m.envelope).sentAt, true);
+  } catch {
+    return m.at;
+  }
+}
+
+/** When the newest message the reader is shown was sent. */
+async function lastAt(k: On, conv: Conv, pin: Pin | undefined, notes: Notes, total: number): Promise<number> {
+  const writes = writesSeen(conv.contract);
+  const blocks = JSON.stringify(notes.blocked.filter((b) => same(b.agent, conv.peer)));
+  const held = lastTimes.get(conv.contract);
+  if (held?.writes === writes && held.blocks === blocks) return held.at;
+  let at = 0;
+  // Twenty pages back at most: past that there is only what a block hides.
+  for (let end = total; end > 0 && end > total - 20 * PAGE; end -= PAGE) {
+    const from = Math.max(0, end - PAGE);
+    const page = (await messages(conv.contract, from, end)).map((m, i) => ({ ...m, i, mine: same(m.sender, k.me) }));
+    const last = lastShown(notes, conv.peer, page);
+    if (!last) continue;
+    at = from === 0 && last.i === 0 ? await firstAt(k, conv, pin, last) : last.at;
+    break;
+  }
+  lastTimes.set(conv.contract, { writes, blocks, at });
+  return at;
 }
 
 export async function listConversations(): Promise<ConversationSummary[]> {
   if (!enabled() || !currentAgent()) return [];
   const me = session();
   await takeInAll(me);
-  if ((await look(me)).status !== 'on') return [];
+  const k = await look(me);
+  if (k.status !== 'on') return [];
   const s = await loadState(me);
   const held = await heldConversations();
   const notes = parseNotes(s.notes);
@@ -958,13 +1029,14 @@ export async function listConversations(): Promise<ConversationSummary[]> {
     try {
       const st = await convState(conv.contract);
       theirs = conv.hosted ? st.peerCount : st.hostCount;
-      at = await lastAt(conv.contract, st.total);
+      at = await lastAt(k, conv, s.pins[low(peer)], notes, st.total);
     } catch {
       // Their node is away: the conversation is listed all the same.
     }
     at = Math.max(at, ...s.outbox.filter((o) => same(o.peer, peer)).map((o) => o.at));
-    const unread = isBlocked(notes, peer) ? 0 : unreadCount(notes, peer, t.read, theirs);
-    out.push({ peer: checksum(peer), thread: conv.thread, unread, lastAt: at });
+    const blocked = isBlocked(notes, peer);
+    const unread = blocked ? 0 : unreadCount(notes, peer, t.read, theirs);
+    out.push({ peer: checksum(peer), thread: conv.thread, unread, lastAt: at, blocked });
   }
   return out.sort((a, b) => b.lastAt - a.lastAt);
 }
@@ -979,7 +1051,8 @@ export async function listBlocked(): Promise<string[]> {
 
 // ─── One person ─────────────────────────────────────────────────────────────
 
-async function writable(me: string, peer: string): Promise<CanWrite> {
+/** `again`: the reader is writing again, so a request old enough does not count. Gives the card it judged by. */
+async function writable(me: string, peer: string, again = false): Promise<{ can: CanWrite; card: PersonCardView | null }> {
   const s = await loadState(me);
   const held = await heldConversations();
   const notes = parseNotes(s.notes);
@@ -991,6 +1064,8 @@ async function writable(me: string, peer: string): Promise<CanWrite> {
       theirRequest = (await judge(k, s, held, asked)).action === 'show' && (await requestText(k, asked)) !== null;
     }
   }
+  const request = s.requests[low(peer)];
+  const ownRequest = !!request && !(again && mayWriteAgain(request.at, Date.now()));
   const facts: WriteFacts = {
     self: same(me, peer),
     blocked: isBlocked(notes, peer),
@@ -998,21 +1073,23 @@ async function writable(me: string, peer: string): Promise<CanWrite> {
     paused: aside,
     declined: !!conv && isDeclined(notes, conv.thread),
     theirRequest,
-    ownRequest: !!s.requests[low(peer)],
-    shared: !conv && !theirRequest && !s.requests[low(peer)] ? !!sharedCommunity(await communities(), me, peer) : true,
+    ownRequest,
+    undelivered: !!request && !request.delivered,
+    shared: !conv && !theirRequest && !ownRequest ? !!sharedCommunity(await communities(), me, peer) : true,
     card: 'not-asked',
     keyChanged: false,
   };
   const known = judgeWrite(facts);
-  if (known) return known;
+  if (known) return { can: known, card: null };
+  let card: PersonCardView | null = null;
   try {
-    const card = await readCard(peer);
+    card = await readCard(peer);
     facts.card = usableKey(card) ? 'on' : 'off';
     facts.keyChanged = keyChanged(s.pins[low(peer)]?.keyRecord, card?.keyRecord ?? '');
   } catch {
     facts.card = 'unreachable';
   }
-  return judgeWrite(facts) ?? 'unreachable';
+  return { can: judgeWrite(facts) ?? 'unreachable', card };
 }
 
 export async function canWriteTo(peer: string): Promise<CanWrite> {
@@ -1020,31 +1097,40 @@ export async function canWriteTo(peer: string): Promise<CanWrite> {
   const me = session();
   if (same(me, peer)) return 'self';
   await exclusive(me, () => takeIn(me, peer)).catch(() => undefined);
-  return writable(me, peer);
+  return (await writable(me, peer)).can;
 }
 
-/** A first message, up to 500 characters. Safe to repeat until it is in their inbox (retry). */
+/** A request with these words, locked for the key on their card. */
+async function makeRequest(k: On, peer: string, card: PersonCardView, thread: string, text: string, at: number): Promise<Request> {
+  const theirs = parseKeyRecord(card.keyRecord);
+  const c = { thread, me: k.me, peer };
+  const epoch = await createEpoch(c, 1, k.mine, theirs);
+  const epoch1 = encodeEpoch(epoch.record);
+  const envelope = toHex(sealMessage(c, epoch.open, { seq: 1, sentAt: Math.floor(at / 1000), got: 0, text }));
+  const data = packRequest({ thread, keyRecord: toHex(k.mine.record), epoch1, envelope });
+  const node = (await findPointer(peer))?.node ?? '';
+  return { thread, text, epoch1, envelope, data, inbox: card.inbox, at, delivered: false, node };
+}
+
+/**
+ * A first message, up to 500 characters. Safe to repeat until it is in their
+ * inbox (retry). One unanswered for 7 days may be replaced by another.
+ */
 export async function sendRequest(peer: string, text: string): Promise<void> {
   const me = session();
   const words = text.trim();
   if (!words || length(words) > MAX_REQUEST_CHARS) throw new MessageError('too-long');
   await exclusive(me, async () => {
     const k = await on(me);
-    const can = await writable(me, peer);
-    const card = can === 'request' ? await readCard(peer) : null;
-    if (!usableKey(card)) throw coded('A request cannot be sent to them now', 'refused');
-    const theirs = parseKeyRecord(card.keyRecord);
+    // Writing again: an answer that came meanwhile is taken in first.
+    if ((await loadState(me)).requests[low(peer)]) await takeIn(me, peer).catch(() => undefined);
+    const { can, card } = await writable(me, peer, true);
+    if (can === 'key-changed') throw new MessageError('bad-key');
+    if (can !== 'request' || !usableKey(card)) throw coded('A request cannot be sent to them now', 'refused');
     const thread = toHex(crypto.getRandomValues(new Uint8Array(32)));
-    const at = Date.now();
-    const c = { thread, me, peer };
-    const epoch = await createEpoch(c, 1, k.mine, theirs);
-    const epoch1 = encodeEpoch(epoch.record);
-    const envelope = toHex(sealMessage(c, epoch.open, { seq: 1, sentAt: Math.floor(at / 1000), got: 0, text: words }));
-    const data = packRequest({ thread, keyRecord: toHex(k.mine.record), epoch1, envelope });
-    const node = (await findPointer(peer))?.node ?? '';
+    const request = await makeRequest(k, peer, card, thread, words, Date.now());
     await updateState(me, (d) => {
       pinKey(d, peer, card.keyRecord);
-      const request: Request = { thread, text: words, epoch1, envelope, data, inbox: card.inbox, at, delivered: false, node };
       d.requests[low(peer)] = request;
     });
     changed();
@@ -1052,10 +1138,12 @@ export async function sendRequest(peer: string, text: string): Promise<void> {
   });
 }
 
-export async function sentRequest(peer: string): Promise<{ text: string; at: number; delivered: boolean } | null> {
+export async function sentRequest(peer: string): Promise<{ text: string; at: number; delivered: boolean; canWriteAgain: boolean } | null> {
   if (!enabled() || !currentAgent()) return null;
   const request = (await loadState(session())).requests[low(peer)];
-  return request ? { text: request.text, at: request.at, delivered: request.delivered } : null;
+  if (!request) return null;
+  const { text, at, delivered } = request;
+  return { text, at, delivered, canWriteAgain: mayWriteAgain(at, Date.now()) };
 }
 
 export async function accept(peer: string): Promise<void> {
@@ -1125,7 +1213,7 @@ export async function readConversation(peer: string, { earlier = 0 }: { earlier?
   if (!enabled() || !currentAgent()) return empty;
   const me = session();
   await exclusive(me, () => takeIn(me, peer)).catch(() => undefined);
-  const canWrite = await writable(me, peer);
+  const { can: canWrite } = await writable(me, peer);
   const k = await look(me);
   if (k.status !== 'on') return { ...empty, canWrite };
   const card = await readCard(peer).catch(() => null);
@@ -1144,7 +1232,7 @@ export async function readConversation(peer: string, { earlier = 0 }: { earlier?
     hasEarlier = from > 0;
     const epochs = new Map<number, OpenEpoch | null>();
     let seen = 0;
-    for (const m of await messages(conv.contract, from, st.total)) {
+    for (const [i, m] of (await messages(conv.contract, from, st.total)).entries()) {
       const sender = same(m.sender, me) ? 'me' : 'them';
       if (sender === 'them') seen = Math.max(seen, m.seq);
       const base = { sender, seq: m.seq, at: m.at } as const;
@@ -1153,7 +1241,10 @@ export async function readConversation(peer: string, { earlier = 0 }: { earlier?
         if (!epochs.has(n)) epochs.set(n, await epochOf(k, conv.contract, conv.thread, peer, pin, n).catch(() => null));
         const epoch = epochs.get(n);
         if (!epoch) stored.push({ ...base, failed: 'cannot-open' });
-        else stored.push({ ...base, text: openMessage({ thread: conv.thread, me, peer }, epoch, sender === 'me' ? me : peer, m.seq, m.envelope).text });
+        else {
+          const message = openMessage({ thread: conv.thread, me, peer }, epoch, sender === 'me' ? me : peer, m.seq, m.envelope);
+          stored.push({ ...base, at: messageAt(m.at, message.sentAt, from + i === 0), text: message.text });
+        }
       } catch (err) {
         stored.push({ ...base, failed: err instanceof MessageError && err.code === 'newer-app' ? 'newer-app' : 'cannot-open' });
       }
@@ -1229,7 +1320,18 @@ export async function keepWriting(peer: string): Promise<void> {
   const me = session();
   const card = await readCard(peer);
   if (!usableKey(card)) throw coded('They have not turned on messages', 'refused');
-  await updateState(me, (d) => pinKey(d, peer, card.keyRecord));
+  await exclusive(me, async () => {
+    const s = await loadState(me);
+    const waiting = s.requests[low(peer)];
+    // A request made for the old key cannot be opened with the new one: it is made again.
+    const remade = waiting && keyChanged(s.pins[low(peer)]?.keyRecord, card.keyRecord)
+      ? await makeRequest(await on(me), peer, card, waiting.thread, waiting.text, waiting.at)
+      : null;
+    await updateState(me, (d) => {
+      repinKey(d, peer, card.keyRecord);
+      if (remade && d.requests[low(peer)]) d.requests[low(peer)] = remade;
+    });
+  });
   changed();
   void flushShown(me, peer);
 }

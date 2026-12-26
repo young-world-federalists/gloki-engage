@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../shared';
 import { useT } from '../../i18n';
 import { useDraft } from '../../hooks/useDraft';
+import { useAppSelector } from '../../store/hooks';
 import { useFailure } from '../../hooks/useFailure';
 import { send } from '../../services/messages';
 import { MAX_MESSAGE_CHARS } from '../../services/messages/types';
@@ -37,7 +38,9 @@ function useKeyboardHeight(focused: boolean): number {
 const Composer: React.FC<{ peer: string; name: string; onSent: () => void }> = ({ peer, name, onSent }) => {
   const t = useT();
   const fail = useFailure();
-  const draft = useDraft<string>('dm', peer, '');
+  const me = useAppSelector((s) => s.user.publicKey) ?? '';
+  // Per reader: the next person to sign in on this tab does not see it.
+  const draft = useDraft<string>(`dm.${me}`, peer, '');
   const [focused, setFocused] = useState(false);
   const [sending, setSending] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);

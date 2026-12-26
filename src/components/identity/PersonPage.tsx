@@ -1,6 +1,6 @@
 // Another person's page, or your own as others see it (`/identity/person/:agent`).
-// It reads their public profile and public card, and the reader's own copies of
-// their communities. No verification badge, no date, no vote, no issue.
+// It reads their public profile and public card. No community, no verification
+// badge, no date, no vote, no issue.
 import React, { Suspense, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { UserRound } from 'lucide-react';
@@ -40,43 +40,35 @@ const Person: React.FC<{ agent: string }> = ({ agent }) => {
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const myProfile = useAppSelector((s) => s.user.digitalAgentContractId);
   const contracts = useAppSelector((s) => s.user.contracts);
-  const properties = useAppSelector((s) => s.communities.communityProperties);
   const own = same(agent, me);
   const valid = AGENT.test(agent);
   const communityIds = communitiesForMode(contracts, false).map((c) => c.id).join(' ');
 
   const [page, setPage] = useState<Page>({ kind: 'loading' });
-  const [shared, setShared] = useState<string[]>([]);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!valid) return undefined;
     let cancelled = false;
 
-    // The communities both are in, by the reader's own copies. Their member
-    // lists also say where a person's profile is, after a reload forgot it.
-    const findShared = async (): Promise<void> => {
-      if (own) return;
-      const found = await Promise.all(communityIds.split(' ').filter(Boolean).map(async (id) => {
+    // After a reload forgot it, the member lists of the reader's communities say
+    // where a person's profile is. The page names none of them.
+    const findPointer = async (): Promise<void> => {
+      await Promise.all(communityIds.split(' ').filter(Boolean).map(async (id) => {
         try {
-          const members = await getCommunityMembers(id);
-          const them = members.find((m) => same(m.agent, agent));
-          if (!them || !members.some((m) => same(m.agent, me))) return null;
-          if (them.address && them.profile) rememberPerson(them.agent, { node: them.address, profile: them.profile });
-          return id;
+          const them = (await getCommunityMembers(id)).find((m) => same(m.agent, agent));
+          if (them?.address && them.profile) rememberPerson(them.agent, { node: them.address, profile: them.profile });
         } catch {
-          return null; // A community that does not answer names nobody.
+          // A community that does not answer names nobody.
         }
       }));
-      if (!cancelled) setShared(found.filter((id): id is string => id !== null));
     };
 
     const load = async (): Promise<void> => {
-      const looked = findShared();
       const mine = () => (serverUrl && myProfile ? { node: serverUrl, profile: myProfile } : null);
       let pointer = own ? mine() : pointerOf(agent);
       if (!pointer && !own) {
-        await looked;
+        await findPointer();
         pointer = pointerOf(agent);
       }
       if (!pointer) {
@@ -107,14 +99,14 @@ const Person: React.FC<{ agent: string }> = ({ agent }) => {
 
     void load();
     return () => { cancelled = true; };
-  }, [agent, valid, own, me, serverUrl, myProfile, communityIds, locale, attempt]);
+  }, [agent, valid, own, serverUrl, myProfile, communityIds, locale, attempt]);
 
   if (!valid || page.kind === 'unknown') {
     return (
       <EmptyState
         icon={<UserRound size={32} aria-hidden />}
         title={t('people.person.unknownTitle', 'Gloki cannot find this person')}
-        message={t('people.person.unknownBody', 'Open their page from their name in a community, the forum or a conversation.')}
+        message={t('people.person.unknownBody', 'Open their page from their name in a community or a conversation.')}
       />
     );
   }
@@ -139,17 +131,6 @@ const Person: React.FC<{ agent: string }> = ({ agent }) => {
             ? t('people.person.ownEmpty', 'You show no extra lines or links.')
             : t('people.person.noPage', '{name} has not added a page, or has hidden it.', { name: person.name })}
         </p>
-      )}
-      {shared.length > 0 && (
-        <ul className={styles.shared} role="list">
-          {shared.map((id) => (
-            <li key={id} className={styles.note}>
-              {t('people.person.bothIn', 'You are both in {community}.', {
-                community: properties[id]?.name || contracts.find((c) => c.id === id)?.name || t('people.person.aCommunity', 'a community'),
-              })}
-            </li>
-          ))}
-        </ul>
       )}
       {own && (
         <Button variant="secondary" className={styles.edit} onClick={() => navigate('/identity/profile/public')}>

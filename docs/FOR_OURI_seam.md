@@ -24,9 +24,13 @@ Three new contracts, no change to any old one. How they are used, the limits and
 `TRUSTED_SOURCES` only in a build that shows the parts. All are used by the owner and guests; all answer
 `approve_partner` with false; no write returns a value and none emits.
 
+No function of the three is on an `exclude` list, `set_messages` included: the node's page would show
+2,500 characters of hex nobody can judge, a passkey does not stop a dishonest node, and readers are
+protected by the key each device pins and the warning when it changes.
+
 | Contract | Functions |
 |---|---|
-| `PersonCard` (public, no guests) | `set_page(text, urls)`, `set_messages(record, box)` (passkey), `put_notes(next, sealedNotes)`, `get_card()` (anyone), `get_notes()` (owner) |
+| `PersonCard` (public, no guests) | `set_page(text, urls)`, `set_messages(record, box)`, `put_notes(next, sealedNotes)`, `get_card()` (anyone), `get_notes()` (owner) |
 | `Inbox` | `introduce(data)` (never reverts), `set_open(on)`, `get_state()` and `get_intros(from, limit <= 20)` (owner) |
 | `Conversation(peer, thread, epoch1, first)` | `send(seq, envelope)`, `new_epoch(n, record)`, `get_state()`, `get_epochs(from, limit <= 4)`, `get_messages(from, limit <= 50)` (the two) |
 

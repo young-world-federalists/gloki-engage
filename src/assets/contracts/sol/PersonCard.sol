@@ -55,8 +55,9 @@ contract PersonCard {
         links = urls;
     }
 
-    // The app's passkey approval (contractSources.ts): whoever changes the key
-    // record decides who can read what is written to this person.
+    // Whoever changes the key record decides who can read what is written to this
+    // person. The app does not ask for a passkey here (contractSources.ts): each
+    // reader's device pins the key and warns when it changes.
     function set_messages(bytes memory record, string memory box) external {
         require(msg.sender == owner, "Only the card's owner changes it");
         require(record.length == 0 || record.length == KEY_RECORD, "Not a key record");

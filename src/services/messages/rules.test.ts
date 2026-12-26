@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildLines, canWriteTo, emptyNotes, isBlocked, isHidden, isPaused, judgeRequest, keyChanged, mergeNotes, parseNotes,
-  pickConversation, sharedCommunity, storedSeq, unreadCount, withBlock, withDeclined, withResumed, withUnblock,
-  type Intake, type WriteFacts,
+  buildLines, canWriteTo, emptyNotes, isBlocked, isHidden, isPaused, judgeRequest, keyChanged, keysForEpoch, lastShown,
+  mayWriteAgain, mergeNotes, messageAt, parseNotes, pickConversation, replacedPin, sharedCommunity, storedSeq, threadTaken,
+  unreadCount, withBlock, withDeclined, withResumed, withUnblock, type Intake, type WriteFacts,
 } from './rules.ts';
 import { cardIdFrom, cardMarker, visibleLanguages, withMarkers } from '../people/marker.ts';
 
@@ -20,6 +20,7 @@ test('a request comes only from a members-only community both are in', () => {
 
 const intake: Intake = {
   me: H, from: L, blocked: false, declined: false, hosted: false, joined: false, community: 'Closed', ownRequestOpen: false,
+  foreignThread: false,
 };
 
 test('which request shows', () => {
@@ -50,7 +51,7 @@ test('both sides pick the same conversation', () => {
 
 const facts: WriteFacts = {
   self: false, blocked: false, conversation: false, paused: false, declined: false, theirRequest: false,
-  ownRequest: false, shared: true, card: 'on', keyChanged: false,
+  ownRequest: false, undelivered: false, shared: true, card: 'on', keyChanged: false,
 };
 
 test('what canWriteTo says', () => {
@@ -60,6 +61,10 @@ test('what canWriteTo says', () => {
   assert.equal(says({ blocked: true, conversation: true }), 'blocked');
   assert.equal(says({ theirRequest: true }), 'they-asked');
   assert.equal(says({ ownRequest: true }), 'waiting');
+  assert.equal(says({ ownRequest: true, keyChanged: true }), 'waiting');
+  assert.equal(says({ ownRequest: true, undelivered: true }), 'waiting');
+  assert.equal(says({ ownRequest: true, undelivered: true, card: 'unreachable' }), 'waiting');
+  assert.equal(says({ ownRequest: true, undelivered: true, keyChanged: true }), 'key-changed');
   assert.equal(says({ shared: false, card: 'not-asked' }), 'no-shared-community');
   assert.equal(says({ card: 'not-asked' }), null);
   assert.equal(says({ card: 'off' }), 'not-on');
@@ -140,4 +145,67 @@ test('the marker in a profile', () => {
   assert.equal(cardIdFrom(['en', 'x-gloki-card:1:nonsense', 7]), null);
   assert.deepEqual(visibleLanguages(['en', cardMarker(id), 'x-other', null]), ['en']);
   assert.deepEqual(withMarkers(['en', cardMarker(id), 'x-other'], 'new'), ['en', 'x-other', 'x-gloki-card:1:new']);
+});
+
+test('a thread belongs to one person', () => {
+  const held = { '0xaa': { peer: H } };
+  assert.equal(threadTaken(held, {}, '0xAA', H.toUpperCase()), false);
+  assert.equal(threadTaken(held, {}, '0xAA', L), true);
+  assert.equal(threadTaken({}, { [H]: { thread: '0xaa' } }, '0xaa', L), true);
+  assert.equal(threadTaken({}, { [H]: { thread: '0xaa' } }, '0xaa', H), false);
+  assert.equal(judgeRequest({ ...intake, foreignThread: true }), 'ignore');
+  assert.equal(judgeRequest({ ...intake, foreignThread: true, hosted: true }), 'ignore');
+});
+
+test('writing to someone whose request was deleted goes before the delete', () => {
+  assert.equal(judgeRequest({ ...intake, me: L, from: H, declined: true, ownRequestOpen: true }), 'accept-now');
+  assert.equal(judgeRequest({ ...intake, declined: true, ownRequestOpen: true }), 'wait');
+  assert.equal(judgeRequest({ ...intake, declined: true, ownRequestOpen: true, blocked: true }), 'ignore');
+});
+
+test('blocking a second time blocks, with no message in between', () => {
+  for (const count of [0, 7]) {
+    // The same millisecond throughout.
+    const first = withBlock(emptyNotes(), H, count, 1000);
+    const again = withBlock(withUnblock(first, H, count), H, count, 1000);
+    assert.equal(isBlocked(again, H), true);
+    assert.equal(isHidden(again, H, count + 1), true);
+    assert.equal(isBlocked(mergeNotes(again, first), H), true);
+    assert.equal(isBlocked(withUnblock(again, H, count), H), false);
+    assert.equal(isBlocked(parseNotes(JSON.stringify(again)), H), true);
+  }
+  assert.equal(parseNotes(JSON.stringify({ blocked: [{ agent: H, fromSeq: 1 }] })).blocked[0].at, 0);
+});
+
+test('a request may be written again after 7 days', () => {
+  const day = 86_400_000;
+  assert.equal(mayWriteAgain(0, 7 * day - 1), false);
+  assert.equal(mayWriteAgain(0, 7 * day), true);
+});
+
+test('an older key opens only the epochs seen under it', () => {
+  const pin = replacedPin({ keyRecord: '0x01', comparedAt: 5, changedAt: [] }, '0x02', { '0xt': 2 }, 9);
+  assert.deepEqual([pin.comparedAt, pin.changedAt], [null, [9]]);
+  assert.deepEqual(keysForEpoch(pin, '0xt', 2), ['0x02', '0x01']);
+  assert.deepEqual(keysForEpoch(pin, '0xt', 3), ['0x02']);
+  assert.deepEqual(keysForEpoch(pin, '0xother', 1), ['0x02']);
+  const twice = replacedPin(pin, '0x03', { '0xt': 4 }, 10);
+  assert.deepEqual(keysForEpoch(twice, '0xt', 2), ['0x03', '0x02', '0x01']);
+  assert.deepEqual(keysForEpoch(twice, '0xt', 4), ['0x03', '0x02']);
+  assert.deepEqual(keysForEpoch(undefined, '0xt', 1), []);
+});
+
+test('the first message keeps the sender\'s time when it is earlier', () => {
+  assert.equal(messageAt(9000, 5, true), 5000);
+  assert.equal(messageAt(9000, 12, true), 9000);
+  assert.equal(messageAt(9000, 5, false), 9000);
+  assert.equal(messageAt(9000, 0, true), 9000);
+});
+
+test('a hidden message does not move the list', () => {
+  const notes = withBlock(emptyNotes(), H, 1);
+  const stored = [{ mine: false, seq: 1, at: 10 }, { mine: true, seq: 1, at: 20 }, { mine: false, seq: 2, at: 30 }];
+  assert.equal(lastShown(notes, H, stored)?.at, 20);
+  assert.equal(lastShown(emptyNotes(), H, stored)?.at, 30);
+  assert.equal(lastShown(notes, H, [stored[2]]), null);
 });

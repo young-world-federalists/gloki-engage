@@ -10,6 +10,7 @@ import { eventStreamService } from '../services/eventStream';
 import { resume, signIn, signOut } from '../services/ibc';
 import { clearOrganization } from '../services/organizationActor';
 import { notifyOrganizationChanged } from '../hooks/useOrganization';
+import { clearAllDrafts } from '../services/drafts';
 import { clearPendingAsk } from '../components/identity/verification/pendingAsk';
 import { setBetaDoor } from '../components/onboarding/betaDoor';
 import { startNotificationRuntime } from '../services/notifications';
@@ -152,11 +153,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     notifyOrganizationChanged();
 
     dispatch(clearUser());
+    // What was typed and not sent is kept per tab: not for the next person.
+    clearAllDrafts();
     // The services keep what they read for this person in memory (reader
     // passes of members-only communities, issues entered, the verification
     // list): a fresh page is the one place that drops all of it, so the next
     // person to sign in on this device starts with none of it.
-    void signOut().finally(() => window.location.reload());
+    void signOut().finally(() => {
+      clearAllDrafts(); // again: a form closing may have kept its words
+      window.location.reload();
+    });
   };
 
   const value: AuthContextType = {

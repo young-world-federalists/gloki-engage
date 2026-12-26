@@ -64,6 +64,14 @@ let detach: (() => void) | null = null;
 const sameAgent = (a: string | null | undefined, b: string | null | undefined): boolean =>
   !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
+/** Whether a quiet call was refused because the user's node would have to ask them first. */
+export function needsTrust(err: unknown): boolean {
+  for (let at = err, depth = 0; at instanceof Error && depth < 4; at = at.cause, depth++) {
+    if (needsApproval(at)) return true;
+  }
+  return false;
+}
+
 /**
  * The client's error, as the app shows it: a revert reads as the contract
  * wrote it. Approvals open straight from clicks (see Approvals), but a popup

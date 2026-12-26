@@ -57,6 +57,7 @@ const MessagesPage: React.FC = () => {
                       <span className={styles.hidden}>{t('people.messages.new', 'New message')}</span>
                     </>
                   )}
+                  {c.blocked && <span className={styles.meta}>{t('people.messages.blockedRow', 'Blocked')}</span>}
                   <span className={styles.meta}>{formatDateTime(c.lastAt, locale)}</span>
                 </Link>
               </li>

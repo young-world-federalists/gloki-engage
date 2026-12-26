@@ -163,12 +163,17 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
         {l.kind === 'message' && l.delivery === 'waiting' && (
           <>
             <p className={styles.note}>
-              {t('people.messages.notSent', 'Not sent yet. {name}\u2019s server can\u2019t be reached. The message stays on this phone and goes when Gloki is open and their server is back.', { name })}
+              {/* After a key change it waits for the answer to the warning, not for a server. */}
+              {canWrite === 'key-changed'
+                ? t('people.messages.notSentYet', 'Not sent yet.')
+                : t('people.messages.notSent', 'Not sent yet. The server can\u2019t be reached. The message stays on this phone and goes when Gloki is open and the server is back.')}
             </p>
             <div className={styles.actions}>
-              <Button variant="secondary" disabled={busy} onClick={() => void act(() => retry(peer), 'people.messages.retryFailed', 'It was not sent. {detail}')}>
-                {t('people.messages.tryNow', 'Try now')}
-              </Button>
+              {canWrite !== 'key-changed' && (
+                <Button variant="secondary" disabled={busy} onClick={() => void act(() => retry(peer), 'people.messages.retryFailed', 'It was not sent. {detail}')}>
+                  {t('people.messages.tryNow', 'Try now')}
+                </Button>
+              )}
               <Button variant="ghost" disabled={busy} onClick={() => void act(() => dropWaiting(peer, l.id), 'people.messages.dropFailed', 'It was not deleted. {detail}')}>
                 {t('people.messages.delete', 'Delete')}
               </Button>

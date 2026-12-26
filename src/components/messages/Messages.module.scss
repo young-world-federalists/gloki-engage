@@ -239,14 +239,29 @@
   text-align: center;
 }
 
+// index.scss makes both html and body one screen tall and scrolling, so a
+// sticky box inside the body moves off the window's foot when html scrolls.
+// Where the box to write in stands, the window alone scrolls.
+:global(html):has(.composer) {
+  height: auto;
+  min-height: 100%;
+  overflow-x: visible;
+
+  :global(body) {
+    height: auto;
+    overflow-x: clip;
+  }
+}
+
 .composer {
   position: sticky;
-  // Above the phone's bottom bar, or above the keyboard (Composer.tsx).
-  bottom: var(--dm-bottom, var(--gloki-footer-clearance, #{$footer-height}));
+  // On top of the phone's bottom bar as it stands (StageFooter sets both: its
+  // height, and 0 while it is slid away), or above the keyboard (Composer.tsx).
+  bottom: var(--dm-bottom, var(--gloki-bar-shown, var(--gloki-bar-height, 0px)));
   display: flex;
   flex-direction: column;
   gap: $spacing-xs;
-  padding: $spacing-sm 0;
+  padding: $spacing-sm 0 calc(#{$spacing-sm} + var(--gloki-bar-safe, 0px));
   background: $ground;
   border-top: 1px solid $line;
 }
@@ -264,6 +279,13 @@
   max-height: 9rem;
   resize: none;
   field-sizing: content;
+}
+
+.confirm {
+  @include type-body;
+  width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .over {

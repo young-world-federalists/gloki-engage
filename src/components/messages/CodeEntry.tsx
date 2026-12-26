@@ -39,7 +39,7 @@ const CodeEntry: React.FC<CodeEntryProps> = ({ onOpened, onCode }) => {
 
   const lost = async () => {
     const yes = await showConfirm(
-      t('people.messages.againBody', 'Your old messages can\u2019t be opened. Your block list is lost, so your conversations come back as requests. The people you write to will see that your key changed.'),
+      t('people.messages.againBody', 'Your old messages can\u2019t be opened. Your block list is lost, so your conversations come back as requests. Messages and requests that have not gone yet are dropped. The people you write to will see that your key changed.'),
       { title: t('people.messages.againTitle', 'Start again?'), confirmLabel: t('people.messages.again', 'Start again'), destructive: true },
     );
     if (!yes) return;

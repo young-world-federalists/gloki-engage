@@ -68,7 +68,7 @@ const KeepsPage: React.FC = () => {
         t('council.c.keeps.browser', "In this browser: your language, drafts you have not sent, what you last saw (so Gloki can show what changed), your ballot paper for secret votes, and what you chose in them. Anyone who can use this browser can find it. Clearing the browser's data removes them."),
         // services/messages/store.ts (IndexedDB `gloki-messages`); signing out leaves it, `forgetHere`
         // (components/messages/MessagesSettings.tsx) removes it.
-        ...when(messages, t('people.keeps.browser', 'If you turn on messages, this browser also keeps your message key, requests you sent and messages waiting to go. Signing out does not remove them. Message settings can.')),
+        ...when(messages, t('people.keeps.browser', 'If you turn on messages, this browser also keeps your message key, the keys of the people you write to, the list of your conversations, requests you sent and messages waiting to go. Signing out does not remove them. Message settings can.')),
       ],
     },
     {
@@ -86,7 +86,11 @@ const KeepsPage: React.FC = () => {
         ...when(messages, t('people.keeps.traffic', 'The servers cannot open your messages, but they can see who writes to whom, when, and about how long a message is.')),
         // `get_card` in sol/PersonCard.sol answers anyone (the key record says messages are on); a guest of an
         // Inbox is sent an event for each record (sol/Inbox.sol, `approve_guest`).
-        ...when(messages, t('people.keeps.takes', 'Anyone who can find your profile can see that you take messages. People who can write to you can see when a new person writes to you, not who.')),
+        // Any signed-in agent may be a guest of an Inbox (`approve_guest`): not only people in a shared community.
+        ...when(messages, t('people.keeps.takes', 'Anyone who can find your profile can see that you take messages, and can see when someone leaves you a request, not who.')),
+        // A conversation is read through its host's node, signed by the reader: at each app start
+        // (`takeInAll`) and when the page is open (`readConversation`), services/messages/engine.ts.
+        ...when(messages, t('people.keeps.opens', 'The server that keeps a conversation can see when you open Gloki and when you open that conversation.')),
         // `got` in the message payload, services/messages/crypto.ts. There is no read mark.
         ...when(messages, t('people.keeps.got', 'A message you send tells the other person how far you have received theirs. It never says whether you read them.')),
         // components/messages/ReportSheet.tsx: a `mailto:` to CONTACT_EMAIL with the chosen texts.

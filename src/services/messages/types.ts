@@ -31,6 +31,8 @@ export interface MessageRequest {
   at: number;
   /** A members-only community the reader and the sender are both in: its name. */
   community: string | null;
+  /** A conversation set aside by starting again, not a new request: `text` is ''. */
+  reopened: boolean;
 }
 
 export type Delivery = 'sent' | 'waiting' | 'sending';
@@ -46,8 +48,10 @@ export interface ConversationSummary {
   thread: string;
   /** Messages from the other person that this browser has not shown yet. */
   unread: number;
-  /** When the last message known here was stored, in ms. */
+  /** When the last message known here was stored, in ms. A blocked person's hidden ones do not count. */
   lastAt: number;
+  /** The reader blocked this person. */
+  blocked: boolean;
 }
 
 export interface ConversationView {

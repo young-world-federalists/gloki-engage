@@ -36,7 +36,7 @@ import {
   wrapEpochSecret,
 } from '../crypto/index.ts';
 
-export const MAX_DM_CHARS = 2000;
+const MAX_DM_CHARS = 2000;
 const MAX_DM_BYTES = 8000;
 
 const ROOT_LENGTH = 20;

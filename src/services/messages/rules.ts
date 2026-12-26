@@ -32,6 +32,8 @@ interface Block {
   agent: string;
   /** The peer's messages after this one are hidden. */
   fromSeq: number;
+  /** When it was made (ms): tells apart two blocks at the same count. */
+  at: number;
   /** Set on unblock: the last message that stays hidden. */
   until?: number;
 }
@@ -64,7 +66,7 @@ export function parseNotes(json: string | null): Notes {
   }
   const blocked = (Array.isArray(raw.blocked) ? (raw.blocked as Block[]) : []).flatMap((b): Block[] =>
     b && typeof b.agent === 'string' && count(b.fromSeq)
-      ? [{ agent: b.agent.toLowerCase(), fromSeq: b.fromSeq, ...(count(b.until) ? { until: b.until } : {}) }]
+      ? [{ agent: b.agent.toLowerCase(), fromSeq: b.fromSeq, at: count(b.at) ? b.at : 0, ...(count(b.until) ? { until: b.until } : {}) }]
       : [],
   );
   return { blocked, declined: texts(raw.declined), paused: texts(raw.paused), resumed: texts(raw.resumed) };
@@ -74,14 +76,14 @@ export function parseNotes(json: string | null): Notes {
 export function mergeNotes(a: Notes, b: Notes): Notes {
   const blocks = new Map<string, Block>();
   for (const block of [...a.blocked, ...b.blocked]) {
-    const key = `${block.agent} ${block.fromSeq}`;
+    const key = `${block.agent} ${block.fromSeq} ${block.at}`;
     const held = blocks.get(key);
     const until = Math.max(held?.until ?? -1, block.until ?? -1);
-    blocks.set(key, { agent: block.agent, fromSeq: block.fromSeq, ...(until >= 0 ? { until } : {}) });
+    blocks.set(key, { agent: block.agent, fromSeq: block.fromSeq, at: block.at, ...(until >= 0 ? { until } : {}) });
   }
   const union = (x: string[], y: string[]) => [...new Set([...x, ...y])].sort();
   return {
-    blocked: [...blocks.values()].sort((x, y) => x.agent.localeCompare(y.agent) || x.fromSeq - y.fromSeq),
+    blocked: [...blocks.values()].sort((x, y) => x.agent.localeCompare(y.agent) || x.fromSeq - y.fromSeq || x.at - y.at),
     declined: union(a.declined, b.declined),
     paused: union(a.paused, b.paused),
     resumed: union(a.resumed, b.resumed),
@@ -100,9 +102,11 @@ export const isDeclined = (notes: Notes, thread: string): boolean => notes.decli
 export const isPaused = (notes: Notes, thread: string): boolean =>
   notes.paused.includes(thread.toLowerCase()) && !notes.resumed.includes(thread.toLowerCase());
 
-export function withBlock(notes: Notes, peer: string, peerCount: number): Notes {
+export function withBlock(notes: Notes, peer: string, peerCount: number, now = Date.now()): Notes {
   if (isBlocked(notes, peer)) return notes;
-  return mergeNotes(notes, { ...emptyNotes(), blocked: [{ agent: peer.toLowerCase(), fromSeq: peerCount }] });
+  // Later than any block of theirs held, even one made in this same millisecond.
+  const at = Math.max(now, ...notes.blocked.filter((b) => same(b.agent, peer)).map((b) => b.at + 1));
+  return mergeNotes(notes, { ...emptyNotes(), blocked: [{ agent: peer.toLowerCase(), fromSeq: peerCount, at }] });
 }
 
 export const withUnblock = (notes: Notes, peer: string, peerCount: number): Notes => ({
@@ -132,6 +136,20 @@ export interface Intake {
   community: string | null;
   /** The reader's own request to them is unanswered. */
   ownRequestOpen: boolean;
+  /** The request names a thread the reader already has with someone else. */
+  foreignThread: boolean;
+}
+
+/** A thread belongs to one person: whether it is held, or asked, with someone other than `peer`. */
+export function threadTaken(
+  threads: Readonly<Record<string, { peer: string }>>,
+  requests: Readonly<Record<string, { thread: string }>>,
+  thread: string,
+  peer: string,
+): boolean {
+  const held = threads[thread.toLowerCase()];
+  if (held && !same(held.peer, peer)) return true;
+  return Object.entries(requests).some(([to, r]) => same(r.thread, thread) && !same(to, peer));
 }
 
 export type RequestAction = 'show' | 'ignore' | 'accept-now' | 'wait' | 'resend-pointer';
@@ -142,11 +160,49 @@ export type RequestAction = 'show' | 'ignore' | 'accept-now' | 'wait' | 'resend-
  * `show` and `accept-now` still need the request's signature and text to open.
  */
 export function judgeRequest(f: Intake): RequestAction {
-  if (same(f.me, f.from) || f.blocked) return 'ignore';
+  if (same(f.me, f.from) || f.blocked || f.foreignThread) return 'ignore';
   if (f.hosted) return 'resend-pointer';
-  if (f.joined || f.declined || f.community === null) return 'ignore';
+  if (f.joined || f.community === null) return 'ignore';
+  // Writing to someone whose request was deleted is choosing to talk: it goes before `declined`.
   if (f.ownRequestOpen) return f.me.toLowerCase() < f.from.toLowerCase() ? 'accept-now' : 'wait';
-  return 'show';
+  return f.declined ? 'ignore' : 'show';
+}
+
+/** After this long without an answer, the sender may write again (their request may be deleted, lost or unread). */
+const REQUEST_AGAIN_AFTER_DAYS = 7;
+
+export const mayWriteAgain = (sentAt: number, now: number): boolean => now - sentAt >= REQUEST_AGAIN_AFTER_DAYS * 86_400_000;
+
+// ─── Pinned keys ───────────────────────────────────────────────────────────
+
+/** A key replaced, and the highest epoch seen in each thread when it was: it opens nothing newer. */
+interface OlderKey {
+  keyRecord: string;
+  upTo: Record<string, number>;
+}
+
+export interface Pin {
+  keyRecord: string;
+  comparedAt: number | null;
+  changedAt: number[];
+  older?: OlderKey[];
+}
+
+/** The pin after the reader accepted a new key. */
+export function replacedPin(before: Pin, keyRecord: string, seen: Record<string, number>, now: number): Pin {
+  return {
+    keyRecord,
+    comparedAt: null,
+    changedAt: [...before.changedAt, now],
+    older: [{ keyRecord: before.keyRecord, upTo: seen }, ...(before.older ?? [])].slice(0, 5),
+  };
+}
+
+/** The peer's keys that may open epoch `n` of `thread`: the pinned one, and older ones only for what was seen. */
+export function keysForEpoch(pin: Pin | undefined, thread: string, n: number): string[] {
+  if (!pin) return [];
+  const older = (pin.older ?? []).filter((o) => n <= (o.upTo?.[thread] ?? 0)).map((o) => o.keyRecord);
+  return [pin.keyRecord, ...older].filter(Boolean);
 }
 
 // ─── Which conversation ────────────────────────────────────────────────────
@@ -176,6 +232,8 @@ export interface WriteFacts {
   declined: boolean;
   theirRequest: boolean;
   ownRequest: boolean;
+  /** The reader's request has not reached the inbox. */
+  undelivered: boolean;
   shared: boolean;
   /** Their card: not asked yet, not reachable, not taking messages, or taking them. */
   card: 'not-asked' | 'unreachable' | 'off' | 'on';
@@ -197,7 +255,11 @@ export function canWriteTo(f: WriteFacts): CanWrite | null {
     return f.card === 'on' && f.keyChanged ? 'key-changed' : 'yes';
   }
   if (f.theirRequest || (f.conversation && f.paused)) return 'they-asked';
-  if (f.ownRequest) return 'waiting';
+  if (f.ownRequest) {
+    // One that has not left yet was made for the key pinned here: a changed key needs the reader's word first.
+    if (f.undelivered && f.card === 'not-asked') return null;
+    return f.undelivered && f.card === 'on' && f.keyChanged ? 'key-changed' : 'waiting';
+  }
   if (!f.shared) return 'no-shared-community';
   if (f.card === 'not-asked') return null;
   if (f.card === 'unreachable') return 'unreachable';
@@ -229,6 +291,17 @@ export function storedSeq(item: { text: string; at: number }, ownSeq: number, mi
 }
 
 // ─── Reading ───────────────────────────────────────────────────────────────
+
+/**
+ * When a message shows as sent, in ms. The first one of a conversation is stored
+ * when it is accepted: it keeps the sender's own time (seconds) when that is earlier.
+ */
+export const messageAt = (storedAt: number, sentAt: number, first: boolean): number =>
+  first && sentAt > 0 && sentAt * 1000 < storedAt ? sentAt * 1000 : storedAt;
+
+/** The newest of these messages (oldest first) that the reader is shown: a block hides without moving the list. */
+export const lastShown = <T extends { mine: boolean; seq: number }>(notes: Notes, peer: string, stored: readonly T[]): T | null =>
+  [...stored].reverse().find((m) => m.mine || !isHidden(notes, peer, m.seq)) ?? null;
 
 /** The peer's messages not shown yet, leaving out those hidden by a block. */
 export function unreadCount(notes: Notes, peer: string, read: number, peerCount: number): number {

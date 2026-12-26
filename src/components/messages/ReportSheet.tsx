@@ -93,6 +93,10 @@ const ReportSheet: React.FC<ReportSheetProps> = ({ peer, name, lines, onClose, o
       closeLabel={t('common.close', 'Close')}
       footer={
         <>
+          {/* Beside the button that was tapped; the region is there before the words are. */}
+          <p className={copied ? styles.confirm : styles.hidden} role="status">
+            {copied ? t('people.messages.reportCopied', 'Copied. Paste it into an email to {email}.', { email: CONTACT_EMAIL }) : ''}
+          </p>
           {!tooLong && (
             <Button disabled={!ready} onClick={openEmail}>{t('people.messages.openEmail', 'Open email')}</Button>
           )}
@@ -140,9 +144,6 @@ const ReportSheet: React.FC<ReportSheetProps> = ({ peer, name, lines, onClose, o
             {t('people.messages.tooLong', 'This report is too long for an email link. Copy it and paste it into an email to {email}.', { email: CONTACT_EMAIL })}
           </p>
         )}
-        <p className={styles.body} role="status">
-          {copied ? t('people.messages.reportCopied', 'Copied. Paste it into an email to {email}.', { email: CONTACT_EMAIL }) : ''}
-        </p>
       </div>
     </Modal>
   );

@@ -15,7 +15,11 @@ All are in `src/assets/contracts/sol/`. None takes partners, emits an event or r
 | `Conversation.sol` | one per pair, the accepter's node | the other person only | epoch records (2540 bytes), envelopes (90 to 8704 bytes), at most 20,000 per side |
 
 The person's profile names the card with an entry `x-gloki-card:1:<card id>` in `languages`. Changing the
-key record (`set_messages`) asks for the passkey.
+key record (`set_messages`) does not ask for a passkey: the node's page could only show about 2,500
+characters of hex that nobody can judge, and a passkey would not stop a dishonest node. Readers are
+protected by pinning the key and warning when it changes. Turning messages on asks nothing of someone
+whose sign-in already trusted the app with the three contracts; the app asks for that trust only when
+the node refuses a quiet step for want of it.
 
 Guests of a contract get an event for every record in it, with the state root. That is why the card takes
 no guests, why `Inbox.introduce` never reverts (what it does not keep, it drops in silence), and why a
@@ -34,14 +38,20 @@ A wants to write to B.
 2. A reads B's card unsigned, checks that B owns it, and pins B's key. A puts in B's inbox a request: a
    random thread id, A's key record, the first epoch and the first message (500 characters at most).
 3. B's app shows the request only if A is in a members-only community B is in, B has not blocked or
-   declined A, the epoch signature checks and the message opens.
+   declined it, the epoch signature checks, the message opens, and its thread is not one B already has
+   with someone else (a thread belongs to one person).
 4. B accepts: B deploys the conversation on B's node, and leaves a pointer to it in A's inbox. A joins as a
    guest and checks that it holds what A sent. Declining writes only to B's own notes.
 5. Both write with `send(seq, envelope)`. After a timeout the app reads the state before sending again, so
    one message lands once. What cannot be sent waits on the device.
 
+A request with no answer may be written again after 7 days (`REQUEST_AGAIN_AFTER_DAYS`), whether it was
+deleted, lost or not read: the sender is told the same in each case. A request made for a key that
+changed is made again after "Keep writing".
+
 If both write first, the person with the lower agent address accepts the other's request and only they
-deploy. If two devices make the next epoch at once, the contract takes the first and the other reads again.
+deploy, also when they had deleted the other's earlier request. The higher address puts its own request
+in the other inbox again, once a session, in case it was lost there. If two devices make the next epoch at once, the contract takes the first and the other reads again.
 
 The host reads and writes with the peer's node stopped. The peer needs the host's node up.
 
@@ -52,18 +62,25 @@ and signed. The code is the root: it brings back the keys on a new phone or brow
 from the person's own contracts and the block list from the notes on the card. Without the code a person
 starts again with a new key, and the people they write to are warned. The device keeps, per person, one
 locked IndexedDB blob (root, pinned keys, counters, open requests, outbox). Opened message text is stored
-nowhere. The formats are in `src/services/messages/crypto.ts`.
+nowhere. A pinned key is replaced only by "Keep writing"; the key before it then opens only the epochs
+this device had seen under it. Sign-out clears every unsent draft in the tab. The formats are in `src/services/messages/crypto.ts`.
 
 ## What to tell people: the limits
 
 - The servers can't open messages, but they see who writes to whom, when, and about how long each one is.
-- Anyone who can find a person's name card can see that they take messages, and people who can write to
-  them can see when a new person writes to them, not who.
+- Anyone who can find your profile can see that you take messages, and can see when someone leaves you
+  a request, not who.
+- The server that keeps a conversation can see when you open Gloki and when you open that conversation.
+- A request card whose sender's name the app does not hold reads their profile from their server,
+  unsigned: that server sees a read from the reader's address.
 - A block hides a person from you. It does not hide you from them or remove what they sent.
 - Nothing can be deleted from a server's records, and the person written to can copy what was sent.
 - No outside expert has checked this, and people also have to trust their phone, their own server and this
   website.
 - Strangers with an inbox address can fill its 200 slots and push real requests out. There is no rate limit.
+
+Each message carries `got`, the highest number its sender had fetched. v1 shows no "their side has not
+fetched" line from it.
 
 Not in v1: groups, files, pictures, read marks, push or email notices, deleting a conversation, forward
 secrecy.

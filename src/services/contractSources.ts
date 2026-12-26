@@ -105,13 +105,14 @@ export const DOOR: ContractSource = {
 
 // A person's public card (PersonCard.sol): their page, the keys to write to
 // them with, and their own locked notes. Made public: others read the card
-// without signing in. `set_messages` asks each time, since the key record
-// decides who can read what is written to the person.
+// without signing in. `set_messages` does not ask each time: the node's page
+// would show the key record as thousands of characters nobody can judge, and a
+// passkey would not stop a dishonest node. Readers are protected by the key
+// each device pins and the warning when it changes.
 export const PERSON_CARD: ContractSource = {
   source: { 'PersonCard.sol': personCardSol },
   contractName: 'PersonCard',
   isPublic: true,
-  exclude: ['set_messages'],
 };
 
 // Where requests to write reach a person (Inbox.sol). Never made public.

@@ -75,12 +75,6 @@
   }
 }
 
-.shared {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
 .note {
   @include type-note;
   margin: 0;
