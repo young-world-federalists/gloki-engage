@@ -52,6 +52,7 @@ function everyInput(membersOnly: boolean): ShareInput[] {
     }
   }
   all.push({ ...base, membersOnly, kind: 'askBackers' });
+  for (const missing of [1, 2, 5]) all.push({ ...base, membersOnly, kind: 'askSeconders', missing });
   return all;
 }
 
@@ -80,6 +81,12 @@ test('the English messages read as the plan words them', () => {
   assert.equal(say({ ...open, kind: 'remindPeople', stage: 'mandate' }), null);
   assert.equal(say({ ...open, kind: 'askBackers' }),
     `I added a solution to “Water points break down every dry season” in Kibera Youth. It needs one backer other than me to go on the ballot. ${LINK}`);
+  assert.equal(say({ ...open, kind: 'askSeconders', missing: 1 }),
+    `“Water points break down every dry season” in Kibera Youth needs 1 more member to second it before it can move on. Do you share this problem? ${LINK}`);
+  assert.equal(say({ ...open, kind: 'askSeconders', missing: 3 }),
+    `“Water points break down every dry season” in Kibera Youth needs 3 more members to second it before it can move on. Do you share this problem? ${LINK}`);
+  assert.equal(say({ ...base, membersOnly: true, kind: 'askSeconders', missing: 2 }),
+    `An issue in Kibera Youth needs 2 more members to second it before it can move on. Do you share this problem? ${LINK}`);
   assert.deepEqual(shareNotes(false, EN), ['Gloki sends no messages itself.']);
   // A short date ending in an abbreviation's dot does not get a second stop.
   assert.equal(shareMessage({ ...open, kind: 'remindPeople', stage: 'vote', close: { kind: 'advisory', date: 'ven. 9 janv.' } }, LANGS[1][1]),
@@ -126,6 +133,12 @@ test('counts agree with their number', () => {
   assert.ok(vote(0, LANGS[1])?.includes("0 sur 7 a voté pour l'instant."));
   assert.ok(vote(2, LANGS[1])?.includes("2 sur 7 ont voté pour l'instant."));
   assert.ok(vote(1, LANGS[2])?.includes('1 kati ya 7 amepiga kura hadi sasa.'));
+  const seconds = (missing: number, [, tr]: [Locale, Translator]) =>
+    shareMessage({ ...base, membersOnly: false, kind: 'askSeconders', missing }, tr);
+  assert.ok(seconds(1, LANGS[1])?.includes('par 1 membre pour'));
+  assert.ok(seconds(2, LANGS[1])?.includes('par 2 membres pour'));
+  assert.ok(seconds(1, LANGS[2])?.includes('na mwanachama 1 zaidi'));
+  assert.ok(seconds(4, LANGS[2])?.includes('na wanachama 4 zaidi'));
 });
 
 test('a long title is cut at a word, and never carries a line break', () => {

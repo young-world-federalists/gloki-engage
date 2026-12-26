@@ -24,6 +24,8 @@ interface ProblemEngageProps {
   onAnswer?: (answer: ProblemAnswer | null) => void;
   /** After each of the reader's own answers that went through. */
   onWrote?: () => void;
+  /** "Ask others to second it", given how many more seconds it needs (ProblemVoteFlow says when). */
+  askOthers?: (missing: number) => React.ReactNode;
 }
 
 /**
@@ -41,6 +43,7 @@ const ProblemEngage: React.FC<ProblemEngageProps> = ({
   answerInBox,
   onAnswer,
   onWrote,
+  askOthers,
 }) => {
   const t = useT();
   const navigate = useNavigate();
@@ -64,6 +67,7 @@ const ProblemEngage: React.FC<ProblemEngageProps> = ({
         answerInBox={answerInBox}
         onAnswer={onAnswer}
         onWrote={onWrote}
+        askOthers={askOthers}
       />
     </ErrorBoundary>
   );

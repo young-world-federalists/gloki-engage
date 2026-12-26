@@ -9,6 +9,8 @@ const sw: Dictionary = {
   'pathway.nowNext.addSolution': "Ongeza suluhisho",
   'pathway.nowNext.addedYou': "{starter} amekuongeza kama mtu anayeweza kulipeleka suala hili mbele.",
   'pathway.nowNext.askBackers': "Mwombe mtu aliunge mkono",
+  'pathway.nowNext.askSeconders': "Waombe wengine waliunge mkono",
+  'pathway.nowNext.askVoters': "Waombe wengine wapige kura",
   'pathway.nowNext.ballotUnread': "Hatukuweza kusoma suluhisho kwa sasa. Hakuna kilichobadilishwa. Jaribu tena.",
   'pathway.nowNext.boxName': "Suala hili limefika wapi",
   'pathway.nowNext.changeClose': "Badilisha muda wa kufunga kura",

@@ -195,7 +195,7 @@ export interface VoteBarProps {
 }
 
 export interface ShareMessageButtonProps {
-  kind: 'tellMembers' | 'remindMover' | 'remindPeople' | 'askBackers';
+  kind: 'tellMembers' | 'remindMover' | 'remindPeople' | 'askBackers' | 'askSeconders';
   issueId: string;
   communityId: string;
   stage: Step;
