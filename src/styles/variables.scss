@@ -288,7 +288,7 @@ $footer-border-dark: $dark-border; // footer top rule (dark)
 
 // Layout
 $footer-height: 4rem; // global StageFooter (phones and tablets); in rem so it grows with the text
-$rail-width: 13rem; // 208px: the same four stage links as a left rail from $breakpoint-lg (StageFooter.module.scss)
+$rail-width: 13rem; // 208px: the main section links as a left rail from $breakpoint-lg (StageFooter.module.scss)
 $content-max-width: 640px; // single-column mobile-first content column
 $shell-col: 1000px; // beside the desktop rail: the header bar's width on every page, and the left edge every page column starts from
 // THE app-wide horizontal content edge: the AppHeader title block, the brand bar,

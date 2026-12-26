@@ -1,56 +1,129 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { AlertCircle, Lightbulb, Vote, ScrollText } from 'lucide-react';
+import { Home, LayoutList, Users } from 'lucide-react';
 import { useT } from '../../i18n';
+import { issuesPath } from './issuesStage';
 import styles from './StageFooter.module.scss';
 
-// Discussion is no longer a browse stage — it's reached per-post via "Discuss
-// this", so the footer carries the four browseable stages only (Unit 5).
-const STAGES = [
-  { id: 'problem', labelKey: 'nav.problem', fallback: 'Problem', icon: AlertCircle, path: '/stage/problem' },
-  { id: 'proposals', labelKey: 'nav.proposals', fallback: 'Solutions', icon: Lightbulb, path: '/stage/proposals' },
-  { id: 'vote', labelKey: 'nav.vote', fallback: 'Vote', icon: Vote, path: '/stage/vote' },
-  { id: 'mandate', labelKey: 'nav.mandate', fallback: 'Mandate', icon: ScrollText, path: '/stage/mandate' },
-] as const;
+// The app's three main sections (Eston, 26 Dec 2026: he liked the home page but
+// could not find it again, and the four stage tabs filled the bar with one list
+// cut four ways). A bottom bar on phones and tablets, a rail on the left from
+// 1024px. The four stages are browsed on the Issues page itself (StageFeedView).
+
+type Section = 'home' | 'issues' | 'communities';
+
+function sectionOf(pathname: string): Section | null {
+  if (pathname === '/') return 'home';
+  if (/^\/(stage|initiative|mandate)(\/|$)/.test(pathname)) return 'issues';
+  if (/^\/(community|create-community)(\/|$)/.test(pathname)) return 'communities';
+  if (/^\/identity\/(communities|join|hidden)(\/|$)/.test(pathname)) return 'communities';
+  return null;
+}
+
+// How far the page must move in one direction before the bar goes or comes back,
+// and how near the top it always shows.
+const SCROLL_STEP = 8;
+const ALWAYS_NEAR_TOP = 64;
+
+/**
+ * On a phone the bar slides away while the reader scrolls down and comes back as
+ * soon as they scroll up, reach the top or the end of the page, change page, or
+ * move the keyboard focus into it (the CSS keeps it in place while it holds focus).
+ * The desktop rail never moves.
+ */
+function useTuckOnScroll(pathname: string): boolean {
+  // The page the bar was tucked away on: a new page shows it again by itself.
+  const [tuckedOn, setTuckedOn] = useState<string | null>(null);
+  const here = useRef(pathname);
+  useEffect(() => {
+    here.current = pathname;
+  }, [pathname]);
+
+  useEffect(() => {
+    const setTucked = (tuck: boolean) => setTuckedOn(tuck ? here.current : null);
+    // Which element scrolls the page differs (index.scss gives html and body a height,
+    // so in some browsers body scrolls, in others the document): listen to both, and
+    // ignore any other scroller inside the page (a strip, a dialog).
+    const pageScroller = (target: EventTarget | null): Element | null => {
+      if (target === document) return document.scrollingElement ?? document.documentElement;
+      if (target === document.body || target === document.documentElement) return target as Element;
+      return null;
+    };
+    let lastY = 0;
+    let frame = 0;
+    let scroller: Element | null = null;
+    const update = () => {
+      frame = 0;
+      if (!scroller) return;
+      const y = scroller.scrollTop;
+      const end = scroller.scrollHeight - scroller.clientHeight;
+      const moved = y - lastY;
+      if (y <= ALWAYS_NEAR_TOP || y >= end - SCROLL_STEP) {
+        setTucked(false);
+        lastY = y;
+      } else if (Math.abs(moved) >= SCROLL_STEP) {
+        setTucked(moved > 0);
+        lastY = y;
+      }
+    };
+    const onScroll = (event: Event) => {
+      const el = pageScroller(event.target);
+      if (!el) return;
+      // A page starts at the top; only a switch from one scroller to the other starts again where it stands.
+      if (scroller && el !== scroller) lastY = el.scrollTop;
+      scroller = el;
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener('scroll', onScroll, { capture: true });
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  return tuckedOn === pathname;
+}
 
 const StageFooter: React.FC = () => {
   const navigate = useNavigate();
-  const location = useLocation();
+  const { pathname } = useLocation();
   const t = useT();
+  const tucked = useTuckOnScroll(pathname);
 
   // Hide on the first-run onboarding flow — its stepper frames the journey on its own.
-  if (location.pathname.startsWith('/welcome')) return null;
+  if (pathname.startsWith('/welcome')) return null;
   // A pilot round has no stages to browse (docs/PILOT.md): its pages show their own three steps.
-  if (/^\/(round|rounds|invite|result|create-round)(\/|$)/.test(location.pathname)) return null;
+  if (/^\/(round|rounds|invite|result|create-round)(\/|$)/.test(pathname)) return null;
 
-  const activeStage = STAGES.find((s) => location.pathname.startsWith(s.path))?.id ?? null;
-  // An issue page shows its own five steps. There the tabs would read as those steps, so
-  // below 1024 px they are not shown (CSS), and the rail says it lists every issue.
-  const onIssue = location.pathname.startsWith('/initiative/');
-  const caption = onIssue
-    ? t('pathway.issue.railHeading', 'All issues, by stage')
-    : t('nav.browseByStage', 'Browse by stage');
+  const current = sectionOf(pathname);
+  // An issue page keeps the bottom of a phone for its own vote bar, and shows its
+  // own five steps; below 1024 px the bar is not shown there (CSS).
+  const onIssue = pathname.startsWith('/initiative/');
+
+  const tabs: { id: Section; label: string; icon: React.ComponentType<{ size?: number; 'aria-hidden'?: boolean }>; go: () => void }[] = [
+    { id: 'home', label: t('nav.tab.home', 'Home'), icon: Home, go: () => navigate('/') },
+    { id: 'issues', label: t('nav.tab.issues', 'Issues'), icon: LayoutList, go: () => navigate(issuesPath()) },
+    { id: 'communities', label: t('nav.tab.communities', 'Communities'), icon: Users, go: () => navigate('/identity/communities') },
+  ];
 
   return (
-    <nav className={`${styles.footer} ${onIssue ? styles.onIssue : ''}`} aria-label={caption}>
-      {/* A discovery shelf — browse initiatives across communities by stage. NOT
-          the next step for the initiative you're in (that's the per-initiative
-          stage strip). The caption + lighter weight keep the two distinct. */}
-      <span className={styles.caption} aria-hidden>
-        {caption}
-      </span>
+    <nav
+      className={`${styles.footer} ${onIssue ? styles.onIssue : ''} ${tucked ? styles.tucked : ''}`}
+      aria-label={t('nav.main', 'Main sections')}
+    >
       <div className={styles.tabs}>
-        {STAGES.map((stage) => {
-          const isActive = stage.id === activeStage;
+        {tabs.map((tab) => {
+          const isActive = tab.id === current;
           return (
             <button
-              key={stage.id}
+              key={tab.id}
+              type="button"
               className={`${styles.tab} ${isActive ? styles.active : ''}`}
-              onClick={() => navigate(stage.path)}
+              onClick={tab.go}
               aria-current={isActive ? 'page' : undefined}
             >
-              <stage.icon size={20} />
-              <span>{t(stage.labelKey, stage.fallback)}</span>
+              <tab.icon size={20} aria-hidden />
+              <span>{tab.label}</span>
             </button>
           );
         })}

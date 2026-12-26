@@ -1,11 +1,12 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { useParams, Navigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useParams, Navigate, useNavigate } from 'react-router-dom';
 import { AlertCircle, MessageCircle, Lightbulb, Vote, ScrollText } from 'lucide-react';
 import { useAppSelector } from '../store/hooks';
 import { useAllInitiatives } from '../hooks/useAllInitiatives';
 import type { PipelineStage } from '../types/initiative';
 import AppHeader from '../components/AppHeader';
-import { Banner, EmptyState, ErrorState } from '../components/shared';
+import { Banner, EmptyState, ErrorState, SegmentedControl } from '../components/shared';
+import { rememberIssuesStage } from '../components/shared/issuesStage';
 import IssueCard from '../components/initiative/IssueCard';
 import { stepOf } from '../components/initiative/IssueCard.facts';
 import { useOldIssueLinks, type IssueLinkTarget } from '../components/initiative/IssueCard.links';
@@ -38,9 +39,14 @@ const STAGE_SUBTITLES: Record<string, { key: string; fallback: string }> = {
   mandate: { key: 'stagefeed.mandate.info', fallback: 'Results of votes in communities.' },
 };
 
+/** The four stages the Issues page shows, in the pathway's order (Causes list under Problem). */
+const BROWSE_STAGES = ['problem', 'proposals', 'vote', 'mandate'] as const;
+type BrowseStage = (typeof BROWSE_STAGES)[number];
+
 const StageFeedView: React.FC = () => {
   const { stageId } = useParams<{ stageId: string }>();
   const t = useT();
+  const navigate = useNavigate();
   const [showStageIntro, setShowStageIntro] = useState(() => !getHintSeen('stageFeedIntro'));
   const { serverUrl, publicKey } = useAppSelector((s) => s.user);
 
@@ -95,6 +101,11 @@ const StageFeedView: React.FC = () => {
 
   const StageIcon = config.icon;
 
+  // The main bar's Issues tab comes back to the stage shown last.
+  useEffect(() => {
+    rememberIssuesStage(stage);
+  }, [stage]);
+
   // Discussion is no longer a browse stage (Unit 5) — it lives only as a
   // per-post thread reached via "Discuss this". Any old /stage/discussion link
   // lands on the Problem feed. Placed after all hooks to keep their order stable.
@@ -105,11 +116,22 @@ const StageFeedView: React.FC = () => {
   return (
     <div className={cs.container}>
       <AppHeader
-        title={t(`nav.${stage}`, config.label)}
+        title={t('nav.tab.issues', 'Issues')}
         subtitle={STAGE_SUBTITLES[stage] ? t(STAGE_SUBTITLES[stage].key, STAGE_SUBTITLES[stage].fallback) : undefined}
       />
 
       <main id="main" tabIndex={-1} className={styles.feedContainer}>
+        {/* The four stages of every issue, across the reader's communities (they were the
+            main bar's four tabs until 26 Dec 2026). Each is its own address, /stage/<id>. */}
+        <SegmentedControl<BrowseStage>
+          ariaLabel={t('nav.browseByStage', 'Browse by stage')}
+          options={BROWSE_STAGES.map((id) => ({ value: id, label: t(`nav.${id}`, STAGE_CONFIG[id].label) }))}
+          value={stage as BrowseStage}
+          onChange={(next) => navigate(`/stage/${next}`, { replace: true })}
+          fullWidth
+          wrap
+        />
+
         {showStageIntro && (
           <Banner
             tone="info"
