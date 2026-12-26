@@ -19,7 +19,9 @@ adds a timetable to an issue that has left the Problem step.
 | `meetings` | the starter picks the three dates (agree-by from today on; the vote open at least 24 hours) | | |
 
 The create page writes it right after the issue is made. If that write fails the page says so and offers to try
-again, or to go on without dates. One timetable is written once; after that only a date moves. A value this app
+again, or to go on without dates. Until then the choice is kept in this browser, per person and issue
+(`pendingTimetable.ts`, never sent anywhere else): after a reload the issue's page offers it to its starter again while
+the issue is at Problem. A fixed length then counts from the moment of saving. One timetable is written once; after that only a date moves. A value this app
 did not write is read as none.
 
 ## Stages and steps
@@ -64,10 +66,17 @@ any time, one step at a time, and lets any author rewrite the property. Dates ar
 clock. An author with their own tools, or an older build of the app (which shows five steps), can move a short issue
 on early. No contract and no node changes.
 
+## The demo
+
+Two issues in "Digital Rights Coalition" are on the short pathway: "School Apps That Track Pupils" (ready to open
+solutions) and "Public Services That Only Work Online" (ready to start the vote). In the demo the ballot is a contract
+of its own, filled when the demo is seeded: a solution added by hand never reaches it, on any demo issue, short or not.
+
 ## Where the code is
 
 - `src/services/pathway/shortPath.ts`: the timetable, moving a date, the step shown, the agree rule (tests beside it,
   `npm run test:pathway`).
+- `src/services/pathway/pendingTimetable.ts`, `components/initiative/PendingDates.tsx`: dates that were not saved yet.
 - `src/services/contracts/timetable.ts`: the only place that writes the property.
 - `src/services/pathway/progress.ts`, `moveEffects.ts`, `progressMessages.ts`: what the box says.
 - Screens: `components/initiative/`, `pages/collaboration/IssuePage.tsx`, the create page and the feed cards.

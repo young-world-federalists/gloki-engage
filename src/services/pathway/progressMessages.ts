@@ -452,14 +452,14 @@ export const SHORT = {
    * starter's name, 'you' when the reader is the starter, '' when the name is not known.
    */
   matters: (a: number, n: number, starter: string | 'you' | ''): Msg => {
-    if (starter === 'you') return msg('council.p.box.matterCountYou', 'Say it matters: {a}. Needed: {n}, not counting you.', { a, n });
+    if (starter === 'you') return msg('council.p.box.matterCountYou', 'Others who agree: {a} of {n} needed.', { a, n });
     return starter
       ? msg('council.p.box.matterCount', 'Say it matters: {a}. Needed: {n}, not counting {starter}.', { a, n, starter })
       : msg('council.p.box.matterCountAnon', 'Say it matters: {a}. Needed: {n}, not counting the person who started it.', { a, n });
   },
   /** The same once enough people agree. */
   mattersMet: (a: number, starter: string | 'you' | ''): Msg => {
-    if (starter === 'you') return msg('council.p.box.matterMetYou', 'Say it matters: {a}, not counting you. That is enough.', { a });
+    if (starter === 'you') return msg('council.p.box.matterMetYou', 'Others who agree: {a}. That is enough.', { a });
     return starter
       ? msg('council.p.box.matterMet', 'Say it matters: {a}, not counting {starter}. That is enough.', { a, starter })
       : msg('council.p.box.matterMetAnon', 'Say it matters: {a}, not counting the person who started it. That is enough.', { a });
@@ -470,6 +470,8 @@ export const SHORT = {
   nextOpens: (by: string, date: string) => msg('council.p.box.nextOpens', 'Next: Solutions. {by} can open them from {date}.', { by, date }),
   stillOpen: (date: string) =>
     msg('council.p.box.stillOpen', 'The date to agree by was {date}. Not enough people have agreed yet, so the issue stays open here.', { date }),
+  /** For whoever moves it on: how many people are missing stands beside the button. */
+  agreeByWas: (date: string) => msg('council.p.box.agreeByWas', 'The date to agree by was {date}.', { date }),
   waitOpen: (by: string) => msg('council.p.box.waitOpen', 'Waiting for {by} to open solutions.', { by }),
 
   // The box at Solutions.
@@ -479,10 +481,10 @@ export const SHORT = {
   voteCould: (date: string) =>
     msg('council.p.box.voteCould', 'The vote was planned for {date}. Solutions stay open until you start it.', { date }),
   halfOpen: () =>
-    msg('council.p.box.halfOpen', 'Members can add and back solutions. One part of opening them is left, and the vote cannot start before it is done.'),
+    msg('council.p.box.halfOpen', 'Members can add solutions now. Finish opening them, so the vote can start later.'),
 
   // The starter's offer at Problem.
-  coAuthorWhy: () => msg('council.p.box.coAuthorWhy', 'Add a co-author, so the issue moves on if you are away.'),
+  coAuthorWhy: () => msg('council.p.box.coAuthorWhy', 'If you are away, nobody can move it on.'),
   coAuthorAdd: () => msg('council.p.box.coAuthorAdd', 'Add a co-author'),
 
   // Why a move waits.

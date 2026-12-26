@@ -74,7 +74,7 @@ function shortContent(input: ProgressInput, format: PathwayFormat): StepContent 
     const starter = person === 'author' ? 'you' : short.starter;
     const date = format.time(short.timetable.agreeBy);
     const past = isPast(short.timetable.agreeBy, input.now);
-    const still = past && known && !met ? [SHORT.stillOpen(date)] : [];
+    const tooFew = past && known && !met;
     return {
       heading: SHORT.matterHeading(),
       you: me.seconded === 'up' ? SHORT.matterYouUp() : me.seconded === 'down' ? BOX.problemYouNotForMe() : SHORT.matterYou(),
@@ -85,8 +85,8 @@ function shortContent(input: ProgressInput, format: PathwayFormat): StepContent 
         : alone && person !== 'nonMember' && person !== 'organisation'
           ? [SHORT.matterAlone()]
           : [met ? SHORT.mattersMet(counts.seconds, starter) : SHORT.matters(counts.seconds, counts.needed, starter)],
-      next: met ? [past ? SHORT.waitOpen(by) : SHORT.nextOpens(by, date)] : past ? still : [SHORT.nextIfAgreed(date)],
-      moverNext: still,
+      next: met ? [past ? SHORT.waitOpen(by) : SHORT.nextOpens(by, date)] : tooFew ? [SHORT.stillOpen(date)] : past ? [] : [SHORT.nextIfAgreed(date)],
+      moverNext: tooFew ? [SHORT.agreeByWas(date)] : [],
       ready: met && past,
     };
   }

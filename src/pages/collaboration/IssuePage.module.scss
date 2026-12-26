@@ -80,9 +80,15 @@
   overflow: hidden;
 }
 
+.clampedLong {
+  -webkit-line-clamp: 8;
+  line-clamp: 8;
+}
+
 // "Show all" / "Show less": drawn small, a 44 px hit area.
 .showAll {
   position: relative;
+  align-self: flex-start;
   margin-top: $spacing-xs;
   padding: 2px 0;
   background: none;

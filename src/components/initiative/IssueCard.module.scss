@@ -48,6 +48,8 @@ a.card {
   flex-wrap: wrap;
   align-items: center;
   gap: $spacing-xs $spacing-sm;
+  // One line high while the step is read too, so the card does not grow when it comes.
+  min-height: 1lh;
   margin: 0;
 }
 

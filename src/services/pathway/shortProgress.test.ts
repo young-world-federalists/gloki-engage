@@ -72,6 +72,7 @@ const COAUTHOR: Over = { person: 'member', isMover: true, otherMovers: 'Amina Wa
 const FEW = 'Say it matters: 1. Needed: 3, not counting Amina Wanjiru.';
 const MET = 'Say it matters: 3, not counting Amina Wanjiru. That is enough.';
 const STILL = `The date to agree by was ${AGREE}. Not enough people have agreed yet, so the issue stays open here.`;
+const WAS = `The date to agree by was ${AGREE}.`;
 const BY = 'Amina Wanjiru or Tomás Gil';
 
 interface Row { name: string; over: Over; everyone: string; mover: string; own: string; waits: string | null; remind: boolean }
@@ -79,25 +80,25 @@ const PROBLEM: Row[] = [
   {
     name: 'not enough, before the date', over: {},
     everyone: `${FEW} Next: Solutions, from ${AGREE}, once enough people agree.`,
-    mover: FEW, own: 'Say it matters: 1. Needed: 3, not counting you.',
+    mover: FEW, own: 'Others who agree: 1 of 3 needed.',
     waits: `Solutions can open from ${AGREE}, once 2 more people agree.`, remind: false,
   },
   {
     name: 'enough, before the date', over: { counts: { seconds: 3 } },
     everyone: `${MET} Next: Solutions. ${BY} can open them from ${AGREE}.`,
-    mover: MET, own: 'Say it matters: 3, not counting you. That is enough.',
+    mover: MET, own: 'Others who agree: 3. That is enough.',
     waits: `You can open solutions from ${AGREE}.`, remind: false,
   },
   {
     name: 'not enough, date passed', over: { now: AFTER },
     everyone: `${FEW} ${STILL}`,
-    mover: `${FEW} ${STILL}`, own: `Say it matters: 1. Needed: 3, not counting you. ${STILL}`,
+    mover: `${FEW} ${WAS}`, own: `Others who agree: 1 of 3 needed. ${WAS}`,
     waits: 'Solutions can open once 2 more people agree.', remind: false,
   },
   {
     name: 'enough, date passed', over: { now: AFTER, counts: { seconds: 3 } },
     everyone: `${MET} Waiting for ${BY} to open solutions.`,
-    mover: MET, own: 'Say it matters: 3, not counting you. That is enough.',
+    mover: MET, own: 'Others who agree: 3. That is enough.',
     waits: null, remind: true,
   },
 ];
@@ -190,7 +191,7 @@ test('Problem, members that could not be counted: no count, and never enough', (
 
 test('the co-author offer: the starter only, at Problem, while there is none', () => {
   const offer = (over: Over, letter: 'A' | 'B' = 'A') => box(over, letter).authorRow!.offerCoAuthor;
-  assert.equal(say(offer(STARTER)!), 'Add a co-author, so the issue moves on if you are away.');
+  assert.equal(say(offer(STARTER)!), 'If you are away, nobody can move it on.');
   assert.equal(offer({ ...STARTER, otherMovers: 'Tomás Gil' }), null);
   assert.equal(offer(COAUTHOR), null);
   assert.equal(offer(STARTER, 'B'), null);
@@ -204,7 +205,7 @@ test('the co-author offer: the starter only, at Problem, while there is none', (
 // Solutions
 
 const COUNT = 'Solutions so far: 3. On the ballot: 2.';
-const HALF = 'Members can add and back solutions. One part of opening them is left, and the vote cannot start before it is done.';
+const HALF = 'Members can add solutions now. Finish opening them, so the vote can start later.';
 
 test('Solutions, everyone who does not move it on, opened in full or by half', () => {
   for (const opening of [false, true]) {
@@ -352,7 +353,7 @@ test('no sentence here holds a long dash, says "decided" or leaves a gap', () =>
   const all: Msg[] = [
     SHORT.matterHeading(), SHORT.matterYou(), SHORT.matterYouUp(), SHORT.matterYes(), SHORT.matterAlone(),
     ...['Amina', 'you', ''].flatMap((s) => [SHORT.matters(1, 2, s), SHORT.mattersMet(2, s)]),
-    SHORT.nextIfAgreed(d), SHORT.nextOpens(BY, d), SHORT.stillOpen(d), SHORT.waitOpen(BY), SHORT.boxVoteFrom(BY, d), SHORT.waitVote(BY),
+    SHORT.nextIfAgreed(d), SHORT.nextOpens(BY, d), SHORT.stillOpen(d), SHORT.agreeByWas(d), SHORT.waitOpen(BY), SHORT.boxVoteFrom(BY, d), SHORT.waitVote(BY),
     SHORT.voteCould(d), SHORT.halfOpen(), SHORT.coAuthorWhy(), SHORT.coAuthorAdd(),
     ...[1, 2].flatMap((k) => [SHORT.needDate(k, d), SHORT.needOnly(k)]),
     SHORT.dateOnly(d), SHORT.moveVoteFrom(d), SHORT.opens(), SHORT.opensClosed(), SHORT.voteThen(d), SHORT.twoPasskeys(), SHORT.finishDoes(),

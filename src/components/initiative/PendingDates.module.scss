@@ -1,0 +1,18 @@
+@use '../../styles/variables' as *;
+
+.line {
+  margin: 0 0 $spacing-xs;
+}
+
+.error {
+  @include type-note;
+  color: $error-text;
+  margin: $spacing-xs 0 0;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin-top: $spacing-sm;
+}

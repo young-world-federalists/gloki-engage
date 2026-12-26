@@ -32,6 +32,7 @@ import { useToast } from '../../components/shared/useToast';
 import BallotPaperNotice from '../../components/community/BallotPaperNotice';
 import { stageLabel, stepNumberOf } from '../../components/community/stageMeta';
 import IssueSteps from '../../components/initiative/IssueSteps';
+import PendingDates from '../../components/initiative/PendingDates';
 import { MoversLine } from '../../components/initiative/nowNext';
 import { shareIssueLink } from '../../components/initiative/nowNext/shareBasics';
 import { useI18n, useT } from '../../i18n';
@@ -177,11 +178,12 @@ const IssueIsRound: React.FC<{ round: RoundRef; title: string; communityName?: s
 /**
  * The problem: in full at the Problem step, with its facts under it; from Causes on two lines,
  * and "Show all" / "Show less" opens the rest and the facts. The facts stay mounted while folded
- * (their reads do not wait for a tap), and print in full.
+ * (their reads do not wait for a tap), and print in full. A short issue's causes are named below its
+ * Problem step: there a long text folds after eight lines, and its facts stay in sight.
  */
-const ProblemText: React.FC<{ text: string; clamp: boolean; facts?: React.ReactNode; hasFacts: boolean }> = ({
+const ProblemText: React.FC<{ text: string; lines: 2 | 8 | null; facts?: React.ReactNode; hasFacts: boolean }> = ({
   text,
-  clamp,
+  lines,
   facts,
   hasFacts,
 }) => {
@@ -190,9 +192,11 @@ const ProblemText: React.FC<{ text: string; clamp: boolean; facts?: React.ReactN
   const ref = useRef<HTMLParagraphElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
-  const clamped = clamp && !expanded;
+  const clamped = lines !== null && !expanded;
+  // Eight lines fold a long text alone; two fold the facts with it.
+  const foldsFacts = lines === 2;
 
-  // Whether two lines hide anything: "Show all" only when they do.
+  // Whether the folded lines hide anything: "Show all" only when they do.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !clamped || typeof ResizeObserver === 'undefined') return undefined;
@@ -202,27 +206,29 @@ const ProblemText: React.FC<{ text: string; clamp: boolean; facts?: React.ReactN
   }, [clamped, text]);
 
   if (!text && !facts) return null;
+  const showAll = lines !== null && (expanded || overflows || (foldsFacts && hasFacts)) && (
+    <button
+      type="button"
+      className={styles.showAll}
+      aria-expanded={expanded}
+      aria-controls={id}
+      onClick={() => setExpanded((was) => !was)}
+    >
+      {expanded ? t('pathway.issue.showLess', 'Show less') : t('pathway.issue.showAll', 'Show all')}
+    </button>
+  );
   return (
     <div className={styles.problem}>
       <div id={id} className={styles.problemBody}>
         {text && (
-          <p ref={ref} className={clsx(styles.problemText, clamped && styles.clamped)}>
+          <p ref={ref} className={clsx(styles.problemText, clamped && styles.clamped, clamped && lines === 8 && styles.clampedLong)}>
             {text}
           </p>
         )}
-        {facts && <div className={clsx(styles.problemFacts, clamped && styles.folded)}>{facts}</div>}
+        {!foldsFacts && showAll}
+        {facts && <div className={clsx(styles.problemFacts, clamped && foldsFacts && styles.folded)}>{facts}</div>}
       </div>
-      {clamp && (expanded || overflows || hasFacts) && (
-        <button
-          type="button"
-          className={styles.showAll}
-          aria-expanded={expanded}
-          aria-controls={id}
-          onClick={() => setExpanded((was) => !was)}
-        >
-          {expanded ? t('pathway.issue.showLess', 'Show less') : t('pathway.issue.showAll', 'Show all')}
-        </button>
-      )}
+      {foldsFacts && showAll}
     </div>
   );
 };
@@ -482,7 +488,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
           )}
           <div className={styles.body}>
             <div className={styles.problemArea}>
-              <ProblemText text={details.text} clamp={stage !== 'problem'} facts={slots.facts} hasFacts={hasFacts} />
+              <ProblemText text={details.text} lines={stage !== 'problem' ? 2 : short ? 8 : null} facts={slots.facts} hasFacts={hasFacts} />
             </div>
             <IssueSteps
               className={styles.steps}
@@ -494,6 +500,8 @@ const IssuePage: React.FC<IssuePageProps> = ({
               members={activeMembers}
             />
             <div className={styles.side}>
+              {/* Only for its starter, in the browser that posted it, when its dates were not saved. */}
+              <PendingDates key={issueId} issueId={issueId} possible={!short && snapshot.liveStage === 'problem'} onChanged={snapshot.refresh} />
               {slots.box && <div className={styles.box}>{slots.box}</div>}
               <section className={styles.about} aria-labelledby={aboutId}>
                 <h2 id={aboutId} className={styles.aboutHeading}>

@@ -230,7 +230,11 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
       ? (alone ? msgText(t, tn, SHORT.matterAlone()) : '')
       : thresholdMet
         ? t('council.p.page.ruleMet', 'Enough people say it matters: {a}, not counting the person who started it.', { a: counted })
-        : t('council.p.page.ruleCount', '{a} of the {n} people needed say it matters, not counting the person who started it.', { a: counted, n: needed });
+        : tn('council.p.page.ruleCount', needed, {
+            // One person is needed only while nobody has said it yet.
+            one: '1 person needs to say it matters, not counting the person who started it.',
+            other: '{a} of the {n} people needed say it matters, not counting the person who started it.',
+          }, { a: counted });
   const ruleLine = short ? shortRule : members <= 0
     ? t('pathway.problem.rule', 'It can move on when at least half of the members have seconded it, the person who started it included.')
     : thresholdMet
@@ -327,8 +331,9 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
 
         <div className={short ? undefined : styles.thresholdSection}>
           {secondedLine && <p className={styles.seconded}>{secondedLine}</p>}
-          {/* A short issue with nobody to count (a community of one, or no list yet) has a sentence and no bar. */}
-          {short && needed === 0 ? (
+          {/* A short issue's box has just said how many agree and how many it needs: not again here. */}
+          {short && answerInBox && !closed && members > 0 ? null : short && needed === 0 ? (
+            // Nobody to count (a community of one, or no list yet): a sentence and no bar.
             ruleLine && <p className={styles.rule}>{ruleLine}</p>
           ) : (
             <>

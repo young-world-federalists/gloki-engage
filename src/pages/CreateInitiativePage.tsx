@@ -8,6 +8,7 @@ import { createInitiativeOnChain } from '../services/contracts/glokiEngageInitia
 import { checkProblem, EMPTY_PROBLEM, type ProblemCheck, type ProblemFormValue } from '../services/pathway/problemForm';
 import { addTimetable, TimetableRefused } from '../services/contracts/timetable';
 import type { MeetingRefusal, Timetable } from '../services/pathway/shortPath';
+import { forgetPendingTimetable, keepPendingTimetable } from '../services/pathway/pendingTimetable';
 import { clearDraft } from '../services/drafts';
 import { useI18n } from '../i18n';
 import { Banner, Button, InfoDisclosure, StageStrip } from '../components/shared';
@@ -208,8 +209,11 @@ const CreateInitiativePage: React.FC = () => {
   /** Gives the posted issue its dates and goes to it; when that fails, the page says so and offers to try again. */
   const saveDates = async (issueId: string, timetable: Timetable, again: boolean) => {
     if (!serverUrl || !publicKey) return;
+    // Kept in this browser until the dates are saved: after a reload the issue's page offers them again.
+    keepPendingTimetable(publicKey, issueId, timetable);
     try {
       await addTimetable(serverUrl, publicKey, issueId, timetable);
+      forgetPendingTimetable(publicKey, issueId);
     } catch (err) {
       console.error('[CreateInitiative] The timetable was not saved:', err);
       setUndated({
@@ -220,6 +224,12 @@ const CreateInitiativePage: React.FC = () => {
       });
       return;
     }
+    goToIssue(issueId);
+  };
+
+  /** On without dates, on purpose (or because none can be added any more): the issue's page does not ask again. */
+  const goWithoutDates = (issueId: string) => {
+    if (publicKey) forgetPendingTimetable(publicKey, issueId);
     goToIssue(issueId);
   };
 
@@ -293,7 +303,7 @@ const CreateInitiativePage: React.FC = () => {
 
   // Before every other answer: whatever is read again meanwhile, the posted issue is not forgotten.
   if (undated) {
-    return <DatesUnsaved undated={undated} saving={isSubmitting} onSave={() => void handleRetry()} onGo={() => goToIssue(undated.issueId)} />;
+    return <DatesUnsaved undated={undated} saving={isSubmitting} onSave={() => void handleRetry()} onGo={() => goWithoutDates(undated.issueId)} />;
   }
 
   // S33: an organisation does not start issues (see StageGate).
