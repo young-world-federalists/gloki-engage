@@ -59,6 +59,11 @@ const fr: Dictionary = {
   'nav.mandate': 'Mandat',
   'nav.skipToContent': 'Aller au contenu',
   'nav.browseByStage': 'Parcourir par étape',
+  // The main bar (StageFooter): its three sections, and its name for screen readers.
+  'nav.tab.home': 'Accueil',
+  'nav.tab.issues': 'Sujets',
+  'nav.tab.communities': 'Communautés',
+  'nav.main': 'Sections principales',
   'header.section.collaboration': 'Sujet',
   'nav.home': 'Accueil',
   'nav.openMenu': 'Ouvrir le menu',

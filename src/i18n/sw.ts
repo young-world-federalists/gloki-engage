@@ -58,6 +58,11 @@ const sw: Dictionary = {
   'nav.mandate': 'Agizo',
   'nav.skipToContent': 'Rukia kwenye maudhui',
   'nav.browseByStage': 'Vinjari kwa hatua',
+  // The main bar (StageFooter): its three sections, and its name for screen readers.
+  'nav.tab.home': 'Mwanzo',
+  'nav.tab.issues': 'Masuala',
+  'nav.tab.communities': 'Jumuiya',
+  'nav.main': 'Sehemu kuu',
   'header.section.collaboration': 'Suala',
   'nav.home': 'Nyumbani',
   'nav.openMenu': 'Fungua menyu',

@@ -144,7 +144,7 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   > **IBC-GO (2026-11-19):** `publicKey` now holds the user's agent id (a checksummed `0x…` address), and
   > `serverUrl` holds their node. The profile map is keyed by the same id.
 - **Issue pathway** (22 Dec 2026): an issue has one page (`pages/collaboration/IssuePage.tsx`) with five
-  steps (Problem, Causes, Solutions, Vote, Mandate; the browse bar stays four) and a box saying what a person
+  steps (Problem, Causes, Solutions, Vote, Mandate; the Issues page browses four of them) and a box saying what a person
   can do now, what comes next and who moves it on; feed cards only link to it. Eston's two answers, both A,
   are in `services/pathway/decisions.ts`: a solution needs a backer besides its writer, voting closes at a
   set time (later only, early only if all have voted) with results after you vote; and the starter may name

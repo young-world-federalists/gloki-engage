@@ -197,7 +197,7 @@ unrelated UI elements.
 
 **Since 18 Dec 2026 all five stages are ink** (on dark: `$stage-on-dark`). The icon and the
 label carry the stage. Strip markers are ink rings around an ink icon, no fill. The current
-stage is shown by weight and an ink underline, never by colour (StageFooter; `IssueSteps` uses weight
+stage is shown by weight and an ink underline, never by colour (the Issues page's stage switch; the main bar marks its section the same way; `IssueSteps` uses weight
 and ink without an underline, so the step names do not read as tabs).
 Every stage name chip is `<Badge tone="stage">` (21 Dec 2026): ink on the field tint with a line
 edge, in both themes. `stageMeta.ts` holds the icon and label only.
@@ -715,7 +715,7 @@ nouns render canonical-English (only the chrome is `t()`-wired). Props: `value`
   invisible `::after` hit-area extension (`MandateCard .linkBtn`, HomeView `.seeAll`) or
   a real 44×44 box (AppHeader icon buttons). **Sanctioned exceptions (S17):**
   - `StageFooter` tabs: no longer an exception. Since 21 Dec 2026 each tab is at least 3rem
-    (48px) tall and 3.5rem wide, with 12px labels (was about 57×37 with 10px labels).
+    (48px) tall, with 12px labels; since 26 Dec 2026 there are three, so each is a third of the bar.
   - Inline links in running text and card meta lines (source chips, community/initiative
     name links): the WCAG inline exception applies; meta-line links additionally keep a
     ≥24px min-height floor. A feed card holds no link of its own: the card is the link.
@@ -725,10 +725,10 @@ nouns render canonical-English (only the chrome is `t()`-wired). Props: `value`
 - **No hover-only interactions:** everything must be tap-accessible
 - **Swipe:** only where already implemented (community tabs, pipeline stages). No new swipe gestures.
 
-## Desktop: the stage rail (21 Dec 2026)
+## Desktop: the rail (21 Dec 2026)
 
-From `$breakpoint-lg` (1024px) the stage footer stands as a rail on the left, `$rail-width` (13rem)
-wide: the same four stage links, the same `<nav>`, moved by CSS only
+From `$breakpoint-lg` (1024px) the main bar stands as a rail on the left, `$rail-width` (13rem)
+wide: the same three links, the same `<nav>`, moved by CSS only
 (`StageFooter.module.scss`, behind `@supports selector(:has(*))`; older browsers keep the bottom
 bar). While the footer is a child of `#root`, `#root` gets `padding-left: $rail-width` and
 `--gloki-footer-clearance` shrinks to `$spacing-xl`, so `padding-bottom: $footer-clearance` needs no
@@ -737,6 +737,15 @@ the content column uses `left: var(--gloki-rail, 0px)` (the toast region does). 
 footer (first run, the beta build) have no rail and no padding. It is not
 a second menu and not the left drawer that was removed. Do not position anything against the
 viewport's left edge. A phone on its side lays each tab out icon beside label.
+
+**The main bar's three sections (26 Dec 2026).** Home (`/`), Issues (`/stage/:stage`, the stage
+shown last in that browser tab) and Communities (`/identity/communities`). Until then the bar held
+the four stages, so Home was reachable only by the logo and Communities only by the menu; the four
+stages are now the segmented switch at the top of the Issues page, one address each. On a phone the
+bar slides down out of view while the page scrolls down and comes back on any scroll up, at the top
+and at the end of the page, on a new page, and while it holds the keyboard focus; with reduced motion
+it moves without sliding. The rail never moves. Do not add a fourth tab without a product decision:
+the account, verification and every community's own pages stay in the menu.
 
 To widen one page, set `--page-col` on an element that wraps both `<AppHeader>` and `<main>`:
 `page-column` reads `max-width: var(--page-col, #{$content-max-width})`, so the header bar, the
@@ -862,7 +871,7 @@ scratch** — they already encode the tokens above.
 | `SearchableSelect` | Searchable dropdown. Props: `options`, `value`, `onChange`, `placeholder?`, `disabled?`, and since 21 Dec 2026 `id?` (on the trigger, for a `<label htmlFor>`), `ariaLabelledBy?` (id of the visible label; pass this where there is one), `ariaLabel?` (when there is none), `invalid?`. The trigger is a button with `aria-haspopup="listbox"` and `aria-expanded`; the list is a `listbox` of `option`s. Keys: Enter opens, type to search, ArrowDown and ArrowUp move, Enter chooses, Escape closes; focus returns to the trigger. |
 | `Stepper` | Multi-step progress indicator, for onboarding and create-initiative only, not stage views. A completed step that can be pressed is named "{label}, done" (`stepper.done`), the current one by its label; a step button's target is 44px. |
 | `ToastProvider` / `useToast` | The one transient message. One look for every tone (21 Dec 2026): it inverts against the page (`$action` ground, `$on-action` words), the icon tells the tone, an error adds a 1px `$error` edge all round and a red icon (22 Dec 2026). `show({ message, tone?: 'info' \| 'success' \| 'error', durationMs? })`; it stays 4 s, an error 8 s; errors are announced as `role="alert"`, the rest as `role="status"`. It sits above the stage bar, and beside the rail on a wide screen. While a toast shows on a page that scrolls, the page gets room under its last line (`--gloki-toast-room`), so the toast never covers the last control for good. Dismiss is a 44px target. |
-| `StageFooter` | Global fixed **"Browse by stage"** nav: a bottom bar on phones and tablets, a left rail from 1024px (see Desktop: the stage rail). Cross-community discovery (4 browseable stages: Problem/Solutions/Vote/Mandate; Discussion is per-post); not shown on the issue page under 1024px (see Pathway screens). Never next-step nav for the open issue (that is `IssueSteps` and the box); on the issue page the rail is headed "All issues, by stage" and marks no item. |
+| `StageFooter` | The global main bar, "Main sections": Home, Issues, Communities (26 Dec 2026). A bottom bar on phones and tablets that slides away while the page scrolls down, a left rail from 1024px (see Desktop: the rail). The four browseable stages (Problem/Solutions/Vote/Mandate; Discussion is per-post) are the switch on the Issues page. Not shown on the issue page under 1024px, where the vote bar is the one bottom bar (see Pathway screens); on the issue page the rail marks Issues. |
 | `SlideOutMenu` | The one slide-out menu. The whole panel scrolls (header kept at the top, the footer rows after the items), so every row can be reached on a short screen and at large text. Items are a list; an item with `current: true` gets `aria-current="page"` and the selected-row look. `variant: 'danger'` still exists for a destructive row; log out does not use it. |
 | `DemoNotice` | The slim strip at the top of every demo page (a shorter sentence on a phone). Above the header it is a full strip and starts with its own "Skip to content" link; inside a page's `main` it is a bordered box with `$spacing-lg` under it. On paper the sentence stays and the link goes. `leaveTo`: where its link goes when the page does not exist outside the demo. |
 | `LanguageSwitcher` | i18n language picker. |

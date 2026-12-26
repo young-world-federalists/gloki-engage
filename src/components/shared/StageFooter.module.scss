@@ -1,8 +1,9 @@
 @use '../../styles/variables' as *;
 
-// The four browseable stages. A bottom bar on phones and tablets; from
-// $breakpoint-lg the same four links stand as a rail on the left (CSS only, at
-// the end of this file). Sizes are in rem so the bar grows with the text.
+// The app's three main sections (Home, Issues, Communities). A bottom bar on
+// phones and tablets; from $breakpoint-lg the same links stand as a rail on the
+// left (CSS only, at the end of this file). Sizes are in rem so the bar grows
+// with the text.
 .footer {
   position: fixed;
   bottom: 0;
@@ -16,15 +17,6 @@
   padding: 2px 0;
   padding-bottom: max(2px, env(safe-area-inset-bottom));
   z-index: 100;
-}
-
-// Names the bar as cross-community discovery, not next-step nav. On the bottom
-// bar it is hidden (the nav's aria-label says it); it heads the desktop rail.
-.caption {
-  display: none;
-  font-family: $font-display;
-  font-weight: $font-medium;
-  color: $text-soft;
 }
 
 .tabs {
@@ -42,8 +34,8 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  // Four equal shares of the bar, whatever the text size: with a min-width in rem
-  // the fourth tab (Mandate) was pushed off the screen from 175% text.
+  // Equal shares of the bar, whatever the text size: with a min-width in rem a
+  // tab was pushed off the screen from 175% text.
   flex: 1 1 0;
   min-width: 0;
   padding: $spacing-xs 2px;
@@ -53,7 +45,7 @@
   border-radius: $radius-md;
   color: $text-soft;
   font-family: $font-display;
-  // Grows with the text setting until a quarter of the bar can no longer hold
+  // Grows with the text setting until a third of the bar can no longer hold
   // the longest label (about 19px on a 360px phone), then stops.
   font-size: min(#{$text-2xs}, 5.4vw);
   font-weight: $font-medium;
@@ -129,13 +121,6 @@
       gap: $spacing-sm;
     }
 
-    .caption {
-      display: block;
-      text-align: left;
-      font-size: $text-sm;
-      padding: $spacing-xs $spacing-md;
-    }
-
     .tabs {
       flex-direction: column;
       align-items: stretch;
@@ -152,7 +137,7 @@
       gap: $spacing-md;
       min-height: 2.75rem;
       padding: $spacing-sm $spacing-md;
-      font-size: min(#{$text-base}, 2.2vw); // stops growing where the rail can no longer hold "Solutions" whole
+      font-size: min(#{$text-base}, 2.2vw); // stops growing at 2.2vw, so a label keeps to its row beside the icon
       text-align: left;
 
       &:focus-visible {
@@ -179,7 +164,26 @@
   }
 }
 
-// No stage bar or rail on paper.
+// While the reader scrolls down a page, the bottom bar slides out of the way and
+// comes back when they scroll up (StageFooter.tsx says when). Never the desktop
+// rail, and never while the bar holds the keyboard focus.
+@media (max-width: #{$breakpoint-lg - 0.02px}) {
+  .footer {
+    transition: transform $transition-base ease-out;
+  }
+
+  .tucked:not(:focus-within) {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer {
+    transition: none;
+  }
+}
+
+// No bar or rail on paper.
 @media print {
   .footer {
     display: none;

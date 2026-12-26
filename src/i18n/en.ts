@@ -44,6 +44,11 @@ const en: Dictionary = {
   // Reframes the global StageFooter as cross-community discovery (P1) — distinct
   // from the issue page's own steps.
   'nav.browseByStage': 'Browse by stage',
+  // The main bar (StageFooter): its three sections, and its name for screen readers.
+  'nav.tab.home': 'Home',
+  'nav.tab.issues': 'Issues',
+  'nav.tab.communities': 'Communities',
+  'nav.main': 'Main sections',
 
   // The AppHeader caption on the collaboration and issue views
   'header.section.collaboration': 'Issue',
