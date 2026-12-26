@@ -28,6 +28,7 @@ import { pathwayFormat } from '../../services/pathway/progressMessages';
 import { closeEntryFor, closesIcs } from '../../services/calendar';
 import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
 import { downloadCalendar } from '../../utils/downloadCalendar';
+import { shareIssueLink } from '../initiative/nowNext/shareBasics';
 import type { Step } from '../../types/pathway';
 import styles from './ForYou.module.scss';
 
@@ -173,7 +174,6 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
 
   const pathOf = (i: ForYouIssue) =>
     demoLink(issuePath(i.hostServer && i.hostAgent ? i.hostServer : '_', i.hostServer && i.hostAgent ? i.hostAgent : '_', i.communityId, i.id));
-  const fullLink = (path: string) => `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}${path}`;
 
   const addToCalendar = () => {
     const appLink = `${window.location.origin}${import.meta.env.BASE_URL}`;
@@ -181,7 +181,7 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
       issueId: issue.id,
       closesAt,
       title: issue.title,
-      issueLink: fullLink(pathOf(issue)),
+      issueLink: shareIssueLink({ server: issue.hostServer, agent: issue.hostAgent, communityId: issue.communityId, issueId: issue.id, demo }),
       appLink,
       membersOnly: demo ? false : access[issue.communityId] ?? null,
     }, t)));

@@ -29,6 +29,7 @@ import BallotPaperNotice from '../../components/community/BallotPaperNotice';
 import { STAGE_META, stepNumberOf } from '../../components/community/stageMeta';
 import IssueSteps from '../../components/initiative/IssueSteps';
 import { MoversLine } from '../../components/initiative/nowNext';
+import { shareIssueLink } from '../../components/initiative/nowNext/shareBasics';
 import { useI18n, useT } from '../../i18n';
 import { useIssueSnapshot } from '../../hooks/useIssueSnapshot';
 import { useIssueMovers } from '../../hooks/useIssueMovers';
@@ -381,9 +382,8 @@ const IssuePage: React.FC<IssuePageProps> = ({
   }, [focus, ready, location.key]);
 
   const share = useCallback(async () => {
-    const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-    // The address names the issue's node and agent, never anything the reader wrote.
-    const url = `${window.location.origin}${base}/initiative/${encodeURIComponent(host)}/${encodeURIComponent(agent)}/${communityId}/${issueId}${demo ? '?demo=true' : ''}`;
+    // The address names the issue's node and agent, never anything the reader wrote; short where it fits.
+    const url = shareIssueLink({ server: host, agent, communityId, issueId, demo });
     const plan = votePlanFor(snapshot.properties, snapshot.liveStage);
     const at = plan.kind === 'plan' ? closingTime(plan.plan) : null;
     const about = { title, community: communityName || t('pathway.mandate.theCommunity', 'the community'), membersOnly, link: url };

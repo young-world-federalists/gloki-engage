@@ -34,7 +34,7 @@ const MandateCard: React.FC<MandateCardProps> = ({ title, record, community, mem
 
   const share = async () => {
     // Never the key that rides in an issue page's path (S11 P2).
-    const link = `${mandateLink(communityId, mandateId)}${isDemoDataMode() ? '?demo=true' : ''}`;
+    const link = mandateLink(communityId, mandateId, isDemoDataMode());
     const message = shareMessage({
       kind: 'result',
       title,

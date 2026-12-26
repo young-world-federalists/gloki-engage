@@ -25,6 +25,7 @@ import {
   type MandateIndicator,
 } from '../services/demo/fixtures/mandate';
 import type { IssueDetails, Step } from '../types/pathway';
+import { encodeResult, shortLink, siteBase } from '../utils/shortLink';
 
 /**
  * Where the mandate stands: 'loading' (first read), 'noResult' (the vote has not ended),
@@ -267,11 +268,12 @@ export function useMandate(
 
 /**
  * The mandate's own address, to share and to quote: by community and issue only, never the
- * key that rides in an issue page's path.
+ * key that rides in an issue page's path. Short (`/r#…`, utils/shortLink.ts) where the ids fit; a
+ * demo result's is the full address with `?demo=true`.
  */
-export function mandateLink(communityId: string, issueId: string): string {
-  const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL.slice(0, -1) : import.meta.env.BASE_URL;
-  return `${window.location.origin}${base}/mandate/${communityId}/${issueId}`;
+export function mandateLink(communityId: string, issueId: string, demo = false): string {
+  if (demo) return `${siteBase()}/mandate/${communityId}/${issueId}?demo=true`;
+  return shortLink('result', encodeResult({ community: communityId, issue: issueId })) ?? `${siteBase()}/mandate/${communityId}/${issueId}`;
 }
 
 /**

@@ -6,12 +6,16 @@ import { useLocation } from 'react-router-dom';
 import { useAppSelector } from '../../../store/hooks';
 import { isDemoDataMode } from '../../../services/dataMode';
 import { communityAccess } from '../../../services/contracts/glokiEngageCommunity';
+import { encodeIssue, shortLink, siteBase } from '../../../utils/shortLink';
 
 const ISSUE_PATH = /\/initiative\/([^/]+)\/([^/]+)\/([^/]+)\/([^/?#]+)/;
 
-/** The issue page's full address, from the host given, else the page's own route; a demo issue's keeps `?demo=true`. */
+/**
+ * The address to share for an issue, from the host given, else the page's own route: the short
+ * link (utils/shortLink.ts), or the issue page's full address when it does not fit one. A demo
+ * issue's is the full address with `?demo=true`.
+ */
 function issueLink(issueId: string, communityId: string, host: { server?: string; agent?: string } | null, pathname: string, demo: boolean): string {
-  const base = `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}`;
   let server = host?.server;
   let agent = host?.agent;
   if (!server || !agent) {
@@ -21,7 +25,14 @@ function issueLink(issueId: string, communityId: string, host: { server?: string
       agent = decodeURIComponent(m[2]);
     }
   }
-  return `${base}/initiative/${encodeURIComponent(server || '_')}/${encodeURIComponent(agent || '_')}/${communityId}/${issueId}${demo ? '?demo=true' : ''}`;
+  return shareIssueLink({ server, agent, communityId, issueId, demo });
+}
+
+/** An issue's link to share: short unless it is a demo issue or its ids do not fit (utils/shortLink.ts). */
+export function shareIssueLink({ server, agent, communityId, issueId, demo }: { server?: string; agent?: string; communityId: string; issueId: string; demo: boolean }): string {
+  const hosted = !!server && !!agent && server !== '_' && agent !== '_';
+  const short = demo ? null : shortLink('issue', encodeIssue({ server: hosted ? server : '', agent: hosted ? agent : '', community: communityId, issue: issueId }));
+  return short ?? `${siteBase()}/initiative/${encodeURIComponent(server || '_')}/${encodeURIComponent(agent || '_')}/${communityId}/${issueId}${demo ? '?demo=true' : ''}`;
 }
 
 /** The issue page's address, from the community's list of issues or the route. */
