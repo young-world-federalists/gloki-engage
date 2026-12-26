@@ -11,7 +11,7 @@ const PublicFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className={styles.frame}>
     <header className={styles.bar}>
       <span className={styles.brand}>
-        <GlokiMark size={28} />
+        <GlokiMark size={24} />
         <span className={styles.wordmark}>Gloki</span>
       </span>
       <LanguageSwitcher />

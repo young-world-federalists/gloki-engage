@@ -1,0 +1,14 @@
+@use '../../styles/variables' as *;
+
+// The device alone, in the brand's own blue (the colour of the app icon's
+// square). Dark mode takes a lighter tint of the same blue, so it keeps its
+// shape on the dark ground.
+.device {
+  display: block;
+  flex-shrink: 0;
+  fill: $logo-blue;
+
+  @include dark {
+    fill: $logo-blue-on-dark;
+  }
+}
