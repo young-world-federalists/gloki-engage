@@ -30,8 +30,9 @@
   // Keep the context compact — a reminder, not the full read (full text lives
   // on the item's own page).
   display: -webkit-box;
-  -webkit-line-clamp: 4;
-  line-clamp: 4;
+  -webkit-line-clamp: var(--context-lines, 4);
+  line-clamp: var(--context-lines, 4);
+  white-space: pre-line;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

@@ -18,7 +18,7 @@ import { fetchCommunityMembers } from '../../../store/slices/communitiesSlice';
 import { useCommunityTrust } from '../../../hooks/useCommunityTrust';
 import { useOrganization } from '../../../hooks/useOrganization';
 import { rankWriters, eligibleAssessors } from '../../../utils/writerRank';
-import { Button, UserIdentity, Modal, SourceLinks, SourcesInput } from '../../shared';
+import { Button, ContextCard, UserIdentity, Modal, SourceLinks, SourcesInput } from '../../shared';
 import NewItemsPill from '../../shared/NewItemsPill';
 import StageGate from '../../community/StageGate';
 import type { SourceLink } from '../../../utils/sources';
@@ -707,6 +707,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
         causes={causes}
         closed={closed}
         onSubmit={handleAdd}
+        problem={snap.details ? { title: snap.details.title, text: snap.details.text } : null}
       />
 
       <ImpactAssessmentForm
@@ -734,6 +735,8 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
           }
         >
           <div className={styles.reviewForm}>
+            <ContextCard body={reviewFor ? (proposals[reviewFor]?.text ?? '') : ''} lines={4}
+              ariaLabel={t('pathway.solutions.aboutSolution', 'The solution you are reviewing')} />
             <label className={styles.label} htmlFor={`${uid}-cred`}>{t('mechanisms.approval.credentialsPrompt', 'Your credentials')}</label>
             <input id={`${uid}-cred`} className={styles.input} type="text" value={reviewCredentials} maxLength={120}
               placeholder={t('mechanisms.approval.credentialsPlaceholder', 'Your role and affiliation')}
