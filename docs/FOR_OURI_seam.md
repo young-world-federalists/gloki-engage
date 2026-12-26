@@ -17,6 +17,19 @@ words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
 
+## 2026-12-26: the short pathway, no contract or node change
+
+New issues can carry one more property, `timetable` (JSON `{ v: 1, kind, agreeBy, solutionsUntil, voteUntil }`,
+times in ISO 8601), written with the existing `set_property` (silent, authors only) and read in `get_properties`.
+Such an issue shows three steps; see [SHORT_PATHWAY.md](SHORT_PATHWAY.md).
+
+- **Two `set_stage` calls in a row.** "Open solutions" moves `problem` to `discussion` and then to `proposals`,
+  under one hold, each with the passkey. An issue left at `discussion` is a normal state: members add and back
+  solutions there, and the app offers to make the second call later.
+- **Causes are written at the problem stage** (`add_comment`, `vote_comment`), and solutions may be added and
+  backed at `discussion`. The contract already takes both. Please tell us before that changes.
+- The contract checks none of the dates or the agree rule, and any author can rewrite the property.
+
 ## 2026-12-26: news after a vote, no contract or node change
 
 - Under a result, the issue's author and co-authors can post short dated notes ("Sent to the council
