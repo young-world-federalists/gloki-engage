@@ -255,8 +255,11 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
 - Hand-in rules (`HANDIN_RULES`): a collection every hour, the last one 10 minutes before the
   close, groups of 3 or more. A steward can set others in the box's settings, the same on each box
   of a pair.
-- When a box of the pair does not take its part, the device also hands the ballot to every box
-  unsealed, and so does "Send it again". The vote is put before hiding the address from one box.
+- A ballot goes sealed between the two boxes or waits, in every secret vote (Eston, 26 December
+  2026; before that only the pilot did). No ballot is made until both boxes confirm the vote; the
+  page names a box that has not and asks again each minute. When a box does not take its part, the
+  send has failed and the ballot stays on the device, sealed, for "Send it again". A build with
+  fewer than two boxes that have hand-in keys still hands ballots straight to every box.
 - Ballots can be opened for 24 hours after the close. A result is shown once every ballot is
   counted, or when that time is over.
 - The app's build names the boxes and their chain. Where a community keeps that list is open.

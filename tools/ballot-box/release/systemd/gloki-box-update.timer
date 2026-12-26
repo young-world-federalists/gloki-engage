@@ -1,0 +1,12 @@
+# Each hour, at a different minute on each server.
+[Unit]
+Description=Look for a new signed ballot box release each hour
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=1h
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

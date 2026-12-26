@@ -115,8 +115,15 @@ Check from another steward's server: `drand util check --id gloki-ballot box.exa
 
 ```sh
 node tools/ballot-box/box.mjs init /var/lib/ballot-box \
-  http://127.0.0.1:2611 http://127.0.0.1:8081
+  https://node.example.org http://127.0.0.1:8081
 ```
+
+Name your node by its **public address**, never `127.0.0.1` or `localhost`. The
+box tells a ballot's host to answer its joins at that address, so a host on
+another machine that is told "127.0.0.1" answers itself and the join never
+completes (it times out after two minutes with no refusal). A box set up
+that way: change `"node"` in `box.json`, restart it, and join again. The
+drand address may stay local.
 
 This makes the box's own agent on the node (its key is
 `/var/lib/ballot-box/agent.key`), reads the one chain the daemon serves, and
@@ -232,11 +239,14 @@ What this does and does not give:
   collection, the other keeps its ballots and tries again every few seconds
   (`/health` then says `"pair":"waiting"`). If it stays away until the close,
   those ballots are not handed in. A device that finds a box away when it
-  votes hands the ballot to the other box unsealed as well, so that vote is
-  safe. A ballot both boxes took before one went away is the one at risk: the
-  member's page says so once the promised time has passed and sends it again,
-  unsealed, but only if the member comes back. So: watch both boxes while a
-  vote runs, above all in its last hours. With three boxes or more each
+  votes keeps the ballot, sealed, and sends it again when the member tries
+  again: since 26 December 2026 a ballot never goes to one box unsealed, and
+  no ballot is made until both boxes confirm the vote. So a box that is away
+  stops everyone from voting until it is back. A ballot both boxes took
+  before one went away is the one at risk: the member's page says so once
+  the promised time has passed and offers to send it again, sealed, but only
+  if the member comes back. So: watch both boxes while a vote runs, above all
+  in its last hours (`tools/watch` does, and emails the keepers). With three boxes or more each
   ballot has a way that avoids any one box (the code sends through every box
   with a key, sealed to the next; we ran two).
 
@@ -333,6 +343,13 @@ the setting stays the same (resharing was not run by us).
 
 ## 4. Keeping it alive
 
+**Install once and let it update itself:** `release/README.md`. The installer
+sets the box up from a signed release, with restart settings for the box,
+drand, the web front and the node, and an updater that installs a new release
+only when two signers signed it, 48 hours after it came out, one box of a pair
+at a time, never while a vote runs, and rolls it back by itself if the box is
+not healthy afterwards. What follows is for a box run by hand from a checkout.
+
 Back up, and keep off the server:
 
 - `/var/lib/drand` (the daemon's key and **its share**). If a share is lost and
@@ -368,6 +385,15 @@ starts, and when it is asked to serve a ballot. Until then it answers "this
 box is not ready for that vote yet" and asks the node nothing: a request at
 the moment a ballot arrives would tell that node when a voter was at the box.
 After a restart that lasts a few seconds.
+
+**When the ibc node is upgraded, upgrade the box's client too.** A node of a
+new API version refuses an older `@ouripoupko/ibc` client, and the box then
+stops at its next restart (an automatic system update is enough) and keeps
+failing with "the node … speaks API version N; this client speaks N-1". In the
+box's checkout: `npm install @ouripoupko/ibc@^<new version> --omit=dev`, then
+restart the box. Before a vote, open each box's `/health`: `ok` should be
+true, with `node`, `beacon` and `pair` "ok". (26 December 2026: box1 was down
+for 31 hours after node1 went to ibc-go 0.3.0.)
 
 ## Checking a setup
 

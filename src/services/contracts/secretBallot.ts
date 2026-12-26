@@ -25,6 +25,7 @@ import { SECRET_BALLOT } from '../contractSources';
 import { getBallotPapers, registerBallotPaper, type BallotPaper } from './glokiEngageCommunity';
 import type { BallotReceipt, BeaconChain, BoxAnswer, PassedBallot, Poll, PollRecord, Recount, SealRules } from '../ballot/index.ts';
 import { crowd, rollFrom, type Crowd } from '../ballot/crowd.ts';
+import { settleWithGrace } from '../ballot/settle.ts';
 
 const lib = () => import('../ballot/index.ts');
 
@@ -656,10 +657,16 @@ const SERVE_TIMEOUT_MS = 30_000;
 /** A box joins the ballot before it answers, which takes a node a while the first time. */
 const FIRST_SERVE_TIMEOUT_MS = 180_000;
 
-/** Asks each box to serve a ballot. A box that already does, or whose steward allowed the organizer, answers ok. */
-async function askBoxesToServe(link: BallotLink, boxes: readonly string[], timeoutMs: number): Promise<boolean[]> {
-  return Promise.all(
-    boxes.map(async (url) => {
+/**
+ * Once one box carries a new ballot, how much longer its set-up waits for the
+ * others. A box that is down answers at once; one that is slow keeps joining
+ * after the set-up stops waiting, and the vote page asks it again.
+ */
+const OTHER_BOXES_GRACE_MS = 20_000;
+
+/** Asks each box to serve a ballot, each on its own: one answer per box. A box that already does, or whose steward allowed the organizer, answers ok. */
+function askEachBox(link: Pick<BallotLink, 'contract' | 'server' | 'agent'>, boxes: readonly string[], timeoutMs: number): Promise<boolean>[] {
+  return boxes.map(async (url) => {
       try {
         const res = await fetch(new URL('serve', url.endsWith('/') ? url : `${url}/`), {
           method: 'POST',
@@ -673,11 +680,15 @@ async function askBoxesToServe(link: BallotLink, boxes: readonly string[], timeo
       } catch {
         return false;
       }
-    }),
-  );
+  });
 }
 
-export type VoteStep = 'preparing' | 'sending';
+/** Asks each box to serve a ballot, and waits for every answer. */
+function askBoxesToServe(link: Pick<BallotLink, 'contract' | 'server' | 'agent'>, boxes: readonly string[], timeoutMs: number): Promise<boolean[]> {
+  return Promise.all(askEachBox(link, boxes, timeoutMs));
+}
+
+export type VoteStep = 'checking' | 'preparing' | 'sending';
 
 /** The name of the error when the ballot boxes read a vote differently from this device: no ballot is made. */
 export const BOXES_DIFFER = 'BallotBoxesDiffer';
@@ -689,6 +700,29 @@ export const BOXES_UNCHECKED = 'BallotBoxesUnchecked';
 const checked = new Map<string, Promise<'agree' | 'differ' | 'unknown'>>();
 const checkKey = (link: BallotLink, digest: string): string => `${link.contract} ${link.poll} ${digest}`.toLowerCase();
 
+// Boxes that did not yet say how they read a vote, by "contract poll", from the last check.
+const notReady = new Map<string, string[]>();
+const linkKey = (link: BallotLink): string => `${link.contract} ${link.poll}`.toLowerCase();
+
+/**
+ * The boxes that had not said how they read this vote when the page last
+ * asked (checkWithBoxes): a secret vote waits for them. Their addresses, as
+ * the build names them; empty when every box answered or nothing was asked.
+ */
+export function boxesNotReady(link: BallotLink): string[] {
+  return notReady.get(linkKey(link)) ?? [];
+}
+
+/**
+ * Whether the build's boxes can seal a ballot between them (two or more with
+ * hand-in keys). Then a secret ballot goes sealed or waits (Eston, 26 December
+ * 2026: "Wait for both boxes"): no box alone ever gets one unsealed.
+ */
+async function sealedNetwork(): Promise<boolean> {
+  const { boxes, keys } = await ballotNetwork();
+  return boxes.filter((url) => keys[url]).length >= 2;
+}
+
 /**
  * How the ballot boxes read this vote, against this device's reading
  * (handin.ts, voteDigest): `agree`, `differ` (one box or more read something
@@ -696,6 +730,10 @@ const checkKey = (link: BallotLink, digest: string): string => `${link.contract}
  * shows an open vote, for every member who opens it, whether or not they vote:
  * so the question tells a box nothing about who is about to vote, and a ballot
  * made later uses the answer already given. An `unknown` is asked again.
+ *
+ * Where the boxes seal ballots between them, `agree` needs every box: a vote
+ * that one box does not carry cannot take a sealed ballot, and a secret
+ * ballot is never sent another way (boxesNotReady names the missing ones).
  */
 export function checkWithBoxes(state: SecretBallotState): Promise<'agree' | 'differ' | 'unknown'> {
   const { link, poll } = state;
@@ -710,7 +748,11 @@ export function checkWithBoxes(state: SecretBallotState): Promise<'agree' | 'dif
       const { boxes } = await ballotNetwork();
       // A box that has not been told about this ballot yet has nothing to compare: asked first.
       await askBoxesToServe(link, boxes, SERVE_TIMEOUT_MS);
-      return B.agreement(await B.boxDigests(boxes, link.contract, link.poll), mine);
+      const digests = await B.boxDigests(boxes, link.contract, link.poll);
+      const missing = boxes.filter((_, i) => digests[i] === null);
+      notReady.set(linkKey(link), missing);
+      const said = B.agreement(digests, mine);
+      return said === 'agree' && missing.length > 0 && (await sealedNetwork()) ? 'unknown' : said;
     })().catch(() => 'unknown' as const);
     checked.set(key, answer);
     void answer.then((a) => { if (a === 'unknown') checked.delete(key); });
@@ -805,12 +847,12 @@ export interface CastOptions {
  * it sees only the other box. The boxes hand ballots in together, so `sent`
  * means a box holds it, not that it is on the ledger yet (myBallot's `by`).
  *
- * A sealed ballot needs both boxes of its way to reach the ledger. So when a
- * box does not take its part, and when a ballot sent before is sent again
- * (the page offers that once the promised time has passed without it), the
- * ballot also goes to every box unsealed, as it would without hand-in keys:
- * the vote counts for more than hiding this device's address from one box.
- * With `sealedOnly` it never does (CastOptions).
+ * A sealed ballot needs both boxes of its way to reach the ledger. When a box
+ * does not take its part, the hand-in is `failed` and the ballot is kept, to
+ * go again, sealed, at the next try. It never goes to a box unsealed where
+ * the build has two boxes with hand-in keys (Eston, 26 December 2026, after
+ * his own ballot went to one box unsealed while the other lacked the vote).
+ * Only a build with fewer such boxes sends it straight to every box.
  */
 export async function castSecretVote(
   state: SecretBallotState,
@@ -818,7 +860,7 @@ export async function castSecretVote(
   choices: readonly number[],
   onStep?: (step: VoteStep) => void,
   send = true,
-  { sealedOnly = false }: CastOptions = {},
+  { sealedOnly: asked = false }: CastOptions = {},
 ): Promise<CastOutcome> {
   const agent = currentAgent();
   if (!agent) throw new Error('Not signed in to a node');
@@ -829,6 +871,9 @@ export async function castSecretVote(
   const { makeBallot, encodeBallotCode, encodePassCode, passBallot, rollOf, sealForBox, voterIdentityFromKey, submitBallotCode, toHex } = B;
   const { boxes, keys } = await ballotNetwork();
   const openers = boxes.filter((url) => keys[url]);
+  // Where the build's boxes can seal a ballot between them, it goes sealed or not at all, for every vote
+  // (Eston, 26 December 2026): a box that is away makes the ballot wait, never go to one box unsealed.
+  const sealedOnly = asked || openers.length >= 2;
   if (sealedOnly && openers.length < 2) throw new Error('This build has no two ballot boxes to seal a ballot between');
   /** The ballot sealed to the box after `carrier` among those with a key. */
   const sealedPast = (carrier: string, text: string) => {
@@ -837,7 +882,7 @@ export async function castSecretVote(
   };
   let code = kept?.code;
   if (!kept) {
-    onStep?.('preparing');
+    onStep?.('checking');
     const key = await keyOnRoll(state, communityId, agent);
     if (!key) throw new Error('This device holds no ballot paper for this vote');
     const roll = rollOf(state.commitments);
@@ -850,6 +895,7 @@ export async function castSecretVote(
     const agreed = await checkWithBoxes(state);
     if (agreed === 'differ') throw refuse(BOXES_DIFFER, 'The ballot boxes read this vote differently from this page');
     if (agreed === 'unknown') throw refuse(BOXES_UNCHECKED, 'The ballot boxes could not say how they read this vote');
+    onStep?.('preparing');
     claimScope(agent, link, poll.poll.scope);
     const identity = voterIdentityFromKey(key);
     const { ballot, receipt } = await makeBallot({ identity, roll, poll: poll.poll, choices: choices.map(BigInt), artifacts: artifacts(), rules: await sealRules() });
@@ -1070,6 +1116,9 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
 
   setup.onStep?.('creating');
   const contract = await deploy({ ...SECRET_BALLOT, name: setup.title, args: { title_: setup.title, subject_: setup.initiativeId } });
+  // The boxes are asked now, while the roll and the poll are written: joining the ballot is what takes a
+  // box long, and it needs only the contract. A box reads the poll and roll on its own rounds afterwards.
+  const asked = askEachBox({ contract, server: serverUrl, agent }, boxes, FIRST_SERVE_TIMEOUT_MS);
 
   setup.onStep?.('admitting');
   for (let i = 0; i < roll.length; i += ROLL_BATCH) {
@@ -1092,7 +1141,8 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
   const link: BallotLink = { contract, server: serverUrl, agent, poll };
 
   setup.onStep?.('boxes');
-  const serving = await askBoxesToServe(link, boxes, FIRST_SERVE_TIMEOUT_MS);
+  // One box is enough to start (a device can vote through it); the others get a short while more.
+  const serving = await settleWithGrace(asked, 1, OTHER_BOXES_GRACE_MS);
   if (!serving.some(Boolean)) throw new Error('No ballot box agreed to carry this vote. Ask a box steward to allow you as an organizer, then try again.');
   return link;
 }
@@ -1133,6 +1183,8 @@ export async function setUpTwoPolls(setup: TwoPollSetup, serverUrl: string): Pro
   if (roll.length < MIN_VOTERS) throw new Error(`A secret vote needs at least ${MIN_VOTERS} voters with a ballot paper`);
 
   const contract = await deploy({ ...SECRET_BALLOT, name: setup.title, args: { title_: setup.title, subject_: setup.subject } });
+  // Asked now, while the roll and polls are written (as in setUpSecretVote). A round needs every box.
+  const asked = askBoxesToServe({ contract, server: serverUrl, agent }, boxes, FIRST_SERVE_TIMEOUT_MS);
   for (let i = 0; i < roll.length; i += ROLL_BATCH) {
     const batch = roll.slice(i, i + ROLL_BATCH);
     await write(contract, 'add_voters', { key_xs: batch.map((p) => p.x.toString()), key_ys: batch.map((p) => p.y.toString()) });
@@ -1154,7 +1206,7 @@ export async function setUpTwoPolls(setup: TwoPollSetup, serverUrl: string): Pro
     if (poll !== i + 1) throw new Error('The node did not open the round\'s two polls in order');
   }
 
-  const serving = await askBoxesToServe({ contract, server: serverUrl, agent, poll: 1 }, boxes, FIRST_SERVE_TIMEOUT_MS);
+  const serving = await asked;
   if (!serving.every(Boolean)) throw new Error('Not every ballot box agreed to carry this vote. Ask the box stewards to allow you as an organizer, then try again.');
   return contract;
 }

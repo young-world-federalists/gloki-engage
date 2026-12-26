@@ -83,3 +83,40 @@ test('a box that carries no vote while its partner carries some is named', async
   const both = await lookAtAll([a, b], { fetcher: async (url) => answer(200, { ...healthy, peers: undefined, serving: url.startsWith('https://a.') ? 2 : 1 }), recheckMs: 1 });
   assert.deepEqual(both.get(b).problems, []);
 });
+
+test('a box that could not start is named with its reason, not as a bare 503', async () => {
+  const { problems } = await look(box, async () => answer(503, { ok: false, start: 'failed', reason: 'its node refuses its ibc client: the node speaks API version 4; the box\'s client speaks API 3. Update the box (tools/ballot-box/update.sh)' }));
+  assert.deepEqual(problems.map((p) => p.code), ['start']);
+  assert.match(problems[0].text, /^cannot start: its node refuses its ibc client/);
+});
+
+test('a running box whose node no longer serves its client is told before it restarts', async () => {
+  const { problems } = await look(box, async () => answer(503, { ...healthy, ok: false, client: 'refused: the node speaks API 4; this box\'s ibc client speaks API 3. Update the box (tools/ballot-box/update.sh)' }));
+  assert.deepEqual(problems.map((p) => p.code), ['client-refused']);
+  assert.match(problems[0].text, /^will stop at its next restart: the node speaks API 4/);
+});
+
+test('a box whose client is behind but still served is told, gently', async () => {
+  const { problems } = await look(box, async () => answer(200, { ...healthy, client: 'behind: the node speaks API 3 to 4; this box\'s ibc client speaks API 3. It still works, but a later node upgrade will stop it: update the box when no vote is open' }));
+  assert.deepEqual(problems.map((p) => p.code), ['client-behind']);
+});
+
+test('a box says which release it runs', async () => {
+  const seen = await look(box, async () => answer(200, { ...healthy, version: '1.0.0', client: 'ok' }));
+  assert.deepEqual(seen.problems, []);
+  assert.match(seen.info, /runs box 1\.0\.0/);
+});
+
+test('an update that was rolled back or refused reaches the keeper; one that waits does not', async () => {
+  const back = await look(box, async () => answer(200, { ...healthy, update: { status: 'rolled back', version: '1.0.0', refused: '1.0.1' } }));
+  assert.match(back.problems[0].text, /went back to 1\.0\.0 by itself: release 1\.0\.1/);
+  const refused = await look(box, async () => answer(200, { ...healthy, update: { status: 'refused', version: '1.0.0', next: '1.0.1' } }));
+  assert.match(refused.problems[0].text, /refused release 1\.0\.1/);
+  const after = await look(box, async () => answer(200, { ...healthy, update: { status: 'current', version: '1.0.0', held_back: ['1.0.1'] } }));
+  assert.match(after.problems[0].text, /rolled back release 1\.0\.1/);
+  const held = await look(box, async () => answer(200, { ...healthy, update: { status: 'held by votes', next: '1.0.1' } }));
+  assert.equal(held.problems[0].code, 'update-held');
+  for (const status of ['waiting', 'waiting for partner', 'waiting for votes', 'current', 'paused']) {
+    assert.deepEqual((await look(box, async () => answer(200, { ...healthy, update: { status } }))).problems, [], status);
+  }
+});

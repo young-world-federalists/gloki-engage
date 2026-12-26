@@ -9,7 +9,7 @@ import * as api from './qvApi';
 import * as approvalApi from './approvalApi';
 import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT } from '../../../../i18n';
-import { Banner, Button, PeopleCount, ProgressBar, UserIdentity } from '../../../shared';
+import { Banner, Button, PeopleCount, ProgressBar, UserIdentity, WaitSteps } from '../../../shared';
 import { useToast } from '../../../shared/useToast';
 import { displayNameFor } from '../../../../utils/displayName';
 import { formatDateTime } from '../../../../utils/formatDateTime';
@@ -495,7 +495,9 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     : sv ? sv.phase === 'open' && !sv.mine && !leftOut : !hasVoted && !closedNow;
   // Without a members vote's list there is nothing to count: no totals and no winner.
   const showResults = ofMembers ? voterIds !== null : !sv || sv.phase === 'results';
-  const canCast = !sv || canCastSecretVote(sv);
+  const canCast = !sv || (canCastSecretVote(sv) && secret.waitingFor.length === 0);
+  // A secret ballot goes sealed between two boxes or waits (Eston, 26 December 2026): the boxes it waits for, by name.
+  const waitingForBoxes = sv && showBallot ? secret.waitingFor.map((url) => { try { return new URL(url).hostname; } catch { return url; } }) : [];
   const refreshAll = async () => { await Promise.all([secret.refresh(), fetchData()]); };
   // After the planned set-up or its change to an open vote: the issue's plan is read again too (demo has no events).
   const afterSetUp = async () => { await refreshAll(); votePlan.retry(); };
@@ -560,6 +562,11 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
         {/* The crowd leaves out who has no ballot paper; in a members vote all the listed members may vote. */}
         {sv?.crowd && sv.phase === 'open' && (
           <> {t('mechanisms.secret.listNote', 'On the voter list: {n} of the {m} members who may vote.', { n: sv.crowd.peers, m: Math.max((plan?.v === 2 && voters.listed) || sv.crowd.electorate, sv.crowd.peers) })}</>
+        )}
+        {/* The count is of ballots on the record; boxes hold ballots and hand them in together. Said to every
+            member alike, whether or not they voted: it tells nobody's choice to anyone. */}
+        {sv && sv.phase === 'open' && (
+          <> {t('mechanisms.secret.countLags', 'This counts ballots on the public record. The ballot boxes hand ballots in together, a few at a time or shortly before voting closes, so a ballot can take a while to show here.')}</>
         )}
         {notOnList > 0 && <> {line(VOTERS.notOnList(notOnList))}</>}
         {recounted === 'agrees' && <> {t('mechanisms.secret.recountAgrees', 'Counted again on this device: every ballot checks out and the totals match.')}</>}
@@ -710,13 +717,34 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // Only for a ballot this page sent: one made here and handed in by hand went to a box page its owner chose.
   const secretVoteWhere = t('pathway.vote.secretWhere', 'This page handed your ballot to the ballot boxes for you. There is no box app to open and no box to choose: the page does that itself.');
 
+  // A ballot on its way: each real step, the time on the current one, and a request to stay (WaitSteps).
+  const CAST_STEPS: VoteStep[] = ['checking', 'preparing', 'sending'];
+  const castWait = castStep && (
+    <WaitSteps
+      steps={[
+        t('mechanisms.secret.stepChecking', 'Checking the vote with the ballot boxes'),
+        t('mechanisms.secret.stepPreparing', 'Making your ballot. This can take a few seconds…'),
+        t('mechanisms.secret.stepSending', 'Handing it to the ballot boxes…'),
+      ]}
+      at={CAST_STEPS.indexOf(castStep)}
+      note={t('pathway.vote.waitNote', 'Keep this page open until your ballot is handed in. It can take a minute or two.')}
+    />
+  );
+
   return (
     <div className={styles.container}>
       {organizer}
       {sv && !leftOut && !mineInBox && (
         <SecretVoteNotice view={sv} onChanged={refreshAll} onLocalChange={secret.reread} onSendAgain={() => handleSecretCast(true)} sending={submitting} />
       )}
+      {/* Sending a kept ballot again, from the notice: the ballot form is not on screen, so the steps show here. */}
+      {sv && !showBallot && castWait}
       {leftOut && <Banner tone="info">{line(BOX.notOnList())}</Banner>}
+      {waitingForBoxes.length > 0 && (
+        <Banner tone="warning">
+          {t('mechanisms.secret.waitingForBoxes', 'This secret vote is waiting for a ballot box: {boxes} has not taken it on yet. A secret ballot only goes in sealed between two boxes, so you can vote once it does. This page checks again every minute.', { boxes: waitingForBoxes.join(', ') })}
+        </Banner>
+      )}
       {missed.length > 0 && (
         <Banner tone="warning">{t('pathway.vote.planMismatch', 'This ballot leaves out a solution that met the rule.')}</Banner>
       )}
@@ -725,8 +753,8 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
           {{
             repeated: t('mechanisms.secret.castRepeated', 'This vote carries the same mark as an earlier vote you took part in, which must never happen: a ballot made here could be matched with your earlier one. This app will not make it. Tell the organiser.'),
             differ: t('mechanisms.secret.castDiffer', 'Something about this vote does not add up: it does not look the same here as to the ballot boxes, or it was not set up the way the ballot sets votes up. No ballot was made. Someone may be trying to pick out voters. Tell the organiser and the box stewards.'),
-            unchecked: t('mechanisms.secret.castUnchecked', 'The ballot boxes could not confirm this vote just now, so no ballot was made. Try again in a minute.'),
-            unsent: t('mechanisms.secret.castUnsent', 'No ballot box took your ballot just now. Check your connection and try again.'),
+            unchecked: t('mechanisms.secret.castUnchecked', 'Both ballot boxes have to confirm this vote before a ballot is made, and one has not yet. No ballot was made. Try again in a few minutes.'),
+            unsent: t('mechanisms.secret.castUnsent', 'Your ballot was not sent: a ballot box did not take its part. It is kept on this device, sealed, and goes again when you try again.'),
             failed: t('mechanisms.secret.castFailed', 'Your ballot could not be made. Check your connection and try again.'),
           }[castFailed]}
         </Banner>
@@ -901,13 +929,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
           )}
           {sv && (
             <div className={styles.secretCast}>
-              {castStep && (
-                <p className={styles.castStep} role="status">
-                  {castStep === 'preparing'
-                    ? t('mechanisms.secret.stepPreparing', 'Making your ballot. This can take a few seconds…')
-                    : t('mechanisms.secret.stepSending', 'Handing it to the ballot boxes…')}
-                </p>
-              )}
+              {castWait}
               <Button variant="ghost" size="sm" onClick={() => void handleSecretCast(false)} disabled={submitting || spent === 0 || !canCast}>
                 {t('mechanisms.secret.makeOnly', 'Make my ballot without sending it')}
               </Button>

@@ -27,6 +27,7 @@ import {
   votePlanValue,
   withBallot,
   withLogEntry,
+  withSecretClose,
 } from './plan.ts';
 import { voteRules } from './decisions.ts';
 import type { Step, VotePlanV1 } from '../../types/pathway';
@@ -254,4 +255,16 @@ test('the stage log appends, keeps counts, and leaves out what it cannot read', 
   assert.deepEqual(parseStageLog(JSON.stringify({ stage: 'vote' })), []);
   assert.throws(() => withLogEntry(log, { stage: 'vote', at: 'now', by: AMINA }));
   assert.equal(STAGE_LOG_PROPERTY, 'stage_log');
+});
+
+test('a secret plan\'s closing time can be chosen again before its ballot is set up, either way', () => {
+  const plan = made({ mode: 'secret' });
+  const later = withSecretClose(plan, iso(240));
+  assert.equal(later.ok, true);
+  assert.equal(later.ok && closingTime(later.plan), iso(240));
+  const earlier = withSecretClose(plan, iso(30));
+  assert.equal(earlier.ok && earlier.plan.closesAt, iso(30));
+  assert.deepEqual(earlier.ok && earlier.plan.changes, []);
+  assert.deepEqual(withSecretClose(made(), iso(240)), { ok: false, why: 'notSecret' });
+  assert.deepEqual(withSecretClose(plan, 'next week'), { ok: false, why: 'notATime' });
 });

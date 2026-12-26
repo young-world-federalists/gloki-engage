@@ -20,6 +20,10 @@ export { default as InfoDisclosure } from './InfoDisclosure';
 export { default as Stepper } from './Stepper';
 ;
 
+// A wait with real steps: secret vote set-up and sending (26 Dec 2026).
+export { default as WaitSteps } from './WaitSteps';
+;
+
 export { default as StageStrip } from './StageStrip';
 ;
 
