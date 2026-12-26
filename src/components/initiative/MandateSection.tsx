@@ -15,8 +15,8 @@ import { isDemoDataMode } from '../../services/dataMode';
 import { VOTERS, msgText } from '../../services/pathway/progressMessages';
 import type { MandateRecord } from '../../services/pathway/mandateRecord';
 import {
-  BACKERS,
-  BACKING_RULE,
+  AGREES,
+  AGREE_RULE,
   SECRET_PEOPLE,
   methodLine,
   noWinnerLine,
@@ -153,8 +153,8 @@ const SectionBacking: React.FC<Omit<MandateSectionProps, 'onRecord'>> = ({ issue
   return (
     <div className={styles.backing} id={MANDATE_BACKING_ID}>
       <h3 className={styles.subheading} tabIndex={-1}>{t('pathway.mandate.backingHeading', 'Backing')}</h3>
-      {!demo && backing && <p className={styles.body}>{msgText(t, tn, BACKERS(backing.count))}</p>}
-      {!demo && <p className={styles.note}>{msgText(t, tn, BACKING_RULE())}</p>}
+      {!demo && backing && <p className={styles.body}>{msgText(t, tn, AGREES(backing.count))}</p>}
+      {!demo && <p className={styles.note}>{msgText(t, tn, AGREE_RULE())}</p>}
       <ErrorBoundary fallbackMessage={t('mandate.stakeError', 'Backing did not load. This error does not change what you saved before.')}>
         <StageGate communityId={communityId} issueId={issueId} stage="mandate" pathway>
           <ConvictionStaking

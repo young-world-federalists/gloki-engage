@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { readMandateSources, type MandateCause, type MandateSources } from '../services/contracts/mandateReads';
+import { readMandateSources, type MandateSources } from '../services/contracts/mandateReads';
 import { readIssueDetails } from './useIssueDetails';
 import { useContractSync } from '../components/collaboration/flows/shared/useContractSync';
 import { isDemoDataMode } from '../services/dataMode';
 import { SECRET_BALLOT_PROPERTY } from '../services/contracts/secretBallot';
-import { mandateRecord, needsVoterList, signsOf, type MandateRecord, type RecordSolution, type RecordWords } from '../services/pathway/mandateRecord';
+import { mandateRecord, needsVoterList, signsOf, tookPartOf, type MandateRecord, type RecordSolution, type RecordWords, type TookPart } from '../services/pathway/mandateRecord';
+import { withoutPledges, type IssueComment } from '../services/pathway/pledges';
+import { solutionAnswer, solutionCount, type SolutionCount } from '../services/pathway/solutionFields';
 import { pathwayFormat } from '../services/pathway/progressMessages';
 import { votersOf } from '../services/pathway/voters';
 import { useCommunityTrust } from './useCommunityTrust';
@@ -37,8 +39,11 @@ export type MandateState = 'sample' | 'loading' | 'noResult' | 'ready' | 'error'
 
 const VOTE = 'vote' as const;
 
-/** The winning solution's cause: its words, deleted by its writer, or not known. */
-type WinnerCause = { kind: 'text'; text: string } | { kind: 'deleted' } | null;
+/** What the winning solution answers: a cause's words, a cause its writer deleted, something else, or not known. */
+type WinnerCause = { kind: 'text'; text: string } | { kind: 'deleted' } | { kind: 'other'; reason: string } | null;
+
+const NO_PROPERTIES: Record<string, string> = {};
+const NOT_READ: TookPart = { agreed: null, members: null, causes: null, causePeople: null };
 
 export interface UseMandateResult {
   /** The mandate's words, in the shape the document and its data view use. */
@@ -49,6 +54,16 @@ export interface UseMandateResult {
   /** The winning solution (its writer, steps, signs), when there is one. */
   winner: RecordSolution | null;
   winnerCause: WinnerCause;
+  /** What the winning solution counts, and where it stood when it was written. */
+  count: SolutionCount;
+  /** The target the old panel saved for `count.count`; '' when there is none. */
+  oldTarget: string;
+  /** Who took part before the vote; null counts are not known. */
+  tookPart: TookPart;
+  /** Every comment of the issue, pledges among them; null until read, or when they could not be read. */
+  comments: IssueComment[] | null;
+  /** The issue's properties; empty until read. */
+  properties: Record<string, string>;
   /** Points each voter had; null when not read. */
   credits: number | null;
   /** The issue's own details (title, text, author), null until read. */
@@ -91,11 +106,14 @@ function emptyMandate(id: string | undefined): PublishedMandate {
   };
 }
 
-function causeOf(winner: RecordSolution | null, causes: MandateCause[] | null): WinnerCause {
-  if (!winner?.causeId || causes === null) return null;
-  const found = causes.find((c) => c.id === winner.causeId);
-  if (found && !found.deleted && found.text) return { kind: 'text', text: found.text };
-  return { kind: 'deleted' };
+function causeOf(winner: RecordSolution | null, comments: IssueComment[] | null): WinnerCause {
+  const answer = solutionAnswer(winner?.causeId);
+  if (answer.kind === 'other') return answer;
+  if (answer.kind === 'none' || comments === null) return null;
+  const found = withoutPledges(comments).find((c) => c.id === answer.causeId);
+  // A deleted cause stays in the issue's record, marked. One that is not there at all is not known.
+  if (!found) return null;
+  return !found.deleted && found.text ? { kind: 'text', text: found.text } : { kind: 'deleted' };
 }
 
 /**
@@ -186,11 +204,13 @@ export function useMandate(
     readAgain();
   }, [wantsList, reload, readAgain]);
 
+  const log = useMemo(() => parseStageLog(src?.properties[STAGE_LOG_PROPERTY]), [src]);
+
   const record = useMemo<MandateRecord | null>(() => {
     if (!src || !plan || (wantsList && !voters)) return null;
     return mandateRecord({
       plan,
-      log: parseStageLog(src.properties[STAGE_LOG_PROPERTY]),
+      log,
       secret,
       voters,
       ...(demoOpen ? { who: null } : {}),
@@ -199,10 +219,18 @@ export function useMandate(
       allocations: src.allocations,
       credits: src.credits,
     });
-  }, [src, plan, wantsList, voters, secret, demoOpen]);
+  }, [src, plan, log, wantsList, voters, secret, demoOpen]);
 
   const winner = record?.winner ?? null;
-  const winnerCause = useMemo(() => causeOf(winner, src?.causes ?? null), [winner, src]);
+  const winnerCause = useMemo(() => causeOf(winner, src?.comments ?? null), [winner, src]);
+  const count = useMemo(() => solutionCount(winner?.metrics), [winner]);
+  const oldTarget = (count.count && src?.ratification?.indicators[count.count]?.target) || '';
+  const starter = own?.author ?? '';
+  // The seconders' ids stay here: a screen gets their number.
+  const tookPart = useMemo<TookPart>(
+    () => (src ? tookPartOf({ seconders: src.seconders, starter, log, comments: src.comments }) : NOT_READ),
+    [src, starter, log],
+  );
 
   const mandate = useMemo<PublishedMandate>(() => {
     const base = emptyMandate(initiativeId);
@@ -219,6 +247,7 @@ export function useMandate(
       const r = src.ratification?.indicators[label];
       return { label, target: r?.target ?? '', baseline: r?.baseline ?? '', cadence: r?.cadence ?? '' };
     });
+    const answered = solutionAnswer(winner?.causeId);
     // "Who does what": the writer's own steps, in their order.
     const articles: MandateArticle[] = (winner?.commitments ?? []).map((body, i) => ({ id: `art-${i + 1}`, title: '', body }));
     return {
@@ -232,9 +261,9 @@ export function useMandate(
         eligible: record.eligible ?? 0,
         voters: record.voters,
       },
-      causeId: winner?.causeId,
+      causeId: answered.kind === 'cause' ? answered.causeId : undefined,
       causeText: winnerCause?.kind === 'text' ? winnerCause.text : undefined,
-      causeResolvable: src.causes !== null,
+      causeResolvable: src.comments !== null,
       assessments: winner ? src.assessments.filter((a) => a.proposalId === winner.id) : [],
     };
   }, [initiativeId, own, src, record, winner, winnerCause]);
@@ -256,6 +285,11 @@ export function useMandate(
     record,
     winner,
     winnerCause,
+    count,
+    oldTarget,
+    tookPart,
+    comments: src?.comments ?? null,
+    properties: src?.properties ?? NO_PROPERTIES,
     credits: src?.credits ?? null,
     details: own,
     communityName,

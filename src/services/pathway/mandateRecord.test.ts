@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  AGREES,
+  AGREE_RULE,
   auditLines,
   dateLines,
   endingLines,
@@ -15,11 +17,16 @@ import {
   quoteLine,
   reachLines,
   signsOf,
+  tookPartLines,
+  tookPartOf,
   votedLines,
   type MandateRecordInput,
   type RecordWords,
+  type TookPart,
+  type TookPartInput,
 } from './mandateRecord.ts';
 import { makeVotePlan, extendClose, type VotePlanRead } from './plan.ts';
+import { issueCommentsOf } from './pledges.ts';
 import { pathwayFormat } from './progressMessages.ts';
 import { voteRules } from './decisions.ts';
 import type { Allocations } from './ballotRule.ts';
@@ -28,6 +35,8 @@ import frMandate from '../../i18n/pathway/fr.mandate.ts';
 import swMandate from '../../i18n/pathway/sw.mandate.ts';
 import frCouncil from '../../i18n/council/fr-a.ts';
 import swCouncil from '../../i18n/council/sw-a.ts';
+import frResult from '../../i18n/council/fr-r.ts';
+import swResult from '../../i18n/council/sw-r.ts';
 import type { Dictionary, Locale } from '../../i18n/types.ts';
 import type { Msg, StageLogEntry, VotePlan, VotePlanV1 } from '../../types/pathway.ts';
 
@@ -36,7 +45,7 @@ const BEN = '0xBbBb000000000000000000000000000000000003';
 const T0 = '2027-01-04T15:00:00.000Z'; // Mon 4 Jan, 18:00 EAT
 const iso = (hours: number) => new Date(Date.parse(T0) + hours * 3600_000).toISOString();
 const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi');
-const DICTS: Record<Locale, Dictionary> = { en: {}, fr: { ...frMandate, ...frCouncil }, sw: { ...swMandate, ...swCouncil } };
+const DICTS: Record<Locale, Dictionary> = { en: {}, fr: { ...frMandate, ...frCouncil, ...frResult }, sw: { ...swMandate, ...swCouncil, ...swResult } };
 
 function say(m: Msg, lang: Locale = 'en'): string {
   const dict = DICTS[lang];
@@ -228,6 +237,7 @@ test('an option as one sentence, with its people', () => {
 test('signs: the writer\'s own, then the reviews\', once each', () => {
   assert.deepEqual(signsOf({ ...SOLUTIONS['2'], expertReviews: [{ metrics: ['Days with clean water', 'Queue time'] }] }), ['Days with clean water', 'Queue time']);
   assert.deepEqual(signsOf({ ...SOLUTIONS['1'], expertReviews: [{ metrics: ['Days with clean water', 'Cost'] }] }), ['Days with clean water', 'Cost']);
+  assert.deepEqual(signsOf({ ...SOLUTIONS['2'], metrics: ['Schools with water', 'now: 3 of 14', 'Queue time'], expertReviews: [{ metrics: ['now: 5', 'Cost'] }] }), ['Schools with water', 'Queue time', 'Cost']);
   assert.deepEqual(signsOf(null), []);
 });
 
@@ -312,6 +322,112 @@ test('a plan this app cannot read, and a demo community open to anyone: no rule 
   assert.equal(mandateRecord(input({ log: LOG, who: null })).who, null);
 });
 
+// ─── Who took part ─────────────────────────────────────────────────────────
+
+const CAROL = '0xCcCc000000000000000000000000000000000004';
+/** As the real layer answers `get_comments`. */
+const COMMENTS = issueCommentsOf({
+  1: { id: '1', author: BEN, text: 'The pump is old', parentId: '', timestamp: 1, category: '' },
+  2: { id: '2', author: BEN.toLowerCase(), text: 'Nobody is paid to repair it', parentId: '', timestamp: 2, category: 'concerns' },
+  3: { id: '3', author: CAROL, text: 'True', parentId: '1', timestamp: 3, category: '' },
+  4: { id: '4', author: CAROL, text: '', parentId: '', timestamp: 4, category: '', deleted: true },
+  5: { id: '5', author: CAROL, text: '{"v":1}', parentId: '', timestamp: 5, category: 'pledge' },
+  6: { id: '6', author: CAROL, text: '{"v":1}', parentId: '5', timestamp: 6, category: 'pledge-update' },
+  7: { id: '7', author: CAROL, text: 'Ready', parentId: '', timestamp: 7, category: 'ready' },
+});
+function took(over: Partial<TookPartInput> = {}): TookPart {
+  return tookPartOf({ seconders: [BEN, CAROL], starter: AMINA, log: [{ ...LOG[0], members: 14 }], comments: COMMENTS, ...over });
+}
+const TOOK: TookPart[] = [
+  took(),
+  took({ log: LOG }),
+  took({ comments: [] }),
+  took({ seconders: null, comments: null }),
+];
+const saidOf = (rec: ReturnType<typeof mandateRecord>, t: TookPart) => tookPartLines(rec, t, WORDS).map((m) => say(m));
+const BINDS = 'Not audited. It binds no one, pledges included.';
+
+test('who agreed: the starter is never counted, whatever the case of the ids', () => {
+  assert.equal(took().agreed, 2);
+  assert.equal(took({ seconders: [AMINA, BEN, CAROL] }).agreed, 2);
+  assert.equal(took({ seconders: [AMINA.toLowerCase(), BEN, BEN.toLowerCase()] }).agreed, 1);
+  assert.equal(took({ seconders: [AMINA] }).agreed, 0);
+  // Not known who started it: the number could include them, so there is none.
+  assert.equal(took({ starter: '' }).agreed, null);
+  assert.equal(took({ seconders: null }).agreed, null);
+});
+
+test('how many members there were: as recorded when the issue left Problem, or not recorded', () => {
+  const rec = mandateRecord(input());
+  assert.equal(saidOf(rec, took())[0], '2 of 14 members agreed that the problem matters, not counting the starter.');
+  assert.equal(took({ log: LOG }).members, null);
+  assert.equal(saidOf(rec, took({ log: LOG }))[0], '2 people agreed that the problem matters, not counting the starter. How many members there were then was not recorded.');
+  assert.equal(saidOf(rec, took({ log: [], seconders: [BEN] }))[0], '1 person agreed that the problem matters, not counting the starter. How many members there were then was not recorded.');
+  // A short issue goes from Problem to Solutions in one log entry.
+  assert.equal(took({ log: [{ stage: 'proposals', at: T0, by: AMINA, members: 9 }] }).members, 9);
+  // One whose opening stopped halfway has both: the first of them left Problem.
+  assert.equal(took({ log: [{ ...LOG[0], members: 9 }, LOG[1]] }).members, 9);
+  // More people than members: never "2 of 1 members".
+  assert.match(saidOf(rec, took({ log: [{ ...LOG[0], members: 1 }] }))[0], /^2 people agreed/);
+  assert.equal(saidOf(rec, took({ seconders: null }))[0], 'How many people agreed that the problem matters could not be read.');
+});
+
+test('causes: unread, none, some; replies, deleted ones and pledges are not causes', () => {
+  const rec = mandateRecord(input());
+  assert.deepEqual([took().causes, took().causePeople], [2, 1]);
+  assert.equal(saidOf(rec, took())[1], 'Causes named: 2, by 1 person.');
+  assert.equal(saidOf(rec, took({ comments: [] }))[1], 'No causes were named.');
+  assert.deepEqual([took({ comments: null }).causes, took({ comments: null }).causePeople], [null, null]);
+  assert.equal(saidOf(rec, took({ comments: null }))[1], 'The causes could not be read.');
+});
+
+test('who took part, an open vote', () => {
+  const rec = mandateRecord(input({ plan: asRead(planned()), log: LOG }));
+  assert.deepEqual(saidOf(rec, took()), [
+    '2 of 14 members agreed that the problem matters, not counting the starter.',
+    'Causes named: 2, by 1 person.',
+    '3 of the 9 verified members who could vote in Kibera Water voted.',
+    '2 voters gave hearts to the winning solution.',
+    'Who could vote: 9 verified members of Kibera Water.',
+    'Open vote: anyone who can read this issue can see who voted for what.',
+    BINDS,
+  ]);
+});
+
+test('who took part, a secret vote: how many gave hearts to the winner is not known', () => {
+  const rec = mandateRecord(input({ plan: asRead(planned({ mode: 'secret' })), secret: true, log: LOG, results: { '1': 7, '2': 2 }, allocations: { b1: {}, b2: {}, b3: {} } }));
+  assert.deepEqual(saidOf(rec, took()).slice(2), [
+    '3 of the 9 verified members who could vote in Kibera Water voted.',
+    'A secret ballot does not show how many people gave hearts to each solution.',
+    'Who could vote: 9 verified members of Kibera Water.',
+    'Secret vote: ballots carry no name.',
+    BINDS,
+  ]);
+});
+
+test('who took part, a members vote with recent joiners', () => {
+  const rec = mandateRecord(input({ plan: membersPlan(), log: MEMBERS_LOG, allocations: { [P(1)]: { '1': 16 }, [P(2)]: { '2': 1 } }, voters: VOTERS_3 }));
+  const lines = saidOf(rec, took());
+  assert.equal(lines[3], '1 voter gave hearts to the winning solution.');
+  assert.match(lines[4], /^Who could vote: the 3 people who were members of Kibera Water when the vote started\./);
+  assert.deepEqual(lines.slice(6), ['1 of the people who could vote joined in the 7 days before the vote started.', BINDS]);
+});
+
+test('who took part, a vote with no winner: no line about the winner', () => {
+  for (const secret of [false, true]) {
+    const lines = saidOf(mandateRecord(input({ results: { '1': 4, '2': 4 }, secret })), took());
+    assert.equal(lines.length, 7);
+    assert.ok(!lines.some((l) => /winning|does not show/.test(l)));
+    assert.equal(lines.at(-1), BINDS);
+  }
+});
+
+test('agreeing with the result is a plain count', () => {
+  assert.equal(say(AGREES(1)), '1 person agrees with the result');
+  assert.equal(say(AGREES(3)), '3 people agree with the result');
+  assert.equal(say(AGREE_RULE()), 'Agreeing is not a promise.');
+});
+
 test('every record sentence reads in French and Swahili, with its numbers', () => {
   const recs = [
     mandateRecord(input()),
@@ -328,6 +444,7 @@ test('every record sentence reads in French and Swahili, with its numbers', () =
     for (const rec of recs) {
       const msgs = [
         ...votedLines(rec, WORDS), ...reachLines(rec, WORDS),
+        ...TOOK.flatMap((took) => tookPartLines(rec, took, WORDS)), AGREES(4), AGREE_RULE(),
         ...dateLines(rec, WORDS), ...endingLines(rec, WORDS), ...auditLines(rec, WORDS), quoteLine(rec, WORDS),
         methodLine(100), methodLine(null), ...(noWinnerLine(rec, FMT) ? [noWinnerLine(rec, FMT)!] : []),
         ...optionLines(rec).flatMap((l) => [l.hearts, ...(l.people ? [l.people] : [])]),

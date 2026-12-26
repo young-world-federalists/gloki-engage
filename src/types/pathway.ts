@@ -139,6 +139,8 @@ export interface StageLogEntry {
   offBallotBallots?: number;
   /** A members vote: ballots from people who were not on its list. They are not counted. */
   notOnListBallots?: number;
+  /** Leaving Problem: how many members the community had. */
+  members?: number;
   ended?: 'atClose' | 'allVoted' | 'byMover';
 }
 

@@ -7,7 +7,7 @@ import { useI18n } from '../../i18n';
 import { useOrganization } from '../../hooks/useOrganization';
 import { useDemoMode } from '../../hooks/useDemoMode';
 import { useMandateBacking } from '../../hooks/useMandateBacking';
-import { BACKERS, BACKING_RULE } from '../../services/pathway/mandateRecord';
+import { AGREES, AGREE_RULE } from '../../services/pathway/mandateRecord';
 import { msgText } from '../../services/pathway/progressMessages';
 import styles from './MandateBacking.module.scss';
 
@@ -40,8 +40,8 @@ const RealBacking: React.FC<MandateBackingProps> = ({ mandateId, communityId }) 
   return (
     <section className={styles.backing} aria-labelledby="backing-heading">
       <h2 id="backing-heading" className={styles.heading}>{t('pathway.mandate.backingHeading', 'Backing')}</h2>
-      {backing && <p className={styles.count}>{msgText(t, tn, BACKERS(backing.count))}</p>}
-      <p className={styles.intro}>{msgText(t, tn, BACKING_RULE())}</p>
+      {backing && <p className={styles.count}>{msgText(t, tn, AGREES(backing.count))}</p>}
+      <p className={styles.intro}>{msgText(t, tn, AGREE_RULE())}</p>
       {isOrganization ? (
         <p className={styles.orgNote}>
           {t('mandate.backing.orgNote', 'Backing is for people. An organisation’s answer to a mandate works in the demo only for now.')}
