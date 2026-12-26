@@ -74,6 +74,13 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   ticket per box, naming only the text that box carries, `ticketsFor`: a ticket naming both let one box
   tie a ballot to an address); ballots keep
   their proofs and each device counts a finished vote again (`recount`). Keep all four.
+  Since 26 Dec 2026 (Eston's choice) every secret vote goes sealed between two boxes or waits, as the
+  pilot did: no ballot goes to one box unsealed where the build names two boxes with hand-in keys, and the
+  page names a box that does not carry the vote yet. Boxes are installed once from releases and update
+  themselves (`tools/ballot-box/release/`, README there): a release installs only with two signatures, 48
+  hours after it came out, one box of a pair at a time, never while a vote runs, and rolls back by itself.
+  Never let a release change who signs or how many, and keep the box's own `release/package.json` apart
+  from the app's.
 - **Members-only communities** (2026-12-13; `docs/FOR_OURI_seam.md` has the contract changes and the
   limits): a community is created "Members only" or "Anyone", for good. A members-only community is
   not public and joins only people a member has let in (`let_in`); its issues take the community's
