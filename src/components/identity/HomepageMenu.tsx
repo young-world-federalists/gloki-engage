@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, matchPath } from 'react-router-dom';
 import {
   User, QrCode, Plus, LogOut, EyeOff, Info, Mail, LayoutGrid, Sparkles,
-  PlusCircle, PenLine, Users2, MessageSquare, Coins, Users, Shield, Settings, FlaskConical, ShieldCheck, UserPlus,
+  PlusCircle, PenLine, Users2, MessageSquare, MessagesSquare, Coins, Users, Shield, Settings, FlaskConical, ShieldCheck, UserPlus,
 } from 'lucide-react';
 import { useAppSelector } from '../../store/hooks';
 import { useT, useTn } from '../../i18n';
 import { isBeta, isPilot } from '../../appMode';
-import { has, hasCommunitySection } from '../../features';
+import { has, hasCommunitySection, hasPeople } from '../../features';
+import { isDemoDataMode } from '../../services/dataMode';
+import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import { createRoundPath } from '../../services/pilot/paths';
 import { MenuSettings, SlideOutMenu, type SlideOutMenuItem } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
@@ -62,6 +64,8 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   const verificationWaiting = vouchRequests + (registry.stewardShouldLook ? 1 : 0);
   // People this person invited who knocked and wait to be let in: each row opens the page that lets them in.
   const knocks = useDoorKnocks(me);
+  // Messages and requests waiting: a count, never a name or a text.
+  const unread = useUnreadMessages().total;
   const [demoOpen, setDemoOpen] = useState(false);
   const { showConfirm, alertElement } = useAlert();
   // A key-only account has no "forgot password": one mis-tap on Logout must not
@@ -153,6 +157,9 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
       ? { key: 'round', icon: Sparkles, label: t('pilot.shared.menu.round', 'Your round'), onClick: close(() => navigate('/')), dividerBefore: communityNav.length > 0 || knockRows.length > 0, current: at('/') }
       : { key: 'welcome', icon: Sparkles, label: t('onboarding.menuEntry', 'Welcome guide'), onClick: close(() => navigate('/welcome')), dividerBefore: communityNav.length > 0 || knockRows.length > 0, current: at('/welcome') },
     ...(isBeta ? betaItems : []),
+    ...(hasPeople('messages') && !isDemoDataMode()
+      ? [{ key: 'messages', icon: MessagesSquare, label: t('people.menu.messages', 'Messages'), onClick: close(() => onNavigate('messages')), badge: unread, current: at('/identity/messages') } as SlideOutMenuItem]
+      : []),
     ...(isPilot && !communityId ? [{ key: 'start-round', icon: PlusCircle, label: t('pilot.home.start.go', 'Start a round'), onClick: close(() => navigate('/rounds?start=1')) } as SlideOutMenuItem] : []),
     { key: 'profile', icon: User, label: t('menu.profile', 'Profile'), onClick: close(() => onNavigate('profile')), current: at('/identity/profile') },
     // The hub serves everyone: getting verified, and, once verified,

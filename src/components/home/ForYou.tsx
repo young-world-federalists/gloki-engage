@@ -20,6 +20,8 @@ import { useNowNextRead, type NowNext } from '../initiative/nowNext/useNowNextLi
 import { issuePath } from '../initiative/IssueCard.links';
 import { FOLLOW_UPS_ID } from '../mandate/FollowUps';
 import { Button } from '../shared';
+import MessagesLine from './MessagesLine';
+import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import { isDemoDataMode } from '../../services/dataMode';
 import { deviceStorage, readLastSeen, seenScope } from '../../services/lastSeen';
 import { homeNews, notesSince, readHomeSeen, writeHomeSeen, type HomeNews, type HomeSeen } from '../../services/homeSeen';
@@ -104,6 +106,7 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
   const { t, locale } = useI18n();
   const demoLink = useDemoLink();
   const publicKey = useAppSelector((s) => s.user.publicKey) ?? '';
+  const unread = useUnreadMessages().total;
   const demo = isDemoDataMode();
   const scope = seenScope(demo, publicKey);
   const format = useMemo(() => pathwayFormat(locale, (s) => t(`stage.${s}`)), [locale, t]);
@@ -205,8 +208,8 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
 
   // One line per issue: its newest news first (a note before "has a result").
   const shownNews = news.filter((n, i) => byId.has(n.issueId) && news.findIndex((m) => m.issueId === n.issueId) === i);
-  const calm = turns.length === 0 && allRead;
-  const nothing = turns.length === 0 && shownNews.length === 0 && coming.length === 0 && !calm;
+  const calm = turns.length === 0 && unread === 0 && allRead;
+  const nothing = turns.length === 0 && unread === 0 && shownNews.length === 0 && coming.length === 0 && !calm;
 
   return (
     <>
@@ -218,6 +221,8 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
 
           {/* What comes next is under "Coming up". */}
           {calm && <p className={styles.calm}>{t('council.h.home.calm', 'Nothing needs you now.')}</p>}
+
+          <MessagesLine />
 
           {/* Each line says "Your turn: …" itself: no heading over them. */}
           {turns.length > 0 && (

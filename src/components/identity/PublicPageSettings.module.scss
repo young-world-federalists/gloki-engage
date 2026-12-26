@@ -1,0 +1,75 @@
+@use '../../styles/variables' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  padding-block: $spacing-xl;
+  min-width: 0;
+}
+
+.status {
+  @include type-body;
+  margin: 0;
+}
+
+.explain {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+
+  p {
+    @include type-note;
+    margin: 0;
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  min-width: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.label {
+  @include type-label;
+  color: $text;
+}
+
+.input {
+  @include text-field;
+}
+
+.textarea {
+  @include text-field;
+  resize: vertical;
+}
+
+.error {
+  @include type-note;
+  margin: 0;
+  color: $error-text;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  min-width: 0;
+}
+
+.heading {
+  @include section-heading;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}

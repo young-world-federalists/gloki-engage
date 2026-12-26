@@ -23,6 +23,7 @@ import { readDigitalAgentProfile } from '../../components/identity/agent/digital
 import { isDemoDataMode } from '../../services/dataMode';
 import { safePhoto } from '../../utils/safePhoto';
 import type { RootState } from '../index';
+import { rememberPerson } from '../../services/people/pointers';
 
 // Gloki's `timestamp()` returns a packed digit string: YYYYMMDDHHMMSS +
 // fractional digits. Parsed only far enough to sort correctly, not for
@@ -99,6 +100,7 @@ export const fetchMemberProfile = createAsyncThunk(
   'communities/fetchMemberProfile',
   async (args: { memberServerUrl: string; memberPublicKey: string; memberContractId: string; memberAgent: string }) => {
     const { memberServerUrl, memberPublicKey, memberContractId, memberAgent } = args;
+    rememberPerson(memberAgent, { node: memberServerUrl, profile: memberContractId });
 
     if (!isDemoDataMode()) {
       // A member's Digital Agent profile: their public copy, on their own node.

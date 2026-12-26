@@ -16,6 +16,8 @@ import type { AccountKind } from '../../services/interfaces';
 import { isBeta } from '../../appMode';
 import { COUNTRIES, OTHER_COUNTRY, getCountryName } from '../../utils/countries';
 import { LANGUAGE_OPTIONS } from '../../utils/languages';
+import { hasPeople } from '../../features';
+import { isDemoDataMode } from '../../services/dataMode';
 import styles from './Profile.module.scss';
 
 const Profile: React.FC = () => {
@@ -120,6 +122,16 @@ const Profile: React.FC = () => {
           message={t('agent.empty.message', 'Add your name and country so people know who they are talking to. It takes a minute.')}
           action={<Button onClick={() => navigate('/welcome')}>{t('agent.empty.cta', 'Get started')}</Button>}
         />
+      )}
+
+      {hasPeople('profiles') && !isDemoDataMode() && hasAgent && (
+        <Card className={styles.publicPage}>
+          <h2 className={styles.publicHeading}>{t('people.profile.title', 'Your public page')}</h2>
+          <p className={styles.meaning}>{t('people.profile.section', 'A few lines about you and your links, if you want them.')}</p>
+          <Button variant="secondary" onClick={() => navigate('/identity/profile/public')}>
+            {t('people.profile.open', 'Open my public page')}
+          </Button>
+        </Card>
       )}
 
       {/* Network identity (read-only, informative) */}

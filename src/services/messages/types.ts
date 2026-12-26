@@ -1,0 +1,72 @@
+// The words the message screens and the message services share.
+// The protocol: docs/MESSAGES.md. The contracts: PersonCard.sol, Inbox.sol, Conversation.sol.
+
+/**
+ * Whether this person can use messages in this browser.
+ * - `off`: they have not turned messages on (or turned them off).
+ * - `needs-code`: they are on, but this browser does not hold the key.
+ * - `unreachable`: their own node did not answer.
+ */
+export type MessagesStatus = 'loading' | 'off' | 'needs-code' | 'on' | 'unreachable';
+
+/** Whether another person can be written to, and why not. */
+export type CanWrite =
+  | 'yes' // a conversation is open
+  | 'request' // a first message, up to 500 characters
+  | 'waiting' // a request was sent and not answered
+  | 'they-asked' // their request waits for an answer
+  | 'not-on' // they have not turned messages on (or turned them off)
+  | 'no-shared-community'
+  | 'blocked' // the reader blocked them
+  | 'key-changed' // sending waits for the reader's answer to the warning
+  | 'unreachable'
+  | 'self';
+
+/** Someone's first message, waiting for an answer. */
+export interface MessageRequest {
+  from: string;
+  thread: string;
+  text: string;
+  /** When it reached the inbox, in ms. */
+  at: number;
+  /** A members-only community the reader and the sender are both in: its name. */
+  community: string | null;
+}
+
+export type Delivery = 'sent' | 'waiting' | 'sending';
+
+/** One line of a conversation, oldest first. */
+export type ConversationLine =
+  | { kind: 'message'; id: string; mine: boolean; text: string; at: number; delivery: Delivery }
+  | { kind: 'unreadable'; id: string; mine: boolean; at: number; reason: 'cannot-open' | 'newer-app' }
+  | { kind: 'key-changed'; id: string; at: number };
+
+export interface ConversationSummary {
+  peer: string;
+  thread: string;
+  /** Messages from the other person that this browser has not shown yet. */
+  unread: number;
+  /** When the last message known here was stored, in ms. */
+  lastAt: number;
+}
+
+export interface ConversationView {
+  peer: string;
+  thread: string | null;
+  lines: ConversationLine[];
+  canWrite: CanWrite;
+  /** Whether there are messages before the first line. */
+  hasEarlier: boolean;
+}
+
+export interface SafetyCode {
+  /** The reader's own 30 digits, in groups of five. */
+  mine: string;
+  theirs: string;
+  /** When the reader said the two matched, in ms. */
+  comparedAt: number | null;
+}
+
+/** The most characters (code points) a first message and any later one may have. */
+export const MAX_REQUEST_CHARS = 500;
+export const MAX_MESSAGE_CHARS = 2000;

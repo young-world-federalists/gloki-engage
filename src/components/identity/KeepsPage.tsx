@@ -1,6 +1,7 @@
 import React from 'react';
 import { useT } from '../../i18n';
 import { CONTACT_EMAIL } from './projectLinks';
+import { hasPeople } from '../../features';
 import styles from './InfoPage.module.scss';
 
 /**
@@ -11,9 +12,15 @@ import styles from './InfoPage.module.scss';
  * src/assets/contracts/sol/; "node" is the node software, https://github.com/ouripoupko/ibc-go.
  *
  * It is not a privacy notice and names no person or organisation. The first and the last line are fixed.
+ * What concerns public pages and messages stands behind `hasPeople`: a build without them says nothing
+ * of them, and one with them must not keep a sentence they make untrue.
  */
 const KeepsPage: React.FC = () => {
   const t = useT();
+  const pages = hasPeople('profiles');
+  const messages = hasPeople('messages');
+  /** A sentence only where the build has the part it speaks of. */
+  const when = (part: boolean, sentence: string): string[] => (part ? [sentence] : []);
 
   const sections: { id: string; title: string; items: string[] }[] = [
     {
@@ -24,6 +31,8 @@ const KeepsPage: React.FC = () => {
         t('council.c.keeps.number', 'A number that identifies your account.'),
         // `struct Profile` in sol/DigitalAgent.sol.
         t('council.c.keeps.profile', 'Your profile: the name you chose, your photo, country and language.'),
+        // `set_page` in sol/PersonCard.sol.
+        ...when(pages, t('people.keeps.page', 'Your public page, if you add one: a few lines about you and your links.')),
         // `Details`, `Comment` (a cause is one with a category) and `Proposal` in sol/GlokiEngageInitiative.sol.
         t('council.c.keeps.writing', 'What you write: problems, causes, solutions, comments.'),
         // `struct Member` (`agent`, `at`) in sol/GlokiEngageCommunity.sol.
@@ -33,6 +42,11 @@ const KeepsPage: React.FC = () => {
         t('council.c.keeps.votes', 'How you voted. In an open vote, anyone who can read the issue can see who voted for what. In a secret vote your ballot carries no name.'),
         // `Verified.vouchers` and `struct Vouch` in sol/GlokiVerification.sol.
         t('council.c.keeps.vouches', 'Who vouched for whom.'),
+        // `struct Msg` (`sender`, `at`, `envelope`) in sol/Conversation.sol and `Intro` in sol/Inbox.sol; the text
+        // is locked first: services/messages/crypto.ts.
+        ...when(messages, t('people.keeps.sent', 'Messages and message requests you send, locked before they leave your phone, with who sent them and when.')),
+        // `put_notes` in sol/PersonCard.sol; `sealNotes` in services/messages/crypto.ts.
+        ...when(messages, t('people.keeps.blocks', 'Whom you blocked and whose requests you deleted, locked.')),
       ],
     },
     {
@@ -44,11 +58,17 @@ const KeepsPage: React.FC = () => {
         // Members join as partners: `joinCommunity` in services/contracts/glokiEngageCommunity.ts; a partner's node
         // holds the contract. An issue takes guests only: `approve_partner` in sol/GlokiEngageInitiative.sol.
         t('council.c.keeps.copies', 'A community is copied to the node of each of its members. An issue is kept on the node of the person who raised it.'),
+        // `Inbox` is deployed by its owner and `Conversation` by the person who accepts, each on their own node
+        // (`turnOn` and `accept` in services/messages/engine.ts); neither takes partners.
+        ...when(messages, t('people.keeps.where', 'A message request is kept on the node of the person it is for. A conversation is kept on the node of the person who accepted it.')),
         // `STORAGE_KEY` in i18n/index.ts; services/drafts.ts (this tab's storage); services/lastSeen.ts and
         // services/homeSeen.ts (what an issue page and home last showed, per person); `keyName` in
         // services/contracts/secretBallot.ts. The receipts there (`gloki.ballot.receipts`) hold the choices.
         // All are the browser's own storage for this site.
         t('council.c.keeps.browser', "In this browser: your language, drafts you have not sent, what you last saw (so Gloki can show what changed), your ballot paper for secret votes, and what you chose in them. Anyone who can use this browser can find it. Clearing the browser's data removes them."),
+        // services/messages/store.ts (IndexedDB `gloki-messages`); signing out leaves it, `forgetHere`
+        // (components/messages/MessagesSettings.tsx) removes it.
+        ...when(messages, t('people.keeps.browser', 'If you turn on messages, this browser also keeps your message key, requests you sent and messages waiting to go. Signing out does not remove them. Message settings can.')),
       ],
     },
     {
@@ -57,7 +77,24 @@ const KeepsPage: React.FC = () => {
       items: [
         // Node: docs/keys.md, section 10, "The node's operator can read everything stored on the node". The app sends
         // its texts as they are (`write` in services/ibc.ts); services/crypto/ is not used by the app.
-        t('council.c.keeps.operator', 'Whoever runs a node can read what is stored on it. It is not encrypted yet.'),
+        // With messages, their words and the notes are the exception: services/messages/crypto.ts.
+        messages
+          ? t('people.keeps.operator', 'Whoever runs a node can read what is stored on it, except the words of messages and your block list. The rest is not encrypted yet.')
+          : t('council.c.keeps.operator', 'Whoever runs a node can read what is stored on it. It is not encrypted yet.'),
+        // `introduce` in sol/Inbox.sol and `send` in sol/Conversation.sol keep the sender, the time and the
+        // length of each envelope in the open; `padding` in services/messages/crypto.ts hides the exact length.
+        ...when(messages, t('people.keeps.traffic', 'The servers cannot open your messages, but they can see who writes to whom, when, and about how long a message is.')),
+        // `get_card` in sol/PersonCard.sol answers anyone (the key record says messages are on); a guest of an
+        // Inbox is sent an event for each record (sol/Inbox.sol, `approve_guest`).
+        ...when(messages, t('people.keeps.takes', 'Anyone who can find your profile can see that you take messages. People who can write to you can see when a new person writes to you, not who.')),
+        // `got` in the message payload, services/messages/crypto.ts. There is no read mark.
+        ...when(messages, t('people.keeps.got', 'A message you send tells the other person how far you have received theirs. It never says whether you read them.')),
+        // components/messages/ReportSheet.tsx: a `mailto:` to CONTACT_EMAIL with the chosen texts.
+        ...when(messages, t('people.keeps.report', 'If you report messages, you send their words as readable text, by email, to the Gloki volunteers.')),
+        // `get_profile` in sol/DigitalAgent.sol asks for nothing, and the contract is public.
+        ...when(pages, t('people.keeps.profileReaders', 'Anyone who has the address of your profile can read your name, photo, country and language, without signing in.')),
+        // `get_card` in sol/PersonCard.sol; the card is deployed public (services/contractSources.ts).
+        ...when(pages, t('people.keeps.pageReaders', 'Anyone who gets the address of your public page can read it, without signing in.')),
         // `isPublic: true` for an open community, `false` for a members-only one: `createCommunityOnChain` in
         // services/contracts/glokiEngageCommunity.ts; `insiders` on every read in sol/GlokiEngageCommunity.sol.
         t('council.c.keeps.community', "An open community can be read by anyone who has its link. A members-only community by its members, and by the people who run its members' nodes."),
@@ -77,6 +114,15 @@ const KeepsPage: React.FC = () => {
         t('council.c.keeps.record', "What you write in an issue stays in that issue's record, on the node of the person who raised it. You can delete a comment you wrote: it leaves the page, but Gloki has no way to erase it from the record today."),
         // `allocate` in sol/GlokiEngageInitiative.sol; `cast` in sol/ballot/SecretBallot.sol.
         t('council.c.keeps.ballot', 'In the Vote step, a ballot cannot be changed after you send it.'),
+        // `set_page` in sol/PersonCard.sol overwrites; the node keeps every record.
+        ...when(pages, t('people.keeps.pageHidden', 'You can hide your public page. Your server keeps the old text in its records, and copies people saved stay.')),
+        // The root is in this browser and in the code only: services/messages/store.ts, `openWithCode` and
+        // `startAgain` in services/messages/engine.ts.
+        ...when(messages, t('people.keeps.code', 'Without your message code, a new phone or browser cannot open your old messages.')),
+        // `block` in services/messages/engine.ts writes the own card only.
+        ...when(messages, t('people.keeps.block', 'A block hides a person from you. It does not hide you from them or remove what they sent.')),
+        // Neither sol/Inbox.sol nor sol/Conversation.sol removes what a node has recorded.
+        ...when(messages, t('people.keeps.copy', 'Nothing can be deleted from the records of a server, and the person you write to can copy what you send.')),
       ],
     },
     {
@@ -89,6 +135,8 @@ const KeepsPage: React.FC = () => {
         // No email address is asked for (`struct Profile`), there is no mail code here or in the node, and no push:
         // no service worker, no Notification API.
         t('council.c.keeps.noMail', 'It sends you no email and no notification.'),
+        // docs/MESSAGES.md, the limits; services/crypto/README.md: not reviewed.
+        ...when(messages, t('people.keeps.unchecked', 'No outside expert has checked messages yet, and you also have to trust your phone, your own server and this website.')),
       ],
     },
   ];

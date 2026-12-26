@@ -6,6 +6,7 @@
   "entry": [
     "src/services/crypto/index.ts",
     "src/services/crypto/vectors/generate.ts",
+    "src/services/messages/vectors/generate.ts",
     "src/services/ballot/index.ts"
   ]
 }

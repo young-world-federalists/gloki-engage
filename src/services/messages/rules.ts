@@ -1,0 +1,274 @@
+// The decisions of the message protocol (docs/MESSAGES.md), with no node, no
+// store and no screen in them, so that each can be tested (rules.test.ts). The
+// engine reads what they ask about and does what they answer.
+import type { CanWrite, ConversationLine, Delivery } from './types.ts';
+
+/** Who may send a first message: people in a community the reader is in that is for members only. */
+const REQUESTS_FROM = 'membersOnly';
+
+export const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+/** Characters as the limits count them: code points. */
+export const length = (text: string): number => [...text].length;
+
+export interface Community {
+  name: string;
+  membersOnly: boolean;
+  members: readonly string[];
+}
+
+/** The name of a community that lets `peer` write to `me`, or null. */
+export function sharedCommunity(communities: readonly Community[], me: string, peer: string): string | null {
+  const has = (c: Community, who: string) => c.members.some((m) => same(m, who));
+  const found = communities.find(
+    (c) => (REQUESTS_FROM !== 'membersOnly' || c.membersOnly) && has(c, me) && has(c, peer),
+  );
+  return found ? found.name : null;
+}
+
+// ─── Notes: blocked, declined, paused ──────────────────────────────────────
+
+interface Block {
+  agent: string;
+  /** The peer's messages after this one are hidden. */
+  fromSeq: number;
+  /** Set on unblock: the last message that stays hidden. */
+  until?: number;
+}
+
+export interface Notes {
+  blocked: Block[];
+  /** Threads of requests (or paused conversations) the person deleted. */
+  declined: string[];
+  /** Threads set aside when the person started again without their code. */
+  paused: string[];
+  /** Paused threads taken up again: kept apart, so that a merge cannot set them aside twice. */
+  resumed: string[];
+}
+
+export const emptyNotes = (): Notes => ({ blocked: [], declined: [], paused: [], resumed: [] });
+
+const texts = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string').map((x) => x.toLowerCase()))] : [];
+
+const count = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+
+/** Reads stored notes; one bad entry is dropped, never the list. */
+export function parseNotes(json: string | null): Notes {
+  if (!json) return emptyNotes();
+  let raw: Record<string, unknown>;
+  try {
+    raw = (JSON.parse(json) ?? {}) as Record<string, unknown>;
+  } catch {
+    return emptyNotes();
+  }
+  const blocked = (Array.isArray(raw.blocked) ? (raw.blocked as Block[]) : []).flatMap((b): Block[] =>
+    b && typeof b.agent === 'string' && count(b.fromSeq)
+      ? [{ agent: b.agent.toLowerCase(), fromSeq: b.fromSeq, ...(count(b.until) ? { until: b.until } : {}) }]
+      : [],
+  );
+  return { blocked, declined: texts(raw.declined), paused: texts(raw.paused), resumed: texts(raw.resumed) };
+}
+
+/** Both devices' notes: nothing either of them added is lost, and an unblock stays an unblock. */
+export function mergeNotes(a: Notes, b: Notes): Notes {
+  const blocks = new Map<string, Block>();
+  for (const block of [...a.blocked, ...b.blocked]) {
+    const key = `${block.agent} ${block.fromSeq}`;
+    const held = blocks.get(key);
+    const until = Math.max(held?.until ?? -1, block.until ?? -1);
+    blocks.set(key, { agent: block.agent, fromSeq: block.fromSeq, ...(until >= 0 ? { until } : {}) });
+  }
+  const union = (x: string[], y: string[]) => [...new Set([...x, ...y])].sort();
+  return {
+    blocked: [...blocks.values()].sort((x, y) => x.agent.localeCompare(y.agent) || x.fromSeq - y.fromSeq),
+    declined: union(a.declined, b.declined),
+    paused: union(a.paused, b.paused),
+    resumed: union(a.resumed, b.resumed),
+  };
+}
+
+export const isBlocked = (notes: Notes, peer: string): boolean =>
+  notes.blocked.some((b) => b.until === undefined && same(b.agent, peer));
+
+/** Whether the peer's message `seq` was sent while they were blocked. */
+export const isHidden = (notes: Notes, peer: string, seq: number): boolean =>
+  notes.blocked.some((b) => same(b.agent, peer) && seq > b.fromSeq && (b.until === undefined || seq <= b.until));
+
+export const isDeclined = (notes: Notes, thread: string): boolean => notes.declined.includes(thread.toLowerCase());
+
+export const isPaused = (notes: Notes, thread: string): boolean =>
+  notes.paused.includes(thread.toLowerCase()) && !notes.resumed.includes(thread.toLowerCase());
+
+export function withBlock(notes: Notes, peer: string, peerCount: number): Notes {
+  if (isBlocked(notes, peer)) return notes;
+  return mergeNotes(notes, { ...emptyNotes(), blocked: [{ agent: peer.toLowerCase(), fromSeq: peerCount }] });
+}
+
+export const withUnblock = (notes: Notes, peer: string, peerCount: number): Notes => ({
+  ...notes,
+  blocked: notes.blocked.map((b) =>
+    b.until === undefined && same(b.agent, peer) ? { ...b, until: Math.max(peerCount, b.fromSeq) } : b,
+  ),
+});
+
+export const withDeclined = (notes: Notes, thread: string): Notes =>
+  mergeNotes(notes, { ...emptyNotes(), declined: [thread.toLowerCase()] });
+
+export const withResumed = (notes: Notes, thread: string): Notes =>
+  mergeNotes(notes, { ...emptyNotes(), resumed: [thread.toLowerCase()] });
+
+// ─── Requests ──────────────────────────────────────────────────────────────
+
+export interface Intake {
+  me: string;
+  from: string;
+  blocked: boolean;
+  declined: boolean;
+  /** The reader hosts a conversation with them: they missed its address. */
+  hosted: boolean;
+  /** The reader is a guest in a conversation with them. */
+  joined: boolean;
+  community: string | null;
+  /** The reader's own request to them is unanswered. */
+  ownRequestOpen: boolean;
+}
+
+export type RequestAction = 'show' | 'ignore' | 'accept-now' | 'wait' | 'resend-pointer';
+
+/**
+ * What a request in the inbox leads to. When both wrote first, the lower agent
+ * address accepts at once and the higher one waits, so only one deploys.
+ * `show` and `accept-now` still need the request's signature and text to open.
+ */
+export function judgeRequest(f: Intake): RequestAction {
+  if (same(f.me, f.from) || f.blocked) return 'ignore';
+  if (f.hosted) return 'resend-pointer';
+  if (f.joined || f.declined || f.community === null) return 'ignore';
+  if (f.ownRequestOpen) return f.me.toLowerCase() < f.from.toLowerCase() ? 'accept-now' : 'wait';
+  return 'show';
+}
+
+// ─── Which conversation ────────────────────────────────────────────────────
+
+export interface Held {
+  contract: string;
+  host: string;
+}
+
+/**
+ * One of several conversations with the same person (two devices accepted, or
+ * both ways round): the one both sides would pick, lowest host then lowest id.
+ */
+export function pickConversation<T extends Held>(held: readonly T[]): T | null {
+  const key = (h: Held) => `${h.host} ${h.contract}`.toLowerCase();
+  return held.reduce<T | null>((best, h) => (!best || key(h) < key(best) ? h : best), null);
+}
+
+// ─── Can write ─────────────────────────────────────────────────────────────
+
+export interface WriteFacts {
+  self: boolean;
+  blocked: boolean;
+  conversation: boolean;
+  /** The conversation was set aside by starting again. */
+  paused: boolean;
+  declined: boolean;
+  theirRequest: boolean;
+  ownRequest: boolean;
+  shared: boolean;
+  /** Their card: not asked yet, not reachable, not taking messages, or taking them. */
+  card: 'not-asked' | 'unreachable' | 'off' | 'on';
+  keyChanged: boolean;
+}
+
+/**
+ * Whether the person can be written to. `not-asked` comes back as null: the
+ * answer then needs their card, a call to their node, which is made only when
+ * nothing the reader holds already answers.
+ */
+export function canWriteTo(f: WriteFacts): CanWrite | null {
+  if (f.self) return 'self';
+  if (f.blocked) return 'blocked';
+  if (f.conversation && !(f.paused && !f.declined)) {
+    if (f.card === 'not-asked') return null;
+    // An unreachable server does not stop writing: the message waits on the device.
+    if (f.card === 'off') return 'not-on';
+    return f.card === 'on' && f.keyChanged ? 'key-changed' : 'yes';
+  }
+  if (f.theirRequest || (f.conversation && f.paused)) return 'they-asked';
+  if (f.ownRequest) return 'waiting';
+  if (!f.shared) return 'no-shared-community';
+  if (f.card === 'not-asked') return null;
+  if (f.card === 'unreachable') return 'unreachable';
+  if (f.card === 'off') return 'not-on';
+  return f.keyChanged ? 'key-changed' : 'request';
+}
+
+export const keyChanged = (pinned: string | undefined, current: string): boolean =>
+  !!pinned && !!current && !same(pinned, current);
+
+// ─── Sending ───────────────────────────────────────────────────────────────
+
+export interface Sent {
+  seq: number;
+  /** The sender's clock inside the message, in seconds. */
+  sentAt: number;
+  text: string;
+}
+
+/**
+ * After a timeout or a refusal: whether the message is in the contract after
+ * all. `mine` are the reader's stored messages; only those after the last one
+ * confirmed (`ownSeq`) can be it, so the same words sent twice are two messages.
+ * Null: seal it again with the next number.
+ */
+export function storedSeq(item: { text: string; at: number }, ownSeq: number, mine: readonly Sent[]): number | null {
+  const at = Math.floor(item.at / 1000);
+  return mine.find((m) => m.seq > ownSeq && m.sentAt === at && m.text === item.text)?.seq ?? null;
+}
+
+// ─── Reading ───────────────────────────────────────────────────────────────
+
+/** The peer's messages not shown yet, leaving out those hidden by a block. */
+export function unreadCount(notes: Notes, peer: string, read: number, peerCount: number): number {
+  let n = 0;
+  // The contract takes no more than 20,000 a side; a host's larger word is not looped over.
+  for (let seq = Math.max(0, read) + 1; seq <= Math.min(peerCount, 20_000); seq++) {
+    if (!isHidden(notes, peer, seq)) n++;
+  }
+  return n;
+}
+
+export type StoredLine =
+  | { sender: 'me' | 'them'; seq: number; at: number; text: string }
+  | { sender: 'me' | 'them'; seq: number; at: number; failed: 'cannot-open' | 'newer-app' };
+
+/**
+ * A conversation's lines: what the contract holds (arrival order, the peer's
+ * blocked ones left out), the key changes, then what still waits on the device.
+ */
+export function buildLines(
+  notes: Notes,
+  peer: string,
+  stored: readonly StoredLine[],
+  changedAt: readonly number[],
+  waiting: readonly { id: string; text: string; at: number }[],
+  delivery: Delivery,
+): ConversationLine[] {
+  const lines: ConversationLine[] = stored
+    .filter((m) => m.sender === 'me' || !isHidden(notes, peer, m.seq))
+    .map((m) => {
+      const base = { id: `${m.sender}:${m.seq}`, mine: m.sender === 'me', at: m.at };
+      return 'text' in m
+        ? { kind: 'message', ...base, text: m.text, delivery: 'sent' }
+        : { kind: 'unreadable', ...base, reason: m.failed };
+    });
+  // A change before the oldest line shown goes first; each goes before the first later line.
+  for (const at of [...changedAt].sort((a, b) => a - b)) {
+    const next = lines.findIndex((l) => l.at > at);
+    lines.splice(next < 0 ? lines.length : next, 0, { kind: 'key-changed', id: `key:${at}`, at });
+  }
+  for (const w of waiting) lines.push({ kind: 'message', id: w.id, mine: true, text: w.text, at: w.at, delivery });
+  return lines;
+}

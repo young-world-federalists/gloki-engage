@@ -282,8 +282,17 @@ export async function openNode(node: string): Promise<void> {
 export async function signIn(node: string): Promise<string> {
   await openNode(node);
   const a = app!;
+  await trustSources(TRUSTED_SOURCES);
+  if (!a.agent) throw coded('Your node did not sign you in', 'signed-out');
+  attachStream(a);
+  return checksum(a.agent);
+}
+
+/** From a click: the user trusts the app with these sources too, in one approval on their node. */
+export async function trustSources(sources: readonly ContractSource[]): Promise<void> {
+  const a = app!;
   await approval(() =>
-    a.trust(TRUSTED_SOURCES.map(({ source, contractName, isPublic, exclude }) => ({
+    a.trust(sources.map(({ source, contractName, isPublic, exclude }) => ({
       source,
       contract: contractName,
       ...(isPublic ? { public: true } : {}),
@@ -292,9 +301,6 @@ export async function signIn(node: string): Promise<string> {
   ).catch((err) => {
     throw contractError(err);
   });
-  if (!a.agent) throw coded('Your node did not sign you in', 'signed-out');
-  attachStream(a);
-  return checksum(a.agent);
 }
 
 /** Restores a session without asking: true if this browser's app still acts for `agent` on `node`. */
@@ -519,15 +525,17 @@ export async function write(
   contract: string,
   method: string,
   values: Record<string, unknown> = {},
-  { at, guest, purpose, ask = false }: CallOptions & {
+  { at, guest, purpose, ask = false, quiet = false }: CallOptions & {
     guest?: { host: ContractHost } & ContractSource;
     purpose?: ApprovalPurpose;
     /** The node is known to ask about this function: open its page at once, inside the click that called this. */
     ask?: boolean;
+    /** Never open the node's page: throw instead, for a write with no click behind it. */
+    quiet?: boolean;
   } = {},
 ): Promise<unknown> {
   const a = connected();
-  if (guest && !(await holds(contract))) await join(contract, guest.host, guest, { guest: true });
+  if (guest && !(await holds(contract))) await join(contract, guest.host, guest, { guest: true, quiet });
   // A silent write resolves once its event came, so it is counted (writesSeen);
   // after the node's page, it may come later (see unsettled).
   const before = writesSeen(contract);
@@ -540,6 +548,7 @@ export async function write(
         return reply;
       } catch (err) {
         if (!needsApproval(err)) throw err;
+        if (quiet) throw new Error('The call needs the user', { cause: err });
       }
     }
     const { reply, error } = await askNode(a, { type: 'call', contract, method, values, ...(at ? { at } : {}) }, purpose);

@@ -225,6 +225,7 @@ const CommentItem: React.FC<{
         <div className={styles.commentHeader}>
           <UserIdentity
             name={name}
+            personId={node.deleted ? undefined : node.author}
             countryCode={profiles[node.author]?.country}
             trustState={node.deleted ? undefined : trustOf(node.author)}
             size="sm"

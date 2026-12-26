@@ -1,0 +1,282 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { MoreVertical } from 'lucide-react';
+import { Banner, Button, EmptyState, ErrorState, LoadingState, Modal } from '../shared';
+import PersonName from '../shared/PersonName';
+import { useI18n } from '../../i18n';
+import { useFailure } from '../../hooks/useFailure';
+import { useConversation } from '../../hooks/useConversation';
+import { useMessages } from '../../hooks/useMessages';
+import { dropWaiting, keepWriting, markRead, retry, safetyCode, setCompared } from '../../services/messages';
+import type { ConversationLine, SafetyCode } from '../../services/messages/types';
+import { formatDateTime } from '../../utils/formatDateTime';
+import Composer from './Composer';
+import RequestCard from './RequestCard';
+import ReportSheet, { type ReportLine } from './ReportSheet';
+import WriteToPerson from './WriteToPerson';
+import { useBlocking } from './useBlocking';
+import { usePeerName } from './usePeerName';
+import { MESSAGES_PATH } from './paths';
+import styles from './Messages.module.scss';
+
+/** The two 30 digit numbers people read to each other to know the keys are theirs. */
+const Safety: React.FC<{ peer: string; name: string }> = ({ peer, name }) => {
+  const { t, locale } = useI18n();
+  const fail = useFailure();
+  const [code, setCode] = useState<SafetyCode | null>(null);
+  const [open, setOpen] = useState(false);
+
+  const load = useCallback(
+    () => safetyCode(peer).then(setCode, () => setCode(null)),
+    [peer],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!code) return null;
+  const compare = async (on: boolean) => {
+    try {
+      await setCompared(peer, on);
+      await load();
+    } catch (err) {
+      fail('Safety', err, 'people.messages.compareFailed', 'That was not saved. {detail}');
+    }
+  };
+
+  return (
+    <>
+      <button type="button" className={styles.disclosure} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {code.comparedAt
+          ? t('people.messages.comparedOn', 'Safety code: compared on {date}', { date: formatDateTime(code.comparedAt, locale) })
+          : t('people.messages.notCompared', 'Safety code: not compared')}
+      </button>
+      {open && (
+        <div className={styles.section}>
+          <p className={styles.note}>{t('people.messages.compareHow', 'Ask {name} to open this on their phone. Both numbers should be the same on both phones.', { name })}</p>
+          <p className={styles.note}>{t('people.messages.yours', 'Yours')}</p>
+          <p className={styles.code} translate="no">{code.mine}</p>
+          <p className={styles.note}>{name}</p>
+          <p className={styles.code} translate="no">{code.theirs}</p>
+          <div className={styles.actions}>
+            <Button variant="secondary" onClick={() => void compare(!code.comparedAt)}>
+              {code.comparedAt ? t('people.messages.notSame', 'Mark as not compared') : t('people.messages.same', 'They are the same')}
+            </Button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
+const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
+  const { t, locale } = useI18n();
+  const navigate = useNavigate();
+  const fail = useFailure();
+  const nameOf = usePeerName([peer]);
+  const name = nameOf(peer);
+  const { view, loading, failed, reload, loadEarlier } = useConversation(peer);
+  const { requests, reload: reloadMessages } = useMessages();
+  const { askBlock, askUnblock, alertElement } = useBlocking();
+  const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [announce, setAnnounce] = useState('');
+
+  // Follow new lines only while the reader is at the end, never while they read earlier ones.
+  const end = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  useEffect(() => {
+    const onScroll = () => {
+      const top = end.current?.getBoundingClientRect().top;
+      if (top !== undefined) atEnd.current = top <= window.innerHeight + 120;
+    };
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', onScroll, { capture: true });
+  }, []);
+
+  const lines = view?.lines ?? [];
+  const last = lines.length ? lines[lines.length - 1].id : '';
+  const lastTheirs = [...lines].reverse().find((l) => l.kind !== 'key-changed' && !l.mine)?.id ?? '';
+  useEffect(() => {
+    if (last && atEnd.current) end.current?.scrollIntoView({ block: 'end' });
+  }, [last]);
+
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!view) return;
+    // Not for what was already there when the page opened.
+    if (seen.current !== null && lastTheirs && lastTheirs !== seen.current) {
+      setAnnounce(t('people.messages.newFrom', 'New message from {name}', { name }));
+    }
+    seen.current = lastTheirs;
+    if (view.thread) markRead(peer).catch(() => undefined);
+  }, [view, lastTheirs, peer, name, t]);
+
+  if (failed) return <ErrorState message={t('people.messages.conversationFailed', 'This conversation did not load.')} onRetry={() => reload()} />;
+  if (!view) return loading ? <LoadingState /> : <ErrorState onRetry={() => reload()} />;
+
+  const { canWrite } = view;
+  const request = requests.find((r) => r.from.toLowerCase() === peer.toLowerCase());
+  const reportable: ReportLine[] = view.lines.flatMap((l) => (l.kind === 'message' ? [l] : []));
+  const refresh = () => {
+    reload();
+    reloadMessages();
+  };
+
+  const act = async (action: () => Promise<void>, key: string, words: string) => {
+    setBusy(true);
+    try {
+      await action();
+      reload();
+    } catch (err) {
+      fail('ConversationPage', err, key, words);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const line = (l: ConversationLine) => {
+    if (l.kind === 'key-changed') {
+      return (
+        <li key={l.id} className={styles.event}>
+          {t('people.messages.keyChangedOn', '{name}\u2019s key changed on {date}.', { name, date: formatDateTime(l.at, locale) })}
+        </li>
+      );
+    }
+    return (
+      <li key={l.id} className={`${styles.bubble} ${l.mine ? styles.mine : ''}`}>
+        <span className={styles.hidden}>{l.mine ? t('people.messages.you', 'You') : name}</span>
+        {l.kind === 'unreadable' ? (
+          <p className={styles.note}>
+            {l.reason === 'newer-app'
+              ? t('people.messages.newerApp', 'Update Gloki to read this message.')
+              : t('people.messages.cannotOpen', 'This message can\u2019t be opened on this phone.')}
+          </p>
+        ) : (
+          <p className={styles.text}>{l.text}</p>
+        )}
+        <span className={styles.meta}>
+          {formatDateTime(l.at, locale)}
+          {l.kind === 'message' && l.delivery === 'sending' && ` · ${t('people.messages.sending', 'Sending…')}`}
+        </span>
+        {l.kind === 'message' && l.delivery === 'waiting' && (
+          <>
+            <p className={styles.note}>
+              {t('people.messages.notSent', 'Not sent yet. {name}\u2019s server can\u2019t be reached. The message stays on this phone and goes when Gloki is open and their server is back.', { name })}
+            </p>
+            <div className={styles.actions}>
+              <Button variant="secondary" disabled={busy} onClick={() => void act(() => retry(peer), 'people.messages.retryFailed', 'It was not sent. {detail}')}>
+                {t('people.messages.tryNow', 'Try now')}
+              </Button>
+              <Button variant="ghost" disabled={busy} onClick={() => void act(() => dropWaiting(peer, l.id), 'people.messages.dropFailed', 'It was not deleted. {detail}')}>
+                {t('people.messages.delete', 'Delete')}
+              </Button>
+            </div>
+          </>
+        )}
+      </li>
+    );
+  };
+
+  // What stands where the box to write in would be.
+  let foot: React.ReactNode;
+  if (canWrite === 'yes' || (canWrite === 'unreachable' && view.thread)) {
+    foot = <Composer peer={peer} name={name} onSent={() => { atEnd.current = true; reload(); }} />;
+  } else if (canWrite === 'key-changed') {
+    foot = (
+      <Banner tone="warning">
+        <p className={styles.body}>
+          {t('people.messages.keyWarning', '{name}\u2019s key changed. This happens when someone lost their phone and their code. It can also mean someone is trying to read your messages. If you are not sure, ask {name} another way.', { name })}
+        </p>
+        <div className={styles.actions}>
+          <Button disabled={busy} onClick={() => void act(() => keepWriting(peer), 'people.messages.keepFailed', 'That did not work. {detail}')}>
+            {t('people.messages.keepWriting', 'Keep writing')}
+          </Button>
+          <Button variant="secondary" onClick={() => navigate(MESSAGES_PATH)}>{t('people.messages.notNow', 'Not now')}</Button>
+        </div>
+      </Banner>
+    );
+  } else if (canWrite === 'not-on' && view.thread) {
+    foot = <p className={styles.note}>{t('people.messages.turnedOff', '{name} has turned messages off. You can read what is here but not write.', { name })}</p>;
+  } else if (canWrite === 'blocked') {
+    foot = (
+      <div className={styles.section}>
+        <p className={styles.note}>{t('people.messages.youBlocked', 'You blocked {name}.', { name })}</p>
+        <div className={styles.actions}>
+          <Button variant="secondary" onClick={() => void askUnblock(peer, name).then((done) => { if (done) refresh(); })}>
+            {t('people.messages.unblock', 'Unblock')}
+          </Button>
+        </div>
+      </div>
+    );
+  } else if (canWrite === 'they-asked' && request) {
+    foot = <RequestCard request={request} onDone={refresh} />;
+  } else {
+    foot = <WriteToPerson peer={peer} name={name} />;
+  }
+
+  return (
+    <div className={styles.stack}>
+      <div className={styles.head}>
+        <div className={styles.headWords}>
+          <PersonName id={peer} name={name} className={styles.person} />
+          <Safety peer={peer} name={name} />
+        </div>
+        <button
+          type="button"
+          className={styles.iconButton}
+          onClick={() => setMenu(true)}
+          aria-haspopup="dialog"
+          aria-label={t('people.messages.more', 'Block or report {name}', { name })}
+        >
+          <MoreVertical size={22} aria-hidden />
+        </button>
+      </div>
+
+      {view.hasEarlier && (
+        <Button variant="ghost" onClick={() => { atEnd.current = false; void loadEarlier(); }}>
+          {t('people.messages.earlier', 'Show earlier messages')}
+        </Button>
+      )}
+      {lines.length === 0 && canWrite === 'yes' && (
+        <EmptyState compact title={t('people.messages.noLines', 'No messages yet')} />
+      )}
+      <ul className={styles.lines}>{lines.map(line)}</ul>
+      <p className={styles.hidden} role="status">{announce}</p>
+      {foot}
+      <div ref={end} className={styles.end} />
+
+      <Modal
+        isOpen={menu}
+        onClose={() => setMenu(false)}
+        size="sm"
+        title={name}
+        closeLabel={t('common.close', 'Close')}
+      >
+        <div className={styles.request}>
+          {canWrite !== 'blocked' && (
+            <Button variant="secondary" fullWidth onClick={() => { setMenu(false); void askBlock(peer, name).then((done) => { if (done) refresh(); }); }}>
+              {t('people.messages.block', 'Block')}
+            </Button>
+          )}
+          <Button variant="secondary" fullWidth disabled={reportable.length === 0} onClick={() => { setMenu(false); setReporting(true); }}>
+            {t('people.messages.report', 'Report')}
+          </Button>
+        </div>
+      </Modal>
+      {reporting && (
+        <ReportSheet peer={peer} name={name} lines={reportable} onClose={() => setReporting(false)} onBlocked={refresh} />
+      )}
+      {alertElement}
+    </div>
+  );
+};
+
+/** `/identity/messages/:agent`. A fresh page for each person. */
+const ConversationPage: React.FC = () => {
+  const { agent } = useParams<{ agent: string }>();
+  return agent ? <Conversation key={agent} peer={agent} /> : <LoadingState />;
+};
+
+export default ConversationPage;

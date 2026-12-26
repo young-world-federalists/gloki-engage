@@ -6,6 +6,7 @@ import sw from './sw';
 import { pilotFr, pilotSw } from './pilot';
 import { pathwayFr, pathwaySw } from './pathway';
 import { councilFr, councilSw } from './council';
+import { peopleFr, peopleSw } from './people';
 import { interpolate, translatePlural } from './plural';
 import { startLocale } from './browserLocale';
 
@@ -32,12 +33,12 @@ function frenchSpacing(dict: Dictionary): Dictionary {
   return out;
 }
 
-// The pilot round's, the issue pathway's and the council plan's strings live in
-// their own files (src/i18n/pilot/, src/i18n/pathway/, src/i18n/council/), merged here.
+// The pilot round's, the issue pathway's, the council plan's and the people pages'
+// strings live in their own files (src/i18n/pilot/, pathway/, council/, people/), merged here.
 const DICTS: Record<Locale, Dictionary> = {
   en,
-  fr: frenchSpacing({ ...fr, ...pilotFr, ...pathwayFr, ...councilFr }),
-  sw: { ...sw, ...pilotSw, ...pathwaySw, ...councilSw },
+  fr: frenchSpacing({ ...fr, ...pilotFr, ...pathwayFr, ...councilFr, ...peopleFr }),
+  sw: { ...sw, ...pilotSw, ...pathwaySw, ...councilSw, ...peopleSw },
 };
 
 export const STORAGE_KEY = 'gloki.locale';

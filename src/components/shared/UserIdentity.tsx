@@ -3,12 +3,15 @@ import clsx from 'clsx';
 import { useT } from '../../i18n';
 import CountryFlag from './CountryFlag';
 import PersonFigure from './PersonFigure';
+import PersonName from './PersonName';
 import type { TrustState } from '../../services/trustModel';
 import styles from './UserIdentity.module.scss';
 
 interface UserIdentityProps {
   /** Display name, already composed + translated (e.g. "Mei Chen"). */
   name: string;
+  /** Their agent id: the name then opens their page (PersonName). Not inside a link or button. */
+  personId?: string;
   /** ISO 3166-1 alpha-2 code; renders a flag BEFORE the name when present. */
   countryCode?: string;
   /** Web-of-trust state; a verified member gets a small blue person after the name. */
@@ -29,6 +32,7 @@ interface UserIdentityProps {
  */
 const UserIdentity: React.FC<UserIdentityProps> = ({
   name,
+  personId,
   countryCode,
   trustState,
   size = 'sm',
@@ -39,7 +43,7 @@ const UserIdentity: React.FC<UserIdentityProps> = ({
   return (
     <span className={clsx(styles.identity, styles[size], className)}>
       {countryCode && <CountryFlag code={countryCode} size="sm" className={styles.flag} />}
-      <span className={styles.name}>{name}</span>
+      <PersonName id={personId} name={name} className={styles.name} />
       {verified && (
         <span role="img" aria-label={t('trust.verified', 'Verified')} className={styles.mark}>
           <PersonFigure state="in" size={size === 'md' ? 8 : 7} />

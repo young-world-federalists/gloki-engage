@@ -26,8 +26,10 @@
     "test:pathway": "node --test \"src/services/pathway/**/*.test.ts\" src/services/liveSync.test.ts src/services/drafts.test.ts src/hooks/useHeldBack.test.ts src/utils/causes.test.ts src/services/lastSeen.test.ts src/components/initiative/IssueCard.facts.test.ts",
     "check:council-i18n": "node tools/council-i18n-check.mjs",
     "test:council": "node --test \"src/**/*.council.test.ts\" \"tools/**/*.council.test.mjs\"",
+    "check:people-i18n": "node tools/people-i18n-check.mjs",
     "test:watch": "node --test tools/watch/watch.test.mjs",
     "test:ballot": "node tools/ballot-box/fetch-artifacts.mjs && node --test \"src/services/ballot/**/*.test.ts\" tools/ballot-box/peer.test.mjs",
+    "test:messages": "node --test \"src/services/messages/**/*.test.ts\"",
     "preview": "vite preview",
     "preview:prod": "vite preview --mode production"
   },

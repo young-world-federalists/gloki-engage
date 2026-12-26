@@ -17,6 +17,28 @@ words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
 
+## 2026-12-26: public pages and messages (`PersonCard.sol`, `Inbox.sol`, `Conversation.sol`, new)
+
+Three new contracts, no change to any old one. How they are used, the limits and the checks:
+[MESSAGES.md](./MESSAGES.md). Sources in `services/contractSources.ts` (`PEOPLE_SOURCES`), in
+`TRUSTED_SOURCES` only in a build that shows the parts. All are used by the owner and guests; all answer
+`approve_partner` with false; no write returns a value and none emits.
+
+| Contract | Functions |
+|---|---|
+| `PersonCard` (public, no guests) | `set_page(text, urls)`, `set_messages(record, box)` (passkey), `put_notes(next, sealedNotes)`, `get_card()` (anyone), `get_notes()` (owner) |
+| `Inbox` | `introduce(data)` (never reverts), `set_open(on)`, `get_state()` and `get_intros(from, limit <= 20)` (owner) |
+| `Conversation(peer, thread, epoch1, first)` | `send(seq, envelope)`, `new_epoch(n, record)`, `get_state()`, `get_epochs(from, limit <= 4)`, `get_messages(from, limit <= 50)` (the two) |
+
+`from` counts from 0 in all three paged views (slots in the inbox, so order by `serial`; arrival order in a
+conversation). The client returns a view with several outputs as an array in their order, and `uint64`
+values as decimal strings.
+
+**A guest sees every record's event** (action, result, selector, revert text, state root), not only its
+own calls'. The comment in `CommunityDoor.sol` and the Doors section below say otherwise; that source is
+not edited, since a changed source would stop newcomers joining the doors already made. A door's guests
+see that others knock, not who or with what.
+
 ## 2026-12-26: news after a vote, no contract or node change
 
 - Under a result, the issue's author and co-authors can post short dated notes ("Sent to the council

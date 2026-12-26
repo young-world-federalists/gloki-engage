@@ -14,6 +14,7 @@ users would — including the calls it must refuse — and prints `ok` or `FAIL`
 | `members-only.mjs` | A members-only community and one of its issues: who gets in, who reads, who acts, what a stranger is left with |
 | `invitations.mjs` | Invitations to a members-only community: one person each, with an end, taken back, nothing for a stranger (`IBC_URL_2` puts the invited person on another node) |
 | `door.mjs` | A person's door: anyone with an invitation knocks as a guest, only the owner reads the knocks, nothing public |
+| `messages.mjs` | `PersonCard.sol`, `Inbox.sol`, `Conversation.sol` (`IBC_URL_2`, `IBC_URL_3` for other nodes; `IBC_STOP_URL`, `IBC_STOP`, `IBC_START` to check with a node stopped; docs/MESSAGES.md) |
 | `ballot.mjs` | `ballot/SecretBallot.sol`: roll, polls, ballots, the count |
 | `ballot-box.mjs` | The same contract through two ballot boxes (`tools/ballot-box/box.mjs`) over HTTP |
 | `pilot.mjs` | A pilot round (docs/PILOT.md) on the unchanged issue and community contracts: settings, drafts and revisions, co-signing, credit choices, let-in, the published record read unsigned |
