@@ -60,6 +60,8 @@ const MAX_HELD = 2000; // sealed ballots a box holds for other boxes, over all p
 const MAX_TICKETS = 20000; // tickets a box remembers until their polls close, over all polls
 const MAX_HELD_PER_POLL = 500; // and for one poll, so that one poll cannot fill the box
 const PASS_TIMEOUT_MS = 120_000; // the other box checks every proof in a request before it answers
+const PEER_CHECK_MS = 5 * 60_000; // how often a box looks at its partner
+const PEER_GRACE_S = 15 * 60; // how long a partner may lack an open vote before /health says so
 const now = () => Date.now() / 1000;
 const sameAgent = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
 
@@ -298,6 +300,49 @@ ${message ? `<p class="m" role="status">${message}</p>` : ''}
 </body></html>`;
 
 const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/**
+ * Looks at one partner box: is it there, and does it carry every open vote
+ * this box carries, read the same way? `votes` is this box's open votes as
+ * { contract, poll, digest }; `missingSince` maps "contract/poll" to when the
+ * partner was first seen without it (kept by the caller between looks).
+ * Returns 'ok', 'down', 'missing a vote' or 'reads a vote differently'.
+ * It asks the partner only what a voter's device asks it (/health, /vote),
+ * on a timer, never because a ballot arrived.
+ */
+export async function lookAtPeer(url, votes, missingSince, { fetcher = fetch, at = now(), grace = PEER_GRACE_S } = {}) {
+  const get = (path) => fetcher(`${url}${path}`, { signal: AbortSignal.timeout(20_000) });
+  try {
+    const res = await get('/health');
+    // 503 is a box that answers and says what is wrong with it: its own /health shows that, and its keeper hears of it.
+    if (res.status !== 200 && res.status !== 503) return 'down';
+  } catch {
+    return 'down';
+  }
+  let verdict = 'ok';
+  const open = new Set();
+  for (const { contract, poll, digest } of votes) {
+    const key = `${contract}/${poll}`;
+    open.add(key);
+    let theirs = null;
+    try {
+      const res = await get(`/vote/${contract}/${poll}`);
+      if (res.status === 200) theirs = String((await res.json()).digest ?? '');
+    } catch {
+      return 'down';
+    }
+    if (theirs !== null) {
+      missingSince.delete(key);
+      if (theirs !== digest) return 'reads a vote differently';
+      continue;
+    }
+    // Not ready: a partner that has just been asked to carry it reads it within a tick or two.
+    if (!missingSince.has(key)) missingSince.set(key, at);
+    if (at - missingSince.get(key) >= grace) verdict = 'missing a vote';
+  }
+  for (const key of [...missingSince.keys()]) if (!open.has(key)) missingSince.delete(key);
+  return verdict;
+}
 
 async function body(req, most = MAX_BODY) {
   const chunks = [];
@@ -874,10 +919,38 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   // A box that starts again knows no poll until it has looked: it looks at once, not when the first ballot comes.
   if (tickMs > 0) setTimeout(() => void tick(), 0);
 
+  // ── Looking at the partner ──
+  // A box cannot report its own outage, so each box of a pair looks at the other every few
+  // minutes and says in its /health what it found (`peers`). Whatever watches the boxes from
+  // outside then hears of a partner that is down, or that does not carry a vote this box carries
+  // (a /health that says ok cannot show that).
+  const peerSeen = new Map(); // url -> 'ok' | 'down' | 'missing a vote' | 'reads a vote differently'
+  const peerMissing = new Map(); // url -> Map("contract/poll" -> when first missing)
+  async function lookAtPeers() {
+    const t = now();
+    const votes = [];
+    for (const [key, poll] of polls) {
+      if (!(t < poll.closes_at)) continue;
+      const [contract, id] = key.split('/');
+      if (!serves(settings, contract)) continue;
+      const digest = digestOf(contract, Number(id));
+      if (digest) votes.push({ contract, poll: Number(id), digest });
+    }
+    for (const url of settings.peers) {
+      if (!peerMissing.has(url)) peerMissing.set(url, new Map());
+      peerSeen.set(url, await lookAtPeer(url, votes, peerMissing.get(url), { at: t }));
+    }
+    for (const url of [...peerSeen.keys()]) if (!settings.peers.includes(url)) peerSeen.delete(url);
+  }
+  const peerTicker = tickMs > 0 ? setInterval(() => void lookAtPeers().catch(() => {}), PEER_CHECK_MS) : null;
+  peerTicker?.unref();
+
   async function health() {
     const out = { ok: true, agent: ibc.agent, chain: chain.hash, serving: settings.contracts.length, node: 'ok', beacon: 'ok', count: state.last_error ? 'failing' : 'ok' };
     // "waiting": this box holds sealed ballots it could not pass on to its partner when it last tried.
     if (settings.peers.length > 0) out.pair = pairError ? 'waiting' : 'ok';
+    // What this box found when it last looked at each partner; not part of `ok`, which is about this box alone.
+    if (peerSeen.size > 0) out.peers = Object.fromEntries(peerSeen);
     try {
       await ibc.exists();
     } catch {
@@ -984,11 +1057,14 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     chain,
     port: server.address().port,
     tick,
+    /** Looks at the partner boxes now (for checks). */
+    lookAtPeers,
     /** How many reads this box has asked of its node (for checks). */
     reads: () => nodeReads,
     stop: async () => {
       clearInterval(refill);
       if (ticker) clearInterval(ticker);
+      if (peerTicker) clearInterval(peerTicker);
       await new Promise((resolve) => server.close(resolve));
       ibc.close();
     },
