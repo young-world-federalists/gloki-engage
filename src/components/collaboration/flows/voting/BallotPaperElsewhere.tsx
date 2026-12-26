@@ -84,16 +84,17 @@ const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, pla
   return (
     <div className={styles.stack}>
       {/* Outside a secret vote this is a note for later, never a warning: an open vote works from any browser, and saying
-          "vote from that browser" above an open ballot left a tester unsure where their vote went (25 Dec 2026). */}
+          "vote from that browser" above an open ballot left a tester unsure where their vote went (25 Dec 2026). Its title
+          says first that there is nothing to do yet: a tester asked whether to press "Bring my ballot key here" (26 Dec 2026). */}
       <Banner
         tone={inVote ? 'warning' : 'info'}
         title={inVote
           ? t('mechanisms.secret.elsewhereTitle', 'Your ballot paper is in another browser')
-          : t('mechanisms.secret.elsewhereLaterTitle', 'For secret votes: your ballot paper is in another browser')}
+          : t('mechanisms.secret.elsewhereLaterTitle', 'Nothing to do here until a secret vote opens')}
       >
         {inVote
           ? t('mechanisms.secret.elsewhereVoteBody', 'This vote is secret, and a ballot can only be sent with your ballot paper. You can choose your hearts here, but the vote goes out only from the browser where you took the paper, or from here once you bring its ballot key. That browser shows the key on this page, under "Vote from another device".')
-          : t('mechanisms.secret.elsewhereLaterBody', 'This matters only for secret votes. Votes that are not secret work from any browser. When a secret vote opens, vote from the browser where you took your paper, or bring its ballot key here. That browser shows the key on the vote\'s page.')}
+          : t('mechanisms.secret.elsewhereLaterBody', 'Your ballot paper for this community\'s secret votes is kept in another browser, usually the one you joined from. Votes that are not secret work from any browser, this one too. When a secret vote opens, vote from that browser. Or open the vote there, copy the key under "Vote from another device", and bring it here.')}
         {inVote && place === 'here' && (
           <p className={styles.small}>
             {t('mechanisms.secret.newPaperLater', 'The new ballot paper you took in this browser counts from the next vote on. This vote was set up before it.')}
@@ -106,6 +107,12 @@ const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, pla
           <ChevronDown size={16} className={styles.chev} aria-hidden />
         </summary>
         <div className={styles.foldBody}>
+          {/* The other browser shows the key only on an open secret vote's page (SecretVoteNotice, keyOut). */}
+          {!inVote && (
+            <p className={styles.small}>
+              {t('mechanisms.secret.keyWhereLater', 'You copy the key in the other browser, on the page of an open secret vote, under "Vote from another device". Until a secret vote opens there is no key to copy.')}
+            </p>
+          )}
           <textarea
             className={styles.code}
             rows={3}
@@ -129,7 +136,7 @@ const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, pla
           </summary>
           {inVote ? <div className={styles.foldBody}><p className={styles.small}>{voteOpen}</p></div> : <div className={styles.foldBody}>
             <p className={styles.small}>
-              {t('mechanisms.secret.newPaperBody', 'Take a new ballot paper in this browser. Your node asks you to confirm. It counts for every vote set up from now on. A vote that is already running still goes by the old one.')}
+              {t('mechanisms.secret.newPaperBody', 'Use this only if that browser is gone. Take a new ballot paper in this browser before the next secret vote is set up: a new paper counts only for votes set up after it. Your node asks you to confirm.')}
             </p>
             {failed === 'failed' && <p className={styles.refused}>{t('mechanisms.secret.newPaperFailed', 'The new ballot paper could not be taken. Try again.')}</p>}
             {failed === 'no-more' && <p className={styles.refused}>{t('mechanisms.secret.newPaperNoMore', 'You have taken a new ballot paper as often as a community allows. Bring the key of your last one here instead.')}</p>}
