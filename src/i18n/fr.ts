@@ -1213,6 +1213,7 @@ const fr: Dictionary = {
   'mechanisms.secret.stepCreating': 'Création du scrutin sur votre nœud…',
   'mechanisms.secret.stepLinking': 'Rattachement à ce sujet…',
   'mechanisms.secret.stepOpening': 'Ouverture du vote…',
+  'mechanisms.secret.stepChecking': 'Vérification du vote auprès des urnes',
   'mechanisms.secret.stepPreparing': 'Préparation de votre bulletin. Cela peut prendre quelques secondes…',
   'mechanisms.secret.stepSending': 'Dépôt dans les urnes…',
   'mechanisms.secret.tooFew': 'Un vote secret nécessite au moins {n} membres qui peuvent voter et ont un bulletin.',

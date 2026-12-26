@@ -688,7 +688,7 @@ function askBoxesToServe(link: Pick<BallotLink, 'contract' | 'server' | 'agent'>
   return Promise.all(askEachBox(link, boxes, timeoutMs));
 }
 
-export type VoteStep = 'preparing' | 'sending';
+export type VoteStep = 'checking' | 'preparing' | 'sending';
 
 /** The name of the error when the ballot boxes read a vote differently from this device: no ballot is made. */
 export const BOXES_DIFFER = 'BallotBoxesDiffer';
@@ -848,7 +848,7 @@ export async function castSecretVote(
   };
   let code = kept?.code;
   if (!kept) {
-    onStep?.('preparing');
+    onStep?.('checking');
     const key = await keyOnRoll(state, communityId, agent);
     if (!key) throw new Error('This device holds no ballot paper for this vote');
     const roll = rollOf(state.commitments);
@@ -861,6 +861,7 @@ export async function castSecretVote(
     const agreed = await checkWithBoxes(state);
     if (agreed === 'differ') throw refuse(BOXES_DIFFER, 'The ballot boxes read this vote differently from this page');
     if (agreed === 'unknown') throw refuse(BOXES_UNCHECKED, 'The ballot boxes could not say how they read this vote');
+    onStep?.('preparing');
     claimScope(agent, link, poll.poll.scope);
     const identity = voterIdentityFromKey(key);
     const { ballot, receipt } = await makeBallot({ identity, roll, poll: poll.poll, choices: choices.map(BigInt), artifacts: artifacts(), rules: await sealRules() });

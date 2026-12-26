@@ -1212,6 +1212,7 @@ const sw: Dictionary = {
   'mechanisms.secret.stepCreating': 'Inaunda kura kwenye nodi yako…',
   'mechanisms.secret.stepLinking': 'Inaiunganisha na suala hili…',
   'mechanisms.secret.stepOpening': 'Inafungua upigaji kura…',
+  'mechanisms.secret.stepChecking': 'Inakagua kura na masanduku ya kura',
   'mechanisms.secret.stepPreparing': 'Inaandaa kura yako. Hii inaweza kuchukua sekunde chache…',
   'mechanisms.secret.stepSending': 'Inaiwasilisha kwenye masanduku ya kura…',
   'mechanisms.secret.tooFew': 'Kura ya siri inahitaji angalau wanachama {n} wanaoweza kupiga kura na wenye karatasi ya kura.',

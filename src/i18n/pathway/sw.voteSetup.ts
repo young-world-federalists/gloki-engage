@@ -21,6 +21,8 @@ const sw: Dictionary = {
   'pathway.voteSetup.makeOpenFailed': "Kura haikuweza kubadilishwa kuwa kura ya wazi kwa sasa.",
   'pathway.voteSetup.closeUntilSetUp': "Unaweza kubadilisha muda wa kufunga hadi kura iandaliwe.",
   'pathway.voteSetup.closeSaveFailed': "Muda mpya wa kufunga haukuweza kuhifadhiwa. Hakuna kilichobadilika kwenye suala hili. Jaribu tena.",
+  'pathway.voteSetup.waitNote': "Acha ukurasa huu wazi na simu yako ikiwa macho hadi kila hatua ikamilike. Inaweza kuchukua dakika chache.",
+  'pathway.voteSetup.cutOff': "Maandalizi ya mwisho kwenye kifaa hiki hayakukamilika, labda kwa sababu ukurasa ulifungwa au simu ililala. Hakuna kilichobadilika kwenye suala hili. Iandae tena.",
 };
 
 export default sw;

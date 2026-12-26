@@ -9,7 +9,7 @@ import * as api from './qvApi';
 import * as approvalApi from './approvalApi';
 import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT } from '../../../../i18n';
-import { Banner, Button, PeopleCount, ProgressBar, UserIdentity } from '../../../shared';
+import { Banner, Button, PeopleCount, ProgressBar, UserIdentity, WaitSteps } from '../../../shared';
 import { useToast } from '../../../shared/useToast';
 import { displayNameFor } from '../../../../utils/displayName';
 import { formatDateTime } from '../../../../utils/formatDateTime';
@@ -710,12 +710,28 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // Only for a ballot this page sent: one made here and handed in by hand went to a box page its owner chose.
   const secretVoteWhere = t('pathway.vote.secretWhere', 'This page handed your ballot to the ballot boxes for you. There is no box app to open and no box to choose: the page does that itself.');
 
+  // A ballot on its way: each real step, the time on the current one, and a request to stay (WaitSteps).
+  const CAST_STEPS: VoteStep[] = ['checking', 'preparing', 'sending'];
+  const castWait = castStep && (
+    <WaitSteps
+      steps={[
+        t('mechanisms.secret.stepChecking', 'Checking the vote with the ballot boxes'),
+        t('mechanisms.secret.stepPreparing', 'Making your ballot. This can take a few seconds…'),
+        t('mechanisms.secret.stepSending', 'Handing it to the ballot boxes…'),
+      ]}
+      at={CAST_STEPS.indexOf(castStep)}
+      note={t('pathway.vote.waitNote', 'Keep this page open until your ballot is handed in. It can take a minute or two.')}
+    />
+  );
+
   return (
     <div className={styles.container}>
       {organizer}
       {sv && !leftOut && !mineInBox && (
         <SecretVoteNotice view={sv} onChanged={refreshAll} onLocalChange={secret.reread} onSendAgain={() => handleSecretCast(true)} sending={submitting} />
       )}
+      {/* Sending a kept ballot again, from the notice: the ballot form is not on screen, so the steps show here. */}
+      {sv && !showBallot && castWait}
       {leftOut && <Banner tone="info">{line(BOX.notOnList())}</Banner>}
       {missed.length > 0 && (
         <Banner tone="warning">{t('pathway.vote.planMismatch', 'This ballot leaves out a solution that met the rule.')}</Banner>
@@ -901,13 +917,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
           )}
           {sv && (
             <div className={styles.secretCast}>
-              {castStep && (
-                <p className={styles.castStep} role="status">
-                  {castStep === 'preparing'
-                    ? t('mechanisms.secret.stepPreparing', 'Making your ballot. This can take a few seconds…')
-                    : t('mechanisms.secret.stepSending', 'Handing it to the ballot boxes…')}
-                </p>
-              )}
+              {castWait}
               <Button variant="ghost" size="sm" onClick={() => void handleSecretCast(false)} disabled={submitting || spent === 0 || !canCast}>
                 {t('mechanisms.secret.makeOnly', 'Make my ballot without sending it')}
               </Button>

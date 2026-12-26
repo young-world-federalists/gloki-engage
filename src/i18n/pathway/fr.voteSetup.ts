@@ -21,6 +21,8 @@ const fr: Dictionary = {
   'pathway.voteSetup.makeOpenFailed': "Le vote n'a pas pu être changé en vote ouvert pour l'instant.",
   'pathway.voteSetup.closeUntilSetUp': "Vous pouvez changer l'heure de clôture tant que le vote n'est pas mis en place.",
   'pathway.voteSetup.closeSaveFailed': "La nouvelle heure de clôture n'a pas pu être enregistrée. Rien n'a changé pour ce sujet. Réessayez.",
+  'pathway.voteSetup.waitNote': "Gardez cette page ouverte et votre téléphone allumé jusqu'à ce que chaque étape soit faite. Cela peut prendre quelques minutes.",
+  'pathway.voteSetup.cutOff': "La dernière mise en place sur cet appareil ne s'est pas terminée, sans doute parce que la page a été fermée ou que le téléphone s'est mis en veille. Rien n'a changé pour ce sujet. Mettez-le en place à nouveau.",
 };
 
 export default fr;
