@@ -420,6 +420,8 @@ interface CausesListProps {
    * the count: the list then shows neither. Left out, the list keeps its own counts and sort.
    */
   sort?: CauseSort;
+  /** A short issue: the button says "Name a cause". */
+  short?: boolean;
   /** The counts after each read, for the section's heading. */
   onCounts?: (counts: CauseCounts) => void;
   /** Demo only: the five-band causes status, for a header that shows it. */
@@ -438,7 +440,7 @@ interface CausesListProps {
  * Used by {@link CausesSection} on the issue page.
  */
 const CausesList: React.FC<CausesListProps> = ({
-  contractId, draftKey, communityId, canParticipate, rule, mode = 'open', accessKnown = true, join, openComposer = false, addSignal, sort: sortGiven, onCounts, onStatus, onWrote,
+  contractId, draftKey, communityId, canParticipate, rule, mode = 'open', accessKnown = true, join, openComposer = false, addSignal, sort: sortGiven, short = false, onCounts, onStatus, onWrote,
 }) => {
   const { t, tn } = useI18n();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
@@ -756,7 +758,7 @@ const CausesList: React.FC<CausesListProps> = ({
           disabled={mode !== 'open'}
           onClick={() => { setComposerByTap(true); setComposerOpen(true); }}
         >
-          <Plus size={18} aria-hidden /> {t('pathway.causes.addCause', 'Add a cause')}
+          <Plus size={18} aria-hidden /> {short ? t('council.p.page.addCause', 'Name a cause') : t('pathway.causes.addCause', 'Add a cause')}
         </button>
       )}
       {alertElement}
@@ -810,7 +812,10 @@ const WritableCauses: React.FC<FoundProps> = ({ issueId, children }) => {
   return <>{children(contractId)}</>;
 };
 
-/** From the Vote on (and at Problem): only looks the causes up, never makes a contract (the S11 lesson). */
+/**
+ * From the Vote on, at Problem, and in demo for a reader who cannot add causes to a short issue:
+ * only looks the causes up, never makes a contract (the S11 lesson).
+ */
 const ReadOnlyCauses: React.FC<FoundProps> = ({ issueId, children }) => {
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
@@ -844,6 +849,8 @@ interface CausesSectionProps {
   addSignal?: number;
   /** The order chosen in the section's heading row (`CauseSortControl`); left out, the list shows its own counts and sort. */
   sort?: CauseSort;
+  /** The issue follows the short pathway: its causes are named at the Problem step too. */
+  short?: boolean;
   /** The counts after each read: "4 causes · 6 replies" for the section heading. */
   onCounts?: (counts: CauseCounts) => void;
   /** After each of the reader's own writes that worked: on a demo page, call the snapshot's `refresh()`. */
@@ -863,11 +870,12 @@ interface CausesSectionProps {
 /**
  * The Causes section of the issue page (W1-C). Renders no heading of its own
  * (the page's IssueSection gives it its h2): the rule line, then the list. A
- * link with `?add=1` opens the composer. Open at Causes and Solutions; from the
+ * link with `?add=1` opens the composer. Open at Causes and Solutions (a short issue: at
+ * Problem too; a draft is kept per issue, so it survives the move to Solutions); from the
  * Vote on the causes are read only, so the mandate cites a fixed list.
  */
 const CausesSection: React.FC<CausesSectionProps> = ({
-  issueId, communityId, stage, liveStage, addSignal, sort, onCounts, onWrote, member, holdsCommunity = true, communityName,
+  issueId, communityId, stage, liveStage, addSignal, sort, short = false, onCounts, onWrote, member, holdsCommunity = true, communityName,
 }) => {
   const { t, tn } = useI18n();
   const dispatch = useAppDispatch();
@@ -902,7 +910,11 @@ const CausesSection: React.FC<CausesSectionProps> = ({
     && (rule === 'anyone' || Array.isArray(members) || membersLoading === false)
     && (rule !== 'verified' || !!registryStatus || !!registryError));
 
-  const writable = stage === 'discussion' || stage === 'proposals';
+  const writable = stage === 'discussion' || stage === 'proposals' || (short && stage === 'problem');
+  // A demo issue's causes part is made on first use. Every reader opens a short issue's Problem step,
+  // so only someone who may add a cause makes it there; the others (and anyone whose membership is
+  // still being read) look it up. A real issue is its own part: nothing is ever made for it.
+  const lookOnly = !writable || (short && isDemoDataMode() && !(accessKnown && canParticipate));
   const mode: CausesMode = stepAt(stage) >= stepAt('vote')
     ? 'closedVote'
     : !writable
@@ -924,9 +936,21 @@ const CausesSection: React.FC<CausesSectionProps> = ({
       openComposer={addFromLink}
       addSignal={addSignal}
       sort={sort}
+      short={short}
       onCounts={onCounts}
       onWrote={onWrote}
     />
+  ) : mode === 'open' ? (
+    // A short demo issue whose causes part is not made yet, for a reader who cannot add one.
+    <>
+      {join && (
+        <p className={styles.note}>
+          {join.text}{' '}
+          <Link className={styles.inlineLink} to={join.to}>{t('members.join', 'Join')}</Link>
+        </p>
+      )}
+      <p className={styles.note}>{t('pathway.causes.emptyTitle', 'No causes yet')}</p>
+    </>
   ) : (
     <p className={styles.note}>{t('pathway.causes.noneAtAll', 'No causes were named.')}</p>
   );
@@ -934,10 +958,11 @@ const CausesSection: React.FC<CausesSectionProps> = ({
   // The rule comes after the list, so the first cause is on the first screen of a phone.
   return (
     <div className={styles.section}>
-      {writable
-        ? <WritableCauses issueId={issueId}>{list}</WritableCauses>
-        : <ReadOnlyCauses issueId={issueId}>{list}</ReadOnlyCauses>}
-      {mode === 'open' && (
+      {lookOnly
+        ? <ReadOnlyCauses issueId={issueId}>{list}</ReadOnlyCauses>
+        : <WritableCauses issueId={issueId}>{list}</WritableCauses>}
+      {/* At a short issue's Problem step the page says it above the list. */}
+      {mode === 'open' && stage !== 'problem' && (
         <p className={styles.rule}>
           {t('pathway.causes.ruleLine', 'A cause moves up when someone agrees with it and down when someone disagrees. The top 5 are shown first to people writing a solution.')}
         </p>

@@ -144,6 +144,18 @@
   min-width: 0;
 }
 
+// A short issue's Problem step: who it matters to, then its causes.
+.twoSections {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xl;
+}
+
+.causesNote {
+  margin: 0 0 $spacing-md;
+  @include type-note;
+}
+
 // The ballot paper notice renders nothing most of the time.
 .notice:empty {
   display: none;

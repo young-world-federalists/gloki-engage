@@ -6,7 +6,8 @@ import * as api from './problemVoteApi';
 import { useAppSelector, useAppDispatch } from '../../../../store/hooks';
 import { setInitiativeTally } from '../../../../store/slices/communitiesSlice';
 import { isDemoDataMode } from '../../../../services/dataMode';
-import { pathwayFormat } from '../../../../services/pathway/progressMessages';
+import { SHORT, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
+import { othersSeconding, shortSecondsNeeded } from '../../../../services/pathway/shortPath';
 import { namedAndOthers, seconders, secondsNeeded } from '../../../../services/pathway/problemForm';
 import { usePersonNames } from '../../../../hooks/usePersonNames';
 import { publicNameFor } from '../../../../utils/displayName';
@@ -37,6 +38,11 @@ interface ProblemVoteFlowProps {
   onAnswer?: (answer: ProblemAnswer | null) => void;
   /** After each of the reader's own answers that went through (a demo page reads its issue again). */
   onWrote?: () => void;
+  /**
+   * A short issue (docs/SHORT_PATHWAY.md): "This matters to me", and solutions can open once one in
+   * five members besides the starter agree. Absent or null: today's words and rule.
+   */
+  short?: { starterId: string } | null;
 }
 
 /** The reader's answer to the problem, for the box that offers the two buttons. */
@@ -71,6 +77,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   answerInBox = false,
   onAnswer,
   onWrote,
+  short = null,
 }) => {
   const { t, tn, locale } = useI18n();
   const fail = useFailure();
@@ -80,11 +87,14 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const profiles = useAppSelector((s) => s.communities.profiles);
+  const memberIds = useAppSelector((s) => (communityId ? s.communities.communityMembers[communityId] : undefined));
   const dispatch = useAppDispatch();
   const fmt = useMemo(() => pathwayFormat(locale), [locale]);
 
   const [tally, setTally] = useState<Tally>({ up: 0, down: 0, total: 0 });
   const [votes, setVotes] = useState<Record<string, string>>({});
+  // The answers were read at least once (a short issue counts them; the tally cannot leave the starter out).
+  const [votesKnown, setVotesKnown] = useState(false);
   const [myVote, setMyVote] = useState<'up' | 'down' | null>(null);
   // The reader's answer is known once the first read is in (the box reads it itself until then).
   const [answerKnown, setAnswerKnown] = useState(false);
@@ -112,6 +122,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
       let mine: unknown;
       if (votesRes && typeof votesRes === 'object') {
         setVotes(votesRes);
+        setVotesKnown(true);
         mine = Object.entries(votesRes).find(([voter]) => same(voter, publicKey))?.[1];
       } else {
         mine = await api.getMyVote(serverUrl, publicKey, contractId);
@@ -201,10 +212,26 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   useEffect(() => () => onAnswer?.(null), [onAnswer]);
 
   const members = communityMemberCount;
-  const needed = secondsNeeded(members);
-  const thresholdMet = members > 0 && tally.up >= needed;
+  // A short issue counts the people besides its starter. When who answered cannot be read, or who
+  // started it, one is taken off the tally: never a count that is too high.
+  const counted = !short
+    ? tally.up
+    : votesKnown && short.starterId
+      ? othersSeconding(votes, short.starterId, Array.isArray(memberIds) && memberIds.length > 0 ? memberIds : null)
+      : Math.max(tally.up - 1, 0);
+  const needed = short ? shortSecondsNeeded(members) : secondsNeeded(members);
+  const thresholdMet = members > 0 && counted >= needed;
   // The rule with its numbers, once the member count is in; the bar's accessible name too.
-  const ruleLine = members <= 0
+  const alone = members === 1 && Array.isArray(memberIds) && memberIds.some((id) => same(id, publicKey ?? ''));
+  const shortRule = members <= 0
+    ? t('council.p.page.rule', 'Solutions can open once one in five members, and at least two, besides the person who started it, say it matters.')
+    : needed === 0
+      // A community of one needs nobody else.
+      ? (alone ? msgText(t, tn, SHORT.matterAlone()) : '')
+      : thresholdMet
+        ? t('council.p.page.ruleMet', 'Enough people say it matters: {a}, not counting the person who started it.', { a: counted })
+        : t('council.p.page.ruleCount', '{a} of the {n} people needed say it matters, not counting the person who started it.', { a: counted, n: needed });
+  const ruleLine = short ? shortRule : members <= 0
     ? t('pathway.problem.rule', 'It can move on when at least half of the members have seconded it, the person who started it included.')
     : thresholdMet
       ? tn('pathway.problem.ruleMet', tally.up, {
@@ -219,8 +246,18 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   const nameOf = (id: string): string =>
     publicKey && same(id, publicKey) ? t('pathway.shared.youInline', 'you') : publicNameFor(profiles[id]);
   const { names, others } = namedAndOthers(upIds, nameOf);
+  const mattersLine = names.length === 0
+    ? tn('council.p.page.mattersCount', others, { one: 'It matters to 1 member.', other: 'It matters to {n} members.' })
+    : others === 0
+      ? t('council.p.page.mattersNames', 'It matters to {names}.', { names: fmt.list(names) })
+      : tn('council.p.page.mattersNamesMore', others, {
+          one: 'It matters to {names} and 1 other.',
+          other: 'It matters to {names} and {n} others.',
+        }, { names: names.join(', ') });
   const secondedLine = upIds.length === 0
     ? null
+    : short
+    ? mattersLine
     : names.length === 0
       ? tn('pathway.problem.secondedByCount', others, { one: 'Seconded by 1 member.', other: 'Seconded by {n} members.' })
       : others === 0
@@ -244,10 +281,13 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   );
 
   const busy = voting || closed;
+  const recordedLine = !closed && (
+    <p className={short ? styles.recordedShort : styles.recorded}>{t('mechanisms.problem.recorded', 'Recorded under your account. Anyone who can read this issue can look it up. You can undo it.')}</p>
+  );
   return (
-    <div className={styles.container}>
+    <div className={short ? styles.containerShort : styles.container}>
       <div>
-        {!answerInBox && <h3 className={styles.heading}>{t('mechanisms.problem.heading', 'Is this a shared problem?')}</h3>}
+        {!answerInBox && <h3 className={styles.heading}>{short ? msgText(t, tn, SHORT.matterHeading()) : t('mechanisms.problem.heading', 'Is this a shared problem?')}</h3>}
         {closed && <p className={styles.closed}>{t('pathway.problem.closed', 'This step is closed. You can still read it.')}</p>}
         {/* While an answer is on its way the buttons are aria-disabled, not
             disabled: a disabled button drops keyboard focus to the page.
@@ -265,7 +305,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
                 aria-pressed={myVote === 'up'}
               >
                 {myVote === 'up' ? <Check size={18} aria-hidden="true" /> : <ThumbsUp size={18} aria-hidden="true" />}
-                <span>{t('mechanisms.problem.second', 'Second it')}</span>
+                <span>{short ? msgText(t, tn, SHORT.matterYes()) : t('mechanisms.problem.second', 'Second it')}</span>
                 <span className={styles.voteCount}>{tally.up}</span>
               </button>
               <button
@@ -283,29 +323,40 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
           </>
         )}
         {/* Said wherever the answer is given, the box's buttons included. */}
-        {!closed && (
-          <p className={styles.recorded}>{t('mechanisms.problem.recorded', 'Recorded under your account. Anyone who can read this issue can look it up. You can undo it.')}</p>
-        )}
+        {!short && recordedLine}
 
-        <div className={styles.thresholdSection}>
+        <div className={short ? undefined : styles.thresholdSection}>
           {secondedLine && <p className={styles.seconded}>{secondedLine}</p>}
-          <ProgressBar
-            value={Math.min(tally.up, needed)}
-            max={needed}
-            label={ruleLine}
-            variant={thresholdMet ? 'success' : 'primary'}
-            size="md"
-          />
-          {/* The bar's accessible name already says it. */}
-          <p className={styles.rule} aria-hidden>{ruleLine}</p>
+          {/* A short issue with nobody to count (a community of one, or no list yet) has a sentence and no bar. */}
+          {short && needed === 0 ? (
+            ruleLine && <p className={styles.rule}>{ruleLine}</p>
+          ) : (
+            <>
+              <ProgressBar
+                value={Math.min(counted, needed)}
+                max={needed}
+                label={ruleLine}
+                variant={thresholdMet ? 'success' : 'primary'}
+                size="md"
+              />
+              {/* The bar's accessible name already says it. */}
+              <p className={styles.rule} aria-hidden>{ruleLine}</p>
+            </>
+          )}
         </div>
+        {/* A short issue's causes come next on the page: who agreed and the rule first, the note after them. */}
+        {short && recordedLine}
 
         {myVote && !closed && !answerInBox && (
           <p className={styles.yourVote}>
-            {myVote === 'up'
-              ? t('mechanisms.problem.youSeconded', 'You seconded this')
-              : t('mechanisms.problem.youDeclined', 'You marked this “not for me”')}{'. '}
-            {t('pathway.problem.undo', 'Tap again to undo.')}
+            {short && myVote === 'up' ? msgText(t, tn, SHORT.matterYouUp()) : (
+              <>
+                {myVote === 'up'
+                  ? t('mechanisms.problem.youSeconded', 'You seconded this')
+                  : t('mechanisms.problem.youDeclined', 'You marked this “not for me”')}{'. '}
+                {t('pathway.problem.undo', 'Tap again to undo.')}
+              </>
+            )}
           </p>
         )}
       </div>
