@@ -400,14 +400,14 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
       : eitherOf(names, locale);
   }, [short, starterId, roles, profiles, publicKey, locale, t, tn]);
 
+  // On the demo the result has a rule of its own (a seeded community may open it), as in StageGate.
+  const actRule = demo && stage === 'mandate' ? trust.ruleFor('mandate') : voteRule;
   const input = useMemo<ProgressInput | null>(() => {
     if (status !== 'ready') return null;
     const isMember = pageMember !== undefined ? pageMember === true : !!publicKey && members.some((m) => same(m, publicKey));
     const verified = trust.currentUserTrust === 'verified';
     // Never on a rule that could not be read.
-    // On the demo the result has a rule of its own (a seeded community may open it), as in StageGate.
-    const rule = demo && stage === 'mandate' ? trust.ruleFor('mandate') : voteRule;
-    const blocked = rule === 'verified' && !verified && voters.status !== 'unknown';
+    const blocked = actRule === 'verified' && !verified && voters.status !== 'unknown';
     let person: Person;
     if (isOrganization) person = 'organisation';
     // Without the page's answer (a card), an empty list says nothing: such a reader stays a member.
@@ -508,7 +508,7 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
       ...(timetable ? { short: { timetable, opening: contractStage === 'discussion', moversOr, starter: starterName } } : {}),
     };
   }, [
-    status, demo, trust.ruleFor, pageMember, publicKey, members, trust.currentUserTrust, trust.currentUserVouchCount, voteRule, isOrganization, movers,
+    status, actRule, pageMember, publicKey, members, trust.currentUserTrust, trust.currentUserVouchCount, voteRule, isOrganization, movers,
     secret, ballotLink, stage, facts.onList, facts.seconded, facts.voted, facts.voters, facts.roll, facts.closesAt, facts.resultsAt, facts.closed,
     facts.counted, facts.outcome, isStarter, atVote, activeCount, plan, shown, starterFirst, registry.required,
     snapshot.tally, canVoteIds, voters, membersVote, nameOf, properties, communityName, now,
