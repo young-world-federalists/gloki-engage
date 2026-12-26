@@ -30,7 +30,7 @@ import { forgetState, loadState, updateState, type DeviceState } from './store';
 import {
   buildLines, canWriteTo as judgeWrite, emptyNotes, isBlocked, isDeclined, isPaused, judgeRequest, keyChanged,
   keysForEpoch, lastShown, length, mayWriteAgain, mergeNotes, messageAt, parseNotes, pickConversation, replacedPin, same,
-  sharedCommunity, storedSeq, threadTaken, unreadCount, withBlock, withDeclined, withResumed, withUnblock,
+  sharedCommunity, storedSeq, threadTaken, unreadCount, wasSetAside, withBlock, withDeclined, withResumed, withUnblock,
   type Community, type Notes, type Pin, type Sent, type StoredLine, type WriteFacts,
 } from './rules';
 import {
@@ -313,7 +313,7 @@ async function discover(k: On, held: Map<string, boolean>): Promise<boolean> {
       if (!same(hosted ? st.host : st.peer, k.me)) continue;
       const peer = hosted ? st.peer : st.host;
       // Not set down as rejected: it is held, and the notes that make it good may not be here yet.
-      if (!hosted && !isPaused(notes, st.thread) && !(await iStarted(k, contract, st.thread, peer))) continue;
+      if (!hosted && !wasSetAside(notes, st.thread) && !(await iStarted(k, contract, st.thread, peer))) continue;
       await updateState(k.me, (d) => {
         const before = d.threads[st.thread];
         if (threadTaken(d.threads, d.requests, st.thread, peer)) return;
@@ -536,7 +536,8 @@ async function takePointer(k: On, left: Left): Promise<boolean> {
       && same(first.sender, k.me) && first.seq === 1;
   } else if (good) {
     // Set aside by starting again: its first epoch was signed with the key that was lost.
-    good = isPaused(parseNotes(s.notes), st.thread) || (await iStarted(k, contract, st.thread, left.from));
+    // Only one the node held before: a stranger can name any thread in a pointer.
+    good = (held && wasSetAside(parseNotes(s.notes), st.thread)) || (await iStarted(k, contract, st.thread, left.from));
   }
   if (!good) {
     // One the node held before is left as it is.

@@ -102,6 +102,9 @@ export const isDeclined = (notes: Notes, thread: string): boolean => notes.decli
 export const isPaused = (notes: Notes, thread: string): boolean =>
   notes.paused.includes(thread.toLowerCase()) && !notes.resumed.includes(thread.toLowerCase());
 
+/** Whether starting again ever set this conversation aside, also when it was opened again since. */
+export const wasSetAside = (notes: Notes, thread: string): boolean => notes.paused.includes(thread.toLowerCase());
+
 export function withBlock(notes: Notes, peer: string, peerCount: number, now = Date.now()): Notes {
   if (isBlocked(notes, peer)) return notes;
   // Later than any block of theirs held, even one made in this same millisecond.

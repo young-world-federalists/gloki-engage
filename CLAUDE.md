@@ -47,8 +47,8 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
 > `joinContract()`. The `?raw` imports now load `.sol` source.
 
 - **No test framework** — verify via `npm run dev` and browser DevTools
-- **Content-encryption prototype** (`src/services/crypto/`, README there): standalone, nothing in the app
-  imports it yet. It has the repo's only automated tests: `npm run test:crypto` (Node's built-in runner).
+- **Content-encryption prototype** (`src/services/crypto/`, README there): not audited. Only messages
+  (`src/services/messages/crypto.ts`) use it. `npm run test:crypto` (Node's built-in runner).
 - **Secret ballot** (`src/services/ballot/`, README there; contract in
   `src/assets/contracts/sol/ballot/`, box app in `tools/ballot-box/`): an issue's authors can make its
   vote secret on the Vote stage (`services/contracts/secretBallot.ts`, `hooks/useSecretVote.ts`,
@@ -179,6 +179,15 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   never sent) and open votes with one calendar file. It asks no more than the cards would. Under a result,
   authors post "What happened next" notes (`followup_*` issue properties, `services/pathway/followUps.ts`);
   the starter may add a co-author at the Mandate for that. Gloki still sends nothing itself.
+- **Public pages and messages** (26 Dec 2026, `docs/MESSAGES.md`; not audited): behind `profiles` and `messages` in
+  `src/features.ts`, off on the main site, the beta and the pilot. Both are opt-in per person. Contracts
+  `PersonCard`, `Inbox`, `Conversation`; code `src/services/people/`, `src/services/messages/` (screens import only its
+  `index.ts`), `src/components/messages/`, `src/i18n/people/`. Keep these rules: every guest of a contract is sent an
+  event for every record, so these contracts emit nothing, return nothing from a write and never revert in a way that
+  tells one guest about another. A first message shows only when both are in a members-only community. A changed key
+  stops sending until the person taps "Keep writing". A block is told to no one. Never say messages are "secure" or
+  that servers see nothing: they see who writes to whom and when. Checks: `npm run test:messages`,
+  `npm run check:people-i18n`; on nodes, `tools/ibc-check/messages.mjs` and `tools/messages-check/`.
 - **Dates:** home lists open votes at the top; an issue card names the closing time. A card of a secret vote never
   knows that its reader voted: same requests, same words. The calendar file (`services/calendar.ts`) of a
   members-only community names neither the issue nor the community.

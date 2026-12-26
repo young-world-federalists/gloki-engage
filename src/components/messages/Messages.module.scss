@@ -217,6 +217,8 @@
 }
 
 .bubble {
+  // Holds its hidden words for screen readers, which would otherwise stretch the page.
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: $spacing-xs;
