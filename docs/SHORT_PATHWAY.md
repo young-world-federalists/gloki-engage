@@ -65,7 +65,7 @@ how far the opening got, and again before it repeats a call. The vote cannot sta
 
 On a short issue "Add a solution" asks, in order (the board sees the `timetable` itself; no read is added):
 
-1. your solution, with the three best agreed causes above it;
+1. your solution;
 2. which cause it answers: a named cause, or "Something else" with a reason (140 characters). With no causes named, one
    box takes the reason alone;
 3. who needs to do what: at least one step;
@@ -133,7 +133,7 @@ clock. An author with their own tools, or an older build of the app (which shows
 ## Known limits
 
 - Opening solutions asks for the passkey twice, and nothing opens by itself: someone has to be there.
-- The Issues page keeps one column for results, still named "Mandate", because it holds older issues too.
+- The Issues page has one column for results, named "Results". An older issue keeps "Mandate" as the name of its fifth step on its own page.
 - After a reload at Vote or Result, the folded "What causes it?" and "Solutions" rows show no number until opened.
 - **An issue holds a limited number of comments.** Causes, comments, pledges and updates are all comments, and `get_discussion`
   returns them in one call. ibc-go stops an unsigned read at 10,000,000 gas and a signed one at 100,000,000. Measured:

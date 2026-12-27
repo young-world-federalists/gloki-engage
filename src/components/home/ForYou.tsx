@@ -26,6 +26,7 @@ import { isDemoDataMode } from '../../services/dataMode';
 import { deviceStorage, readLastSeen, seenScope } from '../../services/lastSeen';
 import { homeNews, notesSince, readHomeSeen, writeHomeSeen, type HomeNews, type HomeSeen } from '../../services/homeSeen';
 import { readPledgeDues, type PledgeDue } from '../../services/pledgeDue';
+import { readResultTodos, resultTodoLine } from '../../services/resultTodo';
 import { dayOf, dayWords } from '../../services/pathway/pledges';
 import { followUpsOf, type FollowUp } from '../../services/pathway/followUps';
 import { pathwayFormat, shortFormat } from '../../services/pathway/progressMessages';
@@ -108,7 +109,7 @@ const NotesProbe: React.FC<{ issueId: string; onNotes: (id: string, notes: Follo
 };
 
 const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
-  const { t, locale } = useI18n();
+  const { t, tn, locale } = useI18n();
   const demoLink = useDemoLink();
   const publicKey = useAppSelector((s) => s.user.publicKey) ?? '';
   const demo = isDemoDataMode();
@@ -143,6 +144,13 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
   const today = dayOf(now);
   const overdue = myDues.filter((d) => d.due < today);
   const dueNext = myDues.filter((d) => d.due >= today).slice(0, MAX_DUE);
+  // What a result still waits for from its starter or a co-author, as it stood at their last visit there. Kept in this browser, never sent.
+  const [todos] = useState(() => ({ scope, list: readResultTodos(scope, deviceStorage()) }));
+  const owed = (todos.scope === scope ? todos.list : readResultTodos(scope, deviceStorage())).flatMap((todo) => {
+    const issue = byId.get(todo.issueId);
+    const line = issue ? resultTodoLine(todo, issue.title, today, t, tn) : null;
+    return issue && line ? [{ issue, line }] : [];
+  });
   const pledgePath = (i: ForYouIssue) => demoLink(`/mandate/${i.communityId}/${i.id}#pledges`);
   const opened = (id: string) => readLastSeen(id, deviceStorage(), scope);
 
@@ -226,7 +234,7 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
 
   // One line per issue: its newest news first (a note before "has a result").
   const shownNews = news.filter((n, i) => byId.has(n.issueId) && news.findIndex((m) => m.issueId === n.issueId) === i);
-  const yours = turns.length + overdue.length;
+  const yours = turns.length + overdue.length + owed.length;
   const calm = yours === 0 && allRead;
   const nothing = yours === 0 && shownNews.length === 0 && coming.length === 0 && dueNext.length === 0 && !calm;
 
@@ -260,6 +268,14 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
                       <span className={styles.rowText}>
                         {t('council.r.home.overdue', 'Your update on “{title}” was due {date}', { title: issue.title, date: dayWords(due, locale, now) })}
                       </span>
+                      <span className={styles.rowMeta}>{issue.communityName}</span>
+                    </Link>
+                  </li>
+                ))}
+                {owed.slice(0, MAX_TURNS).map(({ issue, line }) => (
+                  <li key={`result ${issue.id}`}>
+                    <Link to={demoLink(`/mandate/${issue.communityId}/${issue.id}`)} className={styles.row}>
+                      <span className={styles.rowText}>{line}</span>
                       <span className={styles.rowMeta}>{issue.communityName}</span>
                     </Link>
                   </li>
