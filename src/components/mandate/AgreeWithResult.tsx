@@ -10,7 +10,7 @@ import { useI18n } from '../../i18n';
 import { useFailure } from '../../hooks/useFailure';
 import { useMandateBacking } from '../../hooks/useMandateBacking';
 import { pageStatus } from '../../services/liveSync';
-import { AGREES, AGREE_RULE } from '../../services/pathway/mandateRecord';
+import { AGREES, AGREE_RULE, agreesByCountry } from '../../services/pathway/mandateRecord';
 import { msgText } from '../../services/pathway/progressMessages';
 import FactText from './FactText';
 import styles from './result.module.scss';
@@ -31,7 +31,7 @@ const AgreeWithResult: React.FC<AgreeWithResultProps> = ({ issueId, communityId,
   const { t, tn, locale } = useI18n();
   const fail = useFailure();
   const { backing, failed, busy, back, stop } = useMandateBacking(issueId);
-  const countries = Object.entries(backing?.byCountry ?? {}).sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+  const { named, others } = agreesByCountry(backing?.byCountry ?? {});
   const mine = !!backing?.mine;
   const known = !!backing;
   useEffect(() => {
@@ -76,21 +76,30 @@ const AgreeWithResult: React.FC<AgreeWithResultProps> = ({ issueId, communityId,
               >
                 {mine ? t('council.r.agree.undo', 'Undo') : t('council.r.agree.button', 'I agree with the result')}
               </Button>
-              <p className={styles.rule}>{msgText(t, tn, AGREE_RULE())}</p>
+              {/* In sol/GlokiEngageInitiative.sol, `stake` keeps the account, the country and the time, and
+                  `get_stakes` gives them to every reader of the issue. */}
+              <p className={styles.rule}>
+                {msgText(t, tn, AGREE_RULE())}{' '}
+                {t('council.r.agree.stored', 'Your account and your country are stored with it, and anyone who can read this issue can see them.')}
+              </p>
             </div>
           )}
           {children}
         </StageGate>
       </ErrorBoundary>
-      {!brief && countries.length > 1 && (
+      {/* Never a country with one or two people in it: that is close to naming them. */}
+      {!brief && named.length > 0 && named.length + others > 1 && (
         <WhyFold label={t('council.r.agree.byCountry', 'People who agree, by country')}>
           <ul className={styles.countries}>
-            {countries.map(([country, n]) => (
+            {named.map(([country, n]) => (
               <li key={country} className={styles.country}>
                 <CountryFlag code={country} showName size="sm" />
                 <span>{n.toLocaleString(locale)}</span>
               </li>
             ))}
+            {others > 0 && (
+              <li className={styles.country}>{t('council.r.agree.otherCountries', 'Other countries: {n}', { n: others })}</li>
+            )}
           </ul>
         </WhyFold>
       )}

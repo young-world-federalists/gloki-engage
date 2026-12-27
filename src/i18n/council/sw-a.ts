@@ -45,7 +45,7 @@ const sw: Dictionary = {
   'council.a.auditMembers.one': "Kura pekee iliyohesabiwa ilitoka kwa mtu aliye kwenye orodha ya wapiga kura.",
   'council.a.auditMembers.other': "Kura zote {n} zilizohesabiwa zilitoka kwa watu walio kwenye orodha ya wapiga kura.",
   // How far the result reaches.
-  'council.a.reachHeading': "Matokeo haya yanafika wapi",
+  'council.a.reachHeading': "Matokeo haya yana uzito gani",
   'council.a.reachWhoVerified.one': "Nani aliweza kupiga kura: mwanachama {v} aliyethibitishwa wa {community}.",
   'council.a.reachWhoVerified.other': "Nani aliweza kupiga kura: wanachama {v} waliothibitishwa wa {community}.",
   'council.a.reachWhoMembers.one': "Nani aliweza kupiga kura: mtu {v} aliyekuwa mwanachama wa {community} kura ilipoanza. Gloki haijahakiki kwamba kila akaunti ni mtu tofauti.",
@@ -60,14 +60,15 @@ const sw: Dictionary = {
   'council.a.reachRecentListed.one': "Kati ya watu {m} waliokuwa wanachama kura ilipoanza, mtu {k} alikuwa amejiunga katika siku 7 zilizotangulia.",
   'council.a.reachRecentListed.other': "Kati ya watu {m} waliokuwa wanachama kura ilipoanza, watu {k} walikuwa wamejiunga katika siku 7 zilizotangulia.",
   'council.a.reachAudit': "Haijakaguliwa: hakuna mtu wa nje ya mradi aliyekagua programu hii.",
-  'council.a.reachBinding': "Si ya lazima: yanazungumza kwa niaba ya watu waliopiga kura.",
+  'council.a.reachBinding': "Hayamfungi mtu: ni sauti ya watu waliopiga kura tu.",
   // How to quote it.
-  'council.a.quoteOpen': "Kunukuu matokeo haya: {community}, {title}, {date}, kura ya wazi, waliopiga kura {n} kati ya {v}, hayajakaguliwa, si ya lazima. {link}",
-  'council.a.quoteSecret': "Kunukuu matokeo haya: {community}, {title}, {date}, kura ya siri, waliopiga kura {n} kati ya {v}, hayajakaguliwa, si ya lazima. {link}",
-  'council.a.quoteOpenNoTotal': "Kunukuu matokeo haya: {community}, {title}, {date}, kura ya wazi, waliopiga kura {n}, hayajakaguliwa, si ya lazima. {link}",
-  'council.a.quoteSecretNoTotal': "Kunukuu matokeo haya: {community}, {title}, {date}, kura ya siri, waliopiga kura {n}, hayajakaguliwa, si ya lazima. {link}",
-  'council.a.quoteOpenNoDate': "Kunukuu matokeo haya: {community}, {title}, kura ya wazi, waliopiga kura {n}, hayajakaguliwa, si ya lazima. {link}",
-  'council.a.quoteSecretNoDate': "Kunukuu matokeo haya: {community}, {title}, kura ya siri, waliopiga kura {n}, hayajakaguliwa, si ya lazima. {link}",
+  'council.a.quote.line': "Kunukuu matokeo haya: {facts}. {link}",
+  'council.a.quote.winner': "mioyo mingi zaidi: {solution}",
+  'council.a.quote.open': "kura ya wazi",
+  'council.a.quote.secret': "kura ya siri",
+  'council.a.quote.voted': "waliopiga kura {n}",
+  'council.a.quote.votedOf': "waliopiga kura {n} kati ya {v}",
+  'council.a.quote.limits': "hayajakaguliwa, hayamfungi mtu",
   'council.a.joinedOlder': "Sasa unaweza kusoma na kuandika hapa. Ili kupiga kura kwenye masuala yaliyoanzishwa hapa kabla ya {date}, unahitaji pia kuthibitishwa: watu wanaokufahamu wanakudhamini.",
 };
 

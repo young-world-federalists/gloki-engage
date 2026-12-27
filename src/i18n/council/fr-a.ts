@@ -62,12 +62,13 @@ const fr: Dictionary = {
   'council.a.reachAudit': "Non audité : personne hors du projet n'a contrôlé ce logiciel.",
   'council.a.reachBinding': "Non contraignant : il parle pour les personnes qui ont voté.",
   // How to quote it.
-  'council.a.quoteOpen': "Pour citer ce résultat : {community}, {title}, {date}, vote ouvert, votants : {n} sur {v}, non audité, non contraignant. {link}",
-  'council.a.quoteSecret': "Pour citer ce résultat : {community}, {title}, {date}, vote secret, votants : {n} sur {v}, non audité, non contraignant. {link}",
-  'council.a.quoteOpenNoTotal': "Pour citer ce résultat : {community}, {title}, {date}, vote ouvert, votants : {n}, non audité, non contraignant. {link}",
-  'council.a.quoteSecretNoTotal': "Pour citer ce résultat : {community}, {title}, {date}, vote secret, votants : {n}, non audité, non contraignant. {link}",
-  'council.a.quoteOpenNoDate': "Pour citer ce résultat : {community}, {title}, vote ouvert, votants : {n}, non audité, non contraignant. {link}",
-  'council.a.quoteSecretNoDate': "Pour citer ce résultat : {community}, {title}, vote secret, votants : {n}, non audité, non contraignant. {link}",
+  'council.a.quote.line': "Pour citer ce résultat : {facts}. {link}",
+  'council.a.quote.winner': "le plus de cœurs : {solution}",
+  'council.a.quote.open': "vote ouvert",
+  'council.a.quote.secret': "vote secret",
+  'council.a.quote.voted': "votants : {n}",
+  'council.a.quote.votedOf': "votants : {n} sur {v}",
+  'council.a.quote.limits': "non audité, non contraignant",
   'council.a.joinedOlder': "Vous pouvez maintenant lire et écrire ici. Pour voter sur les sujets soulevés ici avant cette date : {date}, vous devez aussi être vérifié·e : des personnes qui vous connaissent se portent garantes pour vous.",
 };
 

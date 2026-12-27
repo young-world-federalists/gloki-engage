@@ -16,7 +16,7 @@ import {
   noWinnerLine,
   optionLines,
   optionText,
-  quoteLine,
+  quoteText,
   tookPartLines,
   tookPartMore,
   votedLines,
@@ -27,6 +27,7 @@ import { dayOf, dayWords } from '../../services/pathway/pledges';
 import { aimOf, reviewOf, voteClosedAt } from '../../services/pathway/resultDates';
 import type { UsePledges } from '../../hooks/usePledges';
 import CauseLine from '../initiative/CauseLine';
+import AuthorNotes from './AuthorNotes';
 import CountSection from './CountSection';
 import FactText from './FactText';
 import FollowUps from './FollowUps';
@@ -257,6 +258,8 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
         </p>
       </header>
 
+      <AuthorNotes issueId={issueId} communityId={communityId} data={data} pledges={pledges} />
+
       <section className={styles.section} aria-labelledby="result-chosen">
         <h2 id="result-chosen" className={styles.sectionTitle}>{t('council.a.resultHeading', 'The result')}</h2>
         <p className={styles.chosen}>{winner?.text}</p>
@@ -315,7 +318,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
       <div className={styles.section}>
         {share}
         <WhyFold className={`${styles.onPaper} ${styles.quoteFold}`} label={t('council.r.quote.fold', 'Quote or copy this result')}>
-          <p className={styles.quote}>{say(quoteLine(record, words))}</p>
+          <p className={styles.quote}>{quoteText(t, record, words, pledges.membersOnly)}</p>
           <button type="button" className={styles.dataLink} aria-expanded={asData} onClick={() => setAsData((v) => !v)}>
             {t('mandate.showData', 'Show as data (JSON)')}
             <ChevronDown size={16} aria-hidden className={asData ? styles.chevronOpen : undefined} />

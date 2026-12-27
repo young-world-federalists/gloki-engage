@@ -13,7 +13,7 @@ import { deviceStorage, seenScope } from '../services/lastSeen';
 import { keepPledgeDue } from '../services/pledgeDue';
 import { communityAccess } from '../services/contracts/glokiEngageCommunity';
 import { sendPledge, sendPledgeChange, sendPledgeUpdate } from '../services/contracts/pledges';
-import { dayOf, myNextDue, pledgesOf, type Pledge } from '../services/pathway/pledges';
+import { byMembership, dayOf, myNextDue, pledgesOf, type Pledge } from '../services/pathway/pledges';
 import { publicNameFor } from '../utils/displayName';
 import { useIssueMoverDetail } from './useIssueMovers';
 import { usePersonNames, type PersonName } from './usePersonNames';
@@ -24,8 +24,10 @@ const NO_PLEDGES: Pledge[] = [];
 const DAY_CHECK_MS = 60_000;
 
 export interface UsePledges {
-  /** Oldest first; empty until `ready`. */
+  /** Oldest first; empty until `ready`. Members' pledges alone, once the community's member list is known. */
   pledges: Pledge[];
+  /** Pledges of accounts that are not on that list: shown apart, and counted nowhere. Empty while it is not known. */
+  outside: Pledge[];
   /** The comments and the issue's roles are read: a logged update cannot be judged without the roles. */
   ready: boolean;
   /** The page is read, but its comments could not be. */
@@ -34,6 +36,8 @@ export interface UsePledges {
   now: number;
   /** The reader is the starter or a co-author: they may log an update given to them. */
   isMover: boolean;
+  /** Whether an id is the starter or a co-author: what a record says it was written by can be anyone. */
+  movesIssue: (id: string) => boolean;
   /** The starter's name, for inside a sentence ("the issue's author" without a name). */
   starter: string;
   /** The same, to open a sentence with. */
@@ -108,20 +112,26 @@ export function usePledges(issueId: string, communityId: string, data: UseMandat
   const ready = pageReady && loaded && comments !== null;
   const failed = pageReady && comments === null;
 
-  const pledges = useMemo(
-    () => (ready && comments ? pledgesOf(comments, { movers: [starterId, ...(roles?.coAuthors ?? [])].filter(Boolean), now }) : NO_PLEDGES),
-    [ready, comments, starterId, roles, now],
+  const movers = useMemo(() => [starterId, ...(roles?.coAuthors ?? [])].filter(Boolean), [starterId, roles]);
+  const movesIssue = useCallback((id: string) => movers.some((m) => same(m, id)), [movers]);
+  const all = useMemo(
+    () => (ready && comments ? pledgesOf(comments, { movers, now }) : NO_PLEDGES),
+    [ready, comments, movers, now],
   );
+  // The list as the app holds it: the gate in front of the pledge button reads it (StageGate), so
+  // nothing is asked for here. Not read, it is not known, and nobody is called an outsider.
+  const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
+  const { pledges, outside } = useMemo(() => byMembership(all, Array.isArray(members) ? members : null), [all, members]);
 
   // Whoever chose "A member" is not asked for: their profile is not read to show a pledge.
   const ids = useMemo(
     () => [
       starterId,
       me,
-      ...pledges.filter((p) => p.show !== 'member').map((p) => p.author),
-      ...pledges.flatMap((p) => p.updates.filter((u) => u.logged).map((u) => u.by)),
+      ...all.filter((p) => p.show !== 'member').map((p) => p.author),
+      ...all.flatMap((p) => p.updates.filter((u) => u.logged).map((u) => u.by)),
     ].filter(Boolean),
-    [pledges, starterId, me],
+    [all, starterId, me],
   );
   const personName = usePersonNames(ids, communityId);
 
@@ -130,8 +140,12 @@ export function usePledges(issueId: string, communityId: string, data: UseMandat
     // The first word of the name the person shows, never the first name in their profile: that
     // would name someone who goes by a pseudonym.
     if (name) return p.show === 'first' ? name.split(/\s+/)[0] : name;
+    if (outside.some((other) => other.id === p.id)) {
+      const words = t('council.r.pledge.notMember', 'someone who is not a member');
+      return o.midSentence ? words : words.charAt(0).toLocaleUpperCase(locale) + words.slice(1);
+    }
     return o.midSentence ? t('pathway.shared.aMemberInline', 'a member') : t('pathway.shared.aMember', 'A member');
-  }, [profiles, t]);
+  }, [profiles, outside, t, locale]);
 
   const starterName = publicNameFor(profiles[starterId]);
   const starter = starterName || t('pathway.shared.starterFallback', "the issue's author");
@@ -159,10 +173,12 @@ export function usePledges(issueId: string, communityId: string, data: UseMandat
 
   return {
     pledges,
+    outside,
     ready,
     failed,
     now,
     isMover,
+    movesIssue,
     starter,
     starterOpening,
     starterIsMe: same(starterId, me),

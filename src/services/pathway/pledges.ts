@@ -8,7 +8,9 @@
 //
 // The contract takes any reply from anyone, so what counts is settled here, in
 // `pledgesOf`: an update from the pledger, or from the starter or a co-author who
-// says they logged it for them; a change from the pledger alone. Everything else,
+// says they logged it for them; a change from the pledger alone. Only the pledger's
+// own "done" closes a pledge: a logged one is a report, and the pledge stays open
+// until they give an update themselves. Everything else,
 // and anything this app would not have written, is left out: these words stand
 // next to a person's name.
 //
@@ -313,10 +315,15 @@ function pledgeOf(comment: IssueComment, replies: readonly IssueComment[], isMov
   updates.reverse();
 
   const last = updates[0] ?? null;
-  const state = ended ? 'ended' : last?.status === 'done' ? 'done' : pause !== null && today < pause ? 'paused' : 'open';
+  // Only the pledger closes their pledge, or opens it again.
+  const own = updates.find((u) => !u.logged) ?? null;
+  const reported = last !== null && last.logged && last.status === 'done';
+  const state = ended ? 'ended' : own?.status === 'done' ? 'done' : pause !== null && today < pause ? 'paused' : 'open';
   let nextDue: string | null = null;
   if (state === 'open' || state === 'paused') {
     if (pause !== null) nextDue = pause;
+    // Reported done by someone else: a month for the pledger to say so themselves.
+    else if (written.every === 'once' && reported) nextDue = later(by, addMonths(last.day, 1));
     else if (written.every === 'once') nextDue = last && last.day >= by ? null : by;
     else {
       const heard = [last?.day ?? '', moves[moves.length - 1]?.day ?? ''].reduce(later, madeDay);
@@ -387,6 +394,34 @@ export function reportedCounts(pledges: readonly Pledge[]): ReportedCount[] {
 export function pledgesInOrder(pledges: readonly Pledge[], me: string): Pledge[] {
   const group = (p: Pledge): number => (me && same(p.author, me) ? 0 : isStanding(p) ? 1 : p.state === 'done' ? 2 : 3);
   return [...pledges].reverse().sort((a, b) => group(a) - group(b));
+}
+
+/**
+ * One step's pledges (from `pledgesInOrder`) with each writer's first one before anyone's second:
+ * whoever writes many does not push the others out of sight. The reader's own stay on top.
+ */
+export function onePerWriterFirst(pledges: readonly Pledge[], me: string): Pledge[] {
+  const seen = new Set<string>();
+  const [first, more]: [Pledge[], Pledge[]] = [[], []];
+  for (const p of pledges) {
+    const writer = p.author.toLowerCase();
+    if ((me && same(p.author, me)) || !seen.has(writer)) first.push(p);
+    else more.push(p);
+    seen.add(writer);
+  }
+  return [...first, ...more];
+}
+
+/**
+ * The pledges of the community's members, and those of accounts that are not on its list (`outside`):
+ * a stranger can write one in an open community, and someone may have left. With no list (null, or an
+ * empty one, which no community has) nobody is called an outsider.
+ */
+export function byMembership(pledges: readonly Pledge[], members: readonly string[] | null): { pledges: Pledge[]; outside: Pledge[] } {
+  if (!members?.length) return { pledges: [...pledges], outside: [] };
+  const list = new Set(members.map((id) => id.toLowerCase()));
+  const isMember = (p: Pledge): boolean => list.has(p.author.toLowerCase());
+  return { pledges: pledges.filter(isMember), outside: pledges.filter((p) => !isMember(p)) };
 }
 
 /** The reader's soonest due update on this result, or null. */

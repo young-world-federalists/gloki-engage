@@ -42,7 +42,9 @@ const UpdateSheet: React.FC<UpdateSheetProps> = ({ onClose, issueId, pledge, nam
   const ended = pledge.state === 'ended';
   const long = (max: number) => t('council.r.form.errLong', 'Make it shorter: at most {max} characters.', { max });
   const statuses: { value: UpdateStatus; label: string; note?: string }[] = [
-    { value: 'done', label: t('council.r.update.status.done', 'Done'), note: t('council.r.updateForm.doneNote', 'Done closes the pledge.') },
+    { value: 'done', label: t('council.r.update.status.done', 'Done'), note: forOther
+      ? t('council.r.updateForm.doneNoteLog', 'The page says you reported it done. The pledge stays open until they give an update themselves.')
+      : t('council.r.updateForm.doneNote', 'Done closes the pledge.') },
     { value: 'underway', label: t('council.r.update.status.underway', 'Under way') },
     { value: 'stuck', label: t('council.r.update.status.stuck', 'Stuck') },
     { value: 'notstarted', label: t('council.r.update.status.notstarted', 'Not started') },

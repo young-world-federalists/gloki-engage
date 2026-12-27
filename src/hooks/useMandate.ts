@@ -44,7 +44,7 @@ const VOTE = 'vote' as const;
 type WinnerCause = { kind: 'text'; text: string } | { kind: 'deleted' } | { kind: 'other'; reason: string } | null;
 
 const NO_PROPERTIES: Record<string, string> = {};
-const NOT_READ: TookPart = { agreed: null, members: null, causes: null, causePeople: null };
+const NOT_READ: TookPart = { agreed: null, members: null, needed: null, notMembers: 0, causes: null, causePeople: null };
 
 export interface UseMandateResult {
   /** The mandate's words, in the shape the document and its data view use. */
@@ -227,10 +227,19 @@ export function useMandate(
   const count = useMemo(() => solutionCount(winner?.metrics), [winner]);
   const oldTarget = (count.count && src?.ratification?.indicators[count.count]?.target) || '';
   const starter = own?.author ?? '';
+  // The member list as the app holds it (the gate in front of agreeing reads it): nothing is asked for here.
+  const memberIds = useAppSelector((s) => (communityId ? s.communities.communityMembers[communityId] : undefined));
   // The seconders' ids stay here: a screen gets their number.
   const tookPart = useMemo<TookPart>(
-    () => (src ? tookPartOf({ seconders: src.seconders, starter, log, comments: src.comments }) : NOT_READ),
-    [src, starter, log],
+    () => (src ? tookPartOf({
+      seconders: src.seconders,
+      starter,
+      log,
+      memberIds: Array.isArray(memberIds) ? memberIds : null,
+      short: isShortIssue(src.properties),
+      comments: src.comments,
+    }) : NOT_READ),
+    [src, starter, log, memberIds],
   );
 
   const mandate = useMemo<PublishedMandate>(() => {
@@ -334,11 +343,16 @@ export function useMandateWords(data: UseMandateResult, issueId: string, communi
     [record, winner, details],
   );
   const personName = usePersonNames(ids, communityId);
+  const fullDay = useMemo(() => {
+    const format = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, { day: 'numeric', month: 'long', year: 'numeric' });
+    return (iso: string) => (Number.isNaN(Date.parse(iso)) ? iso : format.format(new Date(iso)));
+  }, [locale]);
   return useMemo<RecordWords>(() => ({
     community: data.communityName || t('pathway.mandate.theCommunity', 'the community'),
     title: details?.title || data.mandate.title,
     link: mandateLink(communityId, issueId, isDemoDataMode()),
     fmt,
+    fullDay,
     name: (id: string) => personName(id, { midSentence: true }),
-  }), [data.communityName, data.mandate.title, details, communityId, issueId, fmt, personName, t]);
+  }), [data.communityName, data.mandate.title, details, communityId, issueId, fmt, fullDay, personName, t]);
 }

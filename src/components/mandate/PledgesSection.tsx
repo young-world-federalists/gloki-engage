@@ -5,19 +5,22 @@
 //
 // Privacy: a pledge stands here as it is shown and as nothing more. Pledges are counted as pledges,
 // never as people, and nothing says that two of them are one person's: next to a named one, that
-// would tell whose "A member" is.
+// would tell whose "A member" is. (Under a step each writer's first one comes before anyone's second,
+// which the page does not say.) A pledge from an account that is not a member stands apart, folded,
+// and counts nowhere.
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useI18n } from '../../i18n';
 import { useAppSelector } from '../../store/hooks';
 import type { UseMandateResult } from '../../hooks/useMandate';
 import type { UsePledges } from '../../hooks/usePledges';
-import { isStanding, myNextDue, pledgesInOrder, type Pledge } from '../../services/pathway/pledges';
-import { Button, LoadingState } from '../shared';
+import { isStanding, myNextDue, onePerWriterFirst, pledgesInOrder, type Pledge } from '../../services/pathway/pledges';
+import { Button, LoadingState, WhyFold } from '../shared';
 import PledgeCard from './PledgeCard';
 import UpdateSheet from './UpdateSheet';
 import ChangePledgeSheet from './ChangePledgeSheet';
 import { RESPOND_ID } from './respondId';
+import { PLEDGES_ID } from './resultIds';
 import styles from './pledges.module.scss';
 
 export interface PledgesSectionProps {
@@ -30,8 +33,6 @@ export interface PledgesSectionProps {
   what: string;
 }
 
-/** The section's id: home's "your next update" links here. */
-const PLEDGES_ID = 'pledges';
 /** Pledges in view under each step, beside the reader's own, which always are: every step keeps in reach. */
 const SHOWN = 1;
 
@@ -43,7 +44,7 @@ const PledgesSection: React.FC<PledgesSectionProps> = ({ issueId, data, pledges:
   const wholeId = `${useId()}-whole`;
   const section = useRef<HTMLElement>(null);
   const [sheet, setSheet] = useState<{ kind: 'update' | 'change'; id: string } | null>(null);
-  const { pledges, ready, failed, now, nameOf } = held;
+  const { pledges, outside, ready, failed, now, nameOf } = held;
   const isMine = (author: string) => !!me && author.toLowerCase() === me.toLowerCase();
 
   // The browser looked for "#pledges" before the result was read: go there once it is here, to the
@@ -60,32 +61,30 @@ const PledgesSection: React.FC<PledgesSectionProps> = ({ issueId, data, pledges:
   }, [wanted, ready, failed]);
 
   const ordered = pledgesInOrder(pledges, me);
-  const onStep = (i: number) => ordered.filter((p) => p.part === i);
-  const whole = ordered.filter((p) => steps[p.part] === undefined);
-  const open = sheet && pledges.find((p) => p.id === sheet.id);
+  const onStep = (i: number) => onePerWriterFirst(ordered.filter((p) => p.part === i), me);
+  const whole = onePerWriterFirst(ordered.filter((p) => steps[p.part] === undefined), me);
+  const open = sheet && [...pledges, ...outside].find((p) => p.id === sheet.id);
   const closeSheet = () => setSheet(null);
 
-  const group = (list: Pledge[], labelledBy?: string, level: 3 | 4 = 3) => (
-    <PledgeGroup
-      pledges={list}
-      labelledBy={labelledBy}
-      isMine={isMine}
-      card={(p) => (
-        <PledgeCard
-          key={p.id}
-          ref={p.id === nextId ? next : undefined}
-          level={level}
-          pledge={p}
-          nameOf={nameOf}
-          personName={held.personName}
-          mine={isMine(p.author)}
-          isMover={held.isMover}
-          now={now}
-          onUpdate={() => setSheet({ kind: 'update', id: p.id })}
-          onChange={() => setSheet({ kind: 'change', id: p.id })}
-        />
-      )}
+  const card = (p: Pledge, level: 3 | 4, isMover: boolean) => (
+    <PledgeCard
+      key={p.id}
+      ref={p.id === nextId ? next : undefined}
+      level={level}
+      pledge={p}
+      nameOf={nameOf}
+      personName={held.personName}
+      mine={isMine(p.author)}
+      isMover={isMover}
+      now={now}
+      onUpdate={() => setSheet({ kind: 'update', id: p.id })}
+      onChange={() => setSheet({ kind: 'change', id: p.id })}
     />
+  );
+  // Whoever follows up on quiet pledges has them in view; for every other reader they stay where they are.
+  const inReach = (p: Pledge) => isMine(p.author) || (held.isMover && p.quiet !== null);
+  const group = (list: Pledge[], labelledBy?: string, level: 3 | 4 = 3) => (
+    <PledgeGroup pledges={list} labelledBy={labelledBy} inReach={inReach} card={(p) => card(p, level, held.isMover)} />
   );
 
   // The gate stands there: whoever may not pledge reads why.
@@ -153,9 +152,17 @@ const PledgesSection: React.FC<PledgesSectionProps> = ({ issueId, data, pledges:
           </p>
         )}
         <p className={`${styles.note} ${styles.screenOnly}`}>
-          {t('council.r.orgs.line', 'Organisations cannot pledge yet. Later, each will pledge with its own account.')}
+          {t('council.r.orgs.line', 'Organisations cannot pledge yet.')}
         </p>
       </div>
+      {outside.length > 0 && (
+        <div className={styles.screenOnly}>
+          <WhyFold label={t('council.r.pledges.outside', 'Pledges from accounts that are not members ({n})', { n: outside.length })}>
+            <p className={styles.note}>{t('council.r.pledges.outsideNote', 'They are not counted anywhere.')}</p>
+            <ol className={styles.list}>{pledgesInOrder(outside, me).map((p) => card(p, 3, false))}</ol>
+          </WhyFold>
+        </div>
+      )}
       {/* Paper leaves the group, and a pledge changes: it has their number and nobody's name. */}
       {ready && (
         <p className={styles.paperOnly}>
@@ -195,16 +202,17 @@ interface PledgeGroupProps {
   /** In the order they are shown, the reader's own first. */
   pledges: Pledge[];
   labelledBy?: string;
-  isMine: (author: string) => boolean;
+  /** Always in view: the reader's own, and what they look after. */
+  inReach: (p: Pledge) => boolean;
   card: (p: Pledge) => React.ReactNode;
 }
 
-/** The pledges of one step: the first and the reader's own, the others behind one row that says how many. */
-const PledgeGroup: React.FC<PledgeGroupProps> = ({ pledges, labelledBy, isMine, card }) => {
+/** The pledges of one step: the first and those in the reader's reach, the others behind one row that says how many. */
+const PledgeGroup: React.FC<PledgeGroupProps> = ({ pledges, labelledBy, inReach, card }) => {
   const { tn } = useI18n();
   const list = useRef<HTMLOListElement>(null);
   const [all, setAll] = useState(false);
-  const first = pledges.filter((p, i) => i < SHOWN || isMine(p.author));
+  const first = pledges.filter((p, i) => i < SHOWN || inReach(p));
   // A row that hides one pledge takes as much room as the pledge.
   const inView = pledges.length - first.length > 1 ? first : pledges;
   const hidden = pledges.length - inView.length;

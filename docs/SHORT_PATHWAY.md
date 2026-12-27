@@ -22,7 +22,8 @@ The create page writes it right after the issue is made. If that write fails the
 again, or to go on without dates. Until then the choice is kept in this browser, per person and issue
 (`pendingTimetable.ts`, never sent anywhere else): after a reload the issue's page offers it to its starter again while
 the issue is at Problem. A fixed length then counts from the moment of saving. One timetable is written once; after that only a date moves. A value this app
-did not write is read as none.
+did not write is read as none. So if the value can no longer be read, because an author rewrote it with another tool, the issue
+shows five steps again. Its comments, solutions and votes are untouched.
 
 ## Stages and steps
 
@@ -87,22 +88,38 @@ Cards and ballots go by the solution, not the issue: only one with a `now: ` ent
 ## The result: agree, pledge, update
 
 Every result page (`/mandate/...`), of short and older issues alike, runs: the result, the problem, "What will you do with
-it?", who took part, what we will count, who needs to do what, pledges and updates, what happened next, review, organisations,
-the line to quote. Agreeing promises nothing and can be undone. Paper and the JSON name no pledger.
+it?", who took part, what we will count, who needs to do what, pledges and updates, what happened next, review, the line to
+quote. Agreeing promises nothing and can be undone. It is public: the account and its country are stored, and the page says so
+under the button. A country is named only from three people on; the rest are one number. Paper and the JSON name no pledger.
+The quote of a members-only community has no title and no result (`quoteText`).
 
 - **A pledge is a comment** of the issue with category `pledge` and JSON as its text; an update (`pledge-update`) and a
   change of date, pause or end (`pledge-change`) are replies to it. Shapes: [FOR_OURI_seam.md](FOR_OURI_seam.md), 2026-12-26.
 - **A pledge is never a cause.** Read causes through `getComments` (`discussionApi.ts`), which leaves pledges out. Any new
   reader of raw `get_comments` must use `withoutPledges`, and give it the deleted comments too.
 - **The reducer decides what counts** (`services/pathway/pledges.ts`): updates from the pledger, or from the starter or a
-  co-author with `logged: true`; changes from the pledger alone. Anything unclear is left out, never guessed.
+  co-author with `logged: true`; changes from the pledger alone. Anything unclear is left out, never guessed. Only the pledger
+  closes a pledge as done: a logged "Done" reads "Reported done by" its logger, and updates stay due until the pledger gives one.
+- **Pledges of people who are not members** stand in a closed fold after the others and are counted nowhere: not beside a step,
+  not as open, not in the reported counts, not on home (`byMembership`; `usePledges` gives them apart as `outside`). "Said the
+  problem matters" counts members only too. The list is the one the page already holds for its stage rules, from the reader's
+  own copy of the community, open and members-only alike; nothing more is asked. **While that list is not known** (not read
+  yet, unreadable, or empty) every pledge and every "it matters" counts, as before. A list read some time ago can put a person
+  who has just joined in the fold until it is read again, and a member who left stands there too. In an open community anyone
+  can join, and then counts.
+- Each step shows one pledge per writer first, then the rest behind "Show more".
 - **Names.** The pledger picks how the page shows them: `full`, `first` (first name) or `member` ("A member").
   There is no default: the form picks nothing for them and cannot be sent without a choice.
   It changes the page only: the comment keeps its author's id. Never print more than was picked.
 - **The aim and the review date** are issue properties, one new key per change (`aim_<ms>_<writer>`, `review_<ms>_<writer>`;
-  `services/pathway/resultDates.ts`). The latest aim wins; a review date only moves later.
+  `services/pathway/resultDates.ts`). The latest wins, by its number
+  `n`; a number more than one above the highest valid one is ignored, so nobody can lock a value with a huge number. The review
+  day can be any day from tomorrow to two years ahead, earlier or later than before. Every change stays on the page: who, when
+  and what it was. `by` is only what the writer's app put there, so a name shows only if it is the starter's or a co-author's.
 - Days are `YYYY-MM-DD` on the reader's device. Use `dayOf`, `addMonths`, `dayWords`, never `new Date(day)`.
-- The next update day is kept in this browser (`services/pledgeDue.ts`) for home's "For you"; it is never sent.
+- The next update day is kept in this browser (`services/pledgeDue.ts`) for home's "For you"; it is never sent. So is what a
+  result waits for from its starter and co-authors (`services/resultTodo.ts`: no aim, a review day that has passed, quiet
+  pledges). It is written when they open the result page, so it is as old as their last visit.
 - The `stage_log` entry for leaving Problem carries `members`, so the result can say "5 of 19 members agreed".
 - A write to a part of an issue uses `ensureStagePart` (`services/contracts/stagePart.ts`); a read must not call it.
 
@@ -118,6 +135,19 @@ clock. An author with their own tools, or an older build of the app (which shows
 - Opening solutions asks for the passkey twice, and nothing opens by itself: someone has to be there.
 - The Issues page keeps one column for results, still named "Mandate", because it holds older issues too.
 - After a reload at Vote or Result, the folded "What causes it?" and "Solutions" rows show no number until opened.
+- **An issue holds a limited number of comments.** Causes, comments, pledges and updates are all comments, and `get_discussion`
+  returns them in one call. ibc-go stops an unsigned read at 10,000,000 gas and a signed one at 100,000,000. Measured:
+
+  | Average comment | Unsigned read fails at | Signed read fails at |
+  |---|---|---|
+  | 230 characters | 250 comments | not reached at 2,000 |
+  | 400 characters | 195 comments | 1,650 comments |
+  | 650 characters | 145 comments | 1,250 comments |
+
+  Unsigned reads fail first: visitors, and members whose node does not hold the issue yet. Fifteen pledgers with monthly
+  updates get there within about a year. In an open community two comments of 100 KB are enough. The result page tells the
+  starter and co-authors above 120 comments (`AuthorNotes.tsx`) and points to a follow-up issue. A paged read and a length
+  limit in a future issue source would lift it, for issues made after that.
 - Counts in updates are the pledger's own words. Nobody checks them and Gloki adds nothing up.
 - Organisations cannot pledge yet. Gloki sends no reminders; a late update shows on the page and on the pledger's home.
 - French and Swahili are drafts for native review.
@@ -152,7 +182,7 @@ the version.
 - Screens: `components/initiative/`, `pages/collaboration/IssuePage.tsx`, the create page and the feed cards.
 - Words: keys `council.p.*` in `src/i18n/council/`.
 - Solutions: `services/pathway/solutionFields.ts`, `components/initiative/stages/SolutionsBoard.tsx`.
-- Results: `services/pathway/pledges.ts`, `resultDates.ts`, `mandateRecord.ts`, `hooks/useMandate.ts`, `hooks/usePledges.ts`,
+- Results: `services/resultTodo.ts`, `services/pathway/pledges.ts`, `resultDates.ts`, `mandateRecord.ts`, `hooks/useMandate.ts`, `hooks/usePledges.ts`,
   `components/mandate/`. Words: `council.s.*` and `council.r.*`.
 - Lists learn that an issue is short from `communities.initiativeShort`, written with the stage by `fetchInitiativeStage`;
   absent means not read, and a card then names the step without a number.

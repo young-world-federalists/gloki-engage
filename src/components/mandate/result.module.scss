@@ -14,6 +14,11 @@
   @include type-heading;
 }
 
+// The short list for the authors brings the focus to a heading.
+.heading {
+  scroll-margin-top: $sticky-scroll-offset;
+}
+
 .stack {
   display: flex;
   flex-direction: column;
@@ -140,6 +145,30 @@
   display: flex;
   justify-content: space-between;
   gap: $spacing-md;
+}
+
+// The starter's and the co-authors' short list, on one line where it fits: its links are 44px high.
+.todo {
+  @include type-note;
+  color: $text;
+}
+
+.todoList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: $spacing-lg;
+}
+
+.inlineLink {
+  color: $link;
+  text-decoration: underline;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
 }
 
 .actions {

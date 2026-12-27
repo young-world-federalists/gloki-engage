@@ -176,13 +176,13 @@ const PledgeFormBody: React.FC<Omit<PledgeSheetProps, 'open'>> = ({ onClose, iss
       />
       <div className={styles.notes}>
         <WhoSees membersOnly={membersOnly} />
-        <p className={styles.note}>{t('council.r.form.canChange', 'You can move the date, pause the pledge or end it.')}</p>
+        <p className={styles.note}>{t('council.r.form.canChange', 'You can move the date, pause the pledge or end it. An ended pledge stays on the page, marked ended.')}</p>
         <p className={styles.note}>
           {starterIsMe
             ? t('council.r.form.lateYou', 'If an update is late, the page says so with the date.')
             : t('council.r.form.late', 'If an update is late, the page says so with the date, and {starter} follows up.', { starter })}
         </p>
-        <p className={styles.note}>{t('council.r.form.self', 'You pledge for yourself. An organisation will pledge with its own account, later.')}</p>
+        <p className={styles.note}>{t('council.r.form.self', 'You pledge for yourself. Organisations cannot pledge yet.')}</p>
       </div>
     </PledgeFormSheet>
   );

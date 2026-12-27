@@ -28,6 +28,7 @@ import { whoOf, type VoteWho } from './voters.ts';
 import { VOTERS, msg, msgN, msgText, type PathwayFormat } from './progressMessages.ts';
 import { bareTitle } from '../../utils/bareTitle.ts';
 import { isPledgeCategory, type IssueComment } from './pledges.ts';
+import { shortSecondsNeeded } from './shortPath.ts';
 import { plainSigns } from './solutionFields.ts';
 
 /** A solution as the record needs it: the vote's `get_proposals`, with the solutions' contract's fields. */
@@ -254,6 +255,8 @@ export interface RecordWords {
   /** The mandate's address, to quote it by. */
   link: string;
   fmt: PathwayFormat;
+  /** A day with its year, for a line that is read on its own later. */
+  fullDay: (iso: string) => string;
   /** A mover's name (never an id). */
   name: (id: string) => string;
 }
@@ -354,6 +357,10 @@ export interface TookPart {
   agreed: number | null;
   /** How many members there were when the issue left Problem, as recorded then. */
   members: number | null;
+  /** How many had to agree before solutions could open: a short issue whose member count was recorded; else null. */
+  needed: number | null;
+  /** People who agreed and are not on the member list now, left out of `agreed`; 0 while the list is not known. */
+  notMembers: number;
   /** Causes named: not deleted, and no pledges. */
   causes: number | null;
   /** The people who wrote them. */
@@ -366,6 +373,10 @@ export interface TookPartInput {
   /** The issue's starter; '' while not known. */
   starter: string;
   log: readonly StageLogEntry[];
+  /** The community's members now; null while not known, and then everyone who agreed counts. */
+  memberIds: readonly string[] | null;
+  /** The issue follows the short pathway. */
+  short: boolean;
   /** Every comment of the issue; null when they could not be read. */
   comments: readonly IssueComment[] | null;
 }
@@ -374,13 +385,17 @@ export interface TookPartInput {
 const accounts = (ids: readonly string[]): Set<string> => new Set(ids.filter(Boolean).map((id) => id.toLowerCase()));
 
 /** What the issue holds about who took part before the vote. */
-export function tookPartOf({ seconders, starter, log, comments }: TookPartInput): TookPart {
+export function tookPartOf({ seconders, starter, log, memberIds, short, comments }: TookPartInput): TookPart {
   let agreed: number | null = null;
+  let notMembers = 0;
   // Without the starter's id the number could include the starter.
   if (seconders && starter) {
     const who = accounts(seconders);
     who.delete(starter.toLowerCase());
-    agreed = who.size;
+    // Anyone may answer in an open community. No community has an empty list: that is one not read.
+    const list = memberIds?.length ? accounts(memberIds) : null;
+    agreed = list ? [...who].filter((id) => list.has(id)).length : who.size;
+    notMembers = who.size - agreed;
   }
   // The move out of Problem carries the count. A short issue normally logs that move as
   // `proposals`: it has a `discussion` entry only when its opening stopped halfway.
@@ -390,6 +405,8 @@ export function tookPartOf({ seconders, starter, log, comments }: TookPartInput)
   return {
     agreed,
     members,
+    needed: short && members !== null ? shortSecondsNeeded(members) || null : null,
+    notMembers,
     causes: causes ? causes.length : null,
     causePeople: causes ? accounts(causes.map((c) => c.author)).size : null,
   };
@@ -401,10 +418,18 @@ export function tookPartOf({ seconders, starter, log, comments }: TookPartInput)
  */
 const PLAIN = { b: '', e: '' };
 
-function agreedLine({ agreed: n, members: m }: TookPart): Msg {
+function agreedLine({ agreed: n, members: m, needed: k }: TookPart): Msg {
   if (n === null) return msg('council.r.who.agreedUnread', 'How many people said the problem matters could not be read.');
   // More people than members (someone left, or was never one): "of the members" would be false.
   if (m !== null && n <= m) {
+    // Only a community of two needs just one.
+    if (k === 1) return msg('council.r.who.agreedOfNeededOne', '{b}{n} of {m} members{e} said the problem matters (1 was needed).', { ...PLAIN, n, m });
+    if (k !== null) {
+      return msgN('council.r.who.agreedOfNeeded', n, {
+        one: '{b}{n} of {m} members{e} said the problem matters ({k} were needed).',
+        other: '{b}{n} of {m} members{e} said the problem matters ({k} were needed).',
+      }, { ...PLAIN, n, m, k });
+    }
     return msgN('council.r.who.agreedOf', n, {
       one: '{b}{n} of {m} members{e} said the problem matters.',
       other: '{b}{n} of {m} members{e} said the problem matters.',
@@ -417,10 +442,13 @@ function agreedLine({ agreed: n, members: m }: TookPart): Msg {
 }
 
 /** What the count of people who agreed leaves out or cannot say. */
-function agreedNotes({ agreed: n, members: m }: TookPart): Msg[] {
+function agreedNotes({ agreed: n, members: m, notMembers }: TookPart): Msg[] {
   if (n === null) return [];
   return [
     msg('council.r.who.starterOut', 'The starter is not counted among those who said the problem matters.'),
+    ...(notMembers > 0
+      ? [msg('council.r.who.notMembers', 'Also said so, but not on the member list now, so not counted: {n}.', { n: notMembers })]
+      : []),
     ...(m === null
       ? [msg('council.r.who.membersUnrecorded', 'How many members there were then was not recorded.')]
       : n > m ? [msg('council.r.who.membersThen', 'Members when the issue moved on: {m}.', { m })] : []),
@@ -466,7 +494,7 @@ export function tookPartLines(rec: MandateRecord, took: TookPart): Msg[] {
     agreedLine(took),
     votedShort(rec),
     openOrSecret(rec),
-    msg('council.r.who.binds', '{b}Not audited.{e} It binds no one, pledges included.', PLAIN),
+    msg('council.r.who.binds', '{b}Not audited.{e} It binds no one. Pledges bind no one either.', PLAIN),
   ];
 }
 
@@ -543,6 +571,20 @@ export const AGREES = (n: number): Msg =>
 
 /** The rule under the count. */
 export const AGREE_RULE = (): Msg => msg('council.r.agree.rule', 'Agreeing is not a promise.');
+
+/** A country is named from this many people on: in a small group a country can be a person. */
+const COUNTRY_MIN = 3;
+/** People whose profile names no country (the contract writes this for them). */
+const NO_COUNTRY = 'OTHER';
+
+/** The people who agree, by country, most first: a country with fewer than three is only in `others`. */
+export function agreesByCountry(byCountry: Readonly<Record<string, number>>): { named: [string, number][]; others: number } {
+  const named = Object.entries(byCountry)
+    .filter(([country, n]) => country !== NO_COUNTRY && n >= COUNTRY_MIN)
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+  const all = Object.values(byCountry).reduce((sum, n) => sum + n, 0);
+  return { named, others: all - named.reduce((sum, [, n]) => sum + n, 0) };
+}
 
 /** When the issue moved from step to step, as the movers' apps recorded it; or that it was not recorded. */
 export function dateLines(rec: MandateRecord, w: RecordWords): Msg[] {
@@ -625,24 +667,27 @@ export function auditLines(rec: MandateRecord, w: RecordWords): Msg[] {
   return out;
 }
 
-/** Item 8: how to quote the result. */
-export function quoteLine(rec: MandateRecord, w: RecordWords): Msg {
-  const base = { community: w.community, title: w.fmt.quote(bareTitle(w.title)), n: rec.voters, link: w.link };
-  const { ending, eligible: v, secret } = rec;
-  if (!ending) {
-    return secret
-      ? msg('council.a.quoteSecretNoDate', 'To quote this result: {community}, {title}, secret vote, {n} voted, not audited, not binding. {link}', base)
-      : msg('council.a.quoteOpenNoDate', 'To quote this result: {community}, {title}, open vote, {n} voted, not audited, not binding. {link}', base);
-  }
-  const date = w.fmt.day(ending.at);
-  if (v === null) {
-    return secret
-      ? msg('council.a.quoteSecretNoTotal', 'To quote this result: {community}, {title}, {date}, secret vote, {n} voted, not audited, not binding. {link}', { ...base, date })
-      : msg('council.a.quoteOpenNoTotal', 'To quote this result: {community}, {title}, {date}, open vote, {n} voted, not audited, not binding. {link}', { ...base, date });
-  }
-  return secret
-    ? msg('council.a.quoteSecret', 'To quote this result: {community}, {title}, {date}, secret vote, {n} of {v} voted, not audited, not binding. {link}', { ...base, date, v })
-    : msg('council.a.quoteOpen', 'To quote this result: {community}, {title}, {date}, open vote, {n} of {v} voted, not audited, not binding. {link}', { ...base, date, v });
+/**
+ * The line to quote a result by, which may be read alone and long after: the date has its year. In a
+ * community anyone may read it names the issue and the winning solution; a members-only community's
+ * names neither, like the message its members share (services/pathway/messages.ts). `membersOnly`
+ * null: not known, so as members-only.
+ */
+export function quoteText(t: TFunction, rec: MandateRecord, w: RecordWords, membersOnly: boolean | null): string {
+  const n = rec.voters;
+  const v = rec.eligible;
+  const open = membersOnly === false;
+  const winner = rec.winner ? bareTitle(rec.winner.text) : '';
+  const facts = [
+    w.community,
+    open ? w.fmt.quote(bareTitle(w.title)) : '',
+    open && winner ? t('council.a.quote.winner', 'most hearts: {solution}', { solution: w.fmt.quote(winner) }) : '',
+    rec.ending ? w.fullDay(rec.ending.at) : '',
+    rec.secret ? t('council.a.quote.secret', 'secret vote') : t('council.a.quote.open', 'open vote'),
+    v === null ? t('council.a.quote.voted', '{n} voted', { n }) : t('council.a.quote.votedOf', '{n} of {v} voted', { n, v }),
+    t('council.a.quote.limits', 'not audited, not binding'),
+  ];
+  return t('council.a.quote.line', 'To quote this result: {facts}. {link}', { facts: facts.filter(Boolean).join(', '), link: w.link });
 }
 
 /**

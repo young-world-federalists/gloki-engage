@@ -14,6 +14,7 @@ import ImpactAssessmentCard from '../initiative/ImpactAssessmentCard';
 import { msg } from '../../services/pathway/progressMessages';
 import AimSheet from './AimSheet';
 import FactText from './FactText';
+import { COUNT_ID } from './resultIds';
 import styles from './result.module.scss';
 
 /** Counts in view; the earlier ones wait behind one row. */
@@ -37,6 +38,20 @@ const CountSection: React.FC<CountSectionProps> = ({ issueId, communityId, data,
   const day = (d: string) => dayWords(d, locale, held.now);
 
   const aimText = aim?.now.aim || oldTarget;
+  const aimSet = (): string => {
+    if (!aim) return t('council.r.count.aimOld', 'Who set it, and when, was not recorded.');
+    const { by, setAt } = aim.now;
+    const words = { name: setter(by, { midSentence: true }), date: day(dayOf(Date.parse(setAt))), was: aim.was?.aim ?? '' };
+    // The record says who set it, and nobody checks that: only an author could have.
+    if (held.movesIssue(by)) {
+      return aim.was
+        ? t('council.r.count.aimByWas', 'Set by {name} on {date}, was: {was}', words)
+        : t('council.r.count.aimBy', 'Set by {name} on {date}', words);
+    }
+    return aim.was
+      ? t('council.r.count.aimOnWas', 'Set on {date}, was: {was}', words)
+      : t('council.r.count.aimOn', 'Set on {date}', words);
+  };
 
   // The other signs its writer or an old review named, each with the target the old panel saved for it.
   const more = mandate.indicators
@@ -69,8 +84,8 @@ const CountSection: React.FC<CountSectionProps> = ({ issueId, communityId, data,
   const earlier = reported.slice(SHOWN);
 
   return (
-    <section className={styles.section} aria-labelledby="result-count">
-      <h2 id="result-count" className={styles.heading}>{t('council.r.count.heading', 'What we will count')}</h2>
+    <section className={styles.section} aria-labelledby={COUNT_ID}>
+      <h2 id={COUNT_ID} tabIndex={-1} className={styles.heading}>{t('council.r.count.heading', 'What we will count')}</h2>
       <div className={styles.stack}>
         {count.count
           ? <p className={styles.text}>{count.count}</p>
@@ -91,19 +106,7 @@ const CountSection: React.FC<CountSectionProps> = ({ issueId, communityId, data,
             </li>
           </ul>
         )}
-        {aimText && (
-          <p className={styles.note}>
-            {!aim
-              ? t('council.r.count.aimOld', 'Who set it, and when, was not recorded.')
-              : aim.was
-                ? t('council.r.count.aimByWas', 'Set by {name} on {date}, was: {was}', {
-                  name: setter(aim.now.by, { midSentence: true }), date: day(dayOf(Date.parse(aim.now.setAt))), was: aim.was.aim,
-                })
-                : t('council.r.count.aimBy', 'Set by {name} on {date}', {
-                  name: setter(aim.now.by, { midSentence: true }), date: day(dayOf(Date.parse(aim.now.setAt))),
-                })}
-          </p>
-        )}
+        {aimText && <p className={styles.note}>{aimSet()}</p>}
         {held.isMover && (
           <button type="button" className={`${styles.textButton} ${styles.screenOnly}`} onClick={() => setSetting(true)}>
             {aimText ? t('council.r.count.changeAim', 'Change the aim') : t('council.r.count.setAim', 'Set the aim')}

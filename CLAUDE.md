@@ -157,14 +157,16 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   reducer in `services/pathway/pledges.ts` says whose reply counts, because the contract takes any. No request per
   pledge: they come with the comments `useMandate` reads. A pledger is named only through `usePledges().nameOf`
   (they chose how), and never on paper or in the JSON. The aim and the review day are issue properties, one per
-  change (`services/pathway/resultDates.ts`). One `AgreeWithResult` per screen. See `ARCHITECTURE.md`.
+  change (`services/pathway/resultDates.ts`); the review day may move earlier or later, and every change shows. Only the
+  pledger closes a pledge. Pledges of non-members stand in a fold and count nowhere (`usePledges().outside`). One `AgreeWithResult` per screen. See `ARCHITECTURE.md`.
 - **Short pathway** (26 Dec 2026, [docs/SHORT_PATHWAY.md](./docs/SHORT_PATHWAY.md)): an issue with a `timetable` property is
   short: Problem (causes are named there), Solutions, Vote, then its Result. Never change an older issue's steps or add a
   timetable to one. The contract's five stages stay; use `pathStage`, `shortFormat` and `stageLabel` to name one. Pledges,
   their updates and changes are comments: every reader of causes must skip them (`getComments` or `withoutPledges`), and the
   reducer in `services/pathway/pledges.ts` alone decides what counts. A pledger shown as `member` or `first` is never named
   further on the page. `solutionFields.ts` is the only reader of `other:` and `now: `. All of it is an app rule, no contract
-  change. Code: `services/pathway/` (`shortPath.ts`, `solutionFields.ts`, `pledges.ts`, `resultDates.ts`),
+  change. Publish it to staging and main in one sitting and never roll either back past it: an older build lists a pledge as a
+  cause, with its writer's name. Code: `services/pathway/` (`shortPath.ts`, `solutionFields.ts`, `pledges.ts`, `resultDates.ts`),
   `services/contracts/timetable.ts`, `components/initiative/`, `components/mandate/`; words `council.p|s|r.*`.
 - **Who votes** (25 Dec 2026): in a members-only community, an issue raised from `MEMBERS_VOTE_FROM` on is
   voted on by every member on the list when the vote starts, recorded as a `v: 2` plan whose voters are the

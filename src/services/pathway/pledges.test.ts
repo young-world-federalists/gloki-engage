@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   PLEDGE, PLEDGE_CHANGE, PLEDGE_MAX, PLEDGE_UPDATE, WHOLE_RESULT,
-  addMonths, dayOf, dayWords, isDay, isPledgeCategory, isStanding, issueCommentsOf, myNextDue, newChange, newPledge, newUpdate,
-  pledgesInOrder, pledgesOf, reportedCounts, withoutPledges,
+  addMonths, dayOf, dayWords, isDay, isPledgeCategory, isStanding, issueCommentsOf, byMembership, myNextDue, newChange, newPledge, newUpdate,
+  onePerWriterFirst, pledgesInOrder, pledgesOf, reportedCounts, withoutPledges,
   type ChangeForm, type IssueComment, type Pledge, type PledgeForm, type UpdateForm,
 } from './pledges.ts';
 
@@ -145,6 +145,35 @@ test('done closes it, a later status opens it again; after the end nothing count
     change(p, '2027-01-22', { kind: 'end', why: 'another reason' }), change(p, '2027-01-22', { kind: 'date', to: '2030-01-01' })], '2029-01-01');
   assert.deepEqual([ended.state, ended.ended, ended.updates, ended.moves, ended.nextDue, ended.quiet],
     ['ended', { day: '2027-01-20', why: 'I moved away' }, [], [], null, null]);
+});
+
+test('a logged "done" is a report: the pledge stays open, with updates due, until the pledger says so', () => {
+  const p = pledge();
+  const logged = update(p, '2027-01-20', { status: 'done', logged: true }, AMINA);
+  const reported = one([p, logged]);
+  assert.deepEqual([reported.state, isStanding(reported), reported.nextDue, reported.updates[0].logged], ['open', true, '2027-04-20', true]);
+  assert.deepEqual(one([p, logged], '2027-04-21').quiet, { kind: 'since', day: '2027-01-20' });
+  assert.equal(one([p, logged, update(p, '2027-01-25', { status: 'done' })]).state, 'done');
+  assert.equal(one([p, logged, update(p, '2027-01-25')]).state, 'open');
+  // Nor does a logged update undo the pledger's own "done".
+  assert.equal(one([p, update(p, '2027-01-15', { status: 'done' }), logged]).state, 'done');
+  assert.equal(one([p, update(p, '2027-01-15', { status: 'done' }), update(p, '2027-01-16', { logged: true }, AMINA)]).state, 'done');
+  // One update, when done: a month from the report, never before its own date.
+  const once = pledge({ every: 'once', by: '2027-02-01' });
+  assert.equal(one([once, update(once, '2027-02-03', { status: 'done', logged: true }, AMINA)], '2027-02-04').nextDue, '2027-03-03');
+  const early = pledge({ every: 'once', by: '2027-06-01' });
+  assert.equal(one([early, update(early, '2027-01-20', { status: 'done', logged: true }, AMINA)]).nextDue, '2027-06-01');
+});
+
+test('one pledge per writer first, and pledges from outside the member list apart', () => {
+  const many = [1, 2, 3].map((n) => pledge({ text: `s${n}` }, `2027-01-1${n}`, SOMEONE));
+  const all = read([...many, pledge({ text: 'kofi' }, '2027-01-05'), pledge({ text: 'amina' }, '2027-01-04', AMINA), pledge({ text: 'kofi 2' }, '2027-01-03')]);
+  const words = (list: Pledge[]) => list.map((p) => p.text);
+  assert.deepEqual(words(onePerWriterFirst(pledgesInOrder(all, ''), '')), ['s3', 'kofi', 'amina', 's2', 's1', 'kofi 2']);
+  assert.deepEqual(words(onePerWriterFirst(pledgesInOrder(all, KOFI), KOFI.toLowerCase())), ['kofi', 'kofi 2', 's3', 'amina', 's2', 's1']);
+  const split = byMembership(all, [KOFI.toLowerCase(), AMINA]);
+  assert.deepEqual([split.pledges.length, words(split.outside)], [3, ['s1', 's2', 's3']]);
+  for (const unknown of [null, []]) assert.deepEqual([byMembership(all, unknown).pledges.length, byMembership(all, unknown).outside], [6, []]);
 });
 
 test('replies count in the order they were written; equal times keep the contract order', () => {

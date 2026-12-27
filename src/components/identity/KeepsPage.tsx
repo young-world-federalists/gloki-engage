@@ -29,6 +29,9 @@ const KeepsPage: React.FC = () => {
         // `Comment` in sol/GlokiEngageInitiative.sol: a pledge, its updates and changes are comments with the
         // categories in services/pathway/pledges.ts.
         t('council.r.keeps.pledges', 'Your pledges on a result, and the updates and changes on them.'),
+        // `struct Stake` (`voter`, `country`) in sol/GlokiEngageInitiative.sol; `get_stakes` answers every reader of the
+        // issue (`seen(pass)`: in a members-only community its members).
+        t('council.r.keeps.agree', 'Which results you agree with, with your country. Anyone who can read the issue can see that.'),
         // `struct Member` (`agent`, `at`) in sol/GlokiEngageCommunity.sol.
         t('council.c.keeps.communities', 'Which communities you belong to, and when you joined.'),
         // Open: `Ballot.voter` and `get_allocations` (any reader of the issue) in sol/GlokiEngageInitiative.sol.

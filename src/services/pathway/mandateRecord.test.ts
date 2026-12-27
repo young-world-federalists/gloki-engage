@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   AGREES,
   AGREE_RULE,
+  agreesByCountry,
   auditLines,
   dateLines,
   endingLines,
@@ -14,7 +15,7 @@ import {
   optionLines,
   optionText,
   needsVoterList,
-  quoteLine,
+  quoteText,
   reachLines,
   signsOf,
   tookPartLines,
@@ -70,6 +71,7 @@ const WORDS: RecordWords = {
   title: 'Our well is dirty.',
   link: 'https://gloki.example/mandate/c/i',
   fmt: FMT,
+  fullDay: (iso) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Nairobi' }).format(new Date(iso)),
   name: (id) => NAMES[id] ?? 'A member',
 };
 
@@ -128,7 +130,7 @@ test('an older vote: today\'s count, a winner, and the record says what it does 
   assert.deepEqual(auditLines(rec, WORDS).map((m) => say(m)), [
     'Whether every ballot came from a verified member was not recorded when the vote ended.',
   ]);
-  assert.equal(say(quoteLine(rec, WORDS)), 'To quote this result: Kibera Water, “Our well is dirty”, open vote, 3 voted, not audited, not binding. https://gloki.example/mandate/c/i');
+  assert.equal(quoteText(t, rec, WORDS, false), 'To quote this result: Kibera Water, “Our well is dirty”, most hearts: “Clean the well”, open vote, 3 voted, not audited, not binding. https://gloki.example/mandate/c/i');
 });
 
 test('a short issue: its dates name its own steps, and solutions opened in two moves are said once', () => {
@@ -145,9 +147,9 @@ test('a short issue: its dates name its own steps, and solutions opened in two m
   // The count written when the issue left Problem comes back from the stored property, on either entry.
   const again = [at('proposals', -72, AMINA, 14), at('proposals', -71, BEN), at('vote', 0, AMINA)];
   for (const stored of [log, [again[0], again[2]], again]) {
-    const took = tookPartOf({ seconders: [AMINA, BEN], starter: AMINA, log: parseStageLog(stageLogValue(stored)), comments: [] });
+    const took = tookPartOf({ seconders: [AMINA, BEN], starter: AMINA, log: parseStageLog(stageLogValue(stored)), memberIds: null, short: true, comments: [] });
     assert.equal(took.members, 14);
-    assert.equal(say(tookPartLines(rec, took)[0]), '1 of 14 members said the problem matters.');
+    assert.equal(say(tookPartLines(rec, took)[0]), '1 of 14 members said the problem matters (3 were needed).');
   }
 });
 
@@ -175,7 +177,7 @@ test('a planned open vote: the ballot\'s hearts only, the recorded counts, dates
     'All 3 ballots came from verified members of Kibera Water.',
     '1 ballot gave hearts to solutions that were not on the ballot. Those hearts are not counted.',
   ]);
-  assert.equal(say(quoteLine(rec, WORDS)), 'To quote this result: Kibera Water, “Our well is dirty”, Sat 9 Jan, open vote, 3 of 9 voted, not audited, not binding. https://gloki.example/mandate/c/i');
+  assert.equal(quoteText(t, rec, WORDS, false), 'To quote this result: Kibera Water, “Our well is dirty”, most hearts: “Clean the well”, 9 January 2027, open vote, 3 of 9 voted, not audited, not binding. https://gloki.example/mandate/c/i');
 });
 
 test('a fixed close that was moved later: every change, from and to, by its mover', () => {
@@ -298,7 +300,11 @@ test('a members vote: a ballot from outside the list is not counted, and is said
     'All 2 counted ballots came from people on the voter list.',
     '1 ballot came from a person who could not vote. It is not counted.',
   ]);
-  assert.equal(say(quoteLine(rec, WORDS)), 'To quote this result: Kibera Water, “Our well is dirty”, Sat 9 Jan, open vote, 2 of 3 voted, not audited, not binding. https://gloki.example/mandate/c/i');
+  assert.equal(quoteText(t, rec, WORDS, false), 'To quote this result: Kibera Water, “Our well is dirty”, most hearts: “Clean the well”, 9 January 2027, open vote, 2 of 3 voted, not audited, not binding. https://gloki.example/mandate/c/i');
+  // Members only, or not known: neither the issue nor what won.
+  for (const closed of [true, null]) {
+    assert.equal(quoteText(t, rec, WORDS, closed), 'To quote this result: Kibera Water, 9 January 2027, open vote, 2 of 3 voted, not audited, not binding. https://gloki.example/mandate/c/i');
+  }
 });
 
 test('a members vote whose end was not recorded still knows how many could vote; without its list there is no record', () => {
@@ -332,7 +338,7 @@ test('a secret members vote: the poll\'s totals, and who had a ballot paper', ()
   assert.equal(reach[0], 'Who could vote: 4 of the 5 people who were members of Kibera Water when the vote started, the ones with a ballot paper. A member let each of them in. Gloki has not checked that each account is a different person.');
   assert.equal(reach[2], 'Secret vote: ballots carry no name.');
   assert.equal(reach[3], '2 of the 5 people who were members when the vote started had joined in the 7 days before.');
-  assert.match(say(quoteLine(rec, WORDS)), /secret vote, 3 of 4 voted, not audited, not binding\./);
+  assert.match(quoteText(t, rec, WORDS, false), /secret vote, 3 of 4 voted, not audited, not binding\./);
 });
 
 test('a plan this app cannot read, and a demo community open to anyone: no rule is claimed', () => {
@@ -357,18 +363,20 @@ const COMMENTS = issueCommentsOf({
   7: { id: '7', author: CAROL, text: 'Ready', parentId: '', timestamp: 7, category: 'ready' },
 });
 function took(over: Partial<TookPartInput> = {}): TookPart {
-  return tookPartOf({ seconders: [BEN, CAROL], starter: AMINA, log: [{ ...LOG[0], members: 14 }], comments: COMMENTS, ...over });
+  return tookPartOf({ seconders: [BEN, CAROL], starter: AMINA, log: [{ ...LOG[0], members: 14 }], memberIds: null, short: false, comments: COMMENTS, ...over });
 }
 const TOOK: TookPart[] = [
   took(),
   took({ log: LOG }),
   took({ comments: [] }),
   took({ seconders: null, comments: null }),
+  took({ short: true, memberIds: [BEN] }),
+  took({ short: true, log: [{ ...LOG[0], members: 2 }] }),
 ];
 const saidOf = (rec: ReturnType<typeof mandateRecord>, t: TookPart) => tookPartLines(rec, t).map((m) => say(m));
 const moreOf = (rec: ReturnType<typeof mandateRecord>, t: TookPart) => tookPartMore(rec, t, WORDS).map((m) => say(m));
 const STARTER_OUT = 'The starter is not counted among those who said the problem matters.';
-const BINDS = 'Not audited. It binds no one, pledges included.';
+const BINDS = 'Not audited. It binds no one. Pledges bind no one either.';
 
 test('who agreed: the starter is never counted, whatever the case of the ids', () => {
   assert.equal(took().agreed, 2);
@@ -434,6 +442,26 @@ test('who took part, a members vote with recent joiners: the list and the joiner
   assert.equal(more[3], '1 of the people who could vote joined in the 7 days before the vote started.');
 });
 
+test('a short issue says how many were needed; members alone are counted once the list is known', () => {
+  const rec = mandateRecord(input());
+  assert.equal(saidOf(rec, took({ short: true }))[0], '2 of 14 members said the problem matters (3 were needed).');
+  assert.equal(saidOf(rec, took({ short: true, log: [{ ...LOG[0], members: 2 }] }))[0], '2 of 2 members said the problem matters (1 was needed).');
+  // Not recorded, or a community of one: nothing is said about it.
+  assert.equal(took({ short: true, log: LOG }).needed, null);
+  assert.equal(took({ short: true, log: [{ ...LOG[0], members: 1 }] }).needed, null);
+  const known = took({ memberIds: [AMINA, BEN.toLowerCase()] });
+  assert.deepEqual([known.agreed, known.notMembers], [1, 1]);
+  assert.equal(saidOf(rec, known)[0], '1 of 14 members said the problem matters.');
+  assert.equal(moreOf(rec, known)[1], 'Also said so, but not on the member list now, so not counted: 1.');
+  for (const memberIds of [null, []]) assert.deepEqual([took({ memberIds }).agreed, took({ memberIds }).notMembers], [2, 0]);
+});
+
+test('who agrees, by country: none with fewer than three people is named', () => {
+  assert.deepEqual(agreesByCountry({ KE: 3, TZ: 5, FR: 2, DE: 1, OTHER: 4 }), { named: [['TZ', 5], ['KE', 3]], others: 7 });
+  assert.deepEqual(agreesByCountry({ FR: 1, DE: 1 }), { named: [], others: 2 });
+  assert.deepEqual(agreesByCountry({}), { named: [], others: 0 });
+});
+
 test('agreeing with the result is a plain count', () => {
   assert.equal(say(AGREES(1)), '1 person agrees with the result');
   assert.equal(say(AGREES(3)), '3 people agree with the result');
@@ -453,11 +481,16 @@ test('every record sentence reads in French and Swahili, with its numbers', () =
     mandateRecord(input({ plan: membersPlan({ mode: 'secret', listed: 5, recent: 2 }), secret: true, log: MEMBERS_LOG, allocations: { b1: {}, b2: {} } })),
   ];
   for (const lang of ['fr', 'sw'] as const) {
+    const tl = ((key: string, _en: string, vars?: Record<string, string | number>) => {
+      assert.ok(DICTS[lang][key], `${lang} has ${key}`);
+      return interpolate(DICTS[lang][key], vars);
+    }) as never;
     for (const rec of recs) {
+      assert.ok(!/\{\w+\}/.test(quoteText(tl, rec, WORDS, false)));
       const msgs = [
         ...votedLines(rec, WORDS), ...reachLines(rec, WORDS),
         ...TOOK.flatMap((took) => [...tookPartLines(rec, took), ...tookPartMore(rec, took, WORDS)]), AGREES(4), AGREE_RULE(),
-        ...dateLines(rec, WORDS), ...endingLines(rec, WORDS), ...auditLines(rec, WORDS), quoteLine(rec, WORDS),
+        ...dateLines(rec, WORDS), ...endingLines(rec, WORDS), ...auditLines(rec, WORDS),
         methodLine(100), methodLine(null), ...(noWinnerLine(rec, FMT) ? [noWinnerLine(rec, FMT)!] : []),
         ...optionLines(rec).flatMap((l) => [l.hearts, ...(l.people ? [l.people] : [])]),
       ];

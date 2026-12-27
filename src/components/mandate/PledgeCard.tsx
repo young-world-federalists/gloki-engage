@@ -3,6 +3,7 @@ import { Button, WhyFold } from '../shared';
 import { useI18n } from '../../i18n';
 import { dayOf, dayWords, isStanding, type Pledge, type PledgeEvery, type PledgeUpdate, type UpdateStatus } from '../../services/pathway/pledges';
 import type { PersonName } from '../../hooks/usePersonNames';
+import { pledgeRowId } from './resultIds';
 import styles from './pledges.module.scss';
 
 export interface PledgeCardProps {
@@ -90,7 +91,7 @@ const PledgeCard: React.FC<PledgeCardProps> = ({ pledge, nameOf, personName, min
   const labelled = (key: string) => ({ id: `${id}-${key}`, 'aria-labelledby': `${id}-${key} ${nameId}`, 'aria-describedby': textId });
 
   return (
-    <li ref={ref} className={styles.item} tabIndex={-1}>
+    <li ref={ref} id={pledgeRowId(pledge.id)} className={styles.item} tabIndex={-1}>
       <Name id={nameId} className={styles.name}>{mine ? t('council.r.pledge.nameYou', '{name} (you)', { name }) : name}</Name>
       <p id={textId} className={styles.words}>{pledge.text}</p>
       {pledge.scope && <p className={styles.note}>{t('council.r.pledge.scope', 'How much: {scope}', { scope: pledge.scope })}</p>}
@@ -119,7 +120,7 @@ const PledgeCard: React.FC<PledgeCardProps> = ({ pledge, nameOf, personName, min
                 <button type="button" className={styles.textButton} {...labelled('correct')} onClick={onUpdate}>{t('council.r.pledge.correct', 'Correct this update')}</button>
               )}
               {acts === 'log' && (
-                <button type="button" className={styles.textButton} {...labelled('log')} onClick={onUpdate}>{t('council.r.pledge.log', 'Log an update')}</button>
+                <button type="button" className={styles.textButton} {...labelled('log')} onClick={onUpdate}>{t('council.r.pledge.log', 'Log an update for them')}</button>
               )}
             </Acts>
           )}
@@ -157,9 +158,13 @@ const Update: React.FC<UpdateProps> = ({ update, pledger, personName, day }) => 
     stuck: t('council.r.update.status.stuck', 'Stuck'),
     notstarted: t('council.r.update.status.notstarted', 'Not started'),
   };
+  const logger = personName(update.by, { midSentence: true });
+  // Someone else's "done" is a report: the pledge stays open until the pledger says so.
+  const reported = update.logged && update.status === 'done';
+  const said = reported ? t('council.r.update.reportedDone', 'Reported done by {logger}', { logger }) : status[update.status];
   return (
     <p className={styles.words}>
-      <strong className={styles.fact}>{t('council.r.update.line', '{date}: {status}.', { date: day(update.day), status: status[update.status] })}</strong>{' '}
+      <strong className={styles.fact}>{t('council.r.update.line', '{date}: {status}.', { date: day(update.day), status: said })}</strong>{' '}
       {update.text}
       {update.link && (
         <>
@@ -169,10 +174,10 @@ const Update: React.FC<UpdateProps> = ({ update, pledger, personName, day }) => 
           </a>
         </>
       )}
-      {update.logged && (
+      {update.logged && !reported && (
         <span className={styles.soft}>
           {' '}
-          {t('council.r.update.loggedFor', 'Logged by {logger} for {name}, given at a meeting', { logger: personName(update.by, { midSentence: true }), name: pledger })}
+          {t('council.r.update.loggedFor', 'Logged by {logger} for {name}', { logger, name: pledger })}
         </span>
       )}
     </p>

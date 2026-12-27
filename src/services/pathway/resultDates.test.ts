@@ -53,31 +53,60 @@ test('the vote closed at the earlier of the two times that are known', () => {
 });
 
 const CLOSED = new Date(2027, 7, 31, 18).toISOString();
-const START = { on: '2028-02-29', was: null, setBy: null, setAt: null };
-const review = (on: string, day: number): [string, string] => [`review_${day}_x`, JSON.stringify({ v: 1, on, setAt: at(day).toISOString(), by: ME })];
+const START = { on: '2028-02-29', changes: [], n: 0 };
+const T0 = new Date(2027, 8, 1, 12).getTime(); // 1 Sep 2027
+const review = (on: string, day: number, over: object = {}): [string, string] =>
+  [`review_${day}_x`, JSON.stringify({ v: 1, on, setAt: new Date(T0 + day * 86_400_000).toISOString(), by: ME, ...over })];
+const reviewed = (...list: [string, string][]) => reviewOf(Object.fromEntries(list), CLOSED);
+const steps = (r: ReturnType<typeof reviewOf>) => r?.changes.map((c) => [c.from, c.to]);
 
-test('the review day: six months on, then later days only', () => {
+test('the review day: six months on, then the day set last, earlier or later, with every change', () => {
   assert.deepEqual(reviewOf({}, CLOSED), START);
   assert.deepEqual(reviewOf(null, null), null);
   assert.deepEqual(reviewOf({}, 'soon'), null);
-  const moved = { on: '2028-05-01', was: '2028-02-29', setBy: ME, setAt: at(3).toISOString() };
-  assert.deepEqual(reviewOf(Object.fromEntries([review('2028-05-01', 3)]), CLOSED), moved);
-  // Earlier, the same, or no day at all: ignored.
-  assert.deepEqual(reviewOf(Object.fromEntries([review('2028-05-01', 3), review('2028-04-30', 4), review('2028-05-01', 5), review('2028-06-31', 6)]), CLOSED), moved);
-  assert.deepEqual(reviewOf(Object.fromEntries([review('2028-01-01', 3)]), CLOSED), START);
+  const back = reviewed(review('2028-05-01', 3), review('2028-01-15', 4, { by: OTHER }));
+  assert.equal(back?.on, '2028-01-15');
+  assert.deepEqual(back?.changes[0], { from: '2028-05-01', to: '2028-01-15', by: OTHER, setAt: new Date(T0 + 4 * 86_400_000).toISOString() });
+  assert.deepEqual(steps(back), [['2028-05-01', '2028-01-15'], ['2028-02-29', '2028-05-01']]);
+  // The same day again, or no day at all: no change.
+  assert.deepEqual(steps(reviewed(review('2028-05-01', 3), review('2028-05-01', 5), review('2028-06-31', 6))), [['2028-02-29', '2028-05-01']]);
   // No closing recorded: the first day set starts it.
-  assert.deepEqual(reviewOf(Object.fromEntries([review('2028-05-01', 3)]), null), { ...moved, was: null });
+  assert.deepEqual(steps(reviewOf(Object.fromEntries([review('2028-05-01', 3)]), null)), [[null, '2028-05-01']]);
 });
 
-test('newReviewDate: a day, after today, later than the one it has; it reads back', () => {
-  const made = newReviewDate('2028-05-01', START, '2027-09-01', ME, at(3));
+test('no entry can lock the review day: out of reach, a number that skips ahead, a clock that runs ahead', () => {
+  assert.deepEqual(reviewed(review('2999-12-31', 3), review('2020-01-01', 4)), START);
+  assert.deepEqual(reviewed(review('2028-05-01', 3, { n: Number.MAX_SAFE_INTEGER })), START);
+  const ahead = [review('2029-05-01', 500, { n: 1 })];
+  const current = reviewed(...ahead);
+  assert.equal(current?.on, '2029-05-01');
+  const made = newReviewDate('2028-04-01', current, '2027-09-10', OTHER, new Date(T0 + 9 * 86_400_000));
   assert.ok(made.ok);
-  assert.equal(made.key, `review_${at(3).getTime()}_abcdef01`);
-  assert.equal(reviewOf({ [made.key]: made.value }, CLOSED)?.on, '2028-05-01');
-  assert.deepEqual(newReviewDate('', START, '2027-09-01', ME), { ok: false, why: 'missing' });
-  assert.deepEqual(newReviewDate('2028-02-29', START, '2027-09-01', ME), { ok: false, why: 'notLater' });
-  assert.deepEqual(newReviewDate('2028-05-01', START, '2028-05-01', ME), { ok: false, why: 'notLater' });
-  assert.equal(newReviewDate('2027-09-02', null, '2027-09-01', ME).ok, true);
+  assert.equal(reviewed(...ahead, [made.key, made.value])?.on, '2028-04-01');
+});
+
+test('newReviewDate: from tomorrow to two years ahead, not the day it has; it reads back', () => {
+  const now = new Date(T0);
+  const made = newReviewDate('2027-09-02', START, '2027-09-01', ME, now);
+  assert.ok(made.ok);
+  assert.equal(made.key, `review_${T0}_abcdef01`);
+  assert.deepEqual([reviewed([made.key, made.value])?.on, reviewed([made.key, made.value])?.n], ['2027-09-02', 1]);
+  const last = newReviewDate('2029-09-01', START, '2027-09-01', ME, now);
+  assert.ok(last.ok);
+  assert.equal(reviewed([last.key, last.value])?.on, '2029-09-01');
+  const why = (on: string) => newReviewDate(on, START, '2027-09-01', ME);
+  assert.deepEqual(why(''), { ok: false, why: 'missing' });
+  assert.deepEqual(why('2028-02-29'), { ok: false, why: 'same' });
+  for (const on of ['2027-09-01', '2029-09-02', '2207-02-01']) assert.deepEqual(why(on), { ok: false, why: 'range' });
+});
+
+test('an aim whose number skips ahead is ignored, and one that follows the highest wins', () => {
+  const entry = (aim: string, day: number, n: number, by = ME): [string, string] => [`aim_${day}_x`, JSON.stringify({ v: 1, aim, setAt: at(day).toISOString(), by, n })];
+  const read = (...list: [string, string][]) => aimOf(Object.fromEntries(list));
+  assert.equal(read(entry('Honest', 3, 1), entry('For ever', 4, Number.MAX_SAFE_INTEGER))?.now.aim, 'Honest');
+  assert.equal(read(entry('Honest', 3, 1), entry('Skips', 4, 3))?.now.aim, 'Honest');
+  assert.equal(read(entry('Honest', 3, 1), entry('Next', 4, 2), entry('After', 5, 3))?.now.aim, 'After');
+  assert.equal(read(entry('Alone', 4, 7)), null);
 });
 
 test('an aim set after one from a device whose clock runs ahead still counts', () => {
