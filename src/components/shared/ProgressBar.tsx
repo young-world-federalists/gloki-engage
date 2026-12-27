@@ -37,7 +37,7 @@ interface ProgressBarProps {
 
 /**
  * Canonical determinate progress bar (m6 kit extraction — replaces the QVFlow
- * track, AdoptionFramework progressFill, and SharedStatement barFill copies).
+ * track and SharedStatement barFill copies).
  * Token colours, dark-mode track, reduced-motion aware.
  */
 const ProgressBar: React.FC<ProgressBarProps> = ({

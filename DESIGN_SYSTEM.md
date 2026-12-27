@@ -796,7 +796,7 @@ bar matches the page.
 
 **Law (S22): all determinate bars render through the shared `<ProgressBar>`**
 (`src/components/shared/ProgressBar.tsx` — the m6 kit extraction; QVFlow,
-AdoptionFramework, SharedStatement, and — since W5 — `SolutionsBoard`'s two
+SharedStatement, and — since W5 — `SolutionsBoard`'s two
 threshold bars (`size="sm"`, side-by-side) and `IdentityTrust`'s verify bar
 (`size="md"`) converged onto it):
 - `value`/`max` drive `aria-valuenow/max`; `label` (translated) is required
@@ -808,8 +808,7 @@ threshold bars (`size="sm"`, side-by-side) and `IdentityTrust`'s verify bar
   `primary → success` on completion and the background transition animates it
 - Transition: width/background `$transition-base`; reduced-motion aware
 - Sanctioned exceptions (S22 review): QVFlow's `.regbar` stacked results strip
-  and ConvictionStaking's `.countryBar` share bars are `role="img"`-style
-  distribution visuals, not progress bars; ProblemVoteFlow's threshold bar
+  is a `role="img"`-style distribution visual, not a progress bar; ProblemVoteFlow's threshold bar
   needs a marker overlay `<ProgressBar>` can't express yet — its convergence
   (plus its missing `role="progressbar"`) is logged in MASTER_TODO §7
 

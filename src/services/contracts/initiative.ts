@@ -110,7 +110,7 @@ export async function resolveInitiativeStageContract(
   // stage. Mirrors useFlowContract.ts's isSingleContract short-circuit for
   // every read-only summary/preview call site that resolves a stage contract
   // without going through that hook (the issue page's sections, box and cards,
-  // VotePreview.tsx, useLiveBackers.ts and the like) — without this, they'd keep
+  // VotePreview.tsx and the like) — without this, they'd keep
   // trying get_stage_contract (nonexistent on the real contract) and the
   // get_details[stageKey] fallback (also nonexistent), always resolving to
   // null and silently freezing their readiness/summary data at empty.
