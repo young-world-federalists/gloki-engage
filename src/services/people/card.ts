@@ -19,9 +19,12 @@ export interface PersonCardView {
   links: string[];
   keyRecord: string;
   inbox: string;
+  /** The device that reads their messages, as signed by them: checked in messages/inner.ts. */
+  device: string;
 }
 
 const KEY_RECORD_HEX = 2 + 1258 * 2;
+const DEVICE_RECORD_HEX = 2 + 135 * 2;
 const ID = /^0x[0-9a-f]{64}$/i;
 
 const text = (value: unknown, max: number): string => (typeof value === 'string' && value.length <= max ? value : '');
@@ -31,9 +34,9 @@ function cardFrom(id: string, owner: string, answer: unknown): PersonCardView | 
   if (!answer || typeof answer !== 'object') return null;
   const named = answer as Record<string, unknown>;
   // Several results come as a list; named fields are read too.
-  const [cardOwner, about, links, keyRecord, inbox] = Array.isArray(answer)
+  const [cardOwner, about, links, keyRecord, inbox, device] = Array.isArray(answer)
     ? (answer as unknown[])
-    : [named.cardOwner, named.text, named.urls, named.record, named.box];
+    : [named.cardOwner, named.text, named.urls, named.record, named.box, named.deviceRecord];
   if (typeof cardOwner !== 'string' || cardOwner.toLowerCase() !== owner.toLowerCase()) return null;
   return {
     id,
@@ -44,6 +47,7 @@ function cardFrom(id: string, owner: string, answer: unknown): PersonCardView | 
       .slice(0, 3),
     keyRecord: typeof keyRecord === 'string' && keyRecord.length === KEY_RECORD_HEX ? keyRecord.toLowerCase() : '',
     inbox: typeof inbox === 'string' && ID.test(inbox) ? inbox : '',
+    device: typeof device === 'string' && device.length === DEVICE_RECORD_HEX ? device.toLowerCase() : '',
   };
 }
 

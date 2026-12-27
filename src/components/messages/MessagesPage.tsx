@@ -6,7 +6,9 @@ import { useMessages } from '../../hooks/useMessages';
 import { formatDateTime } from '../../utils/formatDateTime';
 import TurnOnMessages from './TurnOnMessages';
 import CodeEntry from './CodeEntry';
-import SaveCode, { type PendingCode } from './SaveCode';
+import SaveCode from './SaveCode';
+import DeviceNotices, { ElsewhereNotice } from './DeviceNotices';
+import type { TurningOn } from '../../services/messages';
 import RequestCard from './RequestCard';
 import { usePeerName } from './usePeerName';
 import { conversationPath, SETTINGS_PATH } from './paths';
@@ -17,7 +19,7 @@ const MessagesPage: React.FC = () => {
   const { status, requests, conversations, loading, failed, reload } = useMessages();
   const nameOf = usePeerName(conversations.map((c) => c.peer));
   // Held here, above the states: the code must stay on screen whatever the status does meanwhile.
-  const [pending, setPending] = useState<PendingCode | null>(null);
+  const [pending, setPending] = useState<TurningOn | null>(null);
 
   if (pending) return <SaveCode pending={pending} onDone={() => { setPending(null); reload(); }} />;
   if (failed || status === 'unreachable') {
@@ -27,10 +29,13 @@ const MessagesPage: React.FC = () => {
   if (status === 'off') return <TurnOnMessages onCode={setPending} />;
   if (status === 'needs-code') return <CodeEntry onCode={setPending} onOpened={() => reload()} />;
 
+  if (status === 'elsewhere') return <ElsewhereNotice onCode={setPending} onOpened={() => reload()} />;
+
   const none = requests.length === 0 && conversations.length === 0;
 
   return (
     <div className={styles.stack}>
+      <DeviceNotices onCode={setPending} />
       {requests.length > 0 && (
         <section className={styles.section}>
           <h2>{t('people.messages.requests', 'Requests')}</h2>

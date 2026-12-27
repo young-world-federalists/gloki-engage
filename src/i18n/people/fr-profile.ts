@@ -2,10 +2,10 @@ import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
   'people.keeps.page': 'Votre page publique, si vous en ajoutez une : quelques lignes sur vous et vos liens.',
-  'people.keeps.sent': 'Les messages et les demandes de message que vous envoyez, verrouillés avant de quitter votre téléphone, avec qui les a envoyés et quand.',
-  'people.keeps.blocks': 'Qui vous avez bloqué et de qui vous avez supprimé les demandes, sous forme verrouillée.',
+  'people.keeps.sent': 'Les messages et les demandes de message que vous envoyez, chiffrés avant de quitter votre téléphone, avec qui les a envoyés et quand.',
+  'people.keeps.blocks': 'Qui vous avez bloqué et de qui vous avez supprimé les demandes, sous forme chiffrée.',
   'people.keeps.where': 'Une demande de message est gardée sur le nœud de la personne à qui elle est destinée. Une conversation est gardée sur le nœud de la personne qui l’a acceptée.',
-  'people.keeps.browser': 'Si vous activez les messages, ce navigateur garde aussi votre clé de messages, les clés des personnes à qui vous écrivez, la liste de vos conversations, les demandes que vous avez envoyées et les messages qui attendent de partir. La déconnexion ne les supprime pas. Les réglages des messages le peuvent.',
+  'people.keeps.browser': 'Si vous activez les messages, ce navigateur garde aussi les messages que vous avez envoyés et ouverts ici, vos clés de messages, les clés des personnes à qui vous écrivez et ce qui attend de partir. Une personne qui tient votre téléphone déverrouillé peut les lire. La déconnexion ne les supprime pas. Les réglages des messages le peuvent.',
   'people.keeps.operator': 'La personne qui gère un nœud peut lire ce qui y est enregistré, sauf le texte des messages et votre liste de blocage. Le reste n’est pas encore chiffré.',
   'people.keeps.traffic': 'Les serveurs ne peuvent pas ouvrir vos messages, mais ils voient qui écrit à qui, quand, et à peu près la longueur d’un message.',
   'people.keeps.takes': 'Toute personne qui trouve votre profil peut voir que vous recevez des messages, et peut voir quand quelqu’un vous laisse une demande, pas qui.',
@@ -14,10 +14,10 @@ const fr: Dictionary = {
   'people.keeps.profileReaders': 'Toute personne qui a l’adresse de votre profil peut lire votre nom, votre photo, votre pays et votre langue, sans se connecter.',
   'people.keeps.pageReaders': 'Toute personne qui obtient l’adresse de votre page publique peut la lire, sans se connecter.',
   'people.keeps.pageHidden': 'Vous pouvez masquer votre page publique. Votre serveur garde l’ancien texte dans ses registres, et les copies que des personnes ont enregistrées restent.',
-  'people.keeps.code': 'Sans votre code de messages, un nouveau téléphone ou navigateur ne peut pas ouvrir vos anciens messages.',
+  'people.keeps.code': 'Sur un nouveau téléphone ou navigateur, vos anciens messages ne reviennent qu’à partir d’une copie que vous avez choisi de garder, et seulement avec votre code de messages.',
   'people.keeps.block': 'Un blocage vous cache une personne. Il ne vous cache pas à elle et n’enlève pas ce qu’elle a envoyé.',
   'people.keeps.copy': 'Rien ne peut être effacé des registres d’un serveur, et la personne à qui vous écrivez peut copier ce que vous envoyez.',
-  'people.keeps.unchecked': 'Aucun expert extérieur n’a encore vérifié les messages, et vous devez aussi faire confiance à votre téléphone, à votre propre serveur et à ce site.',
+  'people.keeps.unchecked': 'Le code de chiffrement des messages vient de Matrix. Aucun expert extérieur n’a encore vérifié la façon dont Gloki l’utilise, et vous devez aussi faire confiance à votre téléphone, à votre propre serveur et à ce site.',
   'people.person.title': 'Page publique',
   'people.person.unknownTitle': 'Gloki ne trouve pas cette personne',
   'people.person.unknownBody': 'Ouvrez sa page à partir de son nom dans une communauté ou une conversation.',
@@ -54,6 +54,7 @@ const fr: Dictionary = {
   'people.home.messages.one': '{n} nouveau message',
   'people.home.messages.other': '{n} nouveaux messages',
   'people.keeps.opens': 'Le serveur qui garde une conversation peut voir quand vous ouvrez Gloki et quand vous ouvrez cette conversation.',
+  'people.keeps.backup': 'Une copie chiffrée de vos messages, si vous avez choisi d’en garder une.',
 };
 
 export default fr;

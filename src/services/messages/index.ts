@@ -5,6 +5,8 @@ export {
   block,
   canWriteTo,
   decline,
+  deviceNotice,
+  dismissNotices,
   dropWaiting,
   forgetHere,
   keepWriting,
@@ -13,6 +15,7 @@ export {
   listRequests,
   markRead,
   onChange,
+  openHere,
   openWithCode,
   readConversation,
   retry,
@@ -21,6 +24,7 @@ export {
   sendRequest,
   sentRequest,
   setCompared,
+  setCopy,
   showCode,
   startAgain,
   status,
@@ -28,6 +32,7 @@ export {
   turnOn,
   unblock,
 } from './engine';
+export type { TurningOn } from './engine';
 export { MAX_MESSAGE_CHARS, MAX_REQUEST_CHARS } from './types';
 export type {
   CanWrite,
@@ -35,6 +40,7 @@ export type {
   ConversationSummary,
   ConversationView,
   Delivery,
+  DeviceNotice,
   MessageRequest,
   MessagesStatus,
   SafetyCode,

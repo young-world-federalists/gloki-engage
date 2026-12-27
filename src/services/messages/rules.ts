@@ -273,26 +273,6 @@ export function canWriteTo(f: WriteFacts): CanWrite | null {
 export const keyChanged = (pinned: string | undefined, current: string): boolean =>
   !!pinned && !!current && !same(pinned, current);
 
-// ─── Sending ───────────────────────────────────────────────────────────────
-
-export interface Sent {
-  seq: number;
-  /** The sender's clock inside the message, in seconds. */
-  sentAt: number;
-  text: string;
-}
-
-/**
- * After a timeout or a refusal: whether the message is in the contract after
- * all. `mine` are the reader's stored messages; only those after the last one
- * confirmed (`ownSeq`) can be it, so the same words sent twice are two messages.
- * Null: seal it again with the next number.
- */
-export function storedSeq(item: { text: string; at: number }, ownSeq: number, mine: readonly Sent[]): number | null {
-  const at = Math.floor(item.at / 1000);
-  return mine.find((m) => m.seq > ownSeq && m.sentAt === at && m.text === item.text)?.seq ?? null;
-}
-
 // ─── Reading ───────────────────────────────────────────────────────────────
 
 /**
@@ -318,32 +298,42 @@ export function unreadCount(notes: Notes, peer: string, read: number, peerCount:
 
 export type StoredLine =
   | { sender: 'me' | 'them'; seq: number; at: number; text: string }
-  | { sender: 'me' | 'them'; seq: number; at: number; failed: 'cannot-open' | 'newer-app' };
+  | { sender: 'me' | 'them'; seq: number; at: number; failed: 'cannot-open' | 'newer-app' | 'not-yet' | 'elsewhere' };
 
 /**
  * A conversation's lines: what the contract holds (arrival order, the peer's
- * blocked ones left out), the key changes, then what still waits on the device.
+ * blocked ones left out), the changes of key and device, then what still waits
+ * on the device. A run of messages another device had is one line.
  */
 export function buildLines(
   notes: Notes,
   peer: string,
   stored: readonly StoredLine[],
-  changedAt: readonly number[],
+  changed: { key: readonly number[]; device: readonly number[] },
   waiting: readonly { id: string; text: string; at: number }[],
   delivery: Delivery,
 ): ConversationLine[] {
-  const lines: ConversationLine[] = stored
-    .filter((m) => m.sender === 'me' || !isHidden(notes, peer, m.seq))
-    .map((m) => {
-      const base = { id: `${m.sender}:${m.seq}`, mine: m.sender === 'me', at: m.at };
-      return 'text' in m
-        ? { kind: 'message', ...base, text: m.text, delivery: 'sent' }
-        : { kind: 'unreadable', ...base, reason: m.failed };
-    });
+  const lines: ConversationLine[] = [];
+  for (const m of stored) {
+    if (m.sender === 'them' && isHidden(notes, peer, m.seq)) continue;
+    const base = { id: `${m.sender}:${m.seq}`, at: m.at };
+    const mine = m.sender === 'me';
+    if ('text' in m) lines.push({ kind: 'message', ...base, mine, text: m.text, delivery: 'sent' });
+    else if (m.failed !== 'elsewhere') lines.push({ kind: 'unreadable', ...base, mine, reason: m.failed });
+    else {
+      const last = lines[lines.length - 1];
+      if (last?.kind !== 'elsewhere') lines.push({ kind: 'elsewhere', ...base, from: m.sender });
+      else if (last.from !== m.sender) last.from = 'both';
+    }
+  }
   // A change before the oldest line shown goes first; each goes before the first later line.
-  for (const at of [...changedAt].sort((a, b) => a - b)) {
-    const next = lines.findIndex((l) => l.at > at);
-    lines.splice(next < 0 ? lines.length : next, 0, { kind: 'key-changed', id: `key:${at}`, at });
+  const changes = [
+    ...changed.key.map((at) => ({ kind: 'key-changed', id: `key:${at}`, at }) as const),
+    ...changed.device.map((at) => ({ kind: 'device-changed', id: `device:${at}`, at }) as const),
+  ];
+  for (const change of changes.sort((a, b) => a.at - b.at)) {
+    const next = lines.findIndex((l) => l.at > change.at);
+    lines.splice(next < 0 ? lines.length : next, 0, change);
   }
   for (const w of waiting) lines.push({ kind: 'message', id: w.id, mine: true, text: w.text, at: w.at, delivery });
   return lines;

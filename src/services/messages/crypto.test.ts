@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { createHash, createPublicKey, hkdfSync, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { decryptContent, encryptContent, fromHex, toHex, utf8 } from '../crypto/index.ts';
+import { decryptContent, fromHex, toHex, utf8 } from '../crypto/index.ts';
 import {
   MessageError, createEpoch, decodeEpoch, encodeEpoch, formatRecoveryCode, messageEpoch, newRecoveryRoot, openEpoch,
   openMessage, openNotes, packPointer, packRequest, parseKeyRecord, parseRecoveryCode, personKeys, safetyDigits,
-  sealMessage, sealNotes, unpackIntro, type EpochRecord, type MessageErrorCode,
+  openChunk, sealChunk, sealMessage, sealNotes, unpackIntro, CHUNK_ROOM, type EpochRecord, type MessageErrorCode,
 } from './crypto.ts';
 import { ALICE, BOB, CARD, ROOT_A, ROOT_B, THREAD, build, seeded } from './vectors/cases.ts';
 
@@ -31,8 +31,8 @@ const fromBob = { thread: THREAD, me: BOB, peer: ALICE };
 const made = await createEpoch(fromAlice, 1, alice, bPub);
 const bobOpen = await openEpoch(fromBob, made.record, bob, bPub, aPub);
 const bobReads = (record: EpochRecord, c = fromBob) => openEpoch(c, record, bob, bPub, aPub);
-const hello = { seq: 1, sentAt: 1_790_000_000, got: 0, text: 'yes' };
-const sealed = sealMessage(fromAlice, made.open, hello);
+const hello = seeded('payload')(480);
+const sealed = sealMessage(fromAlice, made.open, 1, hello);
 
 test('fixed vectors', async () => {
   assert.deepEqual(await build(), JSON.parse(readFileSync(new URL('./vectors/dm1.json', import.meta.url), 'utf8')));
@@ -55,8 +55,7 @@ test('the written format, rebuilt with node:crypto', () => {
   assert.ok(verify(null, signed, key, fromHex(r.signature)));
   const ref = Buffer.concat([hi, u32(1)]);
   const payload = decryptContent({ ring: id, secret: bobOpen.secret, context: { contract: THREAD, scope: 'dm', author: ALICE, ref }, envelope: sealed });
-  assert.equal(payload.length, 128);
-  assert.deepEqual([...payload.subarray(0, 14)], [1, ...u32(hello.sentAt), ...u32(0), 0, 3, ...utf8('yes')]);
+  assert.deepEqual(payload, hello);
   let digest = sha(utf8('gloki/dm/v1/code'), lo, alice.record);
   for (let i = 1; i < 5000; i++) digest = sha(digest);
   const group = (i: number) => String(digest.readUIntBE(i * 5, 5) % 100000).padStart(5, '0');
@@ -150,40 +149,8 @@ test('every byte of an envelope counts', () => {
   assert.throws(() => messageEpoch('zz'), anyFailure);
 });
 
-test('padding sizes', () => {
-  const size = (text: string) => sealMessage(fromAlice, made.open, { ...hello, text }).length;
-  assert.deepEqual([size(''), size('yes'), size('a'.repeat(20)), size('a'.repeat(117))], [234, 234, 234, 234]);
-  assert.equal(size('a'.repeat(200)), 314);
-  assert.equal(size('a'.repeat(2000)), 2138);
-  assert.equal(size('👋'.repeat(2000)), 8282);
-});
-
-test('text limits in code points and bytes', () => {
-  const seal = (text: string) => sealMessage(fromAlice, made.open, { ...hello, text });
-  for (const text of ['a'.repeat(2000), '👋'.repeat(2000)]) {
-    assert.equal(openMessage(fromBob, bobOpen, ALICE, 1, seal(text)).text, text);
-  }
-  assert.throws(() => seal('a'.repeat(2001)), fails('too-long'));
-  assert.throws(() => seal('👋'.repeat(2001)), fails('too-long'));
-});
-
-/** Alice's envelope around any payload, as a newer or a broken app might write it. */
-const raw = (payload: Uint8Array) =>
-  encryptContent({
-    ring: conversation(), epoch: 1, secret: made.open.secret, plaintext: payload,
-    context: { contract: THREAD, scope: 'dm', author: ALICE, ref: Uint8Array.from([...fromHex(BOB), 0, 0, 0, 1]) },
-  });
-function conversation() {
-  const lp = (b: Uint8Array) => [b.length >> 8, b.length & 255, ...b];
-  const bytes = [...lp(utf8('gloki/dm/v1/conversation')), ...lp(fromHex(THREAD)), ...fromHex(ALICE), ...fromHex(BOB)];
-  return createHash('sha256').update(Uint8Array.from(bytes)).digest();
-}
-
 test('unknown versions ask for a newer app', async () => {
   const newer = fails('newer-app');
-  const payload = new Uint8Array(128);
-  payload[0] = 2;
-  assert.throws(() => openMessage(fromBob, bobOpen, ALICE, 1, raw(payload)), newer);
   const envelope = sealed.slice();
   envelope[2] = 2;
   assert.throws(() => openMessage(fromBob, bobOpen, ALICE, 1, envelope), newer);
@@ -192,20 +159,6 @@ test('unknown versions ask for a newer app', async () => {
   await assert.rejects(bobReads({ ...made.record, wrapLo: made.record.wrapLo, wrapHi: flip(made.record.wrapHi, 2) }), anyFailure);
   const notes = sealNotes(ROOT_A, CARD, 1, '{}');
   assert.throws(() => openNotes(ROOT_A, CARD, 1, flip(notes, 2)), newer);
-});
-
-test('broken payloads do not open', () => {
-  const base = () => { const p = new Uint8Array(128); p[0] = 1; return p; };
-  const long = base();
-  long[9] = 0xff;
-  const tail = base();
-  tail[127] = 1;
-  const badText = base();
-  badText[10] = 1;
-  badText[11] = 0xff;
-  for (const p of [new Uint8Array(0), base().subarray(0, 127), long, tail, badText]) {
-    assert.throws(() => openMessage(fromBob, bobOpen, ALICE, 1, raw(p)), fails('cannot-open'));
-  }
 });
 
 test('bad key records', () => {
@@ -273,12 +226,26 @@ test('notes: padded, and bound to card, version and root', () => {
   assert.throws(() => size(16286), fails('too-long'));
 });
 
+test('chunks of the copy: padded, and bound to contract, place and root', () => {
+  const lines = utf8('[["a",1,2,3,"four"]]');
+  const chunk = sealChunk(ROOT_A, CARD, 7, lines);
+  assert.equal(fromHex(chunk).length, 2048);
+  assert.deepEqual(openChunk(ROOT_A, CARD, 7, chunk), lines);
+  const no = fails('cannot-open');
+  for (const index of [6, 8]) assert.throws(() => openChunk(ROOT_A, CARD, index, chunk), no);
+  assert.throws(() => openChunk(ROOT_A, flip(CARD, 0), 7, chunk), no);
+  assert.throws(() => openChunk(ROOT_B, CARD, 7, chunk), no);
+  assert.throws(() => openChunk(ROOT_A, CARD, 7, flip(chunk, 500)), no);
+  // Notes and chunks of one root and one contract do not pass for each other.
+  assert.throws(() => openChunk(ROOT_A, CARD, 7, sealNotes(ROOT_A, CARD, 7, '{}')), anyFailure);
+  assert.equal(fromHex(sealChunk(ROOT_A, CARD, 0, new Uint8Array(CHUNK_ROOM))).length, 16384);
+  assert.throws(() => sealChunk(ROOT_A, CARD, 0, new Uint8Array(CHUNK_ROOM + 1)), fails('too-long'));
+});
+
 test('intros: round trip', () => {
   const request = { thread: THREAD, keyRecord: toHex(alice.record), epoch1: encodeEpoch(made.record), envelope: toHex(sealed) };
   const data = packRequest(request);
   assert.deepEqual(unpackIntro(data), { kind: 'request', ...request });
-  const longest = packRequest({ ...request, envelope: toHex(sealMessage(fromAlice, made.open, { ...hello, text: '👋'.repeat(500) })) });
-  assert.ok(fromHex(longest).length <= 8192);
   assert.throws(() => packRequest({ ...request, envelope: toHex(new Uint8Array(4362)) }), fails('too-long'));
   const pointer = packPointer({ thread: THREAD, contract: CARD });
   assert.equal(fromHex(pointer).length, 65);

@@ -17,22 +17,23 @@ words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
 
-## 2026-12-26: public pages and messages (`PersonCard.sol`, `Inbox.sol`, `Conversation.sol`, new)
+## 2026-12-26: public pages and messages (`PersonCard.sol`, `Inbox.sol`, `Conversation.sol`, `Backup.sol`, new)
 
-Three new contracts, no change to any old one. How they are used, the limits and the checks:
+Four new contracts, no change to any old one. How they are used, the limits and the checks:
 [MESSAGES.md](./MESSAGES.md). Sources in `services/contractSources.ts` (`PEOPLE_SOURCES`), in
 `TRUSTED_SOURCES` only in a build that shows the parts. All are used by the owner and guests; all answer
 `approve_partner` with false; no write returns a value and none emits.
 
-No function of the three is on an `exclude` list, `set_messages` included: the node's page would show
+No function of the four is on an `exclude` list, `set_messages` included: the node's page would show
 2,500 characters of hex nobody can judge, a passkey does not stop a dishonest node, and readers are
 protected by the key each device pins and the warning when it changes.
 
 | Contract | Functions |
 |---|---|
-| `PersonCard` (public, no guests) | `set_page(text, urls)`, `set_messages(record, box)`, `put_notes(next, sealedNotes)`, `get_card()` (anyone), `get_notes()` (owner) |
+| `PersonCard` (public, no guests) | `set_page(text, urls)`, `set_messages(record, box, next, deviceRecord)`, `set_device(next, deviceRecord)`, `put_notes(next, sealedNotes)`, `get_card()` (anyone), `get_notes()` and `get_device()` (owner) |
 | `Inbox` | `introduce(data)` (never reverts), `set_open(on)`, `get_state()` and `get_intros(from, limit <= 20)` (owner) |
 | `Conversation(peer, thread, epoch1, first)` | `send(seq, envelope)`, `new_epoch(n, record)`, `get_state()`, `get_epochs(from, limit <= 4)`, `get_messages(from, limit <= 50)` (the two) |
+| `Backup(key)` (no one joins) | `add(index, chunk)`, `set_open(on)`, `get_state()`, `get_chunks(from, limit <= 10)` (owner) |
 
 `from` counts from 0 in all three paged views (slots in the inbox, so order by `serial`; arrival order in a
 conversation). The client returns a view with several outputs as an array in their order, and `uint64`

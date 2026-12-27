@@ -43,10 +43,12 @@ const KeepsPage: React.FC = () => {
         // `Verified.vouchers` and `struct Vouch` in sol/GlokiVerification.sol.
         t('council.c.keeps.vouches', 'Who vouched for whom.'),
         // `struct Msg` (`sender`, `at`, `envelope`) in sol/Conversation.sol and `Intro` in sol/Inbox.sol; the text
-        // is locked first: services/messages/crypto.ts.
-        ...when(messages, t('people.keeps.sent', 'Messages and message requests you send, locked before they leave your phone, with who sent them and when.')),
+        // is encrypted first: services/messages/inner.ts and crypto.ts.
+        ...when(messages, t('people.keeps.sent', 'Messages and message requests you send, encrypted before they leave your phone, with who sent them and when.')),
         // `put_notes` in sol/PersonCard.sol; `sealNotes` in services/messages/crypto.ts.
-        ...when(messages, t('people.keeps.blocks', 'Whom you blocked and whose requests you deleted, locked.')),
+        ...when(messages, t('people.keeps.blocks', 'Whom you blocked and whose requests you deleted, encrypted.')),
+        // sol/Backup.sol, filled by services/messages/copy.ts only after the choice in SaveCode.tsx or the settings.
+        ...when(messages, t('people.keeps.backup', 'An encrypted copy of your messages, if you chose to keep one.')),
       ],
     },
     {
@@ -68,7 +70,7 @@ const KeepsPage: React.FC = () => {
         t('council.c.keeps.browser', "In this browser: your language, drafts you have not sent, what you last saw (so Gloki can show what changed), your ballot paper for secret votes, and what you chose in them. Anyone who can use this browser can find it. Clearing the browser's data removes them."),
         // services/messages/store.ts (IndexedDB `gloki-messages`); signing out leaves it, `forgetHere`
         // (components/messages/MessagesSettings.tsx) removes it.
-        ...when(messages, t('people.keeps.browser', 'If you turn on messages, this browser also keeps your message key, the keys of the people you write to, the list of your conversations, requests you sent and messages waiting to go. Signing out does not remove them. Message settings can.')),
+        ...when(messages, t('people.keeps.browser', 'If you turn on messages, this browser also keeps the messages you sent and opened here, your message keys, the keys of the people you write to, and what is waiting to go. Someone who holds your unlocked phone can read them. Signing out does not remove them. Message settings can.')),
       ],
     },
     {
@@ -91,7 +93,7 @@ const KeepsPage: React.FC = () => {
         // A conversation is read through its host's node, signed by the reader: at each app start
         // (`takeInAll`) and when the page is open (`readConversation`), services/messages/engine.ts.
         ...when(messages, t('people.keeps.opens', 'The server that keeps a conversation can see when you open Gloki and when you open that conversation.')),
-        // `got` in the message payload, services/messages/crypto.ts. There is no read mark.
+        // `got` in the message, services/messages/inner.ts. There is no read mark.
         ...when(messages, t('people.keeps.got', 'A message you send tells the other person how far you have received theirs. It never says whether you read them.')),
         // components/messages/ReportSheet.tsx: a `mailto:` to CONTACT_EMAIL with the chosen texts.
         ...when(messages, t('people.keeps.report', 'If you report messages, you send their words as readable text, by email, to the Gloki volunteers.')),
@@ -121,8 +123,8 @@ const KeepsPage: React.FC = () => {
         // `set_page` in sol/PersonCard.sol overwrites; the node keeps every record.
         ...when(pages, t('people.keeps.pageHidden', 'You can hide your public page. Your server keeps the old text in its records, and copies people saved stay.')),
         // The root is in this browser and in the code only: services/messages/store.ts, `openWithCode` and
-        // `startAgain` in services/messages/engine.ts.
-        ...when(messages, t('people.keeps.code', 'Without your message code, a new phone or browser cannot open your old messages.')),
+        // `startAgain` in services/messages/engine.ts. What comes back: `restoreCopy` in services/messages/copy.ts.
+        ...when(messages, t('people.keeps.code', 'On a new phone or browser, your old messages come back only from a copy you chose to keep, and only with your message code.')),
         // `block` in services/messages/engine.ts writes the own card only.
         ...when(messages, t('people.keeps.block', 'A block hides a person from you. It does not hide you from them or remove what they sent.')),
         // Neither sol/Inbox.sol nor sol/Conversation.sol removes what a node has recorded.
@@ -140,7 +142,7 @@ const KeepsPage: React.FC = () => {
         // no service worker, no Notification API.
         t('council.c.keeps.noMail', 'It sends you no email and no notification.'),
         // docs/MESSAGES.md, the limits; services/crypto/README.md: not reviewed.
-        ...when(messages, t('people.keeps.unchecked', 'No outside expert has checked messages yet, and you also have to trust your phone, your own server and this website.')),
+        ...when(messages, t('people.keeps.unchecked', 'The encryption code for messages comes from Matrix. No outside expert has checked how Gloki uses it yet, and you also have to trust your phone, your own server and this website.')),
       ],
     },
   ];

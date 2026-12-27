@@ -100,7 +100,8 @@ Earlier steps are context rows (`IssueSection` with `contextRow`), read-only: "T
 **Public pages and messages** (26 Dec 2026, behind `profiles` and `messages` in `features.ts`, off on the main site): `PersonPage`
 shows what a person chose to publish; `/identity/messages` holds requests, conversations and settings. Each person has a
 public `PersonCard` and an `Inbox` on their own node; a `Conversation` is deployed on the node of whoever accepts, with the
-other as its one guest. Text is locked on the device. Design, formats and limits: [docs/MESSAGES.md](docs/MESSAGES.md).
+other as its one guest. Text is encrypted on the device, by Matrix's Olm (`tools/olm-wasm`) inside a layer of ours; one
+device at a time reads, and a `Backup` contract holds an encrypted copy for those who chose one. Design, formats and limits: [docs/MESSAGES.md](docs/MESSAGES.md).
 
 ## Flows
 

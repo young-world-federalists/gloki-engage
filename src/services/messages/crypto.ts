@@ -1,6 +1,7 @@
-// The encryption of one-to-one messages: what a person's device does so that the
-// servers that keep a conversation cannot open it. The protocol is in
-// docs/MESSAGES.md. No network and no storage here: pinning keys and remembering
+// The outer layer of one-to-one messages, and the keys of a person. The words
+// themselves are sealed by Olm first (inner.ts); this layer keeps them closed
+// also if the curve Olm rests on is broken one day, and hides which devices
+// write. The protocol is in docs/MESSAGES.md. No network and no storage here: pinning keys and remembering
 // the highest epoch are the caller's work. Not checked by an outside expert.
 //
 //   root          20 random bytes, shown to the person as the recovery code
@@ -13,7 +14,7 @@
 //                 | keyIdLo | keyIdHi | keyCheck | sha256(wrapLo) | sha256(wrapHi)
 //   message       content envelope of services/crypto; contract = thread, scope = "dm",
 //                 author = sender, ref = recipient(20) | seq u32
-//   payload       01 | sentAt u32 | got u32 | textLen u16 | UTF-8 text | zeros to at least 128 B
+//   payload       what Olm sealed, with what the reader needs to open it: inner.ts
 //   intro         01 | thread(32) | key record(1258) | epoch 1(2540) | envelope             (request)
 //                 02 | thread(32) | contract id(32)                                         (pointer)
 import { ed25519 } from '@noble/curves/ed25519.js';
@@ -36,19 +37,14 @@ import {
   wrapEpochSecret,
 } from '../crypto/index.ts';
 
-const MAX_DM_CHARS = 2000;
-const MAX_DM_BYTES = 8000;
-
 const ROOT_LENGTH = 20;
 const DEVICE_RECORD = 1222;
 const KEY_RECORD = 4 + DEVICE_RECORD + 32;
 const WRAP = 1178;
-const EPOCH_RECORD = 4 + 20 + 32 + 32 + 32 + WRAP + WRAP + 64;
-const PAYLOAD_HEAD = 11;
-const MIN_PAYLOAD = 128;
+export const EPOCH_RECORD = 4 + 20 + 32 + 32 + 32 + WRAP + WRAP + 64;
 /** What Inbox.introduce stores at most. */
 const MAX_INTRO = 8192;
-/** An envelope adds 90 bytes to at least 144 padded ones; Conversation.send takes 8704. */
+/** What Conversation.send takes. */
 const MIN_ENVELOPE = 90;
 const MAX_ENVELOPE = 8704;
 const NOTES_STEP = 2048;
@@ -78,14 +74,13 @@ export interface EpochRecord {
   wrapLo: string; wrapHi: string; signature: string;
 }
 export interface OpenEpoch { epoch: number; secret: Uint8Array; keyIds: { me: string; peer: string } }
-export interface Message { seq: number; sentAt: number; got: number; text: string }
 
 type Rng = (length: number) => Uint8Array;
 const random: Rng = (length) => crypto.getRandomValues(new Uint8Array(length));
 
 // ─── Bytes ─────────────────────────────────────────────────────────────────
 
-function join(...parts: Uint8Array[]): Uint8Array {
+export function join(...parts: Uint8Array[]): Uint8Array {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const p of parts) {
@@ -95,19 +90,19 @@ function join(...parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-function u32(n: number): Uint8Array {
+export function u32(n: number): Uint8Array {
   if (!Number.isInteger(n) || n < 0 || n > 0xffffffff) throw new RangeError('not a 32-bit number');
   const out = new Uint8Array(4);
   new DataView(out.buffer).setUint32(0, n);
   return out;
 }
 
-const readU32 = (b: Uint8Array, at: number): number => new DataView(b.buffer, b.byteOffset).getUint32(at);
-const lp = (b: Uint8Array): Uint8Array => join(Uint8Array.of(b.length >>> 8, b.length & 0xff), b);
-const same = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
+export const readU32 = (b: Uint8Array, at: number): number => new DataView(b.buffer, b.byteOffset).getUint32(at);
+export const lp = (b: Uint8Array): Uint8Array => join(Uint8Array.of(b.length >>> 8, b.length & 0xff), b);
+export const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** Bytes or hex of one length, or the error the caller's step calls for. */
-function exact(value: Uint8Array | string, length: number, code: MessageErrorCode): Uint8Array {
+export function exact(value: Uint8Array | string, length: number, code: MessageErrorCode): Uint8Array {
   let bytes: Uint8Array;
   try {
     bytes = typeof value === 'string' ? fromHex(value) : value;
@@ -262,7 +257,7 @@ function pairOf(c: Conversation): Pair {
   const thread = exact(c.thread, 32, 'cannot-open');
   const me = exact(c.me, 20, 'cannot-open');
   const peer = exact(c.peer, 20, 'cannot-open');
-  if (same(me, peer)) throw new MessageError('cannot-open', 'a conversation needs two people');
+  if (sameBytes(me, peer)) throw new MessageError('cannot-open', 'a conversation needs two people');
   const meIsLo = toHex(me) < toHex(peer);
   const lo = meIsLo ? me : peer;
   const hi = meIsLo ? peer : me;
@@ -342,8 +337,8 @@ export async function openEpoch(
 ): Promise<OpenEpoch> {
   const p = pairOf(c);
   const e = epochFields(record);
-  const byMe = same(e.creator, p.me);
-  if (!byMe && !same(e.creator, p.peer)) throw new MessageError('cannot-open');
+  const byMe = sameBytes(e.creator, p.me);
+  if (!byMe && !sameBytes(e.creator, p.peer)) throw new MessageError('cannot-open');
   let signed: boolean;
   try {
     signed = ed25519.verify(e.signature, signedBytes(p, e), byMe ? myPublic.signPublic : theirs.signPublic, { zip215: false });
@@ -352,8 +347,8 @@ export async function openEpoch(
   }
   if (!signed) throw new MessageError('cannot-open');
   const [myId, peerId] = p.meIsLo ? [e.keyIdLo, e.keyIdHi] : [e.keyIdHi, e.keyIdLo];
-  if (!same(myId, myPublic.keyId) || !same(myId, keccak_256(mine.record))) throw new MessageError('bad-key');
-  if (!byMe && !same(peerId, theirs.keyId)) throw new MessageError('bad-key');
+  if (!sameBytes(myId, myPublic.keyId) || !sameBytes(myId, keccak_256(mine.record))) throw new MessageError('bad-key');
+  if (!byMe && !sameBytes(peerId, theirs.keyId)) throw new MessageError('bad-key');
   try {
     const opened = await unwrapEpochSecret({
       ring: p.id, wrap: p.meIsLo ? e.wrapLo : e.wrapHi, deviceSecretKey: mine.encSecret, keyCheck: e.keyCheck,
@@ -393,22 +388,18 @@ export function decodeEpoch(hex: string): EpochRecord {
 
 /** Where a message belongs: who wrote it, to whom, and as which of their messages. */
 function contextOf(p: Pair, sender: Uint8Array, seq: number) {
-  if (!same(sender, p.me) && !same(sender, p.peer)) throw new MessageError('cannot-open');
+  if (!sameBytes(sender, p.me) && !sameBytes(sender, p.peer)) throw new MessageError('cannot-open');
   if (seq < 1) throw new MessageError('cannot-open');
-  const recipient = same(sender, p.me) ? p.peer : p.me;
+  const recipient = sameBytes(sender, p.me) ? p.peer : p.me;
   return { contract: p.thread, scope: 'dm', author: sender, ref: join(recipient, u32(seq)) };
 }
 
-/** Seals a message written by `c.me`. A request's lower limit (500) is the caller's to check. */
-export function sealMessage(c: Conversation, epoch: OpenEpoch, msg: Message, rng: Rng = random): Uint8Array {
-  const text = utf8(msg.text);
-  if ([...msg.text].length > MAX_DM_CHARS || text.length > MAX_DM_BYTES) throw new MessageError('too-long');
+/** Locks a payload written by `c.me` (inner.ts, already padded) under the epoch. */
+export function sealMessage(c: Conversation, epoch: OpenEpoch, seq: number, payload: Uint8Array, rng: Rng = random): Uint8Array {
   const p = pairOf(c);
-  const payload = new Uint8Array(Math.max(MIN_PAYLOAD, PAYLOAD_HEAD + text.length));
-  payload.set(join(Uint8Array.of(1), u32(msg.sentAt), u32(msg.got), Uint8Array.of(text.length >>> 8, text.length & 0xff), text));
   try {
     return encryptContent(
-      { ring: p.id, epoch: epoch.epoch, secret: epoch.secret, context: contextOf(p, p.me, msg.seq), plaintext: payload },
+      { ring: p.id, epoch: epoch.epoch, secret: epoch.secret, context: contextOf(p, p.me, seq), plaintext: payload, padding: 'none' },
       rng,
     );
   } catch (err) {
@@ -416,23 +407,16 @@ export function sealMessage(c: Conversation, epoch: OpenEpoch, msg: Message, rng
   }
 }
 
+/** The payload of message `seq` by `sender`. What is in it is for inner.ts to check. */
 export function openMessage(
   c: Conversation, epoch: OpenEpoch, sender: Agent, seq: number, envelope: Uint8Array | string,
-): Message {
+): Uint8Array {
   try {
     const p = pairOf(c);
     if (contentEpoch(envelope) !== epoch.epoch) throw new MessageError('cannot-open');
-    const b = decryptContent({
+    return decryptContent({
       ring: p.id, secret: epoch.secret, context: contextOf(p, exact(sender, 20, 'cannot-open'), seq), envelope,
     });
-    if (b.length >= 1 && b[0] !== 1) throw new MessageError('newer-app');
-    if (b.length < MIN_PAYLOAD) throw new MessageError('cannot-open');
-    const end = PAYLOAD_HEAD + ((b[9] << 8) | b[10]);
-    if (end > b.length || b.subarray(end).some((x) => x !== 0)) throw new MessageError('cannot-open');
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(b.subarray(PAYLOAD_HEAD, end));
-    // The other side's device is not ours: hold its text to the same limit.
-    if ([...text].length > MAX_DM_CHARS) throw new MessageError('cannot-open');
-    return { seq, sentAt: readU32(b, 1), got: readU32(b, 5), text };
   } catch (err) {
     throw failure(err, 'cannot-open');
   }
@@ -476,6 +460,40 @@ export function openNotes(root: Uint8Array, cardId: string, version: number, sea
     const end = b.length >= 5 ? 5 + readU32(b, 1) : Infinity;
     if (end > b.length) throw new MessageError('cannot-open');
     return new TextDecoder('utf-8', { fatal: true }).decode(b.subarray(5, end));
+  } catch (err) {
+    throw failure(err, 'cannot-open');
+  }
+}
+
+// ─── The copy ──────────────────────────────────────────────────────────────
+
+/** What fits in one chunk of the copy (Backup.sol) before it is locked. */
+export const CHUNK_ROOM = NOTES_MAX - NOTES_OVERHEAD - 4;
+
+const copyInput = (root: Uint8Array, contract: string, index: number) => {
+  const id = exact(contract, 32, 'cannot-open');
+  return {
+    ring: id,
+    secret: derive(exact(root, ROOT_LENGTH, 'bad-code'), 'gloki/dm/v1/copy'),
+    context: { contract: id, scope: 'dm-copy', author: new Uint8Array(20), ref: u32(index) },
+  };
+};
+
+/** One chunk of the locked copy, bound to its contract and place: 2, 4 and so on up to 16 KB. */
+export function sealChunk(root: Uint8Array, contract: string, index: number, lines: Uint8Array, rng: Rng = random): string {
+  const size = Math.ceil((NOTES_OVERHEAD + 4 + lines.length) / NOTES_STEP) * NOTES_STEP;
+  if (size > NOTES_MAX) throw new MessageError('too-long');
+  const plaintext = new Uint8Array(size - NOTES_OVERHEAD);
+  plaintext.set(join(u32(lines.length), lines));
+  return toHex(encryptContent({ ...copyInput(root, contract, index), epoch: 1, plaintext, padding: 'none' }, rng));
+}
+
+export function openChunk(root: Uint8Array, contract: string, index: number, sealed: string): Uint8Array {
+  try {
+    const b = decryptContent({ ...copyInput(root, contract, index), envelope: sealed });
+    const end = b.length >= 4 ? 4 + readU32(b, 0) : Infinity;
+    if (end > b.length) throw new MessageError('cannot-open');
+    return b.slice(4, end);
   } catch (err) {
     throw failure(err, 'cannot-open');
   }

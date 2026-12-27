@@ -130,6 +130,21 @@
   @include field-label;
 }
 
+.choice {
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+    font-weight: $font-semibold;
+  }
+
+  strong {
+    display: block;
+  }
+}
+
 .check {
   display: flex;
   align-items: flex-start;

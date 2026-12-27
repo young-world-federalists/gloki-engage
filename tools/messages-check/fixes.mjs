@@ -22,8 +22,8 @@ await ok('turn on asks for no trust; a node that refuses a quiet step asks once'
     await p.b.m.turnOff();
     p.b.P.untrusted = (m) => m === step;
     const t = await p.b.m.turnOn();
-    await t.finish();
-    eq([p.b.P.trusts, await p.b.m.status()], [[['PersonCard', 'Inbox', 'Conversation']], 'on'], step);
+    await t.finish({ copy: false });
+    eq([p.b.P.trusts, await p.b.m.status()], [[['PersonCard', 'Inbox', 'Conversation', 'Backup']], 'on'], step);
   }
 });
 
@@ -72,7 +72,7 @@ await ok('a conversation the reader joined comes back after starting again', asy
   const [g, h] = [await member('Gus', 'http://localhost:2611'), await member('Hew', 'http://localhost:2612')];
   await talk(g, h, 'Gus asks');
   const fresh = { ...g, b: await browser(g) };
-  await (await fresh.b.m.startAgain()).finish();
+  await (await fresh.b.m.startAgain()).finish({ copy: false });
   const r = await fresh.b.m.listRequests();
   eq(r.map((x) => [x.from, x.text, x.reopened]), [[h.agent, '', true]]);
   eq(await fresh.b.m.canWriteTo(h.agent), 'they-asked');
@@ -93,7 +93,7 @@ await ok('after the warning, the old key opens no newer epoch', async () => {
   await talk(guest, host, 'Jon asks');
   const old = await host.b.store.loadState(host.agent);
   const fresh = { ...host, b: await browser(host) };
-  await (await fresh.b.m.startAgain()).finish();
+  await (await fresh.b.m.startAgain()).finish({ copy: false });
   await guest.b.m.readConversation(host.agent);
   await guest.b.m.keepWriting(host.agent);
   // Someone with the old code who runs the host's node adds an epoch and a message.
@@ -107,7 +107,7 @@ await ok('after the warning, the old key opens no newer epoch', async () => {
   const made = await k.createEpoch(conv, n, mine, theirs);
   await host.ibc.write(contract, 'new_epoch', { n, record: k.encodeEpoch(made.record) });
   await host.ibc.write(contract, 'send', { seq: Number(state[4]) + 1,
-    envelope: hex(k.sealMessage(conv, made.open, { seq: Number(state[4]) + 1, sentAt: Math.floor(Date.now() / 1000), got: 0, text: 'from the old key' })) });
+    envelope: hex(k.sealMessage(conv, made.open, Number(state[4]) + 1, new Uint8Array(480))) });
   await wait(1500);
   const lines = await texts(guest, host);
   eq([lines.includes('from the old key'), lines.includes('unreadable'), lines.includes('Jon asks')], [false, true, true]);
@@ -117,7 +117,7 @@ await ok('accept: a key other than the request\'s is bad-key', async () => {
   const [p, q] = [await member('Kim', 'http://localhost:2611'), await member('Lou', 'http://localhost:2612')];
   await request(p, q, 'Kim asks');
   const fresh = await browser(p);
-  await (await fresh.m.startAgain()).finish();
+  await (await fresh.m.startAgain()).finish({ copy: false });
   await refusedWith(q.b.m.accept(p.agent), 'bad-key');
 });
 
@@ -139,7 +139,7 @@ await ok('a request made for a key that changed is made again, and can be read',
   await p.b.m.sendRequest(q.agent, 'for the old key');
   eq((await p.b.m.sentRequest(q.agent)).delivered, false);
   const fresh = { ...q, b: await browser(q) };
-  await (await fresh.b.m.startAgain()).finish();
+  await (await fresh.b.m.startAgain()).finish({ copy: false });
   p.b.P.fault = null;
   await p.b.m.keepWriting(q.agent);
   await until(async () => (await fresh.b.m.listRequests()).some((r) => r.text === 'for the old key'), 'shows', 45000);
@@ -154,7 +154,7 @@ await ok('a changed key: sending a request is bad-key, from one read of the card
   eq(reads() - before, 2, "card reads"); // one to write it, one to deliver it
   await age(p, q, 8);
   const fresh = await browser(q);
-  await (await fresh.m.startAgain()).finish();
+  await (await fresh.m.startAgain()).finish({ copy: false });
   await refusedWith(p.b.m.sendRequest(q.agent, 'second'), 'bad-key');
 });
 
@@ -187,7 +187,7 @@ await ok('a request lost with an inbox is put there again by the higher address'
   const [low, high] = byAddress(await member('Vic', 'http://localhost:2611'), await member('Wen', 'http://localhost:2612'));
   await request(high, low, 'high first');
   await low.b.m.turnOff();
-  await (await low.b.m.turnOn()).finish(); // a new, empty inbox
+  await (await low.b.m.turnOn()).finish({ copy: false }); // a new, empty inbox
   eq((await low.b.m.listRequests()).length, 0);
   await low.b.m.sendRequest(high.agent, 'low after');
   await until(async () => {
@@ -205,7 +205,7 @@ await ok('a request with the thread of another conversation does not show, and l
   const card = await mal.b.card.readCard(ben.agent);
   const conv = { thread, me: mal.agent, peer: ben.agent };
   const epoch = await k.createEpoch(conv, 1, mine, k.parseKeyRecord(card.keyRecord));
-  const envelope = hex(k.sealMessage(conv, epoch.open, { seq: 1, sentAt: Math.floor(Date.now() / 1000), got: 0, text: 'Mal here' }));
+  const envelope = hex(k.sealMessage(conv, epoch.open, 1, new Uint8Array(480)));
   const data = k.packRequest({ thread, keyRecord: hex(mine.record), epoch1: k.encodeEpoch(epoch.record), envelope });
   await mal.b.ibc.write(card.inbox, 'introduce', { data }, { guest: { host: { server: ben.node, agent: ben.agent }, ...mal.b.sources.INBOX } });
   await wait(3000);

@@ -6,7 +6,7 @@ import { useT } from '../../i18n';
 import { useAlert } from '../shared/useAlert';
 import { useFailure } from '../../hooks/useFailure';
 import { useMessages } from '../../hooks/useMessages';
-import { forgetHere, listBlocked, onChange, showCode, turnOff } from '../../services/messages';
+import { deviceNotice, forgetHere, listBlocked, onChange, setCopy, showCode, turnOff } from '../../services/messages';
 import { CodeBlock } from './SaveCode';
 import { useBlocking } from './useBlocking';
 import { usePeerName } from './usePeerName';
@@ -23,6 +23,7 @@ const MessagesSettings: React.FC = () => {
   const [blocked, setBlocked] = useState<string[] | null>(null);
   const nameOf = usePeerName(blocked ?? []);
   const [busy, setBusy] = useState(false);
+  const [copy, setCopyShown] = useState<boolean | null>(null);
 
   const loadBlocked = useCallback(
     () =>
@@ -35,8 +36,12 @@ const MessagesSettings: React.FC = () => {
   const on = status === 'on';
   useEffect(() => {
     if (!on) return;
-    void loadBlocked();
-    return onChange(() => void loadBlocked());
+    const load = () => {
+      void loadBlocked();
+      deviceNotice().then((n) => setCopyShown(n.copy), () => undefined);
+    };
+    load();
+    return onChange(load);
   }, [on, loadBlocked]);
 
   const back = <Link className={styles.textLink} to={MESSAGES_PATH}>{t('people.messages.backToMessages', 'Back to messages')}</Link>;
@@ -68,10 +73,23 @@ const MessagesSettings: React.FC = () => {
 
   const onForget = async () => {
     const yes = await showConfirm(
-      t('people.messages.forgetBody', 'You will need your code to read your messages here again.'),
+      copy
+        ? t('people.messages.forgetBody', 'You will need your code to use messages here again. What is in your copy comes back with it.')
+        : t('people.messages.forgetBodyNoCopy', 'You keep no copy, so the messages on this phone are gone for good. You will need your code to use messages here again.'),
       { title: t('people.messages.forgetTitle', 'Remove messages from this phone?'), confirmLabel: t('people.messages.remove', 'Remove'), destructive: true },
     );
     if (yes) await act(forgetHere, 'people.messages.forgetFailed', 'Messages were not removed. {detail}');
+  };
+
+  const onCopy = async () => {
+    if (copy) {
+      const yes = await showConfirm(
+        t('people.messages.copyStopBody', 'New messages stay on this phone only. What is already in the copy stays in the records of your server, encrypted with your code.'),
+        { title: t('people.messages.copyStopTitle', 'Stop the copy?'), confirmLabel: t('people.messages.copyStop', 'Stop the copy') },
+      );
+      if (!yes) return;
+    }
+    await act(() => setCopy(!copy), 'people.messages.copyFailed', 'That was not changed. {detail}');
   };
 
   const onTurnOff = async () => {
@@ -99,6 +117,21 @@ const MessagesSettings: React.FC = () => {
           </div>
         )}
       </section>
+      {copy !== null && (
+        <section className={styles.section}>
+          <h2>{t('people.messages.copyTitle', 'If this phone or browser loses its data')}</h2>
+          <p className={styles.body}>
+            {copy
+              ? t('people.messages.copyOn', 'You keep an encrypted copy on your server. Your messages come back on a new phone with your code. Someone with your code and your server\u2019s records could read them.')
+              : t('people.messages.copyOff', 'You keep no copy. If this phone\u2019s data is cleared, your messages are gone and your code cannot bring them back.')}
+          </p>
+          <div className={styles.actions}>
+            <Button variant="secondary" disabled={busy} onClick={() => void onCopy()}>
+              {copy ? t('people.messages.copyStop', 'Stop the copy') : t('people.messages.copyYes', 'Keep an encrypted copy on my server')}
+            </Button>
+          </div>
+        </section>
+      )}
       <section className={styles.section}>
         <h2>{t('people.messages.blockedPeople', 'Blocked people')}</h2>
         {blocked === null && <LoadingState />}

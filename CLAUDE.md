@@ -181,12 +181,15 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   the starter may add a co-author at the Mandate for that. Gloki still sends nothing itself.
 - **Public pages and messages** (26 Dec 2026, `docs/MESSAGES.md`; not audited): behind `profiles` and `messages` in
   `src/features.ts`, off on the main site, the beta and the pilot. Both are opt-in per person. Contracts
-  `PersonCard`, `Inbox`, `Conversation`; code `src/services/people/`, `src/services/messages/` (screens import only its
+  `PersonCard`, `Inbox`, `Conversation`, `Backup`; code `src/services/people/`, `src/services/messages/` (screens import only its
   `index.ts`), `src/components/messages/`, `src/i18n/people/`. Keep these rules: every guest of a contract is sent an
   event for every record, so these contracts emit nothing, return nothing from a write and never revert in a way that
   tells one guest about another. A first message shows only when both are in a members-only community. A changed key
   stops sending until the person taps "Keep writing". A block is told to no one. Never say messages are "secure" or
-  that servers see nothing: they see who writes to whom and when. Checks: `npm run test:messages`,
+  that servers see nothing: they see who writes to whom and when. Two layers (27 Dec 2026): Matrix's Olm
+  (`tools/olm-wasm`, built file committed, `build.sh --check`) inside ours. One device at a time. A session, the words
+  and the place reached are stored in one transaction before anything is shown or sent; never put a device key
+  or a session in the copy. Checks: `npm run test:messages`,
   `npm run check:people-i18n`; on nodes, `tools/ibc-check/messages.mjs` and `tools/messages-check/`.
 - **Dates:** home lists open votes at the top; an issue card names the closing time. A card of a secret vote never
   knows that its reader voted: same requests, same words. The calendar file (`services/calendar.ts`) of a

@@ -21,7 +21,7 @@ const began = Date.now();
 
 console.log('Sources');
 await ok('no write returns a value, and nothing emits', async () => {
-  for (const name of ['PersonCard', 'Inbox', 'Conversation']) {
+  for (const name of ['PersonCard', 'Inbox', 'Conversation', 'Backup']) {
     const code = (await source(name))[`${name}.sol`].replace(/\/\/.*$/gm, '');
     eq(/\b(emit|event)\b/.test(code), false, `${name} has an event`);
     for (const head of code.match(/function[^{;]*/g)) {
@@ -37,26 +37,52 @@ await owner.setPublic(card, true);
 const unsigned = (method) => Ibc.publicRead(NODE, owner.agent, card, method, {});
 const links = [`https://${'a'.repeat(192)}`, 'https://b.example', 'https://c.example'];
 const record = hex(1258);
+/** As services/messages/inner.ts lays it out; the contract reads the number and the identity key only. */
+const device = (n, identity = '11') => `0x474401${n.toString(16).padStart(8, '0')}${identity.repeat(32)}${'22'.repeat(96)}`;
 await ok('the owner writes the page, at its caps', async () => {
   await owner.write(card, 'set_page', { text: 'a'.repeat(1200), urls: links });
-  await owner.write(card, 'set_messages', { record, box: 'i'.repeat(80) });
+  await owner.write(card, 'set_messages', { record, box: 'i'.repeat(80), next: 1, deviceRecord: device(1) });
 });
 await ok('anyone reads the card unsigned', async () => {
-  const [cardOwner, text, urls, keys, inbox] = await unsigned('get_card');
+  const [cardOwner, text, urls, keys, inbox, shown] = await unsigned('get_card');
   same(cardOwner, owner.agent); eq(text.length, 1200); eq(urls, links); same(keys, record); eq(inbox.length, 80);
+  same(shown, device(1));
 });
+await ok('the device: a new fallback key keeps its date, another device does not; only the owner reads it', async () => {
+  const [, since] = await owner.read(card, 'get_device');
+  await new Promise((r) => setTimeout(r, 1100));
+  await owner.write(card, 'set_device', { next: 2, deviceRecord: device(2) });
+  eq((await owner.read(card, 'get_device')).map(Number), [2, Number(since)]);
+  await owner.write(card, 'set_device', { next: 3, deviceRecord: device(3, '33') });
+  const [version, later] = await owner.read(card, 'get_device');
+  eq([Number(version), Number(later) > Number(since)], [3, true]);
+  same((await unsigned('get_card'))[5], device(3, '33'));
+});
+for (const [label, msg, args] of [
+  ['the same number again', 'device has changed', { next: 3, deviceRecord: device(3) }],
+  ['a number ahead', 'device has changed', { next: 5, deviceRecord: device(5) }],
+  ['a record with another number inside', 'Not a device record', { next: 4, deviceRecord: device(9) }],
+  ['a short record', 'Not a device record', { next: 4, deviceRecord: hex(134) }],
+  ['no record', 'Not a device record', { next: 4, deviceRecord: '0x' }],
+]) {
+  await refused(label, msg, () => owner.write(card, 'set_device', args));
+}
+await refused('no one else reads when the device changed', "Only the card's owner", () => unsigned('get_device'));
 await ok('messages can be turned off', async () => {
-  await owner.write(card, 'set_messages', { record: '0x', box: '' });
-  eq((await unsigned('get_card'))[4], '');
+  await owner.write(card, 'set_messages', { record: '0x', box: '', next: 4, deviceRecord: '0x' });
+  eq((await unsigned('get_card')).slice(3), ['0x', '', '0x']);
 });
 for (const [label, msg, method, args] of [
   ['a long text', 'Too long', 'set_page', { text: 'a'.repeat(1201), urls: [] }],
   ['a fourth link', 'Too many links', 'set_page', { text: '', urls: [...links, links[1]] }],
   ['a long link', 'Too long', 'set_page', { text: '', urls: [`${links[0]}a`] }],
   ['a link that is not https', 'starts with https://', 'set_page', { text: '', urls: ['http://b.example'] }],
-  ['a short key record', 'Not a key record', 'set_messages', { record: hex(1257), box: '' }],
-  ['a long key record', 'Not a key record', 'set_messages', { record: hex(1259), box: '' }],
-  ['a long inbox id', 'Too long', 'set_messages', { record: '0x', box: 'i'.repeat(81) }],
+  ['a short key record', 'Not a key record', 'set_messages', { record: hex(1257), box: '', next: 5, deviceRecord: device(5) }],
+  ['a long key record', 'Not a key record', 'set_messages', { record: hex(1259), box: '', next: 5, deviceRecord: device(5) }],
+  ['a long inbox id', 'Too long', 'set_messages', { record: '0x', box: 'i'.repeat(81), next: 5, deviceRecord: '0x' }],
+  ['a key without a device', 'Not a device record', 'set_messages', { record, box: '', next: 5, deviceRecord: '0x' }],
+  ['a device without a key', 'Not a device record', 'set_messages', { record: '0x', box: '', next: 5, deviceRecord: device(5) }],
+  ['a device while messages are off', 'Not a device record', 'set_device', { next: 5, deviceRecord: device(5) }],
   ['notes with a version ahead', 'notes have changed', 'put_notes', { next: 2, sealedNotes: '0x01' }],
   ['long notes', 'Too long', 'put_notes', { next: 1, sealedNotes: hex(16385) }],
 ]) {
@@ -72,6 +98,36 @@ await refused('no one else reads the notes unsigned', "Only the card's owner", (
 await ok('no one joins a card', async () => {
   eq((await guestJoin(sender, host(NODE, owner), card, 'PersonCard')).reply, false);
   eq((await partnerJoin(other, host(NODE, owner), card, 'PersonCard')).reply, false);
+});
+
+console.log('A copy');
+const copy = await deploy(owner, 'Backup', { key: hex(32) });
+await ok('the owner adds chunks in their order, at the cap, and reads them', async () => {
+  for (const [index, chunk] of ['0x01', hex(16384), '0x03'].entries()) eq(await owner.write(copy, 'add', { index, chunk }) ?? null, null);
+  const [key, count, open] = await owner.read(copy, 'get_state');
+  same(key, hex(32)); eq([Number(count), open], [3, true]);
+  eq((await owner.read(copy, 'get_chunks', { from: 1, limit: 10 })).map((c) => c.length), [32770, 4]);
+  eq(await owner.read(copy, 'get_chunks', { from: 3, limit: 10 }), []);
+});
+for (const [label, method, args] of [
+  ['a chunk in the place of another', 'add', { index: 2, chunk: '0x04' }],
+  ['a chunk that leaves a gap', 'add', { index: 4, chunk: '0x04' }],
+  ['an empty chunk', 'add', { index: 3, chunk: '0x' }],
+  ['a chunk over the cap', 'add', { index: 3, chunk: hex(16385) }],
+]) {
+  await refused(label, 'Refused', () => owner.write(copy, method, args));
+}
+await refused('a longer page', 'Refused', () => owner.read(copy, 'get_chunks', { from: 0, limit: 11 }));
+await ok('turned off it takes nothing, turned on again it goes on', async () => {
+  await owner.write(copy, 'set_open', { on: false });
+  await refused('a chunk while it is off', 'Refused', () => owner.write(copy, 'add', { index: 3, chunk: '0x04' }));
+  await owner.write(copy, 'set_open', { on: true });
+  await owner.write(copy, 'add', { index: 3, chunk: '0x04' });
+});
+await ok('no one joins a copy, and it is not public', async () => {
+  eq((await guestJoin(sender, host(NODE, owner), copy, 'Backup')).reply, false);
+  eq((await partnerJoin(other, host(NODE, owner), copy, 'Backup')).reply, false);
+  await refused('an unsigned read of the copy', '', () => Ibc.publicRead(NODE, owner.agent, copy, 'get_state', {}));
 });
 
 console.log('An inbox');

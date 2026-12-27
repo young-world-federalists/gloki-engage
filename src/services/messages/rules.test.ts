@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildLines, canWriteTo, emptyNotes, isBlocked, isHidden, isPaused, judgeRequest, keyChanged, keysForEpoch, lastShown,
-  mayWriteAgain, mergeNotes, messageAt, parseNotes, pickConversation, replacedPin, sharedCommunity, storedSeq, threadTaken,
+  mayWriteAgain, mergeNotes, messageAt, parseNotes, pickConversation, replacedPin, sharedCommunity, threadTaken,
   unreadCount, withBlock, withDeclined, withResumed, withUnblock, type Intake, type WriteFacts,
 } from './rules.ts';
 import { cardIdFrom, cardMarker, visibleLanguages, withMarkers } from '../people/marker.ts';
@@ -81,15 +81,6 @@ test('what canWriteTo says', () => {
   assert.equal(keyChanged('0xab', '0xcd'), true);
 });
 
-test('a retry after a timeout knows its own stored message', () => {
-  const item = { text: 'ok', at: 5_000_400 };
-  const mine = [{ seq: 1, sentAt: 5000, text: 'ok' }, { seq: 2, sentAt: 5000, text: 'no' }];
-  assert.equal(storedSeq(item, 0, mine), 1);
-  // Seq 1 is already confirmed: the same words again are a new message.
-  assert.equal(storedSeq(item, 1, mine), null);
-  assert.equal(storedSeq({ ...item, at: 6_000_000 }, 0, mine), null);
-});
-
 test('a block hides what was sent while it stood, and stays hidden after', () => {
   let notes = withBlock(emptyNotes(), H, 2);
   assert.equal(isBlocked(notes, H), true);
@@ -132,11 +123,22 @@ test('lines: hidden ones left out, a key change in its place, waiting ones last'
       { sender: 'them', seq: 2, at: 30, text: 'hidden' },
       { sender: 'me', seq: 2, at: 40, text: 'b' },
     ],
-    [25],
+    { key: [25], device: [35] },
     [{ id: 'w', text: 'c', at: 5 }],
     'waiting',
   );
-  assert.deepEqual(lines.map((l) => l.id), ['them:1', 'me:1', 'key:25', 'me:2', 'w']);
+  assert.deepEqual(lines.map((l) => l.id), ['them:1', 'me:1', 'key:25', 'device:35', 'me:2', 'w']);
+});
+
+test('lines: a run of messages another device had is one line', () => {
+  const at = (sender: 'me' | 'them', seq: number, failed?: 'elsewhere') =>
+    failed ? { sender, seq, at: seq, failed } : { sender, seq, at: seq, text: 't' };
+  const lines = buildLines(
+    emptyNotes(), H,
+    [at('them', 1, 'elsewhere'), at('me', 1, 'elsewhere'), at('them', 2, 'elsewhere'), at('them', 3), at('me', 2, 'elsewhere')],
+    { key: [], device: [] }, [], 'waiting',
+  );
+  assert.deepEqual(lines.map((l) => (l.kind === 'elsewhere' ? l.from : l.kind)), ['both', 'message', 'me']);
 });
 
 test('the marker in a profile', () => {

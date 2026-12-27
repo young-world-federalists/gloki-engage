@@ -1,6 +1,7 @@
-// Shared by run.mjs and fixes.mjs. The real engine.ts, loaded once per "browser" through Vite, with services/ibc.ts
+// Shared by the scripts here. The real engine.ts, loaded once per "browser" through Vite, with services/ibc.ts
 // replaced by a client that signs with a test key on a local node, and the
-// IndexedDB store by one in memory. Run: node run.mjs, node fixes.mjs
+// IndexedDB store by one in memory. Run: node run.mjs, and the others, one after the other
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { Ibc, addressOf, newP256Key, p256Signer, checksum, sourceHashOf } from '@ouripoupko/ibc';
@@ -27,7 +28,7 @@ const allowed = (method) => { if (P().untrusted?.(method)) throw Object.assign(n
 export async function read(id, method, values = {}, { host } = {}) {
   P().log.push(['read', id, method]);
   try {
-    const forged = (value) => (P().forge ? P().forge(method, value) : value);
+    const forged = (value) => (P().forge ? P().forge(method, value, values) : value);
     if (await holds(id)) return forged(await c().read(id, method, values));
     if (host) return forged(await Ibc.publicRead(host.server, host.agent, id, method, values));
   } catch (e) { throw err(e); }
@@ -52,7 +53,7 @@ export async function write(id, method, values = {}, { guest, quiet } = {}) {
   if (quiet) allowed(method);
   if (guest && !(await holds(id))) await join(id, guest.host, guest, { guest: true });
   P().log.push(['write', id, method, quiet ? 'quiet' : 'open']);
-  const fault = P().fault?.(method);
+  const fault = await P().fault?.(method);
   if (fault === 'lost') throw Object.assign(new Error('timed out'), { code: 'unreachable' });
   try {
     const reply = await c().write(id, method, values);
@@ -72,12 +73,28 @@ export async function deploy({ source, contractName, name, args, isPublic, quiet
 `;
 
 const FAKE_STORE = `
-const empty = () => ({ root: null, pins: {}, threads: {}, requests: {}, outbox: [], notesVersion: 0, notes: null });
+export const emptyState = () => ({ root: null, device: null, alarm: null, pins: {}, peers: {}, threads: {}, requests: {}, asked: {}, outbox: [],
+  notesVersion: 0, notes: null, copy: { contract: null, index: 0, cursor: 0 }, restored: null, rows: 0 });
 const held = new Map();
-const get = (a) => structuredClone(held.get(a.toLowerCase()) ?? empty());
+const texts = new Map();
+const get = (a) => structuredClone(held.get(a.toLowerCase()) ?? emptyState());
+const rows = (a) => texts.get(a.toLowerCase()) ?? texts.set(a.toLowerCase(), []).get(a.toLowerCase());
 export const loadState = async (a) => get(a);
-export const updateState = async (a, fn) => { const s = get(a); fn(s); held.set(a.toLowerCase(), JSON.parse(JSON.stringify(s))); return get(a); };
-export const forgetState = async (a) => { held.delete(a.toLowerCase()); };
+export const updateState = async (a, fn) => {
+  // As the real one may: once for nothing, then for good, from what is stored.
+  fn(get(a), () => {});
+  const s = get(a); const added = [];
+  fn(s, (row) => added.push(row));
+  const all = rows(a);
+  for (const row of added) { const n = ++s.rows; if (!all.some((r) => r.thread === row.thread && r.mine === row.mine && r.seq === row.seq)) all.push({ ...structuredClone(row), n }); }
+  held.set(a.toLowerCase(), JSON.parse(JSON.stringify(s)));
+  return get(a);
+};
+export const readRows = async (a, thread, mine, from, to) => rows(a).filter((r) => r.thread === thread && r.mine === mine && r.seq >= from && r.seq <= to);
+export const rowsAfter = async (a, n, limit) => rows(a).filter((r) => r.n > n).slice(0, limit);
+export const forgetState = async (a) => { held.delete(a.toLowerCase()); texts.delete(a.toLowerCase()); };
+export const snapshot = (a) => structuredClone([get(a), rows(a)]);
+export const putBack = (a, [state, list]) => { held.set(a.toLowerCase(), structuredClone(state)); texts.set(a.toLowerCase(), structuredClone(list)); };
 `;
 
 const servers = [];
@@ -108,6 +125,8 @@ async function browser(person) {
   });
   servers.push(server);
   const load = (p) => server.ssrLoadModule(p);
+  // In a browser the module fetches its own file.
+  await (await load('/src/services/messages/olm.ts')).loadOlm(readFileSync(`${REPO}/src/services/messages/olm/gloki_olm_bg.wasm`));
   return {
     P,
     m: await load('/src/services/messages/engine.ts'),
@@ -117,6 +136,7 @@ async function browser(person) {
     card: await load('/src/services/people/card.ts'),
     ibc: await load('\0ibc').catch(() => null),
     store: await load('\0store'),
+    inner: await load('/src/services/messages/inner.ts'),
   };
 }
 
@@ -157,8 +177,8 @@ await ok('a members-only community with all three', async () => {
   }
 });
 
-const turn = async (p) => { const t = await p.b.m.turnOn(); await t.finish(); p.code = t.code; eq(await p.b.m.status(), 'on'); };
-await ok('turn on', async () => { await turn(A); await turn(B); await turn(C); });
+const turn = async (p, copy = false) => { const t = await p.b.m.turnOn(); await t.finish({ copy }); p.code = t.code; eq(await p.b.m.status(), 'on'); };
+await ok('turn on', async () => { await turn(A); await turn(B, true); await turn(C); });
 await ok('the marker is in the profile, after what was there', async () => {
   const languages = (await A.ibc.read(A.profile, 'get_profile')).languages;
   eq(languages.length, 2); eq(languages[0], 'en'); if (!languages[1].startsWith('x-gloki-card:1:0x')) throw new Error(languages[1]);
@@ -168,11 +188,11 @@ const texts = async (x, peer) => (await x.b.m.readConversation(peer.agent)).line
 const nothingWaiting = (x, peer) => until(async () => !(await texts(x, peer)).some((t) => t.includes('(')), 'delivered');
 const byAddress = (x, y) => [x, y].sort((p, q) => (p.agent.toLowerCase() < q.agent.toLowerCase() ? -1 : 1));
 /** A new member of the community, with messages on. */
-async function member(name, node) {
+async function member(name, node, copy = false) {
   const p = await person(name, node);
   await A.b.community.letIn(com, p.agent);
   await p.b.community.joinCommunity({ contractId: com, host: { server: A.node, agent: A.agent }, serverUrl: p.node, profile: p.profile, edition: 2 });
-  await turn(p);
+  await turn(p, copy);
   return p;
 }
 async function done() {

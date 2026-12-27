@@ -6,8 +6,9 @@ import { keccak_256 } from '@noble/hashes/sha3.js';
 import { toHex, utf8 } from '../../crypto/index.ts';
 import {
   createEpoch, encodeEpoch, formatRecoveryCode, packPointer, packRequest, parseKeyRecord, personKeys,
-  safetyDigits, sealMessage, sealNotes,
+  safetyDigits, sealChunk, sealMessage, sealNotes,
 } from '../crypto.ts';
+import { deviceRecord, packLetter, plainMessage } from '../inner.ts';
 
 /** Repeatable bytes in place of the platform's random source. */
 export function seeded(seed: string): (length: number) => Uint8Array {
@@ -32,7 +33,11 @@ export async function build() {
   const c = { thread: THREAD, me: ALICE, peer: BOB };
   const { record, open } = await createEpoch(c, 1, a, bPublic, seeded('epoch'));
   const epoch = encodeEpoch(record);
-  const envelope = toHex(sealMessage(c, open, { seq: 1, sentAt: 1_790_000_000, got: 0, text: 'Habari, Bob. Ça va ? 👋' }, seeded('message')));
+  // Olm draws its own randomness: a fixed body stands in for what it seals.
+  const device = deviceRecord(ALICE, 3, seeded('identity')(32), seeded('fallback')(32), a);
+  const plain = plainMessage(c, { seq: 1, sentAt: 1_790_000_000, got: 0, text: 'Habari, Bob. Ça va ? 👋' });
+  const letter = packLetter(seeded('other identity')(32), 0, device, seeded('olm')(300), plain.length);
+  const envelope = toHex(sealMessage(c, open, 1, letter, seeded('message')));
   return {
     codeA: formatRecoveryCode(ROOT_A),
     codeB: formatRecoveryCode(ROOT_B),
@@ -43,7 +48,10 @@ export async function build() {
     epochHash: toHex(keccak_256(utf8(epoch))),
     keyCheck: record.keyCheck,
     signature: record.signature,
+    device: toHex(device),
+    plain: toHex(plain),
     envelope,
+    chunk: toHex(keccak_256(utf8(sealChunk(ROOT_A, CARD, 3, utf8('[]'), seeded('chunk'))))),
     notes: toHex(keccak_256(utf8(sealNotes(ROOT_A, CARD, 3, '{"blocked":[]}', seeded('notes'))))),
     request: toHex(keccak_256(utf8(packRequest({ thread: THREAD, keyRecord: toHex(a.record), epoch1: epoch, envelope })))),
     pointer: packPointer({ thread: THREAD, contract: CARD }),

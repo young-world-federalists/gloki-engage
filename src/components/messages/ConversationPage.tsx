@@ -97,7 +97,7 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
 
   const lines = view?.lines ?? [];
   const last = lines.length ? lines[lines.length - 1].id : '';
-  const lastTheirs = [...lines].reverse().find((l) => l.kind !== 'key-changed' && !l.mine)?.id ?? '';
+  const lastTheirs = [...lines].reverse().find((l) => 'mine' in l && !l.mine)?.id ?? '';
   useEffect(() => {
     if (last && atEnd.current) end.current?.scrollIntoView({ block: 'end' });
   }, [last]);
@@ -144,14 +144,26 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
         </li>
       );
     }
+    if (l.kind === 'device-changed') {
+      return <li key={l.id} className={styles.event}>{t('people.messages.deviceChanged', '{name} now uses messages on another device.', { name })}</li>;
+    }
+    if (l.kind === 'elsewhere') {
+      return (
+        <li key={l.id} className={styles.event}>
+          {l.from === 'me' && t('people.messages.sentElsewhere', 'Sent from another device of yours.')}
+          {l.from === 'them' && t('people.messages.forElsewhere', 'Written for another device of yours.')}
+          {l.from === 'both' && t('people.messages.bothElsewhere', 'Messages here are on another device of yours.')}
+        </li>
+      );
+    }
     return (
       <li key={l.id} className={`${styles.bubble} ${l.mine ? styles.mine : ''}`}>
         <span className={styles.hidden}>{l.mine ? t('people.messages.you', 'You') : name}</span>
         {l.kind === 'unreadable' ? (
           <p className={styles.note}>
-            {l.reason === 'newer-app'
-              ? t('people.messages.newerApp', 'Update Gloki to read this message.')
-              : t('people.messages.cannotOpen', 'This message can\u2019t be opened on this phone.')}
+            {l.reason === 'newer-app' && t('people.messages.newerApp', 'Update Gloki to read this message.')}
+            {l.reason === 'not-yet' && t('people.messages.notYet', 'Not opened yet.')}
+            {l.reason === 'cannot-open' && t('people.messages.cannotOpen', 'Could not be opened on this phone. Ask {name} to send it again.', { name })}
           </p>
         ) : (
           <p className={styles.text}>{l.text}</p>
@@ -248,6 +260,14 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
         <EmptyState compact title={t('people.messages.noLines', 'No messages yet')} />
       )}
       <ul className={styles.lines}>{lines.map(line)}</ul>
+      {view.stuck && (
+        <Banner tone="warning">
+          <p className={styles.body}>{t('people.messages.stuck', 'Messages cannot be read right now. Nothing is lost.')}</p>
+          <div className={styles.actions}>
+            <Button variant="secondary" onClick={() => reload()}>{t('people.messages.tryNow', 'Try now')}</Button>
+          </div>
+        </Banner>
+      )}
       <p className={styles.hidden} role="status">{announce}</p>
       {foot}
       <div ref={end} className={styles.end} />

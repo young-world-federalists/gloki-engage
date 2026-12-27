@@ -9,3 +9,6 @@ Start three local nodes on ports 2611, 2612 and 2613 (`tools/ibc-check/README.md
 - `node tools/messages-check/run.mjs`: turning on, requests, both writing first, lost answers, blocks, another browser.
 - `node tools/messages-check/fixes.mjs`: the faults the first review and the first browser walk found.
 - `node tools/messages-check/restart.mjs`: starting again after losing the code.
+- `node tools/messages-check/devices.mjs`: a new phone, a stolen code, the copy, and faults between storing and sending.
+
+Run them one after the other: they share the nodes.

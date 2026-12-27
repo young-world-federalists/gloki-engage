@@ -32,6 +32,7 @@ import doorSol from '../assets/contracts/sol/CommunityDoor.sol?raw';
 import personCardSol from '../assets/contracts/sol/PersonCard.sol?raw';
 import inboxSol from '../assets/contracts/sol/Inbox.sol?raw';
 import conversationSol from '../assets/contracts/sol/Conversation.sol?raw';
+import backupSol from '../assets/contracts/sol/Backup.sol?raw';
 import ballotSol from '../assets/contracts/sol/ballot/SecretBallot.sol?raw';
 import ballotVerifierSol from '../assets/contracts/sol/ballot/vendor/SemaphoreVerifier.sol?raw';
 import ballotVerifierKeysSol from '../assets/contracts/sol/ballot/vendor/SemaphoreVerifierKeyPts.sol?raw';
@@ -127,8 +128,14 @@ export const CONVERSATION: ContractSource = {
   contractName: 'Conversation',
 };
 
+// The locked copy of a person's own messages, if they chose one (Backup.sol). Never made public.
+export const BACKUP: ContractSource = {
+  source: { 'Backup.sol': backupSol },
+  contractName: 'Backup',
+};
+
 /** What turning messages on asks the user to trust the app with, in one approval. */
-export const PEOPLE_SOURCES: readonly ContractSource[] = [PERSON_CARD, INBOX, CONVERSATION];
+export const PEOPLE_SOURCES: readonly ContractSource[] = [PERSON_CARD, INBOX, CONVERSATION, BACKUP];
 
 // An issue's secret vote (services/contracts/secretBallot.ts). Its organizer
 // writes the roll and opens the poll. A voter writes nothing here: the ballot
@@ -165,6 +172,6 @@ export const TRUSTED_SOURCES: readonly ContractSource[] = [
   DOOR,
   // Only in a build that shows the part (features.ts).
   ...(hasPeople('profiles') || hasPeople('messages') ? [PERSON_CARD] : []),
-  ...(hasPeople('messages') ? [INBOX, CONVERSATION] : []),
+  ...(hasPeople('messages') ? [INBOX, CONVERSATION, BACKUP] : []),
   ...(import.meta.env.VITE_BALLOT_NETWORK ? [SECRET_BALLOT] : []),
 ];

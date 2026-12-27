@@ -82,7 +82,7 @@ await ok('block writes only the own card; hidden while blocked and after', async
 
 await ok('a request from outside the rule, forged by hand, does not show', async () => {
   const D = await person('Dee', 'http://localhost:2613');
-  const t = await D.b.m.turnOn(); await t.finish();
+  const t = await D.b.m.turnOn(); await t.finish({ copy: false });
   eq(await D.b.m.canWriteTo(B.agent), 'no-shared-community');
   const { INBOX } = D.b.sources;
   const inbox = (await B.b.card.myCard()).inbox;
@@ -127,7 +127,7 @@ await ok('a new browser with the code: conversations and blocks are back', async
 await ok('without the code: paused, the other sees the key change, then writes on', async () => {
   const fresh = await browser(B);
   const again = await fresh.m.startAgain();
-  await again.finish();
+  await again.finish({ copy: false });
   eq(await fresh.m.status(), 'on');
   eq((await fresh.m.listConversations()).length, 0);
   const r = await fresh.m.listRequests();
@@ -152,7 +152,7 @@ await ok('decline shows nothing again and writes only the own card', async () =>
   const E = await person('Eve', 'http://localhost:2613');
   await A.b.community.letIn(com, E.agent);
   await E.b.community.joinCommunity({ contractId: com, host: { server: A.node, agent: A.agent }, serverUrl: E.node, profile: E.profile, edition: 2 });
-  const t = await E.b.m.turnOn(); await t.finish();
+  const t = await E.b.m.turnOn(); await t.finish({ copy: false });
   await E.b.m.sendRequest(C.agent, 'hi Cyn');
   await until(async () => (await C.b.m.listRequests()).length === 1, 'shows');
   const before = C.b.P.log.filter((l) => l[0] !== 'read').length;
@@ -168,7 +168,7 @@ await ok('both write first, the higher one\'s intro late', async () => {
     const p = await person(name, 'http://localhost:2612');
     await A.b.community.letIn(com, p.agent);
     await p.b.community.joinCommunity({ contractId: com, host: { server: A.node, agent: A.agent }, serverUrl: p.node, profile: p.profile, edition: 2 });
-    const t = await p.b.m.turnOn(); await t.finish();
+    const t = await p.b.m.turnOn(); await t.finish({ copy: false });
     two.push(p);
   }
   await raced(...byAddress(...two), 'high');

@@ -20,14 +20,14 @@ await ok('T1 a pointer naming another thread, then start again: the conversation
   const mine = await k.personKeys(k.parseRecoveryCode(mal.code));
   const conv = { thread, me: ben.agent, peer: mal.agent };
   const epoch = await k.createEpoch(conv, 1, mine, k.parseKeyRecord(hex(mine.record)));
-  const first = hex(k.sealMessage(conv, epoch.open, { seq: 1, sentAt: Math.floor(Date.now() / 1000), got: 0, text: 'x' }));
+  const first = hex(k.sealMessage(conv, epoch.open, 1, new Uint8Array(480)));
   const contract = await mal.b.ibc.deploy({ ...mal.b.sources.CONVERSATION, name: 'Conversation', args: { peer: ben.agent, thread, epoch1: k.encodeEpoch(epoch.record), first } });
   const card = await mal.b.card.readCard(ben.agent);
   await mal.b.ibc.write(card.inbox, 'introduce', { data: k.packPointer({ thread, contract }) }, { guest: { host: { server: ben.node, agent: ben.agent }, ...mal.b.sources.INBOX } });
   await wait(2500);
   eq((await ben.b.m.listConversations()).map((c) => c.peer), [cyn.agent], 'before');
   eq((await ben.b.m.listRequests()).length, 0, 'before');
-  await (await ben.b.m.startAgain()).finish();
+  await (await ben.b.m.startAgain()).finish({ copy: false });
   await wait(1500);
   const r = await ben.b.m.listRequests();
   console.log('     requests after start again:', r.map((x) => [x.from === mal.agent ? 'MAL' : x.from === cyn.agent ? 'CYN' : x.from, x.reopened]));
@@ -40,8 +40,8 @@ await ok('T2 both start again: both accept, both write, both read', async () => 
   await talk(g, h, 'Gus asks');
   await h.b.m.send(g.agent, 'old one'); await nothingWaiting(h, g);
   const g2 = { ...g, b: await browser(g) }; const h2 = { ...h, b: await browser(h) };
-  await (await g2.b.m.startAgain()).finish();
-  await (await h2.b.m.startAgain()).finish();
+  await (await g2.b.m.startAgain()).finish({ copy: false });
+  await (await h2.b.m.startAgain()).finish({ copy: false });
   eq((await g2.b.m.listRequests()).map((x) => [x.from, x.reopened]), [[h.agent, true]], 'g');
   eq((await h2.b.m.listRequests()).map((x) => [x.from, x.reopened]), [[g.agent, true]], 'h');
   await g2.b.m.accept(h.agent);
@@ -64,12 +64,16 @@ await ok('T3 block unblock block: with a second browser, and for a requester', a
   const p2 = { ...p, b: await browser(p) };
   await p2.b.m.openWithCode(p.code);
   eq(await p2.b.m.listBlocked(), [q.agent], 'second browser sees block');
+  // One device at a time: each takes over before it does something.
+  await p.b.m.openHere();
   await p.b.m.unblock(q.agent);
   await p.b.m.block(q.agent);
   eq(await p.b.m.listBlocked(), [q.agent], 'blocked again');
+  await p2.b.m.openHere();
   await p2.b.m.listRequests();
   eq([await p2.b.m.listBlocked(), (await p2.b.m.listRequests()).length], [[q.agent], 0], 'second browser after merge');
   await p2.b.m.unblock(q.agent);
+  await p.b.m.openHere();
   await p.b.m.listRequests();
   eq([await p.b.m.listBlocked(), (await p.b.m.listRequests()).length], [[], 1], 'first browser learns unblock');
 });
@@ -79,7 +83,7 @@ await ok('T4 delivered, their key changes, write again after 7 days', async () =
   const [p, q] = [await member('Ria3', 'http://localhost:2611'), await member('Sam3', 'http://localhost:2612')];
   await request(p, q, 'first words');
   const q2 = { ...q, b: await browser(q) };
-  await (await q2.b.m.startAgain()).finish();
+  await (await q2.b.m.startAgain()).finish({ copy: false });
   eq((await q2.b.m.listRequests()).length, 0, 'old request cannot be opened');
   eq(await p.b.m.canWriteTo(q.agent), 'waiting');
   await p.b.store.updateState(p.agent, (d) => { d.requests[q.agent.toLowerCase()].at -= 8 * 86_400_000; });
@@ -99,7 +103,7 @@ await ok('T5 waiting, undelivered, changed key: key-changed; nothing leaves befo
   p.b.P.fault = (m) => (m === 'introduce' ? 'lost' : null);
   await p.b.m.sendRequest(q.agent, 'held back');
   const q2 = { ...q, b: await browser(q) };
-  await (await q2.b.m.startAgain()).finish();
+  await (await q2.b.m.startAgain()).finish({ copy: false });
   p.b.P.fault = null;
   eq(await p.b.m.canWriteTo(q.agent), 'key-changed');
   const intro = () => p.b.P.log.filter((l) => l[0] === 'write' && l[2] === 'introduce').length;
@@ -121,7 +125,7 @@ await ok('T6 started again, opened it again, then a new browser with the new cod
   await h.b.m.accept(g.agent);
   await until(async () => (await g.b.m.listConversations()).length === 1, 'g joins');
   const g2 = { ...g, b: await browser(g) };
-  const again = await g2.b.m.startAgain(); await again.finish();
+  const again = await g2.b.m.startAgain(); await again.finish({ copy: false });
   eq((await g2.b.m.listRequests()).map((x) => x.reopened), [true], 'reopened');
   await g2.b.m.accept(h.agent);
   eq((await g2.b.m.listConversations()).map((c) => c.peer), [h.agent], 'second browser');

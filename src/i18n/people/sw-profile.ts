@@ -2,10 +2,10 @@ import type { Dictionary } from '../types';
 
 const sw: Dictionary = {
   'people.keeps.page': 'Ukurasa wako wa umma, ukiuongeza: mistari michache kukuhusu na viungo vyako.',
-  'people.keeps.sent': 'Ujumbe na maombi ya ujumbe unayotuma, yakiwa yamefungwa kabla ya kutoka kwenye simu yako, pamoja na nani aliyeyatuma na lini.',
-  'people.keeps.blocks': 'Uliowazuia na ambao umefuta maombi yao, vikiwa vimefungwa.',
+  'people.keeps.sent': 'Ujumbe na maombi ya ujumbe unayotuma, yakiwa yamesimbwa kwa njia fiche kabla ya kutoka kwenye simu yako, pamoja na nani aliyeyatuma na lini.',
+  'people.keeps.blocks': 'Uliowazuia na ambao umefuta maombi yao, vikiwa vimesimbwa kwa njia fiche.',
   'people.keeps.where': 'Ombi la ujumbe hutunzwa kwenye nodi ya mtu anayetumiwa. Mazungumzo hutunzwa kwenye nodi ya mtu aliyeyakubali.',
-  'people.keeps.browser': 'Ukiwasha ujumbe, kivinjari hiki pia kinahifadhi ufunguo wako wa ujumbe, funguo za watu unaowaandikia, orodha ya mazungumzo yako, maombi uliyotuma na ujumbe unaosubiri kwenda. Kutoka kwenye akaunti hakuviondoi. Mipangilio ya ujumbe inaweza.',
+  'people.keeps.browser': 'Ukiwasha ujumbe, kivinjari hiki pia kinahifadhi ujumbe uliotuma na kufungua hapa, funguo zako za ujumbe, funguo za watu unaowaandikia, na kinachosubiri kwenda. Mtu anayeshika simu yako ikiwa haijafungwa anaweza kuusoma. Kutoka kwenye akaunti hakuviondoi. Mipangilio ya ujumbe inaweza.',
   'people.keeps.operator': 'Anayeendesha nodi anaweza kusoma kilichohifadhiwa humo, isipokuwa maneno ya ujumbe na orodha yako ya waliozuiwa. Vingine bado havijasimbwa kwa njia fiche.',
   'people.keeps.traffic': 'Seva haziwezi kufungua ujumbe wako, lakini zinaona nani anamwandikia nani, lini, na takriban urefu wa ujumbe.',
   'people.keeps.takes': 'Mtu yeyote anayeweza kupata wasifu wako anaweza kuona kwamba unapokea ujumbe, na anaweza kuona mtu anapokuachia ombi, lakini si ni nani.',
@@ -14,10 +14,10 @@ const sw: Dictionary = {
   'people.keeps.profileReaders': 'Yeyote mwenye anwani ya wasifu wako anaweza kusoma jina, picha, nchi na lugha yako, bila kuingia.',
   'people.keeps.pageReaders': 'Yeyote anayepata anwani ya ukurasa wako wa umma anaweza kuusoma, bila kuingia.',
   'people.keeps.pageHidden': 'Unaweza kuficha ukurasa wako wa umma. Seva yako hubaki na maandishi ya zamani kwenye kumbukumbu zake, na nakala ambazo watu wamehifadhi zinabaki.',
-  'people.keeps.code': 'Bila msimbo wako wa ujumbe, simu au kivinjari kipya hakiwezi kufungua ujumbe wako wa zamani.',
+  'people.keeps.code': 'Kwenye simu au kivinjari kipya, ujumbe wako wa zamani unarudi tu kutoka kwenye nakala uliyochagua kuweka, na kwa msimbo wako wa ujumbe tu.',
   'people.keeps.block': 'Kuzuia kunamficha mtu kwako. Hakukufichi kwake wala hakuondoi alichotuma.',
   'people.keeps.copy': 'Hakuna kinachoweza kufutwa kwenye kumbukumbu za seva, na mtu unayemwandikia anaweza kunakili unachotuma.',
-  'people.keeps.unchecked': 'Hakuna mtaalamu wa nje aliyekagua ujumbe bado, na pia inabidi uiamini simu yako, seva yako mwenyewe na tovuti hii.',
+  'people.keeps.unchecked': 'Msimbo wa usimbaji fiche wa ujumbe unatoka Matrix. Hakuna mtaalamu wa nje aliyekagua jinsi Gloki inavyoutumia bado, na pia inabidi uiamini simu yako, seva yako mwenyewe na tovuti hii.',
   'people.person.title': 'Ukurasa wa umma',
   'people.person.unknownTitle': 'Gloki haiwezi kumpata mtu huyu',
   'people.person.unknownBody': 'Fungua ukurasa wake kupitia jina lake katika jumuiya au mazungumzo.',
@@ -54,6 +54,7 @@ const sw: Dictionary = {
   'people.home.messages.one': 'Ujumbe mpya {n}',
   'people.home.messages.other': 'Ujumbe mpya {n}',
   'people.keeps.opens': 'Seva inayohifadhi mazungumzo inaweza kuona unapofungua Gloki na unapofungua mazungumzo hayo.',
+  'people.keeps.backup': 'Nakala ya ujumbe wako iliyosimbwa kwa njia fiche, ikiwa ulichagua kuiweka.',
 };
 
 export default sw;
