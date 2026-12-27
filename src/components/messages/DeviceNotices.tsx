@@ -44,8 +44,8 @@ export const ElsewhereNotice: React.FC<{ onCode: (pending: TurningOn) => void; o
       <h2>{t('people.messages.elsewhereTitle', 'Your messages are open on another device')}</h2>
       <p className={styles.body}>
         {notice?.elsewhereSince
-          ? t('people.messages.elsewhereSince', 'Since {date}. One device at a time gets your messages. What was sent to the other one stays there.', { date: formatDateTime(notice.elsewhereSince, locale) })
-          : t('people.messages.elsewhereBody', 'One device at a time gets your messages. What was sent to the other one stays there.')}
+          ? t('people.messages.elsewhereSince', 'Since {date}. One device at a time gets your messages.', { date: formatDateTime(notice.elsewhereSince, locale) })
+          : t('people.messages.elsewhereBody', 'One device at a time gets your messages.')}
       </p>
       <p className={styles.body}>{t('people.messages.notYou', 'If that was not you, start again with a new code.')}</p>
       <div className={styles.actions}>

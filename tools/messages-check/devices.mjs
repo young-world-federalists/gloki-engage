@@ -30,8 +30,8 @@ await ok('two people talk; words are in the store, sessions are not in the copy'
   await q.b.m.listConversations();
   const s = await state(q);
   eq([!!s.copy.contract, s.copy.index > 0, s.copy.cursor], [true, true, s.rows]);
-  eq((await q.b.m.deviceNotice()).copy, true);
-  eq((await p.b.m.deviceNotice()).copy, false);
+  eq((await q.b.m.deviceNotice()).copy, 'on');
+  eq((await p.b.m.deviceNotice()).copy, 'none');
   const chunks = await q.b.ibc.read(s.copy.contract, 'get_chunks', { from: 0, limit: 10 });
   const all = chunks.map((c, i) => Buffer.from(q.b.crypto.openChunk(Buffer.from(s.root.slice(2), 'hex'), s.copy.contract, i, c)).toString()).join('');
   eq([all.includes('first'), all.includes('second'), all.includes('third')], [true, true, true]);
@@ -154,7 +154,7 @@ await ok('12 a new phone, with a copy: the words are back, no session is; 6 the 
   await q2.b.m.openWithCode(q.code);
   eq((await state(q2)).peers[low(p.agent)]?.sessions ?? [], []);
   const notice = await q2.b.m.deviceNotice();
-  eq([notice.copy, notice.alarm, notice.restored.whole, Math.abs(Date.now() - notice.restored.until) < 600_000], [true, false, true, true]);
+  eq([notice.copy, notice.alarm, notice.restored.whole, Math.abs(Date.now() - notice.restored.until) < 600_000], ['on', false, true, true]);
   eq(await texts(q2, p), before);
   await say(p, q2, 'to the new phone');
   eq((await kinds(p, q)).filter((x) => x === 'device-changed').length, 1);
@@ -162,14 +162,19 @@ await ok('12 a new phone, with a copy: the words are back, no session is; 6 the 
   eq((await kinds(p, q)).filter((x) => x === 'device-changed').length, 1);
 });
 
-await ok('7 the old phone says so, reads nothing new, and can take over', async () => {
+await ok('7 the old phone says so, reads and sends nothing, and can take over with what the copy has', async () => {
   eq(await q.b.m.status(), 'elsewhere');
   const { elsewhereSince } = await q.b.m.deviceNotice();
   eq(Math.abs(Date.now() - elsewhereSince) < 300_000, true, 'since');
+  let refused; await q.b.m.send(p.agent, 'from the old one').catch((e) => { refused = e.code; });
+  eq([refused, (await state(q)).outbox.length], ['refused', 0]);
+  await q2.b.m.listConversations();
   await q.b.m.openHere();
   eq([await q.b.m.status(), await q2.b.m.status()], ['on', 'elsewhere']);
   const shown = await kinds(q, p);
-  eq(shown.slice(-1), ['elsewhere:both'], shown.join());
+  eq(shown.slice(-2), ['to the new phone', 'from the new phone'], shown.join());
+  const { copy, rows } = await state(q);
+  eq(copy.cursor, rows, 'nothing goes to the copy twice');
   await say(p, q, 'back on the old one');
   await say(q, p, 'yes, here');
   eq((await q.b.m.deviceNotice()).alarm, false);
@@ -282,7 +287,7 @@ await ok('12 no copy: the code opens nothing sent before, and what comes after',
   await say(w, v, 'old answer');
   const w2 = { ...w, b: await browser(w) };
   await w2.b.m.openWithCode(w.code);
-  eq([(await w2.b.m.deviceNotice()).copy, (await w2.b.m.deviceNotice()).restored], [false, null]);
+  eq([(await w2.b.m.deviceNotice()).copy, (await w2.b.m.deviceNotice()).restored], ['none', null]);
   eq(await kinds(w2, v), ['elsewhere:both']);
   eq((await w2.b.m.listConversations()).map((c) => c.unread), [0]);
   await say(v, w2, 'new one');
@@ -324,6 +329,19 @@ await ok('the copy: stopped it takes nothing more, started again it takes what w
   const g2 = { ...g, b: await browser(g) };
   await g2.b.m.openWithCode(g.code);
   eq(await texts(g2, h), ['without', 'while stopped']);
+});
+
+await ok('turned off, and on again without a copy: nothing more goes there', async () => {
+  const [g, h] = [await member('Gus', N1, true), await member('Hal', N2)];
+  await talk(g, h, 'copied');
+  await g.b.m.listConversations();
+  const { copy } = await state(g);
+  await g.b.m.turnOff();
+  await (await g.b.m.turnOn()).finish({ copy: false });
+  eq((await g.b.m.deviceNotice()).copy, 'stopped');
+  await say(h, g, 'not copied');
+  await g.b.m.listConversations();
+  eq((await g.ibc.read(copy.contract, 'get_state')).slice(1).map(Number), [copy.index, 0]);
 });
 
 await ok('9 a broken store of this device: nothing is passed over, and it is said', async () => {

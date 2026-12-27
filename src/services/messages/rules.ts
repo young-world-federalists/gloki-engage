@@ -326,14 +326,17 @@ export function buildLines(
       else if (last.from !== m.sender) last.from = 'both';
     }
   }
-  // A change before the oldest line shown goes first; each goes before the first later line.
+  // A change before the oldest line shown goes first; each goes before the first line of that time or later.
   const changes = [
     ...changed.key.map((at) => ({ kind: 'key-changed', id: `key:${at}`, at }) as const),
     ...changed.device.map((at) => ({ kind: 'device-changed', id: `device:${at}`, at }) as const),
   ];
   for (const change of changes.sort((a, b) => a.at - b.at)) {
-    const next = lines.findIndex((l) => l.at > change.at);
-    lines.splice(next < 0 ? lines.length : next, 0, change);
+    const next = lines.findIndex((l) => l.at >= change.at);
+    const at = next < 0 ? lines.length : next;
+    // Two changes of device with nothing between them say one thing.
+    if (change.kind === 'device-changed' && lines[at - 1]?.kind === 'device-changed') continue;
+    lines.splice(at, 0, change);
   }
   for (const w of waiting) lines.push({ kind: 'message', id: w.id, mine: true, text: w.text, at: w.at, delivery });
   return lines;

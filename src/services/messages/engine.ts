@@ -544,7 +544,7 @@ async function requestText(k: On, asked: Asked): Promise<{ text: string; at: num
   const olm = await loadOlm();
   let found: ReturnType<typeof takeRequest> = null;
   await updateState(k.me, (d) => {
-    found = takeRequest(olm, d, c, hash, letter, pub, Date.now());
+    found = takeRequest(olm, d, c, hash, letter, pub, asked.at);
   });
   if (!found) unopened.add(hash);
   return found && shown(found);
@@ -610,7 +610,7 @@ async function takePointer(k: On, left: Left): Promise<boolean> {
   await updateState(k.me, (d) => {
     // Only what this browser sent: the count in the contract shows when its data is older than its sessions.
     const ownSeq = request && same(request.thread, thread) ? 1 : 0;
-    d.threads[st.thread] = { peer: left.from, contract, epoch: st.epoch, ownSeq, next: 0, fetched: 0, read: 0 };
+    d.threads[st.thread] = { peer: left.from, contract, epoch: st.epoch, ownSeq, next: 0, fetched: 0, read: held ? st.hostCount : 0 };
     const waiting = d.requests[low(left.from)];
     // A conversation made for an earlier request: the words of this one still go.
     if (waiting && !same(waiting.thread, thread)) d.outbox.push({ id: crypto.randomUUID(), peer: left.from, text: waiting.text, at: waiting.at });
@@ -755,7 +755,7 @@ async function readIn(k: On, conv: Conv, fresh: boolean): Promise<'end' | 'stopp
       try {
         await updateState(k.me, (d, add) => {
           if (passed) moveOn(d, thread, passed);
-          takeSlot(olm, d, add, place, slot, Date.now());
+          takeSlot(olm, d, add, place, slot, m.at);
         });
       } catch (err) {
         if (!(err instanceof MessageError) || err.code !== 'newer-app') throw err;
@@ -1163,7 +1163,10 @@ async function choose(me: string, copy: boolean): Promise<void> {
   const k = await look(me);
   if (k.status !== 'on') return;
   await syncNotes(k).catch(() => false);
-  if (copy) await startCopy(ownerOf(me, k.root, k.pub), trusted);
+  const owner = ownerOf(me, k.root, k.pub);
+  if (copy) await startCopy(owner, trusted);
+  // Turned on again with the code of before, and this time without one.
+  else if ((await loadState(me)).copy.contract) await stopCopy(owner);
 }
 
 const newInbox = (): Promise<string> => trusted((quiet) => deploy({ ...INBOX, name: 'Inbox', args: {}, quiet }));
@@ -1242,9 +1245,12 @@ export async function openHere(): Promise<void> {
   const me = session();
   await exclusive(me, async () => {
     const card = await myCard();
-    const { root } = await loadState(me);
+    const { root, copy } = await loadState(me);
     if (!card || !root) throw coded('This browser holds no key', 'not-found');
-    await readHere(me, card.id, (await keysFor(root)).mine);
+    const { mine, pub } = await keysFor(root);
+    // What the other device put in the copy meanwhile. Taking over does not wait for it.
+    if (copy.contract) await restoreCopy(ownerOf(me, root, pub)).catch(() => undefined);
+    await readHere(me, card.id, mine);
   });
   changed();
   await takeInAll(me).catch(() => undefined);
@@ -1252,13 +1258,13 @@ export async function openHere(): Promise<void> {
 
 /** What the Messages page says about devices and the copy. */
 export async function deviceNotice(): Promise<DeviceNotice> {
-  const none: DeviceNotice = { elsewhereSince: null, alarm: false, restored: null, copy: false };
+  const none: DeviceNotice = { elsewhereSince: null, alarm: false, restored: null, copy: 'none' };
   if (!enabled() || !currentAgent()) return none;
   const me = session();
   const s = await loadState(me);
   const k = await look(me);
   const since = k.status === 'elsewhere' && k.card ? (await deviceOnCard(k.card.id)).since : 0;
-  return { elsewhereSince: since || null, alarm: !!s.alarm, restored: s.restored, copy: !!s.copy.contract };
+  return { elsewhereSince: since || null, alarm: !!s.alarm, restored: s.restored, copy: s.copy.contract ? 'on' : s.copy.index > 0 ? 'stopped' : 'none' };
 }
 
 /** The reader has seen the notices: the alarm (it was them) and what came back. */
@@ -1684,6 +1690,12 @@ export async function send(peer: string, text: string): Promise<void> {
   const me = session();
   const words = text.trim();
   if (!words || length(words) > MAX_MESSAGE_CHARS) throw new MessageError('too-long');
+  // Another device reads now: the text stays in the box. A node that is away says nothing about that.
+  const seen = await look(me).catch(() => null);
+  if (seen && seen.status !== 'on') {
+    changed();
+    throw coded('Messages are not on in this browser', 'refused');
+  }
   const s = await loadState(me);
   const { conv, aside } = current(me, s, await heldConversations(), peer);
   const notes = parseNotes(s.notes);

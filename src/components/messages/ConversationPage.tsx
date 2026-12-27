@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MoreVertical } from 'lucide-react';
 import { Banner, Button, EmptyState, ErrorState, LoadingState, Modal } from '../shared';
 import PersonName from '../shared/PersonName';
@@ -76,7 +76,7 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
   const nameOf = usePeerName([peer]);
   const name = nameOf(peer);
   const { view, loading, failed, reload, loadEarlier } = useConversation(peer);
-  const { requests, reload: reloadMessages } = useMessages();
+  const { status, requests, reload: reloadMessages } = useMessages();
   const { askBlock, askUnblock, alertElement } = useBlocking();
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -113,6 +113,18 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
     if (view.thread) markRead(peer).catch(() => undefined);
   }, [view, lastTheirs, peer, name, t]);
 
+  if (status === 'elsewhere' || status === 'needs-code') {
+    return (
+      <div className={styles.section}>
+        <h2>
+          {status === 'elsewhere'
+            ? t('people.messages.elsewhereTitle', 'Your messages are open on another device')
+            : t('people.messages.needsCode', 'You need your code to use messages here')}
+        </h2>
+        <Link className={styles.textLink} to={MESSAGES_PATH}>{t('people.messages.open', 'Open my messages')}</Link>
+      </div>
+    );
+  }
   if (failed) return <ErrorState message={t('people.messages.conversationFailed', 'This conversation did not load.')} onRetry={() => reload()} />;
   if (!view) return loading ? <LoadingState /> : <ErrorState onRetry={() => reload()} />;
 
@@ -151,8 +163,8 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
       return (
         <li key={l.id} className={styles.event}>
           {l.from === 'me' && t('people.messages.sentElsewhere', 'Sent from another device of yours.')}
-          {l.from === 'them' && t('people.messages.forElsewhere', 'Written for another device of yours.')}
-          {l.from === 'both' && t('people.messages.bothElsewhere', 'Messages here are on another device of yours.')}
+          {l.from === 'them' && t('people.messages.forElsewhere', 'Something {name} wrote is not on this phone. Ask them to send it again.', { name })}
+          {l.from === 'both' && t('people.messages.bothElsewhere', 'Some messages from here are not on this phone.')}
         </li>
       );
     }

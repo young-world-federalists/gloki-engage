@@ -87,7 +87,8 @@ key, signed with the person's key. A peer keeps the record with the highest numb
 from a message, and never takes a lower one, so a node cannot bring an old device back.
 
 - Opening messages with the code on another device puts that device's record on the card. The device before says "Your messages
-  are open on another device" and can take over again with one tap. The people written to see a line in the
+  are open on another device" and can take over again with one tap; with a copy, that also
+  brings what the other device put in it. The people written to see a line in the
   conversation, also when a message comes from a device that is not the one on record.
 - If the card shows this device under a number it did not write, or messages come for another device while the
   card shows this one, the person is told, and advised to start again with a new code. That is how a stolen

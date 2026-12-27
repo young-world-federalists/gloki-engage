@@ -51,7 +51,7 @@ const CopyChoice: React.FC<{ value: boolean | null; onChange: (copy: boolean) =>
         <input type="radio" name={name} checked={value === true} onChange={() => onChange(true)} />
         <span>
           <strong>{t('people.messages.copyYes', 'Keep an encrypted copy on my server')}</strong>
-          {t('people.messages.copyYesBody', 'My messages come back on a new phone with my code. Someone with my code and my server\u2019s records could read them.')}
+          {t('people.messages.copyYesBody', 'My messages come back on a new phone with my code. Someone with my code and access to my server could read them.')}
         </span>
       </label>
       <label className={styles.check}>
@@ -61,9 +61,6 @@ const CopyChoice: React.FC<{ value: boolean | null; onChange: (copy: boolean) =>
           {t('people.messages.copyNoBody', 'Messages are only on this phone. If its data is cleared, they are gone and my code cannot bring them back.')}
         </span>
       </label>
-      <p className={styles.note}>
-        {t('people.messages.copyBoth', 'The people you write to choose for their own copy. Messages a phone had not yet read when it lost its data are gone either way.')}
-      </p>
     </fieldset>
   );
 };

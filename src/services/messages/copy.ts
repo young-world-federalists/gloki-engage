@@ -1,4 +1,4 @@
-// The locked copy of a person's messages on their own node (Backup.sol), for
+// The encrypted copy of a person's messages on their own node (Backup.sol), for
 // those who chose one: the words opened and sent here, never a device's keys or
 // a session. Whoever has the recovery code and the node's records can read it.
 import { BACKUP } from '../contractSources';
@@ -96,13 +96,15 @@ export async function saveCopy(o: CopyOwner): Promise<void> {
 }
 
 /**
- * Brings the words back into an empty browser. A chunk is locked for its place,
+ * Brings the words back into an empty browser. A chunk is encrypted for its place,
  * so the first one that is missing or moved ends it, and that is said.
  */
 export async function restoreCopy(o: CopyOwner): Promise<void> {
   const found = await find(o);
   if (!found) return;
-  const { rows: held } = await loadState(o.me);
+  const before = await loadState(o.me);
+  // Nothing here that is not in the copy: what comes back need not go there again.
+  const saved = before.copy.contract === found.contract ? before.copy.cursor === before.rows : before.rows === 0;
   let until = 0;
   let index = 0;
   while (index < found.count) {
@@ -127,7 +129,7 @@ export async function restoreCopy(o: CopyOwner): Promise<void> {
   }
   await updateState(o.me, (d) => {
     // What came back is in the copy already; what this browser had before may not be.
-    d.copy = { contract: found.open ? found.contract : null, index: found.count, cursor: held ? 0 : d.rows };
+    d.copy = { contract: found.open ? found.contract : null, index: found.count, cursor: saved ? d.rows : 0 };
     d.restored = { until, whole: index === found.count };
   });
 }

@@ -84,7 +84,7 @@ const Composer: React.FC<{ peer: string; name: string; onSent: () => void }> = (
           className={styles.composerText}
           rows={1}
           value={draft.value}
-          placeholder={t('people.messages.placeholder', 'Write a message')}
+          placeholder={t('people.messages.messageTo', 'Message to {name}', { name })}
           onChange={(e) => draft.setValue(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}

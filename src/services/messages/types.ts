@@ -78,8 +78,8 @@ export interface DeviceNotice {
   alarm: boolean;
   /** What came back from the copy: messages up to `until` (ms), or not all of it. */
   restored: { until: number; whole: boolean } | null;
-  /** Whether a locked copy is kept. */
-  copy: boolean;
+  /** Whether an encrypted copy is kept. `stopped`: nothing is added, and what is in it can still come back. */
+  copy: 'none' | 'on' | 'stopped';
 }
 
 export interface SafetyCode {

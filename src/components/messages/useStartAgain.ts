@@ -12,7 +12,7 @@ export function useStartAgain(onCode: (pending: TurningOn) => void) {
   const [busy, setBusy] = useState(false);
   const ask = async () => {
     const yes = await showConfirm(
-      t('people.messages.againBody', 'Messages that are not on this phone can\u2019t be opened any more, also not from a copy. Your block list is lost, so your conversations come back as requests. Messages and requests that have not gone yet are dropped. The people you write to will see that your key changed.'),
+      t('people.messages.againBody', 'You get a new code. Messages that are not on this phone are gone, also from a copy, and so are your block list and what you have not sent yet. Your conversations come back as requests, and people see that your key changed.'),
       { title: t('people.messages.againTitle', 'Start again?'), confirmLabel: t('people.messages.again', 'Start again'), destructive: true },
     );
     if (!yes) return;

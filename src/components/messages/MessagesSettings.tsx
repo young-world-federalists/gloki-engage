@@ -6,8 +6,9 @@ import { useT } from '../../i18n';
 import { useAlert } from '../shared/useAlert';
 import { useFailure } from '../../hooks/useFailure';
 import { useMessages } from '../../hooks/useMessages';
-import { deviceNotice, forgetHere, listBlocked, onChange, setCopy, showCode, turnOff } from '../../services/messages';
-import { CodeBlock } from './SaveCode';
+import { deviceNotice, forgetHere, listBlocked, onChange, setCopy, showCode, turnOff, type DeviceNotice, type TurningOn } from '../../services/messages';
+import SaveCode, { CodeBlock } from './SaveCode';
+import { useStartAgain } from './useStartAgain';
 import { useBlocking } from './useBlocking';
 import { usePeerName } from './usePeerName';
 import { MESSAGES_PATH } from './paths';
@@ -23,7 +24,9 @@ const MessagesSettings: React.FC = () => {
   const [blocked, setBlocked] = useState<string[] | null>(null);
   const nameOf = usePeerName(blocked ?? []);
   const [busy, setBusy] = useState(false);
-  const [copy, setCopyShown] = useState<boolean | null>(null);
+  const [copy, setCopyShown] = useState<DeviceNotice['copy'] | null>(null);
+  const [pending, setPending] = useState<TurningOn | null>(null);
+  const again = useStartAgain(setPending);
 
   const loadBlocked = useCallback(
     () =>
@@ -45,6 +48,7 @@ const MessagesSettings: React.FC = () => {
   }, [on, loadBlocked]);
 
   const back = <Link className={styles.textLink} to={MESSAGES_PATH}>{t('people.messages.backToMessages', 'Back to messages')}</Link>;
+  if (pending) return <SaveCode pending={pending} onDone={() => { setPending(null); setCode(null); reload(); }} />;
   if (failed || status === 'unreachable') {
     return <ErrorState message={t('people.messages.loadFailed', 'Your messages did not load.')} onRetry={() => reload()} />;
   }
@@ -73,8 +77,8 @@ const MessagesSettings: React.FC = () => {
 
   const onForget = async () => {
     const yes = await showConfirm(
-      copy
-        ? t('people.messages.forgetBody', 'You will need your code to use messages here again. What is in your copy comes back with it.')
+      copy === 'on' || copy === 'stopped'
+        ? t('people.messages.forgetBody', 'You will need your code to use messages here again. Only what is in your copy comes back with it.')
         : t('people.messages.forgetBodyNoCopy', 'You keep no copy, so the messages on this phone are gone for good. You will need your code to use messages here again.'),
       { title: t('people.messages.forgetTitle', 'Remove messages from this phone?'), confirmLabel: t('people.messages.remove', 'Remove'), destructive: true },
     );
@@ -82,14 +86,14 @@ const MessagesSettings: React.FC = () => {
   };
 
   const onCopy = async () => {
-    if (copy) {
+    if (copy === 'on') {
       const yes = await showConfirm(
         t('people.messages.copyStopBody', 'New messages stay on this phone only. What is already in the copy stays in the records of your server, encrypted with your code.'),
         { title: t('people.messages.copyStopTitle', 'Stop the copy?'), confirmLabel: t('people.messages.copyStop', 'Stop the copy') },
       );
       if (!yes) return;
     }
-    await act(() => setCopy(!copy), 'people.messages.copyFailed', 'That was not changed. {detail}');
+    await act(() => setCopy(copy !== 'on'), 'people.messages.copyFailed', 'That was not changed. {detail}');
   };
 
   const onTurnOff = async () => {
@@ -114,6 +118,7 @@ const MessagesSettings: React.FC = () => {
         ) : (
           <div className={styles.actions}>
             <Button variant="secondary" onClick={reveal}>{t('people.messages.showCode', 'Show my code')}</Button>
+            <Button variant="ghost" loading={again.busy} onClick={() => void again.ask()}>{t('people.messages.newCode', 'Get a new code')}</Button>
           </div>
         )}
       </section>
@@ -121,13 +126,16 @@ const MessagesSettings: React.FC = () => {
         <section className={styles.section}>
           <h2>{t('people.messages.copyTitle', 'If this phone or browser loses its data')}</h2>
           <p className={styles.body}>
-            {copy
-              ? t('people.messages.copyOn', 'You keep an encrypted copy on your server. Your messages come back on a new phone with your code. Someone with your code and your server\u2019s records could read them.')
-              : t('people.messages.copyOff', 'You keep no copy. If this phone\u2019s data is cleared, your messages are gone and your code cannot bring them back.')}
+            {copy === 'on' && t('people.messages.copyOn', 'You keep an encrypted copy on your server. Your messages come back on a new phone with your code. Someone with your code and access to your server could read them.')}
+            {copy === 'stopped' && t('people.messages.copyStopped', 'New messages are not copied. What was copied before can still come back with your code.')}
+            {copy === 'none' && t('people.messages.copyOff', 'You keep no copy. If this phone\u2019s data is cleared, your messages are gone and your code cannot bring them back.')}
+          </p>
+          <p className={styles.note}>
+            {t('people.messages.copyBoth', 'The people you write to choose for their own copy. Messages a phone had not yet read when it lost its data are gone either way.')}
           </p>
           <div className={styles.actions}>
             <Button variant="secondary" disabled={busy} onClick={() => void onCopy()}>
-              {copy ? t('people.messages.copyStop', 'Stop the copy') : t('people.messages.copyYes', 'Keep an encrypted copy on my server')}
+              {copy === 'on' ? t('people.messages.copyStop', 'Stop the copy') : t('people.messages.copyYes', 'Keep an encrypted copy on my server')}
             </Button>
           </div>
         </section>
@@ -158,6 +166,7 @@ const MessagesSettings: React.FC = () => {
       </section>
       {back}
       {alertElement}
+      {again.alertElement}
       {blockingElement}
     </div>
   );
