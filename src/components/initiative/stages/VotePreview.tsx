@@ -205,7 +205,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
           {s.commitments.length > 0 && (
             <details className={styles.dcard}>
               <summary className={styles.dsummary}>
-                <span>{votePlan.short ? t('pathway.solutions.whoDoesWhat', 'Who does what') : t('mechanisms.qv.measuresN', 'Implementation measures ({n})', { n: s.commitments.length })}</span>
+                <span>{votePlan.short ? t('pathway.solutions.whoDoesWhat', 'Who does what') : t('mechanisms.qv.measuresN', 'Who does what ({n})', { n: s.commitments.length })}</span>
                 <ChevronDown size={16} className={styles.chev} aria-hidden />
               </summary>
               <div className={styles.dinner}><ul>{s.commitments.map((x, k) => <li key={k}>{x}</li>)}</ul></div>

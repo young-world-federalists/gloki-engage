@@ -32,6 +32,8 @@ interface HomeCard {
   hostServer?: string;
   hostAgent?: string;
   createdAt?: number;
+  /** The reader's own short issue, which may wait for them to move it on. */
+  waitsForYou: boolean;
 }
 
 type ActiveStage = 'problem' | 'proposals' | 'vote';
@@ -75,7 +77,9 @@ const HomeView: React.FC = () => {
   );
 
   // Group real initiatives by their resolved stage (unresolved ones excluded),
-  // then float initiatives from starred communities to the top of each section.
+  // then float initiatives from starred communities to the top of each section, and above them the
+  // reader's own short issues that may wait for them: home reads the lines of the first few only, so
+  // an older one would otherwise wait unseen.
   // `initiatives` is already newest-first and Array.sort is stable, so within
   // both the starred and non-starred groups the newest-first order is preserved.
   // (Hidden communities never reach us — useAllInitiatives filters them out.)
@@ -99,11 +103,12 @@ const HomeView: React.FC = () => {
         hostServer: i.hostServer,
         hostAgent: i.hostAgent,
         createdAt: i.createdAt,
+        waitsForYou: i.waitsForYou,
       });
     }
     for (const stage of Object.keys(map)) {
       map[stage].sort(
-        (a, b) => Number(isStarred(b.communityId)) - Number(isStarred(a.communityId)),
+        (a, b) => Number(b.waitsForYou) - Number(a.waitsForYou) || Number(isStarred(b.communityId)) - Number(isStarred(a.communityId)),
       );
     }
     return map;

@@ -39,7 +39,7 @@ const en: Dictionary = {
   'nav.discussion': 'Causes',
   'nav.proposals': 'Solutions',
   'nav.vote': 'Vote',
-  'nav.mandate': 'Mandate',
+  'nav.mandate': 'Results',
   'nav.skipToContent': 'Skip to content',
   // Reframes the global StageFooter as cross-community discovery (P1) — distinct
   // from the issue page's own steps.

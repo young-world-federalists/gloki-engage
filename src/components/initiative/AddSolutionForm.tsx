@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Button, Modal, SourcesInput } from '../shared';
 import DiscardDraftDialog from '../shared/DiscardDraftDialog';
 import { useI18n } from '../../i18n';
@@ -67,8 +67,6 @@ const TEXT_COUNT_FROM = 400;
 const LINE_MAX = 280;
 const STEPS = 3;
 const SIGNS = 2;
-/** How many of the best agreed causes the short form lists at its top. */
-const TOP_CAUSES_LISTED = 3;
 
 const padded = (rows: readonly string[] | undefined, n: number): string[] =>
   Array.from({ length: n }, (_, i) => (rows && typeof rows[i] === 'string' ? rows[i] : ''));
@@ -85,19 +83,20 @@ type Field = ShortGap;
 /**
  * "Add a solution": a full-height sheet on phones (Modal `fullScreen`), the
  * fields of O3 3.6 in order. Nothing is preselected; the button is always there,
- * and pressing it with something missing names what is missing in one line and
- * puts the focus on the first such field. What is typed is kept in the tab
+ * and pressing it with something missing says so at each such field, lists them
+ * in one line by the button, and brings the first into view with the focus on it. What is typed is kept in the tab
  * (useDraft) through Cancel, X, Escape and a reload; a tap on the backdrop does
  * nothing. Only "Discard" (after asking) and a successful add forget it.
  *
- * `short` is the same sheet for a short-pathway issue: it opens with the causes
- * named so far, offers "Something else" with a reason, and asks what will be
+ * `short` is the same sheet for a short-pathway issue: it offers "Something else" with a reason, and asks what will be
  * counted and where that is now. Without it nothing here differs from before.
  */
 const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draft, causes, closed, short = false, causesUnread = false, onSubmit }) => {
   const { t, locale } = useI18n();
   const uid = useId();
   const [missing, setMissing] = useState<Field[]>([]);
+  // The first missing field of the last press of the button (`press`: the same one can come twice).
+  const [goTo, setGoTo] = useState<{ field: Field; press: number } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [refusedClosed, setRefusedClosed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -107,6 +106,17 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
   const reasonRef = useRef<HTMLInputElement>(null);
   const countRef = useRef<HTMLInputElement>(null);
   const nowRef = useRef<HTMLInputElement>(null);
+
+  // Once its message is on the page: the field in sight with what is missing, and the focus in it.
+  useEffect(() => {
+    if (!goTo) return;
+    const boxes = { cause: firstCause, text: textRef, steps: firstStep, reason: reasonRef, count: countRef, now: nowRef };
+    const box = boxes[goTo.field].current;
+    const said = document.getElementById(`${uid}-need-${goTo.field}`);
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    box?.focus({ preventScroll: true });
+    (said ?? box)?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+  }, [goTo, uid]);
 
   const value = draft.value;
   const steps = padded(value.steps, STEPS);
@@ -152,8 +162,7 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
     setMissing(gaps);
     setFailure(null);
     if (gaps.length > 0) {
-      const boxes = { cause: firstCause, text: textRef, steps: firstStep, reason: reasonRef, count: countRef, now: nowRef };
-      boxes[gaps[0]].current?.focus();
+      setGoTo((was) => ({ field: gaps[0], press: (was?.press ?? 0) + 1 }));
       return;
     }
     setSubmitting(true);
@@ -195,12 +204,22 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
     : short
       ? t('council.s.missing', 'Still needed: {fields}. What you typed is kept.', { fields })
       : t('pathway.solutions.missing', 'Still needed: {fields}.', { fields });
-  const missingId = `${uid}-missing`;
-  const invalid = (f: Field) => (missing.includes(f) ? { 'aria-invalid': true as const, 'aria-describedby': missingId } : {});
+  const fieldNeed: Record<Field, string> = {
+    cause: t('council.s.needCause', 'Choose what it answers.'),
+    text: t('council.s.needText', 'Write your solution.'),
+    steps: t('council.s.needSteps', 'Write at least one step.'),
+    reason: t('council.s.needReason', 'Say what it answers.'),
+    count: t('council.s.needCount', 'Say what we will count.'),
+    now: t('council.s.needNow', 'Say where it is now. If nobody knows, write that.'),
+  };
+  const needId = (f: Field) => `${uid}-need-${f}`;
+  /** What is missing, said right at the field. */
+  const need = (f: Field) => (missing.includes(f) ? <p id={needId(f)} className={styles.warning}>{fieldNeed[f]}</p> : null);
+  const invalid = (f: Field) => (missing.includes(f) ? { 'aria-invalid': true as const, 'aria-describedby': needId(f) } : {});
   /** The same for a box with a hint, which is always read with it. */
   const hinted = (f: Field, hintId: string) => ({
     ...invalid(f),
-    'aria-describedby': missing.includes(f) ? `${hintId} ${missingId}` : hintId,
+    'aria-describedby': missing.includes(f) ? `${hintId} ${needId(f)}` : hintId,
   });
 
   const causeRadio = (c: CauseRank, i: number, first: boolean) => (
@@ -225,6 +244,7 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
   const reasonBox = (label: string) => (
     <div className={styles.group}>
       <label className={styles.label} htmlFor={`${uid}-reason`}>{label}</label>
+      {need('reason')}
       <input
         ref={reasonRef}
         id={`${uid}-reason`}
@@ -246,6 +266,7 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
   const causeField = hasCauses && (
     <fieldset className={styles.group}>
       <legend className={styles.label}>{t('pathway.solutions.causeLabel', 'Which cause does it answer?')}</legend>
+      {need('cause')}
       {main.length > 0 && (
         <div className={styles.causeGroup} role="group" aria-labelledby={`${uid}-main`}>
           <p id={`${uid}-main`} className={styles.groupName}>{t('pathway.solutions.mainCauses', 'Main causes')}</p>
@@ -291,29 +312,18 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
         closeLabel={t('common.close', 'Close')}
       >
         <div className={styles.form}>
-          {short ? (
-            <div className={styles.group}>
-              {hasCauses ? (
-                <>
-                  <p id={`${uid}-top`} className={styles.label}>{t('council.s.topCauses', 'Top causes named so far')}</p>
-                  <ul className={styles.topCauses} aria-labelledby={`${uid}-top`}>
-                    {causes.slice(0, TOP_CAUSES_LISTED).map((c) => (
-                      <li key={c.comment.id}><span className={styles.topCause}>{c.comment.text}</span></li>
-                    ))}
-                  </ul>
-                </>
-              ) : (
-                <p className={styles.note}>
-                  {causesUnread
-                    ? t('council.s.causesUnread', 'The causes did not load, so you cannot choose one. Say below what your solution answers. This can never be changed, so you can also close this, wait and try again. What you typed is kept.')
-                    : t('council.s.noCauses', 'No causes have been named yet.')}
-                </p>
-              )}
-            </div>
-          ) : causeField}
+          {!short && causeField}
+          {short && !hasCauses && (
+            <p className={styles.note}>
+              {causesUnread
+                ? t('council.s.causesUnread', 'The causes did not load, so you cannot choose one. Say below what your solution answers. This can never be changed, so you can also close this, wait and try again. What you typed is kept.')
+                : t('council.s.noCauses', 'No causes have been named yet.')}
+            </p>
+          )}
 
           <div className={styles.group}>
             <label className={styles.label} htmlFor={`${uid}-text`}>{t('pathway.solutions.textLabel', 'Your solution')}</label>
+            {need('text')}
             <textarea
               ref={textRef}
               id={`${uid}-text`}
@@ -343,6 +353,7 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
                 {t('council.s.stepsHint', 'For example: our network trains the committees.')}
               </p>
             )}
+            {need('steps')}
             {steps.map((s, i) => (
               <div key={i} className={styles.line}>
                 <label className={styles.lineLabel} htmlFor={`${uid}-step-${i}`}>
@@ -372,6 +383,7 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
                 <p id={`${uid}-count-hint`} className={styles.hint}>
                   {t('council.s.countHint', 'For example: schools with working safe water.')}
                 </p>
+                {need('count')}
                 <input
                   ref={countRef}
                   id={`${uid}-count`}
@@ -391,6 +403,7 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
                 <p id={`${uid}-now-hint`} className={styles.hint}>
                   {t('council.s.nowHint', 'For example: 3 of 14. If nobody knows yet, write that.')}
                 </p>
+                {need('now')}
                 <input
                   ref={nowRef}
                   id={`${uid}-now`}
@@ -444,7 +457,7 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
               {t('pathway.solutions.closedKept', 'Solutions closed when the vote started. Your text is kept on this page: copy it if you want it.')}
             </p>
           )}
-          {missingLine && <p id={missingId} className={styles.warning}>{missingLine}</p>}
+          <div role="status">{missingLine && <p className={styles.warning}>{missingLine}</p>}</div>
           {failure && <p role="alert" className={styles.error}>{failure}</p>}
           <div className={styles.actions}>
             {draft.hasText && (

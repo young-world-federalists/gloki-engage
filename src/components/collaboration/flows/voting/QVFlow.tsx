@@ -600,7 +600,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       {s.commitments.length > 0 && (
         <details className={styles.dcard}>
           <summary className={styles.dsummary}>
-            <span>{votePlan.short ? t('pathway.solutions.whoDoesWhat', 'Who does what') : t('mechanisms.qv.measuresN', 'Implementation measures ({n})', { n: s.commitments.length })}</span>
+            <span>{votePlan.short ? t('pathway.solutions.whoDoesWhat', 'Who does what') : t('mechanisms.qv.measuresN', 'Who does what ({n})', { n: s.commitments.length })}</span>
             <ChevronDown size={16} className={styles.chev} aria-hidden />
           </summary>
           <div className={styles.dinner}><ul>{s.commitments.map((x, k) => <li key={k}>{x}</li>)}</ul></div>
@@ -972,7 +972,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             const place = top > 0 && r1(total) === top
               ? leaders > 1
                 ? t('mechanisms.qv.tiedFirst', 'tied for first')
-                : sv?.phase === 'results' || closedNow ? t('mechanisms.qv.mostHearts', 'most hearts') : t('mechanisms.qv.aheadSoFar', 'ahead so far')
+                : sv?.phase === 'results' || closedNow ? t('mechanisms.qv.mostHearts', 'most hearts') : t('mechanisms.qv.aheadSoFar', 'most hearts so far')
               : '';
             const regionParts = [...REGIONS.map((rg) => ({ id: rg.id, label: t(`region.${rg.id}`, rg.label) })), { id: 'other' as RegionId, label: t('mechanisms.qv.regionOther', 'Other') }]
               .filter((rg) => (breakdown[rg.id] || 0) > 0);

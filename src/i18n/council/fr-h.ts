@@ -32,7 +32,7 @@ const fr: Dictionary = {
   'council.h.home.note': "Du nouveau sur « {title} » : {news}",
   'council.h.home.new': "Nouveau dans {community} : « {title} »",
   'council.h.home.result': "« {title} » a un résultat.",
-  'council.h.home.moved': "« {title} » est passé à l'étape {stage}.",
+  'council.h.home.moved': "« {title} » : nouvelle étape, {stage}.",
   'council.h.home.more': "Et {n} de plus. Ils sont dans les listes ci-dessous.",
   'council.h.home.coming': "À venir",
   'council.h.home.closes': "Fin du vote le {date} : « {title} »",

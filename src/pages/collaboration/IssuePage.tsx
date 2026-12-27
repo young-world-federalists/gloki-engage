@@ -334,6 +334,27 @@ const IssuePage: React.FC<IssuePageProps> = ({
     navigate({ pathname: location.pathname, search: search ? `?${search}` : '', hash: location.hash }, { replace: true, state: location.state });
   }, [location.search, location.pathname, location.hash, location.state, navigate]);
 
+  const title = details?.title || t('community.untitled', 'Untitled issue');
+  const share = useCallback(async () => {
+    // The address names the issue's node and agent, never anything the reader wrote; short where it fits.
+    const url = shareIssueLink({ server: host, agent, communityId, issueId, demo });
+    const plan = votePlanFor(snapshot.properties, snapshot.liveStage);
+    const at = plan.kind === 'plan' ? closingTime(plan.plan) : null;
+    const about = { title, community: communityName || t('pathway.mandate.theCommunity', 'the community'), membersOnly, link: url, short: !!short };
+    const message = shareMessage({
+      ...about,
+      kind: 'tellMembers',
+      stage: snapshot.liveStage,
+      close: plan.kind === 'plan' && at ? { kind: plan.plan.rules.close, date: pathwayFormat(locale).time(at) } : null,
+    }, { t, tn }) ?? shareMessage({ ...about, kind: 'issue' }, { t, tn });
+    const sent = await shareOrCopy(message ?? url);
+    if (sent === 'copied') {
+      toast.show({ message: t('council.d.issue.copied', 'The message with the link is copied.'), tone: 'success' });
+    } else if (sent === 'failed') {
+      toast.show({ message: t('pathway.issue.linkNotCopied', 'The link was not copied. Copy it from the address bar.'), tone: 'error' });
+    }
+  }, [host, agent, communityId, issueId, demo, toast, t, tn, locale, title, communityName, membersOnly, snapshot.properties, snapshot.liveStage, short]);
+
   const slots = useIssueSlots({
     issueId,
     communityId,
@@ -349,6 +370,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
     openComposer,
     composerOpened,
     trust,
+    share,
   });
 
   // Landed here from "Start an issue": said once (visible and to a screen reader), then the
@@ -371,8 +393,6 @@ const IssuePage: React.FC<IssuePageProps> = ({
       { replace: true, state: Object.keys(rest).length > 0 ? rest : null },
     );
   }, [ready, started, short, toast, t, location.key, location.state, location.pathname, location.search, location.hash, navigate]);
-
-  const title = details?.title || t('community.untitled', 'Untitled issue');
 
   // `/discussion` lands on the Causes heading: under the app bar, with focus. Once per arrival;
   // the section may come a moment after the page.
@@ -401,26 +421,6 @@ const IssuePage: React.FC<IssuePageProps> = ({
       window.clearTimeout(stop);
     };
   }, [focus, ready, location.key]);
-
-  const share = useCallback(async () => {
-    // The address names the issue's node and agent, never anything the reader wrote; short where it fits.
-    const url = shareIssueLink({ server: host, agent, communityId, issueId, demo });
-    const plan = votePlanFor(snapshot.properties, snapshot.liveStage);
-    const at = plan.kind === 'plan' ? closingTime(plan.plan) : null;
-    const about = { title, community: communityName || t('pathway.mandate.theCommunity', 'the community'), membersOnly, link: url, short: !!short };
-    const message = shareMessage({
-      ...about,
-      kind: 'tellMembers',
-      stage: snapshot.liveStage,
-      close: plan.kind === 'plan' && at ? { kind: plan.plan.rules.close, date: pathwayFormat(locale).time(at) } : null,
-    }, { t, tn }) ?? shareMessage({ ...about, kind: 'issue' }, { t, tn });
-    const sent = await shareOrCopy(message ?? url);
-    if (sent === 'copied') {
-      toast.show({ message: t('council.d.issue.copied', 'The message with the link is copied.'), tone: 'success' });
-    } else if (sent === 'failed') {
-      toast.show({ message: t('pathway.issue.linkNotCopied', 'The link was not copied. Copy it from the address bar.'), tone: 'error' });
-    }
-  }, [host, agent, communityId, issueId, demo, toast, t, tn, locale, title, communityName, membersOnly, snapshot.properties, snapshot.liveStage, short]);
 
   const createdMs = details?.createdAt ? Date.parse(details.createdAt) : NaN;
   const time = Number.isFinite(createdMs) ? formatTimeAgo(t, createdMs) : '';

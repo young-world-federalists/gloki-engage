@@ -463,17 +463,17 @@ export const SHORT = {
    * starter's name, 'you' when the reader is the starter, '' when the name is not known.
    */
   matters: (a: number, n: number, starter: string | 'you' | ''): Msg => {
-    if (starter === 'you') return msg('council.p.box.matterCountYou', 'Others who agree: {a} of {n} needed.', { a, n });
+    if (starter === 'you') return msg('council.p.box.matterCountYou', 'Others who say it matters: {a} of {n} needed.', { a, n });
     return starter
-      ? msg('council.p.box.matterCount', 'Say it matters: {a}. Needed: {n}, not counting {starter}.', { a, n, starter })
-      : msg('council.p.box.matterCountAnon', 'Say it matters: {a}. Needed: {n}, not counting the person who started it.', { a, n });
+      ? msg('council.p.box.matterCount', 'People who say it matters: {a}. Needed: {n}, not counting {starter}.', { a, n, starter })
+      : msg('council.p.box.matterCountAnon', 'People who say it matters: {a}. Needed: {n}, not counting the person who started it.', { a, n });
   },
   /** The same once enough people agree. */
   mattersMet: (a: number, starter: string | 'you' | ''): Msg => {
-    if (starter === 'you') return msg('council.p.box.matterMetYou', 'Others who agree: {a}. That is enough.', { a });
+    if (starter === 'you') return msg('council.p.box.matterMetYou', 'Enough others say it matters: {a}.', { a });
     return starter
-      ? msg('council.p.box.matterMet', 'Say it matters: {a}, not counting {starter}. That is enough.', { a, starter })
-      : msg('council.p.box.matterMetAnon', 'Say it matters: {a}, not counting the person who started it. That is enough.', { a });
+      ? msg('council.p.box.matterMet', 'Enough people say it matters: {a}, not counting {starter}.', { a, starter })
+      : msg('council.p.box.matterMetAnon', 'Enough people say it matters: {a}, not counting the person who started it.', { a });
   },
   /** In place of the count in a community of one. */
   matterAlone: () => msg('council.p.box.matterAlone', 'You are the only member here, so nobody else has to agree.'),

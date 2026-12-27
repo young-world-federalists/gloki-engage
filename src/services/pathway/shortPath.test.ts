@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isShortIssue, makeTimetable, moveDate, parseTimetable, shortSecondsNeeded, shortStepOf,
-  timetableOf, timetableValue, voteLengthMs, TIMETABLE_PROPERTY,
+  timetableOf, timetableValue, voteLengthMs, waitsForMovers, TIMETABLE_PROPERTY,
 } from './shortPath.ts';
 import { countMetrics, otherCauseId, plainSigns, solutionAnswer, solutionCount } from './solutionFields.ts';
 
@@ -78,4 +78,16 @@ test('what a solution counts, old and new', () => {
   assert.deepEqual(solutionCount(['Fewer lorries', 'Cleaner air']), { count: 'Fewer lorries', now: '', more: ['Cleaner air'] });
   assert.deepEqual(solutionCount(undefined), { count: '', now: '', more: [] });
   assert.deepEqual(plainSigns(['A', 'now: 3', 'B']), ['A', 'B']);
+});
+
+test('when a short issue may be waiting for the people who move it on', () => {
+  const t = makeTimetable('two', T0);
+  assert.equal(waitsForMovers(t, 'problem', T0), true);
+  // Half open: only its movers can finish it.
+  assert.equal(waitsForMovers(t, 'discussion', T0), true);
+  assert.equal(waitsForMovers(t, 'proposals', Date.parse(t.solutionsUntil) - 1), false);
+  assert.equal(waitsForMovers(t, 'proposals', Date.parse(t.solutionsUntil)), true);
+  assert.equal(waitsForMovers(t, 'vote', Date.parse(t.voteUntil) - 1), false);
+  assert.equal(waitsForMovers(t, 'vote', Date.parse(t.voteUntil)), true);
+  assert.equal(waitsForMovers(t, 'mandate', T0 + 100 * DAY), false);
 });

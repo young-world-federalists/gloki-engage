@@ -60,7 +60,7 @@ export function shareLabel(props: Pick<ShareMessageButtonProps, 'kind'> & Pick<S
     case 'remindMover':
       return props.firstName
         ? t('pathway.nowNext.remindFirst', 'Remind {first}', { first: props.firstName })
-        : t('pathway.nowNext.remindMover', 'Send a reminder');
+        : t('pathway.nowNext.remindMover', "Remind the issue's author");
     case 'remindPeople':
       return t('pathway.nowNext.remindPeople', 'Remind the members');
     default:

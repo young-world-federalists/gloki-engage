@@ -69,8 +69,8 @@ const COAUTHOR: Over = { person: 'member', isMover: true, otherMovers: 'Amina Wa
 // ---------------------------------------------------------------------------
 // Problem: 11 members, so three people besides the starter.
 
-const FEW = 'Say it matters: 1. Needed: 3, not counting Amina Wanjiru.';
-const MET = 'Say it matters: 3, not counting Amina Wanjiru. That is enough.';
+const FEW = 'People who say it matters: 1. Needed: 3, not counting Amina Wanjiru.';
+const MET = 'Enough people say it matters: 3, not counting Amina Wanjiru.';
 const STILL = `The date to agree by was ${AGREE}. Not enough people have agreed yet, so the issue stays open here.`;
 const WAS = `The date to agree by was ${AGREE}.`;
 const BY = 'Amina Wanjiru or Tomás Gil';
@@ -80,25 +80,25 @@ const PROBLEM: Row[] = [
   {
     name: 'not enough, before the date', over: {},
     everyone: `${FEW} Next: Solutions, from ${AGREE}, once enough people agree.`,
-    mover: FEW, own: 'Others who agree: 1 of 3 needed.',
+    mover: FEW, own: 'Others who say it matters: 1 of 3 needed.',
     waits: `Solutions can open from ${AGREE}, once 2 more people agree.`, remind: false,
   },
   {
     name: 'enough, before the date', over: { counts: { seconds: 3 } },
     everyone: `${MET} Next: Solutions. ${BY} can open them from ${AGREE}.`,
-    mover: MET, own: 'Others who agree: 3. That is enough.',
+    mover: MET, own: 'Enough others say it matters: 3.',
     waits: `You can open solutions from ${AGREE}.`, remind: false,
   },
   {
     name: 'not enough, date passed', over: { now: AFTER },
     everyone: `${FEW} ${STILL}`,
-    mover: `${FEW} ${WAS}`, own: `Others who agree: 1 of 3 needed. ${WAS}`,
+    mover: `${FEW} ${WAS}`, own: `Others who say it matters: 1 of 3 needed. ${WAS}`,
     waits: 'Solutions can open once 2 more people agree.', remind: false,
   },
   {
     name: 'enough, date passed', over: { now: AFTER, counts: { seconds: 3 } },
     everyone: `${MET} Waiting for ${BY} to open solutions.`,
-    mover: MET, own: 'Others who agree: 3. That is enough.',
+    mover: MET, own: 'Enough others say it matters: 3.',
     waits: null, remind: true,
   },
 ];
@@ -148,8 +148,8 @@ test('Problem, what the reader said', () => {
 
 test('Problem, a starter whose name is not known', () => {
   const short = { starter: '' };
-  assert.ok(status(box({ short })).startsWith('Say it matters: 1. Needed: 3, not counting the person who started it.'));
-  assert.ok(status(box({ short, counts: { seconds: 3 } })).startsWith('Say it matters: 3, not counting the person who started it. That is enough.'));
+  assert.ok(status(box({ short })).startsWith('People who say it matters: 1. Needed: 3, not counting the person who started it.'));
+  assert.ok(status(box({ short, counts: { seconds: 3 } })).startsWith('Enough people say it matters: 3, not counting the person who started it.'));
 });
 
 test('Problem, exactly at the date it has passed; a moment before it has not', () => {

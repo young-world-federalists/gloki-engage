@@ -93,6 +93,8 @@ export interface Collaboration {
   hostServer?: string;
   hostAgent?: string;
   author?: string;
+  /** An issue's co-authors, as its list read them. */
+  coAuthors?: string[];
 }
 
 /**

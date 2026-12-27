@@ -294,6 +294,12 @@
   }
 }
 
+.textActions {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: $spacing-xl;
+}
+
 // The row after a move: what happened, then the two ways to tell the members.
 .success {
   display: flex;

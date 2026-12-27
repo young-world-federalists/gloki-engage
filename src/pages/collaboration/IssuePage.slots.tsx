@@ -91,6 +91,8 @@ export interface IssueSlotContext {
   composerOpened: () => void;
   /** The page's reading of the community's rules (one `useCommunityTrust`, so no second read of them). */
   trust: CommunityTrust;
+  /** The page's "Share this issue". */
+  share: () => Promise<void>;
 }
 
 export interface IssueSlots {
@@ -130,7 +132,7 @@ function land(id: string, control = false): void {
 
 /** The slots' contents. A hook, so a slot may read what it needs (a count, a list) through its own hooks. */
 export function useIssueSlots(context: IssueSlotContext): IssueSlots {
-  const { issueId, communityId, host, agent, stage, short, snapshot, isMember, holdsCommunity, membersOnly, openComposer, composerOpened, trust, communityName: pageName } = context;
+  const { issueId, communityId, host, agent, stage, short, snapshot, isMember, holdsCommunity, membersOnly, openComposer, composerOpened, trust, share, communityName: pageName } = context;
   const { t } = useI18n();
   const navigate = useNavigate();
   const demoLink = useDemoLink();
@@ -301,6 +303,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
         secretReady={secretChoice ? secretChoice.status === 'ready' : undefined}
         extra={stage === 'vote' ? <VoteSendSlot className={styles.sendSlot} /> : undefined}
         onCounts={onBoxCounts}
+        onShare={share}
       />
       {stage === 'problem' && <EditIssueSheet open={editing} onClose={closeEdit} issueId={issueId} />}
     </>
@@ -384,7 +387,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
     >
       {short && liveStage !== 'vote' && liveStage !== 'mandate' && (
         <p className={styles.causesNote}>
-          {t('council.p.page.causesNote', 'Vote up the causes that matter most. Each solution will say which cause it answers.')}
+          {t('council.p.page.causesNote', 'Agree with the causes that matter most. Each solution will say which cause it answers.')}
         </p>
       )}
       {causes}

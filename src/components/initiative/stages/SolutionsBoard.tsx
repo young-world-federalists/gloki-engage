@@ -717,11 +717,16 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
   );
 
   /** "On the ballot" or why not, for one solution; null when the board says nothing per solution. */
-  const ballotStatus = (p: Proposal): { on: boolean; text: string } | null => {
+  const ballotStatus = (p: Proposal, mine: boolean): { on: boolean; text: string } | null => {
     if (ballot.kind === 'rule' && ballot.needsBacker && ballot.on) {
       return ballot.on.has(p.id)
         ? { on: true, text: t('pathway.solutions.onBallot', 'On the ballot') }
-        : { on: false, text: t('pathway.solutions.notOnBallotYet', 'Not on the ballot yet: needs one backer other than its writer') };
+        : {
+            on: false,
+            text: mine
+              ? t('council.s.yoursNeedsBacker', 'Yours. It needs one more backer.')
+              : t('pathway.solutions.notOnBallotYet', 'Not on the ballot yet: needs one backer other than its writer'),
+          };
     }
     if (ballot.kind === 'plan') {
       return ballot.on.has(p.id)
@@ -850,7 +855,9 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
           {held.visible.map((p, index) => {
             const mine = isMine(p);
             const isWithdrawn = withdrawn.has(p.id);
-            const status = isWithdrawn ? null : ballotStatus(p);
+            const status = isWithdrawn ? null : ballotStatus(p, mine);
+            // "Yours. It needs one more backer." says already that there is none.
+            const saysNoBacker = mine && ballot.kind === 'rule' && !!status && !status.on && (backersOf[p.id] ?? []).length === 0;
             const reviews = p.expertReviews ?? [];
             const solutionAssessments = assessments.filter((a) => a.proposalId === p.id);
             const elig = eligibleAssessors({ proposal: p, allProposals: proposalList, writers, verifiedKeys, existing: solutionAssessments });
@@ -899,7 +906,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
                       causeRank={found?.rank}
                       causesLoaded={discussionReady && !(causesFailed && (short || !snap.propertiesKnown))}
                     />
-                    <p className={styles.note}>{backersLine(p)}</p>
+                    {!saysNoBacker && <p className={styles.note}>{backersLine(p)}</p>}
                     {status && <p className={status.on ? styles.onBallot : styles.note}>{status.text}</p>}
                     {!real && (p.expertReviewRequests?.length ?? 0) > 0 && reviews.length === 0 && (
                       <p className={styles.note}>
@@ -911,17 +918,20 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
                     )}
                     {showWrites && !picking && (
                       <div className={styles.actions}>
-                        <button
-                          type="button"
-                          className={`${styles.backBtn} ${backed ? styles.backBtnOn : ''}`}
-                          onClick={() => handleToggleBacking(p.id)}
-                          disabled={!canAct || togglingId === p.id}
-                          aria-pressed={backed}
-                          aria-busy={togglingId === p.id || undefined}
-                        >
-                          <ThumbsUp size={18} aria-hidden fill={backed ? 'currentColor' : 'none'} />
-                          <span>{backed ? t('pathway.solutions.youBack', 'You back this') : t('pathway.solutions.back', 'Back')}</span>
-                        </button>
+                        {/* Nobody is asked to back their own; one backed before can still be taken back. */}
+                        {(!mine || backed) && (
+                          <button
+                            type="button"
+                            className={`${styles.backBtn} ${backed ? styles.backBtnOn : ''}`}
+                            onClick={() => handleToggleBacking(p.id)}
+                            disabled={!canAct || togglingId === p.id}
+                            aria-pressed={backed}
+                            aria-busy={togglingId === p.id || undefined}
+                          >
+                            <ThumbsUp size={18} aria-hidden fill={backed ? 'currentColor' : 'none'} />
+                            <span>{backed ? t('pathway.solutions.youBack', 'You back this') : t('pathway.solutions.back', 'Back this solution')}</span>
+                          </button>
+                        )}
                         {canCheck && (
                           <button type="button" className={styles.textBtn} onClick={() => setAssessFor(p.id)}>
                             {t('pathway.solutions.checkEffects', 'Check its effects')}
@@ -936,13 +946,13 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
                             aria-pressed={!!(publicKey && p.expertReviewRequests?.includes(publicKey))}
                           >
                             <Microscope size={16} aria-hidden />
-                            {t('mechanisms.approval.requestReviewCaption', 'Ask an expert')}
+                            {t('mechanisms.approval.requestReviewCaption', 'Ask an expert to check it')}
                           </button>
                         )}
                         {!real && canAct && (
                           <button type="button" className={styles.textBtn} onClick={() => setMergeSource(p.id)}>
                             <GitMerge size={16} aria-hidden />
-                            {t('mechanisms.approval.suggestMergeCaption', 'Suggest merge')}
+                            {t('mechanisms.approval.suggestMergeCaption', 'Suggest merging it with another')}
                           </button>
                         )}
                         {!real && isExpert && canAct && (

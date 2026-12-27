@@ -144,6 +144,17 @@ export function shortStepNumber(stage: Step): number | null {
   return at < 0 ? null : at + 1;
 }
 
+/**
+ * A short issue may be waiting for the people who can move it on: at Problem always (they ask
+ * others to agree, or open solutions), later once the step's date has passed. Home lists such
+ * issues first for them; what they can do now is the box's to say (progress.ts).
+ */
+export function waitsForMovers(t: Timetable, stage: Step, now: number): boolean {
+  if (stage === 'problem' || stage === 'discussion') return true;
+  if (stage === 'proposals') return Date.parse(t.solutionsUntil) <= now;
+  return stage === 'vote' && Date.parse(t.voteUntil) <= now;
+}
+
 // ---------------------------------------------------------------------------
 // Who agreed that it matters.
 

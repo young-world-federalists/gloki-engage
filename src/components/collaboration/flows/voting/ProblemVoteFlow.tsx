@@ -258,6 +258,11 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
           one: 'It matters to {names} and 1 other.',
           other: 'It matters to {names} and {n} others.',
         }, { names: names.join(', ') });
+  // How many said it is not for them: a number, never who. Members alone, as in the count that agrees.
+  const listed = Array.isArray(memberIds) && memberIds.length > 0 ? memberIds : null;
+  const notForMe = votesKnown
+    ? Object.entries(votes).filter(([id, vote]) => vote === 'down' && (!listed || listed.some((m) => same(m, id)))).length
+    : tally.down;
   const secondedLine = upIds.length === 0
     ? null
     : short
@@ -331,6 +336,10 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
 
         <div className={short ? undefined : styles.thresholdSection}>
           {secondedLine && <p className={styles.seconded}>{secondedLine}</p>}
+          {/* Without the box the button has the number on it. */}
+          {short && answerInBox && notForMe > 0 && (
+            <p className={styles.seconded}>{t('council.p.page.notForMe', 'Not for me: {n}', { n: notForMe })}</p>
+          )}
           {/* A short issue's box has just said how many agree and how many it needs: not again here. */}
           {short && answerInBox && !closed && members > 0 ? null : short && needed === 0 ? (
             // Nobody to count (a community of one, or no list yet): a sentence and no bar.

@@ -5,7 +5,7 @@
 // reader's own answer at the Problem or an open vote's ballots).
 import { useI18n } from '../../../i18n';
 import { progress } from '../../../services/pathway/progress';
-import { isPast, nextShown } from '../../../services/pathway/moveEffects';
+import { isPast, nextShown, secondsMissing } from '../../../services/pathway/moveEffects';
 import { msgText } from '../../../services/pathway/progressMessages';
 import type { Msg } from '../../../types/pathway';
 import { useIssueSnapshot } from '../../../hooks/useIssueSnapshot';
@@ -25,6 +25,8 @@ export interface NowNext {
   text: string;
   /** "Your turn: …": the reader can act now. */
   turn: boolean;
+  /** The issue waits for the people who can move it on, and the reader is one of them. */
+  move: boolean;
   /** An open vote's closing time (ISO), while it is ahead; a secret vote's too. */
   closesAt: string | null;
 }
@@ -51,7 +53,8 @@ function useLineOf(state: ReturnType<typeof useProgressInput>): NowNext | null {
   const { input, format } = state;
   // The same shared reading useProgressInput uses: no request of its own.
   const { properties } = useIssueSnapshot(issueId);
-  const line = (text: string, turn = false, closesAt: string | null = null): NowNext => ({ text, turn, closesAt });
+  const line = (text: string, turn = false, closesAt: string | null = null): NowNext => ({ text, turn, move: false, closesAt });
+  const moveLine = (text: string): NowNext => ({ text, turn: true, move: true, closesAt: null });
   // A pilot round is an issue on the network, and nothing of the pathway applies to it.
   if (state.status === 'ready' && properties.pilot_round) {
     return line(t('council.f.issue.isRound', 'This is a round. It runs on its own page.'));
@@ -62,11 +65,21 @@ function useLineOf(state: ReturnType<typeof useProgressInput>): NowNext | null {
 
   const row = view.authorRow;
   if (row?.move && !row.disabledReason && next) {
-    if (row.move === 'openSolutions') return line(t('council.p.line.open', 'Your turn: open solutions.'), true);
-    if (row.move === 'finishSolutions') return line(t('council.p.line.finish', 'Your turn: finish opening solutions.'), true);
-    return line(t('pathway.nowNext.turnMove', 'Your turn: move it to {next}.', { next: format.stage(next) }), true);
+    if (row.move === 'openSolutions') return moveLine(t('council.p.line.open', 'Your turn: open solutions.'));
+    if (row.move === 'finishSolutions') return moveLine(t('council.p.line.finish', 'Your turn: finish opening solutions.'));
+    // A short issue's result is not a step to move to: its moves are named by their own buttons.
+    if (input.short && row.move === 'startVote') return moveLine(t('council.p.line.startVote', 'Your turn: start the vote.'));
+    if (input.short) return moveLine(t('council.p.line.publish', 'Your turn: publish the result.'));
+    return moveLine(t('pathway.nowNext.turnMove', 'Your turn: move it to {next}.', { next: format.stage(next) }));
   }
-  if (view.action === 'second' && input.me.seconded === null) {
+  // A short issue at Problem: nobody asks its starter whether it matters to them. While people are
+  // missing they find them; a co-author does too, once they have answered for themselves.
+  const { short } = input;
+  const starter = input.person === 'author';
+  if (short && input.stage === 'problem' && row?.move && (starter || input.me.seconded !== null) && secondsMissing(input) > 0) {
+    return moveLine(t('council.p.line.askOthers', 'Your turn: ask others if it matters to them too.'));
+  }
+  if (view.action === 'second' && input.me.seconded === null && !(short && starter)) {
     if (input.short) return line(t('council.p.line.matter', 'Your turn: say if this matters to you.'), true);
     return line(t('pathway.nowNext.turnSecond', 'Your turn: second it, or say it is not for you.'), true);
   }

@@ -30,7 +30,7 @@ const sw: Dictionary = {
   'pathway.solutions.backedByYouAnd.other': "Limeungwa mkono na wewe na watu wengine {n}",
   'pathway.solutions.backedBy.one': "Limeungwa mkono na mtu {n}",
   'pathway.solutions.backedBy.other': "Limeungwa mkono na watu {n}",
-  'pathway.solutions.back': "Unga mkono",
+  'pathway.solutions.back': "Unga mkono suluhisho hili",
   'pathway.solutions.youBack': "Unaliunga mkono",
   'pathway.solutions.withdrawn': "Limeondolewa na mwandishi wake",
   'pathway.solutions.combinedInto': "Limeunganishwa na hili: “{text}”, la {name}",

@@ -33,7 +33,7 @@ import { isDemoDataMode } from '../../../services/dataMode';
 import { appendStageLog, readIssuePlans, saveStagePlan, type IssuePlans } from '../../../services/contracts/issuePlan';
 import { pageStatus } from '../../../services/liveSync';
 import { closingTime, logEntryFor, makeStagePlan } from '../../../services/pathway/plan';
-import { moveEffects, nextStep, type MoveFacts } from '../../../services/pathway/moveEffects';
+import { isPast, moveEffects, nextStep, secondsMissing, type MoveFacts } from '../../../services/pathway/moveEffects';
 import { datesDueFrom, openedTimetable } from '../../../services/pathway/shortPath';
 import { saveOpenedTimetable } from '../../../services/contracts/timetable';
 import { MOVING, SHORT, msgText } from '../../../services/pathway/progressMessages';
@@ -76,6 +76,8 @@ export interface MoveOnPanelProps {
   onVoteStarted?: (started: VoteStarted) => void;
   /** "{starter} added you as someone who can move this issue on.": said once, in place of the sentence. */
   addedYou?: string | null;
+  /** The page's "Share this issue". */
+  onShare?: () => Promise<void>;
 }
 
 type Sheet = 'menu' | 'planDate' | 'moveDate' | 'changeClose' | 'addMover' | 'tell' | 'startVote' | null;
@@ -175,7 +177,7 @@ function MovedRow({ state, done, onRetryLog, onRetryPlan, onRetryDates, retrying
 }
 
 export default function MoveOnPanel({
-  state, view, facts = {}, onEditProblem, secretChoice, secretReady, onMoved, onVoteStarted, addedYou,
+  state, view, facts = {}, onEditProblem, secretChoice, secretReady, onMoved, onVoteStarted, addedYou, onShare,
 }: MoveOnPanelProps) {
   const { t, tn } = useI18n();
   const dispatch = useAppDispatch();
@@ -232,6 +234,10 @@ export default function MoveOnPanel({
   const shownMove = opening ?? move;
   const label = shownMove ? msgText(t, tn, MOVING.label(shownMove)) : '';
   const next = nextStep(stage);
+  // The date to agree by has passed without enough people: nothing moves until more agree, so the row
+  // says the two things its author can do about it.
+  const stalled = !!onShare && !!short && stage === 'problem' && move === 'openSolutions' && input.counts.members > 0
+    && isPast(short.agreeBy, input.now) && secondsMissing(input) > 0;
 
   /** Reads the stage and counts again, then opens the confirmation (or the start sheet). */
   const openMove = async () => {
@@ -714,6 +720,7 @@ export default function MoveOnPanel({
                 <span id={whyId}>{msgText(t, tn, row.disabledReason)}</span>
               </>
             )}
+            {stalled && <>{' '}{t('council.p.box.stalled', 'Ask more people, or give them more time.')}</>}
             {row.offerCoAuthor && (
               <>
                 {' '}
@@ -747,6 +754,16 @@ export default function MoveOnPanel({
               </>
             )}
           </p>
+          )}
+          {stalled && (
+            <div className={styles.textActions}>
+              <button type="button" className={styles.textButton} onClick={() => void onShare?.()}>
+                {t('pathway.issue.share', 'Share this issue')}
+              </button>
+              <button type="button" className={styles.textButton} onClick={() => setSheet('moveDate')}>
+                {t('council.p.date.tool', 'Move a date later')}
+              </button>
+            </div>
           )}
           {move && (
             <div className={styles.action}>

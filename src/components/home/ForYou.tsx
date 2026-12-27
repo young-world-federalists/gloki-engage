@@ -85,7 +85,7 @@ const short = (text: string): string => {
 /** Reads one issue's line and hands it up. Renders nothing. */
 const TurnProbe: React.FC<{ issue: ForYouIssue; onRead: (id: string, settled: boolean, line: NowNext | null) => void }> = ({ issue, onRead }) => {
   const { settled, line } = useNowNextRead(issue.id, issue.communityId);
-  const key = line ? `${line.turn} ${line.closesAt} ${line.text}` : '';
+  const key = line ? `${line.turn} ${line.move} ${line.closesAt} ${line.text}` : '';
   useEffect(() => {
     onRead(issue.id, settled, line);
     // `key` stands for `line`.
@@ -159,8 +159,9 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
   const probed = probe.map((id) => byId.get(id)).filter((i): i is ForYouIssue => !!i);
   const results = issues.filter((i) => i.stage === 'mandate').slice(0, NOTES_FROM);
 
-  // Your turn, in the order home lists the issues (open votes first).
-  const turns = probed.filter((i) => lines[i.id]?.line?.turn);
+  // Your turn: first what waits for the reader alone to go on, then in the order home lists the issues (open votes first).
+  const yourTurns = probed.filter((i) => lines[i.id]?.line?.turn);
+  const turns = [...yourTurns.filter((i) => lines[i.id]?.line?.move), ...yourTurns.filter((i) => !lines[i.id]?.line?.move)];
   // Coming up: open votes by closing time.
   const coming = probed
     .map((i) => ({ issue: i, closesAt: lines[i.id]?.line?.closesAt ?? null }))

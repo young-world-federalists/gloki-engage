@@ -15,7 +15,7 @@
 // writes nothing but moves, dates and the people who move it on.
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { useI18n } from '../../../i18n';
 import { reconnectStream } from '../../../services/ibc';
 import { pageStatus } from '../../../services/liveSync';
@@ -71,6 +71,8 @@ export interface NowNextBoxProps {
   remember?: boolean;
   /** Told the counts the box holds whenever they change (the page's five steps say them too): nothing more is read for it. */
   onCounts?: (counts: ProgressInput['counts'] | null) => void;
+  /** The page's "Share this issue", for an author whose issue waits for more people. */
+  onShare?: () => Promise<void>;
 }
 
 const RECONNECTING_SHOWN_MS = 10_000;
@@ -226,7 +228,7 @@ function Loading() {
 
 export default function NowNextBox({
   issueId, communityId, facts, onAction, actionSlot, actionBusy, onEditProblem, onMoved, onVoteStarted,
-  secretChoice, secretReady, extra, remember = true, onCounts,
+  secretChoice, secretReady, extra, remember = true, onCounts, onShare,
 }: NowNextBoxProps) {
   const { t, tn } = useI18n();
   const navigate = useNavigate();
@@ -343,6 +345,7 @@ export default function NowNextBox({
               size="lg"
               fullWidth
               aria-pressed={answer === 'up'}
+              leftIcon={input.short && answer === 'up' ? <Check size={18} aria-hidden /> : undefined}
               loading={actionBusy}
               data-pathway="box-action"
               onClick={() => onAction('second', 'up')}
@@ -355,6 +358,7 @@ export default function NowNextBox({
               size="lg"
               fullWidth
               aria-pressed={answer === 'down'}
+              leftIcon={input.short && answer === 'down' ? <Check size={18} aria-hidden /> : undefined}
               disabled={actionBusy}
               onClick={() => onAction('second', 'down')}
             >
@@ -524,6 +528,7 @@ export default function NowNextBox({
             onMoved={onMoved}
             onVoteStarted={onVoteStarted}
             addedYou={news.addedYou}
+            onShare={onShare}
           />
         )}
       </KeepWorkInPlace>

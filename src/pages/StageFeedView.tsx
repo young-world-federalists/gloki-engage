@@ -27,7 +27,7 @@ const STAGE_CONFIG: Record<string, { label: string; icon: React.ComponentType<{ 
   discussion: { label: 'Causes', icon: MessageCircle },
   proposals: { label: 'Solutions', icon: Lightbulb },
   vote: { label: 'Vote', icon: Vote },
-  mandate: { label: 'Mandate', icon: ScrollText },
+  mandate: { label: 'Results', icon: ScrollText },
 };
 
 // The per-stage intro, rendered as the header subtitle (S23 — formerly a blue
@@ -142,7 +142,7 @@ const StageFeedView: React.FC = () => {
           >
             {t(
               'howGloki.pointer.body',
-              'Every issue moves from a problem and its causes to solutions, a vote and a mandate. This page shows the ones at {stage}.',
+              'Every issue moves from a problem and its causes to solutions, a vote and a result. This page shows the ones at {stage}.',
               { stage: t(`nav.${stage}`, config.label) },
             )}
           </Banner>

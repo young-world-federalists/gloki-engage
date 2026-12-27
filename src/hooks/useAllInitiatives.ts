@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import {
   fetchCollaborations,
@@ -11,7 +11,7 @@ import { useContractSyncMany } from '../components/collaboration/flows/shared/us
 import { communitiesForMode, isDemoDataMode } from '../services/dataMode';
 import { displayNameFor } from '../utils/displayName';
 import { useI18n } from '../i18n';
-import { pathStage } from '../services/pathway/shortPath';
+import { pathStage, waitsForMovers } from '../services/pathway/shortPath';
 import { stepOf } from '../components/initiative/IssueCard.facts';
 import type { Collaboration } from '../services/contracts/community';
 
@@ -26,6 +26,8 @@ interface InitiativeWithMeta extends Collaboration {
   stage?: string;
   /** A short issue (three steps and a result); null when its properties could not be read. */
   short: boolean | null;
+  /** A short issue that the reader, its starter or a co-author, may have to move on now. No request of its own. */
+  waitsForYou: boolean;
 }
 
 export interface UseAllInitiativesResult {
@@ -111,7 +113,7 @@ export function useAllInitiatives(): UseAllInitiativesResult {
   // Collect all initiatives across communities, newest first.
   const { locale } = useI18n();
   const baseInitiatives = useMemo(() => {
-    const result: Omit<InitiativeWithMeta, 'stage' | 'short'>[] = [];
+    const result: Omit<InitiativeWithMeta, 'stage' | 'short' | 'waitsForYou'>[] = [];
     for (const c of communityContracts) {
       const collabs = communityCollaborations[c.id] ?? [];
       const name = communityProperties[c.id]?.name || c.name || c.id.slice(0, 8);
@@ -138,6 +140,7 @@ export function useAllInitiatives(): UseAllInitiativesResult {
   // directly refetching after our own action.
   const reduxStages = useAppSelector((s) => s.communities.initiativeStages);
   const reduxShort = useAppSelector((s) => s.communities.initiativeShort);
+  const timetables = useAppSelector((s) => s.communities.initiativeTimetables);
   useEffect(() => {
     if (!serverUrl || !publicKey || baseInitiatives.length === 0) return;
     baseInitiatives.forEach((item) => {
@@ -158,14 +161,22 @@ export function useAllInitiatives(): UseAllInitiativesResult {
     }
   });
 
-  const initiatives = useMemo(
-    () => baseInitiatives.map((i): InitiativeWithMeta => {
+  const [openedAt] = useState(() => Date.now());
+  const initiatives = useMemo(() => {
+    const me = publicKey?.toLowerCase() ?? '';
+    return baseInitiatives.map((i): InitiativeWithMeta => {
       const step = stepOf(reduxStages[i.id]);
       const short = reduxShort[i.id] ?? null;
-      return { ...i, stage: step ? pathStage(step, short === true) : reduxStages[i.id], short };
-    }),
-    [baseInitiatives, reduxStages, reduxShort],
-  );
+      const dates = short ? timetables[i.id] : undefined;
+      const mine = !!me && [i.author, ...(i.coAuthors ?? [])].some((id) => id?.toLowerCase() === me);
+      return {
+        ...i,
+        stage: step ? pathStage(step, short === true) : reduxStages[i.id],
+        short,
+        waitsForYou: mine && !!step && !!dates && waitsForMovers(dates, step, openedAt),
+      };
+    });
+  }, [baseInitiatives, reduxStages, reduxShort, timetables, publicKey, openedAt]);
 
   // "Loading" must stay true until every community's collaborations AND
   // every initiative's stage have actually been fetched at least once —
