@@ -26,6 +26,7 @@ import LiveStatusRegion from '../../components/shared/LiveStatus';
 import CountryFlag from '../../components/shared/CountryFlag';
 import { useToast } from '../../components/shared/useToast';
 import BallotPaperNotice from '../../components/community/BallotPaperNotice';
+import PushAsk from '../../components/push/PushAsk';
 import { STAGE_META, stepNumberOf } from '../../components/community/stageMeta';
 import IssueSteps from '../../components/initiative/IssueSteps';
 import { MoversLine } from '../../components/initiative/nowNext';
@@ -471,6 +472,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
             />
             <div className={styles.side}>
               {slots.box && <div className={styles.box}>{slots.box}</div>}
+              <PushAsk show={!demo && membersOnly && isMember === true && stage !== 'vote'} />
               <section className={styles.about} aria-labelledby={aboutId}>
                 <h2 id={aboutId} className={styles.aboutHeading}>
                   {t('pathway.issue.about', 'About this issue')}

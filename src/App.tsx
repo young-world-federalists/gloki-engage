@@ -18,6 +18,7 @@ import { useT } from './i18n';
 import { isOrganizationSession } from './services/organizationActor';
 import { HAS_PILOT_ROUTES, PILOT_HOME, isBeta, isPilot } from './appMode';
 import { has, type Feature } from './features';
+import { pushOffered } from './services/push/config';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FROZEN ROUTE MAP — the Voices-for-the-Climate journey.
@@ -58,6 +59,8 @@ const getBasename = () => {
   return baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
 };
 
+// Push notifications' quiet keeper: loaded only in a build that has a notification server.
+const PushKeeper = lazy(() => import('./components/push/PushKeeper'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 // About and "What Gloki keeps" for a visitor who is not signed in.
 const SignedOutInfo = lazy(() => import('./components/identity/SignedOutInfo'));
@@ -240,6 +243,7 @@ function AppContent() {
           <Suspense fallback={<div className="loading-container"><div className="loading-spinner"></div><p>{t('common.loading', 'Loading…')}</p></div>}>
             <DataModeReset />
             <DemoFlagUrlSync />
+            {pushOffered() && <Suspense fallback={null}><PushKeeper /></Suspense>}
             <Routes>
               <Route path="/" element={<RootRoute />} />
               <Route path="/welcome/*" element={<RealOnlyPage><OnboardingFlow /></RealOnlyPage>} />

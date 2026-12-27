@@ -43,6 +43,9 @@ jobs:
           APPLICATION_SETTINGS_CONTRACT: ${{ vars.VITE_APPLICATION_SETTINGS_CONTRACT }}
           # Optional: the ballot boxes and their beacon (JSON). Without it the build has no secret vote.
           BALLOT_NETWORK: ${{ vars.VITE_BALLOT_NETWORK }}
+          # Optional: the push relay and its public key. Without both the build has no notifications.
+          PUSH_RELAY: ${{ vars.VITE_PUSH_RELAY }}
+          PUSH_RELAY_KEY: ${{ vars.VITE_PUSH_RELAY_KEY }}
           # Optional: the main site's address, which the staging line links to.
           MAIN_SITE_URL: ${{ vars.VITE_MAIN_SITE_URL }}
         run: |
@@ -50,6 +53,8 @@ jobs:
           if [ -n "$APPLICATION_AGENT" ]; then export VITE_APPLICATION_AGENT="$APPLICATION_AGENT"; fi
           if [ -n "$APPLICATION_SETTINGS_CONTRACT" ]; then export VITE_APPLICATION_SETTINGS_CONTRACT="$APPLICATION_SETTINGS_CONTRACT"; fi
           if [ -n "$BALLOT_NETWORK" ]; then export VITE_BALLOT_NETWORK="$BALLOT_NETWORK"; fi
+          if [ -n "$PUSH_RELAY" ]; then export VITE_PUSH_RELAY="$PUSH_RELAY"; fi
+          if [ -n "$PUSH_RELAY_KEY" ]; then export VITE_PUSH_RELAY_KEY="$PUSH_RELAY_KEY"; fi
           if [ -n "$MAIN_SITE_URL" ]; then export VITE_MAIN_SITE_URL="$MAIN_SITE_URL"; fi
           # This site's own address, for its link preview.
           export VITE_SITE_URL=https://young-world-federalists.github.io/gloki-engage/

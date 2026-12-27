@@ -5,6 +5,7 @@ import { fetchCollaborations, fetchCommunityMembers } from '../store/slices/comm
 import { createInitiative } from '../services/contracts/community';
 import { isGlokiEngageCommunityContract } from '../services/contracts/glokiEngageCommunity';
 import { createInitiativeOnChain } from '../services/contracts/glokiEngageInitiative';
+import { afterIssueCreated } from '../services/push/onWrite';
 import { checkProblem, EMPTY_PROBLEM, type ProblemCheck, type ProblemFormValue } from '../services/pathway/problemForm';
 import { useI18n } from '../i18n';
 import { Banner, Button, InfoDisclosure, StageStrip } from '../components/shared';
@@ -163,6 +164,7 @@ const CreateInitiativePage: React.FC = () => {
       if (isGlokiEngageCommunity) {
         // The title is the contract's `description`, "why it matters" its `explanation`.
         issueId = await createInitiativeOnChain({ serverUrl, publicKey, communityId, details: checked.value });
+        afterIssueCreated({ issueId, host: { server: serverUrl, agent: publicKey }, communityId });
       } else {
         issueId = await createInitiative(serverUrl, publicKey, communityId, {
           title: checked.value.description,

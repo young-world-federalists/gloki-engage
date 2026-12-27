@@ -1,0 +1,30 @@
+[Unit]
+Description=Gloki push relay
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=push-relay
+Group=push-relay
+ExecStart=/usr/bin/node /opt/push-relay/relay.mjs serve /var/lib/push-relay
+Restart=always
+RestartSec=5
+UMask=0077
+
+# The relay needs its own folder and the network, nothing else.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/push-relay
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
