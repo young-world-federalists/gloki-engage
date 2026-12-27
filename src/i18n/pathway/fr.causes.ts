@@ -7,8 +7,6 @@ const fr: Dictionary = {
   'pathway.causes.voteFailed': "Cela n'a pas marché. Réessayez.",
   'pathway.causes.lockedMembers': "Seuls les membres de cette communauté peuvent ajouter des causes et dire s'ils sont d'accord.",
   'pathway.causes.lockedVerified': "Seuls les membres vérifiés de cette communauté peuvent ajouter des causes et dire s'ils sont d'accord.",
-  'pathway.causes.placeholder': "Qu'est-ce qui cause ce problème ? Une cause par message.",
-  'pathway.causes.add': 'Ajouter la cause',
   'pathway.causes.adding': 'Ajout…',
   'pathway.causes.disclosure': "Toute personne qui peut lire ce sujet voit votre cause et votre nom. La supprimer la retire de la page ; l'historique du sujet la garde.",
   'pathway.causes.replyDisclosure': "Toute personne qui peut lire ce sujet voit votre réponse et votre nom. La supprimer la retire de la page ; l'historique du sujet la garde.",
@@ -49,6 +47,16 @@ const fr: Dictionary = {
   'pathway.causes.noneNamed': "Aucune cause n'a été nommée. Les solutions n'ont pas à en traiter une.",
   'pathway.causes.answers': 'Répond à : {cause}',
   'pathway.causes.answersDeleted': 'Répond à une cause supprimée par son auteur.',
+  'pathway.causes.postCause': 'Publier la cause',
+  'pathway.causes.postReply': 'Publier la réponse',
+  'pathway.causes.yourCause': 'Votre cause',
+  'pathway.causes.yourReply': 'Votre réponse',
+  'pathway.causes.aboutProblem': 'Le problème',
+  'pathway.causes.aboutCause': 'La cause à laquelle vous répondez',
+  'pathway.causes.causeBy': 'Cause proposée par {name}',
+  'pathway.causes.placeholderShort': 'Une cause par message.',
+  'pathway.causes.continueCause': 'Continuer votre cause',
+  'pathway.causes.continueReply': 'Continuer votre réponse',
 };
 
 export default fr;

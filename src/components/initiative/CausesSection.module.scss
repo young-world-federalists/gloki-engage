@@ -126,6 +126,15 @@
   gap: $spacing-sm;
 }
 
+// The sheet's parts stretch across it; the buttons keep their own width.
+.about,
+.textarea { align-self: stretch; }
+.fieldLabel {
+  @include type-label;
+  color: $text;
+  margin: $spacing-xs 0 0;
+}
+
 .textarea {
   @include text-field;
   @include type-body;
@@ -301,11 +310,6 @@
   margin: $spacing-md 0 0;
   padding: 0 0 0 $spacing-lg;
   list-style: none;
-}
-
-.replyComposer {
-  margin-top: $spacing-sm;
-  padding-left: $spacing-lg;
 }
 
 // ── Empty and loading ───────────────────────────────────────────────────────

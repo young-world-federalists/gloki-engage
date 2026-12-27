@@ -7,8 +7,6 @@ const sw: Dictionary = {
   'pathway.causes.voteFailed': 'Haikufanikiwa. Jaribu tena.',
   'pathway.causes.lockedMembers': 'Wanachama wa jumuiya hii pekee ndio wanaoweza kuongeza sababu na kuzikubali au kuzikataa.',
   'pathway.causes.lockedVerified': 'Wanachama waliothibitishwa wa jumuiya hii pekee ndio wanaoweza kuongeza sababu na kuzikubali au kuzikataa.',
-  'pathway.causes.placeholder': 'Nini kinasababisha tatizo hili? Sababu moja kwa kila ujumbe.',
-  'pathway.causes.add': 'Ongeza sababu',
   'pathway.causes.adding': 'Inaongeza…',
   'pathway.causes.disclosure': 'Yeyote anayeweza kusoma suala hili anaona sababu yako na jina lako. Kuifuta kunaiondoa kwenye ukurasa; kumbukumbu ya suala inaiweka.',
   'pathway.causes.replyDisclosure': 'Yeyote anayeweza kusoma suala hili anaona jibu lako na jina lako. Kulifuta kunaliondoa kwenye ukurasa; kumbukumbu ya suala inaliweka.',
@@ -49,6 +47,16 @@ const sw: Dictionary = {
   'pathway.causes.noneNamed': 'Hakuna sababu iliyotajwa. Masuluhisho hayalazimiki kujibu moja.',
   'pathway.causes.answers': 'Inajibu: {cause}',
   'pathway.causes.answersDeleted': 'Inajibu sababu iliyofutwa na mwandishi wake.',
+  'pathway.causes.postCause': 'Tuma sababu',
+  'pathway.causes.postReply': 'Tuma jibu',
+  'pathway.causes.yourCause': 'Sababu yako',
+  'pathway.causes.yourReply': 'Jibu lako',
+  'pathway.causes.aboutProblem': 'Tatizo',
+  'pathway.causes.aboutCause': 'Sababu unayoijibu',
+  'pathway.causes.causeBy': 'Sababu iliyotolewa na {name}',
+  'pathway.causes.placeholderShort': 'Sababu moja kwa kila ujumbe.',
+  'pathway.causes.continueCause': 'Endelea na sababu yako',
+  'pathway.causes.continueReply': 'Endelea na jibu lako',
 };
 
 export default sw;

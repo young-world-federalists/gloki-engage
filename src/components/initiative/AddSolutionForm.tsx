@@ -1,5 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
-import { Button, Modal, SourcesInput } from '../shared';
+import { Button, ContextCard, Modal, SourcesInput } from '../shared';
 import DiscardDraftDialog from '../shared/DiscardDraftDialog';
 import { useI18n } from '../../i18n';
 import { errorText, reportError } from '../../services/errorText';
@@ -47,6 +47,8 @@ interface AddSolutionFormProps {
   closed: boolean;
   /** Adds the solution. Rejects with the write's error; the form then stays open with the text. */
   onSubmit: (solution: NewSolution) => Promise<void>;
+  /** The problem, at the top of the sheet. */
+  problem?: { title: string; text: string } | null;
 }
 
 const TEXT_MAX = 500;
@@ -75,7 +77,7 @@ type Field = 'cause' | 'text' | 'steps';
  * (useDraft) through Cancel, X, Escape and a reload; a tap on the backdrop does
  * nothing. Only "Discard" (after asking) and a successful add forget it.
  */
-const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draft, causes, closed, onSubmit }) => {
+const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draft, causes, closed, onSubmit, problem }) => {
   const { t, locale } = useI18n();
   const uid = useId();
   const [missing, setMissing] = useState<Field[]>([]);
@@ -83,6 +85,10 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
   const [refusedClosed, setRefusedClosed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const firstCause = useRef<HTMLInputElement>(null);
+  const changeCause = useRef<HTMLButtonElement>(null);
+  // The chosen cause shows as a card right above "Your solution"; "Change" opens the list again.
+  const [choosing, setChoosing] = useState(false);
+  const tapped = useRef(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const firstStep = useRef<HTMLInputElement>(null);
 
@@ -95,6 +101,8 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
   const hasCauses = causes.length > 0;
   // A kept draft may name a cause its writer has since deleted: then none is chosen.
   const causeId = hasCauses && causes.some((c) => c.comment.id === value.causeId) ? value.causeId : '';
+  const chosen = causeId ? causes.find((c) => c.comment.id === causeId) ?? null : null;
+  const showList = hasCauses && (!chosen || choosing);
 
   const set = (patch: Partial<SolutionDraft>) => {
     draft.setValue((was) => ({ ...was, ...patch }));
@@ -104,6 +112,7 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
   const close = () => {
     setMissing([]);
     setFailure(null);
+    setChoosing(false);
     onClose();
   };
 
@@ -160,7 +169,7 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
   const invalid = (f: Field) => (missing.includes(f) ? { 'aria-invalid': true as const, 'aria-describedby': missingId } : {});
 
   const causeRadio = (c: CauseRank, i: number, first: boolean) => (
-    <label key={c.comment.id} className={styles.option}>
+    <label key={c.comment.id} className={styles.option} onPointerDown={() => { tapped.current = true; }}>
       <input
         ref={first && i === 0 ? firstCause : undefined}
         type="radio"
@@ -170,6 +179,20 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
         onChange={() => {
           set({ causeId: c.comment.id });
           setMissing((was) => was.filter((f) => f !== 'cause'));
+          // A tap folds the list into the chosen cause, its "Choose another cause" taking the focus.
+          // Arrow keys move through the list without folding it.
+          if (tapped.current) {
+            tapped.current = false;
+            setChoosing(false);
+            setTimeout(() => changeCause.current?.focus(), 0);
+          }
+        }}
+        onClick={() => {
+          // A tap on the cause that was already chosen folds the list too.
+          if (tapped.current && causeId === c.comment.id) {
+            tapped.current = false;
+            setChoosing(false);
+          }
         }}
         {...(first && i === 0 ? invalid('cause') : {})}
       />
@@ -189,7 +212,11 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
         closeLabel={t('common.close', 'Close')}
       >
         <div className={styles.form}>
-          {hasCauses && (
+          {problem && (
+            <ContextCard title={problem.title} body={problem.text} titleAs="p" lines={3}
+              ariaLabel={t('pathway.causes.aboutProblem', 'The problem')} />
+          )}
+          {showList && (
             <fieldset className={styles.group}>
               <legend className={styles.label}>{t('pathway.solutions.causeLabel', 'Which cause does it answer?')}</legend>
               {main.length > 0 && (
@@ -208,6 +235,19 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
           )}
 
           <div className={styles.group}>
+            {/* The chosen cause right above the text, so a phone's keyboard leaves it in sight. */}
+            {chosen && !choosing && (
+              <>
+                <div className={styles.chosenHead}>
+                  <p className={styles.label}>{t('pathway.solutions.chosenCause', 'The cause it answers')}</p>
+                  <button ref={changeCause} type="button" className={styles.change} onClick={() => setChoosing(true)}>
+                    {t('pathway.solutions.changeCause', 'Change')}
+                  </button>
+                </div>
+                <ContextCard body={chosen.comment.text} lines={4}
+                  ariaLabel={t('pathway.solutions.chosenCause', 'The cause it answers')} className={styles.chosen} />
+              </>
+            )}
             <label className={styles.label} htmlFor={`${uid}-text`}>{t('pathway.solutions.textLabel', 'Your solution')}</label>
             <textarea
               ref={textRef}
@@ -296,7 +336,7 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
               </Button>
             )}
             <Button variant="primary" onClick={handleSubmit} loading={submitting} disabled={isClosed}>
-              {t('pathway.solutions.submit', 'Add the solution')}
+              {t('pathway.solutions.post', 'Post solution')}
             </Button>
           </div>
         </div>

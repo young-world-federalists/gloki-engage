@@ -69,7 +69,6 @@ const sw: Dictionary = {
   'pathway.solutions.missingCause': "sababu linayojibu",
   'pathway.solutions.missingText': "suluhisho lako",
   'pathway.solutions.missingSteps': "angalau hatua moja",
-  'pathway.solutions.submit': "Ongeza suluhisho",
   'pathway.solutions.effectsTitle': "Pima matokeo yake",
   'pathway.solutions.effectsLead': "Majibu yote yanahitajika. Majibu mafupi yanatosha.",
   'pathway.solutions.effectsTarget': "Linajaribu kubadilisha nini?",
@@ -90,6 +89,10 @@ const sw: Dictionary = {
   'pathway.solutions.effectsRowWrong': "Kinachoweza kwenda vibaya",
   'pathway.solutions.effectsRowGiveUp': "Tungeacha nini",
   'pathway.solutions.effectsRowWhen': "Baada ya muda gani, na kwa muda gani",
+  'pathway.solutions.post': 'Tuma suluhisho',
+  'pathway.solutions.chosenCause': 'Sababu inayojibiwa',
+  'pathway.solutions.changeCause': 'Badilisha',
+  'pathway.solutions.aboutSolution': 'Suluhisho unalolitathmini',
 };
 
 export default sw;

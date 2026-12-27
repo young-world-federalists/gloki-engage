@@ -69,7 +69,6 @@ const fr: Dictionary = {
   'pathway.solutions.missingCause': "la cause qu'elle traite",
   'pathway.solutions.missingText': "votre solution",
   'pathway.solutions.missingSteps': "au moins une étape",
-  'pathway.solutions.submit': "Ajouter la solution",
   'pathway.solutions.effectsTitle': "Évaluer ses effets",
   'pathway.solutions.effectsLead': "Toutes les réponses sont nécessaires. Des réponses courtes suffisent.",
   'pathway.solutions.effectsTarget': "Que cherche-t-elle à changer ?",
@@ -90,6 +89,10 @@ const fr: Dictionary = {
   'pathway.solutions.effectsRowWrong': "Ce qui pourrait mal tourner",
   'pathway.solutions.effectsRowGiveUp': "Ce à quoi nous renoncerions",
   'pathway.solutions.effectsRowWhen': "En combien de temps, et pour combien de temps",
+  'pathway.solutions.post': 'Publier la solution',
+  'pathway.solutions.chosenCause': "La cause qu'elle traite",
+  'pathway.solutions.changeCause': 'Changer',
+  'pathway.solutions.aboutSolution': 'La solution que vous évaluez',
 };
 
 export default fr;
