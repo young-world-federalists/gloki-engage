@@ -39,6 +39,7 @@ import type { Msg } from '../../../../types/pathway';
 import VoteBar from '../../../initiative/VoteBar';
 import { usePast, usePlanCheck, useVotePlan } from './QVFlow.plan';
 import type { BoxFacts } from '../../../initiative/nowNext';
+import { inTap } from '../../../../services/ibc';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
 interface ExpertReview { expert: string; metrics: string[]; note?: string; timestamp: number }
@@ -883,7 +884,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
               pool={pool}
               canSend={spent > 0 && canCast}
               sending={submitting}
-              onSend={() => void handleSubmitAllocation()}
+              onSend={() => void inTap(handleSubmitAllocation)}
               describedBy={castNoteId}
             />
           ) : (
@@ -891,12 +892,12 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
               variant="primary"
               size="lg"
               fullWidth
-              onClick={sv ? () => void handleSecretCast(true) : handleSubmitAllocation}
+              onClick={sv ? () => void handleSecretCast(true) : () => void inTap(handleSubmitAllocation)}
               loading={submitting}
               disabled={spent === 0 || !canCast}
               aria-describedby={castNoteId}
             >
-              {t('pathway.vote.send', 'Send my vote')}
+              {sv ? t('mechanisms.secret.sealAndSend', 'Seal and send my vote') : t('pathway.vote.send', 'Send my vote')}
             </Button>
           )}
           {sv && (

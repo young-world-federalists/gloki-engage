@@ -8,6 +8,7 @@ import { errorKind, errorText, reportError } from '../../services/errorText';
 import { refreshKnocks, useDoorKnocks } from '../../hooks/useDoorKnocks';
 import { MAX_LET_IN, toggleTick } from '../../utils/waitingList';
 import styles from './GettingIn.module.scss';
+import { inTap } from '../../services/ibc';
 
 interface WaitingListProps {
   communityId: string;
@@ -112,7 +113,7 @@ const WaitingList: React.FC<WaitingListProps> = ({ communityId }) => {
           <p id="waitingWarning" className={styles.help}>
             {t('council.b.waiting.warning', 'Each person can read everything here. Nobody can be removed. Names are what people typed.')}
           </p>
-          <Button variant="primary" loading={busy} disabled={chosen.size === 0} aria-describedby="waitingWarning" onClick={() => void handleLetIn()}>
+          <Button variant="primary" loading={busy} disabled={chosen.size === 0} aria-describedby="waitingWarning" onClick={() => void inTap(handleLetIn)}>
             {tn('council.b.waiting.cta', chosen.size, { one: 'Let in the {n} I ticked', other: 'Let in the {n} I ticked' })}
           </Button>
         </>

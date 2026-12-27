@@ -11,6 +11,20 @@ import type { Dictionary } from './types';
 const en: Dictionary = {
   // Common actions / status
   'common.close': 'Close',
+  // The app's words for a step on the node's page (services/ibc.ts, sayFor)
+  'approval.say.set_stage': 'Move this issue to its next step',
+  'approval.say.allocate': 'Cast my vote on this issue',
+  'approval.say.stake': 'Back this result',
+  'approval.say.update_stake': 'Change my backing of this result',
+  'approval.say.withdraw_stake': 'Withdraw my backing of this result',
+  'approval.say.add_co_author': 'Name a co-author of this issue',
+  'approval.say.mark_merged_into': 'Merge this issue into another',
+  'approval.say.vouch': 'Vouch for this person',
+  'approval.say.register': 'Get verified with the vouches I received',
+  'approval.say.reset_candidate': 'Start my verification request again',
+  'approval.say.let_in': 'Let the people I chose into the community',
+  'approval.say.invite': 'Make an invitation to the community',
+  'approval.say.replace_ballot_paper': 'Take a new ballot paper',
   'common.cancel': 'Cancel',
   'common.save': 'Save',
   'common.confirm': 'Confirm',
