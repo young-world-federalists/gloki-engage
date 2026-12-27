@@ -12,7 +12,7 @@ import {
   type PledgeShow,
 } from '../../services/pathway/pledges';
 import { publicNameFor } from '../../utils/displayName';
-import { Field, PledgeFormSheet, WhoSees } from './PledgeFields';
+import { Choices, Field, PledgeFormSheet, WhoSees } from './PledgeFields';
 import { FIELD_DAY_MAX, dayAfter } from './pledgeDays';
 import styles from './pledges.module.scss';
 
@@ -32,7 +32,7 @@ export interface PledgeSheetProps {
   onSend: (value: string) => Promise<void>;
 }
 
-const ORDER: readonly PledgeField[] = ['part', 'text', 'scope', 'cond', 'by'];
+const ORDER: readonly PledgeField[] = ['part', 'text', 'scope', 'cond', 'by', 'show'];
 const EVERY: readonly PledgeEvery[] = ['1m', '3m', '6m', 'once'];
 /** A step longer than this is cut off in a phone's list: it is written out below. */
 const STEP_FITS = 36;
@@ -51,12 +51,17 @@ const PledgeFormBody: React.FC<Omit<PledgeSheetProps, 'open'>> = ({ onClose, iss
   // The names as the page would show them. A name that repeats another is left out.
   const fullName = publicNameFor(profile);
   const member = t('council.r.form.showMember', 'A member');
-  const names: { value: PledgeShow; label: string }[] = [
+  const names: { value: PledgeShow; label: string; note?: string }[] = [
     { value: 'full' as const, label: fullName },
     { value: 'first' as const, label: fullName.split(/\s+/)[0] },
-    { value: 'member' as const, label: member },
+    {
+      value: 'member' as const,
+      label: member,
+      note: t('council.r.form.showNote', 'The page shows no name, but the record keeps your account, so anyone who reads the record can tell it is you.'),
+    },
   ].filter((n, i, all) => n.label && all.findIndex((other) => other.label === n.label) === i);
-  const shownAs = (show: PledgeShow): PledgeShow => (names.some((n) => n.value === show) ? show : names[0].value);
+  // Nothing is picked for the person, nor when a kept draft names a choice there no longer is.
+  const shownAs = (show: PledgeShow | null): PledgeShow | null => names.find((n) => n.value === show)?.value ?? null;
   const partOf = (part: number | null): number | null => {
     if (steps.length === 0) return WHOLE_RESULT;
     if (steps.length === 1) return 0;
@@ -66,7 +71,7 @@ const PledgeFormBody: React.FC<Omit<PledgeSheetProps, 'open'>> = ({ onClose, iss
   const form = usePledgeForm<PledgeForm>({
     issueId,
     form: 'pledge',
-    empty: { part: null, text: '', scope: '', cond: '', by: '', every: '1m', show: 'full' },
+    empty: { part: null, text: '', scope: '', cond: '', by: '', every: '1m', show: null },
     typed: (v) => [v.text, v.scope, v.cond, v.by].some((s) => s.trim() !== ''),
     // As the sheet shows them: a kept draft may name a step or a name there no longer is.
     check: (v, today) => newPledge({ ...v, part: partOf(v.part), show: shownAs(v.show) }, today),
@@ -160,22 +165,15 @@ const PledgeFormBody: React.FC<Omit<PledgeSheetProps, 'open'>> = ({ onClose, iss
           {EVERY.map((e) => <option key={e} value={e}>{every[e]}</option>)}
         </select>
       </div>
-      <div className={styles.group}>
-        <label htmlFor={`${form.idOf('by')}-show`} className={styles.label}>{t('council.r.form.show', 'Show my name as')}</label>
-        <select
-          id={`${form.idOf('by')}-show`}
-          className={styles.input}
-          disabled={form.sending}
-          aria-describedby={`${form.idOf('by')}-show-note`}
-          value={shownAs(value.show)}
-          onChange={(e) => set({ show: e.target.value as PledgeShow })}
-        >
-          {names.map((n) => <option key={n.value} value={n.value}>{n.label}</option>)}
-        </select>
-        <p id={`${form.idOf('by')}-show-note`} className={styles.hint}>
-          {t('council.r.form.showNote', 'This changes what the page shows. The record still holds your account, so whoever runs a node, or reads the record itself, can see that the pledge is yours.')}
-        </p>
-      </div>
+      <Choices<PledgeShow>
+        form={form}
+        field="show"
+        legend={t('council.r.form.show', 'Show my name as')}
+        options={names}
+        value={shownAs(value.show)}
+        onChange={(show) => set({ show })}
+        error={wrong.show && t('council.r.form.errShow', 'Choose how your name shows.')}
+      />
       <div className={styles.notes}>
         <WhoSees membersOnly={membersOnly} />
         <p className={styles.note}>{t('council.r.form.canChange', 'You can move the date, pause the pledge or end it.')}</p>

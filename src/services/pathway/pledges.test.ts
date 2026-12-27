@@ -341,3 +341,8 @@ test('the same in other time zones', { skip: !!process.env.PLEDGES_ZONE }, () =>
     assert.match(run.stdout, /pass [1-9]\d/, TZ);
   }
 });
+
+test('how the name shows is never chosen for the person: without it nothing is sent', () => {
+  assert.deepEqual(newPledge({ ...FORM, show: null }, '2027-01-10'), { ok: false, why: { show: 'missing' } });
+  assert.deepEqual(newPledge({ ...FORM, show: 'nobody' as PledgeForm['show'] }, '2027-01-10'), { ok: false, why: { show: 'missing' } });
+});

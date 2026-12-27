@@ -7,6 +7,7 @@ import FollowUps from '../mandate/FollowUps';
 import Button from '../shared/Button';
 import { useI18n } from '../../i18n';
 import { useMandate, useMandateWords } from '../../hooks/useMandate';
+import { useAppSelector } from '../../store/hooks';
 import { usePledges } from '../../hooks/usePledges';
 import { useIssueMoverDetail } from '../../hooks/useIssueMovers';
 import { VOTERS, msgText } from '../../services/pathway/progressMessages';
@@ -27,6 +28,14 @@ interface MandateSectionProps {
   communityId: string;
   /** Told how the vote ended each time it is read (the issue page's box and steps say it too). */
   onRecord?: (record: MandateRecord | null) => void;
+  /** Told what the reader did with the result, from what this section reads anyway. */
+  onAnswer?: (answer: ResultAnswer) => void;
+}
+
+/** The reader's own answer to a result: they agree with it, and have an open pledge (null while not read). */
+export interface ResultAnswer {
+  agreed: boolean;
+  pledged: boolean | null;
 }
 
 /** The id of the part where a reader agrees with the result: the box brings them here. */
@@ -41,7 +50,7 @@ export const MANDATE_BACKING_ID = 'mandate-backing';
  *
  * The winning solution carries `data-pathway="first-item"` (tools/ui-check/pathway-layout.mjs).
  */
-const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, onRecord }) => {
+const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, onRecord, onAnswer }) => {
   const { t, tn } = useI18n();
   const data = useMandate(issueId, communityId);
   const shownRecord = data.state === 'ready' ? data.record : null;
@@ -52,6 +61,12 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
   const { isMover } = useIssueMoverDetail(issueId);
   const pledges = usePledges(issueId, communityId, data);
   const openPledges = pledges.pledges.filter(isStanding).length;
+  const me = useAppSelector((s) => s.user.publicKey)?.toLowerCase();
+  const pledged = pledges.ready ? pledges.pledges.some((p) => isStanding(p) && p.author.toLowerCase() === me) : null;
+  const [agreed, setAgreed] = useState(false);
+  useEffect(() => {
+    onAnswer?.({ agreed, pledged });
+  }, [onAnswer, agreed, pledged]);
   const [open, setOpen] = useState(false);
   const resultsId = useId();
   const { record, winner, state, credits } = data;
@@ -103,7 +118,7 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
         {won && (
           <div className={styles.respond} id={MANDATE_BACKING_ID} tabIndex={-1}>
             <h3 className={styles.subheading}>{t('council.r.respond.heading', 'What will you do with it?')}</h3>
-            <AgreeWithResult issueId={issueId} communityId={communityId} brief />
+            <AgreeWithResult issueId={issueId} communityId={communityId} brief onMine={setAgreed} />
             {openPledges > 0 && (
               <p className={styles.note}>{tn('council.r.pledges.open', openPledges, { one: '{n} open pledge', other: '{n} open pledges' })}</p>
             )}

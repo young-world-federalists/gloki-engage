@@ -1,6 +1,7 @@
 // "What will you do with it?": the two answers to a result. Agreeing promises nothing; a pledge
 // is a promise, so it stands apart, with what it means above its button.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Button } from '../shared';
 import { useI18n } from '../../i18n';
 import type { UsePledges } from '../../hooks/usePledges';
@@ -20,6 +21,14 @@ interface RespondBlockProps {
 const RespondBlock: React.FC<RespondBlockProps> = ({ issueId, communityId, pledges, steps }) => {
   const { t } = useI18n();
   const [pledging, setPledging] = useState(false);
+  // "Pledge to act" in the issue page's box leads here.
+  const sentHere = useLocation().hash === `#${RESPOND_ID}`;
+  useEffect(() => {
+    if (!sentHere) return;
+    const heading = document.getElementById(RESPOND_ID);
+    heading?.scrollIntoView({ block: 'start' });
+    heading?.focus({ preventScroll: true });
+  }, [sentHere]);
   return (
     <section className={`${styles.section} ${styles.screenOnly}`} aria-labelledby={RESPOND_ID}>
       <h2 id={RESPOND_ID} tabIndex={-1} className={styles.heading}>{t('council.r.respond.heading', 'What will you do with it?')}</h2>

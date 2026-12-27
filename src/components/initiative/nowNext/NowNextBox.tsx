@@ -26,6 +26,7 @@ import { everyoneVoted, isPast, nextShown, secondsMissing, voteClosedNow } from 
 import { BOX, SHORT, msg, msgText, msgsText } from '../../../services/pathway/progressMessages';
 import type { ReadyReason } from '../../../services/pathway/messages';
 import type { PathwayFormat } from '../../../services/pathway/progressMessages';
+import { RESPOND_ID } from '../../mandate/respondId';
 import type { ActionId, ProgressInput, ProgressView, Step } from '../../../types/pathway';
 import { Button } from '../../shared';
 import CatchUpLine from './CatchUpLine';
@@ -368,6 +369,14 @@ export default function NowNextBox({
             {t('gate.getVerified', 'Get verified')}
           </Button>
         );
+      case 'pledge':
+        // Pledging is on the result's own page.
+        return (
+          <Button type="button" variant="primary" size="lg" fullWidth data-pathway="box-action"
+            onClick={() => go(`/mandate/${communityId}/${issueId}#${RESPOND_ID}`)}>
+            {t('council.r.pledge.button', 'Pledge to act')}
+          </Button>
+        );
       case 'newIssueFrom':
         return (
           <Button type="button" variant="primary" size="lg" fullWidth data-pathway="box-action"
@@ -407,7 +416,8 @@ export default function NowNextBox({
   // One paragraph for the news and the status (no second line with its own gap).
   const statusLine = status.length > 0 || !!news.text;
   // "Read the mandate" ends the status line, as "Remind" does at the other steps.
-  const readMandate = view.action === 'backMandate' && !actionSlot?.backMandate && onAction ? (
+  const agreed = !!input.me.agreed && input.vote.outcome === 'winner' && (view.action === 'pledge' || view.action === null);
+  const readMandate = agreed || (view.action === 'backMandate' && !actionSlot?.backMandate && onAction) ? (
     <button type="button" className={styles.inlineButton} onClick={() => go(`/mandate/${communityId}/${issueId}`)}>
       {t('pathway.nowNext.readMandate', 'Read the result')}
       <ArrowRight size={16} aria-hidden="true" />

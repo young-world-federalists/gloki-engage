@@ -15,6 +15,8 @@ import LoadingState from '../shared/LoadingState';
 import EmptyState from '../shared/EmptyState';
 import ErrorState from '../shared/ErrorState';
 import { useI18n } from '../../i18n';
+import { useAppSelector } from '../../store/hooks';
+import { isDemoDataMode } from '../../services/dataMode';
 import { VOTERS, msgText } from '../../services/pathway/progressMessages';
 import { useMembersOnly } from '../initiative/nowNext/shareBasics';
 import { errorText } from '../../services/errorText';
@@ -74,12 +76,24 @@ const MandateRoute: React.FC<MandateRouteProps> = (props) => {
 // Only a mandate found in the page's data layer renders (docs/DEMO_MODE.md):
 // otherwise useMandate would fall back to the sample mandate for any id.
 const MandateIfFound: React.FC<MandateRouteProps> = ({ communityId, mandateId, retried, onRetry }) => {
+  const { t } = useI18n();
   const { found, error } = useInitiativeFound(mandateId);
+  // The address holds no node, so a result is found only through a community the reader is in. Their
+  // list of communities is in the app already; one that was not read says nothing.
+  const notJoined = useAppSelector((s) => !isDemoDataMode() && !!communityId && s.user.digitalAgentProfileChecked && !s.user.error
+    && !s.user.contracts.some((c) => c.id.toLowerCase() === communityId.toLowerCase()));
   // After "Try again" the pressed button is gone: keep focus in the page.
   React.useEffect(() => {
     if (retried) document.getElementById('main')?.focus({ preventScroll: true });
   }, [retried, found]);
-  if (found === 'missing') return <NotFound />;
+  if (found === 'missing') {
+    return notJoined ? (
+      <NotFound
+        title={t('council.r.missing.title', 'We could not open this result')}
+        body={t('council.r.missing.body', 'You have not joined the community this result is from, or the link is not complete. Ask the person who sent it for the link to the issue.')}
+      />
+    ) : <NotFound />;
+  }
   // The node did not answer: not "Page not found", and there is a way to try again.
   if (found === 'error') return <PageUnreachable error={error} onRetry={onRetry} />;
   if (found === 'loading') return <MandateLoading />;

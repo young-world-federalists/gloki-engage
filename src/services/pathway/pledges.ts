@@ -400,13 +400,14 @@ export function myNextDue(pledges: readonly Pledge[], me: string): string | null
 
 // ─── What the forms write ───────────────────────────────────────────────────
 
-export type PledgeField = 'part' | 'text' | 'scope' | 'cond' | 'by' | 'status' | 'count' | 'link' | 'to' | 'why';
+export type PledgeField = 'part' | 'text' | 'scope' | 'cond' | 'by' | 'status' | 'count' | 'link' | 'to' | 'why' | 'show';
 export type FieldWhy = 'missing' | 'long' | 'past' | 'same' | 'link';
 type Refused = Partial<Record<PledgeField, FieldWhy>>;
 /** `value`: the comment's text. */
 export type Checked = { ok: true; value: string } | { ok: false; why: Refused };
 
-export interface PledgeForm { part: number | null; text: string; scope: string; cond: string; by: string; every: PledgeEvery; show: PledgeShow }
+/** `show` is null until the person has picked: how their name shows is never chosen for them. */
+export interface PledgeForm { part: number | null; text: string; scope: string; cond: string; by: string; every: PledgeEvery; show: PledgeShow | null }
 export interface UpdateForm { status: UpdateStatus | null; text: string; count: string; link: string }
 export interface ChangeForm { kind: ChangeKind; to: string; why: string }
 
@@ -426,6 +427,7 @@ export function newPledge(form: PledgeForm, today: string): Checked {
   if (lengthOf(cond) > PLEDGE_MAX.cond) why.cond = 'long';
   if (!isDay(form.by)) why.by = 'missing';
   else if (form.by <= today) why.by = 'past';
+  if (!oneOf(SHOW, form.show)) why.show = 'missing';
   return checked(why, {
     part: form.part,
     text,

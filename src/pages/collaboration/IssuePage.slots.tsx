@@ -36,7 +36,7 @@ import AddToCalendar from '../../components/initiative/AddToCalendar';
 import EditIssueSheet from '../../components/initiative/EditIssueSheet';
 import CausesSection, { CauseSortControl, type CauseCounts } from '../../components/initiative/CausesSection';
 import SolutionsSection from '../../components/initiative/SolutionsSection';
-import MandateSection, { MANDATE_BACKING_ID } from '../../components/initiative/MandateSection';
+import MandateSection, { MANDATE_BACKING_ID, type ResultAnswer } from '../../components/initiative/MandateSection';
 import SecretVoteChoice, { type SecretChoiceState } from '../../components/initiative/SecretVoteChoice';
 import { VoteSendSlot } from '../../components/initiative/VoteBar';
 import ProblemEngage from '../../components/initiative/stages/ProblemEngage';
@@ -162,6 +162,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
   const [problem, setProblem] = useState<ProblemAnswer | null>(null);
   const [secretFacts, setSecretFacts] = useState<BoxFacts | null>(null);
   const [record, setRecord] = useState<MandateRecord | null>(null);
+  const [answer, setAnswer] = useState<ResultAnswer | null>(null);
   const [known, setKnown] = useState<KnownCounts>(NO_COUNTS);
   const learn = useCallback((next: Partial<KnownCounts>) => {
     setKnown((was) => {
@@ -282,9 +283,9 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
     const page: BoxFacts = { member: isMember, communityName: pageName };
     if (stage === 'problem') return problem ? { ...page, seconded: problem.mine } : page;
     if (stage === 'vote') return secretFacts ? { ...page, ...secretFacts } : page;
-    if (stage === 'mandate' && record) return { ...page, outcome: record.outcome === 'none' ? 'empty' : record.outcome };
+    if (stage === 'mandate' && record) return { ...page, ...answer, outcome: record.outcome === 'none' ? 'empty' : record.outcome };
     return page;
-  }, [stage, problem, secretFacts, record, isMember, pageName]);
+  }, [stage, problem, secretFacts, record, answer, isMember, pageName]);
 
   const box = (
     <>
@@ -440,7 +441,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
       );
       break;
     default:
-      stageSlot = <MandateSection issueId={issueId} communityId={communityId} onRecord={setRecord} />;
+      stageSlot = <MandateSection issueId={issueId} communityId={communityId} onRecord={setRecord} onAnswer={setAnswer} />;
   }
 
   // The earlier steps, each a row that opens its list in place (read only once its step closed).

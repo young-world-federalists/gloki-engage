@@ -1,7 +1,7 @@
 // "I agree with the result" (council plan, December 2026): one tap, one undo, a plain count of
 // people. It is today's backing in new words, on both data layers. The count is for everyone who
 // can read the result; the button stands behind the stage's gate.
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ThumbsUp } from 'lucide-react';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import StageGate from '../community/StageGate';
@@ -20,17 +20,23 @@ interface AgreeWithResultProps {
   communityId: string;
   /** On the issue page, which is kept short: no list by country. */
   brief?: boolean;
+  /** Told whether the reader agrees, each time that is read (the issue page's box says it too). */
+  onMine?: (mine: boolean) => void;
   /** More a reader can do, behind the same gate, so one who cannot act reads one notice. */
   children?: React.ReactNode;
 }
 
 /** Mount it once per screen: on the demo a second one would not see the first one's write. */
-const AgreeWithResult: React.FC<AgreeWithResultProps> = ({ issueId, communityId, brief = false, children }) => {
+const AgreeWithResult: React.FC<AgreeWithResultProps> = ({ issueId, communityId, brief = false, onMine, children }) => {
   const { t, tn, locale } = useI18n();
   const fail = useFailure();
   const { backing, failed, busy, back, stop } = useMandateBacking(issueId);
   const countries = Object.entries(backing?.byCountry ?? {}).sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
   const mine = !!backing?.mine;
+  const known = !!backing;
+  useEffect(() => {
+    if (known) onMine?.(mine);
+  }, [known, mine, onMine]);
 
   const press = async (e: React.MouseEvent) => {
     // The same button takes it back: the second tap of a double tap must not.
