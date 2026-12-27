@@ -98,7 +98,7 @@ export function u32(n: number): Uint8Array {
 }
 
 export const readU32 = (b: Uint8Array, at: number): number => new DataView(b.buffer, b.byteOffset).getUint32(at);
-export const lp = (b: Uint8Array): Uint8Array => join(Uint8Array.of(b.length >>> 8, b.length & 0xff), b);
+const lp = (b: Uint8Array): Uint8Array => join(Uint8Array.of(b.length >>> 8, b.length & 0xff), b);
 export const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** Bytes or hex of one length, or the error the caller's step calls for. */

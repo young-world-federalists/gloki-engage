@@ -8,5 +8,8 @@
     "src/services/crypto/vectors/generate.ts",
     "src/services/messages/vectors/generate.ts",
     "src/services/ballot/index.ts"
+  ],
+  "ignore": [
+    "src/services/messages/olm/**"
   ]
 }

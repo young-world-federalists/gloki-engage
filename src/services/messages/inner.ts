@@ -151,7 +151,7 @@ function keep(list: readonly HeldSession[], one: HeldSession): HeldSession[] {
 }
 
 /** The session to write to a device with: the one it last wrote on, else the newest. */
-export const sessionFor = (list: readonly HeldSession[], identity: string): HeldSession | null =>
+const sessionFor = (list: readonly HeldSession[], identity: string): HeldSession | null =>
   list.filter((s) => s.with === identity && !s.behind).sort((a, b) => b.received - a.received || b.used - a.used)[0] ?? null;
 
 /** Seals for one device, on the session held with it or a new one. Store `sessions` before the body leaves. */
