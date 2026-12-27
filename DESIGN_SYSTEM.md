@@ -323,12 +323,33 @@ A colour override goes after the `@include`. A shared component that would bring
 the whole app: the pilot and other pages use it too.
 
 **Not used on pathway screens:** 12px (`$text-2xs`), except the browse bar's tab labels; Atkinson
-700 (`$body-strong`), and bold for emphasis (use word order, or a heading); Jost 500 inside
+700 (`$body-strong`), and bold for emphasis (use word order, a heading, or `note-fact` for a
+count or a label: see "Text on a screen"); Jost 500 inside
 `<main>` (`control-label`); px font sizes; uppercase; letter spacing; monospace.
 
 *No AI design tells* (under Typography) applies in full: no bar down the side of the decision
 text or of a live notice, and no label on its own line above the title. A warning that is one
 sentence is a Note in `$warning-text`; a boxed notice is `@include notice-box(tone)`.
+
+### Text on a screen (26 Dec 2026)
+
+Eston, on his phone: "walls of text and little hierarchy". Ouri: "too many text styles". Hierarchy
+comes from less text and from where the weight falls, never from a new style.
+
+- **Say a fact once per screen.** If the now-and-next box says the count, the section below shows
+  the names and the bar, not the count again. If "How far this result reaches" lists who voted,
+  nothing above it says it in a sentence.
+- **Lead with the fact.** A count in the box's status line, and the label before a short colon in a
+  list of facts ("Who voted: 16."), are set with `@include note-fact`: the Label role in ink. That is
+  the only weight inside a note, and it adds no style. `FactList` does it for a list;
+  `utils/leadText.ts` splits the label off in any language.
+- **One fact per line** when a person reads them before acting (what a vote shows, that it is final).
+  Use `FactList`, not one paragraph.
+- **What to do stays in view; why goes behind "Why?"** (`WhyFold`). A notice says what is true and
+  what to do in one or two sentences. Its reasons fold. Never fold a fact needed before acting:
+  that a vote cannot be changed, whether it is secret, what the ballot boxes can and cannot see.
+- **Explain a mechanism once.** "How hearts work" opens on the first visit and stays folded after it
+  (`welcomeHints`); do the same for any other explainer a person reads once.
 
 ### The issue page
 

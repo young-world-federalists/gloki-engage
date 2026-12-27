@@ -10,10 +10,8 @@
   scroll-margin-top: $sticky-scroll-offset;
 }
 
-.heading,
-.name {
+.heading {
   @include type-heading;
-  overflow-wrap: anywhere;
 }
 
 .unread {
@@ -23,75 +21,100 @@
   gap: $spacing-sm;
 }
 
-// Rows divided by a hairline, no boxes.
+.steps,
 .list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.item {
+.steps {
+  counter-reset: step;
   display: flex;
   flex-direction: column;
-  gap: $spacing-sm;
-  padding: $spacing-lg 0;
-  // "Show all" and a row whose buttons went away hand the focus here.
-  scroll-margin-top: $sticky-scroll-offset;
+  gap: $spacing-xl;
+}
 
-  & + & {
-    border-top: 1px solid $line;
-  }
+// A plain numeral beside the step, as in a printed text. The pledges under it have the whole width.
+.step {
+  counter-increment: step;
+}
 
-  &:first-child {
-    padding-top: 0;
+.stepText {
+  @include type-body;
+  position: relative;
+  margin: 0 0 $spacing-sm;
+  padding-left: $spacing-xl;
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+
+  &::before {
+    @include type-heading;
+    @include tabular-nums;
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    line-height: $leading-read;
   }
 }
 
-.facts,
-.update,
+.step > .note {
+  padding-left: $spacing-xl;
+}
+
+.whole {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+// Rows divided by a hairline, no boxes. A step is the larger text, so its pledges read as under it.
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: $spacing-md 0 $spacing-sm;
+  border-top: 1px solid $line;
+  // "Show more" and a row whose buttons went away hand the focus here.
+  scroll-margin-top: $sticky-scroll-offset;
+}
+
+.name {
+  @include note-fact;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fact {
+  @include note-fact;
+}
+
 .notes {
   display: flex;
   flex-direction: column;
   gap: $spacing-xs;
 }
 
-.update {
-  margin-top: $spacing-xs;
-}
-
-.updates {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-md;
-}
-
-.words {
-  @include type-body;
-  margin: 0;
-  max-width: 66ch;
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-}
-
+.words,
 .note,
-.hint,
-.status {
+.hint {
   @include type-note;
   margin: 0;
   max-width: 66ch;
   overflow-wrap: anywhere;
 }
 
-.status {
+.words {
   color: $text;
+  white-space: pre-line;
+}
+
+.soft {
+  color: $text-soft;
 }
 
 .link {
-  @include type-label;
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  min-height: $touch-target-min;
   color: $link;
   text-decoration: underline;
   overflow-wrap: anywhere;
@@ -101,31 +124,44 @@
   }
 }
 
-.fold {
-  @include type-label;
-  width: fit-content;
-  min-height: $touch-target-min;
-  padding: $spacing-md 0;
-  box-sizing: border-box;
-  color: $link;
-  cursor: pointer;
-
-  &:focus-visible {
-    @include focus-ring;
-  }
-}
-
-.acts {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-sm;
-  margin-top: $spacing-xs;
-}
-
+// How it stands, and beside it what the reader can do about it.
+.row,
 .buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: $spacing-sm;
+  align-items: center;
+  gap: $spacing-xs $spacing-lg;
+}
+
+// Framed and unframed together keep one height; a wrapped pair stays apart by its own 44px.
+.buttons {
+  row-gap: 0;
+}
+
+.textButton {
+  @include type-label;
+  min-height: $touch-target-min;
+  padding: 0;
+  background: none;
+  border: none;
+  color: $link;
+  text-align: start;
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+    border-radius: $radius-sm;
+  }
+}
+
+.paperOnly {
+  display: none;
 }
 
 // ─── The sheets ─────────────────────────────────────────────────────────────
@@ -210,9 +246,20 @@
   @include type-note;
 }
 
-// Off paper: a pledge changes, and paper leaves the group.
+// Off paper: a pledge changes, and paper leaves the group. The steps stay.
 @media print {
-  .section {
+  .screenOnly {
     display: none;
+  }
+
+  .paperOnly {
+    @include type-note;
+    display: block;
+    margin: 0;
+    color: $text;
+  }
+
+  .step {
+    break-inside: avoid;
   }
 }

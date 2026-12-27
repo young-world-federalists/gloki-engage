@@ -178,6 +178,7 @@ const PledgeFormBody: React.FC<Omit<PledgeSheetProps, 'open'>> = ({ onClose, iss
       </div>
       <div className={styles.notes}>
         <WhoSees membersOnly={membersOnly} />
+        <p className={styles.note}>{t('council.r.form.canChange', 'You can move the date, pause the pledge or end it.')}</p>
         <p className={styles.note}>
           {starterIsMe
             ? t('council.r.form.lateYou', 'If an update is late, the page says so with the date.')

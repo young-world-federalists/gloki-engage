@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { ChevronDown, Code2, Copy, Check } from 'lucide-react';
-import { InfoDisclosure } from '../shared';
+import { FactList, InfoDisclosure, WhyFold } from '../shared';
 import { useI18n } from '../../i18n';
 import { formatDateTime } from '../../utils/formatDateTime';
 import { getCountryName } from '../../utils/countries';
@@ -18,15 +18,17 @@ import {
   optionText,
   quoteLine,
   tookPartLines,
+  tookPartMore,
   votedLines,
   type MandateRecord,
 } from '../../services/pathway/mandateRecord';
 import { msgText } from '../../services/pathway/progressMessages';
-import { dayOf, dayWords, isStanding } from '../../services/pathway/pledges';
+import { dayOf, dayWords } from '../../services/pathway/pledges';
 import { aimOf, reviewOf, voteClosedAt } from '../../services/pathway/resultDates';
 import type { UsePledges } from '../../hooks/usePledges';
 import CauseLine from '../initiative/CauseLine';
 import CountSection from './CountSection';
+import FactText from './FactText';
 import FollowUps from './FollowUps';
 import PledgesSection from './PledgesSection';
 import RespondBlock from './RespondBlock';
@@ -104,17 +106,18 @@ interface MandateDocumentProps {
   communityId: string;
   /** `usePledges(issueId, communityId, data)`, held by the page. */
   pledges: UsePledges;
-  /** Sharing and printing, after the two answers. On screen only. */
+  /** Sharing and printing, at the end, beside the line to quote it by. On screen only. */
   share?: React.ReactNode;
   /** The reader moves this issue on: a vote with no winner offers them a new issue from it. */
   canStartFrom?: boolean;
 }
 
 /**
- * The result of an issue's vote, top to bottom: the title; the result (the winning solution, its
- * writer, what it answers) and the problem; what the reader will do with it; who took part and how
- * the vote went; what we will count; who needs to do what; the pledges; what happened next; the
- * review; organisations; the line to quote it by and, on paper, where and when the copy was made.
+ * The result of an issue's vote, in the order a reader needs it: the title; the result (the winning
+ * solution, its writer, what it answers, and the problem behind a row); what the reader will do with
+ * it; what we will count; who took part, in four lines, and behind a row how the vote went; who needs
+ * to do what, with the pledges under each step; what happened next; the review; sharing, and the line to
+ * quote it by. Rows that are folded on screen are open on paper.
  *
  * It names the issue's movers and the winning solution's writer, pledgers as they chose to be
  * named, and never a voter. Of pledges, paper has only how many are open. A vote with no winner
@@ -128,14 +131,28 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
   const [copied, setCopied] = useState(false);
   // The moment named on the printed sheet: set as the print starts.
   const [printedAt, setPrintedAt] = useState(() => Date.now());
-  const [howOpen, setHowOpen] = useState(false);
+  const sheet = useRef<HTMLElement>(null);
   useEffect(() => {
-    const stamp = () => flushSync(() => {
-      setPrintedAt(Date.now());
-      setHowOpen(true);
-    });
-    window.addEventListener('beforeprint', stamp);
-    return () => window.removeEventListener('beforeprint', stamp);
+    // What is folded on screen is whole on paper, and folded again after.
+    let opened: HTMLDetailsElement[] = [];
+    const before = () => {
+      flushSync(() => setPrintedAt(Date.now()));
+      // A browser may say it twice for one print: what was opened the first time still closes after.
+      for (const fold of sheet.current?.querySelectorAll<HTMLDetailsElement>(`details.${styles.onPaper}:not([open])`) ?? []) {
+        fold.open = true;
+        opened.push(fold);
+      }
+    };
+    const after = () => {
+      for (const fold of opened) fold.open = false;
+      opened = [];
+    };
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    return () => {
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
+    };
   }, []);
 
   const specJson = useMemo(() => (record ? JSON.stringify(buildSpec(data, record), null, 2) : ''), [data, record]);
@@ -226,27 +243,8 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
 
   const steps = winner?.commitments ?? [];
   const closed = closedAt(record);
-  /**
-   * Who pledged on this step and has not ended it; those without a name as one number. Once for each way
-   * a person is shown: leaving out the "a member" of someone also named here would tell whose it is.
-   */
-  const pledgersOf = (part: number): string[] => {
-    const seen = new Set<string>();
-    const names = pledges.pledges
-      .filter((p) => {
-        const shown = `${p.show} ${p.author}`;
-        return p.part === part && p.state !== 'ended' && !seen.has(shown) && !!seen.add(shown);
-      })
-      .map((p) => pledges.nameOf(p, { midSentence: true }));
-    const unnamed = t('pathway.shared.aMemberInline', 'a member');
-    const named = names.filter((name) => name !== unnamed);
-    const n = names.length - named.length;
-    if (n < 2) return names;
-    return [...named, tn('council.r.steps.members', n, { one: '{n} member', other: '{n} members' }, { n })];
-  };
-
   return (
-    <article className={`${styles.document} ${styles.result}`} aria-labelledby="mandate-title">
+    <article ref={sheet} className={`${styles.document} ${styles.result}`} aria-labelledby="mandate-title">
       <header className={styles.masthead}>
         <h1 id="mandate-title" className={styles.title}>{title}</h1>
         <p className={styles.caption}>
@@ -270,126 +268,81 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
           {winnerCause && (
             <CauseLine full causeId={winner?.causeId} causeText={winnerCause.kind === 'text' ? winnerCause.text : undefined} />
           )}
+          {(mandate.problem || mandate.countries.length > 0) && (
+            <WhyFold className={styles.onPaper} label={t('pathway.mandate.problemHeading', 'The problem')}>
+              {mandate.problem && <p className={styles.bodyText}>{mandate.problem}</p>}
+              {mandate.countries.length > 0 && (
+                <p className={styles.sectionNote}>
+                  {t('pathway.mandate.countries', 'Countries concerned: {countries}', {
+                    countries: words.fmt.list(mandate.countries.map((c) => getCountryName(c, locale))),
+                  })}
+                </p>
+              )}
+            </WhyFold>
+          )}
         </div>
       </section>
 
-      {(mandate.problem || mandate.countries.length > 0) && (
-        <section className={styles.section} aria-labelledby="mandate-problem">
-          <h2 id="mandate-problem" className={styles.sectionTitle}>{t('pathway.mandate.problemHeading', 'The problem')}</h2>
-          {mandate.problem && <p className={styles.bodyText}>{mandate.problem}</p>}
-          {mandate.countries.length > 0 && (
-            <p className={styles.sectionNote}>
-              {t('pathway.mandate.countries', 'Countries concerned: {countries}', {
-                countries: words.fmt.list(mandate.countries.map((c) => getCountryName(c, locale))),
-              })}
-            </p>
-          )}
-        </section>
-      )}
-
-      <RespondBlock issueId={issueId} communityId={communityId} pledges={pledges} steps={steps}>{share}</RespondBlock>
-
-      <section className={styles.section} aria-labelledby="result-who">
-        <h2 id="result-who" className={styles.sectionTitle}>{t('council.r.who.heading', 'Who took part')}</h2>
-        <ul className={styles.facts}>
-          {tookPartLines(record, data.tookPart, words).map((m) => <li key={m.key}>{say(m)}</li>)}
-        </ul>
-        {options}
-        {/* The dates, the ending and the audit are for whoever wants to check: folded on screen, whole on paper. */}
-        <details open={howOpen} onToggle={(e) => setHowOpen(e.currentTarget.open)}>
-          <summary className={styles.howSummary}>
-            <h3 className={styles.subTitle}>{t('council.a.howHeading', 'How the vote went')}</h3>
-          </summary>
-          <div className={styles.howVoted}>
-            <p className={styles.votedNote}>{say(methodLine(credits))}</p>
-            {howItWent}
-          </div>
-        </details>
-      </section>
+      <RespondBlock issueId={issueId} communityId={communityId} pledges={pledges} steps={steps} />
 
       <CountSection issueId={issueId} communityId={communityId} data={data} pledges={pledges} />
 
-      <section className={styles.section} aria-labelledby="result-steps">
-        <h2 id="result-steps" className={styles.sectionTitle}>{t('council.r.steps.heading', 'Who needs to do what')}</h2>
-        {steps.length > 0 ? (
-          <>
-            <ol className={styles.articles}>
-              {steps.map((step, i) => {
-                const names = pledgersOf(i);
-                return (
-                  <li key={i} className={styles.article}>
-                    <p className={styles.articleBody}>{step}</p>
-                    {/* Unread pledges are not "no pledge". */}
-                    {pledges.ready && (
-                      <p className={`${styles.sectionNote} ${styles.screenOnly}`}>
-                        {names.length > 0
-                          ? t('council.r.steps.pledgedBy', 'Pledged by {names}', { names: words.fmt.list(names) })
-                          : t('council.r.steps.noPledge', 'No pledge yet')}
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-            <p className={styles.sectionNote}>
-              {t('council.r.steps.outside', 'Steps that name someone outside the community are asks. They have not answered in Gloki.')}
-            </p>
-          </>
-        ) : (
-          <p className={styles.sectionNote}>{t('pathway.mandate.stepsNone', 'Its writer listed no steps.')}</p>
-        )}
-        {pledges.ready && (
-          <p className={styles.printLine}>
-            {t('council.r.print.pledges', 'Open pledges when this was printed: {n}. Names and updates are on the page of this result.', {
-              n: pledges.pledges.filter(isStanding).length,
-            })}
-          </p>
-        )}
+      <section className={styles.section} aria-labelledby="result-who">
+        <h2 id="result-who" className={styles.sectionTitle}>{t('council.r.who.heading', 'Who took part')}</h2>
+        <ul className={parts.facts}>
+          {tookPartLines(record, data.tookPart).map((m) => <li key={m.key}><FactText m={m} /></li>)}
+        </ul>
+        {/* Hearts, dates, the ending and the audit are for whoever wants to check. */}
+        <WhyFold className={styles.onPaper} label={t('council.a.howHeading', 'How the vote went')}>
+          <div className={styles.howVoted}>
+            {options}
+            {record.secret && <p className={styles.votedNote}>{say(SECRET_PEOPLE())}</p>}
+            <p className={styles.votedNote}>{say(methodLine(credits))}</p>
+            <FactList lines={tookPartMore(record, data.tookPart, words).map(say)} />
+            {howItWent}
+          </div>
+        </WhyFold>
       </section>
 
-      <PledgesSection issueId={issueId} communityId={communityId} data={data} pledges={pledges} steps={steps} what={data.count.count} />
+      <PledgesSection issueId={issueId} data={data} pledges={pledges} steps={steps} what={data.count.count} />
 
       {/* What the authors posted after the vote. Off paper: the printed record is the vote's. */}
       <div className={styles.slot}><FollowUps issueId={issueId} communityId={communityId} level={2} /></div>
 
       <ReviewSection issueId={issueId} communityId={communityId} data={data} pledges={pledges} />
 
-      <section className={`${styles.section} ${styles.screenOnly}`} aria-labelledby="result-orgs">
-        <h2 id="result-orgs" className={styles.sectionTitle}>{t('council.r.orgs.heading', 'Organisations')}</h2>
-        <p className={styles.sectionNote}>
-          {t('council.r.orgs.line', 'An organisation pledges with its own account, so nobody can use its name without it. That comes later.')}
-        </p>
-      </section>
-
-      {/* The line to quote it by, then (on paper) where and when this copy was made. */}
+      {/* To pass it on: the line to quote it by, then (on paper) where and when this copy was made. */}
       <div className={styles.section}>
-        <p className={styles.quote}>{say(quoteLine(record, words))}</p>
-        <button type="button" className={styles.dataLink} aria-expanded={asData} onClick={() => setAsData((v) => !v)}>
-          {t('mandate.showData', 'Show as data (JSON)')}
-          <ChevronDown size={16} aria-hidden className={asData ? styles.chevronOpen : undefined} />
-        </button>
-        {asData && (
-          <div className={styles.spec}>
-            <div className={styles.specBar}>
-              <span className={styles.specName}>
-                <Code2 size={14} aria-hidden /> mandate.spec.json · v{mandate.specVersion}
+        {share}
+        <WhyFold className={`${styles.onPaper} ${styles.quoteFold}`} label={t('council.r.quote.fold', 'Quote or copy this result')}>
+          <p className={styles.quote}>{say(quoteLine(record, words))}</p>
+          <button type="button" className={styles.dataLink} aria-expanded={asData} onClick={() => setAsData((v) => !v)}>
+            {t('mandate.showData', 'Show as data (JSON)')}
+            <ChevronDown size={16} aria-hidden className={asData ? styles.chevronOpen : undefined} />
+          </button>
+          {asData && (
+            <div className={styles.spec}>
+              <div className={styles.specBar}>
+                <span className={styles.specName}>
+                  <Code2 size={14} aria-hidden /> mandate.spec.json · v{mandate.specVersion}
+                </span>
+                <button type="button" className={styles.copyBtn} onClick={handleCopy}>
+                  {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+                  {copied ? t('mandate.copied', 'Copied') : t('mandate.copyJson', 'Copy JSON')}
+                </button>
+              </div>
+              <pre className={styles.specCode} tabIndex={0} aria-label={t('mandate.specCodeLabel', 'Machine-readable mandate specification')}>
+                {specJson}
+              </pre>
+              <p className={styles.specNote}>
+                {t('mandate.specNote', 'A structured version institutions can ingest, validate, and track against.')}
+              </p>
+              <span className={styles.srStatus} role="status" aria-live="polite">
+                {copied ? t('mandate.copied', 'Copied') : ''}
               </span>
-              <button type="button" className={styles.copyBtn} onClick={handleCopy}>
-                {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
-                {copied ? t('mandate.copied', 'Copied') : t('mandate.copyJson', 'Copy JSON')}
-              </button>
             </div>
-            <pre className={styles.specCode} tabIndex={0} aria-label={t('mandate.specCodeLabel', 'Machine-readable mandate specification')}>
-              {specJson}
-            </pre>
-            <p className={styles.specNote}>
-              {t('mandate.specNote', 'A structured version institutions can ingest, validate, and track against.')}
-            </p>
-            <span className={styles.srStatus} role="status" aria-live="polite">
-              {copied ? t('mandate.copied', 'Copied') : ''}
-            </span>
-          </div>
-        )}
+          )}
+        </WhyFold>
       </div>
 
       {printedLine}

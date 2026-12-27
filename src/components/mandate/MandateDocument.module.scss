@@ -149,49 +149,6 @@
   line-height: $leading-heading;
 }
 
-.subTitle {
-  @include card-title;
-  margin: 0;
-}
-
-.articles {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  counter-reset: article;
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-lg;
-}
-
-// A plain numeral in the margin, as in a printed text: no coloured circle.
-.article {
-  position: relative;
-  counter-increment: article;
-  padding-left: $spacing-2xl;
-
-  &::before {
-    content: counter(article);
-    position: absolute;
-    left: 0;
-    top: 0;
-    color: $text;
-    font-family: $font-display;
-    font-size: $text-lg;
-    font-weight: $font-semibold;
-    line-height: 1.35;
-    @include tabular-nums;
-  }
-}
-
-.articleBody {
-  margin: 0 0 $spacing-xs;
-  font-size: $text-base;
-  line-height: 1.6;
-  color: $text;
-  max-width: 66ch;
-}
-
 /* ----- Who took part, and how the vote went ----- */
 .howVoted {
   display: flex;
@@ -199,24 +156,6 @@
   gap: $spacing-sm;
 }
 
-.howSummary {
-  width: fit-content;
-  min-height: $touch-target-min;
-  padding: $spacing-md 0;
-  box-sizing: border-box;
-  color: $text;
-  cursor: pointer;
-
-  h3 {
-    display: inline;
-  }
-
-  &:focus-visible {
-    @include focus-ring;
-  }
-}
-
-.facts,
 .options,
 .dates {
   margin: 0;
@@ -298,8 +237,7 @@
   transform: rotate(180deg);
 }
 
-.printOnly,
-.printLine {
+.printOnly {
   display: none;
 }
 
@@ -422,10 +360,19 @@
     padding: 0;
   }
 
-  .howSummary {
-    list-style: none;
+  // A fold is open on paper: its row is a heading there.
+  .onPaper:not(.quoteFold) > summary {
+    min-height: 0;
+    margin-top: 6pt;
+    text-decoration: none;
+
+    svg {
+      display: none;
+    }
   }
 
+  // The line to quote it by says so itself.
+  .quoteFold > summary,
   .dataLink,
   .verifyInfo,
   .screenOnly,
@@ -434,7 +381,6 @@
     display: none;
   }
 
-  .article,
   .option,
   .votedNote {
     break-inside: avoid;
@@ -450,12 +396,5 @@
     font-size: 9pt;
     color: #000;
     overflow-wrap: anywhere;
-  }
-
-  .printLine {
-    display: block;
-    margin: 0;
-    font-size: 10pt;
-    color: #000;
   }
 }

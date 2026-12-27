@@ -395,25 +395,36 @@ export function tookPartOf({ seconders, starter, log, comments }: TookPartInput)
   };
 }
 
+/**
+ * `{b}` and `{e}` stand around the words of a sentence that carry its fact (a count): the page sets them
+ * in bold (components/mandate/factText.tsx). Anywhere else they are nothing.
+ */
+const PLAIN = { b: '', e: '' };
+
 function agreedLine({ agreed: n, members: m }: TookPart): Msg {
-  if (n === null) return msg('council.r.who.agreedUnread', 'How many people agreed that the problem matters could not be read.');
+  if (n === null) return msg('council.r.who.agreedUnread', 'How many people said the problem matters could not be read.');
   // More people than members (someone left, or was never one): "of the members" would be false.
-  if (m !== null && n > m) {
-    return msgN('council.r.took.moreAgreed', n, {
-      one: '{n} person agreed that the problem matters, not counting the starter. Members when the issue moved on: {m}.',
-      other: '{n} people agreed that the problem matters, not counting the starter. Members when the issue moved on: {m}.',
-    }, { n, m });
-  }
-  if (m !== null) {
+  if (m !== null && n <= m) {
     return msgN('council.r.who.agreedOf', n, {
-      one: '{n} of {m} members agreed that the problem matters, not counting the starter.',
-      other: '{n} of {m} members agreed that the problem matters, not counting the starter.',
-    }, { n, m });
+      one: '{b}{n} of {m} members{e} said the problem matters.',
+      other: '{b}{n} of {m} members{e} said the problem matters.',
+    }, { ...PLAIN, n, m });
   }
   return msgN('council.r.who.agreed', n, {
-    one: '{n} person agreed that the problem matters, not counting the starter. How many members there were then was not recorded.',
-    other: '{n} people agreed that the problem matters, not counting the starter. How many members there were then was not recorded.',
-  }, { n });
+    one: '{b}{n} person{e} said the problem matters.',
+    other: '{b}{n} people{e} said the problem matters.',
+  }, { ...PLAIN, n });
+}
+
+/** What the count of people who agreed leaves out or cannot say. */
+function agreedNotes({ agreed: n, members: m }: TookPart): Msg[] {
+  if (n === null) return [];
+  return [
+    msg('council.r.who.starterOut', 'The starter is not counted among those who said the problem matters.'),
+    ...(m === null
+      ? [msg('council.r.who.membersUnrecorded', 'How many members there were then was not recorded.')]
+      : n > m ? [msg('council.r.who.membersThen', 'Members when the issue moved on: {m}.', { m })] : []),
+  ];
 }
 
 function causesLine({ causes: c, causePeople: n }: TookPart): Msg {
@@ -425,30 +436,48 @@ function causesLine({ causes: c, causePeople: n }: TookPart): Msg {
   }, { c, n });
 }
 
-/** How many voters gave hearts to the winner; a secret vote does not say, and a vote with no winner has no such line. */
-function winnerHeartsLines(rec: MandateRecord): Msg[] {
-  if (rec.outcome !== 'winner' || !rec.winner) return [];
-  if (rec.secret) return [SECRET_PEOPLE()];
-  const id = rec.winner.id;
-  const n = rec.options.find((o) => o.id === id)?.people ?? null;
-  return n === null ? [] : [msgN('council.r.who.winnerHearts', n, {
-    one: '{n} voter gave hearts to the winning solution.',
-    other: '{n} voters gave hearts to the winning solution.',
-  }, { n })];
+/** How many of those who could vote did, short: the page has named the community. */
+function votedShort(rec: MandateRecord): Msg {
+  const n = rec.voters;
+  const v = rec.eligible;
+  if (v === null) {
+    return msgN('council.r.who.votedUnrecorded', n, {
+      one: '{b}{n} person{e} voted. How many could was not recorded.',
+      other: '{b}{n} people{e} voted. How many could was not recorded.',
+    }, { ...PLAIN, n });
+  }
+  return rec.who === 'verified'
+    ? msgN('council.r.who.votedVerified', n, {
+      one: '{b}{n} of {v}{e} verified members who could vote voted.',
+      other: '{b}{n} of {v}{e} verified members who could vote voted.',
+    }, { ...PLAIN, n, v })
+    : msgN('council.r.who.voted', n, {
+      one: '{b}{n} of {v}{e} who could vote voted.',
+      other: '{b}{n} of {v}{e} who could vote voted.',
+    }, { ...PLAIN, n, v });
 }
 
-/** "Who took part": from the problem to the vote, every count as the issue holds it, or that it was not recorded. */
-export function tookPartLines(rec: MandateRecord, took: TookPart, w: RecordWords): Msg[] {
+/**
+ * "Who took part", in four lines: who said the problem matters, who voted, how the vote was held,
+ * and what the result is not. Every count as the issue holds it, or that it was not recorded.
+ */
+export function tookPartLines(rec: MandateRecord, took: TookPart): Msg[] {
   return [
     agreedLine(took),
-    causesLine(took),
-    ...votedLines(rec, w),
-    ...winnerHeartsLines(rec),
-    // Any other vote's line would say again what `votedLines` just said.
-    ...(rec.who === 'members' && rec.listed !== null ? [whoCouldVote(rec, w.community)] : []),
+    votedShort(rec),
     openOrSecret(rec),
+    msg('council.r.who.binds', '{b}Not audited.{e} It binds no one, pledges included.', PLAIN),
+  ];
+}
+
+/** The rest, for "How the vote went": what the counts leave out, the causes, and a members vote's list. */
+export function tookPartMore(rec: MandateRecord, took: TookPart, w: Pick<RecordWords, 'community'>): Msg[] {
+  return [
+    ...agreedNotes(took),
+    causesLine(took),
+    // Any other vote's line would say again what `votedShort` said.
+    ...(rec.who === 'members' && rec.listed !== null ? [whoCouldVote(rec, w.community)] : []),
     ...recentLines(rec),
-    msg('council.r.who.binds', 'Not audited. It binds no one, pledges included.'),
   ];
 }
 
@@ -507,7 +536,10 @@ export const SECRET_PEOPLE = (): Msg =>
 
 /** How many people agree with the result: a plain count, each person once. */
 export const AGREES = (n: number): Msg =>
-  msgN('council.r.agree.count', n, { one: '{n} person agrees with the result', other: '{n} people agree with the result' }, { n });
+  msgN('council.r.agree.count', n, {
+    one: '{b}{n} person{e} agrees with the result',
+    other: '{b}{n} people{e} agree with the result',
+  }, { ...PLAIN, n });
 
 /** The rule under the count. */
 export const AGREE_RULE = (): Msg => msg('council.r.agree.rule', 'Agreeing is not a promise.');

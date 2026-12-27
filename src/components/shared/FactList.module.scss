@@ -1,0 +1,19 @@
+@use '../../styles/variables' as *;
+
+.list {
+  @include type-note;
+  margin: 0;
+  padding-left: 1.25em;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.plain {
+  padding-left: 0;
+  list-style: none;
+}
+
+.lead {
+  @include note-fact;
+}

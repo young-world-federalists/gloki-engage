@@ -9,11 +9,6 @@
   gap: $spacing-md;
 }
 
-// Groups inside a section stand further apart than the lines of one.
-.groups {
-  gap: $spacing-xl;
-}
-
 .heading,
 .subheading {
   @include type-heading;
@@ -40,8 +35,56 @@
   overflow-wrap: anywhere;
 }
 
-.act {
-  margin-top: $spacing-sm;
+// Facts to read at a glance, one per line: the count or the label in bold ink, the rest a note in ink.
+.facts {
+  @include type-note;
+  @include tabular-nums;
+  color: $text;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+}
+
+.fact {
+  @include note-fact;
+}
+
+.paperOnly {
+  display: none;
+}
+
+.soft {
+  color: $text-soft;
+}
+
+// A quiet action of the people who look after the result: 44px to press, and no frame, so that the
+// framed buttons stay the reader's own.
+.textButton {
+  @include type-label;
+  align-self: flex-start;
+  min-height: $touch-target-min;
+  padding: 0;
+  background: none;
+  border: none;
+  color: $link;
+  text-align: start;
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+    border-radius: $radius-sm;
+  }
 }
 
 // Agreeing: the state, its one button, and the rule on a line of its own.
@@ -77,21 +120,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: $spacing-sm;
-  margin-top: $spacing-lg;
-}
-
-.fold {
-  @include type-label;
-  width: fit-content;
-  min-height: $touch-target-min;
-  padding: $spacing-md 0;
-  box-sizing: border-box;
-  color: $link;
-  cursor: pointer;
-
-  &:focus-visible {
-    @include focus-ring;
-  }
+  margin-top: $spacing-sm;
 }
 
 .countries {
@@ -110,15 +139,6 @@
   color: $text;
   display: flex;
   justify-content: space-between;
-  gap: $spacing-md;
-}
-
-.reports {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
   gap: $spacing-md;
 }
 
@@ -172,5 +192,9 @@
 
   .screenOnly {
     display: none;
+  }
+
+  .paperOnly {
+    display: block;
   }
 }

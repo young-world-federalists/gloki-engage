@@ -5,13 +5,14 @@ import React from 'react';
 import { ThumbsUp } from 'lucide-react';
 import ErrorBoundary from '../shared/ErrorBoundary';
 import StageGate from '../community/StageGate';
-import { Button, CountryFlag } from '../shared';
+import { Button, CountryFlag, WhyFold } from '../shared';
 import { useI18n } from '../../i18n';
 import { useFailure } from '../../hooks/useFailure';
 import { useMandateBacking } from '../../hooks/useMandateBacking';
 import { pageStatus } from '../../services/liveSync';
 import { AGREES, AGREE_RULE } from '../../services/pathway/mandateRecord';
 import { msgText } from '../../services/pathway/progressMessages';
+import FactText from './FactText';
 import styles from './result.module.scss';
 
 interface AgreeWithResultProps {
@@ -47,22 +48,9 @@ const AgreeWithResult: React.FC<AgreeWithResultProps> = ({ issueId, communityId,
 
   return (
     <div className={styles.stack}>
-      {backing && <p className={styles.text}>{msgText(t, tn, AGREES(backing.count))}</p>}
+      {backing && <p className={styles.facts}><span><FactText m={AGREES(backing.count)} /></span></p>}
       {failed && <p className={styles.note}>{t('council.r.agree.loadFailed', 'The number of people who agree did not load.')}</p>}
       {!backing && !failed && <p className={styles.note} role="status">{t('common.loading', 'Loading…')}</p>}
-      {!brief && countries.length > 1 && (
-        <details>
-          <summary className={styles.fold}>{t('council.r.agree.byCountry', 'People who agree, by country')}</summary>
-          <ul className={styles.countries}>
-            {countries.map(([country, n]) => (
-              <li key={country} className={styles.country}>
-                <CountryFlag code={country} showName size="sm" />
-                <span>{n.toLocaleString(locale)}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
       <ErrorBoundary fallbackMessage={t('council.r.agree.loadFailed', 'The number of people who agree did not load.')}>
         <StageGate communityId={communityId} issueId={issueId} stage="mandate" pathway>
           {backing && (
@@ -88,6 +76,18 @@ const AgreeWithResult: React.FC<AgreeWithResultProps> = ({ issueId, communityId,
           {children}
         </StageGate>
       </ErrorBoundary>
+      {!brief && countries.length > 1 && (
+        <WhyFold label={t('council.r.agree.byCountry', 'People who agree, by country')}>
+          <ul className={styles.countries}>
+            {countries.map(([country, n]) => (
+              <li key={country} className={styles.country}>
+                <CountryFlag code={country} showName size="sm" />
+                <span>{n.toLocaleString(locale)}</span>
+              </li>
+            ))}
+          </ul>
+        </WhyFold>
+      )}
     </div>
   );
 };

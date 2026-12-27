@@ -2,7 +2,6 @@ import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import AppHeader from '../AppHeader';
 import MandateCard from './MandateCard';
-import AdoptionFramework from './AdoptionFramework';
 import MandateDocument from './MandateDocument';
 import FollowUps from './FollowUps';
 import { useMandate } from '../../hooks/useMandate';
@@ -17,8 +16,6 @@ import EmptyState from '../shared/EmptyState';
 import ErrorState from '../shared/ErrorState';
 import { useI18n } from '../../i18n';
 import { VOTERS, msgText } from '../../services/pathway/progressMessages';
-import { isShortIssue } from '../../services/pathway/shortPath';
-import { useDemoMode } from '../../hooks/useDemoMode';
 import { useMembersOnly } from '../initiative/nowNext/shareBasics';
 import { errorText } from '../../services/errorText';
 import { useIssueMoverDetail } from '../../hooks/useIssueMovers';
@@ -94,8 +91,6 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
   const { t, tn } = useI18n();
   const data = useMandate(mandateId, communityId);
   const { mandate, state, record, error } = data;
-  const demo = useDemoMode();
-  const short = isShortIssue(data.properties);
   const pledges = usePledges(mandateId ?? '', communityId ?? '', data);
   // The issue's authors may start a new issue from a vote that ended with no winner.
   const { isMover } = useIssueMoverDetail(mandateId ?? '');
@@ -163,10 +158,6 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
             <div className={styles.screenOnly}>
               <FollowUps issueId={mandateId} communityId={communityId ?? ''} level={2} />
             </div>
-          )}
-          {/* Designed, not built: the sample list of organisations, on the demo page of an older issue only. */}
-          {won && demo && !short && mandateId && (
-            <div className={styles.screenOnly}><AdoptionFramework mandateId={mandateId} /></div>
           )}
         </div>
         <LiveStatusRegion />

@@ -34,15 +34,16 @@ const ReviewSection: React.FC<ReviewSectionProps> = ({ issueId, communityId, dat
 
   return (
     <section className={styles.section} aria-labelledby="result-review">
-      <h2 id="result-review" className={styles.heading}>{t('council.r.review.heading', 'Review')}</h2>
+      {/* The heading says the date: nothing under it needs to. */}
+      <h2 id="result-review" className={styles.heading}>
+        {!review
+          ? t('council.r.review.heading', 'Review')
+          : review.was
+            ? t('council.r.review.onWas', 'Review on {date}, was: {was}', { date: day(review.on), was: day(review.was) })
+            : t('council.r.review.on', 'Review on {date}', { date: day(review.on) })}
+      </h2>
       <div className={styles.stack}>
-        <p className={styles.text}>
-          {!review
-            ? t('council.r.review.none', 'No review date set.')
-            : review.was
-              ? t('council.r.review.onWas', 'Review on {date}, was: {was}', { date: day(review.on), was: day(review.was) })
-              : t('council.r.review.on', 'Review on {date}', { date: day(review.on) })}
-        </p>
+        {!review && <p className={styles.note}>{t('council.r.review.none', 'No review date set.')}</p>}
         {review && (
           <p className={styles.note}>
             {due
@@ -50,19 +51,19 @@ const ReviewSection: React.FC<ReviewSectionProps> = ({ issueId, communityId, dat
               : t('council.r.review.what', 'On that day, look at what was done and what was counted.')}
           </p>
         )}
+        {pledges.isMover && (
+          <div className={`${styles.actions} ${styles.screenOnly}`}>
+            <button type="button" className={styles.textButton} onClick={() => setMoving(true)}>
+              {review ? t('council.r.review.move', 'Move the review date') : t('council.r.review.set', 'Set a review date')}
+            </button>
+            {due && (
+              <Link className={styles.link} to={`/community/${communityId}/create-initiative?from=${encodeURIComponent(issueId)}`}>
+                {t('council.r.review.followUp', 'Start a follow-up issue')}
+              </Link>
+            )}
+          </div>
+        )}
       </div>
-      {pledges.isMover && (
-        <div className={`${styles.actions} ${styles.screenOnly}`}>
-          <Button variant="secondary" onClick={() => setMoving(true)}>
-            {review ? t('council.r.review.move', 'Move the review date') : t('council.r.review.set', 'Set a review date')}
-          </Button>
-          {due && (
-            <Link className={styles.link} to={`/community/${communityId}/create-initiative?from=${encodeURIComponent(issueId)}`}>
-              {t('council.r.review.followUp', 'Start a follow-up issue')}
-            </Link>
-          )}
-        </div>
-      )}
       {moving && <ReviewSheet issueId={issueId} current={review} now={pledges.now} onClose={() => setMoving(false)} onSaved={data.refresh} />}
     </section>
   );

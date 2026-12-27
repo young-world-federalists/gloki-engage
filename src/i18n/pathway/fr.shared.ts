@@ -11,6 +11,7 @@ const fr: Dictionary = {
   'pathway.shared.aMemberInline': "un membre",
   'pathway.shared.you': "Vous",
   'pathway.shared.youInline': "vous",
+  'pathway.shared.why': "Pourquoi ?",
 };
 
 export default fr;

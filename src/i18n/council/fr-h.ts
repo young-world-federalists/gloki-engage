@@ -6,7 +6,7 @@ const fr: Dictionary = {
   'council.h.addNewsWriter': "Ajouter une personne qui peut publier des nouvelles",
   'council.h.newsWriterMeans': "{name} pourra publier des nouvelles sur ce résultat et faire tout ce que vous pouvez faire. Toute personne qui ouvre le sujet verra son nom à côté du vôtre. Cela ne peut pas être annulé.",
   'council.h.heading': "Ce qui s'est passé ensuite",
-  'council.h.empty.author': "Dites aux membres ce que devient ce résultat : à qui il a été envoyé, qui a répondu, ce qui a changé. Chaque note s'affiche ici avec votre nom et la date.",
+  'council.h.empty.author': "Dites aux membres ce que devient ce résultat : à qui il a été envoyé, qui a répondu, ce qui a changé.",
   'council.h.byLine': "{date} · {name}",
   'council.h.takeBack': "La retirer",
   'council.h.takingBack': "Retrait en cours…",
