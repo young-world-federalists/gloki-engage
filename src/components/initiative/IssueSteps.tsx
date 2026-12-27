@@ -14,7 +14,7 @@ import clsx from 'clsx';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { ISSUE_STEPS, stageLabel, stepNumberOf } from '../community/stageMeta';
-import { pathwayFormat } from '../../services/pathway/progressMessages';
+import { pathwayFormat, plannedDays } from '../../services/pathway/progressMessages';
 import { SHORT_STEPS, datesAhead, shortStepNumber, type Timetable } from '../../services/pathway/shortPath';
 import type { Step } from '../../types/pathway';
 import styles from './IssueSteps.module.scss';
@@ -52,7 +52,7 @@ const TICK_MS = 60_000;
 
 const known = (n: number | null | undefined): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 
-/** The planned dates still ahead, each as a day in the reader's zone; a date that passes while the page is open goes. */
+/** The planned dates still ahead, each as a day in the reader's zone (with its time when two share a day); a date that passes while the page is open goes. */
 const PlannedDates: React.FC<{ timetable: Timetable; stage: Step }> = ({ timetable, stage }) => {
   const { t, locale } = useI18n();
   const format = useMemo(() => pathwayFormat(locale), [locale]);
@@ -63,13 +63,15 @@ const PlannedDates: React.FC<{ timetable: Timetable; stage: Step }> = ({ timetab
   }, []);
   const ahead = datesAhead(timetable, stage, now);
   if (!ahead) return null;
-  const b = format.day(timetable.solutionsUntil);
+  const { agreeBy, solutionsUntil, voteUntil } = timetable;
+  const shown = plannedDays(ahead === 'all' ? [agreeBy, solutionsUntil, voteUntil] : [solutionsUntil, voteUntil], format);
+  const [b, close] = shown.slice(-2);
   // It ends the sentence: an abbreviation's own dot ("janv.") merges with the full stop.
-  const c = format.day(timetable.voteUntil).replace(/\.$/, '');
+  const c = close.replace(/\.$/, '');
   return (
     <p className={styles.dates}>
       {ahead === 'all'
-        ? t('council.p.step.datesAll', 'Planned: solutions from {a}, vote from {b}, vote closes {c}.', { a: format.day(timetable.agreeBy), b, c })
+        ? t('council.p.step.datesAll', 'Planned: solutions from {a}, vote from {b}, vote closes {c}.', { a: shown[0], b, c })
         : t('council.p.step.datesVote', 'Planned: vote from {b}, vote closes {c}.', { b, c })}
     </p>
   );
