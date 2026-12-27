@@ -282,8 +282,9 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
             </div>
           </>
         )}
-        {/* Said wherever the answer is given, the box's buttons included. */}
-        {!closed && (
+        {/* Said where the answer is given. On the issue page the box above says it ("Others see your
+            name. You can undo it."), so it is not said twice (26 Dec 2026). */}
+        {!closed && !answerInBox && (
           <p className={styles.recorded}>{t('mechanisms.problem.recorded', 'Recorded under your account. Anyone who can read this issue can look it up. You can undo it.')}</p>
         )}
 
@@ -296,8 +297,8 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
             variant={thresholdMet ? 'success' : 'primary'}
             size="md"
           />
-          {/* The bar's accessible name already says it. */}
-          <p className={styles.rule} aria-hidden>{ruleLine}</p>
+          {/* The bar's accessible name already says it; with the box above, so does the box's count. */}
+          {!(answerInBox && members > 0) && <p className={styles.rule} aria-hidden>{ruleLine}</p>}
         </div>
 
         {myVote && !closed && !answerInBox && (

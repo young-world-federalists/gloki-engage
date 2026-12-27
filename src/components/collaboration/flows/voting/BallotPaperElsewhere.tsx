@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useAppSelector } from '../../../../store/hooks';
 import { useT } from '../../../../i18n';
-import { Banner, Button } from '../../../shared';
+import { Banner, Button, WhyFold } from '../../../shared';
 import { importBallotKey, NO_MORE_PAPERS, takeBallotPaper, type CommunityPapers, type PaperPlace } from '../../../../services/contracts/secretBallot';
 import { secretVoteOpenIn } from '../../../../services/openSecretVotes';
 import styles from './SecretVote.module.scss';
@@ -92,9 +92,17 @@ const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, pla
           ? t('mechanisms.secret.elsewhereTitle', 'Your ballot paper is in another browser')
           : t('mechanisms.secret.elsewhereLaterTitle', 'Nothing to do here until a secret vote opens')}
       >
+        {/* What to do first; why behind "Why?" (26 Dec 2026, "walls of text"). */}
         {inVote
-          ? t('mechanisms.secret.elsewhereVoteBody', 'This vote is secret, and a ballot can only be sent with your ballot paper. You can choose your hearts here, but the vote goes out only from the browser where you took the paper, or from here once you bring its ballot key. That browser shows the key on this page, under "Vote from another device".')
-          : t('mechanisms.secret.elsewhereLaterBody', 'Your ballot paper for this community\'s secret votes is kept in another browser, usually the one you joined from. Votes that are not secret work from any browser, this one too. When a secret vote opens, vote from that browser. Or open the vote there, copy the key under "Vote from another device", and bring it here.')}
+          ? t('pathway.vote.elsewhereShort', 'Send your vote from the browser that holds your ballot paper, or bring its ballot key here. That browser shows the key on this page, under “Vote from another device”.')
+          : t('pathway.vote.elsewhereLaterShort', 'Open votes work from any browser, this one too. For a secret vote, use the browser you joined from, or bring its ballot key here.')}
+        <WhyFold>
+          <p>
+            {inVote
+              ? t('pathway.vote.elsewhereWhy', 'A secret ballot can only be sent with your ballot paper, and yours is kept in another browser. You can choose your hearts here, but the vote goes out only from there, or from here with its key.')
+              : t('pathway.vote.elsewhereLaterWhy', 'Your ballot paper for this community\'s secret votes is kept in another browser, usually the one you joined from. When a secret vote opens, that browser shows the key on the vote\'s page, under “Vote from another device”.')}
+          </p>
+        </WhyFold>
         {inVote && place === 'here' && (
           <p className={styles.small}>
             {t('mechanisms.secret.newPaperLater', 'The new ballot paper you took in this browser counts from the next vote on. This vote was set up before it.')}

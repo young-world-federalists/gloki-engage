@@ -7,7 +7,7 @@ import { getComments, getCommentVotes } from '../../collaboration/flows/discussi
 import { rankCauses, type CauseRank } from '../../../utils/causes';
 import { useAppSelector } from '../../../store/hooks';
 import { useT } from '../../../i18n';
-import { UserIdentity } from '../../shared';
+import { FactList, UserIdentity } from '../../shared';
 import { displayNameFor } from '../../../utils/displayName';
 import CauseLine from '../CauseLine';
 import ImpactAssessmentCard from '../ImpactAssessmentCard';
@@ -16,7 +16,7 @@ import { useLoadWhenReady } from '../../../hooks/useLoadWhenReady';
 import { useContractSync } from '../../collaboration/flows/shared/useContractSync';
 import { isDemoDataMode } from '../../../services/dataMode';
 import { secretVoteLinkOf } from '../../../services/secretVote';
-import { secretDisclosure } from '../../../utils/secretDisclosure';
+import { secretDisclosureLines } from '../../../utils/secretDisclosure';
 import { useVoters } from '../../../hooks/useVoters';
 import { tallyOnBallot, type Allocations } from '../../../services/pathway/ballotRule';
 import { usePast, usePlanCheck, useVotePlan } from '../../collaboration/flows/voting/QVFlow.plan';
@@ -170,11 +170,9 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
   return (
     <div className={styles.preview}>
       <p className={styles.previewHead}>{t('pathway.vote.previewHead', 'This is the ballot, for reading only.')}</p>
-      <p className={styles.disclosure}>
-        {isSecret
-          ? secretDisclosure(t)
-          : t('mechanisms.qv.disclosure', 'This vote is not secret. Your hearts are recorded under your account, and anyone who can read this issue can look them up.')}
-      </p>
+      {isSecret
+        ? <FactList lines={secretDisclosureLines(t)} />
+        : <FactList lines={[t('pathway.vote.factOpen', 'Not secret: anyone who can read this issue can see who gave hearts to what.')]} />}
       {missed.length > 0 && (
         <p className={styles.disclosure}>{t('pathway.vote.planMismatch', 'This ballot leaves out a solution that met the rule.')}</p>
       )}

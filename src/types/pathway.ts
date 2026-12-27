@@ -80,6 +80,8 @@ export interface ProgressView {
   you: Msg | null;
   action: ActionId | null;
   status: Msg[];
+  /** The entries of `status` that say what is true so far (its counts): the box sets them in bold. */
+  facts: Msg[];
   remind: boolean;
   verifyLine: Msg[] | null;
   authorRow: { sentence: Msg; move: MoveId | null; disabledReason: Msg | null; more: AuthorTool[] } | null;

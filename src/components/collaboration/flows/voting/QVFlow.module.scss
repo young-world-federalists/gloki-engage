@@ -43,7 +43,8 @@
   &[aria-expanded='true'] .chev { transform: rotate(180deg); }
 }
 .guideBody { display: flex; flex-direction: column; gap: $spacing-xs; }
-.guideText, .guidePrivacy { margin: 0; font-size: $text-sm; line-height: 1.5; color: $text-soft; }
+.guideText { margin: 0; font-size: $text-sm; line-height: 1.5; color: $text-soft; }
+.guidePrivacy { margin-top: $spacing-xs; }
 
 // Progress bars live in the shared <ProgressBar> kit (S22 m6 extraction).
 @media (prefers-reduced-motion: reduce) {
@@ -133,9 +134,9 @@
 .castNote {
   margin: 0; padding-top: $spacing-lg; border-top: 1px solid $line;
   font-size: $text-sm; line-height: 1.5; color: $text;
-  p { margin: 0 0 $spacing-xs; max-width: 66ch; }
-  p:last-child { margin-bottom: 0; }
-  svg { vertical-align: -2px; }
+  display: flex; flex-direction: column; gap: $spacing-sm;
+  ul { max-width: 66ch; }
+  p { margin: 0; max-width: 66ch; }
 }
 
 // ─── Secret vote: progress and the make-without-sending choice ─────────

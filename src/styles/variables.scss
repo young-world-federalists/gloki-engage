@@ -406,6 +406,13 @@ $sticky-scroll-offset: 76px;
   line-height: $leading-ui;
   color: $text-soft;
 }
+// A fact inside a note (26 Dec 2026): the count, or the label before a colon, that a
+// reader looks for first. Set as a Label in ink: no seventh style, and the same size as
+// the note around it. One per sentence at most (DESIGN_SYSTEM.md, "Text on a screen").
+@mixin note-fact {
+  @include type-label;
+  color: $text;
+}
 // Meta: fragments only (a name, a time, a caption), never a sentence.
 @mixin type-meta {
   @include caption;

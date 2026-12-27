@@ -1,0 +1,43 @@
+@use '../../styles/variables' as *;
+
+.fold {
+  // The 44px summary brings its own air: no margin above it.
+  margin-bottom: -$spacing-xs;
+}
+
+.summary {
+  @include type-label;
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  min-height: $touch-target-min;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  &::-webkit-details-marker { display: none; }
+  &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 2px; border-radius: $radius-sm; }
+}
+
+.chev {
+  flex: 0 0 auto;
+  transition: transform $transition-base;
+}
+
+.fold[open] > .summary .chev {
+  transform: rotate(180deg);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  padding-bottom: $spacing-xs;
+
+  p { margin: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chev { transition: none; }
+}

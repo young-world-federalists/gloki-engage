@@ -28,3 +28,8 @@
   color: $text;
   overflow-wrap: anywhere;
 }
+
+// "Who voted:" before its value.
+.lead {
+  @include note-fact;
+}

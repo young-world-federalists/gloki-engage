@@ -44,6 +44,11 @@
   margin: 0;
 }
 
+// The count in the status line ("Seconded: 12 of 19 members.").
+.fact {
+  @include note-fact;
+}
+
 .statusBlock {
   display: flex;
   flex-direction: column;

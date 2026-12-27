@@ -13,7 +13,7 @@
 // The page passes what it knows better (`facts`: a secret vote's numbers from
 // useSecretVote) and does the actions (`onAction`, `actionSlot`): the box
 // writes nothing but moves, dates and the people who move it on.
-import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useI18n } from '../../../i18n';
@@ -453,7 +453,14 @@ export default function NowNextBox({
             {statusLine && (
               <p className={styles.status}>
                 <CatchUpLine text={news.text} />
-                {msgsText(t, tn, status)}
+                {/* The count first, in bold ink; then what comes next as a plain note (26 Dec 2026). */}
+                {status.map((m, i) => {
+                  const text = msgText(t, tn, m);
+                  const gap = i > 0 ? ' ' : '';
+                  return view.facts.includes(m)
+                    ? <Fragment key={i}>{gap}<strong className={styles.fact}>{text}</strong></Fragment>
+                    : <Fragment key={i}>{gap}{text}</Fragment>;
+                })}
                 {/* "Remind {name}" ends the status line, unless "Get verified" follows it. */}
                 {remind && !view.verifyLine && <> {remind}</>}
                 {readMandate && <> {readMandate}</>}

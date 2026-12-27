@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT } from '../../../../i18n';
-import { Banner, Button } from '../../../shared';
+import { Banner, Button, WhyFold } from '../../../shared';
 import type { SecretVoteView } from '../../../../hooks/useSecretVote';
 import { ballotBoxPages, countPoll, exportBallotKey, wentUncounted } from '../../../../services/contracts/secretBallot';
 import BallotPaperElsewhere from './BallotPaperElsewhere';
@@ -173,7 +173,8 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
       if (mine.by - mine.sentAt > LEDGER_GRACE_SECONDS) {
         return (
           <Banner tone="info" title={t('mechanisms.secret.heldTitle', 'The ballot boxes are holding your ballot')}>
-            {t('mechanisms.secret.heldBody', 'It goes into the box together with other ballots, so that the time it arrives says nothing about you. That will be by {date} at the latest, and this page will show it.', { date: when(mine.by) })}
+            {t('pathway.vote.heldShort', 'It goes in by {date} at the latest. This page will show it.', { date: when(mine.by) })}
+            <WhyFold><p>{t('pathway.vote.heldWhy', 'The boxes put ballots in together, so the time a ballot arrives says nothing about who sent it.')}</p></WhyFold>
           </Banner>
         );
       }
@@ -269,7 +270,8 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
   if (enrolment === 'left-out') {
     return (
       <Banner tone="warning" title={t('mechanisms.secret.leftOutTitle', 'You are not on the voter list of this vote')}>
-        {t('mechanisms.secret.leftOutBody', 'The list was made when the vote was set up, from the members who could vote and had a ballot paper then. Nobody can be added afterwards: that keeps every ballot secret. A vote set up from now on has you on its list, if you can vote in this community.')}
+        {t('pathway.vote.leftOutShort', 'A secret vote set up from now on has you on its list, if you can vote in this community.')}
+        <WhyFold><p>{t('pathway.vote.leftOutWhy', 'The list was made when the vote was set up, from the members who could vote and had a ballot paper then. Nobody can be added afterwards: that keeps every ballot secret.')}</p></WhyFold>
       </Banner>
     );
   }
@@ -285,7 +287,8 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
   if (crowd && crowd.peers < view.peersNeeded) {
     return (
       <Banner tone="error" title={t('mechanisms.secret.thinTitle', 'Too few members are on the voter list')}>
-        {t('mechanisms.secret.thinBody', 'Only {n} of the voters on the list are members who may vote here with the ballot paper they hold now, as far as this device can tell, and it takes {min} to keep a ballot secret. The list cannot change, so this app will not make a ballot here. Tell the organiser.', { n: crowd.peers, min: view.peersNeeded })}
+        {t('pathway.vote.thinShort', 'Only {n} can vote here, and a secret ballot needs {min}. This app will not make a ballot. Tell the organiser.', { n: crowd.peers, min: view.peersNeeded })}
+        <WhyFold><p>{t('pathway.vote.thinWhy', 'This device counted the voters on the list who are members that may vote here with the ballot paper they hold now. Fewer than {min} cannot hide one ballot among the others, and the list cannot change once the vote is set up.', { min: view.peersNeeded })}</p></WhyFold>
       </Banner>
     );
   }
@@ -301,12 +304,14 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
       <div className={styles.stack}>
         {strangers && (
           <Banner tone="warning" title={t('mechanisms.secret.strangersTitle', '{n} voters on the list are not members this device knows', { n: crowd?.strangers ?? 0 })}>
-            {t('mechanisms.secret.strangersBody', 'The organiser wrote the voter list. This device compared it with the ballot papers of the members who may vote here, and these do not match. Your ballot stays secret either way, but they can vote too. Ask the organiser before you rely on the result.')}
+            {t('pathway.vote.strangersShort', 'Your ballot stays secret, but they can vote too. Ask the organiser before you rely on the result.')}
+            <WhyFold><p>{t('pathway.vote.strangersWhy', 'The organiser wrote the voter list. This device compared it with the ballot papers of the members who may vote here, and these do not match.')}</p></WhyFold>
           </Banner>
         )}
         {short && (
           <Banner tone="warning" title={t('mechanisms.secret.shortTitle', 'Most members who may vote are not on the voter list')}>
-            {t('mechanisms.secret.shortBody', 'Only {n} of the {m} members who may vote here are on it. The fewer the voters, the easier it is to guess who voted for what. Members who joined or were verified after the vote was set up are left out, and that is as it should be. If that does not explain it, ask the organiser before you vote.', { n: crowd?.peers ?? 0, m: crowd?.electorate ?? 0 })}
+            {t('pathway.vote.shortShort', 'Only {n} of the {m} members who may vote here are on it. If you do not know why, ask the organiser before you vote.', { n: crowd?.peers ?? 0, m: crowd?.electorate ?? 0 })}
+            <WhyFold><p>{t('pathway.vote.shortWhy', 'The fewer the voters, the easier it is to guess who voted for what. Members who joined or were verified after the vote was set up are left out, and that is as it should be.')}</p></WhyFold>
           </Banner>
         )}
         {keyOut}

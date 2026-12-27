@@ -2,6 +2,7 @@ import React, { useId } from 'react';
 import { useI18n } from '../../i18n';
 import { msgText } from '../../services/pathway/progressMessages';
 import { reachLines, type MandateRecord } from '../../services/pathway/mandateRecord';
+import { splitLead } from '../../utils/leadText';
 import styles from './ResultReach.module.scss';
 
 interface ResultReachProps {
@@ -25,7 +26,12 @@ const ResultReach: React.FC<ResultReachProps> = ({ record, community, level = 2 
     <section className={styles.reach} aria-labelledby={id} data-pathway="result-reach">
       <Heading id={id} className={styles.heading}>{t('council.a.reachHeading', 'How far this result reaches')}</Heading>
       <ul className={styles.lines}>
-        {reachLines(record, { community }).map((m) => <li key={m.key}>{msgText(t, tn, m)}</li>)}
+        {reachLines(record, { community }).map((m) => {
+          // "Who voted: 16." The label in bold ink, so the list can be scanned (26 Dec 2026).
+          const text = msgText(t, tn, m);
+          const lead = splitLead(text);
+          return <li key={m.key}>{lead ? <><strong className={styles.lead}>{lead[0]}</strong>{lead[1]}</> : text}</li>;
+        })}
       </ul>
     </section>
   );
