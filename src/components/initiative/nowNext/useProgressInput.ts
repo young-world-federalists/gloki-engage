@@ -335,7 +335,10 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
 
   // Who may vote. Everyone's trust is asked from Solutions on only, and never for a card's line.
   const wantTrust = !light && (stage === 'proposals' || atVote);
-  const voters = useVoters(issueId, outsider ? undefined : communityId, { want: wantTrust ? 'people' : 'started' });
+  // The box asks for the rule from the first step on (the page asks for it too: no read is added). Asked
+  // only at Solutions, the box would go back to "Loading" right after that move, and take down the row
+  // that says it went through, with its "Try again" for a date or a record that was not saved.
+  const voters = useVoters(issueId, outsider ? undefined : communityId, { want: wantTrust ? 'people' : light ? 'started' : 'rule' });
   const membersVote = voters.who === 'members';
   const retryVoters = voters.missing === 'kind' || voters.missing === 'list' ? voters.retry : null;
 
