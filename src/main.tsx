@@ -10,12 +10,15 @@ import { watchForUpdate } from './services/appUpdate'
 import UpdateNotice from './components/shared/UpdateNotice'
 import { expandShortLinkInPlace } from './utils/shortLink'
 import { invitePath } from './utils/inviteMessage'
+import { watchInstallPrompt } from './services/installPrompt'
 
 installPrintTheme()
 // A short share link (/i#…, /j#…, /r#…, /v#…) becomes the address it stands for, on this device.
 expandShortLinkInPlace(invitePath)
 // A publish while a page is open: reload once, or ask (services/appUpdate.ts).
 watchForUpdate()
+// Android and computers: keep the browser's "add to home screen" offer for the welcome steps (services/installPrompt.ts).
+watchInstallPrompt()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
