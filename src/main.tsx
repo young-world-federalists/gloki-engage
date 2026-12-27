@@ -4,6 +4,7 @@ import { Provider } from 'react-redux'
 import './styles/index.scss'
 import App from './App.tsx'
 import { store } from './store'
+import { healViewportOnIos } from './services/iosViewport'
 import { I18nProvider } from './i18n/I18nProvider'
 import { installPrintTheme } from './hooks/useTheme'
 import { watchForUpdate } from './services/appUpdate'
@@ -13,6 +14,8 @@ import { invitePath } from './utils/inviteMessage'
 import { watchInstallPrompt } from './services/installPrompt'
 
 installPrintTheme()
+// iPhone: the screen back to full size after a keyboard or date picker closes (services/iosViewport.ts).
+healViewportOnIos()
 // A short share link (/i#…, /j#…, /r#…, /v#…) becomes the address it stands for, on this device.
 expandShortLinkInPlace(invitePath)
 // A publish while a page is open: reload once, or ask (services/appUpdate.ts).
