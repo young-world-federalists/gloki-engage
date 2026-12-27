@@ -150,6 +150,28 @@ test('a secret vote is announced when its ballot is linked, with the poll’s ow
   assert.ok((await sent()).every((s) => (s as { e: number }).e === close));
 });
 
+test('a secret vote is announced only once the boxes carry it', async () => {
+  let carried!: () => void;
+  const waiting = new Promise<void>((resolve) => { carried = resolve; });
+  const rules = app({ pollClose: async () => NOW + 72 * HOUR, boxesCarry: () => waiting });
+  await rules.write(planWrite(plan(NOW + 48 * HOUR, { mode: 'secret' })));
+  await rules.write(move('vote'));
+  const linked = rules.write(linkWrite);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(calls.length, 0);
+  carried();
+  await linked;
+  assert.deepEqual(await codes(), ['later 4', 'later 5', 'now 3']);
+});
+
+test('a failed box check does not stop the notice', async () => {
+  const rules = app({ pollClose: async () => NOW + 72 * HOUR, boxesCarry: async () => { throw new Error('down'); } });
+  await rules.write(planWrite(plan(NOW + 48 * HOUR, { mode: 'secret' })));
+  await rules.write(move('vote'));
+  await rules.write(linkWrite);
+  assert.deepEqual(await codes(), ['later 4', 'later 5', 'now 3']);
+});
+
 test('a secret plan made open is announced then', async () => {
   const rules = app();
   await rules.write(planWrite(plan(NOW + 48 * HOUR, { mode: 'secret' })));

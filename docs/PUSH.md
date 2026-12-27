@@ -74,7 +74,9 @@ A notice the worker cannot open, or that is over 48 hours old says
 "Something may be waiting for you." No notice says "result", "decided" or "mandate".
 
 A message that comes twice shows the same notice in the same place. The issue's secret vote is
-announced when its ballot is linked, not at the move to Vote: until then nobody can cast.
+announced when its ballot is linked, not at the move to Vote: until then nobody can cast. Where two
+boxes seal ballots, the organizer's page also waits until both boxes read the vote (`boxesCarry` in
+`services/push/send.ts`, at most three minutes), since a ballot waits for both. After that it goes out anyway.
 
 ## Adding a message
 

@@ -72,6 +72,12 @@ export interface RuleDeps {
   readIssue(issue: IssueRef): Promise<{ stage: string | null; plan: VotePlan | null }>;
   /** A secret vote's own closing time (seconds), from the link just stored. */
   pollClose(issue: IssueRef, link: unknown): Promise<number | null>;
+  /**
+   * Resolves once every ballot box reads the secret vote just linked, or after a bounded wait.
+   * A set-up can finish when one box carries the vote, while a ballot waits for both (PR 69):
+   * "Voting has opened" must not come before a member can vote. Absent: no wait.
+   */
+  boxesCarry?(issue: IssueRef, link: unknown): Promise<void>;
   needsBacker(): boolean;
   /** Milliseconds. */
   now(): number;
@@ -99,6 +105,11 @@ function planOf(plan: VotePlan): Plan {
   const close = plan.rules.close === 'fixed' || plan.mode === 'secret' ? closingTime(plan) : null;
   return { mode: plan.mode, moved: plan.changes.length > 0, ...(close ? { close: Math.floor(Date.parse(close) / 1000) } : {}) };
 }
+
+// How long "Voting has opened" waits for the second box (a box's join gives up after 120 s), and
+// how often it asks. After that it goes out anyway: the vote page names a box that is missing.
+const BOXES_WAIT_MS = 3 * 60_000;
+const BOXES_RETRY_MS = 15_000;
 
 export function createRules(deps: RuleDeps) {
   const issues = new Map<string, Known>();
@@ -215,6 +226,7 @@ export function createRules(deps: RuleDeps) {
   // organizer picks a new time when the planned one is too close.
   async function onBallotLink(write: IssueWrite, entry: Known): Promise<void> {
     entry.voting = true;
+    if (!entry.announced) await deps.boxesCarry?.(write, write.values?.value).catch(() => {});
     const close = (await deps.pollClose(write, write.values?.value).catch(() => null)) ?? undefined;
     if (close === undefined) {
       // When it closes is not known: reminders set for the open vote it was before must not go out.
@@ -276,6 +288,19 @@ export const rules = createRules({
     const link = issueBallotLink(issue.issueId, value, true);
     if (link === 'open' || link === 'unusable') return null;
     return issuePoll(await readSecretBallot(link), issue.issueId)?.closesAt ?? null;
+  },
+  // Asked the way the vote page asks (checkWithBoxes), from the organizer's own page right after
+  // set-up: the same question every member's page puts, so it tells a box nothing about anyone.
+  async boxesCarry(issue, value) {
+    const { checkWithBoxes, issueBallotLink, readSecretBallot } = await import('../contracts/secretBallot.ts');
+    const link = issueBallotLink(issue.issueId, value, true);
+    if (link === 'open' || link === 'unusable') return;
+    const until = Date.now() + BOXES_WAIT_MS;
+    while (Date.now() < until) {
+      const state = await readSecretBallot(link, true).catch(() => null);
+      if (state && (await checkWithBoxes(state)) === 'agree') return;
+      await new Promise((resolve) => setTimeout(resolve, BOXES_RETRY_MS));
+    }
   },
   needsBacker: () => voteRules().needsBacker,
   now: () => Date.now(),
