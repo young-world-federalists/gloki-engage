@@ -9,6 +9,8 @@ const fr: Dictionary = {
   'pathway.nowNext.addSolution': "Ajouter une solution",
   'pathway.nowNext.addedYou': "{starter} vous a donné la possibilité de faire avancer ce sujet.",
   'pathway.nowNext.askBackers': "Demander à quelqu'un de la soutenir",
+  'pathway.nowNext.askSeconders': "Demander à d'autres de l'appuyer",
+  'pathway.nowNext.askVoters': "Demander aux autres de voter",
   'pathway.nowNext.ballotUnread': "Nous n'avons pas pu lire les solutions pour l'instant. Rien n'a été changé. Réessayez.",
   'pathway.nowNext.boxName': "Où en est ce sujet",
   'pathway.nowNext.changeClose': "Changer l'heure de fin du vote",

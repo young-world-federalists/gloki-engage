@@ -160,3 +160,8 @@
   margin: $spacing-sm 0 0;
 }
 
+
+// "Ask others to second it", under the count it would change (the text button keeps its 44 px).
+.askOthers {
+  margin-top: $spacing-xs;
+}

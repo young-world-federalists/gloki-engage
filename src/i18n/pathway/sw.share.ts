@@ -30,6 +30,10 @@ const sw: Dictionary = {
   'pathway.share.voted.other': "{n} kati ya {v} wamepiga kura hadi sasa.",
   'pathway.share.askBackers': "Nimeongeza suluhisho kwenye suala “{title}” katika {community}. Ili liwe kwenye karatasi ya kura, linahitaji kuungwa mkono na mtu mwingine, si mimi.",
   'pathway.share.askBackersMo': "Nimeongeza suluhisho kwenye suala moja katika {community}. Ili liwe kwenye karatasi ya kura, linahitaji kuungwa mkono na mtu mwingine, si mimi.",
+  'pathway.share.askSeconders.one': "Suala “{title}” katika {community} linahitaji kuungwa mkono na mwanachama {n} zaidi ili lisonge mbele. Je, tatizo hili linakuhusu pia?",
+  'pathway.share.askSeconders.other': "Suala “{title}” katika {community} linahitaji kuungwa mkono na wanachama {n} zaidi ili lisonge mbele. Je, tatizo hili linakuhusu pia?",
+  'pathway.share.askSecondersMo.one': "Suala moja katika {community} linahitaji kuungwa mkono na mwanachama {n} zaidi ili lisonge mbele. Je, tatizo hili linakuhusu pia?",
+  'pathway.share.askSecondersMo.other': "Suala moja katika {community} linahitaji kuungwa mkono na wanachama {n} zaidi ili lisonge mbele. Je, tatizo hili linakuhusu pia?",
   'pathway.share.outside': "Ujumbe huu unaenda WhatsApp, nje ya Gloki.",
   'pathway.share.noSending': "Gloki haitumi ujumbe wenyewe.",
 };

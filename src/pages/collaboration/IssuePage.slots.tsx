@@ -40,7 +40,7 @@ import VoteEngage from '../../components/initiative/stages/VoteEngage';
 import { NowNextBox, ShareMessageButton, type BoxFacts } from '../../components/initiative/nowNext';
 import { useJoinPath } from '../../components/initiative/nowNext/join';
 import { useIssueLink } from '../../components/initiative/nowNext/shareBasics';
-import { useVotePlan } from '../../components/collaboration/flows/voting/QVFlow.plan';
+import { usePast, useVotePlan } from '../../components/collaboration/flows/voting/QVFlow.plan';
 import type { ProblemAnswer } from '../../components/collaboration/flows/voting/ProblemVoteFlow';
 import { useI18n } from '../../i18n';
 import { useAppSelector } from '../../store/hooks';
@@ -52,6 +52,8 @@ import type { CommunityTrust } from '../../hooks/useCommunityTrust';
 import type { LiveIssueSnapshot } from '../../hooks/useIssueSnapshot';
 import { isDemoDataMode } from '../../services/dataMode';
 import type { MandateRecord } from '../../services/pathway/mandateRecord';
+import type { ShareClose } from '../../services/pathway/messages';
+import { pathwayFormat } from '../../services/pathway/progressMessages';
 import type { CauseSort } from '../../utils/causes';
 import type { ActionId, ProgressInput, Step } from '../../types/pathway';
 import styles from './IssuePage.module.scss';
@@ -120,7 +122,7 @@ function land(id: string, control = false): void {
 /** The slots' contents. A hook, so a slot may read what it needs (a count, a list) through its own hooks. */
 export function useIssueSlots(context: IssueSlotContext): IssueSlots {
   const { issueId, communityId, host, agent, stage, snapshot, isMember, holdsCommunity, membersOnly, openComposer, composerOpened, trust, communityName: pageName } = context;
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const demoLink = useDemoLink();
   // Every "Join" on the page goes here: the box's, the ballot's, the Causes and Solutions notes'.
@@ -315,6 +317,37 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
   // The byline already says when it started.
   const factsSlot = <IssueFacts issueId={issueId} showStarted={false} />;
 
+  // Steps that need other people: a member asks them from their own phone (the share sheet,
+  // WhatsApp or a copy). Gloki sends nothing. "Ask someone to back it" is the Solutions board's.
+  const askSeconders = useCallback(
+    (missing: number) => (
+      <ShareMessageButton kind="askSeconders" issueId={issueId} communityId={communityId} stage="problem" missing={missing} />
+    ),
+    [issueId, communityId],
+  );
+  // The Vote: any member, voted or not, while it is open (a secret vote's card never tells the two
+  // apart, so neither does this). The message names the closing time and the turnout the box shows.
+  // `voteCloses` is a time that ends voting (a fixed or secret close); a planned close does not.
+  const closedByTime = usePast(voteCloses);
+  const voteOpen = liveStage === 'vote' && !secretFacts?.closed && !closedByTime;
+  const shareClose = useMemo<ShareClose | null>(
+    () => (voteCloses ? { kind: 'fixed', date: pathwayFormat(locale, (s) => t(`stage.${s}`)).time(voteCloses) } : null),
+    [voteCloses, locale, t],
+  );
+  const remindVoters = stage === 'vote' && voteOpen && isMember === true ? (
+    <div className={styles.askOthers}>
+      <ShareMessageButton
+        kind="remindPeople"
+        issueId={issueId}
+        communityId={communityId}
+        stage="vote"
+        close={shareClose}
+        turnout={known.voted ? { voted: known.voted.voters, of: known.voted.couldVote } : null}
+        label={t('pathway.nowNext.askVoters', 'Ask others to vote')}
+      />
+    </div>
+  ) : null;
+
   const secondedHeading = t('pathway.issue.secondedHeading', 'Who seconded it');
   const causesHeading = t('stage.discussion', 'Causes');
   const solutionsHeading = t('stage.proposals', 'Solutions');
@@ -362,6 +395,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
             answerInBox
             onAnswer={setProblem}
             onWrote={demoWrote}
+            askOthers={askSeconders}
           />
         </IssueSection>
       );
@@ -401,6 +435,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
           {voteCloses && (
             <AddToCalendar issueId={issueId} closesAt={voteCloses} title={snapshot.details?.title ?? ''} link={issueLink} membersOnly={membersOnly} />
           )}
+          {remindVoters}
         </IssueSection>
       );
       break;

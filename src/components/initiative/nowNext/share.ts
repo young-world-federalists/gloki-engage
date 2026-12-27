@@ -21,6 +21,8 @@ export interface ShareDetails {
   ready?: ReadyReason;
   /** remindMover: they are the only one who can move it. */
   onlyThem?: boolean;
+  /** askSeconders: how many more members must second the problem. */
+  missing?: number;
 }
 
 /** The message in the sender's language, or null where its kind has none at this step. */
@@ -45,6 +47,9 @@ export function useShareMessage(props: ShareMessageButtonProps & ShareDetails): 
         ? { ...base, kind: 'remindMover', firstName: props.firstName ?? '', next: props.next, ready: props.ready, onlyThem: props.onlyThem ?? true }
         : null;
       break;
+    case 'askSeconders':
+      input = props.missing && props.missing > 0 ? { ...base, kind: 'askSeconders', missing: props.missing } : null;
+      break;
     default:
       input = { ...base, kind: 'askBackers' };
   }
@@ -62,6 +67,8 @@ export function shareLabel(props: Pick<ShareMessageButtonProps, 'kind'> & Pick<S
         : t('pathway.nowNext.remindMover', 'Send a reminder');
     case 'remindPeople':
       return t('pathway.nowNext.remindPeople', 'Remind the members');
+    case 'askSeconders':
+      return t('pathway.nowNext.askSeconders', 'Ask others to second it');
     default:
       return t('pathway.nowNext.askBackers', 'Ask someone to back it');
   }

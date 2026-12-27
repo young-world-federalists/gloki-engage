@@ -37,6 +37,11 @@ interface ProblemVoteFlowProps {
   onAnswer?: (answer: ProblemAnswer | null) => void;
   /** After each of the reader's own answers that went through (a demo page reads its issue again). */
   onWrote?: () => void;
+  /**
+   * "Ask others to second it" (the issue page's share button), given how many more seconds the
+   * problem needs. Shown to a reader who seconded it, while the step is open and short of seconds.
+   */
+  askOthers?: (missing: number) => React.ReactNode;
 }
 
 /** The reader's answer to the problem, for the box that offers the two buttons. */
@@ -71,6 +76,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   answerInBox = false,
   onAnswer,
   onWrote,
+  askOthers,
 }) => {
   const { t, tn, locale } = useI18n();
   const fail = useFailure();
@@ -308,6 +314,10 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
               : t('mechanisms.problem.youDeclined', 'You marked this “not for me”')}{'. '}
             {t('pathway.problem.undo', 'Tap again to undo.')}
           </p>
+        )}
+        {/* A step that needs other people: the person who seconded it can ask them, from their own phone. */}
+        {askOthers && myVote === 'up' && !closed && members > 0 && !thresholdMet && (
+          <div className={styles.askOthers}>{askOthers(needed - tally.up)}</div>
         )}
       </div>
     </div>

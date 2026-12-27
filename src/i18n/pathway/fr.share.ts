@@ -30,6 +30,10 @@ const fr: Dictionary = {
   'pathway.share.voted.other': "{n} sur {v} ont voté pour l'instant.",
   'pathway.share.askBackers': "J'ai ajouté une solution au sujet « {title} » dans {community}. Pour être sur le bulletin de vote, elle doit être soutenue par une autre personne que moi.",
   'pathway.share.askBackersMo': "J'ai ajouté une solution à un sujet dans {community}. Pour être sur le bulletin de vote, elle doit être soutenue par une autre personne que moi.",
+  'pathway.share.askSeconders.one': "Le sujet « {title} » dans {community} doit encore être appuyé par {n} membre pour passer à l'étape suivante. Partagez-vous ce problème ?",
+  'pathway.share.askSeconders.other': "Le sujet « {title} » dans {community} doit encore être appuyé par {n} membres pour passer à l'étape suivante. Partagez-vous ce problème ?",
+  'pathway.share.askSecondersMo.one': "Un sujet dans {community} doit encore être appuyé par {n} membre pour passer à l'étape suivante. Partagez-vous ce problème ?",
+  'pathway.share.askSecondersMo.other': "Un sujet dans {community} doit encore être appuyé par {n} membres pour passer à l'étape suivante. Partagez-vous ce problème ?",
   'pathway.share.outside': "Ce message part sur WhatsApp, en dehors de Gloki.",
   'pathway.share.noSending': "Gloki n'envoie aucun message lui-même.",
 };

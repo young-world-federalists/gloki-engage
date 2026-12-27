@@ -59,6 +59,8 @@ export type ShareInput =
     turnout?: { voted: number; of: number } | null;
   })
   | (ShareBase & { kind: 'askBackers' })
+  /** The Problem step: how many more members must second it before it can move on (1 or more). */
+  | (ShareBase & { kind: 'askSeconders'; missing: number })
   /** The issue as it stands, for the Problem step, where nothing has moved yet. */
   | (ShareBase & { kind: 'issue' })
   | (ShareBase & {
@@ -207,6 +209,24 @@ function askBackers(input: Extract<ShareInput, { kind: 'askBackers' }>, { t }: T
   return `${lead} ${input.link}`;
 }
 
+/**
+ * Sent by someone who seconded the problem, while it still needs seconds. Members are asked what
+ * the step asks them, in the step's own word; the count is what it still needs, never who did not.
+ */
+function askSeconders(input: Extract<ShareInput, { kind: 'askSeconders' }>, { tn }: Translator): string {
+  const missing = Math.max(1, Math.round(input.missing));
+  const lead = input.membersOnly
+    ? tn('pathway.share.askSecondersMo', missing, {
+      one: 'An issue in {community} needs {n} more member to second it before it can move on. Do you share this problem?',
+      other: 'An issue in {community} needs {n} more members to second it before it can move on. Do you share this problem?',
+    }, { community: input.community })
+    : tn('pathway.share.askSeconders', missing, {
+      one: '“{title}” in {community} needs {n} more member to second it before it can move on. Do you share this problem?',
+      other: '“{title}” in {community} needs {n} more members to second it before it can move on. Do you share this problem?',
+    }, { title: quoted(input.title), community: input.community });
+  return `${lead} ${input.link}`;
+}
+
 function issue(input: Extract<ShareInput, { kind: 'issue' }>, { t }: Translator): string {
   const words = input.membersOnly
     ? t('council.d.issue.shareMo', 'There is an issue in {community} on Gloki. Members can read it here:', { community: input.community })
@@ -266,6 +286,8 @@ export function shareMessage(input: ShareInput, tr: Translator): string | null {
       return issue(input, tr);
     case 'result':
       return result(input, tr);
+    case 'askSeconders':
+      return askSeconders(input, tr);
     default:
       return askBackers(input, tr);
   }
