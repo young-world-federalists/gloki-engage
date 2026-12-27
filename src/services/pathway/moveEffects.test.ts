@@ -55,7 +55,8 @@ test('the move and its button for each step', () => {
   assert.equal(nextMove(input({ stage: 'vote', vote: { mode: 'open', close: 'fixed', closesAt: SOON } })), 'endVote');
   assert.equal(nextMove(input({ stage: 'vote', vote: { mode: 'open', close: 'fixed', closesAt: GONE } })), 'publish');
   assert.equal(nextMove(input({ stage: 'vote', vote: { mode: 'open', close: 'advisory', closesAt: GONE } })), 'endVote');
-  assert.equal(nextMove(input({ stage: 'vote', vote: { mode: 'secret', close: 'fixed', closesAt: SOON } })), 'publish');
+  // A secret vote's result shows by itself once counted: there is nothing to press.
+  assert.equal(nextMove(input({ stage: 'vote', vote: { mode: 'secret', close: 'fixed', closesAt: SOON } })), null);
   assert.equal(nextMove(input({ stage: 'mandate' })), null);
   const labels = (['toCauses', 'toSolutions', 'startVote', 'endVote', 'publish'] as const).map((m) => say(MOVING.label(m)));
   assert.deepEqual(labels, ['Move to Causes', 'Move to Solutions', 'Start the vote', 'End the vote and publish', 'Publish the result']);

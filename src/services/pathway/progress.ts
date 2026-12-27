@@ -191,13 +191,13 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
       const moverNext: Msg[] = [];
       if (secret) {
         if (when) moverNext.push(closed ? BOX.voteClosed(when) : BOX.voteCloses(when));
-        if (vote.counted && when) nextLines.push(BOX.voteFixedPast(when, mover));
+        if (vote.counted && when) nextLines.push(BOX.voteFixedPast(when));
         else {
           if (when) nextLines.push(closed ? BOX.voteClosed(when) : BOX.voteCloses(when));
-          nextLines.push(BOX.voteAfterCount(mover));
+          nextLines.push(BOX.voteAfterCount());
         }
       } else if (vote.close === 'fixed' && when) {
-        nextLines.push(closed ? BOX.voteFixedPast(when, mover) : BOX.voteFixed(when, mover));
+        nextLines.push(closed ? BOX.voteFixedPast(when) : BOX.voteFixed(when));
         moverNext.push(closed ? BOX.voteClosed(when) : BOX.voteCloses(when));
         if (vote.lastChange) {
           const moved = BOX.closeMoved(format.time(vote.lastChange.closesAt), vote.lastChange.by);
@@ -212,9 +212,13 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
         moverNext.push(BOX.voteNoCloseSet());
       }
 
+      // Ready for a mover: a vote that closes at a kept time needs nobody once it has closed (its
+      // result shows by itself), so members are not asked to remind anyone then.
       const ready = secret
-        ? vote.counted
-        : closed || everyoneVoted(input) || (vote.close === 'advisory' && isPast(vote.closesAt, input.now));
+        ? false
+        : vote.close === 'fixed' && vote.closesAt
+          ? !closed && everyoneVoted(input)
+          : closed || everyoneVoted(input) || (vote.close === 'advisory' && isPast(vote.closesAt, input.now));
       return { heading: BOX.voteHeading(), you, action, count, next: nextLines, moverNext, ready };
     }
 
@@ -316,7 +320,9 @@ export function progress(
         sentence:
           stage === 'mandate'
             ? BOX.tellResult()
-            : input.otherMovers
+            : stage === 'vote' && !move
+              ? BOX.resultByItself()
+              : input.otherMovers
               ? MOVING.youAndOthersMove(input.otherMovers)
               : MOVING.youMove(),
         move,

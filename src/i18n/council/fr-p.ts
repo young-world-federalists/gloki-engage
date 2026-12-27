@@ -111,7 +111,6 @@ const fr: Dictionary = {
   'council.p.create.voteUntil': "Vote jusqu'au",
   'council.p.create.preview': "Solutions à partir du {a}. Vote à partir du {b}. Fin du vote le {c}.",
   'council.p.create.help': "Les dates s'affichent sur le sujet dès le premier jour, dans le fuseau horaire de chaque personne qui lit. Vous ou un coauteur pouvez repousser une date, jamais l'avancer.",
-  'council.p.create.byHand': "Rien ne s'ouvre tout seul. Vous ou un coauteur ouvrez les solutions, lancez le vote et publiez le résultat.",
   'council.p.create.missing': "Choisissez les trois dates.",
   'council.p.create.past': "La première date doit être plus tard que maintenant.",
   'council.p.create.order': "Choisissez pour les solutions une date après la première.",

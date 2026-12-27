@@ -135,7 +135,7 @@ const TimetableFields: React.FC<TimetableFieldsProps> = ({ value, onChange, refu
         {t('council.p.create.help', "The dates show on the issue from the first day, in each reader's own time zone. You or a co-author can move a date later, never earlier.")}
       </p>
       <p className={styles.help}>
-        {t('council.p.create.byHand', 'Nothing opens by itself. You or a co-author opens solutions, starts the vote and publishes the result.')}
+        {t('council.v.createByHand', 'You or a co-author opens solutions and starts the vote. When voting closes, the result shows by itself.')}
       </p>
     </fieldset>
   );

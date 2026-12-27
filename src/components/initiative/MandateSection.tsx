@@ -76,6 +76,14 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
     body = <p className={styles.note}>{t('pathway.mandate.sectionFailed', 'The result did not load. Reload the page to try again.')}</p>;
   } else if (state === 'noResult') {
     body = <p className={styles.note}>{t('mandate.real.noResult', 'This issue has no result yet. It shows here after the vote.')}</p>;
+  } else if (state === 'counting') {
+    body = (
+      <p className={styles.note} role="status">
+        {t('council.v.counting', 'The ballot boxes are opening the ballots. The result shows here by itself, nobody has to publish it.')}
+      </p>
+    );
+  } else if (state === 'uncounted') {
+    body = <p className={styles.note}>{t('council.v.uncounted', 'The ballot boxes did not open the ballots in time, so this vote has no result.')}</p>;
   } else if (state === 'noList') {
     body = (
       <>
@@ -109,7 +117,7 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
           </div>
         )}
 
-        <ResultReach record={record} community={words.community} level={3} />
+        <ResultReach record={record} community={words.community} communityId={communityId} verified={data.verifiedVoters} level={3} />
 
         <FollowUps issueId={issueId} communityId={communityId} level={3} />
 

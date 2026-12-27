@@ -39,6 +39,11 @@ export interface MandateSources {
   allocations: Allocations;
   /** Points each voter had; null when not read. */
   credits: number | null;
+  /**
+   * A secret vote: where its count stands ('out', 'counting', or 'failed': the boxes opened no
+   * ballot in time) and how many were on its roll. Null for an open vote, or when not read.
+   */
+  secretCount: { count: 'out' | 'counting' | 'failed'; roll: number | null } | null;
   /** Every comment of the issue, causes and pledges alike; null when they could not be read, [] when there is no discussion. */
   comments: IssueComment[] | null;
   /** Who agreed that the problem matters ('up'), to be counted and never listed; null when it could not be read. */
@@ -114,6 +119,10 @@ export async function readMandateSources(serverUrl: string, publicKey: string, i
     ? Object.fromEntries(Object.entries(rawProps).filter(([, v]) => typeof v === 'string')) as Record<string, string>
     : {};
   const credits = isObj(config) && typeof config.credits_per_voter === 'number' ? config.credits_per_voter : null;
+  const count = isObj(config) ? config.count : undefined;
+  const secretCount: MandateSources['secretCount'] = count === 'out' || count === 'counting' || count === 'failed'
+    ? { count, roll: isObj(config) && typeof config.roll === 'number' ? config.roll : null }
+    : null;
   return {
     stage: typeof rawStage === 'string' && STEPS.includes(rawStage) ? (rawStage as Step) : null,
     properties,
@@ -121,6 +130,7 @@ export async function readMandateSources(serverUrl: string, publicKey: string, i
     results: numbers(rawResults),
     allocations: allocationsOf(rawAllocations),
     credits,
+    secretCount,
     comments,
     seconders,
     assessments: Array.isArray(assessments) ? assessments : [],

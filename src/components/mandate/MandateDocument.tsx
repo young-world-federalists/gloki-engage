@@ -37,6 +37,7 @@ import ResultReach from './ResultReach';
 import ReviewSection from './ReviewSection';
 import parts from './result.module.scss';
 import styles from './MandateDocument.module.scss';
+import CommunityText from '../shared/CommunityText';
 
 /** Static, honest platform-level statement on verification (English in the data view;
  *  the on-screen copy is i18n'd, see mandate.verification.* keys). */
@@ -187,14 +188,12 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
         {dateLines(record, words).map((m, i) => <li key={i}>{say(m)}</li>)}
       </ul>
       {endingLines(record, words).map((m, i) => <p key={`e${i}`} className={styles.votedNote}>{say(m)}</p>)}
-      {auditLines(record, words).map((m, i) => <p key={`a${i}`} className={styles.votedNote}>{say(m)}</p>)}
+      {auditLines(record, words).map((m, i) => <p key={`a${i}`} className={styles.votedNote}><CommunityText text={say(m)} name={words.community} communityId={communityId} /></p>)}
       <div className={styles.verifyRow}>
-        {/* A members vote does not ask whether anyone is verified. */}
-        {record.who !== 'members' && (
-          <InfoDisclosure label={t('mandate.verification.title', 'How people are verified')} className={styles.verifyInfo}>
-            <p>{t('mandate.verification.body', VERIFICATION_STATEMENT)}</p>
-          </InfoDisclosure>
-        )}
+        {/* Every result says how many voters are verified (reachLines), so every result says what that means. */}
+        <InfoDisclosure label={t('mandate.verification.title', 'How people are verified')} className={styles.verifyInfo}>
+          <p>{t('mandate.verification.body', VERIFICATION_STATEMENT)}</p>
+        </InfoDisclosure>
         <p className={styles.votedNote}>
           {t('council.a.earlyNote', 'Gloki is the app. The Global Democracy Initiative is the volunteer team that makes it, a project of Young World Federalists. This is an early version. The software has not been audited.')}{' '}
           <a href="https://globaldemocracyinitiative.org" target="_blank" rel="noopener noreferrer">globaldemocracyinitiative.org</a>
@@ -222,14 +221,14 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
         </header>
         <div className={styles.lead}>
           {noWinner && <p className={styles.outcome}>{say(noWinner)}</p>}
-          {votedLines(record, words).map((m, i) => <p key={i} className={styles.leadNote}>{say(m)}</p>)}
+          {votedLines(record, words).map((m, i) => <p key={i} className={styles.leadNote}><CommunityText text={say(m)} name={words.community} communityId={communityId} /></p>)}
           {canStartFrom && (
             <Link className={styles.newIssue} to={`/community/${communityId}/create-initiative?from=${encodeURIComponent(issueId)}`}>
               {t('pathway.mandate.newIssueFrom', 'Start a new issue from this one')}
             </Link>
           )}
         </div>
-        <ResultReach record={record} community={words.community} />
+        <ResultReach record={record} community={words.community} communityId={communityId} verified={data.verifiedVoters} />
         <section className={styles.howVoted} aria-labelledby="mandate-how-voted">
           <h2 id="mandate-how-voted" className={styles.sectionTitle}>{t('council.a.howHeading', 'How the vote went')}</h2>
           <p className={styles.votedNote}>{say(methodLine(credits))}</p>
@@ -249,12 +248,16 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
       <header className={styles.masthead}>
         <h1 id="mandate-title" className={styles.title}>{title}</h1>
         <p className={styles.caption}>
-          {closed
-            ? t('council.r.result.captionClosed', 'The result of a vote in {community}. Voting closed on {date}.', {
-              community: words.community,
-              date: dayWords(dayOf(Date.parse(closed)), locale, pledges.now),
-            })
-            : t('council.r.result.caption', 'The result of a vote in {community}', { community: words.community })}
+          <CommunityText
+            text={closed
+              ? t('council.r.result.captionClosed', 'The result of a vote in {community}. Voting closed on {date}.', {
+                community: words.community,
+                date: dayWords(dayOf(Date.parse(closed)), locale, pledges.now),
+              })
+              : t('council.r.result.caption', 'The result of a vote in {community}', { community: words.community })}
+            name={words.community}
+            communityId={communityId}
+          />
         </p>
       </header>
 
@@ -293,7 +296,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
       <section className={styles.section} aria-labelledby="result-who">
         <h2 id="result-who" className={styles.sectionTitle}>{t('council.r.who.heading', 'Who took part')}</h2>
         <ul className={parts.facts}>
-          {tookPartLines(record, data.tookPart).map((m) => <li key={m.key}><FactText m={m} /></li>)}
+          {tookPartLines(record, data.tookPart, data.verifiedVoters).map((m) => <li key={m.key}><FactText m={m} /></li>)}
         </ul>
         {/* Hearts, dates, the ending and the audit are for whoever wants to check. */}
         <WhyFold className={styles.onPaper} label={t('council.a.howHeading', 'How the vote went')}>

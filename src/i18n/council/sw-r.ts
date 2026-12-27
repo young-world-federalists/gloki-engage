@@ -19,7 +19,6 @@ const sw: Dictionary = {
   'council.r.who.causes.other': 'Sababu zilizotajwa: {c}, na watu {n}.',
   'council.r.who.causesNone': 'Hakuna sababu iliyotajwa.',
   'council.r.who.causesUnread': 'Haikuwezekana kusoma sababu.',
-  'council.r.who.binds': '{b}Hayajakaguliwa.{e} Hayamfungi mtu yeyote. Ahadi pia hazimfungi mtu.',
   'council.r.who.starterOut': 'Aliyeliibua tatizo hahesabiwi kati ya waliosema ni muhimu.',
   'council.r.who.notMembers': 'Wengine waliosema hivyo, lakini hawapo kwenye orodha ya wanachama sasa, kwa hiyo hawahesabiwi: {n}.',
   'council.r.who.membersUnrecorded': 'Idadi ya wanachama wakati huo haikurekodiwa.',

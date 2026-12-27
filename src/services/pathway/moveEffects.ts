@@ -99,7 +99,11 @@ export function nextMove(input: ProgressInput): MoveId | null {
     case 'proposals':
       return 'startVote';
     case 'vote':
-      return input.vote.mode === 'secret' || voteClosedNow(input) ? 'publish' : 'endVote';
+      // A secret vote ends at its closing time and its result shows by itself once counted
+      // (plan.ts `resultIsOut`): nobody publishes it. An open vote with a fixed time does the same;
+      // until then its button ends it early, once everyone has voted.
+      if (input.vote.mode === 'secret') return null;
+      return voteClosedNow(input) ? 'publish' : 'endVote';
     default:
       return null;
   }

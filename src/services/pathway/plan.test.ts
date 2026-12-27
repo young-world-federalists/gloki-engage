@@ -20,6 +20,9 @@ import {
   plannedMode,
   plannedSecret,
   plannedUntil,
+  resultDueAt,
+  resultIsOut,
+  shownStage,
   stageLogValue,
   stagePlanFor,
   stagePlanValue,
@@ -276,4 +279,37 @@ test('a secret plan\'s closing time can be chosen again before its ballot is set
   assert.deepEqual(earlier.ok && earlier.plan.changes, []);
   assert.deepEqual(withSecretClose(made(), iso(240)), { ok: false, why: 'notSecret' });
   assert.deepEqual(withSecretClose(plan, 'next week'), { ok: false, why: 'notATime' });
+});
+
+// ─── A result that shows by itself (27 Dec 2026) ─────────────────────────
+
+test('a vote that closes at a kept time shows its Result once that time has passed, with nobody publishing it', () => {
+  const log = { [STAGE_LOG_PROPERTY]: stageLogValue([{ stage: 'vote', at: T0, by: AMINA }]) };
+  const fixed = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue(made()) };
+  const secret = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue(made({ mode: 'secret' })) };
+  const advisory = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue(made({ rules: voteRules('C') })) };
+  const before = Date.parse(iso(119));
+  const after = Date.parse(iso(120));
+  for (const props of [fixed, secret]) {
+    assert.equal(resultIsOut(props, 'vote', before), false);
+    assert.equal(shownStage('vote', props, before), 'vote');
+    assert.equal(resultDueAt(props, 'vote', before), iso(120));
+    assert.equal(resultIsOut(props, 'vote', after), true);
+    assert.equal(shownStage('vote', props, after), 'mandate');
+    // Any other step shows as it is.
+    for (const step of ['problem', 'discussion', 'proposals', 'mandate'] as const) assert.equal(shownStage(step, props, after), step);
+  }
+  // A planned close, no plan, or a plan this app cannot read: a mover still ends the vote.
+  for (const props of [advisory, {}, { [VOTE_PLAN_PROPERTY]: '{not json' }] as Record<string, string>[]) {
+    assert.equal(resultIsOut(props, 'vote', after + 1e9), false);
+    assert.equal(resultDueAt(props, 'vote', after), null);
+    assert.equal(shownStage('vote', props, after + 1e9), 'vote');
+  }
+  // A closing time moved later holds the Result back until the new time.
+  const moved = extendClose(made(), { at: iso(2), by: BEN, closesAt: iso(130) });
+  assert.equal(moved.ok, true);
+  const later = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue((moved as { plan: VotePlanV1 }).plan) };
+  assert.equal(resultIsOut(later, 'vote', after), false);
+  assert.equal(resultDueAt(later, 'vote', after), iso(130));
+  assert.equal(resultIsOut(later, 'vote', Date.parse(iso(130))), true);
 });

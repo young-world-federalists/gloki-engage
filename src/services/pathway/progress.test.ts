@@ -13,6 +13,8 @@ import frMoving from '../../i18n/pathway/fr.moving.ts';
 import swMoving from '../../i18n/pathway/sw.moving.ts';
 import frCouncil from '../../i18n/council/fr-a.ts';
 import swCouncil from '../../i18n/council/sw-a.ts';
+import frShown from '../../i18n/council/fr-v.ts';
+import swShown from '../../i18n/council/sw-v.ts';
 import type { Dictionary, Locale } from '../../i18n/types.ts';
 import type { MoveId, Msg, Person, ProgressInput, ProgressView, Step } from '../../types/pathway.ts';
 
@@ -60,8 +62,8 @@ function input(over: Over = {}): ProgressInput {
 
 const DICTS: Record<Locale, Dictionary> = {
   en: {},
-  fr: { ...frBox, ...frMoving, ...frCouncil },
-  sw: { ...swBox, ...swMoving, ...swCouncil },
+  fr: { ...frBox, ...frMoving, ...frCouncil, ...frShown },
+  sw: { ...swBox, ...swMoving, ...swCouncil, ...swShown },
 };
 
 /** A Msg as the app shows it, in `lang`, through the same plural rules. */
@@ -257,7 +259,7 @@ const openVote = (letter: 'A' | 'B' | 'C', closesAt: string | null, over: Over =
   vote: { mode: 'open', close: voteRules(letter).close, closesAt, ...over.vote },
 });
 
-test('Vote, open, under A and B: a fixed closing time, then only the mover publishes', () => {
+test('Vote, open, under A and B: a fixed closing time, then the result shows by itself', () => {
   for (const letter of ['A', 'B'] as const) {
     const v = box(openVote(letter, SOON));
     assert.equal(say(v.heading), 'Which solutions do you want?');
@@ -265,7 +267,7 @@ test('Vote, open, under A and B: a fixed closing time, then only the mover publi
     assert.equal(v.action, 'toBallot');
     assert.equal(
       status(v),
-      'Voted: 2 of the 5 members who can vote. Voting closes Fri 8 Jan, 18:00 EAT. Then only Amina Wanjiru can publish the result.',
+      'Voted: 2 of the 5 members who can vote. Voting closes Fri 8 Jan, 18:00 EAT. Then the result shows here by itself.',
     );
     assert.equal(v.remind, false);
     // Results after you vote.
@@ -273,12 +275,12 @@ test('Vote, open, under A and B: a fixed closing time, then only the mover publi
   }
 });
 
-test('Vote, open, fixed and past: closed, nothing to do but read; members may remind the mover', () => {
+test('Vote, open, fixed and past: closed, the result shows by itself; nobody is reminded', () => {
   const v = box(openVote('A', GONE));
   assert.equal(you(v), null);
   assert.equal(v.action, null);
-  assert.equal(status(v), 'Voted: 2 of the 5 members who can vote. Voting closed Mon 4 Jan, 18:00 EAT. Only Amina Wanjiru can publish the result.');
-  assert.equal(v.remind, true);
+  assert.equal(status(v), 'Voted: 2 of the 5 members who can vote. Voting closed Mon 4 Jan, 18:00 EAT. The result shows here by itself.');
+  assert.equal(v.remind, false);
   assert.equal(you(box(openVote('A', GONE, { me: { voted: true } }))), 'You voted.');
 });
 
@@ -286,7 +288,7 @@ test('Vote, open, fixed: a closing time moved later is said, with who moved it',
   const v = box(openVote('A', LATER, { vote: { lastChange: { at: NOW, by: 'Amina Wanjiru', closesAt: LATER } } }));
   assert.equal(
     status(v),
-    'Voted: 2 of the 5 members who can vote. Voting closes Mon 11 Jan, 18:00 EAT. Then only Amina Wanjiru can publish the result. Closing time moved to Mon 11 Jan, 18:00 EAT by Amina Wanjiru.',
+    'Voted: 2 of the 5 members who can vote. Voting closes Mon 11 Jan, 18:00 EAT. Then the result shows here by itself. Closing time moved to Mon 11 Jan, 18:00 EAT by Amina Wanjiru.',
   );
 });
 
@@ -372,13 +374,13 @@ const secretVote = (over: Over = {}): Over => ({
   vote: { mode: 'secret', close: 'fixed', closesAt: SOON, ...over.vote },
 });
 
-test('Vote, secret: the voter list, the closing time, and who publishes after the count', () => {
+test('Vote, secret: the voter list, the closing time, and a result that shows by itself after the count', () => {
   const v = box(secretVote());
   assert.equal(you(v), 'Give hearts to the solutions you want. You vote once.');
   assert.equal(v.action, 'toBallot');
   assert.equal(
     status(v),
-    'Voted: 2 of the 4 people on the voter list. Voting closes Fri 8 Jan, 18:00 EAT. After the count, only Amina Wanjiru can publish the result.',
+    'Voted: 2 of the 4 people on the voter list. Voting closes Fri 8 Jan, 18:00 EAT. Once the ballots are counted, the result shows here by itself.',
   );
   // "Results after" names when the ballots can be opened (the poll's time), never the close.
   assert.equal(you(box(secretVote({ me: { voted: true }, vote: { resultsAt: LATER } }))), 'You voted. Results after Mon 11 Jan, 18:00 EAT.');
@@ -386,22 +388,23 @@ test('Vote, secret: the voter list, the closing time, and who publishes after th
   assert.equal(v.remind, false);
 
   const closed = box(secretVote({ vote: { closesAt: GONE } }));
-  assert.equal(status(closed), 'Voted: 2 of the 4 people on the voter list. Voting closed Mon 4 Jan, 18:00 EAT. After the count, only Amina Wanjiru can publish the result.');
+  assert.equal(status(closed), 'Voted: 2 of the 4 people on the voter list. Voting closed Mon 4 Jan, 18:00 EAT. Once the ballots are counted, the result shows here by itself.');
   assert.equal(closed.remind, false);
   const counted = box(secretVote({ vote: { closesAt: GONE, counted: true } }));
-  assert.equal(status(counted), 'Voted: 2 of the 4 people on the voter list. Voting closed Mon 4 Jan, 18:00 EAT. Only Amina Wanjiru can publish the result.');
-  assert.equal(counted.remind, true);
+  assert.equal(status(counted), 'Voted: 2 of the 4 people on the voter list. Voting closed Mon 4 Jan, 18:00 EAT. The result shows here by itself.');
+  assert.equal(counted.remind, false);
 });
 
-test('Vote, secret, the author: publish only after the count', () => {
+test('Vote, secret, the author: nothing to publish, the result shows by itself', () => {
   const v = box(secretVote({ person: 'author', isMover: true }));
   assert.equal(status(v), 'Voted: 2 of the 4 people on the voter list. Voting closes Fri 8 Jan, 18:00 EAT.');
-  assert.equal(v.authorRow!.move, 'publish');
-  assert.equal(say(v.authorRow!.disabledReason!), 'Voting closes Fri 8 Jan, 18:00 EAT. You can publish the result after the votes are counted.');
+  assert.equal(v.authorRow!.move, null);
+  assert.equal(v.authorRow!.disabledReason, null);
+  assert.equal(say(v.authorRow!.sentence), 'Nothing to press: the result shows by itself when the ballots are counted.');
   assert.deepEqual(v.authorRow!.more, ['addMover', 'tellMembers']);
-  const past = box(secretVote({ person: 'author', isMover: true, vote: { closesAt: GONE } }));
-  assert.equal(say(past.authorRow!.disabledReason!), 'Voting closed Mon 4 Jan, 18:00 EAT. You can publish the result after the votes are counted.');
-  assert.equal(box(secretVote({ person: 'author', isMover: true, vote: { closesAt: GONE, counted: true } })).authorRow!.disabledReason, null);
+  for (const vote of [{ closesAt: GONE }, { closesAt: GONE, counted: true }]) {
+    assert.equal(box(secretVote({ person: 'author', isMover: true, vote })).authorRow!.move, null);
+  }
 });
 
 test('Vote, secret: not on the voter list, with "next time" for people who are not verified', () => {
@@ -563,7 +566,8 @@ test('the people who move it on always get their row, and never a remind button'
     assert.ok(v.authorRow, `${i.person} at ${i.stage}`);
     assert.equal(v.remind, false);
     assert.ok(v.authorRow.more.includes('tellMembers'));
-    assert.equal(v.authorRow.move === null, i.stage === 'mandate');
+    // Only the Result, and a secret vote (its result shows by itself), have no move.
+    assert.equal(v.authorRow.move === null, i.stage === 'mandate' || (i.stage === 'vote' && i.vote.mode === 'secret'));
   }
 });
 

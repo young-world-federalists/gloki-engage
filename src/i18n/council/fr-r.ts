@@ -19,7 +19,6 @@ const fr: Dictionary = {
   'council.r.who.causes.other': 'Causes nommées : {c}, par {n} personnes.',
   'council.r.who.causesNone': "Aucune cause n'a été nommée.",
   'council.r.who.causesUnread': "Les causes n'ont pas pu être lues.",
-  'council.r.who.binds': "{b}Aucun audit n'a été fait.{e} Ce résultat n'oblige personne. Les engagements non plus.",
   'council.r.who.starterOut': "La personne qui a soulevé le problème n'est pas comptée parmi celles qui ont dit qu'il compte.",
   'council.r.who.notMembers': "L'ont dit aussi, mais ne sont pas sur la liste des membres aujourd'hui, donc pas comptés : {n}.",
   'council.r.who.membersUnrecorded': "Le nombre de membres à ce moment-là n'a pas été enregistré.",

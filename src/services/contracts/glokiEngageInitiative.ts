@@ -21,7 +21,7 @@ import { unchangedBy } from './issueWrites';
 import { afterIssueWrite } from '../push/onWrite';
 import { INITIATIVE } from '../contractSources';
 import type { IMethod } from '../interfaces';
-import { plannedSecret } from '../pathway/plan';
+import { plannedSecret, shownStage } from '../pathway/plan';
 import {
   SECRET_BALLOT_PROPERTY,
   SECRET_VOTE_NOT_COUNTED,
@@ -321,14 +321,15 @@ function initiativeAdapter(
     const value = ((await readers.get_properties()) as Record<string, string>)[SECRET_BALLOT_PROPERTY];
     return issueBallotLink(contractId, value, secretVoteAvailable());
   }
-  async function secretVote(): Promise<{ link: BallotLink; poll: SecretPoll } | 'unusable' | null> {
+  async function secretVote(): Promise<{ link: BallotLink; poll: SecretPoll; roll: number } | 'unusable' | null> {
     const link = await ballotLink();
     if (link === 'open') return null;
     if (link === 'unusable') return 'unusable';
     try {
-      const poll = issuePoll(await readSecretBallot(link), contractId);
+      const state = await readSecretBallot(link);
+      const poll = issuePoll(state, contractId);
       if (poll) rememberIssueBallot(contractId, link);
-      return poll ? { link, poll } : 'unusable';
+      return poll ? { link, poll, roll: state.commitments.length } : 'unusable';
     } catch (err) {
       console.error('Failed to read the issue\'s secret ballot:', err);
       return 'unusable';
@@ -340,7 +341,13 @@ function initiativeAdapter(
       const d = ((await combined('get_overview'))?.details ?? (await call('get_details'))) as Row;
       return { ...d, createdAt: ms(d.createdAt) };
     },
-    get_stage: async () => (await combined('get_overview'))?.stage ?? call('get_stage'),
+    // The stage every screen shows: a vote whose kept closing time has passed shows its Result, though
+    // nobody moved the ledger on (services/pathway/plan.ts `resultIsOut`).
+    get_stage: async () => {
+      const stage = (await combined('get_overview'))?.stage ?? (await call('get_stage'));
+      if (stage !== 'vote') return stage;
+      return shownStage(stage, (await readers.get_properties()) as Record<string, string>);
+    },
     // The Python contract's reader. This one has no such function: asking the node only spends a read.
     get_initiative: async () => {
       throw new Error('unknown method "get_initiative"');
@@ -397,10 +404,18 @@ function initiativeAdapter(
       }])),
     get_config: async () => {
       const secret = await secretVote();
-      if (secret === 'unusable') return { credits_per_voter: 0, status: 'closed' };
-      if (secret) return { credits_per_voter: secret.poll.credits, status: Date.now() / 1000 < secret.poll.closesAt ? 'open' : 'closed' };
+      if (secret === 'unusable') return { credits_per_voter: 0, status: 'closed', count: 'failed' };
+      if (secret) {
+        const { poll } = secret;
+        // Where the count stands, for a result that shows by itself at the close (useMandate): the
+        // roll, who could vote, is the ballot's own.
+        const count = resultsAreOut(poll) ? 'out' : wentUncounted(poll) ? 'failed' : 'counting';
+        return { credits_per_voter: poll.credits, status: Date.now() / 1000 < poll.closesAt ? 'open' : 'closed', count, roll: secret.roll };
+      }
       const [credits, status] = (await call('get_config')) as [string, string];
-      return { credits_per_voter: Number(credits), status };
+      // A vote past its kept closing time is closed, though the ledger still says "vote".
+      const shown = status === 'open' && (await readers.get_stage()) === 'mandate' ? 'closed' : status;
+      return { credits_per_voter: Number(credits), status: shown };
     },
     get_allocations: async () => {
       const secret = await secretVote();

@@ -181,7 +181,13 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   A `v: 1` plan or none keeps verified members, for good; so do open communities and pilot rounds.
   `services/pathway/voters.ts` and `hooks/useVoters.ts` are the only place that says who may vote: never ask
   `ruleFor('vote')` on a real page. A result says how far it reaches (`components/mandate/ResultReach.tsx`):
-  who could vote, who did, not audited, not binding. Never write that a community or the voters "decided".
+  who could vote, how many of them are verified (as this device reads the list), who did, not binding; that
+  the software is not audited stands once, at the result's foot. Never write that a community or the voters "decided".
+- **A result shows by itself** (27 Dec 2026, Eston): a vote that closes at a kept time (secret, or open with a
+  fixed close) is at its Result for every reader once that time has passed; nobody publishes it. The ledger's
+  stage stays `vote` (`set_stage` always asks for a passkey); the issue adapter and the demo layer answer
+  `get_stage` with `shownStage` (`services/pathway/plan.ts`). A secret vote shows "counting" until its boxes
+  have opened the ballots. Votes without a kept closing time still end by a mover's hand.
 - **Joining never files a vouch request.** While fewer than four people are verified a request takes the
   network's one place, so only the person asks, on "Get verified". The steward sees a dot when the place has
   been held for a day (`services/stewardWatch.ts`); there is no automatic reset.

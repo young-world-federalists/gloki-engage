@@ -111,7 +111,6 @@ const sw: Dictionary = {
   'council.p.create.voteUntil': "Piga kura hadi",
   'council.p.create.preview': "Suluhisho kuanzia {a}. Kura kuanzia {b}. Kura inafungwa {c}.",
   'council.p.create.help': "Tarehe zinaonekana kwenye suala tangu siku ya kwanza, kwa saa za eneo la kila msomaji. Wewe au mwandishi mwenza mnaweza kusogeza tarehe mbele, kamwe si nyuma.",
-  'council.p.create.byHand': "Hakuna kinachofunguka chenyewe. Wewe au mwandishi mwenza mnafungua suluhisho, mnaanzisha kura na mnachapisha matokeo.",
   'council.p.create.missing': "Chagua tarehe zote tatu.",
   'council.p.create.past': "Tarehe ya kwanza lazima iwe baada ya sasa.",
   'council.p.create.order': "Chagua tarehe ya suluhisho iliyo baada ya ya kwanza.",

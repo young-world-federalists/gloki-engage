@@ -134,6 +134,18 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
               message={t('mandate.real.noResult', 'This issue has no result yet. It shows here after the vote.')}
             />
           )}
+          {state === 'counting' && (
+            <EmptyState
+              title={t('council.v.countingTitle', 'Voting has closed')}
+              message={t('council.v.counting', 'The ballot boxes are opening the ballots. The result shows here by itself, nobody has to publish it.')}
+            />
+          )}
+          {state === 'uncounted' && (
+            <EmptyState
+              title={t('council.v.countingTitle', 'Voting has closed')}
+              message={t('council.v.uncounted', 'The ballot boxes did not open the ballots in time, so this vote has no result.')}
+            />
+          )}
           {state === 'noList' && (
             <ErrorState message={msgText(t, tn, VOTERS.unread())} onRetry={data.refresh} />
           )}

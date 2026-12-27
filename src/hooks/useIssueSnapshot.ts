@@ -40,6 +40,7 @@ import { useAppSelector } from '../store/hooks';
 import { getInitiativeRoles } from '../services/initiativeRoles';
 import { takeIssueRoles, useIssueMoverDetail } from './useIssueMovers';
 import type { IssueDetails, IssueSnapshot, Step } from '../types/pathway';
+import { resultDueAt } from '../services/pathway/plan';
 
 /** The snapshot, plus a read on demand ("Try again", "Check again", after your own write in demo). */
 export interface LiveIssueSnapshot extends IssueSnapshot {
@@ -434,6 +435,20 @@ export function useIssueSnapshot(issueId: string, { page = false }: IssueSnapsho
     if (!page || !key || !serverUrl || !publicKey) return undefined;
     return claimPage({ key, issueId, serverUrl, publicKey, demo });
   }, [page, key, issueId, serverUrl, publicKey, demo]);
+
+  // A vote whose result shows by itself at its closing time: read again just after it, so a page
+  // left open turns to the Result with nobody publishing it (pathway/plan.ts `resultIsOut`). No
+  // event comes at that moment, as nothing is written. The same read for every reader.
+  const due = resultDueAt(view.properties, view.liveStage);
+  const { refresh } = view;
+  useEffect(() => {
+    if (!due) return undefined;
+    const wait = Date.parse(due) - Date.now() + 1500;
+    // Past already (the read before the close), or too far for one timer: a later read does it.
+    if (!Number.isFinite(wait) || wait < 0 || wait > 2 ** 31 - 1) return undefined;
+    const timer = window.setTimeout(() => void refresh(), wait);
+    return () => window.clearTimeout(timer);
+  }, [due, refresh]);
 
   return useMemo(
     () => ({ ...view, roles, stream: demo ? 'open' : shownStream(status) }),

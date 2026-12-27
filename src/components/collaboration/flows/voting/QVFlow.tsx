@@ -41,6 +41,7 @@ import VoteBar from '../../../initiative/VoteBar';
 import { usePast, usePlanCheck, useVotePlan } from './QVFlow.plan';
 import type { BoxFacts } from '../../../initiative/nowNext';
 import { inTap } from '../../../../services/ibc';
+import CommunityText from '../../../shared/CommunityText';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
 interface ExpertReview { expert: string; metrics: string[]; note?: string; timestamp: number }
@@ -512,7 +513,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     : fixedClose
       ? line(movers.isMover
         ? (closedNow ? BOX.voteClosed(closeDate) : BOX.voteCloses(closeDate))
-        : (closedNow ? BOX.voteFixedPast(closeDate, movers.names) : BOX.voteFixed(closeDate, movers.names)))
+        : (closedNow ? BOX.voteFixedPast(closeDate) : BOX.voteFixed(closeDate)))
       : useBar && plan?.rules.close === 'advisory' && votePlan.closesAt
         ? line(movers.isMover ? BOX.votePlannedClose(closeDate) : BOX.voteAdvisory(closeDate, movers.names))
         : !movers.isMover
@@ -781,7 +782,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                 : tn('pathway.vote.statusOpen', shownBallot.length, { one: 'Voting open · 1 solution', other: 'Voting open · {n} solutions' })}
             </div>
             {headerClose && <p className={styles.hint}>{headerClose}</p>}
-            {whoCanVote && <p className={styles.hint}>{whoCanVote}</p>}
+            {whoCanVote && <p className={styles.hint}><CommunityText text={whoCanVote} name={communityName} communityId={communityId} /></p>}
             <ProgressBar
               size="md"
               value={poolUsedPct}

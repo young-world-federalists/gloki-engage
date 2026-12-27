@@ -32,11 +32,13 @@ import { encodeResult, shortLink, siteBase } from '../utils/shortLink';
 
 /**
  * Where the mandate stands: 'loading' (first read), 'noResult' (the vote has not ended),
+ * 'counting' (a secret vote has closed and its ballots are still being opened), 'uncounted' (the
+ * ballot boxes opened none of its ballots in time: there is no result, never "nobody voted"),
  * 'ready' (the issue is in Mandate: `record` says how the vote ended), 'error' (the read failed),
  * 'noList' (a members vote whose voter list this device could not read: no record, no winner).
  * 'sample' is no longer produced: a demo page reads its own issue like a real one.
  */
-export type MandateState = 'sample' | 'loading' | 'noResult' | 'ready' | 'error' | 'noList';
+export type MandateState = 'sample' | 'loading' | 'noResult' | 'counting' | 'uncounted' | 'ready' | 'error' | 'noList';
 
 const VOTE = 'vote' as const;
 
@@ -52,6 +54,11 @@ export interface UseMandateResult {
   state: MandateState;
   /** How the vote ended: outcome, options, counts, dates, closing time. Null until read. */
   record: MandateRecord | null;
+  /**
+   * A members vote: how many of the people on its list are verified, as this device reads the
+   * verification list now. Null when it is not a members vote or not every answer is in.
+   */
+  verifiedVoters: number | null;
   /** The winning solution (its writer, steps, signs), when there is one. */
   winner: RecordSolution | null;
   winnerCause: WinnerCause;
@@ -179,6 +186,14 @@ export function useMandate(
   // Real issues tell when they are written to (the vote ending, targets set). Demo issues do not.
   useContractSync(demo ? null : initiativeId, readAgain);
 
+  // The count of a secret vote is written to its ballot, not to the issue: read again until it is out.
+  const counting = !!sources && sources.id === initiativeId && sources.value.stage === 'mandate' && sources.value.secretCount?.count === 'counting';
+  useEffect(() => {
+    if (!counting) return undefined;
+    const timer = window.setInterval(readAgain, 20_000);
+    return () => window.clearInterval(timer);
+  }, [counting, readAgain]);
+
   const src = sources && sources.id === initiativeId ? sources.value : null;
   const own = details && details.id === initiativeId ? details.value : null;
   const failed = failure && failure.id === initiativeId ? failure.error : null;
@@ -198,8 +213,13 @@ export function useMandate(
     [listed, members],
   );
   // A demo community may open its votes to anyone: then the record does not say "verified members".
-  const { ruleFor, isReady: rulesReady } = useCommunityTrust(demo ? communityId : undefined);
+  // Trust also says how many of a members vote's people are verified (reachLines).
+  const { ruleFor, isReady: rulesReady, trustOf, trustKnown } = useCommunityTrust(communityId);
   const demoOpen = demo && rulesReady && ruleFor(VOTE) !== 'verified';
+  const verifiedVoters = useMemo(() => {
+    if (!voters || voters.length === 0 || !voters.every((id) => trustKnown(id))) return null;
+    return voters.filter((id) => trustOf(id) === 'verified').length;
+  }, [voters, trustOf, trustKnown]);
   const refresh = useCallback(() => {
     if (wantsList) void reload();
     readAgain();
@@ -219,6 +239,7 @@ export function useMandate(
       results: src.results,
       allocations: src.allocations,
       credits: src.credits,
+      roll: src.secretCount?.roll ?? null,
     });
   }, [src, plan, log, wantsList, voters, secret, demoOpen]);
 
@@ -283,6 +304,9 @@ export function useMandate(
   else if (!src) state = 'loading';
   // The vote is still open (or has not started): leading is not winning.
   else if (src.stage !== 'mandate') state = 'noResult';
+  // A secret vote whose result shows by itself: the boxes are still opening the ballots.
+  else if (src.secretCount?.count === 'counting') state = 'counting';
+  else if (src.secretCount?.count === 'failed' && src.secretCount.roll !== null) state = 'uncounted';
   else if (!record) state = listState === 'unread' ? 'noList' : 'loading';
   else state = 'ready';
 
@@ -293,6 +317,7 @@ export function useMandate(
     mandate,
     state,
     record,
+    verifiedVoters,
     winner,
     winnerCause,
     count,

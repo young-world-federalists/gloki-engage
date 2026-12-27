@@ -261,12 +261,14 @@ export const BOX = {
     msg('pathway.box.voteNoClose', 'Only {mover} can end the vote. No closing time was set.', { mover }),
   voteAdvisory: (date: string, mover: string) =>
     msg('pathway.box.voteAdvisory', 'Planned to close {date}. Only {mover} can end the vote, at any time.', { date, mover }),
-  voteFixed: (date: string, mover: string) =>
-    msg('pathway.box.voteFixed', 'Voting closes {date}. Then only {mover} can publish the result.', { date, mover }),
-  voteFixedPast: (date: string, mover: string) =>
-    msg('pathway.box.voteFixedPast', 'Voting closed {date}. Only {mover} can publish the result.', { date, mover }),
-  voteAfterCount: (mover: string) =>
-    msg('pathway.box.voteAfterCount', 'After the count, only {mover} can publish the result.', { mover }),
+  // A vote that closes at a kept time: the result shows by itself (plan.ts `resultIsOut`, 27 Dec 2026).
+  // `mover` is no longer named: nobody has to publish it.
+  voteFixed: (date: string) =>
+    msg('council.v.voteFixed', 'Voting closes {date}. Then the result shows here by itself.', { date }),
+  voteFixedPast: (date: string) =>
+    msg('council.v.voteFixedPast', 'Voting closed {date}. The result shows here by itself.', { date }),
+  voteAfterCount: () =>
+    msg('council.v.voteAfterCount', 'Once the ballots are counted, the result shows here by itself.'),
   closeMoved: (date: string, name: string) =>
     msg('pathway.box.closeMoved', 'Closing time moved to {date} by {name}.', { date, name }),
 
@@ -280,14 +282,18 @@ export const BOX = {
 
   // The author row at the last step.
   tellResult: () => msg('pathway.box.tellResult', 'Tell the members the result, so they know.'),
+  // The author row of a secret vote: there is no step to take, the result shows by itself.
+  resultByItself: () => msg('council.v.resultByItself', 'Nothing to press: the result shows by itself when the ballots are counted.'),
 };
 
 // ---------------------------------------------------------------------------
 // Who can vote (council plan, December 2026, decision 1): `council.a.*`. French and
 // Swahili are in src/i18n/council/{fr,sw}.a.ts.
 
-const NOT_CHECKED = (): Msg =>
-  msg('council.a.notChecked', 'Gloki has not checked that each account is a different person.');
+// Members vote whether or not they are verified (Eston, 27 Dec 2026: say it as a fact of the rule, not as
+// something Gloki failed to check). The result says how many of them are verified (mandateRecord.ts).
+const NOT_ONLY_VERIFIED = (): Msg =>
+  msg('council.v.membersVerifiedOrNot', 'Members vote whether they are verified or not.');
 
 export const VOTERS = {
   /** Who can vote in a community, by its kind (VoteRuleNote, and the choice when one is created). */
@@ -306,16 +312,16 @@ export const VOTERS = {
         other: '{k} of them joined in the last 7 days.',
       }, { k })]
       : []),
-    NOT_CHECKED(),
+    NOT_ONLY_VERIFIED(),
   ],
   /** The start sheet when the community's kind could not be read. */
   startUnread: (community: string) =>
     msg('council.a.startUnread', 'We could not read whether {community} is for members only, so the vote cannot start yet. Try again.', { community }),
   /** The ballot of a members vote. */
   ballotMembers: (v: number, community: string) =>
-    msgN('council.a.ballotMembers', v, {
-      one: 'Who can vote: the {v} person who was a member of {community} when this vote started. Gloki has not checked that each account is a different person.',
-      other: 'Who can vote: the {v} people who were members of {community} when this vote started. A member let each of them in. Gloki has not checked that each account is a different person.',
+    msgN('council.v.ballotMembers', v, {
+      one: 'Who can vote: the {v} person who was a member of {community} when this vote started.',
+      other: 'Who can vote: the {v} people who were members of {community} when this vote started. A member let each of them in.',
     }, { v, community }),
   /** The ballot of a vote of verified members. */
   ballotVerified: (community: string) =>
@@ -328,7 +334,7 @@ export const VOTERS = {
     msg('council.a.votersUnread', 'This device could not read the voter list, so it shows no ballot and no result. Try again.'),
   /** A secret members vote's ballot, when some of its people had no ballot paper at the set-up. */
   ballotPapers: (r: number, v: number, community: string) =>
-    msg('council.a.ballotPapers', 'Who can vote: {r} of the {v} people who were members of {community} when this vote started, the ones with a ballot paper. A member let each of them in. Gloki has not checked that each account is a different person.', { r, v, community }),
+    msg('council.v.ballotPapers', 'Who can vote: {r} of the {v} people who were members of {community} when this vote started, the ones with a ballot paper. A member let each of them in.', { r, v, community }),
   /** Open ballots in a members vote from people who are not on its list. */
   notOnList: (n: number) =>
     msgN('council.a.notOnList', n, {

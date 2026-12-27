@@ -17,6 +17,26 @@ words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
 
+## 2026-12-27: a result shows by itself, no contract or node change
+
+Eston: after a secret vote closed and was counted he still had to press "Publish the result". Now an
+issue whose vote closes at a kept time (a secret vote, or an open one with a fixed close) is at its
+Result for every reader once that time has passed. Nobody writes anything at the close.
+
+- The ledger's stage stays `vote`. `set_stage` is in the issue source's `exclude` list (it always asks
+  for a passkey), so the app cannot move it on by itself, and it does not need to.
+- The issue adapter (`glokiEngageInitiative.ts`) and the demo layer answer `get_stage` with
+  `shownStage(stage, properties)` (`services/pathway/plan.ts`); an open vote's `get_config` says
+  `closed` from then on. Every screen follows, as before, from that one read.
+- A secret vote's `get_config` now also says where its count stands (`count`: `out`, `counting`,
+  `failed`) and how many were on its roll (`roll`), so the result knows who could vote without the
+  `stage_log` entry a mover used to write.
+- Limit: an open vote's contract still takes a ballot after the closing time from a client that skips
+  the app's checks (the contract keeps no closing time). Before, the same was true until someone
+  published. A vote with only a planned close, or none, still ends by a mover's hand.
+- A members vote's result also says how many of the people who could vote are verified, read from
+  the verification list as the reader may (`get_trust` for ids they hold). Nothing new is asked of it.
+
 ## 2026-12-26: public pages and messages (`PersonCard.sol`, `Inbox.sol`, `Conversation.sol`, `Backup.sol`, new)
 
 Four new contracts, no change to any old one. How they are used, the limits and the checks:

@@ -66,6 +66,11 @@ export interface MandateRecordInput {
   voters?: readonly string[] | null;
   /** Who could vote, when the caller knows better than the plan (a demo community's own rule); null: not known. */
   who?: VoteWho | null;
+  /**
+   * A secret vote: how many were on its roll, read from the ballot itself. Used when no mover
+   * recorded the end, as with a result that showed by itself at the close.
+   */
+  roll?: number | null;
 }
 
 /** An open members vote is counted from the people on its list: no list, no record. */
@@ -226,7 +231,8 @@ export function mandateRecord(input: MandateRecordInput): MandateRecord {
     ballots,
     voters: ending?.voters ?? ballots,
     // An open members vote's plan holds how many could vote: it needs no record of the end.
-    eligible: ending?.eligible ?? (members && !input.secret ? members.listed : null),
+    // A secret vote's roll is on its ballot, so a result that showed by itself still knows it.
+    eligible: ending?.eligible ?? (input.secret ? (input.roll ?? null) : members ? members.listed : null),
     who: input.who !== undefined ? input.who : whoOf(input.plan),
     listed: members?.listed ?? null,
     recent: members?.recent ?? null,
@@ -307,10 +313,10 @@ function whoCouldVote(rec: MandateRecord, community: string): Msg {
   if (v !== null && rec.who === 'members' && rec.listed !== null) {
     // A secret vote's voter list holds only the members who had a ballot paper when it was set up.
     return rec.secret && v < rec.listed
-      ? msg('council.a.reachWhoPapers', 'Who could vote: {v} of the {m} people who were members of {community} when the vote started, the ones with a ballot paper. A member let each of them in. Gloki has not checked that each account is a different person.', { v, m: rec.listed, community })
-      : msgN('council.a.reachWhoMembers', v, {
-        one: 'Who could vote: the {v} person who was a member of {community} when the vote started. Gloki has not checked that each account is a different person.',
-        other: 'Who could vote: the {v} people who were members of {community} when the vote started. A member let each of them in. Gloki has not checked that each account is a different person.',
+      ? msg('council.v.reachWhoPapers', 'Who could vote: {v} of the {m} people who were members of {community} when the vote started, the ones with a ballot paper. A member let each of them in.', { v, m: rec.listed, community })
+      : msgN('council.v.reachWhoMembers', v, {
+        one: 'Who could vote: the {v} person who was a member of {community} when the vote started.',
+        other: 'Who could vote: the {v} people who were members of {community} when the vote started. A member let each of them in.',
       }, { v, community });
   }
   return msg('council.a.reachWhoUnknown', 'Who could vote: not recorded.');
@@ -339,14 +345,56 @@ function recentLines(rec: MandateRecord): Msg[] {
     }, { k, m: rec.listed })];
 }
 
-/** "How far this result reaches": who could vote, who did, how, and that it is neither audited nor binding. */
-export function reachLines(rec: MandateRecord, w: Pick<RecordWords, 'community'>): Msg[] {
+/**
+ * How many of the people who could vote are verified (Eston, 27 Dec 2026: say what Gloki knows
+ * about each voter being one real person, not only what it has not checked). A members vote:
+ * `verified` counts the verified people among the members on its list, as this device reads the
+ * verification list now; null (not known, or not read) says nothing. A vote of verified members
+ * says what verified means.
+ */
+function verifiedLines(rec: MandateRecord, verified: number | null | undefined): Msg[] {
+  if (rec.who === 'verified' && rec.eligible !== null) {
+    return [msg('council.v.verifiedMeans', 'Verified means that people who know them vouched that they are real.')];
+  }
+  const m = rec.listed;
+  if (rec.who !== 'members' || m === null || m <= 0 || typeof verified !== 'number' || verified < 0 || verified > m) return [];
+  // A secret vote whose roll is shorter than the list: the count is of the members at the start.
+  if (rec.secret && rec.eligible !== null && rec.eligible < m) {
+    return [msgN('council.v.verifiedOfMembers', m, {
+      one: 'Verified: {k} of the {m} member when the vote started. People who know them vouched that they are real.',
+      other: 'Verified: {k} of the {m} members when the vote started. People who know them vouched that they are real.',
+    }, { k: verified, m })];
+  }
+  if (verified === m) {
+    return [msgN('council.v.verifiedAll', m, {
+      one: 'Verified: the one person who could vote. People who know them vouched that they are real.',
+      other: 'Verified: all {m} people who could vote. People who know them vouched that they are real.',
+    }, { m })];
+  }
+  if (verified === 0) {
+    return [msgN('council.v.verifiedNone', m, {
+      one: 'Verified: not yet. The one person who could vote came in on a member\'s word.',
+      other: 'Verified: none of the {m} people who could vote yet. Each came in on a member\'s word.',
+    }, { m })];
+  }
+  return [msgN('council.v.verifiedSome', m, {
+    one: 'Verified: {k} of the {m} person who could vote. People who know them vouched that they are real. The others came in on a member\'s word.',
+    other: 'Verified: {k} of the {m} people who could vote. People who know them vouched that they are real. The others came in on a member\'s word.',
+  }, { k: verified, m })];
+}
+
+/**
+ * "How far this result reaches": who could vote, how many are verified, who voted, how, and that it
+ * is not binding. That the software is not audited is said once, at the foot of the result
+ * (`council.a.earlyNote`), not in this box (Eston, 27 Dec 2026).
+ */
+export function reachLines(rec: MandateRecord, w: Pick<RecordWords, 'community'> & { verified?: number | null }): Msg[] {
   return [
     whoCouldVote(rec, w.community),
+    ...verifiedLines(rec, w.verified),
     msg('council.a.reachVoted', 'Who voted: {n}.', { n: rec.voters }),
     openOrSecret(rec),
     ...recentLines(rec),
-    msg('council.a.reachAudit', 'Not audited: nobody outside the project has checked this software.'),
     msg('council.a.reachBinding', 'Not binding: it speaks for the people who voted.'),
   ];
 }
@@ -486,15 +534,18 @@ function votedShort(rec: MandateRecord): Msg {
 }
 
 /**
- * "Who took part", in four lines: who said the problem matters, who voted, how the vote was held,
- * and what the result is not. Every count as the issue holds it, or that it was not recorded.
+ * "Who took part": who said the problem matters, who voted, how many of them are verified (a members
+ * vote, when this device knows), how the vote was held, and what the result is not. Every count as the issue holds it, or that it was not recorded.
  */
-export function tookPartLines(rec: MandateRecord, took: TookPart): Msg[] {
+export function tookPartLines(rec: MandateRecord, took: TookPart, verified?: number | null): Msg[] {
   return [
     agreedLine(took),
     votedShort(rec),
+    // "verified members" is already in the line above for a vote of verified members.
+    ...(rec.who === 'members' ? verifiedLines(rec, verified) : []),
     openOrSecret(rec),
-    msg('council.r.who.binds', '{b}Not audited.{e} It binds no one. Pledges bind no one either.', PLAIN),
+    // That the software is not audited stands once, at the foot of the result (Eston, 27 Dec 2026: not in bold up here).
+    msg('council.v.binds', 'It binds no one. Pledges bind no one either.'),
   ];
 }
 

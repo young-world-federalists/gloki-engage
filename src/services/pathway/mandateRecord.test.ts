@@ -39,6 +39,8 @@ import frCouncil from '../../i18n/council/fr-a.ts';
 import swCouncil from '../../i18n/council/sw-a.ts';
 import frResult from '../../i18n/council/fr-r.ts';
 import swResult from '../../i18n/council/sw-r.ts';
+import frShown from '../../i18n/council/fr-v.ts';
+import swShown from '../../i18n/council/sw-v.ts';
 import type { Dictionary, Locale } from '../../i18n/types.ts';
 import type { Msg, StageLogEntry, VotePlan, VotePlanV1 } from '../../types/pathway.ts';
 
@@ -47,7 +49,7 @@ const BEN = '0xBbBb000000000000000000000000000000000003';
 const T0 = '2027-01-04T15:00:00.000Z'; // Mon 4 Jan, 18:00 EAT
 const iso = (hours: number) => new Date(Date.parse(T0) + hours * 3600_000).toISOString();
 const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi');
-const DICTS: Record<Locale, Dictionary> = { en: {}, fr: { ...frMandate, ...frCouncil, ...frResult }, sw: { ...swMandate, ...swCouncil, ...swResult } };
+const DICTS: Record<Locale, Dictionary> = { en: {}, fr: { ...frMandate, ...frCouncil, ...frResult, ...frShown }, sw: { ...swMandate, ...swCouncil, ...swResult, ...swShown } };
 
 function say(m: Msg, lang: Locale = 'en'): string {
   const dict = DICTS[lang];
@@ -120,7 +122,6 @@ test('an older vote: today\'s count, a winner, and the record says what it does 
     'Who could vote: not recorded.',
     'Who voted: 3.',
     'Open vote: anyone who can read this issue can see who voted for what.',
-    'Not audited: nobody outside the project has checked this software.',
     'Not binding: it speaks for the people who voted.',
   ]);
   assert.equal(rec.who, 'verified');
@@ -162,6 +163,7 @@ test('a planned open vote: the ballot\'s hearts only, the recorded counts, dates
   assert.equal(rec.offBallotBallots, 1);
   assert.deepEqual(votedLines(rec, WORDS).map((m) => say(m)), ['3 of the 9 verified members who could vote in Kibera Water voted.']);
   assert.equal(say(reachLines(rec, WORDS)[0]), 'Who could vote: 9 verified members of Kibera Water.');
+  assert.equal(say(reachLines(rec, WORDS)[1]), 'Verified means that people who know them vouched that they are real.');
   assert.deepEqual(dateLines(rec, WORDS).map((m) => say(m)), [
     'Moved to Causes on Fri 1 Jan by Amina Wanjiru.',
     'Moved to Solutions on Sat 2 Jan by Ben Otieno.',
@@ -289,13 +291,19 @@ test('a members vote: a ballot from outside the list is not counted, and is said
   assert.deepEqual([rec.ballots, rec.voters, rec.eligible, rec.recent, rec.notOnListBallots], [2, 2, 3, 1, 1]);
   assert.deepEqual(votedLines(rec, WORDS).map((m) => say(m)), ['2 of the 3 members who could vote in Kibera Water voted.']);
   assert.deepEqual(reachLines(rec, WORDS).map((m) => say(m)), [
-    'Who could vote: the 3 people who were members of Kibera Water when the vote started. A member let each of them in. Gloki has not checked that each account is a different person.',
+    'Who could vote: the 3 people who were members of Kibera Water when the vote started. A member let each of them in.',
     'Who voted: 2.',
     'Open vote: anyone who can read this issue can see who voted for what.',
     '1 of the people who could vote joined in the 7 days before the vote started.',
-    'Not audited: nobody outside the project has checked this software.',
     'Not binding: it speaks for the people who voted.',
   ]);
+  // How many of them are verified, when this device knows; nothing when it does not.
+  const verified = (k: number | null) => reachLines(rec, { ...WORDS, verified: k }).map((m) => say(m))[1];
+  assert.equal(verified(3), 'Verified: all 3 people who could vote. People who know them vouched that they are real.');
+  assert.equal(verified(2), 'Verified: 2 of the 3 people who could vote. People who know them vouched that they are real. The others came in on a member\'s word.');
+  assert.equal(verified(0), 'Verified: none of the 3 people who could vote yet. Each came in on a member\'s word.');
+  assert.equal(verified(null), 'Who voted: 2.');
+  assert.equal(verified(4), 'Who voted: 2.');
   assert.deepEqual(auditLines(rec, WORDS).map((m) => say(m)), [
     'All 2 counted ballots came from people on the voter list.',
     '1 ballot came from a person who could not vote. It is not counted.',
@@ -310,7 +318,7 @@ test('a members vote: a ballot from outside the list is not counted, and is said
 test('a members vote whose end was not recorded still knows how many could vote; without its list there is no record', () => {
   const rec = mandateRecord(input({ plan: membersPlan({ recent: undefined }), allocations: { [P(1)]: { '1': 4 } }, voters: VOTERS_3 }));
   assert.deepEqual([rec.voters, rec.eligible, rec.recent], [1, 3, null]);
-  assert.equal(reachLines(rec, WORDS).length, 5);
+  assert.equal(reachLines(rec, WORDS).length, 4);
   assert.equal(needsVoterList(membersPlan(), false), true);
   assert.equal(needsVoterList(membersPlan({ mode: 'secret' }), true), false);
   assert.equal(needsVoterList(asRead(planned()), false), false);
@@ -335,7 +343,7 @@ test('a secret members vote: the poll\'s totals, and who had a ballot paper', ()
   assert.deepEqual([rec.who, rec.voters, rec.eligible, rec.listed, rec.notOnListBallots], ['members', 3, 4, 5, null]);
   assert.equal(say(votedLines(rec, WORDS)[0]), '3 of the 4 members who could vote in Kibera Water voted.');
   const reach = reachLines(rec, WORDS).map((m) => say(m));
-  assert.equal(reach[0], 'Who could vote: 4 of the 5 people who were members of Kibera Water when the vote started, the ones with a ballot paper. A member let each of them in. Gloki has not checked that each account is a different person.');
+  assert.equal(reach[0], 'Who could vote: 4 of the 5 people who were members of Kibera Water when the vote started, the ones with a ballot paper. A member let each of them in.');
   assert.equal(reach[2], 'Secret vote: ballots carry no name.');
   assert.equal(reach[3], '2 of the 5 people who were members when the vote started had joined in the 7 days before.');
   assert.match(quoteText(t, rec, WORDS, false), /secret vote, 3 of 4 voted, not audited, not binding\./);
@@ -376,7 +384,7 @@ const TOOK: TookPart[] = [
 const saidOf = (rec: ReturnType<typeof mandateRecord>, t: TookPart) => tookPartLines(rec, t).map((m) => say(m));
 const moreOf = (rec: ReturnType<typeof mandateRecord>, t: TookPart) => tookPartMore(rec, t, WORDS).map((m) => say(m));
 const STARTER_OUT = 'The starter is not counted among those who said the problem matters.';
-const BINDS = 'Not audited. It binds no one. Pledges bind no one either.';
+const BINDS = 'It binds no one. Pledges bind no one either.';
 
 test('who agreed: the starter is never counted, whatever the case of the ids', () => {
   assert.equal(took().agreed, 2);
@@ -437,6 +445,10 @@ test('who took part, a members vote with recent joiners: the list and the joiner
   const rec = mandateRecord(input({ plan: membersPlan(), log: MEMBERS_LOG, allocations: { [P(1)]: { '1': 16 }, [P(2)]: { '2': 1 } }, voters: VOTERS_3 }));
   assert.equal(saidOf(rec, took()).length, 4);
   assert.match(saidOf(rec, took())[1], /^2 of 3 who could vote voted\.$/);
+  // When this device knows how many of them are verified, that is said under who voted.
+  const withVerified = tookPartLines(rec, took(), 1).map((m) => say(m));
+  assert.equal(withVerified.length, 5);
+  assert.equal(withVerified[2], 'Verified: 1 of the 3 people who could vote. People who know them vouched that they are real. The others came in on a member\'s word.');
   const more = moreOf(rec, took());
   assert.match(more[2], /^Who could vote: the 3 people who were members of Kibera Water when the vote started\./);
   assert.equal(more[3], '1 of the people who could vote joined in the 7 days before the vote started.');

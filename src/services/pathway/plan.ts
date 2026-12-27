@@ -333,6 +333,36 @@ export function hasClosed(plan: VotePlan, now: number): boolean {
   return close !== null && now >= ms(close);
 }
 
+/**
+ * The result shows by itself (Eston, 27 Dec 2026: "the vote went through and I published the
+ * results, seems like that step should be automatic"). An issue whose vote closes at a time that is
+ * kept, a secret vote or an open one with a fixed closing time, is at its Result for every reader
+ * once that time has passed: nobody has to publish it. The ledger's stage stays "vote" (moving it is
+ * a signed step that always asks for a passkey); every reader of the app shows "mandate" instead.
+ * A vote with no closing time, or one only planned to close then, still ends when a mover ends it.
+ */
+export function resultIsOut(properties: Properties, stage: Step | null | undefined, now: number = Date.now()): boolean {
+  if (stage !== 'vote') return false;
+  const read = votePlanFor(properties, stage, now);
+  if (read.kind !== 'plan') return false;
+  const { plan } = read;
+  return (plan.mode === 'secret' || plan.rules.close === 'fixed') && hasClosed(plan, now);
+}
+
+/** The step an issue shows: its ledger stage, or its Result once the vote's kept closing time has passed. */
+export function shownStage<S extends string | null | undefined>(stage: S, properties: Properties, now: number = Date.now()): S | 'mandate' {
+  return stage === 'vote' && resultIsOut(properties, 'vote', now) ? 'mandate' : stage;
+}
+
+/** When a vote's result will show by itself (its kept closing time), or null when it will not. */
+export function resultDueAt(properties: Properties, stage: Step | null | undefined, now: number = Date.now()): string | null {
+  if (stage !== 'vote') return null;
+  const read = votePlanFor(properties, stage, now);
+  if (read.kind !== 'plan') return null;
+  const { plan } = read;
+  return plan.mode === 'secret' || plan.rules.close === 'fixed' ? closingTime(plan) : null;
+}
+
 export type ExtendRefusal = 'notFixed' | 'secret' | 'noClose' | 'closed' | 'notLater';
 
 /**
