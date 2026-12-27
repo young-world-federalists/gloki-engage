@@ -11,6 +11,7 @@ import type { IMethod } from '../../../services/interfaces';
 import { resolveInitiativeStageContract } from '../../../services/contracts/initiative';
 import { readBallotSources } from '../../../services/contracts/issuePlan';
 import type { Allocations, Backings, RuleSolution } from '../../../services/pathway/ballotRule';
+import { isPledgeCategory } from '../../../services/pathway/pledges';
 import type { Step } from '../../../types/pathway';
 
 type StageKey = 'problemVoteContractId' | 'discussionContractId' | 'proposalsContractId' | 'voteContractId';
@@ -53,7 +54,7 @@ export async function readCauses(serverUrl: string, publicKey: string, issueId: 
   ]);
   const list = rawComments && typeof rawComments === 'object' ? Object.values(rawComments as Record<string, unknown>) : [];
   const causes = list.filter(
-    (c): c is Record<string, unknown> => isObj(c) && !c.deleted && !c.parentId && c.category !== 'ready',
+    (c): c is Record<string, unknown> => isObj(c) && !c.deleted && !c.parentId && c.category !== 'ready' && !isPledgeCategory(c.category),
   );
   const ids = new Set(causes.map((c) => String(c.id)));
   const people = new Set(causes.map((c) => String(c.author ?? '').toLowerCase()).filter(Boolean));
@@ -165,4 +166,20 @@ export async function moveIssue(serverUrl: string, publicKey: string, issueId: s
     method: { name: 'set_stage', values: { stage: next } } as IMethod,
   });
   if (isObj(result) && typeof result.error === 'string') throw new Error(result.error);
+}
+
+/**
+ * Who said the problem matters to them, and who said it is not for them: 'up' or 'down' by id. A short
+ * issue's Problem reads this in place of the reader's own answer (`readMySecond`): the starter is left out
+ * of its count, which the tally alone cannot do. The same single request for every reader. A demo issue
+ * whose part does not exist yet has no answers.
+ */
+export async function readSeconds(serverUrl: string, publicKey: string, issueId: string): Promise<Record<string, 'up' | 'down'>> {
+  const contractId = await partOf(serverUrl, publicKey, issueId, 'problemVoteContractId');
+  if (!contractId) return {};
+  const raw = await ask(serverUrl, publicKey, contractId, 'get_votes');
+  if (!isObj(raw)) throw new Error('Who said it matters could not be read');
+  const out: Record<string, 'up' | 'down'> = {};
+  for (const [id, vote] of Object.entries(raw)) if (vote === 'up' || vote === 'down') out[id] = vote;
+  return out;
 }

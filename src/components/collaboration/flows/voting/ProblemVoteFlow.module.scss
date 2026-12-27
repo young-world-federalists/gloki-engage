@@ -4,6 +4,11 @@
   margin-bottom: $spacing-xl;
 }
 
+// A short issue's causes follow in the next section, which brings its own space.
+.containerShort {
+  margin-bottom: 0;
+}
+
 .loading {
   @include type-note;
   text-align: center;
@@ -136,6 +141,11 @@
 .recorded {
   @include type-note;
   margin: 0 0 $spacing-lg;
+}
+
+.recordedShort {
+  @include type-note;
+  margin: $spacing-sm 0 0;
 }
 
 .thresholdSection {

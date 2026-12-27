@@ -22,6 +22,8 @@ interface ProblemEngageProps {
   /** The issue page's box holds "Second it" and "Not for me"; they answer through `onAnswer`. */
   answerInBox?: boolean;
   onAnswer?: (answer: ProblemAnswer | null) => void;
+  /** A short issue: its own words and rule (see {@link ProblemVoteFlow}). */
+  short?: { starterId: string } | null;
   /** After each of the reader's own answers that went through. */
   onWrote?: () => void;
   /** "Ask others to second it", given how many more seconds it needs (ProblemVoteFlow says when). */
@@ -44,6 +46,7 @@ const ProblemEngage: React.FC<ProblemEngageProps> = ({
   onAnswer,
   onWrote,
   askOthers,
+  short,
 }) => {
   const t = useT();
   const navigate = useNavigate();
@@ -68,6 +71,7 @@ const ProblemEngage: React.FC<ProblemEngageProps> = ({
         onAnswer={onAnswer}
         onWrote={onWrote}
         askOthers={askOthers}
+        short={short}
       />
     </ErrorBoundary>
   );

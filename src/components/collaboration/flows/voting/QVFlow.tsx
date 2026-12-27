@@ -35,6 +35,7 @@ import { useVoters } from '../../../../hooks/useVoters';
 import { pageStatus } from '../../../../services/liveSync';
 import { ballotsOf, tallyOnBallot } from '../../../../services/pathway/ballotRule';
 import { BOX, VOTERS, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
+import { plainSigns, solutionCount } from '../../../../services/pathway/solutionFields';
 import type { Msg } from '../../../../types/pathway';
 import VoteBar from '../../../initiative/VoteBar';
 import { usePast, usePlanCheck, useVotePlan } from './QVFlow.plan';
@@ -55,6 +56,7 @@ interface Config { credits_per_voter: number; status: string }
 interface BallotSolution {
   id: string; text: string; author: string;
   commitments: string[]; metrics: string[]; reviewed: boolean;
+  now?: string;
   causeId?: string; causeText?: string; causeRank?: number | null;
   assessments: ImpactAssessment[];
   /** A secret poll's choice whose solution this app cannot find: shown all the same, so every choice can be reached. */
@@ -269,13 +271,14 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     const found = twin?.causeId ? causes.find((c) => c.comment.id === twin.causeId) : undefined;
     // Task 14 — author-proposed indicators + expert-validated metrics, deduped
     // (a review can name a metric the author already proposed).
-    const metrics = Array.from(new Set([...(twin?.metrics ?? []), ...reviews.flatMap((rv) => rv.metrics)]));
+    const metrics = Array.from(new Set([...plainSigns(twin?.metrics), ...reviews.flatMap((rv) => rv.metrics)]));
     return {
       id: q.id,
       text: twin?.text ?? q.text,
       author: twin?.author ?? q.author,
       commitments: twin?.commitments ?? [],
       metrics,
+      now: solutionCount(twin?.metrics).now,
       reviewed: reviews.length > 0,
       causeId: twin?.causeId,
       causeText: found?.comment.text,
@@ -605,19 +608,19 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       {s.commitments.length > 0 && (
         <details className={styles.dcard}>
           <summary className={styles.dsummary}>
-            <span>{t('mechanisms.qv.measuresN', 'Implementation measures ({n})', { n: s.commitments.length })}</span>
+            <span>{votePlan.short ? t('pathway.solutions.whoDoesWhat', 'Who does what') : t('mechanisms.qv.measuresN', 'Who does what ({n})', { n: s.commitments.length })}</span>
             <ChevronDown size={16} className={styles.chev} aria-hidden />
           </summary>
           <div className={styles.dinner}><ul>{s.commitments.map((x, k) => <li key={k}>{x}</li>)}</ul></div>
         </details>
       )}
-      {s.metrics.length > 0 && (
+      {(s.metrics.length > 0 || !!s.now) && (
         <details className={styles.dcard}>
           <summary className={styles.dsummary}>
-            <span>{t('mechanisms.qv.metricsN', 'Metrics ({n})', { n: s.metrics.length })}</span>
+            <span>{s.now ? t('council.s.countHeading', 'What we will count') : t('mechanisms.qv.metricsN', 'Metrics ({n})', { n: s.metrics.length })}</span>
             <ChevronDown size={16} className={styles.chev} aria-hidden />
           </summary>
-          <div className={styles.dinner}><ul>{s.metrics.map((x, k) => <li key={k}>{x}</li>)}</ul></div>
+          <div className={styles.dinner}><ul>{s.metrics.map((x, k) => <li key={k}>{x}</li>)}{!!s.now && <li>{t('council.s.whenAdded', 'When it was added: {now}', { now: s.now })}</li>}</ul></div>
         </details>
       )}
       {s.assessments.length > 0 && (
@@ -990,7 +993,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             const place = top > 0 && r1(total) === top
               ? leaders > 1
                 ? t('mechanisms.qv.tiedFirst', 'tied for first')
-                : sv?.phase === 'results' || closedNow ? t('mechanisms.qv.mostHearts', 'most hearts') : t('mechanisms.qv.aheadSoFar', 'ahead so far')
+                : sv?.phase === 'results' || closedNow ? t('mechanisms.qv.mostHearts', 'most hearts') : t('mechanisms.qv.aheadSoFar', 'most hearts so far')
               : '';
             const regionParts = [...REGIONS.map((rg) => ({ id: rg.id, label: t(`region.${rg.id}`, rg.label) })), { id: 'other' as RegionId, label: t('mechanisms.qv.regionOther', 'Other') }]
               .filter((rg) => (breakdown[rg.id] || 0) > 0);

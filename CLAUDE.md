@@ -150,15 +150,31 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
 - Auth at `state.user.serverUrl`/`publicKey`
   > **IBC-GO (2026-11-19):** `publicKey` now holds the user's agent id (a checksummed `0x…` address), and
   > `serverUrl` holds their node. The profile map is keyed by the same id.
-- **Issue pathway** (22 Dec 2026): an issue has one page (`pages/collaboration/IssuePage.tsx`) with five
-  steps (Problem, Causes, Solutions, Vote, Mandate; the Issues page browses four of them) and a box saying what a person
-  can do now, what comes next and who moves it on; feed cards only link to it. Eston's two answers, both A,
+- **Issue pathway** (22 Dec 2026): an issue has one page (`pages/collaboration/IssuePage.tsx`) and a box saying what a
+  person can do now, what comes next and who moves it on; feed cards only link to it. Issues from before 26 Dec 2026 have
+  five steps (Problem, Causes, Solutions, Vote, Mandate; the Issues page browses four of them); new ones are short (next bullet). Eston's two answers, both A,
   are in `services/pathway/decisions.ts`: a solution needs a backer besides its writer, voting closes at a
   set time (later only, early only if all have voted) with results after you vote; and the starter may name
   co-authors who can move it on (passkey, cannot be undone). A vote records its rules and frozen ballot in the
   issue property `vote_plan`; **an issue without `vote_plan` keeps today's ballot**. Code:
   `services/pathway/` (rules and words), `services/contracts/issuePlan.ts`, `components/initiative/`,
   `hooks/useIssueSnapshot.ts`, `i18n/pathway/`. See `ARCHITECTURE.md` and `docs/FOR_OURI_seam.md`.
+- **Result page: pledges, aim, review** (26 Dec 2026): a pledge, its updates and its changes are comments of the
+  issue with categories of their own; every cause count and list skips them (`getComments`, `withoutPledges`). The
+  reducer in `services/pathway/pledges.ts` says whose reply counts, because the contract takes any. No request per
+  pledge: they come with the comments `useMandate` reads. A pledger is named only through `usePledges().nameOf`
+  (they chose how), and never on paper or in the JSON. The aim and the review day are issue properties, one per
+  change (`services/pathway/resultDates.ts`); the review day may move earlier or later, and every change shows. Only the
+  pledger closes a pledge. Pledges of non-members stand in a fold and count nowhere (`usePledges().outside`). One `AgreeWithResult` per screen. See `ARCHITECTURE.md`.
+- **Short pathway** (26 Dec 2026, [docs/SHORT_PATHWAY.md](./docs/SHORT_PATHWAY.md)): an issue with a `timetable` property is
+  short: Problem (causes are named there), Solutions, Vote, then its Result. Never change an older issue's steps or add a
+  timetable to one. The contract's five stages stay; use `pathStage`, `shortFormat` and `stageLabel` to name one. Pledges,
+  their updates and changes are comments: every reader of causes must skip them (`getComments` or `withoutPledges`), and the
+  reducer in `services/pathway/pledges.ts` alone decides what counts. A pledger shown as `member` or `first` is never named
+  further on the page. `solutionFields.ts` is the only reader of `other:` and `now: `. All of it is an app rule, no contract
+  change. Publish it to staging and main in one sitting and never roll either back past it: an older build lists a pledge as a
+  cause, with its writer's name. Code: `services/pathway/` (`shortPath.ts`, `solutionFields.ts`, `pledges.ts`, `resultDates.ts`),
+  `services/contracts/timetable.ts`, `components/initiative/`, `components/mandate/`; words `council.p|s|r.*`.
 - **Who votes** (25 Dec 2026): in a members-only community, an issue raised from `MEMBERS_VOTE_FROM` on is
   voted on by every member on the list when the vote starts, recorded as a `v: 2` plan whose voters are the
   leading `listed` people of the community's own member list, in its order. Never sort that list on the way.

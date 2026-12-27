@@ -389,7 +389,7 @@ const ENDINGS = ['atClose', 'allVoted', 'byMover'] as const;
 function logEntryOf(v: unknown): StageLogEntry | null {
   if (!isObj(v) || !isStep(v.stage) || !isTime(v.at) || !isId(v.by)) return null;
   const entry: StageLogEntry = { stage: v.stage, at: v.at, by: v.by };
-  for (const field of ['eligible', 'voters', 'nonVerifiedBallots', 'offBallotBallots', 'notOnListBallots'] as const) {
+  for (const field of ['eligible', 'voters', 'nonVerifiedBallots', 'offBallotBallots', 'notOnListBallots', 'members'] as const) {
     const value = v[field];
     if (value === undefined) continue;
     if (!isCount(value)) return null;

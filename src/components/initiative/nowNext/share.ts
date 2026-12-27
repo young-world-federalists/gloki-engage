@@ -4,6 +4,7 @@ import { useI18n, type TFunction } from '../../../i18n';
 import { useAppSelector } from '../../../store/hooks';
 import { useIssueSnapshot } from '../../../hooks/useIssueSnapshot';
 import { shareMessage, type ReadyReason, type ShareClose, type ShareInput } from '../../../services/pathway/messages';
+import { isShortIssue } from '../../../services/pathway/shortPath';
 import type { ShareMessageButtonProps, Step } from '../../../types/pathway';
 import { useIssueLink, useMembersOnly } from './shareBasics';
 
@@ -33,7 +34,7 @@ export function useShareMessage(props: ShareMessageButtonProps & ShareDetails): 
   const link = useIssueLink(props.issueId, props.communityId);
   // Unknown counts as members-only: the message then names no title.
   const membersOnly = useMembersOnly(props.communityId) !== false;
-  const base = { title: snapshot.details?.title ?? '', community, membersOnly, link };
+  const base = { title: snapshot.details?.title ?? '', community, membersOnly, link, short: isShortIssue(snapshot.properties) };
   let input: ShareInput | null;
   switch (props.kind) {
     case 'tellMembers':
@@ -64,7 +65,7 @@ export function shareLabel(props: Pick<ShareMessageButtonProps, 'kind'> & Pick<S
     case 'remindMover':
       return props.firstName
         ? t('pathway.nowNext.remindFirst', 'Remind {first}', { first: props.firstName })
-        : t('pathway.nowNext.remindMover', 'Send a reminder');
+        : t('pathway.nowNext.remindMover', "Remind the issue's author");
     case 'remindPeople':
       return t('pathway.nowNext.remindPeople', 'Remind the members');
     case 'askSeconders':

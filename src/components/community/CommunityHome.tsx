@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Megaphone } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
@@ -9,6 +9,7 @@ import { displayNameFor } from '../../utils/displayName';
 import { isDemoDataMode } from '../../services/dataMode';
 import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
 import { sinceMembersVote } from '../../services/pathway/voters';
+import { pathStage } from '../../services/pathway/shortPath';
 import { MEMBERS_VOTE_FROM } from '../../services/pathway/decisions';
 import { useI18n } from '../../i18n';
 import { isPilot } from '../../appMode';
@@ -65,6 +66,7 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
     communityProperties,
     profiles,
     initiativeStages,
+    initiativeShort,
   } = useAppSelector((s) => s.communities);
 
   // One-shot "initiative created" confirmation (S18 W1, m3): the new card only
@@ -120,13 +122,20 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   // move (MoveOnPanel, StartVoteSheet), so keeping the read here on Redux too means an
   // advance updates every card showing this initiative immediately, instead
   // of leaving a locally-cached stage stuck at its pre-advance value.
+  // A stage held without the issue's steps (a move made on its page writes the stage alone) is asked for
+  // again, once: this effect runs at every change, and an issue whose properties fail must not loop.
+  const askedSteps = useRef(new Set<string>());
   useEffect(() => {
     if (!serverUrl || !publicKey || initiatives.length === 0) return;
     initiatives.forEach((item) => {
-      if (initiativeStages[item.id]) return;
+      const stage = initiativeStages[item.id];
+      if (stage) {
+        if (stage === '_unknown' || initiativeShort[item.id] !== undefined || askedSteps.current.has(item.id)) return;
+      }
+      askedSteps.current.add(item.id);
       dispatch(fetchInitiativeStage({ serverUrl, publicKey, initiativeId: item.id }));
     });
-  }, [serverUrl, publicKey, initiatives, initiativeStages, dispatch]);
+  }, [serverUrl, publicKey, initiatives, initiativeStages, initiativeShort, dispatch]);
 
   // Re-read an initiative's stage whenever ANY write lands on it — including
   // a stage advance from someone else's client, which nothing else here would
@@ -288,8 +297,8 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
           <h2 className={styles.feedTitle}>{t('community.activityTitle', 'Issues in this community')}</h2>
           <p className={styles.feedDescription}>
             {t(
-              'pathway.feed.fiveSteps',
-              'Each issue moves through five steps: problem, causes, solutions, vote and mandate. The person who started it moves it from one step to the next.',
+              'council.p.general.issue',
+              'A new issue has three steps: problem, solutions and vote. Then comes a result that people can agree with, pledge to act on and post updates under. The person who started the issue moves it on.',
             )}
           </p>
         </div>
@@ -306,6 +315,8 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
                 {initiatives.map((item) => {
                   // The list's stage, read for each issue and again on its writes; unknown until then.
                   const step = stepOf(initiativeStages[item.id]);
+                  // Three steps, five, or not known (then the card names the step without a number).
+                  const short = initiativeShort[item.id] ?? null;
                   const authorProfile = item.author ? profiles[item.author] : undefined;
                   return (
                     <li key={item.id}>
@@ -316,7 +327,8 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
                         agent={item.hostAgent || publicKey || 'local'}
                         title={item.title}
                         text={item.description ?? ''}
-                        stage={step ?? 'problem'}
+                        stage={pathStage(step ?? 'problem', short === true)}
+                        short={short}
                         stepKnown={step !== null}
                         meta={item.author ? displayNameFor(authorProfile, item.author, { locale, midSentence: true }) : ''}
                         createdAt={item.createdAt}

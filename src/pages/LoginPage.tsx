@@ -619,12 +619,12 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
               <InfoDisclosure className={styles.infoTrigger} size="md" label={t('login.help.title', 'How Gloki works')}>
                 <div className={styles.helpBody}>
                   {/* The acts that ask every time are the `exclude` lists in services/contractSources.ts. */}
-                  <p>{t('council.c.help.node', 'A node is a small server that keeps your account. There is no password: you sign in with a passkey, a key kept on your device. Your node asks once if you trust Gloki. After that, Gloki can post, join communities and comment for you. Some acts ask for your passkey every time. Among them: your ballot when the vote is not secret, a vouch, backing a mandate, moving an issue on, naming a co-author, and letting a person into a members-only community or inviting them.')}</p>
+                  <p>{t('council.c.help.node', 'A node is a small server that keeps your account. There is no password: you sign in with a passkey, a key kept on your device. Your node asks once if you trust Gloki. After that, Gloki can post, join communities and comment for you. Some acts ask for your passkey every time. Among them: your ballot when the vote is not secret, a vouch, agreeing with a result, moving an issue on, naming a co-author, and letting a person into a members-only community or inviting them.')}</p>
                   <p>{t('council.c.help.server', 'Use the node already chosen here, unless you have an account on another one.')}</p>
                 </div>
               </InfoDisclosure>
             </div>
-            <StageStrip />
+            <StageStrip short />
           </section>
           {/* S33 — the other kind of actor. Organizations don't deliberate or
               vote; they respond to mandates communities have already decided.

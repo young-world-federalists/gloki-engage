@@ -10,14 +10,15 @@ import styles from './NotFound.module.scss';
  * Catch-all 404 for unknown URLs (App.tsx `path="*"`). Minimal, kit-styled and
  * i18n'd: the global AppHeader (skip-link + brand + menu), a single in-content
  * <h1>, and one primary action back to Home (the forum, on the beta build). The global StageFooter still
- * renders beneath it.
+ * renders beneath it. A page that knows more about what is missing passes its own
+ * `title` and `body`.
  */
-const NotFound: React.FC = () => {
+const NotFound: React.FC<{ title?: string; body?: string }> = ({ title, body }) => {
   const t = useT();
   const navigate = useNavigate();
 
   // The tab names the page. Runs after AppHeader's own title effect (a child).
-  const tabTitle = t('notFound.title', 'Page not found');
+  const tabTitle = title ?? t('notFound.title', 'Page not found');
   useEffect(() => {
     document.title = `${tabTitle} | Gloki`;
     return () => {
@@ -31,9 +32,9 @@ const NotFound: React.FC = () => {
       <main id="main" tabIndex={-1} className={styles.main}>
         <div className={styles.content}>
           <PersonFigure state="notYet" size={28} className={styles.icon} />
-          <h1 className={styles.title}>{t('notFound.title', 'Page not found')}</h1>
+          <h1 className={styles.title}>{tabTitle}</h1>
           <p className={styles.body}>
-            {t(
+            {body ?? t(
               'notFound.body',
               'We couldn’t find that page. It may have moved, or the link may be wrong.',
             )}

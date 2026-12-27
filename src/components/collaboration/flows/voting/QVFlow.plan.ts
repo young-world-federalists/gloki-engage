@@ -16,6 +16,7 @@ import { SECRET_BALLOT_PROPERTY } from '../../../../services/contracts/secretBal
 import { readBallotSources } from '../../../../services/contracts/issuePlan';
 import { checkPlan } from '../../../../services/pathway/ballotRule';
 import { VOTE_PLAN_PROPERTY, closingTime, lastChange, plannedMode, votePlanFor } from '../../../../services/pathway/plan';
+import { isShortIssue } from '../../../../services/pathway/shortPath';
 import type { VoteChange, VotePlan } from '../../../../types/pathway';
 
 export interface VotePlanView {
@@ -33,6 +34,8 @@ export interface VotePlanView {
    * reader to the issue's node (`get_my_allocation` is not asked).
    */
   secretSaid: boolean;
+  /** The issue follows the short pathway (its `timetable`): the ballot says "Who does what", as its solution cards do. */
+  short: boolean;
   /** When the vote closes now (`closingTime`), or null. */
   closesAt: string | null;
   /** The last move of a fixed closing time, for "Closing time moved to {date} by {name}.". */
@@ -49,7 +52,8 @@ const hasLink = (value: unknown): boolean => typeof value === 'string' && value.
 export function useVotePlan(issueId: string | undefined): VotePlanView {
   const snap = useIssueSnapshot(issueId ?? '');
   const { loadState, properties, propertiesKnown, liveStage, refresh } = snap;
-  return useMemo((): VotePlanView => {
+  const short = isShortIssue(properties);
+  const view = useMemo((): Omit<VotePlanView, 'short'> => {
     const retry = () => void refresh();
     if (!issueId) return { state: 'none', plan: null, secretSaid: false, closesAt: null, lastChange: null, key: '', retry };
     if (loadState === 'loading') return { state: 'loading', plan: null, secretSaid: false, closesAt: null, lastChange: null, key: '', retry };
@@ -80,6 +84,7 @@ export function useVotePlan(issueId: string | undefined): VotePlanView {
     }
     return { state: 'none', plan: null, secretSaid: linked, closesAt: null, lastChange: null, key: '', retry };
   }, [issueId, loadState, properties, propertiesKnown, liveStage, refresh]);
+  return useMemo(() => ({ ...view, short }), [view, short]);
 }
 
 /**

@@ -16,6 +16,10 @@
 //
 // InitiativeView decides who may read the issue and where it is kept before
 // this page mounts (IssuePage.access.ts), and that it exists.
+//
+// A short issue (one with a timetable, docs/SHORT_PATHWAY.md) shows three steps and a
+// result. Which of the two an issue is stands in its properties, so nothing of the page
+// shows before they are read: never five steps first and three a moment later.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavigationType, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import clsx from 'clsx';
@@ -28,8 +32,9 @@ import PersonName from '../../components/shared/PersonName';
 import { useToast } from '../../components/shared/useToast';
 import BallotPaperNotice from '../../components/community/BallotPaperNotice';
 import PushAsk from '../../components/push/PushAsk';
-import { STAGE_META, stepNumberOf } from '../../components/community/stageMeta';
+import { stageLabel, stepNumberOf } from '../../components/community/stageMeta';
 import IssueSteps from '../../components/initiative/IssueSteps';
+import PendingDates from '../../components/initiative/PendingDates';
 import { MoversLine } from '../../components/initiative/nowNext';
 import { shareIssueLink } from '../../components/initiative/nowNext/shareBasics';
 import { useI18n, useT } from '../../i18n';
@@ -53,6 +58,7 @@ import { TEXT_EDITED_PROPERTY } from '../../services/contracts/issueText';
 import { shareMessage } from '../../services/pathway/messages';
 import { closingTime, votePlanFor } from '../../services/pathway/plan';
 import { pathwayFormat } from '../../services/pathway/progressMessages';
+import { pathStage, shortStepNumber, timetableOf } from '../../services/pathway/shortPath';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
 import { shareOrCopy } from '../../utils/shareText';
 import PageUnreachable from '../PageUnreachable';
@@ -174,11 +180,12 @@ const IssueIsRound: React.FC<{ round: RoundRef; title: string; communityName?: s
 /**
  * The problem: in full at the Problem step, with its facts under it; from Causes on two lines,
  * and "Show all" / "Show less" opens the rest and the facts. The facts stay mounted while folded
- * (their reads do not wait for a tap), and print in full.
+ * (their reads do not wait for a tap), and print in full. A short issue's causes are named below its
+ * Problem step: there a long text folds after eight lines, and its facts stay in sight.
  */
-const ProblemText: React.FC<{ text: string; clamp: boolean; facts?: React.ReactNode; hasFacts: boolean }> = ({
+const ProblemText: React.FC<{ text: string; lines: 2 | 8 | null; facts?: React.ReactNode; hasFacts: boolean }> = ({
   text,
-  clamp,
+  lines,
   facts,
   hasFacts,
 }) => {
@@ -187,9 +194,11 @@ const ProblemText: React.FC<{ text: string; clamp: boolean; facts?: React.ReactN
   const ref = useRef<HTMLParagraphElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
-  const clamped = clamp && !expanded;
+  const clamped = lines !== null && !expanded;
+  // Eight lines fold a long text alone; two fold the facts with it.
+  const foldsFacts = lines === 2;
 
-  // Whether two lines hide anything: "Show all" only when they do.
+  // Whether the folded lines hide anything: "Show all" only when they do.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !clamped || typeof ResizeObserver === 'undefined') return undefined;
@@ -199,27 +208,29 @@ const ProblemText: React.FC<{ text: string; clamp: boolean; facts?: React.ReactN
   }, [clamped, text]);
 
   if (!text && !facts) return null;
+  const showAll = lines !== null && (expanded || overflows || (foldsFacts && hasFacts)) && (
+    <button
+      type="button"
+      className={styles.showAll}
+      aria-expanded={expanded}
+      aria-controls={id}
+      onClick={() => setExpanded((was) => !was)}
+    >
+      {expanded ? t('pathway.issue.showLess', 'Show less') : t('pathway.issue.showAll', 'Show all')}
+    </button>
+  );
   return (
     <div className={styles.problem}>
       <div id={id} className={styles.problemBody}>
         {text && (
-          <p ref={ref} className={clsx(styles.problemText, clamped && styles.clamped)}>
+          <p ref={ref} className={clsx(styles.problemText, clamped && styles.clamped, clamped && lines === 8 && styles.clampedLong)}>
             {text}
           </p>
         )}
-        {facts && <div className={clsx(styles.problemFacts, clamped && styles.folded)}>{facts}</div>}
+        {!foldsFacts && showAll}
+        {facts && <div className={clsx(styles.problemFacts, clamped && foldsFacts && styles.folded)}>{facts}</div>}
       </div>
-      {clamp && (expanded || overflows || hasFacts) && (
-        <button
-          type="button"
-          className={styles.showAll}
-          aria-expanded={expanded}
-          aria-controls={id}
-          onClick={() => setExpanded((was) => !was)}
-        >
-          {expanded ? t('pathway.issue.showLess', 'Show less') : t('pathway.issue.showAll', 'Show all')}
-        </button>
-      )}
+      {foldsFacts && showAll}
     </div>
   );
 };
@@ -262,14 +273,18 @@ const IssuePage: React.FC<IssuePageProps> = ({
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
   const membersLoading = useAppSelector((s) => s.communities.membersLoading[communityId]);
+  const activeCount = useAppSelector((s) => s.communities.communityActiveMembers[communityId]);
   const communityProps = useAppSelector((s) => s.communities.communityProperties[communityId]);
   const listedName = useAppSelector((s) => s.user.contracts?.find((c) => c.id === communityId)?.name);
   const profiles = useAppSelector((s) => s.communities.profiles);
 
   const snapshot = useIssueSnapshot(issueId, { page: true });
-  const ready = snapshot.loadState === 'ready';
+  // The properties say whether the issue has five steps or three: without them nothing of it shows yet.
+  const ready = snapshot.loadState === 'ready' && snapshot.propertiesKnown;
   const details = snapshot.details;
-  const stage = snapshot.shownStage;
+  const short = useMemo(() => timetableOf(snapshot.properties), [snapshot.properties]);
+  // The step to show: a short issue at the contract's `discussion` is at Solutions.
+  const stage = pathStage(snapshot.shownStage, !!short);
   const { names: movers } = useIssueMovers(issueId);
   const trust = useCommunityTrust(holdsCommunity ? communityId : undefined);
   const voters = useVoters(issueId, holdsCommunity ? communityId : undefined, { want: 'rule' });
@@ -321,12 +336,34 @@ const IssuePage: React.FC<IssuePageProps> = ({
     navigate({ pathname: location.pathname, search: search ? `?${search}` : '', hash: location.hash }, { replace: true, state: location.state });
   }, [location.search, location.pathname, location.hash, location.state, navigate]);
 
+  const title = details?.title || t('community.untitled', 'Untitled issue');
+  const share = useCallback(async () => {
+    // The address names the issue's node and agent, never anything the reader wrote; short where it fits.
+    const url = shareIssueLink({ server: host, agent, communityId, issueId, demo });
+    const plan = votePlanFor(snapshot.properties, snapshot.liveStage);
+    const at = plan.kind === 'plan' ? closingTime(plan.plan) : null;
+    const about = { title, community: communityName || t('pathway.mandate.theCommunity', 'the community'), membersOnly, link: url, short: !!short };
+    const message = shareMessage({
+      ...about,
+      kind: 'tellMembers',
+      stage: snapshot.liveStage,
+      close: plan.kind === 'plan' && at ? { kind: plan.plan.rules.close, date: pathwayFormat(locale).time(at) } : null,
+    }, { t, tn }) ?? shareMessage({ ...about, kind: 'issue' }, { t, tn });
+    const sent = await shareOrCopy(message ?? url);
+    if (sent === 'copied') {
+      toast.show({ message: t('council.d.issue.copied', 'The message with the link is copied.'), tone: 'success' });
+    } else if (sent === 'failed') {
+      toast.show({ message: t('pathway.issue.linkNotCopied', 'The link was not copied. Copy it from the address bar.'), tone: 'error' });
+    }
+  }, [host, agent, communityId, issueId, demo, toast, t, tn, locale, title, communityName, membersOnly, snapshot.properties, snapshot.liveStage, short]);
+
   const slots = useIssueSlots({
     issueId,
     communityId,
     host,
     agent,
     stage,
+    short,
     snapshot,
     isMember,
     holdsCommunity,
@@ -335,6 +372,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
     openComposer,
     composerOpened,
     trust,
+    share,
   });
 
   // Landed here from "Start an issue": said once (visible and to a screen reader), then the
@@ -344,16 +382,19 @@ const IssuePage: React.FC<IssuePageProps> = ({
   useEffect(() => {
     if (!ready || !started || saidFor.current === location.key) return;
     saidFor.current = location.key;
-    toast.show({ message: t('pathway.issue.started', 'Your issue is posted. Members can second it now.'), tone: 'success' });
+    toast.show({
+      message: short
+        ? t('council.p.create.startedShort', 'Your issue is posted. Members can say if it matters to them now.')
+        : t('pathway.issue.started', 'Your issue is posted. Members can second it now.'),
+      tone: 'success',
+    });
     const { issueStarted: _said, ...rest } = location.state as Record<string, unknown>;
     void _said;
     navigate(
       { pathname: location.pathname, search: location.search, hash: location.hash },
       { replace: true, state: Object.keys(rest).length > 0 ? rest : null },
     );
-  }, [ready, started, toast, t, location.key, location.state, location.pathname, location.search, location.hash, navigate]);
-
-  const title = details?.title || t('community.untitled', 'Untitled issue');
+  }, [ready, started, short, toast, t, location.key, location.state, location.pathname, location.search, location.hash, navigate]);
 
   // `/discussion` lands on the Causes heading: under the app bar, with focus. Once per arrival;
   // the section may come a moment after the page.
@@ -383,38 +424,25 @@ const IssuePage: React.FC<IssuePageProps> = ({
     };
   }, [focus, ready, location.key]);
 
-  const share = useCallback(async () => {
-    // The address names the issue's node and agent, never anything the reader wrote; short where it fits.
-    const url = shareIssueLink({ server: host, agent, communityId, issueId, demo });
-    const plan = votePlanFor(snapshot.properties, snapshot.liveStage);
-    const at = plan.kind === 'plan' ? closingTime(plan.plan) : null;
-    const about = { title, community: communityName || t('pathway.mandate.theCommunity', 'the community'), membersOnly, link: url };
-    const message = shareMessage({
-      ...about,
-      kind: 'tellMembers',
-      stage: snapshot.liveStage,
-      close: plan.kind === 'plan' && at ? { kind: plan.plan.rules.close, date: pathwayFormat(locale).time(at) } : null,
-    }, { t, tn }) ?? shareMessage({ ...about, kind: 'issue' }, { t, tn });
-    const sent = await shareOrCopy(message ?? url);
-    if (sent === 'copied') {
-      toast.show({ message: t('council.d.issue.copied', 'The message with the link is copied.'), tone: 'success' });
-    } else if (sent === 'failed') {
-      toast.show({ message: t('pathway.issue.linkNotCopied', 'The link was not copied. Copy it from the address bar.'), tone: 'error' });
-    }
-  }, [host, agent, communityId, issueId, demo, toast, t, tn, locale, title, communityName, membersOnly, snapshot.properties, snapshot.liveStage]);
-
   const createdMs = details?.createdAt ? Date.parse(details.createdAt) : NaN;
   const time = Number.isFinite(createdMs) ? formatTimeAgo(t, createdMs) : '';
   const country = author ? profiles[author]?.country : undefined;
-  const stageName = t(STAGE_META[stage].labelKey, STAGE_META[stage].labelDefault);
+  const stageName = stageLabel(stage, !!short, t);
+  const shortNumber = shortStepNumber(stage);
 
   const memberCount = holdsCommunity && Array.isArray(members) ? members.length : null;
+  // The members a short issue's rule counts, as the box and the Problem section count them.
+  const activeMembers = typeof activeCount === 'number' && activeCount > 0 ? activeCount : memberCount;
   const countries = useMemo(() => {
     if (!Array.isArray(members)) return 0;
     return new Set(members.map((m) => profiles[m]?.country).filter((c): c is string => !!c)).size;
   }, [members, profiles]);
 
   if (snapshot.loadState === 'error' && !details) {
+    return <PageUnreachable onRetry={() => void snapshot.refresh()} />;
+  }
+  // The issue was read without its properties (`checkedAt` says a part is missing): which steps it has is not known.
+  if (snapshot.loadState === 'ready' && !snapshot.propertiesKnown && snapshot.checkedAt) {
     return <PageUnreachable onRetry={() => void snapshot.refresh()} />;
   }
   if (!ready || !details) {
@@ -462,7 +490,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
           )}
           <div className={styles.body}>
             <div className={styles.problemArea}>
-              <ProblemText text={details.text} clamp={stage !== 'problem'} facts={slots.facts} hasFacts={hasFacts} />
+              <ProblemText text={details.text} lines={stage !== 'problem' ? 2 : short ? 8 : null} facts={slots.facts} hasFacts={hasFacts} />
             </div>
             <IssueSteps
               className={styles.steps}
@@ -470,8 +498,12 @@ const IssuePage: React.FC<IssuePageProps> = ({
               movers={movers}
               voteRule={holdsCommunity && voters.status !== 'ready' ? null : voters.rule === 'verified' ? 'verified' : 'members'}
               counts={counts}
+              timetable={short}
+              members={activeMembers}
             />
             <div className={styles.side}>
+              {/* Only for its starter, in the browser that posted it, when its dates were not saved. */}
+              <PendingDates key={issueId} issueId={issueId} possible={!short && snapshot.liveStage === 'problem'} onChanged={snapshot.refresh} />
               {slots.box && <div className={styles.box}>{slots.box}</div>}
               <PushAsk show={!demo && membersOnly && isMember === true && stage !== 'vote'} />
               <section className={styles.about} aria-labelledby={aboutId}>
@@ -505,7 +537,13 @@ const IssuePage: React.FC<IssuePageProps> = ({
                   )}
                   <div>
                     <dt>{t('pathway.issue.aboutStep', 'Step')}</dt>
-                    <dd>{t('pathway.issue.aboutStepValue', '{n} of 5, {stage}', { n: stepNumberOf(stage), stage: stageName })}</dd>
+                    <dd>
+                      {!short
+                        ? t('pathway.issue.aboutStepValue', '{n} of 5, {stage}', { n: stepNumberOf(stage), stage: stageName })
+                        : shortNumber
+                          ? t('council.p.step.about', '{n} of 3, {stage}', { n: shortNumber, stage: stageName })
+                          : stageName}
+                    </dd>
                   </div>
                 </dl>
                 <MoversLine issueId={issueId} />

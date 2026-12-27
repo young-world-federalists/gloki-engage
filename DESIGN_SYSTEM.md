@@ -355,6 +355,8 @@ comes from less text and from where the weight falls, never from a new style.
 
 - **Five steps.** The page shows where the issue stands among five: Problem, Causes, Solutions,
   Vote, Mandate ("Step 2 of 5 · Causes"). The browse bar and the rail stay four.
+- **A short issue counts three steps** (one with a timetable, docs/SHORT_PATHWAY.md): Problem, Solutions, Vote
+  ("Step 1 of 3"). Its result has no number.
 - **No browse bar under 1024px.** The bar browses every community by stage; on one issue it reads
   as that issue's steps. From 1024px the rail stays.
 - **One sticky bottom bar: the vote bar.** It shows only at the Vote step, to a person who can vote

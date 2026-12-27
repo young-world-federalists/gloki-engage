@@ -6,7 +6,7 @@ const sw: Dictionary = {
   'council.h.addNewsWriter': "Ongeza mtu anayeweza kuweka habari",
   'council.h.newsWriterMeans': "{name} ataweza kuweka habari kuhusu matokeo haya na kufanya kila unachoweza. Kila anayefungua suala hili ataona jina lake karibu na lako. Hili haliwezi kutenduliwa.",
   'council.h.heading': "Kilichotokea baadaye",
-  'council.h.empty.author': "Waambie wanachama kinachotokea kwa matokeo haya: yalitumwa wapi, nani alijibu, nini kilibadilika. Kila habari inaonekana hapa pamoja na jina lako na tarehe.",
+  'council.h.empty.author': "Waambie wanachama kinachotokea kwa matokeo haya: yalitumwa wapi, nani alijibu, nini kilibadilika.",
   'council.h.byLine': "{date} · {name}",
   'council.h.takeBack': "Iondoe",
   'council.h.takingBack': "Inaondolewa…",

@@ -44,6 +44,76 @@ own calls'. The comment in `CommunityDoor.sol` and the Doors section below say o
 not edited, since a changed source would stop newcomers joining the doors already made. A door's guests
 see that others knock, not who or with what.
 
+## 2026-12-26: the short pathway, no contract or node change
+
+New issues can carry one more property, `timetable` (JSON `{ v: 1, kind, agreeBy, solutionsUntil, voteUntil }`,
+times in ISO 8601), written with the existing `set_property` (silent, authors only) and read in `get_properties`.
+Such an issue shows three steps; see [SHORT_PATHWAY.md](SHORT_PATHWAY.md).
+
+- **Two `set_stage` calls in a row.** "Open solutions" moves `problem` to `discussion` and then to `proposals`,
+  under one hold, each with the passkey. An issue left at `discussion` is a normal state: members add and back
+  solutions there, and the app offers to make the second call later.
+- **Causes are written at the problem stage** (`add_comment`, `vote_comment`), and solutions may be added and
+  backed at `discussion`. The contract already takes both. Please tell us before that changes.
+- The contract checks none of the dates or the agree rule, and any author can rewrite the property.
+
+## 2026-12-26: pledges, updates, aim and review date on a result, no contract or node change
+
+A result page (`/mandate/:communityId/:mandateId`) now takes pledges. Everything is written with methods the
+issue contract already has (`add_comment` with a category, `set_property`); **no file in `sol/` changed**.
+
+**Three comment categories** (`services/pathway/pledges.ts`), the comment's `text` being this JSON:
+
+- `pledge`, a top-level comment:
+  `{ "v": 1, "part": 0, "text": "…", "scope": "…", "cond": "…", "by": "2027-03-01", "every": "3m", "show": "full" }`.
+  `part` is the step's index in the winning solution's list, or -1 for the result as a whole; `scope` and
+  `cond` may be missing; `every` is `1m`, `3m`, `6m` or `once`; `show` is `full`, `first` or `member`.
+- `pledge-update`, a reply to a pledge:
+  `{ "v": 1, "status": "underway", "text": "…", "count": "…", "link": "https://…", "logged": true }`.
+  `status` is `done`, `underway`, `stuck` or `notstarted`; `count` and `link` may be missing; `logged` is there
+  only when the starter or a co-author writes it for the pledger.
+- `pledge-change`, a reply to a pledge: `{ "v": 1, "kind": "date", "to": "2027-04-01", "why": "…" }`.
+  `kind` is `date`, `pause` or `end`; `end` has no `to`; `why` may be missing.
+
+These are never counted or listed as causes.
+
+**Issue properties**, a new key for every change (`services/pathway/resultDates.ts`), the latest wins:
+
+- `aim_<ms>_<writer8>` = `{ "v": 1, "aim": "…", "setAt": "<ISO>", "by": "<agent id>", "n": 2 }` (`n`: one more than the aim it replaces; it settles which is latest)
+- `review_<ms>_<writer8>` = `{ "v": 1, "on": "2027-06-01", "setAt": "<ISO>", "by": "<agent id>", "n": 2 }`. Any
+  day from tomorrow to two years ahead, earlier or later than before; the page lists every change. `n` works as for the
+  aim, and a number more than one above the highest valid one is ignored. A value without `n` is still read.
+
+**`stage_log`**: the entry for leaving Problem may carry `members`, the number of members the community had
+then. A result without it says the number was not recorded.
+
+**These rules are kept by the app, not the contract.** The contract takes a comment with any category and any
+reply from anyone who may comment, and a property from any co-author. The app ignores what breaks the rules (an
+update by someone who is neither the pledger nor, with `logged`, a mover; a change by anyone but the pledger;
+JSON it cannot read). A person with their own tool can still write such a comment, or a pledge in an open
+community, and a co-author can put any id in `by`. "A member" or a first name changes only what the page shows:
+the comment keeps its author's id. The next update day is also kept in the reader's browser
+(`services/pledgeDue.ts`) for home; it is never sent anywhere. The same holds for what a result waits for from its
+authors (`services/resultTodo.ts`).
+
+**Pledges from accounts that are not members** are shown apart and counted nowhere, when the page holds the community's
+member list. No request was added for this.
+
+**A fact we found: one read returns the whole discussion, and the node's gas limits stop it.** `get_discussion` gives every
+comment in one call; ibc-go allows an unsigned read 10,000,000 gas and a signed one 100,000,000 (`common/state.go`).
+Measured on the present source:
+
+| Average comment | Unsigned read fails at | Signed read fails at |
+|---|---|---|
+| 230 characters | 250 comments | not reached at 2,000 |
+| 400 characters | 195 comments | 1,650 comments |
+| 650 characters | 145 comments | 1,250 comments |
+
+Two comments of 100 KB are enough for the unsigned limit, since the source sets no length limit. The first to meet it are
+people whose node does not hold the issue yet. The app tells an issue's authors above 120 comments and points to a
+follow-up issue. A paged read (comments after an id) and a length limit in a future issue source would lift it. Nothing is
+needed now.
+
 ## 2026-12-26: news after a vote, no contract or node change
 
 - Under a result, the issue's author and co-authors can post short dated notes ("Sent to the council

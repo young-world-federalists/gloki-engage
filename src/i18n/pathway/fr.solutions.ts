@@ -30,7 +30,7 @@ const fr: Dictionary = {
   'pathway.solutions.backedByYouAnd.other': "Soutenue par vous et {n} autres personnes",
   'pathway.solutions.backedBy.one': "Soutenue par {n} personne",
   'pathway.solutions.backedBy.other': "Soutenue par {n} personnes",
-  'pathway.solutions.back': "Soutenir",
+  'pathway.solutions.back': "Soutenir cette solution",
   'pathway.solutions.youBack': "Vous la soutenez",
   'pathway.solutions.withdrawn': "Retirée par son auteur",
   'pathway.solutions.combinedInto': "Fusionnée dans celle-ci : « {text} » de {name}",

@@ -7,6 +7,8 @@ export function toolLabel(tool: AuthorTool, hasPlan: boolean, t: TFunction, atMa
   switch (tool) {
     case 'planDate':
       return hasPlan ? t('pathway.nowNext.changeDate', 'Change the date') : t('pathway.nowNext.planDate', 'Plan a date');
+    case 'moveDate':
+      return t('council.p.date.tool', 'Move a date later');
     case 'changeClose':
       return t('pathway.nowNext.changeClose', 'Change the closing time');
     case 'editProblem':

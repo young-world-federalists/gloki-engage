@@ -24,14 +24,17 @@ interface HomeCard {
   id: string;
   title: string;
   description: string;
-  /** The issue's own step (a Causes issue lists under Problems). */
+  /** The step the issue shows (a Causes issue lists under Problems; a short issue has no Causes step). */
   stage: Step;
+  short: boolean | null;
   communityName: string;
   communityId: string;
   authorName?: string;
   hostServer?: string;
   hostAgent?: string;
   createdAt?: number;
+  /** The reader's own short issue, which may wait for them to move it on. */
+  waitsForYou: boolean;
 }
 
 type ActiveStage = 'problem' | 'proposals' | 'vote';
@@ -75,7 +78,9 @@ const HomeView: React.FC = () => {
   );
 
   // Group real initiatives by their resolved stage (unresolved ones excluded),
-  // then float initiatives from starred communities to the top of each section.
+  // then float initiatives from starred communities to the top of each section, and above them the
+  // reader's own short issues that may wait for them: home reads the lines of the first few only, so
+  // an older one would otherwise wait unseen.
   // `initiatives` is already newest-first and Array.sort is stable, so within
   // both the starred and non-starred groups the newest-first order is preserved.
   // (Hidden communities never reach us — useAllInitiatives filters them out.)
@@ -92,17 +97,19 @@ const HomeView: React.FC = () => {
         title: i.title || t('community.untitled', 'Untitled issue'),
         description: i.description || '',
         stage: step,
+        short: i.short,
         communityName: i.communityName,
         communityId: i.communityId,
         authorName: i.authorName,
         hostServer: i.hostServer,
         hostAgent: i.hostAgent,
         createdAt: i.createdAt,
+        waitsForYou: i.waitsForYou,
       });
     }
     for (const stage of Object.keys(map)) {
       map[stage].sort(
-        (a, b) => Number(isStarred(b.communityId)) - Number(isStarred(a.communityId)),
+        (a, b) => Number(b.waitsForYou) - Number(a.waitsForYou) || Number(isStarred(b.communityId)) - Number(isStarred(a.communityId)),
       );
     }
     return map;
@@ -126,6 +133,7 @@ const HomeView: React.FC = () => {
         id: c.id,
         title: c.title,
         stage: c.stage,
+        short: c.short === true,
         communityId: c.communityId,
         communityName: c.communityName,
         hostServer: c.hostServer,
@@ -151,6 +159,7 @@ const HomeView: React.FC = () => {
         title={card.title}
         text={card.description}
         stage={card.stage}
+        short={card.short}
         communityName={card.communityName}
         meta={card.authorName ?? ''}
         createdAt={card.createdAt}
@@ -163,7 +172,7 @@ const HomeView: React.FC = () => {
     <div className={`${cs.container} ${styles.wide}`}>
       <AppHeader
         title={t('home.title', 'Across your communities')}
-        subtitle={t('home.subtitle', 'What people in your communities are working on now, from problems to mandates.')}
+        subtitle={t('home.subtitle', 'What people in your communities are working on now, from problems to results.')}
       />
 
       <main id="main" tabIndex={-1} className={styles.home}>
@@ -215,7 +224,7 @@ const HomeView: React.FC = () => {
                 <div className={styles.sectionHeader}>
                   <h2 className={styles.sectionTitle}>
                     <ScrollText size={18} aria-hidden />
-                    {t('home.mandates', 'Recent mandates')}
+                    {t('home.mandates', 'Recent results')}
                   </h2>
                   <button className={styles.seeAll} onClick={() => navigate('/stage/mandate')}>
                     {t('home.seeAll', 'See all')}

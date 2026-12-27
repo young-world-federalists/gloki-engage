@@ -15,7 +15,7 @@ const fr: Dictionary = {
   'pathway.causes.count.other': '{n} causes',
   'pathway.causes.emptyTitle': "Aucune cause pour l'instant",
   'pathway.causes.emptyBody': "Qu'est-ce qui cause ce problème ? Ajoutez la première cause.",
-  'pathway.causes.sortTop': "Plus d'accords",
+  'pathway.causes.sortTop': "Les plus approuvées",
   'pathway.causes.sortLabel': 'Trier les causes',
   'pathway.causes.loadFailed': 'Les causes ne se sont pas chargées. {detail}',
   'pathway.causes.deleted': 'Supprimée par son auteur',

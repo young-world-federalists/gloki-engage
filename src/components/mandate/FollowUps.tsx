@@ -114,7 +114,7 @@ const FollowUps: React.FC<FollowUpsProps> = ({ issueId, communityId, level = 3 }
 
       {notes.length === 0 && (
         <p className={styles.note}>
-          {t('council.h.empty.author', 'Tell the members what becomes of this result: where it was sent, who answered, what changed. Each note shows here with your name and the date.')}
+          {t('council.h.empty.author', 'Tell the members what becomes of this result: where it was sent, who answered, what changed.')}
         </p>
       )}
 
@@ -159,7 +159,7 @@ const FollowUps: React.FC<FollowUpsProps> = ({ issueId, communityId, level = 3 }
 
       {isMover && !writing && (
         <div>
-          <Button type="button" variant={notes.length === 0 ? 'primary' : 'secondary'} onClick={() => { setWriting(true); setPosted(null); }}>
+          <Button type="button" variant={notes.length === 0 && level === 3 ? 'primary' : 'secondary'} onClick={() => { setWriting(true); setPosted(null); }}>
             {t('council.h.post', 'Post news')}
           </Button>
         </div>

@@ -239,6 +239,15 @@ test('a planned date counts only while its step is the issue step', () => {
 
 // ─── stage_log ─────────────────────────────────────────────────────────────
 
+test('the member count recorded when an issue left Problem round-trips, and a log without it still reads', () => {
+  const log = withLogEntry([], { stage: 'discussion', at: iso(0), by: AMINA, members: 14 });
+  assert.deepEqual(parseStageLog(stageLogValue(log)), [{ stage: 'discussion', at: iso(0), by: AMINA, members: 14 }]);
+  const before = parseStageLog(JSON.stringify([{ stage: 'discussion', at: iso(0), by: AMINA }]));
+  assert.deepEqual(before, [{ stage: 'discussion', at: iso(0), by: AMINA }]);
+  assert.equal('members' in before[0], false);
+  assert.throws(() => withLogEntry([], { stage: 'discussion', at: iso(0), by: AMINA, members: -1 }));
+});
+
 test('the stage log appends, keeps counts, and leaves out what it cannot read', () => {
   let log = withLogEntry([], { stage: 'discussion', at: iso(0), by: AMINA });
   log = withLogEntry(log, { stage: 'vote', at: iso(5), by: AMINA });

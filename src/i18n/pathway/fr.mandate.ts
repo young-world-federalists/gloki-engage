@@ -3,7 +3,7 @@
 import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
-  'pathway.mandate.recapNoWinner': "Aucune solution ne l'a emporté : il n'y a pas de mandat.",
+  'pathway.mandate.recapNoWinner': "Aucune solution ne l'a emporté : il n'y a rien à mettre en œuvre.",
   'pathway.mandate.noWinnerTitle': 'Le vote s’est terminé sans gagnant',
   // The record (PLAN.md 5.2 W1-G, services/pathway/mandateRecord.ts).
   'pathway.mandate.eligibleUnrecorded': "Le nombre de membres qui pouvaient voter n'a pas été enregistré à la fin du vote.",
@@ -41,8 +41,6 @@ const fr: Dictionary = {
   'pathway.mandate.problemHeading': "Le problème",
   'pathway.mandate.countries': "Pays concernés : {countries}",
   'pathway.mandate.writtenBy': "Écrit par {name}",
-  'pathway.mandate.answers': "Répond à : {cause}",
-  'pathway.mandate.answersDeleted': "Répond à une cause que son auteur a supprimée.",
   'pathway.mandate.stepsHeading': "Qui fait quoi",
   'pathway.mandate.stepsNone': "Son auteur n'a indiqué aucune étape.",
   'pathway.mandate.signsHeading': "Comment nous saurons que cela a marché",

@@ -12,7 +12,7 @@ interface AuthorMergeSuggestion {
 }
 
 interface SolutionAuthorPanelProps {
-  /** Real pages: no expert lines (nobody can ask for one there), and nothing at all when nothing waits. */
+  /** Real pages: no expert lines (nobody can ask for one there). */
   real: boolean;
   /**
    * The writer may answer a merge suggestion now: only during Solutions, by someone who may take
@@ -38,8 +38,8 @@ interface SolutionAuthorPanelProps {
 /**
  * What the writer sees on their own solution: an old merge suggestion they can
  * still answer (during Solutions only), what they answered before, and in the
- * demo who asked an expert to look at it. On real pages it shows nothing when
- * nothing concerns the writer.
+ * demo who asked an expert to look at it. It shows nothing when nothing
+ * concerns the writer.
  */
 const SolutionAuthorPanel: React.FC<SolutionAuthorPanelProps> = ({
   real, answerable, reviewRequests, reviewed, mergeSuggestions, targetTextOf, authorName, profiles,
@@ -53,7 +53,7 @@ const SolutionAuthorPanel: React.FC<SolutionAuthorPanelProps> = ({
   const openCount = openMerges.length;
   const showReviewAsks = !real && reviewRequests.length > 0;
   const nothing = openCount === 0 && settledMerges.length === 0 && !showReviewAsks;
-  if (nothing && real) return null;
+  if (nothing) return null;
 
   return (
     <section className={styles.panel} aria-label={t('mechanisms.approval.author.panelLabel', 'Your solution: what needs your answer')}>
@@ -66,12 +66,6 @@ const SolutionAuthorPanel: React.FC<SolutionAuthorPanelProps> = ({
           </>
         )}
       </p>
-
-      {nothing && (
-        <p className={styles.note}>
-          {t('mechanisms.approval.author.nothing', 'Nothing needs you right now. You’ll see requests for expert review and merge suggestions here.')}
-        </p>
-      )}
 
       {/* Expert review (demo): the writer cannot grant this, so it is news, not an action. */}
       {showReviewAsks && (

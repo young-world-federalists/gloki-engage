@@ -126,7 +126,7 @@ function Section({ name, children }: { name: string; children: React.ReactElemen
 const DEMO_ONLY_MENU_KEYS = new Set(['write-together', 'collab', 'chat', 'currency', 'settings']);
 
 // Community sub-pages that exist only on the real network (RealOnlyPage).
-const REAL_ONLY_SUB_PAGES = new Set(['identity', 'create-initiative']);
+const REAL_ONLY_SUB_PAGES = new Set(['identity']);
 
 // ─── Main community view ─────────────────────
 const CommunityView: React.FC = () => {
@@ -506,7 +506,7 @@ const CommunityView: React.FC = () => {
               <Route path="currency" element={<Section name="currency"><DemoOnlyPage><Currency communityId={communityId!} /></DemoOnlyPage></Section>} />
               <Route path="identity" element={<RealOnlyPage><IdentityTrust communityId={communityId!} onShareInvite={() => void handleShareJoinCredentials()} /></RealOnlyPage>} />
               <Route path="settings" element={<Section name="settings"><DemoOnlyPage><CommunitySettings communityId={communityId!} /></DemoOnlyPage></Section>} />
-              <Route path="create-initiative" element={<RealOnlyPage><CreateInitiativePage /></RealOnlyPage>} />
+              <Route path="create-initiative" element={<TwoStatePage><CreateInitiativePage /></TwoStatePage>} />
               <Route path="write-together" element={<Section name="write-together"><DemoOnlyPage><WriteTogetherPage communityId={communityId!} /></DemoOnlyPage></Section>} />
               <Route path="*" element={<TwoStatePage><CommunityHome communityId={communityId!} onOpenMenu={() => setShowMenu(true)} isDemo={isDemo} /></TwoStatePage>} />
             </Routes>

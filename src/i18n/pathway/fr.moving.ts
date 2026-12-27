@@ -14,7 +14,7 @@ const fr: Dictionary = {
   'pathway.moving.publish': "Publier le résultat",
   'pathway.moving.confirmTitle': "{action} ?",
   'pathway.moving.effectCauses': "L'appui se ferme et le texte du problème ne peut plus être modifié. Les membres nomment les causes du problème.",
-  'pathway.moving.effectEndOpen': "Le vote se termine maintenant. La solution qui a le plus de cœurs devient le mandat. Plus personne ne pourra voter.",
+  'pathway.moving.effectEndOpen': "Le vote se termine maintenant. La solution qui a le plus de cœurs est le résultat. Plus personne ne pourra voter.",
   'pathway.moving.effectEndOpenNoWinner': "Le vote se termine maintenant. Plus personne ne pourra voter.",
   'pathway.moving.noReturn': "Il ne pourra pas revenir à l'étape précédente.",
   'pathway.moving.warnNoCauses': "Aucune cause pour l'instant. Les solutions ne répondront à aucune cause.",

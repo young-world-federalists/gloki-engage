@@ -44,6 +44,10 @@
   margin-left: auto;
 }
 
+.segmentsShort {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .segment {
   display: block;
   height: 4px;
@@ -53,6 +57,11 @@
 
 .segmentOn {
   background: $text;
+}
+
+// A short issue's result is no step: its name keeps the row's line, with no bar of its own.
+.segmentNone {
+  background: none;
 }
 
 .chevron {
@@ -166,6 +175,10 @@
   gap: $spacing-xs;
 }
 
+.namesShort {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .name {
   display: flex;
   flex-direction: column;
@@ -183,6 +196,12 @@
     @include type-label;
     color: $text;
   }
+}
+
+// A short issue's dates, under the steps on every width.
+.dates {
+  margin: $spacing-xs 0 0;
+  @include type-note;
 }
 
 .srOnly {

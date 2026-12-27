@@ -68,7 +68,7 @@
   }
 }
 
-// The five step lines in the (i) panel: the step's name, then what happens.
+// The step lines in the (i) panel: the step's name, then what happens.
 .stepList {
   list-style: none;
   margin: $spacing-md 0 0;
@@ -93,6 +93,11 @@
   &::before {
     content: counter(step) '. ';
   }
+}
+
+// The result comes after the steps and is not one of them: no number.
+.resultItem .stepName::before {
+  content: none;
 }
 
 .stepLine {
@@ -135,6 +140,27 @@
   @include type-note;
   color: $error-text;
   margin: $spacing-lg 0 0;
+}
+
+// In place of the form: the issue is posted, its dates are not.
+.card .unsavedTitle {
+  @include type-heading;
+
+  &:focus {
+    outline: none; // focused by the page to be read out, not a control
+  }
+}
+
+.unsavedBody {
+  @include type-body;
+  margin: $spacing-sm 0 0;
+}
+
+.unsavedActions {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin-top: $spacing-lg;
 }
 
 @include dark {

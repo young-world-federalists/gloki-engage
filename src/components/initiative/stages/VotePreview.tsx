@@ -19,6 +19,7 @@ import { secretVoteLinkOf } from '../../../services/secretVote';
 import { secretDisclosureLines } from '../../../utils/secretDisclosure';
 import { useVoters } from '../../../hooks/useVoters';
 import { tallyOnBallot, type Allocations } from '../../../services/pathway/ballotRule';
+import { plainSigns, solutionCount } from '../../../services/pathway/solutionFields';
 import { usePast, usePlanCheck, useVotePlan } from '../../collaboration/flows/voting/QVFlow.plan';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
@@ -127,7 +128,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
     const reviews = twin?.expertReviews ?? [];
     const found = twin?.causeId ? causes.find((c) => c.comment.id === twin.causeId) : undefined;
     // Task 14 — author-proposed indicators + expert-validated metrics, deduped.
-    const metrics = Array.from(new Set([...(twin?.metrics ?? []), ...reviews.flatMap((rv) => rv.metrics)]));
+    const metrics = Array.from(new Set([...plainSigns(twin?.metrics), ...reviews.flatMap((rv) => rv.metrics)]));
     return {
       id: q.id,
       text: twin?.text ?? q.text,
@@ -135,6 +136,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
       reviewed: reviews.length > 0,
       commitments: twin?.commitments ?? [],
       metrics,
+      now: solutionCount(twin?.metrics).now,
       causeId: twin?.causeId,
       causeText: found?.comment.text,
       causeRank: found?.rank,
@@ -201,19 +203,19 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
           {s.commitments.length > 0 && (
             <details className={styles.dcard}>
               <summary className={styles.dsummary}>
-                <span>{t('mechanisms.qv.measuresN', 'Implementation measures ({n})', { n: s.commitments.length })}</span>
+                <span>{votePlan.short ? t('pathway.solutions.whoDoesWhat', 'Who does what') : t('mechanisms.qv.measuresN', 'Who does what ({n})', { n: s.commitments.length })}</span>
                 <ChevronDown size={16} className={styles.chev} aria-hidden />
               </summary>
               <div className={styles.dinner}><ul>{s.commitments.map((x, k) => <li key={k}>{x}</li>)}</ul></div>
             </details>
           )}
-          {s.metrics.length > 0 && (
+          {(s.metrics.length > 0 || !!s.now) && (
             <details className={styles.dcard}>
               <summary className={styles.dsummary}>
-                <span>{t('mechanisms.qv.metricsN', 'Metrics ({n})', { n: s.metrics.length })}</span>
+                <span>{s.now ? t('council.s.countHeading', 'What we will count') : t('mechanisms.qv.metricsN', 'Metrics ({n})', { n: s.metrics.length })}</span>
                 <ChevronDown size={16} className={styles.chev} aria-hidden />
               </summary>
-              <div className={styles.dinner}><ul>{s.metrics.map((x, k) => <li key={k}>{x}</li>)}</ul></div>
+              <div className={styles.dinner}><ul>{s.metrics.map((x, k) => <li key={k}>{x}</li>)}{!!s.now && <li>{t('council.s.whenAdded', 'When it was added: {now}', { now: s.now })}</li>}</ul></div>
             </details>
           )}
           {s.assessments.length > 0 && (

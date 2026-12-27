@@ -1,7 +1,7 @@
-// Seeds a demo community with 5 initiatives, one frozen at each stage, and
+// Seeds each demo community with its initiatives, each frozen at a stage, and
 // populates every stage sub-contract across them so reviewers can inspect every
 // flow's UI immediately.
-import { mockDeployDirect } from './mockApi';
+import { DEMO_VERSION, mockDeployDirect } from './mockApi';
 import { registerDemoContract, removeDemoSubtree, getDemoContract } from './demoRegistry';
 import { initCommunity, communityWrite } from './demoContracts/community';
 import { fundingWrite } from './demoContracts/funding';
@@ -14,7 +14,7 @@ import { initModification } from './demoContracts/modification';
 import { initDiscussion } from './demoContracts/discussion';
 import { PERSONAS, pick } from './fixtures/identity';
 import { INITIATIVES, type SeedInitiative } from './fixtures/problems';
-import { PROPOSALS_BY_KEY, DISCUSSION_SEED_BY_KEY, type DiscussionSeed, PROPOSAL_COMMITMENTS_BY_KEY, PROPOSAL_EXPERT_REVIEWS_BY_KEY, PROPOSAL_AUTHOR_EXTRAS_BY_KEY, PROPOSAL_IMPACT_ASSESSMENTS_BY_KEY, DISCUSSION_VOTES_BY_KEY, EXPERTS } from './fixtures/deliberation';
+import { PROPOSALS_BY_KEY, DISCUSSION_SEED_BY_KEY, type DiscussionSeed, PROPOSAL_COMMITMENTS_BY_KEY, PROPOSAL_EXPERT_REVIEWS_BY_KEY, PROPOSAL_AUTHOR_EXTRAS_BY_KEY, PROPOSAL_IMPACT_ASSESSMENTS_BY_KEY, DISCUSSION_VOTES_BY_KEY, EXPERTS, adaptationDiscussionSeed, adaptationStageLog } from './fixtures/deliberation';
 import { CONVICTION_BY_KEY } from './fixtures/mandate';
 import {
   votePattern,
@@ -22,7 +22,10 @@ import {
   qvAllocationPattern,
   convictionPattern,
 } from './fixtures/mechanisms';
-import { DEMO_COMMUNITIES, DEFAULT_COMMUNITY } from './fixtures/community';
+import { DEMO_COMMUNITIES, DEFAULT_COMMUNITY, type CommunityFixture } from './fixtures/community';
+import { SHORT_ISSUES, type ShortIssueSeed } from './fixtures/shortIssues';
+import { TIMETABLE_DAYS, TIMETABLE_PROPERTY, makeTimetable, timetableValue } from '../pathway/shortPath';
+import { STAGE_LOG_PROPERTY, stageLogValue } from '../pathway/plan';
 import { updateState } from './demoState';
 import type { IMethod } from '../interfaces';
 import type { PipelineStage, StageRule } from '../trustModel';
@@ -42,6 +45,9 @@ const VIEWER_AUTHORED_KEY = 'databroker';
 const VIEWER_AUTHORED_SOLUTION =
   'Give every person one place to see, correct, and delete what brokers hold on them — a single request that reaches every registered broker at once, answered in plain language within 14 days.';
 
+/** The one result with pledges on it, whose co-author the viewer is. */
+const PLEDGED_KEY = 'adaptation';
+
 function isAlreadySeeded(communityId: string): boolean {
   return localStorage.getItem(SEED_FLAG + communityId) === 'true';
 }
@@ -58,14 +64,128 @@ function deployStageContract(
   contractFile: string,
   parentId: string,
   initiativeTitle: string,
+  fixed?: string,
 ): string {
   const { id } = mockDeployDirect({
+    id: fixed,
     name: `${contractFile.replace('_contract.py', '')}__${initiativeTitle.slice(0, 20)}`,
     contract: contractFile,
     parentId,
     kind: 'stage',
   });
   return id;
+}
+
+/**
+ * A demo address that stays the same in every browser until the demo data changes
+ * (`DEMO_VERSION`): a new version gets new ids, so nothing a browser kept of the
+ * old data (its stage contracts, what it last saw) is taken for the new.
+ */
+const fixedId = (kind: 'comm' | 'init' | 'stage', name: string): string =>
+  `demo-${kind}-${name}-${DEMO_VERSION.split('-').pop()}`;
+
+const HOUR_MS = 3_600_000;
+
+/**
+ * One issue on the short pathway, started by the reader so long ago that the date
+ * its step waits for passed an hour before the seeding. Its sub-contracts have
+ * fixed ids too: a reset makes the same ones, and what a page kept of them holds.
+ */
+function seedShortIssue(communityId: string, publicKey: string, seed: ShortIssueSeed): void {
+  const now = Date.now();
+  const [agreeDays, solutionDays] = TIMETABLE_DAYS.two;
+  const daysPast = seed.stage === 'problem' ? agreeDays : agreeDays + solutionDays;
+  const startedAt = now - daysPast * 24 * HOUR_MS - HOUR_MS;
+  const timetable = makeTimetable('two', startedAt);
+
+  const initiativeId = fixedId('init', seed.key);
+  registerDemoContract({ id: initiativeId, name: seed.title, contract: 'initiative_contract.py', parentId: communityId, createdAt: startedAt });
+  initInitiative(initiativeId, {
+    title: seed.title,
+    description: seed.description,
+    countries: seed.countries,
+    evidence: [],
+    author: publicKey,
+    createdAt: startedAt,
+    currencyGoal: 100,
+    currencyGathered: 0,
+    activityCount: 0,
+  }, 'problem');
+
+  const part = (stageKey: string, contract: string): string => {
+    const id = fixedId('stage', `${seed.key}-${stageKey}`);
+    registerDemoContract({ id, name: `${contract.replace('_contract.py', '')}__${seed.title.slice(0, 20)}`, contract, parentId: initiativeId, createdAt: startedAt });
+    initiativeWrite(initiativeId, {
+      name: 'register_stage_contract',
+      values: { stage_key: stageKey, contract_id: id, address: '', agent: publicKey },
+    } as IMethod, publicKey);
+    return id;
+  };
+  const setProperty = (key: string, value: string) =>
+    initiativeWrite(initiativeId, { name: 'set_property', values: { key, value } } as IMethod, publicKey);
+
+  setProperty(TIMETABLE_PROPERTY, timetableValue(timetable));
+
+  initProblemVote(part('problemVoteContractId', 'problem_vote_contract.py'), Object.fromEntries([
+    ...seed.seconds.map((id) => [id, 'up'] as const),
+    ...seed.notForMe.map((id) => [id, 'down'] as const),
+  ]));
+
+  initDiscussion(part('discussionContractId', 'discussion_contract.py'), {
+    statement: { title: '', body: '', coAuthors: [] },
+    edits: [],
+    comments: seed.causes.flatMap((c) => [
+      { id: c.id, author: c.author, text: c.text, parentId: null, likes: [], minutesAgo: c.minutesAgo },
+      ...(c.reply ? [{ id: `${c.id}r`, author: c.reply.author, text: c.reply.text, parentId: c.id, likes: [], minutesAgo: c.minutesAgo - 90 }] : []),
+    ]),
+    votes: seed.causes.flatMap((c) => [
+      ...c.up.map((voter) => ({ voter, commentId: c.id, direction: 'up' as const })),
+      ...(c.down ?? []).map((voter) => ({ voter, commentId: c.id, direction: 'down' as const })),
+    ]),
+  });
+  initModification(part('discussionModsContractId', 'modification_contract.py'), [], publicKey);
+
+  const solutions: SeedProposal[] = seed.solutions.map((s, i) => ({
+    id: `p${i}`,
+    text: s.text,
+    author: s.author,
+    timestamp: now - s.hoursAgo * HOUR_MS,
+    commitments: s.commitments,
+    metrics: s.metrics,
+    causeId: s.causeId,
+  }));
+  const backings: Record<string, string[]> = {};
+  seed.solutions.forEach((s, i) => s.backers.forEach((id) => { (backings[id] ??= []).push(`p${i}`); }));
+  initApproval(part('proposalsContractId', 'approval_contract.py'), solutions, backings);
+  initModification(part('proposalsModsContractId', 'modification_contract.py'), [], publicKey);
+  // The demo's ballot is a contract of its own: it holds the solutions, and no vote yet.
+  initQV(part('voteContractId', 'qv_contract.py'), publicKey, solutions);
+  initConviction(part('convictionContractId', 'conviction_contract.py'), []);
+
+  if (seed.stage === 'proposals') {
+    // As the app opens solutions: two steps on the contract, one entry in the log, on the planned day.
+    for (const stage of ['discussion', 'proposals']) {
+      initiativeWrite(initiativeId, { name: 'set_stage', values: { stage } } as IMethod, publicKey);
+    }
+    setProperty(STAGE_LOG_PROPERTY, stageLogValue([{ stage: 'proposals', at: timetable.agreeBy, by: publicKey }]));
+  }
+
+  communityWrite(communityId, {
+    name: 'add_collaboration',
+    values: {
+      collaboration: {
+        id: initiativeId,
+        type: 'initiative',
+        title: seed.title,
+        description: seed.description,
+        author: publicKey,
+        createdAt: startedAt,
+        currencyGathered: 0,
+        currencyGoal: 100,
+        activityCount: seed.seconds.length + seed.notForMe.length,
+      },
+    },
+  } as IMethod, publicKey);
 }
 
 function seedDemoCommunity(
@@ -133,7 +253,11 @@ function seedDemoCommunity(
     const author = PERSONAS[((globalIdx >= 0 ? globalIdx : idx) * 5) % PERSONAS.length];
 
     // 1. Deploy the initiative contract itself
+    // In its own community an issue and its parts have the same ids in every browser, and after a reset.
+    const atHome = communityId === fixedId('comm', seed.community);
+    const partId = (stageKey: string) => (atHome ? fixedId('stage', `${seed.key}-${stageKey}`) : undefined);
     const { id: initiativeId } = mockDeployDirect({
+      id: atHome ? fixedId('init', seed.key) : undefined,
       name: seed.title,
       contract: 'initiative_contract.py',
       parentId: communityId,
@@ -156,7 +280,7 @@ function seedDemoCommunity(
     const voters = pick(PERSONAS, 18, seedInt);
 
     // Problem vote
-    const pvId = deployStageContract('problem_vote_contract.py', initiativeId, seed.title);
+    const pvId = deployStageContract('problem_vote_contract.py', initiativeId, seed.title, partId('problemVoteContractId'));
     initProblemVote(pvId, votePattern(voters, seedInt + 1));
     initiativeWrite(initiativeId, {
       name: 'register_stage_contract',
@@ -164,7 +288,7 @@ function seedDemoCommunity(
     } as IMethod, publicKey);
 
     // Discussion modifications
-    const dmId = deployStageContract('modification_contract.py', initiativeId, seed.title);
+    const dmId = deployStageContract('modification_contract.py', initiativeId, seed.title, partId('discussionModsContractId'));
     initModification(dmId, [], publicKey);
     initiativeWrite(initiativeId, {
       name: 'register_stage_contract',
@@ -175,9 +299,12 @@ function seedDemoCommunity(
     // have a seed (today: misinfo). Registering the contract id makes
     // useFlowContract JOIN it and read the rich seed; un-seeded initiatives have
     // no stored id, so their discussion deploys fresh and opens empty.
-    const discSeed = DISCUSSION_SEED_BY_KEY[seed.key];
+    // The issue with a result also has pledges, dated from now (adaptationDiscussionSeed).
+    const discSeed = seed.key === PLEDGED_KEY
+      ? adaptationDiscussionSeed(author.publicKey, publicKey)
+      : DISCUSSION_SEED_BY_KEY[seed.key];
     if (discSeed) {
-      const discId = deployStageContract('discussion_contract.py', initiativeId, seed.title);
+      const discId = deployStageContract('discussion_contract.py', initiativeId, seed.title, partId('discussionContractId'));
       // S35 (F3): seeded comment votes, keyed by the same initiative `key`, spread
       // onto the discussion seed so the causes-status pill reads a real band.
       initDiscussion(discId, { ...discSeed, votes: DISCUSSION_VOTES_BY_KEY[seed.key] });
@@ -277,7 +404,7 @@ function seedDemoCommunity(
       };
     });
 
-    const propId = deployStageContract('approval_contract.py', initiativeId, seed.title);
+    const propId = deployStageContract('approval_contract.py', initiativeId, seed.title, partId('proposalsContractId'));
     initApproval(propId, propProposals, approvalPattern(voters, propProposals.map((p) => p.id), seedInt + 2), impactAssessments);
     initiativeWrite(initiativeId, {
       name: 'register_stage_contract',
@@ -285,7 +412,7 @@ function seedDemoCommunity(
     } as IMethod, publicKey);
 
     // Proposals modifications
-    const pmId = deployStageContract('modification_contract.py', initiativeId, seed.title);
+    const pmId = deployStageContract('modification_contract.py', initiativeId, seed.title, partId('proposalsModsContractId'));
     initModification(pmId, [], publicKey);
     initiativeWrite(initiativeId, {
       name: 'register_stage_contract',
@@ -294,7 +421,7 @@ function seedDemoCommunity(
 
     // QV (vote stage)
     const qvProposals = propProposals.slice(0, 4).map((p, i) => ({ ...p, id: 'p' + i }));
-    const qvId = deployStageContract('qv_contract.py', initiativeId, seed.title);
+    const qvId = deployStageContract('qv_contract.py', initiativeId, seed.title, partId('voteContractId'));
     initQV(
       qvId,
       publicKey,
@@ -308,7 +435,7 @@ function seedDemoCommunity(
     } as IMethod, publicKey);
 
     // Conviction (mandate stage)
-    const convId = deployStageContract('conviction_contract.py', initiativeId, seed.title);
+    const convId = deployStageContract('conviction_contract.py', initiativeId, seed.title, partId('convictionContractId'));
     initConviction(
       convId,
       convictionPattern(voters, conviction.participationRate, conviction.maxAmount, seedInt + 4),
@@ -345,6 +472,20 @@ function seedDemoCommunity(
       },
     } as IMethod, publicKey);
 
+    // The viewer can move the pledged result on: log an update, set the aim.
+    if (seed.key === PLEDGED_KEY) {
+      initiativeWrite(initiativeId, {
+        name: 'add_co_author',
+        values: { public_key: publicKey },
+      } as IMethod, author.publicKey);
+      // When its vote ended, and so when it is reviewed. Its members then: the personas, the expert and the viewer.
+      const log = adaptationStageLog(author.publicKey, PERSONAS.length + 2, new Set(voters.map((v) => v.publicKey)).size);
+      initiativeWrite(initiativeId, {
+        name: 'set_property',
+        values: { key: STAGE_LOG_PROPERTY, value: JSON.stringify(log) },
+      } as IMethod, author.publicKey);
+    }
+
     // Capture the 'water' initiative id for the Write-Together draft tag below.
     if (seed.key === 'water') waterInitiativeId = initiativeId;
 
@@ -359,6 +500,9 @@ function seedDemoCommunity(
   const fixture = DEMO_COMMUNITIES.find((c) =>
     getDemoContract(communityId)?.name === c.name,
   );
+  // Two issues on the short pathway, in the community whose Vote is open to anyone: the whole way can be walked.
+  SHORT_ISSUES.filter((s) => s.community === fixture?.key).forEach((s) => seedShortIssue(communityId, publicKey, s));
+
   if (fixture?.key === 'health') {
     // Pick 4 contributors from the seeded personas — stable, coprime stride.
     const contributors = [PERSONAS[0], PERSONAS[2], PERSONAS[4], PERSONAS[6]]; // Priya, Amina, Sofia, Yuki
@@ -577,41 +721,42 @@ function seedDemoCommunity(
   console.log('[DemoSeed] Done');
 }
 
+function openStagesOf(community: CommunityFixture, id: string, publicKey: string): void {
+  // Open configured stages to 'anyone' for pilot communities
+  // (the gate stays in place for all other communities).
+  if (community.openStages?.length) {
+    const open: Partial<Record<PipelineStage, StageRule>> = {};
+    for (const s of community.openStages) open[s] = 'anyone';
+    communityWrite(id, {
+      name: 'set_stage_permissions',
+      values: { permissions: open },
+    } as IMethod, publicKey);
+    console.log(`[DemoSeed] Opened stages ${community.openStages.join(', ')} for ${community.name}`);
+  }
+}
+
 // Seed every demo community (deploy + populate), each with its own initiatives.
 export function seedAllDemoCommunities(publicKey: string): void {
   for (const community of DEMO_COMMUNITIES) {
-    const { id } = mockDeployDirect({
-      name: community.name,
-      contract: 'community_contract.py',
-      kind: 'comm',
-      publicKey,
-      properties: { name: community.name, description: community.description },
-    });
+    const id = fixedId('comm', community.key);
+    registerDemoContract({ id, name: community.name, contract: 'community_contract.py', createdAt: Date.now() });
+    initCommunity(id, publicKey, { name: community.name, description: community.description });
     const initiatives = INITIATIVES.filter((i) => i.community === community.key);
     seedDemoCommunity(id, publicKey, initiatives);
 
-    // Open configured stages to 'anyone' for pilot communities (honest "open pilot"
-    // — the gate stays intact for all other communities; web-of-trust is preserved).
-    if (community.openStages?.length) {
-      const open: Partial<Record<PipelineStage, StageRule>> = {};
-      for (const s of community.openStages) open[s] = 'anyone';
-      communityWrite(id, {
-        name: 'set_stage_permissions',
-        values: { permissions: open },
-      } as IMethod, publicKey);
-      console.log(`[DemoSeed] Opened stages ${community.openStages.join(', ')} for ${community.name}`);
-    }
+    openStagesOf(community, id, publicKey);
   }
 }
 
 // Reset — wipes a demo community + all its child contracts, then re-seeds it
 // with its own initiatives (matched by registered name; falls back to default).
 export function resetDemoCommunity(communityId: string, publicKey: string): void {
+  // Read before the subtree goes: afterwards every community would come back as the default one.
+  const existing = getDemoContract(communityId);
   const statePrefix = 'gloki_demo_state_';
   const subtree = removeDemoSubtree(communityId);
   for (const id of subtree) localStorage.removeItem(statePrefix + id);
 
-  const existing = getDemoContract(communityId);
   const fixture = DEMO_COMMUNITIES.find((c) => c.name === existing?.name) ?? DEFAULT_COMMUNITY;
 
   // Re-register + re-init the community so its ID remains valid in Redux.
@@ -627,4 +772,5 @@ export function resetDemoCommunity(communityId: string, publicKey: string): void
   });
   unmarkSeeded(communityId);
   seedDemoCommunity(communityId, publicKey, INITIATIVES.filter((i) => i.community === fixture.key));
+  openStagesOf(fixture, communityId, publicKey);
 }

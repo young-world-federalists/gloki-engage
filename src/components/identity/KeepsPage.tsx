@@ -38,6 +38,12 @@ const KeepsPage: React.FC = () => {
         ...when(pages, t('people.keeps.page', 'Your public page, if you add one: a few lines about you and your links.')),
         // `Details`, `Comment` (a cause is one with a category) and `Proposal` in sol/GlokiEngageInitiative.sol.
         t('council.c.keeps.writing', 'What you write: problems, causes, solutions, comments.'),
+        // `Comment` in sol/GlokiEngageInitiative.sol: a pledge, its updates and changes are comments with the
+        // categories in services/pathway/pledges.ts.
+        t('council.r.keeps.pledges', 'Your pledges on a result, and the updates and changes on them.'),
+        // `struct Stake` (`voter`, `country`) in sol/GlokiEngageInitiative.sol; `get_stakes` answers every reader of the
+        // issue (`seen(pass)`: in a members-only community its members).
+        t('council.r.keeps.agree', 'Which results you agree with, with your country. Anyone who can read the issue can see that.'),
         // `struct Member` (`agent`, `at`) in sol/GlokiEngageCommunity.sol.
         t('council.c.keeps.communities', 'Which communities you belong to, and when you joined.'),
         // Open: `Ballot.voter` and `get_allocations` (any reader of the issue) in sol/GlokiEngageInitiative.sol.
@@ -67,10 +73,11 @@ const KeepsPage: React.FC = () => {
         // (`turnOn` and `accept` in services/messages/engine.ts); neither takes partners.
         ...when(messages, t('people.keeps.where', 'A message request is kept on the node of the person it is for. A conversation is kept on the node of the person who accepted it.')),
         // `STORAGE_KEY` in i18n/index.ts; services/drafts.ts (this tab's storage); services/lastSeen.ts and
-        // services/homeSeen.ts (what an issue page and home last showed, per person); `keyName` in
+        // services/homeSeen.ts (what an issue page and home last showed, per person); services/pledgeDue.ts (the day
+        // your next pledge update is due, per person); `keyName` in
         // services/contracts/secretBallot.ts. The receipts there (`gloki.ballot.receipts`) hold the choices.
         // All are the browser's own storage for this site.
-        t('council.c.keeps.browser', "In this browser: your language, drafts you have not sent, what you last saw (so Gloki can show what changed), your ballot paper for secret votes, and what you chose in them. Anyone who can use this browser can find it. Clearing the browser's data removes them."),
+        t('council.c.keeps.browser', "In this browser: your language, drafts you have not sent, what you last saw (so Gloki can show what changed), when your next pledge update is due, your ballot paper for secret votes, and what you chose in them. Anyone who can use this browser can find it. Clearing the browser's data removes them."),
         // `register` and `wipe` in services/push/device.ts; the 60 days are tools/push-relay's.
         ...(push ? [t('council.j.keeps.stored', "If you turn notifications on: a notification server keeps this device's notification address and which of your communities it listens for, until you turn them off or for 60 days. This browser then also keeps the names of your communities and their issues, for the notices.")] : []),
         // services/messages/store.ts (IndexedDB `gloki-messages`); signing out leaves it, `forgetHere`

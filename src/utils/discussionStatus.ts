@@ -1,4 +1,5 @@
 import type { Comment, CommentVote } from '../components/collaboration/flows/discussion/discussionApi';
+import { withoutPledges } from '../services/pathway/pledges.ts';
 import { tallyVotes } from './causes';
 
 /**
@@ -16,7 +17,7 @@ const STATUS_SAMPLE = 10;
 const STATUS_THRESHOLDS = { contested: 0.25, divided: 0.5, converging: 0.75 } as const;
 export function computeDiscussionStatus(comments: Comment[], votes: CommentVote[]): DiscussionStatus {
   const tally = tallyVotes(votes);
-  const roots = comments.filter((c) => !c.parentId && !c.deleted);
+  const roots = withoutPledges(comments).filter((c) => !c.parentId && !c.deleted);
   const voted = roots
     .map((c) => ({ id: c.id, ...(tally[c.id] ?? { up: 0, down: 0 }) }))
     .filter((r) => r.up + r.down > 0)

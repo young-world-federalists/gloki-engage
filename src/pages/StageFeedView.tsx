@@ -27,13 +27,13 @@ const STAGE_CONFIG: Record<string, { label: string; icon: React.ComponentType<{ 
   discussion: { label: 'Causes', icon: MessageCircle },
   proposals: { label: 'Solutions', icon: Lightbulb },
   vote: { label: 'Vote', icon: Vote },
-  mandate: { label: 'Mandate', icon: ScrollText },
+  mandate: { label: 'Results', icon: ScrollText },
 };
 
 // The per-stage intro, rendered as the header subtitle (S23 — formerly a blue
 // info card floating below an eyebrowed title).
 const STAGE_SUBTITLES: Record<string, { key: string; fallback: string }> = {
-  problem: { key: 'pathway.feed.problemInfo', fallback: 'A problem can move on once at least half of its community’s members have seconded it.' },
+  problem: { key: 'council.p.feed.problemInfo', fallback: 'Members say which problems matter to them and what causes them.' },
   proposals: { key: 'pathway.feed.proposalsInfo', fallback: 'Add solutions and back the ones you support. The person who started the issue starts the vote.' },
   vote: { key: 'stagefeed.vote.info', fallback: 'Give hearts to the solutions you support.' },
   mandate: { key: 'stagefeed.mandate.info', fallback: 'Results of votes in communities.' },
@@ -61,7 +61,8 @@ const StageFeedView: React.FC = () => {
   // Discussion-stage initiatives surface in the Problem feed (Eston,
   // 2026-07-04) — discussion has no feed of its own, and without this they'd
   // vanish from stage browsing for the whole phase. Their card's step line says
-  // "Causes · step 2 of 5".
+  // "Causes · step 2 of 5". A short issue has no Causes step: the hook already
+  // gives its `discussion` as Solutions, so it lists there.
   const stageInitiatives = useMemo(
     () =>
       initiatives.filter(
@@ -141,7 +142,7 @@ const StageFeedView: React.FC = () => {
           >
             {t(
               'howGloki.pointer.body',
-              'Every issue moves from a problem and its causes to solutions, a vote and a mandate. This page shows the ones at {stage}.',
+              'Every issue moves from a problem and its causes to solutions, a vote and a result. This page shows the ones at {stage}.',
               { stage: t(`nav.${stage}`, config.label) },
             )}
           </Banner>
@@ -183,6 +184,7 @@ const StageFeedView: React.FC = () => {
               title={item.title}
               text={item.description ?? ''}
               stage={step}
+              short={item.short}
               communityName={item.communityName}
               meta={item.authorName ?? ''}
               createdAt={item.createdAt}

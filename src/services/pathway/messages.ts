@@ -8,6 +8,7 @@
 import type { TFunction, TnFunction } from '../../i18n';
 import type { Step } from '../../types/pathway';
 import { bareTitle } from '../../utils/bareTitle.ts';
+import { pathStage } from './shortPath.ts';
 
 /** The sender's translate functions (`useI18n()`). */
 export interface Translator {
@@ -24,6 +25,8 @@ interface ShareBase {
   membersOnly: boolean;
   /** The issue page's address. */
   link: string;
+  /** The issue follows the short pathway: `discussion` is Solutions, and the last step is the Result. */
+  short?: boolean;
 }
 
 /** A vote's closing time as a message names it, already formatted (weekday, day, month, time and its zone). */
@@ -35,6 +38,8 @@ export interface ShareClose {
 /** Why an issue looks ready to move on, for "Remind {first name}". */
 export type ReadyReason =
   | { why: 'seconded'; up: number; members: number }
+  /** A short issue: `up` people besides the starter say it matters, and the date to agree by has passed. */
+  | { why: 'agreed'; up: number }
   | { why: 'planPassed'; date: string }
   | { why: 'votingClosed'; date: string }
   | { why: 'allVoted' };
@@ -89,8 +94,9 @@ function quoted(title: string): string {
 /** A date inside a sentence: an abbreviation's dot at its end ("janv.") merges with the sentence's own stop. */
 const dated = (date: string): string => date.trim().replace(/\.$/, '');
 
-function stageName(stage: Step, { t }: Translator): string {
-  switch (stage) {
+function stageName(stage: Step, { t }: Translator, short = false): string {
+  if (short && stage === 'mandate') return t('council.p.step.result', 'Result');
+  switch (pathStage(stage, short)) {
     case 'problem':
       return t('stage.problem', 'Problem');
     case 'discussion':
@@ -114,7 +120,7 @@ function closeLine(close: ShareClose | null | undefined, { t }: Translator): str
 function tellMembers(input: Extract<ShareInput, { kind: 'tellMembers' }>, tr: Translator): string | null {
   const { t } = tr;
   let what: string;
-  switch (input.stage) {
+  switch (pathStage(input.stage, !!input.short)) {
     case 'discussion':
       what = t('pathway.share.what.discussion', 'Add the causes you see.');
       break;
@@ -132,7 +138,14 @@ function tellMembers(input: Extract<ShareInput, { kind: 'tellMembers' }>, tr: Tr
     default:
       return null; // An issue starts at Problem: nothing has moved.
   }
-  const stage = stageName(input.stage, tr);
+  if (input.short && input.stage === 'mandate') {
+    // A short issue's result is no step it moves to: the vote has ended.
+    const ended = input.membersOnly
+      ? t('council.p.share.voteEndedMo', 'A vote on an issue in {community} has ended.', { community: input.community })
+      : t('council.p.share.voteEnded', 'The vote on “{title}” in {community} has ended.', { title: quoted(input.title), community: input.community });
+    return [ended, what, input.link].join(' ');
+  }
+  const stage = stageName(input.stage, tr, input.short);
   const lead = input.membersOnly
     ? t('pathway.share.movedMo', 'An issue in {community} has moved to {stage}.', { community: input.community, stage })
     : t('pathway.share.moved', '“{title}” in {community} has moved to {stage}.', { title: quoted(input.title), community: input.community, stage });
@@ -146,6 +159,11 @@ function readyStatus(ready: ReadyReason, { t, tn }: Translator): string {
         one: 'seconded by {up} of {n} member',
         other: 'seconded by {up} of the {n} members',
       }, { up: ready.up });
+    case 'agreed':
+      return tn('council.p.share.agreed', ready.up, {
+        one: '1 member besides the starter says it matters, and the date to agree by has passed',
+        other: '{n} members besides the starter say it matters, and the date to agree by has passed',
+      });
     case 'planPassed':
       return t('pathway.share.ready.planPassed', 'the date planned for it was {date}', { date: dated(ready.date) });
     case 'votingClosed':
@@ -157,7 +175,7 @@ function readyStatus(ready: ReadyReason, { t, tn }: Translator): string {
 
 function remindMover(input: Extract<ShareInput, { kind: 'remindMover' }>, tr: Translator): string {
   const { t } = tr;
-  const values = { first: input.firstName, next: stageName(input.next, tr), status: readyStatus(input.ready, tr) };
+  const values = { first: input.firstName, next: stageName(input.next, tr, input.short), status: readyStatus(input.ready, tr) };
   const lead = input.membersOnly
     ? t('pathway.share.remindMoverMo', 'Hi {first}, an issue on Gloki looks ready to move to {next}: {status}.', values)
     : t('pathway.share.remindMover', 'Hi {first}, “{title}” on Gloki looks ready to move to {next}: {status}.', { ...values, title: quoted(input.title) });
@@ -173,7 +191,7 @@ function remindPeople(input: Extract<ShareInput, { kind: 'remindPeople' }>, tr: 
   const title = membersOnly ? '' : quoted(input.title);
   let lead: string;
   const rest: (string | null)[] = [];
-  switch (input.stage) {
+  switch (pathStage(input.stage, !!input.short)) {
     case 'discussion':
       lead = membersOnly
         ? t('pathway.share.remindMo.discussion', 'Add a cause to an issue in {community}.', { community })

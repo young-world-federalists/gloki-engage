@@ -431,14 +431,14 @@ test('Vote, secret: not on the voter list, with "next time" for people who are n
 test('Mandate with a winner: back it; not binding; the last step', () => {
   const v = box({ stage: 'mandate', vote: { outcome: 'winner' } });
   assert.equal(say(v.heading), 'The voters chose a solution');
-  assert.equal(you(v), 'Back it to show you still agree with it. It does not use your points.');
+  assert.equal(you(v), 'You can say you agree with the result. It does not use your points.');
   assert.equal(v.action, 'backMandate');
   assert.equal(status(v), 'Not binding: it says what the voters want done. This is the last step.');
   assert.equal(v.remind, false);
   const u = box({ stage: 'mandate', person: 'unverified', vote: { outcome: 'winner' }, me: { vouches: 2, vouchesNeeded: 4 } });
-  assert.equal(you(u), 'Only verified members can back the mandate. You need 4 vouches; you have 2.');
+  assert.equal(you(u), 'Only verified members can say they agree with the result. You need 4 vouches; you have 2.');
   assert.equal(u.action, 'getVerified');
-  assert.equal(you(box({ stage: 'mandate', person: 'unverified', vote: { outcome: 'winner' }, me: { vouchesNeeded: 0 } })), 'Only verified members can back the mandate.');
+  assert.equal(you(box({ stage: 'mandate', person: 'unverified', vote: { outcome: 'winner' }, me: { vouchesNeeded: 0 } })), 'Only verified members can say they agree with the result.');
 });
 
 test('Mandate, tied and empty: no mandate; the authors may start a new issue from it', () => {
@@ -447,10 +447,10 @@ test('Mandate, tied and empty: no mandate; the authors may start a new issue fro
     assert.equal(say(member.heading), heading);
     assert.equal(member.you, null);
     assert.equal(member.action, null);
-    assert.equal(status(member), 'There is no mandate. This is the last step.');
+    assert.equal(status(member), 'There is nothing to act on. This is the last step.');
     const author = box({ stage: 'mandate', person: 'author', isMover: true, vote: { outcome } });
     assert.equal(author.action, 'newIssueFrom');
-    assert.equal(status(author), 'There is no mandate. This is the last step.');
+    assert.equal(status(author), 'There is nothing to act on. This is the last step.');
     assert.equal(say(author.authorRow!.sentence), 'Tell the members the result, so they know.');
     assert.equal(author.authorRow!.move, null);
     assert.equal(author.authorRow!.disabledReason, null);

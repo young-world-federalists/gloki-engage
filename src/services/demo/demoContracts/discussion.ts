@@ -20,7 +20,7 @@ interface DiscussionComment {
   text: string;
   parentId: string | null;
   timestamp: number;
-  category?: 'evidence' | 'impact' | 'solutions' | 'concerns';
+  category?: string; // a cause category, or a pledge's (services/pathway/pledges.ts)
   deleted?: boolean;
   likes: string[]; // 1p1v pubkeys — surfaces "top" replies; no advancement effect
   sources?: SourceLink[]; // S12: citations attached to the comment
@@ -92,6 +92,7 @@ export function initDiscussion(contractId: string, seed: DiscussionSeed): void {
       author: c.author,
       text: c.text,
       parentId: c.parentId,
+      ...(c.category ? { category: c.category } : {}),
       timestamp: now - c.minutesAgo * 60_000,
       likes: [...c.likes],
     })),

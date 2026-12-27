@@ -12,7 +12,9 @@
 // the "Youth Employment & the Skills Gap" initiative (proposals stage).
 
 import { PERSONAS } from './identity';
+import { PLEDGE, PLEDGE_CHANGE, PLEDGE_UPDATE, dayOf } from '../../pathway/pledges';
 import type { SourceLink } from '../../../utils/sources';
+import type { StageLogEntry } from '../../../types/pathway';
 
 // ---------------------------------------------------------------------------
 // Proposals per initiative (consumed by the seed orchestrator).
@@ -179,6 +181,8 @@ interface SeedComment {
   parentId: string | null;
   likes: string[]; // 1p1v pks
   minutesAgo: number;
+  /** A pledge, its update or its change (services/pathway/pledges.ts); absent on a cause or a reply. */
+  category?: string;
 }
 export interface DiscussionSeed {
   statement: SeedStatement;
@@ -362,6 +366,12 @@ export const DISCUSSION_VOTES_BY_KEY: Record<string, SeedVote[]> = {
     ['d3', 4, 1],
     ['d4', 2, 1],
   ], VOTER_POOL),
+  // adaptation: the causes of the issue that has a result (adaptationDiscussionSeed below).
+  adaptation: buildVotes([
+    ['ad-c1', 9, 1],
+    ['ad-c2', 6, 1],
+    ['ad-c3', 4, 1],
+  ], VOTER_POOL),
   // databroker → divided: votes (up/down) db-c1=5/1, db-c2=3/3, db-c3=2/2, db-c4=2/1.
   // Σ|up−down| = 4+0+0+1 = 5; Σ(up+down) = 6+6+4+3 = 19; agreement ≈ 0.263 ∈ [0.25, 0.5) → divided.
   databroker: buildVotes([
@@ -511,6 +521,11 @@ export const PROPOSAL_AUTHOR_EXTRAS_BY_KEY: Record<string, Record<number, { metr
     },
     // p2 (index 2) intentionally has no causeId.
   },
+  // The winning solution answers the first cause of adaptationDiscussionSeed.
+  // It also says what to count, and where that stood (`countMetrics` in services/pathway/solutionFields.ts).
+  adaptation: {
+    2: { causeId: 'ad-c1', metrics: ['Frontline communities funded each year', 'now: 3 last year'] },
+  },
 };
 
 // S35 (W4) — seeded impact assessments, keyed like the other proposal fixtures.
@@ -605,4 +620,115 @@ export function diffWords(before: string, after: string): DiffToken[] {
   while (i < n) { push('del', a[i]); i += 1; }
   while (j < m) { push('add', b[j]); j += 1; }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// The result that has pledges (adaptation)
+//
+// Causes, then pledges on the winning solution's four steps (PROPOSAL_COMMITMENTS_BY_KEY.adaptation[2];
+// part 3 is left with none), one in each state the result page can show. Every day is counted from the
+// seeding time, so the states hold whenever the demo is opened. One comment is deliberately not a
+// pledge's JSON: the page must leave it out. All names and stories are invented.
+// ---------------------------------------------------------------------------
+const DAY_MS = 86_400_000;
+
+/** `starter` logs one update; `viewer` has a pledge of their own. */
+export function adaptationDiscussionSeed(starter: string, viewer: string, now = Date.now()): DiscussionSeed {
+  const day = (fromNow: number) => dayOf(now + fromNow * DAY_MS);
+  const comments: SeedComment[] = [];
+  const add = (id: string, author: string, daysAgo: number, text: string, parentId: string | null = null, category?: string) => {
+    comments.push({ id, author, text, parentId, likes: [], minutesAgo: daysAgo * 24 * 60, ...(category ? { category } : {}) });
+  };
+  const pledge = (id: string, author: string, daysAgo: number, fields: Record<string, unknown>) =>
+    add(id, author, daysAgo, JSON.stringify({ v: 1, ...fields }), null, PLEDGE);
+  const update = (id: string, parent: string, author: string, daysAgo: number, fields: Record<string, unknown>) =>
+    add(id, author, daysAgo, JSON.stringify({ v: 1, ...fields }), parent, PLEDGE_UPDATE);
+  const change = (id: string, parent: string, author: string, daysAgo: number, fields: Record<string, unknown>) =>
+    add(id, author, daysAgo, JSON.stringify({ v: 1, ...fields }), parent, PLEDGE_CHANGE);
+
+  add('ad-c1', 'demo-user-ph-maria', 210, 'Money for protection goes through national offices, and it often stops there before it reaches a coastal town.');
+  add('ad-c2', 'demo-user-pk-aisha', 209, 'Drains are built once and then nobody is responsible for clearing them, so they block in the first big rain.');
+  add('ad-c3', 'demo-user-gh-kwame', 208, 'Warnings arrive as long messages in a language many households do not read.');
+  add('ad-c1r', 'demo-user-id-putri', 207, 'Where we are, the application form alone takes weeks and needs a consultant.', 'ad-c1');
+
+  // Under way, with a count and a link; its date was moved once.
+  pledge('ad-p1', 'demo-user-ng-amina', 100, {
+    part: 0, text: 'I will get our neighbourhood to write one application together.',
+    scope: '1 of the 5 neighbourhoods near the river', by: day(60), every: '3m', show: 'full',
+  });
+  change('ad-p1c', 'ad-p1', 'demo-user-ng-amina', 20, { kind: 'date', to: day(120), why: 'The first meeting was held later than planned.' });
+  update('ad-p1u', 'ad-p1', 'demo-user-ng-amina', 10, {
+    status: 'underway', text: 'We have a first draft and two streets have added their needs.',
+    count: '2 of 8 streets', link: 'https://example.org/first-draft',
+  });
+
+  // An update given at a meeting and logged by the starter.
+  pledge('ad-p2', 'demo-user-za-thabo', 70, {
+    part: 1, text: 'I will ask three households in each street to sit on a local board.', by: day(50), every: '1m', show: 'full',
+  });
+  update('ad-p2u', 'ad-p2', starter, 5, {
+    status: 'underway', text: 'Two streets have chosen their people. The third meets next week.', logged: true,
+  });
+
+  // Quiet since an earlier update.
+  pledge('ad-p3', 'demo-user-br-lucas', 150, {
+    part: 2, text: 'I will map the drains that flood first.', by: day(60), every: '1m', show: 'full',
+  });
+  update('ad-p3u', 'ad-p3', 'demo-user-br-lucas', 80, { status: 'stuck', text: 'The old drain plans are missing, so I am walking the streets instead.' });
+
+  // Never updated, and its day has passed.
+  pledge('ad-p4', 'demo-user-id-putri', 60, {
+    part: 2, text: 'I will collect prices for planting mangroves along our shore.', by: day(-12), every: 'once', show: 'full',
+  });
+
+  // Paused.
+  pledge('ad-p5', 'demo-user-in-priya', 100, {
+    part: 1, text: 'I will write down how the board chooses, in plain words.', cond: 'the board has met once', by: day(90), every: '3m', show: 'full',
+  });
+  change('ad-p5c', 'ad-p5', 'demo-user-in-priya', 20, { kind: 'pause', to: day(45), why: 'The board has not met yet.' });
+
+  // Ended, with a reason.
+  pledge('ad-p6', 'demo-user-gh-kwame', 120, {
+    part: 0, text: 'I will run a workshop on applying to the fund.', by: day(20), every: '1m', show: 'full',
+  });
+  change('ad-p6c', 'ad-p6', 'demo-user-gh-kwame', 15, { kind: 'end', why: 'I am moving away. The notes are with our street committee.' });
+
+  // Done.
+  pledge('ad-p7', 'demo-user-mx-diego', 130, {
+    part: 2, text: 'I will test a simple warning by text message with volunteers.', by: day(-30), every: '3m', show: 'full',
+  });
+  update('ad-p7u', 'ad-p7', 'demo-user-mx-diego', 25, {
+    status: 'done', text: 'We sent a short test warning and asked people what they understood.', count: '34 of 40 households answered',
+  });
+
+  // Shown as "a member" and by first name.
+  pledge('ad-p8', 'demo-user-jp-yuki', 8, { part: 1, text: 'I will take notes at the board meetings.', by: day(150), every: '6m', show: 'member' });
+  pledge('ad-p9', 'demo-user-ph-maria', 6, {
+    part: 0, text: 'I will translate the application form for our town.', by: day(100), every: '3m', show: 'first',
+  });
+
+  // The viewer's own: their next update is about three weeks away.
+  pledge('ad-p10', viewer, 10, {
+    part: 2, text: 'I will find out who clears the drain on our road.', by: day(80), every: '1m', show: 'full',
+  });
+
+  // Not a pledge's JSON: the page leaves it out.
+  add('ad-bad', 'demo-user-eg-fatima', 4, 'I can help with this somehow.', null, PLEDGE);
+
+  return {
+    statement: { title: '', body: '', coAuthors: [] },
+    edits: [],
+    comments,
+  };
+}
+
+/** When that issue moved on, as its starter's app recorded it: the vote ended before the first pledge. */
+export function adaptationStageLog(starter: string, members: number, voters: number, now = Date.now()): StageLogEntry[] {
+  const at = (daysAgo: number) => new Date(now - daysAgo * DAY_MS).toISOString();
+  return [
+    { stage: 'discussion', at: at(214), by: starter, members },
+    { stage: 'proposals', at: at(200), by: starter },
+    { stage: 'vote', at: at(176), by: starter },
+    { stage: 'mandate', at: at(160), by: starter, eligible: members, voters, nonVerifiedBallots: 0, offBallotBallots: 0, ended: 'byMover' },
+  ];
 }

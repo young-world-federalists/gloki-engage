@@ -16,7 +16,8 @@ export class FollowUpRefused extends Error {
   }
 }
 
-async function setProperty(serverUrl: string, publicKey: string, issueId: string, key: string, value: string): Promise<void> {
+/** Writes one issue property, on either layer. Throws when it was refused. */
+export async function setProperty(serverUrl: string, publicKey: string, issueId: string, key: string, value: string): Promise<void> {
   const result = await contractWrite({ serverUrl, publicKey, contractId: issueId, method: { name: 'set_property', values: { key, value } } as IMethod });
   // The demo layer answers a refusal instead of throwing.
   if (result && typeof result === 'object' && typeof (result as { error?: unknown }).error === 'string') {

@@ -56,6 +56,9 @@ organization can read (the same reason the pilot has its own domain, `docs/PILOT
    time that must fall after staging and main both carry the build that brought it (25 December 2026), the
    same on both. A page from before that build cannot read a members' vote and can count a finished one
    differently. So once a members' vote exists, never roll a site back to a build from before it.
+8. **The build that brings pledges and the short pathway** (26 December 2026) goes to staging and main in one sitting,
+   and neither site is ever rolled back past it. A pledge is a comment of the issue, and an older build lists it as a
+   cause, with its writer's name, even where the pledger chose "A member".
 
 ## What the main site leaves out (state 22 December 2026)
 

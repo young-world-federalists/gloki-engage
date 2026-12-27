@@ -172,7 +172,7 @@ const VerificationHub: React.FC = () => {
                     : isPilot
                       // The first verified people were not vouched for by others.
                       ? !verifiedEarly && t('pilot.shared.verify.vouched', 'People who know you have vouched for you.')
-                    : t('verification.hub.verifiedBody', 'Verified members can vote and back mandates in every community they join.'))
+                    : t('verification.hub.verifiedBody', 'Verified members can vote, and say if they agree with a result, in every community they join.'))
                 : (isBeta
                     ? t('beta.verification.explain', 'People who know you vouch that you are a real person. That makes you verified everywhere on Gloki. No ID papers, no face scans.')
                     : t(

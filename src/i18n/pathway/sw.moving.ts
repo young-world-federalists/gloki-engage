@@ -14,7 +14,7 @@ const sw: Dictionary = {
   'pathway.moving.publish': "Chapisha matokeo",
   'pathway.moving.confirmTitle': "{action}?",
   'pathway.moving.effectCauses': "Kuunga mkono kunafungwa, na maandishi ya tatizo hayawezi kubadilishwa tena. Wanachama wanataja kinachosababisha tatizo.",
-  'pathway.moving.effectEndOpen': "Upigaji kura unaisha sasa. Suluhisho lenye mioyo mingi zaidi linakuwa agizo. Hakuna atakayeweza kupiga kura baada ya hapo.",
+  'pathway.moving.effectEndOpen': "Upigaji kura unaisha sasa. Suluhisho lenye mioyo mingi zaidi ndilo matokeo. Hakuna atakayeweza kupiga kura baada ya hapo.",
   'pathway.moving.effectEndOpenNoWinner': "Upigaji kura unaisha sasa. Hakuna atakayeweza kupiga kura baada ya hapo.",
   'pathway.moving.noReturn': "Haliwezi kurudi hatua iliyopita.",
   'pathway.moving.warnNoCauses': "Hakuna sababu bado. Masuluhisho hayatajibu sababu yoyote.",

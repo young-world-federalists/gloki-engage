@@ -49,3 +49,27 @@ test('counts: causes and replies on the page', () => {
   const list = [c('a', 1), c('r1', 2, 'a'), c('r2', 3, 'r1'), c('r3', 4, 'a', true), c('b', 5, null, true)];
   assert.deepEqual(causeCounts(list), { causes: 1, replies: 2 });
 });
+
+test('pledges on the result, their updates and what answers them change nothing', () => {
+  // `category` holds a pledge's on the wire; the discussion's own type does not name it.
+  const p = (x: Comment, category: string): Comment => ({ ...x, category: category as Comment['category'] });
+  const causes = [c('a', 1), c('r1', 2, 'a'), c('b', 3), c('r2', 4, 'r1'), c('gone', 5, null, true), c('rg', 6, 'gone')];
+  const pledges = [
+    p(c('p', 7), 'pledge'),
+    p(c('u', 8, 'p'), 'pledge-update'),
+    p(c('ch', 9, 'p'), 'pledge-change'),
+    c('plain', 10, 'p'), // a plain reply to a pledge
+    c('deeper', 11, 'plain'),
+    p(c('p2', 12, null, true), 'pledge'),
+    c('late', 13, 'p2'), // answers a deleted pledge
+    p(c('odd', 14, 'a'), 'pledge-update'), // hung on a cause by another tool
+    p(c('new', 15), 'pledge-later'), // a kind a later version may add
+  ];
+  const mixed = [pledges[0], causes[0], pledges[1], ...causes.slice(1), ...pledges.slice(2)];
+  const votes = [v('x', 'b', 'up'), v('y', 'p', 'up'), v('z', 'p', 'up')];
+  assert.deepEqual(rankCauses(mixed, votes), rankCauses(causes, votes));
+  for (const sort of ['top', 'newest'] as const) assert.deepEqual(orderCauses(mixed, votes, sort), orderCauses(causes, votes, sort));
+  assert.deepEqual(causeCounts(mixed), causeCounts(causes));
+  assert.deepEqual([...repliesByCause(mixed)], [...repliesByCause(causes)]);
+  assert.deepEqual(causeCounts(mixed), { causes: 2, replies: 3 });
+});
