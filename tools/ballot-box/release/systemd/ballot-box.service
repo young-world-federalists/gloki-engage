@@ -1,0 +1,30 @@
+# The ballot box (installed by install.sh, which fills in the @…@ values).
+[Unit]
+Description=Gloki ballot box
+Wants=network-online.target
+After=network-online.target ibc.service drand.service
+# Never give up restarting: an automatic system update may restart the box at
+# any hour, and a box that stopped trying stays down until someone looks.
+StartLimitIntervalSec=0
+
+[Service]
+User=@USER@
+Group=@USER@
+WorkingDirectory=/opt/gloki-ballot-box/current
+ExecStart=@NODE@ /opt/gloki-ballot-box/current/tools/ballot-box/box.mjs serve @DIR@ @PORT@
+Restart=always
+RestartSec=10
+# The box writes only its own folder.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=@DIR@
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

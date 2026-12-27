@@ -13,6 +13,13 @@ did not carry the live vote. This catches both.
   answers for it (502). Trouble if its node, its drand daemon or its last
   count is not ok, if it holds ballots it could not pass to its partner, or if
   it says its **partner** is down or lacks an open vote (`peers` in `/health`).
+- Each box, from the same `/health`: one that **could not start** says why
+  (its node refuses its ibc client, its daemon does not answer…); one whose
+  node has **moved ahead of its ibc client** is named before a restart stops
+  it ("will stop at its next restart") or, gently, while it still works
+  ("behind"); and its **updater** (`tools/ballot-box/release`) is named when it
+  rolled a release back, refused one, or has been held back by votes for two
+  weeks. `/health` says which release a box runs.
 - Two boxes of a **pair** (each names the other as `partner`): trouble if one
   carries no ballot contract while the other carries some. That is how the
   watcher sees, from outside, a box that missed a vote's set-up before the

@@ -14,6 +14,7 @@ import {
   issuePoll,
   myBallot,
   readPapers,
+  boxesNotReady,
   checkWithBoxes,
   readSecretBallot,
   recountPoll,
@@ -90,9 +91,18 @@ export interface SecretVote {
    * ballot's arrival there.
    */
   reread: () => Promise<void>;
+  /**
+   * The ballot boxes the open vote waits for: those that did not yet say how
+   * they read it. A secret ballot goes sealed between two boxes or waits, so
+   * while this is not empty no ballot is made (castSecretVote). Their
+   * addresses; empty when every box answered or the vote is not open.
+   */
+  waitingFor: string[];
 }
 
 const REFRESH_MS = 15_000;
+/** How often an open vote that waits for a box asks the boxes again: on a timer, the same for every member. */
+const BOXES_AGAIN_MS = 60_000;
 
 const phaseOf = (poll: SecretPoll): SecretVotePhase =>
   Date.now() / 1000 < poll.closesAt ? 'open' : resultsAreOut(poll) ? 'results' : 'closed';
@@ -197,9 +207,26 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
   // Every page that shows an open vote asks the boxes how they read it, once, whether or not its member
   // votes: the question then says nothing about who is about to vote, and a ballot uses the answer.
   const openState = reading?.phase === 'open' ? reading.state : null;
+  const [waiting, setWaiting] = useState<{ state: SecretBallotState; boxes: string[] } | null>(null);
   useEffect(() => {
-    if (openState && offered) void checkWithBoxes(openState);
+    if (!(openState && offered)) return undefined;
+    let stopped = false;
+    let again: number | undefined;
+    // While a box has not said how it reads the vote, asked again each minute: the answer then comes
+    // from a timer that runs alike for every member who has the page open, never from what they do.
+    const ask = async () => {
+      const answer = await checkWithBoxes(openState);
+      if (stopped) return;
+      setWaiting({ state: openState, boxes: answer === 'unknown' ? boxesNotReady(openState.link) : [] });
+      if (answer === 'unknown') again = window.setTimeout(() => void ask(), BOXES_AGAIN_MS);
+    };
+    void ask();
+    return () => {
+      stopped = true;
+      window.clearTimeout(again);
+    };
   }, [openState, offered]);
+  const waitingFor = waiting && waiting.state === openState ? waiting.boxes : [];
 
   // The crowd is counted against the community's own member list.
   const voting = active && status === 'on';
@@ -223,7 +250,7 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
     return { ...reading, crowd, peersNeeded: Math.max(reading.poll.minRoll, MIN_VOTERS) };
   }, [active, reading, voters]);
 
-  return { status: active ? status : 'off', offered, view, refresh, reread };
+  return { status: active ? status : 'off', offered, view, refresh, reread, waitingFor };
 }
 
 /**

@@ -32,6 +32,7 @@ const sw: Dictionary = {
   'pathway.vote.secretDisclosure': "Kura hii ni ya siri. Hakuna jina linaloambatanishwa na kura yako, na inabaki imefungwa hadi upigaji kura uishe. Walio kwenye orodha ya wapiga kura wanaweza kuonekana. Masanduku ya kura hubeba kura. Kwa kawaida masanduku mawili hugawana kazi, na hakuna moja linaloweza peke yake kujua kura ipi ni ya nani. Sanduku moja lisipopatikana, au katika dakika za mwisho za kura, sanduku moja linaweza kujua. Yote mawili kwa pamoja yangeweza wakati wowote. Mfumo huu haujakaguliwa.",
   'pathway.vote.secretDisclosureDirect': "Kura hii ni ya siri. Hakuna jina linaloambatanishwa na kura yako, na inabaki imefungwa hadi upigaji kura uishe. Walio kwenye orodha ya wapiga kura wanaweza kuonekana. Masanduku ya kura hubeba kura. Katika toleo hili, sanduku linaweza kujua kura ipi ni ya nani. Mfumo huu haujakaguliwa.",
   'pathway.vote.inBoxBody': "Hakuna jina linaloambatanishwa nayo, na inabaki imefungwa hadi upigaji kura uishe. Matokeo yataonekana baada ya {date}.",
+  'pathway.vote.waitNote': "Acha ukurasa huu wazi hadi kura yako ikabidhiwe. Inaweza kuchukua dakika moja au mbili.",
 };
 
 export default sw;

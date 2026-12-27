@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '../../../../store/hooks';
-import { useI18n, useT, useTn } from '../../../../i18n';
-import { Banner, Button } from '../../../shared';
+import { useT, useTn } from '../../../../i18n';
+import { Banner, Button, WaitSteps } from '../../../shared';
 import { useVoters } from '../../../../hooks/useVoters';
 import { getInitiativeRoles, isAuthorOrCoAuthor } from '../../../../services/initiativeRoles';
 import { startSecretVote } from '../../../../services/secretVote';
 import { MIN_VOTERS, papersFor, readPapers, type SetupStep } from '../../../../services/contracts/secretBallot';
 import { NO_BALLOT_PAPERS } from '../../../../services/contracts/glokiEngageCommunity';
-import { saveOpenVote } from '../../../../services/contracts/issuePlan';
+import { saveOpenVote, saveSecretClose } from '../../../../services/contracts/issuePlan';
 import { closingTime } from '../../../../services/pathway/plan';
-import { BOX, VOTERS, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
+import { VOTERS, msgText } from '../../../../services/pathway/progressMessages';
 import type { VotePlan } from '../../../../types/pathway';
 import styles from './SecretVote.module.scss';
 
@@ -33,6 +33,21 @@ interface SecretVoteOrganizerProps {
 }
 
 const DAY_MS = 24 * 3600 * 1000;
+/** The set-up's steps, in the order they happen (secretBallot.ts, secretVote.ts). */
+const SETUP_STEPS: SetupStep[] = ['creating', 'admitting', 'opening', 'boxes', 'linking'];
+
+// A set-up under way on this device, by issue: set when it starts, taken away when it ends either way. One
+// still there when the card opens again was cut off (the page closed or reloaded, the phone dropped it).
+const startedName = (initiativeId: string) => `gloki.secretSetup.${initiativeId}`;
+const noteStarted = (initiativeId: string, on: boolean): void => {
+  try {
+    if (on) localStorage.setItem(startedName(initiativeId), String(Date.now()));
+    else localStorage.removeItem(startedName(initiativeId));
+  } catch { /* storage off: the note is only a help */ }
+};
+const wasCutOff = (initiativeId: string): boolean => {
+  try { return localStorage.getItem(startedName(initiativeId)) !== null; } catch { return false; }
+};
 /** The shortest vote the card offers. */
 const MIN_OPEN_SECONDS = 600;
 
@@ -50,7 +65,6 @@ const localInput = (date: Date): string => {
 const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId, communityId, canSetUp, solutionIds, credits, onChanged, plan = null, openBallots = 0 }) => {
   const t = useT();
   const tn = useTn();
-  const { locale } = useI18n();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
@@ -60,9 +74,16 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
   // A vote planned as secret needs its set-up: the card is open from the start.
   const [open, setOpen] = useState(!!plan);
   const [shownAt] = useState(() => Date.now());
-  const [closes, setCloses] = useState(() => localInput(new Date(Date.now() + 7 * DAY_MS)));
+  // A planned vote starts from its plan's closing time, if that still leaves time to vote. Until the
+  // ballot is set up the author may choose another: nobody can vote before, and the plan is rewritten.
+  const [closes, setCloses] = useState(() => {
+    const planned = plan ? closingTime(plan) : null;
+    const at = planned ? Date.parse(planned) : Number.NaN;
+    return localInput(new Date(Number.isFinite(at) && at > Date.now() + MIN_OPEN_SECONDS * 1000 ? at : Date.now() + 7 * DAY_MS));
+  });
   const [step, setStep] = useState<SetupStep | null>(null);
   const [failed, setFailed] = useState('');
+  const [cutOff, setCutOff] = useState(() => wasCutOff(initiativeId));
   // How many of the members who may vote have a ballot paper: they make the voter list. Null until read.
   const [withPaper, setWithPaper] = useState<number | null>(null);
   const [noPapers, setNoPapers] = useState(false);
@@ -150,11 +171,12 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
 
   if (!plan && !canSetUp) return null;
 
-  // A planned vote closes when its plan says, if that still leaves time to vote; otherwise the author picks.
+  // The time in the field. When it is still the plan's own (to the minute), the plan's exact second.
   const plannedClose = plan ? closingTime(plan) : null;
   const plannedSeconds = plannedClose ? Math.floor(Date.parse(plannedClose) / 1000) : Number.NaN;
-  const plannedFits = Number.isFinite(plannedSeconds) && plannedSeconds > shownAt / 1000 + MIN_OPEN_SECONDS;
-  const closesAt = plannedFits ? plannedSeconds : Math.floor(new Date(closes).getTime() / 1000);
+  const chosenSeconds = Math.floor(new Date(closes).getTime() / 1000);
+  const keepsPlan = Number.isFinite(plannedSeconds) && Math.floor(plannedSeconds / 60) === Math.floor(chosenSeconds / 60);
+  const closesAt = keepsPlan ? plannedSeconds : chosenSeconds;
   const labels = plan ? plan.ballot : solutionIds;
   const enough = withPaper !== null && withPaper >= MIN_VOTERS;
   const timeFits = Number.isFinite(closesAt) && closesAt > shownAt / 1000 + MIN_OPEN_SECONDS;
@@ -171,7 +193,21 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
 
   const setUp = async () => {
     setFailed('');
+    setCutOff(false);
     setStep('creating');
+    noteStarted(initiativeId, true);
+    // A new closing time goes on the plan first, so the issue and its ballot say the same time.
+    if (plan && !keepsPlan) {
+      try {
+        await saveSecretClose(serverUrl, publicKey, initiativeId, new Date(closesAt * 1000).toISOString());
+      } catch (err) {
+        console.error('Failed to save the new closing time:', err);
+        setFailed(t('pathway.voteSetup.closeSaveFailed', 'The new closing time could not be saved. Nothing about this issue has changed. Try again.'));
+        noteStarted(initiativeId, false);
+        setStep(null);
+        return;
+      }
+    }
     try {
       await startSecretVote(serverUrl, publicKey, {
         initiativeId,
@@ -189,6 +225,7 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
       if (plan && err instanceof Error && /voted in the open/i.test(err.message)) { setVotedFirst(true); return; }
       setFailed(t('mechanisms.secret.setupFailed', 'The secret vote could not be set up. Nothing about this issue has changed. Try again.'));
     } finally {
+      noteStarted(initiativeId, false);
       setStep(null);
     }
   };
@@ -225,9 +262,6 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
       <p className={styles.cardText}>
         {t('pathway.voteSetup.line3', 'Results show after the closing time. You cannot end the vote early, change the closing time or undo this.')}
       </p>
-      {plannedFits ? (
-        <p className={styles.cardText}>{msgText(t, tn, BOX.voteCloses(pathwayFormat(locale).time(new Date(plannedSeconds * 1000).toISOString())))}</p>
-      ) : (
       <label className={styles.field}>
         <span className={styles.label}>{t('mechanisms.secret.closesLabel', 'Voting closes')}</span>
         <input
@@ -239,6 +273,8 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
           disabled={step !== null}
         />
       </label>
+      {plan && (
+        <p className={styles.small}>{t('pathway.voteSetup.closeUntilSetUp', 'You can change the closing time until the vote is set up.')}</p>
       )}
       {Number.isFinite(closesAt) && !timeFits && (
         <p className={styles.refused}>
@@ -290,7 +326,18 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
           {t('mechanisms.secret.tooFew', 'A secret vote needs at least {n} members who can vote and have a ballot paper.', { n: MIN_VOTERS })}
         </p>
       )}
-      {step && <p className={styles.progress} role="status">{stepText[step]}</p>}
+      {cutOff && !step && (
+        <Banner tone="info">
+          {t('pathway.voteSetup.cutOff', 'The last set-up on this device did not finish, probably because the page was closed or the phone went to sleep. Nothing about this issue changed. Set it up again.')}
+        </Banner>
+      )}
+      {step && (
+        <WaitSteps
+          steps={SETUP_STEPS.map((s) => stepText[s])}
+          at={SETUP_STEPS.indexOf(step)}
+          note={t('pathway.voteSetup.waitNote', 'Keep this page open and your phone awake until every step is done. It can take a few minutes.')}
+        />
+      )}
       {failed && <Banner tone="error">{failed}</Banner>}
       <Button fullWidth loading={step !== null} disabled={!valid} onClick={() => void setUp()}>
         {t('mechanisms.secret.setup', 'Set up the secret vote')}

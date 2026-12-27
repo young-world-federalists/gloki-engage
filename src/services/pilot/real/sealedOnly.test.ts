@@ -75,8 +75,11 @@ test('sealedOnly: a ballot sent again after its time goes sealed too', async () 
   assert.deepEqual(calls.open, []);
 });
 
-test('without sealedOnly the same failure does send it unsealed: what the tests above would catch', async () => {
+test('every secret vote, not only the pilot\'s: with two boxes that seal, the same failure sends nothing unsealed (26 December 2026)', async () => {
   boxSays = { ...boxSays, [BOXES[1]]: refused };
-  await cast(false);
-  assert.deepEqual(calls.open, ['OPEN-CODE']);
+  assert.equal(await cast(false), 'failed');
+  assert.deepEqual(calls.open, []);
+  boxSays = { [BOXES[0]]: took, [BOXES[1]]: took };
+  assert.equal(await cast(false), 'sent');
+  assert.deepEqual(calls.open, []);
 });

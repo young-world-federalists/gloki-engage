@@ -1,0 +1,12 @@
+# One look for a new signed release of the ballot box (release/updater.mjs).
+# Started by gloki-box-update.timer. Pause: touch /etc/gloki-box/PAUSE
+[Unit]
+Description=Gloki ballot box updater
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=@NODE@ /opt/gloki-ballot-box/current/tools/ballot-box/release/updater.mjs run /etc/gloki-box/updates.json
+Environment=HOME=/var/lib/gloki-box-updater
+Nice=10

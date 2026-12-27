@@ -289,6 +289,17 @@ export function asOpenVote(plan: VotePlan): VotePlan {
 }
 
 /**
+ * A secret plan's closing time, chosen again by an author before the secret ballot is set up (the
+ * set-up card). Nobody can vote before then, so the time may move either way; once the ballot is
+ * made its poll holds the time for good, and the caller must not write this any more.
+ */
+export function withSecretClose(plan: VotePlan, closesAt: string): { ok: true; plan: VotePlan } | { ok: false; why: 'notSecret' | 'notATime' } {
+  if (plan.mode !== 'secret') return { ok: false, why: 'notSecret' };
+  if (!isTime(closesAt)) return { ok: false, why: 'notATime' };
+  return { ok: true, plan: { ...plan, closesAt } };
+}
+
+/**
  * The closing changes that hold, in order: a fixed close of an open vote only, each later than
  * the close before it and made before that close had passed. Any other entry (an earlier time,
  * a reopened vote) is not read.
