@@ -73,7 +73,7 @@ $on-action: var(--gloki-on-action, #{$paper});
 // Colors
 // Brand blue. Its value is fixed by the brand. Since 18 Dec 2026 it means "you
 // and people who are in": hearts on the vote screen, your own choice, verified
-// marks, the logo device. Never text on white, never a button ground.
+// marks (the logo device has its own, $logo-blue). Never text on white, never a button ground.
 $primary: #3b82f6;
 // Darker blue: hover tone of blue graphics, and the colour of blue words
 // (was #2563eb; now the same value as $word-blue so every blue word is AA).
@@ -82,6 +82,11 @@ $primary-dark: $word-blue;
 // as dark-scheme text it fails AA (2.8–3.5:1 on $dark-bg/$dark-surface, S16
 // audit); this blue-400 is ≥4.5:1 on both dark surfaces.
 $primary-on-dark: #60a5fa;
+// The logo device's blue: the brand PNG's own (Eston's app icon). Only the
+// device itself, never text, a button or a ground. On dark, a lighter tint of
+// the same hue (about 6:1 on $dark-surface).
+$logo-blue: #165a99;
+$logo-blue-on-dark: #6ba5dc;
 $success: #10b981;
 $success-dark: #059669; // success hover/active, pairs with $success like $primary-dark
 $warning: #f59e0b;

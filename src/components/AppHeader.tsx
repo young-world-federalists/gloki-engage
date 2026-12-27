@@ -63,7 +63,7 @@ interface AppHeaderProps {
 
 /**
  * The single, global app header. One banner landmark per screen:
- * a constant brand anchor (the wordmark renders exactly once), an optional back
+ * a constant brand anchor at the centre of the bar (the wordmark renders exactly once), an optional back
  * button, and the always-present notifications bell + account menu. The page
  * title (the page's only `<h1>`, with its caption and intro under it) renders as a separate
  * block below the bar — divided from it by the bar's full-width rule and
@@ -139,16 +139,21 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
 
       <header className={styles.header}>
         <div className={styles.bar}>
-          {showBack && (
-            <button
-              type="button"
-              className={styles.backButton}
-              onClick={onBack ?? (() => navigate(-1))}
-              aria-label={t('common.back', 'Back')}
-            >
-              <ArrowLeft size={20} aria-hidden />
-            </button>
-          )}
+          {/* Three cells: back (or nothing), the brand in the middle, bell and menu.
+              The outer two share the leftover width equally, so the brand stands
+              at the centre of the bar whatever the sides hold (Eston, 26 Dec 2026). */}
+          <div className={styles.start}>
+            {showBack && (
+              <button
+                type="button"
+                className={styles.backButton}
+                onClick={onBack ?? (() => navigate(-1))}
+                aria-label={t('common.back', 'Back')}
+              >
+                <ArrowLeft size={20} aria-hidden />
+              </button>
+            )}
+          </div>
 
           <button
             type="button"
@@ -158,7 +163,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
             // ("click Gloki") finds it.
             aria-label={t('nav.brandHome', 'Gloki, home')}
           >
-            <GlokiMark size={28} />
+            <GlokiMark size={24} />
             <span className={styles.wordmark}>Gloki</span>
           </button>
 

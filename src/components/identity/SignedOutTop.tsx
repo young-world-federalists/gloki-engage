@@ -18,7 +18,7 @@ interface SignedOutTopProps {
 const SignedOutTop: React.FC<SignedOutTopProps> = ({ wide }) => (
   <header className={clsx(styles.top, wide && styles.wide)}>
     <p className={styles.brand}>
-      <GlokiMark size={32} />
+      <GlokiMark size={26} />
       <span>Gloki</span>
     </p>
     {SHOW_LANGUAGES && <LanguageSwitcher />}

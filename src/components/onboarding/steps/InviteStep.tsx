@@ -15,7 +15,7 @@ const InviteStep: React.FC<Props> = ({ voucher, onContinue, headingRef }) => {
   return (
     <section className={styles.step}>
       <div className={styles.hero}>
-        <GlokiMark size={64} />
+        <GlokiMark size={64} tile />
       </div>
       <h1 className={styles.heading} tabIndex={-1} ref={headingRef}>
         {t('onboarding.invite.title', "You've been invited")}

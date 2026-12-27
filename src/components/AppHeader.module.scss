@@ -1,6 +1,6 @@
 // AppHeader.module.scss
 // The single global app header — light, sticky, one banner landmark per screen:
-// [back?] [brand anchor] … [bell] [menu]. The page-title block (the single
+// [back?] … [brand anchor, centred] … [bell] [menu]. The page-title block (the single
 // <h1>, its caption and intro) sits BELOW the sticky bar as a normal-flow sibling,
 // separated by the bar's full-width rule (D3, S19) — it scrolls away with
 // content. Supersedes the former dual-header setup. Tokens only; no page CTA
@@ -49,20 +49,45 @@
   // Beside the desktop rail the bar has one width on every page, whatever the
   // page's own column: the brand and the menu button do not move between pages.
   max-width: var(--gloki-shell-col, var(--page-col, #{$content-max-width}));
-  display: flex;
+  // [start] [brand] [actions]: the two outer cells share what is left equally,
+  // so the brand stands at the centre of the bar on every page, with or without
+  // a back button (Eston, 26 Dec 2026). Each side keeps at least its own width.
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: $spacing-sm;
 
   @media (max-width: 239px) {
     gap: 0;
   }
+
+  // Too narrow to centre the brand between two equal sides (200% zoom on a
+  // small phone): back, brand and menu stand in a row from the left, as before,
+  // so the menu button stays on the screen.
+  @container (max-width: 307px) {
+    grid-template-columns: auto auto minmax(max-content, 1fr);
+  }
 }
 
-// Brand anchor: GlokiMark + "Gloki" wordmark → home. The wordmark renders once.
+// A bar with the language switcher (the pilot's signed-out header): brand at the
+// left, switcher at the right. The switcher is too wide to balance on a phone.
+.bar.barStart {
+  grid-template-columns: auto minmax(max-content, 1fr);
+}
+
+// Back button, or nothing: the left cell of the bar.
+.start {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+}
+
+// Brand anchor, centred: the blue device + "Gloki" wordmark → home. The wordmark renders once.
 .brand {
   display: flex;
   align-items: center;
-  gap: $spacing-sm;
+  justify-self: center;
+  gap: 0.375rem;
   min-height: 44px; // ≥44px touch target
   padding: 0;
   background: none;
@@ -121,7 +146,7 @@
   align-items: center;
   gap: $spacing-sm;
   flex-shrink: 0;
-  margin-left: auto;
+  justify-self: end;
 }
 
 .menuButton {
