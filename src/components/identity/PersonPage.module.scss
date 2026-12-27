@@ -1,0 +1,86 @@
+@use '../../styles/variables' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  padding-block: $spacing-xl;
+  min-width: 0;
+}
+
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  min-width: 0;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: $spacing-lg;
+  min-width: 0;
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: $field;
+  overflow: hidden;
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-xs;
+  min-width: 0;
+}
+
+.name {
+  @include section-heading;
+  overflow-wrap: anywhere;
+}
+
+// Another person's words, as they typed them.
+.about {
+  @include type-body;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  color: $link;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.note {
+  @include type-note;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.edit {
+  align-self: flex-start;
+}

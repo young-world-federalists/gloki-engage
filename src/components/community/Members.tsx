@@ -72,6 +72,7 @@ const MemberItem: React.FC<MemberItemProps> = ({
         <div className={styles.nameRow}>
           <UserIdentity
             name={displayName}
+            personId={publicKey}
             countryCode={profile?.country}
             trustState={trustState}
             size="sm"

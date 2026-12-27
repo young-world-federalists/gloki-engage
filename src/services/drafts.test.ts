@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearDraft, draftKey, hasText, readDraft, writeDraft, type DraftStorage } from './drafts.ts';
+import { clearAllDrafts, clearDraft, draftKey, hasText, readDraft, writeDraft, type DraftStorage } from './drafts.ts';
 
 function memory(): DraftStorage & { items: Map<string, string> } {
   const items = new Map<string, string>();
@@ -87,4 +87,13 @@ test('hasText looks for words anywhere in the draft', () => {
   assert.equal(hasText({ a: '', b: { c: [' ', 'x'] } }), true);
   assert.equal(hasText({ a: '', n: 3, ok: true }), false);
   assert.equal(hasText(null), false);
+});
+
+test('sign-out forgets every draft in the tab, and nothing else', () => {
+  const s = memory();
+  writeDraft('dm.0xaa', '0xbb', 'unsent', s);
+  writeDraft('i1', 'cause', 'words', s);
+  s.setItem('gloki.other', '1');
+  clearAllDrafts({ ...s, get length() { return s.items.size; }, key: (i: number) => [...s.items.keys()][i] ?? null });
+  assert.deepEqual([...s.items.keys()], ['gloki.other']);
 });

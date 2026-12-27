@@ -7,6 +7,7 @@ import NotificationsBell from './shared/NotificationsBell';
 import HomepageMenu from './identity/HomepageMenu';
 import { useT } from '../i18n';
 import { useDoorKnocks } from '../hooks/useDoorKnocks';
+import { useUnreadMessages } from '../hooks/useUnreadMessages';
 import { isPilot } from '../appMode';
 import { has } from '../features';
 import { isDemoDataMode } from '../services/dataMode';
@@ -109,6 +110,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
   const { pathname } = useLocation();
   // The same dot while someone this person invited waits to be let into a community.
   const knocks = useDoorKnocks(me, pathname).length;
+  // And while a message or a request waits (0 where messages are not shown).
+  const unread = useUnreadMessages().total;
   const refreshRegistry = registry.refresh;
   useEffect(() => {
     if (isPilot || isDemoDataMode() || !me || Date.now() - requestsReadAt < REQUESTS_FRESH_MS) return;
@@ -180,12 +183,14 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
                   ? t('nav.openMenuVouch', 'Open menu. Someone is asking you to vouch for them.')
                   : placeHeld
                     ? t('council.b.steward.openMenu', 'Open menu. One person has held the verification place for more than a day.')
-                    : t('nav.openMenu', 'Open menu')}
+                    : unread
+                      ? t('people.menu.openUnread', 'Open menu. You have new messages or message requests.')
+                      : t('nav.openMenu', 'Open menu')}
               aria-expanded={menuOpen}
               aria-haspopup="dialog"
             >
               <Menu size={22} strokeWidth={2.5} aria-hidden />
-              {(waitingVouches > 0 || knocks > 0 || placeHeld) && <span className={styles.menuDot} aria-hidden />}
+              {(waitingVouches > 0 || knocks > 0 || placeHeld || unread > 0) && <span className={styles.menuDot} aria-hidden />}
             </button>
           </div>
         </div>

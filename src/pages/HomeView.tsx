@@ -6,6 +6,7 @@ import { useAllInitiatives } from '../hooks/useAllInitiatives';
 import AppHeader from '../components/AppHeader';
 import { ErrorState } from '../components/shared';
 import EmptyHome from '../components/home/EmptyHome';
+import MessagesLine from '../components/home/MessagesLine';
 import ForYou, { type ForYouIssue } from '../components/home/ForYou';
 import IssueCard from '../components/initiative/IssueCard';
 import { stepOf } from '../components/initiative/IssueCard.facts';
@@ -180,7 +181,11 @@ const HomeView: React.FC = () => {
             <p>{t('home.loading', 'Loading what your communities are working on…')}</p>
           </div>
         ) : isEmpty && hasError ? null : isEmpty ? (
-          <EmptyHome className={styles.fullRow} />
+          // Someone with no issue yet can still have been written to.
+          <>
+            <MessagesLine className={styles.fullRow} />
+            <EmptyHome className={styles.fullRow} />
+          </>
         ) : (
           <>
             <ForYou issues={forYouIssues} probe={probe} />

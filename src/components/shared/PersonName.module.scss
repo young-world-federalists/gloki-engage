@@ -1,0 +1,20 @@
+@use '../../styles/variables' as *;
+
+// A name in a line of text: 44px to touch, without making the line any taller.
+.link {
+  display: inline-block;
+  padding-block: $spacing-md;
+  margin-block: -$spacing-md;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}

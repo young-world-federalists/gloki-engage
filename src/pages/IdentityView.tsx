@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import AppHeader from '../components/AppHeader';
 import Communities from '../components/identity/Communities';
@@ -7,7 +7,9 @@ import JoinCommunity from '../components/identity/JoinCommunity';
 import AboutPage from '../components/identity/AboutPage';
 import ContactPage from '../components/identity/ContactPage';
 import KeepsPage from '../components/identity/KeepsPage';
-import { RealOnlyPage, DemoOnlyPage, TwoStatePage } from '../components/shared';
+import PublicPageSettings from '../components/identity/PublicPageSettings';
+import PersonPage from '../components/identity/PersonPage';
+import { RealOnlyPage, DemoOnlyPage, TwoStatePage, LoadingState } from '../components/shared';
 import VerificationHub from '../components/identity/verification/VerificationHub';
 import RequestPage from '../components/identity/verification/RequestPage';
 import ApprovePage from '../components/identity/verification/ApprovePage';
@@ -18,9 +20,14 @@ import NotificationCenter from '../components/identity/notifications/Notificatio
 import { useT } from '../i18n';
 import { isBeta } from '../appMode';
 import { pushOffered } from '../services/push/config';
+import { hasPeople } from '../features';
 import styles from './Container.module.scss';
 
 const PushSettings = React.lazy(() => import('../components/push/PushSettings'));
+// Loaded when opened: the message screens bring the encryption with them.
+const MessagesPage = React.lazy(() => import('../components/messages/MessagesPage'));
+const ConversationPage = React.lazy(() => import('../components/messages/ConversationPage'));
+const MessagesSettings = React.lazy(() => import('../components/messages/MessagesSettings'));
 
 const IdentityView: React.FC = () => {
   const navigate = useNavigate();
@@ -42,6 +49,8 @@ const IdentityView: React.FC = () => {
     contact: { title: t('contact.title', 'Contact Gloki') },
     verification: { title: t('verification.title', 'Get verified') },
     notifications: { title: t('notifications.title', 'Notifications') },
+    person: { title: t('people.person.title', 'Public page') },
+    messages: { title: t('people.menu.messages', 'Messages') },
   };
   // S36 — verification sub-pages (D9: nested here, no new top-level route).
   const verificationTitles: Record<string, { title: string }> = {
@@ -62,7 +71,11 @@ const IdentityView: React.FC = () => {
     else if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) navigate(-1);
     else navigate('/');
   };
-  const head = (isVerification && leaf && verificationTitles[leaf]) || titles[sub] || titles.communities;
+  const peopleTitle = sub === 'profile' && leaf === 'public' ? { title: t('people.profile.title', 'Your public page') }
+    : sub !== 'messages' || !leaf ? null
+    : leaf === 'settings' ? { title: t('people.menu.messageSettings', 'Message settings') }
+    : { title: t('people.menu.conversation', 'Conversation') };
+  const head = (isVerification && leaf && verificationTitles[leaf]) || peopleTitle || titles[sub] || titles.communities;
 
   return (
     <div className={styles.container}>
@@ -82,6 +95,20 @@ const IdentityView: React.FC = () => {
             <Route index element={<Navigate to={isBeta ? '/identity/profile' : '/identity/communities'} replace />} />
             <Route path="communities" element={isBeta ? <Navigate to="/" replace /> : <Communities />} />
             <Route path="profile" element={<RealOnlyPage><Profile /></RealOnlyPage>} />
+            {/* Public pages and messages: no route at all where the build lacks them. */}
+            {hasPeople('profiles') && (
+              <>
+                <Route path="profile/public" element={<RealOnlyPage><PublicPageSettings /></RealOnlyPage>} />
+                <Route path="person/:agent" element={<RealOnlyPage><PersonPage /></RealOnlyPage>} />
+              </>
+            )}
+            {hasPeople('messages') && (
+              <>
+                <Route path="messages" element={<RealOnlyPage><Suspense fallback={<LoadingState />}><MessagesPage /></Suspense></RealOnlyPage>} />
+                <Route path="messages/settings" element={<RealOnlyPage><Suspense fallback={<LoadingState />}><MessagesSettings /></Suspense></RealOnlyPage>} />
+                <Route path="messages/:agent" element={<RealOnlyPage><Suspense fallback={<LoadingState />}><ConversationPage /></Suspense></RealOnlyPage>} />
+              </>
+            )}
             <Route path="join" element={isBeta ? <Navigate to="/" replace /> : <RealOnlyPage><JoinCommunity /></RealOnlyPage>} />
             <Route path="about" element={<AboutPage />} />
             <Route path="keeps" element={<KeepsPage />} />

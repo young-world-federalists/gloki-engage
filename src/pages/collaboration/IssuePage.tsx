@@ -24,6 +24,7 @@ import AppHeader from '../../components/AppHeader';
 import { Banner, Button, LoadingState } from '../../components/shared';
 import LiveStatusRegion from '../../components/shared/LiveStatus';
 import CountryFlag from '../../components/shared/CountryFlag';
+import PersonName from '../../components/shared/PersonName';
 import { useToast } from '../../components/shared/useToast';
 import BallotPaperNotice from '../../components/community/BallotPaperNotice';
 import PushAsk from '../../components/push/PushAsk';
@@ -448,7 +449,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
               {byBefore}
               <span className={styles.person}>
                 {country && <CountryFlag code={country} size="sm" className={styles.flag} />}
-                {nameOf(author, { midSentence: true })}
+                <PersonName id={author} name={nameOf(author, { midSentence: true })} />
               </span>
               {byAfter}
               {time && (
