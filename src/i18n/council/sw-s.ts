@@ -23,6 +23,8 @@ const sw: Dictionary = {
   'council.s.missingCount': "tutakachohesabu",
   'council.s.missingNow': "hali ilivyo sasa",
   'council.s.causesFailed': "Sababu hazikupakia, kwa hiyo bado huwezi kuongeza suluhisho.",
+  'council.s.causesFailedAgain': "Sababu bado hazijapakia. Unaweza kusubiri na kujaribu tena, au kuongeza suluhisho ukisema mwenyewe linajibu nini.",
+  'council.s.causesUnread': "Sababu hazikupakia, kwa hiyo huwezi kuchagua moja. Sema hapa chini suluhisho lako linajibu nini. Hili haliwezi kubadilishwa kamwe, kwa hiyo unaweza pia kufunga ukurasa huu, kusubiri na kujaribu tena. Ulichoandika kimehifadhiwa.",
   'council.s.issueFailed': "Sehemu ya suala hili haikupakia, kwa hiyo bado huwezi kuongeza suluhisho.",
 };
 

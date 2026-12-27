@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SHORT_STEPS, datesAhead, makeTimetable, meetingTimetable, moveDate, openedTimetable, othersSeconding, parseTimetable,
+  SHORT_STEPS, datesAhead, makeTimetable, datesDueFrom, meetingTimetable, moveDate, openedTimetable, othersSeconding, parseTimetable,
   pathStage, shortSecondsNeeded, shortStepNumber, timetableValue, voteCloseFor, voteLengthMs, type Timetable,
 } from './shortPath.ts';
 import type { Step } from '../../types/pathway.ts';
@@ -86,6 +86,24 @@ test('solutions opened later than that keep their full time, and the vote its le
   // A later time the starter gave already is kept.
   const given = moveDate(t, 'solutionsUntil', iso(T0 + 60 * DAY))!;
   assert.equal(openedTimetable(given, now), given);
+});
+
+test('dates that were not moved after a late opening are found from the record', () => {
+  const t = makeTimetable('two', T0);
+  const opened = ms(t.agreeBy) + 3 * DAY;
+  const later = opened + 2 * DAY;
+  // Recorded, and the page closed before the dates: they move from the opening, not from now.
+  assert.equal(datesDueFrom(t, iso(opened), later), opened);
+  // Moved already, or given more time by an author since: nothing is due.
+  const moved = openedTimetable(t, opened);
+  assert.equal(datesDueFrom(moved, iso(opened), later), null);
+  assert.equal(datesDueFrom(moveDate(moved, 'solutionsUntil', iso(later + 30 * DAY))!, iso(opened), later), null);
+  // Opened on time, however late it is finished.
+  assert.equal(datesDueFrom(t, t.agreeBy, later), null);
+  // No record, or one that says no time: from now. One from the future counts as now.
+  for (const none of [null, undefined, '', 'soon']) assert.equal(datesDueFrom(t, none, later), later);
+  assert.equal(datesDueFrom(t, iso(later + 30 * DAY), later), later);
+  assert.equal(datesDueFrom(MEETINGS, null, ms(MEETINGS.agreeBy) + 9 * DAY), null);
 });
 
 test('dates around meetings never move by themselves', () => {

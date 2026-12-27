@@ -222,6 +222,9 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
       // The Mandate: the last step.
       const status = vote.outcome === 'winner' ? BOX.mandateStatus() : vote.outcome ? BOX.mandateStatusNone() : BOX.lastStep();
       const base = { count: [], next: [status], moverNext: [status], ready: false };
+      if (vote.outcome === 'winner' && me.agreed) {
+        return { ...base, heading: BOX.mandateHeading(), you: BOX.mandateAgreed(), action: me.pledged === false ? 'pledge' : null };
+      }
       if (vote.outcome === 'winner') return { ...base, heading: BOX.mandateHeading(), you: BOX.mandateYou(), action: 'backMandate' };
       const noWinner = vote.outcome === 'tied' || vote.outcome === 'empty';
       return {

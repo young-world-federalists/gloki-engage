@@ -133,6 +133,15 @@ export function shortFormat(format: PathwayFormat, t: TFunction): PathwayFormat 
   };
 }
 
+/**
+ * Planned dates for one line, in order: each its day, and its time too when another of them
+ * falls on the same day in the reader's zone.
+ */
+export function plannedDays(isos: readonly string[], format: Pick<PathwayFormat, 'day' | 'time'>): string[] {
+  const days = isos.map((iso) => format.day(iso));
+  return isos.map((iso, i) => (days.some((day, j) => j !== i && day === days[i]) ? format.time(iso) : days[i]));
+}
+
 /** "A or B" in the reader's language: any one of them can do it. */
 export function eitherOf(items: string[], locale: string): string {
   if (typeof Intl.ListFormat !== 'function') return items.join(', ');
@@ -173,6 +182,8 @@ export const BOX = {
   voteYouVoted: () => msg('pathway.box.voteYouVoted', 'You voted.'),
   voteYouVotedResults: () => msg('pathway.box.voteYouVotedResults', 'You voted. See the results so far.'),
   voteYouVotedSecret: (date: string) => msg('pathway.box.voteYouVotedSecret', 'You voted. Results after {date}.', { date }),
+  /** At the Mandate, for someone who agreed already. */
+  mandateAgreed: () => msg('council.r.box.agreed', 'You agree with the result.'),
   mandateYou: () => msg('pathway.box.mandateYou', 'You can say you agree with the result. It does not use your points.'),
 
   // "You", for people who cannot act.
@@ -502,6 +513,8 @@ export const SHORT = {
   moveVoteFrom: (date: string) => msg('council.p.move.voteFrom', 'You can start the vote from {date}.', { date }),
 
   // What a move does.
+  /** The discussion did not load (it is one read, and can grow too long for the node to answer). */
+  causesUnread: () => msg('council.p.move.causesUnread', 'We could not count the causes just now, so there may be none yet.'),
   opens: () => msg('council.p.move.opens', 'Members can add solutions and back them. Causes stay open until the vote starts.'),
   opensClosed: () =>
     msg('council.p.move.opensClosed', 'Nobody can say it matters after this, and the problem text can no longer be edited.'),
@@ -515,6 +528,8 @@ export const SHORT = {
   // What came of it.
   halfDone: () =>
     msg('council.p.move.halfDone', 'Solutions are open. The second part did not go through. You can finish it now or later.'),
+  /** A window gave no answer, and the stage read since says that nothing went through. */
+  notMoved: () => msg('council.p.move.notMoved', 'This has not gone through yet. You can try again.'),
   opened: () => msg('council.p.move.opened', 'Solutions are open.'),
   datesUnsaved: () => msg('council.p.move.datesUnsaved', 'Solutions are open, but the new dates were not saved.'),
 };

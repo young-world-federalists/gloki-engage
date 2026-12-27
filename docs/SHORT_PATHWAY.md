@@ -46,7 +46,8 @@ matters; it is shown and never counted. In a community of one, nobody else has t
 "Open solutions" runs `set_stage` twice: `problem` to `discussion`, then to `proposals`. Each asks for the passkey.
 If the second fails or is cancelled, the issue sits at `discussion`. It already reads as Solutions, members can add
 and back solutions (the contract allows it), and whoever can move it on sees "Finish opening solutions", which
-makes the second call only. The vote cannot start until that is done.
+makes the second call only, and moves the dates along if they were not moved from the opening on record. A closed window may have been signed, so the page reads the stage by itself before it says
+how far the opening got, and again before it repeats a call. The vote cannot start until that is done.
 
 ## Dates
 
@@ -95,7 +96,8 @@ the line to quote. Agreeing promises nothing and can be undone. Paper and the JS
   reader of raw `get_comments` must use `withoutPledges`, and give it the deleted comments too.
 - **The reducer decides what counts** (`services/pathway/pledges.ts`): updates from the pledger, or from the starter or a
   co-author with `logged: true`; changes from the pledger alone. Anything unclear is left out, never guessed.
-- **Names.** The pledger picks how the page shows them: `full`, `first` (first name) or `member` ("A member", the default).
+- **Names.** The pledger picks how the page shows them: `full`, `first` (first name) or `member` ("A member").
+  There is no default: the form picks nothing for them and cannot be sent without a choice.
   It changes the page only: the comment keeps its author's id. Never print more than was picked.
 - **The aim and the review date** are issue properties, one new key per change (`aim_<ms>_<writer>`, `review_<ms>_<writer>`;
   `services/pathway/resultDates.ts`). The latest aim wins; a review date only moves later.

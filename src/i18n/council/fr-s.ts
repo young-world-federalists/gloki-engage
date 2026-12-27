@@ -23,6 +23,8 @@ const fr: Dictionary = {
   'council.s.missingCount': "ce que nous allons compter",
   'council.s.missingNow': "où on en est aujourd'hui",
   'council.s.causesFailed': "Les causes ne se sont pas chargées : vous ne pouvez pas encore ajouter de solution.",
+  'council.s.causesFailedAgain': "Les causes ne se chargent toujours pas. Vous pouvez attendre et réessayer, ou ajouter une solution en disant vous-même à quoi elle répond.",
+  'council.s.causesUnread': "Les causes ne se sont pas chargées : vous ne pouvez pas en choisir une. Dites ci-dessous à quoi votre solution répond. Cela ne pourra jamais être changé : vous pouvez aussi fermer cette page, attendre et réessayer. Ce que vous avez écrit est conservé.",
   'council.s.issueFailed': "Une partie de ce sujet ne s'est pas chargée : vous ne pouvez pas encore ajouter de solution.",
 };
 

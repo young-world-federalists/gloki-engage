@@ -326,12 +326,16 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
   // failed): the writer ranking and the cause picker wait for it.
   const [discussionReady, setDiscussionReady] = useState(false);
   // The causes could not be read. A short issue says so and waits, because what a solution
-  // answers can never be changed; an older issue goes on as if there were none.
+  // answers can never be changed; an older issue goes on as if there were none. When "Try again"
+  // fails too (a discussion too long for the node to answer), the writer may go on and say it.
   const [causesFailed, setCausesFailed] = useState(false);
   const [causesRetry, setCausesRetry] = useState(0);
   const [retryingCauses, setRetryingCauses] = useState(false);
+  const retryAsked = useRef(false);
+  const [causesFailedAgain, setCausesFailedAgain] = useState(false);
   const handleDiscussionData = useCallback((d: { comments: Comment[]; votes: CommentVote[]; failed?: true }) => {
     setCausesFailed(d.failed === true);
+    setCausesFailedAgain(d.failed === true && retryAsked.current);
     setRetryingCauses(false);
     setDiscussionComments(d.comments);
     setDiscussionVotes(d.votes);
@@ -444,24 +448,31 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
   // ─── Adding a solution ──────────────────────────────────────────────────────
   const draft = useDraft<SolutionDraft>(initiativeId, SOLUTION_DRAFT_FORM, EMPTY_SOLUTION_DRAFT);
   const [addOpen, setAddOpen] = useState(false);
+  const [addWanted, setAddWanted] = useState(false);
   const [added, setAdded] = useState(false);
   // The ids there were when the reader added one: their new solution is the one that is not.
   const awaitingMine = useRef<Set<string> | null>(null);
   const closeAdd = useCallback(() => setAddOpen(false), []);
   // The form needs the causes (its picker) and the issue's properties (which form it is).
   const canOpenAdd = canAct && discussionReady && snap.propertiesKnown && !(short && causesFailed);
+  // Without the causes only when the person asks for it: the form never opens by itself like that.
+  const canGoOn = canAct && snap.propertiesKnown && short && causesFailed && causesFailedAgain;
   const handleOpenAdd = useCallback(() => {
-    if (!canOpenAdd) return;
+    if (!canOpenAdd && !canGoOn) return;
+    setAddWanted(false);
     setAdded(false);
     setAddOpen(true);
-  }, [canOpenAdd]);
+  }, [canOpenAdd, canGoOn]);
   // The box's "Add a solution": a new `openAdd` opens the form, now or as soon as it can (state
   // set while rendering, as React allows for a prop that changed).
   const [openAddSeen, setOpenAddSeen] = useState(openAdd);
-  const [addWanted, setAddWanted] = useState(false);
   if (openAdd !== openAddSeen) {
     setOpenAddSeen(openAdd);
-    if (openAdd !== undefined && canAct) setAddWanted(true);
+    if (openAdd !== undefined && canGoOn) {
+      setAddWanted(false);
+      setAdded(false);
+      setAddOpen(true);
+    } else if (openAdd !== undefined && canAct) setAddWanted(true);
   }
   if (addWanted && (!canAct || canOpenAdd)) {
     setAddWanted(false);
@@ -497,6 +508,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
       void snap.refresh().finally(() => setRetryingIssue(false));
     }
     if (causesFailed) {
+      retryAsked.current = true;
       setRetryingCauses(true);
       setCausesRetry((n) => n + 1);
     }
@@ -764,6 +776,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
         causes={causes}
         closed={closed}
         short={short}
+        causesUnread={short && causesFailed}
         onSubmit={handleAdd}
       />
 
@@ -990,7 +1003,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
             fullWidth
             leftIcon={<Plus size={18} aria-hidden />}
             onClick={handleOpenAdd}
-            disabled={!canOpenAdd}
+            disabled={!canOpenAdd && !canGoOn}
           >
             {addLabel}
           </Button>
@@ -1000,7 +1013,9 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
               <p id={`${uid}-failed`} role="status" className={styles.note}>
                 {issueFailed
                   ? t('council.s.issueFailed', 'Part of this issue did not load, so you cannot add a solution yet.')
-                  : t('council.s.causesFailed', 'The causes did not load, so you cannot add a solution yet.')}
+                  : canGoOn
+                    ? t('council.s.causesFailedAgain', 'The causes still did not load. You can wait and try again, or add a solution and say yourself what it answers.')
+                    : t('council.s.causesFailed', 'The causes did not load, so you cannot add a solution yet.')}
               </p>
               <Button
                 ref={retryButton}

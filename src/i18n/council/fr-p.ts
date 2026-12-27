@@ -52,6 +52,8 @@ const fr: Dictionary = {
   'council.p.move.twoPasskeys': "Cela se fait en deux parties : votre appareil vous demandera votre clé d'accès (passkey) deux fois.",
   'council.p.move.finishDoes': "Les membres peuvent déjà ajouter et soutenir des solutions. Cette étape permet ensuite de voter.",
   'council.p.move.halfDone': "Les solutions sont ouvertes. La deuxième partie n'est pas passée. Vous pouvez la terminer maintenant ou plus tard.",
+  'council.p.move.causesUnread': "Nous n'avons pas pu compter les causes : il n'y en a peut-être pas encore.",
+  'council.p.move.notMoved': "Ce n'est pas encore passé. Vous pouvez réessayer.",
   'council.p.move.opened': "Les solutions sont ouvertes.",
   'council.p.move.datesUnsaved': "Les solutions sont ouvertes, mais les nouvelles dates n'ont pas été enregistrées.",
   'council.p.line.open': "À vous : ouvrez les solutions.",

@@ -32,3 +32,31 @@ export async function openSolutions(move: (to: Step) => Promise<void>, from: 'pr
   }
   return { at: 'proposals' };
 }
+
+/**
+ * What the contract's step, read after a window that gave no answer, says about an opening:
+ * 'open', 'half' (the second move is left), 'past' (someone moved the issue further), 'same'
+ * (nothing went through so far) or 'unknown' (no step came back, or one from before what is known).
+ */
+export type OpeningSoFar = 'open' | 'half' | 'past' | 'same' | 'unknown';
+
+/**
+ * `from` is the contract's step when the opening was asked for, `reached` how far it got for certain
+ * (`OpenOutcome.at`). A closed window may have been signed, so only this says whether to ask again.
+ */
+export function openingSoFar(stage: Step | null, from: 'problem' | 'discussion', reached: 'problem' | 'discussion'): OpeningSoFar {
+  switch (stage) {
+    case 'proposals':
+      return 'open';
+    case 'vote':
+    case 'mandate':
+      return 'past';
+    case 'discussion':
+      return from === 'problem' ? 'half' : 'same';
+    case 'problem':
+      // The first move went through: a node that still answers `problem` is behind.
+      return from === 'problem' && reached === 'problem' ? 'same' : 'unknown';
+    default:
+      return 'unknown';
+  }
+}

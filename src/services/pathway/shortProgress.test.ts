@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { progress } from './progress.ts';
 import { moveEffects, moveRefusal, nextMove, nextShown, type MoveFacts } from './moveEffects.ts';
-import { BOX, MOVING, SHORT, eitherOf, pathwayFormat, shortFormat } from './progressMessages.ts';
+import { BOX, MOVING, SHORT, eitherOf, pathwayFormat, plannedDays, shortFormat } from './progressMessages.ts';
 import { shortSecondsNeeded, type Timetable } from './shortPath.ts';
 import { voteRules } from './decisions.ts';
 import { interpolate, translatePlural } from '../../i18n/plural.ts';
@@ -302,7 +302,12 @@ test('Open solutions: what it does, the warning, when the vote can start', () =>
     does: [...OPENS, `You can start the vote from ${VOTE}.`], warnings: [], refusal: null,
   });
   assert.deepEqual(effects('openSolutions', ready, { causes: 0 }).warnings, ['No causes yet. Solutions will not answer a cause.']);
-  assert.deepEqual(effects('openSolutions', ready, { causes: null }).warnings, []);
+  // Causes that could not be counted never stop it.
+  assert.deepEqual(effects('openSolutions', ready, { causes: null }), {
+    does: [...OPENS, `You can start the vote from ${VOTE}.`],
+    warnings: ['We could not count the causes just now, so there may be none yet.'], refusal: null,
+  });
+  assert.deepEqual(effects('openSolutions', ready).warnings, []);
   // Without the fact, the date is worked out: two days late, seven days from then.
   assert.equal(effects('openSolutions', { ...ready, now: '2027-01-10T15:00:00.000Z' }).does[2], 'You can start the vote from Sun 17 Jan, 18:00 EAT.');
   const early = effects('openSolutions', { ...ready, now: BEFORE });
@@ -357,7 +362,7 @@ test('no sentence here holds a long dash, says "decided" or leaves a gap', () =>
     SHORT.voteCould(d), SHORT.halfOpen(), SHORT.coAuthorWhy(), SHORT.coAuthorAdd(),
     ...[1, 2].flatMap((k) => [SHORT.needDate(k, d), SHORT.needOnly(k)]),
     SHORT.dateOnly(d), SHORT.moveVoteFrom(d), SHORT.opens(), SHORT.opensClosed(), SHORT.voteThen(d), SHORT.twoPasskeys(), SHORT.finishDoes(),
-    SHORT.halfDone(), SHORT.opened(), SHORT.datesUnsaved(), MOVING.label('openSolutions'), MOVING.label('finishSolutions'),
+    SHORT.halfDone(), SHORT.notMoved(), SHORT.causesUnread(), SHORT.opened(), SHORT.datesUnsaved(), MOVING.label('openSolutions'), MOVING.label('finishSolutions'),
   ];
   // Every function of SHORT is in the list above.
   assert.equal(new Set(all.map((m) => m.key)).size, Object.keys(SHORT).length + 4 + 2);
@@ -366,4 +371,28 @@ test('no sentence here holds a long dash, says "decided" or leaves a gap', () =>
     assert.equal(/[\u2013\u2014]|decided|secure|\{\w+\}/i.test(text), false, text);
     assert.ok(m.key.startsWith('council.p.'), m.key);
   }
+});
+
+test('the result: someone who agreed reads so, and is offered a pledge only when they have none', () => {
+  const won = { stage: 'mandate', vote: { outcome: 'winner' } } as const;
+  const fresh = box({ ...won, me: { agreed: false, pledged: false } });
+  assert.equal(fresh.action, 'backMandate');
+  const agreed = box({ ...won, me: { agreed: true, pledged: false } });
+  assert.equal(you(agreed), 'You agree with the result.');
+  assert.equal(agreed.action, 'pledge');
+  assert.equal(status(agreed), status(fresh));
+  // An open pledge, or pledges that are not read yet: nothing is offered.
+  assert.equal(box({ ...won, me: { agreed: true, pledged: true } }).action, null);
+  assert.equal(box({ ...won, me: { agreed: true, pledged: null } }).action, null);
+  // Whoever cannot act keeps their own sentence, and a tie has nothing to agree with.
+  assert.equal(box({ ...won, person: 'nonMember', me: { agreed: true, pledged: false } }).action, 'join');
+  assert.equal(box({ stage: 'mandate', vote: { outcome: 'tied' }, me: { agreed: true, pledged: false } }).action, null);
+});
+
+test('planned dates: a day each, with the time where two fall on one day in the reader\'s zone', () => {
+  assert.deepEqual(plannedDays([T.agreeBy, T.solutionsUntil, T.voteUntil], FMT), ['Fri 8 Jan', 'Fri 15 Jan', 'Wed 20 Jan']);
+  const oneDay = ['2027-01-08T07:00:00.000Z', '2027-01-08T15:00:00.000Z', '2027-01-09T15:00:00.000Z'];
+  assert.deepEqual(plannedDays(oneDay, FMT), ['Fri 8 Jan, 10:00 EAT', AGREE, 'Sat 9 Jan']);
+  // The same moments on two days somewhere else.
+  assert.deepEqual(plannedDays(oneDay.slice(0, 2), pathwayFormat('en', undefined, 'Pacific/Auckland')), ['Fri 8 Jan', 'Sat 9 Jan']);
 });

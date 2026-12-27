@@ -22,18 +22,19 @@
 //
 // A short issue opens its solutions with two moves (openSolutions.ts), under one
 // hold of the reads. When only the first goes through, solutions work already:
-// the row says so, and the move button says "Finish opening solutions".
+// the row says so, and the move button says "Finish opening solutions". After a window with
+// no answer the page reads the stage by itself: a closed window may have been signed.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../../i18n';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { setInitiativeStage } from '../../../store/slices/communitiesSlice';
 import { holdContract } from '../../collaboration/flows/shared/useContractSync';
 import { isDemoDataMode } from '../../../services/dataMode';
-import { appendStageLog, readIssuePlans, saveStagePlan } from '../../../services/contracts/issuePlan';
+import { appendStageLog, readIssuePlans, saveStagePlan, type IssuePlans } from '../../../services/contracts/issuePlan';
 import { pageStatus } from '../../../services/liveSync';
 import { closingTime, logEntryFor, makeStagePlan } from '../../../services/pathway/plan';
 import { moveEffects, nextStep, type MoveFacts } from '../../../services/pathway/moveEffects';
-import { openedTimetable } from '../../../services/pathway/shortPath';
+import { datesDueFrom, openedTimetable } from '../../../services/pathway/shortPath';
 import { saveOpenedTimetable } from '../../../services/contracts/timetable';
 import { MOVING, SHORT, msgText } from '../../../services/pathway/progressMessages';
 import type { ShareClose } from '../../../services/pathway/messages';
@@ -47,7 +48,7 @@ import CloseTimeSheet from './CloseTimeSheet';
 import DateChips from './DateChips';
 import { defaultPlanChip, pickedMoment, planChips, type DatePick } from './dates';
 import MoveDateSheet from './MoveDateSheet';
-import { openSolutions } from './openSolutions';
+import { openSolutions, openingSoFar } from './openSolutions';
 import PlanDateSheet from './PlanDateSheet';
 import StartVoteSheet, { type VoteStarted } from './StartVoteSheet';
 import ShareMessageButton, { ShareSheet } from './ShareMessageButton';
@@ -85,8 +86,8 @@ interface Confirm {
   allocations: Allocations | null;
   /** The contract's stage when it opened: a short issue's confirmation closes once someone else moved it on. */
   from: Step;
-  /** Finishing solutions whose opening is not on record: the dates still have to move along with it. */
-  datesDue?: boolean;
+  /** Finishing solutions: when they opened, as the record has it (null: not on record). */
+  openedAt?: string | null;
 }
 
 interface Done {
@@ -101,6 +102,13 @@ interface Done {
   /** The time solutions opened (ms), while the dates that move along with it are not saved. */
   datesFrom?: number | null;
 }
+
+/** Causes are only counted to warn: on an issue with very many comments that read can fail, and the move goes on. */
+const countable = <T,>(read: Promise<T>): Promise<T | 'unread'> =>
+  read.catch((err: unknown) => {
+    console.error('[NowNext] the causes could not be counted before a move:', err);
+    return 'unread' as const;
+  });
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
@@ -190,6 +198,8 @@ export default function MoveOnPanel({
   const moveButton = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const doneRef = useRef<HTMLDivElement>(null);
+  /** How far an opening is known to have got while one of its answers is lost: the next try reads the stage first. */
+  const lostAt = useRef<'problem' | 'discussion' | null>(null);
   const focusNext = useRef<'title' | 'done' | 'button' | null>(null);
   useEffect(() => {
     const target = focusNext.current;
@@ -244,19 +254,21 @@ export default function MoveOnPanel({
         return;
       }
       const moveFacts: MoveFacts = {};
-      let datesDue = false;
+      let openedAt: string | null = null;
       let allocations: Allocations | null = null;
       if (move === 'toSolutions') {
-        const causes = await readCauses(serverUrl, publicKey, state.issueId, true);
-        if (causes && state.members.length > 0) {
+        const causes = await countable(readCauses(serverUrl, publicKey, state.issueId, true));
+        if (causes === 'unread') moveFacts.causes = null;
+        else if (causes && state.members.length > 0) {
           moveFacts.causePeople = causes.people.filter((p) => state.members.some((m) => same(m, p))).length;
         }
       } else if (move === 'openSolutions') {
         // Null is a demo issue nobody has named a cause on yet (its part does not exist).
-        moveFacts.causes = (await readCauses(serverUrl, publicKey, state.issueId))?.causes ?? 0;
+        const causes = await countable(readCauses(serverUrl, publicKey, state.issueId));
+        moveFacts.causes = causes === 'unread' ? null : (causes?.causes ?? 0);
       } else if (move === 'finishSolutions') {
-        // Whoever opened them left before the record and the dates were written (a closed page).
-        datesDue = logEntryFor(plans.log, 'discussion') === null;
+        // Whoever opened them may have left before the record or the dates were written (a closed page).
+        openedAt = logEntryFor(plans.log, 'discussion')?.at ?? null;
       } else if ((move === 'endVote' || move === 'publish') && !state.secret) {
         const vote = await readOpenVote(serverUrl, publicKey, state.issueId, true);
         if (vote) {
@@ -269,7 +281,9 @@ export default function MoveOnPanel({
       }
       const target = nextStep(stage);
       setPlanPick(target === 'discussion' || target === 'proposals' ? { kind: 'chip', id: defaultPlanChip(target) } : { kind: 'none' });
-      setConfirm({ move, facts: moveFacts, allocations, from: contractStage, datesDue });
+      // The stage was just read.
+      lostAt.current = null;
+      setConfirm({ move, facts: moveFacts, allocations, from: contractStage, openedAt });
       focusNext.current = 'title';
     } catch (err) {
       console.error('[NowNext] check before a move failed:', err);
@@ -356,9 +370,10 @@ export default function MoveOnPanel({
 
   /**
    * Solutions are open (`at` 'proposals') or half open ('discussion'): the record, the dates that
-   * move along when they opened late, the step on screen, focus on the row that says so.
+   * move along when they opened late (`openedAt`: the opening as the record has it, if it does),
+   * the step on screen, focus on the row that says so.
    */
-  const afterOpening = async (at: 'discussion' | 'proposals', how: { skipLog: boolean; leavesProblem: boolean; dates: boolean }, release: () => void) => {
+  const afterOpening = async (at: 'discussion' | 'proposals', how: { skipLog: boolean; leavesProblem: boolean; openedAt: string | null }, release: () => void) => {
     if (!serverUrl || !publicKey) return;
     const now = Date.now();
     dispatch(setInitiativeStage({ initiativeId: state.issueId, stage: at }));
@@ -372,14 +387,14 @@ export default function MoveOnPanel({
         entryLeft = entry;
       }
     }
-    // Opened on time, no date changes: nothing to read or write.
-    let datesFrom: number | null = null;
-    if (how.dates && short && openedTimetable(short, now) !== short) {
+    // Opened on time, or moved already: nothing to read or write.
+    let datesFrom = short ? datesDueFrom(short, how.openedAt, now) : null;
+    if (datesFrom !== null) {
       try {
-        await saveOpenedTimetable(serverUrl, publicKey, state.issueId, now);
+        await saveOpenedTimetable(serverUrl, publicKey, state.issueId, datesFrom);
+        datesFrom = null;
       } catch (err) {
         console.error('[NowNext] dates not saved after opening solutions:', err);
-        datesFrom = now;
       }
     }
     release();
@@ -395,7 +410,8 @@ export default function MoveOnPanel({
     if (!asking || !opening || !serverUrl || !publicKey || moving) return;
     // The page's own events already say that someone else moved it: no passkey is asked for nothing.
     const live = state.snapshot.liveStage;
-    if (isLater(live, asking.from)) {
+    // (After a lost answer that may be this page's own move: the read below tells.)
+    if (!lostAt.current && isLater(live, asking.from)) {
       setConfirm(null);
       setFailure(null);
       setOtherMoved(live);
@@ -407,20 +423,47 @@ export default function MoveOnPanel({
     setFailure(null);
     const release = holdContract(state.issueId);
     try {
+      if (lostAt.current) {
+        // An earlier window may have been signed after the last look: never the same move without reading first.
+        let again = false;
+        try {
+          again = await showSoFar(await readIssuePlans(serverUrl, publicKey, state.issueId), asking, lostAt.current, release);
+        } catch (err) {
+          console.error('[NowNext] check before opening solutions again failed:', err);
+          setFailure({ text: t('pathway.nowNext.checkFailed', 'We could not check the issue just now. Try again.'), unsure: false });
+        }
+        if (!again) return;
+        setFailure(null);
+      }
       const outcome = await openSolutions(async (to) => {
         markOwnMove(state.issueId, to);
         await moveIssue(serverUrl, publicKey, state.issueId, to);
       }, from);
       if (outcome.at === 'proposals') {
-        await afterOpening('proposals', { skipLog: false, leavesProblem: from === 'problem', dates: from === 'problem' || !!asking.datesDue }, release);
+        await afterOpening('proposals', { skipLog: false, leavesProblem: from === 'problem', openedAt: asking.openedAt ?? null }, release);
         return;
       }
       console.error('[NowNext] opening solutions stopped:', outcome.error);
-      clearOwnMove(state.issueId, outcome.at === 'problem' ? 'discussion' : 'proposals');
+      const failed: Step = outcome.at === 'problem' ? 'discussion' : 'proposals';
       const why = moveFailure(outcome.error, t);
-      if (outcome.at === 'discussion' && from === 'problem' && !why.unsure) {
+      // Whatever went wrong, the next try reads the stage before it asks for a move again.
+      lostAt.current = outcome.at;
+      if (why.unsure) {
+        // A closed window may have been signed: the stage says how far it got.
+        try {
+          await showSoFar(await readIssuePlans(serverUrl, publicKey, state.issueId), asking, outcome.at, release);
+        } catch (err) {
+          console.error('[NowNext] check after opening solutions failed:', err);
+          clearOwnMove(state.issueId, failed);
+          setFailure(why);
+        }
+        return;
+      }
+      clearOwnMove(state.issueId, failed);
+      if (outcome.at === 'discussion' && from === 'problem') {
         // Not an error: solutions work already, and the rest can be done at any time.
-        await afterOpening('discussion', { skipLog: false, leavesProblem: true, dates: true }, release);
+        lostAt.current = null;
+        await afterOpening('discussion', { skipLog: false, leavesProblem: true, openedAt: null }, release);
         return;
       }
       setFailure(why);
@@ -430,41 +473,54 @@ export default function MoveOnPanel({
     }
   };
 
-  // "Check again" after a lost answer to either move: the stage says how far it got.
+  /**
+   * Shows how far an opening got, from the issue as just read, after an answer was lost.
+   * True when nothing went through so far: only then may a move be asked for again.
+   */
+  const showSoFar = async (plans: IssuePlans, asked: Confirm, reached: 'problem' | 'discussion', release: () => void): Promise<boolean> => {
+    const from = asked.from === 'problem' ? 'problem' : 'discussion';
+    const soFar = openingSoFar(plans.stage, from, reached);
+    if (soFar === 'open' || soFar === 'half') {
+      const at = soFar === 'open' ? 'proposals' : 'discussion';
+      const opened = logEntryFor(plans.log, 'discussion');
+      lostAt.current = null;
+      if (soFar === 'half') clearOwnMove(state.issueId, 'proposals');
+      setFailure(null);
+      await afterOpening(at, {
+        skipLog: logEntryFor(plans.log, at) !== null,
+        leavesProblem: from === 'problem' && (at === 'discussion' || !opened),
+        openedAt: (opened ?? logEntryFor(plans.log, at))?.at ?? null,
+      }, release);
+      return false;
+    }
+    clearOwnMove(state.issueId);
+    if (soFar === 'past') {
+      lostAt.current = null;
+      setFailure(null);
+      setConfirm(null);
+      setOtherMoved(plans.stage);
+      release();
+      await state.snapshot.refresh();
+      state.snapshot.show();
+      return false;
+    }
+    setFailure(soFar === 'same'
+      ? { text: msgText(t, tn, SHORT.notMoved()), unsure: false }
+      : { text: t('pathway.nowNext.moveUnsure', 'We could not confirm that the issue moved on. Check before you try again.'), unsure: true });
+    return soFar === 'same';
+  };
+
+  // "Check again", when the page's own check after a lost answer failed too.
   const checkOpening = async () => {
     if (!confirm || !serverUrl || !publicKey || moving) return;
-    const { from } = confirm;
     setMoving(true);
+    const release = holdContract(state.issueId);
     try {
-      const plans = await readIssuePlans(serverUrl, publicKey, state.issueId);
-      const noted = logEntryFor(plans.log, 'discussion') !== null;
-      if (plans.stage === 'proposals' || (plans.stage === 'discussion' && from === 'problem')) {
-        const at = plans.stage;
-        setFailure(null);
-        const release = holdContract(state.issueId);
-        try {
-          await afterOpening(at, {
-            skipLog: logEntryFor(plans.log, at) !== null,
-            leavesProblem: from === 'problem' && (at === 'discussion' || !noted),
-            dates: from === 'problem' ? !noted : !!confirm.datesDue,
-          }, release);
-        } finally {
-          release();
-        }
-      } else if (isLater(plans.stage, 'proposals')) {
-        clearOwnMove(state.issueId);
-        setFailure(null);
-        setConfirm(null);
-        setOtherMoved(plans.stage);
-        await state.snapshot.refresh();
-        state.snapshot.show();
-      } else if (plans.stage === from) {
-        // Nothing happened: the confirmation is there to try again.
-        setFailure(null);
-      }
+      await showSoFar(await readIssuePlans(serverUrl, publicKey, state.issueId), confirm, lostAt.current ?? (confirm.from === 'problem' ? 'problem' : 'discussion'), release);
     } catch (err) {
       setFailure(moveFailure(err, t));
     } finally {
+      release();
       setMoving(false);
     }
   };
@@ -563,8 +619,9 @@ export default function MoveOnPanel({
   };
 
   const effects = asking ? moveEffects(asking.move, input, asking.facts, format) : null;
-  // Finishing an opening that is not on record moves the dates along too: say from when the vote can start.
-  const finishDates = asking?.datesDue && short ? openedTimetable(short, Date.parse(input.now)) : null;
+  // Finishing may still have to move the dates along: say from when the vote can start.
+  const finishFrom = opening === 'finishSolutions' && short ? datesDueFrom(short, asking?.openedAt, Date.parse(input.now)) : null;
+  const finishDates = finishFrom !== null && short ? openedTimetable(short, finishFrom) : null;
   // An answer was lost: another try waits until "Check again" has read how far it got (short issues).
   const mustCheck = !!opening && !!failure?.unsure;
   const tools = usableTools(row.more, { canEditProblem: !!onEditProblem, isStarter: state.isStarter, canTell: !!tell.message });
@@ -603,7 +660,7 @@ export default function MoveOnPanel({
             <>
               {effects.warnings.map((w) => <p key={w.key} className={styles.warningNote}>{msgText(t, tn, w)}</p>)}
               {effects.does.map((d) => <p key={d.key} className={styles.does}>{msgText(t, tn, d)}</p>)}
-              {finishDates && finishDates !== short && (
+              {finishDates && (
                 <p className={styles.does}>{msgText(t, tn, SHORT.voteThen(format.time(finishDates.solutionsUntil)))}</p>
               )}
               {opening === 'openSolutions' && !isDemoDataMode() && <p className={styles.does}>{msgText(t, tn, SHORT.twoPasskeys())}</p>}

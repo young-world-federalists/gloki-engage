@@ -20,7 +20,7 @@ export interface Msg {
   count?: number;
 }
 
-export type ActionId = 'second' | 'addCause' | 'addSolution' | 'toBallot' | 'backMandate' | 'getVerified' | 'join' | 'newIssueFrom';
+export type ActionId = 'second' | 'addCause' | 'addSolution' | 'toBallot' | 'backMandate' | 'pledge' | 'getVerified' | 'join' | 'newIssueFrom';
 export type MoveId = 'toCauses' | 'toSolutions' | 'startVote' | 'endVote' | 'publish' | 'openSolutions' | 'finishSolutions';
 export type AuthorTool = 'planDate' | 'moveDate' | 'changeClose' | 'editProblem' | 'addMover' | 'tellMembers';
 
@@ -51,7 +51,16 @@ export interface ProgressInput {
   firstMover: string;
   /** For a mover: the other movers' names ("Only you and {names} can …"); '' or absent when they move it alone. */
   otherMovers?: string;
-  me: { seconded: 'up' | 'down' | null; voted: boolean; vouches: number; vouchesNeeded: number };
+  me: {
+    seconded: 'up' | 'down' | null;
+    voted: boolean;
+    vouches: number;
+    vouchesNeeded: number;
+    /** At the Mandate, as the page's own section has read it: they agree with the result. Absent: not known. */
+    agreed?: boolean;
+    /** The same for an open pledge of theirs; null while not read. */
+    pledged?: boolean | null;
+  };
   counts: {
     members: number;
     seconds: number;

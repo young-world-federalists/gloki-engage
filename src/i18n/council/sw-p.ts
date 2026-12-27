@@ -52,6 +52,8 @@ const sw: Dictionary = {
   'council.p.move.twoPasskeys': "Hili linafanyika kwa sehemu mbili, kwa hiyo kifaa chako kitaomba ufunguo wako wa kuingia (passkey) mara mbili.",
   'council.p.move.finishDoes': "Wanachama tayari wanaweza kuongeza na kuunga mkono suluhisho. Hili linawezesha kura.",
   'council.p.move.halfDone': "Suluhisho zimefunguliwa. Sehemu ya pili haikufanikiwa. Unaweza kuikamilisha sasa au baadaye.",
+  'council.p.move.causesUnread': "Hatukuweza kuhesabu sababu kwa sasa, kwa hiyo huenda bado hakuna.",
+  'council.p.move.notMoved': "Hili bado halijafanikiwa. Unaweza kujaribu tena.",
   'council.p.move.opened': "Suluhisho zimefunguliwa.",
   'council.p.move.datesUnsaved': "Suluhisho zimefunguliwa, lakini tarehe mpya hazikuhifadhiwa.",
   'council.p.line.open': "Zamu yako: fungua suluhisho.",

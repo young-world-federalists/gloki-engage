@@ -210,6 +210,18 @@ export function openedTimetable(t: Timetable, now: number): Timetable {
 }
 
 /**
+ * After solutions opened: the time (ms) the later dates still have to move along from, or null when
+ * they stand as they should. `loggedAt` is the opening as the issue's record has it, so a page
+ * closed between the record and the dates is put right later; with no record it is `now`.
+ */
+export function datesDueFrom(t: Timetable, loggedAt: string | null | undefined, now: number): number | null {
+  const logged = loggedAt ? Date.parse(loggedAt) : NaN;
+  // A record from the future (a wrong clock) never gives solutions more than their time.
+  const from = Number.isNaN(logged) ? now : Math.min(logged, now);
+  return openedTimetable(t, from) === t ? null : from;
+}
+
+/**
  * When a vote started at `now` (ms) closes: the planned time, or, over an hour
  * late, its full length from now. Never under 24 hours away, so a vote planned
  * for exactly 24 hours and started some minutes late closes a little later.

@@ -2,7 +2,7 @@
 //   npm run test:council
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openSolutions } from './openSolutions.ts';
+import { openSolutions, openingSoFar } from './openSolutions.ts';
 import type { Step } from '../../../types/pathway.ts';
 
 /** A `move` that keeps what it was asked, and throws at `failAt`. */
@@ -51,4 +51,24 @@ test('the second move starts only when the first has ended', async () => {
     log.push(`done ${to}`);
   }, 'problem');
   assert.deepEqual(log, ['ask discussion', 'done discussion', 'ask proposals', 'done proposals']);
+});
+
+test('after a window with no answer, the step read says how far the opening got', () => {
+  // The first window: nothing is certain. A closed one may have been signed.
+  assert.equal(openingSoFar('problem', 'problem', 'problem'), 'same');
+  assert.equal(openingSoFar('discussion', 'problem', 'problem'), 'half');
+  // The second window, right after the first move.
+  assert.equal(openingSoFar('discussion', 'problem', 'discussion'), 'half');
+  assert.equal(openingSoFar('proposals', 'problem', 'discussion'), 'open');
+  // A node that is behind what this page knows never leads to the first move again.
+  assert.equal(openingSoFar('problem', 'problem', 'discussion'), 'unknown');
+  // Finishing a half-open issue.
+  assert.equal(openingSoFar('discussion', 'discussion', 'discussion'), 'same');
+  assert.equal(openingSoFar('proposals', 'discussion', 'discussion'), 'open');
+  assert.equal(openingSoFar('problem', 'discussion', 'discussion'), 'unknown');
+  for (const from of ['problem', 'discussion'] as const) {
+    assert.equal(openingSoFar('vote', from, 'discussion'), 'past');
+    assert.equal(openingSoFar('mandate', from, 'discussion'), 'past');
+    assert.equal(openingSoFar(null, from, from), 'unknown');
+  }
 });

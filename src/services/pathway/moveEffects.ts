@@ -15,7 +15,7 @@ import { MOVING, SHORT, englishFormat, type PathwayFormat } from './progressMess
 export interface MoveFacts {
   /** To Solutions: members who added or agreed with a cause. */
   causePeople?: number | null;
-  /** Open solutions (a short issue): the causes named so far; 0 gives the warning. */
+  /** To Solutions or open solutions: the causes named so far; 0 gives the warning, null says that they could not be counted. */
   causes?: number | null;
   /** Open solutions: when the vote can start once they are open (`openedTimetable`). Left out: worked out here. */
   solutionsUntil?: string | null;
@@ -197,7 +197,8 @@ export function moveEffects(
       break;
 
     case 'toSolutions': {
-      if (counts.causes === 0) warnings.push(MOVING.warnNoCauses());
+      if (facts.causes === null) warnings.push(SHORT.causesUnread());
+      else if (counts.causes === 0) warnings.push(MOVING.warnNoCauses());
       else if (typeof facts.causePeople === 'number' && facts.causePeople * 2 < counts.members) {
         warnings.push(MOVING.warnFewCauses(facts.causePeople, counts.members));
       }
@@ -206,7 +207,8 @@ export function moveEffects(
     }
 
     case 'openSolutions': {
-      if (facts.causes === 0) warnings.push(MOVING.warnNoCauses());
+      if (facts.causes === null) warnings.push(SHORT.causesUnread());
+      else if (facts.causes === 0) warnings.push(MOVING.warnNoCauses());
       does.push(SHORT.opens(), SHORT.opensClosed());
       const voteFrom = facts.solutionsUntil
         ?? (input.short ? openedTimetable(input.short.timetable, Date.parse(input.now)).solutionsUntil : null);

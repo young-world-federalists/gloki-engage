@@ -56,6 +56,8 @@ interface AddSolutionFormProps {
   closed: boolean;
   /** The issue follows the short pathway (docs/SHORT_PATHWAY.md): the count and where it is now are asked. Default false. */
   short?: boolean;
+  /** Short issues: the causes could not be read, and the writer goes on by saying what it answers. */
+  causesUnread?: boolean;
   /** Adds the solution. Rejects with the write's error; the form then stays open with the text. */
   onSubmit: (solution: NewSolution) => Promise<void>;
 }
@@ -92,7 +94,7 @@ type Field = ShortGap;
  * named so far, offers "Something else" with a reason, and asks what will be
  * counted and where that is now. Without it nothing here differs from before.
  */
-const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draft, causes, closed, short = false, onSubmit }) => {
+const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draft, causes, closed, short = false, causesUnread = false, onSubmit }) => {
   const { t, locale } = useI18n();
   const uid = useId();
   const [missing, setMissing] = useState<Field[]>([]);
@@ -301,7 +303,11 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
                   </ul>
                 </>
               ) : (
-                <p className={styles.note}>{t('council.s.noCauses', 'No causes have been named yet.')}</p>
+                <p className={styles.note}>
+                  {causesUnread
+                    ? t('council.s.causesUnread', 'The causes did not load, so you cannot choose one. Say below what your solution answers. This can never be changed, so you can also close this, wait and try again. What you typed is kept.')
+                    : t('council.s.noCauses', 'No causes have been named yet.')}
+                </p>
               )}
             </div>
           ) : causeField}
