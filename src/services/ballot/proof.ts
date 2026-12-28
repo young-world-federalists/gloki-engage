@@ -33,6 +33,12 @@ export interface ProveInput {
   singleThread?: boolean;
 }
 
+// snarkjs makes a WebAssembly memory of 2 GB for every proof unless told a size, for circuits built
+// with circom 1. Semaphore's circuit brings its own memory and never touches that one. Chrome on
+// Linux lets a tab hold 8 GB on a computer with 16 GB or less, and a vote makes three proofs, so
+// the tab died with "Aw, Snap! SIGILL" (28 Dec 2026). One page (64 KB) is the least snarkjs takes.
+const WITNESS_OPTIONS = { memorySize: 1 };
+
 export async function proveMembership(input: ProveInput): Promise<MembershipProof> {
   const path = membershipPath(input.roll, input.identity.commitment);
   const { proof, publicSignals } = await groth16.fullProve(
@@ -47,7 +53,7 @@ export async function proveMembership(input: ProveInput): Promise<MembershipProo
     input.artifacts.wasm,
     input.artifacts.zkey,
     undefined,
-    undefined,
+    WITNESS_OPTIONS,
     { singleThread: input.singleThread ?? false },
   );
   if (BigInt(publicSignals[0]) !== path.root) throw new BallotError('not-on-roll', 'the proof was made for another roll');
