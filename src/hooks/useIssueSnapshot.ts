@@ -40,7 +40,7 @@ import { useAppSelector } from '../store/hooks';
 import { getInitiativeRoles } from '../services/initiativeRoles';
 import { takeIssueRoles, useIssueMoverDetail } from './useIssueMovers';
 import type { IssueDetails, IssueSnapshot, Step } from '../types/pathway';
-import { resultDueAt } from '../services/pathway/plan';
+import { resultDueAt, resultIsOut, shownStage } from '../services/pathway/plan';
 
 /** The snapshot, plus a read on demand ("Try again", "Check again", after your own write in demo). */
 export interface LiveIssueSnapshot extends IssueSnapshot {
@@ -290,8 +290,12 @@ async function readOnce(entry: Entry): Promise<void> {
   ]);
   if (rolesRead.status === 'fulfilled') takeIssueRoles(entry, rolesRead.value, startedAt);
   const details = detailsRead.status === 'fulfilled' ? detailsOf(detailsRead.value, entry.demo) : null;
-  const stage = stageRead.status === 'fulfilled' ? stepOf(stageRead.value) : null;
   const properties = propertiesRead.status === 'fulfilled' ? propertiesOf(propertiesRead.value) : null;
+  const known = properties ?? (entry.values.propertiesKnown ? entry.values.properties : null);
+  // The layer answers with the Result once a kept closing time has passed; this keeps to it whatever
+  // layer answered, so a page that showed the Result never goes back to the Vote.
+  const read = stageRead.status === 'fulfilled' ? stepOf(stageRead.value) : null;
+  const stage = read === 'vote' && known ? stepOf(shownStage(read, known)) : read;
   const tallyOk = tallyRead.status === 'fulfilled';
   const allRead = !!details && !!stage && !!properties && tallyOk;
 
@@ -313,6 +317,13 @@ async function readOnce(entry: Entry): Promise<void> {
     } else if (stage !== was.liveStage) {
       next.liveStage = stage;
       next.stageChange = stage === was.shownStage ? null : { from: was.shownStage, to: stage, at: new Date(now).toISOString() };
+      // A vote that closed at its kept time: nobody moved it, and nothing a reader was doing can still be
+      // sent, so the page turns to the Result at once rather than hold the ballot with a notice. The box
+      // says it through the page's status region (NowNextBox).
+      if (was.liveStage === 'vote' && was.shownStage === 'vote' && stage === 'mandate' && known && resultIsOut(known, 'vote', now)) {
+        next.shownStage = stage;
+        next.stageChange = null;
+      }
     }
     entry.stageKnown = true;
   }

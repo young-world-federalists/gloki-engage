@@ -24,6 +24,7 @@ const sw: Dictionary = {
   'council.v.voteFixedPast': "Kura ilifungwa {date}. Matokeo yanaonekana hapa yenyewe.",
   'council.v.voteAfterCount': "Kura zikishahesabiwa, matokeo yanaonekana hapa yenyewe.",
   'council.v.resultByItself': "Hakuna cha kubonyeza: matokeo yanaonekana yenyewe kura zikishahesabiwa.",
+  'council.v.closedHere': 'Upigaji kura umefungwa. Matokeo yanaonekana hapa.',
   'council.v.countingTitle': 'Upigaji kura umefungwa',
   'council.v.counting': "Masanduku ya kura yanafungua kura. Matokeo yataonekana hapa yenyewe, hakuna anayehitaji kuyachapisha.",
   'council.v.createByHand': "Wewe au mwandishi mwenza mnafungua suluhisho na kuanzisha kura. Kura ikifungwa, matokeo yanaonekana yenyewe.",

@@ -24,6 +24,7 @@ const fr: Dictionary = {
   'council.v.voteFixedPast': "Le vote s'est terminé le {date}. Le résultat s'affiche ici tout seul.",
   'council.v.voteAfterCount': "Une fois les bulletins comptés, le résultat s'affiche ici tout seul.",
   'council.v.resultByItself': "Rien à faire : le résultat s'affiche tout seul quand les bulletins sont comptés.",
+  'council.v.closedHere': "Le vote est terminé. Le résultat s'affiche ici.",
   'council.v.countingTitle': 'Le vote est terminé',
   'council.v.counting': "Les urnes ouvrent les bulletins. Le résultat s'affichera ici tout seul, personne n'a besoin de le publier.",
   'council.v.createByHand': "Vous ou un coauteur ouvrez les solutions et lancez le vote. À la fin du vote, le résultat s'affiche tout seul.",

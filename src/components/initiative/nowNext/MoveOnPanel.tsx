@@ -34,7 +34,7 @@ import { appendStageLog, readIssuePlans, saveStagePlan, type IssuePlans } from '
 import { pageStatus } from '../../../services/liveSync';
 import { closingTime, logEntryFor, makeStagePlan } from '../../../services/pathway/plan';
 import { isPast, moveEffects, nextStep, secondsMissing, type MoveFacts } from '../../../services/pathway/moveEffects';
-import { datesDueFrom, openedTimetable } from '../../../services/pathway/shortPath';
+import { datesDueFrom, openedTimetable, pathStage } from '../../../services/pathway/shortPath';
 import { saveOpenedTimetable } from '../../../services/contracts/timetable';
 import { MOVING, SHORT, msgText } from '../../../services/pathway/progressMessages';
 import type { ShareClose } from '../../../services/pathway/messages';
@@ -634,17 +634,20 @@ export default function MoveOnPanel({
   const tools = usableTools(row.more, { canEditProblem: !!onEditProblem, isStarter: state.isStarter, canTell: !!tell.message });
   // At the Mandate the one thing left is telling the members: its button is in the row
   // (after a move the success row has it), so "More for authors" is not needed for it.
-  const tellHere = stage === 'mandate' && !!tell.message && !done;
-  const moreTools = tellHere || (done && stage === 'mandate') ? tools.filter((tool) => tool !== 'tellMembers') : tools;
+  // The success row speaks for the step this page moved the issue to. Once the issue is past it (a vote
+  // whose result showed by itself at its close, or someone else's move), it would say an old move.
+  const moved = done && !isLater(stage, pathStage(done.stage, !!short)) ? done : null;
+  const tellHere = stage === 'mandate' && !!tell.message && !moved;
+  const moreTools = tellHere || (moved && stage === 'mandate') ? tools.filter((tool) => tool !== 'tellMembers') : tools;
   const whyId = `${state.issueId}-move-why`;
   const sentence = addedYou && stage !== 'mandate' ? addedYou : msgText(t, tn, row.sentence);
 
   return (
     <div className={styles.authorRow}>
-      {done && (
+      {moved && (
         <MovedRow
           state={state}
-          done={done}
+          done={moved}
           retrying={retrying}
           onRetryLog={() => void retryLog()}
           onRetryPlan={() => void retryPlan()}
@@ -711,7 +714,7 @@ export default function MoveOnPanel({
         <>
           {/* One paragraph: who moves it on, why not yet, then "More for authors" at its end.
               Right after the move to the Mandate the success row says it all. */}
-          {!(done && stage === 'mandate' && moreTools.length === 0) && (
+          {!(moved && stage === 'mandate' && moreTools.length === 0) && (
           <p className={styles.you}>
             {/* The offer of a co-author says already that this person moves it on alone, and the box keeps to its height. */}
             {!row.offerCoAuthor && sentence}

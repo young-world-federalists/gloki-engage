@@ -22,6 +22,7 @@ import { pageStatus } from '../../../services/liveSync';
 import { isDemoDataMode } from '../../../services/dataMode';
 import { useDemoLink } from '../../../hooks/useDemoMode';
 import { progress } from '../../../services/pathway/progress';
+import { resultIsOut } from '../../../services/pathway/plan';
 import { everyoneVoted, isPast, nextShown, secondsMissing, voteClosedNow } from '../../../services/pathway/moveEffects';
 import { BOX, SHORT, msg, msgText, msgsText } from '../../../services/pathway/progressMessages';
 import type { ReadyReason } from '../../../services/pathway/messages';
@@ -272,6 +273,18 @@ export default function NowNextBox({
   useEffect(() => {
     if (caughtUp) show();
   }, [caughtUp, show]);
+
+  // A vote that closed at its kept time turns the page to its Result with no notice (useIssueSnapshot):
+  // said once through the page's status region, so a reader who does not see the page change hears it.
+  const shownStep = snapshot.loadState === 'ready' ? snapshot.shownStage : null;
+  const lastStep = useRef<Step | null>(null);
+  useEffect(() => {
+    const was = lastStep.current;
+    lastStep.current = shownStep;
+    if (was === 'vote' && shownStep === 'mandate' && resultIsOut(snapshot.properties, 'vote')) {
+      pageStatus.say(t('council.v.closedHere', 'Voting has closed. The result shows here.'));
+    }
+  }, [shownStep, snapshot.properties, t]);
 
   // The event stream: off for a while, or reconnecting for over 10 s.
   const closed = useHeldFor(!demo && state.status === 'ready' && snapshot.stream === 'closed', CLOSED_SHOWN_MS);
