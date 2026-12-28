@@ -206,8 +206,11 @@ export function useMandate(
   const secret = typeof ballotLink === 'string' && ballotLink.trim() !== '';
   // An open members vote is counted from the ballots of the people on its list (services/pathway/voters.ts).
   const wantsList = !!plan && needsVoterList(plan, secret);
-  const listed = wantsList && plan?.kind === 'plan' && plan.plan.v === 2 ? plan.plan.listed : null;
-  const { members, state: listState, reload } = useMemberList(wantsList ? communityId : undefined, listed ?? 0);
+  // A secret one is counted from its roll, but its result still says how many people on the list are
+  // verified (`verifiedVoters`), so the list is read for it too. The same read for every reader.
+  const readsList = !!plan && needsVoterList(plan, false);
+  const listed = readsList && plan?.kind === 'plan' && plan.plan.v === 2 ? plan.plan.listed : null;
+  const { members, state: listState, reload } = useMemberList(readsList ? communityId : undefined, listed ?? 0);
   const voters = useMemo(
     () => (listed === null ? null : votersOf({ who: 'members', listed, members, isVerified: () => false, trustKnown: () => false })),
     [listed, members],
@@ -221,9 +224,9 @@ export function useMandate(
     return voters.filter((id) => trustOf(id) === 'verified').length;
   }, [voters, trustOf, trustKnown]);
   const refresh = useCallback(() => {
-    if (wantsList) void reload();
+    if (readsList) void reload();
     readAgain();
-  }, [wantsList, reload, readAgain]);
+  }, [readsList, reload, readAgain]);
 
   const log = useMemo(() => parseStageLog(src?.properties[STAGE_LOG_PROPERTY]), [src]);
 
