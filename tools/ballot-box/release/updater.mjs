@@ -44,9 +44,9 @@
 // A keeper pauses all of this with `touch /etc/gloki-box/PAUSE` and resumes
 // by deleting the file. What the updater last did is in the box's /health
 // (`update`), so the watcher can see it from outside.
-import { execFile as execFileCb } from 'node:child_process';
+import { execFile as execFileCb, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { realpathSync } from 'node:fs';
+import { mkdirSync, realpathSync } from 'node:fs';
 import { mkdir, open, readFile, readlink, readdir, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { delimiter, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -76,6 +76,25 @@ export const DEFAULTS = {
   state: '/var/lib/gloki-box-updater/state.json',
   health_wait_s: 120,
 };
+
+/** Held by an updater run and by install.sh, from start to end: two at once could each take the other's switch for a failure. */
+const LOCK = '/var/lib/gloki-box-updater/lock';
+const LOCK_TAKEN = 75; // what flock answers when another run holds it
+
+/**
+ * Runs this same command again under flock(1), which lets go of the lock when
+ * the command ends, however it ends. Returns its exit code; a run that finds
+ * the lock taken does nothing, and that is no failure. LOCK_TAKEN is told
+ * apart from the command's own codes (0, 1, 2).
+ */
+export function underLock(lock, command, args, env = process.env) {
+  mkdirSync(dirname(lock), { recursive: true, mode: 0o700 });
+  const out = spawnSync('flock', ['-n', '-E', String(LOCK_TAKEN), lock, command, ...args], { stdio: 'inherit', env: { ...env, GLOKI_BOX_LOCKED: '1' } });
+  if (out.error) throw new Error(`cannot take the lock ${lock}: ${out.error.message}`);
+  if (out.status !== LOCK_TAKEN) return out.status ?? 1;
+  console.log('another updater run, or install.sh, is at work on this box: nothing was done');
+  return 0;
+}
 
 const HOUR = 3600;
 const DAY = 24 * HOUR;
@@ -576,7 +595,8 @@ async function finishSwitch(config, m, state, installed, askBusy, report) {
   let h = await healthOf(config, m);
   if (installed !== s.version) {
     // The switch never happened, or the way back was cut short before its restart.
-    if (isUp(h) && h.body.version === s.version) await m.run('systemctl', ['restart', config.service]);
+    // The stand-in of a new version that cannot start counts too: it would go on trying that version for ever.
+    if (h?.body?.version === s.version) await m.run('systemctl', ['restart', config.service]);
     delete state.switching;
     await saveState(config, m, state);
     return state.bad.includes(s.version) ? report({ status: 'rolled back', version: installed, refused: s.version, message: `${s.version} did not come up well; the box runs ${installed} again` }) : null;
@@ -617,6 +637,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
     console.error('usage: updater.mjs run|status [config]');
     process.exit(2);
   }
+  // What a run started by hand unpacks must be readable by the box's user, whatever root's own umask is.
+  process.umask(0o022);
+  if (command === 'run' && process.env.GLOKI_BOX_LOCKED !== '1') process.exit(underLock(LOCK, process.execPath, process.argv.slice(1)));
   const config = JSON.parse(await readFile(file, 'utf8'));
   const out = await runOnce(config, machine(), { dryRun: command === 'status' });
   console.log(JSON.stringify(out, null, 2));

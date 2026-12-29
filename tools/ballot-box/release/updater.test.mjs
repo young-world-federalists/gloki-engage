@@ -3,13 +3,13 @@
 //   node --test tools/ballot-box/release/updater.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, readlink, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pack } from './tar.mjs';
-import { NAMESPACE, compareVersions, machine, runOnce } from './updater.mjs';
+import { NAMESPACE, compareVersions, machine, runOnce, underLock } from './updater.mjs';
 
 const T0 = 1_800_000_000;
 const HOUR = 3600;
@@ -637,4 +637,30 @@ test('node and npm are found when the PATH does not name them', async () => {
   } finally {
     process.env.PATH = PATH;
   }
+});
+
+test('a roll-back cut short before its restart: the stand-in of the version that cannot start is restarted too', async () => {
+  const w = await world();
+  // As goBack leaves it on disk when it is stopped right after it moved the link back.
+  await writeFile(w.config.state, JSON.stringify({ seen: {}, bad: ['1.0.1'], switching: { version: '1.0.1', id: 'x', from: '1.0.0', previous: join(w.config.home, 'releases/1.0.0'), was_up: true, before: [] } }));
+  const { fetch } = w.machine;
+  w.machine.fetch = async (url) => (url === w.config.health && w.restarts === 0 ? Response.json({ ok: false, start: 'failed', version: '1.0.1' }, { status: 503 }) : fetch(url));
+  const out = await w.run();
+  assert.equal(out.status, 'rolled back');
+  assert.equal(w.restarts, 1);
+});
+
+test('one run at a time: a second finds the lock taken and does nothing, and the lock goes with its holder', { skip: process.platform !== 'linux' }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'updater-lock-'));
+  const lock = join(dir, 'state/lock');
+  const touch = (name) => underLock(lock, 'touch', [join(dir, name)]);
+  assert.equal(touch('a'), 0);
+  assert.equal(underLock(lock, 'bash', ['-c', '[ "$GLOKI_BOX_LOCKED" = 1 ] && exit 2']), 2, 'the command\'s own exit code');
+  const holder = spawn('flock', [lock, 'bash', '-c', 'echo held; exec sleep 60'], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+  await new Promise((resolve) => holder.stdout.once('data', resolve));
+  assert.equal(touch('b'), 0);
+  process.kill(-holder.pid, 'SIGKILL');
+  await new Promise((resolve) => holder.once('exit', resolve));
+  assert.equal(touch('c'), 0);
+  assert.deepEqual((await readdir(dir)).sort(), ['a', 'c', 'state']);
 });

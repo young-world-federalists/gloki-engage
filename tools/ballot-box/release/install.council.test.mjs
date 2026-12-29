@@ -4,7 +4,7 @@
 //   node --test tools/ballot-box/release/install.council.test.mjs
 import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -73,8 +73,8 @@ case "$url" in */chains) [ -f $R/drand ] ; exit ;; esac
 [ -f $R/running ] || exit 7
 v="$(cat $R/running)"; how="$(cat $R/health 2>/dev/null || echo ok)"; [ "$v" = 1.0.1 ] || how="$(cat $R/health-old 2>/dev/null || echo ok)"
 case "$how" in
-  ok) echo '{"ok":true,"version":"'$v'"}' ;;
-  notok) [ $fail = 1 ] && exit 22; echo '{"ok":false,"version":"'$v'","beacon":"behind"}' ;;
+  ok) echo '{"ok":true,"version":"'$v'","started_at":'$(cat $R/started 2>/dev/null || date +%s)'}' ;;
+  notok) [ $fail = 1 ] && exit 22; echo '{"ok":false,"version":"'$v'","beacon":"behind","started_at":'$(date +%s)'}' ;;
   failed) [ $fail = 1 ] && exit 22; echo '{"ok":false,"start":"failed","version":"'$v'"}' ;;
   none) exit 7 ;;
 esac`);
@@ -118,7 +118,7 @@ test('taking over a serving box: it is asked first, and restarted once', () => {
   const log = s.log();
   const restart = log.indexOf('systemctl restart ballot-box.service');
   assert.ok(log.indexOf('box busy') >= 0 && log.indexOf('box busy') < restart, log.join('\n'));
-  assert.ok(log.indexOf('box check') >= 0 && log.indexOf('box check') < restart);
+  assert.ok(log.indexOf('box check') >= 0 && log.indexOf('box check') < log.indexOf('box busy'), 'whether a vote runs is asked last');
   assert.equal(log.filter((l) => l === 'systemctl restart ballot-box.service').length, 1);
   assert.equal(s.read('running').trim(), '1.0.1');
   assert.match(readFileSync(s.unit, 'utf8'), /box\.mjs serve \S+ 8090\n/);
@@ -310,4 +310,27 @@ test('a new box is made, started, and the rest is listed', () => {
   assert.equal(s.read('running').trim(), '1.0.1');
   assert.match(out.text, /tell the box its partner/);
   assert.equal(s.settings().after_partner_hours, 0);
+});
+
+test('beside a running updater the installer stops before it changes anything', async () => {
+  const s = server().oldBox();
+  mkdirSync(s.at('var/lib/gloki-box-updater'));
+  const holder = spawn('flock', [s.at('var/lib/gloki-box-updater/lock'), 'bash', '-c', 'echo held; exec sleep 60'], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
+  await new Promise((resolve) => holder.stdout.once('data', resolve));
+  const out = s.install();
+  assert.equal(out.code, 1);
+  assert.match(out.text, /at work on this box right now/);
+  assert.deepEqual(s.log(), []);
+  process.kill(-holder.pid, 'SIGKILL');
+  await new Promise((resolve) => holder.once('exit', resolve));
+  assert.equal(s.install().code, 0);
+});
+
+test('a box of the same version that something else keeps on the port is not taken for the new one', () => {
+  const s = server().oldBox();
+  s.set('started', 1_700_000_000); // it answers ok, as this version, and was started long before this install
+  const out = s.install();
+  assert.equal(out.code, 1);
+  assert.match(out.text, /the new box does not come up/);
+  assert.equal(readFileSync(s.unit, 'utf8'), README_UNIT(s.dir));
 });

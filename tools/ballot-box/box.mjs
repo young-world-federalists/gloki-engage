@@ -75,6 +75,7 @@ const NODE_CHECK_MS = 5 * 60_000; // how often a box looks at its node's API ver
 const START_RETRY_MS = 60_000; // how long a box that could not start says why before it tries again
 const JOIN_MS = 120_000; // how long a join may take
 const READ_MS = 60_000; // how long the box waits for its node to answer a read (the node gives a silent host 30 s)
+const HEALTH_MS = 10_000; // and to say, for /health, that it is there (the watcher waits 20 s for all of /health)
 const WRITE_MS = 90_000; // and for the outcome of a write
 const OVER_LOOK_MS = 5 * 60_000; // how often a box looks at a vote that is over, in case another poll was opened on it
 const PASS_SKEW_S = 120; // how far apart two boxes' clocks may be for one to know the other's requests
@@ -130,8 +131,16 @@ async function loadAgentKey(dir) {
   return { privateKey, publicKey: new Uint8Array([4, ...b64(jwk.x), ...b64(jwk.y)]) };
 }
 
+/** box.json as the box uses it. One without its lists (a slip in an editor) is refused in words, not met half-way through a round. */
+async function readSettings(dir) {
+  const settings = await readJson(join(dir, 'box.json'));
+  for (const list of ['organizers', 'contracts']) if (!Array.isArray(settings?.[list])) throw new Error(`box.json has no list "${list}"`);
+  if (!Array.isArray(settings.peers ?? [])) throw new Error('"peers" in box.json is not a list');
+  return settings;
+}
+
 async function connect(dir) {
-  const settings = await readJson(join(dir, 'box.json')).catch(atStage('settings'));
+  const settings = await readSettings(dir).catch(atStage('settings'));
   const key = await loadAgentKey(dir).catch(atStage('settings'));
   const ibc = await Ibc.connect(settings.node, { agent: addressOf(key.publicKey), root: p256Signer(key) }).catch(atStage('node'));
   return { settings, ibc };
@@ -591,7 +600,7 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   if (settings.organizers.includes('*')) console.warn('this box serves anyone\'s ballots ("*"): for trying it out only');
   // The steward may run `allow` or `join` while the box serves: the lists are read again before each use.
   async function refresh() {
-    const onDisk = await readJson(join(dir, 'box.json'));
+    const onDisk = await readSettings(dir);
     settings.organizers = onDisk.organizers;
     settings.contracts = onDisk.contracts;
     settings.peers = onDisk.peers ?? [];
@@ -744,7 +753,7 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
       }
       settings.contracts = (await addContract(dir, { id: contract, host: trimSlash(server), agent })).contracts;
       // Its poll and roll are read now, at the organizer's request, and not when the first ballot comes.
-      setTimeout(() => void tick(), 0);
+      setTimeout(round, 0);
       return { status: 200, ok: true, message: 'serving' };
     });
     joining = turn.catch(() => {});
@@ -867,6 +876,14 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   async function handInDue(contract, id, key) {
     const mine = () => pool.ballots.filter((b) => b.key === key);
     if (mine().length === 0) return '';
+    if (!pool.closes?.[key] && !serves(settings, contract)) {
+      // The keeper had the box leave this vote, and nothing says when it closes (a file of an earlier version).
+      const n = mine().length;
+      forget(key);
+      await savePool();
+      letGo(n, 'the box no longer carries their vote');
+      return '';
+    }
     const closesAt = pool.closes?.[key] ?? (isOver(ends[contract], now()) ? 0 : (await pollOf(contract, id)).closes_at);
     const t = now();
     if (t >= closesAt) {
@@ -914,9 +931,10 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     }
     const group = due === 'all' || waiting.length >= rules.least ? waiting : waiting.filter((b) => b.begun);
     // A group goes in whole or not now: with too little of this minute's writes left, it waits for the next tick.
+    // Nothing is tried then, so what was wrong at the last try still holds.
     if (due !== 'all' && budget.writes < Math.min(group.length, LIMITS.writes)) {
       await savePool();
-      return '';
+      return handinFailures.get(key) ?? '';
     }
     if (due !== 'wait') pool.considered[key] = t;
     // Taken from the budget at once: another host's votes are handed in at the same time.
@@ -956,7 +974,7 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     }
     await savePool();
     letGo(refused, 'the ballot contract refused them');
-    return failure;
+    return goes === 0 && group.length > 0 ? handinFailures.get(key) ?? '' : failure;
   }
 
   // ── The carrier's side: sealed ballots on their way to another box ──
@@ -1024,7 +1042,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
       // What is kept says which collection, never when it came: after the last collection that is the last
       // collection's time. And it goes to a place picked by chance, so the file's order is not the order of arrival.
       const entry = { contract: passed.contract, poll_id: passed.poll_id, to, sealed: passed.sealed, due: Math.floor(t >= last ? last : B.collectionFor(poll.closes_at, t, rules)), closes_at: poll.closes_at };
-      held.splice(B.shuffled([...held.keys(), held.length])[0], 0, entry);
+      // Held already without its ticket: the box was stopped between writing the two files. Twice would make a group of two look like three.
+      if (!held.some((h) => h.sealed === entry.sealed)) held.splice(B.shuffled([...held.keys(), held.length])[0], 0, entry);
       await saveHeld();
     }
     // After the last collection nothing waits.
@@ -1190,6 +1209,9 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
    * own votes and no others.
    */
   async function collect() {
+    // Handed in, and only the file could not be written (a full disk): written now, and then all is well again.
+    const written = [...handinFailures.keys()].filter((key) => !pool.ballots.some((b) => b.key === key));
+    if (written.length > 0) await savePool().then(() => written.forEach((key) => handinFailures.delete(key)), () => {});
     const byHost = Map.groupBy(new Set(pool.ballots.map((b) => b.key)), (key) => hostOf(key.split('/')[0]));
     await Promise.all([
       once('pass on', () => forward().then(() => { state.saving = ''; }, (err) => { state.saving = String(err?.message ?? err); })),
@@ -1251,7 +1273,12 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
       if (!had || had.polls >= total) return;
       delete ends[contract];
     }
-    await saveEnds();
+    await saveEnds().catch((err) => {
+      // Not on disk, where `busy` reads it: noted again on the next round.
+      if (had) ends[contract] = had;
+      else delete ends[contract];
+      throw err;
+    });
   }
 
   async function lookAtVote(contract, failed) {
@@ -1343,11 +1370,13 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     clearTimeout(reported);
     report();
   }
-  const ticker = tickMs > 0 ? setInterval(() => void tick(), tickMs) : null;
+  // Whatever goes wrong on a round, it must not end the program: other votes go on.
+  const round = () => void tick().catch((err) => console.error(`a round failed: ${quiet(err)}`));
+  const ticker = tickMs > 0 ? setInterval(round, tickMs) : null;
   ticker?.unref();
   // A box that starts again knows no poll until it has looked: it looks at once, not when the first ballot comes.
   if (tickMs > 0) {
-    setTimeout(() => void tick(), 0);
+    setTimeout(round, 0);
     void learnPartners();
   }
 
@@ -1406,7 +1435,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     // What this box found when it last looked at each partner; not part of `ok`, which is about this box alone.
     if (peerSeen.size > 0) out.peers = Object.fromEntries(peerSeen);
     try {
-      await ibc.exists();
+      // A node that takes the question and never answers must not keep /health from saying so.
+      await withTimeout(ibc.exists(), HEALTH_MS, 'the node');
     } catch {
       out.node = 'unreachable';
     }
@@ -1586,10 +1616,11 @@ export async function check(dir, { fetcher = fetch } = {}) {
   const say = (what, level, text) => out.push({ what, level, text });
   let settings;
   try {
-    settings = await readJson(join(dir, 'box.json'));
+    settings = await readSettings(dir);
     await loadAgentKey(dir);
-    await loadHandinKey(dir);
-    say('settings', 'ok', 'box.json, agent.key and handin.key read');
+    // Only read: `check` runs beside a box that may be serving. A box from before hand-in keys makes its own when it starts.
+    const handinKey = await readFile(join(dir, 'handin.key'), 'utf8').catch((err) => { if (err.code !== 'ENOENT') throw err; });
+    say('settings', 'ok', handinKey === undefined ? 'box.json and agent.key read; handin.key is made when the box starts' : 'box.json, agent.key and handin.key read');
   } catch (err) {
     say('settings', 'fail', `cannot read the box's settings or keys: ${err.message}`);
     return out;
@@ -1646,7 +1677,7 @@ export async function check(dir, { fetcher = fetch } = {}) {
  * throws, unless another vote is known to be running. It writes nothing.
  */
 export async function busy(dir) {
-  const settings = await readJson(join(dir, 'box.json'));
+  const settings = await readSettings(dir);
   const ends = await readEnds(dir);
   const t = now();
   const out = [];
