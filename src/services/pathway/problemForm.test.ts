@@ -23,6 +23,8 @@ test('a link without a scheme gets https; what is not a web address is refused',
   assert.equal(webAddress('not a link'), null);
   assert.equal(webAddress('report'), null);
   assert.equal(webAddress(''), null);
+  assert.equal(webAddress('amina@who.int'), null);
+  assert.equal(webAddress('1.5'), null);
 });
 
 test('the form names what is missing and which links are wrong, in order', () => {
@@ -34,6 +36,10 @@ test('the form names what is missing and which links are wrong, in order', () =>
   assert.deepEqual(bad.missing, []);
   assert.deepEqual(bad.badSources, [2]);
   assert.equal(bad.value, null);
+
+  const long = checkProblem({ title: 'Water', text: 'Why', sources: ['who.int/'.padEnd(2100, 'a')], countries: [] });
+  assert.deepEqual(long.badSources, [0]);
+  assert.equal(long.value, null);
 
   const good = checkProblem({ title: '  Water  ', text: ' Why ', sources: ['who.int', 'https://who.int/', ''], countries: ['KE', 'KE', 'UG'] });
   assert.deepEqual(good.value, { description: 'Water', explanation: 'Why', links: ['https://who.int/'], countries: ['KE', 'UG'] });

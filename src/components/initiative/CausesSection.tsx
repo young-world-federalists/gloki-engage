@@ -28,7 +28,7 @@ import { useFlowContract } from '../collaboration/flows/shared/useFlowContract';
 import { causeCounts, myVote, orderCauses, repliesByCause, tallyVotes, type CauseSort, type VoteTally } from '../../utils/causes';
 import { computeDiscussionStatus, type DiscussionStatus } from '../../utils/discussionStatus';
 import { formatDateTime } from '../../utils/formatDateTime';
-import { normalizeSources, type SourceLink } from '../../utils/sources';
+import { checkSources, type SourceLink } from '../../utils/sources';
 import { BOX, msgText } from '../../services/pathway/progressMessages';
 import { useJoinPath } from './nowNext/join';
 import styles from './CausesSection.module.scss';
@@ -126,8 +126,10 @@ const Composer: React.FC<ComposerProps> = ({
 }) => {
   const { t } = useI18n();
   const draft = useDraft<DraftForm>(draftKey, form, EMPTY_FORM);
-  const [showSources, setShowSources] = useState(() => draft.value.sources.some((s) => s.url.trim() !== ''));
+  const [showSources, setShowSources] = useState(() => draft.value.sources.some((s) => (s.url + (s.label ?? '')).trim() !== ''));
   const [sending, setSending] = useState(false);
+  // Presses of the button with a wrong source: `SourcesInput` says so at the row.
+  const [sourceTry, setSourceTry] = useState(0);
   const [failed, setFailed] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const fieldId = useId();
@@ -146,11 +148,15 @@ const Composer: React.FC<ComposerProps> = ({
   const submit = async () => {
     const trimmed = text.trim();
     if (!trimmed || sending || blocked) return;
+    const links = checkSources(draft.value.sources);
+    if (links.bad.length > 0) {
+      setSourceTry((n) => n + 1);
+      return;
+    }
     setSending(true);
     setFailed(false);
     try {
-      // SourcesInput keeps blank rows while editing; only filled ones go out.
-      await onSubmit(trimmed, normalizeSources(draft.value.sources));
+      await onSubmit(trimmed, links.sources);
       draft.clear();
       onClose(true);
     } catch (err) {
@@ -203,6 +209,7 @@ const Composer: React.FC<ComposerProps> = ({
               value={draft.value.sources}
               onChange={(sources) => draft.setValue((was) => ({ ...was, sources }))}
               label={t('deliberation.thread.sourcesLabel', 'Sources')}
+              attempt={sourceTry}
             />
           ) : (
             <button type="button" className={styles.textBtn} onClick={() => setShowSources(true)}>

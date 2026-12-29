@@ -1088,6 +1088,8 @@ const fr: Dictionary = {
   'sources.urlLabel': 'Lien source',
   'sources.labelPlaceholder': 'Libellé (facultatif)',
   'sources.labelFieldLabel': 'Libellé de la source (facultatif)',
+  'sources.tooLong': 'Ce lien est trop long. Il peut avoir {max} caractères au plus.',
+  'sources.noLink': 'Ajoutez le lien de ce libellé, ou videz le libellé.',
   'sources.remove': 'Retirer la source',
   'sources.add': 'Ajouter une autre source',
   'mechanisms.approval.authorMetricsPrompt': 'Indicateurs que vous proposez (facultatif)',

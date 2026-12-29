@@ -3,7 +3,7 @@ import { Button, ContextCard, Modal, SourcesInput } from '../shared';
 import DiscardDraftDialog from '../shared/DiscardDraftDialog';
 import { useI18n } from '../../i18n';
 import { errorText, reportError } from '../../services/errorText';
-import { normalizeSources, type SourceLink } from '../../utils/sources';
+import { checkSources, type SourceLink } from '../../utils/sources';
 import { TOP_CAUSES_ALIGN, type CauseRank } from '../../utils/causes';
 import {
   COUNT_MAX, NOW_MAX, OTHER_CHOICE, OTHER_REASON_MAX, shortSolutionFields, shortSolutionGaps, type ShortGap,
@@ -73,13 +73,6 @@ const SIGNS = 2;
 const padded = (rows: readonly string[] | undefined, n: number): string[] =>
   Array.from({ length: n }, (_, i) => (rows && typeof rows[i] === 'string' ? rows[i] : ''));
 
-/** A link typed without its scheme ("example.org/report") gets "https://". */
-const withScheme = (url: string): string => {
-  const trimmed = url.trim();
-  if (!trimmed || /^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
-};
-
 type Field = ShortGap;
 
 /**
@@ -102,6 +95,8 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
   const [failure, setFailure] = useState<string | null>(null);
   const [refusedClosed, setRefusedClosed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Presses of the button with a wrong source: `SourcesInput` says so at the row.
+  const [sourceTry, setSourceTry] = useState(0);
   const firstCause = useRef<HTMLInputElement>(null);
   const changeCause = useRef<HTMLButtonElement>(null);
   // The chosen cause shows as a card right above "Your solution"; "Change" opens the list again.
@@ -169,20 +164,22 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
       if (!value.text.trim()) gaps.push('text');
       if (!steps.some((s) => s.trim())) gaps.push('steps');
     }
+    const links = checkSources(sources);
+    if (links.bad.length > 0) setSourceTry((n) => n + 1);
     setMissing(gaps);
     setFailure(null);
     if (gaps.length > 0) {
       setGoTo((was) => ({ field: gaps[0], press: (was?.press ?? 0) + 1 }));
       return;
     }
+    if (links.bad.length > 0) return;
     setSubmitting(true);
     try {
-      const links = normalizeSources(sources.map((s) => ({ ...s, url: withScheme(s.url) })));
-      await onSubmit(short ? { ...shortSolutionFields(shortInput), sources: links } : {
+      await onSubmit(short ? { ...shortSolutionFields(shortInput), sources: links.sources } : {
         text: value.text.trim(),
         commitments: steps.map((s) => s.trim()).filter(Boolean),
         metrics: signs.map((s) => s.trim()).filter(Boolean),
-        sources: links,
+        sources: links.sources,
         causeId: hasCauses ? causeId : '',
       });
       draft.clear();
@@ -482,7 +479,7 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
 
           <div className={styles.group}>
             <p className={styles.label}>{t('pathway.solutions.sourcesLabel', 'Sources (optional)')}</p>
-            <SourcesInput value={sources} onChange={(next) => set({ sources: next })} />
+            <SourcesInput value={sources} onChange={(next) => set({ sources: next })} attempt={sourceTry} />
           </div>
 
           <p className={styles.note}>
