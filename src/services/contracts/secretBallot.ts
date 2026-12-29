@@ -22,12 +22,12 @@
 // Not audited (services/ballot/README.md).
 import { currentAgent, deploy, publicRead, write, type ContractHost } from '../ibc';
 import { SECRET_BALLOT } from '../contractSources';
+import { voteNow } from '../pathway/voteClock.ts';
 import { getBallotPapers, registerBallotPaper, type BallotPaper } from './glokiEngageCommunity';
 import type { BallotReceipt, BoxAnswer, PassedBallot, Poll, PollRecord, Recount, SealRules } from '../ballot/index.ts';
 import { crowd, repeats, rollFrom, type Crowd } from '../ballot/crowd.ts';
 import { readNetworkSetting, type BallotNetwork } from '../ballot/setting.ts';
 import { settleWithGrace } from '../ballot/settle.ts';
-import { voteNow } from '../pathway/voteClock.ts';
 
 const lib = () => import('../ballot/index.ts');
 
