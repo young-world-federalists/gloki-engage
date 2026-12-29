@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { FAKE_STORE } from './store.mjs';
 import { Ibc, addressOf, newP256Key, p256Signer, checksum, sourceHashOf } from '@ouripoupko/ibc';
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/, '');
@@ -22,6 +23,7 @@ export const writesSeen = (id) => P().writes.get(id) ?? 0;
 export const onEvent = (l) => c().onEvent(l);
 P().off?.();
 P().off = c().onEvent((e) => { if (e.action === 'contract_write' && e.contract) P().writes.set(e.contract, writesSeen(e.contract) + 1); });
+export const onStreamStatus = () => () => {};
 export const trustSources = async (list) => { P().trusts.push(list.map((x) => x.contractName)); P().untrusted = null; };
 export const needsTrust = (e) => e?.code === 'untrusted';
 const allowed = (method) => { if (P().untrusted?.(method)) throw Object.assign(new Error('needs the user'), { code: 'untrusted' }); };
@@ -70,31 +72,6 @@ export async function deploy({ source, contractName, name, args, isPublic, quiet
   P().log.push(['deploy', id, contractName]);
   return id;
 }
-`;
-
-const FAKE_STORE = `
-export const emptyState = () => ({ root: null, device: null, alarm: null, pins: {}, peers: {}, threads: {}, requests: {}, asked: {}, outbox: [],
-  notesVersion: 0, notes: null, copy: { contract: null, index: 0, cursor: 0 }, restored: null, rows: 0 });
-const held = new Map();
-const texts = new Map();
-const get = (a) => structuredClone(held.get(a.toLowerCase()) ?? emptyState());
-const rows = (a) => texts.get(a.toLowerCase()) ?? texts.set(a.toLowerCase(), []).get(a.toLowerCase());
-export const loadState = async (a) => get(a);
-export const updateState = async (a, fn) => {
-  // As the real one may: once for nothing, then for good, from what is stored.
-  fn(get(a), () => {});
-  const s = get(a); const added = [];
-  fn(s, (row) => added.push(row));
-  const all = rows(a);
-  for (const row of added) { const n = ++s.rows; if (!all.some((r) => r.thread === row.thread && r.mine === row.mine && r.seq === row.seq)) all.push({ ...structuredClone(row), n }); }
-  held.set(a.toLowerCase(), JSON.parse(JSON.stringify(s)));
-  return get(a);
-};
-export const readRows = async (a, thread, mine, from, to) => rows(a).filter((r) => r.thread === thread && r.mine === mine && r.seq >= from && r.seq <= to);
-export const rowsAfter = async (a, n, limit) => rows(a).filter((r) => r.n > n).slice(0, limit);
-export const forgetState = async (a) => { held.delete(a.toLowerCase()); texts.delete(a.toLowerCase()); };
-export const snapshot = (a) => structuredClone([get(a), rows(a)]);
-export const putBack = (a, [state, list]) => { held.set(a.toLowerCase(), structuredClone(state)); texts.set(a.toLowerCase(), structuredClone(list)); };
 `;
 
 const servers = [];

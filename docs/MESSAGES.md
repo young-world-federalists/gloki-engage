@@ -48,7 +48,9 @@ A wants to write to B.
    with someone else (a thread belongs to one person).
 4. B accepts: B deploys the conversation on B's node, and leaves a pointer to it in A's inbox. A joins as a
    guest and checks that it holds what A sent. Declining writes only to B's own notes.
-5. Both write with `send(seq, envelope)`. What cannot be sent waits on the device.
+5. Both write with `send(seq, envelope)`. What cannot be sent waits on the device. It is tried again at each look
+   at the list, and the screens look when the connection is back (`catchUp` in `engine.ts`). Nothing tells the app that
+   only the other person's server came back: the message then goes at the next look.
 
 A request with no answer may be written again after 7 days (`REQUEST_AGAIN_AFTER_DAYS`), whether it was
 deleted, lost or not read: the sender is told the same in each case. A request made for a key that
@@ -59,7 +61,12 @@ If both write first, the person with the lower agent address accepts the other's
 deploy, also when they had deleted the other's earlier request. The higher address puts its own request
 in the other inbox again, once a session, in case it was lost there. If two devices make the next epoch at once, the contract takes the first and the other reads again.
 
-The host reads and writes with the peer's node stopped. The peer needs the host's node up.
+The host reads and writes with the peer's node stopped. The peer needs the host's node up. While it is away the
+app shows the messages it keeps and those that wait (`hostAway`), in the order of the senders' clocks. Someone
+blocked can be unblocked only while the conversation can be read: its count says what stays hidden.
+
+A community that cannot be read is not the same as no community shared: the app then says it could not find out, and
+a request that depends on it is not shown until it can be read.
 
 ## The two layers
 
@@ -119,7 +126,12 @@ Who chose a copy has a `Backup` contract on their own node. `copy.ts` adds what 
 each look, encrypted under the root and bound to its contract and place. It holds words, never a device key or a
 session. On a new device the code brings them back up to the first chunk that is missing or moved, and the
 app says up to when. Without a copy, only new messages can be read there. "Start again" makes a new key: an old
-copy cannot be opened with it.
+copy cannot be opened with it, and a browser opened with the new code stops adding to the old copy.
+
+"Start again" sets aside every conversation the node holds, and each opens again when the person accepts it. Turning
+messages on in a browser that holds no key does the same, because the key of before may be lost. Where a conversation's
+server is away, its contract id goes into the notes (`paused`) in place of its thread, and the thread is set aside
+at the first look that can read it.
 
 ## What to tell people: the limits
 
