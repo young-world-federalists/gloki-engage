@@ -12,6 +12,10 @@ import { NavigationType, useLocation, useNavigationType } from 'react-router-dom
 
 const STORE = 'gloki.feedSpots';
 const KEEP = 30;
+/** How long the feed is given to fill its cards after Back, while the card is held in place. */
+const SETTLE_MS = 5000;
+/** The person takes over with any of these. */
+const TAKES_OVER = ['touchstart', 'pointerdown', 'wheel', 'keydown'] as const;
 
 interface Spot {
   issueId: string;
@@ -64,17 +68,41 @@ export function useFeedReturn(ready: boolean): void {
 
   useLayoutEffect(() => {
     if (!ready || navigationType !== NavigationType.Pop || restored.current === key) return;
-    restored.current = key;
     const spot = readSpots()[key];
     if (!spot) return;
-    const card = Array.from(document.querySelectorAll<HTMLElement>(`[${CARD_ATTRIBUTE}]`)).find(
-      (el) => el.getAttribute(CARD_ATTRIBUTE) === spot.issueId,
-    );
-    if (!card) {
-      scrollTo(spot.y);
-      return;
-    }
-    scrollTo(scrolled() + card.getBoundingClientRect().top - spot.top);
-    card.focus({ preventScroll: true });
+
+    // The list is often still short here: cards fill their lines after their reads, and above the card
+    // that moves it. So it is put back again on every frame until the time is up or the person does
+    // anything themselves.
+    let frame = 0;
+    let focused = false;
+    const until = performance.now() + SETTLE_MS;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      TAKES_OVER.forEach((type) => window.removeEventListener(type, finish, true));
+    };
+    // Done for this history entry. (A clean-up alone does not say so: React may run the effect again.)
+    const finish = () => {
+      restored.current = key;
+      stop();
+    };
+    const place = () => {
+      const card = Array.from(document.querySelectorAll<HTMLElement>(`[${CARD_ATTRIBUTE}]`)).find(
+        (el) => el.getAttribute(CARD_ATTRIBUTE) === spot.issueId,
+      );
+      if (!card) {
+        scrollTo(spot.y);
+      } else {
+        const off = card.getBoundingClientRect().top - spot.top;
+        if (Math.abs(off) >= 1) scrollTo(scrolled() + off);
+        if (!focused) card.focus({ preventScroll: true });
+        focused = true;
+      }
+      if (performance.now() < until) frame = requestAnimationFrame(place);
+      else finish();
+    };
+    TAKES_OVER.forEach((type) => window.addEventListener(type, finish, { capture: true, passive: true }));
+    place();
+    return stop;
   }, [ready, navigationType, key]);
 }
