@@ -175,7 +175,7 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
       <h2 id="mandate-heading" tabIndex={-1} className={styles.heading}>{t('council.a.resultHeading', 'The result')}</h2>
       {body}
       {data.missedBallot && <MissedBallot />}
-      {data.secretClosed && <SecretCount issueId={issueId} communityId={communityId} state={state} refresh={data.refresh} />}
+      {data.secretClosed && <SecretCount issueId={issueId} communityId={communityId} state={state} record={shownRecord} refresh={data.refresh} />}
     </section>
   );
 };

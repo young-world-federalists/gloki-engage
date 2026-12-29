@@ -127,7 +127,7 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
   const ofBallot = data.secretClosed && mandateId && (
     <div className={styles.screenOnly}>
       {data.missedBallot && <MissedBallot />}
-      <SecretCount issueId={mandateId} communityId={communityId ?? ''} state={state} refresh={data.refresh} />
+      <SecretCount issueId={mandateId} communityId={communityId ?? ''} state={state} record={state === 'ready' ? record : null} refresh={data.refresh} />
     </div>
   );
 
