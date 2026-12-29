@@ -244,8 +244,12 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
       }
     }
     setSentBefore(before);
+    // A ballot that was filled in and left out of this Send keeps its choices: it can still be added.
+    const left = ([decides, compares] as BallotKind[])
+      .find((kind) => !kinds.includes(kind) && !sent(kind) && arrived.every((r) => r.kind !== kind) && Object.keys(visit[kind]).length > 0);
+    const done: Visit = left ? { ...NEW_VISIT, [left]: visit[left] } : NEW_VISIT;
+    const next: Visit = failed.length === 0 ? done : { ...visit, ...choices, failed };
     // Written here and not in an effect: the person may have left the page meanwhile.
-    const next: Visit = failed.length === 0 ? NEW_VISIT : { ...visit, ...choices, failed };
     keepVisit(storeKey, next);
     setVisit(next);
     setAnswered({ over: ballots, receipts: arrived });
