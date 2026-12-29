@@ -42,7 +42,7 @@ import VoteBar from '../../../initiative/VoteBar';
 import { usePast, usePlanCheck, useVotePlan } from './QVFlow.plan';
 import type { BoxFacts } from '../../../initiative/nowNext';
 import { inTap } from '../../../../services/ibc';
-import { heartsToShow, newestRead } from './openBallot';
+import { heartsToShow, heartsUnsent, newestRead } from './openBallot';
 import CommunityText from '../../../shared/CommunityText';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
@@ -78,6 +78,8 @@ interface QVFlowProps extends FlowProps {
   onSecretFacts?: (facts: BoxFacts | null) => void;
   /** Demo pages only: after this reader's open ballot went in (demo issues send no events). */
   onDemoWrote?: () => void;
+  /** Told whether hearts stand on this open ballot unsent: the page turns to the Result at the close, and says so there. */
+  onUnsentHearts?: (unsent: boolean) => void;
 }
 
 // Hearts are whole votes; their cost is quadratic (h hearts cost h² from a shared
@@ -88,7 +90,7 @@ const heartCost = (hearts: number): number => hearts * hearts;
 // A heart button names its solution by its first six words, for a screen reader.
 const firstWords = (text: string): string => text.trim().split(/\s+/).slice(0, 6).join(' ');
 
-const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey, communityMemberCount = 0, communityId, onSecretFacts, onDemoWrote }) => {
+const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey, communityMemberCount = 0, communityId, onSecretFacts, onDemoWrote, onUnsentHearts }) => {
   const t = useT();
   const { locale, tn } = useI18n();
   // Real pages say "review", never "expert": it is a title anyone can give themselves. Demo keeps its words.
@@ -173,6 +175,12 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // "Voted" = this member already has an allocation (hard-lock once cast). FOR OURI:
   // derived client-side from get_my_allocation; no new contract method needed.
   const hasVoted = sv ? !!sv.mine : Object.keys(myAllocation).length > 0;
+
+  // Nothing is said when this screen goes: what it last said is what the close left behind.
+  const unsent = !sv && heartsUnsent(draft, hasVoted);
+  useEffect(() => {
+    onUnsentHearts?.(unsent);
+  }, [onUnsentHearts, unsent]);
 
   // A demo issue sends no events: once this reader's open ballot went in here, the demo page's box
   // reads its counts again. Never on the real layer. (Runs before the effect below clears castHere.)
@@ -1027,7 +1035,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
               {hasVoted && (
                 <p className={styles.statusSub}>{t('pathway.vote.youGaveHearts', 'Solutions you gave hearts to: {n} of {total}.', { n: Object.keys(openHearts).length, total: shownBallot.length })}</p>
               )}
-              {!hasVoted && Object.values(draft).some((h) => h > 0) && (
+              {unsent && (
                 <p className={styles.statusSub}>{closedApproving ? approvingText : t('pathway.vote.closedUnsent', 'Your hearts were not sent before voting closed.')}</p>
               )}
               {hasVoted && real && !closedNow && <p className={styles.statusSub}>{openVoteWhere}</p>}

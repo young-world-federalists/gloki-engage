@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { readMandateSources, type MandateSources } from '../services/contracts/mandateReads';
 import { readIssueDetails } from './useIssueDetails';
 import { useContractSync } from '../components/collaboration/flows/shared/useContractSync';
+import { votedAmong } from '../components/collaboration/flows/voting/openBallot';
 import { isDemoDataMode } from '../services/dataMode';
 import { SECRET_BALLOT_PROPERTY } from '../services/contracts/secretBallot';
 import { mandateRecord, needsVoterList, signsOf, tookPartOf, type MandateRecord, type RecordSolution, type RecordWords, type TookPart } from '../services/pathway/mandateRecord';
@@ -20,6 +21,7 @@ import { parseStageLog, votePlanFor, STAGE_LOG_PROPERTY } from '../services/path
 import {
   fetchCommunityProperties,
   fetchGlokiEngageCommunityDetails,
+  setInitiativeCounted,
 } from '../store/slices/communitiesSlice';
 import { useAppSelector, useAppDispatch } from '../store/hooks';
 import { reportError } from '../services/errorText';
@@ -92,6 +94,8 @@ export interface UseMandateResult {
   tiedWith: string[];
   /** What the failed read threw, when `state` is 'error' (for `errorText`, never for the screen). */
   error: unknown;
+  /** Whether the reader's ballot is among those of an open vote; null when not read, and always for a secret vote. */
+  readerVoted: boolean | null;
   /** Reads again (after the reader's own write on a demo page, or "Try again"). */
   refresh: () => void;
 }
@@ -342,6 +346,12 @@ export function useMandate(
   else if (!record) state = listState === 'unread' ? 'noList' : 'loading';
   else state = 'ready';
 
+  // The lists read no count: this page has, so they need not say any more that it may still run.
+  const countOut = src?.stage === 'mandate' && src.secretCount?.count === 'out';
+  useEffect(() => {
+    if (initiativeId && countOut) dispatch(setInitiativeCounted(initiativeId));
+  }, [initiativeId, countOut, dispatch]);
+
   const voteTied = record?.outcome === 'tied';
   const tiedWith = useMemo(() => (record?.outcome === 'tied' ? record.tied.map((s) => s.text).filter(Boolean) : []), [record]);
 
@@ -364,6 +374,7 @@ export function useMandate(
     communityName,
     voteTied,
     tiedWith,
+    readerVoted: votedAmong(src?.allocations ?? null, publicKey ?? undefined, !!src?.secretCount || secret),
     error: failed,
     refresh,
   };

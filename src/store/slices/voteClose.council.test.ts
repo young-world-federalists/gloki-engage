@@ -67,7 +67,7 @@ test('a list turns a closed vote to its Result, and a read that fails at the clo
     const { registerInitiativeHost } = await server.ssrLoadModule('/src/services/contracts/glokiEngageInitiative.ts');
     const { setClockOffset } = await server.ssrLoadModule('/src/services/pathway/voteClock.ts');
     const { store } = await server.ssrLoadModule('/src/store/index.ts');
-    const { fetchInitiativeStage, setInitiativeStage } = await server.ssrLoadModule('/src/store/slices/communitiesSlice.ts');
+    const { fetchInitiativeStage, setInitiativeStage, setInitiativeCounted } = await server.ssrLoadModule('/src/store/slices/communitiesSlice.ts');
     registerInitiativeHost(ISSUE, 'http://localhost:1', HOST);
     const read = () => store.dispatch(fetchInitiativeStage({ serverUrl: 'http://localhost:1', publicKey: ME, initiativeId: ISSUE }));
     const held = () => {
@@ -89,6 +89,13 @@ test('a list turns a closed vote to its Result, and a read that fails at the clo
     await new Promise((done) => setTimeout(done, 350));
     await read();
     assert.deepEqual(held(), ['mandate', undefined]);
+    // Its ballots may still be being opened: the lists know until when, from the same read, and stop once a page has the count.
+    const countBy = () => store.getState().communities.initiativeCountBy[ISSUE];
+    assert.equal(countBy(), new Date(Date.parse(CLOSES_AT) + 25 * 3600_000).toISOString());
+    store.dispatch(setInitiativeCounted(ISSUE));
+    await new Promise((done) => setTimeout(done, 350));
+    await read();
+    assert.equal(countBy(), '');
   } finally {
     console.error = failures;
     await server.close();

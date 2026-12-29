@@ -82,6 +82,8 @@ export interface ProgressInput {
     close: 'fixed' | 'advisory' | 'none';
     closed: boolean;
     counted: boolean;
+    /** At the Mandate of a secret vote: its ballots are still being opened, as its section read it. */
+    counting?: boolean;
     outcome: 'winner' | 'tied' | 'empty' | null;
     lastChange: VoteChange | null;
   };
@@ -112,7 +114,8 @@ export interface ProgressView {
   remind: boolean;
   verifyLine: Msg[] | null;
   authorRow: {
-    sentence: Msg;
+    /** Null when there is nothing to say to them (the Mandate while how the vote ended is not known). */
+    sentence: Msg | null;
     move: MoveId | null;
     disabledReason: Msg | null;
     more: AuthorTool[];

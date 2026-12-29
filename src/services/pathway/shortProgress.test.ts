@@ -135,8 +135,8 @@ test('Problem, the starter and a co-author: their count, and why the button wait
       assert.equal(v.remind, false);
       assert.equal(v.action, 'second');
     }
-    assert.equal(say(own.authorRow!.sentence), 'Only you can move this issue to the next step.');
-    assert.equal(say(co.authorRow!.sentence), 'Only you and Amina Wanjiru can move this issue to the next step.');
+    assert.equal(say(own.authorRow!.sentence!), 'Only you can move this issue to the next step.');
+    assert.equal(say(co.authorRow!.sentence!), 'Only you and Amina Wanjiru can move this issue to the next step.');
     assert.deepEqual(own.authorRow!.more, ['moveDate', 'editProblem', 'addMover', 'tellMembers']);
     assert.deepEqual(co.authorRow!.more, ['moveDate', 'editProblem', 'tellMembers']);
   }

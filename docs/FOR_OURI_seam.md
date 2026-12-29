@@ -25,6 +25,13 @@ did not answer, `'unusable'` when asking again would not help), `roll`, `cast`, 
 vote it returns `by_itself`. `get_stage` answers `mandate` once a kept closing time has passed, though the
 ledger still says `vote`.
 
+Two app-side fields came in during the review:
+
+- `vote_plan` of a new vote of verified members (`v: 1`) now carries `couldVote`: how many could vote when it
+  started, when the starter's app knew it. An open vote's result reads it (`ResultReach`); an older plan without it says "not recorded".
+- `castSecretVote` can also answer `'closed'`: every ballot box that answered said the poll is closed, so
+  the ballot is not sent again.
+
 **Wishes for a future contract or client version. They ask nothing of you now.**
 
 - An open ballot with a time: `Ballot` with a timestamp, or `allocate` refusing after the kept close.

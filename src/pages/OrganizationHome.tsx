@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Building2, ScrollText, ArrowRight } from 'lucide-react';
 import AppHeader from '../components/AppHeader';
+import CountPending from '../components/initiative/CountPending';
 import { Badge, CountryFlag, EmptyState } from '../components/shared';
 import { useAllInitiatives } from '../hooks/useAllInitiatives';
 import { useOrganization } from '../hooks/useOrganization';
@@ -107,6 +108,7 @@ const OrganizationHome: React.FC = () => {
                     <span className={styles.cardTitle}>{m.title}</span>
                     {/* The community, on the line under the title: no label above it. */}
                     <span className={styles.cardCommunity}>{m.communityName}</span>
+                    <CountPending issueId={m.id} className={styles.cardBody} />
                     {m.description && <span className={styles.cardBody}>{m.description}</span>}
                     <span className={styles.cardCta}>
                       {t('org.home.openMandate', 'Read it')}

@@ -30,3 +30,13 @@ export const MissedBallot: React.FC = () => {
     </Banner>
   );
 };
+
+/** Hearts left on an open ballot when voting closed: the ballot's own note went when the page turned to the Result. */
+export const UnsentHearts: React.FC = () => {
+  const { t } = useI18n();
+  return (
+    <Banner tone="warning">
+      {t('council.v.heartsUnsent', 'Voting closed before you sent your hearts, so they are not in this result.')}
+    </Banner>
+  );
+};
