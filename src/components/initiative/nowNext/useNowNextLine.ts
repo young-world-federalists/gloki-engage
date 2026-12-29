@@ -67,8 +67,9 @@ function useLineOf(state: ReturnType<typeof useProgressInput>): NowNext | null {
   if (row?.move && !row.disabledReason && next) {
     if (row.move === 'openSolutions') return moveLine(t('council.p.line.open', 'Your turn: open solutions.'));
     if (row.move === 'finishSolutions') return moveLine(t('council.p.line.finish', 'Your turn: finish opening solutions.'));
+    // A card does not read the solutions, and without one that can be voted on the page refuses the start.
+    if (row.move === 'startVote') return moveLine(t('council.p.line.seeVote', 'Your turn: see if the vote can start.'));
     // A short issue's result is not a step to move to: its moves are named by their own buttons.
-    if (input.short && row.move === 'startVote') return moveLine(t('council.p.line.startVote', 'Your turn: start the vote.'));
     if (input.short) return moveLine(t('council.p.line.publish', 'Your turn: publish the result.'));
     return moveLine(t('pathway.nowNext.turnMove', 'Your turn: move it to {next}.', { next: format.stage(next) }));
   }
