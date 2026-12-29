@@ -14,8 +14,9 @@ import { errorCode, errorKind, errorText } from './errorText.ts';
 export type WriteOutcome = 'notWritten' | 'maybeWritten';
 
 // services/ibc.ts gives these codes only to what never reached the ledger: the window was blocked or
-// never opened, nobody is signed in, the contract reverted, or there is no such contract.
-const NOT_WRITTEN_CODES = new Set(['blocked', 'dismissed', 'signed-out', 'refused', 'not-found']);
+// never opened, nobody is signed in, the contract reverted, there is no such contract, or the node turned the
+// request away for its time (the device's clock is wrong; nothing was done).
+const NOT_WRITTEN_CODES = new Set(['blocked', 'dismissed', 'signed-out', 'refused', 'not-found', 'clock']);
 
 const NOT_WRITTEN_WORDS = [
   /^execution reverted/i,

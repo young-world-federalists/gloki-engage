@@ -148,7 +148,7 @@ async function registerIfEligible(status: RegistryStatus): Promise<boolean> {
     console.error('[Verification] register failed:', err);
     // A lost connection is tried again at the next look, also one that broke after sending: the contract
     // is read again first, so what went through is not sent twice. Anything else would open the same dialog every time.
-    if (!['network', 'noAnswer'].includes(errorKind(err)) && identity?.publicKey === me.publicKey) finishPutOff = true;
+    if (!['network', 'noAnswer', 'clock'].includes(errorKind(err)) && identity?.publicKey === me.publicKey) finishPutOff = true;
     return false;
   } finally {
     registering = false;

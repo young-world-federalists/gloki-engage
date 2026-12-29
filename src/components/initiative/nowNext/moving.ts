@@ -34,7 +34,7 @@ export function moveFailure(err: unknown, t: TFunction): MoveFailure {
     };
   }
   const kind = errorKind(err);
-  if (kind === 'declined' || kind === 'popupBlocked' || kind === 'signedOut') return { text: errorText(err, t), unsure: false };
+  if (kind === 'declined' || kind === 'popupBlocked' || kind === 'signedOut' || kind === 'clock') return { text: errorText(err, t), unsure: false };
   return moveUnsure(t);
 }
 

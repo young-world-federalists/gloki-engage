@@ -10,10 +10,10 @@
 // put on what they throw, and falls back to the wording of older throws.
 import type { TFunction } from '../i18n';
 
-export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'unsure' | 'noAnswer' | 'otherAccount' | 'generic';
+export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'unsure' | 'noAnswer' | 'otherAccount' | 'clock' | 'generic';
 
 /** The codes thrown errors carry (`coded` below). */
-export type ErrorCode = 'blocked' | 'closed' | 'dismissed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'no-answer' | 'other-account' | 'forum-not-open' | 'too-late' | 'time-ran-out';
+export type ErrorCode = 'blocked' | 'closed' | 'dismissed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'no-answer' | 'other-account' | 'forum-not-open' | 'too-late' | 'time-ran-out' | 'clock';
 
 /** An Error with a code a screen can act on. The message stays for the console. */
 export function coded(message: string, code: ErrorCode, cause?: unknown): Error & { code: ErrorCode } {
@@ -34,13 +34,25 @@ export function errorCode(err: unknown): string | undefined {
 }
 
 /**
+ * The node's words for a signed request whose time is more than a minute from its own clock
+ * (ibc-go, dispatcher/auth.go). Nothing of it was done, and it says nothing about the session.
+ */
+const WRONG_TIME = /query expired|its time is wrong/i;
+
+/** Whether the node turned a request away for its time: also true for the text of such an error. */
+export function isWrongTime(err: unknown): boolean {
+  return errorCode(err) === 'clock' || WRONG_TIME.test(err instanceof Error ? err.message : String(err ?? ''));
+}
+
+/**
  * Whether an error says that the node could not be reached: no connection, no
  * answer in time, or an answer that is not the node's own (the proxy in front
  * of it answers a restart with an empty page, which the client cannot read as
- * JSON). Also true for the text of such an error, which is all the store keeps.
+ * JSON). Also a request turned away for its time (`isWrongTime`): the session is as good as before.
+ * Also true for the text of such an error, which is all the store keeps.
  */
 export function isUnreachable(err: unknown): boolean {
-  if (err instanceof TypeError || err instanceof SyntaxError || errorCode(err) === 'unreachable') return true;
+  if (err instanceof TypeError || err instanceof SyntaxError || errorCode(err) === 'unreachable' || isWrongTime(err)) return true;
   const message = err instanceof Error ? err.message : String(err ?? '');
   return /failed to fetch|networkerror|load failed|timed? ?out|in time|\bunreachable\b|^SyntaxError\b/i.test(message);
 }
@@ -55,6 +67,7 @@ const BY_CODE: Record<string, ErrorKind> = {
   unreachable: 'network',
   'no-answer': 'noAnswer',
   'other-account': 'otherAccount',
+  clock: 'clock',
 };
 
 export function errorKind(err: unknown): ErrorKind {
@@ -63,6 +76,7 @@ export function errorKind(err: unknown): ErrorKind {
   if (/already voted/i.test(message)) return 'alreadyVoted';
   const code = errorCode(err);
   if (code && BY_CODE[code]) return BY_CODE[code];
+  if (WRONG_TIME.test(message)) return 'clock';
   // The request was sent and the node took it, but its outcome never came (60 s, @ouripoupko/ibc `submit`):
   // it may well be saved, so it must not read as "did not go through" (services/lostAnswer.ts).
   if (/^no result for request/i.test(message)) return 'unsure';
@@ -87,6 +101,8 @@ export function errorText(err: unknown, t: TFunction): string {
   switch (errorKind(err)) {
     case 'network':
       return t('error.network', 'Check your connection and try again.');
+    case 'clock':
+      return t('error.clock', 'The date or time on this device seems to be wrong, so the network did not accept this. Set the date and time to automatic in the settings of your device, then try again.');
     case 'windowClosed':
       return t('error.windowClosed', 'The window on your node was closed before we got an answer. We do not know if it went through. Reload the page to check before you try again.');
     case 'noAnswer':

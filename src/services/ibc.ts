@@ -32,7 +32,7 @@ import {
 import { TRUSTED_SOURCES } from './contractSources';
 import { getStoredLocale, translate } from '../i18n';
 import { isDemoDataMode } from './dataMode';
-import { coded, errorCode, isUnreachable } from './errorText';
+import { coded, errorCode, isUnreachable, isWrongTime } from './errorText';
 import { CLIENT_FIRST_DELAY_MS, reconnectPacer, visibilityCatchUp } from './liveSync';
 import { readGates } from './readGate';
 import { withTimeLimit } from '../utils/timeLimit';
@@ -104,10 +104,30 @@ function contractError(err: unknown): Error {
   const out = new Error(message.replace(/^execution reverted: /, ''), { cause: err }) as Error & { code?: string };
   const code = errorCode(err)
     ?? (/^execution reverted/.test(message) ? 'refused'
+      : isWrongTime(err) ? 'clock'
       : isUnreachable(err) ? 'unreachable'
         : undefined);
   if (code) out.code = code;
   return out;
+}
+
+/** The node takes a signed request within a minute of its signing: one turned away after about that long was late on its way. */
+const LATE_AFTER_MS = 55_000;
+
+/**
+ * A signed request. When the node turns it away for its time (nothing was done), a request that was long
+ * on its way reads as a node that could not be reached; one answered sooner means that this device's
+ * clock is wrong ('clock').
+ */
+async function signedNow<T>(sent: Promise<T>): Promise<T> {
+  const since = Date.now();
+  try {
+    return await sent;
+  } catch (err) {
+    if (!isWrongTime(err)) throw err;
+    if (Date.now() - since >= LATE_AFTER_MS) throw coded('The request reached the node too late: timed out', 'unreachable', err);
+    throw coded(err instanceof Error ? err.message : String(err), 'clock', err);
+  }
 }
 
 // ─── Approvals ──────────────────────────────────────────────────────────────
@@ -648,7 +668,7 @@ async function holdings(refresh = false): Promise<Map<string, ContractSummary>> 
   if (held && !refresh) return held;
   if (!heldLoading) {
     // A list asked for before the session changed is not kept for the next one.
-    const loading: Promise<Map<string, ContractSummary>> = withTimeLimit(connected().ibc!.contracts(), LIST_ANSWERS_WITHIN_MS)
+    const loading: Promise<Map<string, ContractSummary>> = withTimeLimit(signedNow(connected().ibc!.contracts()), LIST_ANSWERS_WITHIN_MS)
       .then((list) => {
         const found = new Map(list.map((c) => [c.id, c]));
         if (heldLoading === loading) held = found;
@@ -732,7 +752,7 @@ type OwnReadOptions = CallOptions & { limitMs?: number };
 async function ownRead(contract: string, method: string, values: Record<string, unknown>, { at, limitMs }: OwnReadOptions): Promise<unknown> {
   const a = connected();
   const silently = () => {
-    const answer = a.ibc!.read(contract, method, values, { at });
+    const answer = signedNow(a.ibc!.read(contract, method, values, { at }));
     return limitMs ? withTimeLimit(answer, limitMs) : answer;
   };
   const pressed = clickTask;
@@ -916,7 +936,7 @@ async function streamOpen(a: IbcApp): Promise<void> {
 async function answered<T>(sent: Promise<T>): Promise<T> {
   const lost = (cause?: unknown) => coded('no answer from the node', 'no-answer', cause);
   try {
-    return await within(sent, ANSWER_WAIT_MS, lost);
+    return await within(signedNow(sent), ANSWER_WAIT_MS, lost);
   } catch (err) {
     // The connection broke, the answer was not the node's, or its event never came.
     if (err instanceof TypeError || err instanceof SyntaxError || /^no result for request/.test(err instanceof Error ? err.message : '')) throw lost(err);
@@ -1045,7 +1065,7 @@ async function sendJoin(
 ): Promise<string | null> {
   const silently = async () => {
     await streamOpen(a);
-    return a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest });
+    return signedNow(a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest }));
   };
   try {
     return await silently();
