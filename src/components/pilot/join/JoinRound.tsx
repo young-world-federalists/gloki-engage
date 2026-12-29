@@ -100,7 +100,11 @@ const JoinRound: React.FC<{ invite: Invite; inviteKey: string }> = ({ invite, in
     return (
       <div className={styles.page}>
         <h1 className={styles.title}>{unsure ? t('pilot.join.unsure.title', 'We do not know yet if you are in') : t('pilot.join.failed.title', 'You are not in yet')}</h1>
-        <Banner tone="error">{errorText(t, step.error)}</Banner>
+        <Banner tone="error">
+          {unsure
+            ? t('pilot.join.unsure.words', 'We did not get an answer. Press “Check again”: it looks at what is already done and does only what is missing.')
+            : errorText(t, step.error)}
+        </Banner>
         <div className={styles.go}>
           <Button fullWidth size="lg" onClick={again}>{unsure ? t('pilot.join.unsure.check', 'Check again') : t('pilot.shared.tryAgain', 'Try again')}</Button>
           <Button fullWidth variant="ghost" onClick={leave}>{t('pilot.join.leave', 'Leave this invite')}</Button>

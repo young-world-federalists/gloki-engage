@@ -26,6 +26,7 @@ const sw: Dictionary = {
   'pilot.join.go': "Jiunge na raundi",
   'pilot.join.failed.title': "Bado hujaingia",
   'pilot.join.unsure.title': "Bado hatujui kama umeingia",
+  'pilot.join.unsure.words': "Hatukupata jibu. Bonyeza “Kagua tena”: programu itaangalia kilichokwisha kufanyika na kufanya kinachokosekana tu.",
   'pilot.join.unsure.check': "Kagua tena",
   'pilot.join.leave': "Achana na mwaliko huu",
   'pilot.join.joining.title': "Tunakuingiza",
