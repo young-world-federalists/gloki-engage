@@ -87,6 +87,7 @@ function Body({ onClose, state, short }: Omit<MoveDateSheetProps, 'open'> & { sh
     <Modal
       isOpen
       onClose={onClose}
+      closeOnBackdrop={false}
       title={t('council.p.date.tool', 'Move a date later')}
       size="sm"
       footer={footer}
