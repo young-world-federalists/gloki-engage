@@ -12,7 +12,8 @@
 // lists, at the node it lists it on (issuePass): a link can name any node.
 import { currentAgent, deploy, join, leave, myContracts, read, write, type ContractHost } from '../ibc';
 import { COMMUNITY, COMMUNITY_BEFORE } from '../contractSources';
-import { coded } from '../errorText';
+import { coded, errorKind, reportError } from '../errorText';
+import { clearDraft, readDraft, writeDraft } from '../drafts';
 import { newInvitationKey, signInvitation, ticketOf } from '../../utils/invitationKey';
 import { cleanAgents } from '../../utils/waitingList';
 import type { IContract, IPartner } from '../interfaces';
@@ -46,7 +47,11 @@ export function isGlokiEngageCommunityContract(contract: Pick<IContract, 'contra
   return contract.contract === COMMUNITY_CONTRACT;
 }
 
-/** Deploys a community on the founder's node (silently under their trust), with the founder as its first member. */
+/**
+ * Deploys a community on the founder's node (silently under their trust), with the founder as its
+ * first member. Resolves with its id once it is deployed, also when a members-only community could
+ * not be set up then: opening it finishes the set-up, or offers to (see "A set-up cut short").
+ */
 export async function createCommunityOnChain({
   serverUrl,
   name,
@@ -70,18 +75,104 @@ export async function createCommunityOnChain({
     name,
     args: { name, description: '', node: '', profile: '', members_only: true },
   });
-  const pass = newPass();
-  for (let tries = 0; ; tries++) {
+  const settingUp = setUpNew(id, rest);
+  beingSetUp.set(id, settingUp);
+  await settingUp.finally(() => beingSetUp.delete(id));
+  return id;
+}
+
+async function setUpNew(id: string, rest: SetUp): Promise<void> {
+  writeDraft(id, SET_UP, rest);
+  for (let tries = 0; tries < 3; tries++) {
+    if (tries > 0) await new Promise((resolve) => setTimeout(resolve, 1500));
     try {
-      await write(id, 'set_up', { reader_pass: pass, ...rest });
-      return id;
+      await setUp(id, rest);
+      return;
     } catch (err) {
-      // An answer that was lost: the first try did get through.
-      if (/already set up/i.test(err instanceof Error ? err.message : '')) return id;
-      if (tries === 2) throw err;
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      reportError('createCommunity.setUp', err);
+      // The founder's own no, or a window the browser blocked, is not asked again: the community's page has a button.
+      if (['declined', 'windowClosed', 'popupBlocked', 'signedOut'].includes(errorKind(err))) return;
     }
   }
+}
+
+// ─── A set-up cut short ─────────────────────────────────────────────────────
+// A members-only community is deployed first and set up second. Cut short in
+// between (a closed tab, a node that stopped answering), it has no member and
+// no pass, so it refuses everyone, its founder too; only the founder can set it
+// up. Its name is in the deploy; what else the founder wrote is kept in the tab
+// it was written in (drafts.ts, gone at sign-out). The reader pass is made
+// anew at each try and never kept.
+
+type SetUp = { description: string; node: string; profile: string };
+const SET_UP = 'setUp';
+const beingSetUp = new Map<string, Promise<void>>();
+
+async function setUp(id: string, rest: SetUp, quiet = false): Promise<void> {
+  try {
+    await write(id, 'set_up', { reader_pass: newPass(), ...rest }, { quiet });
+  } catch (err) {
+    // An answer that was lost: an earlier try did get through.
+    if (!/already set up/i.test(err instanceof Error ? err.message : '')) throw err;
+  }
+  clearDraft(id, SET_UP);
+}
+
+/**
+ * Whether this is a community the signed-in person founded whose set-up never got through: their
+ * node names them as its deployer, and their own copy refuses them all the same. A member whose copy
+ * is still catching up is not its deployer. False when the node cannot say.
+ */
+export async function lacksSetUp(id: string): Promise<boolean> {
+  try {
+    const me = currentAgent();
+    const it = (await myContracts()).find((c) => c.id === id);
+    if (!me || !it || it.role !== 'partner' || !it.pid || !sameText(it.pid, me)) return false;
+    return await read(id, 'get_access').then(() => false, (err) => errorKind(err) === 'refused');
+  } catch {
+    return false;
+  }
+}
+
+const finishedWithoutWords = new Set<string>();
+/** Whether this page finished a set-up without the description its founder may have written: it was not kept. */
+export const lostItsDescription = (id: string): boolean => finishedWithoutWords.has(id);
+
+/** Sets up a community whose set-up was cut short. From a click, the founder's node may ask them; `quiet`, never. */
+export async function finishSetUp(id: string, mine: Omit<SetUp, 'description'>, { quiet = false }: { quiet?: boolean } = {}): Promise<void> {
+  const kept = readDraft<SetUp>(id, SET_UP);
+  await setUp(id, { description: kept?.description ?? '', node: mine.node, profile: mine.profile || kept?.profile || '' }, quiet);
+  if (!kept) finishedWithoutWords.add(id);
+}
+
+// The one try made for each community; "not one of these" is no try, and is looked at again.
+const finishing = new Map<string, Promise<boolean>>();
+
+/**
+ * Finishes a set-up that was cut short, with no click behind it: once per community while the app is
+ * open. Resolves true when the community can be read now. Never throws.
+ */
+export function finishSetUpQuietly(id: string, mine: Omit<SetUp, 'description'>): Promise<boolean> {
+  let known = finishing.get(id);
+  if (!known) {
+    known = (async () => {
+      if (!(await lacksSetUp(id))) {
+        finishing.delete(id);
+        return false;
+      }
+      // It may be being made at this moment, here or in another tab, with the words this one lacks.
+      if (!readDraft(id, SET_UP)) await new Promise((resolve) => setTimeout(resolve, 6000));
+      const underWay = beingSetUp.get(id);
+      if (underWay) await underWay;
+      if (await lacksSetUp(id)) await finishSetUp(id, mine, { quiet: true });
+      return true;
+    })().catch((err) => {
+      reportError('community.finishSetUp', err);
+      return false;
+    });
+    finishing.set(id, known);
+  }
+  return known;
 }
 
 // A community's access never changes, so it is asked once. Only its members

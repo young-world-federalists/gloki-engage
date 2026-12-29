@@ -7,7 +7,7 @@ import {
 import { useAppSelector } from '../../store/hooks';
 import { useT, useTn } from '../../i18n';
 import { isBeta, isPilot } from '../../appMode';
-import { has, hasCommunitySection, hasPeople } from '../../features';
+import { DEMO_ONLY_SECTIONS, has, hasCommunitySection, hasPeople } from '../../features';
 import { pushOffered } from '../../services/push/config';
 import { isDemoDataMode } from '../../services/dataMode';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
@@ -110,7 +110,11 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
         { key: 'c-members', icon: Users, label: t('community.menu.members', 'Members'), onClick: close(() => navigate(`/community/${communityId}/members`)), current: at(`/community/${communityId}/members`) },
         { key: 'c-identity', icon: Shield, label: t('community.menu.identity', 'Who is verified'), onClick: close(() => navigate(`/community/${communityId}/identity`)), current: at(`/community/${communityId}/identity`) },
         { key: 'c-settings', icon: Settings, label: t('community.menu.settings', 'Settings'), onClick: close(() => navigate(`/community/${communityId}/settings`)), current: at(`/community/${communityId}/settings`) },
-      ].filter((item) => hasCommunitySection(item.key.replace(/^c-/, '')))
+      ].filter((item) => {
+        // As in the community's own menu (CommunityView): no way to a page the page's data layer does not have.
+        const section = item.key.replace(/^c-/, '');
+        return hasCommunitySection(section) && (isDemoDataMode() ? section !== 'identity' : !DEMO_ONLY_SECTIONS.has(section));
+      })
     : [];
 
   // The newest few, each to be let in alone. When more wait, a last row opens the list where several

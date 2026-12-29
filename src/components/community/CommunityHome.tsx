@@ -7,14 +7,14 @@ import { useContractSyncMany } from '../collaboration/flows/shared/useContractSy
 import { DEMO_COMMUNITIES } from '../../services/demo/fixtures/community';
 import { displayNameFor } from '../../utils/displayName';
 import { isDemoDataMode } from '../../services/dataMode';
-import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
+import { communityAccess, lostItsDescription } from '../../services/contracts/glokiEngageCommunity';
 import { sinceMembersVote } from '../../services/pathway/voters';
 import { pathStage } from '../../services/pathway/shortPath';
 import { MEMBERS_VOTE_FROM } from '../../services/pathway/decisions';
 import { useI18n } from '../../i18n';
 import { isPilot } from '../../appMode';
 import { createRoundPath } from '../../services/pilot/paths';
-import { Banner, Button, EmptyState } from '../shared';
+import { Banner, Button, EmptyState, ErrorState } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import type { Step } from '../../types/pathway';
 import CommunityCard from './CommunityCard';
@@ -56,12 +56,14 @@ interface CommunityHomeProps {
 const joinedNotes = new Set<string>();
 
 const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, isDemo }) => {
-  const { t, locale } = useI18n();
+  const { t, tn, locale } = useI18n();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { serverUrl, publicKey } = useAppSelector((s) => s.user);
   const {
     communityCollaborations,
+    collaborationsLoading,
+    issuesAway,
     communityMembers,
     communityProperties,
     profiles,
@@ -79,6 +81,8 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   const [showCommunityCreated, setShowCommunityCreated] = useState(
     () => !!(location.state as { created?: boolean } | null)?.created,
   );
+  // And when its set-up, once cut short, was finished just now, without what the founder wrote.
+  const [setUpLate, setSetUpLate] = useState(() => lostItsDescription(communityId));
   // And after joining (JoinCommunity), with what voting needs when the person is not verified yet.
   // Kept for the page's life, not in the history entry: the page can mount again while the
   // community loads after a join, and the entry's state is cleared on the first mount.
@@ -109,6 +113,11 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
     if (!serverUrl || !publicKey || communityCollaborations[communityId]) return;
     dispatch(fetchCollaborations({ serverUrl, publicKey, contractId: communityId }));
   }, [serverUrl, publicKey, communityId, communityCollaborations, dispatch]);
+
+  // From a click only: the effect above never asks again by itself for a list that did not arrive.
+  const readIssuesAgain = () => {
+    if (serverUrl && publicKey) dispatch(fetchCollaborations({ serverUrl, publicKey, contractId: communityId }));
+  };
 
   const initiatives = useMemo(() => {
     const collabs = communityCollaborations[communityId] ?? [];
@@ -205,12 +214,17 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   // for a spinner then threw away whatever someone was typing inside them.
   // Undefined covers the moment before the first fetch too, so usingSampleData
   // below does not read it as "confirmed empty" and flash the mockup feed.
-  const isLoadingInitiatives = communityCollaborations[communityId] === undefined;
+  const listRead = communityCollaborations[communityId] !== undefined;
+  // Asked for, no longer being read and still not there: the read failed (as in useAllInitiatives).
+  const listFailed = !listRead && collaborationsLoading[communityId] === false;
+  const isLoadingInitiatives = !listRead && !listFailed;
+  // Issues the community lists that did not answer: said, so that nobody takes the list for the whole.
+  const away = issuesAway[communityId] ?? 0;
   // The sample feed is onboarding decoration for the seeded demo communities
   // only — a real community with zero initiatives gets a genuine empty state
   // below, not fake example cards implying activity that doesn't exist.
-  const usingSampleData = !isLoadingInitiatives && isDemo && initiatives.length === 0;
-  const showEmptyState = !isLoadingInitiatives && !isDemo && initiatives.length === 0;
+  const usingSampleData = listRead && isDemo && initiatives.length === 0;
+  const showEmptyState = listRead && away === 0 && !isDemo && initiatives.length === 0;
 
   // Old links that opened a card here (`?initiative=X`, `?open=X`) go on to the issue's page.
   const linkTarget = useCallback(
@@ -230,9 +244,9 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
     },
     [initiatives, communityId, serverUrl, publicKey],
   );
-  useOldIssueLinks(linkTarget, !isLoadingInitiatives);
+  useOldIssueLinks(linkTarget, listRead && away === 0);
   // Back from an issue lands on its card, where it was on the screen.
-  useFeedReturn(!isLoadingInitiatives);
+  useFeedReturn(listRead);
 
   return (
     <div className={styles.home}>
@@ -281,6 +295,15 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
             {t('community.created', 'Your community is ready. You are its first member.')}
           </Banner>
         )}
+        {setUpLate && (
+          <Banner
+            tone="info"
+            onDismiss={() => setSetUpLate(false)}
+            dismissLabel={t('common.dismiss', 'Dismiss')}
+          >
+            {t('community.unfinished.done', 'Creating this community was cut short. It is finished now. If you wrote a description, it was not kept.')}
+          </Banner>
+        )}
         {showCreated && (
           <Banner
             tone="success"
@@ -308,8 +331,27 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
             <div className="loading-spinner-small" />
             <p>{t('community.activityLoading', 'Loading activity…')}</p>
           </div>
+        ) : listFailed ? (
+          <ErrorState
+            title={t('council.p.general.issuesFailed', 'The issues in this community did not load.')}
+            onRetry={readIssuesAgain}
+          />
         ) : (
           <>
+            {away > 0 && (
+              <Banner
+                action={(
+                  <Button size="sm" variant="secondary" loading={collaborationsLoading[communityId]} onClick={readIssuesAgain}>
+                    {t('common.retry', 'Try again')}
+                  </Button>
+                )}
+              >
+                {tn('council.p.general.issuesAway', away, {
+                  one: '{n} issue could not be reached just now, so it is missing from this list.',
+                  other: '{n} issues could not be reached just now, so they are missing from this list.',
+                })}
+              </Banner>
+            )}
             {initiatives.length > 0 && (
               <ul className={styles.cards} role="list">
                 {initiatives.map((item) => {

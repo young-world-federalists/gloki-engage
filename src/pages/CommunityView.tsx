@@ -5,7 +5,7 @@ import { SlideOutMenu, Button, type SlideOutMenuItem } from '../components/share
 import AppHeader from '../components/AppHeader';
 import { useT } from '../i18n';
 import { isPilot } from '../appMode';
-import { hasCommunitySection } from '../features';
+import { DEMO_ONLY_SECTIONS, hasCommunitySection } from '../features';
 import { communitiesForMode, setDemoDataMode } from '../services/dataMode';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { useInvitation } from '../hooks/useInvitation';
@@ -33,6 +33,7 @@ const CreateInitiativePage = lazy(() => import('./CreateInitiativePage'));
 const CommunitySettings = lazy(() => import('../components/community/CommunitySettings'));
 const WriteTogetherPage = lazy(() => import('../components/community/writeTogether/WriteTogetherPage'));
 import CommunityHome from '../components/community/CommunityHome';
+import UnfinishedCommunity from '../components/community/UnfinishedCommunity';
 import { inviteMessage } from '../utils/inviteMessage';
 import { INVITATION_DAYS, withdrawInvitation } from '../services/contracts/glokiEngageCommunity';
 import { errorKind, errorText, reportError } from '../services/errorText';
@@ -115,17 +116,13 @@ const SECTION_HEADS: Record<string, { title: [string, string]; subtitle?: [strin
   },
 };
 
-// Menu items whose pages exist only as demo variants (DemoOnlyPage below). A
-// real community's menu leaves them out: they would open "not yet implemented".
 // A section the main site does not show (src/features.ts): its address leads to the community's home there.
 function Section({ name, children }: { name: string; children: React.ReactElement }) {
   const { communityId } = useParams();
   return hasCommunitySection(name) ? children : <Navigate to={`/community/${communityId}`} replace />;
 }
 
-const DEMO_ONLY_MENU_KEYS = new Set(['write-together', 'collab', 'chat', 'currency', 'settings']);
-
-// Community sub-pages that exist only on the real network (RealOnlyPage).
+// Community sub-pages that exist only on the real network (RealOnlyPage). A demo community's menus leave them out.
 const REAL_ONLY_SUB_PAGES = new Set(['identity']);
 
 // ─── Main community view ─────────────────────
@@ -254,22 +251,21 @@ const CommunityView: React.FC = () => {
   // Loading / not-found stay inside the page model: the AppHeader banner and
   // the `main#main` skip-link target render on EVERY branch (S16 audit: the
   // bare error card left the page with no banner, no main and no h1).
-  if (fetching) {
-    return (
-      <div className={styles.page}>
-        <AppHeader />
-        <main id="main" tabIndex={-1}>
-          <div className={styles.loadingState}>
-            <div className={styles.spinner} />
-            <p>{t('community.loading', 'Loading community…')}</p>
-          </div>
-        </main>
-      </div>
-    );
-  }
+  const loadingPage = (
+    <div className={styles.page}>
+      <AppHeader />
+      <main id="main" tabIndex={-1}>
+        <div className={styles.loadingState}>
+          <div className={styles.spinner} />
+          <p>{t('community.loading', 'Loading community…')}</p>
+        </div>
+      </main>
+    </div>
+  );
+  if (fetching) return loadingPage;
 
   if (!contract || !props || !props.name) {
-    return (
+    const notFoundPage = (
       <div className={styles.page}>
         <AppHeader title={t('community.notFound.title', 'We could not open this community')} />
         <main id="main" tabIndex={-1} className={styles.body}>
@@ -281,6 +277,16 @@ const CommunityView: React.FC = () => {
           </div>
         </main>
       </div>
+    );
+    if (!contract || isDemo) return notFoundPage;
+    return (
+      <UnfinishedCommunity
+        key={communityId}
+        communityId={communityId}
+        onFinished={() => setPropsTry((n) => n + 1)}
+        loading={loadingPage}
+        otherwise={notFoundPage}
+      />
     );
   }
 
@@ -303,6 +309,8 @@ const CommunityView: React.FC = () => {
   // joins through them) and the community contract id — the same credentials
   // the Share panel shows.
   const handleShareJoinCredentials = async () => {
+    // Nobody can join a demo community: what can be sent is the demo itself. The network is not asked about it.
+    if (isDemo) return handleShareDemoLink();
     setShowMenu(false);
     const credentials = {
       server: serverUrl || '',
@@ -396,7 +404,7 @@ const CommunityView: React.FC = () => {
         ]
       : []),
     { key: 'leave', icon: ArrowLeft, label: t('community.menu.leave', 'Back to my communities'), onClick: closeAfter(() => navigate('/identity/communities')) },
-  ] as SlideOutMenuItem[]).filter((item) => (isDemo || !DEMO_ONLY_MENU_KEYS.has(item.key)) && !(isPilot && PILOT_HIDDEN.has(item.key)) && hasCommunitySection(item.key));
+  ] as SlideOutMenuItem[]).filter((item) => (isDemo ? !REAL_ONLY_SUB_PAGES.has(item.key) : !DEMO_ONLY_SECTIONS.has(item.key)) && !(isPilot && PILOT_HIDDEN.has(item.key)) && hasCommunitySection(item.key));
 
   // S23 — universal back for the community area: pop in-app history when it
   // exists (matches the hardware back), else fall back one level up the hierarchy.
