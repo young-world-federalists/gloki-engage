@@ -49,6 +49,7 @@ interface CommunitiesState {
   communityTasks: Record<string, Record<string, boolean>>; // contractId -> agentId -> approval status
   communityNominates: Record<string, string[]>; // contractId -> array of candidate public keys
   communityCollaborations: Record<string, Collaboration[]>; // contractId -> collaborations list (real gloki-engage communities populate this too — see fetchCollaborations)
+  issuesAway: Record<string, number>; // contractId -> how many issues the community lists that did not answer at the last read, and are not in the list above
   profiles: Record<string, IProfile>; // memberPublicKey -> IProfile (across all communities)
   loading: boolean;
   membersLoading: Record<string, boolean>; // contractId -> loading status for members
@@ -67,6 +68,7 @@ const initialState: CommunitiesState = {
   communityTasks: {},
   communityNominates: {},
   communityCollaborations: {},
+  issuesAway: {},
   profiles: {},
   loading: false,
   membersLoading: {},
@@ -140,11 +142,12 @@ export const fetchMemberProfile = createAsyncThunk(
 // and everything downstream of it need no changes at all.
 // An issue the community lists but that does not answer this time keeps the
 // entry `previous` holds for it: a re-read (any community write triggers one)
-// must not take a card away from under someone typing in it.
+// must not take a card away from under someone typing in it. One with no such
+// entry is counted (`away`), so that a page can say the list is not whole.
 async function fetchGlokiEngageCollaborations(
   contractId: string,
   previous: () => Collaboration[] | undefined,
-): Promise<Collaboration[]> {
+): Promise<{ collaborations: Collaboration[]; away: number }> {
   const refs = await getInitiativeRefs(contractId);
   // An initiative lives on its creator's node: reads go to the creator's
   // public copy, and a member's first write joins it as a guest.
@@ -190,7 +193,8 @@ async function fetchGlokiEngageCollaborations(
     }),
   );
 
-  return items.filter((item): item is Collaboration => item !== null);
+  const collaborations = items.filter((item): item is Collaboration => item !== null);
+  return { collaborations, away: refs.length - collaborations.length };
 }
 
 export const fetchCollaborations = createAsyncThunk(
@@ -200,17 +204,18 @@ export const fetchCollaborations = createAsyncThunk(
     const community = (getState() as RootState).user.contracts.find((c: IContract) => c.id === contractId);
 
     let collaborations: Collaboration[];
+    let away = 0;
     if (community && isGlokiEngageCommunityContract(community)) {
-      collaborations = await fetchGlokiEngageCollaborations(
+      ({ collaborations, away } = await fetchGlokiEngageCollaborations(
         contractId,
         () => (getState() as RootState).communities.communityCollaborations[contractId],
-      );
+      ));
     } else {
       const result = await getCollaborations(serverUrl, publicKey, contractId);
       collaborations = Array.isArray(result) ? result : [];
     }
 
-    return { contractId, collaborations };
+    return { contractId, collaborations, away };
   },
 );
 
@@ -437,6 +442,7 @@ const communitiesSlice = createSlice({
         state.collaborationsLoading[action.payload.contractId] = false;
         state.communityCollaborations[action.payload.contractId] =
           action.payload.collaborations;
+        state.issuesAway[action.payload.contractId] = action.payload.away;
       })
       .addCase(fetchCollaborations.rejected, (state, action) => {
         if (action.meta.arg) {
