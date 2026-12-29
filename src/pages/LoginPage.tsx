@@ -124,6 +124,9 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const keeper = passkeyKeeper(place, navigator.userAgent);
   // On an iPhone, the icon first: only while this browser has had no account, and until the person chooses to stay.
   const [homeFirst, setHomeFirst] = useState(() => place.kind === 'iphone' && !roundInvite && !staysInBrowser() && !signedInHereBefore());
+  // The node's window keeps the last person's account after they sign out of Gloki (ibc-go approve.mjs),
+  // and only the node's own page can sign them out there.
+  const [usedBefore] = useState(signedInHereBefore);
   // In the icon, signed out, nothing opened yet: the invitation comes in by paste.
   const pasteHere = place.kind === 'installed' && invite === null && !roundInvite && !(pilot?.invited ?? false);
   const [serverUrl, setServerUrl] = useState(pilot?.node ?? DEFAULT_SERVER_URL);
@@ -374,6 +377,14 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
       {(newcomer || !isBeta) && (
         <p className={styles.know}>
           {t('beta.node.know.lost', 'If you lose your passkey, there is no way back into this account yet.')}
+        </p>
+      )}
+      {frontDoor && usedBefore && (
+        <p className={styles.know}>
+          {t('council.c.door.otherPerson', 'Did someone else use Gloki on this device before you? Your node’s window may still show their account. Open your node’s own page, press “Sign out” there, then come back here.')}{' '}
+          <a href={cleanNodeAddress(nodeUrl) ?? DEFAULT_SERVER_URL} target="_blank" rel="noopener noreferrer">
+            {t('council.c.door.openNode', 'Open {host}', { host: hostOf(nodeUrl) })}
+          </a>
         </p>
       )}
     </section>

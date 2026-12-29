@@ -9,6 +9,8 @@ const sw: Dictionary = {
   'council.c.door.lead': 'Gloki imefunguliwa katika toleo la mapema. Unajiunga na jumuiya kwa mwaliko wa mwanachama: fungua kiungo ulichotumiwa.',
   'council.c.door.makeAccount': 'Fungua akaunti yangu',
   'council.c.door.haveAccount': 'Tayari nina akaunti',
+  'council.c.door.otherPerson': 'Je, mtu mwingine alitumia Gloki kwenye kifaa hiki kabla yako? Huenda dirisha la nodi yako bado linaonyesha akaunti yake. Fungua ukurasa wa nodi yako, bonyeza “Sign out” (ondoka) hapo, kisha urudi hapa.',
+  'council.c.door.openNode': 'Fungua {host}',
   'council.c.door.openedIssue': 'Umefungua kiungo cha suala. Ingia ili ulione.',
   'council.c.door.openedCommunity': 'Umefungua kiungo cha jumuiya. Ingia ili uione.',
   'council.c.door.openedResult': 'Umefungua kiungo cha matokeo. Ingia ili uyaone.',
