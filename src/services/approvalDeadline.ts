@@ -5,6 +5,8 @@
 import { coded } from './errorText.ts';
 
 const MAX_DELAY_MS = 2 ** 31 - 1;
+/** How long a page told to close has to do it (the client looks every half second). */
+const CLOSING_MS = 1500;
 
 /** Throws `too-late` when no time is left: nothing was sent. */
 export function checkTimeLeft(timeLeft?: () => number): void {
@@ -37,18 +39,23 @@ export function approveInTime<T>(open: () => Promise<T>, timeLeft?: () => number
   }
   let ranOut = false;
   let timer: ReturnType<typeof setTimeout>;
-  const wait = () => {
-    timer = setTimeout(() => {
-      if (timeLeft() > 0) {
-        wait();
-        return;
-      }
-      ranOut = true;
-      shown?.close();
-    }, Math.min(Math.max(timeLeft(), 0), MAX_DELAY_MS));
-  };
-  wait();
-  return answer
+  // A page that will not close (an installed app on a phone can open it in a browser of its own) never
+  // answers either: the person is not kept waiting for it.
+  const givenUp = new Promise<never>((_, reject) => {
+    const wait = () => {
+      timer = setTimeout(() => {
+        if (timeLeft() > 0) {
+          wait();
+          return;
+        }
+        ranOut = true;
+        shown?.close();
+        timer = setTimeout(() => reject(new Error('the approval window did not close')), CLOSING_MS);
+      }, Math.min(Math.max(timeLeft(), 0), MAX_DELAY_MS));
+    };
+    wait();
+  });
+  return Promise.race([answer, givenUp])
     .catch((err: unknown) => {
       throw ranOut ? coded('The time ran out while the approval page was open', 'time-ran-out', err) : err;
     })

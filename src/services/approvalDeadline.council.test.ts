@@ -35,6 +35,12 @@ test('a page left open is closed when the time runs out, and says it is not know
   assert.equal(page.closed, true);
 });
 
+test('a page that cannot be closed does not keep the person waiting', async () => {
+  const going = approveInTime(approve, until(30));
+  page.close = () => {};
+  assert.equal(await codeOf(going), 'time-ran-out');
+});
+
 test('an approval in time goes through, and the page is then left alone', async () => {
   const going = approveInTime(approve, until(60));
   page.answer('ok');
