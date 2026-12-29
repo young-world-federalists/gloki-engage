@@ -22,6 +22,7 @@ let says: (box: string, turn: number) => Answer = () => TOOK;
 let made = 0;
 let whileMaking = async () => {};
 let registered = 0;
+let setting = () => ({ hash: 'chain' });
 const no = async () => { throw new Error('not part of this test'); };
 
 const M = await loadStubbed<typeof import('./secretBallot')>('./secretBallot.ts', import.meta.url, {
@@ -35,7 +36,7 @@ const M = await loadStubbed<typeof import('./secretBallot')>('./secretBallot.ts'
       return { ballot: { commitment: `ballot-${choices.join('')}` }, receipt: { choices, salt: new Uint8Array(1) } };
     },
     encodeBallotCode: (_: string, b: { commitment: string }) => b.commitment, encodePassCode: (p: { sealed: string }) => p.sealed, toHex: (x: unknown) => x,
-    rollOf: () => ({ root: 1n }), voterIdentityFromKey: () => ({}), beaconChainOf: () => ({ hash: 'chain' }), isHandinKey: () => true, trimBoxUrl: (u: string) => u,
+    rollOf: () => ({ root: 1n }), voterIdentityFromKey: () => ({}), beaconChainOf: () => setting(), isHandinKey: () => true, trimBoxUrl: (u: string) => u,
     pollScope: (subject: string) => BigInt(subject), ticketScope: () => 8n, voteDigest: () => 'D', agreement, boxDigests: async (boxes: string[]) => boxes.map(() => 'D'),
     sealForBox: (_c: string, _p: number, to: string, _k: string, text: string) => ({ to, sealed: text }), ticketsFor: async (texts: unknown) => texts, proveMembership: no,
     passBallot: async (box: string, p: { sealed: string }) => { handed.push({ box, text: p.sealed }); return says(box, handed.filter((h) => h.box === box).length); },
@@ -68,6 +69,15 @@ beforeEach(() => {
   [handed, made, registered] = [[], 0, 0];
   says = () => TOOK;
   whileMaking = async () => {};
+});
+
+// First: the setting is read once, and kept when it could be.
+test('a ballot library that did not load once does not hold Send back for good', async () => {
+  const good = setting;
+  setting = () => { throw new Error('Failed to fetch dynamically imported module'); };
+  await assert.rejects(openVote(), /unknown/);
+  setting = good;
+  await openVote();
 });
 
 test('two Sends at once make one ballot, and the page shows the one the boxes hold (H3-5, H4-4)', async () => {

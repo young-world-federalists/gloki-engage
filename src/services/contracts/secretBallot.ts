@@ -59,7 +59,11 @@ function ballotNetwork(): Promise<BallotNetwork> {
     if (!secretVoteAvailable()) throw new Error('This app was built without ballot boxes');
     return readNetworkSetting(NETWORK_SETTING, await lib());
   })();
-  return network;
+  const asked = network;
+  // The library may not have loaded (a lost connection): asked again next time. Kept, that failure would
+  // call every vote unsafe and hold Send back for as long as the page is open.
+  asked.catch(() => { if (network === asked) network = null; });
+  return asked;
 }
 
 /**
