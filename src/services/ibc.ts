@@ -277,11 +277,11 @@ async function renewTrust(a: IbcApp, method?: string): Promise<boolean> {
     try {
       await askTrust(a, TRUSTED_SOURCES, 'renewTrust');
     } catch (err) {
-      if (errorCode(err) === 'dismissed') {
+      // Nothing was opened, or it was approved as someone else: this person has not answered yet.
+      if (['dismissed', 'other-account'].includes(errorCode(err) ?? '')) {
         trustAskedThisPage = false;
         throw err;
       }
-      if (errorCode(err) === 'other-account') throw err;
       return false;
     }
     markTrustCurrent(a);
