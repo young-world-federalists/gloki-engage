@@ -642,6 +642,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
   };
   const handleAddReview = async () => {
     if (real || !serverUrl || !publicKey || !contractId || !reviewFor || !canSubmitReview) return;
+      onWrote?.();
     setReviewSubmitting(true);
     try {
       const metrics = reviewMetrics.map((m) => m.trim()).filter(Boolean);
