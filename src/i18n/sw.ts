@@ -1300,6 +1300,9 @@ const sw: Dictionary = {
   'update.title': 'Gloki imesasishwa wakati ukurasa huu ulikuwa wazi',
   'update.body': 'Sehemu za ukurasa huu hazipakii tena. Nakili maandishi ambayo bado hujatuma, kisha pakia ukurasa upya. Ulichotuma awali hakijaathirika.',
   'update.reload': 'Pakia ukurasa upya',
+  'update.offline.title': 'Mtandao umekatika: sehemu ya ukurasa huu haikupakia',
+  'update.offline.body': 'Nakili maandishi ambayo bado hujatuma. Ukirudi mtandaoni, pakia ukurasa upya. Ulichotuma awali hakijaathirika.',
+  'update.offline.still': 'Bado hakuna mtandao. Jaribu tena baada ya muda mfupi.',
 
   // ── Transnational presence motifs ──────────────────────────────────────
   'presence.participantsFrom': 'washiriki {people} kutoka nchi {countries}',

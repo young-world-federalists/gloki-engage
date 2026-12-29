@@ -294,9 +294,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
       // Save server URL to history
       const newHistory = [serverUrl, ...serverUrlHistory.filter(url => url !== serverUrl)].slice(0, 10);
       setServerUrlHistory(newHistory);
-      localStorage.setItem('serverUrlHistory', JSON.stringify(newHistory));
 
       await login(serverUrl);
+      // Kept only after the sign-in: it also says an account was used here (signedInHereBefore).
+      localStorage.setItem('serverUrlHistory', JSON.stringify(newHistory));
     } catch (error) {
       setProblem(signInProblem(error));
     }

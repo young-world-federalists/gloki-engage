@@ -41,6 +41,7 @@ const fr: Dictionary = {
   'council.c.keeps.where': 'Où c’est enregistré',
   'council.c.keeps.node': 'Sur votre nœud, le petit serveur qui garde votre compte.',
   'council.c.keeps.copies': 'Une communauté est copiée sur le nœud de chacun de ses membres. Un sujet est gardé sur le nœud de la personne qui l’a soulevé.',
+  'council.c.keeps.browserMore': 'Ce navigateur garde aussi les communautés que vous avez mises en favori ou masquées, les adresses des nœuds où vous vous êtes connecté et une invitation que vous avez ouverte sans l’utiliser encore. La déconnexion supprime l’invitation, pas le reste.',
   'council.c.keeps.browser': 'Dans ce navigateur : votre langue, les brouillons que vous n’avez pas envoyés, ce que vous avez vu en dernier (pour que Gloki montre ce qui a changé), la date de vos prochaines nouvelles sur un engagement, votre bulletin pour les votes secrets et ce que vous y avez choisi. Toute personne qui peut utiliser ce navigateur peut le trouver. Effacer les données du navigateur les supprime.',
   'council.c.keeps.readers': 'Qui peut le lire',
   'council.c.keeps.operator': 'La personne qui gère un nœud peut lire ce qui y est enregistré. Ce n’est pas encore chiffré.',
