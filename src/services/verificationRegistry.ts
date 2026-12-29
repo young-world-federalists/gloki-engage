@@ -320,6 +320,14 @@ async function act(method: string, values: Record<string, unknown>, purpose?: Ap
 }
 
 /**
+ * The list keeps the profile a person is written with, for good: without one,
+ * their name could never show. The screens wait for it; this is the last guard.
+ */
+function needsProfile(me: RegistryIdentity): void {
+  if (!me.profile) throw new Error('No profile to be listed with yet');
+}
+
+/**
  * Founder phase: deploys the verification contract on `me`'s own agent and
  * node, which makes `me` its steward and first
  * verified person, then publishes where it lives in the application
@@ -327,6 +335,7 @@ async function act(method: string, values: Record<string, unknown>, purpose?: Ap
  * first (their contract wins; ours is left unused).
  */
 export async function becomeFounder(me: RegistryIdentity): Promise<void> {
+  needsProfile(me);
   known = null;
   // The deploy is silent under the user's trust; without it, the node's page
   // asks (from this click, or the approval dialog's). The settings refuse a
@@ -349,7 +358,8 @@ export async function becomeFounder(me: RegistryIdentity): Promise<void> {
   reader = null;
 }
 
-export function requestVouch(me: RegistryIdentity, approver: string): Promise<void> {
+export async function requestVouch(me: RegistryIdentity, approver: string): Promise<void> {
+  needsProfile(me);
   return act('request_vouch', { approver, node: me.address, profile: me.profile });
 }
 
@@ -364,7 +374,8 @@ export function declineVouch(requester: string): Promise<void> {
 }
 
 /** Adds the signed-in person to the verified list with the vouches collected; the contract re-checks every one. */
-export function register(me: RegistryIdentity, vouchers: string[]): Promise<void> {
+export async function register(me: RegistryIdentity, vouchers: string[]): Promise<void> {
+  needsProfile(me);
   return act('register', { vouchers, node: me.address, profile: me.profile }, 'finishVerification');
 }
 

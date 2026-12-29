@@ -38,6 +38,7 @@ import PendingDates from '../../components/initiative/PendingDates';
 import { MoversLine } from '../../components/initiative/nowNext';
 import { shareIssueLink } from '../../components/initiative/nowNext/shareBasics';
 import { useI18n, useT } from '../../i18n';
+import { useIssueBack } from '../../hooks/useIssueBack';
 import { useIssueSnapshot } from '../../hooks/useIssueSnapshot';
 import { useIssueMovers } from '../../hooks/useIssueMovers';
 import { usePersonNames } from '../../hooks/usePersonNames';
@@ -55,8 +56,9 @@ import { isDemoDataMode } from '../../services/dataMode';
 import { roundPath } from '../../services/pilot/paths';
 import type { RoundRef } from '../../services/pilot/types';
 import { TEXT_EDITED_PROPERTY } from '../../services/contracts/issueText';
+import { SECRET_BALLOT_PROPERTY } from '../../services/contracts/secretBallot';
 import { shareMessage } from '../../services/pathway/messages';
-import { closingTime, votePlanFor } from '../../services/pathway/plan';
+import { closingTime, resultDueAt, votePlanFor } from '../../services/pathway/plan';
 import { pathwayFormat } from '../../services/pathway/progressMessages';
 import { pathStage, shortStepNumber, timetableOf } from '../../services/pathway/shortPath';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
@@ -73,16 +75,6 @@ let toppedFor: string | null = null;
 const CAUSES_HEADING = 'causes-heading';
 // How long `/discussion` waits for the Causes section to appear.
 const FIND_CAUSES_MS = 15_000;
-
-/** Back: the page before, or the community when the issue was opened from outside the app. */
-function useIssueBack(communityId: string, toCommunity: boolean): () => void {
-  const navigate = useNavigate();
-  const location = useLocation();
-  return useCallback(() => {
-    if (location.key !== 'default') navigate(-1);
-    else navigate(toCommunity ? `/community/${communityId}` : '/');
-  }, [location.key, navigate, communityId, toCommunity]);
-}
 
 /** "5 min ago", kept true while the page stays open; '' when the start is not known. */
 const TimeAgo: React.FC<{ at: number; children: (time: string) => React.ReactNode }> = ({ at, children }) => {
@@ -512,6 +504,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
               counts={counts}
               timetable={short}
               members={activeMembers}
+              endsByItself={stage === 'vote' && (resultDueAt(snapshot.properties, 'vote') !== null || !!snapshot.properties[SECRET_BALLOT_PROPERTY])}
             />
             <div className={styles.side}>
               {/* Only for its starter, in the browser that posted it, when its dates were not saved. */}

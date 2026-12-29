@@ -9,6 +9,7 @@ const fr: Dictionary = {
   'pilot.vote.votes.one': "1 voix",
   'pilot.vote.votes.many': "{n} voix",
   'pilot.vote.credits.one': "1 crédit",
+  'pilot.vote.credits.zero': "0 crédit",
   'pilot.vote.credits.many': "{n} crédits",
   'pilot.vote.decides': "Décide du résultat",
   'pilot.vote.compares': "Pour comparer",

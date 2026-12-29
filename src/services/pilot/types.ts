@@ -344,6 +344,8 @@ export interface TwoBallotState {
    * joined after voting opened are always among them. Left out when not known.
    */
   absent?: number;
+  /** Agent ids of the people on the voter list, whichever of their papers it names. Left out when not known. */
+  voters?: string[];
   /** The polls by method; null when status is `none` or `unusable`. */
   approval: PollState | null;
   quadratic: PollState | null;

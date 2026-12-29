@@ -13,14 +13,16 @@ import type { IMethod, IContract } from '../../services/interfaces';
 import type { IProfile, IPartner } from '../../services/interfaces';
 import { getProfile } from '../../services/contracts/gloki';
 import {
+  finishSetUpQuietly,
   getCommunityDetails,
   getCommunityMembers,
   getInitiativeRefs,
   isGlokiEngageCommunityContract,
 } from '../../services/contracts/glokiEngageCommunity';
-import { registerInitiativeHost } from '../../services/contracts/glokiEngageInitiative';
-import { readDigitalAgentProfile } from '../../components/identity/agent/digitalAgentContract';
+import { registerListedInitiatives } from '../../services/contracts/glokiEngageInitiative';
+import { findDigitalAgentContract, readDigitalAgentProfile } from '../../components/identity/agent/digitalAgentContract';
 import { isDemoDataMode } from '../../services/dataMode';
+import { errorKind } from '../../services/errorText';
 import { timetableOf, type Timetable } from '../../services/pathway/shortPath';
 import { orLater, stageAndClose } from '../../services/issueReads';
 import { safePhoto } from '../../utils/safePhoto';
@@ -104,8 +106,13 @@ export const fetchCommunityProperties = createAsyncThunk(
 // reading — `description`/`createdAt` just show up either way.
 export const fetchGlokiEngageCommunityDetails = createAsyncThunk(
   'communities/fetchGlokiEngageCommunityDetails',
-  async (args: { serverUrl: string; publicKey: string; contractId: string }) => {
-    const details = await getCommunityDetails(args);
+  async (args: { serverUrl: string; publicKey: string; contractId: string }, { getState }) => {
+    const details = await getCommunityDetails(args).catch(async (err: unknown) => {
+      // The person's own members-only community may refuse them because creating it was cut short: it is finished here.
+      const profile = findDigitalAgentContract((getState() as RootState).user.contracts)?.id ?? '';
+      if (errorKind(err) !== 'refused' || !(await finishSetUpQuietly(args.contractId, { node: args.serverUrl, profile }))) throw err;
+      return getCommunityDetails(args);
+    });
     return { contractId: args.contractId, properties: details ?? {} };
   }
 );
@@ -162,7 +169,7 @@ async function fetchGlokiEngageCollaborations(
   const refs = await getInitiativeRefs(contractId);
   // An initiative lives on its creator's node: reads go to the creator's
   // public copy, and a member's first write joins it as a guest.
-  refs.forEach((ref) => registerInitiativeHost(ref.contract, ref.address, ref.agent, contractId));
+  registerListedInitiatives(contractId, refs);
 
   const readIssue = async (ref: (typeof refs)[number]): Promise<Collaboration | null> => {
     const [details, roles] = await Promise.all([

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useI18n } from '../../i18n';
 import { usePledgeForm } from '../../hooks/usePledgeForm';
-import { PLEDGE_MAX, newUpdate, type Pledge, type PledgeField, type UpdateForm, type UpdateStatus } from '../../services/pathway/pledges';
+import { PLEDGE_MAX, newUpdate, pledgeForms, type Pledge, type PledgeField, type UpdateForm, type UpdateStatus } from '../../services/pathway/pledges';
 import { Choices, Field, PledgeFormSheet, WhoSees } from './PledgeFields';
 import styles from './pledges.module.scss';
 
@@ -27,7 +27,7 @@ const UpdateSheet: React.FC<UpdateSheetProps> = ({ onClose, issueId, pledge, nam
   const { t } = useI18n();
   const form = usePledgeForm<UpdateForm>({
     issueId,
-    form: `pledgeUpdate.${pledge.id}`,
+    form: pledgeForms.update(pledge.id),
     empty: EMPTY,
     typed: (v) => [v.text, v.count, v.link].some((s) => s.trim() !== ''),
     check: (v) => newUpdate(v, forOther),

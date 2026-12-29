@@ -16,7 +16,7 @@ import { mergeRead, mergeWrite } from './demoContracts/merge';
 import { profileRead, profileWrite } from './demoContracts/profile';
 import { fundingRead, fundingWrite } from './demoContracts/funding';
 import { fillDemoBallot } from './demoBallot';
-import { answerNewIssue, backNewSolution } from './demoNeighbours';
+import { answerNewIssue, answerWhenDue, backNewSolution } from './demoNeighbours';
 
 type Handler = (contractId: string, method: IMethod, caller: string) => unknown;
 
@@ -78,6 +78,7 @@ export function routeRead(contractId: string, method: IMethod, caller: string): 
   if (!meta) return null;
   const handler = READ[meta.contract];
   if (!handler) return null;
+  answerWhenDue(meta);
   return handler(contractId, method, caller);
 }
 
@@ -86,6 +87,7 @@ export function routeWrite(contractId: string, method: IMethod, caller: string):
   if (!meta) return null;
   const handler = WRITE[meta.contract];
   if (!handler) return null;
+  answerWhenDue(meta);
   const result = handler(contractId, method, caller);
   if (meta.contract === 'initiative_contract.py' && method.name === 'set_stage' && result === 'vote') fillDemoBallot(contractId, caller);
   // Demo members answer what the person starts or suggests (demoNeighbours.ts).

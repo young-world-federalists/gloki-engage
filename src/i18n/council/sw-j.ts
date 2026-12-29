@@ -24,7 +24,7 @@ const sw: Dictionary = {
   'council.j.shares.off': "Ukizima, rekodi hiyo inafutwa. Pia inafutwa baada ya siku 60 bila kufungua Gloki.",
   'council.j.openOnly': "Bado haipatikani kwa jumuiya zilizo wazi.",
   'council.j.noCommunity': "Wewe bado si mwanachama wa jumuiya yoyote ya wanachama pekee.",
-  'council.j.homeScreen': "Kwenye iPhone, arifa zinafanya kazi tu kutoka kwenye aikoni ya Gloki iliyo kwenye skrini ya mwanzo. Ongeza aikoni, fungua Gloki kutoka kwake na uingie humo.",
+  'council.j.homeScreen': "Kwenye iPhone au iPad, arifa zinafanya kazi tu kutoka kwenye aikoni ya Gloki iliyo kwenye skrini ya mwanzo. Ongeza aikoni, fungua Gloki kutoka kwake na uingie humo.",
   'council.j.homeScreen.ballot': "Gloki ya kwenye aikoni inahitaji uingie upya, na ina karatasi yake ya kura. Karatasi ya kura iliyochukuliwa kwenye kivinjari hiki inabaki hapa: ikiwa una kura ya siri iliyo wazi, piga kura hapa kwanza.",
   'council.j.blocked': "Arifa za Gloki zimezuiwa kwenye mipangilio ya kifaa hiki.",
   'council.j.unsupported': "Kivinjari hiki hakiwezi kuonyesha arifa za Gloki.",

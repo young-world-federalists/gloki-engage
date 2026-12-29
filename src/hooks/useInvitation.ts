@@ -13,10 +13,10 @@ interface Known {
   door: string;
 }
 
-const look = async (id: string): Promise<Known> => {
+const look = async (id: string, quiet = true): Promise<Known> => {
   const [access, edition] = await Promise.all([communityAccess(id), communityEdition(id)]);
   // Only a members-only community refuses a newcomer, so only its invitations name a door.
-  const door = access.membersOnly ? await ensureMyDoor({ quiet: true }).catch(() => '') : '';
+  const door = access.membersOnly ? await ensureMyDoor({ quiet }).catch(() => '') : '';
   return { id, membersOnly: access.membersOnly, edition, door };
 };
 
@@ -34,14 +34,19 @@ export function useInvitation(communityId: string, real: boolean): {
   ready: Extras | null;
   /** What a picture of the invitation (a QR code) can hold: never a key. */
   shown: Extras;
+  /** Whether `shown` can be drawn: 'missing' when the community could not be read, or the member's door is not there. */
+  picture: 'looking' | 'ready' | 'missing';
+  /** Looks again, and makes the door: called from a press, because the member's node may ask them. */
+  lookAgain: () => Promise<void>;
   prepare: () => Promise<Extras>;
 } {
   const [known, setKnown] = useState<Known | null>(null);
+  const [failedFor, setFailedFor] = useState('');
 
   useEffect(() => {
     if (!real || !communityId) return;
     let current = true;
-    look(communityId).then((k) => current && setKnown(k), () => undefined);
+    look(communityId).then((k) => current && setKnown(k), () => current && setFailedFor(communityId));
     return () => {
       current = false;
     };
@@ -49,6 +54,18 @@ export function useInvitation(communityId: string, real: boolean): {
 
   const mine = known?.id === communityId ? known : null;
   const shown: Extras = { door: mine?.door ?? '', edition: mine?.edition ?? 2, key: '' };
+
+  const picture = mine && (!mine.membersOnly || mine.door) ? 'ready' : mine || failedFor === communityId ? 'missing' : 'looking';
+  const lookAgain = useCallback(async (): Promise<void> => {
+    setKnown(null);
+    setFailedFor('');
+    try {
+      setKnown(await look(communityId, false));
+    } catch (err) {
+      console.warn('[Invitation] the community was not read:', err);
+      setFailedFor(communityId);
+    }
+  }, [communityId]);
 
   const prepare = useCallback(async (): Promise<Extras> => {
     // With all of it known, the node's page opens in the click itself.
@@ -62,5 +79,5 @@ export function useInvitation(communityId: string, real: boolean): {
     return { door, edition: it.edition, key: '' };
   }, [communityId, mine]);
 
-  return { ready: mine && (!mine.membersOnly || (mine.edition === 1 && mine.door)) ? shown : null, shown, prepare };
+  return { ready: mine && (!mine.membersOnly || (mine.edition === 1 && mine.door)) ? shown : null, shown, picture, lookAgain, prepare };
 }

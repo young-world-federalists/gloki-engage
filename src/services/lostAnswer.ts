@@ -104,5 +104,5 @@ export function failureText(settled: Settled<unknown>, err: unknown, t: TFunctio
   }
   // It was looked for and is not there, so "we do not know if it went through" is no longer true.
   const kind = errorKind(err);
-  return kind === 'windowClosed' || kind === 'unsure' ? t('error.generic', 'That did not go through. Try again.') : errorText(err, t);
+  return kind === 'windowClosed' || kind === 'unsure' || kind === 'noAnswer' ? t('error.generic', 'That did not go through. Try again.') : errorText(err, t);
 }

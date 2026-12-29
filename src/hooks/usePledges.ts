@@ -12,8 +12,10 @@ import { coded } from '../services/errorText';
 import { deviceStorage, seenScope } from '../services/lastSeen';
 import { keepPledgeDue } from '../services/pledgeDue';
 import { communityAccess } from '../services/contracts/glokiEngageCommunity';
-import { sendPledge, sendPledgeChange, sendPledgeUpdate } from '../services/contracts/pledges';
-import { byMembership, dayOf, myNextDue, pledgesOf, type Pledge } from '../services/pathway/pledges';
+import { readIssueComments, sendPledge, sendPledgeChange, sendPledgeUpdate } from '../services/contracts/pledges';
+import { clearDraft, readDraft, writeDraft } from '../services/drafts';
+import { sendOnce, type Sent } from '../services/sendOnce';
+import { PLEDGE, PLEDGE_CHANGE, PLEDGE_UPDATE, byMembership, dayOf, idsSaying, myNextDue, pledgeForms, pledgesOf, type Pledge, type PledgeCategory } from '../services/pathway/pledges';
 import { publicNameFor } from '../utils/displayName';
 import { useIssueMoverDetail } from './useIssueMovers';
 import { usePersonNames, type PersonName } from './usePersonNames';
@@ -49,7 +51,10 @@ export interface UsePledges {
   nameOf: (p: Pledge, o?: { midSentence?: boolean }) => string;
   /** Anyone else the pledges name (who logged an update). */
   personName: PersonName;
-  /** Each resolves once it is written and the page has been asked to read again; rejects when that is not known. */
+  /**
+   * Each resolves once it is written and the page has been asked to read again; rejects with `NotSent`
+   * when that is not known. The same words pressed again after a lost answer are looked for, never sent twice.
+   */
   send: (value: string) => Promise<void>;
   sendUpdate: (pledgeId: string, value: string) => Promise<void>;
   sendChange: (pledgeId: string, value: string) => Promise<void>;
@@ -159,17 +164,30 @@ export function usePledges(issueId: string, communityId: string, data: UseMandat
     keepPledgeDue(seenScope(isDemoDataMode(), me), { issueId, communityId, due }, deviceStorage());
   }, [ready, me, issueId, communityId, due]);
 
-  const write = useCallback(async (act: (server: string, key: string) => Promise<void>) => {
+  const write = useCallback(async (
+    { form, category, parentId, value }: { form: string; category: PledgeCategory; parentId: string | null; value: string },
+    act: (server: string, key: string) => Promise<void>,
+  ) => {
     if (!serverUrl || !publicKey) throw coded('Not signed in', 'signed-out');
+    const same = (all: Parameters<typeof idsSaying>[0]) => idsSaying(all, { by: publicKey, category, parentId, value });
+    // Kept in the tab beside the form's draft: the sheet is closed to look at the list, and opened again.
+    const kept = pledgeForms.sent(form);
     try {
-      await act(serverUrl, publicKey);
+      await sendOnce({
+        value,
+        kept: readDraft<Sent>(issueId, kept),
+        keep: (sent) => (sent ? writeDraft(issueId, kept, sent) : clearDraft(issueId, kept)),
+        onPage: () => same(comments ?? []),
+        read: async () => same(await readIssueComments(serverUrl, publicKey, issueId)),
+        send: () => act(serverUrl, publicKey),
+      });
     } finally {
       // Read again on both layers: the demo sends no events, and a person whose node held
       // nothing before gets none for their own first write. After a failure too, since the
       // write may have gone through and the form tells the person to look.
       refresh();
     }
-  }, [serverUrl, publicKey, refresh]);
+  }, [serverUrl, publicKey, issueId, comments, refresh]);
 
   return {
     pledges,
@@ -185,8 +203,8 @@ export function usePledges(issueId: string, communityId: string, data: UseMandat
     membersOnly,
     nameOf,
     personName,
-    send: useCallback((value) => write((s, k) => sendPledge(s, k, issueId, value)), [write, issueId]),
-    sendUpdate: useCallback((id, value) => write((s, k) => sendPledgeUpdate(s, k, issueId, id, value)), [write, issueId]),
-    sendChange: useCallback((id, value) => write((s, k) => sendPledgeChange(s, k, issueId, id, value)), [write, issueId]),
+    send: useCallback((value) => write({ form: pledgeForms.pledge, category: PLEDGE, parentId: null, value }, (s, k) => sendPledge(s, k, issueId, value)), [write, issueId]),
+    sendUpdate: useCallback((id, value) => write({ form: pledgeForms.update(id), category: PLEDGE_UPDATE, parentId: id, value }, (s, k) => sendPledgeUpdate(s, k, issueId, id, value)), [write, issueId]),
+    sendChange: useCallback((id, value) => write({ form: pledgeForms.change(id), category: PLEDGE_CHANGE, parentId: id, value }, (s, k) => sendPledgeChange(s, k, issueId, id, value)), [write, issueId]),
   };
 }

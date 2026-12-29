@@ -40,7 +40,7 @@ const CLOSE_TRIES = 3;
 /** A new issue is asked for again this long after the list first shows it, then each time this long after the last: about 5, 15 and 45 s. */
 export const NEW_ISSUE_GAPS_MS: readonly number[] = [5_000, 10_000, 30_000];
 /** An issue counts as new this long; either way, as a phone's clock may be off. */
-export const NEW_ISSUE_MS = 10 * 60_000;
+const NEW_ISSUE_MS = 10 * 60_000;
 
 /** The next time to read this issue's step again, or null: nothing to wait for. */
 export function nextReread(issue: ListedStep, tries: Tries, now: number): Reread | null {

@@ -158,6 +158,7 @@ const fr: Dictionary = {
   'council.r.form.errLong': 'Raccourcissez : {max} caractères au plus.',
   'council.r.form.errBy': "Choisissez un jour après aujourd'hui.",
   'council.r.form.failed': "Nous n'avons pas pu confirmer que l'engagement est parti. Ce que vous avez écrit est toujours là. Vérifiez la liste avant de réessayer. {detail}",
+  'council.r.form.notSent': "Rien n'a été envoyé. Ce que vous avez rempli est toujours là. {detail}",
   'council.r.form.sent': 'Votre engagement est sur la page.',
   'council.r.form.canChange': "Vous pouvez changer la date, mettre l'engagement en pause ou l'arrêter. Un engagement arrêté reste sur la page, marqué comme arrêté.",
   'council.r.updateForm.title': 'Donner des nouvelles',

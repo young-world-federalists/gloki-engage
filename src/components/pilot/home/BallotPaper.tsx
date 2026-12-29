@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Ticket } from 'lucide-react';
 import { Banner, Button, useToast } from '../../shared';
 import { PaperInfo, errorText, type Loaded } from '../shared';
+import { fromIcon } from '../join/fromIcon';
 import { useT } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { takePaperHere, type PaperPlace } from '../../../services/pilot';
@@ -64,6 +65,7 @@ const BallotPaper: React.FC<{ paper: Loaded<PaperPlace | null> }> = ({ paper }) 
   };
 
   const elsewhere = place === 'elsewhere';
+  const iconWords = elsewhere ? fromIcon(t) : null;
   return (
     <Banner
       tone="warning"
@@ -71,6 +73,7 @@ const BallotPaper: React.FC<{ paper: Loaded<PaperPlace | null> }> = ({ paper }) 
         ? t('pilot.home.paper.elsewhere.title', 'You cannot vote from this browser yet')
         : t('pilot.home.paper.none.title', 'You have no ballot paper yet')}
     >
+      {iconWords && <p className={styles.bannerWords}>{iconWords}</p>}
       <p className={styles.bannerWords}>
         {asked && !paper.loading
           ? t('pilot.home.paper.slow', 'You asked for one and it does not show yet. Wait a minute, then try again. If it stays like this, tell the organizer.')

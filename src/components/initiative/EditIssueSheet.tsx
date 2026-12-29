@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Button, DiscardDraftDialog, Modal } from '../shared';
 import ProblemFields from './ProblemFields';
 import { useI18n } from '../../i18n';
-import { useAppSelector } from '../../store/hooks';
+import { useAppDispatch, useAppSelector } from '../../store/hooks';
+import { setInitiativeText } from '../../store/slices/communitiesSlice';
 import { useDraft } from '../../hooks/useDraft';
 import { readIssueDetails, useIssueDetails } from '../../hooks/useIssueDetails';
 import { useIssueEditable } from '../../hooks/useIssueEditable';
@@ -49,6 +50,7 @@ interface EditDraft {
 
 const EditIssueForm: React.FC<{ onClose: () => void; issueId: string }> = ({ onClose, issueId }) => {
   const { t, locale } = useI18n();
+  const dispatch = useAppDispatch();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const details = useIssueDetails(issueId);
@@ -114,6 +116,8 @@ const EditIssueForm: React.FC<{ onClose: () => void; issueId: string }> = ({ onC
         return;
       }
       await saveIssueText(serverUrl, publicKey, issueId, next.value);
+      // The lists' copy too, or a feed shows the old title until it is read again.
+      dispatch(setInitiativeText({ initiativeId: issueId, title: next.value.description, description: next.value.explanation }));
       draft.clear();
       // The demo layer sends no events: the page reads the issue again itself.
       if (isDemoDataMode()) void snapshot.refresh();

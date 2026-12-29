@@ -48,6 +48,15 @@
   color: $text-soft;
 }
 
+// The community's name under the title and in the lines about the vote, a link: a
+// 44px tap area. Padding on an inline box moves no text.
+.caption a,
+.leadNote a,
+.votedNote a {
+  position: relative; // over the lines above and below, or their text takes part of the tap
+  padding-block: calc((#{$touch-target-min} - 1.2em) / 2);
+}
+
 /* ----- A vote with no winner: the line that says so, and who voted ----- */
 .lead {
   display: flex;

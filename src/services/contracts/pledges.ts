@@ -2,7 +2,10 @@
 // their shape and says what counts): comments of the issue, each with a category
 // of its own. Read with the issue's comments. Works on both data layers (api.ts).
 import { addComment } from '../../components/collaboration/flows/discussion/discussionApi';
-import { PLEDGE, PLEDGE_CHANGE, PLEDGE_UPDATE, type PledgeCategory } from '../pathway/pledges';
+import { contractRead } from '../api';
+import type { IMethod } from '../interfaces';
+import { PLEDGE, PLEDGE_CHANGE, PLEDGE_UPDATE, issueCommentsOf, type IssueComment, type PledgeCategory } from '../pathway/pledges';
+import { resolveInitiativeStageContract } from './initiative';
 import { setProperty } from './issueNews';
 import { ensureStagePart } from './stagePart';
 
@@ -29,6 +32,16 @@ export function sendPledgeUpdate(serverUrl: string, publicKey: string, issueId: 
 /** `value`: what `newChange` made. */
 export function sendPledgeChange(serverUrl: string, publicKey: string, issueId: string, pledgeId: string, value: string): Promise<void> {
   return send(serverUrl, publicKey, issueId, value, pledgeId, PLEDGE_CHANGE);
+}
+
+/** Every comment of the issue, read now, to look for one whose answer was lost. Throws when it cannot be read: that is not "not there". */
+export async function readIssueComments(serverUrl: string, publicKey: string, issueId: string): Promise<IssueComment[]> {
+  const part = await resolveInitiativeStageContract(serverUrl, publicKey, issueId, 'discussionContractId');
+  // A demo issue without this part has no comments yet.
+  if (!part) return [];
+  const comments = issueCommentsOf(await contractRead({ serverUrl, publicKey, contractId: part.contractId, method: { name: 'get_comments', values: {} } as IMethod }));
+  if (!comments) throw new Error('The comments could not be read');
+  return comments;
 }
 
 /** Saves the aim or the review day (`newAim`, `newReviewDate` in services/pathway/resultDates.ts). Authors only, by the contract. */

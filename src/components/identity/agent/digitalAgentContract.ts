@@ -1,7 +1,7 @@
 // The Digital Agent's own profile contract (DigitalAgent.sol): each person
 // deploys one on their own node (silently, under the trust given at sign-in),
 // and it is made public, so that others can show their name and country.
-import { deploy, myContracts, read, write } from '../../../services/ibc';
+import { deploy, myContracts, publicRead, read, write } from '../../../services/ibc';
 import { cardMarker, visibleLanguages, withMarkers } from '../../../services/people/marker';
 import { DIGITAL_AGENT } from '../../../services/contractSources';
 import type { AccountKind, IContract } from '../../../services/interfaces';
@@ -83,19 +83,28 @@ export async function saveDigitalAgentProfile({
   return existingContractId;
 }
 
-/** A profile: the signed-in person's own copy, or another person's public copy on their node. */
+/**
+ * A profile: the signed-in person's own copy, or another person's public copy on their node.
+ * `publicly`: the public copy in any case, which needs no approval from anyone.
+ */
 export async function readDigitalAgentProfile({
   serverUrl,
   publicKey,
   contractId,
+  publicly = false,
+  limitMs,
 }: {
   serverUrl: string;
   publicKey: string;
   contractId: string;
+  publicly?: boolean;
+  /** How long the person's own node may take to answer (services/ibc.ts `read`). */
+  limitMs?: number;
 }): Promise<DigitalAgentProfileFields | null> {
-  const result = (await read(contractId, 'get_profile', {}, { host: { server: serverUrl, agent: publicKey } })) as
-    | Record<string, unknown>
-    | null;
+  const host = { server: serverUrl, agent: publicKey };
+  const result = (await (publicly
+    ? publicRead(host, contractId, 'get_profile')
+    : read(contractId, 'get_profile', {}, { host, limitMs }))) as Record<string, unknown> | null;
   if (!result) return null;
   const kind = result.accountKind as AccountKind;
   return {

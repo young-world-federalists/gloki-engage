@@ -145,7 +145,7 @@ const PushSettings: React.FC = () => {
       return (
         <div className={styles.group}>
           <p className={styles.text}>
-            {t('council.j.homeScreen', 'On an iPhone, notifications work only from the Gloki icon on your home screen. Add the icon, open Gloki from it and sign in there.')}
+            {t('council.j.homeScreen', 'On an iPhone or iPad, notifications work only from the Gloki icon on your home screen. Add the icon, open Gloki from it and sign in there.')}
           </p>
           <p className={styles.warning}>
             {t('council.j.homeScreen.ballot', 'The icon keeps its own sign-in and ballot paper. A ballot paper taken in this browser stays here: if you have a secret vote open, vote here first.')}

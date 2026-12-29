@@ -18,6 +18,7 @@ import { isDemoDataMode } from '../../services/dataMode';
 import { errorText } from '../../services/errorText';
 import { failureText, settleWrite, writeOutcome, type Settled } from '../../services/lostAnswer';
 import { readOrder } from '../../services/pathway/readOrder';
+import { isPostedCause } from '../../services/pathway/causeDraft';
 import { resolveInitiativeStageContract } from '../../services/contracts/initiative';
 import type { StageRule, TrustState } from '../../services/trust';
 import type { Step } from '../../types/pathway';
@@ -73,10 +74,14 @@ const REPLY = 'reply.';
 const draftWords = (draft: DraftForm): string =>
   [draft.text, ...draft.sources.map((s) => [s.label, s.url].filter(Boolean).join(' '))].filter((line) => line.trim()).join('\n');
 
-/** What a sheet remembers between presses of its button, until its words change (services/lostAnswer.ts). */
+/**
+ * A cause or a reply being sent, until its words change (services/lostAnswer.ts). The list keeps it, not the
+ * sheet: the person may close the sheet to look, and press again after that.
+ */
 interface Posting {
+  text: string;
   /** The comments on the page at the first press: a post among them is an earlier one. */
-  known: Set<string> | null;
+  known: Set<string>;
   /** The error of a send that may have been saved. */
   lost: unknown;
 }
@@ -130,8 +135,8 @@ interface ComposerProps {
   /** Changes to move focus to the text again (the box's "Add a cause"). */
   focusKey?: number;
   /** Null once it is posted. */
-  onSubmit: (text: string, sources: SourceLink[], posting: Posting) => Promise<NotPosted | null>;
-  /** After a send that worked, or "Cancel" (asking first when there is text). */
+  onSubmit: (text: string, sources: SourceLink[]) => Promise<NotPosted | null>;
+  /** After a send that worked, or "Cancel" (asking first when there is text; not after "could not confirm" or once the step closed, when the text is kept). */
   onClose: (sent: boolean) => void;
 }
 
@@ -141,7 +146,7 @@ interface ComposerProps {
  * text, sources, a short line on who sees it; the send button stays above the
  * keyboard. The text is kept in the tab while it is written (useDraft): a
  * reload, Cancel or a closed step loses nothing. Enter makes a new line; only
- * the button sends. Closing with text asks first.
+ * the button sends. Closing with text asks first, while it can still be sent.
  */
 const Composer: React.FC<ComposerProps> = ({
   draftKey, form, title, about, fieldLabel, placeholder, submitLabel, busyLabel, disclosure, failedText, blockedText, allowSources, blocked, focusKey, onSubmit, onClose,
@@ -152,8 +157,8 @@ const Composer: React.FC<ComposerProps> = ({
   const [sending, setSending] = useState(false);
   // Presses of the button with a wrong source: `SourcesInput` says so at the row.
   const [sourceTry, setSourceTry] = useState(0);
-  const [failed, setFailed] = useState<string | null>(null);
-  const posting = useRef<Posting>({ known: null, lost: null });
+  // `unsure`: it may have been saved, and the person is told to look at the page.
+  const [failed, setFailed] = useState<{ text: string; unsure: boolean } | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const fieldId = useId();
   const disclosureId = useId();
@@ -178,17 +183,25 @@ const Composer: React.FC<ComposerProps> = ({
     }
     setSending(true);
     setFailed(null);
-    const not = await onSubmit(trimmed, links.sources, posting.current);
+    const not = await onSubmit(trimmed, links.sources);
     if (not) {
       console.error('[CausesSection] A post was not sent:', not.err);
-      setFailed(not.settled.state === 'unknown' ? failureText(not.settled, not.err, t) : failedText);
+      const unsure = not.settled.state === 'unknown';
+      setFailed({ text: unsure ? failureText(not.settled, not.err, t) : failedText, unsure });
       setSending(false);
       return;
     }
     draft.clear();
     onClose(true);
   };
-  const close = () => draft.requestClose(() => onClose(false));
+  const close = () => {
+    // On its way already: nothing can be discarded any more.
+    if (sending) return;
+    // The list is behind this sheet: they get there without giving up their words, which wait for them.
+    // Once the step has closed nothing can be sent any more, and the list shows the words to copy.
+    if (failed?.unsure || blocked) onClose(false);
+    else draft.requestClose(() => onClose(false));
+  };
 
   return (
     <>
@@ -227,10 +240,7 @@ const Composer: React.FC<ComposerProps> = ({
             value={text}
             // What is written while the post is on its way would not go with it.
             readOnly={sending}
-            onChange={(e) => {
-              if (e.target.value.trim() !== text.trim()) posting.current = { known: null, lost: null };
-              draft.setValue((was) => ({ ...was, text: e.target.value }));
-            }}
+            onChange={(e) => draft.setValue((was) => ({ ...was, text: e.target.value }))}
           />
           {allowSources && (showSources ? (
             <div inert={sending}>
@@ -246,7 +256,7 @@ const Composer: React.FC<ComposerProps> = ({
               {t('deliberation.thread.addSources', '+ Add sources')}
             </button>
           ))}
-          {failed && <p className={styles.error} role="alert">{failed}</p>}
+          {failed && <p className={styles.error} role="alert">{failed.text}</p>}
           <p id={disclosureId} className={styles.disclosure}>{disclosure}</p>
         </div>
       </Modal>
@@ -275,7 +285,7 @@ interface CauseItemProps {
   register: (id: string, el: HTMLElement | null) => void;
   onReact: (id: string, direction: 'up' | 'down') => Promise<void>;
   onDelete: (id: string, isReply: boolean) => void;
-  onReply: (causeId: string, text: string, sources: SourceLink[], posting: Posting) => Promise<NotPosted | null>;
+  onReply: (causeId: string, text: string, sources: SourceLink[]) => Promise<NotPosted | null>;
   /** The reply sheet opens. */
   onReplyOpened: (causeId: string) => void;
   /** After the reply sheet closes (sent or not): the list moves the focus to a sent reply. */
@@ -426,7 +436,7 @@ const CauseItem: React.FC<CauseItemProps> = ({
           blockedText={t('pathway.causes.stepClosed', 'This step is closed. You can still read it.')}
           allowSources={false}
           blocked={mode !== 'open'}
-          onSubmit={(text, sources, posting) => onReply(cause.id, text, sources, posting)}
+          onSubmit={(text, sources) => onReply(cause.id, text, sources)}
           // The sheet gives the focus back to "Reply"; a sent reply takes it once it shows.
           onClose={(sent) => {
             setReplying(false);
@@ -655,8 +665,12 @@ const CausesList: React.FC<CausesListProps> = ({
 
   // Sends a cause or a reply. When the answer is lost it looks for the post before it says anything,
   // and a second press looks before it sends again: nothing is posted twice (services/lostAnswer.ts).
-  const post = useCallback(async (parentId: string | null, text: string, sources: SourceLink[], posting: Posting): Promise<NotPosted | null> => {
-    const known = (posting.known ??= new Set(flat.map((c) => c.id)));
+  const postings = useRef(new Map<string | null, Posting>());
+  const post = useCallback(async (parentId: string | null, text: string, sources: SourceLink[]): Promise<NotPosted | null> => {
+    const before = postings.current.get(parentId);
+    const posting: Posting = before?.text === text ? before : { text, known: new Set(flat.map((c) => c.id)), lost: null };
+    postings.current.set(parentId, posting);
+    const { known } = posting;
     const look = async () => (await api.getComments(serverUrl!, publicKey!, contractId)).find((c) =>
       sameId(c.author, me) && c.text === text && (c.parentId ?? null) === parentId && !c.deleted && !known.has(c.id));
     let id: string | null;
@@ -671,22 +685,24 @@ const CausesList: React.FC<CausesListProps> = ({
     } catch (err) {
       const settled = await settleWrite(err, look);
       if (settled.state !== 'saved') {
-        posting.lost = writeOutcome(err) === 'maybeWritten' ? err : null;
+        // A certain "no" speaks of this press alone: an earlier one may still have been saved.
+        if (writeOutcome(err) === 'maybeWritten') posting.lost = err;
         return { settled, err };
       }
       id = settled.item.id;
       // Its event may have been lost with the answer.
       await refresh();
     }
+    postings.current.delete(parentId);
     await afterWrite();
     sentId.current = id;
     return null;
   }, [serverUrl, publicKey, contractId, me, flat, refresh, afterWrite]);
 
-  const addCause = useCallback(async (text: string, sources: SourceLink[], posting: Posting) => {
+  const addCause = useCallback(async (text: string, sources: SourceLink[]) => {
     if (addedTimer.current) clearTimeout(addedTimer.current);
     setAdded(false);
-    const not = await post(null, text, sources, posting);
+    const not = await post(null, text, sources);
     if (not) return not;
     const said = t('pathway.causes.added', 'Your cause is added.');
     pageStatus.say(said);
@@ -729,15 +745,21 @@ const CausesList: React.FC<CausesListProps> = ({
     const id = sentId.current;
     sentId.current = null;
     if (sent) focusWhenShown(id);
-  }, [focusWhenShown]);
+    // Closed to look whether it was saved: its event may have been lost with the answer.
+    else if ([...postings.current.values()].some((p) => p.lost)) void refresh();
+  }, [focusWhenShown, refresh]);
+  // The form whose sheet was closed after its step did: the button that opened it is gone, so the focus goes to its kept words.
+  const [leftForm, setLeftForm] = useState<string | null>(null);
   const closeReply = useCallback((sent: boolean) => {
+    if (mode === 'closedStep' && replyingTo) setLeftForm(REPLY + replyingTo);
     setReplyingTo(null);
     afterSheet(sent);
-  }, [afterSheet]);
+  }, [afterSheet, mode, replyingTo]);
   const closeComposer = useCallback((sent: boolean) => {
+    if (mode === 'closedStep') setLeftForm('cause');
     setComposerOpen(false);
     afterSheet(sent);
-  }, [afterSheet]);
+  }, [afterSheet, mode]);
   const causeKept = !composerOpen && hasText(readDraft(draftKey, 'cause'));
 
   const controls = mode === 'open' || mode === 'closedStep';
@@ -753,12 +775,27 @@ const CausesList: React.FC<CausesListProps> = ({
   const canWrite = mode === 'open' && canParticipate;
   const writeKnown = !controls || accessKnown;
   const live = useMemo(() => new Set(flat.filter((c) => !c.parentId && !c.deleted).map((c) => c.id)), [flat]);
+  // A kept cause or reply that stands in the list already (the page was closed, or the answer lost, right after
+  // it was sent) goes: one press would post it again. Never while a sheet is open.
+  const sheetOpen = controls && ((composerOpen && canParticipate) || (!!replyingTo && live.has(replyingTo)));
+  useEffect(() => {
+    if (!loaded || sheetOpen) return;
+    const own = flat.filter((c) => sameId(c.author, me) && !c.deleted);
+    const posted = ['cause', ...draftForms(draftKey, REPLY)].filter((form) => {
+      const draft = readDraft<DraftForm>(draftKey, form);
+      const parentId = form === 'cause' ? null : form.slice(REPLY.length);
+      return !!draft && own.some((c) => isPostedCause(draft, parentId, c));
+    });
+    if (posted.length === 0) return;
+    posted.forEach((form) => clearDraft(draftKey, form));
+    readKeptAgain();
+  }, [loaded, sheetOpen, flat, me, draftKey]);
   const keptForms = !writeKnown ? [] : [
     ...(canWrite || (composerOpen && controls && canParticipate) ? [] : ['cause']),
     ...draftForms(draftKey, REPLY).filter((form) => {
       const id = form.slice(REPLY.length);
-      const sheetOpen = replyingTo === id && controls && live.has(id);
-      return !sheetOpen && (!canWrite || (loaded && !live.has(id)));
+      const writing = replyingTo === id && controls && live.has(id);
+      return !writing && (!canWrite || (loaded && !live.has(id)));
     }),
   ];
   const kept = keptForms.flatMap((form) => {
@@ -766,7 +803,7 @@ const CausesList: React.FC<CausesListProps> = ({
     return draft && hasText(draft) ? [{ form, words: draftWords(draft), gone: form !== 'cause' && loaded && !live.has(form.slice(REPLY.length)) }] : [];
   });
   // The cause was deleted under an open reply: its sheet is gone, and the focus goes to the words.
-  const cutForm = replyingTo && kept.some((k) => k.form === REPLY + replyingTo && k.gone) ? REPLY + replyingTo : null;
+  const cutForm = replyingTo && kept.some((k) => k.form === REPLY + replyingTo && k.gone) ? REPLY + replyingTo : leftForm;
   const keptEls = useRef(new Map<string, HTMLElement>());
   useEffect(() => {
     if (cutForm) keptEls.current.get(cutForm)?.focus();

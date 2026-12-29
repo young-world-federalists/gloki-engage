@@ -13,6 +13,8 @@ import SequentialVerification from './SequentialVerification';
 import ApprovalHistory from './ApprovalHistory';
 import HowToGetVouched from './HowToGetVouched';
 import AskedPeople from './AskedPeople';
+import ProfileFirst from './ProfileFirst';
+import { failureText, reportError } from '../../../services/errorText';
 import { nameOrNull } from './personName';
 import { vouchLink } from '../../../utils/vouchRequest';
 import { formatDateTime } from '../../../utils/formatDateTime';
@@ -62,8 +64,8 @@ const VerificationHub: React.FC = () => {
     try {
       await action();
     } catch (err) {
-      console.error('[Verification] action failed:', err);
-      toast.show({ tone: 'error', message: t('verification.action.failed', 'That did not work. Check your connection and try again.') });
+      reportError('VerificationHub', err);
+      toast.show({ tone: 'error', message: failureText(err, t, (error) => t('verification.action.failed', 'That did not work. {error}', { error })) });
     } finally {
       // Offline, the re-read fails too: it must not leave the buttons locked.
       await refetch().catch(() => undefined);
@@ -116,11 +118,11 @@ const VerificationHub: React.FC = () => {
             <p className={styles.statusBody}>
               {t('verification.founder.body', 'If you are the first person on this network, you can verify yourself here.')}
             </p>
-            <div>
+            <ProfileFirst>
               <Button variant="secondary" disabled={busy || !registry.me} onClick={() => void run(() => becomeFounder(registry.me!))}>
                 {t('gate.getVerified', 'Get verified')}
               </Button>
-            </div>
+            </ProfileFirst>
           </div>
         </details>
       </div>
@@ -188,6 +190,12 @@ const VerificationHub: React.FC = () => {
             )}
           </div>
         </div>
+        {/* The app asks for this last step once by itself; after a no, this is the way back to it. */}
+        {!verified && required > 0 && vouchCount >= required && (
+          <ProfileFirst>
+            <Button onClick={() => void registry.complete()}>{t('verification.sequential.complete', 'Complete verification')}</Button>
+          </ProfileFirst>
+        )}
         {verified && (
           <div>
             {isBeta ? (

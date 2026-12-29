@@ -1,5 +1,8 @@
 /*
- * IdentityCardSVG — the downloadable identity *credential*.
+ * IdentityCardSVG — the downloadable member card.
+ *
+ * Nothing on it is signed: anyone who knows a member's id and community can make one. So it says
+ * whom it names, and never that somebody was authenticated or certified.
  *
  * Deliberately rendered in canonical English (the labels below) regardless of the
  * active UI locale, the way a passport or official credential stays canonical. This
@@ -276,7 +279,7 @@ const IdentityCardSVG: React.FC<IdentityCardSVGProps> = ({
         fontFamily="Arial, sans-serif"
         letterSpacing="0.5"
       >
-        AUTHENTICATED IDENTITY CARD
+        MEMBER CARD
       </text>
       {communityNameImageWhite.imageData && (
         <image
@@ -375,8 +378,8 @@ const IdentityCardSVG: React.FC<IdentityCardSVGProps> = ({
         // fontWeight="bold"
         fontFamily="Arial, sans-serif"
       >
-        <tspan x="120" y={headerHeight + 60}>Authenticated</tspan>
-        <tspan x="120" y={headerHeight + 80}>member</tspan>
+        <tspan x="120" y={headerHeight + 60}>Listed as</tspan>
+        <tspan x="120" y={headerHeight + 80}>a member</tspan>
       </text>
       
       {/* Main text - moved below photo for more width */}
@@ -388,7 +391,7 @@ const IdentityCardSVG: React.FC<IdentityCardSVGProps> = ({
           fontSize="12"
           fontFamily="Arial, sans-serif"
         >
-          This certifies that 
+          This card names 
         </text>
         {memberNameImageSmall.imageData && (
           <image
@@ -406,7 +409,7 @@ const IdentityCardSVG: React.FC<IdentityCardSVGProps> = ({
           fontSize="12"
           fontFamily="Arial, sans-serif"
         >
-          is an authenticated member of 
+          as a member of 
         </text>
         {communityNameImageBlack.imageData && (
           <image

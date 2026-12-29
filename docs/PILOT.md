@@ -451,7 +451,10 @@ Where this differs from the text above, this is newer.
 - **Two more reminders:** voting is open (no fixed time, so the kit says when to send it) and choose your name. The
   second goes out when voting closes, because the choice opens only then (decision 18), and names no deadline,
   because the organizer publishes by hand. They are in `moments.momentlessReminders`; `wholeKit` puts them in
-  their places. `reminderKit` and `icsFor` give what they gave before.
+  their places. `icsFor` gives what it gave before. The messages of `reminderKit` and of `momentlessReminders` carry
+  one more line since (`homeScreen`): a member who joined from the Gloki icon on an iPhone opens Gloki from that
+  icon, not from a link. The limit of 500 characters (`REMINDER_LIMIT`) is for a message without that line, which
+  adds up to about 125. It holds while the round's link is under about 300 characters.
 - **Research** is still off on the real network. A new round takes the version of the one approved consent text in
   the build (`newRound.ts`, `approvedConsentVersion`), and there is none. With two approved texts it takes neither.
   An existing round never changes. `researchOff.council.test.ts` proves it, and is to be changed on purpose on the

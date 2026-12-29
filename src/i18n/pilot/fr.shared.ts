@@ -10,6 +10,7 @@ const fr: Dictionary = {
   'pilot.shared.step.result': "Résultat",
   'pilot.shared.roundMissing.title': "Ce tour ne peut pas être ouvert",
   'pilot.shared.roundMissing.body': "Le lien est peut-être incorrect, le tour appartient peut-être à une communauté que vous n’avez pas rejointe, ou son serveur est peut-être hors ligne.",
+  'pilot.shared.outOfDate': "Cette page n’a pas pu être actualisée. Ce que vous voyez n’est peut-être plus à jour.",
   'pilot.shared.tryAgain': "Réessayer",
   'pilot.shared.home': "Aller à l’accueil",
   'pilot.shared.loadingRound': "Ouverture du tour…",

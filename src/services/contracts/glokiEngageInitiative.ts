@@ -13,7 +13,7 @@
 // asks the community for (issuePass: only for an issue the community lists).
 // There a member also enters once, with the pass, before their first act.
 // Issues deployed before reads took a pass are remembered and read without.
-import { NO_PASS, addInitiative, communityAccess, expectIssue, getInitiativeRefs, issuePass } from './glokiEngageCommunity';
+import { NO_PASS, addInitiative, communityAccess, expectIssue, getInitiativeRefs, issuePass, listedHost } from './glokiEngageCommunity';
 import { registerHostedContract } from '../contractHosts';
 import { isDemoContract } from '../demo/demoRegistry';
 import { currentAgent, deploy, read, write, writesSeen, type ContractHost, type ContractSource } from '../ibc';
@@ -530,19 +530,49 @@ function ballot(b: Row | undefined): Record<string, number> {
 
 // One adapter per issue, node, agent and community: it keeps what it learned
 // (the issue's parts, its pass), and pages register an issue on every render.
-const registered = new Map<string, string>();
+const registered = new Map<string, { as: string; communityId: string; listed: boolean; reader: string | null }>();
+
+const lower = (text: string | undefined): string => (text ?? '').toLowerCase();
 
 /**
  * Records where an initiative lives, so the flows' calls reach it, and which
  * community it is said to belong to: the community its reader pass would come
- * from, if that community lists it.
+ * from, if that community lists it. For the page or the act that is about this
+ * issue in this community: it replaces what another community said.
  */
 export function registerInitiativeHost(contractId: string, address: string, agent: string, communityId?: string): void {
   if (isDemoContract(contractId) || !/^https?:\/\//.test(address) || !agent) return;
   const as = [address, agent, communityId ?? ''].join(' ');
-  if (registered.get(contractId) === as) return;
-  registered.set(contractId, as);
+  const host = communityId ? listedHost(communityId, contractId) : null;
+  const listed = !!host && host.server === address && lower(host.agent) === lower(agent);
+  const known = registered.get(contractId)?.as === as;
+  registered.set(contractId, { as, communityId: lower(communityId), listed, reader: currentAgent() });
+  if (known) return;
   registerHostedContract(contractId, initiativeAdapter(contractId, { server: address, agent }, INITIATIVE, () => ({}), communityId));
+}
+
+/**
+ * The same for every issue of a community's list, as lists read them in the background. Two communities
+ * can list one issue at different nodes: the listing a page went by, or the first one read, stays, so
+ * another community's list never moves an issue under an open page.
+ */
+export function registerListedInitiatives(communityId: string, refs: { address: string; agent: string; contract: string }[]): void {
+  for (const ref of refs) {
+    const there = registered.get(ref.contract);
+    if (there?.listed && there.communityId !== lower(communityId) && there.reader === currentAgent()) continue;
+    registerInitiativeHost(ref.contract, ref.address, ref.agent, communityId);
+  }
+}
+
+/** Whether calls to the issue go where this community, and no other, says it is kept. */
+export const isHostedFrom = (communityId: string, contractId: string): boolean =>
+  registered.get(contractId)?.communityId === lower(communityId);
+
+/** Sends calls to the issue where this community's list, as last read, says it is kept. False when that list does not have it. */
+export function hostFromCommunity(communityId: string, contractId: string): boolean {
+  const host = listedHost(communityId, contractId);
+  if (host) registerInitiativeHost(contractId, host.server, host.agent, communityId);
+  return !!host;
 }
 
 /**

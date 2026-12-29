@@ -8,7 +8,7 @@ import { creditLine, standingOf } from '../result/site';
 import CopyButton from './CopyButton';
 import HomeScreenFirst from '../../identity/HomeScreenFirst';
 import AddToHomeScreen from '../../identity/AddToHomeScreen';
-import { currentPlace, staysInBrowser } from '../../../utils/homeScreen';
+import { currentPlace, signedInHereBefore, staysInBrowser } from '../../../utils/homeScreen';
 import styles from './Join.module.scss';
 
 /** Whether a date of the invite is behind us; false when the invite gives none. */
@@ -19,15 +19,18 @@ const isPast = (iso: string, now: number) => iso !== '' && Date.parse(iso) <= no
  * Everything here comes from the link, so it is the inviter's word: nothing
  * has been read from the network. Only the tap on the button goes on.
  * `personal`: the link has a key, so nobody has to let this person in.
+ * `link`: the invite with that key, to copy and nothing else (services/pilot/invite.ts).
  */
-const InviteWelcome: React.FC<{ invite: Invite; personal: boolean; member?: boolean; onContinue: () => void }> = ({ invite, personal, member, onContinue }) => {
+const InviteWelcome: React.FC<{ invite: Invite; link: string; personal: boolean; member?: boolean; onContinue: () => void }> = ({ invite, link, personal, member, onContinue }) => {
   const { t, locale } = useI18n();
   const [now] = useState(() => Date.now());
   const inApp = inAppBrowser(navigator.userAgent, window.matchMedia('(display-mode: standalone)').matches) !== null;
   // Gloki on the home screen (26 Dec 2026): on an iPhone the icon keeps its own ballot paper, so it
   // comes before joining; on Android it shares the browser's, so it is only offered.
+  // Not to someone who had an account in this browser: their ballot paper is here.
   const [place] = useState(currentPlace);
-  const [homeFirst, setHomeFirst] = useState(() => !member && !staysInBrowser());
+  const [homeFirst, setHomeFirst] = useState(() => !member && !staysInBrowser() && !signedInHereBefore());
+  // As the link has them: an organizer can move the dates after it was made, so the notices say no more than that.
   const ended = isPast(invite.voteCloses, now);
   const late = !ended && isPast(invite.joinBy, now);
   // Anyone can write a link that names any server, so this site's own line on who runs the round
@@ -60,7 +63,7 @@ const InviteWelcome: React.FC<{ invite: Invite; personal: boolean; member?: bool
           <p className={styles.notice}>
             {t('pilot.join.inApp.body', 'You are inside a chat app’s own browser, where signing in with a passkey often fails. Copy the link, then paste it in Chrome or Safari.')}
           </p>
-          <CopyButton text={window.location.href}>{t('pilot.join.inApp.copy', 'Copy link')}</CopyButton>
+          <CopyButton text={link}>{t('pilot.join.inApp.copy', 'Copy link')}</CopyButton>
         </Banner>
       )}
 
@@ -86,13 +89,13 @@ const InviteWelcome: React.FC<{ invite: Invite; personal: boolean; member?: bool
       </header>
 
       {ended && (
-        <Banner tone="warning" title={t('pilot.join.ended.title', 'Voting in this round has closed')}>
-          {t('pilot.join.ended.body', 'Ask the person who invited you for the link to the result.')}
+        <Banner tone="warning" title={t('pilot.join.ended.title', 'The voting date in this link has passed')}>
+          {t('pilot.join.ended.body', 'When the link was made, voting was to close {when}. The organizer may have moved the date since. Go on and join, or ask the person who invited you. If voting is over, they can send you the link to the result.', { when: whenText(invite.voteCloses, locale) })}
         </Banner>
       )}
       {late && (
-        <Banner tone="warning" title={t('pilot.join.late.title', 'The time to join has passed')}>
-          {t('pilot.join.late.body', 'People who join now cannot vote in this round. Ask the person who invited you before you go on.')}
+        <Banner tone="warning" title={t('pilot.join.late.title', 'The joining date in this link has passed')}>
+          {t('pilot.join.late.body', 'When the link was made, joining was to end {when}. The organizer may have moved the date since. Go on and join, or ask the person who invited you. Once voting has opened, people who join cannot vote.', { when: whenText(invite.joinBy, locale) })}
         </Banner>
       )}
 
@@ -136,7 +139,7 @@ const InviteWelcome: React.FC<{ invite: Invite; personal: boolean; member?: bool
       )}
 
       {!ended && homeFirst && (
-        <HomeScreenFirst place={place} link={window.location.href} onStay={() => setHomeFirst(false)} />
+        <HomeScreenFirst place={place} link={link} onStay={() => setHomeFirst(false)} />
       )}
       {!ended && <AddToHomeScreen place={place} />}
 

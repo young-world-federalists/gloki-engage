@@ -340,6 +340,9 @@ export function progress(
             ? BOX.tellResult()
             : stage === 'vote' && !move
               ? BOX.resultByItself()
+              // An open vote with a kept closing time ends by itself too: the refusal or the status names the time.
+              : stage === 'vote' && vote.close === 'fixed' && vote.closesAt
+              ? null
               : input.otherMovers
               ? MOVING.youAndOthersMove(input.otherMovers)
               : MOVING.youMove(),

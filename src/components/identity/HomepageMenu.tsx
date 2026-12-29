@@ -7,7 +7,7 @@ import {
 import { useAppSelector } from '../../store/hooks';
 import { useT, useTn } from '../../i18n';
 import { isBeta, isPilot } from '../../appMode';
-import { has, hasCommunitySection, hasPeople } from '../../features';
+import { DEMO_ONLY_SECTIONS, has, hasCommunitySection, hasPeople } from '../../features';
 import { pushOffered } from '../../services/push/config';
 import { isDemoDataMode } from '../../services/dataMode';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
@@ -15,8 +15,6 @@ import { createRoundPath } from '../../services/pilot/paths';
 import { MenuSettings, SlideOutMenu, type SlideOutMenuItem } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { useDoorKnocks } from '../../hooks/useDoorKnocks';
-import { useDemoMode } from '../../hooks/useDemoMode';
-import { DEMO_ONLY_MENU_KEYS } from '../community/demoOnlySections';
 import { letInPath } from '../../utils/joinRequest';
 import { mostWaiting } from '../../utils/waitingList';
 import { useAlert } from '../shared/useAlert';
@@ -53,7 +51,6 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   const t = useT();
   const tn = useTn();
   const navigate = useNavigate();
-  const demo = useDemoMode();
   const location = useLocation();
   const hiddenCount = useAppSelector((s) => s.preferences.hidden.length);
   // Requests waiting for the user's vouch, from the shared verification
@@ -113,7 +110,11 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
         { key: 'c-members', icon: Users, label: t('community.menu.members', 'Members'), onClick: close(() => navigate(`/community/${communityId}/members`)), current: at(`/community/${communityId}/members`) },
         { key: 'c-identity', icon: Shield, label: t('community.menu.identity', 'Who is verified'), onClick: close(() => navigate(`/community/${communityId}/identity`)), current: at(`/community/${communityId}/identity`) },
         { key: 'c-settings', icon: Settings, label: t('community.menu.settings', 'Settings'), onClick: close(() => navigate(`/community/${communityId}/settings`)), current: at(`/community/${communityId}/settings`) },
-      ].filter(({ key }) => (demo || !DEMO_ONLY_MENU_KEYS.has(key.slice(2))) && hasCommunitySection(key.slice(2)))
+      ].filter((item) => {
+        // As in the community's own menu (CommunityView): no way to a page the page's data layer does not have.
+        const section = item.key.replace(/^c-/, '');
+        return hasCommunitySection(section) && (isDemoDataMode() ? section !== 'identity' : !DEMO_ONLY_SECTIONS.has(section));
+      })
     : [];
 
   // The newest few, each to be let in alone. When more wait, a last row opens the list where several

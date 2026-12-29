@@ -27,6 +27,23 @@
   gap: $spacing-sm;
 }
 
+.outOfDate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-xs $spacing-md;
+  margin-bottom: $spacing-lg;
+
+  p {
+    flex: 1 1 200px;
+    margin: 0;
+    font-size: $text-sm;
+    line-height: 1.5;
+    color: $gray-500;
+  }
+}
+
 .landing {
   display: flex;
   flex-direction: column;
@@ -83,7 +100,8 @@
     border-color: $dark-text-secondary;
   }
 
-  .listMeta {
+  .listMeta,
+  .outOfDate p {
     color: $dark-text-secondary;
   }
 }

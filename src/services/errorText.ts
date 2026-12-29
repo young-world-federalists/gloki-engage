@@ -10,10 +10,10 @@
 // put on what they throw, and falls back to the wording of older throws.
 import type { TFunction } from '../i18n';
 
-export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'unsure' | 'generic';
+export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'unsure' | 'noAnswer' | 'otherAccount' | 'generic';
 
 /** The codes thrown errors carry (`coded` below). */
-export type ErrorCode = 'blocked' | 'closed' | 'dismissed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'forum-not-open';
+export type ErrorCode = 'blocked' | 'closed' | 'dismissed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'no-answer' | 'other-account' | 'forum-not-open';
 
 /** An Error with a code a screen can act on. The message stays for the console. */
 export function coded(message: string, code: ErrorCode, cause?: unknown): Error & { code: ErrorCode } {
@@ -33,6 +33,18 @@ export function errorCode(err: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * Whether an error says that the node could not be reached: no connection, no
+ * answer in time, or an answer that is not the node's own (the proxy in front
+ * of it answers a restart with an empty page, which the client cannot read as
+ * JSON). Also true for the text of such an error, which is all the store keeps.
+ */
+export function isUnreachable(err: unknown): boolean {
+  if (err instanceof TypeError || err instanceof SyntaxError || errorCode(err) === 'unreachable') return true;
+  const message = err instanceof Error ? err.message : String(err ?? '');
+  return /failed to fetch|networkerror|load failed|timed? ?out|in time|\bunreachable\b|^SyntaxError\b/i.test(message);
+}
+
 const BY_CODE: Record<string, ErrorKind> = {
   blocked: 'popupBlocked',
   closed: 'windowClosed',
@@ -41,6 +53,8 @@ const BY_CODE: Record<string, ErrorKind> = {
   'not-found': 'notFound',
   refused: 'refused',
   unreachable: 'network',
+  'no-answer': 'noAnswer',
+  'other-account': 'otherAccount',
 };
 
 export function errorKind(err: unknown): ErrorKind {
@@ -75,6 +89,10 @@ export function errorText(err: unknown, t: TFunction): string {
       return t('error.network', 'Check your connection and try again.');
     case 'windowClosed':
       return t('error.windowClosed', 'The window on your node was closed before we got an answer. We do not know if it went through. Reload the page to check before you try again.');
+    case 'noAnswer':
+      return t('error.noAnswer', 'We did not get an answer. We do not know if it went through. Check your connection, then reload the page to see before you try again.');
+    case 'otherAccount':
+      return t('error.otherAccount', 'You approved this with a different account from the one you use here, so it was not done for this account. Your node’s window still shows the other account. Open your node’s own page, press “Sign out” there, then come back here and try again.');
     case 'popupBlocked':
       return t('error.popupBlocked', 'Your browser blocked the window from your node. Press the button again.');
     case 'signedOut':
@@ -92,6 +110,16 @@ export function errorText(err: unknown, t: TFunction): string {
     default:
       return t('error.generic', 'That did not go through. Try again.');
   }
+}
+
+/**
+ * `errorText` after a sentence that says what did not happen (`notDone`, given that text to end with).
+ * Where nobody knows whether it went through, that sentence could be false and would contradict the
+ * next one: then the plain sentence stands alone.
+ */
+export function failureText(err: unknown, t: TFunction, notDone: (error: string) => string): string {
+  const error = errorText(err, t);
+  return ['noAnswer', 'windowClosed'].includes(errorKind(err)) ? error : notDone(error);
 }
 
 /** For the console only. Nothing on screen. */

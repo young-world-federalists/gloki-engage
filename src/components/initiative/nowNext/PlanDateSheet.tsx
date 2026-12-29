@@ -78,7 +78,7 @@ function Body({ onClose, state }: Omit<PlanDateSheetProps, 'open'>) {
   );
 
   return (
-    <Modal isOpen onClose={onClose} title={title} size="sm" footer={footer} closeLabel={t('common.close', 'Close')}>
+    <Modal isOpen onClose={onClose} closeOnBackdrop={false} title={title} size="sm" footer={footer} closeLabel={t('common.close', 'Close')}>
       <div className={styles.sheet}>
         <DateChips
           legend={next ? t('pathway.nowNext.planLegend', 'When do you plan to move it to {next}?', { next: format.stage(next) }) : title}

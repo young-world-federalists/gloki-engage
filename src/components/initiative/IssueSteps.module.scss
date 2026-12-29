@@ -16,7 +16,11 @@
   gap: $spacing-xs $spacing-md;
   width: 100%;
   min-height: $touch-target-min;
-  padding: 0;
+  // The chevron stands outside the wrapping line, on the words' line: when the
+  // segments go under them (320px in French or Swahili) it does not follow.
+  position: relative;
+  align-content: flex-start;
+  padding: calc((#{$touch-target-min} - 20px) / 2) calc(20px + #{$spacing-md}) calc((#{$touch-target-min} - 20px) / 2) 0;
   background: none;
   border: 0;
   border-radius: $radius-md;
@@ -65,7 +69,9 @@
 }
 
 .chevron {
-  flex-shrink: 0;
+  position: absolute;
+  top: calc((#{$touch-target-min} - 20px) / 2);
+  right: 0;
   color: $text;
 }
 
