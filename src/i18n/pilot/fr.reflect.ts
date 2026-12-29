@@ -134,6 +134,7 @@ const fr: Dictionary = {
   'pilot.reflect.credit.unset': "Vous n’avez pas encore choisi. Choisissez avant que la personne qui organise publie le résultat. Sans choix, vous ne figurez pas sur la liste.",
   'pilot.reflect.credit.done': "Votre choix est enregistré",
   'pilot.reflect.credit.save': "Enregistrer mon choix",
+  'pilot.reflect.credit.noAnswer': "Nous n’avons pas reçu de réponse, nous ne savons donc pas quel choix est enregistré. Choisissez comment votre nom doit apparaître, puis appuyez encore une fois sur «\u00a0Enregistrer mon choix\u00a0». Le faire deux fois ne change rien.",
   'pilot.reflect.choice.title': "Aider la recherche à apprendre de ce tour (facultatif)",
   'pilot.reflect.choice.compactBody': "Le vote n’en dépend jamais.",
   'pilot.reflect.choice.open': "Lire et choisir",
