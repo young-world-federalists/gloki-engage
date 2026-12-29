@@ -73,8 +73,8 @@ case "$url" in */chains) [ -f $R/drand ] ; exit ;; esac
 [ -f $R/running ] || exit 7
 v="$(cat $R/running)"; how="$(cat $R/health 2>/dev/null || echo ok)"; [ "$v" = 1.0.1 ] || how="$(cat $R/health-old 2>/dev/null || echo ok)"
 case "$how" in
-  ok) echo '{"ok":true,"version":"'$v'"}' ;;
-  notok) [ $fail = 1 ] && exit 22; echo '{"ok":false,"version":"'$v'","beacon":"behind"}' ;;
+  ok) echo '{"ok":true,"version":"'$v'","started_at":'$(cat $R/started 2>/dev/null || date +%s)'}' ;;
+  notok) [ $fail = 1 ] && exit 22; echo '{"ok":false,"version":"'$v'","beacon":"behind","started_at":'$(date +%s)'}' ;;
   failed) [ $fail = 1 ] && exit 22; echo '{"ok":false,"start":"failed","version":"'$v'"}' ;;
   none) exit 7 ;;
 esac`);
@@ -324,4 +324,13 @@ test('beside a running updater the installer stops before it changes anything', 
   process.kill(-holder.pid, 'SIGKILL');
   await new Promise((resolve) => holder.once('exit', resolve));
   assert.equal(s.install().code, 0);
+});
+
+test('a box of the same version that something else keeps on the port is not taken for the new one', () => {
+  const s = server().oldBox();
+  s.set('started', 1_700_000_000); // it answers ok, as this version, and was started long before this install
+  const out = s.install();
+  assert.equal(out.code, 1);
+  assert.match(out.text, /the new box does not come up/);
+  assert.equal(readFileSync(s.unit, 'utf8'), README_UNIT(s.dir));
 });

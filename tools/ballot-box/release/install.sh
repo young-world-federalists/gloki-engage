@@ -213,12 +213,14 @@ fi
 # ── The switch, with a way back ──
 health() { curl -sS --max-time 5 "http://127.0.0.1:$PORT/health" 2>/dev/null || true; }
 fine() { curl -fsS --max-time 5 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; }
-# Up: this version answers for itself (not the stand-in of a box that could not start).
+# Up: this version answers for itself (not the stand-in of a box that could not start), and started after the restart
+# (not a box of the same version that something else on this server still runs on this port).
+RESTARTED=0
 up() { health | "$NODE_BIN" -e '
   let t = ""; process.stdin.on("data", (d) => { t += d; }).on("end", () => {
     let h = null; try { h = JSON.parse(t); } catch { /* not the box */ }
-    process.exit(h?.version === process.argv[1] && h.start !== "failed" ? 0 : 1);
-  });' "$VERSION"; }
+    process.exit(h?.version === process.argv[1] && h.start !== "failed" && h.started_at >= Number(process.argv[2]) ? 0 : 1);
+  });' "$VERSION" "$RESTARTED"; }
 
 WAS_FINE=0 WAS_ACTIVE=0 WAS_ENABLED=0
 fine && WAS_FINE=1
@@ -283,6 +285,7 @@ if [ ! -f "$DIR/box.json" ]; then
 fi
 if [ -f "$DIR/box.json" ]; then
   systemctl enable ballot-box.service >/dev/null
+  RESTARTED="$(date +%s)"
   systemctl restart ballot-box.service
   for _ in $(seq 1 24); do
     if up && fine; then break; fi
