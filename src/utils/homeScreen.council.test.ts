@@ -40,6 +40,19 @@ test('who keeps the passkey, and whether the node opens over Gloki', () => {
   assert.equal(onPhone(homeScreenPlace(WINDOWS, false), WINDOWS), false);
 });
 
+test('an iPad icon and a chat app on a phone are not a computer', () => {
+  assert.equal(onPhone({ kind: 'installed' }, IPAD_AS_MAC, 5), true);
+  assert.equal(passkeyKeeper({ kind: 'installed' }, IPAD_AS_MAC, 5), 'apple');
+  assert.equal(onPhone({ kind: 'installed' }, IPAD_AS_MAC, 0), false);
+  assert.equal(passkeyKeeper({ kind: 'installed' }, IPAD_AS_MAC, 0), null);
+  assert.equal(onPhone(homeScreenPlace(WHATSAPP_IOS, false), WHATSAPP_IOS), true);
+  const whatsappAndroid = `${ANDROID} WhatsApp/2.25.1`;
+  assert.deepEqual(homeScreenPlace(whatsappAndroid, false), { kind: 'other' });
+  assert.equal(onPhone({ kind: 'other' }, whatsappAndroid), true);
+  // A computer with a touch screen stays a computer.
+  assert.equal(onPhone(homeScreenPlace(WINDOWS, false, 10), WINDOWS, 10), false);
+});
+
 const ORIGIN = 'https://young-world-federalists.github.io';
 const BASE = '/gloki-engage/';
 const KEY = 'ab'.repeat(32);

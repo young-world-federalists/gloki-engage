@@ -5,7 +5,7 @@ import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
   'council.i.title': "D'abord, mettez Gloki sur votre écran d'accueil",
-  'council.i.why': "Sur un iPhone, Gloki sur l'écran d'accueil garde sa propre connexion et son propre bulletin, séparés de {browser}. Commencez dans l'icône, puis ouvrez Gloki uniquement depuis elle.",
+  'council.i.why': "Sur un iPhone ou un iPad, Gloki sur l'écran d'accueil garde sa propre connexion et son propre bulletin, séparés de {browser}. Commencez dans l'icône, puis ouvrez Gloki uniquement depuis elle.",
   'council.i.thisBrowser': "ce navigateur",
   'council.i.copy': "Copiez votre invitation.",
   'council.i.copyButton': "Copier l'invitation",

@@ -27,6 +27,13 @@ export type HomeScreenPlace =
   | { kind: 'android' }
   | { kind: 'other' };
 
+/** An iPhone or iPad, whichever browser it is. A Mac has no touch screen; an iPad that says it is one has. */
+const isApplePhone = (userAgent: string, touchPoints: number): boolean =>
+  /\((?:iPhone|iPad|iPod)/.test(userAgent) || (/\(Macintosh/.test(userAgent) && touchPoints > 1);
+
+/** This device's own, for calls that do not name it (0 outside a browser). */
+const touchPointsHere = (): number => (typeof navigator === 'undefined' ? 0 : (navigator.maxTouchPoints ?? 0));
+
 /**
  * `standalone`: `matchMedia('(display-mode: standalone)')` or iOS's `navigator.standalone`.
  * `touchPoints`: `navigator.maxTouchPoints`, which tells an iPad that calls itself a Mac from a Mac.
@@ -34,8 +41,7 @@ export type HomeScreenPlace =
 export function homeScreenPlace(userAgent: string, standalone: boolean, touchPoints = 0): HomeScreenPlace {
   if (standalone) return { kind: 'installed' };
   if (inAppBrowser(userAgent) !== null) return { kind: 'other' };
-  const apple = /\((?:iPhone|iPad|iPod)/.test(userAgent) || (/\(Macintosh/.test(userAgent) && touchPoints > 1);
-  if (apple) {
+  if (isApplePhone(userAgent, touchPoints)) {
     const browser = /\bCriOS\//.test(userAgent)
       ? 'chrome'
       : /\b(?:FxiOS|EdgiOS|OPiOS|OPT|DuckDuckGo|YaBrowser)\//.test(userAgent)
@@ -48,19 +54,19 @@ export function homeScreenPlace(userAgent: string, standalone: boolean, touchPoi
 }
 
 /** Which password manager usually keeps a passkey made here, for one line on the sign-in page. */
-export function passkeyKeeper(place: HomeScreenPlace, userAgent: string): 'apple' | 'google' | null {
+export function passkeyKeeper(place: HomeScreenPlace, userAgent: string, touchPoints = touchPointsHere()): 'apple' | 'google' | null {
   if (place.kind === 'iphone') return 'apple';
   if (place.kind === 'android') return 'google';
   if (place.kind === 'installed') {
-    if (/\((?:iPhone|iPad|iPod)/.test(userAgent)) return 'apple';
+    if (isApplePhone(userAgent, touchPoints)) return 'apple';
     if (/\bAndroid\b/.test(userAgent)) return 'google';
   }
   return null;
 }
 
-/** A phone or tablet: the node's page opens over Gloki, not as a window behind it. */
-export const onPhone = (place: HomeScreenPlace, userAgent: string): boolean =>
-  place.kind === 'iphone' || place.kind === 'android' || (place.kind === 'installed' && /\b(?:iPhone|iPad|iPod|Android)\b/.test(userAgent));
+/** A phone or tablet, a chat app's own browser there included: the node's page opens over Gloki, not as a window behind it. */
+export const onPhone = (place: HomeScreenPlace, userAgent: string, touchPoints = touchPointsHere()): boolean =>
+  place.kind === 'iphone' || place.kind === 'android' || isApplePhone(userAgent, touchPoints) || /\bAndroid\b/.test(userAgent);
 
 /**
  * The address inside this site that a pasted text points at (path, query and fragment), or null.

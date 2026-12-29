@@ -80,7 +80,7 @@ const HomeScreenFirst: React.FC<Props> = ({ place, link, onStay }) => {
     <section className={styles.panel} aria-labelledby={titleId}>
       <h2 id={titleId} className={styles.title}>{t('council.i.title', 'First, put Gloki on your home screen')}</h2>
       <p className={styles.text}>
-        {t('council.i.why', 'On an iPhone, Gloki on the home screen keeps its own sign-in and ballot paper, apart from {browser}. Start in the icon, and from then on open Gloki only from it.', { browser: browserName })}
+        {t('council.i.why', 'On an iPhone or iPad, Gloki on the home screen keeps its own sign-in and ballot paper, apart from {browser}. Start in the icon, and from then on open Gloki only from it.', { browser: browserName })}
       </p>
       <ol className={styles.steps}>
         {steps.map((words, i) => (
