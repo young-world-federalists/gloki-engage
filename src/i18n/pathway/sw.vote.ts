@@ -17,7 +17,6 @@ const sw: Dictionary = {
   'pathway.vote.addHeartTo': "Ongeza moyo kwa: {start}",
   'pathway.vote.takeHeartFrom': "Ondoa moyo kutoka: {start}",
   'pathway.vote.previewHead': "Hii ndiyo karatasi ya kura, ya kusoma tu.",
-  'pathway.vote.barPoints': "Pointi: {used} kati ya {pool}",
   'pathway.vote.barNote': "Si ya siri. Huwezi kuibadilisha baadaye.",
   'pathway.vote.openWhere': "Kura yako imepokelewa. Kura hii si ya siri, kwa hiyo mioyo yako inahifadhiwa kwenye suala lenyewe, kwa jina lako. Haijalishi ulitumia kivinjari gani, na hakuna sanduku la kura linalohusika.",
   'pathway.vote.secretWhere': "Ukurasa huu ulikabidhi kura yako kwa masanduku ya kura kwa niaba yako. Hakuna programu ya sanduku ya kufungua wala sanduku la kuchagua: ukurasa unafanya hivyo wenyewe.",

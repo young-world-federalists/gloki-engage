@@ -17,7 +17,6 @@ const fr: Dictionary = {
   'pathway.vote.addHeartTo': "Ajouter un cœur à : {start}",
   'pathway.vote.takeHeartFrom': "Retirer un cœur à : {start}",
   'pathway.vote.previewHead': "Voici le bulletin de vote, en lecture seule.",
-  'pathway.vote.barPoints': "Points : {used} sur {pool}",
   'pathway.vote.barNote': "Pas secret. Vous ne pourrez plus le modifier.",
   'pathway.vote.openWhere': "Votre vote est enregistré. Ce vote n'est pas secret : vos cœurs sont gardés sur le sujet lui-même, à votre nom. Peu importe le navigateur que vous avez utilisé, et aucune urne n'intervient.",
   'pathway.vote.secretWhere': "Cette page a remis votre bulletin aux urnes pour vous. Il n'y a pas d'application d'urne à ouvrir ni d'urne à choisir : la page s'en charge.",
