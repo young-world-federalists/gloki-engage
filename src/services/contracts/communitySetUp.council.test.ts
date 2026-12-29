@@ -10,6 +10,8 @@ const MINE = { node: 'https://mine.test', profile: 'profile-1' };
 
 let n = 0;
 let id = '';
+const ROOT = 'GlokiEngageCommunity.sol:GlokiEngageCommunity';
+let functions: string[] = [];
 let isSetUp = false;
 let deployer = ME;
 let failures: Error[] = [];
@@ -25,6 +27,7 @@ beforeEach(() => {
   id = `0x${String(++n).padStart(64, 'a')}`;
   isSetUp = false;
   deployer = ME;
+  functions = ['set_up', 'accept_invitation'];
   failures = [];
   sent = [];
   sessionStorage.clear();
@@ -34,7 +37,7 @@ const never = () => { throw new Error('not expected here'); };
 const c = await loadStubbed<typeof import('./glokiEngageCommunity.ts')>('./glokiEngageCommunity.ts', import.meta.url, {
   '/ibc': {
     currentAgent: () => ME,
-    myContracts: async () => [{ id, role: 'partner', pid: deployer }],
+    myContracts: async () => [{ id, role: 'partner', pid: deployer, contract: ROOT, abis: { [ROOT]: functions.map((name) => ({ name })) } }],
     deploy: async (what: { args: Record<string, unknown> }) => { deployed = what.args; return id; },
     read: async () => {
       if (!isSetUp) throw coded('This community is for its members only', 'refused');
@@ -102,4 +105,18 @@ test('a member whose copy is catching up sends nothing: someone else deployed it
   assert.equal(await c.finishSetUpQuietly(id, MINE), false);
   assert.equal(await c.lacksSetUp(id), false);
   assert.equal(sent.length, 0);
+});
+
+test('a community from before is never taken for one whose set-up was cut short', async () => {
+  functions = ['let_in'];
+  assert.equal(await c.lacksSetUp(id), false);
+  assert.equal(await c.finishSetUpQuietly(id, MINE), false);
+  assert.equal(sent.length, 0);
+});
+
+test('the notice of a late finish does not come back once it was dismissed', async () => {
+  await c.finishSetUpQuietly(id, MINE);
+  assert.equal(c.lostItsDescription(id), true);
+  c.noticedLostDescription(id);
+  assert.equal(c.lostItsDescription(id), false);
 });
