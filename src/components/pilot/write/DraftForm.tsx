@@ -6,7 +6,7 @@ import { useI18n } from '../../../i18n';
 import { Field, Section, errorCode, errorText, isUnsure, whenText } from '../shared';
 import { removesCosignatures } from './carry';
 import { lookAgain } from './lookAgain';
-import { forgetKept, readKept, useKeptName, useKeptText, useMe, type KeptText } from './writing';
+import { forgetKept, readKept, sameText, savedTwin, useKeptName, useKeptText, useMe, type KeptText } from './writing';
 import styles from './write.module.scss';
 
 interface DraftFormProps {
@@ -18,8 +18,6 @@ interface DraftFormProps {
   onCancel: () => void;
 }
 
-const sameText = (a: DraftText, b: DraftText) => rules.joinDraftText(a) === rules.joinDraftText(b);
-
 /** Write a draft, or a new version of one's own. The text stays on this device until it is saved. */
 const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel }) => {
   const { t, tn, locale } = useI18n();
@@ -27,13 +25,16 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
   const { ref: address, round: { settings } } = useRound();
   const me = useMe();
   const name = useKeptName(draft ? `draft-${draft.rootId}` : 'new');
-  // A new draft that the round has already, word for word: its answer got lost, and the text stayed here.
-  const twin = (words: DraftText) => (draft ? undefined : rules.currentDrafts(drafts).find((d) => rules.sameAgent(d.author, me) && sameText(d, words)));
+  const twin = (words: DraftText) => (draft ? undefined : savedTwin(drafts, me, words));
   const start = { title: draft?.title ?? '', body: draft?.body ?? '', base: draft?.id ?? 0 };
   // Whether this page opened with text from an earlier visit.
   const [restored, setRestored] = useState(() => {
     const kept = readKept(name);
-    return !!kept && !sameText(kept, start) && !twin(kept);
+    if (!kept || sameText(kept, start)) return false;
+    if (!twin(kept)) return true;
+    // It is saved already: forgotten before the form reads it below, so that the page starts empty.
+    forgetKept(name);
+    return false;
   });
   // The text put away by "Start with an empty page", so that one tap never loses it.
   const [putAway, setPutAway] = useState<KeptText | null>(null);
