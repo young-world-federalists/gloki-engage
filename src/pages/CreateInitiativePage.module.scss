@@ -124,7 +124,7 @@
   }
 }
 
-// Above the fields when the issue starts from one whose vote had no winner.
+// Above the fields when the issue starts from an earlier one.
 .fromLine {
   @include type-note;
   margin: 0 0 $spacing-lg;
@@ -140,6 +140,21 @@
   @include type-note;
   color: $error-text;
   margin: $spacing-lg 0 0;
+}
+
+// An earlier try had posted the issue, with other words.
+.postedBefore {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-md;
+  margin: $spacing-lg 0 0;
+
+  p {
+    @include type-note;
+    color: $text;
+    margin: 0;
+  }
 }
 
 // In place of the form: the issue is posted, its dates are not.

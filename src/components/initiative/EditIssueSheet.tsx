@@ -4,7 +4,7 @@ import ProblemFields from './ProblemFields';
 import { useI18n } from '../../i18n';
 import { useAppSelector } from '../../store/hooks';
 import { useDraft } from '../../hooks/useDraft';
-import { useIssueDetails } from '../../hooks/useIssueDetails';
+import { readIssueDetails, useIssueDetails } from '../../hooks/useIssueDetails';
 import { useIssueEditable } from '../../hooks/useIssueEditable';
 import { useIssueSnapshot } from '../../hooks/useIssueSnapshot';
 import { isDemoDataMode } from '../../services/dataMode';
@@ -18,6 +18,8 @@ import {
   type ProblemCheck,
   type ProblemFormValue,
 } from '../../services/pathway/problemForm';
+import { mergeProblem, takeFields, type ProblemField } from '../../services/pathway/problemMerge';
+import { getCountryName } from '../../utils/countries';
 import type { IssueDetails } from '../../types/pathway';
 import styles from './EditIssueSheet.module.scss';
 
@@ -39,24 +41,33 @@ interface EditIssueSheetProps {
 const EditIssueSheet: React.FC<EditIssueSheetProps> = ({ open, onClose, issueId }) =>
   open ? <EditIssueForm onClose={onClose} issueId={issueId} /> : null;
 
+/** What is kept while editing: the form, and the issue's text it was started from. */
+interface EditDraft {
+  form: ProblemFormValue;
+  base: ProblemFormValue;
+}
+
 const EditIssueForm: React.FC<{ onClose: () => void; issueId: string }> = ({ onClose, issueId }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const details = useIssueDetails(issueId);
   const editable = useIssueEditable(issueId);
   const snapshot = useIssueSnapshot(issueId);
   // Null until something is typed: an untouched form is the issue's own words, and closes without asking.
-  const draft = useDraft<ProblemFormValue | null>(issueId, 'editProblem', null);
+  const draft = useDraft<EditDraft | null>(issueId, 'editProblemFrom', null);
   const [check, setCheck] = useState<ProblemCheck | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refused, setRefused] = useState<EditRefusal | null>(null);
+  // Fields the person changed and someone else changed too, since the edit was started: nothing was sent.
+  const [clashes, setClashes] = useState<ProblemField[]>([]);
 
   const original = details ? formOf(details) : null;
-  const form = draft.value ?? original;
-  const unchanged = !draft.value || (!!original && sameProblem(draft.value, original));
+  const form = draft.value?.form ?? original;
+  const base = draft.value?.base ?? original;
+  const unchanged = !form || !base || sameProblem(form, base);
   const why = refused ?? (editable.loaded ? editable.why : null);
   const closed = why !== null || (editable.loaded && !editable.editable);
 
@@ -71,13 +82,14 @@ const EditIssueForm: React.FC<{ onClose: () => void; issueId: string }> = ({ onC
   };
 
   const save = async () => {
-    if (saving || !form || !original) return;
+    if (saving || !form || !base) return;
     setError(null);
+    setClashes([]);
     const checked = checkProblem(form);
     setCheck(checked);
     setAttempt((n) => n + 1);
     if (!checked.value) return;
-    if (sameProblem(form, original)) {
+    if (sameProblem(form, base)) {
       draft.clear();
       onClose();
       return;
@@ -88,7 +100,20 @@ const EditIssueForm: React.FC<{ onClose: () => void; issueId: string }> = ({ onC
     }
     setSaving(true);
     try {
-      await saveIssueText(serverUrl, publicKey, issueId, checked.value);
+      // A save writes every field. What someone else changed since this edit was started is read now and kept.
+      const now = await readIssueDetails(serverUrl, publicKey, issueId);
+      if (!now) throw new Error('The issue could not be read');
+      const theirs = formOf(now);
+      const merged = mergeProblem(base, form, theirs);
+      const next = checkProblem(merged.form);
+      if (merged.clashes.length > 0 || !next.value) {
+        // From here on the edit is one of the text as it is now: saving again keeps the person's words.
+        draft.setValue({ form: merged.form, base: theirs });
+        setCheck(next);
+        setClashes(merged.clashes);
+        return;
+      }
+      await saveIssueText(serverUrl, publicKey, issueId, next.value);
       draft.clear();
       // The demo layer sends no events: the page reads the issue again itself.
       if (isDemoDataMode()) void snapshot.refresh();
@@ -102,6 +127,23 @@ const EditIssueForm: React.FC<{ onClose: () => void; issueId: string }> = ({ onC
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  const takeTheirs = () => {
+    if (!form || !base) return;
+    draft.setValue({ form: takeFields(form, base, clashes), base });
+    setClashes([]);
+  };
+
+  // The clashing fields' words as they are on the issue now.
+  const wordsNow = (field: ProblemField): { label: string; words: string } => {
+    const now = base ?? form!;
+    switch (field) {
+      case 'title': return { label: t('initiative.form.titleLabel', "What's the problem?"), words: now.title };
+      case 'text': return { label: t('initiative.form.descLabel', 'Why does this matter?'), words: now.text };
+      case 'sources': return { label: t('pathway.problem.sourcesLabel', 'Sources (optional)'), words: now.sources.filter(Boolean).join('\n') };
+      case 'countries': return { label: t('pathway.problem.countriesLabel', 'Countries affected (optional)'), words: now.countries.map((c) => getCountryName(c, locale)).join(', ') };
     }
   };
 
@@ -120,7 +162,23 @@ const EditIssueForm: React.FC<{ onClose: () => void; issueId: string }> = ({ onC
     body = (
       <>
         <p className={styles.note}>{t('pathway.problem.editRule', 'You can edit it until someone else answers it.')}</p>
-        <ProblemFields value={form} onChange={draft.setValue} check={check} attempt={attempt} disabled={saving} />
+        <ProblemFields value={form} onChange={(next) => draft.setValue({ form: next, base: base ?? next })} check={check} attempt={attempt} disabled={saving} />
+        {clashes.length > 0 && (
+          <div className={styles.changed} role="alert">
+            <p className={styles.note}>
+              {t('pathway.problem.editChanged', 'This was changed while you were writing, and nothing was saved. Save again to keep your words, or use the other words.')}
+            </p>
+            {clashes.map(wordsNow).map(({ label, words }) => (
+              <div key={label}>
+                <p className={styles.changedLabel}>{label}</p>
+                <p className={styles.changedWords}>{words || t('pathway.problem.editNowEmpty', 'Nothing')}</p>
+              </div>
+            ))}
+            <Button size="sm" variant="secondary" disabled={saving} onClick={takeTheirs}>
+              {t('pathway.problem.editUseTheirs', 'Use the other words')}
+            </Button>
+          </div>
+        )}
         {error && <p className={styles.error} role="alert">{error}</p>}
         <Button size="lg" fullWidth className={styles.save} loading={saving} onClick={() => void save()}>
           {t('pathway.problem.saveEdit', 'Save the changes')}

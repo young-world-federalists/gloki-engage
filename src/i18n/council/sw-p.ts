@@ -120,6 +120,8 @@ const sw: Dictionary = {
   'council.p.create.retry': "Hifadhi tarehe",
   'council.p.create.without': "Endelea bila tarehe",
   'council.p.create.leftProblem': "Suala limeshasonga mbele, kwa hiyo tarehe haziwezi tena kuongezwa.",
+  'council.p.create.postedBefore': "Suala lako lilichapishwa katika jaribio la awali, kwa maandishi uliyokuwa nayo wakati huo. Lifungue ili kulibadilisha. Ili kuchapisha kilichoandikwa hapa kama suala lingine, bonyeza tena \"Anzisha suala\".",
+  'council.p.create.openPosted': "Fungua suala lako",
   'council.p.create.startedShort': "Suala lako limechapishwa. Wanachama sasa wanaweza kusema kama ni muhimu kwao.",
   'council.p.create.what': "Suala huanza na tatizo unalolitaja. Wanachama husema kama ni muhimu kwao, hutaja sababu, hupendekeza suluhisho na kupiga kura. Matokeo yanaonyesha wapiga kura wengi wanataka nini na nani atafanya nini.",
   'council.p.box.matterAlone': "Wewe ndiye mwanachama pekee hapa, kwa hiyo hakuna mtu mwingine anayehitaji kukubali.",

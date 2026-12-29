@@ -20,6 +20,28 @@
   margin: 0;
 }
 
+// The issue's words as they are now, when someone else changed what the person changed too.
+.changed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-md;
+}
+
+.changedLabel {
+  @include type-label;
+  color: $text;
+  margin: 0;
+}
+
+.changedWords {
+  @include type-note;
+  color: $text;
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .save {
   margin-top: $spacing-sm;
 }
