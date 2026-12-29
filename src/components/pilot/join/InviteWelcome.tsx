@@ -30,6 +30,7 @@ const InviteWelcome: React.FC<{ invite: Invite; link: string; personal: boolean;
   // Not to someone who had an account in this browser: their ballot paper is here.
   const [place] = useState(currentPlace);
   const [homeFirst, setHomeFirst] = useState(() => !member && !staysInBrowser() && !signedInHereBefore());
+  // As the link has them: an organizer can move the dates after it was made, so the notices say no more than that.
   const ended = isPast(invite.voteCloses, now);
   const late = !ended && isPast(invite.joinBy, now);
   // Anyone can write a link that names any server, so this site's own line on who runs the round
@@ -88,13 +89,13 @@ const InviteWelcome: React.FC<{ invite: Invite; link: string; personal: boolean;
       </header>
 
       {ended && (
-        <Banner tone="warning" title={t('pilot.join.ended.title', 'Voting in this round has closed')}>
-          {t('pilot.join.ended.body', 'Ask the person who invited you for the link to the result.')}
+        <Banner tone="warning" title={t('pilot.join.ended.title', 'This link says voting has closed')}>
+          {t('pilot.join.ended.body', 'When the link was made, voting was to close {when}. The organizer may have moved the date since. Go on and join, or ask the person who invited you. If voting is over, they can send you the link to the result.', { when: whenText(invite.voteCloses, locale) })}
         </Banner>
       )}
       {late && (
-        <Banner tone="warning" title={t('pilot.join.late.title', 'The time to join has passed')}>
-          {t('pilot.join.late.body', 'People who join now cannot vote in this round. Ask the person who invited you before you go on.')}
+        <Banner tone="warning" title={t('pilot.join.late.title', 'This link says the time to join has passed')}>
+          {t('pilot.join.late.body', 'When the link was made, joining was to end {when}. The organizer may have moved the date since. Go on and join, or ask the person who invited you. Once voting has opened, people who join cannot vote.', { when: whenText(invite.joinBy, locale) })}
         </Banner>
       )}
 
