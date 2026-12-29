@@ -14,16 +14,18 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
   hasError: boolean;
   error: Error | null;
+  /** The person pressed Reload and the site did not answer. */
+  stillNone: boolean;
 }
 
 class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, stillNone: false };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    return { hasError: true, error };
+    return { hasError: true, error, stillNone: false };
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
@@ -40,7 +42,12 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
   }
 
   handleRetry = () => {
-    this.setState({ hasError: false, error: null });
+    this.setState({ hasError: false, error: null, stillNone: false });
+  };
+
+  handleReload = async () => {
+    this.setState({ stillNone: false });
+    if (!(await reloadNow())) this.setState({ stillNone: true });
   };
 
   render() {
@@ -68,8 +75,13 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
               {(!needsReload && this.props.fallbackMessage) ||
                 translate(locale, 'errorBoundary.message', 'This part of the page did not load. What you sent before is not affected.')}
             </p>
+            {needsReload && this.state.stillNone && (
+              <p className={styles.errorMessage} role="status">
+                {translate(locale, 'update.offline.still', 'Still no connection. Try again in a moment.')}
+              </p>
+            )}
             {needsReload ? (
-              <button className={styles.retryButton} onClick={() => void reloadNow()}>
+              <button className={styles.retryButton} onClick={() => void this.handleReload()}>
                 {translate(locale, 'update.reload', 'Reload the page')}
               </button>
             ) : (
