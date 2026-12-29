@@ -136,7 +136,8 @@ export function chooseBrowser(): void {
 
 /**
  * Whether this browser has been used for an account before. Someone who signed in here keeps
- * their ballot papers here, so the icon (a fresh start) is not suggested to them.
+ * their ballot papers here, so the icon (a fresh start) is not suggested to them. The sign-in
+ * page writes this only once a sign-in has worked: a press alone made no account.
  */
 export function signedInHereBefore(): boolean {
   try {
