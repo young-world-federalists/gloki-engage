@@ -38,7 +38,7 @@ const ApprovePage: React.FC = () => {
   // All three hold a request id, so a list that is read again cannot replay them on another card.
   const [answering, setAnswering] = useState<{ id: string; approve: boolean } | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ id: string; error: string } | null>(null);
   const [freeing, setFreeing] = useState(false);
   const [freeFailed, setFreeFailed] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
@@ -71,8 +71,8 @@ const ApprovePage: React.FC = () => {
     try {
       await respondToRequest(ctx, request.id, approve);
     } catch (err) {
-      console.error('[Verification] answer not saved:', err);
-      setFailed(request.id);
+      reportError('ApprovePage.respond', err);
+      setFailed({ id: request.id, error: errorText(err, t) });
       setAnswering(null);
       return;
     }
@@ -229,9 +229,9 @@ const ApprovePage: React.FC = () => {
                     {t('verification.approve.noNameHint', 'Check with the person you know before you vouch.')}
                   </p>
                 )}
-                {failed === request.id && (
+                {failed?.id === request.id && (
                   <Banner tone="error">
-                    {t('verification.approve.failed', 'Your answer was not saved. Check your connection and try again.')}
+                    {t('verification.approve.failed', 'Your answer was not saved. {error}', { error: failed.error })}
                   </Banner>
                 )}
                 <div className={styles.actions}>

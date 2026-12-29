@@ -14,6 +14,7 @@ import ApprovalHistory from './ApprovalHistory';
 import HowToGetVouched from './HowToGetVouched';
 import AskedPeople from './AskedPeople';
 import ProfileFirst from './ProfileFirst';
+import { errorText, reportError } from '../../../services/errorText';
 import { nameOrNull } from './personName';
 import { vouchLink } from '../../../utils/vouchRequest';
 import { formatDateTime } from '../../../utils/formatDateTime';
@@ -63,8 +64,8 @@ const VerificationHub: React.FC = () => {
     try {
       await action();
     } catch (err) {
-      console.error('[Verification] action failed:', err);
-      toast.show({ tone: 'error', message: t('verification.action.failed', 'That did not work. Check your connection and try again.') });
+      reportError('VerificationHub', err);
+      toast.show({ tone: 'error', message: t('verification.action.failed', 'That did not work. {error}', { error: errorText(err, t) }) });
     } finally {
       // Offline, the re-read fails too: it must not leave the buttons locked.
       await refetch().catch(() => undefined);
