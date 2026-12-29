@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../../store/hooks';
 import type { IProfile } from '../../services/interfaces';
 import ApprovalDialog from './dialogs/ApprovalDialog';
@@ -21,6 +22,7 @@ import GroupLink from './GroupLink';
 import WaitingList from './WaitingList';
 import VoteRuleNote from './VoteRuleNote';
 import { isPilot } from '../../appMode';
+import { pendingInvite, rememberInvite } from '../../utils/inviteMessage';
 
 interface MemberItemProps {
   publicKey: string;
@@ -107,7 +109,10 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
   const t = useT();
   const tn = useTn();
   const { membersLoading, communityTasks, communityNominates, profiles } = useAppSelector((state) => state.communities);
-  const { publicKey, serverUrl, contracts, digitalAgentContractId } = useAppSelector((state) => state.user);
+  const navigate = useNavigate();
+  const { publicKey, serverUrl, contracts, digitalAgentContractId, digitalAgentProfile, digitalAgentProfileChecked } =
+    useAppSelector((state) => state.user);
+  const communityName = useAppSelector((state) => state.communities.communityProperties[communityId]?.name);
   // The page's data layer, read while rendering.
   const demo = isDemoDataMode();
   // null until the list was read: that is not an empty community, and says nothing of who is in it.
@@ -209,6 +214,24 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
   const handleJoinCommunity = async () => {
     if (!serverUrl || !publicKey || !communityId) return;
 
+    // The name first, as on the join page: the member list would show none. The welcome steps lead
+    // to the invitation kept here, and the join page finishes the join. The one that brought them
+    // here is kept as it is, with its key; without one, their own node stands for the member's.
+    if (!demo && !digitalAgentProfile) {
+      try {
+        if (pendingInvite()?.contract.toLowerCase() !== communityId.toLowerCase()) {
+          rememberInvite({
+            server: serverUrl, agent: publicKey, contract: communityId, name: String(communityName ?? ''),
+            by: '', door: '', edition: await communityEdition(communityId), key: '',
+          });
+        }
+      } catch (error) {
+        reportError('Members.join', error); // the welcome steps still come first; the person opens the community again
+      }
+      navigate('/welcome');
+      return;
+    }
+
     setIsJoining(true);
     try {
       if (demo) {
@@ -280,7 +303,7 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
 
         {canJoin && (
           <div className={styles.joinSection}>
-            <Button variant="primary" loading={isJoining} onClick={handleJoinCommunity}>
+            <Button variant="primary" loading={isJoining} disabled={!demo && !digitalAgentProfileChecked} onClick={handleJoinCommunity}>
               {t('members.join', 'Join')}
             </Button>
           </div>
