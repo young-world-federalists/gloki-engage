@@ -115,6 +115,8 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
     try {
       await letIn(communityId, agent);
       void refreshKnocks();
+      // They may have asked this member to vouch since the last read: one read, so it can be offered now.
+      void registry.refresh();
       setAdmitted(agent);
       setRequest('');
       if (requestInParams(params)) setParams({}, { replace: true });
