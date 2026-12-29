@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ANSWER_SHARED_MS,
   CLIENT_FIRST_DELAY_MS,
   DEBOUNCE_MS,
   HIDDEN_CATCH_UP_MS,
@@ -12,6 +13,7 @@ import {
   SAY_MAX_WAIT_MS,
   contractHolds,
   debounce,
+  openingReadIn,
   reconnectDelay,
   reconnectPacer,
   statusVoice,
@@ -359,4 +361,19 @@ test('a subscriber is never called twice within a second: a burst soon after wai
   d.poke(); // a later write: no wait beyond the debounce
   advance(DEBOUNCE_MS);
   assert.deepEqual(at, [300, 1300, 4600]);
+});
+
+test('an issue page always reads when it opens on a copy a list held, however old or new', () => {
+  const now = 10 * 60 * 60_000;
+  // A card's copy of an hour ago, or of a minute ago: at once.
+  assert.equal(openingReadIn(now - 60 * 60_000, now), 0);
+  assert.equal(openingReadIn(now - 60_000, now), 0);
+  // Read a moment ago, perhaps before the issue's dates were written: once that answer is no longer handed out again.
+  for (const age of [300, 1500, 2000]) {
+    const wait = openingReadIn(now - age, now);
+    assert.ok(wait !== null && age + wait > ANSWER_SHARED_MS, `${age} ms`);
+  }
+  // The page's own first read has just started: no second one.
+  assert.equal(openingReadIn(now, now), null);
+  assert.equal(openingReadIn(now - 20, now), null);
 });

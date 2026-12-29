@@ -12,6 +12,9 @@
 // - A spinner only on the first load: later reads keep what is shown, a failed
 //   one keeps the last good value and says when that was (`checkedAt`); a
 //   stage that cannot be read never replaces a known one.
+// - An issue page reads once when it opens, however fresh the copy its card held:
+//   that copy can be an hour old. What the page has not shown yet is not held
+//   back: it opens at the newest step, with no "moved" notice.
 // - Read again on the issue's events (300 ms after a burst), when events may
 //   have been lost (the stream reopens, the tab returns after 30 s, `online`),
 //   and, for the issue page on screen whose reader's node holds nothing (so no
@@ -34,7 +37,7 @@ import type { IMethod } from '../services/interfaces';
 import { isDemoDataMode } from '../services/dataMode';
 import { resolveInitiativeStageContract } from '../services/contracts/initiative';
 import { holdsContract, onStreamStatus, type StreamStatus } from '../services/ibc';
-import { POLL_MS } from '../services/liveSync';
+import { POLL_MS, openingReadIn } from '../services/liveSync';
 import { refireContract, watchContract } from '../components/collaboration/flows/shared/useContractSync';
 import { useAppSelector } from '../store/hooks';
 import { getInitiativeRoles } from '../services/initiativeRoles';
@@ -73,6 +76,9 @@ const stepOf = (value: unknown): Step | null =>
 const KEEP_MS = 2000;
 // After the page's own move: how long its event has to bring the new stage before the page reads itself.
 const SETTLE_FALLBACK_MS = 3000;
+// A new step read within this long of a page opening shows at once; later, the person may be
+// reading or writing already, and it waits for "Show {stage}" as any other.
+const OPENING_MS = 2000;
 
 type Values = Pick<
   IssueSnapshot,
@@ -118,6 +124,13 @@ interface Entry extends Where {
   held: boolean;
   stopWatch: (() => void) | null;
   dropTimer: ReturnType<typeof setTimeout> | null;
+  /** When the last read started. */
+  readAt: number;
+  /** An issue page opened on this at this time, and its opening read has not been applied yet. */
+  openedAt: number | null;
+  openTimer: ReturnType<typeof setTimeout> | null;
+  /** When the last issue page on this went away: one back within KEEP_MS has not opened again. */
+  leftAt: number | null;
   /** Asked after each applied read: settle()'s waits. */
   settling: Set<() => void>;
 }
@@ -176,6 +189,10 @@ function entryFor(where: Where): Entry {
     held: false,
     stopWatch: null,
     dropTimer: null,
+    readAt: 0,
+    openedAt: null,
+    openTimer: null,
+    leftAt: null,
     settling: new Set(),
   };
   entry.view = {
@@ -202,6 +219,8 @@ function letGo(entry: Entry): void {
     if (entry.screens > 0 || entry.pages > 0) return;
     entry.stopWatch?.();
     entry.stopWatch = null;
+    if (entry.openTimer) clearTimeout(entry.openTimer);
+    entry.openTimer = null;
     entries.delete(entry.key);
   }, KEEP_MS);
 }
@@ -280,6 +299,7 @@ async function readOnce(entry: Entry): Promise<void> {
   if (entry.values.loadState === 'error') set(entry, { loadState: 'loading' });
 
   const startedAt = Date.now();
+  entry.readAt = startedAt;
   const [detailsRead, stageRead, tallyRead, propertiesRead, rolesRead] = await Promise.allSettled([
     asked(entry, entry.issueId, 'get_details'),
     asked(entry, entry.issueId, 'get_stage'),
@@ -302,6 +322,9 @@ async function readOnce(entry: Entry): Promise<void> {
   const was = entry.values;
   const now = Date.now();
   const next: Partial<Values> = {};
+  // The page has only just opened: nobody has read the old step on it yet.
+  const opening = entry.openedAt !== null && now - entry.openedAt < OPENING_MS;
+  if (entry.openedAt !== null && (!opening || startedAt >= entry.openedAt)) entry.openedAt = null;
   if (details) next.details = details;
   if (properties) {
     next.properties = properties;
@@ -317,6 +340,10 @@ async function readOnce(entry: Entry): Promise<void> {
     } else if (stage !== was.liveStage) {
       next.liveStage = stage;
       next.stageChange = stage === was.shownStage ? null : { from: was.shownStage, to: stage, at: new Date(now).toISOString() };
+      if (opening) {
+        next.shownStage = stage;
+        next.stageChange = null;
+      }
       // A vote that closed at its kept time: nobody moved it, and nothing a reader was doing can still be
       // sent, so the page turns to the Result at once rather than hold the ballot with a notice. The box
       // says it through the page's status region (NowNextBox).
@@ -369,13 +396,30 @@ async function pollTick(entry: Entry): Promise<void> {
   schedulePoll();
 }
 
+/** An issue page opens on a snapshot, its own or one a card has held: read once, and show the newest step known. */
+function openPage(entry: Entry): void {
+  const now = Date.now();
+  // Another page shows it, or this one only mounted again: it keeps what it shows.
+  if (entry.pages > 0 || (entry.leftAt !== null && now - entry.leftAt < KEEP_MS)) return;
+  entry.openedAt = now;
+  if (entry.stageKnown) entry.view.show();
+  const wait = openingReadIn(entry.readAt, now);
+  if (wait === null || entry.openTimer) return;
+  entry.openTimer = setTimeout(() => {
+    entry.openTimer = null;
+    if (entry.pages > 0) void read(entry);
+  }, wait);
+}
+
 function claimPage(where: Where): () => void {
   const entry = entryFor(where);
+  openPage(entry);
   entry.pages++;
   pages.push(entry);
   schedulePoll();
   return () => {
     entry.pages--;
+    entry.leftAt = Date.now();
     const at = pages.lastIndexOf(entry);
     if (at >= 0) pages.splice(at, 1);
     schedulePoll();
