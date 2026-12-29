@@ -56,6 +56,7 @@ import type { CommunityTrust } from '../../hooks/useCommunityTrust';
 import type { LiveIssueSnapshot } from '../../hooks/useIssueSnapshot';
 import { isDemoDataMode } from '../../services/dataMode';
 import { draftForms, hasText, readDraft } from '../../services/drafts';
+import { keptWords, type KeptSolution } from '../../services/pathway/solutionDraft';
 import type { Timetable } from '../../services/pathway/shortPath';
 import type { MandateRecord } from '../../services/pathway/mandateRecord';
 import type { ShareClose } from '../../services/pathway/messages';
@@ -251,13 +252,17 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
     if (ready && openComposer) composerOpened();
   }, [ready, openComposer, composerOpened]);
 
-  // Once solutions open, the causes are a closed row. Someone who was writing a cause or a reply
-  // finds it: the row opens (the text itself is kept in the tab, CausesSection).
+  // Once solutions open, the causes are a closed row; once the vote starts, the solutions too. Someone who
+  // was writing in one finds it: the row opens (the text itself is kept in the tab, CausesSection, SolutionsBoard).
+  const [solutionsOpen, setSolutionsOpen] = useState(false);
   const [causesAt, setCausesAt] = useState<Step | null>(null);
   if (ready && causesAt !== stage) {
     setCausesAt(stage);
     const keepsWords = hasText(readDraft(issueId, 'cause')) || draftForms(issueId, 'reply.').length > 0;
     if ((stage === 'proposals' || stage === 'vote') && keepsWords) setCausesOpen(true);
+    const solution = readDraft<KeptSolution>(issueId, 'solution');
+    const keepsSolution = (!!solution && keptWords(solution) !== '') || draftForms(issueId, 'effects.').length > 0;
+    if (stage === 'vote' && keepsSolution) setSolutionsOpen(true);
   }
 
   // A member the step's rule keeps out (it asks for verified people): "Get verified" in place of the
@@ -517,7 +522,15 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
   }
   if (stage === 'vote' || stage === 'mandate') {
     rows.push(
-      <IssueSection key="solutions" id="solutions" contextRow heading={solutionsHeading} count={known.solutions ?? undefined}>
+      <IssueSection
+        key="solutions"
+        id="solutions"
+        contextRow
+        heading={solutionsHeading}
+        count={known.solutions ?? undefined}
+        open={solutionsOpen}
+        onToggle={() => setSolutionsOpen((was) => !was)}
+      >
         {solutions}
       </IssueSection>,
     );

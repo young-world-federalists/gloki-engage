@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { ThumbsUp, ThumbsDown, Check } from 'lucide-react';
 import { useFlowContract } from '../shared/useFlowContract';
 import { useContractSync } from '../shared/useContractSync';
@@ -69,6 +69,16 @@ interface Tally {
 
 /** The answers this page is sending now, by contract: they go on when the reader looks at another screen. */
 const sendingNow = new Set<string>();
+const sendingWatchers = new Set<() => void>();
+function setSendingNow(contractId: string, sending: boolean): void {
+  if (sending) sendingNow.add(contractId);
+  else sendingNow.delete(contractId);
+  sendingWatchers.forEach((changed) => changed());
+}
+const watchSending = (changed: () => void) => {
+  sendingWatchers.add(changed);
+  return () => { sendingWatchers.delete(changed); };
+};
 // The answer on its way, kept in this tab until it is in: if the page closes first, the reader is told on their
 // return. Compared with the read every reader makes; nothing is asked for it.
 const sentFrom = (contractId: string) => `answer.${contractId}`;
@@ -115,7 +125,9 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   // What stood before an answer that is on its way. It stays on the page until the answer is in: a first
   // answer waits some seconds for the reader's node to join, and nobody may think that it is saved.
   const [before, setBefore] = useState<{ tally: Tally; votes: Record<string, string>; mine: 'up' | 'down' | null } | null>(null);
-  const voting = before !== null;
+  // Also an answer that was on its way when the reader left this screen and came back.
+  const sending = useSyncExternalStore(watchSending, () => !!contractId && sendingNow.has(contractId));
+  const voting = before !== null || sending;
   const tally = before?.tally ?? heldTally;
   const votes = before?.votes ?? heldVotes;
   const myVote = before ? before.mine : heldVote;
@@ -166,6 +178,15 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   // re-read for a reader whose node holds nothing (it reads no ballot).
   useContractSync(contractId, fetchData, { catchUp: true });
 
+  // The answer is in, perhaps sent before the reader left and came back. A real contract's own event brings
+  // it, as above, and nothing is read here; demo contracts send no events.
+  const wasSending = useRef(false);
+  useEffect(() => {
+    const ended = wasSending.current && !sending;
+    wasSending.current = sending;
+    if (ended && isDemoDataMode()) void fetchData().then(() => onWrote?.());
+  }, [sending, fetchData, onWrote]);
+
   // Who seconded, by name: the reader first ("you"), people with no name to
   // show counted among the others.
   const upIds = useMemo(() => seconders(votes, publicKey), [votes, publicKey]);
@@ -191,7 +212,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
     votingNow.current = true;
     setBefore({ tally, votes, mine: myVote });
     setAnsweredAgain(true);
-    sendingNow.add(contractId);
+    setSendingNow(contractId, true);
     writeDraft(sentFrom(contractId), 'problem', myVote === direction ? 'none' : direction);
 
     // Worked out now, shown once the answer is in.
@@ -233,7 +254,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
       setMyVote(prevVote);
       fail('ProblemVoteFlow', err, 'mechanisms.problem.voteFailed', 'We could not confirm your answer. {detail}');
     } finally {
-      sendingNow.delete(contractId);
+      setSendingNow(contractId, false);
       clearDraft(sentFrom(contractId), 'problem');
       votingNow.current = false;
       setBefore(null);
