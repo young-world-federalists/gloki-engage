@@ -140,7 +140,9 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const [usedBefore] = useState(signedInHereBefore);
   // In the icon, signed out, nothing opened yet: the invitation comes in by paste.
   const pasteHere = place.kind === 'installed' && invite === null && !roundInvite && !(pilot?.invited ?? false);
-  const [serverUrl, setServerUrl] = useState(() => pilot?.node ?? readStoredUser()?.serverUrl ?? DEFAULT_SERVER_URL);
+  const [serverUrl, setServerUrl] = useState(() =>
+    // A kept address that is no address (a damaged entry) would leave both buttons dead.
+    pilot?.node ?? cleanNodeAddress(readStoredUser()?.serverUrl ?? '') ?? DEFAULT_SERVER_URL);
   const [serverUrlHistory, setServerUrlHistory] = useState<string[]>(() => {
     const historyArray = readNodeHistory(storedText('serverUrlHistory'));
 
