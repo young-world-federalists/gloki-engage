@@ -26,6 +26,13 @@ const languages = ['en', 'fr', 'sw'] as const;
 const all = (file: string, name: string) => file.split('\r\n').filter((line) => line.startsWith(`${name}:`));
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 
+/** A message without the line for iPhones (29 December 2026), which every message of the kit has just before its link. */
+const withoutHome = (text: string, lang: (typeof languages)[number]) => {
+  const parts = text.split(`\n${PHRASES[lang].homeScreen}\n`);
+  assert.equal(parts.length, 2, text);
+  return parts.join('\n');
+};
+
 test('the file for the whole round has each moment and both deadlines once, in time order', () => {
   const file = icsForAll(round, link, undefined, { stamp });
   assert.equal(all(file, 'BEGIN').filter((l) => l === 'BEGIN:VCALENDAR').length, 1);
@@ -56,12 +63,12 @@ test('the two messages: voting is open (no fixed time), and choose your name (wh
     assert.deepEqual(kit.map((m) => [m.key, m.sendAt]), [['votingOpen', ''], ['chooseName', '2027-05-28T16:00:00.000Z']]);
     for (const m of kit) {
       assert.ok(m.text.includes(round.title) && m.text.endsWith(link), m.text);
-      assert.ok(m.text.length < REMINDER_LIMIT);
+      assert.ok(withoutHome(m.text, lang).length < REMINDER_LIMIT);
       assert.ok(!/[–—]|\{\w+\}/.test(m.text + m.title), m.text);
     }
   }
   const longest = momentlessReminders({ ...round, title: 'é'.repeat(200) }, link, undefined, { phrases: PHRASES.fr });
-  for (const m of longest) assert.ok(m.text.length < REMINDER_LIMIT && m.text.endsWith(link) && m.text.includes('…'), m.text);
+  for (const m of longest) assert.ok(withoutHome(m.text, 'fr').length < REMINDER_LIMIT && m.text.endsWith(link) && m.text.includes('…'), m.text);
   assert.deepEqual(momentlessReminders({ ...round, settings: { ...round.settings, voteCloses: '' } }, link), []);
 });
 
@@ -73,7 +80,7 @@ test('the whole kit is the old kit, unchanged, with the two messages in their pl
   assert.ok(keys.indexOf('votingOpen') > keys.indexOf('joinBy') && keys.indexOf('votingOpen') < keys.indexOf('chooseName'), keys.join());
 });
 
-test('the calendar files and messages from before 25 December 2026 have not changed by a character', () => {
+test('the calendar files and messages from before 25 December 2026 have not changed by a character, but for the line for iPhones', () => {
   const before: Record<string, [string, string]> = {
     en: ['067d1450d68fe2bbb2ac27dca9b4c7da7d943f7b499e52dd4ca1c658d3f65e9a', '954263eb809e14661120d7e755b247561eb5cf19601505dbfcefe18f9ac3c34b'],
     fr: ['a0d1600cc3531d50472d968f590e0c5133cb9df72bd87eaf3b35ce5fb9c9be8c', 'a24eca98739cb245ee9353d36c5333d4f00d80e30cea4d41603fda0f28885cfc'],
@@ -83,7 +90,7 @@ test('the calendar files and messages from before 25 December 2026 have not chan
     const phrases = PHRASES[lang];
     assert.deepEqual([
       hash(moments.map((m) => icsFor(m, round, link, undefined, { phrases, stamp })).join('\n')),
-      hash(JSON.stringify(reminderKit(round, link, undefined, { phrases }))),
+      hash(JSON.stringify(reminderKit(round, link, undefined, { phrases }).map((m) => ({ ...m, text: withoutHome(m.text, lang) })))),
     ], before[lang], lang);
   }
 });

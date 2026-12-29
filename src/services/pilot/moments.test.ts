@@ -128,7 +128,7 @@ test('the kit has a message per moment and per deadline, in the order to send th
   assert.equal(kit[0].title, 'Kickoff call');
 });
 
-test('every message in every language is under 500 characters and carries the whole link', () => {
+test('every message in every language is under 500 characters beside the line for iPhones, and carries the whole link', () => {
   const when = { en: 'Monday 10 May 2027, 17:00 UTC', fr: 'lundi 10 mai 2027, 17:00 UTC', sw: 'Jumatatu 10 Mei 2027, saa 17:00 UTC' };
   const long = { ...round, title: `${round.title} `.repeat(5) };
   for (const lang of ['en', 'fr', 'sw'] as const) {
@@ -137,7 +137,9 @@ test('every message in every language is under 500 characters and carries the wh
       assert.equal(kit.length, 6);
       assert.ok(kit[0].text.includes(when[lang]), kit[0].text);
       for (const message of kit) {
-        assert.ok(message.text.length < 500, `${lang} ${message.key}: ${message.text.length}`);
+        const without = message.text.replace(`\n${PHRASES[lang].homeScreen}\n`, '\n');
+        assert.notEqual(without, message.text, `${lang} ${message.key}: no line for iPhones`);
+        assert.ok(without.length < 500, `${lang} ${message.key}: ${without.length}`);
         assert.ok(message.text.includes(link) && message.text.includes(PHRASES[lang].localTime));
         assert.ok(!/\{\w+\}/.test(message.text), message.text);
       }
@@ -162,6 +164,8 @@ test('the message that the result is out carries the whole public link, in every
 });
 
 test('the three languages have the same phrases with the same tokens, and no dash as punctuation', () => {
+  // The line for iPhones is on top of the 500 characters: a message still fits a chat.
+  for (const lang of ['en', 'fr', 'sw'] as const) assert.ok(PHRASES[lang].homeScreen.length < 110, lang);
   const tokens = (text: string) => [...text.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort();
   for (const other of [FRENCH, SWAHILI]) {
     assert.deepEqual(Object.keys(other), Object.keys(ENGLISH));
