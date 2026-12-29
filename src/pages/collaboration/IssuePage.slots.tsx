@@ -166,6 +166,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
   const [problem, setProblem] = useState<ProblemAnswer | null>(null);
   const [secretFacts, setSecretFacts] = useState<BoxFacts | null>(null);
   const [record, setRecord] = useState<MandateRecord | null>(null);
+  const [counting, setCounting] = useState(false);
   const [answer, setAnswer] = useState<ResultAnswer | null>(null);
   const [known, setKnown] = useState<KnownCounts>(NO_COUNTS);
   const learn = useCallback((next: Partial<KnownCounts>) => {
@@ -287,9 +288,10 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
     const page: BoxFacts = { member: isMember, communityName: pageName };
     if (stage === 'problem') return problem ? { ...page, seconded: problem.mine } : page;
     if (stage === 'vote') return secretFacts ? { ...page, ...secretFacts } : page;
+    if (stage === 'mandate' && counting) return { ...page, counting };
     if (stage === 'mandate' && record) return { ...page, ...answer, outcome: record.outcome === 'none' ? 'empty' : record.outcome };
     return page;
-  }, [stage, problem, secretFacts, record, answer, isMember, pageName]);
+  }, [stage, problem, secretFacts, record, counting, answer, isMember, pageName]);
 
   const box = (
     <>
@@ -487,7 +489,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
       );
       break;
     default:
-      stageSlot = <MandateSection issueId={issueId} communityId={communityId} onRecord={setRecord} onAnswer={setAnswer} />;
+      stageSlot = <MandateSection issueId={issueId} communityId={communityId} onRecord={setRecord} onCounting={setCounting} onAnswer={setAnswer} />;
   }
 
   // The earlier steps, each a row that opens its list in place (read only once its step closed).

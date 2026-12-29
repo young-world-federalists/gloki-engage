@@ -382,6 +382,23 @@ export function resultDueAt(properties: Properties, stage: Step | null | undefin
   return read.kind === 'plan' ? keptClose(read.plan, properties) : null;
 }
 
+/** The longest the ballots of a closed secret vote can still be opened (24 hours from the poll's round, which comes just after the close). */
+const COUNT_ENDS_MS = 25 * HOUR;
+
+/**
+ * Until when the ballots of a secret vote that shows its Result may still be being opened, or null. The
+ * issue does not say when its count is out, so until then a list, which reads nothing more to find out,
+ * uses words that are true before the count and after it.
+ */
+export function countDueBy(properties: Properties, shown: Step | null | undefined, now: number = voteNow()): string | null {
+  if (shown !== 'mandate') return null;
+  const read = votePlanFor(properties, 'vote', now);
+  if (read.kind !== 'plan' || read.plan.mode !== 'secret') return null;
+  const close = keptClose(read.plan, properties);
+  const by = close === null ? null : ms(close) + COUNT_ENDS_MS;
+  return by !== null && now < by ? new Date(by).toISOString() : null;
+}
+
 export type ExtendRefusal = 'notFixed' | 'secret' | 'noClose' | 'closed' | 'notLater';
 
 /**

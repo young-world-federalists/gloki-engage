@@ -29,6 +29,8 @@ interface MandateSectionProps {
   communityId: string;
   /** Told how the vote ended each time it is read (the issue page's box and steps say it too). */
   onRecord?: (record: MandateRecord | null) => void;
+  /** Told whether a secret vote's ballots are still being opened. */
+  onCounting?: (counting: boolean) => void;
   /** Told what the reader did with the result, from what this section reads anyway. */
   onAnswer?: (answer: ResultAnswer) => void;
 }
@@ -51,13 +53,17 @@ export const MANDATE_BACKING_ID = 'mandate-backing';
  *
  * The winning solution carries `data-pathway="first-item"` (tools/ui-check/pathway-layout.mjs).
  */
-const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, onRecord, onAnswer }) => {
+const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, onRecord, onCounting, onAnswer }) => {
   const { t, tn } = useI18n();
   const data = useMandate(issueId, communityId);
   const shownRecord = data.state === 'ready' ? data.record : null;
   useEffect(() => {
     onRecord?.(shownRecord);
   }, [onRecord, shownRecord]);
+  const counting = data.state === 'counting';
+  useEffect(() => {
+    onCounting?.(counting);
+  }, [onCounting, counting]);
   const words = useMandateWords(data, issueId, communityId);
   const { isMover } = useIssueMoverDetail(issueId);
   const pledges = usePledges(issueId, communityId, data);

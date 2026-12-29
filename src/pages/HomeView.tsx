@@ -8,6 +8,7 @@ import { ErrorState } from '../components/shared';
 import EmptyHome from '../components/home/EmptyHome';
 import MessagesLine from '../components/home/MessagesLine';
 import ForYou, { type ForYouIssue } from '../components/home/ForYou';
+import CountPending from '../components/initiative/CountPending';
 import IssueCard from '../components/initiative/IssueCard';
 import { stepOf } from '../components/initiative/IssueCard.facts';
 import { useFeedReturn } from '../components/initiative/IssueCard.scroll';
@@ -241,6 +242,7 @@ const HomeView: React.FC = () => {
                     >
                       <span className={styles.mandateCommunity}>{m.communityName}</span>
                       <span className={styles.mandateTitle}>{m.title}</span>
+                      <CountPending issueId={m.id} className={styles.mandateCommunity} />
                     </button>
                   ))}
                 </div>

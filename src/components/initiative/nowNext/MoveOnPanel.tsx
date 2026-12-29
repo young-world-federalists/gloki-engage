@@ -649,10 +649,10 @@ export default function MoveOnPanel({
   // The success row speaks for the step this page moved the issue to. Once the issue is past it (a vote
   // whose result showed by itself at its close, or someone else's move), it would say an old move.
   const moved = done && !isLater(stage, pathStage(done.stage, !!short)) ? done : null;
-  const tellHere = stage === 'mandate' && !!tell.message && !moved;
+  const tellHere = stage === 'mandate' && !!row.sentence && !!tell.message && !moved;
   const moreTools = tellHere || (moved && stage === 'mandate') ? tools.filter((tool) => tool !== 'tellMembers') : tools;
   const whyId = `${state.issueId}-move-why`;
-  const sentence = addedYou && stage !== 'mandate' ? addedYou : msgText(t, tn, row.sentence);
+  const sentence = addedYou && stage !== 'mandate' ? addedYou : row.sentence ? msgText(t, tn, row.sentence) : null;
 
   return (
     <div className={styles.authorRow}>
@@ -726,7 +726,7 @@ export default function MoveOnPanel({
         <>
           {/* One paragraph: who moves it on, why not yet, then "More for authors" at its end.
               Right after the move to the Mandate the success row says it all. */}
-          {!(moved && stage === 'mandate' && moreTools.length === 0) && (
+          {!((moved || !sentence) && stage === 'mandate' && moreTools.length === 0) && (
           <p className={styles.you}>
             {/* The offer of a co-author says already that this person moves it on alone, and the box keeps to its height. */}
             {!row.offerCoAuthor && sentence}

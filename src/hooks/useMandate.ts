@@ -20,6 +20,7 @@ import { parseStageLog, votePlanFor, STAGE_LOG_PROPERTY } from '../services/path
 import {
   fetchCommunityProperties,
   fetchGlokiEngageCommunityDetails,
+  setInitiativeCounted,
 } from '../store/slices/communitiesSlice';
 import { useAppSelector, useAppDispatch } from '../store/hooks';
 import { reportError } from '../services/errorText';
@@ -341,6 +342,12 @@ export function useMandate(
   else if (standing) state = standing;
   else if (!record) state = listState === 'unread' ? 'noList' : 'loading';
   else state = 'ready';
+
+  // The lists read no count: this page has, so they need not say any more that it may still run.
+  const countOut = src?.stage === 'mandate' && src.secretCount?.count === 'out';
+  useEffect(() => {
+    if (initiativeId && countOut) dispatch(setInitiativeCounted(initiativeId));
+  }, [initiativeId, countOut, dispatch]);
 
   const voteTied = record?.outcome === 'tied';
   const tiedWith = useMemo(() => (record?.outcome === 'tied' ? record.tied.map((s) => s.text).filter(Boolean) : []), [record]);

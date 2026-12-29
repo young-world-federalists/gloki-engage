@@ -57,6 +57,8 @@ const fr: Dictionary = {
   'council.v.reachWhoAtStart': 'Qui pouvait voter : les membres vérifiés de {community}, {v} au début du vote.',
   'council.v.whoVotedStart.one': '{b}{n} personne{e} a voté. Membres vérifiés au début du vote : {v}.',
   'council.v.whoVotedStart.other': '{b}{n} personnes{e} ont voté. Membres vérifiés au début du vote : {v}.',
+  'council.v.listCounting': "Le vote est terminé. Le résultat s'affiche une fois les bulletins comptés.",
+  'council.v.listCountingLine': "Le résultat s'affiche une fois les bulletins comptés.",
 };
 
 export default fr;

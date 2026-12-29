@@ -21,7 +21,7 @@ import {
 import { registerInitiativeHost } from '../../services/contracts/glokiEngageInitiative';
 import { readDigitalAgentProfile } from '../../components/identity/agent/digitalAgentContract';
 import { isDemoDataMode } from '../../services/dataMode';
-import { resultDueAt } from '../../services/pathway/plan';
+import { countDueBy, resultDueAt } from '../../services/pathway/plan';
 import { timetableOf, type Timetable } from '../../services/pathway/shortPath';
 import { safePhoto } from '../../utils/safePhoto';
 import type { RootState } from '../index';
@@ -47,6 +47,7 @@ interface CommunitiesState {
   initiativeShort: Record<string, boolean>; // initiativeContractId -> it carries a timetable (three steps, not five); absent until its properties were read
   initiativeTimetables: Record<string, Timetable>; // initiativeContractId -> a short issue's dates, as last read with its stage
   initiativeCloses: Record<string, string>; // initiativeContractId -> when the vote it is at closes and its result shows by itself; absent when it has no such time
+  initiativeCountBy: Record<string, string>; // initiativeContractId -> until when a closed secret vote may still be being counted; '' once a page of the issue has read its count
   initiativeTallies: Record<string, { up: number; down: number; total: number }>; // initiativeContractId -> problem-vote tally
   communityTasks: Record<string, Record<string, boolean>>; // contractId -> agentId -> approval status
   communityNominates: Record<string, string[]>; // contractId -> array of candidate public keys
@@ -66,6 +67,7 @@ const initialState: CommunitiesState = {
   initiativeShort: {},
   initiativeTimetables: {},
   initiativeCloses: {},
+  initiativeCountBy: {},
   initiativeTallies: {},
   communityTasks: {},
   communityNominates: {},
@@ -219,7 +221,7 @@ export const fetchCollaborations = createAsyncThunk(
 
 export const fetchInitiativeStage = createAsyncThunk(
   'communities/fetchInitiativeStage',
-  async (args: { serverUrl: string; publicKey: string; initiativeId: string }): Promise<{ initiativeId: string; stage: string; short?: boolean; timetable?: Timetable | null; closesAt?: string | null }> => {
+  async (args: { serverUrl: string; publicKey: string; initiativeId: string }): Promise<{ initiativeId: string; stage: string; short?: boolean; timetable?: Timetable | null; closesAt?: string | null; countBy?: string | null }> => {
     const ask = (name: string) =>
       contractRead({
         serverUrl: args.serverUrl,
@@ -240,6 +242,7 @@ export const fetchInitiativeStage = createAsyncThunk(
       ...(known ? { short: timetable !== null, timetable } : {}),
       // Known only with both: a read that half failed leaves the closing time as it was, to be asked again.
       ...(at === 'vote' ? (known ? { closesAt: resultDueAt(held as Record<string, string>, 'vote') } : {}) : at === '_unknown' ? {} : { closesAt: null }),
+      ...(known && at === 'mandate' ? { countBy: countDueBy(held as Record<string, string>, 'mandate') } : {}),
     };
   },
 );
@@ -360,6 +363,13 @@ export const fetchCommunityMembers = createAsyncThunk(
   }
 );
 
+/** Until when the count may run, as last read; never over what a page has found: that the count is out. */
+function keepCountBy(state: CommunitiesState, initiativeId: string, countBy: string | null | undefined): void {
+  if (countBy === undefined || state.initiativeCountBy[initiativeId] === '') return;
+  if (countBy) state.initiativeCountBy[initiativeId] = countBy;
+  else delete state.initiativeCountBy[initiativeId];
+}
+
 const communitiesSlice = createSlice({
   name: 'communities',
   initialState,
@@ -369,11 +379,16 @@ const communitiesSlice = createSlice({
     // cross-tab staleness (other tabs still see cached data until their next
     // fetchInitiativeStage).
     // `closesAt` comes from the issue's page, which has read the vote's plan (useCloseWatch).
-    setInitiativeStage: (state, action: PayloadAction<{ initiativeId: string; stage: string; closesAt?: string | null }>) => {
-      const { initiativeId, stage, closesAt } = action.payload;
+    setInitiativeStage: (state, action: PayloadAction<{ initiativeId: string; stage: string; closesAt?: string | null; countBy?: string | null }>) => {
+      const { initiativeId, stage, closesAt, countBy } = action.payload;
       state.initiativeStages[initiativeId] = stage;
       if (closesAt) state.initiativeCloses[initiativeId] = closesAt;
       else if (closesAt === null || stage !== 'vote') delete state.initiativeCloses[initiativeId];
+      keepCountBy(state, initiativeId, countBy);
+    },
+    // A page of the issue has read the count of its closed secret vote: the lists need not say it may still run.
+    setInitiativeCounted: (state, action: PayloadAction<string>) => {
+      state.initiativeCountBy[action.payload] = '';
     },
     // Local-only tally update — ProblemVoteFlow calls this with whatever it
     // just fetched/computed (on mount and after every vote) so every OTHER
@@ -463,12 +478,13 @@ const communitiesSlice = createSlice({
     // Fetch initiative stage
     builder
       .addCase(fetchInitiativeStage.fulfilled, (state, action) => {
-        const { initiativeId, stage, short, timetable, closesAt } = action.payload;
+        const { initiativeId, stage, short, timetable, closesAt, countBy } = action.payload;
         // With the stage, in one step: no list shows five steps and then three.
         if (short !== undefined) state.initiativeShort[initiativeId] = short;
         if (timetable) state.initiativeTimetables[initiativeId] = timetable;
         if (closesAt) state.initiativeCloses[initiativeId] = closesAt;
         else if (closesAt === null) delete state.initiativeCloses[initiativeId];
+        keepCountBy(state, initiativeId, countBy);
         const known = state.initiativeStages[initiativeId];
         // A read that failed says nothing about the stage: keep the one already known.
         if (stage === '_unknown' && known && known !== '_unknown') return;
@@ -487,5 +503,5 @@ const communitiesSlice = createSlice({
   },
 });
 
-export const { setInitiativeStage, setInitiativeTally } = communitiesSlice.actions;
+export const { setInitiativeStage, setInitiativeCounted, setInitiativeTally } = communitiesSlice.actions;
 export default communitiesSlice.reducer;

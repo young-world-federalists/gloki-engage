@@ -57,6 +57,8 @@ const sw: Dictionary = {
   'council.v.reachWhoAtStart': 'Nani aliweza kupiga kura: wanachama waliothibitishwa wa {community}, {v} kura ilipoanza.',
   'council.v.whoVotedStart.one': '{b}Mtu {n}{e} alipiga kura. Wanachama waliothibitishwa kura ilipoanza: {v}.',
   'council.v.whoVotedStart.other': '{b}Watu {n}{e} walipiga kura. Wanachama waliothibitishwa kura ilipoanza: {v}.',
+  'council.v.listCounting': "Upigaji kura umefungwa. Matokeo yanaonekana kura zikishahesabiwa.",
+  'council.v.listCountingLine': "Matokeo yanaonekana kura zikishahesabiwa.",
 };
 
 export default sw;

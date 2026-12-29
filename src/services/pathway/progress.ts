@@ -233,7 +233,7 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
 
     default: {
       // The Mandate: the last step.
-      const status = vote.outcome === 'winner' ? BOX.mandateStatus() : vote.outcome ? BOX.mandateStatusNone() : BOX.lastStep();
+      const status = vote.outcome === 'winner' ? BOX.mandateStatus() : vote.outcome ? BOX.mandateStatusNone() : vote.counting ? BOX.voteAfterCount() : BOX.lastStep();
       const base = { count: [], next: [status], moverNext: [status], ready: false };
       if (vote.outcome === 'winner' && me.agreed) {
         return { ...base, heading: BOX.mandateHeading(), you: BOX.mandateAgreed(), action: me.pledged === false ? 'pledge' : null };
@@ -264,7 +264,7 @@ function authorTools(input: ProgressInput, coAuthors: 'A' | 'B' | 'C'): AuthorTo
   // At the Mandate too (council e4, 26 Dec 2026; Eston has not been asked yet, one line to take back): whoever is added can post news on the
   // result, so it does not stop when its starter moves on. The contract has always allowed it (`add_co_author`).
   if (input.person === 'author' && coAuthorsOn(coAuthors)) tools.push('addMover');
-  tools.push('tellMembers');
+  if (stage !== 'mandate' || vote.outcome) tools.push('tellMembers');
   return tools;
 }
 
@@ -328,7 +328,8 @@ export function progress(
     ? {
         sentence:
           stage === 'mandate'
-            ? BOX.tellResult()
+            // While the ballots are being opened, or the count was not read, there is no result to tell.
+            ? vote.outcome ? BOX.tellResult() : null
             : stage === 'vote' && !move
               ? neverSetUp(input) ? BOX.voteSetUpHere() : BOX.resultByItself()
               : input.otherMovers

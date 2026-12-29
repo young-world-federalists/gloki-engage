@@ -41,7 +41,7 @@ import { getInitiativeRoles } from '../services/initiativeRoles';
 import { takeIssueRoles, useIssueMoverDetail } from './useIssueMovers';
 import type { IssueDetails, IssueSnapshot, Step } from '../types/pathway';
 import { closeIsDue, closeWait } from '../services/pathway/closeWatch';
-import { resultDueAt, resultIsOut, shownStage } from '../services/pathway/plan';
+import { countDueBy, resultDueAt, resultIsOut, shownStage } from '../services/pathway/plan';
 import { onVoteClock, voteNow } from '../services/pathway/voteClock';
 import { setInitiativeStage } from '../store/slices/communitiesSlice';
 
@@ -492,12 +492,13 @@ export function useIssueSnapshot(issueId: string, { page = false }: IssueSnapsho
   // The lists keep their own copy of the step: the issue's page tells them what it read of a vote and
   // of its end, so a card does not stay at "Vote" behind a page that shows the Result.
   const dispatch = useAppDispatch();
-  const { liveStage, loadState, propertiesKnown } = view;
+  const { liveStage, loadState, properties, propertiesKnown } = view;
+  const countBy = propertiesKnown ? countDueBy(properties, liveStage) : null;
   useEffect(() => {
     if (!page || !issueId || loadState !== 'ready' || (liveStage !== 'vote' && liveStage !== 'mandate')) return;
     // Properties that were not read say nothing about the closing time: the one the lists have stands.
-    dispatch(setInitiativeStage({ initiativeId: issueId, stage: liveStage, ...(propertiesKnown ? { closesAt: due } : {}) }));
-  }, [page, issueId, loadState, liveStage, propertiesKnown, due, dispatch]);
+    dispatch(setInitiativeStage({ initiativeId: issueId, stage: liveStage, ...(propertiesKnown ? { closesAt: due, countBy } : {}) }));
+  }, [page, issueId, loadState, liveStage, propertiesKnown, due, countBy, dispatch]);
 
   return useMemo(
     () => ({ ...view, roles, stream: demo ? 'open' : shownStream(status) }),

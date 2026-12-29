@@ -22,6 +22,7 @@ import {
   plannedUntil,
   resultDueAt,
   resultIsOut,
+  countDueBy,
   shownStage,
   stageLogValue,
   stagePlanFor,
@@ -298,6 +299,18 @@ test('a secret plan\'s closing time can be chosen again before its ballot is set
 });
 
 // ─── A result that shows by itself (27 Dec 2026) ─────────────────────────
+
+test('a list knows until when a closed secret vote may still be being counted, and says it of no other vote', () => {
+  const secret = { [VOTE_PLAN_PROPERTY]: votePlanValue(made({ mode: 'secret' })), secret_ballot: '{"contract":"0x"}' };
+  const log = { [STAGE_LOG_PROPERTY]: stageLogValue([{ stage: 'vote', at: T0, by: AMINA }]) };
+  const open = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue(made()) };
+  const justAfter = Date.parse(iso(120)) + 60_000;
+  assert.equal(countDueBy(secret, 'mandate', justAfter), iso(145));
+  assert.equal(countDueBy(secret, 'vote', justAfter), null);
+  assert.equal(countDueBy(secret, 'mandate', Date.parse(iso(145))), null);
+  assert.equal(countDueBy(open, 'mandate', justAfter), null);
+  assert.equal(countDueBy({}, 'mandate', justAfter), null);
+});
 
 test('a vote that closes at a kept time shows its Result once that time has passed, with nobody publishing it', () => {
   const log = { [STAGE_LOG_PROPERTY]: stageLogValue([{ stage: 'vote', at: T0, by: AMINA }]) };
