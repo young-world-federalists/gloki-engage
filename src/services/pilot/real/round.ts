@@ -64,6 +64,7 @@ const BY_CODE = new Map<string | undefined, string>([
   ['no-answer', 'no answer came, so nobody knows whether it went through'],
   ['other-account', 'it was approved with another account'],
   ['unreachable', 'the server could not be reached'],
+  ['clock', 'the date or time of this device is wrong, so the server turned it away'],
 ]);
 
 /** What the node, the contracts and the approval page say, as codes. The first match counts. */
@@ -308,6 +309,7 @@ interface Look {
   unread: unknown[];
 }
 
+const wrongClock = (err: unknown): boolean => thrownCode(err) === 'clock';
 const isGone = (err: unknown): boolean => /no such contract/i.test(messageOf(err));
 
 /** One read per issue the community lists; an issue whose node does not answer is left out and noted. */
@@ -335,6 +337,9 @@ async function roundsOf(community: string): Promise<Look> {
 function roundsIn(looks: Look[]): RoundSummary[] {
   const rounds = looks.flatMap((l) => l.rounds);
   const unread = looks.flatMap((l) => l.unread);
+  // Turned away for this device's clock: the server did answer, and `coded` says what is wrong.
+  const clock = unread.find(wrongClock);
+  if (rounds.length === 0 && clock) throw clock;
   if (rounds.length === 0 && unread.length > 0) throw pilotError('unreachable', 'the rounds could not be read', unread[0]);
   return rounds;
 }
@@ -460,9 +465,10 @@ function noteAsk(key: string, waiting: boolean): void {
 
 /**
  * Never asked again by itself, and told as it is: approved as someone else in the node's window (it would only
- * open again), or sent without an answer (it may have gone through, and each wait takes minutes).
+ * open again), sent without an answer (it may have gone through, and each wait takes minutes), or turned away for
+ * this device's clock.
  */
-const endsHere = (err: unknown): boolean => ['other-account', 'no-answer'].includes(thrownCode(err) ?? '');
+const endsHere = (err: unknown): boolean => ['other-account', 'no-answer', 'clock'].includes(thrownCode(err) ?? '');
 
 /** A node that has just joined is still replaying the community's history: its first answers can be refusals. */
 async function onceReplayed<T>(ask: () => Promise<T>): Promise<T> {
@@ -487,7 +493,8 @@ export function membership(ref: RoundRef): Promise<Membership> {
       triedAt.set(key, Date.now());
       try {
         await join(ref.community, hostOf(ref), COMMUNITY, { quiet: true });
-      } catch {
+      } catch (err) {
+        if (wrongClock(err)) throw err;
         return 'stranger'; // still refused, or the node did not answer: asked again next time
       }
       justJoined = true;

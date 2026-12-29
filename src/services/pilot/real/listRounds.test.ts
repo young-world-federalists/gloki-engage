@@ -11,13 +11,16 @@ import { loadStubbed, memoryStorage } from './stubbed.testSupport.ts';
 const ORGANIZER = `0x${'b'.repeat(40)}`;
 const settings = JSON.stringify(defaultSettings(new Date(Date.now() + 86400_000).toISOString(), new Date(Date.now() + 3 * 86400_000).toISOString()));
 const AWAY = 'Failed to fetch';
+const CLOCK = 'query expired, or its time is wrong: check the clock';
+/** As services/ibc.ts throws it: one turned away for the device's clock carries a code. */
+const thrown = (message: string) => Object.assign(new Error(message), message === CLOCK ? { code: 'clock' } : {});
 
 const nothing = () => { throw new Error('not part of this test'); };
 /** Each community's issues by id: a round, an ordinary issue, or the error its node gives. A string in place of the issues is the community's own error. */
 let communities: Record<string, Record<string, 'round' | 'issue' | { error: string }> | string> = {};
 const issuesOf = (community: string) => {
   const issues = communities[community];
-  if (typeof issues === 'string') throw new Error(issues);
+  if (typeof issues === 'string') throw thrown(issues);
   return issues;
 };
 globalThis.localStorage = memoryStorage();
@@ -34,7 +37,7 @@ const { listRounds } = await loadStubbed<{ listRounds(community: string): Promis
     hostedContract: (id: string) => ({
       read: async ({ name }: { name: string }) => {
         const issue = Object.values(communities).map((c) => (typeof c === 'string' ? undefined : c[id])).find(Boolean)!;
-        if (typeof issue === 'object') throw new Error(issue.error);
+        if (typeof issue === 'object') throw thrown(issue.error);
         if (name === 'get_details') return { description: id, author: ORGANIZER };
         return name === 'get_properties' && issue === 'round' ? { pilot_round: settings } : {};
       },
@@ -72,6 +75,14 @@ test('when the organizer’s node does not answer, the rounds could not be read'
 test('when a community does not answer and the others hold no round, they could not be read either', async () => {
   communities = { one: AWAY, two: {} };
   await assert.rejects(titles(), /^Error: pilot\/unreachable:/);
+});
+
+test('a wrong clock on this device is named, not a server that does not answer', async () => {
+  communities = { one: AWAY, two: CLOCK };
+  await assert.rejects(titles(), /^Error: pilot\/clock:/);
+  await assert.rejects(titles('two'), /^Error: pilot\/clock:/);
+  communities = { one: { ours: { error: CLOCK } } };
+  await assert.rejects(titles(), /^Error: pilot\/clock:/);
 });
 
 test('what was found is shown, whatever else did not answer', async () => {

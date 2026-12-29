@@ -76,6 +76,7 @@ const sw: Dictionary = {
   'pilot.shared.error.no-profile': "Weka jina lako na nchi yako kwanza, kisha ujaribu tena.",
   'pilot.shared.error.older-version': "Jumuiya hii iliundwa kwa toleo la awali la programu na haiwezi kupokea wanachama wapya. Tafadhali mjulishe mwandaaji.",
   'pilot.shared.error.unreachable': "Seva ya jumuiya haijibu. Angalia muunganisho wako na ujaribu tena baada ya dakika chache.",
+  'pilot.shared.error.clock': "Tarehe au saa ya kifaa hiki inaonekana si sahihi, kwa hiyo seva haikukubali kitendo hiki. Weka tarehe na saa zijirekebishe zenyewe kwenye mipangilio ya kifaa chako, kisha ujaribu tena.",
   'pilot.shared.error.no-answer': "Hatukupata jibu, kwa hiyo hatujui kama kitendo kilikamilika. Pakia ukurasa upya uone hali ilivyo kabla ya kujaribu tena.",
   'pilot.shared.error.other-account': "Umethibitisha kwa akaunti tofauti na unayotumia hapa, kwa hiyo hakuna kilichofanywa kwa akaunti hii. Dirisha la uthibitisho bado linaonyesha akaunti hiyo nyingine. Fungua ukurasa wa seva yako, bonyeza “Sign out” (toka) hapo, kisha urudi hapa ujaribu tena.",
   'pilot.shared.error.no-paper': "Umejiunga, lakini bado huwezi kupiga kura kwa sababu karatasi yako ya kura haikuhifadhiwa. Tafadhali jaribu tena.",
