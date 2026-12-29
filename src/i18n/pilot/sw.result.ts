@@ -183,9 +183,9 @@ const sw: Dictionary = {
   'pilot.result.published.unlisted.title': "Ukurasa hausemi kwamba unafahamika hapa",
   'pilot.result.published.unlisted.body': "Seva yako haimo kwenye orodha ya wachapishaji ya tovuti hii. Kwa hiyo ukurasa unawaomba wasomaji wayachukulie matokeo kama madai yako, na hautoi hati. Wanaoendesha tovuti hii wanaweza kuongeza mstari huu kwenye orodha:",
   'pilot.result.otherBallot': "Matokeo yaliyochapishwa yanataja kura tofauti na ile ambayo kifaa hiki kilishiriki, kwa hiyo kiungo chao hakionyeshwi hapa. Hesabu iliyo kwenye ukurasa huu ni ya kura yenu. Mjulishe mwandaaji na wanachama wengine.",
-  'pilot.result.check.byHandOne': "Kura 1 ingeweza kufunguliwa tu na mtu aliyeipiga, kwa hiyo ukaguzi huu hauwezi kuona inasema nini. Jumla zinalingana na nyingine zote.",
-  'pilot.result.check.byHand': "Kura {n} zingeweza kufunguliwa tu na watu waliozipiga, kwa hiyo ukaguzi huu hauwezi kuona zinasema nini. Jumla zinalingana na nyingine zote.",
-  'pilot.result.pdf.checkedProofs': "Kivinjari kilichotengeneza hati hii kilikagua kura tena.",
+  'pilot.result.check.byHandOne': "Kura 1 iliweza kufunguliwa tu na mtu aliyeipiga, kwa hiyo ukaguzi huu hauwezi kuona inasema nini. Jumla zinalingana na kura nyingine zote.",
+  'pilot.result.check.byHand': "Kura {n} ziliweza kufunguliwa tu na watu waliozipiga, kwa hiyo ukaguzi huu hauwezi kuona zinasema nini. Jumla zinalingana na kura nyingine zote.",
+  'pilot.result.pdf.checkedProofs': "Kivinjari kilichotengeneza hati hii kimekagua kura tena.",
   'pilot.result.check.proofs': "Kivinjari chako kimekagua kura {n} zilizotolewa hapa: kila moja ina uthibitisho halali kulingana na orodha ya wapiga kura, na hakuna inayohesabiwa mara mbili.",
 };
 
