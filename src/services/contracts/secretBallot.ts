@@ -26,6 +26,7 @@ import { getBallotPapers, registerBallotPaper, type BallotPaper } from './glokiE
 import type { BallotReceipt, BeaconChain, BoxAnswer, PassedBallot, Poll, PollRecord, Recount, SealRules } from '../ballot/index.ts';
 import { crowd, rollFrom, type Crowd } from '../ballot/crowd.ts';
 import { settleWithGrace } from '../ballot/settle.ts';
+import { MAX_SECRET_SOLUTIONS, MIN_LEFT_SECONDS, SetUpStopped, closeFits, everyBoxAgrees, keepMadeBallot, madeBallot, type BoxSaid, type MadeBallot } from './ballotSetup.ts';
 
 const lib = () => import('../ballot/index.ts');
 
@@ -658,14 +659,14 @@ const SERVE_TIMEOUT_MS = 30_000;
 const FIRST_SERVE_TIMEOUT_MS = 180_000;
 
 /**
- * Once one box carries a new ballot, how much longer its set-up waits for the
- * others. A box that is down answers at once; one that is slow keeps joining
+ * Where no two boxes seal ballots between them: once one box carries a new
+ * ballot, how much longer its set-up waits for the others. A box that is down answers at once; one that is slow keeps joining
  * after the set-up stops waiting, and the vote page asks it again.
  */
 const OTHER_BOXES_GRACE_MS = 20_000;
 
 /** Asks each box to serve a ballot, each on its own: one answer per box. A box that already does, or whose steward allowed the organizer, answers ok. */
-function askEachBox(link: Pick<BallotLink, 'contract' | 'server' | 'agent'>, boxes: readonly string[], timeoutMs: number): Promise<boolean>[] {
+function askEachBox(link: Pick<BallotLink, 'contract' | 'server' | 'agent'>, boxes: readonly string[], timeoutMs: number): Promise<BoxSaid>[] {
   return boxes.map(async (url) => {
       try {
         const res = await fetch(new URL('serve', url.endsWith('/') ? url : `${url}/`), {
@@ -676,16 +677,16 @@ function askEachBox(link: Pick<BallotLink, 'contract' | 'server' | 'agent'>, box
           referrerPolicy: 'no-referrer',
           signal: AbortSignal.timeout(timeoutMs),
         });
-        return res.ok;
+        return { ok: res.ok, status: res.status };
       } catch {
-        return false;
+        return { ok: false, status: 0 };
       }
   });
 }
 
 /** Asks each box to serve a ballot, and waits for every answer. */
 function askBoxesToServe(link: Pick<BallotLink, 'contract' | 'server' | 'agent'>, boxes: readonly string[], timeoutMs: number): Promise<boolean[]> {
-  return Promise.all(askEachBox(link, boxes, timeoutMs));
+  return Promise.all(askEachBox(link, boxes, timeoutMs).map((said) => said.then(({ ok }) => ok)));
 }
 
 export type VoteStep = 'checking' | 'preparing' | 'sending';
@@ -1093,8 +1094,36 @@ const ROLL_BATCH = 40;
  * The ballot papers a vote set up now would go by: of the members who may
  * vote, each one's current paper. Members without one are left out.
  */
-export function papersFor(papers: CommunityPapers, voters: readonly string[]): BallotPaper[] {
+export function papersFor(papers: CommunityPapers, voters: readonly string[]): CommunityPapers['papers'] {
   return rollFrom(papers.papers, voters);
+}
+
+/** The ballot an unfinished set-up left, when it still fits: this organizer's own, with the voter list one made now would have. */
+async function madeBefore(setup: SecretVoteSetup, server: string, agent: string, roll: readonly bigint[]): Promise<MadeBallot | null> {
+  const made = madeBallot(setup.initiativeId);
+  if (!made || made.server !== server || !sameAgent(made.agent, agent)) return null;
+  try {
+    const host = { server, agent };
+    const [subject, held] = (await Promise.all([
+      publicRead(host, made.contract, 'subject'),
+      publicRead(host, made.contract, 'get_roll_commitments'),
+    ])) as [string, (string | bigint)[]];
+    return subject === setup.initiativeId && held.length === roll.length && held.every((c, i) => BigInt(c) === roll[i]) ? made : null;
+  } catch (err) {
+    console.error('The ballot made before could not be read, so a new one is made:', err);
+    return null;
+  }
+}
+
+/** The poll an unfinished set-up already opened with these very terms, or null. */
+async function openedBefore(made: MadeBallot, setup: SecretVoteSetup, timelock: string): Promise<number | null> {
+  const host = { server: made.server, agent: made.agent };
+  const last = Number(await publicRead(host, made.contract, 'poll_count'));
+  if (!(last >= 1)) return null;
+  const p = (await publicRead(host, made.contract, 'get_poll', { poll_id: last })) as PollRecord;
+  const same = p.kind === 'quadratic' && Number(p.closes_at) === setup.closesAt && Number(p.credits) === setup.credits &&
+    p.timelock === timelock && p.labels.length === setup.labels.length && p.labels.every((label, i) => label === setup.labels[i]);
+  return same ? last : null;
 }
 
 /**
@@ -1104,6 +1133,11 @@ export function papersFor(papers: CommunityPapers, voters: readonly string[]): B
  * Voting is open from the moment the poll is; the roll is closed with it.
  * Resolves with the link to store on the issue (the caller does that, last,
  * so a setup that failed half-way is never linked).
+ *
+ * The poll is opened only once the boxes agreed to carry the ballot: every one
+ * of them where they seal ballots between them (a ballot goes sealed between two
+ * boxes or waits), else one. What was made is kept on this device until the
+ * caller has linked it (keepMadeBallot), and the next try goes on with it.
  */
 export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string): Promise<BallotLink> {
   const agent = currentAgent();
@@ -1111,40 +1145,52 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
   const { firstRoundFrom, roundTime, SEAL_MARGIN_SECONDS } = await lib();
   const { chain, sources, boxes } = await ballotNetwork();
   if (setup.labels.length === 0) throw new Error('There is nothing to vote on yet');
+  if (setup.labels.length > MAX_SECRET_SOLUTIONS) throw new SetUpStopped('tooMany', `A secret ballot holds at most ${MAX_SECRET_SOLUTIONS} solutions`);
   const roll = papersFor(await readPapers(setup.communityId, true), setup.voters);
   if (roll.length < MIN_VOTERS) throw new Error(`A secret vote needs at least ${MIN_VOTERS} voters with a ballot paper`);
 
-  setup.onStep?.('creating');
-  const contract = await deploy({ ...SECRET_BALLOT, name: setup.title, args: { title_: setup.title, subject_: setup.initiativeId } });
-  // The boxes are asked now, while the roll and the poll are written: joining the ballot is what takes a
+  const before = await madeBefore(setup, serverUrl, agent, roll.map((p) => p.commitment));
+  if (!before) setup.onStep?.('creating');
+  const contract = before?.contract ?? await deploy({ ...SECRET_BALLOT, name: setup.title, args: { title_: setup.title, subject_: setup.initiativeId } });
+  const host = { contract, server: serverUrl, agent };
+  // The boxes are asked now, while the roll is written: joining the ballot is what takes a
   // box long, and it needs only the contract. A box reads the poll and roll on its own rounds afterwards.
-  const asked = askEachBox({ contract, server: serverUrl, agent }, boxes, FIRST_SERVE_TIMEOUT_MS);
+  const asked = askEachBox(host, boxes, FIRST_SERVE_TIMEOUT_MS);
 
-  setup.onStep?.('admitting');
-  for (let i = 0; i < roll.length; i += ROLL_BATCH) {
-    const batch = roll.slice(i, i + ROLL_BATCH);
-    await write(contract, 'add_voters', { key_xs: batch.map((p) => p.x.toString()), key_ys: batch.map((p) => p.y.toString()) });
+  if (!before) {
+    setup.onStep?.('admitting');
+    for (let i = 0; i < roll.length; i += ROLL_BATCH) {
+      const batch = roll.slice(i, i + ROLL_BATCH);
+      await write(contract, 'add_voters', { key_xs: batch.map((p) => p.x.toString()), key_ys: batch.map((p) => p.y.toString()) });
+    }
+    keepMadeBallot(setup.initiativeId, { ...host, closesAt: null });
+  }
+
+  setup.onStep?.('boxes');
+  if (await sealedNetwork()) {
+    await everyBoxAgrees(boxes, asked, (url) => askEachBox(host, [url], SERVE_TIMEOUT_MS)[0]);
+  } else {
+    // A ballot goes to each box on its own: one is enough to start, and the others get a short while more.
+    const serving = await settleWithGrace(asked.map((said) => said.then(({ ok }) => ok)), 1, OTHER_BOXES_GRACE_MS);
+    if (!serving.some(Boolean)) await everyBoxAgrees(boxes, asked, (url) => askEachBox(host, [url], SERVE_TIMEOUT_MS)[0]);
   }
 
   setup.onStep?.('opening');
+  if (!closeFits(setup.closesAt, Date.now(), MIN_LEFT_SECONDS)) throw new SetUpStopped('tooSoon', 'Too little time is left to vote');
   const round = firstRoundFrom(chain, setup.closesAt + SEAL_MARGIN_SECONDS);
-  const poll = Number(await write(contract, 'open_poll', {
+  const timelock = JSON.stringify({ chain, round, sources, boxes });
+  const poll = (before && (await openedBefore(before, setup, timelock))) ?? Number(await write(contract, 'open_poll', {
     question: setup.title,
     kind: 'quadratic',
     labels: [...setup.labels],
     credits: setup.credits,
     min_roll: MIN_VOTERS,
     times: [setup.closesAt, roundTime(chain, round) + OPENING_SECONDS],
-    timelock: JSON.stringify({ chain, round, sources, boxes }),
+    timelock,
   }));
   if (!Number.isSafeInteger(poll) || poll < 1) throw new Error('The node did not say which poll it opened');
-  const link: BallotLink = { contract, server: serverUrl, agent, poll };
-
-  setup.onStep?.('boxes');
-  // One box is enough to start (a device can vote through it); the others get a short while more.
-  const serving = await settleWithGrace(asked, 1, OTHER_BOXES_GRACE_MS);
-  if (!serving.some(Boolean)) throw new Error('No ballot box agreed to carry this vote. Ask a box steward to allow you as an organizer, then try again.');
-  return link;
+  keepMadeBallot(setup.initiativeId, { ...host, closesAt: setup.closesAt });
+  return { ...host, poll };
 }
 
 export interface TwoPollSetup {

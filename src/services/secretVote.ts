@@ -14,6 +14,9 @@ import {
   type BallotLink,
   type SecretVoteSetup,
 } from './contracts/secretBallot';
+import { SetUpStopped, keepMadeBallot } from './contracts/ballotSetup.ts';
+import { saveSecretClose } from './contracts/issuePlan';
+import { VOTE_PLAN_PROPERTY, parseVotePlan } from './pathway/plan';
 
 const TITLE_LENGTH = 200;
 /** What a members-only issue's ballot is called: its own line stays with its members. */
@@ -41,7 +44,8 @@ export async function secretVoteLinkOf(serverUrl: string, publicKey: string, ini
  * Sets up a secret vote for an issue and points the issue at it. Only the
  * issue's authors can: the last step writes the issue's own contract. The
  * link is stored last, so a setup that stopped half-way leaves the issue as
- * it was.
+ * it was. A ballot the issue already has is never replaced, and the plan's
+ * closing time is the poll's before the link is stored.
  */
 export async function startSecretVote(serverUrl: string, publicKey: string, setup: Omit<SecretVoteSetup, 'title'>): Promise<BallotLink> {
   const read = (name: string) => contractRead({ serverUrl, publicKey, contractId: setup.initiativeId, method: { name, values: {} } as IMethod });
@@ -58,15 +62,46 @@ export async function startSecretVote(serverUrl: string, publicKey: string, setu
   );
   const details = membersOnly ? null : ((await read('get_details')) as { description?: string } | null);
   const title = membersOnly ? MEMBERS_ONLY_TITLE : (details?.description ?? '').slice(0, TITLE_LENGTH) || setup.initiativeId;
+  const now = () => read('get_properties') as Promise<Record<string, string> | null>;
+  if ((await now())?.[SECRET_BALLOT_PROPERTY]) throw alreadySetUp(setup.initiativeId);
   const link = await setUpSecretVote({ ...setup, title }, serverUrl);
   setup.onStep?.('linking');
-  // Setting up took a while: someone may have voted in the open meanwhile, and their ballot must not be set aside.
+  // Setting up took a while, and another author, or another tab, may have been at work: the issue is read again.
+  const properties = await now();
+  if (properties?.[SECRET_BALLOT_PROPERTY]) throw alreadySetUp(setup.initiativeId);
+  const plan = parseVotePlan(properties?.[VOTE_PLAN_PROPERTY]);
+  if (plan.kind === 'unreadable') throw new Error('The issue\'s vote plan could not be read');
+  if (plan.kind === 'plan') {
+    if (plan.plan.mode !== 'secret') throw new SetUpStopped('nowOpen', 'This vote was made an open vote meanwhile');
+    if (plan.plan.ballot.length !== setup.labels.length || plan.plan.ballot.some((id, i) => id !== setup.labels[i])) {
+      throw new SetUpStopped('changed', 'The solutions on the ballot changed while the secret vote was being set up');
+    }
+  }
+  // Someone may have voted in the open, and their ballot must not be set aside.
   const open = (await read('get_allocations')) as Record<string, unknown> | null;
-  if (open && Object.keys(open).length > 0) throw new Error('Someone voted in the open while the secret vote was being set up');
-  await contractWrite({
-    serverUrl, publicKey, contractId: setup.initiativeId,
-    method: { name: 'set_property', values: { key: SECRET_BALLOT_PROPERTY, value: JSON.stringify(link) } } as IMethod,
-  });
+  if (open && Object.keys(open).length > 0) throw new SetUpStopped('votedFirst', 'Someone voted in the open while the secret vote was being set up');
+  // The issue turns to its result at the plan's time: it has to be the poll's.
+  if (plan.kind === 'plan' && Math.floor(Date.parse(plan.plan.closesAt ?? '') / 1000) !== setup.closesAt) {
+    await saveSecretClose(serverUrl, publicKey, setup.initiativeId, new Date(setup.closesAt * 1000).toISOString());
+  }
+  try {
+    await contractWrite({
+      serverUrl, publicKey, contractId: setup.initiativeId,
+      method: { name: 'set_property', values: { key: SECRET_BALLOT_PROPERTY, value: JSON.stringify(link) } } as IMethod,
+    });
+  } catch (err) {
+    // The answer may be what was lost, not the write: the issue says which ballot it has.
+    const value = await now().then((p) => p?.[SECRET_BALLOT_PROPERTY], () => undefined);
+    if (value && value !== JSON.stringify(link)) throw alreadySetUp(setup.initiativeId);
+    if (!value) throw err;
+  }
+  keepMadeBallot(setup.initiativeId, null);
   rememberIssueBallot(setup.initiativeId, link);
   return link;
+}
+
+/** The issue has its secret ballot: what a set-up of this device made besides it is of no use. */
+function alreadySetUp(initiativeId: string): SetUpStopped {
+  keepMadeBallot(initiativeId, null);
+  return new SetUpStopped('alreadySetUp', 'This issue already has its secret ballot');
 }
