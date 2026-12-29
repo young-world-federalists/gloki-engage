@@ -55,6 +55,12 @@
   margin: 0 0 $spacing-md;
 }
 
+.sending {
+  @include type-note;
+  color: $text;
+  margin: 0 0 $spacing-md;
+}
+
 .voteButtons {
   display: flex;
   flex-wrap: wrap;

@@ -43,6 +43,8 @@ const sw: Dictionary = {
   'pathway.problem.sourcesCount.one': "Chanzo ({n})",
   'pathway.problem.sourcesCount.other': "Vyanzo ({n})",
   'pathway.problem.closed': "Hatua hii imefungwa. Bado unaweza kuisoma.",
+  'pathway.problem.sending': "Jibu lako linatumwa. Acha ukurasa huu wazi.",
+  'pathway.problem.unsent': "Jibu lako halijahifadhiwa: ukurasa ulifungwa likiwa bado linatumwa. Tafadhali jibu tena.",
   'pathway.problem.secondedBy': "Limeungwa mkono na {names}.",
   'pathway.problem.secondedByMore.one': "Limeungwa mkono na {names} na mwingine {n}.",
   'pathway.problem.secondedByMore.other': "Limeungwa mkono na {names} na wengine {n}.",

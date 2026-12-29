@@ -35,6 +35,7 @@ const sw: Dictionary = {
   'pathway.causes.stepClosed': 'Hatua hii imefungwa. Bado unaweza kuisoma.',
   'pathway.causes.keptText': 'Maandishi yako yamehifadhiwa kwenye ukurasa huu: yanakili ukiyataka.',
   'pathway.causes.keptLabel': 'Ulichokuwa ukiandika',
+  'pathway.causes.keptGone': "Sababu uliyokuwa ukiijibu haipo tena.",
   'pathway.causes.replyCount.one': 'Jibu {n}',
   'pathway.causes.replyCount.other': 'Majibu {n}',
   'pathway.causes.repliesLabel': 'Majibu',

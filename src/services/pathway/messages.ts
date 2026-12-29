@@ -229,10 +229,22 @@ function askBackers(input: Extract<ShareInput, { kind: 'askBackers' }>, { t }: T
 
 /**
  * Sent by someone who seconded the problem, while it still needs seconds. Members are asked what
- * the step asks them, in the step's own word; the count is what it still needs, never who did not.
+ * the step asks them, in the step's own word (a short issue's: that it matters); the count is what it still needs, never who did not.
  */
 function askSeconders(input: Extract<ShareInput, { kind: 'askSeconders' }>, { tn }: Translator): string {
   const missing = Math.max(1, Math.round(input.missing));
+  if (input.short) {
+    const ask = input.membersOnly
+      ? tn('council.p.share.askMattersMo', missing, {
+        one: 'An issue in {community} needs {n} more member to say it matters before solutions can open. Does it matter to you?',
+        other: 'An issue in {community} needs {n} more members to say it matters before solutions can open. Does it matter to you?',
+      }, { community: input.community })
+      : tn('council.p.share.askMatters', missing, {
+        one: '“{title}” in {community} needs {n} more member to say it matters before solutions can open. Does it matter to you?',
+        other: '“{title}” in {community} needs {n} more members to say it matters before solutions can open. Does it matter to you?',
+      }, { title: quoted(input.title), community: input.community });
+    return `${ask} ${input.link}`;
+  }
   const lead = input.membersOnly
     ? tn('pathway.share.askSecondersMo', missing, {
       one: 'An issue in {community} needs {n} more member to second it before it can move on. Do you share this problem?',

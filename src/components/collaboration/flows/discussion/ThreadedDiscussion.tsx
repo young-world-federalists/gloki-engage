@@ -11,7 +11,7 @@ import { EmptyState, ErrorState, SegmentedControl, UserIdentity, SourceLinks, So
 import { useAlert } from '../../../shared/useAlert';
 import { displayNameFor } from '../../../../utils/displayName';
 import { formatDateTime } from '../../../../utils/formatDateTime';
-import { normalizeSources, type SourceLink } from '../../../../utils/sources';
+import { checkSources, type SourceLink } from '../../../../utils/sources';
 import { tallyVotes, myVote, rankCauses, TOP_CAUSES_CARRIED } from '../../../../utils/causes';
 import type { VoteTally } from '../../../../utils/causes';
 import { computeDiscussionStatus } from '../../../../utils/discussionStatus';
@@ -96,10 +96,17 @@ const Composer: React.FC<{
   const [sources, setSources] = useState<SourceLink[]>([{ url: '' }]);
   const [showSources, setShowSources] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Presses with a wrong source: `SourcesInput` says so at the row.
+  const [sourceTry, setSourceTry] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
     const trimmed = text.trim();
     if (!trimmed || submitting) return;
+    const links = checkSources(sources);
+    if (links.bad.length > 0) {
+      setSourceTry((n) => n + 1);
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -107,7 +114,7 @@ const Composer: React.FC<{
       // contract: "caller filters on submit") — the untouched default row
       // ({ url: '' }) would otherwise go out on every post that never
       // touches "+ Add sources" at all.
-      await onSubmit(trimmed, normalizeSources(sources));
+      await onSubmit(trimmed, links.sources);
       // Only clear the draft on success — a failed post keeps the text (and
       // sources) in place so nothing typed is silently lost.
       setText('');
@@ -141,7 +148,7 @@ const Composer: React.FC<{
         }}
       />
       {!allowSources ? null : showSources
-        ? <SourcesInput value={sources} onChange={setSources} label={t('deliberation.thread.sourcesLabel', 'Sources')} />
+        ? <SourcesInput value={sources} onChange={setSources} label={t('deliberation.thread.sourcesLabel', 'Sources')} attempt={sourceTry} />
         : (
           <button type="button" className={styles.addSourcesBtn} onClick={() => setShowSources(true)}>
             {t('deliberation.thread.addSources', '+ Add sources')}

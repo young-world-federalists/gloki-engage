@@ -6,6 +6,7 @@ import { resolveInitiativeStageContract } from '../../services/contracts/initiat
 import { getComments, getCommentVotes, type Comment, type CommentVote } from '../collaboration/flows/discussion/discussionApi';
 import { useContractSync } from '../collaboration/flows/shared/useContractSync';
 import { causeCounts, TOP_CAUSES_ALIGN, rankCauses, type CauseRank } from '../../utils/causes';
+import { readOrder } from '../../services/pathway/readOrder';
 import { sameCause } from '../../services/pathway/solutionFields';
 import styles from './TopCausesPanel.module.scss';
 
@@ -68,6 +69,7 @@ const TopCausesPanel: React.FC<MainCausesProps> = ({ initiativeId, solutions, on
   const decided = useRef(false);
   /** A read has worked: a later one that fails keeps what is shown. */
   const readOnce = useRef(false);
+  const [reads] = useState(readOrder);
   const panelId = useId();
 
   // The causes could not be read, or not even looked up. Until a read has worked, the caller gets
@@ -83,6 +85,7 @@ const TopCausesPanel: React.FC<MainCausesProps> = ({ initiativeId, solutions, on
 
   const read = useCallback(async (contractId: string | null) => {
     if (!serverUrl || !publicKey) return;
+    const turn = reads.start();
     try {
       const [comments, votes] = contractId
         ? await Promise.all([
@@ -90,6 +93,7 @@ const TopCausesPanel: React.FC<MainCausesProps> = ({ initiativeId, solutions, on
             getCommentVotes(serverUrl, publicKey, contractId),
           ])
         : [[], []];
+      if (!reads.lands(turn)) return;
       const computed = rankCauses(comments, votes);
       setRanks(computed);
       setTotal(causeCounts(comments).causes);
@@ -105,7 +109,7 @@ const TopCausesPanel: React.FC<MainCausesProps> = ({ initiativeId, solutions, on
     } catch {
       sayFailed();
     }
-  }, [serverUrl, publicKey, onCauses, onDiscussionData, sayFailed]);
+  }, [serverUrl, publicKey, onCauses, onDiscussionData, sayFailed, reads]);
 
   useEffect(() => {
     if (!serverUrl || !publicKey || !initiativeId) return;

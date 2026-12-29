@@ -35,6 +35,7 @@ const fr: Dictionary = {
   'pathway.causes.stepClosed': 'Cette étape est close. Vous pouvez toujours la lire.',
   'pathway.causes.keptText': 'Votre texte est gardé sur cette page : copiez-le si vous le voulez.',
   'pathway.causes.keptLabel': 'Ce que vous écriviez',
+  'pathway.causes.keptGone': "La cause à laquelle vous répondiez n'est plus là.",
   'pathway.causes.replyCount.one': '{n} réponse',
   'pathway.causes.replyCount.other': '{n} réponses',
   'pathway.causes.repliesLabel': 'Réponses',
