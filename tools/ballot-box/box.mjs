@@ -876,6 +876,14 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   async function handInDue(contract, id, key) {
     const mine = () => pool.ballots.filter((b) => b.key === key);
     if (mine().length === 0) return '';
+    if (!pool.closes?.[key] && !serves(settings, contract)) {
+      // The keeper had the box leave this vote, and nothing says when it closes (a file of an earlier version).
+      const n = mine().length;
+      forget(key);
+      await savePool();
+      letGo(n, 'the box no longer carries their vote');
+      return '';
+    }
     const closesAt = pool.closes?.[key] ?? (isOver(ends[contract], now()) ? 0 : (await pollOf(contract, id)).closes_at);
     const t = now();
     if (t >= closesAt) {
