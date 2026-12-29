@@ -4,6 +4,8 @@ import { interpolate, translatePlural } from './plural.ts';
 import type { Dictionary, Locale, PluralForms } from './types.ts';
 import frShared from './pathway/fr.shared.ts';
 import swShared from './pathway/sw.shared.ts';
+import fr from './fr.ts';
+import sw from './sw.ts';
 
 const EN: PluralForms = { one: '{n} vote', other: '{n} votes' };
 const EN_ZERO: PluralForms = { ...EN, zero: 'No votes yet' };
@@ -80,4 +82,15 @@ test('the shared "and others" lines', () => {
 test('the zero form gets the vars too', () => {
   const dict = { 'k.zero': '{name}: {n}', 'k.other': 'x' };
   assert.equal(translatePlural(dict, 'sw', 'k', 0, EN, { name: 'Amina' }), 'Amina: 0');
+});
+
+test('the counts on the community list, at 0, 1 and 2', () => {
+  const say3 = (dict: Dictionary, locale: Locale, key: string) =>
+    [0, 1, 2].map((n) => translatePlural(dict, locale, key, n, EN));
+  assert.deepEqual(say3(fr, 'fr', 'communities.mandates'), ['0 mandat', '1 mandat', '2 mandats']);
+  assert.deepEqual(say3(fr, 'fr', 'community.members'), ['0 membre', '1 membre', '2 membres']);
+  assert.deepEqual(say3(fr, 'fr', 'communities.unresolved').slice(1), ['1 non chargé', '2 non chargés']);
+  assert.deepEqual(say3(sw, 'sw', 'communities.mandates'), ['Maagizo 0', 'Agizo 1', 'Maagizo 2']);
+  assert.deepEqual(say3(sw, 'sw', 'community.members'), ['Wanachama 0', 'Mwanachama 1', 'Wanachama 2']);
+  assert.deepEqual(say3(sw, 'sw', 'communities.unresolved').slice(1), ['1 halijapakia', '2 hayajapakia']);
 });

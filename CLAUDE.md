@@ -240,6 +240,7 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   members-only community names neither the issue nor the community.
 - Words added by the council plan have keys `council.<letter>.*` in `src/i18n/council/`
   (`npm run check:council-i18n`, `npm run test:council`). The app starts in the phone's language on every site.
+  `npm run check:i18n` checks every key in the app, those of `fr.ts` and `sw.ts` too; run it after any change of words.
 - Country utilities: `src/utils/countries.ts` — 197 countries (ISO 3166-1), `getCountryByCode()`, `getCountryColor()`, `getCountryName()`, `getCountryFlag()`
 - `SearchableSelect` (`components/shared/SearchableSelect.tsx`): reusable searchable dropdown
 
