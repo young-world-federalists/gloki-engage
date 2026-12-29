@@ -63,6 +63,14 @@ export function countMetrics(count: string, now: string): string[] {
   return [...(c ? [c] : []), ...(n ? [`${NOW}${n}`] : [])];
 }
 
+/** A count or sign typed as "now: …" would be read back as the starting figure; the capital keeps it what it is. */
+const asSign = (typed: string): string => (typed.startsWith(NOW) ? `N${typed.slice(1)}` : typed);
+
+/** The `metrics` to store for the signs of a five-step issue's form, which asks for no starting figure. */
+export function signMetrics(signs: readonly string[]): string[] {
+  return signs.map((s) => asSign(s.trim())).filter(Boolean);
+}
+
 /** The signs to show as a plain list (older screens): everything but the `now: ` entry. */
 export function plainSigns(metrics: readonly string[] | null | undefined): string[] {
   const c = solutionCount(metrics);
@@ -119,12 +127,10 @@ export function shortSolutionGaps(input: ShortSolutionInput): ShortGap[] {
 
 /** The fields to store for a filled-in short form (one with no gaps). */
 export function shortSolutionFields(input: ShortSolutionInput): { text: string; commitments: string[]; metrics: string[]; causeId: string } {
-  const count = input.count.trim();
   return {
     text: input.text.trim(),
     commitments: input.steps.map((s) => s.trim()).filter(Boolean),
-    // A count typed as "now: …" would be read back as the starting figure; the capital keeps it a count.
-    metrics: countMetrics(count.startsWith(NOW) ? `N${count.slice(1)}` : count, input.now),
+    metrics: countMetrics(asSign(input.count.trim()), input.now),
     causeId: !input.hasCauses || input.causeId === OTHER_CHOICE ? otherCauseId(input.otherReason) : input.causeId.trim(),
   };
 }

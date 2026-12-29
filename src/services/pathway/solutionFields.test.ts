@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   COUNT_MAX, NOW_MAX, OTHER_CHOICE, OTHER_REASON_MAX, otherCauseId, sameCause, shortSolutionFields,
-  shortSolutionGaps, solutionAnswer, solutionCount, type ShortGap, type ShortSolutionInput,
+  shortSolutionGaps, signMetrics, solutionAnswer, solutionCount, type ShortGap, type ShortSolutionInput,
 } from './solutionFields.ts';
 
 const full: ShortSolutionInput = {
@@ -68,6 +68,11 @@ test('the longest starting figure fits a stored sign', () => {
 test('a count typed as "now: …" stays a count', () => {
   const { metrics } = shortSolutionFields({ ...full, count: 'now: open wells', now: '3' });
   assert.deepEqual(solutionCount(metrics), { count: 'Now: open wells', now: '3', more: [] });
+});
+
+test('a five-step sign typed as "now: …" stays a sign', () => {
+  const metrics = signMetrics([' now: fewer lorries at 8 am ', '', 'Cleaner air']);
+  assert.deepEqual(solutionCount(metrics), { count: 'Now: fewer lorries at 8 am', now: '', more: ['Cleaner air'] });
 });
 
 test('only the same cause is the same cause', () => {
