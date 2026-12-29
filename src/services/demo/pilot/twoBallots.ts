@@ -6,7 +6,7 @@ import type { BallotKind, BallotLink, BallotReceipt, BoxCheck, PasteCode, PollSt
 import { PEOPLE } from './people.ts';
 import {
   BALLOT_LINK, assertRound, ballotDrafts, ballotLabels, closesAtOf, countOf, isCounted, isOpen, landed, load, newCode, openVote,
-  resultOfState, update, wait,
+  resultOfState, signerOf, update, wait,
   type DemoState, type ViewerBallot,
 } from './state.ts';
 
@@ -117,6 +117,7 @@ export async function readTwoBallots(ref: RoundRef): Promise<TwoBallotState> {
     rollSize: PEOPLE.length,
     onRoll: true,
     absent: 0,
+    voters: PEOPLE.map((p) => signerOf(p.key).agent),
     approval: pollOf(s, 'approval'),
     quadratic: pollOf(s, 'quadratic'),
   };
