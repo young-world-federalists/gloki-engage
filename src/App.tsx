@@ -250,6 +250,7 @@ function AppContent() {
               <Route path="/stage/:stageId" element={<PilotGate><TwoStatePage><StageFeedView /></TwoStatePage></PilotGate>} />
               <Route path="/identity/*" element={<IdentityView />} />
               <Route path="/create-community" element={<BetaGate><RealOnlyPage><CreateCommunityPage /></RealOnlyPage></BetaGate>} />
+              {isPilot && <Route path="/community/:communityId/create-initiative" element={<Navigate to="/" replace />} />}
               <Route path="/community/:communityId/*" element={<BetaGate><CommunityView /></BetaGate>} />
               <Route
                 path="/initiative/:initiativeHostServer/:initiativeHostAgent/:communityId/:initiativeId/*"
@@ -267,7 +268,7 @@ function AppContent() {
                   <Route path="/rounds" element={<TwoStatePage><PilotLanding /></TwoStatePage>} />
                 </>
               )}
-              <Route path="/lab/presence" element={<FeatureGate feature="labs"><PresenceLabRoute /></FeatureGate>} />
+              {!isPilot && <Route path="/lab/presence" element={<FeatureGate feature="labs"><PresenceLabRoute /></FeatureGate>} />}
               <Route path="*" element={<NotFound />} />
             </Routes>
             {/* S42 — the beta has no stages to browse; nor has the pilot build. */}

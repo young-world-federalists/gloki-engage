@@ -17,10 +17,10 @@ const sw: Dictionary = {
   'pilot.join.lead': "kuamua hili pamoja na {community}:",
   'pilot.join.leadUnnamed': "kuamua hili pamoja:",
   'pilot.join.leadNoQuestion': "kuandika na kuchagua azimio pamoja.",
-  'pilot.join.ended.title': "Upigaji kura wa raundi hii umefungwa",
-  'pilot.join.ended.body': "Mwombe aliyekualika kiungo cha matokeo.",
-  'pilot.join.late.title': "Muda wa kujiunga umepita",
-  'pilot.join.late.body': "Wanaojiunga sasa hawawezi kupiga kura katika raundi hii. Muulize aliyekualika kabla ya kuendelea.",
+  'pilot.join.ended.title': "Tarehe ya kufunga kura iliyo kwenye kiungo hiki imepita",
+  'pilot.join.ended.body': "Kiungo hiki kilipotengenezwa, upigaji kura ulipangwa kufungwa {when}. Huenda mwandaaji amebadilisha tarehe tangu wakati huo. Endelea na ujiunge, au muulize aliyekualika. Kama upigaji kura umeisha, anaweza kukutumia kiungo cha matokeo.",
+  'pilot.join.late.title': "Tarehe ya mwisho wa kujiunga iliyo kwenye kiungo hiki imepita",
+  'pilot.join.late.body': "Kiungo hiki kilipotengenezwa, muda wa kujiunga ulipangwa kuisha {when}. Huenda mwandaaji amebadilisha tarehe tangu wakati huo. Endelea na ujiunge, au muulize aliyekualika. Upigaji kura ukishafunguliwa, wanaojiunga hawawezi kupiga kura.",
   'pilot.join.device': "Utapiga kura kwa kifaa hiki na kivinjari hiki, kwa hiyo jiunge kwa kifaa na kivinjari utakavyotumia kupiga kura.",
   'pilot.join.goAnyway': "Jiunge hapa hata hivyo",
   'pilot.join.go': "Jiunge na raundi",
@@ -75,6 +75,7 @@ const sw: Dictionary = {
   'pilot.join.signin.unreachable': "Hatuwezi kuifikia seva",
   'pilot.join.signin.refused': "Seva haikukuingiza",
   'pilot.join.signin.refusedBody': "Jaribu tena. Kama ulichagua seva nyingine, hakiki anwani yake.",
+  'pilot.join.fromIcon': "Kama ulijiunga kupitia aikoni ya Gloki kwenye iPhone yako, fungua Gloki kutoka kwenye aikoni hiyo, si kutoka kwenye kiungo.",
 };
 
 export default sw;

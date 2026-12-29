@@ -17,10 +17,10 @@ const fr: Dictionary = {
   'pilot.join.lead': "à trancher cette question avec {community} :",
   'pilot.join.leadUnnamed': "à trancher cette question ensemble :",
   'pilot.join.leadNoQuestion': "à écrire et choisir une résolution ensemble.",
-  'pilot.join.ended.title': "Le vote de ce tour est terminé",
-  'pilot.join.ended.body': "Demandez le lien vers le résultat à la personne qui vous a envoyé l’invitation.",
-  'pilot.join.late.title': "Il est trop tard pour rejoindre ce tour",
-  'pilot.join.late.body': "Les personnes qui arrivent maintenant ne peuvent pas voter dans ce tour. Parlez-en à la personne qui vous a envoyé l’invitation avant de continuer.",
+  'pilot.join.ended.title': "La date de fin du vote indiquée dans ce lien est passée",
+  'pilot.join.ended.body': "Quand ce lien a été créé, le vote devait se terminer le {when}. La personne qui organise a pu changer la date depuis. Continuez et rejoignez le tour, ou renseignez-vous auprès de la personne qui vous a envoyé l’invitation. Si le vote est terminé, elle peut vous envoyer le lien vers le résultat.",
+  'pilot.join.late.title': "La date limite d’inscription indiquée dans ce lien est passée",
+  'pilot.join.late.body': "Quand ce lien a été créé, les inscriptions devaient se terminer le {when}. La personne qui organise a pu changer la date depuis. Continuez et rejoignez le tour, ou renseignez-vous auprès de la personne qui vous a envoyé l’invitation. Une fois le vote ouvert, les personnes qui arrivent ne peuvent plus voter.",
   'pilot.join.device': "Vous voterez depuis cet appareil et ce navigateur. Rejoignez donc le tour avec ceux que vous utiliserez pour voter.",
   'pilot.join.goAnyway': "Rejoindre ici quand même",
   'pilot.join.go': "Rejoindre le tour",
@@ -75,6 +75,7 @@ const fr: Dictionary = {
   'pilot.join.signin.unreachable': "Nous n’arrivons pas à joindre le serveur",
   'pilot.join.signin.refused': "Le serveur n’a pas ouvert votre session",
   'pilot.join.signin.refusedBody': "Réessayez. Si vous avez choisi un autre serveur, vérifiez son adresse.",
+  'pilot.join.fromIcon': "Si vous avez rejoint le tour depuis l’icône Gloki de votre iPhone, ouvrez Gloki depuis cette icône, pas depuis un lien.",
 };
 
 export default fr;

@@ -333,6 +333,22 @@ test('the organizer opens the vote, a member votes, the count opens, the record 
   assert.deepEqual([verdict.state, verdict.ballots], ['matches', 20 + 18]);
 });
 
+test('opening the vote early leaves the opening of the result where it was, never before the close', async () => {
+  const before = (await round.readRound(R)).settings;
+  const drafts = ballotList(await round.listDrafts(R), before);
+  await twoBallots.setUpTwoBallots(R, { drafts, closesAt: Date.parse(before.voteCloses) });
+  const revealOf = (s: typeof before) => s.moments.find((m) => m.key === 'reveal')?.at ?? '';
+  const after = (await round.readRound(R)).settings;
+  assert.equal(after.voteCloses, before.voteCloses);
+  assert.equal(revealOf(after), revealOf(before));
+  assert.ok(Date.parse(after.joinBy) <= Date.now());
+  for (const phase of DEMO_PHASES) {
+    setDemoPhase(phase);
+    const { settings } = await round.readRound(R);
+    assert.ok(Date.parse(revealOf(settings)) >= Date.parse(settings.voteCloses), phase);
+  }
+});
+
 test('a ballot that breaks the rules is refused, not counted', async () => {
   setDemoPhase('voting');
   const out = await twoBallots.sendBallots(R, { approval: [99], quadratic: { 6: 11 } }, () => {});

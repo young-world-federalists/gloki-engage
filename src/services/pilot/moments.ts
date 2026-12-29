@@ -74,6 +74,18 @@ export function nextMoment(round: Pick<Round, 'settings'>, now: number): Moment 
   return momentsOf(round).find((m) => Date.parse(m.at) + (m.minutes ?? MOMENT_MINUTES) * 60_000 > now) ?? null;
 }
 
+/** The dates that lead up to the vote. */
+const BEFORE_VOTING: readonly string[] = ['clinic', 'joinBy', 'voteOpens'];
+
+/**
+ * A round's moments or messages without the ones that lead up to the vote,
+ * once it has its ballot. The organizer may open voting before the dates in
+ * the settings, which are then fixed: writing is over, whatever they say.
+ */
+export function stillToCome<T extends { key: string }>(round: Pick<Round, 'ballot'>, list: readonly T[]): T[] {
+  return list.filter((m) => !round.ballot || !BEFORE_VOTING.includes(m.key));
+}
+
 // ─── Words ──────────────────────────────────────────────────────────────────
 
 /** Every phrase this file writes. `{tokens}` are filled in; keep them in a translation. */
@@ -102,6 +114,8 @@ export interface MomentPhrases {
   localTime: string;
   call: string;
   round: string;
+  /** For an iPhone, where the home screen icon keeps its own sign-in and ballot paper and a link opens the browser. */
+  homeScreen: string;
   result: string;
   /** `{weekday} {day} {month} {year} {time}`; the time is UTC. */
   when: string;
@@ -254,19 +268,23 @@ export function datesOf(round: Pick<Round, 'settings'>): Moment[] {
 }
 
 /**
- * One calendar file with every moment and both deadlines of a round; '' when
- * none can be read. Each entry has the UID `icsFor` gives it, so a person who
+ * One calendar file with every moment and both deadlines of a round, without
+ * what is over once voting is open (`stillToCome`); '' when none can be read. Each entry has the UID `icsFor` gives it, so a person who
  * adds both files has each date once.
  */
-export function icsForAll(round: Pick<Round, 'title' | 'ref' | 'settings'>, link: string, say?: Say, options: IcsOptions = {}): string {
+export function icsForAll(round: Pick<Round, 'title' | 'ref' | 'settings' | 'ballot'>, link: string, say?: Say, options: IcsOptions = {}): string {
   const words = wordsFrom(say, options.phrases);
   const stamp = options.stamp ?? Date.now();
-  return calendarFile(datesOf(round).flatMap((moment) => eventLines(moment, round, link, words, stamp)));
+  return calendarFile(stillToCome(round, datesOf(round)).flatMap((moment) => eventLines(moment, round, link, words, stamp)));
 }
 
 // ─── The reminder kit ───────────────────────────────────────────────────────
 
-/** Every message is shorter than this, as long as its link is under about 300 characters. */
+/**
+ * Every message is shorter than this, as long as its link is under about 300
+ * characters. The line for iPhones (`homeScreen`) comes on top, so that it
+ * takes nothing from the question or the call's link.
+ */
 export const REMINDER_LIMIT = 500;
 
 const HOUR = 3_600_000;
@@ -292,6 +310,7 @@ function shorten(text: string, most: number): string {
  */
 export function reminderKit(round: Pick<Round, 'title' | 'settings'>, link: string, say?: Say, options: { phrases?: MomentPhrases } = {}): ReminderMessage[] {
   const words = wordsFrom(say, options.phrases);
+  const limit = REMINDER_LIMIT + words('homeScreen').length + 1;
   const { joinBy, voteCloses } = round.settings;
   const entries: { moment: Moment; hoursBefore: number }[] = [
     ...round.settings.moments.map((moment) => ({ moment, hoursBefore: 24 })),
@@ -309,11 +328,12 @@ export function reminderKit(round: Pick<Round, 'title' | 'settings'>, link: stri
       isNamed(moment.key) ? words(`${moment.key}Text`, { title, when }) : words('otherText', { name, title, when }),
       words('localTime'),
       withCall && call ? words('call', { call }) : '',
+      words('homeScreen'),
       words('round', { link }),
     ].filter(Boolean).join('\n');
     const title = oneLine(round.title);
-    const withCall = write(shorten(title, 60), true).length < REMINDER_LIMIT;
-    const room = REMINDER_LIMIT - 1 - write('', withCall).length;
+    const withCall = write(shorten(title, 60), true).length < limit;
+    const room = limit - 1 - write('', withCall).length;
     messages.push({
       key: moment.key,
       sendAt: new Date(at - hoursBefore * HOUR).toISOString(),
@@ -337,10 +357,11 @@ export function momentlessReminders(round: Pick<Round, 'title' | 'settings'>, li
   const closes = parseIsoTime(round.settings.voteCloses);
   if (closes === null) return [];
   const words = wordsFrom(say, options.phrases);
+  const limit = REMINDER_LIMIT + words('homeScreen').length + 1;
   const when = whenInWords(closes, words);
   return (['votingOpen', 'chooseName'] as const).map((key) => {
-    const write = (title: string) => [words(`${key}Text`, { title, when }), words('round', { link })].join('\n');
-    const room = REMINDER_LIMIT - 1 - write('').length;
+    const write = (title: string) => [words(`${key}Text`, { title, when }), words('homeScreen'), words('round', { link })].join('\n');
+    const room = limit - 1 - write('').length;
     return {
       key,
       sendAt: key === 'votingOpen' ? '' : new Date(closes).toISOString(),
@@ -395,6 +416,7 @@ export const ENGLISH: MomentPhrases = {
   localTime: 'The calendar file shows this in your local time.',
   call: 'Call: {call}',
   round: 'Round: {link}',
+  homeScreen: 'If you joined from the Gloki icon on your iPhone, open Gloki from that icon, not from a link.',
   result: 'Result: {link}',
   when: '{weekday} {day} {month} {year}, {time} UTC',
   weekdays: 'Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday',
@@ -424,6 +446,7 @@ export const FRENCH: MomentPhrases = {
   localTime: 'Le fichier de calendrier l’indique à votre heure locale.',
   call: 'Réunion : {call}',
   round: 'Tour : {link}',
+  homeScreen: 'Si vous avez rejoint le tour depuis l’icône Gloki de votre iPhone, ouvrez Gloki depuis cette icône, pas depuis un lien.',
   result: 'Résultat : {link}',
   when: '{weekday} {day} {month} {year}, {time} UTC',
   weekdays: 'dimanche,lundi,mardi,mercredi,jeudi,vendredi,samedi',
@@ -453,6 +476,7 @@ export const SWAHILI: MomentPhrases = {
   localTime: 'Faili ya kalenda inaonyesha saa za mahali ulipo.',
   call: 'Mkutano: {call}',
   round: 'Raundi: {link}',
+  homeScreen: 'Kama ulijiunga kupitia aikoni ya Gloki kwenye iPhone yako, fungua Gloki kutoka kwenye aikoni hiyo, si kutoka kwenye kiungo.',
   result: 'Matokeo: {link}',
   when: '{weekday} {day} {month} {year}, saa {time} UTC',
   weekdays: 'Jumapili,Jumatatu,Jumanne,Jumatano,Alhamisi,Ijumaa,Jumamosi',

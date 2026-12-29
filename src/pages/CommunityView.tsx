@@ -400,10 +400,10 @@ const CommunityView: React.FC = () => {
     setShowMenu(false);
   };
 
-  // Pilot: only what works on the network and belongs to a round's community.
-  const PILOT_HIDDEN = new Set(['create-initiative', 'write-together', 'collab', 'chat', 'currency', 'settings', 'share-demo', 'reset-demo']);
+  // Pilot: only what works on the network and belongs to a round's community. People are invited from the round's own page.
+  const PILOT_HIDDEN = new Set(['create-initiative', 'write-together', 'collab', 'chat', 'currency', 'settings', 'share', 'invite', 'share-demo', 'reset-demo']);
   const menuItems = ([
-    { key: 'home', icon: Home, label: t('community.menu.home', 'Problems'), onClick: closeAfter(() => navigate('/')) },
+    { key: 'home', icon: Home, label: isPilot ? t('pilot.shared.menu.round', 'Your round') : t('community.menu.home', 'Problems'), onClick: closeAfter(() => navigate('/')) },
     { key: 'create-initiative', icon: PlusCircle, label: t('initiative.start', 'Start an issue'), onClick: closeAfter(() => navigate(`/community/${communityId}/create-initiative`)) },
     { key: 'write-together', icon: PenLine, label: t('community.menu.writeTogether', 'Write together'), onClick: closeAfter(() => navigate(`/community/${communityId}/write-together`)) },
     { key: 'collab', icon: Users2, label: t('community.menu.collab', 'Shared workspaces'), onClick: closeAfter(() => navigate(`/community/${communityId}/collab`)), dividerBefore: true },

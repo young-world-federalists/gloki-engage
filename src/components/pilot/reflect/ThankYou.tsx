@@ -4,7 +4,7 @@ import { Button } from '../../shared';
 import { Section } from '../shared';
 import { useT } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
-import { paths, research } from '../../../services/pilot';
+import { paths, research, rules } from '../../../services/pilot';
 import CreditSection from './CreditSection';
 import ResearchRecordSection from './ResearchRecordSection';
 import SurveyBlock from './SurveyBlock';
@@ -25,7 +25,8 @@ const ThankYou: React.FC = () => {
   const [forgotten, setForgotten] = useState(false);
   const saidYes = research.researchEnabled(round) && (consent.ballots || consent.survey);
   const done = phase === 'result';
-  const sent = !!(ballots?.approval?.myReceipt ?? ballots?.quadratic?.myReceipt);
+  // All this page knows of what a person did is a ballot of theirs on this device.
+  const sent = rules.knownTookPart(ballots, null);
 
   // Back from the questions: go on where they stood on this page.
   const researchPart = useRef<HTMLDivElement>(null);
@@ -41,9 +42,10 @@ const ThankYou: React.FC = () => {
     <>
       <Section title={t('pilot.reflect.thanks.title', 'Thank you')}>
         <p className={styles.text}>
-          {done
+          {done && sent
             ? t('pilot.reflect.thanks.done', 'You answered this question together: “{title}” The text you chose belongs to everyone who wrote, co-signed, talked and voted, and that includes you.', { title: round.title })
-            : t('pilot.reflect.thanks.going', 'You are answering this question together: “{title}” Every draft, co-signature, comment and ballot makes the answer better, so thank you for giving it your time.', { title: round.title })}
+            : done ? t('pilot.reflect.thanks.doneAll', 'The members answered this question together: “{title}” The text they chose belongs to everyone who wrote, co-signed, talked and voted.', { title: round.title })
+              : t('pilot.reflect.thanks.going', 'You are answering this question together: “{title}” Every draft, co-signature, comment and ballot makes the answer better, so thank you for giving it your time.', { title: round.title })}
         </p>
         <div className={styles.actions}>
           <Button variant="secondary" onClick={() => navigate(paths.roundPath(ref, done ? 'result' : ''))}>
@@ -51,7 +53,7 @@ const ThankYou: React.FC = () => {
           </Button>
         </div>
       </Section>
-      <CreditSection />
+      <CreditSection coAuthor={sent || phase === 'writing'} />
       <SurveyBlock moment="after-result" />
       {sent && <SurveyBlock moment="after-sending" short />}
       <div ref={researchPart} className={styles.part}>

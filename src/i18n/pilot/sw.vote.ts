@@ -9,6 +9,7 @@ const sw: Dictionary = {
   'pilot.vote.votes.one': "Kura 1",
   'pilot.vote.votes.many': "Kura {n}",
   'pilot.vote.credits.one': "pointi 1",
+  'pilot.vote.credits.zero': "pointi 0",
   'pilot.vote.credits.many': "pointi {n}",
   'pilot.vote.decides': "Inaamua matokeo",
   'pilot.vote.compares': "Ya kulinganisha",

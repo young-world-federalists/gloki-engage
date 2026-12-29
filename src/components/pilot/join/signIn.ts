@@ -1,6 +1,7 @@
 import type { TFunction } from '../../../i18n';
 // The sign-in page is in every build, so it takes this one small module of the pilot and not the whole facade.
 import { INVITE_PARAM, parseInvite, pendingInvite } from '../../../services/pilot/invite';
+import { fromIcon } from './fromIcon';
 
 /** Whether the address is a round's invitation (`/invite?i=…`), whose own page came before the sign-in page and showed the home screen steps. */
 export function openedRoundInvite(pathname: string, search: string): boolean {
@@ -31,6 +32,8 @@ export function pilotSignIn(t: TFunction) {
     waitingPhone: t('pilot.join.signin.waitingPhone', 'Approve on your server’s page with your passkey. It closes by itself and brings you back here. It can take up to half a minute before you can approve.'),
     go: t('pilot.join.signin.go', 'Continue'),
     node: invite?.server,
+    /** A round's address opened signed out on an iPhone, as a reminder's link is: the person's account may be in the icon. */
+    fromIcon: window.location.pathname.startsWith(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/round/`) ? fromIcon(t) : null,
     /** An invite is waiting: the page needs no note for people who came without one. */
     invited: !!invite,
   };

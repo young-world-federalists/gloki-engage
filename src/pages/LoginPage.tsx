@@ -704,6 +704,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
                 {headingText}
               </h1>
               {problemAtTop && problemBlock}
+              {pilot.fromIcon && <p className={styles.lead}>{pilot.fromIcon}</p>}
               <p className={styles.lead}>{pilot.lead}</p>
               {/* No invite waiting: say what this site is before an account is made. */}
               {!pilot.invited && <InviteOnlyNote signedOut />}

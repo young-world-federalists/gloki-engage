@@ -2,7 +2,7 @@
 //   npm run test:pilot
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENGLISH, FRENCH, PHRASES, SWAHILI, httpsLink, icsFor, momentTitle, momentsOf, nextMoment, parseIsoTime, reminderKit, resultMessage } from './moments.ts';
+import { ENGLISH, FRENCH, PHRASES, SWAHILI, httpsLink, icsFor, momentTitle, momentsOf, nextMoment, parseIsoTime, reminderKit, resultMessage, stillToCome, wholeKit } from './moments.ts';
 import { defaultSettings } from './rules.ts';
 import type { Moment, Round } from './types.ts';
 
@@ -63,6 +63,17 @@ test('moments come in time order, and a running one is still the next', () => {
   assert.equal(nextMoment(round, Date.parse('2028-01-01T00:00:00Z')), null);
 });
 
+test('once the round has its ballot, what leads up to the vote is no longer announced', () => {
+  const ballot = { v: 1 as const, server: 's', agent: 'a', contract: ID, deciding: 1, comparison: 2 };
+  const keys = (list: { key: string }[]) => list.map((m) => m.key);
+  assert.deepEqual(stillToCome({ ballot: null }, momentsOf(round)), momentsOf(round));
+  assert.deepEqual(stillToCome({ ballot: null }, wholeKit(round, link)), wholeKit(round, link));
+  assert.deepEqual(keys(stillToCome({ ballot }, momentsOf(round))), ['kickoff', 'reveal']);
+  assert.deepEqual(keys(stillToCome({ ballot }, wholeKit(round, link))), ['kickoff', 'votingOpen', 'lastDay', 'reveal', 'chooseName']);
+  // An organizer's own moment stays.
+  assert.deepEqual(keys(stillToCome({ ballot }, [{ key: 'Evening call' }])), ['Evening call']);
+});
+
 test('a calendar file has one event, in UTC, with an alarm half an hour before', () => {
   const ics = readIcs(icsFor(moments[1], round, link, undefined, { stamp }));
   assert.deepEqual(ics.physical.slice(0, 3), ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Gloki//Pilot round//EN']);
@@ -117,7 +128,7 @@ test('the kit has a message per moment and per deadline, in the order to send th
   assert.equal(kit[0].title, 'Kickoff call');
 });
 
-test('every message in every language is under 500 characters and carries the whole link', () => {
+test('every message in every language is under 500 characters beside the line for iPhones, and carries the whole link', () => {
   const when = { en: 'Monday 10 May 2027, 17:00 UTC', fr: 'lundi 10 mai 2027, 17:00 UTC', sw: 'Jumatatu 10 Mei 2027, saa 17:00 UTC' };
   const long = { ...round, title: `${round.title} `.repeat(5) };
   for (const lang of ['en', 'fr', 'sw'] as const) {
@@ -126,7 +137,9 @@ test('every message in every language is under 500 characters and carries the wh
       assert.equal(kit.length, 6);
       assert.ok(kit[0].text.includes(when[lang]), kit[0].text);
       for (const message of kit) {
-        assert.ok(message.text.length < 500, `${lang} ${message.key}: ${message.text.length}`);
+        const without = message.text.replace(`\n${PHRASES[lang].homeScreen}\n`, '\n');
+        assert.notEqual(without, message.text, `${lang} ${message.key}: no line for iPhones`);
+        assert.ok(without.length < 500, `${lang} ${message.key}: ${without.length}`);
         assert.ok(message.text.includes(link) && message.text.includes(PHRASES[lang].localTime));
         assert.ok(!/\{\w+\}/.test(message.text), message.text);
       }
@@ -151,6 +164,8 @@ test('the message that the result is out carries the whole public link, in every
 });
 
 test('the three languages have the same phrases with the same tokens, and no dash as punctuation', () => {
+  // The line for iPhones is on top of the 500 characters: a message still fits a chat.
+  for (const lang of ['en', 'fr', 'sw'] as const) assert.ok(PHRASES[lang].homeScreen.length < 130, lang);
   const tokens = (text: string) => [...text.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort();
   for (const other of [FRENCH, SWAHILI]) {
     assert.deepEqual(Object.keys(other), Object.keys(ENGLISH));

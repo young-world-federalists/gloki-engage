@@ -7,18 +7,22 @@
 // and everything that decides or counts is the app's own code: rules.ts,
 // twoBallotsCore.ts and the ballot library. No session, no key, no community:
 // unsigned reads of what anyone can read.
+import { recordRefFromParams } from '../../src/services/pilot/paths.ts';
 import { checkLabel, sameAgent, splitDraftText } from '../../src/services/pilot/rules.ts';
 import { draftIdsOf, pairProblem, parseLink } from '../../src/services/pilot/real/twoBallotsCore.ts';
 import * as B from '../../src/services/ballot/index.ts';
 
 const NO_PASS = `0x${'00'.repeat(32)}`;
-const PAGE = 200;
+/** Ballots per read: an unsigned read runs out of gas somewhere above a hundred of them (about 140 on ibc 0.3.0). */
+const PAGE = 50;
 
-/** The record a public address names: the whole link, its path, or the three parts. */
+/** The record a public address names: the whole link or its path, read as the result page reads it, or the three parts. */
 export function recordAddress(parts) {
-  const [server, agent, record] = parts.length === 1
-    ? (/\/result\/([^/?#]+)\/([^/?#]+)\/([^/?#]+)/.exec(parts[0])?.slice(1) ?? []).map(decodeURIComponent)
-    : parts;
+  const [host, agentId, recordId] = parts;
+  const ref = recordRefFromParams(parts.length === 1
+    ? { '*': /\/result\/([^?#]+)/.exec(parts[0])?.[1] ?? '' }
+    : { host, agent: agentId, recordId });
+  const { server, agent, record } = ref ?? {};
   const fits = /^https?:\/\/[^\s]+$/.test(server ?? '') && /^0x[0-9a-fA-F]{40}$/.test(agent ?? '') && /^0x[0-9a-f]{64}$/.test(record ?? '');
   if (!fits) throw new Error('This is not the address of a published result. Give the link of the public result page, or its three parts: the node, the publisher and the record.');
   return { server: server.replace(/\/+$/, ''), agent, record };

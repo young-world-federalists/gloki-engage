@@ -305,8 +305,12 @@ export function resetDemoRound(): void {
 export function openVote(s: DemoState, draftIds: number[], closesAt: number, now: number): void {
   enter(s, 'voting', now);
   s.ballot = draftIds;
+  const before = closesOf(s);
   anchor(s, joinByOf(s), now);
   s.settings.voteCloses = isoAt(closesAt - s.start);
+  // Opened early, the close comes later in the round, and the result opens as long after it as before.
+  const later = closesOf(s) - before;
+  s.settings.moments = s.settings.moments.map((m) => (m.key === 'reveal' ? { ...m, at: isoAt(Date.parse(m.at) + later) } : m));
 }
 
 // ─── People ─────────────────────────────────────────────────────────────────
