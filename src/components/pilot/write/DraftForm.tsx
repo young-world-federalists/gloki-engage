@@ -61,10 +61,10 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
   else if (tried && problem === 'too-long') bodyError = t('pilot.write.form.tooLong', 'Shorten the text, then save again.');
   else if (tried && unchanged) bodyError = t('pilot.write.form.unchanged', 'You have not changed anything yet.');
 
-  /** After an answer that got lost: the draft may be saved all the same, and saving again would make a second one. */
+  /** After an answer that got lost: the draft may be saved all the same, and saving again would make a second one. Throws when it cannot look. */
   const savedAnyway = async (): Promise<number | null> => {
     const known = new Set(drafts.map((d) => d.id));
-    const now = await listDrafts(address).catch(() => []);
+    const now = await listDrafts(address);
     return now.find((d) => !known.has(d.id) && rules.sameAgent(d.author, me) && sameText(d, text))?.id ?? null;
   };
 
@@ -76,19 +76,29 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
     }
     setSaving(true);
     setFailed(undefined);
-    let id: number | null;
+    // The same text once more after a lost answer: it may have arrived since. Not sent while nobody can tell.
+    let id: number | null = twin(text)?.id ?? null;
+    if (id === null && lost.current) {
+      try {
+        id = await savedAnyway();
+      } catch (error) {
+        console.error('[Pilot] could not look for a draft whose answer got lost', error);
+        setFailed('pilot/no-answer: the drafts could not be read');
+        setSaving(false);
+        return;
+      }
+    }
     try {
-      // The same text once more after a lost answer: it may have arrived since.
-      id = twin(text)?.id ?? (lost.current ? await savedAnyway() : null);
       id ??= draft ? await reviseDraft(address, draft.id, text) : await addDraft(address, text);
     } catch (error) {
       console.error('[Pilot] could not save a draft', error);
       id = null;
-      const code = errorCode(error);
-      if (!code || ['failed', 'unreachable', 'no-answer'].includes(code)) {
+      const look = async () => (id = await savedAnyway().catch(() => null)) !== null;
+      // Only a lost answer is worth the seconds that several looks take.
+      if (isUnsure(error)) {
         lost.current = true;
-        await lookAgain(async () => (id = await savedAnyway()) !== null);
-      }
+        await lookAgain(look);
+      } else if (['failed', 'unreachable'].includes(errorCode(error) ?? 'failed')) await look();
       if (id === null) {
         setFailed(error);
         setSaving(false);
