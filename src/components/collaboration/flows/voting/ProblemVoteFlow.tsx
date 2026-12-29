@@ -13,6 +13,8 @@ import { usePersonNames } from '../../../../hooks/usePersonNames';
 import { publicNameFor } from '../../../../utils/displayName';
 import { useI18n } from '../../../../i18n';
 import { ProgressBar } from '../../../shared';
+import { clearDraft, readDraft, writeDraft } from '../../../../services/drafts';
+import { readOrder } from '../../../../services/pathway/readOrder';
 import styles from './ProblemVoteFlow.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
 import { reportError } from '../../../../services/errorText';
@@ -65,6 +67,12 @@ interface Tally {
   total: number;
 }
 
+/** The answers this page is sending now, by contract: they go on when the reader looks at another screen. */
+const sendingNow = new Set<string>();
+// The answer on its way, kept in this tab until it is in: if the page closes first, the reader is told on their
+// return. Compared with the read every reader makes; nothing is asked for it.
+const sentFrom = (contractId: string) => `answer.${contractId}`;
+
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
 /**
@@ -97,20 +105,28 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   const dispatch = useAppDispatch();
   const fmt = useMemo(() => pathwayFormat(locale), [locale]);
 
-  const [tally, setTally] = useState<Tally>({ up: 0, down: 0, total: 0 });
-  const [votes, setVotes] = useState<Record<string, string>>({});
+  const [heldTally, setTally] = useState<Tally>({ up: 0, down: 0, total: 0 });
+  const [heldVotes, setVotes] = useState<Record<string, string>>({});
   // The answers were read at least once (a short issue counts them; the tally cannot leave the starter out).
   const [votesKnown, setVotesKnown] = useState(false);
-  const [myVote, setMyVote] = useState<'up' | 'down' | null>(null);
+  const [heldVote, setMyVote] = useState<'up' | 'down' | null>(null);
   // The reader's answer is known once the first read is in (the box reads it itself until then).
   const [answerKnown, setAnswerKnown] = useState(false);
-  const [voting, setVoting] = useState(false);
+  // What stood before an answer that is on its way. It stays on the page until the answer is in: a first
+  // answer waits some seconds for the reader's node to join, and nobody may think that it is saved.
+  const [before, setBefore] = useState<{ tally: Tally; votes: Record<string, string>; mine: 'up' | 'down' | null } | null>(null);
+  const voting = before !== null;
+  const tally = before?.tally ?? heldTally;
+  const votes = before?.votes ?? heldVotes;
+  const myVote = before ? before.mine : heldVote;
+  const [reads] = useState(readOrder);
   // The buttons stay pressable while an answer is on its way (they keep focus);
   // this stops a second press from sending another.
   const votingNow = useRef(false);
 
   const fetchData = useCallback(async () => {
     if (!serverUrl || !publicKey || !contractId) return;
+    const turn = reads.start();
     try {
       const [tallyRes, votesRes] = await Promise.all([
         api.getTally(serverUrl, publicKey, contractId) as Promise<Tally | null>,
@@ -120,6 +136,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
           return null;
         }),
       ]);
+      if (!reads.lands(turn)) return;
       const resolvedTally = tallyRes || { up: 0, down: 0, total: 0 };
       setTally(resolvedTally);
       // Published for the readers of this issue's tally elsewhere (the move
@@ -138,7 +155,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
     } catch (err) {
       reportError('ProblemVoteFlow', err);
     }
-  }, [serverUrl, publicKey, contractId, parentContractId, dispatch]);
+  }, [serverUrl, publicKey, contractId, parentContractId, dispatch, reads]);
 
   useLoadWhenReady(fetchData, isReady);
 
@@ -154,12 +171,30 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   const upIds = useMemo(() => seconders(votes, publicKey), [votes, publicKey]);
   usePersonNames(upIds, communityId);
 
+  // Closing the page now would lose the answer: the browser asks first.
+  useEffect(() => {
+    if (!voting) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [voting]);
+  // An answer that was on its way when the page closed.
+  const [answeredAgain, setAnsweredAgain] = useState(false);
+  const cutOff = useMemo(
+    () => (contractId && !sendingNow.has(contractId) ? readDraft<string>(sentFrom(contractId), 'problem') : null),
+    [contractId],
+  );
+  const unsent = !!cutOff && !answeredAgain && answerKnown && !closed && (myVote ?? 'none') !== cutOff;
+
   const handleVote = async (direction: 'up' | 'down') => {
     if (closed || !serverUrl || !publicKey || !contractId || voting || votingNow.current) return;
     votingNow.current = true;
-    setVoting(true);
+    setBefore({ tally, votes, mine: myVote });
+    setAnsweredAgain(true);
+    sendingNow.add(contractId);
+    writeDraft(sentFrom(contractId), 'problem', myVote === direction ? 'none' : direction);
 
-    // Optimistic update
+    // Worked out now, shown once the answer is in.
     const prevTally = { ...tally };
     const prevVotes = votes;
     const prevVote = myVote;
@@ -198,8 +233,10 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
       setMyVote(prevVote);
       fail('ProblemVoteFlow', err, 'mechanisms.problem.voteFailed', 'We could not confirm your answer. {detail}');
     } finally {
+      sendingNow.delete(contractId);
+      clearDraft(sentFrom(contractId), 'problem');
       votingNow.current = false;
-      setVoting(false);
+      setBefore(null);
     }
   };
 
@@ -304,6 +341,11 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
       <div>
         {!answerInBox && <h3 className={styles.heading}>{short ? msgText(t, tn, SHORT.matterHeading()) : t('mechanisms.problem.heading', 'Is this a shared problem?')}</h3>}
         {closed && <p className={styles.closed}>{t('pathway.problem.closed', 'This step is closed. You can still read it.')}</p>}
+        <p role="status" className={voting || unsent ? styles.sending : undefined}>
+          {voting
+            ? t('pathway.problem.sending', 'Sending your answer. Keep this page open.')
+            : unsent && t('pathway.problem.unsent', 'Your answer is not saved: the page closed while it was being sent. Please answer again.')}
+        </p>
         {/* While an answer is on its way the buttons are aria-disabled, not
             disabled: a disabled button drops keyboard focus to the page.
             handleVote ignores presses until the answer is in. On the issue

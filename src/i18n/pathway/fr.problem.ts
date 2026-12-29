@@ -40,6 +40,8 @@ const fr: Dictionary = {
   'pathway.problem.sourcesCount.one': "Source ({n})",
   'pathway.problem.sourcesCount.other': "Sources ({n})",
   'pathway.problem.closed': "Cette étape est terminée. Vous pouvez encore la lire.",
+  'pathway.problem.sending': "Envoi de votre réponse. Gardez cette page ouverte.",
+  'pathway.problem.unsent': "Votre réponse n'est pas enregistrée : la page s'est fermée pendant l'envoi. Veuillez répondre de nouveau.",
   'pathway.problem.secondedBy': "Appuyé par {names}.",
   'pathway.problem.secondedByMore.one': "Appuyé par {names} et {n} autre personne.",
   'pathway.problem.secondedByMore.other': "Appuyé par {names} et {n} autres personnes.",
