@@ -10,7 +10,7 @@ import { agreement } from '../ballot/handin.ts';
 const ME = `0x${'a'.repeat(40)}`;
 const COMMUNITY = `0x${'c'.repeat(64)}`;
 const [ONE, TWO] = ['https://one.test', 'https://two.test'];
-type Answer = { ok: boolean; status: number; message: string };
+type Answer = { ok: boolean; status?: number; message: string };
 const TOOK: Answer = { ok: true, status: 200, message: 'held' };
 const BUSY: Answer = { ok: false, status: 429, message: 'this box is busy; try again in a minute' };
 
@@ -150,6 +150,26 @@ test('a box that is busy gets the same text again; one that stays busy means not
   says = () => TOOK;
   assert.equal(await settle(M.castSecretVote(stuck, COMMUNITY, [3, 0])), 'sent');
   assert.deepEqual([...new Set([...texts, ...handed.map((h) => h.text)])], ['ballot-30']);
+});
+
+test('voting has closed only when every box that answers says so', async () => {
+  const CLOSED: Answer = { ok: false, status: 409, message: 'The poll is closed' };
+  const AWAY: Answer = { ok: false, message: 'no answer' };
+  const outcome = async (one: Answer, two: Answer) => {
+    const state = await openVote();
+    says = (box) => (box === ONE ? one : two);
+    const how = await M.castSecretVote(state, COMMUNITY, [3, 0]);
+    return [how, M.myBallot(state, ME)?.sentAt === 0];
+  };
+  assert.deepEqual(await outcome(CLOSED, CLOSED), ['closed', true]);
+  assert.deepEqual(await outcome(CLOSED, AWAY), ['closed', true]);
+  assert.deepEqual(await outcome(AWAY, CLOSED), ['closed', true]);
+  // Neither answered, or one refused for a reason of its own: it can go again.
+  assert.deepEqual(await outcome(AWAY, AWAY), ['failed', true]);
+  assert.deepEqual(await outcome(CLOSED, { ok: false, status: 400, message: 'Unknown roll' }), ['failed', true]);
+  // The paper was used elsewhere, and one box took it: as before.
+  assert.deepEqual(await outcome(CLOSED, { ok: false, status: 409, message: 'This voter has already voted' }), ['used', true]);
+  assert.deepEqual(await outcome(CLOSED, TOOK), ['sent', false]);
 });
 
 test('the eleventh ballot paper is refused by name, before the passkey is asked (H4-8)', async () => {

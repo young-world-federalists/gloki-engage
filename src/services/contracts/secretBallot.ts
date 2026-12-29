@@ -796,10 +796,17 @@ export async function checkWithEveryBox(states: readonly SecretBallotState[]): P
 /**
  * How handing a ballot in went: `sent` (a box said it took it), `kept`
  * (made and kept, not sent, as asked), `failed` (it is kept, and has to go
- * again: a box did not take its part, or no box took it)
+ * again: a box did not take its part, or no box took it), `closed` (every box
+ * that answered says voting has closed: it does not go again)
  * or `used` (the ballot paper had already been used from another device).
  */
-export type CastOutcome = 'sent' | 'kept' | 'failed' | 'used';
+export type CastOutcome = 'sent' | 'kept' | 'failed' | 'used' | 'closed';
+
+/** Whether every box that answered says the poll is closed. A box that gave no answer has no say; one that is busy or refuses for another reason has. */
+function saidClosed(answers: readonly BoxAnswer[]): boolean {
+  const answered = answers.filter((a) => a.ok || !!a.status);
+  return answered.length > 0 && answered.every((a) => !a.ok && a.status === 409 && /poll is closed/i.test(a.message));
+}
 
 export interface CastOptions {
   /**
@@ -991,6 +998,7 @@ async function castNow(
   } else {
     answers = await submitBallotCode(boxes, code!);
   }
+  if (saidClosed(answers)) return 'closed';
   // A box that is away, or refuses its part, leaves the others holding what they cannot finish alone:
   // then the ballot goes to every box unsealed as well. Not when a box is only busy (429): anyone can
   // make a box busy, and must not be able to make devices give up the sealed way by that. A ballot that
@@ -1016,7 +1024,7 @@ async function castNow(
     saveReceipt(agent, link, { ...now, used: true });
     return 'used';
   }
-  return 'failed';
+  return saidClosed(answers) ? 'closed' : 'failed';
 }
 
 const storedReceipt = (receipt: BallotReceipt, commitment: string, code: string): StoredReceipt => ({

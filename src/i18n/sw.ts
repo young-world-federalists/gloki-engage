@@ -1169,6 +1169,7 @@ const sw: Dictionary = {
   'mechanisms.secret.castDiffer': 'Kuna jambo lisiloeleweka kuhusu kura hii: haionekani hapa jinsi inavyoonekana kwa masanduku ya kura, au haikuandaliwa jinsi kura huandaliwa. Hakuna kura iliyoandaliwa. Huenda mtu anajaribu kuwatambua wapiga kura. Mjulishe mwandaaji na walinzi wa masanduku.',
   'mechanisms.secret.castUnchecked': 'Masanduku yote mawili ya kura lazima yathibitishe kura hii kabla kura haijaandaliwa, na moja bado halijafanya hivyo. Hakuna kura iliyoandaliwa. Jaribu tena baada ya dakika chache.',
   'mechanisms.secret.castUnsent': 'Sanduku moja la kura halikuchukua sehemu yake ya kura yako. Kura imehifadhiwa kwenye kifaa hiki ikiwa imefungwa. Itume tena: inahesabiwa mara moja tu.',
+  'mechanisms.secret.castClosed': 'Upigaji kura umefungwa: masanduku ya kura hayapokei tena kura kwa upigaji kura huu.',
   'mechanisms.secret.castEarlier': 'Kivinjari hiki kilikuwa tayari kimeandaa kura yako kwa upigaji kura huu, kwa hiyo hakuna kura ya pili iliyoandaliwa. Mioyo uliyoweka sasa hivi haimo.',
   'mechanisms.secret.sendWaitsBoxes': 'Kutuma kunasubiri masanduku ya kura yathibitishe kura hii.',
   'mechanisms.secret.sendWaitsVoters': 'Kutuma kunasubiri ukurasa huu usome nani anaweza kupiga kura.',
