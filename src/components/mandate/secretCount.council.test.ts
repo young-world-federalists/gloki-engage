@@ -32,6 +32,8 @@ test('the result counts a secret vote again on this device, and lets a member co
   assert.match(source, /recountPoll\(/);
   assert.match(source, /mechanisms\.secret\.recountDiffers/);
   assert.match(source, /countPoll\(/);
+  // A counted sentence has only its forms in the dictionaries: asked for as a plain one, it comes out in English.
+  assert.doesNotMatch(source, /[^a-z]t\('mechanisms\.secret\.(countingBody|resultsBody|spoiled|strangersTitle)'/);
   // The reader's own ballot plays no part in it: the reads are the same for every reader.
   assert.doesNotMatch(source, /myBallot|myChoices|receipts/);
 });

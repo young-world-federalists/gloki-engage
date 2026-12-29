@@ -42,7 +42,7 @@ async function readVote(serverUrl: string, publicKey: string, issueId: string, f
 
 /** After the close, while the result is not out: any member can open the ballots when the boxes have not. */
 const CountTheBallots: React.FC<{ issueId: string; refresh: () => void }> = ({ issueId, refresh }) => {
-  const { t, locale } = useI18n();
+  const { t, tn, locale } = useI18n();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const [vote, setVote] = useState<Reading | null>(null);
@@ -93,7 +93,10 @@ const CountTheBallots: React.FC<{ issueId: string; refresh: () => void }> = ({ i
     <div className={styles.stack}>
       <p className={styles.note}>
         {done > 0
-          ? t('mechanisms.secret.countingBody', '{done} of {cast} ballots are counted. The others could not be opened yet. If that stays so, the result stands from {date}.', { done, cast: poll.cast, date: formatDateTime(poll.openingEndsAt * 1000, locale) })
+          ? tn('mechanisms.secret.countingBody', done, {
+            one: '{done} of {cast} ballots is counted. The others could not be opened yet. If that stays so, the result stands from {date}.',
+            other: '{done} of {cast} ballots are counted. The others could not be opened yet. If that stays so, the result stands from {date}.',
+          }, { done, cast: poll.cast, date: formatDateTime(poll.openingEndsAt * 1000, locale) })
           : t('mechanisms.secret.closedLate', 'The ballot boxes have not counted yet. Any member can start the count.')}
       </p>
       {canCount && (
