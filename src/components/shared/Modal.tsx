@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
@@ -59,6 +59,8 @@ const Modal: React.FC<ModalProps> = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [bodyIsStop, setBodyIsStop] = useState(false);
   const titleId = useId();
   const t = useT();
   const stackId = useRef<symbol>(Symbol('modal'));
@@ -161,6 +163,23 @@ const Modal: React.FC<ModalProps> = ({
     };
   }, [isOpen, fullScreen]);
 
+  // Text taller than the dialog, with no control in it to Tab to: the text itself
+  // becomes a Tab stop, so the arrow keys can scroll it. It stays one while it has
+  // focus, or a turned phone would drop focus out of the dialog.
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!isOpen || !body) return;
+    const measure = () => {
+      const hasControl = Array.from(body.querySelectorAll<HTMLElement>('*')).some((el) => el.tabIndex >= 0 && el.offsetParent !== null);
+      setBodyIsStop(document.activeElement === body || (!hasControl && body.scrollHeight > body.clientHeight + 1));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    [body, ...Array.from(body.children)].forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [isOpen, children]);
+
   if (!isOpen) return null;
 
   return createPortal(
@@ -195,7 +214,18 @@ const Modal: React.FC<ModalProps> = ({
             <X size={20} />
           </button>
         </div>
-        <div className={styles.body}>{children}</div>
+        <div
+          ref={bodyRef}
+          className={styles.body}
+          {...(bodyIsStop && {
+            tabIndex: 0,
+            role: 'region',
+            'aria-labelledby': title != null ? titleId : undefined,
+            'aria-label': title == null ? ariaLabel : undefined,
+          })}
+        >
+          {children}
+        </div>
         {footer && <div className={styles.footer}>{footer}</div>}
       </div>
     </div>,

@@ -76,6 +76,11 @@
   padding: 0 $spacing-xl;
   overflow-y: auto;
   color: $text;
+
+  // Long text is a Tab stop (Modal.tsx). The dialog would clip an outer ring.
+  &:focus-visible {
+    outline-offset: -$focus-ring-width;
+  }
 }
 
 .footer {
