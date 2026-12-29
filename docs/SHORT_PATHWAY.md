@@ -54,6 +54,7 @@ how far the opening got, and again before it repeats a call. The vote cannot sta
 
 - Dates show from the first day, in each reader's time zone.
 - A date moves later, never earlier. The dates after it move by the same time.
+  A move of whole days keeps each date's time of day on the mover's device, also over a clock change.
 - The vote cannot start before `solutionsUntil`. Solutions stay open until someone starts it.
 - Opening solutions more than 24 hours late moves the later dates along, so solutions keep their full time.
   "Around our meetings" never moves by itself: its dates are meetings.
