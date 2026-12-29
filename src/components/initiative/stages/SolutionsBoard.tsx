@@ -21,7 +21,7 @@ import { rankWriters, eligibleAssessors } from '../../../utils/writerRank';
 import { Button, ContextCard, UserIdentity, Modal, SourceLinks, SourcesInput } from '../../shared';
 import NewItemsPill from '../../shared/NewItemsPill';
 import StageGate from '../../community/StageGate';
-import type { SourceLink } from '../../../utils/sources';
+import { checkSources, type SourceLink } from '../../../utils/sources';
 import type { CauseRank } from '../../../utils/causes';
 import { useI18n } from '../../../i18n';
 import { voteRules } from '../../../services/pathway/decisions';
@@ -640,7 +640,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
       const metrics = reviewMetrics.map((m) => m.trim()).filter(Boolean);
       await api.addExpertReview(
         serverUrl, publicKey, contractId, reviewFor, metrics,
-        reviewNote.trim() || undefined, reviewAssessment.trim() || undefined, reviewSources, reviewCredentials.trim() || undefined,
+        reviewNote.trim() || undefined, reviewAssessment.trim() || undefined, links.sources, reviewCredentials.trim() || undefined,
       );
       resetReview();
       await fetchData();
@@ -700,6 +700,8 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
   );
 
   // ─── The board ──────────────────────────────────────────────────────────────
+  // Presses of the button with a wrong source: `SourcesInput` says so at the row.
+  const [reviewSourceTry, setReviewSourceTry] = useState(0);
   const community = communityName || t('pathway.solutions.thisCommunity', 'this community');
   const ruleNeedsBacker = ballot.kind === 'rule' && ballot.needsBacker;
   const countLine = (
@@ -708,6 +710,11 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
       {onBallotCount !== null && (
         <>
           <span aria-hidden="true"> · </span>
+    const links = checkSources(reviewSources);
+    if (links.bad.length > 0) {
+      setReviewSourceTry((n) => n + 1);
+      return;
+    }
           {ballot.kind === 'rule'
             ? tn('pathway.solutions.willBeOnBallot', onBallotCount, { one: '{n} will be on the ballot', other: '{n} will be on the ballot' })
             : tn('pathway.solutions.wereOnBallot', onBallotCount, { one: '{n} was on the ballot', other: '{n} were on the ballot' })}
@@ -826,7 +833,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
                 aria-label={t('mechanisms.approval.metricPlaceholder', 'A measurable indicator')}
                 onChange={(e) => setReviewMetrics((prev) => prev.map((v, j) => (j === i ? e.target.value : v)))} />
             ))}
-            <SourcesInput value={reviewSources} onChange={setReviewSources} label={t('mechanisms.approval.reviewSourcesLabel', 'Evidence (optional)')} />
+            <SourcesInput value={reviewSources} onChange={setReviewSources} attempt={reviewSourceTry} label={t('mechanisms.approval.reviewSourcesLabel', 'Evidence (optional)')} />
             <textarea className={styles.input} value={reviewNote} maxLength={500} rows={2}
               aria-label={t('mechanisms.approval.reviewNotePlaceholder', 'A short review note (optional)')}
               onChange={(e) => setReviewNote(e.target.value)} />
