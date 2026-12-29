@@ -10,7 +10,7 @@ import { hydratePreferences } from '../store/slices/preferencesSlice';
 import { eventStreamService } from '../services/eventStream';
 import { endSession, resume, signIn, signOut } from '../services/ibc';
 import { isUnreachable } from '../services/errorText';
-import { parseStoredUser, readStoredUser } from '../services/storedUser';
+import { KEY_FORGOTTEN_KEY, parseStoredUser, readStoredUser } from '../services/storedUser';
 import { forgetInvite } from '../utils/inviteMessage';
 // The one small module, not the pilot's whole facade: this file is in every build's first load.
 import { forgetInvite as forgetRoundInvite } from '../services/pilot/invite';
@@ -99,14 +99,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         await dispatch(initializeUser()).unwrap();
       })
       .catch((err) => {
+        // Meanwhile another tab signed someone else in: that session is theirs, not
+        // this tab's to end, and this page is about to reload as them.
+        const kept = readStoredUser();
+        const replaced = kept !== null && kept.publicKey.toLowerCase() !== storedUser.publicKey.toLowerCase();
         const message = err instanceof Error ? err.message : String(err);
         // A node that does not answer is not a session that ended: the stored
         // session stays, so a reload resumes it once the node is back. Any other
         // failure drops it. (The same test as the sign-in page's "unreachable".)
-        if (!isUnreachable(err)) store('user', null);
+        if (!isUnreachable(err) && !replaced) store('user', null);
         // Only the text is left for the sign-in page: it says so where the words alone would not.
-        store('loginError', isUnreachable(err) && !isUnreachable(message) ? `unreachable: ${message}` : message);
-        store('loginErrorFrom', null);
+        if (!replaced) {
+          store('loginError', isUnreachable(err) && !isUnreachable(message) ? `unreachable: ${message}` : message);
+          store('loginErrorFrom', null);
+        }
         endSession();
         // They have an account: the sign-in page must not offer to create one.
         setBetaDoor(null);
@@ -141,11 +147,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const login = async (serverUrl: string) => {
     // Until the node's window has answered, the signed-out page stays on screen
     // and shows its own waiting and error states.
-    let signedIn = false;
+    let signedIn: string | null = null;
     try {
       setIsSigningIn(true);
       const publicKey = await signIn(serverUrl);
-      signedIn = true;
+      signedIn = publicKey;
       // Signed in. From here the app shows its loading screen while the account
       // loads, as it does when a stored session resumes.
       setIsLoading(true);
@@ -158,6 +164,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       // mounts again now: leave it the reason, the way a failed resume does.
       if (signedIn) {
         endSession();
+        // They approved, and only the node fell silent: keep who they are and on
+        // which node, as a failed resume does. The page then stays on that node
+        // (another one would replace the key they approved), and a reload resumes.
+        if (isUnreachable(error)) store('user', JSON.stringify({ publicKey: signedIn, serverUrl }));
         store('loginError', error.message);
         // Not a session that ended: the page must not say "sign in again".
         store('loginErrorFrom', 'login');
@@ -205,6 +215,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       ])
       : Promise.resolve();
     void forgotten.then(signOut).finally(() => {
+      store(KEY_FORGOTTEN_KEY, String(Date.now()));
+      store(KEY_FORGOTTEN_KEY, null);
       clearAllDrafts(); // again: a form closing may have kept its words
       window.location.reload();
     });

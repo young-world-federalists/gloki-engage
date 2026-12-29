@@ -86,7 +86,7 @@ export function errorText(err: unknown, t: TFunction): string {
     case 'noAnswer':
       return t('error.noAnswer', 'We did not get an answer. We do not know if it went through. Check your connection, then reload the page to see before you try again.');
     case 'otherAccount':
-      return t('error.otherAccount', 'You approved this with a different account from the one you use here, so it was not done for this account. Sign out, then sign in with the account you want to use.');
+      return t('error.otherAccount', 'You approved this with a different account from the one you use here, so it was not done for this account. Your node’s window still shows the other account. Open your node’s own page, press “Sign out” there, then come back here and try again.');
     case 'popupBlocked':
       return t('error.popupBlocked', 'Your browser blocked the window from your node. Press the button again.');
     case 'signedOut':

@@ -21,3 +21,9 @@ test('an answer that was lost never says that nothing went through', () => {
   assert.equal(errorKind(lost), 'noAnswer');
   assert.match(errorText(lost, english), /We do not know if it went through/);
 });
+
+test('approving with another account sends the person to the node\'s own sign-out, not to Gloki\'s', () => {
+  const words = errorText(coded('approved with another account', 'other-account'), english);
+  assert.match(words, /not done for this account/);
+  assert.match(words, /node’s own page, press “Sign out” there/);
+});

@@ -277,11 +277,11 @@ async function renewTrust(a: IbcApp, method?: string): Promise<boolean> {
     try {
       await askTrust(a, TRUSTED_SOURCES, 'renewTrust');
     } catch (err) {
-      if (errorCode(err) === 'dismissed') {
+      // Nothing was opened, or it was approved as someone else: this person has not answered yet.
+      if (['dismissed', 'other-account'].includes(errorCode(err) ?? '')) {
         trustAskedThisPage = false;
         throw err;
       }
-      if (errorCode(err) === 'other-account') throw err;
       return false;
     }
     markTrustCurrent(a);
@@ -536,6 +536,34 @@ async function openedApp(node: string): Promise<IbcApp> {
 }
 
 /**
+ * `trusting`, with a limit on its last step only: once the person has approved
+ * on an app that acted for no one yet (`agent` is set then), the client asks the
+ * node one more question. The time the person takes is theirs. When the limit
+ * passes, this app is given up, so that the late answer never lands in the next try.
+ */
+async function connectedInTime<T>(a: IbcApp, trusting: Promise<T>): Promise<T> {
+  if (a.agent) return trusting;
+  let settled = false;
+  const note = () => { settled = true; };
+  trusting.then(note, note);
+  let look: ReturnType<typeof setInterval> | undefined;
+  const approved = new Promise<void>((resolve) => {
+    look = setInterval(() => { if (a.agent) resolve(); }, 500);
+  });
+  try {
+    await Promise.race([trusting, approved]);
+  } finally {
+    clearInterval(look);
+  }
+  try {
+    return await withTimeLimit(trusting, NODE_ANSWERS_WITHIN_MS, () => a.ibc?.close());
+  } catch (err) {
+    if (!settled && app === a) closeApp();
+    throw err;
+  }
+}
+
+/**
  * From a click: the user signs in (or creates an identity) on their node, and
  * trusts the app with its contract sources, in one approval. Resolves with
  * their agent id. The user may leave sources out there: the app then asks
@@ -545,7 +573,7 @@ export async function signIn(node: string): Promise<string> {
   sessionTurn += 1;
   sessionAgent = null;
   let a = await openedApp(node);
-  await approval(() => a.trust(trustRequest(TRUSTED_SOURCES))).catch((err) => {
+  await approval(() => connectedInTime(a, a.trust(trustRequest(TRUSTED_SOURCES)))).catch((err) => {
     throw contractError(err);
   });
   const agent = a.agent;
@@ -654,10 +682,15 @@ export async function read(
   contract: string,
   method: string,
   values: Record<string, unknown> = {},
-  { at, host, unchangedBy }: CallOptions & { host?: ContractHost; unchangedBy?: ReadonlySet<string> } = {},
+  { at, host, unchangedBy, limitMs }: CallOptions & {
+    host?: ContractHost;
+    unchangedBy?: ReadonlySet<string>;
+    /** How long the user's own node may take for its silent answer; the person's own time on its page is not counted. */
+    limitMs?: number;
+  } = {},
 ): Promise<unknown> {
   try {
-    if (await holds(contract)) return await sharedOwnRead(contract, method, values, { at }, unchangedBy);
+    if (await holds(contract)) return await sharedOwnRead(contract, method, values, { at, limitMs }, unchangedBy);
     if (host) return await politePublicRead(host, contract, method, values, { at });
   } catch (err) {
     throw contractError(err);
@@ -692,14 +725,20 @@ function askForRead<T>(pressed: boolean, refusalsBefore: number, ask: () => Prom
   return mine;
 }
 
+type OwnReadOptions = CallOptions & { limitMs?: number };
+
 /** A read of the user's copy: silent if they allowed it, otherwise approved on their node's page. */
-async function ownRead(contract: string, method: string, values: Record<string, unknown>, { at }: CallOptions): Promise<unknown> {
+async function ownRead(contract: string, method: string, values: Record<string, unknown>, { at, limitMs }: OwnReadOptions): Promise<unknown> {
   const a = connected();
+  const silently = () => {
+    const answer = a.ibc!.read(contract, method, values, { at });
+    return limitMs ? withTimeLimit(answer, limitMs) : answer;
+  };
   const pressed = clickTask;
   const refusals = readRefusals;
   const renewals = trustRenewals;
   try {
-    return await a.ibc!.read(contract, method, values, { at });
+    return await silently();
   } catch (err) {
     if (!needsApproval(err)) throw err;
   }
@@ -713,7 +752,7 @@ async function ownRead(contract: string, method: string, values: Record<string, 
   if (renewed) {
     stillActing(a);
     try {
-      return await a.ibc!.read(contract, method, values, { at });
+      return await silently();
     } catch (err) {
       if (!needsApproval(err)) throw err;
     }
@@ -764,10 +803,10 @@ function sharedOwnRead(
   contract: string,
   method: string,
   values: Record<string, unknown>,
-  { at }: CallOptions,
+  { at, limitMs }: OwnReadOptions,
   unchangedBy?: ReadonlySet<string>,
 ): Promise<unknown> {
-  if (unsettled(contract)) return ownRead(contract, method, values, { at });
+  if (unsettled(contract)) return ownRead(contract, method, values, { at, limitMs });
   const key = JSON.stringify([contract, at ?? '', method, values]);
   const recent = recentOwnReads.get(key);
   const writes = writesThatMatter(contract, unchangedBy);
@@ -779,7 +818,7 @@ function sharedOwnRead(
   if (recentOwnReads.size > 500) {
     for (const [k, r] of recentOwnReads) if (now - r.at >= UNCHANGED_KEEP_MS) recentOwnReads.delete(k);
   }
-  const value = ownRead(contract, method, values, { at });
+  const value = ownRead(contract, method, values, { at, limitMs });
   recentOwnReads.set(key, { at: now, writes, breaks: streamBreaks, keepable: streamStatus === 'open', value });
   value.catch(() => {
     if (recentOwnReads.get(key)?.value === value) recentOwnReads.delete(key);

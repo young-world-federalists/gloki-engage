@@ -24,3 +24,10 @@ export function readStoredUser(): StoredUser | null {
     return null;
   }
 }
+
+/**
+ * Written and removed at once when a sign-out has deleted the app's key in this
+ * browser. Only a tab on the sign-in page listens: it prepared that key, and signing
+ * in with it would leave nothing for the next load to resume.
+ */
+export const KEY_FORGOTTEN_KEY = 'gloki.keyForgotten';

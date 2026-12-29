@@ -3,6 +3,7 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 import { getContracts } from '../../services/api';
 import type { IContract } from '../../services/interfaces';
 import { isUnreachable } from '../../services/errorText';
+import { withTimeLimit } from '../../utils/timeLimit';
 import type { RootState } from '../index';
 import {
   findDigitalAgentContract,
@@ -67,6 +68,9 @@ export const initializeUser = createAsyncThunk(
   }
 );
 
+/** How long the node may take to answer with the person's profile: the loading screen waits for it. */
+const PROFILE_ANSWERS_WITHIN_MS = 20_000;
+
 // Fetch contracts (for refreshing)
 export const fetchContracts = createAsyncThunk(
   'user/fetchContracts',
@@ -100,8 +104,9 @@ export const fetchContracts = createAsyncThunk(
       const which = { serverUrl, publicKey, contractId: profileContract.id };
       try {
         // Their own copy, or else the public one, for a node that would have to ask them first.
-        const profile = await readDigitalAgentProfile(which)
-          .catch(() => readDigitalAgentProfile({ ...which, publicly: true }));
+        // A node that hangs is given up both times: "could not read it", never "has none".
+        const profile = await readDigitalAgentProfile({ ...which, limitMs: PROFILE_ANSWERS_WITHIN_MS })
+          .catch(() => withTimeLimit(readDigitalAgentProfile({ ...which, publicly: true }), PROFILE_ANSWERS_WITHIN_MS));
         if (stillThem()) dispatch(setDigitalAgentProfile({ profile, contractId: profileContract.id }));
       } catch (error) {
         console.error('[fetchContracts] Failed to read digital agent profile contract:', error);

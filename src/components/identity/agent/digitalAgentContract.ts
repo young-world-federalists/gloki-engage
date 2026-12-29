@@ -92,16 +92,19 @@ export async function readDigitalAgentProfile({
   publicKey,
   contractId,
   publicly = false,
+  limitMs,
 }: {
   serverUrl: string;
   publicKey: string;
   contractId: string;
   publicly?: boolean;
+  /** How long the person's own node may take to answer (services/ibc.ts `read`). */
+  limitMs?: number;
 }): Promise<DigitalAgentProfileFields | null> {
   const host = { server: serverUrl, agent: publicKey };
   const result = (await (publicly
     ? publicRead(host, contractId, 'get_profile')
-    : read(contractId, 'get_profile', {}, { host }))) as Record<string, unknown> | null;
+    : read(contractId, 'get_profile', {}, { host, limitMs }))) as Record<string, unknown> | null;
   if (!result) return null;
   const kind = result.accountKind as AccountKind;
   return {

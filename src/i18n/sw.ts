@@ -1913,7 +1913,7 @@ const sw: Dictionary = {
   'error.network': 'Angalia muunganisho wako kisha ujaribu tena.',
   'error.windowClosed': 'Dirisha la nodi yako lilifungwa kabla hatujapata jibu. Hatujui kama kitendo kilikamilika. Pakia ukurasa upya uangalie kabla ya kujaribu tena.',
   'error.noAnswer': 'Hatukupata jibu. Hatujui kama kitendo kilikamilika. Angalia muunganisho wako, kisha pakia ukurasa upya uone hali ilivyo kabla ya kujaribu tena.',
-  'error.otherAccount': 'Umekubali kwa akaunti tofauti na unayotumia hapa, kwa hiyo kitendo hakikufanywa kwa akaunti hii. Toka, kisha uingie kwa akaunti unayotaka kutumia.',
+  'error.otherAccount': 'Umekubali kwa akaunti tofauti na unayotumia hapa, kwa hiyo kitendo hakikufanywa kwa akaunti hii. Dirisha la nodi yako bado linaonyesha akaunti hiyo nyingine. Fungua ukurasa wa nodi yako, bonyeza “Sign out” (ondoka) hapo, kisha urudi hapa ujaribu tena.',
   'error.popupBlocked': 'Kivinjari chako kimezuia dirisha la nodi yako. Bonyeza kitufe tena.',
   'error.signedOut': 'Umetoka. Ingia tena, kisha ujaribu tena.',
   'error.notFound': 'Hiki hakikupatikana kwenye mtandao. Huenda kinatoka kwenye toleo la zamani la programu.',
