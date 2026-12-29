@@ -157,7 +157,7 @@ export const Counting: React.FC = () => {
           ))}
           {error !== null && (
             <Banner tone="error" title={organizerErrorText(t, error)}>
-              {isUnsure(error) || errorCode(error) === 'other-account' ? null : t('pilot.organize.count.failed', 'If it fails again, call both people who run the ballot boxes. Both are needed to open the ballots.')}
+              {isUnsure(error) || ['other-account', 'clock'].includes(errorCode(error) ?? '') ? null : t('pilot.organize.count.failed', 'If it fails again, call both people who run the ballot boxes. Both are needed to open the ballots.')}
             </Banner>
           )}
           <div className={styles.actions}>

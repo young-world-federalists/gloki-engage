@@ -2,6 +2,7 @@ import React, { lazy, useCallback, useEffect, useMemo, useRef, useState } from '
 import { Route, Routes, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import { CircleAlert } from 'lucide-react';
 import { Button, EmptyState } from '../../components/shared';
+import { errorCode, errorText } from '../../components/pilot/shared/errorText';
 import RoundHeader from '../../components/pilot/shared/RoundHeader';
 import RoundSteps from '../../components/pilot/shared/RoundSteps';
 import { toStartOfPage } from '../../components/pilot/shared/startOfPage';
@@ -62,7 +63,9 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
 
   const [round, setRound] = useState<Round | null>(null);
   const [ballots, setBallots] = useState<TwoBallotState | null>(null);
-  const [failed, setFailed] = useState(false);
+  // Why the last read of the round, and of its polls, failed; null after a good one.
+  const [failed, setFailed] = useState<{ error: unknown } | null>(null);
+  const [ballotsFailed, setBallotsFailed] = useState<{ error: unknown } | null>(null);
   const [now, look] = useVoteTime();
   // An answer that comes after the page was left is dropped.
   const mounted = useRef(true);
@@ -77,12 +80,12 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
       const next = await readRound(ref);
       if (!mounted.current) return;
       setRound(next);
-      setFailed(false);
+      setFailed(null);
     } catch (error) {
       console.error('[Pilot] could not read the round', error);
       if (!mounted.current) return;
       if (saved) setRound((last) => last && { ...last, ...saved });
-      setFailed(true);
+      setFailed({ error });
     }
   }, [ref]);
 
@@ -90,9 +93,12 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
     if (!ref) return;
     try {
       const next = await readTwoBallots(ref);
-      if (mounted.current) setBallots(next);
+      if (!mounted.current) return;
+      setBallots(next);
+      setBallotsFailed(null);
     } catch (error) {
       console.error('[Pilot] could not read the two ballots', error);
+      if (mounted.current) setBallotsFailed({ error });
     }
   }, [ref]);
 
@@ -105,12 +111,12 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
         .then((next) => {
           if (!current) return;
           setRound(next);
-          setFailed(false);
+          setFailed(null);
           look();
         })
         .catch((error) => {
           console.error('[Pilot] could not read the round', error);
-          if (current) setFailed(true);
+          if (current) setFailed({ error });
         });
     };
     read();
@@ -130,8 +136,15 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
     if (!ref || !hasBallot) return;
     let current = true;
     readTwoBallots(ref)
-      .then((next) => { if (current) setBallots(next); })
-      .catch((error) => console.error('[Pilot] could not read the two ballots', error));
+      .then((next) => {
+        if (!current) return;
+        setBallots(next);
+        setBallotsFailed(null);
+      })
+      .catch((error) => {
+        console.error('[Pilot] could not read the two ballots', error);
+        if (current) setBallotsFailed({ error });
+      });
     return () => { current = false; };
   }, [ref, hasBallot]);
 
@@ -195,7 +208,9 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
           <EmptyState
             icon={<CircleAlert size={48} aria-hidden />}
             title={t('pilot.shared.roundMissing.title', 'This round cannot be opened')}
-            message={t('pilot.shared.roundMissing.body', 'The link may be wrong, the round may belong to a community you have not joined, or its server may be offline.')}
+            message={failed && errorCode(failed.error) === 'clock'
+              ? errorText(t, failed.error)
+              : t('pilot.shared.roundMissing.body', 'The link may be wrong, the round may belong to a community you have not joined, or its server may be offline.')}
             action={
               <div className={styles.actions}>
                 {ref && <Button onClick={() => void reload()}>{t('pilot.shared.tryAgain', 'Try again')}</Button>}
@@ -227,6 +242,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
     ref,
     round,
     ballots,
+    wrongClock: !!ballotsFailed && errorCode(ballotsFailed.error) === 'clock' ? errorText(t, ballotsFailed.error) : null,
     phase,
     isOrganizer,
     reload,

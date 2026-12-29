@@ -38,7 +38,7 @@ const BallotVisit: React.FC = () => {
   const navigate = useNavigate();
   const demo = useDemoMode();
   const me = useAppSelector((s) => s.user.publicKey);
-  const { ref, round, ballots, reloadBallots } = useRound();
+  const { ref, round, ballots, wrongClock, reloadBallots } = useRound();
 
   if (!round.ballot) {
     return (
@@ -52,7 +52,7 @@ const BallotVisit: React.FC = () => {
       </Notice>
     );
   }
-  if (!ballots || ballots.status === 'none') return <Waiting onAgain={reloadBallots} />;
+  if (!ballots || ballots.status === 'none') return <Waiting wrongClock={wrongClock} onAgain={reloadBallots} />;
   const { approval, quadratic } = ballots;
   if (ballots.status === 'unusable' || !approval || !quadratic) return <Unusable cause={ballots.cause} onAgain={reloadBallots} />;
   const key = visitKey(demo, me, ref.round, approval.labels);
@@ -60,7 +60,7 @@ const BallotVisit: React.FC = () => {
 };
 
 /** The round has a ballot and the layout is reading it. A failed read is silent there, so this says it. */
-const Waiting: React.FC<{ onAgain: () => Promise<void> }> = ({ onAgain }) => {
+const Waiting: React.FC<{ wrongClock: string | null; onAgain: () => Promise<void> }> = ({ wrongClock, onAgain }) => {
   const { t } = useI18n();
   const [late, setLate] = useState(false);
   useEffect(() => {
@@ -75,7 +75,7 @@ const Waiting: React.FC<{ onAgain: () => Promise<void> }> = ({ onAgain }) => {
       title={t('pilot.vote.unread.title', 'Your ballots did not load')}
       actions={<Button onClick={() => { setLate(false); void onAgain(); }}>{t('pilot.vote.again', 'Try again')}</Button>}
     >
-      <p>{t('pilot.vote.unread.body', 'The round’s server may be slow or your connection may be weak. Nothing was sent.')}</p>
+      <p>{wrongClock ?? t('pilot.vote.unread.body', 'The round’s server may be slow or your connection may be weak. Nothing was sent.')}</p>
     </Notice>
   );
 };

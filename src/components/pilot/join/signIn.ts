@@ -25,7 +25,7 @@ export function pilotSignIn(t: TFunction) {
     nodeAddress: t('pilot.join.signin.serverAddress', 'Address of your server'),
     nodeAddressInvalid: t('pilot.join.signin.serverInvalid', 'Enter a full address, like https://your-server.org.'),
     nodeReads: t('pilot.join.signin.serverReads', 'Whoever runs your server can read what you store on it. It is not encrypted yet.'),
-    closedBody: t('pilot.join.signin.closed', 'You are not signed in. You can try again. If the window showed an error, the server may be down. Try again in a few minutes.'),
+    closedBody: t('pilot.join.signin.closed', 'You are not signed in. You can try again. If the window showed an error, check the date and time on this device. If they are right, the server may be down: try again in a few minutes.'),
     unreachableTitle: t('pilot.join.signin.unreachable', 'We cannot reach the server'),
     refusedTitle: t('pilot.join.signin.refused', 'The server did not sign you in'),
     refusedBody: t('pilot.join.signin.refusedBody', 'Try again. If you chose a different server, check its address.'),
