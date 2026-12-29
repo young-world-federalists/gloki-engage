@@ -15,7 +15,7 @@ const sw: Dictionary = {
   'pilot.organize.create.contextHint': "Kwa nini uamuzi unafanywa sasa, na matokeo yatatumikaje. Maelezo haya yatakuwa ya umma pamoja na matokeo.",
   'pilot.organize.create.unfinishedTitle': "Raundi ipo, lakini kanuni zake bado hazijahifadhiwa",
   'pilot.organize.create.unfinished': "Hakuna anayeweza kuifungua kabla ya hapo. Angalia tarehe na kanuni kwenye ukurasa huu, kisha uzihifadhi. Hii haiundi raundi ya pili.",
-  'pilot.organize.create.noAnswer': "Hatukupata jibu, kwa hiyo raundi haijakamilika. Ulichoandika bado kipo hapa. Bonyeza “Unda raundi” mara nyingine. Nakala ambayo haijakamilika inaweza kubaki kwenye jumuiya. Hiyo si raundi, na hakuna anayeweza kupiga kura humo.",
+  'pilot.organize.create.noAnswer': "Hatukupata jibu, kwa hiyo raundi haijakamilika. Ulichoandika bado kipo hapa. Bonyeza “Unda raundi” mara nyingine. Nakala ambayo haijakamilika inaweza kubaki kwenye jumuiya. Hiyo si raundi.",
   'pilot.organize.fixAbove': "Kuna jambo la kurekebisha hapo juu. Limewekwa alama nyekundu.",
   'pilot.organize.create.rulesNoAnswer': "Hatukupata jibu, kwa hiyo hatujui kama kanuni zimehifadhiwa. Bonyeza “Hifadhi kanuni” mara nyingine. Kufanya hivyo mara mbili hakubadilishi chochote.",
   'pilot.organize.create.saveRules': "Hifadhi kanuni",
