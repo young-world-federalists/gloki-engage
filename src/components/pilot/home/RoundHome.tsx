@@ -145,14 +145,16 @@ const RoundHome: React.FC = () => {
 
       <Section title={t('pilot.home.dates.title', 'Dates')}>
         <ul className={styles.rows}>
-          <li className={styles.row}>
-            <h3 className={styles.rowTitle}>{t('pilot.home.dates.join', 'Join and write by')}</h3>
-            <p className={styles.rowMeta}>
-              {whenText(settings.joinBy, locale)}
-              {writing && <>{', '}<Countdown to={settings.joinBy} /></>}
-            </p>
-            {writing && <p className={styles.rowMeta}>{t('pilot.home.dates.late', 'Anyone who joins later cannot vote.')}</p>}
-          </li>
+          {!round.ballot && (
+            <li className={styles.row}>
+              <h3 className={styles.rowTitle}>{t('pilot.home.dates.join', 'Join and write by')}</h3>
+              <p className={styles.rowMeta}>
+                {whenText(settings.joinBy, locale)}
+                {writing && <>{', '}<Countdown to={settings.joinBy} /></>}
+              </p>
+              {writing && <p className={styles.rowMeta}>{t('pilot.home.dates.late', 'Anyone who joins later cannot vote.')}</p>}
+            </li>
+          )}
           <li className={styles.row}>
             <h3 className={styles.rowTitle}>{t('pilot.home.closes', 'Voting closes')}</h3>
             <p className={styles.rowMeta}>

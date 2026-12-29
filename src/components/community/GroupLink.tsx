@@ -5,7 +5,7 @@ import { useT } from '../../i18n';
 import { Banner, Button, useToast } from '../shared';
 import { communityEdition, type CommunityEdition } from '../../services/contracts/glokiEngageCommunity';
 import { ensureMyDoor } from '../../services/contracts/communityDoor';
-import { errorKind, errorText, reportError } from '../../services/errorText';
+import { failureText, reportError } from '../../services/errorText';
 import { inviteLink } from '../../utils/inviteMessage';
 import styles from './GettingIn.module.scss';
 
@@ -60,10 +60,8 @@ const GroupLink: React.FC<GroupLinkProps> = ({ communityId }) => {
       setReady({ id: communityId, edition: mine?.edition ?? (await communityEdition(communityId)), door });
     } catch (err) {
       reportError('GroupLink', err);
-      // A window closed early: nobody knows whether the door was made, and the sentence says so.
-      setProblem(errorKind(err) === 'windowClosed'
-        ? errorText(err, t)
-        : t('council.b.group.failed', 'Your group link was not made. {error}', { error: errorText(err, t) }));
+      // No answer: nobody knows whether the door was made, and the sentence says so.
+      setProblem(failureText(err, t, (error) => t('council.b.group.failed', 'Your group link was not made. {error}', { error })));
     } finally {
       setMaking(false);
     }

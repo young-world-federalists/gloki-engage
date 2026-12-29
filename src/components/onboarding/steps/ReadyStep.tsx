@@ -8,6 +8,7 @@ import { SmartImage } from '../../shared/connectivity';
 import { accountKindLabel } from '../accountKinds';
 import AddToHomeScreen from '../../identity/AddToHomeScreen';
 import { currentPlace } from '../../../utils/homeScreen';
+import { isBeta } from '../../../appMode';
 import styles from './steps.module.scss';
 
 interface Props {
@@ -16,7 +17,7 @@ interface Props {
   onExplore: () => void;
   onViewAgent: () => void;
   onConsentNudge: () => void;
-  /** S42 — beta only: "Get verified" becomes the primary action and `onExplore` opens the forum. */
+  /** In the beta, and for someone a vouch link brought here: asking for the vouch becomes the primary action. */
   onVerify?: () => void;
   /** The person came from an invitation: going back to it is the next step. Named by `joinName` when the invitation names its community. */
   onJoin?: () => void;
@@ -125,7 +126,7 @@ const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, 
               {t('beta.ready.ask', 'Ask someone who knows you')}
             </Button>
             <Button variant="secondary" fullWidth onClick={onExplore} disabled={saving}>
-              {t('beta.forum.open', 'Open the forum')}
+              {isBeta ? t('beta.forum.open', 'Open the forum') : t('onboarding.cta.explore', 'Explore Gloki')}
             </Button>
           </>
         ) : (

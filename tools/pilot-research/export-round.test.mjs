@@ -88,6 +88,28 @@ test('a published round becomes an export the dataset is built from', async () =
   assert.match(buildDataset(data, []).files['proposals.csv'], /Peace,not_recorded,2,1,4,2,/);
 });
 
+test('a long list of ballots is read in pages a node can answer, each ballot once', async () => {
+  // The three real ballots over and over: what is tested is the reading, so the recount is not.
+  const { ballots } = node.polls[1];
+  for (const [count, firsts] of [[3, [1]], [50, [1, 51]], [120, [1, 51, 101]]]) {
+    const asked = [];
+    const read = async (host, contract, method, values, options) => {
+      if (method !== 'get_ballots' || values.poll_id !== 1) return node.read(host, contract, method, values, options);
+      asked.push(values.first);
+      // About 140 is where a node of ibc 0.3.0 gives up; half of that leaves room.
+      if (values.limit > 70) throw new Error('out of gas');
+      return Array.from({ length: count }, (_, i) => ballots[i % ballots.length]).slice(values.first - 1, values.first - 1 + values.limit);
+    };
+    let recounted;
+    const recount = async (poll, list) => { if (poll.id === 1) recounted = list.map((b) => b.number); return { agrees: true }; };
+    const round = await readPublishedRound(read, REF, { ...using, recount });
+    assert.equal(round.polls.approval.cast, count);
+    assert.equal(round.polls.approval.choices.length, count);
+    assert.deepEqual(recounted, Array.from({ length: count }, (_, i) => i + 1));
+    assert.deepEqual(asked, firsts);
+  }
+});
+
 test('a count this machine cannot confirm is refused', async () => {
   const totals = node.polls[1].record.totals;
   node.polls[1].record.totals = ['3', '2'];
@@ -123,6 +145,15 @@ test('the address is read from the page’s link or its three parts', () => {
   assert.deepEqual(recordAddress([`${NODE}/`, AGENT, RECORD]), REF);
   assert.throws(() => recordAddress(['https://app.example/round/1']), /not the address/);
   assert.throws(() => recordAddress([NODE, AGENT, 'demo-pilot-record']), /not the address/);
+});
+
+test('a link that a mail or chat tool decoded, folded or encoded again is read too, as the page reads it', () => {
+  const path = `${encodeURIComponent(NODE)}/${AGENT}/${RECORD}`;
+  for (const rest of [`${NODE}/${AGENT}/${RECORD}`, `${NODE.replace('//', '/')}/${AGENT}/${RECORD}`, path.replace(/%/g, '%25'), `${NODE}/${AGENT}/${RECORD}/?x=1#top`]) {
+    assert.deepEqual(recordAddress([`https://app.example/result/${rest}`]), REF, rest);
+  }
+  assert.throws(() => recordAddress([`https://app.example/result/${NODE}/${AGENT}`]), /not the address/);
+  assert.throws(() => recordAddress([`https://app.example/result/%E0%A4%A/${AGENT}/${RECORD}`]), /not the address/);
 });
 
 test('the ballot network setting gives the chain and the boxes', () => {

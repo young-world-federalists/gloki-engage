@@ -10,6 +10,7 @@ import {
   type BallotKind, type BallotReceipt, type BoxCheck, type Draft, type PollState, type SendProgress, type TwoBallotState,
 } from '../../../services/pilot';
 import { useAppSelector } from '../../../store/hooks';
+import { fromIcon } from '../join/fromIcon';
 import { LoadState, useLoad, whenText } from '../shared';
 import ApprovalBallot from './ApprovalBallot';
 import BallotBadge from './BallotBadge';
@@ -244,8 +245,12 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
       }
     }
     setSentBefore(before);
+    // A ballot that was filled in and left out of this Send keeps its choices: it can still be added.
+    const left = ([decides, compares] as BallotKind[])
+      .find((kind) => !kinds.includes(kind) && !sent(kind) && arrived.every((r) => r.kind !== kind) && Object.keys(visit[kind]).length > 0);
+    const done: Visit = left ? { ...NEW_VISIT, [left]: visit[left] } : NEW_VISIT;
+    const next: Visit = failed.length === 0 ? done : { ...visit, ...choices, failed };
     // Written here and not in an effect: the person may have left the page meanwhile.
-    const next: Visit = failed.length === 0 ? NEW_VISIT : { ...visit, ...choices, failed };
     keepVisit(storeKey, next);
     setVisit(next);
     setAnswered({ over: ballots, receipts: arrived });
@@ -314,6 +319,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
         title={t('pilot.vote.noPaper.title', 'This device has no ballot for this round')}
         actions={<Button onClick={() => navigate(paths.roundPath(ref))}>{t('pilot.vote.toHome', 'Back to the round')}</Button>}
       >
+        {fromIcon(t) && <p>{fromIcon(t)}</p>}
         <p>{t('pilot.vote.noPaper.other', 'If you joined on another device or in another browser, your ballot paper is there. Vote from the device and browser you joined with.')}</p>
         <p>{t('pilot.vote.noPaper.late', 'If you joined after voting opened, you cannot vote in this round. The list of voters was fixed when voting opened. You can still follow the round and see the result.')}</p>
         <p>{t('pilot.vote.noPaper.neither', 'If neither is true, tell the organizer. You may be missing from the list of voters.')}</p>

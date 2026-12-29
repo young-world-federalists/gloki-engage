@@ -41,7 +41,10 @@ export interface UseAllInitiativesResult {
    * have, and nothing is swapped for a spinner (O2 2.6 C1).
    */
   isLoading: boolean;
-  /** True when at least one community's list of issues was asked for and did not arrive. */
+  /**
+   * True when at least one community's list of issues was asked for and did not arrive, or when
+   * there is nothing to show only because every issue listed did not answer.
+   */
   hasError: boolean;
   /** Asks again for the lists that did not arrive. Call it from a click only, never from an effect. */
   retry: () => void;
@@ -213,12 +216,20 @@ export function useAllInitiatives(): UseAllInitiativesResult {
       .map((c) => c.id),
     [communityContracts, communityCollaborations, collaborationsLoading],
   );
+  // Issues that are listed and did not answer. They count as a failure only while no issue at all is
+  // here: "no issues yet" would then be false. One issue whose node is gone for good is no alarm on every visit.
+  const issuesAway = useAppSelector((s) => s.communities.issuesAway);
+  const awayIds = useMemo(
+    () => communityContracts.filter((c) => issuesAway[c.id] > 0).map((c) => c.id),
+    [communityContracts, issuesAway],
+  );
+  const onlyAway = awayIds.length > 0 && baseInitiatives.length === 0;
   // The asked-once keys stay as they are, so the effect above still never asks twice: only this
   // call, made on a click, reads again.
   const retry = useCallback(() => {
     if (!serverUrl || !publicKey) return;
-    failedIds.forEach((contractId) => dispatch(fetchCollaborations({ serverUrl, publicKey, contractId })));
-  }, [serverUrl, publicKey, failedIds, dispatch]);
+    [...failedIds, ...awayIds].forEach((contractId) => dispatch(fetchCollaborations({ serverUrl, publicKey, contractId })));
+  }, [serverUrl, publicKey, failedIds, awayIds, dispatch]);
 
-  return { initiatives, isLoading, hasError: failedIds.length > 0, retry };
+  return { initiatives, isLoading, hasError: failedIds.length > 0 || onlyAway, retry };
 }

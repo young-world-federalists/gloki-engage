@@ -288,9 +288,18 @@ export function readRound(ref: RoundRef): Promise<Round> {
   });
 }
 
-/** One read per issue the community lists; an issue whose node does not answer is left out. */
-async function roundsOf(community: string): Promise<RoundSummary[]> {
+/** What a look for rounds found, and why it may have missed some: the reads nobody answered. */
+interface Look {
+  rounds: RoundSummary[];
+  unread: unknown[];
+}
+
+const isGone = (err: unknown): boolean => /no such contract/i.test(messageOf(err));
+
+/** One read per issue the community lists; an issue whose node does not answer is left out and noted. */
+async function roundsOf(community: string): Promise<Look> {
   const [refs, details] = await Promise.all([getInitiativeRefs(community), getCommunityDetails({ contractId: community })]);
+  const unread: unknown[] = [];
   const found = await Promise.all(refs.map(async (r): Promise<RoundSummary | null> => {
     const ref: RoundRef = { server: r.address, agent: r.agent, community, round: r.contract };
     listed.add(listedKey(ref));
@@ -301,22 +310,31 @@ async function roundsOf(community: string): Promise<RoundSummary[]> {
       return { ref, title: state.title, communityName: details?.name ?? '', phase: phaseFrom(state, settings) };
     } catch (err) {
       console.warn('[Pilot] an issue could not be read:', err);
+      if (!isGone(err)) unread.push(err);
       return null;
     }
   }));
-  return found.filter((r): r is RoundSummary => r !== null);
+  return { rounds: found.filter((r): r is RoundSummary => r !== null), unread };
+}
+
+/** The rounds that were found. None found while something did not answer is not "no round": it fails, so the person can try again. */
+function roundsIn(looks: Look[]): RoundSummary[] {
+  const rounds = looks.flatMap((l) => l.rounds);
+  const unread = looks.flatMap((l) => l.unread);
+  if (rounds.length === 0 && unread.length > 0) throw pilotError('unreachable', 'the rounds could not be read', unread[0]);
+  return rounds;
 }
 
 export function listRounds(community: string): Promise<RoundSummary[]> {
   return coded(async () => {
     signedIn();
-    if (community) return roundsOf(community);
+    if (community) return roundsIn([await roundsOf(community)]);
     const mine = (await myContracts()).filter((c) => isGlokiEngageCommunityContract({ contract: c.contract ?? '' }));
-    const each = await Promise.all(mine.map((c) => roundsOf(c.id).catch((err) => {
+    return roundsIn(await Promise.all(mine.map((c) => roundsOf(c.id).catch((err): Look => {
       console.warn('[Pilot] a community could not be read:', err);
-      return [];
-    })));
-    return each.flat();
+      // One that answers "members only" has let the person go: it holds no round of theirs.
+      return { rounds: [], unread: isGone(err) || /members only/i.test(messageOf(err)) ? [] : [err] };
+    }))));
   });
 }
 

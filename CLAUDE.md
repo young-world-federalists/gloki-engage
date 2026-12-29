@@ -164,7 +164,7 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   > node; there's no `agent` argument.
   - **Resilience**: 30s deploy timeout, stale deploying recovery on mount, cancellation-safe. Diagnostic logs prefixed `[FlowContract]`.
 - `flowContractsSlice` (`flows/shared/flowContractsSlice.ts`): localStorage-backed contract ID cache
-- `preferencesSlice` (`store/slices/preferencesSlice.ts`): localStorage-backed starred/hidden community IDs
+- `preferencesSlice` (`store/slices/preferencesSlice.ts`): localStorage-backed starred/hidden community IDs, kept per agent id
 - Profiles at `state.communities.profiles[publicKey]`; fields: `firstName`, `lastName`, `userPhoto`, `userBio`, `country?`
 - Auth at `state.user.serverUrl`/`publicKey`
   > **IBC-GO (2026-11-19):** `publicKey` now holds the user's agent id (a checksummed `0x…` address), and
@@ -241,7 +241,8 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
 - **Home screen and passkeys** (26 Dec 2026, `utils/homeScreen.ts`): on an iPhone or iPad the home screen icon
   keeps storage of its own, apart from Safari or Chrome (sign-in, waiting invitation, ballot papers). So the sign-in page
   and the pilot's invite page suggest the icon before this browser has had an account (`HomeScreenFirst.tsx`), the
-  invitation goes along by copy and paste (`PasteLink.tsx` in the icon opens only links to this site), and "Stay in
+  invitation goes along by copy and paste (`PasteLink.tsx` in the icon only ever loads this site: a link to it, or an
+  invitation read out of a link with any host, which is never contacted), and "Stay in
   Safari" puts it away for good. Never make it a gate. On Android the icon shares the browser's storage: offered at the
   end of the welcome steps (`AddToHomeScreen.tsx`, `services/installPrompt.ts`). The manifest says `standalone` and has
   square 192 and 512 pixel icons; an icon already saved on an iPhone keeps its old picture until removed, and removing it
@@ -329,7 +330,8 @@ docs/DEMO_MODE.md).
   and a small script in `index.html` for the first load): a publish replaces every hashed file, so an open
   page asks for files that are gone. The page reloads once by itself, never when the person has typed text
   that is not sent, and never twice within five minutes; otherwise it shows a notice with a Reload button.
-  Keep both rules. It does not make publishing during a round safe: still never publish during one.
+  Keep both rules. The site is asked first (29 Dec 2026): while it does not answer, the page is never reloaded,
+  not even by the button, and the notice speaks of the connection, not of an update. It does not make publishing during a round safe: still never publish during one.
 - **Production build runs `tsc -b`** — fix all TS errors before pushing
 - Contracts are immutable after deploy — new methods only reach contracts deployed afterwards
 - The real contracts live in `src/assets/contracts/` (`gloki_engage_*`, `digital_agent_contract.py`,

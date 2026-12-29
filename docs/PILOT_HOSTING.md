@@ -126,7 +126,8 @@ order. Whether this was already done for the main site was not checked.
 
 Two settings are fixed in that workflow and not in the table: `VITE_BASE_PATH=/` (the site is at the root of its
 domain; without it the build is made for `/gloki-engage/`) and `VITE_SITE_URL` (the address a pasted link shows).
-The pilot build has words of its own for a pasted link, and no picture.
+The pilot build has words and a picture of its own for a pasted link (`PREVIEWS` in `vite.config.ts`, `public/og-pilot.png`).
+The picture shows only when `VITE_SITE_URL` is set.
 
 Sign-in from this address, by reading the code (22 December 2026; not yet tried on a phone): the passkey
 window opens on the person's own node and is bound to that node's name, so it works from any app address; the

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GATE, isBusy, readGates, type GateClock } from './readGate.ts';
+import { errorKind } from './errorText.ts';
 
 /** A clock the test moves by hand. */
 function handClock() {
@@ -106,6 +107,23 @@ test('a node that stays busy is given up on', async () => {
   await advance(120_000);
   await failed;
   assert.equal(tries, GATE.tries);
+});
+
+test('a read given up on says "could not find out", never that there is nothing or that the reader may not', async () => {
+  // Pages take 'refused' and 'notFound' for the network's answer (IssuePage.access.ts); these are none.
+  const answers = ['notFound', 'refused'];
+  for (const message of ['too many public reads: slow down', 'the node is busy with public reads: try again']) {
+    assert.ok(!answers.includes(errorKind(new Error(message))), message);
+  }
+  let late: unknown;
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = ((run: () => void) => real(run, 0)) as typeof setTimeout;
+  try {
+    late = await readGates(handClock().clock)('n', () => new Promise(() => {})).catch((err: unknown) => err);
+  } finally {
+    globalThis.setTimeout = real;
+  }
+  assert.equal(errorKind(late), 'network');
 });
 
 test('tells the node\'s refusals from other errors', () => {

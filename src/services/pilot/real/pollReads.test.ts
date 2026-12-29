@@ -28,6 +28,10 @@ globalThis.localStorage = memoryStorage();
 const nothing = () => { throw new Error('not part of this test'); };
 const failure = { name: 'refused' };
 
+/** The community's ballot papers: 1 to 3 are on the roll, 3 replaced since by 4, and 5 was taken after voting opened. */
+const [ANA, BEN, CLEO, DANA] = ['1', '2', '3', '4'].map((n) => `0x${n.repeat(40)}`);
+const papers = [[ANA, 1n], [BEN, 2n], [CLEO, 3n], [CLEO, 4n], [DANA, 5n]].map(([agent, commitment]) => ({ agent, commitment }));
+
 interface Link { contract: string; poll: number }
 const poll = (id: number) => ({
   id, kind: id === 1 ? 'approval' : 'quadratic', labels, credits: 100, minRoll: 3, closesAt: CLOSE / 1000, opensAt: CLOSE / 1000 + 60,
@@ -60,7 +64,7 @@ const { readTwoBallots, checkBoxes, sendBallots } = await loadStubbed<Module>('.
     },
     ownReading: async (state: { link: Link }) => ({ digest: `digest ${state.link.poll}`, scope: BigInt(state.link.poll) }),
     checkWithEveryBox: async (states: unknown[]) => states.map(() => 'agree'),
-    readPapers: async () => ({}), crowdOf: () => ({ peers: 3, strangers: 0, absent: 0 }), enrolmentOf: async () => 'here',
+    readPapers: async () => ({ papers }), crowdOf: () => ({ peers: 3, strangers: 0, absent: 0 }), enrolmentOf: async () => 'here',
     myBallot: (state: { link: Link }, agent: string) => kept.get(`${agent}/${state.link.poll}`) ?? null,
     myBallotCommitment: () => '0x1',
     // The boxes promise the ledger for ten minutes before the close: days away here.
@@ -131,4 +135,11 @@ test('the close ends the quiet: everyone reads the count', async () => {
   await sendBallots(ref, choices, () => {});
   assert.deepEqual(await opened(CLOSE - 1000), []);
   assert.deepEqual(await opened(CLOSE), all);
+});
+
+test('the voter list names who is on it, not who joined after voting opened, and asks for nothing more', async () => {
+  asked = [];
+  const { voters } = await readTwoBallots(ref);
+  assert.deepEqual(voters, [ANA, BEN, CLEO]);
+  assert.ok(asked.every((request) => all.includes(request)));
 });

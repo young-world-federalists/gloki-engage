@@ -13,6 +13,8 @@
 // On Android an icon runs in the browser it came from and shares its storage, so there the icon
 // is only a shortcut and may be added at any time.
 import { inAppBrowser } from '../services/pilot/inAppBrowser.ts';
+import { openedLinkKind } from './openedLink.ts';
+import { agentToAsk } from './vouchRequest.ts';
 
 /**
  * Where this page runs, as far as the home screen goes:
@@ -27,6 +29,13 @@ export type HomeScreenPlace =
   | { kind: 'android' }
   | { kind: 'other' };
 
+/** An iPhone or iPad, whichever browser it is. A Mac has no touch screen; an iPad that says it is one has. */
+const isApplePhone = (userAgent: string, touchPoints: number): boolean =>
+  /\((?:iPhone|iPad|iPod)/.test(userAgent) || (/\(Macintosh/.test(userAgent) && touchPoints > 1);
+
+/** This device's own, for calls that do not name it (0 outside a browser). */
+const touchPointsHere = (): number => (typeof navigator === 'undefined' ? 0 : (navigator.maxTouchPoints ?? 0));
+
 /**
  * `standalone`: `matchMedia('(display-mode: standalone)')` or iOS's `navigator.standalone`.
  * `touchPoints`: `navigator.maxTouchPoints`, which tells an iPad that calls itself a Mac from a Mac.
@@ -34,8 +43,7 @@ export type HomeScreenPlace =
 export function homeScreenPlace(userAgent: string, standalone: boolean, touchPoints = 0): HomeScreenPlace {
   if (standalone) return { kind: 'installed' };
   if (inAppBrowser(userAgent) !== null) return { kind: 'other' };
-  const apple = /\((?:iPhone|iPad|iPod)/.test(userAgent) || (/\(Macintosh/.test(userAgent) && touchPoints > 1);
-  if (apple) {
+  if (isApplePhone(userAgent, touchPoints)) {
     const browser = /\bCriOS\//.test(userAgent)
       ? 'chrome'
       : /\b(?:FxiOS|EdgiOS|OPiOS|OPT|DuckDuckGo|YaBrowser)\//.test(userAgent)
@@ -48,19 +56,19 @@ export function homeScreenPlace(userAgent: string, standalone: boolean, touchPoi
 }
 
 /** Which password manager usually keeps a passkey made here, for one line on the sign-in page. */
-export function passkeyKeeper(place: HomeScreenPlace, userAgent: string): 'apple' | 'google' | null {
+export function passkeyKeeper(place: HomeScreenPlace, userAgent: string, touchPoints = touchPointsHere()): 'apple' | 'google' | null {
   if (place.kind === 'iphone') return 'apple';
   if (place.kind === 'android') return 'google';
   if (place.kind === 'installed') {
-    if (/\((?:iPhone|iPad|iPod)/.test(userAgent)) return 'apple';
+    if (isApplePhone(userAgent, touchPoints)) return 'apple';
     if (/\bAndroid\b/.test(userAgent)) return 'google';
   }
   return null;
 }
 
-/** A phone or tablet: the node's page opens over Gloki, not as a window behind it. */
-export const onPhone = (place: HomeScreenPlace, userAgent: string): boolean =>
-  place.kind === 'iphone' || place.kind === 'android' || (place.kind === 'installed' && /\b(?:iPhone|iPad|iPod|Android)\b/.test(userAgent));
+/** A phone or tablet, a chat app's own browser there included: the node's page opens over Gloki, not as a window behind it. */
+export const onPhone = (place: HomeScreenPlace, userAgent: string, touchPoints = touchPointsHere()): boolean =>
+  place.kind === 'iphone' || place.kind === 'android' || isApplePhone(userAgent, touchPoints) || /\bAndroid\b/.test(userAgent);
 
 /**
  * The address inside this site that a pasted text points at (path, query and fragment), or null.
@@ -82,6 +90,19 @@ export function siteLinkIn(text: string, origin: string, base: string): string |
   const root = base.replace(/\/$/, '');
   if (root && url.pathname !== root && !url.pathname.startsWith(`${root}/`)) return null;
   return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/**
+ * The page's own address when a link to something inside brought the person here (an issue, a
+ * community, a result, or a verified person's page to ask for a vouch), or null. An invitation is
+ * not among them: the sign-in page hands that one over itself, with its key. The address is
+ * returned as it stands, what follows the "#" included.
+ */
+export function linkToCarry(href: string, base: string): string | null {
+  const url = new URL(href);
+  if (openedLinkKind(url.pathname, base)) return href;
+  const asks = url.pathname === `${base.replace(/\/$/, '')}/identity/verification/request`;
+  return asks && agentToAsk(url.searchParams.get('ask') ?? '') ? href : null;
 }
 
 // ─── In the browser ─────────────────────────────────────────────────────────
@@ -115,7 +136,8 @@ export function chooseBrowser(): void {
 
 /**
  * Whether this browser has been used for an account before. Someone who signed in here keeps
- * their ballot papers here, so the icon (a fresh start) is not suggested to them.
+ * their ballot papers here, so the icon (a fresh start) is not suggested to them. The sign-in
+ * page writes this only once a sign-in has worked: a press alone made no account.
  */
 export function signedInHereBefore(): boolean {
   try {

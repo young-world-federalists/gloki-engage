@@ -261,7 +261,7 @@ const Dates: React.FC<{ roundRef: RoundRef }> = ({ roundRef }) => {
           return (
             <>
               <dl className={styles.dateList}>
-                {moments.datesOf(round).map((m) => (
+                {moments.stillToCome(round, moments.datesOf(round)).map((m) => (
                   <div key={m.key} className={styles.date}>
                     <dt>{moments.momentTitle(m.key, phrases)}</dt>
                     <dd>{whenText(m.at, locale)}</dd>

@@ -8,4 +8,4 @@ export const votesText = (t: TFunction, n: number): string =>
   n === 1 ? t('pilot.vote.votes.one', '1 vote') : t('pilot.vote.votes.many', '{n} votes', { n });
 
 export const creditsText = (t: TFunction, n: number): string =>
-  n === 1 ? t('pilot.vote.credits.one', '1 credit') : t('pilot.vote.credits.many', '{n} credits', { n });
+  n === 0 ? t('pilot.vote.credits.zero', '0 credits') : n === 1 ? t('pilot.vote.credits.one', '1 credit') : t('pilot.vote.credits.many', '{n} credits', { n });

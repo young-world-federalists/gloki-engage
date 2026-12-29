@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   checksumAgent, decodeAgent, decodeInviteRef, decodeIssue, decodeResult, encodeAgent, encodeInviteRef, encodeIssue,
-  encodeResult, expandShortPath, shortCodeIn, type InviteRef,
+  encodeResult, cutShortLink, expandShortPath, shortCodeIn, type InviteRef,
 } from './shortLink.ts';
-import { inviteFromText, invitePath, parseInvite, type Invite } from './inviteMessage.ts';
+import { inviteFromText, invitePath, inviteToShow, isCutInvite, parseInvite, pastedInvitePath, type Invite } from './inviteMessage.ts';
 
 const NODE1 = 'https://node1.globaldemocracyinitiative.org';
 // EIP-55's own example.
@@ -97,14 +97,73 @@ test('old long invitation links still read', () => {
   assert.deepEqual(parseInvite(code, `#k=${KEY}`), INVITE);
 });
 
-test('a cut, padded or changed code opens the page without it, never a wrong one', () => {
+test('a cut, padded or changed code opens the page and says so, never a wrong one', () => {
   const code = encodeInviteRef(INVITE)!;
   for (const bad of [code.slice(0, -5), `${code}AA`, `A${code.slice(1)}`, '', '!!!', 'x'.repeat(5000)]) {
     const out = expandShortPath('/j', `#${bad}`, invitePath);
-    assert.ok(out === '/identity/join' || out === invitePath(decodeInviteRef(bad)!), `${bad.slice(0, 20)} gave ${out}`);
+    assert.ok(out === '/identity/join?invite=cut' || out === invitePath(decodeInviteRef(bad)!), `${bad.slice(0, 20)} gave ${out}`);
   }
   assert.equal(expandShortPath('/i', '#AAAA', invitePath), '/');
   assert.equal(expandShortPath('/v', '', invitePath), '/identity/verification/request');
   assert.equal(expandShortPath('/initiative/x', '#AAAA', invitePath), null);
   assert.equal(expandShortPath('/', '', invitePath), null);
+});
+
+test('a short link that was cut off, down to nothing after its "#" too, is called not complete', () => {
+  const codes = {
+    '/i': encodeIssue({ server: NODE1, agent: AGENT, community: COMMUNITY, issue: ISSUE })!,
+    '/r': encodeResult({ community: COMMUNITY, issue: ISSUE })!,
+    '/j': encodeInviteRef(INVITE)!,
+    '/v': encodeAgent(AGENT)!,
+  };
+  const kinds = { '/i': 'issue', '/r': 'result', '/j': 'invite', '/v': 'vouch' };
+  for (const at of ['/i', '/r', '/j', '/v'] as const) {
+    assert.equal(cutShortLink(at, `#${codes[at]}`), null);
+    assert.equal(cutShortLink(at, `#${codes[at].slice(0, -5)}`), kinds[at]);
+    assert.equal(cutShortLink(at, '#!!'), kinds[at]);
+    assert.equal(cutShortLink(at, ''), kinds[at]);
+    assert.equal(cutShortLink(`${at}/`, '#'), kinds[at]);
+    // What a chat app or a tracker leaves at the end changes nothing.
+    for (const tail of ['.', ')', '*', '…', '%E2%80%A6', '%20', '&fbclid=IwAR0-x_1']) {
+      assert.equal(cutShortLink(at, `#${codes[at]}${tail}`), null, `${at} ${tail}`);
+      assert.equal(expandShortPath(at, `#${codes[at]}${tail}`, invitePath), expandShortPath(at, `#${codes[at]}`, invitePath));
+    }
+  }
+  assert.equal(cutShortLink('/identity/join', '#abc'), null);
+  // The address a cut invitation leads to is one the join page and the sign-in page call incomplete.
+  const cut = new URL(`${SITE}${expandShortPath('/j', `#${codes['/j'].slice(0, -5)}`, invitePath)}`);
+  assert.equal(isCutInvite(cut.pathname, cut.search), true);
+  assert.equal(expandShortPath('/j', '', invitePath), `${cut.pathname}${cut.search}`);
+});
+
+test('the invitation in the address wins over a kept one, also when it is damaged', () => {
+  const kept: Invite = { ...INVITE, name: 'From before' };
+  const code = /invite=([\w-]+)/.exec(invitePath(INVITE))![1];
+  assert.deepEqual(inviteToShow(code, `#k=${KEY}`, () => kept), INVITE);
+  assert.equal(inviteToShow(code.slice(0, -40), '', () => kept), null);
+  assert.equal(inviteToShow('cut', '', () => kept), null);
+  assert.equal(inviteToShow('', '', () => kept), null);
+  assert.equal(inviteToShow(null, '', () => kept), kept);
+  assert.equal(inviteToShow(null, '', () => null), null);
+  assert.equal(isCutInvite('/gloki-engage/identity/join', `?invite=${code}`), false);
+  assert.equal(isCutInvite('/gloki-engage/identity/join', '?demo=true'), false);
+  assert.equal(isCutInvite('/welcome', '?invite=CODE'), false);
+});
+
+test('a link with a tracking parameter or a stuck full stop keeps its key when pasted', () => {
+  const code = encodeInviteRef(INVITE)!;
+  const long = `${SITE}${invitePath(INVITE)}`;
+  for (const text of [
+    `${SITE}/j?fbclid=abc#${code}`, `${SITE}/j/#${code}`, `${SITE}/j#${code}.`, long.replace('#', '&fbclid=abc#'), `${long}.`,
+  ]) assert.deepEqual(inviteFromText(text), INVITE, text);
+  assert.deepEqual(parseInvite(/invite=([\w-]+)/.exec(long)![1], `#k=${KEY}.`), INVITE);
+  // A key that is too long is no key.
+  assert.equal(parseInvite(/invite=([\w-]+)/.exec(long)![1], `#k=${KEY}0`)?.key, '');
+});
+
+test('an invitation from the other Gloki site opens on this one, its key after the "#" only', () => {
+  const path = pastedInvitePath(`Amina invites you.\nhttps://staging.example/gloki-engage/j#${encodeInviteRef(INVITE)!}`, '/app/');
+  assert.equal(path, `/app${invitePath(INVITE)}`);
+  assert.equal(path!.split('#')[0].includes(KEY), false);
+  assert.equal(pastedInvitePath('https://example.org/something', '/'), null);
 });
