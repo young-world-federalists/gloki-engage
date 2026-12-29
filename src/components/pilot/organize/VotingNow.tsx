@@ -3,7 +3,7 @@ import { useI18n } from '../../../i18n';
 import { openBallots, research, type PollState } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner, Button } from '../../shared';
-import { Countdown, Section, isUnsure } from '../shared';
+import { Countdown, Section, errorCode, isUnsure } from '../shared';
 import Fold from './Fold';
 import { toStartOfPage } from '../shared/startOfPage';
 import { methodName, organizerErrorText } from './words';
@@ -157,7 +157,7 @@ export const Counting: React.FC = () => {
           ))}
           {error !== null && (
             <Banner tone="error" title={organizerErrorText(t, error)}>
-              {isUnsure(error) ? null : t('pilot.organize.count.failed', 'If it fails again, call both people who run the ballot boxes. Both are needed to open the ballots.')}
+              {isUnsure(error) || errorCode(error) === 'other-account' ? null : t('pilot.organize.count.failed', 'If it fails again, call both people who run the ballot boxes. Both are needed to open the ballots.')}
             </Banner>
           )}
           <div className={styles.actions}>
