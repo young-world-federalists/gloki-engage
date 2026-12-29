@@ -37,7 +37,7 @@
   &:focus-visible { outline: $focus-ring-width solid $focus-ring; outline-offset: 4px; }
 }
 .solution + .solution { border-top: 1px solid $line; padding-top: $spacing-lg; }
-.text { @include type-body; margin: 0; overflow-wrap: anywhere; }
+.text { @include type-body; margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .byline { @include type-meta; margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: $spacing-sm; }
 .cause { margin: 0; }
 .onBallot { @include type-note; color: $text; margin: 0; }
