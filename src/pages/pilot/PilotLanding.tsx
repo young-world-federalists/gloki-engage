@@ -81,7 +81,7 @@ const PilotLanding: React.FC = () => {
           message={t('pilot.shared.rounds.none.body', 'Open the invite link you were sent. It brings you to your round.')}
         />
       )}
-      {isPilot && !demo && installed && all?.length === 0 && !invited && <PasteLink />}
+      {isPilot && !demo && installed && !all?.length && !invited && <PasteLink />}
       {/* The pilot's own site: a person who signed in with no invite learns where they are. Not on the sample page. */}
       {isPilot && !demo && all?.length === 0 && !invited && <InviteOnlyNote />}
       {!!all?.length && (
@@ -95,7 +95,8 @@ const PilotLanding: React.FC = () => {
           ))}
         </ul>
       )}
-      {all && <StartRound withRound={starting ? [] : all.map((r) => r.ref.community)} />}
+      {/* Also when the rounds could not be read: one issue whose server is gone for good must not close this way. */}
+      <StartRound withRound={starting || !all ? [] : all.map((r) => r.ref.community)} />
     </Frame>
   );
 };
