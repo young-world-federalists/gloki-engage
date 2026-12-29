@@ -21,9 +21,10 @@ import { unchangedBy } from './issueWrites';
 import { afterIssueWrite } from '../push/onWrite';
 import { INITIATIVE } from '../contractSources';
 import type { IMethod } from '../interfaces';
-import { plannedSecret, shownStage } from '../pathway/plan';
+import { plannedSecret, resultDueAt, resultIsOut, shownStage } from '../pathway/plan';
 import { ballotMissed } from '../pathway/secretCount';
 import { voteClockReady, voteNow } from '../pathway/voteClock';
+import { coded } from '../errorText';
 import {
   SECRET_BALLOT_PROPERTY,
   SECRET_VOTE_NOT_COUNTED,
@@ -497,7 +498,9 @@ function initiativeAdapter(
       // So would one sent while a vote planned as secret is being set up, before its ballot's link is stored
       // (`vote_plan`, services/pathway/plan.ts; read leniently, so a plan this app cannot read in full still counts;
       // a stale plan, left by a move that failed while the issue reached the Vote another way, does not).
+      let timeLeft: (() => number) | undefined;
       if (method.name === 'allocate') {
+        await voteClockReady();
         const properties = (await readers.get_properties()) as Record<string, string>;
         const link = issueBallotLink(contractId, properties[SECRET_BALLOT_PROPERTY], secretVoteAvailable());
         if (link !== 'open' || plannedSecret(properties)) {
@@ -505,6 +508,12 @@ function initiativeAdapter(
           err.name = SECRET_BALLOT_REQUIRED;
           throw err;
         }
+        // The contract takes a ballot for as long as the ledger's stage is "vote", so also after a kept
+        // close, and a ballot carries no time: one sent late would count, unseen. So none is sent late,
+        // and the node's page closes when the vote does (services/approvalDeadline.ts).
+        if (resultIsOut(properties, 'vote')) throw coded('Voting has closed', 'too-late');
+        const due = resultDueAt(properties, 'vote');
+        if (due) timeLeft = () => Date.parse(due) - voteNow();
       }
       // Once an issue points to its ballot, this app does not move or remove that link: ballots cast there would be set aside.
       if (method.name === 'set_property' && method.values?.key === SECRET_BALLOT_PROPERTY && (await ballotLink()) !== 'open') {
@@ -530,6 +539,7 @@ function initiativeAdapter(
         result = await write(contractId, method.name, toValues(method.name, method.values ?? {}, commentExtras), {
           at: await at(partOf(method.name)),
           guest,
+          ...(timeLeft ? { timeLeft } : {}),
         });
       } finally {
         together.clear();

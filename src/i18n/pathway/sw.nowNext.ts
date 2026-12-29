@@ -51,6 +51,7 @@ const sw: Dictionary = {
   'pathway.nowNext.liveOnFailed': "Haikufanikiwa. Jaribu tena.",
   'pathway.nowNext.loading': "Inapakia suala",
   'pathway.nowNext.logUnsaved': "Suala limesonga mbele, lakini tarehe yake haikuhifadhiwa.",
+  'pathway.nowNext.startUnsaved': "Kura imeanza, lakini mwanzo wake haukurekodiwa. Muda wa kufunga unategemea rekodi hiyo.",
   'pathway.nowNext.moreForAuthors': "Mengine kwa waandishi",
   'pathway.nowNext.moveUnsure': "Hatukuweza kuthibitisha kwamba suala limesonga mbele. Angalia kabla ya kujaribu tena.",
   'pathway.nowNext.moved': "Limehamia {stage}.",

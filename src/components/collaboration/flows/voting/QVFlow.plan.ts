@@ -17,6 +17,7 @@ import { readBallotSources } from '../../../../services/contracts/issuePlan';
 import { checkPlan } from '../../../../services/pathway/ballotRule';
 import { VOTE_PLAN_PROPERTY, closingTime, lastChange, plannedMode, votePlanFor } from '../../../../services/pathway/plan';
 import { isShortIssue } from '../../../../services/pathway/shortPath';
+import { voteClockReady, voteNow } from '../../../../services/pathway/voteClock';
 import type { VoteChange, VotePlan } from '../../../../types/pathway';
 
 export interface VotePlanView {
@@ -123,14 +124,20 @@ export function usePlanCheck(plan: VotePlan | null, planKey: string, solutionsCo
 
 const MAX_DELAY_MS = 2 ** 31 - 1;
 
-/** Whether `iso` has passed. Turns true by a timer at that moment, not only at the next read. */
+/** Whether `iso` has passed, by the vote's clock (voteClock.ts). Turns true by a timer at that moment, not only at the next read. */
 export function usePast(iso: string | null): boolean {
   const at = iso ? Date.parse(iso) : Number.NaN;
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(voteNow);
+  // The clock may be put right after the first look: look again then.
+  useEffect(() => {
+    let gone = false;
+    void voteClockReady().then(() => { if (!gone) setNow(voteNow()); });
+    return () => { gone = true; };
+  }, []);
   useEffect(() => {
     if (!Number.isFinite(at) || now >= at) return undefined;
-    const left = at - Date.now();
-    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, Math.min(left + 50, MAX_DELAY_MS)));
+    const left = at - voteNow();
+    const timer = setTimeout(() => setNow(voteNow()), Math.max(0, Math.min(left + 50, MAX_DELAY_MS)));
     return () => clearTimeout(timer);
   }, [at, now]);
   return Number.isFinite(at) && now >= at;

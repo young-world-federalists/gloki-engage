@@ -17,7 +17,6 @@ const fr: Dictionary = {
   'pathway.vote.addHeartTo': "Ajouter un cœur à : {start}",
   'pathway.vote.takeHeartFrom': "Retirer un cœur à : {start}",
   'pathway.vote.previewHead': "Voici le bulletin de vote, en lecture seule.",
-  'pathway.vote.barPoints': "Points : {used} sur {pool}",
   'pathway.vote.barNote': "Pas secret. Vous ne pourrez plus le modifier.",
   'pathway.vote.openWhere': "Votre vote est enregistré. Ce vote n'est pas secret : vos cœurs sont gardés sur le sujet lui-même, à votre nom. Peu importe le navigateur que vous avez utilisé, et aucune urne n'intervient.",
   'pathway.vote.secretWhere': "Cette page a remis votre bulletin aux urnes pour vous. Il n'y a pas d'application d'urne à ouvrir ni d'urne à choisir : la page s'en charge.",
@@ -25,6 +24,9 @@ const fr: Dictionary = {
   'pathway.vote.planUnreadable': "Nous n'avons pas pu lire comment ce vote a été organisé, donc aucun bulletin n'est affiché. Réessayez ou rechargez la page.",
   'pathway.vote.planMismatch': "Ce bulletin laisse de côté une solution qui remplissait la règle.",
   'pathway.vote.closedUnsent': "Vos cœurs n'ont pas été envoyés avant la clôture du vote.",
+  'pathway.vote.closedApproving': "Le vote s'est terminé pendant que vous approuviez le vôtre. Nous ne savons pas s'il a été enregistré. Rechargez la page pour vérifier.",
+  'pathway.vote.unread': "Nous n'avons pas pu lire ce vote pour le moment, donc aucun bulletin n'est affiché. Vérifiez votre connexion et réessayez.",
+  'pathway.vote.readFailed': "Nous n'avons pas pu lire ceci pour le moment. Vérifiez votre connexion et réessayez.",
   'pathway.vote.unknownChoice': "Cette application n'a pas pu charger cette solution. Elle reste sur le bulletin.",
   // A secret vote's wording (W2-1): "sealed until voting closes", no "cast" (Ouri reads).
   'pathway.vote.inBoxBody': "Aucun nom n’y est attaché, et il reste scellé jusqu’à la fin du vote. Les résultats paraîtront après le {date}.",

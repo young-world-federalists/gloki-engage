@@ -17,7 +17,6 @@ const sw: Dictionary = {
   'pathway.vote.addHeartTo': "Ongeza moyo kwa: {start}",
   'pathway.vote.takeHeartFrom': "Ondoa moyo kutoka: {start}",
   'pathway.vote.previewHead': "Hii ndiyo karatasi ya kura, ya kusoma tu.",
-  'pathway.vote.barPoints': "Pointi: {used} kati ya {pool}",
   'pathway.vote.barNote': "Si ya siri. Huwezi kuibadilisha baadaye.",
   'pathway.vote.openWhere': "Kura yako imepokelewa. Kura hii si ya siri, kwa hiyo mioyo yako inahifadhiwa kwenye suala lenyewe, kwa jina lako. Haijalishi ulitumia kivinjari gani, na hakuna sanduku la kura linalohusika.",
   'pathway.vote.secretWhere': "Ukurasa huu ulikabidhi kura yako kwa masanduku ya kura kwa niaba yako. Hakuna programu ya sanduku ya kufungua wala sanduku la kuchagua: ukurasa unafanya hivyo wenyewe.",
@@ -25,6 +24,9 @@ const sw: Dictionary = {
   'pathway.vote.planUnreadable': "Hatukuweza kusoma jinsi kura hii ilivyoandaliwa, kwa hiyo hakuna karatasi ya kura inayoonyeshwa. Jaribu tena, au pakia upya ukurasa.",
   'pathway.vote.planMismatch': "Karatasi hii ya kura inaacha nje suluhisho lililotimiza kanuni.",
   'pathway.vote.closedUnsent': "Mioyo yako haikutumwa kabla kura kufungwa.",
+  'pathway.vote.closedApproving': "Kura ilifungwa ulipokuwa ukiidhinisha kura yako. Hatujui kama iliingia. Pakia upya ukurasa ili kuangalia.",
+  'pathway.vote.unread': "Hatukuweza kusoma kura hii kwa sasa, kwa hiyo hakuna karatasi ya kura inayoonyeshwa. Angalia muunganisho wako kisha ujaribu tena.",
+  'pathway.vote.readFailed': "Hatukuweza kusoma hii kwa sasa. Angalia muunganisho wako kisha ujaribu tena.",
   'pathway.vote.unknownChoice': "Programu hii haikuweza kupakia suluhisho hili. Bado liko kwenye karatasi ya kura.",
   // A secret vote's wording (W2-1): "sealed until voting closes", no "cast" (Ouri reads).
   'pathway.vote.inBoxBody': "Hakuna jina linaloambatanishwa nayo, na inabaki imefungwa hadi upigaji kura uishe. Matokeo yataonekana baada ya {date}.",

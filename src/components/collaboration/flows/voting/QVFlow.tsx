@@ -26,14 +26,14 @@ import { castSecretVote, myChoices, type VoteStep } from '../../../../services/c
 import { noteOfError, noteOfOutcome, noteStands, type CastNote } from './castNote';
 import SecretVoteNotice from './SecretVoteNotice';
 import SecretVoteOrganizer from './SecretVoteOrganizer';
-import { errorText, reportError } from '../../../../services/errorText';
+import { errorCode, errorText, reportError } from '../../../../services/errorText';
 import { secretDisclosureLines } from '../../../../utils/secretDisclosure';
 import { SECRET_BALLOT_REQUIRED } from '../../../../services/contracts/glokiEngageInitiative';
 import { useIssueMoverDetail } from '../../../../hooks/useIssueMovers';
 import { usePersonNames } from '../../../../hooks/usePersonNames';
 import { useVoters } from '../../../../hooks/useVoters';
 import { pageStatus } from '../../../../services/liveSync';
-import { ballotsOf, tallyOnBallot } from '../../../../services/pathway/ballotRule';
+import { ballotsOf, tallyOnBallot, votersAmong } from '../../../../services/pathway/ballotRule';
 import { hasClosed } from '../../../../services/pathway/plan';
 import { BOX, VOTERS, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
 import { plainSigns, solutionCount } from '../../../../services/pathway/solutionFields';
@@ -42,6 +42,7 @@ import VoteBar from '../../../initiative/VoteBar';
 import { usePast, usePlanCheck, useVotePlan } from './QVFlow.plan';
 import type { BoxFacts } from '../../../initiative/nowNext';
 import { inTap } from '../../../../services/ibc';
+import { heartsToShow, newestRead } from './openBallot';
 import CommunityText from '../../../shared/CommunityText';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
@@ -83,7 +84,6 @@ interface QVFlowProps extends FlowProps {
 // pool). We store hearts in the draft and convert to credits (h²) on submit, so the
 // contract's sqrt-based results read back as whole votes (sqrt(h²) = h).
 const heartCost = (hearts: number): number => hearts * hearts;
-const heartsFromCredits = (credits: number): number => Math.max(0, Math.round(Math.sqrt(credits)));
 
 // A heart button names its solution by its first six words, for a screen reader.
 const firstWords = (text: string): string => text.trim().split(/\s+/).slice(0, 6).join(' ');
@@ -119,6 +119,8 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // Why the last try to make or send a secret ballot came to nothing.
   const [castFailed, setCastFailed] = useState<CastNote | false>(false);
   const [openCastError, setOpenCastError] = useState<string | null>(null);
+  // Voting closed while the node's page was open: whether the ballot went in is not known.
+  const [closedApproving, setClosedApproving] = useState(false);
   // The open ballot was refused because the vote had just been made secret: nothing was sent.
   const [madeSecret, setMadeSecret] = useState(false);
   const { contractId, isReady, isDeploying, hasError, errorMessage, statusMessage, retry } =
@@ -154,6 +156,9 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // "Loading…" replaces the ballot only until the first read lands, never on a later read:
   // another member's vote must not take the ballot away from under someone placing hearts.
   const [loadedOnce, setLoadedOnce] = useState(false);
+  // The first read failed: said as that, never shown as a ballot with nothing on it.
+  const [unread, setUnread] = useState(false);
+  const [reads] = useState(newestRead);
   const [submitting, setSubmitting] = useState(false);
   // S19 M2: the how-hearts-work prose folds behind an inline expand — open on a
   // user's very first ballot (north star 1), collapsed on every later one.
@@ -191,6 +196,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   const fetchData = useCallback(async () => {
     if (!serverUrl || !publicKey || !contractId) return;
     setLoading(true);
+    const turn = reads.start();
     try {
       const [p, c, ma, aa, r, ap, ia] = await Promise.all([
         api.getProposals(serverUrl, publicKey, contractId),
@@ -205,18 +211,14 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
           ? approvalApi.getImpactAssessments(serverUrl, publicKey, proposalsContractId).catch(() => [])
           : Promise.resolve([]),
       ]);
+      if (!reads.lands(turn)) return;
       setQvProposals((p as Record<string, QvProposal>) || {});
       setConfig((c as Config) || { credits_per_voter: 100, status: 'open' });
       const mine = (ma as Record<string, number>) || {};
       // Not asked during a secret vote: what this device sent then comes from its own receipts (`sv.mine`).
       if (askMine) setMyAllocation(mine);
       if (askMine && !draftInitialized.current) {
-        const hearts: Record<string, number> = {};
-        for (const [pid, credits] of Object.entries(mine)) {
-          const h = heartsFromCredits(credits);
-          if (h > 0) hearts[pid] = h;
-        }
-        setDraft(hearts);
+        setDraft(heartsToShow(mine, {}));
         draftInitialized.current = true;
       }
       setAllAllocations((aa as Record<string, Record<string, number>>) || {});
@@ -224,6 +226,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       if (ap) setApprovalProposals(ap as Record<string, ApprovalProposal>);
       setImpactAssessments((ia as ImpactAssessment[]) || []);
       setLoadedOnce(true);
+      setUnread(false);
 
       // Cause ranks (S35 F2, Task 11) — read-only resolve of the discussion
       // sub-contract (mirrors TopCausesPanel/DiscussionPill; never useFlowContract,
@@ -244,17 +247,29 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
           setCauses([]);
         }
       } catch (err) { console.error('Failed to resolve causes for QV ballot:', err); setCauses([]); }
-    } catch (err) { console.error('Failed to fetch QV data:', err); }
+    } catch (err) { console.error('Failed to fetch QV data:', err); setUnread(true); }
     finally { setLoading(false); }
-  }, [serverUrl, publicKey, contractId, proposalsContractId, proposalsReady, parentContractId, askMine]);
+  }, [serverUrl, publicKey, contractId, proposalsContractId, proposalsReady, parentContractId, askMine, reads]);
 
   // Read once the issue says how its vote was set up (it decides whether this reader's open ballot
   // may be asked for). When that changes, `fetchData` changes and is read again.
   useLoadWhenReady(fetchData, isReady && votePlan.state !== 'loading');
-  // Real contracts: no refetch after the write below — this SSE listener is
-  // the only thing that refreshes afterward. Demo contracts emit no events
-  // at all, so handleSubmitAllocation below falls back to a direct refetch.
-  useContractSync(contractId, fetchData);
+  // An open vote (known to be one) also catches up when events may have been lost, and reads again after
+  // its own ballot: who voted is on the issue by name. A secret vote does neither: its reads keep
+  // their rhythm whatever anyone did.
+  const openVote = askMine && secret.status === 'off';
+  useContractSync(contractId, fetchData, { catchUp: openVote });
+  const unreadOpen = openVote && unread && !loadedOnce;
+  useEffect(() => {
+    if (!unreadOpen) return undefined;
+    const timer = setInterval(() => void fetchData(), 10_000);
+    return () => clearInterval(timer);
+  }, [unreadOpen, fetchData]);
+  // For the read after a ballot: as the vote is by then, which can be minutes after the press.
+  const readAfterBallot = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => {
+    readAfterBallot.current = openVote || isDemoDataMode() ? fetchData : async () => {};
+  }, [openVote, fetchData]);
   // The same events say when the issue's authors make its vote a secret one.
   // The secret ballot's reads keep their rhythm: one per event, no debounce (W0-4).
   useContractSync(contractId, secret.refresh, { debounceMs: 0 });
@@ -349,6 +364,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     });
   };
 
+  const approvingText = t('pathway.vote.closedApproving', 'Voting closed while you were approving your vote. We do not know if it went in. Reload the page to check.');
   const handleSubmitAllocation = async () => {
     if (!serverUrl || !publicKey || !contractId) return;
     setSubmitting(true);
@@ -360,9 +376,9 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       // before the call returns, and the focus effect must already know.
       castHere.current = true;
       await api.allocate(serverUrl, publicKey, contractId, credits);
-      // Demo seam emits no write events → refetch directly (flips to locked).
-      // Real contracts rely on useContractSync above instead.
-      if (isDemoDataMode()) await fetchData();
+      // Read again: the demo sends no events, and a real one can be missed (a phone asleep behind
+      // the node's page), which left the ballot on screen after the vote was in.
+      await readAfterBallot.current();
     } catch (err) {
       castHere.current = false;
       reportError('QVFlow', err);
@@ -374,6 +390,12 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
         setCapRow(null);
         setMadeSecret(true);
         void secret.refresh();
+      } else if (errorCode(err) === 'too-late') {
+        // Voting closed before anything was sent (the issue's adapter holds it back).
+        toast.show({ tone: 'error', message: t('mechanisms.qv.endedBefore', 'The vote ended before yours arrived, so it was not counted.') });
+      } else if (errorCode(err) === 'time-ran-out') {
+        setClosedApproving(true);
+        toast.show({ tone: 'error', message: approvingText });
       } else {
         // The hearts stay as set and the button stays enabled: pressing it again is the retry.
         // The vote was ended meanwhile. This card is about to give way to the
@@ -383,6 +405,8 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
         }
         setOpenCastError(t('mechanisms.qv.castFailed', 'We could not confirm your vote. Your hearts are still here. {detail}', { detail: errorText(err, t) }));
       }
+      // It may have gone in all the same (its answer lost). Not after a vote made secret: nothing was sent.
+      if (!(err instanceof Error && err.name === SECRET_BALLOT_REQUIRED)) await readAfterBallot.current();
     }
     finally { setSubmitting(false); }
   };
@@ -410,7 +434,8 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   };
 
   // ── Turnout: the people who voted, over the people who can vote (5.5.1) ──
-  const allocators = sv ? sv.poll.cast : Object.keys(counted).length;
+  // Of the people who may vote, as the box counts them, once they are known.
+  const allocators = sv ? sv.poll.cast : votersAmong(counted, voters.ids) ?? Object.keys(counted).length;
   // A secret vote's voters are the people on its list, fixed when it was set up; an open vote's are the
   // members who may vote (unknown until every member's trust is: no line until then), or a members vote's list.
   const voterCount = sv ? sv.state.commitments.length : communityId ? (voters.ids?.length ?? 0) : communityMemberCount;
@@ -676,6 +701,12 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       <p>{t('mechanisms.secret.unusable', 'This issue has a secret vote that this app cannot open. You cannot vote on it here.')}</p>
     </div>
   );
+  if (unread && !loadedOnce) return (
+    <div className={styles.loading}>
+      <p role="status">{t('pathway.vote.unread', 'We could not read this vote just now, so no ballot is shown. Check your connection and try again.')}</p>
+      <Button variant="secondary" size="sm" loading={loading} onClick={() => void fetchData()}>{t('common.retry', 'Try again')}</Button>
+    </div>
+  );
   if (secret.status === 'loading' || votePlan.state === 'loading' || (ofMembers && voters.status === 'loading') || (loading && !loadedOnce)) return <div className={styles.loading}>{t('common.loading', 'Loading…')}</div>;
 
   // The old "Make it secret" card, for issues with no plan; the planned set-up, for a vote planned as secret.
@@ -719,7 +750,8 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
 
   const shownMine = sv ? !!sv.mine : hasVoted;
   // "Your vote" on a secret ballot comes from this device's own receipts; an open one from the issue.
-  const myHeartsOf = (id: string): number => (sv ? mineHearts[id] || 0 : draft[id] || 0);
+  const openHearts = heartsToShow(myAllocation, draft);
+  const myHeartsOf = (id: string): number => (sv ? mineHearts : openHearts)[id] || 0;
   const castNoteId = `${instanceId}-castnote`;
   // Where a sent vote went, said under "You voted", because the ballot paper note and the
   // word "ballot box" left a tester unsure whether a vote had landed (25 Dec 2026).
@@ -771,7 +803,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
           }[castFailed]}
         </Banner>
       )}
-      {!sv && openCastError && <Banner tone="error">{openCastError}</Banner>}
+      {!sv && !hasVoted && openCastError && <Banner tone="error">{openCastError}</Banner>}
       {madeSecret && showBallot && (
         <Banner tone="warning">
           {t('pathway.vote.madeSecret', 'Your hearts were not sent: this vote was just made secret. Place them again on the secret ballot.')}
@@ -967,7 +999,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                 <Heart size={18} fill="currentColor" aria-hidden="true" className={styles.votedIcon} />
                 {t('mechanisms.qv.statusVoted', 'You’ve voted')}
               </div>
-              <p className={styles.statusSub}>{t('pathway.vote.youGaveHearts', 'Solutions you gave hearts to: {n} of {total}.', { n: Object.values(draft).filter((h) => h > 0).length, total: shownBallot.length })}</p>
+              <p className={styles.statusSub}>{t('pathway.vote.youGaveHearts', 'Solutions you gave hearts to: {n} of {total}.', { n: Object.keys(openHearts).length, total: shownBallot.length })}</p>
               <p className={styles.statusSub}>{t('mechanisms.qv.votedSub', 'You cannot change your vote. Results so far are below.')}</p>
               {real && <p className={styles.statusSub}>{openVoteWhere}</p>}
             </div>
@@ -981,10 +1013,10 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
                   : line(BOX.voteClosed(closeDate))}
               </div>
               {hasVoted && (
-                <p className={styles.statusSub}>{t('pathway.vote.youGaveHearts', 'Solutions you gave hearts to: {n} of {total}.', { n: Object.values(draft).filter((h) => h > 0).length, total: shownBallot.length })}</p>
+                <p className={styles.statusSub}>{t('pathway.vote.youGaveHearts', 'Solutions you gave hearts to: {n} of {total}.', { n: Object.keys(openHearts).length, total: shownBallot.length })}</p>
               )}
               {!hasVoted && Object.values(draft).some((h) => h > 0) && (
-                <p className={styles.statusSub}>{t('pathway.vote.closedUnsent', 'Your hearts were not sent before voting closed.')}</p>
+                <p className={styles.statusSub}>{closedApproving ? approvingText : t('pathway.vote.closedUnsent', 'Your hearts were not sent before voting closed.')}</p>
               )}
               {hasVoted && real && !closedNow && <p className={styles.statusSub}>{openVoteWhere}</p>}
             </div>

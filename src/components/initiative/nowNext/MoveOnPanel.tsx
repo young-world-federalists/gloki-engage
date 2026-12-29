@@ -58,6 +58,7 @@ import { clearOwnMove, countedBallots, isLater, logEntry, markOwnMove, moveFailu
 import type { BoxFacts, NowNextState } from './useProgressInput';
 import styles from './nowNext.module.scss';
 import { inTap } from '../../../services/ibc';
+import { useVoteRecord } from './useVoteRecord';
 
 export interface MoveOnPanelProps {
   state: NowNextState;
@@ -98,6 +99,8 @@ interface Done {
   close: ShareClose | null;
   /** The log entry that was not saved, to try again. */
   entry: StageLogEntry | null;
+  /** The vote's closing time stops counting after a day without that entry (pathway/voteRecord.ts). */
+  closeNeedsEntry?: boolean;
   /** The planned date that was not saved, to try again. */
   plan: StagePlanV1 | null;
   /** A short issue's solutions: open, or half open (the second move is left). */
@@ -128,6 +131,9 @@ function MovedRow({ state, done, onRetryLog, onRetryPlan, onRetryDates, retrying
   const { t, tn } = useI18n();
   // Someone else may finish the opening while this row still shows.
   const half = done.opened === 'half' && state.contractStage === 'discussion';
+  // It may have been saved since, by itself (useVoteRecord).
+  const { entry } = done;
+  const unsaved = !!entry && !state.log.some((e) => e.stage === entry.stage && Date.parse(e.at) >= Date.parse(entry.at));
   return (
     <div ref={rowRef} tabIndex={-1} className={`${styles.success} ${styles.focusable}`}>
       <p className={styles.does}>
@@ -149,9 +155,13 @@ function MovedRow({ state, done, onRetryLog, onRetryPlan, onRetryDates, retrying
           </>
         )}
       </p>
-      {done.entry && (
+      {unsaved && (
         <div className={styles.statusBlock}>
-          <p className={styles.warningNote}>{t('pathway.nowNext.logUnsaved', 'The move worked, but its date was not saved.')}</p>
+          <p className={styles.warningNote}>
+            {done.closeNeedsEntry
+              ? t('pathway.nowNext.startUnsaved', 'The vote has started, but its start was not recorded. The closing time depends on that record.')
+              : t('pathway.nowNext.logUnsaved', 'The move worked, but its date was not saved.')}
+          </p>
           <button type="button" className={styles.textButton} disabled={retrying} onClick={onRetryLog}>
             {t('pathway.nowNext.tryAgain', 'Try again')}
           </button>
@@ -186,6 +196,7 @@ export default function MoveOnPanel({
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const { input, format, stage, contractStage, short } = state;
   const row = view.authorRow;
+  useVoteRecord(state, !!row);
 
   const [sheet, setSheet] = useState<Sheet>(null);
   const [checking, setChecking] = useState(false);
@@ -609,6 +620,7 @@ export default function MoveOnPanel({
       stage: 'vote',
       close: started.plan.closesAt ? { kind: started.plan.rules.close, date: format.time(started.plan.closesAt) } : null,
       entry: started.logSaved ? null : { stage: 'vote', at: started.plan.setAt, by: started.plan.setBy },
+      closeNeedsEntry: started.plan.v === 1 && started.plan.mode === 'open' && started.plan.closesAt !== null,
       plan: null,
     });
     focusNext.current = 'done';
