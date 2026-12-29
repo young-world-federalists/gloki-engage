@@ -1793,7 +1793,7 @@ const sw: Dictionary = {
   'verification.how.message': 'Habari. Ninajiunga na Gloki na ninahitaji mtu anayenijua athibitishe kwamba mimi ni mtu halisi. Hakuna pesa wala deni. Kama umethibitishwa kwenye Gloki, unaweza kunitumia kiungo chako? Kiko kwenye menyu, chini ya “Pata uthibitisho”.',
   'verification.noMoney': 'Kudhamini hapa ni kusema tu: namjua mtu huyu, na ni mtu halisi. Hakuna pesa wala deni.',
   'verification.meaning': 'Kuthibitishwa maana yake watu kwenye Gloki wamedhamini kwamba huyu ni mtu halisi. Hakuna aliyekagua vitambulisho.',
-  'verification.ask.failed': 'Ombi lako halikutumwa. Angalia mtandao wako kisha ujaribu tena.',
+  'verification.ask.failed': 'Ombi lako halikutumwa. {error}',
   'verification.action.failed': 'Haikufanikiwa. Angalia mtandao wako kisha ujaribu tena.',
   'verification.needProfile.title': 'Kwanza, waambie wewe ni nani',
   'verification.needProfile.body': 'Mtu unayemwomba anahitaji kuona jina lako. Inachukua dakika moja.',

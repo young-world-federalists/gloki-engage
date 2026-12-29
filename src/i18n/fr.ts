@@ -1795,7 +1795,7 @@ const fr: Dictionary = {
   'verification.how.message': 'Bonjour. Je rejoins Gloki et j’ai besoin qu’une personne qui me connaît se porte garante que je suis une vraie personne. Il n’y a ni argent ni dette. Si votre compte est vérifié sur Gloki, pouvez-vous m’envoyer votre lien ? Il se trouve dans le menu, sous « Se faire vérifier ».',
   'verification.noMoney': 'Se porter garant veut seulement dire : je connais cette personne et c’est une vraie personne. Il n’y a ni argent ni dette.',
   'verification.meaning': '« Vérifié » veut dire que des personnes sur Gloki ont confirmé que c’est une vraie personne. Personne n’a contrôlé de papiers d’identité.',
-  'verification.ask.failed': 'Votre demande n’a pas été envoyée. Vérifiez votre connexion et réessayez.',
+  'verification.ask.failed': 'Votre demande n’a pas été envoyée. {error}',
   'verification.action.failed': 'Cela n’a pas fonctionné. Vérifiez votre connexion et réessayez.',
   'verification.needProfile.title': 'D’abord, dites-leur qui vous êtes',
   'verification.needProfile.body': 'La personne à qui vous demandez doit voir votre nom. Cela prend une minute.',
