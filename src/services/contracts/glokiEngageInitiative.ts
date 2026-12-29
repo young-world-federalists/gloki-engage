@@ -22,6 +22,7 @@ import { afterIssueWrite } from '../push/onWrite';
 import { INITIATIVE } from '../contractSources';
 import type { IMethod } from '../interfaces';
 import { plannedSecret, shownStage } from '../pathway/plan';
+import { voteClockReady } from '../pathway/voteClock';
 import {
   SECRET_BALLOT_PROPERTY,
   SECRET_VOTE_NOT_COUNTED,
@@ -346,6 +347,7 @@ function initiativeAdapter(
     get_stage: async () => {
       const stage = (await combined('get_overview'))?.stage ?? (await call('get_stage'));
       if (stage !== 'vote') return stage;
+      await voteClockReady();
       return shownStage(stage, (await readers.get_properties()) as Record<string, string>);
     },
     // The Python contract's reader. This one has no such function: asking the node only spends a read.
