@@ -44,6 +44,13 @@ test('the file for the whole round has each moment and both deadlines once, in t
   for (const line of file.split('\r\n')) assert.ok(Buffer.byteLength(line, 'utf8') <= 75, line);
 });
 
+test('once voting is open, the file no longer has the end of writing or the opening of the vote', () => {
+  const ballot = { v: 1 as const, server: 's', agent: 'a', contract: ID, deciding: 1, comparison: 2 };
+  assert.deepEqual(all(icsForAll({ ...round, ballot }, link, undefined, { stamp }), 'DTSTART'), [
+    'DTSTART:20270510T170000Z', 'DTSTART:20270525T170000Z', 'DTSTART:20270528T160000Z', 'DTSTART:20270528T161500Z',
+  ]);
+});
+
 test('an entry has the UID its own file gives it, so adding both files keeps one of each', () => {
   const uids = all(icsForAll(round, link, undefined, { stamp }), 'UID');
   assert.equal(new Set(uids).size, uids.length);

@@ -268,14 +268,14 @@ export function datesOf(round: Pick<Round, 'settings'>): Moment[] {
 }
 
 /**
- * One calendar file with every moment and both deadlines of a round; '' when
- * none can be read. Each entry has the UID `icsFor` gives it, so a person who
+ * One calendar file with every moment and both deadlines of a round, without
+ * what is over once voting is open (`stillToCome`); '' when none can be read. Each entry has the UID `icsFor` gives it, so a person who
  * adds both files has each date once.
  */
-export function icsForAll(round: Pick<Round, 'title' | 'ref' | 'settings'>, link: string, say?: Say, options: IcsOptions = {}): string {
+export function icsForAll(round: Pick<Round, 'title' | 'ref' | 'settings' | 'ballot'>, link: string, say?: Say, options: IcsOptions = {}): string {
   const words = wordsFrom(say, options.phrases);
   const stamp = options.stamp ?? Date.now();
-  return calendarFile(datesOf(round).flatMap((moment) => eventLines(moment, round, link, words, stamp)));
+  return calendarFile(stillToCome(round, datesOf(round)).flatMap((moment) => eventLines(moment, round, link, words, stamp)));
 }
 
 // ─── The reminder kit ───────────────────────────────────────────────────────
