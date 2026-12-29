@@ -71,6 +71,11 @@ export interface MandateRecordInput {
    * recorded the end, as with a result that showed by itself at the close.
    */
   roll?: number | null;
+  /** A secret vote: how many of its ballots were counted, and how many were opened and could not be read; null: not read. */
+  counted?: number | null;
+  spoiled?: number | null;
+  /** The vote ended at its kept closing time with nobody ending it; false when somebody did; null: not known. */
+  byItself?: boolean | null;
 }
 
 /** An open members vote is counted from the people on its list: no list, no record. */
@@ -115,6 +120,10 @@ export interface MandateRecord {
   recent: number | null;
   /** n: who voted, as recorded when the vote ended, else the ballots held. */
   voters: number;
+  /** A secret vote: the ballots its result rests on; null for an open vote, or when not read. */
+  counted: number | null;
+  /** A secret vote: ballots opened that could not be read as one, so count for nothing; null as above. */
+  spoiled: number | null;
   /** v: who could vote, as recorded when the vote ended (a secret vote's roll); null when not recorded. */
   eligible: number | null;
   /** Ballots from accounts that were not verified members when the vote ended; null when not recorded. */
@@ -125,6 +134,8 @@ export interface MandateRecord {
   notOnListBallots: number | null;
   /** The log's entry for the move to Mandate: when and by whom the vote ended. */
   ending: StageLogEntry | null;
+  /** Nobody ended the vote: it closed at its kept closing time (`closesAt`), and its result shows by itself. */
+  byItself: boolean;
   /** The issue's moves, in order, as the movers' apps recorded them. */
   moves: StageLogEntry[];
   plan: VotePlan | null;
@@ -223,6 +234,7 @@ export function mandateRecord(input: MandateRecordInput): MandateRecord {
   }
 
   const ending = logEntryFor(input.log, 'mandate');
+  const kept = !!plan && (plan.mode === 'secret' || plan.rules.close === 'fixed') && closingTime(plan) !== null;
   return {
     outcome,
     winner,
@@ -230,6 +242,8 @@ export function mandateRecord(input: MandateRecordInput): MandateRecord {
     options,
     ballots,
     voters: ending?.voters ?? ballots,
+    counted: input.secret ? (input.counted ?? null) : null,
+    spoiled: input.secret ? (input.spoiled ?? null) : null,
     // An open members vote's plan holds how many could vote: it needs no record of the end.
     // A secret vote's roll is on its ballot, so a result that showed by itself still knows it.
     eligible: ending?.eligible ?? (input.secret ? (input.roll ?? null) : members ? members.listed : null),
@@ -240,6 +254,7 @@ export function mandateRecord(input: MandateRecordInput): MandateRecord {
     offBallotBallots: offBallot ?? ending?.offBallotBallots ?? null,
     notOnListBallots: notOnList ?? (members ? ending?.notOnListBallots ?? null : null),
     ending,
+    byItself: !ending && kept && input.byItself !== false,
     moves: [...input.log],
     plan,
     closesAt: plan ? closingTime(plan) : null,
@@ -322,6 +337,22 @@ function whoCouldVote(rec: MandateRecord, community: string): Msg {
   return msg('council.a.reachWhoUnknown', 'Who could vote: not recorded.');
 }
 
+/**
+ * A secret vote whose ballots were not all counted: how many the result rests on, and what became of the
+ * others. Nothing when every ballot was counted, or when that is not known.
+ */
+function countedLines(rec: MandateRecord): Msg[] {
+  const { counted, ballots: cast } = rec;
+  if (counted === null || counted >= cast) return [];
+  const spoiled = rec.spoiled ?? 0;
+  const unopened = cast - counted - spoiled;
+  return [
+    msg('council.v.countedSome', 'Ballots counted: {counted} of {cast}. The result rests on these alone.', { counted, cast }),
+    ...(unopened > 0 ? [msg('council.v.countedUnopened', 'Ballots not opened in time: {n}.', { n: unopened })] : []),
+    ...(spoiled > 0 ? [msg('council.v.countedSpoiled', 'Ballots that could not be read, so they count for nothing: {n}.', { n: spoiled })] : []),
+  ];
+}
+
 /** Whether the ballots carry names. */
 function openOrSecret(rec: MandateRecord): Msg {
   return rec.secret
@@ -393,6 +424,7 @@ export function reachLines(rec: MandateRecord, w: Pick<RecordWords, 'community'>
     whoCouldVote(rec, w.community),
     ...verifiedLines(rec, w.verified),
     msg('council.a.reachVoted', 'Who voted: {n}.', { n: rec.voters }),
+    ...countedLines(rec),
     openOrSecret(rec),
     ...recentLines(rec),
     msg('council.a.reachBinding', 'Not binding: it speaks for the people who voted.'),
@@ -541,6 +573,7 @@ export function tookPartLines(rec: MandateRecord, took: TookPart, verified?: num
   return [
     agreedLine(took),
     votedShort(rec),
+    ...countedLines(rec),
     // "verified members" is already in the line above for a vote of verified members.
     ...(rec.who === 'members' ? verifiedLines(rec, verified) : []),
     openOrSecret(rec),
@@ -654,7 +687,12 @@ export function endingLines(rec: MandateRecord, w: RecordWords): Msg[] {
   const { fmt } = w;
   const out: Msg[] = [];
   const end = rec.ending;
-  if (!end?.ended) {
+  if (rec.byItself && rec.closesAt) {
+    // "As set when it started" only where the plan says so: a secret vote's time could be set anew until its set-up.
+    out.push(rec.closeChanges.length > 0 || rec.secret
+      ? msg('council.v.endedKept', 'Voting closed {date}, at its closing time.', { date: fmt.time(rec.closesAt) })
+      : msg('pathway.mandate.endedAtClose', 'Voting closed {date}, as set when it started.', { date: fmt.time(rec.closesAt) }));
+  } else if (!end?.ended) {
     out.push(msg('pathway.mandate.endedUnrecorded', 'How the vote ended was not recorded.'));
   } else if (end.ended === 'atClose') {
     out.push(msg('pathway.mandate.endedAtClose', 'Voting closed {date}, as set when it started.', { date: fmt.time(rec.closesAt ?? end.at) }));
@@ -684,7 +722,8 @@ export function endingLines(rec: MandateRecord, w: RecordWords): Msg[] {
 
 /** Whose ballots were counted, from the record; and hearts given off the ballot. */
 export function auditLines(rec: MandateRecord, w: RecordWords): Msg[] {
-  const n = rec.voters;
+  // A secret vote counted in part: only what was counted is said to be.
+  const n = rec.counted ?? rec.voters;
   const outside = rec.notOnListBallots ?? 0;
   if (n === 0) return outside > 0 ? [VOTERS.notOnList(outside)] : [];
   const out: Msg[] = [];
@@ -733,9 +772,10 @@ export function quoteText(t: TFunction, rec: MandateRecord, w: RecordWords, memb
     w.community,
     open ? w.fmt.quote(bareTitle(w.title)) : '',
     open && winner ? t('council.a.quote.winner', 'most hearts: {solution}', { solution: w.fmt.quote(winner) }) : '',
-    rec.ending ? w.fullDay(rec.ending.at) : '',
+    rec.ending ? w.fullDay(rec.ending.at) : rec.byItself && rec.closesAt ? w.fullDay(rec.closesAt) : '',
     rec.secret ? t('council.a.quote.secret', 'secret vote') : t('council.a.quote.open', 'open vote'),
     v === null ? t('council.a.quote.voted', '{n} voted', { n }) : t('council.a.quote.votedOf', '{n} of {v} voted', { n, v }),
+    rec.counted !== null && rec.counted < rec.ballots ? t('council.v.quoteCounted', '{counted} of {cast} ballots counted', { counted: rec.counted, cast: rec.ballots }) : '',
     t('council.a.quote.limits', 'not audited, not binding'),
   ];
   return t('council.a.quote.line', 'To quote this result: {facts}. {link}', { facts: facts.filter(Boolean).join(', '), link: w.link });

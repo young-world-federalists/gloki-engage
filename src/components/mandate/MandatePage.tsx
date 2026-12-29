@@ -4,6 +4,8 @@ import AppHeader from '../AppHeader';
 import MandateCard from './MandateCard';
 import MandateDocument from './MandateDocument';
 import FollowUps from './FollowUps';
+import SecretCount from './SecretCount';
+import { MissedBallot, NotRead } from './SecretStanding';
 import { useMandate } from '../../hooks/useMandate';
 import { usePledges } from '../../hooks/usePledges';
 import { useInitiativeHostReady } from '../../hooks/useInitiativeHostReady';
@@ -121,6 +123,14 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
 
   // Printing in the light theme is done once for the whole app (hooks/useTheme.ts, installPrintTheme).
 
+  // Under the result, or in its place while there is none (a secret vote only).
+  const ofBallot = data.secretClosed && mandateId && (
+    <div className={styles.screenOnly}>
+      {data.missedBallot && <MissedBallot />}
+      <SecretCount issueId={mandateId} communityId={communityId ?? ''} state={state} refresh={data.refresh} />
+    </div>
+  );
+
   // A real page with nothing to show yet says so. It never fills the gap with a sample.
   if (state !== 'ready' || !record) {
     return (
@@ -155,6 +165,8 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
               onRetry={data.refresh}
             />
           )}
+          {(state === 'unread' || state === 'unusable') && <NotRead state={state} onRetry={data.refresh} />}
+          {ofBallot}
         </main>
       </div>
     );
@@ -179,6 +191,7 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
             )}
             canStartFrom={isMover}
           />
+          {ofBallot}
           {/* Off paper: the printed record is the vote's. With a winner it stands inside the document. */}
           {!won && mandateId && (
             <div className={styles.screenOnly}>

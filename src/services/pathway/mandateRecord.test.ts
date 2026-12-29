@@ -49,6 +49,7 @@ const BEN = '0xBbBb000000000000000000000000000000000003';
 const T0 = '2027-01-04T15:00:00.000Z'; // Mon 4 Jan, 18:00 EAT
 const iso = (hours: number) => new Date(Date.parse(T0) + hours * 3600_000).toISOString();
 const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi');
+const CAST_10 = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`ballot-${i + 1}`, {}]));
 const DICTS: Record<Locale, Dictionary> = { en: {}, fr: { ...frMandate, ...frCouncil, ...frResult, ...frShown }, sw: { ...swMandate, ...swCouncil, ...swResult, ...swShown } };
 
 function say(m: Msg, lang: Locale = 'en'): string {
@@ -491,6 +492,7 @@ test('every record sentence reads in French and Swahili, with its numbers', () =
     mandateRecord(input({ secret: true })),
     mandateRecord(input({ plan: membersPlan({ recent: 2 }), log: MEMBERS_LOG, allocations: { [P(1)]: { '1': 4 }, [P(2)]: { '1': 4 }, [P(5)]: {}, [P(6)]: {} }, voters: VOTERS_3 })),
     mandateRecord(input({ plan: membersPlan({ mode: 'secret', listed: 5, recent: 2 }), secret: true, log: MEMBERS_LOG, allocations: { b1: {}, b2: {} } })),
+    mandateRecord(input({ plan: membersPlan({ mode: 'secret', listed: 5 }), secret: true, log: [], allocations: CAST_10, results: { '1': 4 }, roll: 5, counted: 3, spoiled: 1 })),
   ];
   for (const lang of ['fr', 'sw'] as const) {
     const tl = ((key: string, _en: string, vars?: Record<string, string | number>) => {
@@ -514,4 +516,40 @@ test('every record sentence reads in French and Swahili, with its numbers', () =
       }
     }
   }
+});
+
+// ─── A result that shows by itself, and a count that is not whole (29 Dec 2026) ───
+
+
+const endingOf = (rec: ReturnType<typeof mandateRecord>) => endingLines(rec, WORDS).map((m) => m.key);
+
+test('a vote nobody ended says it closed at its closing time, on the page and in the line to quote', () => {
+  const started = [{ stage: 'vote' as const, at: T0, by: AMINA }];
+  const open = mandateRecord(input({ plan: membersPlan(), log: started, voters: VOTERS_3, allocations: { [P(1)]: { '1': 16 } }, byItself: true }));
+  assert.deepEqual(endingOf(open), ['pathway.mandate.endedAtClose', 'pathway.mandate.closeKept']);
+  const secret = mandateRecord(input({ plan: membersPlan({ mode: 'secret', listed: 12 }), log: started, secret: true, allocations: CAST_10, results: { '1': 4 }, roll: 12, counted: 10, spoiled: 0 }));
+  assert.equal(endingOf(secret)[0], 'council.v.endedKept');
+  assert.ok(!endingOf(secret).includes('pathway.mandate.endedUnrecorded'));
+  assert.ok(quoteText(t, open, WORDS, false).includes(WORDS.fullDay(open.closesAt!)));
+  // Somebody ended it, and their app did not record how: that is still what is said.
+  const ended = mandateRecord(input({ plan: membersPlan(), log: started, voters: VOTERS_3, allocations: {}, byItself: false }));
+  assert.equal(endingOf(ended)[0], 'pathway.mandate.endedUnrecorded');
+  // No closing time that is kept: nothing closed by itself.
+  assert.equal(mandateRecord(input({ byItself: null })).byItself, false);
+});
+
+test('a secret vote counted in part never states more ballots counted than were', () => {
+  const rec = mandateRecord(input({ plan: membersPlan({ mode: 'secret', listed: 12 }), log: [], secret: true, allocations: CAST_10, results: { '1': 4, '2': 1 }, roll: 12, counted: 3, spoiled: 2 }));
+  assert.equal(rec.voters, 10);
+  const said = [
+    ...reachLines(rec, WORDS), ...auditLines(rec, WORDS), ...tookPartLines(rec, took()), ...votedLines(rec, WORDS),
+  ].map((m) => say(m));
+  assert.ok(said.includes('Ballots counted: 3 of 10. The result rests on these alone.'));
+  assert.ok(said.includes('Ballots not opened in time: 5.'));
+  assert.ok(said.includes('Ballots that could not be read, so they count for nothing: 2.'));
+  assert.ok(!said.some((line) => /10 counted/.test(line)), said.join('\n'));
+  assert.match(quoteText(t, rec, WORDS, true), /3 of 10 ballots counted/);
+  // All counted: nothing to add.
+  const whole = mandateRecord(input({ plan: membersPlan({ mode: 'secret', listed: 12 }), log: [], secret: true, allocations: CAST_10, results: { '1': 4 }, roll: 12, counted: 10, spoiled: 0 }));
+  assert.ok(!reachLines(whole, WORDS).some((m) => m.key.startsWith('council.v.counted')));
 });

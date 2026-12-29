@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import AgreeWithResult from '../mandate/AgreeWithResult';
 import ResultReach from '../mandate/ResultReach';
+import SecretCount from '../mandate/SecretCount';
+import { MissedBallot, NotRead } from '../mandate/SecretStanding';
 import FollowUps from '../mandate/FollowUps';
 import Button from '../shared/Button';
 import { useI18n } from '../../i18n';
@@ -72,8 +74,8 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
   const say = (m: Parameters<typeof msgText>[2]) => msgText(t, tn, m);
 
   let body: React.ReactNode;
-  if (state === 'error') {
-    body = <p className={styles.note}>{t('pathway.mandate.sectionFailed', 'The result did not load. Reload the page to try again.')}</p>;
+  if (state === 'error' || state === 'unread' || state === 'unusable') {
+    body = <NotRead state={state} onRetry={data.refresh} />;
   } else if (state === 'noResult') {
     body = <p className={styles.note}>{t('mandate.real.noResult', 'This issue has no result yet. It shows here after the vote.')}</p>;
   } else if (state === 'counting') {
@@ -160,6 +162,10 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
         <Link className={styles.link} to={`/mandate/${communityId}/${issueId}`}>
           {won ? t('council.r.result.read', 'Read the result, pledges and updates') : t('council.a.readRecord', 'Read how the vote went')}
         </Link>
+        {/* The same foot line as on the result's own page (MandateDocument). */}
+        <p className={styles.note}>
+          {t('council.a.earlyNote', 'Gloki is the app. The Global Democracy Initiative is the volunteer team that makes it, a project of Young World Federalists. This is an early version. The software has not been audited.')}
+        </p>
       </>
     );
   }
@@ -168,6 +174,8 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
     <section id="mandate" className={styles.section} aria-labelledby="mandate-heading">
       <h2 id="mandate-heading" tabIndex={-1} className={styles.heading}>{t('council.a.resultHeading', 'The result')}</h2>
       {body}
+      {data.missedBallot && <MissedBallot />}
+      {data.secretClosed && <SecretCount issueId={issueId} communityId={communityId} state={state} refresh={data.refresh} />}
     </section>
   );
 };
