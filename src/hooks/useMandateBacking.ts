@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { backMandate, readBacking, stopBackingMandate, type Backing } from '../services/contracts/mandateReads';
+import { readBackingNews } from '../services/contracts/mandateNews';
+import { readOrder } from '../services/pathway/readOrder';
 import { useContractSync } from '../components/collaboration/flows/shared/useContractSync';
 import { isDemoDataMode } from '../services/dataMode';
 import { useAppSelector } from '../store/hooks';
@@ -38,29 +40,30 @@ export function useMandateBacking(issueId: string | null): UseMandateBackingResu
     current.current = issueId;
   }, [issueId]);
 
-  const [reads, setReads] = useState(0);
-  const bump = useCallback(() => setReads((n) => n + 1), []);
+  const [order] = useState(readOrder);
 
-  const readNow = useCallback(async (id: string) => {
+  const readNow = useCallback(async (id: string, ask = readBacking) => {
     if (!serverUrl || !publicKey) return;
+    const turn = order.start();
     try {
-      const value = await readBacking(serverUrl, publicKey, id);
-      if (current.current !== id) return;
+      const value = await ask(serverUrl, publicKey, id);
+      if (current.current !== id || !order.lands(turn)) return;
       setRead({ id, value });
       setFailedFor(null);
     } catch (err) {
       reportError('useMandateBacking', err);
       if (current.current === id) setFailedFor(id);
     }
-  }, [serverUrl, publicKey]);
+  }, [serverUrl, publicKey, order]);
 
   useEffect(() => {
     if (!issueId || !serverUrl || !publicKey) return;
     let cancelled = false;
+    const turn = order.start();
     (async () => {
       try {
         const value = await readBacking(serverUrl, publicKey, issueId);
-        if (cancelled) return;
+        if (cancelled || !order.lands(turn)) return;
         setRead({ id: issueId, value });
         setFailedFor(null);
       } catch (err) {
@@ -69,9 +72,12 @@ export function useMandateBacking(issueId: string | null): UseMandateBackingResu
       }
     })();
     return () => { cancelled = true; };
-  }, [issueId, serverUrl, publicKey, reads]);
-  // Caught up after lost events too: this count is no ballot, and everyone reads it alike.
-  useContractSync(isDemoDataMode() ? null : issueId, bump, { catchUp: true });
+  }, [issueId, serverUrl, publicKey, order]);
+  // Caught up after lost events too, and every minute for a reader whose node gets none: this count is no
+  // ballot, and `readBackingNews` asks for it in the same words for every reader, never with the reader's id.
+  useContractSync(isDemoDataMode() ? null : issueId, () => {
+    if (issueId) void readNow(issueId, readBackingNews);
+  }, { catchUp: true });
 
   const write = useCallback(async (act: 'back' | 'stop') => {
     if (!issueId || !serverUrl || !publicKey) return;

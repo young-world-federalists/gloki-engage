@@ -16,7 +16,8 @@ import { pathwayFormat } from '../../services/pathway/progressMessages';
 import { FOLLOW_UP_MAX, followUpText, followUpsOf } from '../../services/pathway/followUps';
 import { FollowUpRefused, findFollowUp, postFollowUp, takeBackFollowUp } from '../../services/contracts/issueNews';
 import { errorText } from '../../services/errorText';
-import { failureText, settleWrite, writeOutcome } from '../../services/lostAnswer';
+import { failureText } from '../../services/lostAnswer';
+import { settlePress } from '../../services/sendOnce';
 import { pageStatus } from '../../services/liveSync';
 import { Button } from '../shared';
 import DiscardDraftDialog from '../shared/DiscardDraftDialog';
@@ -76,6 +77,7 @@ const FollowUps: React.FC<FollowUpsProps> = ({ issueId, communityId, level = 3 }
     if (!serverUrl || !publicKey || busy) return;
     setBusy('post');
     setError(null);
+    const sentBefore = draft.value.at !== null;
     const at = new Date(draft.value.at ?? Date.now());
     // Kept before it is sent, so that a reload meanwhile does not make the same words a second note.
     draft.setValue({ text, at: at.getTime() });
@@ -90,10 +92,12 @@ const FollowUps: React.FC<FollowUpsProps> = ({ issueId, communityId, level = 3 }
           return;
         }
         // The answer may be lost and the note posted: look for it before saying anything.
-        const settled = await settleWrite(err, () => findFollowUp(serverUrl, publicKey, issueId, text, at));
+        const { settled, mayBeThere } = await settlePress(err, () => findFollowUp(serverUrl, publicKey, issueId, text, at), sentBefore);
         if (settled.state !== 'saved') {
-          if (writeOutcome(err) === 'notWritten') draft.setValue({ text, at: null });
-          else void snapshot.refresh();
+          // A "no" to this press leaves the time of an earlier one whose answer was lost: sent with
+          // another, the same words would stand twice.
+          if (mayBeThere) void snapshot.refresh();
+          else draft.setValue({ text, at: null });
           const detail = failureText(settled, err, t);
           setError(settled.state === 'unknown' ? detail : t('council.h.notPosted', 'The news was not posted. {detail}', { detail }));
           return;

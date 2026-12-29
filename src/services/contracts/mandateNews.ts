@@ -7,7 +7,8 @@
 import { contractRead } from '../api';
 import type { IMethod } from '../interfaces';
 import { issueCommentsOf, type IssueComment } from '../pathway/pledges';
-import type { MandateSources } from './mandateReads';
+import { backingOf } from '../pathway/resultNews';
+import type { Backing } from './mandateReads';
 
 export interface MandateNews {
   /** The issue's step, as the page shows it; null when it says none. */
@@ -34,7 +35,13 @@ export async function readMandateNews(serverUrl: string, publicKey: string, issu
   };
 }
 
-/** A later read over an earlier one: a part that was read once is not lost because it could not be read again. */
-export function keepRead(was: MandateSources | null, next: MandateSources): MandateSources {
-  return was ? { ...next, comments: next.comments ?? was.comments, seconders: next.seconders ?? was.seconders } : next;
+/**
+ * Who agrees with the result, read again because the issue was written to, events may have been lost or
+ * a minute has passed. The same request from every reader: whether the reader agrees is taken from the list,
+ * so an open page does not send the reader's id to the issue's node (`readBacking` does, on opening and after
+ * the reader's own act). Throws when the list cannot be read.
+ */
+export async function readBackingNews(serverUrl: string, publicKey: string, issueId: string): Promise<Backing> {
+  const stakes: unknown = await contractRead({ serverUrl, publicKey, contractId: issueId, method: { name: 'get_stakes', values: {} } as IMethod });
+  return backingOf(stakes, publicKey);
 }
