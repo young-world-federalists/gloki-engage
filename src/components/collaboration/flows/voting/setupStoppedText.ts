@@ -3,7 +3,7 @@ import type { TFunction, TnFunction } from '../../../../i18n';
 import { SetUpStopped } from '../../../../services/contracts/ballotSetup.ts';
 
 const nameOf = (url: string): string => {
-  try { return new URL(url).hostname; } catch { return url; }
+  try { return new URL(url).host; } catch { return url; }
 };
 
 export function setupStoppedText(err: unknown, t: TFunction, tn: TnFunction, me: string): string {
