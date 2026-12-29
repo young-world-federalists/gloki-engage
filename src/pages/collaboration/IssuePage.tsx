@@ -84,6 +84,17 @@ function useIssueBack(communityId: string, toCommunity: boolean): () => void {
   }, [location.key, navigate, communityId, toCommunity]);
 }
 
+/** "5 min ago", kept true while the page stays open; '' when the start is not known. */
+const TimeAgo: React.FC<{ at: number; children: (time: string) => React.ReactNode }> = ({ at, children }) => {
+  const t = useT();
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((n) => n + 1), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return <>{children(Number.isFinite(at) ? formatTimeAgo(t, at) : '')}</>;
+};
+
 /** "{community} · Issue", the name a link to the community; "Issue" alone while the name is not known. */
 const IssueCaption: React.FC<{ name?: string; to?: string }> = ({ name, to }) => {
   const t = useT();
@@ -425,7 +436,6 @@ const IssuePage: React.FC<IssuePageProps> = ({
   }, [focus, ready, location.key]);
 
   const createdMs = details?.createdAt ? Date.parse(details.createdAt) : NaN;
-  const time = Number.isFinite(createdMs) ? formatTimeAgo(t, createdMs) : '';
   const country = author ? profiles[author]?.country : undefined;
   const stageName = stageLabel(stage, !!short, t);
   const shortNumber = shortStepNumber(stage);
@@ -480,12 +490,14 @@ const IssuePage: React.FC<IssuePageProps> = ({
                 <PersonName id={author} name={nameOf(author, { midSentence: true })} />
               </span>
               {byAfter}
-              {time && (
-                <>
-                  <span aria-hidden="true"> · </span>
-                  {time}
-                </>
-              )}
+              <TimeAgo at={createdMs}>
+                {(time) => time && (
+                  <>
+                    <span aria-hidden="true"> · </span>
+                    {time}
+                  </>
+                )}
+              </TimeAgo>
             </p>
           )}
           <div className={styles.body}>
@@ -520,9 +532,11 @@ const IssuePage: React.FC<IssuePageProps> = ({
                   <div>
                     <dt>{t('pathway.issue.aboutStartedBy', 'Started by')}</dt>
                     <dd>
-                      {time
-                        ? t('pathway.issue.aboutStartedValue', '{name}, {time}', { name: nameOf(author), time })
-                        : nameOf(author)}
+                      <TimeAgo at={createdMs}>
+                        {(time) => (time
+                          ? t('pathway.issue.aboutStartedValue', '{name}, {time}', { name: nameOf(author), time })
+                          : nameOf(author))}
+                      </TimeAgo>
                     </dd>
                   </div>
                   {memberCount !== null && (
