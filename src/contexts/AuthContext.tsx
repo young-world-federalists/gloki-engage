@@ -141,11 +141,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const login = async (serverUrl: string) => {
     // Until the node's window has answered, the signed-out page stays on screen
     // and shows its own waiting and error states.
-    let signedIn = false;
+    let signedIn: string | null = null;
     try {
       setIsSigningIn(true);
       const publicKey = await signIn(serverUrl);
-      signedIn = true;
+      signedIn = publicKey;
       // Signed in. From here the app shows its loading screen while the account
       // loads, as it does when a stored session resumes.
       setIsLoading(true);
@@ -158,6 +158,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       // mounts again now: leave it the reason, the way a failed resume does.
       if (signedIn) {
         endSession();
+        // They approved, and only the node fell silent: keep who they are and on
+        // which node, as a failed resume does. The page then stays on that node
+        // (another one would replace the key they approved), and a reload resumes.
+        if (isUnreachable(error)) store('user', JSON.stringify({ publicKey: signedIn, serverUrl }));
         store('loginError', error.message);
         // Not a session that ended: the page must not say "sign in again".
         store('loginErrorFrom', 'login');
