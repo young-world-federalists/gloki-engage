@@ -18,7 +18,7 @@ import {
   getInitiativeRefs,
   isGlokiEngageCommunityContract,
 } from '../../services/contracts/glokiEngageCommunity';
-import { registerInitiativeHost } from '../../services/contracts/glokiEngageInitiative';
+import { registerListedInitiatives } from '../../services/contracts/glokiEngageInitiative';
 import { readDigitalAgentProfile } from '../../components/identity/agent/digitalAgentContract';
 import { isDemoDataMode } from '../../services/dataMode';
 import { resultDueAt } from '../../services/pathway/plan';
@@ -156,7 +156,7 @@ async function fetchGlokiEngageCollaborations(
   const refs = await getInitiativeRefs(contractId);
   // An initiative lives on its creator's node: reads go to the creator's
   // public copy, and a member's first write joins it as a guest.
-  refs.forEach((ref) => registerInitiativeHost(ref.contract, ref.address, ref.agent, contractId));
+  registerListedInitiatives(contractId, refs);
 
   const items = await Promise.all(
     refs.map(async (ref): Promise<Collaboration | null> => {

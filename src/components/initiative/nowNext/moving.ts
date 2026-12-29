@@ -18,6 +18,12 @@ export interface MoveFailure {
   unsure: boolean;
 }
 
+/** An answer was lost: the move may have happened. */
+export const moveUnsure = (t: TFunction): MoveFailure => ({
+  text: t('pathway.nowNext.moveUnsure', 'We could not confirm that the issue moved on. Check before you try again.'),
+  unsure: true,
+});
+
 /** Why a move did not go through, in the reader's words. */
 export function moveFailure(err: unknown, t: TFunction): MoveFailure {
   if (err instanceof Error && err.name === SECRET_VOTE_NOT_COUNTED) {
@@ -29,10 +35,7 @@ export function moveFailure(err: unknown, t: TFunction): MoveFailure {
   }
   const kind = errorKind(err);
   if (kind === 'declined' || kind === 'popupBlocked' || kind === 'signedOut') return { text: errorText(err, t), unsure: false };
-  return {
-    text: t('pathway.nowNext.moveUnsure', 'We could not confirm that the issue moved on. Check before you try again.'),
-    unsure: true,
-  };
+  return moveUnsure(t);
 }
 
 /** The contract itself said no, so this press moved nothing. (The demo layer answers in its words alone.) */

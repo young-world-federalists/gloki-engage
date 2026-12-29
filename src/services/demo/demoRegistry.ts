@@ -10,6 +10,8 @@ export interface DemoContractMeta {
   contract: string;      // contract .py file name (e.g. "community_contract.py")
   parentId?: string;     // parent contract ID, if this is a child
   createdAt: number;
+  /** An issue's votes, on an issue the person started: when the demo members answer (demoNeighbours.ts). Gone once they have. */
+  answersAt?: number;
 }
 
 type Registry = Record<string, DemoContractMeta>;
