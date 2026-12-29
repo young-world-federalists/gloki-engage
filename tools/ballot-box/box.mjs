@@ -131,7 +131,6 @@ async function loadAgentKey(dir) {
   return { privateKey, publicKey: new Uint8Array([4, ...b64(jwk.x), ...b64(jwk.y)]) };
 }
 
-async function connect(dir) {
 /** box.json as the box uses it. One without its lists (a slip in an editor) is refused in words, not met half-way through a round. */
 async function readSettings(dir) {
   const settings = await readJson(join(dir, 'box.json'));
@@ -140,7 +139,8 @@ async function readSettings(dir) {
   return settings;
 }
 
-  const settings = await readJson(join(dir, 'box.json')).catch(atStage('settings'));
+async function connect(dir) {
+  const settings = await readSettings(dir).catch(atStage('settings'));
   const key = await loadAgentKey(dir).catch(atStage('settings'));
   const ibc = await Ibc.connect(settings.node, { agent: addressOf(key.publicKey), root: p256Signer(key) }).catch(atStage('node'));
   return { settings, ibc };
@@ -1041,7 +1041,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
       // What is kept says which collection, never when it came: after the last collection that is the last
       // collection's time. And it goes to a place picked by chance, so the file's order is not the order of arrival.
       const entry = { contract: passed.contract, poll_id: passed.poll_id, to, sealed: passed.sealed, due: Math.floor(t >= last ? last : B.collectionFor(poll.closes_at, t, rules)), closes_at: poll.closes_at };
-      held.splice(B.shuffled([...held.keys(), held.length])[0], 0, entry);
+      // Held already without its ticket: the box was stopped between writing the two files. Twice would make a group of two look like three.
+      if (!held.some((h) => h.sealed === entry.sealed)) held.splice(B.shuffled([...held.keys(), held.length])[0], 0, entry);
       await saveHeld();
     }
     // After the last collection nothing waits.
@@ -1207,10 +1208,10 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
    * own votes and no others.
    */
   async function collect() {
-    const byHost = Map.groupBy(new Set(pool.ballots.map((b) => b.key)), (key) => hostOf(key.split('/')[0]));
     // Handed in, and only the file could not be written (a full disk): written now, and then all is well again.
     const written = [...handinFailures.keys()].filter((key) => !pool.ballots.some((b) => b.key === key));
     if (written.length > 0) await savePool().then(() => written.forEach((key) => handinFailures.delete(key)), () => {});
+    const byHost = Map.groupBy(new Set(pool.ballots.map((b) => b.key)), (key) => hostOf(key.split('/')[0]));
     await Promise.all([
       once('pass on', () => forward().then(() => { state.saving = ''; }, (err) => { state.saving = String(err?.message ?? err); })),
       ...[...byHost].map(([host, keys]) => once(`hand in ${host}`, async () => {
@@ -1614,7 +1615,7 @@ export async function check(dir, { fetcher = fetch } = {}) {
   const say = (what, level, text) => out.push({ what, level, text });
   let settings;
   try {
-    settings = await readJson(join(dir, 'box.json'));
+    settings = await readSettings(dir);
     await loadAgentKey(dir);
     // Only read: `check` runs beside a box that may be serving. A box from before hand-in keys makes its own when it starts.
     const handinKey = await readFile(join(dir, 'handin.key'), 'utf8').catch((err) => { if (err.code !== 'ENOENT') throw err; });

@@ -5,7 +5,8 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { connect as dial } from 'node:net';
-import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdirSync } from 'node:fs';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { API_VERSION, Ibc } from '@ouripoupko/ibc';
@@ -358,4 +359,80 @@ test('check: a partner that answers anything at all is no reason not to start (S
   const dir = await folder([], { peers: ['http://partner.test'] });
   const found = await check(dir, { fetcher: async (url) => (String(url).includes('node_info') ? new Response(JSON.stringify({ apiVersion: API_VERSION, minApiVersion: API_VERSION })) : new Response('bad gateway', { status: 502 })) });
   assert.equal(found.find((f) => f.what.startsWith('partner')).level, 'warn');
+});
+
+test('a box.json that lost a list (a slip in an editor) does not end a running box, and /health says so', async () => {
+  const v = vote(20);
+  const box = await start([v]);
+  const good = await readFile(join(box.dir, 'box.json'), 'utf8');
+  for (const list of ['contracts', 'organizers']) {
+    await writeFile(join(box.dir, 'box.json'), JSON.stringify({ ...JSON.parse(good), [list]: undefined }));
+    await box.tick(); // a rejection here is an unhandled one in a box that serves
+    const h = await box.health();
+    assert.deepEqual([h.status, h.count, h.serving], [503, 'failing', 1]);
+    await assert.rejects(serve(box.dir, 0, '127.0.0.1', { tickMs: 0 }), (err) => err.stage === 'settings');
+    await assert.rejects(busy(box.dir), /has no list/);
+  }
+  await writeFile(join(box.dir, 'box.json'), good);
+  await box.tick();
+  assert.equal((await box.health()).ok, true);
+  await box.stop();
+});
+
+test('check and busy write nothing in the box\'s folder', async () => {
+  const dir = await folder([vote(21)]); // no handin.key, as in a folder from before hand-in keys
+  const before = await readdir(dir);
+  const found = await check(dir, { fetcher: async () => new Response(JSON.stringify({ apiVersion: API_VERSION, minApiVersion: API_VERSION })) });
+  assert.equal(found.find((f) => f.what === 'settings').level, 'ok');
+  assert.equal((await busy(dir)).length, 1);
+  assert.deepEqual(await readdir(dir), before);
+});
+
+test('ballots that are on the ledger while the disk was full: well again once there is room', async () => {
+  const v = vote(22, { closes: now() + 300 });
+  const box = await start([v], { handin: AFTER_LAST, pool: three(v, 1) });
+  const blocked = join(box.dir, 'pool.json.new');
+  Object.defineProperty(v, 'failAfter', { get: () => { mkdirSync(blocked, { recursive: true }); return Infinity; } });
+  await box.tick();
+  assert.equal(v.ledger.length, 3);
+  assert.equal((await box.health()).ledger, 'failing');
+  await rm(blocked, { recursive: true });
+  await box.tick();
+  assert.equal((await box.health()).ledger, 'ok');
+  assert.equal((await box.file('pool.json')).ballots.length, 0);
+  await box.stop();
+});
+
+test('ballots an earlier version left for a vote this box no longer carries are let go, once', async () => {
+  const gone = vote(23, { away: true });
+  const box = await start([], { pool: three(gone, 1) });
+  await box.tick();
+  const h = await box.health();
+  assert.deepEqual([h.ok, h.ledger, h.dropped], [true, 'ok', 3]);
+  assert.equal((await box.file('pool.json')).ballots.length, 0);
+  await box.stop();
+});
+
+test('a node that takes a question and never answers: /health still says what is wrong', async () => {
+  const dir = await folder([vote(24)]);
+  const real = await Ibc.connect();
+  Ibc.connect = async () => ({ ...real, exists: () => new Promise(() => {}) });
+  const box = await serve(dir, 0, '127.0.0.1', { tickMs: 0, fetcher: async () => new Response('{}') });
+  const res = await fetch(`http://127.0.0.1:${box.port}/health`, { signal: AbortSignal.timeout(15_000) });
+  assert.deepEqual([res.status, (await res.json()).node], [503, 'unreachable']);
+  await box.stop();
+});
+
+test('a sealed ballot held on disk without its ticket (a box stopped between the two files) is not held twice', async () => {
+  const ids = [1, 2, 3].map(() => B.voterIdentityFromKey(B.newVoterSecret()));
+  const roll = B.rollOf(ids.map((i) => B.commitmentOf(i)));
+  const v = vote(25, { closes: now() + 7200, root: roll.root });
+  const to = 'http://partner.test';
+  const passed = await sealedFrom(v, ids, roll, to);
+  const box = await start([v], { peers: [to], files: { 'held.json': [{ contract: v.id, poll_id: 1, to, sealed: passed.sealed, due: now() + 3600, closes_at: now() + 7200 }] } });
+  await box.tick();
+  assert.equal((await post(`${box.url}/pass`, passed)).message, 'held');
+  assert.equal((await box.file('held.json')).length, 1);
+  assert.equal(Object.keys(await box.file('tickets.json')).length, 1);
+  await box.stop();
 });
