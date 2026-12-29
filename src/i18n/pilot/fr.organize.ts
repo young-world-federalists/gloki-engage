@@ -85,6 +85,8 @@ const fr: Dictionary = {
   'pilot.organize.open.stillTime': "Il reste du temps pour trouver un cosignataire.",
   'pilot.organize.open.noDrafts': "Aucun projet n’a encore assez de cosignataires, il n’y a donc rien à soumettre au vote.",
   'pilot.organize.open.tooFew': "Membres avec un bulletin de vote : {n}. Il en faut au moins {least} pour voter.",
+  'pilot.organize.open.tooFewNone': "Aucun membre n’a encore de bulletin de vote. Il en faut au moins {least} pour voter.",
+  'pilot.organize.open.tooFewOne': "Un seul membre a un bulletin de vote. Il en faut au moins {least} pour voter.",
   'pilot.organize.open.closePassed': "L’heure de clôture est passée. Choisissez-en d’abord une plus tardive sous « Dates et règles ».",
   'pilot.organize.open.closes': "Fin du vote : le {when}.",
   'pilot.organize.open.thatIs': "C’est",

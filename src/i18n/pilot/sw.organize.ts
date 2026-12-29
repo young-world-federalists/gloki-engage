@@ -85,6 +85,8 @@ const sw: Dictionary = {
   'pilot.organize.open.stillTime': "Bado kuna muda wa kupata mtu wa kutia saini.",
   'pilot.organize.open.noDrafts': "Bado hakuna rasimu yenye saini za kutosha, kwa hiyo hakuna cha kupigia kura.",
   'pilot.organize.open.tooFew': "Wanachama walio na karatasi ya kura: {n}. Kura inahitaji angalau {least}.",
+  'pilot.organize.open.tooFewNone': "Bado hakuna mwanachama aliye na karatasi ya kura. Kura inahitaji angalau {least}.",
+  'pilot.organize.open.tooFewOne': "Ni mwanachama 1 tu aliye na karatasi ya kura. Kura inahitaji angalau {least}.",
   'pilot.organize.open.closePassed': "Muda wa kufunga umepita. Kwanza chagua wa baadaye chini ya “Tarehe na kanuni”.",
   'pilot.organize.open.closes': "Upigaji kura unafungwa {when}.",
   'pilot.organize.open.thatIs': "Yaani",
