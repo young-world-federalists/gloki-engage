@@ -5,8 +5,8 @@ import { currentPlace, type HomeScreenPlace } from '../../../utils/homeScreen.ts
 export const outsideIcon = (place: HomeScreenPlace, userAgent: string): boolean =>
   place.kind === 'iphone' || (place.kind === 'other' && /\((?:iPhone|iPad|iPod)/.test(userAgent));
 
-/** One sentence for a person on an iPhone who may have Gloki on the home screen; null anywhere else, the icon itself included. */
+/** One sentence for a person on an iPhone who may have joined from the home screen icon; null anywhere else, the icon itself included. */
 export const fromIcon = (t: TFunction): string | null =>
   outsideIcon(currentPlace(), navigator.userAgent)
-    ? t('pilot.join.fromIcon', 'If Gloki is on your iPhone’s home screen, open it from the icon, not from this link.')
+    ? t('pilot.join.fromIcon', 'If you joined from the Gloki icon on your iPhone, open Gloki from that icon, not from a link.')
     : null;

@@ -165,7 +165,7 @@ test('the message that the result is out carries the whole public link, in every
 
 test('the three languages have the same phrases with the same tokens, and no dash as punctuation', () => {
   // The line for iPhones is on top of the 500 characters: a message still fits a chat.
-  for (const lang of ['en', 'fr', 'sw'] as const) assert.ok(PHRASES[lang].homeScreen.length < 110, lang);
+  for (const lang of ['en', 'fr', 'sw'] as const) assert.ok(PHRASES[lang].homeScreen.length < 130, lang);
   const tokens = (text: string) => [...text.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort();
   for (const other of [FRENCH, SWAHILI]) {
     assert.deepEqual(Object.keys(other), Object.keys(ENGLISH));

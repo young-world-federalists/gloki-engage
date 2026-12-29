@@ -73,7 +73,7 @@ const fr: Dictionary = {
   'pilot.join.signin.unreachable': "Nous n’arrivons pas à joindre le serveur",
   'pilot.join.signin.refused': "Le serveur n’a pas ouvert votre session",
   'pilot.join.signin.refusedBody': "Réessayez. Si vous avez choisi un autre serveur, vérifiez son adresse.",
-  'pilot.join.fromIcon': "Si Gloki est sur l’écran d’accueil de votre iPhone, ouvrez-le depuis l’icône, pas depuis ce lien.",
+  'pilot.join.fromIcon': "Si vous avez rejoint le tour depuis l’icône Gloki de votre iPhone, ouvrez Gloki depuis cette icône, pas depuis un lien.",
 };
 
 export default fr;
