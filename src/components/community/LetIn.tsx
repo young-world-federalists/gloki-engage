@@ -11,6 +11,7 @@ import { vouch } from '../../services/verificationRegistry';
 import { refreshKnocks } from '../../hooks/useDoorKnocks';
 import { useContractSync } from '../collaboration/flows/shared/useContractSync';
 import { inTap } from '../../services/ibc';
+import { isPilot } from '../../appMode';
 
 interface LetInProps {
   communityId: string;
@@ -168,7 +169,9 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
   return (
     <section ref={sectionRef} className={styles.letIn} aria-labelledby="letInTitle">
       <p className={styles.note}>
-        {t('council.b.membersOnlyNote', "Only members can read this community: its problems, solutions and comments, and this list. The people who run the members' servers can read it too.")}
+        {isPilot
+          ? t('pilot.shared.community.members', 'Only members can read its drafts and comments and see who its members are. A person can join once a member has let them in. The people who run the members’ servers can read it too.')
+          : t('council.b.membersOnlyNote', "Only members can read this community: its problems, solutions and comments, and this list. The people who run the members' servers can read it too.")}
       </p>
       <h2 id="letInTitle" className={styles.title}>
         {requesterName
