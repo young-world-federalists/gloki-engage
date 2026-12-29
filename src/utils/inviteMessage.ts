@@ -38,8 +38,8 @@ export const INVITE_PARAM = 'invite';
 const AGENT = /^0x[0-9a-fA-F]{40}$/;
 /** A contract's id on an ibc-go node: 32 bytes as hex. */
 const CONTRACT = /^0x[0-9a-fA-F]{64}$/;
-/** A link's key, as its fragment gives it. */
-const KEY_IN_HASH = /^#k=([0-9a-f]{64})$/;
+/** A link's key, as its fragment gives it; what a chat app left after it (".", ")") is passed over. */
+const KEY_IN_HASH = /^#k=([0-9a-f]{64})(?![0-9a-zA-Z])/;
 const NAME_LIMIT = 80;
 /** No honest invitation is longer; anything above is not read at all. */
 const CODE_LIMIT = 2000;
@@ -164,7 +164,7 @@ export function inviteFromText(text: string): Invite | null {
   const short = shortCodeIn(text, '/j');
   const ref = short ? decodeInviteRef(short) : null;
   if (ref) return parseInvite(encodeInvite(ref), ref.key ? `#k=${ref.key}` : '');
-  const link = /[?&]invite=([\w-]+)(#k=[0-9a-f]{64}(?![0-9a-f]))?/.exec(text);
+  const link = /[?&]invite=([\w-]+)(?:&[^#\s]*)?(#k=[0-9a-f]{64}(?![0-9a-zA-Z]))?/.exec(text);
   if (link) return parseInvite(link[1], link[2]);
   const to = text.lastIndexOf('}');
   const from = text.lastIndexOf('{', to);
@@ -179,6 +179,32 @@ export function inviteFromText(text: string): Invite | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * A pasted invitation as an address on this very site (`base`: `import.meta.env.BASE_URL`), or null.
+ * The staging and the main site use one network, so a link made on the other one is good here: it is
+ * read, never opened, and its key goes after the "#" of this site's own address.
+ */
+export function pastedInvitePath(text: string, base: string): string | null {
+  const invite = inviteFromText(text);
+  return invite && `${base.replace(/\/$/, '')}${invitePath(invite)}`;
+}
+
+/** Whether an address (`location.pathname`, `.search`) is the join page with an invitation that cannot be read: a link that was cut off. */
+export function isCutInvite(pathname: string, search: string): boolean {
+  if (!/\/identity\/join\/?$/.test(pathname)) return false;
+  const code = new URLSearchParams(search).get(INVITE_PARAM);
+  return code !== null && !parseInvite(code);
+}
+
+/**
+ * The invitation the join page shows. The one in the address always wins (`code`, its `invite`
+ * parameter, null when it has none); a damaged one gives none, never the one kept from before.
+ * Only an address that names no invitation shows the kept one.
+ */
+export function inviteToShow(code: string | null, hash: string, kept: () => Invite | null): Invite | null {
+  return code === null ? kept() : parseInvite(code, hash);
 }
 
 // ─── Kept on this device between opening the link and joining ──────────────
@@ -207,7 +233,12 @@ export function pendingInvite(): Invite | null {
   }
 }
 
-/** Forgets the waiting invitation: the person joined. */
+/** Forgets the waiting invitation if it is one to `contract`: the person joined it, or it takes no one any more. */
+export function forgetInviteTo(contract: string): void {
+  if (pendingInvite()?.contract.toLowerCase() === contract.toLowerCase()) forgetInvite();
+}
+
+/** Forgets the waiting invitation: the person put it aside, or signed out. */
 export function forgetInvite(): void {
   try {
     localStorage.removeItem(PENDING_KEY);
@@ -222,28 +253,46 @@ export function forgetInvite(): void {
 // node's page, until a member has let them in. Nobody is joined who did not ask.
 
 const ASKED_KEY = 'gloki.askedToJoin';
+// The knocks that got through, apart from the asking: a knock can fail (the inviter's node is away),
+// and the page must not say that someone was asked when nobody was.
+const KNOCKED_KEY = 'gloki.knockedToJoin';
 
-function askedList(): string[] {
+function storedList(at: string): string[] {
   try {
-    const list: unknown = JSON.parse(localStorage.getItem(ASKED_KEY) ?? '[]');
+    const list: unknown = JSON.parse(localStorage.getItem(at) ?? '[]');
     return Array.isArray(list) ? list.filter((e): e is string => typeof e === 'string') : [];
   } catch {
     return [];
   }
 }
 
+function storeList(at: string, list: string[]): void {
+  try {
+    localStorage.setItem(at, JSON.stringify(list.slice(-20)));
+  } catch {
+    /* storage blocked: the person presses Join again */
+  }
+}
+
 const askKey = (me: string, contract: string) => `${me} ${contract}`.toLowerCase();
 
 export function hasAskedToJoin(me: string, contract: string): boolean {
-  return askedList().includes(askKey(me, contract));
+  return storedList(ASKED_KEY).includes(askKey(me, contract));
 }
 
 export function noteAskedToJoin(me: string, contract: string, asked: boolean): void {
   const key = askKey(me, contract);
-  const rest = askedList().filter((k) => k !== key);
-  try {
-    localStorage.setItem(ASKED_KEY, JSON.stringify(asked ? [...rest, key].slice(-20) : rest));
-  } catch {
-    /* storage blocked: the person presses Join again */
-  }
+  const rest = storedList(ASKED_KEY).filter((k) => k !== key);
+  storeList(ASKED_KEY, asked ? [...rest, key] : rest);
+  if (!asked) storeList(KNOCKED_KEY, storedList(KNOCKED_KEY).filter((k) => !k.startsWith(`${key} `)));
+}
+
+/** Whether this person's knock for a community got through at that very door. */
+export function hasKnocked(me: string, contract: string, door: string): boolean {
+  return storedList(KNOCKED_KEY).includes(`${askKey(me, contract)} ${door.toLowerCase()}`);
+}
+
+export function noteKnocked(me: string, contract: string, door: string): void {
+  const key = `${askKey(me, contract)} ${door.toLowerCase()}`;
+  storeList(KNOCKED_KEY, [...storedList(KNOCKED_KEY).filter((k) => k !== key), key]);
 }
