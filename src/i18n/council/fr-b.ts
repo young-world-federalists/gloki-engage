@@ -28,6 +28,7 @@ const fr: Dictionary = {
   'council.b.waiting.noName': "Aucun nom donné",
   'council.b.waiting.max': "{max} au plus à la fois.",
   'council.b.waiting.warning': "Chaque personne peut tout lire ici. Personne ne peut être retiré. Les noms sont ceux que les personnes ont écrits.",
+  'council.b.waiting.cta.zero': "Laisser entrer les personnes cochées",
   'council.b.waiting.cta.one': "Laisser entrer les personnes cochées ({n})",
   'council.b.waiting.cta.other': "Laisser entrer les personnes cochées ({n})",
   'council.b.waiting.done.one': "{n} personne peut entrer. Si sa page est ouverte, elle rejoint toute seule. Sinon, elle rouvre votre lien.",
