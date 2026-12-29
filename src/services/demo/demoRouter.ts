@@ -16,6 +16,7 @@ import { mergeRead, mergeWrite } from './demoContracts/merge';
 import { profileRead, profileWrite } from './demoContracts/profile';
 import { fundingRead, fundingWrite } from './demoContracts/funding';
 import { fillDemoBallot } from './demoBallot';
+import { answerNewIssue, backNewSolution } from './demoNeighbours';
 
 type Handler = (contractId: string, method: IMethod, caller: string) => unknown;
 
@@ -87,5 +88,13 @@ export function routeWrite(contractId: string, method: IMethod, caller: string):
   if (!handler) return null;
   const result = handler(contractId, method, caller);
   if (meta.contract === 'initiative_contract.py' && method.name === 'set_stage' && result === 'vote') fillDemoBallot(contractId, caller);
+  // Demo members answer what the person starts or suggests (demoNeighbours.ts).
+  if (meta.contract === 'community_contract.py' && method.name === 'add_collaboration') {
+    const added = method.values?.collaboration as { id?: string; type?: string } | undefined;
+    if (added?.id && added.type === 'initiative') answerNewIssue(contractId, added.id, caller);
+  }
+  if (meta.contract === 'approval_contract.py' && method.name === 'add_proposal' && typeof result === 'string') {
+    backNewSolution(contractId, result, caller);
+  }
   return result;
 }
