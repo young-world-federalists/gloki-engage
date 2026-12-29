@@ -269,6 +269,15 @@ export const BOX = {
     msg('council.v.voteFixedPast', 'Voting closed {date}. The result shows here by itself.', { date }),
   voteAfterCount: () =>
     msg('council.v.voteAfterCount', 'Once the ballots are counted, the result shows here by itself.'),
+  /** A secret vote with no plan this app can read (from before plans). */
+  votePublishAfterCount: (mover: string) =>
+    msg('council.v.publishAfterCount', 'Once the ballots are counted, the result can be published. Only {mover} can do it.', { mover }),
+  // A vote planned as secret whose set-up no author has finished: nobody can vote, before its closing time or after.
+  voteSetUpWaits: () =>
+    msg('council.v.setUpWaits', 'A secret vote was chosen, and an author has not finished setting it up. Nobody can vote before that.'),
+  voteNeverSetUp: () => msg('council.v.neverSetUp', 'The secret vote was never set up, so no vote was held.'),
+  voteSetUpAgain: () => msg('council.v.setUpAgain', 'An author can still set it up, with a new closing time.'),
+  voteSetUpHere: () => msg('council.v.setUpHere', 'Finish setting up the secret vote, on the card below.'),
   closeMoved: (date: string, name: string) =>
     msg('pathway.box.closeMoved', 'Closing time moved to {date} by {name}.', { date, name }),
 

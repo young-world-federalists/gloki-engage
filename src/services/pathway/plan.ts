@@ -154,6 +154,12 @@ export function parseVotePlan(raw: unknown): VotePlanRead {
 
 type Properties = Readonly<Record<string, string>> | null | undefined;
 
+/** The issue points to its secret ballot: the set-up was finished. */
+function ballotLinked(properties: Properties): boolean {
+  const link = properties?.[BALLOT_LINK_PROPERTY];
+  return typeof link === 'string' && link.trim() !== '';
+}
+
 /**
  * The move to the Vote that `plan` was written for is on record: the stage log holds a move to
  * Vote (or Mandate) made at or after the plan was written, or the plan or the issue was changed
@@ -162,8 +168,7 @@ type Properties = Readonly<Record<string, string>> | null | undefined;
  */
 export function planOnRecord(plan: VotePlan, properties: Properties): boolean {
   if (plan.ballotAt || plan.changes.length > 0) return true;
-  const link = properties?.[BALLOT_LINK_PROPERTY];
-  if (typeof link === 'string' && link.trim() !== '') return true;
+  if (ballotLinked(properties)) return true;
   const setAt = ms(plan.setAt);
   return parseStageLog(properties?.[STAGE_LOG_PROPERTY]).some((e) => (e.stage === 'vote' || e.stage === 'mandate') && ms(e.at) >= setAt);
 }
@@ -335,19 +340,28 @@ export function hasClosed(plan: VotePlan, now: number = voteNow()): boolean {
 }
 
 /**
+ * The closing time a vote is held to, or null. A vote planned as secret has none until its ballot is linked:
+ * nobody can have voted, and an author can still set it up with a new time, or make it open.
+ */
+function keptClose(plan: VotePlan, properties: Properties): string | null {
+  if (plan.mode === 'secret') return ballotLinked(properties) ? closingTime(plan) : null;
+  return plan.rules.close === 'fixed' ? closingTime(plan) : null;
+}
+
+/**
  * The result shows by itself (Eston, 27 Dec 2026: "the vote went through and I published the
  * results, seems like that step should be automatic"). An issue whose vote closes at a time that is
  * kept, a secret vote or an open one with a fixed closing time, is at its Result for every reader
  * once that time has passed: nobody has to publish it. The ledger's stage stays "vote" (moving it is
  * a signed step that always asks for a passkey); every reader of the app shows "mandate" instead.
- * A vote with no closing time, or one only planned to close then, still ends when a mover ends it.
+ * A vote with no closing time, or one only planned to close then, still ends when a mover ends it; a
+ * secret one that was never set up stays at the Vote (`keptClose`).
  */
 export function resultIsOut(properties: Properties, stage: Step | null | undefined, now: number = voteNow()): boolean {
   if (stage !== 'vote') return false;
   const read = votePlanFor(properties, stage, now);
   if (read.kind !== 'plan') return false;
-  const { plan } = read;
-  return (plan.mode === 'secret' || plan.rules.close === 'fixed') && hasClosed(plan, now);
+  return keptClose(read.plan, properties) !== null && hasClosed(read.plan, now);
 }
 
 /** The step an issue shows: its ledger stage, or its Result once the vote's kept closing time has passed. */
@@ -359,9 +373,7 @@ export function shownStage<S extends string | null | undefined>(stage: S, proper
 export function resultDueAt(properties: Properties, stage: Step | null | undefined, now: number = voteNow()): string | null {
   if (stage !== 'vote') return null;
   const read = votePlanFor(properties, stage, now);
-  if (read.kind !== 'plan') return null;
-  const { plan } = read;
-  return plan.mode === 'secret' || plan.rules.close === 'fixed' ? closingTime(plan) : null;
+  return read.kind === 'plan' ? keptClose(read.plan, properties) : null;
 }
 
 export type ExtendRefusal = 'notFixed' | 'secret' | 'noClose' | 'closed' | 'notLater';

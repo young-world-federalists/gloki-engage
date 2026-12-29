@@ -43,6 +43,7 @@ const fr: Dictionary = {
   'council.v.setUpWaits': "Un vote secret a été choisi, et un auteur n'a pas encore fini de le préparer. Personne ne peut voter avant.",
   'council.v.neverSetUp': "Le vote secret n'a jamais été préparé, donc aucun vote n'a eu lieu.",
   'council.v.setUpAgain': 'Un auteur peut encore le préparer, avec une nouvelle heure de fin.',
+  'council.v.publishAfterCount': 'Une fois les bulletins comptés, le résultat peut être publié. Seul {mover} peut le faire.',
   'council.v.setUpHere': 'Finissez de préparer le vote secret, sur la carte ci-dessous.',
 };
 

@@ -43,6 +43,7 @@ const sw: Dictionary = {
   'council.v.setUpWaits': 'Kura ya siri ilichaguliwa, na mwandishi bado hajamaliza kuiandaa. Hakuna anayeweza kupiga kura kabla ya hapo.',
   'council.v.neverSetUp': 'Kura ya siri haikuandaliwa kamwe, kwa hivyo hakuna kura iliyopigwa.',
   'council.v.setUpAgain': 'Mwandishi bado anaweza kuiandaa, kwa muda mpya wa kufunga.',
+  'council.v.publishAfterCount': 'Kura zikishahesabiwa, matokeo yanaweza kuchapishwa. Ni {mover} pekee anayeweza kufanya hivyo.',
   'council.v.setUpHere': 'Maliza kuandaa kura ya siri, kwenye kadi iliyo hapa chini.',
 };
 

@@ -181,11 +181,11 @@ function usePathwayFormat(short: boolean): PathwayFormat {
   return useMemo(() => (short ? shortFormat(format, t) : format), [short, format, t]);
 }
 
-/** The time now, renewed every 30 s, so a closing time that passes shows. */
+/** The time now (the corrected clock, services/pathway/voteClock.ts), renewed every 30 s, so a closing time that passes shows. */
 function useNow(): string {
-  const [now, setNow] = useState(() => new Date().toISOString());
+  const [now, setNow] = useState(() => new Date(voteNow()).toISOString());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date().toISOString()), TICK_MS);
+    const id = setInterval(() => setNow(new Date(voteNow()).toISOString()), TICK_MS);
     return () => clearInterval(id);
   }, []);
   return now;
