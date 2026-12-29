@@ -169,6 +169,9 @@ the version.
   aim, move the review date and log an update for someone.
 - An issue you start on the demo goes the whole way. The app keeps real time, so its dates must pass: "Around our meetings"
   takes the shortest ones.
+- For its first three minutes nobody has answered such an issue, so "More for authors" offers "Edit the problem". Then half the
+  members have said it matters: open the page again to see it (the demo sends no events), and editing has ended. Backers of
+  your own solution come at once (`services/demo/demoNeighbours.ts`).
 - Solutions added by hand reach the ballot when the vote starts (`services/demo/demoBallot.ts`).
 - A vote on a demo issue you started does not record how many could vote, and the result says so.
 - "Reset the demo" (a community's Options) puts everything back at the same addresses.
