@@ -1020,6 +1020,7 @@ async function sendJoin(
 }
 
 const JOIN_LOOK_MS = 2500;
+const LATE_LOOK_MS = 10_000;
 // A join nobody clicked for holds up the reads behind it, so it gives up sooner.
 const QUIET_JOIN_WAIT_MS = 20_000;
 
@@ -1038,6 +1039,14 @@ export async function join(
   const a = connected();
   const outcomes = new Map<string, IbcEvent>();
   let waiting: { id: string; resolve: (event: IbcEvent) => void } | null = null;
+  // A partner's join whose event was lost: the node lists a contract it runs for
+  // the user as a partner only once it holds the members' checked history.
+  const lateLook = async (): Promise<null> => {
+    const late = () => coded('The join did not complete in time', 'unreachable');
+    const list = await within(a.ibc!.contracts(), LATE_LOOK_MS, late).catch(() => []);
+    if (!guest && list.some((c) => c.id === contract && c.role === 'partner' && c.evm_address)) return null;
+    throw late();
+  };
   const off = a.onEvent((event) => {
     if (event.action !== 'join_contract') return;
     if (waiting && event.request === waiting.id) waiting.resolve(event);
@@ -1048,7 +1057,7 @@ export async function join(
     if (id === null) return; // the user's node holds it already
     const outcome = outcomes.get(id) ?? (await new Promise<IbcEvent | null>((resolve, reject) => {
       const done = (event: IbcEvent | null) => { clearTimeout(timer); clearInterval(looking); resolve(event); };
-      const timer = setTimeout(() => { clearInterval(looking); reject(coded('The join did not complete in time', 'unreachable')); }, quiet ? QUIET_JOIN_WAIT_MS : 120_000);
+      const timer = setTimeout(() => { clearInterval(looking); void lateLook().then(done, reject); }, quiet ? QUIET_JOIN_WAIT_MS : 120_000);
       // The outcome's event can be missed: a page that reloads while its
       // node is joining asks again, and the answer then names the first
       // request. A guest holds the contract only once the host let them in,
