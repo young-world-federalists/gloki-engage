@@ -46,6 +46,8 @@
   font-weight: $font-semibold;
   line-height: $leading-heading;
   color: $text;
+  min-width: 0;
+  overflow-wrap: anywhere; // large text on a small phone
 
   svg {
     color: inherit;

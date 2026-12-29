@@ -169,17 +169,19 @@
 
 // While the reader scrolls down a page, the bottom bar slides out of the way and
 // comes back when they scroll up (StageFooter.tsx says when). Never the desktop
-// rail, and never while the bar holds the keyboard focus.
+// rail, and never while the bar holds the keyboard focus (:focus-visible: a tapped
+// tab keeps focus on Android, and must not hold the bar). A browser without :has()
+// keeps the bar. The second rule is written out because :has() may not stand in :has().
 @media (max-width: #{$breakpoint-lg - 0.02px}) {
   .footer {
     transition: transform $transition-base ease-out;
   }
 
-  .tucked:not(:focus-within) {
+  .tucked:not(:has(:focus-visible)) {
     transform: translateY(100%);
   }
 
-  :global(:root):has(.tucked:not(:focus-within)) {
+  :global(:root):has(.tucked):not(:has(.tucked :focus-visible)) {
     --gloki-bar-shown: 0px;
     --gloki-bar-safe: env(safe-area-inset-bottom, 0px);
   }

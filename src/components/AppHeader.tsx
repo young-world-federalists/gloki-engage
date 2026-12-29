@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Menu } from 'lucide-react';
 import { useAuth } from '../contexts/useAuth';
@@ -8,6 +8,8 @@ import HomepageMenu from './identity/HomepageMenu';
 import { useT } from '../i18n';
 import { useDoorKnocks } from '../hooks/useDoorKnocks';
 import { useUnreadMessages } from '../hooks/useUnreadMessages';
+import { useBack } from '../hooks/useBack';
+import { toPageTop } from '../utils/pageTop';
 import { isPilot } from '../appMode';
 import { has } from '../features';
 import { isDemoDataMode } from '../services/dataMode';
@@ -25,10 +27,15 @@ let requestsReadAt = 0;
 // on the same path.
 let lastPath: string | null = null;
 
+// The path of a page whose header went away while its title (or its <main>) held
+// the focus: a loading page, replaced by the page itself. The header that comes
+// next on that path takes the focus over, or it would drop to the document's top.
+let focusLeftOn: string | null = null;
+
 interface AppHeaderProps {
   /** Show an icon-only back button at the start of the bar. */
   showBack?: boolean;
-  /** Back handler. Defaults to `navigate(-1)`. */
+  /** Back handler. Defaults to `useBack()`: one step back, or home when the page was opened from a link. */
   onBack?: () => void;
   /**
    * The page's single `<h1>`, rendered in the title block below the bar (D3).
@@ -80,6 +87,7 @@ interface AppHeaderProps {
  */
 const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, titleSize = 'page', caption, subtitle, titleVisuallyHidden, titleMark }) => {
   const navigate = useNavigate();
+  const back = useBack();
   const t = useT();
   const { logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -119,12 +127,22 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
     void refreshRegistry().catch(() => undefined);
   }, [pathname, me, refreshRegistry]);
   const h1Ref = useRef<HTMLHeadingElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  // A layout effect's cleanup runs before the page's elements are taken away, while they still hold the focus.
+  useLayoutEffect(() => {
+    return () => {
+      if (document.activeElement?.matches('h1, #main')) focusLeftOn = pathname;
+    };
+  }, [pathname]);
   useEffect(() => {
     const changed = lastPath !== null && lastPath !== pathname;
+    const takeOver = focusLeftOn === pathname;
     lastPath = pathname;
-    if (!changed) return;
+    focusLeftOn = null;
+    if (!changed && !takeOver) return;
+    // The menu gives the focus back to its button as it closes: a page chosen there still starts at its title.
     const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected) return;
+    if (active && active !== document.body && active !== menuRef.current && active.isConnected) return;
     (h1Ref.current ?? document.getElementById('main'))?.focus({ preventScroll: true });
   }, [pathname]);
 
@@ -150,7 +168,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
               <button
                 type="button"
                 className={styles.backButton}
-                onClick={onBack ?? (() => navigate(-1))}
+                onClick={onBack ?? back}
                 aria-label={t('common.back', 'Back')}
               >
                 <ArrowLeft size={20} aria-hidden />
@@ -161,7 +179,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
           <button
             type="button"
             className={styles.brand}
-            onClick={() => navigate('/')}
+            // On home itself: to its top, with no step added to the history.
+            onClick={() => (pathname === '/' ? toPageTop() : navigate('/'))}
             // The accessible name starts with the visible word, so voice control
             // ("click Gloki") finds it.
             aria-label={t('nav.brandHome', 'Gloki, home')}
@@ -174,6 +193,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
             {/* The pilot build has no notifications page to open (docs/PILOT.md). */}
             {!isPilot && has('notifications') && <NotificationsBell />}
             <button
+              ref={menuRef}
               type="button"
               className={styles.menuButton}
               onClick={() => setMenuOpen(true)}

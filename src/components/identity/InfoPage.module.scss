@@ -10,6 +10,7 @@
     flex-direction: column;
     gap: $spacing-2xl;
     max-width: 38rem;
+    overflow-wrap: anywhere; // large text on a small phone: a long word breaks, it is not cut
   }
 }
 
@@ -130,10 +131,6 @@
     grid-template-columns: minmax(0, 1fr);
     padding-block: $spacing-sm;
 
-    dd .link {
-      min-height: 0;
-      padding-block: $spacing-xs;
-    }
   }
 }
 
@@ -154,6 +151,10 @@
   font-family: $font-display;
   font-weight: $font-medium;
   font-size: $text-lg;
+  // On the narrowest phones the address keeps one line, not "…initiative." and "org".
+  @media (max-width: 359px) {
+    font-size: $text-base;
+  }
   text-decoration: underline;
   text-underline-offset: 0.2em;
   text-decoration-thickness: 1px;

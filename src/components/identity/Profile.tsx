@@ -198,6 +198,7 @@ const Profile: React.FC = () => {
       <Modal
         isOpen={editing}
         onClose={() => { if (!saving) setEditing(false); }}
+        closeOnBackdrop={false}
         title={t('agent.edit.title', 'Edit profile')}
         closeLabel={t('common.close', 'Close')}
         footer={

@@ -6,6 +6,7 @@ import { useAuth } from './contexts/useAuth';
 import ErrorBoundary from './components/shared/ErrorBoundary';
 import ApprovalPrompt from './components/shared/ApprovalPrompt';
 import { OfflineBanner } from './components/shared/connectivity';
+import ScrollReset from './components/shared/ScrollReset';
 import NotFound from './pages/NotFound';
 import { TwoStatePage, RealOnlyPage, StageFooter, ToastProvider } from './components/shared';
 import StagingNotice from './components/shared/StagingNotice';
@@ -243,6 +244,7 @@ function AppContent() {
           <Suspense fallback={<div className="loading-container"><div className="loading-spinner"></div><p>{t('common.loading', 'Loading…')}</p></div>}>
             <DataModeReset />
             <DemoFlagUrlSync />
+            <ScrollReset />
             {pushOffered() && <Suspense fallback={null}><PushKeeper /></Suspense>}
             <Routes>
               <Route path="/" element={<RootRoute />} />
