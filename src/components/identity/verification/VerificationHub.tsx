@@ -188,6 +188,12 @@ const VerificationHub: React.FC = () => {
             )}
           </div>
         </div>
+        {/* The app asks for this last step once by itself; after a no, this is the way back to it. */}
+        {!verified && required > 0 && vouchCount >= required && (
+          <div>
+            <Button onClick={() => void registry.complete()}>{t('verification.sequential.complete', 'Complete verification')}</Button>
+          </div>
+        )}
         {verified && (
           <div>
             {isBeta ? (

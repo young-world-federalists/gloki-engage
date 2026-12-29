@@ -129,7 +129,7 @@ const SequentialVerification: React.FC = () => {
         </div>
         {complete && (
           <div>
-            <Button onClick={() => void registry.refresh()}>
+            <Button onClick={() => void registry.complete()}>
               {t('verification.sequential.complete', 'Complete verification')}
             </Button>
           </div>

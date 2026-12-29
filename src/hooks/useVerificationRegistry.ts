@@ -3,6 +3,7 @@ import { isPilot } from '../appMode';
 import { useAppSelector } from '../store/hooks';
 import { isDemoDataMode } from '../services/dataMode';
 import { eventStreamService } from '../services/eventStream';
+import { errorKind } from '../services/errorText';
 import { stewardShouldLook } from '../services/stewardWatch';
 import {
   canRegister,
@@ -60,6 +61,9 @@ const POLL_MS = 15000;
 let snapshot: Snapshot = { status: null, error: null, answers: 0, readAt: 0 };
 let inFlight: Promise<void> | null = null;
 let registering = false;
+// The person closed or refused the last step: the app does not ask again by
+// itself in this visit, only when they press "Complete verification".
+let finishPutOff = false;
 let identity: RegistryIdentity | null = null;
 /** Whether the contract was asked for the person who is signed in, in this visit. */
 let asked = false;
@@ -129,17 +133,20 @@ function subscribe(listener: () => void): () => void {
 /**
  * Once the signed-in person holds every vouch their phase needs, the app
  * registers them in the contract with those vouches (the contract re-checks
- * each one). Runs after every refresh, wherever the hook is mounted.
+ * each one). Runs after every refresh, wherever the hook is mounted, until
+ * the person says no to it once.
  */
 async function registerIfEligible(status: RegistryStatus): Promise<boolean> {
   const me = identity;
-  if (!me || registering || !canRegister(status, me.publicKey)) return false;
+  if (!me || registering || finishPutOff || !canRegister(status, me.publicKey)) return false;
   registering = true;
   try {
     await register(me, vouchersFor(status, me.publicKey));
     return true;
   } catch (err) {
     console.error('[Verification] register failed:', err);
+    // A lost connection is tried again at the next look. Anything else would open the same dialog every time.
+    if (errorKind(err) !== 'network' && identity?.publicKey === me.publicKey) finishPutOff = true;
     return false;
   } finally {
     registering = false;
@@ -179,10 +186,19 @@ function refreshVerificationRegistry(): Promise<void> {
   return run.read;
 }
 
+/** The person's own press on "Complete verification": asks again, also after they closed the dialog. */
+async function completeVerification(): Promise<void> {
+  finishPutOff = false;
+  // A read already on its way may have passed the step while it was put off.
+  if (inFlight) await inFlight;
+  return refreshVerificationRegistry();
+}
+
 /** Another person signed in, or this one signed out: nothing read for the last one stays. */
 function changeReader(me: RegistryIdentity | null): void {
   identity = me;
   asked = false;
+  finishPutOff = false;
   forgetOthers();
   forgetReader();
   inFlight = null;
@@ -207,6 +223,8 @@ export interface VerificationRegistry {
   /** The reader is the steward, and one person has held the verification place for more than a day. */
   stewardShouldLook: boolean;
   refresh: () => Promise<void>;
+  /** The last step once every vouch is in, when the person asks for it themselves. */
+  complete: () => Promise<void>;
 }
 
 export function useVerificationRegistry({ live = false, header = false }: { live?: boolean; header?: boolean } = {}): VerificationRegistry {
@@ -276,6 +294,7 @@ export function useVerificationRegistry({ live = false, header = false }: { live
     isSteward: !!status && !!publicKey && status.steward === publicKey,
     stewardShouldLook: stewardShouldLook(status, publicKey ?? '', readAt),
     refresh: refreshVerificationRegistry,
+    complete: completeVerification,
   };
 }
 
