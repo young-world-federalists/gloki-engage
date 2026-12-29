@@ -175,6 +175,7 @@ const fr: Dictionary = {
   'pilot.result.share.title': "À montrer autour de vous",
   'pilot.result.share.wrote': "J’ai aidé à écrire ceci :",
   'pilot.result.share.tookPart': "J’ai participé à ceci :",
+  'pilot.result.share.read': "À lire :",
   'pilot.result.share.label': "Message avec le lien public",
   'pilot.result.counting.stay': "Le résultat s’affichera ici tout seul.",
   'pilot.result.kit.now': "À envoyer maintenant, aux membres puis à tout le monde",

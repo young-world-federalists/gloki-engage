@@ -418,6 +418,18 @@ export function wroteChosen(drafts: Draft[], chosenId: number | null | undefined
   return !!chosen && (sameAgent(chosen.author, agent) || chosen.cosigners.some((c) => sameAgent(c.agent, agent)));
 }
 
+/**
+ * Whether a page can tell a person that they took part: this device holds a
+ * ballot of theirs, or they wrote or co-signed a draft (any version). False
+ * means only that the page does not know of it: they may have voted on another
+ * device or said something in the discussion. So say nothing then, neither
+ * that they took part nor that they did not.
+ */
+export function knownTookPart(ballots: Pick<TwoBallotState, 'approval' | 'quadratic'> | null, agent: string | null | undefined, drafts: Draft[] = []): boolean {
+  return !!(ballots?.approval?.myReceipt ?? ballots?.quadratic?.myReceipt)
+    || drafts.some((d) => sameAgent(d.author, agent) || d.cosigners.some((c) => sameAgent(c.agent, agent)));
+}
+
 // ─── Credits ────────────────────────────────────────────────────────────────
 
 /** One member, as the credits are made from. */

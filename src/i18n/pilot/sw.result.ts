@@ -175,6 +175,7 @@ const sw: Dictionary = {
   'pilot.result.share.title': "Mwonyeshe mtu",
   'pilot.result.share.wrote': "Nimesaidia kuandika hii:",
   'pilot.result.share.tookPart': "Nimeshiriki katika hii:",
+  'pilot.result.share.read': "Soma hii:",
   'pilot.result.share.label': "Ujumbe wenye kiungo cha umma",
   'pilot.result.counting.stay': "Matokeo yataonekana hapa yenyewe.",
   'pilot.result.kit.now': "Utume sasa, kwa wanachama kisha kwa wengine wote",

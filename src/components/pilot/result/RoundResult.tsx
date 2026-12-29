@@ -84,7 +84,7 @@ const RoundResult: React.FC = () => {
                 : t('pilot.result.missing.none', 'There are no counted ballots for the other method, so there is nothing to compare.')}
             />
             {waiting && <Counting onOpened={state.reload} />}
-            <Next />
+            <Next drafts={data.drafts} />
           </>
         );
       }}
@@ -137,10 +137,12 @@ const Winner: React.FC<{ data: { result: Result; drafts: Draft[] }; textMatches:
 const PassOn: React.FC<{ record: RecordRef; drafts: Draft[]; chosenId: number }> = ({ record, drafts, chosenId }) => {
   const { t } = useI18n();
   const demo = useDemoMode();
-  const { round } = useRound();
+  const { round, ballots } = useRound();
   const me = useAppSelector((s) => s.user.publicKey);
   const ours = useRecordIsOurs();
-  const words = rules.wroteChosen(drafts, chosenId, me) ? t('pilot.result.share.wrote', 'I helped write this:') : t('pilot.result.share.tookPart', 'I took part in this:');
+  const words = rules.wroteChosen(drafts, chosenId, me) ? t('pilot.result.share.wrote', 'I helped write this:')
+    : rules.knownTookPart(ballots, me, drafts) ? t('pilot.result.share.tookPart', 'I took part in this:')
+      : t('pilot.result.share.read', 'Read this:');
   if (ours === false) return <OtherBallot />;
   return (
     <Section title={t('pilot.result.share.title', 'Show it to someone')}>
@@ -269,13 +271,18 @@ const PublicPage: React.FC = () => {
   return <CopyBox text={publicLink(round.record, demo)} label={t('pilot.result.public.label', 'Link to the public result')} shareTitle={round.title} />;
 };
 
-const Next: React.FC = () => {
+const Next: React.FC<{ drafts: Draft[] }> = ({ drafts }) => {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { ref, round, isOrganizer } = useRound();
+  const { ref, round, ballots, isOrganizer } = useRound();
+  const me = useAppSelector((s) => s.user.publicKey);
+  // Everyone may choose how they are named; only who took part is told that they are an author.
+  const title = rules.knownTookPart(ballots, me, drafts) ? t('pilot.result.next.title', 'You are one of the authors')
+    : round.record ? t('pilot.reflect.published.title', 'How you are named')
+      : t('pilot.reflect.credit.title', 'How do you want to be named?');
   return (
     <>
-      <Section title={t('pilot.result.next.title', 'You are one of the authors')}>
+      <Section title={title}>
         {round.record ? <PublishedAs record={round.record} /> : (
           <p className={styles.line}>{t('pilot.result.next.body', 'The result will name the people who made it, each in the way they choose. Please choose before the public page is made.')}</p>
         )}
