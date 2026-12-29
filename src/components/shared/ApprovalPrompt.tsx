@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useT } from '../../i18n';
+import { isPilot } from '../../appMode';
 import { setApprovalPrompter, type ApprovalPurpose } from '../../services/ibc';
 import Button from './Button';
 import Modal from './Modal';
@@ -60,6 +61,8 @@ const ApprovalPrompt: React.FC = () => {
           ? t('approval.prompt.renewBody', 'Approve the new version once with your passkey. Then Gloki stops asking at every step.')
           : ask.again
           ? t('approval.prompt.againBody', 'This step needs your passkey a second time. Nothing has gone wrong.')
+          : isPilot
+          ? t('pilot.join.signin.prompt', 'Your server will open and ask for your passkey. Gloki never does this without you.')
           : t('approval.prompt.body', 'Your node will open and ask for your passkey. Gloki never does this without you.')}
       </p>
     </Modal>

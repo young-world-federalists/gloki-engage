@@ -69,6 +69,8 @@ const fr: Dictionary = {
   'pilot.join.signin.serverAddress': "Adresse de votre serveur",
   'pilot.join.signin.serverInvalid': "Saisissez une adresse complète, comme https://votre-serveur.org.",
   'pilot.join.signin.serverReads': "La personne qui gère votre serveur peut lire ce que vous y enregistrez. Ce n’est pas encore chiffré.",
+  'pilot.join.signin.waitingPhone': "Approuvez sur la page de votre serveur avec votre clé d’accès. Elle se ferme d’elle-même et vous ramène ici. Il peut falloir jusqu’à une demi-minute avant de pouvoir approuver.",
+  'pilot.join.signin.prompt': "Votre serveur va s’ouvrir et demander votre clé d’accès (passkey). Gloki ne le fait jamais sans vous.",
   'pilot.join.signin.closed': "La connexion n’a pas été faite. Vous pouvez réessayer. Si la fenêtre affichait une erreur, le serveur est peut-être en panne. Réessayez dans quelques minutes.",
   'pilot.join.signin.unreachable': "Nous n’arrivons pas à joindre le serveur",
   'pilot.join.signin.refused': "Le serveur n’a pas ouvert votre session",

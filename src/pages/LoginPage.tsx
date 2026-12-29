@@ -14,7 +14,7 @@ import { accountKindLabel } from '../components/onboarding/accountKinds';
 import ProvenanceLine from '../components/identity/ProvenanceLine';
 import SignedOutTop from '../components/identity/SignedOutTop';
 import { openNode } from '../services/ibc';
-import { pilotSignIn } from '../components/pilot/join/signIn';
+import { openedRoundInvite, pilotSignIn } from '../components/pilot/join/signIn';
 import InviteOnlyNote from '../components/pilot/join/InviteOnlyNote';
 import { APPLICATION_SERVER_URL } from '../services/applicationServer';
 import { CONTACT_EMAIL } from '../components/identity/projectLinks';
@@ -116,14 +116,16 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   // Pilot only: the words of this page, and the node the waiting invite names.
   const pilot = isPilot ? pilotSignIn(t) : null;
   const [invite] = useState(openedInvite);
+  // The full app opens a round's invitation too (staging): its page has shown the icon and the copy step already.
+  const [roundInvite] = useState(() => openedRoundInvite(window.location.pathname, window.location.search));
   // Where this page runs, for the home screen and passkey words (utils/homeScreen.ts).
   const [place] = useState(currentPlace);
   const phone = onPhone(place, navigator.userAgent);
   const keeper = passkeyKeeper(place, navigator.userAgent);
   // On an iPhone, the icon first: only while this browser has had no account, and until the person chooses to stay.
-  const [homeFirst, setHomeFirst] = useState(() => place.kind === 'iphone' && !staysInBrowser() && !signedInHereBefore());
+  const [homeFirst, setHomeFirst] = useState(() => place.kind === 'iphone' && !roundInvite && !staysInBrowser() && !signedInHereBefore());
   // In the icon, signed out, nothing opened yet: the invitation comes in by paste.
-  const pasteHere = place.kind === 'installed' && invite === null && !(pilot?.invited ?? false);
+  const pasteHere = place.kind === 'installed' && invite === null && !roundInvite && !(pilot?.invited ?? false);
   const [serverUrl, setServerUrl] = useState(pilot?.node ?? DEFAULT_SERVER_URL);
   const [serverUrlHistory, setServerUrlHistory] = useState<string[]>(() => {
     const historyArray = readNodeHistory(localStorage.getItem('serverUrlHistory'));
@@ -469,7 +471,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
       <p className={styles.waitingTitle}>{t('beta.node.waiting.title', 'Finish in the other window')}</p>
       <p className={styles.waitingBody}>
         {phone
-          ? t('council.i.waiting.phone', 'Approve on your node’s page with your passkey. It closes by itself and brings you back here. It can take up to half a minute before you can approve.')
+          ? pilot?.waitingPhone ?? t('council.i.waiting.phone', 'Approve on your node’s page with your passkey. It closes by itself and brings you back here. It can take up to half a minute before you can approve.')
           : t('beta.node.waiting.body', 'Gloki opened a second window. Approve there with your passkey, then come back here. If you do not see it, look behind this window. It can take up to half a minute before you can approve.')}
       </p>
     </div>
