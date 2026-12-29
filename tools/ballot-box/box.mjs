@@ -1598,8 +1598,9 @@ export async function check(dir, { fetcher = fetch } = {}) {
   try {
     settings = await readJson(join(dir, 'box.json'));
     await loadAgentKey(dir);
-    await loadHandinKey(dir);
-    say('settings', 'ok', 'box.json, agent.key and handin.key read');
+    // Only read: `check` runs beside a box that may be serving. A box from before hand-in keys makes its own when it starts.
+    const handinKey = await readFile(join(dir, 'handin.key'), 'utf8').catch((err) => { if (err.code !== 'ENOENT') throw err; });
+    say('settings', 'ok', handinKey === undefined ? 'box.json and agent.key read; handin.key is made when the box starts' : 'box.json, agent.key and handin.key read');
   } catch (err) {
     say('settings', 'fail', `cannot read the box's settings or keys: ${err.message}`);
     return out;
