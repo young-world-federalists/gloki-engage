@@ -743,7 +743,7 @@ const fr: Dictionary = {
   'trust.verified': 'Vérifié',
   'trust.unverified': 'Non vérifié',
   'trust.vouched': 'Garants : {count}',
-  'trust.vouchAdded': 'Cette carte appartient à un membre de cette communauté.',
+  'trust.cardNames': 'Cette carte nomme un membre de cette communauté. Elle ne prouve pas que la personne qui la montre est ce membre.',
   'trust.your.title': 'Votre vérification',
   'trust.your.progress': 'Garants : {count} sur {threshold}. Demandez à des personnes vérifiées qui vous connaissent.',
   'trust.your.verified': 'Votre compte est vérifié, dans toutes les communautés.',

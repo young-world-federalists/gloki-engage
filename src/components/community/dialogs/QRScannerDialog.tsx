@@ -192,7 +192,7 @@ const QRScannerDialog: React.FC<QRScannerDialogProps> = ({
                 </div>
               </div>
               <p className={styles.vouchConfirm}>
-                {t('trust.vouchAdded', 'This card belongs to a member of this community.')}
+                {t('trust.cardNames', 'This card names a member of this community. It does not prove that the person who shows it is that member.')}
                 {!demo && <> {t('trust.scanLocalNote', 'This only checks the card. It does not add a vouch.')}</>}
               </p>
             </div>

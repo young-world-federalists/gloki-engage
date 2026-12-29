@@ -742,7 +742,7 @@ const sw: Dictionary = {
   'trust.verified': 'Amethibitishwa',
   'trust.unverified': 'Hajathibitishwa',
   'trust.vouched': 'Wadhamini: {count}',
-  'trust.vouchAdded': 'Kadi hii ni ya mwanachama wa jumuiya hii.',
+  'trust.cardNames': 'Kadi hii inamtaja mwanachama wa jumuiya hii. Haithibitishi kwamba mtu anayeionyesha ndiye mwanachama huyo.',
   'trust.your.title': 'Uthibitisho wako',
   'trust.your.progress': 'Waliokudhamini: {count} kati ya {threshold}. Waombe watu wanaokujua.',
   'trust.your.verified': 'Umethibitishwa. Hii inahesabika katika kila jumuiya.',
