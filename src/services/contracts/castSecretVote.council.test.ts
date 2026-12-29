@@ -103,6 +103,16 @@ test('a Send that meets one that only makes the ballot hands that ballot in', as
   assert.deepEqual([outcomes, made, handed.length], [['kept', 'sent'], 1, 2]);
 });
 
+test('a Send that broke off holds nobody back: the next one makes the ballot', async () => {
+  const state = await openVote();
+  whileMaking = async () => { throw new Error('out of memory'); };
+  const both = await Promise.allSettled([M.castSecretVote(state, COMMUNITY, [3, 0]), M.castSecretVote(state, COMMUNITY, [3, 0])]);
+  assert.deepEqual(both.map((b) => b.status), ['rejected', 'rejected']);
+  whileMaking = async () => {};
+  assert.equal(await M.castSecretVote(state, COMMUNITY, [0, 3]), 'sent');
+  assert.deepEqual(M.myChoices(state.link, ME), [0, 3]);
+});
+
 /** What another tab leaves behind for a vote. */
 const otherTab = (state: State) => localStorage.setItem(`gloki.ballot.receipts.${ME}`, JSON.stringify({
   [`${state.link.contract}/1`]: {
