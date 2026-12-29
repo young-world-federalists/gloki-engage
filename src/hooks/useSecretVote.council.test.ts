@@ -42,13 +42,14 @@ const papers = [ME, `0x${'1'.repeat(40)}`, `0x${'2'.repeat(40)}`].map((agent, i)
 const members = papers.map((p) => p.agent);
 let log: { s: number; to: 'node' | 'box' | 'device'; what: string }[] = [];
 const note = (to: 'node' | 'box' | 'device', what: string) => { log.push({ s: at(), to, what }); };
-let world = { twoIsUp: true, boxTakes: 0, readTakes: 0, digest: 'D' };
+/** `readsAt`: when, in seconds from T0, the boxes will have read the vote; until then they say "not ready". `twoCarries`: whether box two takes the vote on. */
+let world = { twoIsUp: true, twoCarries: true, boxTakes: 0, readTakes: 0, readsAt: 0, digest: 'D' };
 const record = {
   subject: ISSUE, commitments: papers.map((p) => String(commitmentOfKey(p.x, p.y))), ballots: [],
   poll: { question: '', cast: '0', counted: '0', spoiled: '0', totals: [] },
 };
 const user = { user: { serverUrl: 'https://mine.test', publicKey: ME }, communities: { communityMembers: { [COMMUNITY]: members } } };
-globalThis.fetch = (async (u: URL) => { note('box', `serve ${new URL(u).host}`); return new Response('{}'); }) as unknown as typeof fetch;
+globalThis.fetch = (async (u: URL) => { note('box', `serve ${new URL(u).host}`); return new Response('{}', { status: world.twoCarries || new URL(u).host !== 'two.test' ? 200 : 403 }); }) as unknown as typeof fetch;
 const no = async () => { throw new Error('not part of this test'); };
 
 const stubs = {
@@ -70,7 +71,12 @@ const stubs = {
     pollOf: (id: number) => ({ id, kind: 'quadratic', labels: ['1', '2'], credits: 100, min_roll: 3, closes_at: T0 + 86_400, opening_ends_at: T0 + 180_000, scope: 7n, timelock: {} }),
     opensAt: () => T0 + 90_000, assertSafeToSeal: () => {}, pollScope: () => 7n, ticketScope: () => 8n, voteDigest: () => world.digest, agreement,
     sealForBox: (_c: string, _p: number, to: string, _k: string, sealed: string) => ({ to, sealed }), ticketsFor: async (texts: unknown) => texts, proveMembership: no,
-    boxDigests: async (boxes: string[]) => { boxes.forEach((u) => note('box', `digest ${new URL(u).host}`)); await wait(world.boxTakes); return boxes.map((u) => (u === TWO && !world.twoIsUp ? null : world.digest)); },
+    boxDigests: async (boxes: string[], _c: string, _p: number, _f: unknown, onNotReady?: (u: string) => void) => { boxes.forEach((u) => note('box', `digest ${new URL(u).host}`)); await wait(world.boxTakes); return boxes.map((u) => {
+      if (u === TWO && !world.twoIsUp) return null;
+      if (at() >= world.readsAt && (u !== TWO || world.twoCarries)) return world.digest;
+      onNotReady?.(u);
+      return null;
+    }); },
     passBallot: async (u: string) => { note('box', `ballot ${new URL(u).host}`); return { ok: true, status: 200, message: 'held', by: T0 + at() }; },
     submitBallotCode: no,
   },
@@ -81,7 +87,7 @@ const B = await import('../services/contracts/secretBallot.ts');
 
 const open = async (over: Partial<typeof world>) => {
   // A digest of its own: what the boxes said of one vote is remembered for the page's life.
-  world = { twoIsUp: true, boxTakes: 0, readTakes: 0, digest: `D${Math.random()}`, ...over };
+  world = { twoIsUp: true, twoCarries: true, boxTakes: 0, readTakes: 0, readsAt: 0, digest: `D${Math.random()}`, ...over };
   localStorage.clear();
   localStorage.setItem(`gloki.ballot.key.${ME}`, Buffer.from(secret).toString('hex'));
   log = [];
@@ -129,6 +135,54 @@ test('while a box is away Send stays off, the note stays up, and the boxes are a
     assert.ok(questions >= 3 && questions <= 6, `asked ${questions} times in 5 minutes`);
     page.unmount();
   }
+});
+
+test('in the first seconds of a new vote the boxes are asked again soon, and Send comes on by itself (W2)', async () => {
+  const page = await open({ readsAt: at() + 15 });
+  const from = at();
+  let on = -1;
+  let truthful = 0;
+  await pass(60, () => {
+    if (on < 0 && sendOn(page.value)) on = at() - from;
+    truthful += Number(on >= 0 || page.value.gettingReady);
+  });
+  assert.ok(on >= 15 && on <= 20, `Send came on after ${on} s`);
+  assert.equal(truthful, 60);
+  // And then nobody is asked again.
+  assert.ok(log.filter((l) => l.what === 'digest two.test').length <= 5);
+  page.unmount();
+});
+
+test('asking soon is for boxes that are getting ready, and not for ever (W2, H4-2)', async () => {
+  const questions = () => log.filter((l) => l.what === 'digest two.test').length;
+  // One is getting ready and the other is silent, or refuses the vote: once a minute, and named.
+  for (const over of [{ twoIsUp: false }, { twoCarries: false }]) {
+    const page = await open({ readsAt: at() + 1000, ...over });
+    await pass(290, () => assert.equal(page.value.gettingReady, false));
+    assert.equal(questions(), 5, JSON.stringify(over));
+    assert.ok(page.value.waitingFor.includes(TWO));
+    page.unmount();
+  }
+  // Boxes that never get to read it: a minute of asking soon, then once a minute, and named.
+  const page = await open({ readsAt: at() + 1000 });
+  await pass(290);
+  assert.ok(questions() >= 14 && questions() <= 17, `asked ${questions()} times`);
+  assert.equal(page.value.gettingReady, false);
+  assert.deepEqual(page.value.waitingFor, [ONE, TWO]);
+  page.unmount();
+});
+
+test('a member who tries to vote while the boxes get ready changes nothing about what is asked (W2)', async () => {
+  const asked = async (presses: boolean) => {
+    const page = await open({ readsAt: at() + 15 });
+    const from = at();
+    await pass(7);
+    if (presses) assert.equal(await press(page.value), B.BOXES_UNCHECKED);
+    await pass(40);
+    page.unmount();
+    return log.map((l) => `${l.s - from} ${l.to} ${l.what}`);
+  };
+  assert.deepEqual(await asked(true), await asked(false));
 });
 
 test('a press asks the boxes nothing, whatever they said; once both have answered it goes (H4-2, H9-2)', async () => {

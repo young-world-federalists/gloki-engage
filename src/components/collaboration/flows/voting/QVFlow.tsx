@@ -785,7 +785,12 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       {/* Sending a kept ballot again, from the notice: the ballot form is not on screen, so the steps show here. */}
       {sv && !showBallot && castWait}
       {leftOut && <Banner tone="info">{line(BOX.notOnList())}</Banner>}
-      {waitingForBoxes.length > 0 && (
+      {waitingForBoxes.length > 0 && secret.gettingReady && (
+        <Banner tone="info">
+          {t('council.v.boxesGettingReady', 'The ballot boxes are getting ready for this vote. This usually takes a few seconds. This page checks by itself, and you can send your vote once they are ready.')}
+        </Banner>
+      )}
+      {waitingForBoxes.length > 0 && !secret.gettingReady && (
         <Banner tone="warning">
           {t('mechanisms.secret.waitingForBoxes', 'This secret vote is waiting for a ballot box: {boxes} has not taken it on yet. A secret ballot only goes in sealed between two boxes, so you can vote once it does. This page checks again every minute.', { boxes: waitingForBoxes.join(', ') })}
         </Banner>

@@ -682,6 +682,8 @@ const checkKey = (link: BallotLink, digest: string): string => `${link.contract}
 
 // Boxes that did not yet say how they read a vote, by "contract poll", from the last check.
 const notReady = new Map<string, string[]>();
+// The votes for which every one of those boxes carries the vote and is only still reading it.
+const gettingReady = new Set<string>();
 const linkKey = (link: BallotLink): string => `${link.contract} ${link.poll}`.toLowerCase();
 
 /**
@@ -692,6 +694,13 @@ const linkKey = (link: BallotLink): string => `${link.contract} ${link.poll}`.to
 export function boxesNotReady(link: BallotLink): string[] {
   return notReady.get(linkKey(link)) ?? [];
 }
+
+/**
+ * Whether all of them said that they carry the vote and have not read it yet,
+ * as in the first seconds of a new vote: it passes by itself, soon. False when
+ * one is silent or does not carry it, for then the others change nothing.
+ */
+export const boxesGettingReady = (link: BallotLink): boolean => gettingReady.has(linkKey(link));
 
 /**
  * Whether the build's boxes can seal a ballot between them (two or more with
@@ -727,10 +736,14 @@ export function checkWithBoxes(state: SecretBallotState): Promise<'agree' | 'dif
     const answer = (async () => {
       const { boxes } = await ballotNetwork();
       // A box that has not been told about this ballot yet has nothing to compare: asked first.
-      await askBoxesToServe(link, boxes, SERVE_TIMEOUT_MS);
-      const digests = await B.boxDigests(boxes, link.contract, link.poll);
+      const carries = await askBoxesToServe(link, boxes, SERVE_TIMEOUT_MS);
+      const reading = new Set<string>();
+      const digests = await B.boxDigests(boxes, link.contract, link.poll, undefined, (url) => reading.add(url));
       const missing = boxes.filter((_, i) => digests[i] === null);
       notReady.set(linkKey(link), missing);
+      // A box that refused to carry the vote says "not ready" of it too: its yes counts, not that alone.
+      if (missing.length > 0 && boxes.every((url, i) => digests[i] !== null || (carries[i] && reading.has(url)))) gettingReady.add(linkKey(link));
+      else gettingReady.delete(linkKey(link));
       const said = B.agreement(digests, mine);
       return said === 'agree' && missing.length > 0 && (await sealedNetwork()) ? 'unknown' : said;
     })().catch(() => 'unknown' as const);

@@ -57,6 +57,7 @@ const fr: Dictionary = {
   'council.v.reachWhoAtStart': 'Qui pouvait voter : les membres vérifiés de {community}, {v} au début du vote.',
   'council.v.whoVotedStart.one': '{b}{n} personne{e} a voté. Membres vérifiés au début du vote : {v}.',
   'council.v.whoVotedStart.other': '{b}{n} personnes{e} ont voté. Membres vérifiés au début du vote : {v}.',
+  'council.v.boxesGettingReady': "Les urnes se préparent pour ce vote. Cela prend en général quelques secondes. Cette page vérifie toute seule, et vous pourrez envoyer votre vote dès qu'elles seront prêtes.",
 };
 
 export default fr;
