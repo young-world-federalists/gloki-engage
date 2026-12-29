@@ -1,7 +1,7 @@
 // What an error says to the person, and which errors mean "the node was not reached" (npm run test:council).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coded, errorKind, errorText, failureText, isUnreachable } from './errorText.ts';
+import { coded, errorKind, errorText, failureText, isUnreachable, isWrongTime } from './errorText.ts';
 
 const english = (_key: string, words?: string) => words ?? '';
 
@@ -32,4 +32,28 @@ test('what did not happen is said only where that is known', () => {
   const said = (err: unknown) => failureText(err, english, (error) => `Your request was not sent. ${error}`);
   for (const code of ['no-answer', 'closed'] as const) assert.equal(said(coded('x', code)), errorText(coded('x', code), english));
   for (const code of ['dismissed', 'unreachable', 'refused', 'blocked'] as const) assert.match(said(coded('x', code)), /^Your request was not sent\. ./);
+});
+
+test('a request turned away for its time never ends a session, and sends the person to the clock', () => {
+  const said = 'query expired, or its time is wrong: check the clock';
+  // As the client throws it, as the stream does, with its code, and as the text the store and the sign-in page keep.
+  for (const err of [new Error(said), new Error(`event stream: ${said}`), coded(said, 'clock'), new Error('x', { cause: coded(said, 'clock') }), `unreachable: Error: ${said}`]) {
+    assert.equal(isUnreachable(err), true, String(err));
+    assert.equal(isWrongTime(err), true, String(err));
+    assert.equal(errorKind(err), 'clock', String(err));
+  }
+  assert.match(errorText(new Error(said), english), /date or time on this device/);
+  // Nothing went through, and that is known.
+  assert.match(failureText(coded(said, 'clock'), english, (error) => `It was not sent. ${error}`), /^It was not sent\. The date/);
+});
+
+test('one that was only late is a node that could not be reached', () => {
+  const late = coded('The request reached the node too late: timed out', 'unreachable', new Error('query expired, or its time is wrong: check the clock'));
+  assert.equal(isWrongTime(late), false);
+  assert.equal(errorKind(late), 'network');
+  assert.equal(isUnreachable(String(late)), true);
+});
+
+test('other words about time are not the clock', () => {
+  for (const err of [new Error('timed out'), new Error('The proposal has expired'), new Error('query already used'), new Error('Please sign in again.'), null]) assert.equal(isWrongTime(err), false, String(err));
 });

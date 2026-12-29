@@ -28,7 +28,7 @@ export function moveFailure(err: unknown, t: TFunction): MoveFailure {
     };
   }
   const kind = errorKind(err);
-  if (kind === 'declined' || kind === 'popupBlocked' || kind === 'signedOut') return { text: errorText(err, t), unsure: false };
+  if (kind === 'declined' || kind === 'popupBlocked' || kind === 'signedOut' || kind === 'clock') return { text: errorText(err, t), unsure: false };
   return {
     text: t('pathway.nowNext.moveUnsure', 'We could not confirm that the issue moved on. Check before you try again.'),
     unsure: true,

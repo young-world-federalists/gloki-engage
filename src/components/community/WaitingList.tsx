@@ -66,7 +66,7 @@ const WaitingList: React.FC<WaitingListProps> = ({ communityId }) => {
         tone: 'error',
         text: kind === 'windowClosed'
           ? error
-          : kind === 'declined' || kind === 'refused'
+          : kind === 'declined' || kind === 'refused' || kind === 'clock'
             ? t('council.b.waiting.failed', 'Nobody was let in. {error}', { error })
             : t('council.b.waiting.unknown', 'We do not know if they were let in. {error}', { error }),
       });
