@@ -414,7 +414,8 @@ const JoinCommunity: React.FC = () => {
     setParsedInvite(inviteFromText(value));
   };
 
-  // A member card's code names a member and lets no one in. (Invitation codes from before 22 Dec 2026 were packed the same way.)
+  // A member card's code names a member and lets no one in. Invitation codes from before 22 Dec 2026
+  // were packed the same way and nothing tells them apart, so the words below are true of both.
   const scannedCard = !!scannedData && !parsedInvite && !!decodeCommunityInvitation(scannedData);
 
   // The message the person sends back to be let in: their name and the link.
@@ -650,8 +651,8 @@ const JoinCommunity: React.FC = () => {
 
         {/* Scanned or pasted text with no invitation in it says so (paste is the main way in). */}
         {scannedCard ? (
-          <Banner tone="error" title={t('join.memberCardTitle', 'This is a member card, not an invitation')}>
-            {t('join.memberCardBody', 'A member card only names a member. To join, ask a member to send you an invitation.')}
+          <Banner tone="error" title={t('join.memberCardTitle', 'This code cannot be used to join')}>
+            {t('join.memberCardBody', 'It is a member card or an older invitation. Ask a member to send you a new invitation link.')}
           </Banner>
         ) : (scannedData || decodedData.trim().length >= 12) && !parsedInvite && (
           <Banner tone="error" title={t('join.invalidTitle', 'This is not a Gloki community code')}>
