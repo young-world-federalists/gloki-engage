@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useId, useRef
 import { useNavigate } from 'react-router-dom';
 import { Button, Card } from '../../shared';
 import { Countdown, LoadState, useLoad, type Loaded } from '../shared';
+import { fromIcon } from '../join/fromIcon';
 import PublishedAs from '../reflect/PublishedAs';
 import { useT } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
@@ -225,9 +226,11 @@ const VotingStep: React.FC<{ noPaper: boolean }> = ({ noPaper }) => {
   }
   if (sent > 0) return <SentStep both={sent === 2} closes={closes} onClosed={recheck} />;
   if (ballots?.onRoll === false || (noPaper && ballots?.onRoll !== true)) {
+    const iconWords = fromIcon(t);
     return (
       <StepCard waiting title={t('pilot.home.next.offRoll.title', 'You cannot vote from here')} label={t('pilot.home.next.soon.go', 'Read the drafts')} section="write">
         <p>{t('pilot.home.next.offRoll.body', 'This device is not on the list for this vote. If you joined on another phone or in another browser, vote from there. People who joined after writing ended are not on the list.')}</p>
+        {iconWords && <p>{iconWords}</p>}
       </StepCard>
     );
   }
