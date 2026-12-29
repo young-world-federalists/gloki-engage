@@ -49,3 +49,13 @@ test('the person closing the page is not a time limit, and window.open is as it 
   await assert.rejects(going, /window was closed/);
   assert.equal((globalThis as unknown as { window: { open: unknown } }).window.open, opener);
 });
+
+test('the client itself opens its window at once, so the limit reaches the real page', async () => {
+  const { approve: clientApprove } = await import('@ouripoupko/ibc');
+  const holder = globalThis as unknown as { window: Record<string, unknown> };
+  Object.assign(holder.window, { addEventListener: () => {}, removeEventListener: () => {} });
+  Object.assign(globalThis, { addEventListener: () => {}, removeEventListener: () => {} });
+  const request = { type: 'call', contract: 'I', method: 'allocate', appKey: '0x00' } as Parameters<typeof clientApprove>[1];
+  assert.equal(await codeOf(approveInTime(() => clientApprove('https://node.test', request), until(40))), 'time-ran-out');
+  assert.equal(page.closed, true);
+});

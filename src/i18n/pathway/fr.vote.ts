@@ -26,6 +26,7 @@ const fr: Dictionary = {
   'pathway.vote.closedUnsent': "Vos cœurs n'ont pas été envoyés avant la clôture du vote.",
   'pathway.vote.closedApproving': "Le vote s'est terminé pendant que vous approuviez le vôtre. Nous ne savons pas s'il a été enregistré. Rechargez la page pour vérifier.",
   'pathway.vote.unread': "Nous n'avons pas pu lire ce vote pour le moment, donc aucun bulletin n'est affiché. Vérifiez votre connexion et réessayez.",
+  'pathway.vote.readFailed': "Nous n'avons pas pu lire ceci pour le moment. Vérifiez votre connexion et réessayez.",
   'pathway.vote.unknownChoice': "Cette application n'a pas pu charger cette solution. Elle reste sur le bulletin.",
   // A secret vote's wording (W2-1): "sealed until voting closes", no "cast" (Ouri reads).
   'pathway.vote.inBoxBody': "Aucun nom n’y est attaché, et il reste scellé jusqu’à la fin du vote. Les résultats paraîtront après le {date}.",

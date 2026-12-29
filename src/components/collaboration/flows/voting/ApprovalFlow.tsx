@@ -14,6 +14,7 @@ import { useI18n } from '../../../../i18n';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
 import { reportError } from '../../../../services/errorText';
 import { useFailure } from '../../../../hooks/useFailure';
+import { newestRead } from './openBallot';
 const approvalContractCode = '';import styles from './ApprovalFlow.module.scss';
 
 interface Proposal {
@@ -45,6 +46,10 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
   const [myApprovals, setMyApprovals] = useState<Record<string, boolean>>({});
   const [newText, setNewText] = useState('');
   const [loading, setLoading] = useState(false);
+  const [reads] = useState(newestRead);
+  // The first read failed: said as that, never as "no solutions yet".
+  const [loadedOnce, setLoadedOnce] = useState(false);
+  const [unread, setUnread] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
@@ -86,6 +91,7 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
   const fetchData = useCallback(async () => {
     if (!serverUrl || !publicKey || !contractId) return;
     setLoading(true);
+    const turn = reads.start();
     try {
       const [p, myApprovalsRes] = await Promise.all([
         api.getProposals(serverUrl, publicKey, contractId),
@@ -93,8 +99,6 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
       ]);
 
       const proposalMap = (p as Record<string, Proposal>) || {};
-      setProposals(proposalMap);
-      setMyApprovals((myApprovalsRes as Record<string, boolean>) || {});
 
       let nextCounts: Record<string, number> = {};
       let nextApprovals: Record<string, Record<string, boolean>> = {};
@@ -119,14 +123,19 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
         }
       }
 
+      if (!reads.lands(turn)) return;
+      setProposals(proposalMap);
+      setMyApprovals((myApprovalsRes as Record<string, boolean>) || {});
       setApprovalCounts(nextCounts);
       setApprovals(nextApprovals);
+      setLoadedOnce(true);
     } catch (err) {
       reportError('ApprovalFlow', err);
+      setUnread(true);
     } finally {
       setLoading(false);
     }
-  }, [activeTab, contractId, countApprovals, publicKey, sanitizeApprovalCounts, serverUrl]);
+  }, [activeTab, contractId, countApprovals, publicKey, reads, sanitizeApprovalCounts, serverUrl]);
 
   useLoadWhenReady(fetchData, isReady);
 
@@ -158,6 +167,8 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
       await fetchData();
     } catch (err) {
       fail('ApprovalFlow', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
+      // It may have gone in all the same: show what the issue has.
+      await fetchData();
     } finally {
       setTogglingId(null);
     }
@@ -173,6 +184,14 @@ const ApprovalFlow: React.FC<FlowProps> = ({ instanceId, collaborationId, parent
   );
   if (isDeploying || !isReady) return (
     <div className={styles.loading}>{statusMessage || t('mechanisms.approval.settingUp', 'Setting up solutions…')}</div>
+  );
+  if (unread && !loadedOnce) return (
+    <div className={styles.loading}>
+      <p role="status">{t('pathway.vote.readFailed', 'We could not read this just now. Check your connection and try again.')}</p>
+      <Button variant="secondary" size="sm" loading={loading} onClick={() => void fetchData()}>
+        {t('common.retry', 'Try again')}
+      </Button>
+    </div>
   );
   if (loading && Object.keys(proposals).length === 0) return <div className={styles.loading}>{t('common.loading', 'Loading…')}</div>;
 
