@@ -2,7 +2,7 @@
 // signature and what the contract already shows, nothing secret.
 import { ballotMessage, choicesProblem, openingCommitment, type Poll } from './ballot.ts';
 import { decodeSealedChoices } from './encoding.ts';
-import { verifyMembership } from './proof.ts';
+import { checkMembership } from './proof.ts';
 import { unsealer } from './timelock.ts';
 
 /** A ballot as the contract's `get_ballots` lists it; `number` is its place in that list, from 1. */
@@ -122,7 +122,8 @@ function openedByHand(ballots: readonly CastBallot[], unreadable: readonly numbe
  * per serial number, and each ballot the ledger says it counted or spoiled
  * opened again here and counted, and no ballot left sealed that opens. The
  * ledger's word is needed for one thing alone: what a ballot held that only its
- * voter could open (`byHand`), and there it must be possible.
+ * voter could open (`byHand`), and there it must be possible. Fails when this
+ * device could not make the check: that is no word on the result.
  */
 export async function recount(
   poll: Poll,
@@ -146,7 +147,7 @@ export async function recount(
     }
     serials.add(nullifier);
     const message = ballotMessage(ballot.commitment, ballot.sealed_choices);
-    if (!(await verifyMembership(check.verificationKey, { root: check.root, nullifier, points, message, scope: poll.scope }))) agrees = false;
+    if (!(await checkMembership(check.verificationKey, { root: check.root, nullifier, points, message, scope: poll.scope }))) agrees = false;
     const opening = await readOpening(poll, ballot, open);
     // Still sealed on the ledger: fine only if it does not open (a voter who sealed something else).
     // One that opens here was left out of the count, by whoever kept it from being opened.

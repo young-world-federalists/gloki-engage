@@ -68,7 +68,8 @@ const CountTheBallots: React.FC<{ issueId: string; refresh: () => void }> = ({ i
   if (!vote) return null;
   const { poll } = vote;
   const { done, canCount } = countOffer(poll, voteNow() / 1000);
-  if (!canCount && done === 0) return null;
+  // Before the boxes had their time, and once every ballot is counted (the page is about to show the result), there is nothing to add.
+  if (done >= poll.cast || (!canCount && done === 0)) return null;
 
   const count = async () => {
     setBusy(true);

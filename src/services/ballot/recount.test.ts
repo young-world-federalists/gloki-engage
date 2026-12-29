@@ -96,3 +96,14 @@ test('two polls opened at once leave console.log as it was (H1-3)', async () => 
   await Promise.all([unseal(sealed_choices, poll.timelock, net.signature()), unseal(sealed_choices, poll.timelock, net.signature())]);
   assert.equal(console.log, log);
 });
+
+test('a device that cannot check a proof gives no verdict, and a proof that is none is called out', async () => {
+  // Checks started together share one curve, and with it one set of worker threads.
+  await shutdownProver();
+  const fine = () => again([1, 1, 0], contract(0, 1));
+  assert.deepEqual((await Promise.all([fine(), fine()])).map((r) => r.agrees), [true, true]);
+
+  const bent = ledger(1, 1, 0).map((b, i) => (i === 0 ? { ...b, points: [1n, 1n, ...b.points!.slice(2)] } : b));
+  assert.equal((await recount(poll, bent, net.signature(), contract(0, 1), check)).agrees, false);
+  await assert.rejects(recount(poll, ledger(1, 1, 0), net.signature(), contract(0, 1), { ...check, verificationKey: null }));
+});
