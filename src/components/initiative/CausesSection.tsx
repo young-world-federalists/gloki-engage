@@ -136,7 +136,7 @@ interface ComposerProps {
   focusKey?: number;
   /** Null once it is posted. */
   onSubmit: (text: string, sources: SourceLink[]) => Promise<NotPosted | null>;
-  /** After a send that worked, or "Cancel" (asking first when there is text; not after "could not confirm", when the text is kept). */
+  /** After a send that worked, or "Cancel" (asking first when there is text; not after "could not confirm" or once the step closed, when the text is kept). */
   onClose: (sent: boolean) => void;
 }
 
@@ -146,7 +146,7 @@ interface ComposerProps {
  * text, sources, a short line on who sees it; the send button stays above the
  * keyboard. The text is kept in the tab while it is written (useDraft): a
  * reload, Cancel or a closed step loses nothing. Enter makes a new line; only
- * the button sends. Closing with text asks first.
+ * the button sends. Closing with text asks first, while it can still be sent.
  */
 const Composer: React.FC<ComposerProps> = ({
   draftKey, form, title, about, fieldLabel, placeholder, submitLabel, busyLabel, disclosure, failedText, blockedText, allowSources, blocked, focusKey, onSubmit, onClose,
@@ -198,7 +198,8 @@ const Composer: React.FC<ComposerProps> = ({
     // On its way already: nothing can be discarded any more.
     if (sending) return;
     // The list is behind this sheet: they get there without giving up their words, which wait for them.
-    if (failed?.unsure) onClose(false);
+    // Once the step has closed nothing can be sent any more, and the list shows the words to copy.
+    if (failed?.unsure || blocked) onClose(false);
     else draft.requestClose(() => onClose(false));
   };
 
@@ -747,14 +748,18 @@ const CausesList: React.FC<CausesListProps> = ({
     // Closed to look whether it was saved: its event may have been lost with the answer.
     else if ([...postings.current.values()].some((p) => p.lost)) void refresh();
   }, [focusWhenShown, refresh]);
+  // The form whose sheet was closed after its step did: the button that opened it is gone, so the focus goes to its kept words.
+  const [leftForm, setLeftForm] = useState<string | null>(null);
   const closeReply = useCallback((sent: boolean) => {
+    if (mode === 'closedStep' && replyingTo) setLeftForm(REPLY + replyingTo);
     setReplyingTo(null);
     afterSheet(sent);
-  }, [afterSheet]);
+  }, [afterSheet, mode, replyingTo]);
   const closeComposer = useCallback((sent: boolean) => {
+    if (mode === 'closedStep') setLeftForm('cause');
     setComposerOpen(false);
     afterSheet(sent);
-  }, [afterSheet]);
+  }, [afterSheet, mode]);
   const causeKept = !composerOpen && hasText(readDraft(draftKey, 'cause'));
 
   const controls = mode === 'open' || mode === 'closedStep';
@@ -798,7 +803,7 @@ const CausesList: React.FC<CausesListProps> = ({
     return draft && hasText(draft) ? [{ form, words: draftWords(draft), gone: form !== 'cause' && loaded && !live.has(form.slice(REPLY.length)) }] : [];
   });
   // The cause was deleted under an open reply: its sheet is gone, and the focus goes to the words.
-  const cutForm = replyingTo && kept.some((k) => k.form === REPLY + replyingTo && k.gone) ? REPLY + replyingTo : null;
+  const cutForm = replyingTo && kept.some((k) => k.form === REPLY + replyingTo && k.gone) ? REPLY + replyingTo : leftForm;
   const keptEls = useRef(new Map<string, HTMLElement>());
   useEffect(() => {
     if (cutForm) keptEls.current.get(cutForm)?.focus();

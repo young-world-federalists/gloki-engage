@@ -119,7 +119,7 @@ test('Problem, the author: the count, then their row with the move and why it wa
   assert.equal(status(v), 'Seconded: 1 of 6 members. Needed: 3.');
   assert.equal(v.remind, false);
   assert.ok(v.authorRow);
-  assert.equal(say(v.authorRow.sentence), 'Only you can move this issue to the next step.');
+  assert.equal(say(v.authorRow.sentence!), 'Only you can move this issue to the next step.');
   assert.equal(v.authorRow.move, 'toCauses');
   assert.equal(say(v.authorRow.disabledReason!), '2 more members need to second it.');
   assert.deepEqual(v.authorRow.more, ['editProblem', 'addMover', 'tellMembers']);
@@ -132,10 +132,10 @@ test('Problem, the author: the count, then their row with the move and why it wa
 
 test('the author row names the other movers; only the starter may add one, and only under Decision 2 A', () => {
   const withOthers = box({ person: 'author', isMover: true, otherMovers: 'Ben Otieno' });
-  assert.equal(say(withOthers.authorRow!.sentence), 'Only you and Ben Otieno can move this issue to the next step.');
+  assert.equal(say(withOthers.authorRow!.sentence!), 'Only you and Ben Otieno can move this issue to the next step.');
   const coAuthor = box({ person: 'member', isMover: true, otherMovers: 'Amina Wanjiru' });
   assert.deepEqual(coAuthor.authorRow!.more, ['editProblem', 'tellMembers']);
-  assert.equal(say(coAuthor.authorRow!.sentence), 'Only you and Amina Wanjiru can move this issue to the next step.');
+  assert.equal(say(coAuthor.authorRow!.sentence!), 'Only you and Amina Wanjiru can move this issue to the next step.');
   for (const letter of ['B', 'C'] as const) {
     assert.deepEqual(box({ person: 'author', isMover: true }, letter).authorRow!.more, ['editProblem', 'tellMembers']);
   }
@@ -344,6 +344,17 @@ test('Vote, open, the author: end early only when everyone voted (fixed), publis
   );
 });
 
+test('Vote, open, the author: "Only you can move this issue" goes where the vote closes by itself, and stays elsewhere', () => {
+  const sentence = (over: Over) => box({ ...over, person: 'author', isMover: true, otherMovers: 'Ben Otieno' }).authorRow!.sentence;
+  const byHand = 'Only you and Ben Otieno can move this issue to the next step.';
+  assert.equal(sentence(openVote('A', SOON)), null);
+  assert.equal(sentence(openVote('A', SOON, { counts: { voters: 5 } })), null);
+  assert.equal(sentence(openVote('B', GONE)), null);
+  // A close that is only planned, or none: a mover ends the vote.
+  assert.equal(say(sentence(openVote('C', SOON))!), byHand);
+  assert.equal(say(sentence({ stage: 'vote' })!), byHand);
+});
+
 test('Vote, open, a member who is not verified: the box says how to still vote in time', () => {
   const v = box(openVote('A', SOON, { person: 'unverified', me: { vouches: 1, vouchesNeeded: 4 } }));
   assert.equal(you(v), 'Only verified members can vote. You need 4 vouches; you have 1. If you are verified before voting closes, you can still vote.');
@@ -400,7 +411,7 @@ test('Vote, secret, the author: nothing to publish, the result shows by itself',
   assert.equal(status(v), 'Voted: 2 of the 4 people on the voter list. Voting closes Fri 8 Jan, 18:00 EAT.');
   assert.equal(v.authorRow!.move, null);
   assert.equal(v.authorRow!.disabledReason, null);
-  assert.equal(say(v.authorRow!.sentence), 'Nothing to press: the result shows by itself when the ballots are counted.');
+  assert.equal(say(v.authorRow!.sentence!), 'Nothing to press: the result shows by itself when the ballots are counted.');
   assert.deepEqual(v.authorRow!.more, ['addMover', 'tellMembers']);
   for (const vote of [{ closesAt: GONE }, { closesAt: GONE, counted: true }]) {
     assert.equal(box(secretVote({ person: 'author', isMover: true, vote })).authorRow!.move, null);
@@ -454,7 +465,7 @@ test('Mandate, tied and empty: no mandate; the authors may start a new issue fro
     const author = box({ stage: 'mandate', person: 'author', isMover: true, vote: { outcome } });
     assert.equal(author.action, 'newIssueFrom');
     assert.equal(status(author), 'There is nothing to act on. This is the last step.');
-    assert.equal(say(author.authorRow!.sentence), 'Tell the members the result, so they know.');
+    assert.equal(say(author.authorRow!.sentence!), 'Tell the members the result, so they know.');
     assert.equal(author.authorRow!.move, null);
     assert.equal(author.authorRow!.disabledReason, null);
     // Since 26 Dec 2026 the starter may add someone at the Mandate too, who can then post news on the result.
@@ -601,7 +612,7 @@ function everyMsg(): Msg[] {
   for (const i of ALL) {
     const v = progress(i, FMT);
     out.push(v.heading, ...v.status, ...(v.you ? [v.you] : []), ...(v.verifyLine ?? []));
-    if (v.authorRow) out.push(v.authorRow.sentence, ...(v.authorRow.disabledReason ? [v.authorRow.disabledReason] : []));
+    if (v.authorRow) out.push(...(v.authorRow.sentence ? [v.authorRow.sentence] : []), ...(v.authorRow.disabledReason ? [v.authorRow.disabledReason] : []));
     if (i.isMover) {
       for (const move of MOVES) {
         for (const facts of FACTS) {
