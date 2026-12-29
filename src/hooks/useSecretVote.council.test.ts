@@ -9,6 +9,7 @@ import { loadStubbed, memoryStorage } from '../services/pilot/real/stubbed.testS
 import { commitmentOfKey, newVoterSecret, voterIdentityFor } from '../services/ballot/identity.ts';
 import { agreement } from '../services/ballot/handin.ts';
 import { mount } from './hookRunner.testSupport.ts';
+import { setClockOffset } from '../services/pathway/voteClock.ts';
 import type { SecretVote } from './useSecretVote';
 
 const runner = new URL('./hookRunner.testSupport.ts', import.meta.url).href;
@@ -153,6 +154,15 @@ test('a reading that takes longer than the time between two readings still shows
     assert.equal(page.value.status, 'on', `${readTakes} s a reading`);
     page.unmount();
   }
+});
+
+test('the close is judged by the corrected clock, not the phone\'s own (H8-8)', async (t) => {
+  t.after(() => setClockOffset(0));
+  // This phone runs two days behind: the vote it would call open closed yesterday.
+  setClockOffset(2 * 86_400_000);
+  const page = await open({});
+  assert.notEqual(page.value.view?.phase, 'open');
+  page.unmount();
 });
 
 test('browser storage that refuses a write does not hide the vote (H4-14)', async () => {

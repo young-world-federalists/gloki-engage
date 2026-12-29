@@ -26,6 +26,7 @@ import { getBallotPapers, registerBallotPaper, type BallotPaper } from './glokiE
 import type { BallotReceipt, BeaconChain, BoxAnswer, PassedBallot, Poll, PollRecord, Recount, SealRules } from '../ballot/index.ts';
 import { crowd, rollFrom, type Crowd } from '../ballot/crowd.ts';
 import { settleWithGrace } from '../ballot/settle.ts';
+import { voteNow } from '../pathway/voteClock.ts';
 
 const lib = () => import('../ballot/index.ts');
 
@@ -981,7 +982,7 @@ async function castNow(
     onStep('preparing');
     claimScope(agent, link, poll.poll.scope);
     const identity = voterIdentityFromKey(key);
-    const { ballot, receipt } = await makeBallot({ identity, roll, poll: poll.poll, choices: choices.map(BigInt), artifacts: artifacts(), rules: await sealRules() });
+    const { ballot, receipt } = await makeBallot({ identity, roll, poll: poll.poll, choices: choices.map(BigInt), artifacts: artifacts(), rules: await sealRules(), now: voteNow() / 1000 });
     code = encodeBallotCode(link.contract, ballot);
     // Sealed once for each box it goes through, and kept: a second try sends the same texts, so a box that
     // has one already does not count it as another ballot. With a ticket (handin.ts): a carrier takes no

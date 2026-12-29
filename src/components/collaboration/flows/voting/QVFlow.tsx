@@ -34,6 +34,7 @@ import { usePersonNames } from '../../../../hooks/usePersonNames';
 import { useVoters } from '../../../../hooks/useVoters';
 import { pageStatus } from '../../../../services/liveSync';
 import { ballotsOf, tallyOnBallot } from '../../../../services/pathway/ballotRule';
+import { hasClosed } from '../../../../services/pathway/plan';
 import { BOX, VOTERS, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
 import { plainSigns, solutionCount } from '../../../../services/pathway/solutionFields';
 import type { Msg } from '../../../../types/pathway';
@@ -699,7 +700,10 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
         {organizer}
         {settingUp ? (
           <Banner tone="info">
-            {t('pathway.vote.settingUp', 'The secret vote is being set up. You can vote once it opens.')}
+            {plan && hasClosed(plan)
+              // Its planned close has passed and no ballot was ever set up: nobody can vote until an author sets a new time.
+              ? `${t('council.v.neverSetUp', 'The secret vote was never set up, so no vote was held.')} ${t('council.v.setUpAgain', 'An author can still set it up, with a new closing time.')}`
+              : t('pathway.vote.settingUp', 'The secret vote is being set up. You can vote once it opens.')}
           </Banner>
         ) : (
           <Banner tone="warning">

@@ -31,6 +31,7 @@ import {
   type SecretPoll,
 } from '../services/contracts/secretBallot';
 import type { Crowd } from '../services/ballot/crowd';
+import { voteNow } from '../services/pathway/voteClock';
 
 /** `open`: ballots are taken. `closed`: no more ballots, the result not out yet. `results`: the result is out. */
 type SecretVotePhase = 'open' | 'closed' | 'results';
@@ -129,8 +130,9 @@ const REFRESH_MS = 15_000;
 /** How often an open vote that waits for a box asks the boxes again: on a timer, the same for every member. */
 const BOXES_AGAIN_MS = 60_000;
 
-const phaseOf = (poll: SecretPoll): SecretVotePhase =>
-  Date.now() / 1000 < poll.closesAt ? 'open' : resultsAreOut(poll) ? 'results' : 'closed';
+// By the corrected clock (voteClock.ts): a phone with a wrong date neither hides an open vote nor offers a closed one.
+const phaseOf = (poll: SecretPoll, now = voteNow() / 1000): SecretVotePhase =>
+  now < poll.closesAt ? 'open' : resultsAreOut(poll, now) ? 'results' : 'closed';
 
 /**
  * An issue's secret vote, as the Vote stage shows it to the signed-in member.
