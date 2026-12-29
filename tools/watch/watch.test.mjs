@@ -142,7 +142,7 @@ test('an updater that keeps failing, or has stopped, reaches the keeper; one bad
 
 test('ballots that do not reach the ledger, and files set aside, are named', async () => {
   const seen = await look(box, async () => answer(503, { ...healthy, ok: false, ledger: 'failing', dropped: 1, set_aside: ['pool.json.damaged'] }));
-  assert.deepEqual(seen.problems.map((p) => p.code), ['ledger', 'dropped', 'set-aside']);
+  assert.deepEqual(seen.problems.map((p) => p.code), ['ledger', 'dropped 1', 'set-aside']);
   assert.match(seen.problems[1].text, /let go of 1 ballot that/);
   assert.deepEqual((await look(box, async () => answer(200, { ...healthy, ledger: 'ok', dropped: 0, set_aside: [] }))).problems, []);
 });

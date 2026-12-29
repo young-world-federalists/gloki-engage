@@ -73,7 +73,7 @@ export async function look(target, fetcher = fetch) {
     if (h.beacon && h.beacon !== 'ok') problems.push({ code: 'beacon', text: `its drand daemon is ${h.beacon}: one of the stewards' daemons may be down` });
     if (h.count && h.count !== 'ok') problems.push({ code: 'count', text: 'its last count of a closed vote failed; the reason is in its log' });
     if (h.ledger && h.ledger !== 'ok') problems.push({ code: 'ledger', text: 'could not put ballots on the ledger when it last tried: they are lost if that lasts until the vote closes' });
-    if (Number(h.dropped) > 0) problems.push({ code: 'dropped', text: `let go of ${Number(h.dropped)} ballot${Number(h.dropped) === 1 ? '' : 's'} that it could not put on the ledger, since it last started` });
+    if (Number(h.dropped) > 0) problems.push({ code: `dropped ${Number(h.dropped)}`, text: `let go of ${Number(h.dropped)} ballot${Number(h.dropped) === 1 ? '' : 's'} that it could not put on the ledger, since it last started (a restart, when no vote is open, sets this back to 0)` });
     if (Array.isArray(h.set_aside) && h.set_aside.length > 0) problems.push({ code: 'set-aside', text: `could not read ${h.set_aside.length} of its own files when it started and set ${h.set_aside.length === 1 ? 'it' : 'them'} aside; its folder has ${h.set_aside.length === 1 ? 'it' : 'them'}` });
     if (h.pair && h.pair !== 'ok') problems.push({ code: 'pair', text: 'holds sealed ballots it could not pass on to its partner box' });
     for (const [peer, state] of Object.entries(h.peers ?? {})) {
