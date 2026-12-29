@@ -126,25 +126,49 @@ export function sealedTo(sealed: Uint8Array): { round: number; hash: string } | 
   }
 }
 
+// tlock-js prints every beacon it uses; an opener's log is kept readable. Several texts may be opening at once:
+// the page's own console.log is put aside by the first and put back by the last.
+let quietly = 0;
+let ownLog = console.log;
+const silent = () => {};
+
+async function withoutLog<T>(work: () => Promise<T>): Promise<T> {
+  if (quietly++ === 0) {
+    ownLog = console.log;
+    console.log = silent;
+  }
+  try {
+    return await work();
+  } finally {
+    if (--quietly === 0 && console.log === silent) console.log = ownLog;
+  }
+}
+
+/**
+ * What opens the texts sealed to a poll's round. The round's signature is
+ * checked once, at the first text, however many follow. See `unseal`.
+ */
+export function unsealer(timelock: Timelock, signature: string): (sealed: Uint8Array) => Promise<Uint8Array | null> {
+  let checked = false;
+  return async (sealed) => {
+    if (!checked && !checkRoundSignature(timelock.chain, timelock.round, signature)) {
+      throw new BallotError('bad-beacon', 'this is not the signature of the poll\'s round');
+    }
+    checked = true;
+    const to = sealedTo(sealed);
+    if (!to || to.round !== timelock.round || to.hash !== timelock.chain.hash) return null;
+    try {
+      return await withoutLog(async () => new Uint8Array(await timelockDecrypt(fromUtf8(sealed), clientFor(timelock.chain, { round: timelock.round, signature }))));
+    } catch {
+      return null;
+    }
+  };
+}
+
 /**
  * Opens a sealed text with the round's signature. Returns null for a text that
  * is not sealed to this poll's round and beacon, or does not decrypt: such a
  * ballot can't be opened by anyone but its voter.
  */
-export async function unseal(sealed: Uint8Array, timelock: Timelock, signature: string): Promise<Uint8Array | null> {
-  if (!checkRoundSignature(timelock.chain, timelock.round, signature)) {
-    throw new BallotError('bad-beacon', 'this is not the signature of the poll\'s round');
-  }
-  const to = sealedTo(sealed);
-  if (!to || to.round !== timelock.round || to.hash !== timelock.chain.hash) return null;
-  // tlock-js prints every beacon it uses; keep an opener's log readable.
-  const log = console.log;
-  console.log = () => {};
-  try {
-    return new Uint8Array(await timelockDecrypt(fromUtf8(sealed), clientFor(timelock.chain, { round: timelock.round, signature })));
-  } catch {
-    return null;
-  } finally {
-    console.log = log;
-  }
-}
+export const unseal = (sealed: Uint8Array, timelock: Timelock, signature: string): Promise<Uint8Array | null> =>
+  unsealer(timelock, signature)(sealed);

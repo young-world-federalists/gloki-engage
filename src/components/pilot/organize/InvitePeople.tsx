@@ -5,7 +5,7 @@ import { useAppSelector } from '../../../store/hooks';
 import { PERSONAL_INVITE_DAYS, invite, makePersonalInvite, paths, rules, type Member } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner, Button } from '../../shared';
-import { CopyBox, LoadState, Section, errorText, whenText, type Loaded } from '../shared';
+import { CopyBox, LoadState, Section, errorText, isUnsure, whenText, type Loaded } from '../shared';
 import Fold from './Fold';
 import { usePassed } from './usePassed';
 import styles from './organize.module.scss';
@@ -116,7 +116,14 @@ const OnePerson: React.FC<{ link: string; by: string }> = ({ link, by }) => {
           shareTitle={round.title}
         />
       ))}
-      {making.state === 'failed' && <Banner tone="error">{errorText(t, making.error)}</Banner>}
+      {making.state === 'failed' && (
+        <Banner tone="error">
+          {isUnsure(making.error)
+            // Its key was never shown, and loading the page again would lose the links above.
+            ? t('pilot.organize.invite.noAnswer', 'We did not get an answer, so there is no link to show. Make a new one. If the other one was made after all, nobody has it, so it lets nobody in.')
+            : errorText(t, making.error)}
+        </Banner>
+      )}
       <div className={styles.actions}>
         <Button variant="secondary" loading={making.state === 'busy'} onClick={() => void make()}>
           {links.length > 0 ? t('council.f.invite.oneMore', 'Make a link for another person') : t('council.f.invite.oneMake', 'Make a link for one person')}

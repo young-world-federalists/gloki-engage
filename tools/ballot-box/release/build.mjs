@@ -32,6 +32,7 @@ const ALSO = [
   'tools/ballot-box/README.md',
   'tools/ballot-box/release/README.md',
   'tools/ballot-box/release/install.sh',
+  'tools/ballot-box/release/allowed_signers', // only a first install copies it to the server
   'tools/ballot-box/release/systemd/ballot-box.service',
   'tools/ballot-box/release/systemd/gloki-box-update.service',
   'tools/ballot-box/release/systemd/gloki-box-update.timer',

@@ -4,7 +4,7 @@ import { Banner, Button, useToast } from '../../shared';
 import { addComment, listComments, rules } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { useT } from '../../../i18n';
-import { Field, errorCode, errorText } from '../shared';
+import { Field, errorCode, errorText, isUnsure } from '../shared';
 import { lookAgain } from './lookAgain';
 import { useKeptName, useKeptText, useMe } from './writing';
 import styles from './write.module.scss';
@@ -64,7 +64,7 @@ const Composer: React.FC<ComposerProps> = ({ label, hint, parentId = 0, about = 
       await addComment(address, { text: body, parentId, about });
     } catch (error) {
       const code = errorCode(error);
-      if (code && code !== 'failed' && code !== 'unreachable') throw error;
+      if (code && !['failed', 'unreachable', 'no-answer'].includes(code)) throw error;
       if (!before) throw error;
       const missing = { body, before };
       lost.current = missing;
@@ -109,7 +109,7 @@ const Composer: React.FC<ComposerProps> = ({ label, hint, parentId = 0, about = 
         disabled={sending}
       />
       {failed !== undefined && (
-        <Banner tone="error" title={t('pilot.write.comment.failed', 'Your comment was not posted')}>
+        <Banner tone="error" title={isUnsure(failed) ? undefined : t('pilot.write.comment.failed', 'Your comment was not posted')}>
           {errorText(t, failed)} {t('pilot.write.keptHere', 'Your text is still here.')}
         </Banner>
       )}

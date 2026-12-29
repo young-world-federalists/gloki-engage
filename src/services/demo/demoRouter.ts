@@ -15,7 +15,7 @@ import { concernsRead, concernsWrite } from './demoContracts/concerns';
 import { mergeRead, mergeWrite } from './demoContracts/merge';
 import { profileRead, profileWrite } from './demoContracts/profile';
 import { fundingRead, fundingWrite } from './demoContracts/funding';
-import { fillDemoBallot } from './demoBallot';
+import { fillDemoBallot, refuseLateBallot } from './demoBallot';
 import { answerNewIssue, answerWhenDue, backNewSolution } from './demoNeighbours';
 
 type Handler = (contractId: string, method: IMethod, caller: string) => unknown;
@@ -88,6 +88,7 @@ export function routeWrite(contractId: string, method: IMethod, caller: string):
   const handler = WRITE[meta.contract];
   if (!handler) return null;
   answerWhenDue(meta);
+  if (meta.contract === 'qv_contract.py' && method.name === 'allocate') refuseLateBallot(meta.parentId);
   const result = handler(contractId, method, caller);
   if (meta.contract === 'initiative_contract.py' && method.name === 'set_stage' && result === 'vote') fillDemoBallot(contractId, caller);
   // Demo members answer what the person starts or suggests (demoNeighbours.ts).

@@ -142,6 +142,10 @@ organizer as its own. Only then does it join. A request that names another
 node, or a ballot that belongs to someone else, is refused before the box
 contacts anything.
 
+Where the app's build names two boxes, a secret vote opens only when both have
+said yes to carrying it. So `allow` an organizer on **both** boxes before they
+set a vote up; if one keeper has not, the set-up stops and names that box.
+
 `allow <dir> '*'` lets anyone, on any node, make this box join contracts and
 submit transactions in its name. That is for trying a box out on your own
 machine. Do not run a box that way.
@@ -256,8 +260,9 @@ themselves; neither holds an address or a time of arrival. (`pool.json` is in
 the order ballots were opened; a box hands them in shuffled.)
 
 Limits, a minute and over all senders (the box keeps nothing per sender): 600
-sealed ballots taken, 600 direct ballots checked, 120 requests from the other
-box with 25 ballots each, 120 ballots handed in, 60 look-ups of a vote the box
+sealed ballots taken, 600 direct ballots checked, 120 requests from the
+partner box with 25 ballots each, 30 such requests that are not signed (see
+below), 60 old drand rounds that no vote here needs, 120 ballots handed in, 60 look-ups of a vote the box
 has not read yet (a new vote is joined only once the organizer's node shows it
 is real). A box holds at most 2,000
 sealed ballots, 500 for one poll. A box that is full or busy says so and the
@@ -267,7 +272,19 @@ hundred ballots waiting at the last collection takes more than a minute to
 hand in; the pilot's votes are far below that, a larger one needs these
 numbers raised (`LIMITS` in `box.mjs`).
 
-Run it (systemd unit, not run by us):
+Anyone can send to the address boxes pass ballots to each other at. So that a
+stranger cannot use up the partner's room, a box signs what it passes on, with
+a key it makes at each start and shows at `/handin` (`pass_key`). The partner
+reads that key at the address you gave with `peer`: there is nothing to
+exchange, but each box of a pair must name the other. A box of a version before
+this one signs nothing and is still heard, from the small budget for unsigned
+requests, which strangers can use up. So keep both boxes on the same version.
+The two clocks must agree to within two minutes for a signature to count.
+
+Run it with `serve <dir> [port]`. Without a port it listens on 2700, so name
+the one your proxy points at (8090 here). It listens on this machine only
+(127.0.0.1); the variable `BOX_HOST` names another address to listen on.
+As a systemd unit (not run by us):
 
 ```ini
 [Unit]
@@ -298,9 +315,18 @@ box.example.org {
 ```
 
 Check it: `curl https://box.example.org/health` answers
-`{"ok":true,"node":"ok","beacon":"ok","count":"ok", ...}`. `beacon` is not ok
-when the daemon is behind (a steward is down); `count` is `failing` when the
-last count did not go through, with the reason in the box's output. A box
+`{"ok":true,"node":"ok","beacon":"ok","count":"ok","ledger":"ok", ...}`.
+`beacon` is not ok when the daemon is behind (a steward is down). `count` is
+`failing` when the box could not read a vote, count it, or save its own files.
+`ledger` is `failing` when ballots were due and could not be put on the ledger:
+look at it at once, because ballots that are not in at the close are lost. The
+box's output gives the reason for both when it changes, never a ballot or a
+serial number. Two more parts show only when there is something to say, and do
+not change `ok`: `dropped`, how many ballots this box let go of since it
+started without having seen them on the ledger (the other box may still have
+handed them in); and `set_aside`, the box's own files that it could not read
+when it started. Each is kept in the box's folder as `<name>.unreadable-<time>`:
+look at it, then move it away. A box
 with a partner also says what it found when it last looked at it (every five
 minutes): `"peers":{"https://box.example.net":"ok"}`, or `down`, or
 `missing a vote` (the partner has not carried an open vote of this box's for
@@ -337,6 +363,8 @@ letter for letter.
 
 `group_hash` is `groupHash` in drand's answer and `beacon_id` is
 `metadata.beaconID`. The app works the chain hash out from these values itself.
+An optional `"sources":["https://…"]` next to `boxes` names the addresses a
+device fetches a finished round from when it counts; without it, the boxes.
 Without this setting the app offers no secret vote at all. Changing the
 stewards later by drand's resharing keeps the public key and the chain hash, so
 the setting stays the same (resharing was not run by us).
@@ -371,7 +399,24 @@ Day to day:
 ```sh
 node tools/ballot-box/box.mjs status /var/lib/ballot-box     # ballots it serves, polls, what is counted
 node tools/ballot-box/box.mjs count  /var/lib/ballot-box <contract id> <poll id>   # count by hand
+node tools/ballot-box/box.mjs check  /var/lib/ballot-box     # would this box start and work? exit 1 if not
+node tools/ballot-box/box.mjs busy   /var/lib/ballot-box     # is a vote open or being counted?
+node tools/ballot-box/box.mjs join   /var/lib/ballot-box <host node url> <host agent> <contract id>   # carry one vote, by hand
+node tools/ballot-box/box.mjs leave  /var/lib/ballot-box <contract id>             # stop carrying a vote
 ```
+
+All of these may be run while the box runs. `check` looks at the settings and
+keys, the node and its version, the box's agent and the drand daemon; a partner
+that is away is a warning only. `busy` exits with 0 when no vote is running,
+with 3 when one is, and with 1 when it cannot tell. The updater runs both
+before it changes anything.
+
+The box notes when each vote it carries is over (`ends.json`): when the
+contract takes no more openings, a day after the ballots open for a vote the
+app set up. From then on it does not matter to the box whether that organizer's node still answers. A vote
+whose node went away before the box could read its closing time has no such
+note: `/health` stays `"count":"failing"` and `busy` cannot tell, until the node
+is back or you run `leave` for that vote (the box's output names it).
 
 The box counts by itself once a vote's round is out, and tries again every few
 seconds until every ballot is opened. Anyone else can count too (the app offers

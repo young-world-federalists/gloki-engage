@@ -36,7 +36,7 @@ const slice = await loadStubbed<typeof import('./communitiesSlice.ts')>('./commu
   '/pointers': { rememberPerson: never },
   '/digitalAgentContract': { readDigitalAgentProfile: never, findDigitalAgentContract: never },
   '/secretBallot': {
-    SECRET_BALLOT_PROPERTY: 's', SECRET_VOTE_NOT_COUNTED: 'x', issueBallotLink: () => 'open', issuePoll: never, myChoices: never,
+    SECRET_BALLOT_PROPERTY: 's', SECRET_VOTE_NOT_COUNTED: 'x', issueBallotLink: () => 'open', issuePoll: never, myBallot: never, myChoices: never,
     rememberIssueBallot: never, readSecretBallot: never, resultsAreOut: never, secretVoteAvailable: () => false, wentUncounted: never,
   },
   '/mockApi': {

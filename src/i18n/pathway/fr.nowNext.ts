@@ -51,6 +51,7 @@ const fr: Dictionary = {
   'pathway.nowNext.liveOnFailed': "Cela n'a pas marché. Réessayez.",
   'pathway.nowNext.loading': "Chargement du sujet",
   'pathway.nowNext.logUnsaved': "Le sujet a bien avancé, mais sa date n'a pas été enregistrée.",
+  'pathway.nowNext.startUnsaved': "Le vote a commencé, mais son début n'a pas été enregistré. L'heure de fin en dépend.",
   'pathway.nowNext.moreForAuthors': "Autres actions (auteurs)",
   'pathway.nowNext.moveUnsure': "Nous n'avons pas pu confirmer que le sujet a avancé. Vérifiez avant de réessayer.",
   'pathway.nowNext.moved': "Passé à l'étape {stage}.",

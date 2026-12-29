@@ -30,6 +30,21 @@ test('an older read that lands last takes no new pledge and no new aim off the p
   assert.deepEqual(shown.seconders, ['ann']);
 });
 
+test('a secret ballot that did not answer takes nothing away, and nothing else is kept with it', () => {
+  const ballot = (count: string, results: Record<string, number>) =>
+    ({ ...page(['a'], count), secretCount: { count }, results, allocations: { 1: {} }, credits: 100 }) as unknown as MandateSources;
+  const out = ballot('out', { 1: 4 });
+  const unread = { ...ballot('unread', {}), allocations: {}, credits: 0 } as MandateSources;
+  for (const over of [keepRead, underLater]) {
+    const shown = over(out, unread);
+    assert.deepEqual([shown.secretCount?.count, shown.results, shown.credits], ['out', { 1: 4 }, 100]);
+  }
+  assert.equal(keepRead(out, unread).properties.aim, 'unread');
+  // One that did answer is taken as it is, and so is the first read.
+  assert.equal(keepRead(ballot('counting', {}), out).secretCount?.count, 'out');
+  assert.equal(keepRead(null, unread).secretCount?.count, 'unread');
+});
+
 test('whether the reader agrees comes from the list everyone reads', () => {
   const stakes = { '0xAb': { voter: '0xAb', country: 'DE' }, '0xCd': { voter: '0xCd', country: '' } };
   assert.deepEqual(backingOf(stakes, '0xab'), { mine: true, count: 2, byCountry: { DE: 1, OTHER: 1 } });

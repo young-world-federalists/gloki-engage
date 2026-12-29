@@ -10,12 +10,16 @@ import {
   type Timetable,
   type TimetableKind,
 } from '../../services/pathway/shortPath.ts';
+import { farCloseDays } from '../../services/pathway/farClose.ts';
 import { pickedMoment } from './nowNext/dates.ts';
 
 export type TimetableDate = 'agreeBy' | 'solutionsUntil' | 'voteUntil';
 export const TIMETABLE_DATES: readonly TimetableDate[] = ['agreeBy', 'solutionsUntil', 'voteUntil'];
 
-export type TimetableFormValue = { kind: TimetableKind } & Record<TimetableDate, string>;
+/** `farFor`: the closing date months away that the starter said they mean, as the field holds it. */
+export type TimetableFormValue = { kind: TimetableKind; farFor?: string } & Record<TimetableDate, string>;
+/** Why the picked dates cannot be a timetable; `far`: the vote closes months away, and nobody said that is meant. */
+export type TimetableRefusal = MeetingRefusal | 'far';
 
 export const EMPTY_TIMETABLE: TimetableFormValue = { kind: 'two', agreeBy: '', solutionsUntil: '', voteUntil: '' };
 
@@ -25,18 +29,20 @@ const moment = (text: string): string | null => pickedMoment({ kind: 'pick', tex
 export function timetableFrom(
   value: TimetableFormValue,
   now: number,
-): { ok: true; timetable: Timetable } | { ok: false; why: MeetingRefusal } {
+): { ok: true; timetable: Timetable } | { ok: false; why: TimetableRefusal } {
   if (value.kind !== 'meetings') return { ok: true, timetable: makeTimetable(value.kind, now) };
-  return meetingTimetable(
+  const made = meetingTimetable(
     { agreeBy: moment(value.agreeBy), solutionsUntil: moment(value.solutionsUntil), voteUntil: moment(value.voteUntil) },
     now,
   );
+  if (made.ok && farCloseDays(made.timetable.voteUntil, now) !== null && value.farFor !== value.voteUntil) return { ok: false, why: 'far' };
+  return made;
 }
 
 /** The date a refusal is about: the one named, marked and given the focus. */
-export function refusedDate(value: TimetableFormValue, why: MeetingRefusal): TimetableDate {
+export function refusedDate(value: TimetableFormValue, why: TimetableRefusal): TimetableDate {
   if (why === 'past') return 'agreeBy';
   if (why === 'order') return 'solutionsUntil';
-  if (why === 'shortVote') return 'voteUntil';
+  if (why === 'shortVote' || why === 'far') return 'voteUntil';
   return TIMETABLE_DATES.find((d) => moment(value[d]) === null) ?? 'agreeBy';
 }

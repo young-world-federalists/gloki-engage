@@ -48,7 +48,10 @@ const AMINA = '0xAaAa000000000000000000000000000000000001';
 const BEN = '0xBbBb000000000000000000000000000000000003';
 const T0 = '2027-01-04T15:00:00.000Z'; // Mon 4 Jan, 18:00 EAT
 const iso = (hours: number) => new Date(Date.parse(T0) + hours * 3600_000).toISOString();
-const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi');
+/** The dates here are of 2027, read in 2027: a date of the current year names no year. */
+const AT_2027 = () => Date.parse('2027-06-01T00:00:00Z');
+const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi', AT_2027);
+const CAST_10 = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`ballot-${i + 1}`, {}]));
 const DICTS: Record<Locale, Dictionary> = { en: {}, fr: { ...frMandate, ...frCouncil, ...frResult, ...frShown }, sw: { ...swMandate, ...swCouncil, ...swResult, ...swShown } };
 
 function say(m: Msg, lang: Locale = 'en'): string {
@@ -180,6 +183,29 @@ test('a planned open vote: the ballot\'s hearts only, the recorded counts, dates
     '1 ballot gave hearts to solutions that were not on the ballot. Those hearts are not counted.',
   ]);
   assert.equal(quoteText(t, rec, WORDS, false), 'To quote this result: Kibera Water, “Our well is dirty”, most hearts: “Clean the well”, 9 January 2027, open vote, 3 of 9 voted, not audited, not binding. https://gloki.example/mandate/c/i');
+});
+
+test('an open vote of verified members that closed by itself says how many could vote when it started', () => {
+  const alone = LOG.slice(0, 3);
+  const allocations = { a: { '1': 16 }, b: { '1': 1 } };
+  const rec = mandateRecord(input({ plan: asRead(planned({ couldVote: 3 })), log: alone, allocations, byItself: true }));
+  assert.deepEqual([rec.eligible, rec.couldVoteAtStart], [null, 3]);
+  assert.deepEqual(votedLines(rec, WORDS).map((m) => say(m)), [
+    '2 people voted in Kibera Water.',
+    'Only verified members could vote: 3 when the vote started.',
+  ]);
+  assert.deepEqual(reachLines(rec, WORDS).map((m) => say(m)).slice(0, 3), [
+    'Who could vote: verified members of Kibera Water, 3 when the vote started.',
+    'Verified means that people who know them vouched that they are real.',
+    'Who voted: 2.',
+  ]);
+  // A plan from before says what it did; a count recorded at the end, a secret vote's roll and a demo community's own rule stand.
+  assert.equal(say(reachLines(mandateRecord(input({ plan: asRead(planned()), log: alone })), WORDS)[0]), 'Who could vote: not recorded.');
+  const ended = mandateRecord(input({ plan: asRead(planned({ couldVote: 3 })), log: LOG }));
+  assert.deepEqual([ended.eligible, ended.couldVoteAtStart], [9, null]);
+  const secret = mandateRecord(input({ plan: asRead(planned({ couldVote: 3, mode: 'secret' })), log: alone, secret: true, roll: 2 }));
+  assert.deepEqual([secret.eligible, secret.couldVoteAtStart], [2, null]);
+  assert.equal(mandateRecord(input({ plan: asRead(planned({ couldVote: 3 })), log: alone, who: null })).couldVoteAtStart, null);
 });
 
 test('a fixed close that was moved later: every change, from and to, by its mover', () => {
@@ -484,6 +510,7 @@ test('every record sentence reads in French and Swahili, with its numbers', () =
   const recs = [
     mandateRecord(input()),
     mandateRecord(input({ plan: asRead(planned()), log: LOG, allocations: { a: { '1': 16 }, b: { '3': 4 } } })),
+    mandateRecord(input({ plan: asRead(planned({ couldVote: 3 })), log: LOG.slice(0, 3), byItself: true })),
     mandateRecord(input({ results: { '1': 4, '2': 4 } })),
     mandateRecord(input({ results: {}, allocations: {} })),
     mandateRecord(input({ log: [{ ...LOG[3], eligible: undefined }] })),
@@ -491,6 +518,7 @@ test('every record sentence reads in French and Swahili, with its numbers', () =
     mandateRecord(input({ secret: true })),
     mandateRecord(input({ plan: membersPlan({ recent: 2 }), log: MEMBERS_LOG, allocations: { [P(1)]: { '1': 4 }, [P(2)]: { '1': 4 }, [P(5)]: {}, [P(6)]: {} }, voters: VOTERS_3 })),
     mandateRecord(input({ plan: membersPlan({ mode: 'secret', listed: 5, recent: 2 }), secret: true, log: MEMBERS_LOG, allocations: { b1: {}, b2: {} } })),
+    mandateRecord(input({ plan: membersPlan({ mode: 'secret', listed: 5 }), secret: true, log: [], allocations: CAST_10, results: { '1': 4 }, roll: 5, counted: 3, spoiled: 1 })),
   ];
   for (const lang of ['fr', 'sw'] as const) {
     const tl = ((key: string, _en: string, vars?: Record<string, string | number>) => {
@@ -514,4 +542,40 @@ test('every record sentence reads in French and Swahili, with its numbers', () =
       }
     }
   }
+});
+
+// ─── A result that shows by itself, and a count that is not whole (29 Dec 2026) ───
+
+
+const endingOf = (rec: ReturnType<typeof mandateRecord>) => endingLines(rec, WORDS).map((m) => m.key);
+
+test('a vote nobody ended says it closed at its closing time, on the page and in the line to quote', () => {
+  const started = [{ stage: 'vote' as const, at: T0, by: AMINA }];
+  const open = mandateRecord(input({ plan: membersPlan(), log: started, voters: VOTERS_3, allocations: { [P(1)]: { '1': 16 } }, byItself: true }));
+  assert.deepEqual(endingOf(open), ['pathway.mandate.endedAtClose', 'pathway.mandate.closeKept']);
+  const secret = mandateRecord(input({ plan: membersPlan({ mode: 'secret', listed: 12 }), log: started, secret: true, allocations: CAST_10, results: { '1': 4 }, roll: 12, counted: 10, spoiled: 0 }));
+  assert.equal(endingOf(secret)[0], 'council.v.endedKept');
+  assert.ok(!endingOf(secret).includes('pathway.mandate.endedUnrecorded'));
+  assert.ok(quoteText(t, open, WORDS, false).includes(WORDS.fullDay(open.closesAt!)));
+  // Somebody ended it, and their app did not record how: that is still what is said.
+  const ended = mandateRecord(input({ plan: membersPlan(), log: started, voters: VOTERS_3, allocations: {}, byItself: false }));
+  assert.equal(endingOf(ended)[0], 'pathway.mandate.endedUnrecorded');
+  // No closing time that is kept: nothing closed by itself.
+  assert.equal(mandateRecord(input({ byItself: null })).byItself, false);
+});
+
+test('a secret vote counted in part never states more ballots counted than were', () => {
+  const rec = mandateRecord(input({ plan: membersPlan({ mode: 'secret', listed: 12 }), log: [], secret: true, allocations: CAST_10, results: { '1': 4, '2': 1 }, roll: 12, counted: 3, spoiled: 2 }));
+  assert.equal(rec.voters, 10);
+  const said = [
+    ...reachLines(rec, WORDS), ...auditLines(rec, WORDS), ...tookPartLines(rec, took()), ...votedLines(rec, WORDS),
+  ].map((m) => say(m));
+  assert.ok(said.includes('Ballots counted: 3 of 10. The result rests on these alone.'));
+  assert.ok(said.includes('Ballots not opened in time: 5.'));
+  assert.ok(said.includes('Ballots that could not be read, so they count for nothing: 2.'));
+  assert.ok(!said.some((line) => /10 counted/.test(line)), said.join('\n'));
+  assert.match(quoteText(t, rec, WORDS, true), /3 of 10 ballots counted/);
+  // All counted: nothing to add.
+  const whole = mandateRecord(input({ plan: membersPlan({ mode: 'secret', listed: 12 }), log: [], secret: true, allocations: CAST_10, results: { '1': 4 }, roll: 12, counted: 10, spoiled: 0 }));
+  assert.ok(!reachLines(whole, WORDS).some((m) => m.key.startsWith('council.v.counted')));
 });

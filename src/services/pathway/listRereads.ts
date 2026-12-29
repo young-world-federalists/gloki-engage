@@ -1,11 +1,8 @@
-// When a list reads an issue's step again although no event told it to. A list reads each step once,
-// and again on the issue's events. Two changes come without one:
-// - a vote that closes at its kept time writes nothing, and the issue is at its Result from then on
-//   (plan.ts `resultIsOut`);
-// - a new issue is listed before its dates (`timetable`) are written, and people whose node does not
-//   hold the issue get none of its events.
-// What is asked, and when, follows from the issue and the clock alone: the same for every member,
-// and never from anything the reader did in it.
+// When a list reads a new issue's step again although no event told it to. A new issue is listed before
+// its dates (`timetable`) are written, and people whose node does not hold the issue get none of its
+// events: read once, it would stay "step 1 of 5". (The other change without an event, a vote's kept
+// closing time, is closeWatch.ts's.) What is asked, and when, follows from the issue and the clock
+// alone: the same for every member, and never from anything the reader did in it.
 //
 // Pure but for `tries`, which the caller keeps (hooks/useListRereads.ts).
 //   node --test src/services/pathway/listRereads.test.ts
@@ -19,59 +16,29 @@ export interface ListedStep {
   stage?: string;
   short?: boolean;
   round?: boolean;
-  /** When its vote's result shows by itself (`resultDueAt`), null when it will not. */
-  resultDue?: string | null;
 }
 
-/** Per reason to ask: how often it was asked, and when last (at 0 asks: when it was first seen). */
+/** Per issue: how often it was asked for, and when last (at 0 asks: when it was first seen). */
 export type Tries = Map<string, { n: number; last: number }>;
 
-export interface Reread {
-  key: string;
-  /** When to ask, ms since 1970; now or past: at once. */
-  at: number;
-}
-
-/** Just after the close, as the issue page does (useIssueSnapshot). */
-export const AFTER_CLOSE_MS = 1500;
-/** A read after the close that failed is made again, this long after, three reads in all. */
-export const CLOSE_RETRY_MS = 30_000;
-const CLOSE_TRIES = 3;
 /** A new issue is asked for again this long after the list first shows it, and this long after that. */
 export const NEW_ISSUE_GAPS_MS: readonly number[] = [6_000, 24_000];
 /** An issue counts as new this long; either way, as a phone's clock may be off. */
 const NEW_ISSUE_MS = 10 * 60_000;
 
-/** The next time to read this issue's step again, or null: nothing to wait for. */
-export function nextReread(issue: ListedStep, tries: Tries, now: number): Reread | null {
-  const { id, stage, resultDue } = issue;
-  // Its first read is on its way.
-  if (stage === undefined) return null;
-
-  if (stage === 'vote') {
-    // A move made on the issue's own page writes the stage alone: read once, for the closing time.
-    if (resultDue === undefined) {
-      const key = `${id} vote`;
-      return tries.has(key) ? null : { key, at: now };
-    }
-    const due = resultDue ? Date.parse(resultDue) : NaN;
-    if (Number.isNaN(due)) return null;
-    const key = `${id} close ${resultDue}`;
-    const asked = tries.get(key);
-    if (!asked) return { key, at: due + AFTER_CLOSE_MS };
-    return asked.n < CLOSE_TRIES ? { key, at: asked.last + CLOSE_RETRY_MS } : null;
-  }
-
+/** When to read this issue's step again, ms since 1970 (now or past: at once), or null: nothing to wait for. */
+export function nextReread(issue: ListedStep, tries: Tries, now: number): number | null {
+  const { id, stage } = issue;
+  // No stage: its first read is on its way.
   const fresh = !!issue.createdAt && Math.abs(now - issue.createdAt) < NEW_ISSUE_MS;
   if (!fresh || issue.short || issue.round || (stage !== 'problem' && stage !== '_unknown')) return null;
-  const key = `${id} new`;
-  let asked = tries.get(key);
-  if (!asked) tries.set(key, (asked = { n: 0, last: now }));
+  let asked = tries.get(id);
+  if (!asked) tries.set(id, (asked = { n: 0, last: now }));
   const gap = NEW_ISSUE_GAPS_MS[asked.n];
-  return gap === undefined ? null : { key, at: asked.last + gap };
+  return gap === undefined ? null : asked.last + gap;
 }
 
-/** Notes that the reread `key` names is being made now. */
-export function noteReread(tries: Tries, key: string, now: number): void {
-  tries.set(key, { n: (tries.get(key)?.n ?? 0) + 1, last: now });
+/** Notes that this issue is being read again now. */
+export function noteReread(tries: Tries, id: string, now: number): void {
+  tries.set(id, { n: (tries.get(id)?.n ?? 0) + 1, last: now });
 }

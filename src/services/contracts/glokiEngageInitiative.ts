@@ -24,12 +24,16 @@ import { errorCode } from '../errorText';
 import { settleWrite, writeOutcome, type Settled } from '../lostAnswer';
 import { forgetStarted, keepStarted, readStarted, sameDetails, type StartKey, type StartedIssue } from './startedIssue';
 import type { IMethod } from '../interfaces';
-import { plannedSecret, shownStage } from '../pathway/plan';
+import { plannedSecret, resultDueAt, resultIsOut, shownStage } from '../pathway/plan';
+import { ballotMissed } from '../pathway/secretCount';
+import { voteClockReady, voteNow } from '../pathway/voteClock';
+import { coded } from '../errorText';
 import {
   SECRET_BALLOT_PROPERTY,
   SECRET_VOTE_NOT_COUNTED,
   issueBallotLink,
   issuePoll,
+  myBallot,
   myChoices,
   rememberIssueBallot,
   readSecretBallot,
@@ -37,6 +41,7 @@ import {
   secretVoteAvailable,
   wentUncounted,
   type BallotLink,
+  type SecretBallotState,
   type SecretPoll,
 } from './secretBallot';
 
@@ -211,6 +216,10 @@ const takesNoPass = (err: unknown): boolean => /unexpected argument "?pass/i.tes
 // The reads that take no pass in any issue: what its parts ask each other, and whether it is members-only.
 const PASSLESS = new Set(['get_stage', 'is_members_only']);
 
+/** A counted poll's hearts by solution. No ballot counted is no result: every choice at zero would name the first one the winner. */
+const secretTotals = (poll: SecretPoll): Record<string, number> =>
+  poll.counted > 0 ? Object.fromEntries(poll.labels.map((label, i) => [label, poll.totals[i]])) : {};
+
 function initiativeAdapter(
   contractId: string,
   host: ContractHost,
@@ -319,12 +328,13 @@ function initiativeAdapter(
   // Any value in that property means the issue votes in secret. When this app
   // cannot use what it points to (a build without ballot boxes, a link or a
   // poll it cannot read, a ballot about something else, a node that does not
-  // answer) the vote reads as closed and empty: never as an open vote.
+  // answer) the vote reads as closed and empty: never as an open vote. `get_config` says which it was
+  // (`count`): 'unread' when the node did not answer, 'unusable' when asking again would not help.
   async function ballotLink(): Promise<BallotLink | 'open' | 'unusable'> {
     const value = ((await readers.get_properties()) as Record<string, string>)[SECRET_BALLOT_PROPERTY];
     return issueBallotLink(contractId, value, secretVoteAvailable());
   }
-  async function secretVote(): Promise<{ link: BallotLink; poll: SecretPoll; roll: number } | 'unusable' | null> {
+  async function secretVote(): Promise<{ link: BallotLink; poll: SecretPoll; state: SecretBallotState } | 'unusable' | 'unread' | null> {
     const link = await ballotLink();
     if (link === 'open') return null;
     if (link === 'unusable') return 'unusable';
@@ -332,10 +342,10 @@ function initiativeAdapter(
       const state = await readSecretBallot(link);
       const poll = issuePoll(state, contractId);
       if (poll) rememberIssueBallot(contractId, link);
-      return poll ? { link, poll, roll: state.commitments.length } : 'unusable';
+      return poll ? { link, poll, state } : 'unusable';
     } catch (err) {
       console.error('Failed to read the issue\'s secret ballot:', err);
-      return 'unusable';
+      return 'unread';
     }
   }
 
@@ -349,6 +359,7 @@ function initiativeAdapter(
     get_stage: async () => {
       const stage = (await combined('get_overview'))?.stage ?? (await call('get_stage'));
       if (stage !== 'vote') return stage;
+      await voteClockReady();
       return shownStage(stage, (await readers.get_properties()) as Record<string, string>);
     },
     // The Python contract's reader. This one has no such function: asking the node only spends a read.
@@ -407,22 +418,35 @@ function initiativeAdapter(
       }])),
     get_config: async () => {
       const secret = await secretVote();
-      if (secret === 'unusable') return { credits_per_voter: 0, status: 'closed', count: 'failed' };
+      if (typeof secret === 'string') return { credits_per_voter: 0, status: 'closed', count: secret };
       if (secret) {
-        const { poll } = secret;
-        // Where the count stands, for a result that shows by itself at the close (useMandate): the
-        // roll, who could vote, is the ballot's own.
-        const count = resultsAreOut(poll) ? 'out' : wentUncounted(poll) ? 'failed' : 'counting';
-        return { credits_per_voter: poll.credits, status: Date.now() / 1000 < poll.closesAt ? 'open' : 'closed', count, roll: secret.roll };
+        const { poll, state } = secret;
+        await voteClockReady();
+        const now = voteNow() / 1000;
+        // Where the count stands, for a result that shows by itself at the close (services/pathway/secretCount.ts):
+        // the roll, who could vote, is the ballot's own, and every number comes from this one reading.
+        const count = resultsAreOut(poll, now) ? 'out' : wentUncounted(poll, now) ? 'failed' : 'counting';
+        // From this device's own receipt and the list every reader fetches: nothing is asked for it.
+        return {
+          credits_per_voter: poll.credits,
+          status: now < poll.closesAt ? 'open' : 'closed',
+          count,
+          roll: state.commitments.length,
+          cast: poll.cast,
+          counted: poll.counted,
+          spoiled: poll.spoiled,
+          results: count === 'out' ? secretTotals(poll) : {},
+          missed: ballotMissed(myBallot(state, me()), poll.closesAt, now),
+        };
       }
       const [credits, status] = (await call('get_config')) as [string, string];
-      // A vote past its kept closing time is closed, though the ledger still says "vote".
-      const shown = status === 'open' && (await readers.get_stage()) === 'mandate' ? 'closed' : status;
-      return { credits_per_voter: Number(credits), status: shown };
+      // A vote past its kept closing time is closed, though the ledger still says "vote" (`by_itself`: nobody ended it).
+      const byItself = status === 'open' && (await readers.get_stage()) === 'mandate';
+      return { credits_per_voter: Number(credits), status: byItself ? 'closed' : status, by_itself: byItself };
     },
     get_allocations: async () => {
       const secret = await secretVote();
-      if (secret === 'unusable') return {};
+      if (typeof secret === 'string') return {};
       // A secret ballot names no voter and shows no choices: one empty entry per ballot cast, for the turnout.
       if (secret) return Object.fromEntries(Array.from({ length: secret.poll.cast }, (_, i) => [`ballot-${i + 1}`, {}]));
       const out: Record<string, Record<string, number>> = {};
@@ -431,7 +455,7 @@ function initiativeAdapter(
     },
     get_my_allocation: async () => {
       const secret = await secretVote();
-      if (secret === 'unusable') return {};
+      if (typeof secret === 'string') return {};
       if (secret) {
         // Known to this device only: the ballot it made, as credits (votes squared), like an open ballot.
         return Object.fromEntries((myChoices(secret.link, me()) ?? []).map((votes, i) => [secret.poll.labels[i], votes * votes]).filter(([, credits]) => Number(credits) > 0));
@@ -440,9 +464,8 @@ function initiativeAdapter(
     },
     get_results: async () => {
       const secret = await secretVote();
-      if (secret === 'unusable') return {};
-      // No ballot counted is no result: every choice at zero would name the first one the winner.
-      if (secret) return resultsAreOut(secret.poll) && secret.poll.counted > 0 ? Object.fromEntries(secret.poll.labels.map((label, i) => [label, secret.poll.totals[i]])) : {};
+      if (typeof secret === 'string') return {};
+      if (secret) return resultsAreOut(secret.poll, voteNow() / 1000) ? secretTotals(secret.poll) : {};
       const totals: Record<string, number> = {};
       for (const b of rows(await call('get_allocations'))) {
         for (const [id, credits] of Object.entries(ballot(b))) totals[id] = (totals[id] ?? 0) + Math.sqrt(credits);
@@ -478,7 +501,9 @@ function initiativeAdapter(
       // So would one sent while a vote planned as secret is being set up, before its ballot's link is stored
       // (`vote_plan`, services/pathway/plan.ts; read leniently, so a plan this app cannot read in full still counts;
       // a stale plan, left by a move that failed while the issue reached the Vote another way, does not).
+      let timeLeft: (() => number) | undefined;
       if (method.name === 'allocate') {
+        await voteClockReady();
         const properties = (await readers.get_properties()) as Record<string, string>;
         const link = issueBallotLink(contractId, properties[SECRET_BALLOT_PROPERTY], secretVoteAvailable());
         if (link !== 'open' || plannedSecret(properties)) {
@@ -486,6 +511,12 @@ function initiativeAdapter(
           err.name = SECRET_BALLOT_REQUIRED;
           throw err;
         }
+        // The contract takes a ballot for as long as the ledger's stage is "vote", so also after a kept
+        // close, and a ballot carries no time: one sent late would count, unseen. So none is sent late,
+        // and the node's page closes when the vote does (services/approvalDeadline.ts).
+        if (resultIsOut(properties, 'vote')) throw coded('Voting has closed', 'too-late');
+        const due = resultDueAt(properties, 'vote');
+        if (due) timeLeft = () => Date.parse(due) - voteNow();
       }
       // Once an issue points to its ballot, this app does not move or remove that link: ballots cast there would be set aside.
       if (method.name === 'set_property' && method.values?.key === SECRET_BALLOT_PROPERTY && (await ballotLink()) !== 'open') {
@@ -511,6 +542,7 @@ function initiativeAdapter(
         result = await write(contractId, method.name, toValues(method.name, method.values ?? {}, commentExtras), {
           at: await at(partOf(method.name)),
           guest,
+          ...(timeLeft ? { timeLeft } : {}),
         });
       } finally {
         together.clear();

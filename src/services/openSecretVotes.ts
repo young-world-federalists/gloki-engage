@@ -5,6 +5,7 @@ import { registerInitiativeHost } from './contracts/glokiEngageInitiative';
 import { hostedContract } from './contractHosts';
 import { SECRET_BALLOT_PROPERTY, issueBallotLink, readSecretBallot, secretVoteAvailable, type BallotLink } from './contracts/secretBallot';
 import { parseLink } from './pilot/real/twoBallotsCore';
+import { voteNow } from './pathway/voteClock';
 
 /** A pilot round's own link; its two polls close together, so one is enough. */
 const PILOT_BALLOT_PROPERTY = 'pilot_ballot';
@@ -35,7 +36,7 @@ export async function secretVoteOpenIn(communityId: string): Promise<boolean> {
       registerInitiativeHost(contract, address, agent, communityId);
       const properties = (await hostedContract(contract)?.read({ name: 'get_properties' })) as Record<string, string> | null | undefined;
       const states = await Promise.all(ballotsOf(contract, properties ?? {}).map((link) => readSecretBallot(link)));
-      return states.some(({ poll }) => !!poll && Date.now() / 1000 < poll.closesAt);
+      return states.some(({ poll }) => !!poll && voteNow() / 1000 < poll.closesAt);
     } catch (err) {
       console.warn('Could not tell whether an issue has an open secret vote:', err);
       return false;

@@ -27,6 +27,8 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#box-v}"
           test "$(tr -d '[:space:]' < tools/ballot-box/VERSION)" = "$version" || { echo "tools/ballot-box/VERSION does not say $version"; exit 1; }
+          # install.sh takes the signers from the release: with fewer than two it would stop on every server.
+          test "$(grep -cE '^[A-Za-z0-9._@-]+[[:space:]]' tools/ballot-box/release/allowed_signers || true)" -ge 2 || { echo "tools/ballot-box/release/allowed_signers lists fewer than two signers"; exit 1; }
           node tools/ballot-box/release/build.mjs dist "$GITHUB_SHA"
       - name: Publish
         env:

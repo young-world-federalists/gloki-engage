@@ -33,3 +33,10 @@ test('a refusal names the date it is about', () => {
   assert.deepEqual(why(meetings('2027-01-05T19:00', '2027-01-11T19:00', '2027-01-12T18:00')), ['shortVote', 'voteUntil']);
   assert.equal(why(meetings('2027-01-05T19:00', '2027-01-11T19:00', '2027-01-12T19:00')), null);
 });
+
+test('a vote that would close months away is asked about, for the date it was asked about', () => {
+  const slip = meetings('2027-01-05T19:00', '2027-01-11T19:00', '2028-01-18T19:00');
+  assert.deepEqual(why(slip), ['far', 'voteUntil']);
+  assert.equal(why({ ...slip, farFor: slip.voteUntil }), null);
+  assert.deepEqual(why({ ...slip, voteUntil: '2029-01-18T19:00', farFor: slip.voteUntil }), ['far', 'voteUntil']);
+});

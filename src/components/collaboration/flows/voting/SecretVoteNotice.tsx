@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT } from '../../../../i18n';
@@ -7,7 +7,7 @@ import type { SecretVoteView } from '../../../../hooks/useSecretVote';
 import { ballotBoxPages, countPoll, exportBallotKey, wentUncounted } from '../../../../services/contracts/secretBallot';
 import BallotPaperElsewhere from './BallotPaperElsewhere';
 import styles from './SecretVote.module.scss';
-import { formatDateTime } from '../../../../utils/formatDateTime';
+import { pathwayFormat } from '../../../../services/pathway/progressMessages';
 
 interface SecretVoteNoticeProps {
   view: SecretVoteView;
@@ -32,7 +32,8 @@ const LEDGER_GRACE_SECONDS = 90;
  */
 const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, onLocalChange, onSendAgain, sending }) => {
   const t = useT();
-  const { locale } = useI18n();
+  const { locale, tn } = useI18n();
+  const fmt = useMemo(() => pathwayFormat(locale), [locale]);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
@@ -50,7 +51,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
     return () => { cancelled = true; };
   }, [showCode]);
 
-  const when = (seconds: number): string => formatDateTime(seconds * 1000, locale);
+  const when = (seconds: number): string => fmt.time(new Date(seconds * 1000).toISOString());
 
   const run = async (work: () => Promise<unknown>, failure: string) => {
     setBusy(true);
@@ -74,7 +75,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
 
   const showKey = async (open: boolean) => {
     if (!open || myKey || !publicKey) return;
-    setMyKey((await exportBallotKey(papers, publicKey)) ?? '');
+    setMyKey((await exportBallotKey(papers, publicKey, view.state.commitments)) ?? '');
   };
 
   const copyKey = async () => {
@@ -196,11 +197,6 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
           {lost
             ? t('mechanisms.secret.lostBody', 'A ballot box took it, but it does not show among the ballots recorded for this vote. Send it again, or hand it in yourself before {date}.', { date: when(poll.closesAt) })
             : t('mechanisms.secret.notSentBody', 'It is kept on this device. Send it from here, or hand it in yourself before {date}.', { date: when(poll.closesAt) })}
-          {lost && mine.page && (
-            <p className={styles.small}>
-              {t('mechanisms.secret.againDirect', 'Sending again gives your ballot to each ballot box directly. A box can then see where you connect from together with the ballot.')}
-            </p>
-          )}
           <div className={styles.below}>
             <Button size="sm" onClick={() => void onSendAgain()} loading={sending}>
               {lost ? t('mechanisms.secret.sendAgain', 'Send it again') : t('mechanisms.secret.sendNow', 'Send it now')}
@@ -243,7 +239,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
           <Banner tone="info" title={t('mechanisms.secret.closedTitle', 'Voting has closed')}>
             {done > 0
               // Some ballots are counted and others are not: the totals so far are not the result.
-              ? t('mechanisms.secret.countingBody', '{done} of {cast} ballots are counted. The others could not be opened yet. If that stays so, the result stands from {date}.', { done, cast: poll.cast, date: when(poll.openingEndsAt) })
+              ? tn('mechanisms.secret.countingBody', done, { one: '{done} of {cast} ballots is counted. The others could not be opened yet. If that stays so, the result stands from {date}.', other: '{done} of {cast} ballots are counted. The others could not be opened yet. If that stays so, the result stands from {date}.' }, { done, cast: poll.cast, date: when(poll.openingEndsAt) })
               : canCount
                 ? t('mechanisms.secret.closedLate', 'The ballot boxes have not counted yet. Any member can start the count.')
                 : t('mechanisms.secret.closedBody', 'The ballots can be opened from {date}. The ballot boxes then count them.', { date: when(poll.opensAt) })}
@@ -256,8 +252,8 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
     return (
       <div className={styles.stack}>
         <Banner tone="success" title={t('mechanisms.secret.resultsTitle', 'The vote is counted')}>
-          {t('mechanisms.secret.resultsBody', '{counted} of {cast} ballots counted.', { counted: poll.counted, cast: poll.cast })}
-          {poll.spoiled > 0 && ` ${t('mechanisms.secret.spoiled', '{n} could not be opened and count for nothing.', { n: poll.spoiled })}`}
+          {tn('mechanisms.secret.resultsBody', poll.counted, { one: '{counted} of {cast} ballots counted.', other: '{counted} of {cast} ballots counted.' }, { counted: poll.counted, cast: poll.cast })}
+          {poll.spoiled > 0 && ` ${tn('mechanisms.secret.spoiled', poll.spoiled, { one: '{n} could not be opened and counts for nothing.', other: '{n} could not be opened and count for nothing.' })}`}
           {countButton}
         </Banner>
         {error}
@@ -278,7 +274,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
   if (!poll.safe) {
     return (
       <Banner tone="error" title={t('mechanisms.secret.unsafeTitle', 'This vote cannot be trusted from here')}>
-        {t('mechanisms.secret.unsafeBody', 'It names ballot boxes or closing times this app does not accept, so the app will not make a ballot for it. Tell the organiser.')}
+        {t('mechanisms.secret.unsafeBody', 'It names ballot boxes, closing times or a voter list this app does not accept, so the app will not make a ballot for it. Tell the organiser.')}
       </Banner>
     );
   }
@@ -287,14 +283,14 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
   if (crowd && crowd.peers < view.peersNeeded) {
     return (
       <Banner tone="error" title={t('mechanisms.secret.thinTitle', 'Too few members are on the voter list')}>
-        {t('pathway.vote.thinShort', 'Only {n} can vote here, and a secret ballot needs {min}. This app will not make a ballot. Tell the organiser.', { n: crowd.peers, min: view.peersNeeded })}
+        {tn('pathway.vote.thinShort', crowd.peers, { one: 'Only {n} person can vote here, and a secret ballot needs {min}. This app will not make a ballot. Tell the organiser.', other: 'Only {n} people can vote here, and a secret ballot needs {min}. This app will not make a ballot. Tell the organiser.' }, { min: view.peersNeeded })}
         <WhyFold><p>{t('pathway.vote.thinWhy', 'This device counted the voters on the list who are members that may vote here with the ballot paper they hold now. Fewer than {min} cannot hide one ballot among the others, and the list cannot change once the vote is set up.', { min: view.peersNeeded })}</p></WhyFold>
       </Banner>
     );
   }
   // After the checks that stop every voter alike: a vote no ballot can be made for never points to a key to bring.
   if (enrolment === 'elsewhere') {
-    return <BallotPaperElsewhere papers={papers} place={view.paper} inVote onChanged={onLocalChange} />;
+    return <BallotPaperElsewhere papers={papers} place={view.paper} roll={view.state.commitments} inVote onChanged={onLocalChange} />;
   }
   const strangers = !!crowd && crowd.strangers > 0;
   // A list that leaves most members out hides each voter among few: said before they vote, not refused, because members who came after the set-up are left out by design.
@@ -303,7 +299,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
     return (
       <div className={styles.stack}>
         {strangers && (
-          <Banner tone="warning" title={t('mechanisms.secret.strangersTitle', '{n} voters on the list are not members this device knows', { n: crowd?.strangers ?? 0 })}>
+          <Banner tone="warning" title={tn('mechanisms.secret.strangersTitle', crowd?.strangers ?? 0, { one: '{n} voter on the list is not a member this device knows', other: '{n} voters on the list are not members this device knows' })}>
             {t('pathway.vote.strangersShort', 'Your ballot stays secret, but they can vote too. Ask the organiser before you rely on the result.')}
             <WhyFold><p>{t('pathway.vote.strangersWhy', 'The organiser wrote the voter list. This device compared it with the ballot papers of the members who may vote here, and these do not match.')}</p></WhyFold>
           </Banner>

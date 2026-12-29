@@ -2,7 +2,7 @@
 //   npm run test:pathway
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { moveEffects, nextMove, whoseMove, type MoveFacts } from './moveEffects.ts';
+import { moveEffects, moveRefusal, nextMove, whoseMove, type MoveFacts } from './moveEffects.ts';
 import { MOVING, pathwayFormat } from './progressMessages.ts';
 import { voteRules } from './decisions.ts';
 import { translatePlural, interpolate } from '../../i18n/plural.ts';
@@ -11,7 +11,9 @@ import type { MoveEffects, MoveId, Msg, ProgressInput } from '../../types/pathwa
 const NOW = '2027-01-05T09:00:00Z';
 const SOON = '2027-01-08T15:00:00Z'; // Fri 8 Jan, 18:00 EAT
 const GONE = '2027-01-04T15:00:00Z'; // Mon 4 Jan, 18:00 EAT
-const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi');
+/** The dates here are of 2027, read in 2027: a date of the current year names no year. */
+const AT_2027 = () => Date.parse('2027-06-01T00:00:00Z');
+const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi', AT_2027);
 const LABELS = { a: 'Clean the well', b: 'Fix the pump', c: 'Plant trees', d: 'Ask the county', e: 'Old idea' };
 
 type Over = Partial<Omit<ProgressInput, 'me' | 'counts' | 'vote'>> & {
@@ -57,6 +59,11 @@ test('the move and its button for each step', () => {
   assert.equal(nextMove(input({ stage: 'vote', vote: { mode: 'open', close: 'advisory', closesAt: GONE } })), 'endVote');
   // A secret vote's result shows by itself once counted: there is nothing to press.
   assert.equal(nextMove(input({ stage: 'vote', vote: { mode: 'secret', close: 'fixed', closesAt: SOON } })), null);
+  // A secret vote from before plans: nothing turns its page, so its author publishes it, once it is counted.
+  const old = (counted: boolean) => input({ stage: 'vote', vote: { mode: 'secret', close: 'none', closed: true, counted } });
+  assert.equal(nextMove(old(true)), 'publish');
+  assert.equal(moveRefusal('publish', old(true)), null);
+  assert.notEqual(moveRefusal('publish', old(false)), null);
   assert.equal(nextMove(input({ stage: 'mandate' })), null);
   const labels = (['toCauses', 'toSolutions', 'startVote', 'endVote', 'publish'] as const).map((m) => say(MOVING.label(m)));
   assert.deepEqual(labels, ['Move to Causes', 'Move to Solutions', 'Start the vote', 'End the vote and publish', 'Publish the result']);

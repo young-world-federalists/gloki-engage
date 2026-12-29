@@ -56,7 +56,6 @@ const fr: Dictionary = {
   'pathway.mandate.backersByCountry': "Personnes qui le soutiennent, par pays",
   'pathway.mandate.allResults': "Tous les résultats",
   'pathway.mandate.read': "Lire le mandat",
-  'pathway.mandate.sectionFailed': "Le résultat ne s'est pas chargé. Rechargez la page pour réessayer.",
 };
 
 export default fr;
