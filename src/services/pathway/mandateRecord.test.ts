@@ -48,7 +48,9 @@ const AMINA = '0xAaAa000000000000000000000000000000000001';
 const BEN = '0xBbBb000000000000000000000000000000000003';
 const T0 = '2027-01-04T15:00:00.000Z'; // Mon 4 Jan, 18:00 EAT
 const iso = (hours: number) => new Date(Date.parse(T0) + hours * 3600_000).toISOString();
-const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi');
+/** The dates here are of 2027, read in 2027: a date of the current year names no year. */
+const AT_2027 = () => Date.parse('2027-06-01T00:00:00Z');
+const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi', AT_2027);
 const DICTS: Record<Locale, Dictionary> = { en: {}, fr: { ...frMandate, ...frCouncil, ...frResult, ...frShown }, sw: { ...swMandate, ...swCouncil, ...swResult, ...swShown } };
 
 function say(m: Msg, lang: Locale = 'en'): string {

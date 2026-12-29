@@ -11,7 +11,9 @@ import type { MoveEffects, MoveId, Msg, ProgressInput } from '../../types/pathwa
 const NOW = '2027-01-05T09:00:00Z';
 const SOON = '2027-01-08T15:00:00Z'; // Fri 8 Jan, 18:00 EAT
 const GONE = '2027-01-04T15:00:00Z'; // Mon 4 Jan, 18:00 EAT
-const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi');
+/** The dates here are of 2027, read in 2027: a date of the current year names no year. */
+const AT_2027 = () => Date.parse('2027-06-01T00:00:00Z');
+const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi', AT_2027);
 const LABELS = { a: 'Clean the well', b: 'Fix the pump', c: 'Plant trees', d: 'Ask the county', e: 'Old idea' };
 
 type Over = Partial<Omit<ProgressInput, 'me' | 'counts' | 'vote'>> & {

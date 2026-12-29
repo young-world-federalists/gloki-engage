@@ -1211,7 +1211,7 @@ const sw: Dictionary = {
   'mechanisms.secret.sentTitle': 'Sanduku la kura limepokea kura yako',
   'mechanisms.secret.setup': 'Andaa kura ya siri',
   'mechanisms.secret.setupBody': 'Wanachama wanapiga kura kwa karatasi isiyomtaja mtu yeyote, wakati wowote wanaotaka hadi wakati wa kufunga. Orodha ya wapiga kura inaandaliwa sasa, kutoka kwa wanachama wanaoweza kupiga kura na wenye karatasi ya kura, na hakuna anayeweza kuongezwa baadaye. Jumla zinabaki zimefungwa hadi wakati wa kufunga, kisha yeyote anaweza kukagua hesabu. Wakati wa kufunga na suluhisho zilizo kwenye kura haviwezi kubadilishwa baadaye.',
-  'mechanisms.secret.setupFailed': 'Kura ya siri haikuweza kuandaliwa. Hakuna kilichobadilika kwenye suala hili. Jaribu tena.',
+  'mechanisms.secret.setupFailed': 'Kura ya siri haikuweza kuandaliwa kwa sasa. Jaribu tena.',
   'mechanisms.secret.setupSummary': 'Wanachama {voters} wanaweza kupigia kura suluhisho {solutions}.',
   'mechanisms.secret.setupTitle': 'Andaa kura ya siri',
   'mechanisms.secret.spoiled': '{n} hazikuweza kufunguliwa na hazihesabiwi.',

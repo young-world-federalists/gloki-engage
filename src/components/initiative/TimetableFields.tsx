@@ -1,16 +1,18 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { pathwayFormat } from '../../services/pathway/progressMessages';
-import type { MeetingRefusal, TimetableKind } from '../../services/pathway/shortPath';
-import { localText } from './nowNext/dates';
-import { TIMETABLE_DATES, refusedDate, timetableFrom, type TimetableDate, type TimetableFormValue } from './timetableForm';
+import type { TimetableKind } from '../../services/pathway/shortPath';
+import { farCloseDays } from '../../services/pathway/farClose';
+import FarCloseCheck from './FarCloseCheck';
+import { localText, pickedMoment } from './nowNext/dates';
+import { TIMETABLE_DATES, refusedDate, timetableFrom, type TimetableDate, type TimetableFormValue, type TimetableRefusal } from './timetableForm';
 import styles from './TimetableFields.module.scss';
 
 interface TimetableFieldsProps {
   value: TimetableFormValue;
   onChange: (next: TimetableFormValue) => void;
   /** Why the picked dates cannot be a timetable, from the last press on; null when they can. */
-  refusal: MeetingRefusal | null;
+  refusal: TimetableRefusal | null;
   /** The presses so far: each new one with a refusal moves the focus to its date, if `takeFocus`. */
   attempt: number;
   /** False while a field above is wrong too: the first wrong field of the form takes the focus. */
@@ -66,13 +68,16 @@ const TimetableFields: React.FC<TimetableFieldsProps> = ({ value, onChange, refu
     solutionsUntil: t('council.p.create.solutionsUntil', 'Add solutions until'),
     voteUntil: t('council.p.create.voteUntil', 'Vote until'),
   };
-  const refusals: Record<MeetingRefusal, string> = {
+  const refusals: Record<TimetableRefusal, string> = {
     missing: t('council.p.create.missing', 'Pick all three dates.'),
     past: t('council.p.create.past', 'The first date must be later than now.'),
     order: t('council.p.create.order', 'Pick a date for solutions that comes after the first one.'),
     shortVote: t('council.p.create.shortVote', 'Give people at least 24 hours to vote.'),
+    far: t('pathway.voteSetup.farCloseTick', 'This date is months away. Check the year, or say below that you mean it.'),
   };
 
+  const voteUntil = pickedMoment({ kind: 'pick', text: value.voteUntil }, [], true);
+  const farDays = value.kind === 'meetings' ? farCloseDays(voteUntil, now) : null;
   const planned = value.kind === 'meetings' ? null : timetableFrom(value, now);
 
   return (
@@ -128,6 +133,15 @@ const TimetableFields: React.FC<TimetableFieldsProps> = ({ value, onChange, refu
               )}
             </div>
           ))}
+          {farDays !== null && voteUntil && (
+            <FarCloseCheck
+              days={farDays}
+              date={format.time(voteUntil)}
+              checked={value.farFor === value.voteUntil}
+              onChange={(on) => onChange({ ...value, farFor: on ? value.voteUntil : undefined })}
+              disabled={disabled}
+            />
+          )}
         </div>
       )}
 

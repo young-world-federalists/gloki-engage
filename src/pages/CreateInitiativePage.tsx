@@ -8,7 +8,7 @@ import { createInitiativeOnChain } from '../services/contracts/glokiEngageInitia
 import { afterIssueCreated } from '../services/push/onWrite';
 import { checkProblem, EMPTY_PROBLEM, type ProblemCheck, type ProblemFormValue } from '../services/pathway/problemForm';
 import { addTimetable, TimetableRefused } from '../services/contracts/timetable';
-import type { MeetingRefusal, Timetable } from '../services/pathway/shortPath';
+import type { Timetable } from '../services/pathway/shortPath';
 import { forgetPendingTimetable, keepPendingTimetable } from '../services/pathway/pendingTimetable';
 import { clearDraft } from '../services/drafts';
 import { useI18n } from '../i18n';
@@ -16,7 +16,7 @@ import { Banner, Button, InfoDisclosure, StageStrip } from '../components/shared
 import { RESULT_LABEL } from '../components/community/stageMeta';
 import ProblemFields from '../components/initiative/ProblemFields';
 import TimetableFields from '../components/initiative/TimetableFields';
-import { EMPTY_TIMETABLE, timetableFrom, type TimetableFormValue } from '../components/initiative/timetableForm';
+import { EMPTY_TIMETABLE, timetableFrom, type TimetableFormValue, type TimetableRefusal } from '../components/initiative/timetableForm';
 import { useOrganization } from '../hooks/useOrganization';
 import { useDraft } from '../hooks/useDraft';
 import { useVoteRuleNow } from '../hooks/useVoters';
@@ -161,7 +161,7 @@ const CreateInitiativePage: React.FC = () => {
   // Its own form: an issue's text alone says whether the form is empty (`prefilled` below).
   const dates = useDraft<TimetableFormValue>(draftOf, fromId ? `timetable-${fromId}` : 'timetable', EMPTY_TIMETABLE);
   const [check, setCheck] = useState<ProblemCheck | null>(null);
-  const [datesRefusal, setDatesRefusal] = useState<MeetingRefusal | null>(null);
+  const [datesRefusal, setDatesRefusal] = useState<TimetableRefusal | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

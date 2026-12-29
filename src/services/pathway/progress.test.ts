@@ -25,7 +25,9 @@ const GONE = '2027-01-04T15:00:00Z'; // Mon 4 Jan, 18:00 EAT
 const LATER = '2027-01-11T15:00:00Z'; // Mon 11 Jan, 18:00 EAT
 const PLAN_AHEAD = '2027-01-09T12:00:00Z'; // Sat 9 Jan
 const PLAN_GONE = '2027-01-03T12:00:00Z'; // Sun 3 Jan
-const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi');
+/** The dates here are of 2027, read in 2027: a date of the current year names no year. */
+const AT_2027 = () => Date.parse('2027-06-01T00:00:00Z');
+const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi', AT_2027);
 
 type Over = Partial<Omit<ProgressInput, 'me' | 'counts' | 'vote'>> & {
   me?: Partial<ProgressInput['me']>;
@@ -690,12 +692,12 @@ test('a Msg turns into text through t and tn, plural forms included', () => {
 test('dates name their time zone, in the reader\'s language', () => {
   assert.equal(FMT.time(SOON), 'Fri 8 Jan, 18:00 EAT');
   assert.equal(FMT.day(PLAN_AHEAD), 'Sat 9 Jan');
-  const fr = pathwayFormat('fr', (s) => (s === 'discussion' ? 'Causes' : s), 'Africa/Nairobi');
+  const fr = pathwayFormat('fr', (s) => (s === 'discussion' ? 'Causes' : s), 'Africa/Nairobi', AT_2027);
   assert.match(fr.time(SOON), /^ven\. 8 janv\., 18:00 EAT$/);
   assert.equal(fr.quote('Réparer la pompe'), '«\u00a0Réparer la pompe\u00a0»');
   assert.equal(fr.list(['A', 'B', 'C']), 'A, B et C');
   assert.equal(fr.stage('discussion'), 'Causes');
-  assert.equal(pathwayFormat('sw', undefined, 'Africa/Nairobi').list(['A', 'B']), 'A na B');
+  assert.equal(pathwayFormat('sw', undefined, 'Africa/Nairobi', AT_2027).list(['A', 'B']), 'A na B');
   assert.equal(FMT.time('not a date'), 'not a date');
-  assert.equal(pathwayFormat('en', undefined, 'Europe/Paris').time(SOON), 'Fri 8 Jan, 16:00 CET');
+  assert.equal(pathwayFormat('en', undefined, 'Europe/Paris', AT_2027).time(SOON), 'Fri 8 Jan, 16:00 CET');
 });
