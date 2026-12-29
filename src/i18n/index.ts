@@ -23,12 +23,12 @@ export const LOCALES: { code: Locale; labelKey: string }[] = [
  * French puts a space before ? ! : ; » % and after «. A normal space there lets a line start
  * with ":" on a narrow screen, so it becomes a no-break space, once, when the dictionary loads.
  * `fr.ts` keeps normal spaces, which are easier to type and to review. A ":" followed by "//"
- * (a web address) is left alone.
+ * (a web address) is left alone. The files use two apostrophes; the screen shows one: ’.
  */
 function frenchSpacing(dict: Dictionary): Dictionary {
   const out: Dictionary = {};
   for (const key of Object.keys(dict)) {
-    out[key] = dict[key].replace(/ (?=[?!;»%]|:(?!\/\/))/g, '\u00a0').replace(/« /g, '«\u00a0');
+    out[key] = dict[key].replace(/ (?=[?!;»%]|:(?!\/\/))/g, '\u00a0').replace(/« /g, '«\u00a0').replace(/(\p{L})'(?=[\p{L}{«])/gu, '$1’');
   }
   return out;
 }

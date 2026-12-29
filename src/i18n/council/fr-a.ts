@@ -62,7 +62,7 @@ const fr: Dictionary = {
   'council.a.quote.voted': "votants : {n}",
   'council.a.quote.votedOf': "votants : {n} sur {v}",
   'council.a.quote.limits': "non audité, non contraignant",
-  'council.a.joinedOlder': "Vous pouvez maintenant lire et écrire ici. Pour voter sur les sujets soulevés ici avant cette date : {date}, vous devez aussi être vérifié·e : des personnes qui vous connaissent se portent garantes pour vous.",
+  'council.a.joinedOlder': "Vous pouvez maintenant lire et écrire ici. Pour voter sur les sujets lancés ici avant cette date : {date}, vous devez aussi être vérifié·e : des personnes qui vous connaissent se portent garantes de vous.",
 };
 
 export default fr;

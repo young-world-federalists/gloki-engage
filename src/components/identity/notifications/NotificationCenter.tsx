@@ -39,6 +39,9 @@ function payloadText(notification: AppNotification, key: string): string | null 
   return typeof value === 'string' && value.trim() ? value : null;
 }
 
+/** "a member" stands in for an unknown name, and in some languages it opens the sentence. */
+const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** Where an issue is kept, as an issue page address segment: `{node}/{agent}`. */
 type IssueHostOf = (communityId: string, issueId: string) => string;
 
@@ -75,13 +78,15 @@ function presentNotification(
     case 'verification_request': {
       const requestId = payloadText(notification, 'requestId');
       const requesterKey = payloadText(notification, 'requesterKey');
-      const name = payloadText(notification, 'requesterName') ?? memberFallback;
+      const knownName = payloadText(notification, 'requesterName');
+      const name = knownName ?? memberFallback;
+      const body = notification.status === 'active'
+        ? t('notifications.verificationRequest.body', '{name} asks you to vouch for them.', { name })
+        : t('notifications.verificationRequest.bodyEnded', '{name} is no longer waiting for your vouch.', { name });
       return {
         icon: <UserCheck size={22} />,
         title: t('notifications.verificationRequest.title', 'Vouch request'),
-        body: notification.status === 'active'
-          ? t('notifications.verificationRequest.body', '{name} asks you to vouch for them.', { name })
-          : t('notifications.verificationRequest.bodyEnded', '{name} is no longer waiting for your vouch.', { name }),
+        body: knownName ? body : sentence(body),
         action: notification.status === 'active' && requestId && requesterKey
           ? {
               label: t('notifications.verificationRequest.action', 'Review request'),
@@ -94,11 +99,13 @@ function presentNotification(
     case 'approval_received': {
       const requestId = payloadText(notification, 'requestId');
       const approverKey = payloadText(notification, 'approverKey');
-      const name = payloadText(notification, 'approverName') ?? memberFallback;
+      const knownName = payloadText(notification, 'approverName');
+      const name = knownName ?? memberFallback;
+      const body = t('notifications.approvalReceived.body', 'A vouch from {name} was added to your verification.', { name });
       return {
         icon: <BadgeCheck size={22} />,
         title: t('notifications.approvalReceived.title', 'Vouch received'),
-        body: t('notifications.approvalReceived.body', 'A vouch from {name} was added to your verification.', { name }),
+        body: knownName ? body : sentence(body),
         action: requestId && approverKey
           ? {
               label: t('notifications.approvalReceived.action', 'View verification'),

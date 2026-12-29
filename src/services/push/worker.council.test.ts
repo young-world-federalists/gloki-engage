@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { deriveKeys, newMessage, seal } from './seal.ts';
 import { buildWords } from './words.ts';
+import frNotices from '../../i18n/council/fr-j.ts';
 import { loadStubbed } from '../pilot/real/stubbed.testSupport.ts';
 
 type Notice = { title: string; body: string; tag: string; path: string; lang: string };
@@ -83,6 +84,20 @@ test('a missing title, name or closing time falls back to what can be said', asy
   assert.equal(noName.title, 'Voting has closed');
   const noTime = await read((await push(3)).data, device({ showNames: true, name: 'Ourtown', title: 'Water' }));
   assert.equal(noTime.body, 'Open Gloki to read the solutions and vote.');
+});
+
+test('the closing time reads as a French sentence', async () => {
+  const words = buildWords((key, english) => (frNotices as Record<string, string>)[key] ?? english);
+  const e = NOW / 1000 + 86400;
+  const say = async (code: number, showNames: boolean) => {
+    const held = device({ words, showNames, name: 'Kisumu', title: 'Eau' });
+    const store: Store = { get: async (name, key) => (key === 'lang' ? 'fr' : held.get(name, key)) };
+    return (await read((await push(code, { e })).data, store)).body;
+  };
+  assert.match(await say(3, false), /^Il se termine le dim\. 27 déc\./);
+  assert.match(await say(3, true), /^Le vote sur « Eau » se termine le dim\. 27 déc\./);
+  assert.match(await say(4, false), / jusqu'au dim\. 27 déc\./);
+  assert.match(await say(4, true), / jusqu'au dim\. 27 déc\./);
 });
 
 test('garbage, another mailbox and an old message give the general notice', async () => {

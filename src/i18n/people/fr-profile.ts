@@ -31,7 +31,7 @@ const fr: Dictionary = {
   'people.profile.on': 'Activée. Les personnes de vos communautés peuvent ouvrir votre page.',
   'people.profile.off': 'Désactivée. Les gens voient votre nom, votre photo et votre pays, comme aujourd’hui.',
   'people.profile.intro': 'Ajoutez quelques lignes sur vous et jusqu’à 3 liens. Les personnes de vos communautés peuvent ouvrir votre page. Toute autre personne qui obtient son adresse peut aussi la lire, sans se connecter.',
-  'people.profile.never': 'Jamais montrés : vos communautés, vos votes, ce que vous avez écrit, qui s’est porté garant pour vous.',
+  'people.profile.never': 'Jamais montrés : vos communautés, vos votes, ce que vous avez écrit, qui s’est porté garant de vous.',
   'people.profile.later': 'Vous pourrez la masquer plus tard. Les copies que des personnes ont enregistrées resteront, et votre propre serveur garde l’ancien texte dans ses registres.',
   'people.profile.aboutLabel': 'À propos de vous',
   'people.profile.aboutLong': 'C’est trop long. Raccourcissez le texte.',
