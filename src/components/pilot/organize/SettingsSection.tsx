@@ -16,10 +16,11 @@ const Facts: React.FC = () => {
   const { t, locale } = useI18n();
   const { round: { settings }, round } = useRound();
   const facts: [string, string][] = [
-    [t('pilot.organize.dates.joinBy', 'Joining and writing end'), whenBoth(t, settings.joinBy, locale)],
+    // Voting may have been opened before the announced end of writing, so once it is open that date says nothing.
+    ...(round.ballot ? [] : [[t('pilot.organize.dates.joinBy', 'Joining and writing end'), whenBoth(t, settings.joinBy, locale)] as [string, string]]),
     [t('pilot.organize.dates.voteCloses', 'Voting closes'), whenBoth(t, settings.voteCloses, locale)],
     [t('pilot.organize.method.title', 'Which ballot decides'), methodName(t, settings.decides)],
-    ...moments.momentsOf(round).map((m): [string, string] => [
+    ...moments.stillToCome(round, moments.momentsOf(round)).map((m): [string, string] => [
       (LIVE_MOMENTS as readonly string[]).includes(m.key) ? momentName(t, m.key as LiveMoment) : m.key,
       whenText(m.at, locale),
     ]),
