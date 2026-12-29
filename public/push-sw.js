@@ -13,7 +13,9 @@ const STORES = ['kv', 'boxes', 'issues'];
 const STALE_S = 48 * 60 * 60;
 const WAIT_MS = 3000;
 // How long an open page has to say that it shows the address of a tapped notice.
+// A window that was in the background may have been put to sleep: it gets longer to wake.
 const ANSWER_MS = 1000;
+const WAKE_MS = 3000;
 const PLAIN_BYTES = 480;
 const SEALED_BYTES = 12 + PLAIN_BYTES + 16;
 // Said only when the app left no words here.
@@ -193,8 +195,11 @@ async function show(data) {
   }
 }
 
-/** Gives an open page the address. True once it answers that it shows it (src/services/push/open.ts). */
-function askPage(page, path) {
+/**
+ * Gives an open page the address. True once it answers that it shows it (src/services/push/open.ts).
+ * After `until` the page leaves the message alone: the address has been opened another way by then.
+ */
+function askPage(page, path, wait) {
   return new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel();
     const finish = (shown) => {
@@ -202,9 +207,9 @@ function askPage(page, path) {
       port1.close();
       resolve(shown);
     };
-    const timer = setTimeout(() => finish(false), ANSWER_MS);
+    const timer = setTimeout(() => finish(false), wait);
     port1.onmessage = () => finish(true);
-    page.postMessage({ type: 'gloki-push-open', path }, [port2]);
+    page.postMessage({ type: 'gloki-push-open', path, until: Date.now() + wait }, [port2]);
   });
 }
 
@@ -213,12 +218,16 @@ async function openPage(path) {
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   const open = windows.find((w) => w.url.startsWith(scope));
   if (open) {
+    // As it was at the tap: focusing it makes any window visible.
+    const inUse = open.visibilityState === 'visible';
     try {
       await open.focus();
-      if (await askPage(open, path)) return;
-      // Nobody listens there: the sign-in page, a page still loading, or one from an earlier build,
-      // which went to the address without a word. The window itself goes there; sign-in keeps the address.
-      if (await open.navigate(scope + path.slice(1))) return;
+      if (await askPage(open, path, inUse ? ANSWER_MS : WAKE_MS)) return;
+      // Nobody listens there: the sign-in page, a page still loading, one from an earlier build, which
+      // went to the address without a word, or a page too busy to answer. One the person was looking at
+      // may hold text they typed, so it is left as it is, and the address gets a window of its own.
+      // One in the background goes to the address itself; sign-in keeps the address.
+      if (!inUse && (await open.navigate(scope + path.slice(1)))) return;
     } catch {
       // A window that cannot be focused or sent anywhere: a new one.
     }

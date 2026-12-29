@@ -82,11 +82,31 @@ const hurry = (t: TestContext, times = 1000) =>
   t.mock.method(globalThis, 'setTimeout', (run: () => void, ms = 0) => realTimeout(run, ms / times));
 const in60Days = () => Math.floor(Date.now() / 1000) + 60 * 24 * 60 * 60;
 
+/** Shows a page, as the router and PushKeeper do. */
+const goTo = (pathname: string) => {
+  place.pathname = pathname;
+  device.pageShown(pathname);
+};
+const MINUTE = 60_000;
+/** A clock that stands still until it is moved; what is due gets real time to finish. */
+function clock(t: TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  return async (ms: number) => {
+    t.mock.timers.tick(ms);
+    await wait(20);
+  };
+}
+
 beforeEach(async () => {
   subscribeTakes = registerTakes = 0;
   unsubscribeHangs = false;
   onRegister = onSubscribe = () => {};
-  place.pathname = '/';
+  // As if the app was just opened: an issue left at the start of time, so that its quiet time is long over.
+  const { now } = Date;
+  goTo('/initiative/h/a/c/i');
+  Date.now = () => 0;
+  goTo('/');
+  Date.now = now;
   exp = 1;
   await device.forgetOnSignOut();
   me = '0xME';
@@ -149,7 +169,7 @@ test('a renewal waits while an issue is on the screen, unless the registration i
   const day = 24 * 60 * 60;
   const now = Date.now();
   const opened = async (pathname: string, days: number) => {
-    place.pathname = pathname;
+    goTo(pathname);
     t.mock.method(Date, 'now', () => now + days * day * 1000);
     asked.length = 0;
     await device.renewOnOpen(['closed']);
@@ -254,42 +274,116 @@ test('many communities on a slow line are registered together', async (t) => {
   assert.deepEqual(held.kv.get('open'), ['open']);
 });
 
-test('a dead address or a missing community, held up by an issue, is repaired after it and never on it', async (t) => {
+test('held up by an issue, a dead address or a missing community is repaired 10 to 40 minutes after it', async (t) => {
   exp = in60Days();
   await device.turnOn(['A']);
-  hurry(t);
-  for (const [spoil, ids] of [
-    [() => held.kv.set('stale', true), ['A']],
-    [() => held.kv.set('endpoint', 'https://push.test/old'), ['A']],
-    [() => {}, ['A', 'B']],
+  const pass = clock(t);
+  for (const [spoil, ids, page, chance, minutes] of [
+    [() => held.kv.set('stale', true), ['A'], '/initiative/h/a/c/i', 0, 10],
+    [() => held.kv.set('endpoint', 'https://push.test/old'), ['A'], '/round/h/a/c/r/vote', 0.5, 25],
+    [() => {}, ['A', 'B'], '/initiative/h/a/c/i', 0.999999, 40],
   ] as const) {
+    t.mock.method(Math, 'random', () => chance);
     spoil();
     asked.length = 0;
-    for (const page of ['/initiative/h/a/c/i', '/round/h/a/c/r/vote']) {
-      place.pathname = page;
-      assert.equal(await device.renewOnOpen([...ids]), true);
-      assert.deepEqual(asked, []);
-    }
-    place.pathname = '/';
-    assert.equal(await device.renewOnOpen([...ids]), false);
-    assert.ok(asked.length > 0 && asked.every((a) => a === 'PUT /v1/reg'));
+    goTo(page);
+    const renewing = device.renewOnOpen([...ids]);
+    await pass(MINUTE);
+    await pass(3 * 60 * MINUTE);
+    goTo('/');
+    await pass((minutes - 1) * MINUTE);
+    assert.deepEqual(asked, [], `${page}: too soon`);
+    await pass(MINUTE);
+    await renewing;
+    assert.deepEqual(asked, ['PUT /v1/reg']);
     assert.equal(held.kv.has('stale'), false);
   }
-  // Nothing is missing: the issue page asks for no second try.
-  place.pathname = '/initiative/h/a/c/i';
-  assert.equal(await device.renewOnOpen(['A', 'B']), false);
+  // Nothing is missing: nothing waits for the issue to be left.
+  goTo('/initiative/h/a/c/i');
+  const renewing = device.renewOnOpen(['A', 'B']);
+  await pass(MINUTE);
+  await renewing;
 });
 
-test('a renewal stops when an issue is opened while it runs', async (t) => {
+test('another issue opened while a renewal waits starts the wait again', async (t) => {
+  exp = in60Days();
+  await device.turnOn(['A']);
+  held.kv.set('stale', true);
+  const pass = clock(t);
+  t.mock.method(Math, 'random', () => 0);
+  asked.length = 0;
+  goTo('/initiative/h/a/c/i');
+  const renewing = device.renewOnOpen(['A']);
+  await pass(MINUTE);
+  goTo('/');
+  await pass(9 * MINUTE);
+  goTo('/round/h/a/c/r/vote');
+  await pass(60 * MINUTE);
+  goTo('/');
+  // From one ordinary page to another changes nothing.
+  goTo('/community/c/feed');
+  await pass(9 * MINUTE);
+  assert.deepEqual(asked, []);
+  await pass(MINUTE);
+  await renewing;
+  assert.deepEqual(asked, ['PUT /v1/reg']);
+});
+
+test('an issue opened and left again before the renewal looked holds it up too', async (t) => {
+  exp = in60Days();
+  await device.turnOn(['A']);
+  held.kv.set('stale', true);
+  const pass = clock(t);
+  t.mock.method(Math, 'random', () => 0);
+  asked.length = 0;
+  goTo('/');
+  const renewing = device.renewOnOpen(['A']); // looks after 5 seconds
+  goTo('/initiative/h/a/c/i');
+  await pass(3000);
+  goTo('/');
+  await pass(2000);
+  await pass(9 * MINUTE);
+  assert.deepEqual(asked, []);
+  await pass(MINUTE);
+  await renewing;
+  assert.deepEqual(asked, ['PUT /v1/reg']);
+});
+
+test('a renewal stops when an issue is opened while it runs, and goes on well after it', async (t) => {
   exp = in60Days();
   await device.turnOn(['A', 'B', 'C']);
   held.kv.set('stale', true);
-  hurry(t);
+  const pass = clock(t);
+  t.mock.method(Math, 'random', () => 0);
   asked.length = 0;
-  onRegister = () => { place.pathname = '/round/h/a/c/r/vote'; };
-  assert.equal(await device.renewOnOpen(['A', 'B', 'C']), true);
+  onRegister = () => {
+    onRegister = () => {};
+    goTo('/round/h/a/c/r/vote');
+  };
+  const renewing = device.renewOnOpen(['A', 'B', 'C']);
+  await pass(5000);
+  await pass(60 * MINUTE);
   assert.equal(asked.length, 1);
   assert.equal(held.kv.get('stale'), true);
+  goTo('/');
+  await pass(10 * MINUTE);
+  await renewing;
+  assert.equal(asked.length, 4);
+  assert.equal(held.kv.has('stale'), false);
+});
+
+test('a community registered by a renewal has its name at once, and signing out forgets it', async (t) => {
+  exp = in60Days();
+  await device.turnOn(['A']);
+  await device.rememberNames({ communities: { A: 'Ourtown', B: 'Riverside' } });
+  hurry(t);
+  await device.renewOnOpen(['A', 'B']);
+  const nameOf = (id: string) => [...held.boxes.values()].map((b) => b as { communityId: string; name?: string }).find((b) => b.communityId === id)?.name;
+  assert.deepEqual([nameOf('A'), nameOf('B')], ['Ourtown', 'Riverside']);
+  await device.forgetOnSignOut();
+  await device.turnOn(['A']);
+  await device.renewOnOpen(['A', 'B']);
+  assert.deepEqual([nameOf('A'), nameOf('B')], [undefined, undefined]);
 });
 
 test('only an issue page or a round page holds a renewal up', () => {

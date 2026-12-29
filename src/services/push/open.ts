@@ -21,7 +21,11 @@ export function listenForOpen(navigate: (path: string) => void): () => void {
     if (event.origin && event.origin !== window.location.origin) return;
     const path = openedPath(event.data);
     if (!path) return;
-    // Tells the worker that a page is here and shows it; without an answer it opens the address itself.
+    // This page was too busy to answer in time, and the worker has opened the address in another way:
+    // going there now as well could lose what the person typed here.
+    const until = (event.data as { until?: unknown }).until;
+    if (typeof until === 'number' && Date.now() > until) return;
+    // Tells the worker that a page is here and shows it; without an answer in time it opens the address itself.
     // A worker from an earlier build sends no port.
     event.ports?.[0]?.postMessage(true);
     navigate(path);

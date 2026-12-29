@@ -20,6 +20,9 @@ export type PushState = 'absent' | 'needsHomeScreen' | 'unsupported' | 'blocked'
 const RENEW_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 /** From here on a registration is renewed on any page. */
 const RENEW_ANYWHERE_S = 14 * 24 * 60 * 60;
+/** How long after an issue has left the screen the relay is asked nothing: a random time between the two. */
+const QUIET_FROM_MS = 10 * 60 * 1000;
+const QUIET_TO_MS = 40 * 60 * 1000;
 const FORGET_WITHIN_MS = 3000;
 /** A browser whose worker or push service never answers must not leave the switch turning. */
 const TURN_ON_WITHIN_MS = 20_000;
@@ -30,6 +33,11 @@ let generation = 0;
 let setUpIn = -1;
 /** The person's communities as the app last named them: a renewal goes by these, not by the list it was asked with. */
 let latest: string[] = [];
+/** The communities' names as the app last gave them, for a box made later. In memory only. */
+let names: Record<string, string> = {};
+/** Until when renewals wait because of an issue: Infinity while one is on the screen, 0 if none was since the app opened. */
+let quietUntil = 0;
+let quietChanged = () => {};
 
 /** Why this page cannot have a switch at all, or null. Asks nothing and waits for nothing. */
 function unavailable(): 'absent' | 'needsHomeScreen' | 'unsupported' | null {
@@ -137,6 +145,7 @@ const keepCurrentWords = (): Promise<void> => {
  */
 async function wipe(everything: boolean): Promise<void> {
   generation += 1;
+  if (everything) names = {};
   const boxes = await all<Box>('boxes').catch(() => [] as Box[]);
   const told = [currentSubscription().then((s) => s?.unsubscribe()).catch(() => {}), ...boxes.map(unregister)];
   const choices = everything ? [clear('kv')] : ['on', 'agent', 'endpoint', 'stale', 'open'].map((key) => remove('kv', key));
@@ -230,17 +239,36 @@ export async function turnOff(): Promise<void> {
 /** Whether an address is an issue's page, or a pilot round's: a round is an issue too, voted on there. */
 export const isIssuePage = (pathname: string): boolean => /\/(initiative|round)\//.test(pathname);
 
+/** The page now on the screen (PushKeeper.tsx). Leaving an issue starts the quiet time; opening another ends it. */
+export function pageShown(pathname: string): void {
+  if (isIssuePage(pathname)) quietUntil = Infinity;
+  else if (quietUntil === Infinity) quietUntil = Date.now() + QUIET_FROM_MS + Math.random() * (QUIET_TO_MS - QUIET_FROM_MS);
+  else return;
+  quietChanged();
+}
+
+/** Resolves once no issue is on the screen and the quiet time after the last one is over. */
+async function quiet(): Promise<void> {
+  while (Date.now() < quietUntil) {
+    await new Promise<void>((resolve) => {
+      quietChanged = resolve;
+      if (quietUntil !== Infinity) setTimeout(resolve, quietUntil - Date.now());
+    });
+  }
+}
+
 /**
- * True while a renewal should wait for another visit: the person is reading an issue, where they may
- * be about to vote. The relay can share a machine with a ballot box, and its request must not stand
- * beside a ballot. The same whether or not there is a vote, or the person has voted.
+ * True while a renewal should wait: the person is reading an issue, where they may be about to vote,
+ * or was a short while ago. The relay can share a machine with a ballot box, and its request must not
+ * stand beside a ballot. The same whether or not there is a vote, or the person has voted.
  */
-function readingAnIssue(held: Box[]): boolean {
-  if (!isIssuePage(window.location.pathname)) return false;
+function nearAnIssue(held: Box[]): boolean {
+  if (isIssuePage(window.location.pathname)) pageShown(window.location.pathname);
+  if (Date.now() >= quietUntil) return false;
   return held.every((box) => box.exp - Date.now() / 1000 > RENEW_ANYWHERE_S);
 }
 
-/** True when it stopped for an issue on the screen and notices are missing until it is done. */
+/** True when it stopped because of an issue and notices are missing until it is done. */
 async function renew(): Promise<boolean> {
   const mine = generation;
   const me = currentAgent();
@@ -256,7 +284,7 @@ async function renew(): Promise<boolean> {
   const held = await all<Box>('boxes');
   // Read after the boxes, so that a box made by turning on is never taken for a community the person left.
   const communityIds = latest;
-  if (readingAnIssue(held)) {
+  if (nearAnIssue(held)) {
     // A registration that is only a week old can wait for another visit. A dead address, or a
     // community that is not registered, cannot. The relay is asked nothing here.
     if (stale || (await currentSubscription())?.endpoint !== endpoint) return true;
@@ -274,13 +302,14 @@ async function renew(): Promise<boolean> {
       if (mine !== generation) return false;
       if (!box) continue;
       // An issue opened since the look above.
-      if (readingAnIssue(held)) return true;
+      if (nearAnIssue(held)) return true;
       const answer = await register(box, subscription);
       if (mine !== generation) {
         await unregister(box);
         return false;
       }
-      if (answer === 'ok') await put('boxes', box);
+      // The app gives the names when they change, which may have been before this box was made.
+      if (answer === 'ok') await put('boxes', names[communityId] ? { ...box, name: names[communityId] } : box);
     } catch (err) {
       console.warn('[Push] a registration was not renewed:', err);
       done = false;
@@ -290,7 +319,7 @@ async function renew(): Promise<boolean> {
   if (communityIds.length > 0) {
     for (const box of held.filter((b) => !latest.includes(b.communityId))) {
       if (mine !== generation) return false;
-      if (readingAnIssue(held)) return true;
+      if (nearAnIssue(held)) return true;
       await remove('boxes', box.mailbox);
       await unregister(box);
     }
@@ -301,30 +330,30 @@ async function renew(): Promise<boolean> {
   return false;
 }
 
-async function renewLatest(): Promise<boolean> {
+async function renewLatest(): Promise<void> {
   for (;;) {
     // Not at the moment of opening: the requests would mark when this person opened the app.
     await new Promise((resolve) => setTimeout(resolve, 5000 + Math.random() * 35000));
     const ids = latest;
-    const waiting = await renew();
+    // Held up by an issue: again well after the person has left it, and never while one is on the screen.
+    while (await renew()) await quiet();
     // A community joined while it ran: once more, with the new list.
-    if (ids === latest) return waiting;
+    if (ids === latest) return;
   }
 }
 
-let renewing: Promise<boolean> | null = null;
+let renewing: Promise<void> | null = null;
 
 /**
- * When the app is opened, or the person's communities change: renews what is due, a little later.
- * Never rejects. True when it should be asked again once no issue is on the screen.
+ * When the app is opened, or the person's communities change: renews what is due, a little later,
+ * or much later when an issue holds it up (`pageShown` has to be told of every page). Never rejects.
  */
-export function renewOnOpen(communityIds: string[]): Promise<boolean> {
-  if (!pushOffered() || isDemoDataMode()) return Promise.resolve(false);
+export function renewOnOpen(communityIds: string[]): Promise<void> {
+  if (!pushOffered() || isDemoDataMode()) return Promise.resolve();
   latest = [...communityIds];
   renewing ??= renewLatest()
     .catch((err) => {
       console.warn('[Push] renewing failed:', err);
-      return false;
     })
     .finally(() => {
       renewing = null;
@@ -349,14 +378,15 @@ export async function setShowNames(on: boolean): Promise<void> {
 }
 
 /** Names the worker may show, kept on this device only. Nothing is kept while notifications are off. */
-export async function rememberNames(names: { communities?: Record<string, string>; issues?: Record<string, string> }): Promise<void> {
+export async function rememberNames(given: { communities?: Record<string, string>; issues?: Record<string, string> }): Promise<void> {
   const mine = generation;
+  names = given.communities ?? names;
   if (!pushOffered() || (await get<boolean>('kv', 'on')) !== true) return;
   for (const box of await all<Box>('boxes')) {
-    const name = names.communities?.[box.communityId];
+    const name = given.communities?.[box.communityId];
     if (name && name !== box.name && mine === generation) await put('boxes', { ...box, name });
   }
-  for (const [id, title] of Object.entries(names.issues ?? {})) {
+  for (const [id, title] of Object.entries(given.issues ?? {})) {
     if (title && mine === generation) await put('issues', title, id.toLowerCase());
   }
 }
