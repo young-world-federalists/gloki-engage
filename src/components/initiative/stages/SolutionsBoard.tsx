@@ -12,6 +12,7 @@ import { useIssueMoverDetail } from '../../../hooks/useIssueMovers';
 import { useIssueSnapshot } from '../../../hooks/useIssueSnapshot';
 import { useHeldBack } from '../../../hooks/useHeldBack';
 import { useDraft } from '../../../hooks/useDraft';
+import { clearDraft, readDraft } from '../../../services/drafts';
 import { usePersonNames } from '../../../hooks/usePersonNames';
 import { useAppSelector, useAppDispatch } from '../../../store/hooks';
 import { fetchCommunityMembers } from '../../../store/slices/communitiesSlice';
@@ -29,6 +30,7 @@ import { ruleBallot, legacyBallot, type Backings } from '../../../services/pathw
 import { votePlanFor } from '../../../services/pathway/plan';
 import { isShortIssue } from '../../../services/pathway/shortPath';
 import { plainSigns, solutionAnswer, solutionCount } from '../../../services/pathway/solutionFields';
+import { isPosted, keptWords } from '../../../services/pathway/solutionDraft';
 import { BOX, msgText } from '../../../services/pathway/progressMessages';
 import { pageStatus } from '../../../services/liveSync';
 import { useJoinPath } from '../nowNext/join';
@@ -42,6 +44,7 @@ import ImpactAssessmentCard from '../ImpactAssessmentCard';
 import type { TrustState } from '../../../services/trustModel';
 import styles from './SolutionsBoard.module.scss';
 import { errorText, reportError } from '../../../services/errorText';
+import { failureText, settleWrite, writeOutcome } from '../../../services/lostAnswer';
 import { useFailure } from '../../../hooks/useFailure';
 import { useLoadWhenReady } from '../../../hooks/useLoadWhenReady';
 
@@ -236,6 +239,32 @@ const SolutionDetails: React.FC<{
   );
 };
 
+/** What the reader was writing when the step closed: to read and copy, as the Causes section shows a kept cause. */
+const KeptText: React.FC<{ text: string; onDiscard: () => void }> = ({ text, onDiscard }) => {
+  const { t } = useI18n();
+  return (
+    <div className={styles.kept}>
+      <p className={styles.note}>{t('pathway.causes.keptText', 'Your text is kept on this page: copy it if you want it.')}</p>
+      <textarea
+        className={styles.input}
+        readOnly
+        rows={Math.min(8, Math.max(3, text.split('\n').length))}
+        value={text}
+        aria-label={t('pathway.causes.keptLabel', 'What you were writing')}
+      />
+      <button type="button" className={styles.textBtn} onClick={onDiscard}>{t('pathway.live.discard', 'Discard')}</button>
+    </div>
+  );
+};
+
+/** The kept answers of "Check its effects" for one solution (ImpactAssessmentForm's draft), one per paragraph; '' when none. */
+const keptEffects = (issueId: string, proposalId: string): string => {
+  const kept = readDraft<Partial<Omit<ImpactAssessment, 'author' | 'timestamp' | 'proposalId'>>>(issueId, `effects.${proposalId}`);
+  if (!kept) return '';
+  return [kept.target, kept.mechanism, kept.broaderEffects, kept.risks, kept.opportunityCosts, kept.timeHorizon]
+    .map((a) => a?.trim()).filter(Boolean).join('\n\n');
+};
+
 /**
  * The Solutions step (PLAN.md 5.2 W1-D, O3 3.6). What goes on the ballot is
  * said once at the top and on each solution; backing keeps the thumbs-up;
@@ -343,14 +372,20 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
   }, []);
 
   // ─── Reads ──────────────────────────────────────────────────────────────────
+  // Two reads can overlap on a slow line: an answer older than the one shown is left out.
+  const readsAsked = useRef(0);
+  const readShown = useRef(0);
   const fetchData = useCallback(async () => {
     if (!serverUrl || !publicKey || !contractId) return;
+    const asked = ++readsAsked.current;
     try {
       const [p, b, impact] = await Promise.all([
         api.getProposals(serverUrl, publicKey, contractId),
         api.getApprovals(serverUrl, publicKey, contractId),
         api.getImpactAssessments(serverUrl, publicKey, contractId).catch(() => []),
       ]);
+      if (asked < readShown.current) return;
+      readShown.current = asked;
       setProposals(p && typeof p === 'object' && !Array.isArray(p) ? (p as Record<string, Proposal>) : {});
       setBackings(b && typeof b === 'object' && !Array.isArray(b) ? (b as Backings) : {});
       setAssessments(impact || []);
@@ -372,20 +407,14 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
   // ─── The list ───────────────────────────────────────────────────────────────
   const proposalList = useMemo(
     () => Object.values(proposals).sort((a, b) => timeOf(a.timestamp) - timeOf(b.timestamp)),
-  // Two reads can overlap on a slow line: an answer older than the one shown is left out.
-  const readsAsked = useRef(0);
-  const readShown = useRef(0);
     [proposals],
   );
-    const asked = ++readsAsked.current;
   const backersOf = useMemo(() => {
     const out: Record<string, string[]> = {};
     for (const [backer, backed] of Object.entries(backings)) {
       for (const [id, yes] of Object.entries(backed ?? {})) if (yes === true) (out[id] ??= []).push(backer);
     }
     return out;
-      if (asked < readShown.current) return;
-      readShown.current = asked;
   }, [backings]);
   const iBack = (id: string): boolean => !!publicKey && (backersOf[id] ?? []).some((k) => same(k, publicKey));
   const isMine = useCallback((p: Proposal) => !!publicKey && same(p.author, publicKey), [publicKey]);
@@ -520,21 +549,54 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
     }
   };
 
-  const handleAdd = async (s: NewSolution) => {
+  // The solution being sent, until its text changes: the ids there were at the first press, and the
+  // error of a press whose answer was lost. A solution can never be deleted, so none is sent twice.
+  const sending = useRef<{ text: string; before: Set<string>; lost: unknown } | null>(null);
+  const handleAdd = async (s: NewSolution): Promise<string | null> => {
     if (!serverUrl || !publicKey || !contractId) throw new Error('Not signed in');
-    awaitingMine.current = new Set(Object.keys(proposals));
+    if (sending.current?.text !== s.text) sending.current = { text: s.text, before: new Set(Object.keys(proposals)), lost: null };
+    const now = sending.current;
+    const look = async () => {
+      const read: unknown = await api.getProposals(serverUrl, publicKey, contractId);
+      if (!read || typeof read !== 'object') throw new Error('The solutions could not be read');
+      return Object.values(read as Record<string, Proposal>).find((p) => isMine(p) && p.text === s.text && !now.before.has(p.id));
+    };
+    awaitingMine.current = now.before;
     try {
-      await api.addProposal(serverUrl, publicKey, contractId, s.text, [], s.commitments, s.sources, s.metrics, s.causeId);
+      // After a lost answer it may have arrived since: look first, and send only when it is not there.
+      const earlier = now.lost ? await settleWrite(now.lost, look, { pausesMs: [] }) : null;
+      if (earlier?.state === 'unknown') {
+        awaitingMine.current = null;
+        return failureText(earlier, now.lost, t);
+      }
+      if (earlier?.state !== 'saved') {
+        await api.addProposal(serverUrl, publicKey, contractId, s.text, [], s.commitments, s.sources, s.metrics, s.causeId);
+      }
     } catch (err) {
       awaitingMine.current = null;
-      throw err;
+      const lost = writeOutcome(err) === 'maybeWritten';
+      now.lost = lost ? err : null;
+      if (!lost) throw err;
+      reportError('SolutionsBoard', err);
+      const settled = await settleWrite(err, look);
+      if (settled.state !== 'saved') return failureText(settled, err, t);
+      awaitingMine.current = now.before;
     }
+    sending.current = null;
     setAdded(true);
     pageStatus.say(t('pathway.solutions.added', 'Your solution is added. Ask people to back it.'));
     // Read at once: the event may not reach a reader whose node did not hold the issue before.
     void fetchData();
     onWrote?.();
+    return null;
   };
+  // A kept draft that stands on the board already (the page was closed, or the answer lost, right after it
+  // was sent) goes: one press would add it again. Never while the sheet is open.
+  const { value: kept, clear: forgetKept } = draft;
+  useEffect(() => {
+    if (!loadedOnce || addOpen) return;
+    if (proposalList.some((p) => isMine(p) && isPosted(kept, p))) forgetKept();
+  }, [loadedOnce, addOpen, proposalList, isMine, kept, forgetKept]);
   // When the reader's new solution arrives, move to it.
   useEffect(() => {
     const before = awaitingMine.current;
@@ -556,6 +618,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
       const mineKey = Object.keys(b).find((k) => same(k, publicKey)) ?? publicKey;
       return { ...b, [mineKey]: { ...(b[mineKey] ?? {}), [proposalId]: yes } };
     });
+    show(!backed);
     try {
       if (backed) await api.withdrawApproval(serverUrl, publicKey, contractId, proposalId);
       else await api.approve(serverUrl, publicKey, contractId, proposalId);
@@ -579,6 +642,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
     try {
       await api.decideMergeSuggestion(serverUrl, publicKey, contractId, sourceId, targetId, decision);
       if (isDemoDataMode()) await fetchData();
+      onWrote?.();
     } catch (err) {
       fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
@@ -598,6 +662,8 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
     () => rankWriters(discussionComments, discussionVotes, proposalList, approvalCounts),
     [discussionComments, discussionVotes, proposalList, approvalCounts],
   );
+  // Kept answers are read from the tab as the board renders: discarding them renders it again.
+  const [, setEffectsGone] = useState(0);
   const [assessFor, setAssessFor] = useState<string | null>(null);
   const [assessSubmitting, setAssessSubmitting] = useState(false);
   const [assessError, setAssessError] = useState<string | null>(null);
@@ -634,6 +700,8 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
   const [reviewAssessment, setReviewAssessment] = useState('');
   const [reviewCredentials, setReviewCredentials] = useState('');
   const [reviewSources, setReviewSources] = useState<SourceLink[]>([{ url: '' }]);
+  // Presses of the button with a wrong source: `SourcesInput` says so at the row.
+  const [reviewSourceTry, setReviewSourceTry] = useState(0);
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const canSubmitReview = reviewMetrics.some((m) => m.trim().length > 0);
   const resetReview = () => {
@@ -642,7 +710,11 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
   };
   const handleAddReview = async () => {
     if (real || !serverUrl || !publicKey || !contractId || !reviewFor || !canSubmitReview) return;
-      onWrote?.();
+    const links = checkSources(reviewSources);
+    if (links.bad.length > 0) {
+      setReviewSourceTry((n) => n + 1);
+      return;
+    }
     setReviewSubmitting(true);
     try {
       const metrics = reviewMetrics.map((m) => m.trim()).filter(Boolean);
@@ -708,8 +780,6 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
   );
 
   // ─── The board ──────────────────────────────────────────────────────────────
-  // Presses of the button with a wrong source: `SourcesInput` says so at the row.
-  const [reviewSourceTry, setReviewSourceTry] = useState(0);
   const community = communityName || t('pathway.solutions.thisCommunity', 'this community');
   const ruleNeedsBacker = ballot.kind === 'rule' && ballot.needsBacker;
   const countLine = (
@@ -718,11 +788,6 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
       {onBallotCount !== null && (
         <>
           <span aria-hidden="true"> · </span>
-    const links = checkSources(reviewSources);
-    if (links.bad.length > 0) {
-      setReviewSourceTry((n) => n + 1);
-      return;
-    }
           {ballot.kind === 'rule'
             ? tn('pathway.solutions.willBeOnBallot', onBallotCount, { one: '{n} will be on the ballot', other: '{n} will be on the ballot' })
             : tn('pathway.solutions.wereOnBallot', onBallotCount, { one: '{n} was on the ballot', other: '{n} were on the ballot' })}
@@ -762,8 +827,10 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
     return tn('pathway.solutions.backedBy', count, { one: 'Backed by 1 person', other: 'Backed by {n} people' });
   };
 
-  const showAddButton = showWrites;
-  const addLabel = draft.hasText
+  // Once the step has closed, what the reader was writing stands above the list, in place of the button.
+  const keptSolution = closed && !!publicKey && draft.hasText && !addOpen ? keptWords(draft.value) : '';
+  const showAddButton = showWrites && !keptSolution;
+  const addLabel = draft.hasText && !closed
     ? t('pathway.solutions.continue', 'Continue your solution')
     : t('pathway.solutions.add', 'Add a solution');
 
@@ -860,6 +927,9 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
         </div>
       )}
 
+      {/* Above the list, as the Causes section shows a kept cause or reply. */}
+      {keptSolution && <KeptText text={keptSolution} onDiscard={draft.clear} />}
+
       <NewItemsPill kind="solutions" count={held.pending} onShow={() => focusCard(held.showAll())} />
 
       {topLevel.length === 0 ? (
@@ -880,6 +950,7 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
             const solutionAssessments = assessments.filter((a) => a.proposalId === p.id);
             const elig = eligibleAssessors({ proposal: p, allProposals: proposalList, writers, verifiedKeys, existing: solutionAssessments });
             const canCheck = canAct && !isWithdrawn && eligibilityReady && !!publicKey && elig.keys.includes(publicKey);
+            const effects = closed && publicKey && !solutionAssessments.some((a) => same(a.author, publicKey)) ? keptEffects(initiativeId, p.id) : '';
             const answer = solutionAnswer(p.causeId);
             const found = answer.kind === 'cause' ? causes.find((c) => c.comment.id === answer.causeId) : undefined;
             const picking = !real && mergeSource !== null;
@@ -979,6 +1050,9 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
                           </button>
                         )}
                       </div>
+                    )}
+                    {effects && assessFor !== p.id && (
+                      <KeptText text={effects} onDiscard={() => { clearDraft(initiativeId, `effects.${p.id}`); setEffectsGone((n) => n + 1); }} />
                     )}
                     <SolutionDetails
                       commitments={p.commitments ?? []}

@@ -2,7 +2,8 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Button, ContextCard, Modal, SourcesInput } from '../shared';
 import DiscardDraftDialog from '../shared/DiscardDraftDialog';
 import { useI18n } from '../../i18n';
-import { errorText, reportError } from '../../services/errorText';
+import { reportError } from '../../services/errorText';
+import { failureText } from '../../services/lostAnswer';
 import { checkSources, type SourceLink } from '../../utils/sources';
 import { TOP_CAUSES_ALIGN, type CauseRank } from '../../utils/causes';
 import {
@@ -58,8 +59,11 @@ interface AddSolutionFormProps {
   short?: boolean;
   /** Short issues: the causes could not be read, and the writer goes on by saying what it answers. */
   causesUnread?: boolean;
-  /** Adds the solution. Rejects with the write's error; the form then stays open with the text. */
-  onSubmit: (solution: NewSolution) => Promise<void>;
+  /**
+   * Adds the solution. The form stays open with the text when it rejects with the error of a write that did not
+   * happen, and when it gives a sentence: the answer was lost, and the solution is not there or nobody knows.
+   */
+  onSubmit: (solution: NewSolution) => Promise<string | null>;
   /** The problem, at the top of the sheet. */
   problem?: { title: string; text: string } | null;
 }
@@ -175,20 +179,24 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
     if (links.bad.length > 0) return;
     setSubmitting(true);
     try {
-      await onSubmit(short ? { ...shortSolutionFields(shortInput), sources: links.sources } : {
+      const unsaved = await onSubmit(short ? { ...shortSolutionFields(shortInput), sources: links.sources } : {
         text: value.text.trim(),
         commitments: steps.map((s) => s.trim()).filter(Boolean),
         metrics: signMetrics(signs),
         sources: links.sources,
         causeId: hasCauses ? causeId : '',
       });
+      if (unsaved) {
+        setFailure(unsaved);
+        return;
+      }
       draft.clear();
       close();
     } catch (err) {
       reportError('AddSolutionForm', err);
       // The contract's own refusal once the vote has started (`solutionsOpen`).
       if (/solutions are closed/i.test(err instanceof Error ? err.message : String(err))) setRefusedClosed(true);
-      else setFailure(t('mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}', { detail: errorText(err, t) }));
+      else setFailure(failureText({ state: 'notSaved' }, err, t));
     } finally {
       setSubmitting(false);
     }
