@@ -80,8 +80,9 @@ export function usePledgeForm<T extends object>(o: PledgeFormOptions<T>): Pledge
       o.onClose();
     } catch (err) {
       reportError('usePledgeForm', err);
-      // "That did not go through" would deny the sentence it follows, and a second pledge be sent on its word.
-      setFailure(o.failed(errorKind(err) === 'generic' ? '' : errorText(err, t)).trim());
+      // "That did not go through" would deny the sentence it follows, and a second pledge be sent on its word;
+      // "Look before you send it again" would say that sentence twice.
+      setFailure(o.failed(['generic', 'unsure'].includes(errorKind(err)) ? '' : errorText(err, t)).trim());
     } finally {
       busy.current = false;
       setSending(false);
