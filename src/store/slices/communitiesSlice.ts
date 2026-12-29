@@ -199,6 +199,22 @@ async function fetchGlokiEngageCollaborations(
   return items.filter((item): item is Collaboration => item !== null);
 }
 
+// A demo community keeps a copy of an issue's title and text from when it was started; its author may
+// have edited them since. The issue's own words are shown, as on the network, where the list reads them.
+async function withOwnWords(serverUrl: string, publicKey: string, items: Collaboration[]): Promise<Collaboration[]> {
+  return Promise.all(items.map(async (item) => {
+    if (item.type !== 'initiative') return item;
+    const own = await contractRead({
+      serverUrl,
+      publicKey,
+      contractId: item.id,
+      method: { name: 'get_details', values: {} } as IMethod,
+    }).catch(() => null) as { title?: unknown; description?: unknown } | null;
+    if (typeof own?.title !== 'string' || !own.title) return item;
+    return { ...item, title: own.title, description: typeof own.description === 'string' ? own.description : item.description };
+  }));
+}
+
 export const fetchCollaborations = createAsyncThunk(
   'communities/fetchCollaborations',
   async (args: { serverUrl: string; publicKey: string; contractId: string }, { getState }) => {
@@ -213,7 +229,7 @@ export const fetchCollaborations = createAsyncThunk(
       );
     } else {
       const result = await getCollaborations(serverUrl, publicKey, contractId);
-      collaborations = Array.isArray(result) ? result : [];
+      collaborations = await withOwnWords(serverUrl, publicKey, Array.isArray(result) ? result : []);
     }
 
     return { contractId, collaborations };
@@ -375,6 +391,14 @@ const communitiesSlice = createSlice({
       // The closing time held was read at another stage: the lists read it again (useListRereads).
       delete state.initiativeResultDue[action.payload.initiativeId];
     },
+    // An issue's title and text as just saved by its author, for the lists that hold a copy of them.
+    setInitiativeText: (state, action: PayloadAction<{ initiativeId: string; title: string; description: string }>) => {
+      const { initiativeId, title, description } = action.payload;
+      for (const list of Object.values(state.communityCollaborations)) {
+        const item = list.find((c) => c.id === initiativeId);
+        if (item) Object.assign(item, { title, description });
+      }
+    },
     // Local-only tally update — ProblemVoteFlow calls this with whatever it
     // just fetched/computed (on mount and after every vote) so every OTHER
     // reader of the same initiative's tally (useInitiativePost's readiness
@@ -487,5 +511,5 @@ const communitiesSlice = createSlice({
   },
 });
 
-export const { setInitiativeStage, setInitiativeTally } = communitiesSlice.actions;
+export const { setInitiativeStage, setInitiativeText, setInitiativeTally } = communitiesSlice.actions;
 export default communitiesSlice.reducer;
