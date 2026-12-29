@@ -100,20 +100,23 @@ function signInProblem(error: unknown): SignInProblem {
   return { kind: 'generic', detail };
 }
 
+/** What this browser keeps under `key`; null also when its storage is blocked. */
+function storedText(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 /** The reason a session ended on its own (AuthContext leaves it in localStorage), read once. */
 function storedProblem(): SignInProblem | null {
-  let stored: string | null = null;
-  let fromLogin = false;
-  try {
-    stored = localStorage.getItem('loginError');
-    fromLogin = localStorage.getItem('loginErrorFrom') === 'login';
-  } catch {
-    /* storage blocked: nothing was left here */
-  }
+  const stored = storedText('loginError');
   if (stored === null) return null;
   const problem = signInProblem(stored);
   // A stored session that could not resume: the person only has to sign in again.
   // A first sign-in that failed after the node answered keeps the general words.
+  const fromLogin = storedText('loginErrorFrom') === 'login';
   return problem.kind === 'generic' && !fromLogin ? { kind: 'again' } : problem;
 }
 
@@ -140,7 +143,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const pasteHere = place.kind === 'installed' && invite === null && !(pilot?.invited ?? false);
   const [serverUrl, setServerUrl] = useState(() => pilot?.node ?? readStoredUser()?.serverUrl ?? DEFAULT_SERVER_URL);
   const [serverUrlHistory, setServerUrlHistory] = useState<string[]>(() => {
-    const history = localStorage.getItem('serverUrlHistory');
+    const history = storedText('serverUrlHistory');
     let historyArray: string[] = [];
 
     if (history) {

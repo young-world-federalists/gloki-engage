@@ -104,7 +104,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         // session stays, so a reload resumes it once the node is back. Any other
         // failure drops it. (The same test as the sign-in page's "unreachable".)
         if (!isUnreachable(err)) store('user', null);
-        store('loginError', message);
+        // Only the text is left for the sign-in page: it says so where the words alone would not.
+        store('loginError', isUnreachable(err) && !isUnreachable(message) ? `unreachable: ${message}` : message);
         store('loginErrorFrom', null);
         endSession();
         // They have an account: the sign-in page must not offer to create one.
