@@ -6,6 +6,7 @@ import MandateDocument from './MandateDocument';
 import FollowUps from './FollowUps';
 import { useMandate } from '../../hooks/useMandate';
 import { usePledges } from '../../hooks/usePledges';
+import { useIssueSnapshot } from '../../hooks/useIssueSnapshot';
 import { useInitiativeHostReady } from '../../hooks/useInitiativeHostReady';
 import { useInitiativeFound } from '../../hooks/useInitiativeFound';
 import PageUnreachable from '../../pages/PageUnreachable';
@@ -104,6 +105,9 @@ const MandatePageContent: React.FC<{ communityId?: string; mandateId?: string }>
   const navigate = useNavigate();
   const { t, tn } = useI18n();
   const data = useMandate(mandateId, communityId);
+  // The issue's own page on screen, like IssuePage: its shared snapshot (the news below the result) catches
+  // up after lost events, and a reader whose node gets none has the page read again every minute.
+  useIssueSnapshot(mandateId ?? '', { page: true });
   const { mandate, state, record, error } = data;
   const pledges = usePledges(mandateId ?? '', communityId ?? '', data);
   // The issue's authors may start a new issue from a vote that ended with no winner.
