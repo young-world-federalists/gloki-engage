@@ -50,6 +50,20 @@ export function writeDraft<T>(issueId: string, form: string, value: T, storage: 
   }
 }
 
+/** The issue's forms that hold words, of those whose name starts with `prefix` ('reply.': its replies). */
+export function draftForms(issueId: string, prefix: string, storage: (DraftStorage & Pick<Storage, 'length' | 'key'>) | null = tabStorage() as Storage | null): string[] {
+  if (!storage) return [];
+  try {
+    const before = draftKey(issueId, '');
+    return Array.from({ length: storage.length }, (_, i) => storage.key(i))
+      .filter((key): key is string => !!key?.startsWith(before + prefix))
+      .map((key) => key.slice(before.length))
+      .filter((form) => hasText(readDraft(issueId, form, storage)));
+  } catch {
+    return [];
+  }
+}
+
 /** Forgets every draft in the tab: at sign-out, so the next person finds none. */
 export function clearAllDrafts(storage: (DraftStorage & Pick<Storage, 'length' | 'key'>) | null = tabStorage() as Storage | null): void {
   if (!storage) return;

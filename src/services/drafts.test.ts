@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearAllDrafts, clearDraft, draftKey, hasText, readDraft, writeDraft, type DraftStorage } from './drafts.ts';
+import { clearAllDrafts, clearDraft, draftForms, draftKey, hasText, readDraft, writeDraft, type DraftStorage } from './drafts.ts';
 
 function memory(): DraftStorage & { items: Map<string, string> } {
   const items = new Map<string, string>();
@@ -87,6 +87,19 @@ test('hasText looks for words anywhere in the draft', () => {
   assert.equal(hasText({ a: '', b: { c: [' ', 'x'] } }), true);
   assert.equal(hasText({ a: '', n: 3, ok: true }), false);
   assert.equal(hasText(null), false);
+});
+
+test('the replies being written are found, whatever they answer, and nothing else', () => {
+  const s = memory();
+  writeDraft('i1', 'cause', 'a cause', s);
+  writeDraft('i1', 'reply.7', { text: 'one' }, s);
+  writeDraft('i1', 'reply.9', { text: 'two' }, s);
+  writeDraft('i2', 'reply.7', { text: 'another issue' }, s);
+  s.setItem(draftKey('i1', 'reply.8'), JSON.stringify({ text: ' ' }));
+  const storage = { ...s, get length() { return s.items.size; }, key: (i: number) => [...s.items.keys()][i] ?? null };
+  assert.deepEqual(draftForms('i1', 'reply.', storage), ['reply.7', 'reply.9']);
+  assert.deepEqual(draftForms('i3', 'reply.', storage), []);
+  assert.deepEqual(draftForms('i1', 'reply.', null), []);
 });
 
 test('sign-out forgets every draft in the tab, and nothing else', () => {

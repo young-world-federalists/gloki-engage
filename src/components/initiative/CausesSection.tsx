@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Plus, Reply, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
 import { useI18n } from '../../i18n';
@@ -12,10 +12,12 @@ import { useDraft } from '../../hooks/useDraft';
 import { usePersonNames } from '../../hooks/usePersonNames';
 import { useLoadWhenReady } from '../../hooks/useLoadWhenReady';
 import { useIssueSnapshot } from '../../hooks/useIssueSnapshot';
-import { clearDraft, hasText, readDraft } from '../../services/drafts';
+import { clearDraft, draftForms, hasText, readDraft } from '../../services/drafts';
 import { pageStatus } from '../../services/liveSync';
 import { isDemoDataMode } from '../../services/dataMode';
 import { errorText } from '../../services/errorText';
+import { failureText, settleWrite, writeOutcome, type Settled } from '../../services/lostAnswer';
+import { readOrder } from '../../services/pathway/readOrder';
 import { resolveInitiativeStageContract } from '../../services/contracts/initiative';
 import type { StageRule, TrustState } from '../../services/trust';
 import type { Step } from '../../types/pathway';
@@ -65,6 +67,25 @@ interface DraftForm {
 }
 const EMPTY_FORM: DraftForm = { text: '', sources: [{ url: '' }] };
 
+const REPLY = 'reply.';
+
+/** A draft's words to copy, its links included. */
+const draftWords = (draft: DraftForm): string =>
+  [draft.text, ...draft.sources.map((s) => [s.label, s.url].filter(Boolean).join(' '))].filter((line) => line.trim()).join('\n');
+
+/** What a sheet remembers between presses of its button, until its words change (services/lostAnswer.ts). */
+interface Posting {
+  /** The comments on the page at the first press: a post among them is an earlier one. */
+  known: Set<string> | null;
+  /** The error of a send that may have been saved. */
+  lost: unknown;
+}
+/** A post that was not sent, or nobody knows. */
+interface NotPosted {
+  settled: Settled<unknown>;
+  err: unknown;
+}
+
 const sameId = (a: string, b: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
 /** The new item's id from a write's answer: the id (real) or the stored item (demo). */
@@ -108,7 +129,8 @@ interface ComposerProps {
   blocked: boolean;
   /** Changes to move focus to the text again (the box's "Add a cause"). */
   focusKey?: number;
-  onSubmit: (text: string, sources: SourceLink[]) => Promise<void>;
+  /** Null once it is posted. */
+  onSubmit: (text: string, sources: SourceLink[], posting: Posting) => Promise<NotPosted | null>;
   /** After a send that worked, or "Cancel" (asking first when there is text). */
   onClose: (sent: boolean) => void;
 }
@@ -130,7 +152,8 @@ const Composer: React.FC<ComposerProps> = ({
   const [sending, setSending] = useState(false);
   // Presses of the button with a wrong source: `SourcesInput` says so at the row.
   const [sourceTry, setSourceTry] = useState(0);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const posting = useRef<Posting>({ known: null, lost: null });
   const area = useRef<HTMLTextAreaElement>(null);
   const fieldId = useId();
   const disclosureId = useId();
@@ -154,16 +177,16 @@ const Composer: React.FC<ComposerProps> = ({
       return;
     }
     setSending(true);
-    setFailed(false);
-    try {
-      await onSubmit(trimmed, links.sources);
-      draft.clear();
-      onClose(true);
-    } catch (err) {
-      console.error('[CausesSection] A post was not sent:', err);
-      setFailed(true);
+    setFailed(null);
+    const not = await onSubmit(trimmed, links.sources, posting.current);
+    if (not) {
+      console.error('[CausesSection] A post was not sent:', not.err);
+      setFailed(not.settled.state === 'unknown' ? failureText(not.settled, not.err, t) : failedText);
       setSending(false);
+      return;
     }
+    draft.clear();
+    onClose(true);
   };
   const close = () => draft.requestClose(() => onClose(false));
 
@@ -202,21 +225,28 @@ const Composer: React.FC<ComposerProps> = ({
             placeholder={placeholder}
             aria-describedby={disclosureId}
             value={text}
-            onChange={(e) => draft.setValue((was) => ({ ...was, text: e.target.value }))}
+            // What is written while the post is on its way would not go with it.
+            readOnly={sending}
+            onChange={(e) => {
+              if (e.target.value.trim() !== text.trim()) posting.current = { known: null, lost: null };
+              draft.setValue((was) => ({ ...was, text: e.target.value }));
+            }}
           />
           {allowSources && (showSources ? (
-            <SourcesInput
-              value={draft.value.sources}
-              onChange={(sources) => draft.setValue((was) => ({ ...was, sources }))}
-              label={t('deliberation.thread.sourcesLabel', 'Sources')}
-              attempt={sourceTry}
-            />
+            <div inert={sending}>
+              <SourcesInput
+                value={draft.value.sources}
+                onChange={(sources) => draft.setValue((was) => ({ ...was, sources }))}
+                label={t('deliberation.thread.sourcesLabel', 'Sources')}
+                attempt={sourceTry}
+              />
+            </div>
           ) : (
-            <button type="button" className={styles.textBtn} onClick={() => setShowSources(true)}>
+            <button type="button" className={styles.textBtn} disabled={sending} onClick={() => setShowSources(true)}>
               {t('deliberation.thread.addSources', '+ Add sources')}
             </button>
           ))}
-          {failed && <p className={styles.error} role="alert">{failedText}</p>}
+          {failed && <p className={styles.error} role="alert">{failed}</p>}
           <p id={disclosureId} className={styles.disclosure}>{disclosure}</p>
         </div>
       </Modal>
@@ -245,16 +275,18 @@ interface CauseItemProps {
   register: (id: string, el: HTMLElement | null) => void;
   onReact: (id: string, direction: 'up' | 'down') => Promise<void>;
   onDelete: (id: string, isReply: boolean) => void;
-  onReply: (causeId: string, text: string, sources: SourceLink[]) => Promise<void>;
+  onReply: (causeId: string, text: string, sources: SourceLink[], posting: Posting) => Promise<NotPosted | null>;
+  /** The reply sheet opens. */
+  onReplyOpened: (causeId: string) => void;
   /** After the reply sheet closes (sent or not): the list moves the focus to a sent reply. */
   onReplyClosed: (sent: boolean) => void;
 }
 
 const CauseItem: React.FC<CauseItemProps> = ({
-  cause, replies, first, me, draftKey, tally, mine, mode, canParticipate, whyId, name, countryOf, trustOf, register, onReact, onDelete, onReply, onReplyClosed,
+  cause, replies, first, me, draftKey, tally, mine, mode, canParticipate, whyId, name, countryOf, trustOf, register, onReact, onDelete, onReply, onReplyOpened, onReplyClosed,
 }) => {
   const { t, locale } = useI18n();
-  const replyForm = `reply.${cause.id}`;
+  const replyForm = `${REPLY}${cause.id}`;
   // A reply that was being written (before a reload) waits behind "Continue your reply".
   const [replying, setReplying] = useState(false);
   const replyKept = !replying && hasText(readDraft(draftKey, replyForm));
@@ -328,7 +360,10 @@ const CauseItem: React.FC<CauseItemProps> = ({
                     type="button"
                     className={styles.textBtn}
                     aria-expanded={replying}
-                    onClick={() => setReplying(true)}
+                    onClick={() => {
+                      setReplying(true);
+                      onReplyOpened(cause.id);
+                    }}
                   >
                     <Reply size={16} aria-hidden /> {replyKept
                       ? t('pathway.causes.continueReply', 'Continue your reply')
@@ -391,7 +426,7 @@ const CauseItem: React.FC<CauseItemProps> = ({
           blockedText={t('pathway.causes.stepClosed', 'This step is closed. You can still read it.')}
           allowSources={false}
           blocked={mode !== 'open'}
-          onSubmit={(text, sources) => onReply(cause.id, text, sources)}
+          onSubmit={(text, sources, posting) => onReply(cause.id, text, sources, posting)}
           // The sheet gives the focus back to "Reply"; a sent reply takes it once it shows.
           onClose={(sent) => {
             setReplying(false);
@@ -506,7 +541,11 @@ const CausesList: React.FC<CausesListProps> = ({
   const [composerOpen, setComposerOpen] = useState(openComposer);
   const [focusComposer, setFocusComposer] = useState(0);
   const [added, setAdded] = useState(false);
-  const [keptGone, setKeptGone] = useState(false);
+  // The kept drafts are read from the tab as the list renders: this renders it again after one is forgotten.
+  const [, readKeptAgain] = useReducer((n: number) => n + 1, 0);
+  // The cause whose reply sheet is open.
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [reads] = useState(readOrder);
   const addBtn = useRef<HTMLButtonElement>(null);
   const addedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const whyId = useId();
@@ -517,11 +556,13 @@ const CausesList: React.FC<CausesListProps> = ({
 
   const refresh = useCallback(async () => {
     if (!serverUrl || !publicKey || !contractId) return;
+    const turn = reads.start();
     try {
       const [list, v] = await Promise.all([
         api.getComments(serverUrl, publicKey, contractId),
         api.getCommentVotes(serverUrl, publicKey, contractId).catch(() => null),
       ]);
+      if (!reads.lands(turn)) return;
       setFlat(list);
       // Agreements that did not read keep their last answer rather than dropping to none.
       if (v) setVotes(v);
@@ -532,7 +573,7 @@ const CausesList: React.FC<CausesListProps> = ({
       console.error('[CausesSection] The causes did not load:', err);
       setLoadError(err);
     }
-  }, [serverUrl, publicKey, contractId]);
+  }, [serverUrl, publicKey, contractId, reads]);
 
   useLoadWhenReady(refresh);
   // Real contracts: every write (anyone's, the reader's own too) arrives as an
@@ -612,25 +653,47 @@ const CausesList: React.FC<CausesListProps> = ({
     onWrote?.();
   }, [refresh, onWrote]);
 
-  const addCause = useCallback(async (text: string, sources: SourceLink[]) => {
-    if (!serverUrl || !publicKey || !contractId) throw new Error('Not signed in');
+  // Sends a cause or a reply. When the answer is lost it looks for the post before it says anything,
+  // and a second press looks before it sends again: nothing is posted twice (services/lostAnswer.ts).
+  const post = useCallback(async (parentId: string | null, text: string, sources: SourceLink[], posting: Posting): Promise<NotPosted | null> => {
+    const known = (posting.known ??= new Set(flat.map((c) => c.id)));
+    const look = async () => (await api.getComments(serverUrl!, publicKey!, contractId)).find((c) =>
+      sameId(c.author, me) && c.text === text && (c.parentId ?? null) === parentId && !c.deleted && !known.has(c.id));
+    let id: string | null;
+    try {
+      if (!serverUrl || !publicKey || !contractId) throw new Error('Not signed in');
+      const earlier = posting.lost ? await settleWrite(posting.lost, look, { pausesMs: [] }) : null;
+      if (earlier?.state === 'unknown') return { settled: earlier, err: posting.lost };
+      id = earlier?.state === 'saved'
+        ? earlier.item.id
+        : idFrom(await api.addComment(serverUrl, publicKey, contractId, text, parentId, undefined, sources));
+      if (earlier?.state === 'saved') await refresh();
+    } catch (err) {
+      const settled = await settleWrite(err, look);
+      if (settled.state !== 'saved') {
+        posting.lost = writeOutcome(err) === 'maybeWritten' ? err : null;
+        return { settled, err };
+      }
+      id = settled.item.id;
+      // Its event may have been lost with the answer.
+      await refresh();
+    }
+    await afterWrite();
+    sentId.current = id;
+    return null;
+  }, [serverUrl, publicKey, contractId, me, flat, refresh, afterWrite]);
+
+  const addCause = useCallback(async (text: string, sources: SourceLink[], posting: Posting) => {
     if (addedTimer.current) clearTimeout(addedTimer.current);
     setAdded(false);
-    const result = await api.addComment(serverUrl, publicKey, contractId, text, null, undefined, sources);
-    await afterWrite();
-    sentId.current = idFrom(result);
+    const not = await post(null, text, sources, posting);
+    if (not) return not;
     const said = t('pathway.causes.added', 'Your cause is added.');
     pageStatus.say(said);
     setAdded(true);
     addedTimer.current = setTimeout(() => setAdded(false), ADDED_SHOWN_MS);
-  }, [serverUrl, publicKey, contractId, afterWrite, t]);
-
-  const addReply = useCallback(async (causeId: string, text: string, sources: SourceLink[]) => {
-    if (!serverUrl || !publicKey || !contractId) throw new Error('Not signed in');
-    const result = await api.addComment(serverUrl, publicKey, contractId, text, causeId, undefined, sources);
-    await afterWrite();
-    sentId.current = idFrom(result);
-  }, [serverUrl, publicKey, contractId, afterWrite]);
+    return null;
+  }, [post, t]);
 
   const react = useCallback(async (id: string, direction: 'up' | 'down') => {
     if (!serverUrl || !publicKey || !contractId) return;
@@ -667,6 +730,10 @@ const CausesList: React.FC<CausesListProps> = ({
     sentId.current = null;
     if (sent) focusWhenShown(id);
   }, [focusWhenShown]);
+  const closeReply = useCallback((sent: boolean) => {
+    setReplyingTo(null);
+    afterSheet(sent);
+  }, [afterSheet]);
   const closeComposer = useCallback((sent: boolean) => {
     setComposerOpen(false);
     afterSheet(sent);
@@ -681,8 +748,29 @@ const CausesList: React.FC<CausesListProps> = ({
     : rule === 'verified'
     ? t('pathway.causes.lockedVerified', 'Only verified members of this community can add causes and agree or disagree with them.')
     : t('pathway.causes.lockedMembers', 'Only members of this community can add causes and agree or disagree with them.');
-  const keptText = mode === 'closedVote' && !keptGone ? readDraft<DraftForm>(draftKey, 'cause') : null;
-
+  // Words that no sheet can open again are shown, to copy or discard: a cause or a reply once the
+  // reader can add none, and a reply whose cause is gone.
+  const canWrite = mode === 'open' && canParticipate;
+  const writeKnown = !controls || accessKnown;
+  const live = useMemo(() => new Set(flat.filter((c) => !c.parentId && !c.deleted).map((c) => c.id)), [flat]);
+  const keptForms = !writeKnown ? [] : [
+    ...(canWrite || (composerOpen && controls && canParticipate) ? [] : ['cause']),
+    ...draftForms(draftKey, REPLY).filter((form) => {
+      const id = form.slice(REPLY.length);
+      const sheetOpen = replyingTo === id && controls && live.has(id);
+      return !sheetOpen && (!canWrite || (loaded && !live.has(id)));
+    }),
+  ];
+  const kept = keptForms.flatMap((form) => {
+    const draft = readDraft<DraftForm>(draftKey, form);
+    return draft && hasText(draft) ? [{ form, words: draftWords(draft), gone: form !== 'cause' && loaded && !live.has(form.slice(REPLY.length)) }] : [];
+  });
+  // The cause was deleted under an open reply: its sheet is gone, and the focus goes to the words.
+  const cutForm = replyingTo && kept.some((k) => k.form === REPLY + replyingTo && k.gone) ? REPLY + replyingTo : null;
+  const keptEls = useRef(new Map<string, HTMLElement>());
+  useEffect(() => {
+    if (cutForm) keptEls.current.get(cutForm)?.focus();
+  }, [cutForm]);
 
   let body: React.ReactNode;
   if (!loaded) {
@@ -726,8 +814,9 @@ const CausesList: React.FC<CausesListProps> = ({
             register={register}
             onReact={react}
             onDelete={(id, isReply) => void remove(id, isReply)}
-            onReply={addReply}
-            onReplyClosed={afterSheet}
+            onReply={post}
+            onReplyOpened={setReplyingTo}
+            onReplyClosed={closeReply}
           />
         ))}
       </ul>
@@ -773,15 +862,24 @@ const CausesList: React.FC<CausesListProps> = ({
         <p id={whyId} className={styles.note}>{lockedText}</p>
       )))}
 
-      {keptText && hasText(keptText) && (
-        <div className={styles.kept}>
+      {kept.map(({ form, words, gone }) => (
+        <div
+          key={form}
+          ref={(el) => {
+            if (el) keptEls.current.set(form, el);
+            else keptEls.current.delete(form);
+          }}
+          tabIndex={-1}
+          className={styles.kept}
+        >
+          {gone && <p className={styles.note}>{t('pathway.causes.keptGone', 'The cause you were replying to is no longer here.')}</p>}
           <p className={styles.note}>{t('pathway.causes.keptText', 'Your text is kept on this page: copy it if you want it.')}</p>
-          <textarea className={styles.textarea} readOnly rows={3} value={keptText.text} aria-label={t('pathway.causes.keptLabel', 'What you were writing')} />
-          <button type="button" className={styles.textBtn} onClick={() => { clearDraft(draftKey, 'cause'); setKeptGone(true); }}>
+          <textarea className={styles.textarea} readOnly rows={3} value={words} aria-label={form === 'cause' ? t('pathway.causes.keptLabel', 'What you were writing') : t('pathway.causes.yourReply', 'Your reply')} />
+          <button type="button" className={styles.textBtn} onClick={() => { clearDraft(draftKey, form); readKeptAgain(); }}>
             {t('pathway.live.discard', 'Discard')}
           </button>
         </div>
-      )}
+      ))}
 
       {added && <p className={styles.added}>{t('pathway.causes.added', 'Your cause is added.')}</p>}
 
