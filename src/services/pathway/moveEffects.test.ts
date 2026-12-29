@@ -2,7 +2,7 @@
 //   npm run test:pathway
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { moveEffects, nextMove, type MoveFacts } from './moveEffects.ts';
+import { moveEffects, moveRefusal, nextMove, type MoveFacts } from './moveEffects.ts';
 import { MOVING, pathwayFormat } from './progressMessages.ts';
 import { voteRules } from './decisions.ts';
 import { translatePlural, interpolate } from '../../i18n/plural.ts';
@@ -57,6 +57,11 @@ test('the move and its button for each step', () => {
   assert.equal(nextMove(input({ stage: 'vote', vote: { mode: 'open', close: 'advisory', closesAt: GONE } })), 'endVote');
   // A secret vote's result shows by itself once counted: there is nothing to press.
   assert.equal(nextMove(input({ stage: 'vote', vote: { mode: 'secret', close: 'fixed', closesAt: SOON } })), null);
+  // A secret vote from before plans: nothing turns its page, so its author publishes it, once it is counted.
+  const old = (counted: boolean) => input({ stage: 'vote', vote: { mode: 'secret', close: 'none', closed: true, counted } });
+  assert.equal(nextMove(old(true)), 'publish');
+  assert.equal(moveRefusal('publish', old(true)), null);
+  assert.notEqual(moveRefusal('publish', old(false)), null);
   assert.equal(nextMove(input({ stage: 'mandate' })), null);
   const labels = (['toCauses', 'toSolutions', 'startVote', 'endVote', 'publish'] as const).map((m) => say(MOVING.label(m)));
   assert.deepEqual(labels, ['Move to Causes', 'Move to Solutions', 'Start the vote', 'End the vote and publish', 'Publish the result']);

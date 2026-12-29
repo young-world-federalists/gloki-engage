@@ -360,7 +360,8 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
   // apart, so neither does this). The message names the closing time and the turnout the box shows.
   // `voteCloses` is a time that ends voting (a fixed or secret close); a planned close does not.
   const closedByTime = usePast(voteCloses);
-  const voteOpen = liveStage === 'vote' && !secretFacts?.closed && !closedByTime;
+  // A vote chosen to be secret and not set up yet takes no ballots: nobody is asked to vote in it.
+  const voteOpen = liveStage === 'vote' && !secretFacts?.closed && !closedByTime && !(votePlan.secretSaid && !secretFacts);
   const shareClose = useMemo<ShareClose | null>(
     () => (voteCloses ? { kind: 'fixed', date: pathwayFormat(locale, (s) => t(`stage.${s}`)).time(voteCloses) } : null),
     [voteCloses, locale, t],

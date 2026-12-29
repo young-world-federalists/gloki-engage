@@ -286,7 +286,8 @@ test('a secret plan\'s closing time can be chosen again before its ballot is set
 test('a vote that closes at a kept time shows its Result once that time has passed, with nobody publishing it', () => {
   const log = { [STAGE_LOG_PROPERTY]: stageLogValue([{ stage: 'vote', at: T0, by: AMINA }]) };
   const fixed = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue(made()) };
-  const secret = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue(made({ mode: 'secret' })) };
+  const unset: Record<string, string> = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue(made({ mode: 'secret' })) };
+  const secret = { ...unset, secret_ballot: '{"contract":"0x"}' };
   const advisory = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue(made({ rules: voteRules('C') })) };
   const before = Date.parse(iso(119));
   const after = Date.parse(iso(120));
@@ -299,8 +300,9 @@ test('a vote that closes at a kept time shows its Result once that time has pass
     // Any other step shows as it is.
     for (const step of ['problem', 'discussion', 'proposals', 'mandate'] as const) assert.equal(shownStage(step, props, after), step);
   }
-  // A planned close, no plan, or a plan this app cannot read: a mover still ends the vote.
-  for (const props of [advisory, {}, { [VOTE_PLAN_PROPERTY]: '{not json' }] as Record<string, string>[]) {
+  // A planned close, no plan, or a plan this app cannot read: a mover still ends the vote. A secret vote whose
+  // set-up was never finished has no result either: its authors still have it on the Vote step.
+  for (const props of [advisory, unset, { ...unset, secret_ballot: ' ' }, {}, { [VOTE_PLAN_PROPERTY]: '{not json' }] as Record<string, string>[]) {
     assert.equal(resultIsOut(props, 'vote', after + 1e9), false);
     assert.equal(resultDueAt(props, 'vote', after), null);
     assert.equal(shownStage('vote', props, after + 1e9), 'vote');

@@ -10,6 +10,7 @@ import {
 import { useContractSyncMany } from '../components/collaboration/flows/shared/useContractSync';
 import { communitiesForMode, isDemoDataMode } from '../services/dataMode';
 import { displayNameFor } from '../utils/displayName';
+import { useCloseWatch } from './useCloseWatch';
 import { useI18n } from '../i18n';
 import { pathStage, waitsForMovers } from '../services/pathway/shortPath';
 import { stepOf } from '../components/initiative/IssueCard.facts';
@@ -160,6 +161,9 @@ export function useAllInitiatives(): UseAllInitiativesResult {
       dispatch(fetchInitiativeStage({ serverUrl, publicKey, initiativeId: changedId }));
     }
   });
+
+  // No write lands on an issue when its vote closes: that moment is watched for.
+  useCloseWatch(initiativeIds);
 
   const [openedAt] = useState(() => Date.now());
   const initiatives = useMemo(() => {

@@ -29,6 +29,22 @@ const sw: Dictionary = {
   'council.v.counting': "Masanduku ya kura yanafungua kura. Matokeo yataonekana hapa yenyewe, hakuna anayehitaji kuyachapisha.",
   'council.v.createByHand': "Wewe au mwandishi mwenza mnafungua suluhisho na kuanzisha kura. Kura ikifungwa, matokeo yanaonekana yenyewe.",
   'council.v.uncounted': 'Masanduku ya kura hayakufungua kura kwa wakati, kwa hivyo kura hii haina matokeo.',
+  // The close and what could not be read or counted (29 Dec 2026).
+  'council.v.unread': 'Kura za upigaji kura huu hazikuweza kusomwa kwa sasa. Hilo halisemi chochote kuhusu matokeo. Ukurasa unajaribu tena wenyewe.',
+  'council.v.resultUnread': 'Matokeo hayakupakia. Ukurasa unajaribu tena wenyewe.',
+  'council.v.unusable': 'Hii ilikuwa kura ya siri ambayo programu hii haiwezi kuifungua, kwa hivyo haiwezi kuonyesha matokeo hapa.',
+  'council.v.endedKept': 'Upigaji kura ulifungwa {date}, kwa wakati uliopangwa.',
+  'council.v.countedSome': 'Kura zilizohesabiwa: {counted} kati ya {cast}. Matokeo yanategemea hizo pekee.',
+  'council.v.countedUnopened': 'Kura ambazo hazikufunguliwa kwa wakati: {n}.',
+  'council.v.countedSpoiled': 'Kura ambazo hazikuweza kusomwa, kwa hivyo hazihesabiwi: {n}.',
+  'council.v.quoteCounted': 'kura {counted} kati ya {cast} zimehesabiwa',
+  'council.v.shareCounted': 'Kura zilizohesabiwa: {counted} kati ya {cast}.',
+  'council.v.homeClosed': 'Upigaji kura kuhusu “{title}” umefungwa.',
+  'council.v.setUpWaits': 'Kura ya siri ilichaguliwa, na mwandishi bado hajamaliza kuiandaa. Hakuna anayeweza kupiga kura kabla ya hapo.',
+  'council.v.neverSetUp': 'Kura ya siri haikuandaliwa kamwe, kwa hivyo hakuna kura iliyopigwa.',
+  'council.v.setUpAgain': 'Mwandishi bado anaweza kuiandaa, kwa muda mpya wa kufunga.',
+  'council.v.publishAfterCount': 'Kura zikishahesabiwa, matokeo yanaweza kuchapishwa. Ni {mover} pekee anayeweza kufanya hivyo.',
+  'council.v.setUpHere': 'Maliza kuandaa kura ya siri, kwenye kadi iliyo hapa chini.',
 };
 
 export default sw;

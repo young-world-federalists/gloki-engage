@@ -7,6 +7,7 @@ import { hasClosed, plannedMode, VOTE_PLAN_PROPERTY, type VotePlanRead } from '.
 import { isPledgeCategory } from '../../services/pathway/pledges.ts';
 import { BOX } from '../../services/pathway/progressMessages.ts';
 import { SHORT_STEPS, shortStepNumber } from '../../services/pathway/shortPath.ts';
+import { voteNow } from '../../services/pathway/voteClock.ts';
 
 export const STEPS: readonly Step[] = ['problem', 'discussion', 'proposals', 'vote', 'mandate'];
 
@@ -85,7 +86,7 @@ export function afterVoteMsg(plan: VotePlanRead, now: number): Msg {
 }
 
 /** {@link afterVoteMsg} at this moment. */
-export const afterVoteNow = (plan: VotePlanRead): Msg => afterVoteMsg(plan, Date.now());
+export const afterVoteNow = (plan: VotePlanRead): Msg => afterVoteMsg(plan, voteNow());
 
 /** The step line of a card: its number, and one bar per step (true: done, or the step it is at). */
 export interface CardSteps {

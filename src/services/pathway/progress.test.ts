@@ -374,6 +374,25 @@ const secretVote = (over: Over = {}): Over => ({
   vote: { mode: 'secret', close: 'fixed', closesAt: SOON, ...over.vote },
 });
 
+test('Vote, secret, never set up: nobody is asked to vote, and the authors are sent to the set-up, before the closing time and after', () => {
+  const unset = (closesAt: string, isMover = false) => box(secretVote({ isMover, vote: { listMade: false, closesAt } }));
+  for (const closesAt of [SOON, GONE]) {
+    const v = unset(closesAt);
+    assert.deepEqual([v.you, v.action, v.remind], [null, null, false]);
+    const mover = unset(closesAt, true);
+    assert.equal(mover.authorRow?.sentence.key, 'council.v.setUpHere');
+    assert.equal(mover.authorRow?.move, null);
+  }
+  assert.deepEqual(unset(SOON).status.map((m) => m.key), ['council.v.setUpWaits']);
+  assert.deepEqual(unset(GONE).status.map((m) => m.key), ['council.v.neverSetUp', 'council.v.setUpAgain']);
+});
+
+test('Vote, secret, with no plan: its result waits for a mover, and says so', () => {
+  const v = box(secretVote({ vote: { close: 'none', closesAt: GONE, closed: true, counted: true } }));
+  assert.ok(v.status.some((m) => m.key === 'council.v.publishAfterCount'));
+  assert.ok(!v.status.some((m) => m.key === 'council.v.voteFixedPast'));
+});
+
 test('Vote, secret: the voter list, the closing time, and a result that shows by itself after the count', () => {
   const v = box(secretVote());
   assert.equal(you(v), 'Give hearts to the solutions you want. You vote once.');
@@ -529,7 +548,9 @@ function scenarios(person: Person, isMover: boolean): ProgressInput[] {
           add({ stage: 'vote', rules, me: { voted }, counts: { voters }, vote: { mode: 'open', close: 'fixed', closesAt: closesAt ?? SOON, lastChange: { at: NOW, by: 'Amina Wanjiru', closesAt: closesAt ?? SOON } } });
           for (const counted of [false, true]) {
             add({ stage: 'vote', rules, me: { voted }, counts: { voters }, vote: { mode: 'secret', close: 'fixed', closesAt, counted, resultsAt: closesAt ? LATER : null } });
+            add({ stage: 'vote', rules, me: { voted }, counts: { voters }, vote: { mode: 'secret', close: 'none', closesAt, counted } });
           }
+          add({ stage: 'vote', rules, vote: { mode: 'secret', listMade: false, close: 'fixed', closesAt } });
         }
       }
     }
@@ -566,8 +587,8 @@ test('the people who move it on always get their row, and never a remind button'
     assert.ok(v.authorRow, `${i.person} at ${i.stage}`);
     assert.equal(v.remind, false);
     assert.ok(v.authorRow.more.includes('tellMembers'));
-    // Only the Result, and a secret vote (its result shows by itself), have no move.
-    assert.equal(v.authorRow.move === null, i.stage === 'mandate' || (i.stage === 'vote' && i.vote.mode === 'secret'));
+    // Only the Result, and a secret vote with a plan (its result shows by itself), have no move.
+    assert.equal(v.authorRow.move === null, i.stage === 'mandate' || (i.stage === 'vote' && i.vote.mode === 'secret' && i.vote.close !== 'none'));
   }
 });
 

@@ -29,6 +29,22 @@ const fr: Dictionary = {
   'council.v.counting': "Les urnes ouvrent les bulletins. Le résultat s'affichera ici tout seul, personne n'a besoin de le publier.",
   'council.v.createByHand': "Vous ou un coauteur ouvrez les solutions et lancez le vote. À la fin du vote, le résultat s'affiche tout seul.",
   'council.v.uncounted': "Les urnes n'ont pas ouvert les bulletins à temps : ce vote n'a pas de résultat.",
+  // The close and what could not be read or counted (29 Dec 2026).
+  'council.v.unread': "Les bulletins de ce vote n'ont pas pu être lus pour l'instant. Cela ne dit rien du résultat. La page réessaie toute seule.",
+  'council.v.resultUnread': "Le résultat ne s'est pas chargé. La page réessaie toute seule.",
+  'council.v.unusable': "C'était un vote secret que cette application ne peut pas ouvrir : elle ne peut donc pas en montrer le résultat ici.",
+  'council.v.endedKept': "Le vote s'est terminé le {date}, à l'heure prévue.",
+  'council.v.countedSome': 'Bulletins comptés : {counted} sur {cast}. Le résultat ne repose que sur ceux-là.',
+  'council.v.countedUnopened': 'Bulletins non ouverts à temps : {n}.',
+  'council.v.countedSpoiled': "Bulletins illisibles, qui ne comptent donc pas : {n}.",
+  'council.v.quoteCounted': '{counted} bulletins comptés sur {cast}',
+  'council.v.shareCounted': 'Bulletins comptés : {counted} sur {cast}.',
+  'council.v.homeClosed': 'Le vote sur « {title} » est terminé.',
+  'council.v.setUpWaits': "Un vote secret a été choisi, et un auteur n'a pas encore fini de le préparer. Personne ne peut voter avant.",
+  'council.v.neverSetUp': "Le vote secret n'a jamais été préparé, donc aucun vote n'a eu lieu.",
+  'council.v.setUpAgain': 'Un auteur peut encore le préparer, avec une nouvelle heure de fin.',
+  'council.v.publishAfterCount': 'Une fois les bulletins comptés, le résultat peut être publié. Seul {mover} peut le faire.',
+  'council.v.setUpHere': 'Finissez de préparer le vote secret, sur la carte ci-dessous.',
 };
 
 export default fr;

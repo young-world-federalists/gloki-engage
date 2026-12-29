@@ -117,6 +117,9 @@ function solutionsContent({ counts, rules }: ProgressInput): Pick<StepContent, '
   };
 }
 
+/** A vote chosen to be secret whose ballot no author has set up: nobody can have voted. */
+const neverSetUp = ({ vote }: ProgressInput): boolean => vote.mode === 'secret' && vote.listMade === false;
+
 function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
   const short = shortContent(input, format);
   if (short) return short;
@@ -165,6 +168,10 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
     }
 
     case 'vote': {
+      if (neverSetUp(input)) {
+        const lines = isPast(vote.closesAt, input.now) ? [BOX.voteNeverSetUp(), BOX.voteSetUpAgain()] : [BOX.voteSetUpWaits()];
+        return { heading: BOX.voteHeading(), you: null, action: null, count: [], next: lines, moverNext: lines.slice(0, 1), ready: false };
+      }
       const secret = vote.mode === 'secret';
       const closed = voteClosedNow(input);
       const when = vote.closesAt ? format.time(vote.closesAt) : null;
@@ -191,10 +198,12 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
       const moverNext: Msg[] = [];
       if (secret) {
         if (when) moverNext.push(closed ? BOX.voteClosed(when) : BOX.voteCloses(when));
-        if (vote.counted && when) nextLines.push(BOX.voteFixedPast(when));
+        // With no plan this app can read, nothing turns the page at the close: a mover publishes the result.
+        const byItself = vote.close !== 'none';
+        if (vote.counted && when && byItself) nextLines.push(BOX.voteFixedPast(when));
         else {
           if (when) nextLines.push(closed ? BOX.voteClosed(when) : BOX.voteCloses(when));
-          nextLines.push(BOX.voteAfterCount());
+          nextLines.push(byItself ? BOX.voteAfterCount() : BOX.votePublishAfterCount(mover));
         }
       } else if (vote.close === 'fixed' && when) {
         nextLines.push(closed ? BOX.voteFixedPast(when) : BOX.voteFixed(when));
@@ -321,7 +330,7 @@ export function progress(
           stage === 'mandate'
             ? BOX.tellResult()
             : stage === 'vote' && !move
-              ? BOX.resultByItself()
+              ? neverSetUp(input) ? BOX.voteSetUpHere() : BOX.resultByItself()
               : input.otherMovers
               ? MOVING.youAndOthersMove(input.otherMovers)
               : MOVING.youMove(),
