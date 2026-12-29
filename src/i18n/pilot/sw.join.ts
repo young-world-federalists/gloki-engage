@@ -73,6 +73,7 @@ const sw: Dictionary = {
   'pilot.join.signin.unreachable': "Hatuwezi kuifikia seva",
   'pilot.join.signin.refused': "Seva haikukuingiza",
   'pilot.join.signin.refusedBody': "Jaribu tena. Kama ulichagua seva nyingine, hakiki anwani yake.",
+  'pilot.join.fromIcon': "Kama Gloki iko kwenye skrini ya mwanzo ya iPhone yako, ifungue kutoka kwenye aikoni, si kutoka kwenye kiungo hiki.",
 };
 
 export default sw;

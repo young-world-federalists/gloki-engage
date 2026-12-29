@@ -1,6 +1,7 @@
 import type { TFunction } from '../../../i18n';
 // The sign-in page is in every build, so it takes this one small module of the pilot and not the whole facade.
 import { parseInvite, pendingInvite } from '../../../services/pilot/invite';
+import { fromIcon } from './fromIcon';
 
 /** The pilot build's words on the sign-in page (src/pages/LoginPage.tsx), and the node of the invite that brought the person here. */
 export function pilotSignIn(t: TFunction) {
@@ -25,6 +26,8 @@ export function pilotSignIn(t: TFunction) {
     refusedBody: t('pilot.join.signin.refusedBody', 'Try again. If you chose a different server, check its address.'),
     go: t('pilot.join.signin.go', 'Continue'),
     node: invite?.server,
+    /** A round's address opened signed out on an iPhone, as a reminder's link is: the person's account may be in the icon. */
+    fromIcon: window.location.pathname.startsWith(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/round/`) ? fromIcon(t) : null,
     /** An invite is waiting: the page needs no note for people who came without one. */
     invited: !!invite,
   };
