@@ -345,149 +345,152 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
             <ContextCard title={problem.title} body={problem.text} titleAs="p" lines={3}
               ariaLabel={t('pathway.causes.aboutProblem', 'The problem')} />
           )}
-          {!short && showList && causeField}
-          {short && !hasCauses && (
-            <p className={styles.note}>
-              {causesUnread
-                ? t('council.s.causesUnread', 'The causes did not load, so you cannot choose one. Say below what your solution answers. This can never be changed, so you can also close this, wait and try again. What you typed is kept.')
-                : t('council.s.noCauses', 'No causes have been named yet.')}
-            </p>
-          )}
+          {/* What is written while the solution is on its way would not go with it, and it can never be changed. */}
+          <div className={styles.form} inert={submitting}>
+            {!short && showList && causeField}
+            {short && !hasCauses && (
+              <p className={styles.note}>
+                {causesUnread
+                  ? t('council.s.causesUnread', 'The causes did not load, so you cannot choose one. Say below what your solution answers. This can never be changed, so you can also close this, wait and try again. What you typed is kept.')
+                  : t('council.s.noCauses', 'No causes have been named yet.')}
+              </p>
+            )}
 
-          <div className={styles.group}>
-            {/* The chosen cause right above the text, so a phone's keyboard leaves it in sight. */}
-            {chosen && !choosing && (
-              <>
-                <div className={styles.chosenHead}>
-                  <p className={styles.label}>{t('pathway.solutions.chosenCause', 'The cause it answers')}</p>
-                  <button ref={changeCause} type="button" className={styles.change} onClick={() => setChoosing(true)}>
-                    {t('pathway.solutions.changeCause', 'Change')}
-                  </button>
+            <div className={styles.group}>
+              {/* The chosen cause right above the text, so a phone's keyboard leaves it in sight. */}
+              {chosen && !choosing && (
+                <>
+                  <div className={styles.chosenHead}>
+                    <p className={styles.label}>{t('pathway.solutions.chosenCause', 'The cause it answers')}</p>
+                    <button ref={changeCause} type="button" className={styles.change} onClick={() => setChoosing(true)}>
+                      {t('pathway.solutions.changeCause', 'Change')}
+                    </button>
+                  </div>
+                  <ContextCard body={chosen.comment.text} lines={4}
+                    ariaLabel={t('pathway.solutions.chosenCause', 'The cause it answers')} className={styles.chosen} />
+                </>
+              )}
+              <label className={styles.label} htmlFor={`${uid}-text`}>{t('pathway.solutions.textLabel', 'Your solution')}</label>
+              {need('text')}
+              <textarea
+                ref={textRef}
+                id={`${uid}-text`}
+                className={styles.textarea}
+                value={value.text}
+                maxLength={TEXT_MAX}
+                rows={4}
+                onChange={(e) => {
+                  set({ text: e.target.value });
+                  if (e.target.value.trim()) filled('text');
+                }}
+                {...invalid('text')}
+              />
+              {value.text.length >= TEXT_COUNT_FROM && (
+                <p className={styles.counter}>
+                  {t('pathway.solutions.textCount', '{n} of {max} characters', { n: value.text.length, max: TEXT_MAX })}
+                </p>
+              )}
+            </div>
+
+            {short && (hasCauses ? causeField : reasonBox(t('council.s.otherLabelNoCause', 'What does it answer?')))}
+
+            <fieldset className={styles.group}>
+              <legend className={styles.label}>{t('pathway.solutions.stepsLabel', 'Who needs to do what? One step per box.')}</legend>
+              {short && (
+                <p id={`${uid}-steps-hint`} className={styles.hint}>
+                  {t('council.s.stepsHint', 'For example: our network trains the committees.')}
+                </p>
+              )}
+              {need('steps')}
+              {steps.map((s, i) => (
+                <div key={i} className={styles.line}>
+                  <label className={styles.lineLabel} htmlFor={`${uid}-step-${i}`}>
+                    {t('pathway.solutions.stepN', 'Step {n}', { n: i + 1 })}
+                  </label>
+                  <input
+                    ref={i === 0 ? firstStep : undefined}
+                    id={`${uid}-step-${i}`}
+                    className={styles.input}
+                    type="text"
+                    value={s}
+                    maxLength={LINE_MAX}
+                    onChange={(e) => {
+                      set({ steps: steps.map((v, j) => (j === i ? e.target.value : v)) });
+                      if (e.target.value.trim()) filled('steps');
+                    }}
+                    {...(i !== 0 ? {} : short ? hinted('steps', `${uid}-steps-hint`) : invalid('steps'))}
+                  />
                 </div>
-                <ContextCard body={chosen.comment.text} lines={4}
-                  ariaLabel={t('pathway.solutions.chosenCause', 'The cause it answers')} className={styles.chosen} />
-              </>
-            )}
-            <label className={styles.label} htmlFor={`${uid}-text`}>{t('pathway.solutions.textLabel', 'Your solution')}</label>
-            {need('text')}
-            <textarea
-              ref={textRef}
-              id={`${uid}-text`}
-              className={styles.textarea}
-              value={value.text}
-              maxLength={TEXT_MAX}
-              rows={4}
-              onChange={(e) => {
-                set({ text: e.target.value });
-                if (e.target.value.trim()) filled('text');
-              }}
-              {...invalid('text')}
-            />
-            {value.text.length >= TEXT_COUNT_FROM && (
-              <p className={styles.counter}>
-                {t('pathway.solutions.textCount', '{n} of {max} characters', { n: value.text.length, max: TEXT_MAX })}
-              </p>
-            )}
-          </div>
-
-          {short && (hasCauses ? causeField : reasonBox(t('council.s.otherLabelNoCause', 'What does it answer?')))}
-
-          <fieldset className={styles.group}>
-            <legend className={styles.label}>{t('pathway.solutions.stepsLabel', 'Who needs to do what? One step per box.')}</legend>
-            {short && (
-              <p id={`${uid}-steps-hint`} className={styles.hint}>
-                {t('council.s.stepsHint', 'For example: our network trains the committees.')}
-              </p>
-            )}
-            {need('steps')}
-            {steps.map((s, i) => (
-              <div key={i} className={styles.line}>
-                <label className={styles.lineLabel} htmlFor={`${uid}-step-${i}`}>
-                  {t('pathway.solutions.stepN', 'Step {n}', { n: i + 1 })}
-                </label>
-                <input
-                  ref={i === 0 ? firstStep : undefined}
-                  id={`${uid}-step-${i}`}
-                  className={styles.input}
-                  type="text"
-                  value={s}
-                  maxLength={LINE_MAX}
-                  onChange={(e) => {
-                    set({ steps: steps.map((v, j) => (j === i ? e.target.value : v)) });
-                    if (e.target.value.trim()) filled('steps');
-                  }}
-                  {...(i !== 0 ? {} : short ? hinted('steps', `${uid}-steps-hint`) : invalid('steps'))}
-                />
-              </div>
-            ))}
-          </fieldset>
-
-          {short ? (
-            <>
-              <div className={styles.group}>
-                <label className={styles.label} htmlFor={`${uid}-count`}>{t('council.s.countLabel', 'What will we count to know it worked?')}</label>
-                <p id={`${uid}-count-hint`} className={styles.hint}>
-                  {t('council.s.countHint', 'For example: schools with working safe water.')}
-                </p>
-                {need('count')}
-                <input
-                  ref={countRef}
-                  id={`${uid}-count`}
-                  className={styles.input}
-                  type="text"
-                  value={count}
-                  maxLength={COUNT_MAX}
-                  onChange={(e) => {
-                    set({ count: e.target.value });
-                    if (e.target.value.trim()) filled('count');
-                  }}
-                  {...hinted('count', `${uid}-count-hint`)}
-                />
-              </div>
-              <div className={styles.group}>
-                <label className={styles.label} htmlFor={`${uid}-now`}>{t('council.s.nowLabel', 'Where is it now?')}</label>
-                <p id={`${uid}-now-hint`} className={styles.hint}>
-                  {t('council.s.nowHint', 'For example: 3 of 14. If nobody knows yet, write that.')}
-                </p>
-                {need('now')}
-                <input
-                  ref={nowRef}
-                  id={`${uid}-now`}
-                  className={styles.input}
-                  type="text"
-                  value={now}
-                  maxLength={NOW_MAX}
-                  onChange={(e) => {
-                    set({ now: e.target.value });
-                    if (e.target.value.trim()) filled('now');
-                  }}
-                  {...hinted('now', `${uid}-now-hint`)}
-                />
-              </div>
-            </>
-          ) : (
-            <fieldset className={styles.group} aria-describedby={`${uid}-signs-hint`}>
-              <legend className={styles.label}>{t('pathway.solutions.signsLabel', 'How will we know it worked? (optional)')}</legend>
-              <p id={`${uid}-signs-hint`} className={styles.hint}>
-                {t('pathway.solutions.signsHint', 'Something people can see or count, for example: fewer lorries idling at 8 am.')}
-              </p>
-              {signs.map((s, i) => (
-                <input
-                  key={i}
-                  className={styles.input}
-                  type="text"
-                  value={s}
-                  maxLength={LINE_MAX}
-                  aria-label={t('pathway.solutions.signN', 'Sign {n}', { n: i + 1 })}
-                  onChange={(e) => set({ signs: signs.map((v, j) => (j === i ? e.target.value : v)) })}
-                />
               ))}
             </fieldset>
-          )}
 
-          <div className={styles.group}>
-            <p className={styles.label}>{t('pathway.solutions.sourcesLabel', 'Sources (optional)')}</p>
-            <SourcesInput value={sources} onChange={(next) => set({ sources: next })} attempt={sourceTry} />
+            {short ? (
+              <>
+                <div className={styles.group}>
+                  <label className={styles.label} htmlFor={`${uid}-count`}>{t('council.s.countLabel', 'What will we count to know it worked?')}</label>
+                  <p id={`${uid}-count-hint`} className={styles.hint}>
+                    {t('council.s.countHint', 'For example: schools with working safe water.')}
+                  </p>
+                  {need('count')}
+                  <input
+                    ref={countRef}
+                    id={`${uid}-count`}
+                    className={styles.input}
+                    type="text"
+                    value={count}
+                    maxLength={COUNT_MAX}
+                    onChange={(e) => {
+                      set({ count: e.target.value });
+                      if (e.target.value.trim()) filled('count');
+                    }}
+                    {...hinted('count', `${uid}-count-hint`)}
+                  />
+                </div>
+                <div className={styles.group}>
+                  <label className={styles.label} htmlFor={`${uid}-now`}>{t('council.s.nowLabel', 'Where is it now?')}</label>
+                  <p id={`${uid}-now-hint`} className={styles.hint}>
+                    {t('council.s.nowHint', 'For example: 3 of 14. If nobody knows yet, write that.')}
+                  </p>
+                  {need('now')}
+                  <input
+                    ref={nowRef}
+                    id={`${uid}-now`}
+                    className={styles.input}
+                    type="text"
+                    value={now}
+                    maxLength={NOW_MAX}
+                    onChange={(e) => {
+                      set({ now: e.target.value });
+                      if (e.target.value.trim()) filled('now');
+                    }}
+                    {...hinted('now', `${uid}-now-hint`)}
+                  />
+                </div>
+              </>
+            ) : (
+              <fieldset className={styles.group} aria-describedby={`${uid}-signs-hint`}>
+                <legend className={styles.label}>{t('pathway.solutions.signsLabel', 'How will we know it worked? (optional)')}</legend>
+                <p id={`${uid}-signs-hint`} className={styles.hint}>
+                  {t('pathway.solutions.signsHint', 'Something people can see or count, for example: fewer lorries idling at 8 am.')}
+                </p>
+                {signs.map((s, i) => (
+                  <input
+                    key={i}
+                    className={styles.input}
+                    type="text"
+                    value={s}
+                    maxLength={LINE_MAX}
+                    aria-label={t('pathway.solutions.signN', 'Sign {n}', { n: i + 1 })}
+                    onChange={(e) => set({ signs: signs.map((v, j) => (j === i ? e.target.value : v)) })}
+                  />
+                ))}
+              </fieldset>
+            )}
+
+            <div className={styles.group}>
+              <p className={styles.label}>{t('pathway.solutions.sourcesLabel', 'Sources (optional)')}</p>
+              <SourcesInput value={sources} onChange={(next) => set({ sources: next })} attempt={sourceTry} />
+            </div>
           </div>
 
           <p className={styles.note}>
@@ -507,7 +510,7 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
           {failure && <p role="alert" className={styles.error}>{failure}</p>}
           <div className={styles.actions}>
             {draft.hasText && (
-              <Button variant="secondary" onClick={() => draft.requestClose(close)}>
+              <Button variant="secondary" disabled={submitting} onClick={() => draft.requestClose(close)}>
                 {t('pathway.live.discard', 'Discard')}
               </Button>
             )}
