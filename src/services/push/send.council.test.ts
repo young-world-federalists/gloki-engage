@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { loadStubbed } from '../pilot/real/stubbed.testSupport.ts';
 import { deriveKeys, slotFor, unseal, type PushKeys } from './seal.ts';
 import type { RuleDeps } from './send.ts';
+import { readFileSync } from 'node:fs';
 import type { IssueRef, IssueWrite } from './onWrite.ts';
 import type { VotePlan } from '../../types/pathway';
 
@@ -20,10 +21,14 @@ const RELAY = 'https://relay.test';
 type Call = { method: string; path: string; body: Record<string, unknown> };
 const calls: Call[] = [];
 let relayDoes: 'answer' | 'throw' | 'hang' = 'answer';
+/** What to say next instead, to the requests this returns a status for. */
+let refuse: (call: Call) => number | undefined = () => undefined;
 globalThis.fetch = (async (url: string, init: RequestInit) => {
   calls.push({ method: init.method!, path: url.replace(RELAY, ''), body: JSON.parse(String(init.body)) });
   if (relayDoes === 'throw') throw new TypeError('down');
   if (relayDoes === 'hang') await new Promise(() => {});
+  const status = refuse(calls.at(-1)!);
+  if (status) return new Response('{"ok":false}', { status });
   return new Response('{"ok":true}');
 }) as typeof fetch;
 
@@ -33,12 +38,14 @@ const front = await loadStubbed<typeof import('./onWrite.ts')>('./onWrite.ts', i
   '/glokiEngageCommunity': { NO_PASS: 'none', issuePass: async () => pass },
   '/store': { get: async () => ({ reg: 'R'.repeat(22) }) },
 }, { VITE_PUSH_RELAY: `${RELAY}/`, VITE_PUSH_RELAY_KEY: 'key' });
-const { createRules } = (await import('./send.ts')) as typeof import('./send.ts');
+const { createRules, RETRY } = (await import('./send.ts')) as typeof import('./send.ts');
 
 let keys: PushKeys;
 beforeEach(async () => {
   calls.length = 0;
   relayDoes = 'answer';
+  refuse = () => undefined;
+  RETRY.waitsMs = [1, 1, 1];
   pass = 'the-pass';
   keys = await deriveKeys('the-pass', COMMUNITY);
 });
@@ -63,6 +70,8 @@ const plan = (close: number, over: Partial<VotePlan> = {}) => ({
 const act = (method: string, values: Record<string, unknown>): IssueWrite => ({ ...REF, method, values });
 const planWrite = (p: VotePlan) => act('set_property', { key: 'vote_plan', value: JSON.stringify(p) });
 const move = (stage: string) => act('set_stage', { stage });
+/** A secret vote that opened with the page still there: the relay's own opening is taken back. */
+const OPENED_SECRET = ['cancel', 'later 3', 'later 4', 'later 5', 'now 3'];
 const linkWrite = act('set_property', { key: 'secret_ballot', value: '{}' });
 
 /** What the relay was asked, with the sealed messages opened. */
@@ -146,8 +155,8 @@ test('a secret vote is announced when its ballot is linked, with the poll’s ow
   await rules.write(move('vote'));
   assert.equal(calls.length, 0);
   await rules.write(linkWrite);
-  assert.deepEqual(await codes(), ['later 4', 'later 5', 'now 3']);
-  assert.ok((await sent()).every((s) => (s as { e: number }).e === close));
+  assert.deepEqual(await codes(), OPENED_SECRET);
+  assert.ok((await sent()).every((s) => 'cancel' in s || s.e === close));
 });
 
 test('a secret vote is announced only once the boxes carry it', async () => {
@@ -158,10 +167,21 @@ test('a secret vote is announced only once the boxes carry it', async () => {
   await rules.write(move('vote'));
   const linked = rules.write(linkWrite);
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(calls.length, 0);
+  // Safe at the relay already, should the organizer close the page now: both reminders, and the
+  // opening itself a little later than the page would wait.
+  assert.deepEqual(await codes(), ['later 3', 'later 4', 'later 5']);
+  const held = (await sent()).find((s) => 'c' in s && s.c === 3) as { at: number; e: number; except?: string };
+  assert.equal(held.at, NOW + 240);
+  assert.equal(held.e, NOW + 72 * HOUR);
+  assert.equal(held.except, undefined);
   carried();
   await linked;
-  assert.deepEqual(await codes(), ['later 4', 'later 5', 'now 3']);
+  assert.deepEqual(await codes(), OPENED_SECRET);
+  // Sent first, taken back after; and both are one message, so a device shows one notice.
+  assert.deepEqual(calls.slice(-2).map((c) => c.method), ['POST', 'DELETE']);
+  assert.equal(calls.at(-1)!.body.slot, await slotFor(keys, ISSUE, 3));
+  const opened = await Promise.all(calls.filter((c) => c.body.sealed).map((c) => unseal(keys, String(c.body.sealed))));
+  assert.equal(new Set(opened.filter((m) => m.c === 3).map((m) => m.n)).size, 1);
 });
 
 test('a failed box check does not stop the notice', async () => {
@@ -169,7 +189,21 @@ test('a failed box check does not stop the notice', async () => {
   await rules.write(planWrite(plan(NOW + 48 * HOUR, { mode: 'secret' })));
   await rules.write(move('vote'));
   await rules.write(linkWrite);
-  assert.deepEqual(await codes(), ['later 4', 'later 5', 'now 3']);
+  assert.deepEqual(await codes(), OPENED_SECRET);
+});
+
+test('a page that wakes after the relay has said it does not say it again', async () => {
+  let now = NOW;
+  const rules = app({ now: () => now * 1000, pollClose: async () => NOW + 72 * HOUR, boxesCarry: async () => { now += 3600; } });
+  await rules.write(linkWrite);
+  assert.deepEqual(await codes(), ['later 3', 'later 4', 'later 5']);
+});
+
+test('a closing time that can be read only after the wait still gets its reminders', async () => {
+  const answers = [null, NOW + 72 * HOUR];
+  await app({ pollClose: async () => answers.shift() ?? null, boxesCarry: async () => {} }).write(linkWrite);
+  assert.deepEqual(await codes(), ['cancel', 'cancel', ...OPENED_SECRET]);
+  assert.equal((await sent()).filter((s) => 'c' in s && s.at === undefined && s.e === NOW + 72 * HOUR).length, 1);
 });
 
 test('a secret plan made open is announced then', async () => {
@@ -184,11 +218,68 @@ test('a secret plan made open is announced then', async () => {
   assert.deepEqual(await codes(), ['later 4', 'later 5', 'now 3']);
 });
 
-test('moving to the mandate takes both reminders back', async () => {
+test('a close beyond what the relay keeps takes the old notices back', async () => {
+  const rules = app();
+  await rules.write(planWrite(plan(NOW + 120 * HOUR)));
+  await rules.write(move('vote'));
+  calls.length = 0;
+  const far = NOW + 40 * 24 * HOUR;
+  await rules.write(planWrite(plan(NOW + 120 * HOUR, { changes: [{ at: iso(NOW), by: HOST.agent, closesAt: iso(far) }] })));
+  assert.deepEqual(await codes(), ['cancel', 'cancel']);
+  assert.deepEqual(calls.map((c) => c.body.slot).sort(), [await slotFor(keys, ISSUE, 4), await slotFor(keys, ISSUE, 5)].sort());
+});
+
+test('the app and the relay have the same limit for how far ahead a message may be', () => {
+  const [relay, send] = ['../../../tools/push-relay/relay.mjs', './send.ts'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8'));
+  assert.equal(/horizonDays: (\d+)/.exec(relay)![1], /HORIZON_S = (\d+) \* DAY_S/.exec(send)![1]);
+});
+
+test('a request the relay refuses for now is made again; one it does not understand is not', async () => {
+  let left = 2;
+  refuse = () => (left-- > 0 ? 429 : undefined);
+  await app().created(REF);
+  assert.deepEqual(await codes(), ['now 1', 'now 1', 'now 1']);
+  calls.length = 0;
+  refuse = () => 503;
+  await app().created(REF);
+  assert.equal(calls.length, 4);
+  calls.length = 0;
+  refuse = () => 400;
+  await app().created(REF);
+  assert.equal(calls.length, 1);
+});
+
+test('an announcement that failed is made at the next act on the vote, and the reminders stand meanwhile', async () => {
+  const rules = app();
+  await rules.write(planWrite(plan(NOW + 48 * HOUR)));
+  refuse = (call) => (call.method === 'POST' && call.body.at === undefined ? 503 : undefined);
+  await rules.write(move('vote'));
+  assert.deepEqual((await codes()).slice(0, 2), ['later 4', 'later 5']);
+  calls.length = 0;
+  refuse = () => undefined;
+  await rules.write(planWrite(plan(NOW + 48 * HOUR, { ballotAt: iso(NOW + 5) })));
+  assert.deepEqual(await codes(), ['later 4', 'later 5', 'now 3']);
+  calls.length = 0;
+  await rules.write(planWrite(plan(NOW + 48 * HOUR, { ballotAt: iso(NOW + 6) })));
+  assert.equal(calls.length, 0);
+});
+
+test('reminders that could not be set are set at the next act, without a second announcement', async () => {
+  const rules = app();
+  await rules.write(planWrite(plan(NOW + 48 * HOUR)));
+  refuse = (call) => (call.body.at !== undefined ? 503 : undefined);
+  await rules.write(move('vote'));
+  calls.length = 0;
+  refuse = () => undefined;
+  await rules.write(planWrite(plan(NOW + 48 * HOUR, { ballotAt: iso(NOW + 5) })));
+  assert.deepEqual(await codes(), ['later 4', 'later 5']);
+});
+
+test('moving to the mandate takes both reminders back, and an opening still waiting', async () => {
   await app().write(move('mandate'));
   assert.deepEqual(
     calls.map((c) => [c.method, c.path, c.body.slot]).sort(),
-    [['DELETE', '/v1/slot', await slotFor(keys, ISSUE, 4)], ['DELETE', '/v1/slot', await slotFor(keys, ISSUE, 5)]].sort(),
+    [['DELETE', '/v1/slot', await slotFor(keys, ISSUE, 3)], ['DELETE', '/v1/slot', await slotFor(keys, ISSUE, 4)], ['DELETE', '/v1/slot', await slotFor(keys, ISSUE, 5)]].sort(),
   );
 });
 
@@ -255,5 +346,5 @@ test('a planned date that nothing enforces is never announced as a closing time'
 
 test('a secret vote whose closing time cannot be read cancels the reminders set before it', async () => {
   await app({ pollClose: async () => null }).write(linkWrite);
-  assert.deepEqual(await codes(), ['cancel', 'cancel', 'now 3']);
+  assert.deepEqual(await codes(), ['cancel', 'cancel', 'cancel', 'later 3', 'now 3']);
 });

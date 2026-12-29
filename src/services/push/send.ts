@@ -23,6 +23,10 @@ const SOLUTION_GAP_S = 6 * HOUR_S;
 const OPEN_GAP_S = 30 * 60;
 const REMINDER_TTL_S = 12 * HOUR_S;
 const RELAY_TIMEOUT_MS = 10_000;
+/** The relay takes nothing for later than this (`horizonDays` in tools/push-relay/relay.mjs). */
+const HORIZON_S = 35 * DAY_S;
+/** How long to wait before asking again after no answer, 429 or 5xx. The relay counts requests by the minute. Tests shorten it. */
+export const RETRY = { waitsMs: [2000, 15_000, 60_000] };
 
 /** The codes of the messages (the worker's words are keyed by them). */
 export const CODE = { issueNew: 1, solutionNew: 2, voteOpen: 3, voteSoon: 4, voteClosed: 5 } as const;
@@ -46,8 +50,28 @@ export interface SendOptions {
   except?: string;
 }
 
+/**
+ * A request that has to arrive: asked again a few times, and an error when the relay did not take it.
+ * Asking twice sends once: the relay drops a repeat of the same `collapse` within its gap, and a slot holds one message.
+ */
+async function insist(method: string, path: string, body: unknown): Promise<void> {
+  for (const wait of [...RETRY.waitsMs, null]) {
+    const answer = await relay(method, path, body).catch(() => null);
+    if (answer?.ok) return;
+    if (wait === null || (answer && answer.status !== 429 && answer.status < 500)) {
+      throw new Error(`the relay did not take it (${answer?.status ?? 'no answer'})`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+}
+
+/** Waits for all of it, then fails if any part did: one message that is lost takes no other with it. */
+async function each(...work: (Promise<void> | null)[]): Promise<void> {
+  for (const part of await Promise.allSettled(work)) if (part.status === 'rejected') throw part.reason;
+}
+
 async function post(keys: PushKeys, msg: PushMessage, options: SendOptions, later?: { at: number; slot: string }): Promise<void> {
-  await relay('POST', '/v1/send', { mailbox: keys.mailbox, sealed: await seal(keys, msg), ...options, ...later });
+  await insist('POST', '/v1/send', { mailbox: keys.mailbox, sealed: await seal(keys, msg), ...options, ...later });
 }
 
 export const sendNow = (keys: PushKeys, msg: PushMessage, options: SendOptions): Promise<void> => post(keys, msg, options);
@@ -57,7 +81,7 @@ export const schedule = (keys: PushKeys, msg: PushMessage, at: number, slot: str
   post(keys, msg, options, { at, slot });
 
 export async function cancel(keys: PushKeys, slot: string): Promise<void> {
-  await relay('DELETE', '/v1/slot', { mailbox: keys.mailbox, slot });
+  await insist('DELETE', '/v1/slot', { mailbox: keys.mailbox, slot });
 }
 
 // ─── The rules ──────────────────────────────────────────────────────────────
@@ -95,9 +119,12 @@ interface Plan {
 interface Known {
   plan?: Plan;
   voting?: boolean;
+  /** Whether "Voting has opened" went out. False: it was tried and failed. Absent: this page does not know. */
   announced?: boolean;
-  /** The closing time the notices now stand on (seconds). */
+  /** The closing time the reminders at the relay now stand on (seconds). */
   close?: number;
+  /** This page has asked for reminders before, so the relay may hold some. */
+  reminded?: boolean;
 }
 
 function planOf(plan: VotePlan): Plan {
@@ -110,6 +137,9 @@ function planOf(plan: VotePlan): Plan {
 // how often it asks. After that it goes out anyway: the vote page names a box that is missing.
 const BOXES_WAIT_MS = 3 * 60_000;
 const BOXES_RETRY_MS = 15_000;
+// The relay itself says "Voting has opened" at this time, should the organizer's page be gone by
+// then. Later than BOXES_WAIT_MS, so that a page that is still open is normally done before it.
+const OPEN_FALLBACK_S = 4 * 60;
 
 export function createRules(deps: RuleDeps) {
   const issues = new Map<string, Known>();
@@ -133,56 +163,90 @@ export function createRules(deps: RuleDeps) {
   }
 
   async function immediate(keys: PushKeys, code: number, issue: IssueRef, scope: string, gap: number, e?: number): Promise<void> {
+    await say(keys, newMessage(code, seconds(), { i: address(issue), e }), scope, gap);
+  }
+
+  async function say(keys: PushKeys, msg: PushMessage, scope: string, gap: number): Promise<void> {
     const except = await deps.ownReg(keys.mailbox).catch(() => undefined);
-    const msg = newMessage(code, seconds(), { i: address(issue), e });
     await sendNow(keys, msg, { collapse: await collapseFor(keys, scope), gap, ...(except ? { except } : {}) });
   }
 
   // The reminders go to every device, the sender's too: nobody is told of their own act by them.
-  async function reminders(keys: PushKeys, issue: IssueRef, close: number, when: 'open' | 'change'): Promise<void> {
+  async function reminders(keys: PushKeys, issue: IssueRef, entry: Known, close: number, when: 'open' | 'change'): Promise<void> {
     const now = seconds();
     if (close <= now) return;
+    const before = when === 'change' || entry.reminded;
+    entry.reminded = true;
+    entry.close = undefined;
+    const takeBack = async (code: number) => cancel(keys, await slotFor(keys, issue.issueId, code));
     const soon = close - DAY_S;
     const wanted = when === 'open' ? close - now >= REMINDER_MIN_S : soon > now + HOUR_S;
-    const at = async (code: number, time: number, name: string, ttl?: number) =>
-      schedule(keys, newMessage(code, time, { i: address(issue), e: close }), time, await slotFor(keys, issue.issueId, code), {
+    const at = async (code: number, time: number, name: string, ttl?: number) => {
+      // The relay would ignore it and may still hold one for an earlier time: no notice, not a wrong one.
+      if (time - now > HORIZON_S) return takeBack(code);
+      return schedule(keys, newMessage(code, time, { i: address(issue), e: close }), time, await slotFor(keys, issue.issueId, code), {
         collapse: await collapseFor(keys, `${name}|${issue.issueId}`),
         gap: 0,
         ...(ttl ? { ttl } : {}),
       });
-    await Promise.all([
-      wanted
-        ? at(CODE.voteSoon, soon, 'soon', REMINDER_TTL_S)
-        : when === 'change'
-          ? slotFor(keys, issue.issueId, CODE.voteSoon).then((slot) => cancel(keys, slot))
-          : null,
+    };
+    await each(
+      wanted ? at(CODE.voteSoon, soon, 'soon', REMINDER_TTL_S) : before ? takeBack(CODE.voteSoon) : null,
       at(CODE.voteClosed, close, 'closed'),
-    ]);
+    );
+    // Only now: after a failure the next act on the vote sets them again.
+    entry.close = close;
   }
 
   /** Voting can be done now: says so, once, and sets the reminders. */
   async function opened(issue: IssueRef, entry: Known, close: number | undefined): Promise<void> {
-    entry.announced = true;
-    entry.close = close;
     const keys = await deps.keysFor(issue);
     if (!keys) return;
-    await Promise.all([
-      immediate(keys, CODE.voteOpen, issue, `open|${issue.issueId}`, OPEN_GAP_S, close),
-      close === undefined ? null : reminders(keys, issue, close, 'open'),
-    ]);
+    entry.announced = false;
+    await each(
+      immediate(keys, CODE.voteOpen, issue, `open|${issue.issueId}`, OPEN_GAP_S, close).then(() => {
+        entry.announced = true;
+      }),
+      close === undefined ? null : reminders(keys, issue, entry, close, 'open'),
+    );
   }
 
   /** A running vote's closing time may have changed: the reminders are set again. */
   async function moved(issue: IssueRef, entry: Known, close: number | undefined): Promise<void> {
     entry.announced = true;
     if (close === undefined || close === entry.close) return;
-    entry.close = close;
     const keys = await deps.keysFor(issue);
-    if (keys) await reminders(keys, issue, close, 'change');
+    if (keys) await reminders(keys, issue, entry, close, 'change');
   }
 
-  async function cancelReminders(keys: PushKeys, issueId: string): Promise<void> {
-    await Promise.all([CODE.voteSoon, CODE.voteClosed].map(async (code) => cancel(keys, await slotFor(keys, issueId, code))));
+  async function cancelSlots(keys: PushKeys, issueId: string, entry: Known, codes: number[]): Promise<void> {
+    entry.close = undefined;
+    await each(...codes.map(async (code) => cancel(keys, await slotFor(keys, issueId, code))));
+  }
+  const REMINDERS: number[] = [CODE.voteSoon, CODE.voteClosed];
+
+  /**
+   * "Voting has opened" for a secret vote, once the boxes carry it. The relay is given the same
+   * message for a little later first, and it is taken back once sent: an organizer who closes the
+   * page meanwhile still has it said. That one goes to their own device too. Should both go out,
+   * they are one message, so a device shows one notice.
+   */
+  async function sayOnceCarried(keys: PushKeys, issue: IssueRef, close: number | undefined, carried: () => Promise<number | undefined>): Promise<void> {
+    const msg = newMessage(CODE.voteOpen, seconds(), { i: address(issue), e: close });
+    const scope = `open|${issue.issueId}`;
+    const slot = await slotFor(keys, issue.issueId, CODE.voteOpen);
+    const at = seconds() + OPEN_FALLBACK_S;
+    const held = await schedule(keys, msg, at, slot, { collapse: await collapseFor(keys, scope), gap: 0 }).then(() => true, () => false);
+    const e = await carried();
+    // A phone that put the page to sleep wakes it later: the relay has said it by now.
+    if (held && seconds() >= at) return;
+    try {
+      await say(keys, { ...msg, t: seconds(), ...(e === undefined ? {} : { e }) }, scope, OPEN_GAP_S);
+    } catch (err) {
+      if (held) return; // the relay still says it
+      throw err;
+    }
+    if (held) await cancel(keys, slot).catch(() => {});
   }
 
   async function onStage(write: IssueWrite, entry: Known): Promise<void> {
@@ -191,7 +255,7 @@ export function createRules(deps: RuleDeps) {
       entry.voting = false;
       const keys = await deps.keysFor(write);
       if (!keys) return;
-      await cancelReminders(keys, write.issueId);
+      await cancelSlots(keys, write.issueId, entry, [CODE.voteOpen, ...REMINDERS]);
       return;
     }
     if (stage !== 'vote') return;
@@ -218,7 +282,7 @@ export function createRules(deps: RuleDeps) {
       entry.voting || plan.moved || (entry.voting === undefined && plan.mode === 'open' && (await deps.readIssue(write)).stage === 'vote');
     if (!running || plan.mode === 'secret') return;
     entry.voting = true;
-    if (entry.announced || plan.moved) await moved(write, entry, plan.close);
+    if (entry.announced || (plan.moved && entry.announced === undefined)) await moved(write, entry, plan.close);
     else await opened(write, entry, plan.close);
   }
 
@@ -226,15 +290,33 @@ export function createRules(deps: RuleDeps) {
   // organizer picks a new time when the planned one is too close.
   async function onBallotLink(write: IssueWrite, entry: Known): Promise<void> {
     entry.voting = true;
-    if (!entry.announced) await deps.boxesCarry?.(write, write.values?.value).catch(() => {});
-    const close = (await deps.pollClose(write, write.values?.value).catch(() => null)) ?? undefined;
-    if (close === undefined) {
-      // When it closes is not known: reminders set for the open vote it was before must not go out.
-      const keys = await deps.keysFor(write);
-      if (keys) await cancelReminders(keys, write.issueId);
-    }
-    if (entry.announced) await moved(write, entry, close);
-    else await opened(write, entry, close);
+    const pollClose = async () => (await deps.pollClose(write, write.values?.value).catch(() => null)) ?? undefined;
+    const close = await pollClose();
+    if (entry.announced && close !== undefined) return moved(write, entry, close);
+    const keys = await deps.keysFor(write);
+    if (!keys) return;
+    // When it closes is not known: reminders set for the open vote it was before must not go out.
+    const remind = (to: number | undefined) =>
+      to === undefined ? cancelSlots(keys, write.issueId, entry, REMINDERS) : reminders(keys, write, entry, to, 'open');
+    // The reminders do not wait for the boxes: the organizer may close the page at any moment.
+    const reminded = remind(close);
+    if (entry.announced) return reminded;
+    entry.announced = false;
+    let late: Promise<void> | null = null;
+    const said = sayOnceCarried(keys, write, close, async () => {
+      if (!deps.boxesCarry) return close;
+      await deps.boxesCarry(write, write.values?.value).catch(() => {});
+      if (close !== undefined) return close;
+      // It could not be read at the start: once more, after the wait.
+      const read = await pollClose();
+      if (read !== undefined) late = reminded.catch(() => {}).then(() => remind(read));
+      late?.catch(() => {}); // it is waited for below
+      return read;
+    }).then(() => {
+      entry.announced = true;
+    });
+    await each(reminded, said);
+    await late;
   }
 
   return {

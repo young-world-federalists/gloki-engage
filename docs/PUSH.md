@@ -25,7 +25,7 @@ pilot or the beta, and never in demo mode.
 | Who | Can see |
 |---|---|
 | Whoever runs the relay's machine | Which devices share a mailbox, their push addresses, network addresses, when messages go out, which registered device sent one, scheduled times (a vote's closing), and so often what kind of act it was. Not the message. |
-| Apple, Google, Mozilla, Microsoft | That this device got something from Gloki, and when. |
+| Apple, Google, Mozilla, Microsoft | That this device got something from Gloki, and when, and whether it takes the place of an earlier one (the `Topic`, which is the device's own: nothing in it is the same for two devices). By comparing times they can still guess which devices share a community, since its devices get a message at about the same moment. |
 | Anyone at the device's screen | The notice. With "Show names" on, the community and the issue. |
 
 ## Limits
@@ -34,7 +34,10 @@ pilot or the beta, and never in demo mode.
   read the messages and send their own. The sealing protects against the relay and outsiders.
 - The community's pass never changes: someone who leaves can still derive the keys.
 - Whoever runs the relay could send a notice in their own words, or drop, delay or repeat one.
-- A notice can be lost: it is not a record of anything.
+- A notice can be lost: it is not a record of anything. The app asks the relay again for a minute or so when it
+  does not answer or is busy, and at the next act on the same vote while the page stays open; after that nobody is told.
+- The relay keeps nothing for more than 35 days ahead. A vote that closes later than that gets no "Voting has closed",
+  and past 36 days no "closes tomorrow" either; moving a close that far takes the notices of the old time back.
 - On an iPhone notifications work only from the home screen icon.
 
 ## Where the relay runs
@@ -76,7 +79,17 @@ A notice the worker cannot open, or that is over 48 hours old says
 A message that comes twice shows the same notice in the same place. The issue's secret vote is
 announced when its ballot is linked, not at the move to Vote: until then nobody can cast. Where two
 boxes seal ballots, the organizer's page also waits until both boxes read the vote (`boxesCarry` in
-`services/push/send.ts`, at most three minutes), since a ballot waits for both. After that it goes out anyway.
+`services/push/send.ts`, about three minutes), since a ballot waits for both. After that it goes out anyway.
+
+The organizer need not keep the page open for that. As soon as the ballot is linked the relay holds both
+reminders, and "Voting has opened" for four minutes later (`sayOnceCarried`). When the boxes agree the page sends
+it at once and takes the held one back; if the page is gone, the relay sends the held one. The relay does not keep
+who a held message is from, so in that case the organizer's own device is told too.
+
+A reminder that reaches a phone late, on the closing day itself, says "Voting closes today".
+
+A tap on a notice hands the address to an open Gloki page, which answers. If none answers within a second (the
+sign-in page, or one still loading) the worker sends that window to the address itself.
 
 ## Adding a message
 

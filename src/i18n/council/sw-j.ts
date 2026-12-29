@@ -59,6 +59,8 @@ const sw: Dictionary = {
   'council.j.notice.4.body': "Kama bado hujapiga kura, unaweza hadi {time}.",
   'council.j.notice.4.named.title': "{community}: kupiga kura kunafungwa kesho",
   'council.j.notice.4.named.body': "Kama bado hujapiga kura, unaweza hadi {time}.",
+  'council.j.notice.4.today.title': "Upigaji kura unafungwa leo",
+  'council.j.notice.4.today.named.title': "{community}: upigaji kura unafungwa leo",
   'council.j.notice.5.title': "Kupiga kura kumefungwa",
   'council.j.notice.5.body': "Fungua Gloki uone kinachofuata.",
   'council.j.notice.5.named.title': "{community}: kupiga kura kumefungwa",
