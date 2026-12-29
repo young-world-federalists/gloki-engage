@@ -1898,6 +1898,8 @@ const fr: Dictionary = {
   'members.you': 'Vous',
   'error.network': 'Vérifiez votre connexion et réessayez.',
   'error.windowClosed': 'La fenêtre de votre nœud a été fermée avant que nous ayons une réponse. Nous ne savons pas si l’action a abouti. Rechargez la page pour vérifier avant de réessayer.',
+  'error.noAnswer': 'Nous n’avons pas reçu de réponse. Nous ne savons pas si l’action a abouti. Vérifiez votre connexion, puis rechargez la page pour voir ce qu’il en est avant de réessayer.',
+  'error.otherAccount': 'Vous avez approuvé avec un autre compte que celui que vous utilisez ici. L’action n’a donc pas été faite pour ce compte. Déconnectez-vous, puis reconnectez-vous avec le compte que vous voulez utiliser.',
   'error.popupBlocked': 'Votre navigateur a bloqué la fenêtre de votre nœud. Appuyez de nouveau sur le bouton.',
   'error.signedOut': 'Votre session est fermée. Reconnectez-vous, puis réessayez.',
   'error.notFound': 'Introuvable sur le réseau. Cela vient peut-être d’une version plus ancienne de l’application.',

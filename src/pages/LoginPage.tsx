@@ -14,6 +14,8 @@ import { accountKindLabel } from '../components/onboarding/accountKinds';
 import ProvenanceLine from '../components/identity/ProvenanceLine';
 import SignedOutTop from '../components/identity/SignedOutTop';
 import { openNode } from '../services/ibc';
+import { isUnreachable } from '../services/errorText';
+import { readStoredUser } from '../services/storedUser';
 import { pilotSignIn } from '../components/pilot/join/signIn';
 import InviteOnlyNote from '../components/pilot/join/InviteOnlyNote';
 import { APPLICATION_SERVER_URL } from '../services/applicationServer';
@@ -92,20 +94,29 @@ function signInProblem(error: unknown): SignInProblem {
   if (text.includes('approval window was blocked') || text.includes('blocked the approval window')) return { kind: 'blocked' };
   if (text.includes('did not approve') || text.includes('user denied')) return { kind: 'declined' };
   if (text.includes('did not sign you in')) return { kind: 'refused' };
-  if (error instanceof TypeError || /failed to fetch|networkerror|load failed|timed? ?out/.test(text)) {
+  if (isUnreachable(error)) {
     return { kind: 'unreachable', detail };
   }
   return { kind: 'generic', detail };
 }
 
+/** What this browser keeps under `key`; null also when its storage is blocked. */
+function storedText(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 /** The reason a session ended on its own (AuthContext leaves it in localStorage), read once. */
 function storedProblem(): SignInProblem | null {
-  const stored = localStorage.getItem('loginError');
+  const stored = storedText('loginError');
   if (stored === null) return null;
   const problem = signInProblem(stored);
   // A stored session that could not resume: the person only has to sign in again.
   // A first sign-in that failed after the node answered keeps the general words.
-  const fromLogin = localStorage.getItem('loginErrorFrom') === 'login';
+  const fromLogin = storedText('loginErrorFrom') === 'login';
   return problem.kind === 'generic' && !fromLogin ? { kind: 'again' } : problem;
 }
 
@@ -130,9 +141,9 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const [homeFirst, setHomeFirst] = useState(() => place.kind === 'iphone' && !staysInBrowser() && !signedInHereBefore());
   // In the icon, signed out, nothing opened yet: the invitation comes in by paste.
   const pasteHere = place.kind === 'installed' && invite === null && !(pilot?.invited ?? false);
-  const [serverUrl, setServerUrl] = useState(pilot?.node ?? DEFAULT_SERVER_URL);
+  const [serverUrl, setServerUrl] = useState(() => pilot?.node ?? readStoredUser()?.serverUrl ?? DEFAULT_SERVER_URL);
   const [serverUrlHistory, setServerUrlHistory] = useState<string[]>(() => {
-    const history = localStorage.getItem('serverUrlHistory');
+    const history = storedText('serverUrlHistory');
     let historyArray: string[] = [];
 
     if (history) {
@@ -207,8 +218,12 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
 
   // Clear the stored error after its initial value has been loaded into state.
   useEffect(() => {
-    localStorage.removeItem('loginError');
-    localStorage.removeItem('loginErrorFrom');
+    try {
+      localStorage.removeItem('loginError');
+      localStorage.removeItem('loginErrorFrom');
+    } catch {
+      /* storage blocked: nothing to clear */
+    }
   }, []);
 
   const validateServerUrl = (value: string): string | null => {
@@ -231,7 +246,8 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     if (validateServerUrl(url) === null && url) openNode(url).catch(() => {});
   };
   useEffect(() => {
-    prepareNode(DEFAULT_SERVER_URL);
+    // A session kept while its node was away is on that node: preparing another one would destroy it.
+    prepareNode(serverUrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

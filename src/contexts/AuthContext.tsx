@@ -6,8 +6,14 @@ import type { AppDispatch, RootState } from '../store';
 import { buildFlowContractsScope, hydrateContracts } from '../components/collaboration/flows/shared/flowContractsSlice';
 import { setDigitalAgentScope } from '../components/identity/agent/digitalAgentStore';
 import { buildNotificationsScope, hydrateNotifications } from '../store/slices/notificationsSlice';
+import { hydratePreferences } from '../store/slices/preferencesSlice';
 import { eventStreamService } from '../services/eventStream';
-import { resume, signIn, signOut } from '../services/ibc';
+import { endSession, resume, signIn, signOut } from '../services/ibc';
+import { isUnreachable } from '../services/errorText';
+import { parseStoredUser, readStoredUser } from '../services/storedUser';
+import { forgetInvite } from '../utils/inviteMessage';
+// The one small module, not the pilot's whole facade: this file is in every build's first load.
+import { forgetInvite as forgetRoundInvite } from '../services/pilot/invite';
 import { clearOrganization } from '../services/organizationActor';
 import { notifyOrganizationChanged } from '../hooks/useOrganization';
 import { clearAllDrafts } from '../services/drafts';
@@ -18,17 +24,18 @@ import { pushOffered } from '../services/push/config';
 import { AuthContext, type AuthContextType } from './useAuth';
 import { getStoredLocale, translate } from '../i18n';
 
-/** The signed-in identity saved by `login`, or null (a broken entry is dropped). */
-function readStoredUser(): { publicKey: string; serverUrl: string } | null {
-  const stored = localStorage.getItem('user');
-  if (!stored) return null;
+/** Writes an entry of the browser's storage (null removes it). Storage that is blocked keeps nothing, and that is not a failure. */
+function store(key: string, value: string | null): void {
   try {
-    return JSON.parse(stored);
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
   } catch {
-    localStorage.removeItem('user');
-    return null;
+    /* the browser keeps nothing: a reload asks to sign in again */
   }
 }
+
+/** Tells this browser's other tabs that the person signed out here. Written and removed at once: only the event matters. */
+const SIGNED_OUT_KEY = 'gloki.signedOut';
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -62,6 +69,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // on the same browser (these keys used to be global).
     setDigitalAgentScope(flowScopeKey);
     dispatch(hydrateNotifications({ scopeKey: notificationsScopeKey }));
+    dispatch(hydratePreferences({ agent: user.publicKey }));
     if (!user.publicKey || !user.serverUrl) return undefined;
     return startNotificationRuntime({ serverUrl: user.serverUrl, publicKey: user.publicKey });
   }, [dispatch, user.publicKey, user.serverUrl]);
@@ -95,16 +103,38 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         // A node that does not answer is not a session that ended: the stored
         // session stays, so a reload resumes it once the node is back. Any other
         // failure drops it. (The same test as the sign-in page's "unreachable".)
-        const unreachable = err instanceof TypeError || /failed to fetch|networkerror|load failed|timed? ?out/i.test(message);
-        if (!unreachable) localStorage.removeItem('user');
-        localStorage.setItem('loginError', message);
-        localStorage.removeItem('loginErrorFrom');
+        if (!isUnreachable(err)) store('user', null);
+        // Only the text is left for the sign-in page: it says so where the words alone would not.
+        store('loginError', isUnreachable(err) && !isUnreachable(message) ? `unreachable: ${message}` : message);
+        store('loginErrorFrom', null);
+        endSession();
         // They have an account: the sign-in page must not offer to create one.
         setBetaDoor(null);
         dispatch(setCurrentUser(null));
       })
       .finally(() => setIsLoading(false));
   }, [dispatch, storedUser]);
+
+  // Another tab signed out, or signed in as someone else: this one must not go
+  // on reading and posting as the person before. A fresh page starts as the
+  // browser now stands. A session another tab could not resume says nothing
+  // about this one, so an entry that is only gone is left alone.
+  const here = user.publicKey ?? (isLoading ? storedUser?.publicKey : null);
+  useEffect(() => {
+    if (!here) return undefined;
+    const me = here.toLowerCase();
+    const onStorage = (e: StorageEvent) => {
+      const now = e.key === 'user' ? parseStoredUser(e.newValue) : null;
+      const signedOut = e.key === SIGNED_OUT_KEY && e.newValue !== null;
+      if (!signedOut && (!now || now.publicKey.toLowerCase() === me)) return;
+      endSession();
+      clearPendingAsk();
+      clearAllDrafts();
+      window.location.reload();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [here]);
 
   // From a click: the user signs in on their node's page (a popup), which
   // creates their identity there if they are new.
@@ -121,15 +151,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setIsLoading(true);
       dispatch(setCurrentUser({ publicKey, serverUrl }));
       await dispatch(initializeUser()).unwrap();
-      localStorage.setItem('user', JSON.stringify({ publicKey, serverUrl }));
+      store('user', JSON.stringify({ publicKey, serverUrl }));
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       // After the node answered, the signed-out page has left the screen and
       // mounts again now: leave it the reason, the way a failed resume does.
       if (signedIn) {
-        localStorage.setItem('loginError', error.message);
+        endSession();
+        store('loginError', error.message);
         // Not a session that ended: the page must not say "sign in again".
-        localStorage.setItem('loginErrorFrom', 'login');
+        store('loginErrorFrom', 'login');
       }
       dispatch(setCurrentUser(null));
       throw error;
@@ -140,7 +171,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem('user');
+    store('user', null);
+    store(SIGNED_OUT_KEY, String(Date.now()));
+    store(SIGNED_OUT_KEY, null);
+    // An invitation not finished yet can hold a key that lets one person in: not for the next person.
+    forgetInvite();
+    forgetRoundInvite();
     // The person a newcomer came to ask is kept for the tab: not for the next person.
     clearPendingAsk();
     // The door they joined through is spent. Left behind, it would open "Create
