@@ -16,6 +16,7 @@
 // person can move to a demo page while one of these is still under way.
 import { store } from '../../../store';
 import { currentAgent, join, myContracts, read, type ContractHost } from '../../ibc';
+import { errorCode as thrownCode } from '../../errorText';
 import { COMMUNITY } from '../../contractSources';
 import { hostedContract, type HostedContract } from '../../contractHosts';
 import {
@@ -57,6 +58,13 @@ export function pilotError(code: string, words: string, cause?: unknown): Error 
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
+/** The codes `services/ibc.ts` puts on what it throws that say more than any message, as the pilot's own. */
+const BY_CODE = new Map<string | undefined, string>([
+  ['no-answer', 'no answer came, so nobody knows whether it went through'],
+  ['other-account', 'it was approved with another account'],
+  ['unreachable', 'the server could not be reached'],
+]);
+
 /** What the node, the contracts and the approval page say, as codes. The first match counts. */
 const KNOWN: [RegExp, string, string][] = [
   // Closed, or answered with "Not now" on the node's page.
@@ -78,6 +86,9 @@ export async function coded<T>(work: () => Promise<T>): Promise<T> {
   } catch (err) {
     const message = messageOf(err);
     if (message.startsWith('pilot/')) throw err;
+    const code = thrownCode(err);
+    const words = BY_CODE.get(code);
+    if (code && words) throw pilotError(code, words, err);
     const known = KNOWN.find(([pattern]) => pattern.test(message));
     throw known ? pilotError(known[1], known[2], err) : pilotError('failed', message, err);
   }
