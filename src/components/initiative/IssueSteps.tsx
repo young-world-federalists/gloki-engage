@@ -43,6 +43,8 @@ interface IssueStepsProps {
   timetable?: Timetable | null;
   /** Short issues: the community's members, when known. Under three, the rule's "at least two" is not true and is not said. */
   members?: number | null;
+  /** At the Vote: its result shows by itself at the close (a kept closing time, or a secret vote), so nobody moves the issue on. */
+  endsByItself?: boolean;
   className?: string;
 }
 
@@ -77,7 +79,7 @@ const PlannedDates: React.FC<{ timetable: Timetable; stage: Step }> = ({ timetab
   );
 };
 
-const IssueSteps: React.FC<IssueStepsProps> = ({ stage, movers = '', voteRule = 'verified', counts, timetable, members, className }) => {
+const IssueSteps: React.FC<IssueStepsProps> = ({ stage, movers = '', voteRule = 'verified', counts, timetable, members, endsByItself = false, className }) => {
   const { t, tn } = useI18n();
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -217,7 +219,7 @@ const IssueSteps: React.FC<IssueStepsProps> = ({ stage, movers = '', voteRule = 
               );
             })}
           </ol>
-          {stage !== 'mandate' && movers && (
+          {stage !== 'mandate' && !(stage === 'vote' && endsByItself) && movers && (
             <p className={styles.rule}>
               {t('pathway.issue.onlyMover', 'Only {mover} can move the issue to the next step. It cannot go back a step.', { mover: movers })}
             </p>

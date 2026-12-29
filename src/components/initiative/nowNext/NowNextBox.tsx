@@ -21,7 +21,7 @@ import { reconnectStream } from '../../../services/ibc';
 import { pageStatus } from '../../../services/liveSync';
 import { isDemoDataMode } from '../../../services/dataMode';
 import { useDemoLink } from '../../../hooks/useDemoMode';
-import { progress } from '../../../services/pathway/progress';
+import { leftStepView, progress } from '../../../services/pathway/progress';
 import { resultIsOut } from '../../../services/pathway/plan';
 import { everyoneVoted, isPast, nextShown, secondsMissing, voteClosedNow } from '../../../services/pathway/moveEffects';
 import { BOX, SHORT, msg, msgText, msgsText } from '../../../services/pathway/progressMessages';
@@ -34,7 +34,7 @@ import CatchUpLine from './CatchUpLine';
 import { useCatchUp } from './useCatchUp';
 import LiveNotice from './LiveNotice';
 import MoveOnPanel from './MoveOnPanel';
-import { heldBack, openWithCapital } from './moving';
+import { heldBack, isOwnMove, openWithCapital } from './moving';
 import ShareMessageButton from './ShareMessageButton';
 import type { VoteStarted } from './StartVoteSheet';
 import { useProgressInput, type BoxFacts, type NowNextState } from './useProgressInput';
@@ -237,7 +237,12 @@ export default function NowNextBox({
   const demo = isDemoDataMode();
   const state = useProgressInput(issueId, communityId, { facts });
   const { input, format, snapshot } = state;
-  const view = boxView(state);
+  // Someone else moved the issue and the page still shows the step before. (During this page's own move
+  // the panel keeps its row as it is.)
+  const held = heldBack(state);
+  const own = isOwnMove(issueId, snapshot.liveStage) || (!!state.short && isOwnMove(issueId, 'discussion'));
+  const current = boxView(state);
+  const view = current && held && !own ? leftStepView(current) : current;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [boxEl, setBoxEl] = useState<HTMLElement | null>(null);
   const news = useCatchUp(state, remember);
@@ -267,7 +272,6 @@ export default function NowNextBox({
 
   // The step on screen and the live one can be the same step of a short issue (its solutions are open
   // in both): the page takes the new one at once, with no notice.
-  const held = heldBack(state);
   const caughtUp = snapshot.loadState === 'ready' && snapshot.propertiesKnown && !held && snapshot.liveStage !== snapshot.shownStage;
   const { show } = snapshot;
   useEffect(() => {

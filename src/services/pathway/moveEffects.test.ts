@@ -2,7 +2,7 @@
 //   npm run test:pathway
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { moveEffects, nextMove, type MoveFacts } from './moveEffects.ts';
+import { moveEffects, nextMove, whoseMove, type MoveFacts } from './moveEffects.ts';
 import { MOVING, pathwayFormat } from './progressMessages.ts';
 import { voteRules } from './decisions.ts';
 import { translatePlural, interpolate } from '../../i18n/plural.ts';
@@ -235,4 +235,12 @@ test('Publish an open vote after its fixed close: no more votes can come, so no 
 test('an id with no words is quoted as itself', () => {
   const e = moveEffects('startVote', input({ stage: 'proposals' }), { ballot: { on: ['zz'], off: [] } }, FMT);
   assert.equal(say(e.does[0]), '1 solution goes on the ballot: “zz”.');
+});
+
+test('two movers at once: a refused press moved nothing; after a lost answer the record says whose move it was', () => {
+  assert.equal(whoseMove('refused', null, '0xAb'), 'other');
+  assert.equal(whoseMove('refused', { by: '0xCd' }, '0xAb'), 'other');
+  assert.equal(whoseMove('lost', { by: '0xCd' }, '0xAb'), 'other');
+  assert.equal(whoseMove('lost', { by: '0xaB' }, '0xAb'), 'mine');
+  assert.equal(whoseMove('lost', null, '0xAb'), 'unrecorded');
 });

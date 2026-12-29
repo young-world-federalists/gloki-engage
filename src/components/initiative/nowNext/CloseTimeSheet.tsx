@@ -81,7 +81,8 @@ function Body({ onClose, state }: Omit<CloseTimeSheetProps, 'open'>) {
           legend={t('pathway.nowNext.newClose', 'New closing time')}
           chips={chips}
           value={pick}
-          onChange={(v) => { setPick(v.kind === 'pick' && !v.text && current ? { kind: 'pick', text: localText(new Date(currentMs + DAY_MS).toISOString(), true) } : v); setError(null); }}
+          // "Pick a date" starts from a day later. While it is picked, an empty value is a date half typed: left alone.
+          onChange={(v) => { setPick(v.kind === 'pick' && !v.text && current && pick.kind !== 'pick' ? { kind: 'pick', text: localText(new Date(currentMs + DAY_MS).toISOString(), true) } : v); setError(null); }}
           pickLabel={t('pathway.nowNext.pickDateTime', 'Pick a date and time')}
           fieldLabel={t('pathway.nowNext.dateTimeField', 'Date and time, in your time zone')}
           withTime

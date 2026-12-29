@@ -2,7 +2,7 @@
 //   npm run test:pathway
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { progress } from './progress.ts';
+import { leftStepView, progress } from './progress.ts';
 import { moveEffects, moveRefusal, nextMove, nextShown, type MoveFacts } from './moveEffects.ts';
 import { BOX, MOVING, SHORT, eitherOf, pathwayFormat, plannedDays, shortFormat } from './progressMessages.ts';
 import { shortSecondsNeeded, type Timetable } from './shortPath.ts';
@@ -395,4 +395,18 @@ test('planned dates: a day each, with the time where two fall on one day in the 
   assert.deepEqual(plannedDays(oneDay, FMT), ['Fri 8 Jan, 10:00 EAT', AGREE, 'Sat 9 Jan']);
   // The same moments on two days somewhere else.
   assert.deepEqual(plannedDays(oneDay.slice(0, 2), pathwayFormat('en', undefined, 'Pacific/Auckland')), ['Fri 8 Jan', 'Sat 9 Jan']);
+});
+
+test('while the page still shows a step the issue has left, that step asks for nothing more', () => {
+  const agreed = leftStepView(box({ now: AFTER, counts: { seconds: 3 } }));
+  assert.equal(status(agreed), MET);
+  assert.deepEqual([you(agreed), agreed.action, agreed.remind, agreed.authorRow], [null, null, false, null]);
+  const solutions = leftStepView(box({ stage: 'proposals', now: LATE }));
+  assert.doesNotMatch(status(solutions), /Waiting|vote/i);
+  assert.equal(solutions.action, null);
+  // The people who move it on keep their row, without the move of the step before.
+  const mover = leftStepView(box({ ...STARTER, now: AFTER, counts: { seconds: 3 } }));
+  assert.deepEqual([mover.authorRow?.move, mover.authorRow?.disabledReason], [null, null]);
+  // What holds at every step stays.
+  assert.equal(leftStepView(box({ person: 'nonMember' })).action, 'join');
 });
