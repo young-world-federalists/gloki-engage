@@ -931,9 +931,10 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     }
     const group = due === 'all' || waiting.length >= rules.least ? waiting : waiting.filter((b) => b.begun);
     // A group goes in whole or not now: with too little of this minute's writes left, it waits for the next tick.
+    // Nothing is tried then, so what was wrong at the last try still holds.
     if (due !== 'all' && budget.writes < Math.min(group.length, LIMITS.writes)) {
       await savePool();
-      return '';
+      return handinFailures.get(key) ?? '';
     }
     if (due !== 'wait') pool.considered[key] = t;
     // Taken from the budget at once: another host's votes are handed in at the same time.
@@ -973,7 +974,7 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     }
     await savePool();
     letGo(refused, 'the ballot contract refused them');
-    return failure;
+    return goes === 0 && group.length > 0 ? handinFailures.get(key) ?? '' : failure;
   }
 
   // ── The carrier's side: sealed ballots on their way to another box ──

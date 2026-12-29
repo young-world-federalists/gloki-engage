@@ -436,3 +436,15 @@ test('a sealed ballot held on disk without its ticket (a box stopped between the
   assert.equal(Object.keys(await box.file('tickets.json')).length, 1);
   await box.stop();
 });
+
+test('writes that all fail: /health goes on saying so once this minute\'s writes are used up', async () => {
+  for (const handin of [AFTER_LAST, undefined]) { // after the last collection, and a group that was begun before it
+    const v = vote(26, { closes: now() + (handin ? 300 : 7200), failAfter: 0 });
+    const box = await start([v], { handin, pool: Array.from({ length: 50 }, (_, i) => pooled(v, i + 1)) });
+    for (let i = 0; i < 4; i++) {
+      await box.tick();
+      assert.equal((await box.health()).ledger, 'failing', `round ${i + 1}, ${v.writes} writes tried`);
+    }
+    await box.stop();
+  }
+});
