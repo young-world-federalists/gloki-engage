@@ -9,6 +9,7 @@ import { errorText, reportError } from '../../services/errorText';
 import { useRequesterSummaries, useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { vouch } from '../../services/verificationRegistry';
 import { refreshKnocks } from '../../hooks/useDoorKnocks';
+import { useContractSync } from '../collaboration/flows/shared/useContractSync';
 import { inTap } from '../../services/ibc';
 
 interface LetInProps {
@@ -51,6 +52,9 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
   const [vouchOutcome, setVouchOutcome] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   // This member's own invitations that would still let someone in.
   const [open, setOpen] = useState<string[]>([]);
+  // One was made or used while this page is open: the list is read again on the community's events.
+  const [writes, setWrites] = useState(0);
+  useContractSync(communityId, () => setWrites((n) => n + 1));
   const [takingBack, setTakingBack] = useState(false);
   const [takenBack, setTakenBack] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -79,7 +83,7 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
     return () => {
       cancelled = true;
     };
-  }, [communityId]);
+  }, [communityId, writes]);
 
   const shown = membersOnly?.id === communityId && membersOnly.yes;
   // Opened from a person's request link: the box is what the member came for.
