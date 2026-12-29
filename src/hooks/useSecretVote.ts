@@ -43,7 +43,7 @@ interface Reading {
   link: BallotLink;
   state: SecretBallotState;
   poll: SecretPoll;
-  /** This device's own digest of the vote: two readings of one vote have the same one. */
+  /** This device's own digest of the vote: two readings of one vote have the same one. Empty for a vote that is not safe to vote in. */
   digest: string;
   phase: SecretVotePhase;
   /** The community the issue belongs to, and its members' ballot papers as last read. */
@@ -200,7 +200,8 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
       const papers = poll ? await readPapers(communityId) : null;
       const enrolment = papers ? await enrolmentOf(state, papers, publicKey) : null;
       const paper = papers ? await paperPlace(papers, publicKey) : null;
-      const own = poll ? await ownReading(state) : null;
+      // A vote this app does not trust has no reading of its own to hold against the boxes: a roll that names a voter twice has no digest.
+      const own = poll?.safe ? await ownReading(state) : null;
       // A slower, earlier reading must not replace a later one.
       if (overtaken()) return;
       if (!poll || !papers || !enrolment || !paper) {
