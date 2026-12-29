@@ -13,6 +13,8 @@
 // On Android an icon runs in the browser it came from and shares its storage, so there the icon
 // is only a shortcut and may be added at any time.
 import { inAppBrowser } from '../services/pilot/inAppBrowser.ts';
+import { openedLinkKind } from './openedLink.ts';
+import { agentToAsk } from './vouchRequest.ts';
 
 /**
  * Where this page runs, as far as the home screen goes:
@@ -88,6 +90,19 @@ export function siteLinkIn(text: string, origin: string, base: string): string |
   const root = base.replace(/\/$/, '');
   if (root && url.pathname !== root && !url.pathname.startsWith(`${root}/`)) return null;
   return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/**
+ * The page's own address when a link to something inside brought the person here (an issue, a
+ * community, a result, or a verified person's page to ask for a vouch), or null. An invitation is
+ * not among them: the sign-in page hands that one over itself, with its key. The address is
+ * returned as it stands, what follows the "#" included.
+ */
+export function linkToCarry(href: string, base: string): string | null {
+  const url = new URL(href);
+  if (openedLinkKind(url.pathname, base)) return href;
+  const asks = url.pathname === `${base.replace(/\/$/, '')}/identity/verification/request`;
+  return asks && agentToAsk(url.searchParams.get('ask') ?? '') ? href : null;
 }
 
 // ─── In the browser ─────────────────────────────────────────────────────────

@@ -2,13 +2,13 @@ import React, { useId, useState } from 'react';
 import { Copy } from 'lucide-react';
 import { Button } from '../shared';
 import { useT } from '../../i18n';
-import { chooseBrowser, type HomeScreenPlace } from '../../utils/homeScreen';
+import { chooseBrowser, linkToCarry, type HomeScreenPlace } from '../../utils/homeScreen';
 import styles from './HomeScreen.module.scss';
 
 interface Props {
   /** Where the page runs: only `iphone` shows anything. */
   place: HomeScreenPlace;
-  /** The invitation the icon must open, its key after the "#" included. Without one the icon only needs a sign-in. */
+  /** The invitation the icon must open, its key after the "#" included. Without one: any other link the person opened (linkToCarry), else the icon only needs a sign-in. */
   link?: string;
   /** Called when the person chooses to stay in this browser. */
   onStay: () => void;
@@ -23,10 +23,12 @@ interface Props {
  * The icon opens at the start of the site, not on this page, so the link goes with the person by
  * copy and paste (PasteLink.tsx in the icon). Copied to the clipboard and nowhere else.
  */
-const HomeScreenFirst: React.FC<Props> = ({ place, link, onStay }) => {
+const HomeScreenFirst: React.FC<Props> = ({ place, link: invitation, onStay }) => {
   const t = useT();
   const titleId = useId();
   const [copy, setCopy] = useState<'copied' | 'refused' | null>(null);
+  const [opened] = useState(() => (invitation ? null : linkToCarry(window.location.href, import.meta.env.BASE_URL)));
+  const link = invitation ?? opened;
   if (place.kind !== 'iphone') return null;
 
   const browserName =
@@ -53,14 +55,14 @@ const HomeScreenFirst: React.FC<Props> = ({ place, link, onStay }) => {
   if (link) {
     steps.push(
       <span className={styles.stepWords}>
-        <span>{t('council.i.copy', 'Copy your invitation.')}</span>
+        <span>{invitation ? t('council.i.copy', 'Copy your invitation.') : t('council.i.link.copy', 'Copy the link you opened.')}</span>
         <Button variant="secondary" leftIcon={<Copy size={16} aria-hidden />} onClick={() => void copyLink()}>
-          {t('council.i.copyButton', 'Copy invitation')}
+          {invitation ? t('council.i.copyButton', 'Copy invitation') : t('council.c.inApp.copy', 'Copy link')}
         </Button>
-        {copy === 'copied' && <span className={styles.done} role="status">{t('council.i.copied', 'Copied.')}</span>}
+        {copy === 'copied' && <span className={styles.done} role="status">{invitation ? t('council.i.copied', 'Copied.') : t('council.i.link.copied', 'Copied.')}</span>}
         {copy === 'refused' && (
           <>
-            <span className={styles.error} role="status">{t('council.i.copyRefused', 'Your browser did not let us copy it. Select the link and copy it yourself.')}</span>
+            <span className={styles.error} role="status">{invitation ? t('council.i.copyRefused', 'Your browser did not let us copy it. Select the link and copy it yourself.') : t('council.i.link.refused', 'Your browser did not let us copy it. Select the link and copy it yourself.')}</span>
             <span className={styles.link} dir="ltr">{link}</span>
           </>
         )}
@@ -70,8 +72,10 @@ const HomeScreenFirst: React.FC<Props> = ({ place, link, onStay }) => {
   steps.push(<span>{addWords}</span>);
   steps.push(
     <span>
-      {link
+      {invitation
         ? t('council.i.open.invite', 'Open Gloki from the new icon and tap Paste invitation.')
+        : link
+        ? t('council.i.link.open', 'Open Gloki from the new icon and tap Paste invitation. It opens this link too.')
         : t('council.i.open.signIn', 'Open Gloki from the new icon and sign in there.')}
     </span>,
   );

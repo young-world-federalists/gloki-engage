@@ -2,7 +2,7 @@
 //   npm run test:council
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { homeScreenPlace, onPhone, passkeyKeeper, siteLinkIn } from './homeScreen.ts';
+import { homeScreenPlace, linkToCarry, onPhone, passkeyKeeper, siteLinkIn } from './homeScreen.ts';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
 const SAFARI = `${IPHONE} Version/26.2 Mobile/15E148 Safari/604.1`;
@@ -74,4 +74,16 @@ test('anything else is refused', () => {
   assert.equal(siteLinkIn(`${ORIGIN}/other-project/j#AQ`, ORIGIN, BASE), null);
   assert.equal(siteLinkIn(`${ORIGIN}.evil.example/gloki-engage/j#AQ`, ORIGIN, BASE), null);
   assert.equal(siteLinkIn('x'.repeat(5000), ORIGIN, BASE), null);
+});
+
+test('a link that brought the person here goes with them to the icon, as it stands', () => {
+  const at = `${ORIGIN}/gloki-engage`;
+  const vouch = `${at}/identity/verification/request?ask=0x52908400098527886E0F7030069857D2E4169EE7`;
+  for (const link of [`${at}/initiative/h/0xa/0xb/0xc`, `${at}/community/0xb#k=${KEY}`, `${at}/mandate/0xb/0xc`, vouch]) {
+    assert.equal(linkToCarry(link, BASE), link);
+    assert.equal(siteLinkIn(link, ORIGIN, BASE), link.slice(ORIGIN.length), 'and the icon opens it');
+  }
+  for (const page of [`${at}/`, `${at}/identity/verification/request`, `${at}/identity/verification/request?ask=abc`, `${at}/identity/join?invite=abc`, `${at}/welcome`]) {
+    assert.equal(linkToCarry(page, BASE), null, page);
+  }
 });
