@@ -576,7 +576,8 @@ async function finishSwitch(config, m, state, installed, askBusy, report) {
   let h = await healthOf(config, m);
   if (installed !== s.version) {
     // The switch never happened, or the way back was cut short before its restart.
-    if (isUp(h) && h.body.version === s.version) await m.run('systemctl', ['restart', config.service]);
+    // The stand-in of a new version that cannot start counts too: it would go on trying that version for ever.
+    if (h?.body?.version === s.version) await m.run('systemctl', ['restart', config.service]);
     delete state.switching;
     await saveState(config, m, state);
     return state.bad.includes(s.version) ? report({ status: 'rolled back', version: installed, refused: s.version, message: `${s.version} did not come up well; the box runs ${installed} again` }) : null;
