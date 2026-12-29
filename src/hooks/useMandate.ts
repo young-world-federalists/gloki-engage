@@ -10,6 +10,7 @@ import { withoutPledges, type IssueComment } from '../services/pathway/pledges';
 import { solutionAnswer, solutionCount, type SolutionCount } from '../services/pathway/solutionFields';
 import { pathwayFormat, shortFormat } from '../services/pathway/progressMessages';
 import { isShortIssue } from '../services/pathway/shortPath';
+import { onVoteClock } from '../services/pathway/voteClock';
 import { votersOf } from '../services/pathway/voters';
 import { useCommunityTrust } from './useCommunityTrust';
 import { useMemberList } from './useVoters';
@@ -199,6 +200,9 @@ export function useMandate(
     })();
     return () => { cancelled = true; };
   }, [initiativeId, serverUrl, publicKey, refreshToken, reads]);
+
+  // The clock was put right after a read: whether the vote is over is asked again.
+  useEffect(() => onVoteClock(readAgain), [readAgain]);
 
   // Real issues tell when they are written to (the vote ending, targets set). Demo issues do not.
   useContractSync(demo ? null : initiativeId, readAgain);

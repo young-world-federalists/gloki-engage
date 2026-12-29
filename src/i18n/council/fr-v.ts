@@ -53,6 +53,10 @@ const fr: Dictionary = {
   'council.v.setUpAgain': 'Un auteur peut encore le préparer, avec une nouvelle heure de fin.',
   'council.v.publishAfterCount': 'Une fois les bulletins comptés, le résultat peut être publié. Seul {mover} peut le faire.',
   'council.v.setUpHere': 'Finissez de préparer le vote secret, sur la carte ci-dessous.',
+  'council.v.verifiedAtStart': 'Seuls les membres vérifiés pouvaient voter : {v} au début du vote.',
+  'council.v.reachWhoAtStart': 'Qui pouvait voter : les membres vérifiés de {community}, {v} au début du vote.',
+  'council.v.whoVotedStart.one': '{b}{n} personne{e} a voté. Membres vérifiés au début du vote : {v}.',
+  'council.v.whoVotedStart.other': '{b}{n} personnes{e} ont voté. Membres vérifiés au début du vote : {v}.',
 };
 
 export default fr;

@@ -89,6 +89,22 @@ test('a plan holds nothing about members: other fields are dropped when read and
   assert.throws(() => votePlanValue({ ...plan, ballot: 'all' } as unknown as VotePlanV1));
 });
 
+test('a vote of verified members says how many could vote when it started, through every later write', () => {
+  const plan = made({ couldVote: 3 });
+  assert.equal(plan.couldVote, 3);
+  assert.deepEqual(parseVotePlan(votePlanValue(plan)), { kind: 'plan', plan });
+  const later = extendClose(plan, { at: iso(2), by: AMINA, closesAt: iso(200) });
+  assert.ok(later.ok && later.plan.v === 1);
+  assert.equal(JSON.parse(votePlanValue(later.plan)).couldVote, 3);
+  // Not known: left out. A damaged count costs the count, never the vote. A members vote has its own.
+  assert.equal('couldVote' in made(), false);
+  const damaged = parseVotePlan(JSON.stringify({ ...plan, couldVote: 'three' }));
+  assert.deepEqual(damaged, { kind: 'plan', plan: made() });
+  const members = makeVotePlan({ mode: 'open', rules: voteRules('A'), closesAt: iso(120), setAt: T0, setBy: AMINA, ballot: BALLOT, who: 'members', listed: 5, couldVote: 3 });
+  assert.ok(members.ok);
+  assert.equal('couldVote' in members.plan, false);
+});
+
 // An hour after the plans below were written.
 const SOON_AFTER = Date.parse(iso(1));
 

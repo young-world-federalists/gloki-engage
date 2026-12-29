@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { fetchInitiativeStage } from '../store/slices/communitiesSlice';
 import { closeIsDue, closeWait } from '../services/pathway/closeWatch';
-import { voteNow } from '../services/pathway/voteClock';
+import { onVoteClock, voteNow } from '../services/pathway/voteClock';
 
 /**
  * For a list of issues: reads a vote's issue again just after its kept closing time, so its card goes
@@ -15,6 +15,15 @@ export function useCloseWatch(issueIds: readonly string[]): void {
   const closes = useAppSelector((s) => s.communities.initiativeCloses);
   // By value: the effect runs again only when a vote or its closing time changes.
   const watched = JSON.stringify(issueIds.filter((id) => closes[id]).map((id) => [id, closes[id]]));
+
+  // The clock was put right after the first reads: what they took for closed or open is read again.
+  const all = JSON.stringify(issueIds);
+  useEffect(() => {
+    if (!serverUrl || !publicKey) return undefined;
+    return onVoteClock(() => {
+      (JSON.parse(all) as string[]).forEach((initiativeId) => void dispatch(fetchInitiativeStage({ serverUrl, publicKey, initiativeId })));
+    });
+  }, [all, serverUrl, publicKey, dispatch]);
 
   useEffect(() => {
     const votes = JSON.parse(watched) as [string, string][];
@@ -35,7 +44,9 @@ export function useCloseWatch(issueIds: readonly string[]): void {
     };
     wait(false);
     document.addEventListener('visibilitychange', onVisible);
+    const stopClock = onVoteClock(() => wait(false));
     return () => {
+      stopClock();
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };

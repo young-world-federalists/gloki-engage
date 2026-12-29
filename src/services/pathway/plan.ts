@@ -11,7 +11,8 @@
 //   stops counting a day after it was written. It names no member. A vote of
 //   every member (`v: 2`) also holds how many members there were when it started, and
 //   how many of them had just joined; `v: 1` is a vote of verified members, for good
-//   (who may vote: services/pathway/voters.ts).
+//   (who may vote: services/pathway/voters.ts), and says how many could vote then (`couldVote`),
+//   for the result alone.
 // - `stage_plan` (StagePlanV1): an advisory date for Causes or Solutions. It
 //   counts only while its step is the issue's step, and never touches `vote_plan`.
 // - `stage_log` (StageLogEntry[]): when the issue moved on, and by whom; the
@@ -142,7 +143,9 @@ function votePlanOf(v: unknown): VotePlan | null {
     ...(v.ballotAt !== undefined ? { ballotAt: v.ballotAt } : {}),
     changes: changes as VoteChange[],
   };
-  return list ? { ...plan, v: 2, ...list } : plan;
+  if (list) return { ...plan, v: 2, ...list };
+  // Only a record: a count that cannot be read is dropped, and never makes the vote unreadable.
+  return isCount(v.couldVote) && v.couldVote <= MAX_LISTED ? { ...plan, couldVote: v.couldVote } : plan;
 }
 
 /** Reads a `vote_plan` value (the property's string), whatever the issue's step. */
@@ -248,11 +251,13 @@ export interface MakeVotePlanInput {
   listed?: number;
   /** A members vote: how many of them joined in the 7 days before now, when that is known. */
   recent?: number;
+  /** A vote of verified members: how many can vote now (`useVoters` ids), when that is known. */
+  couldVote?: number;
 }
 
 /** A new vote plan, or why the vote cannot start with it. A vote with nothing on its ballot never starts. */
 export function makeVotePlan(input: MakeVotePlanInput): { ok: true; plan: VotePlan } | { ok: false; why: MakeVotePlanRefusal } {
-  const { who = 'verified', listed, recent, mode, rules, closesAt, setAt, setBy, ballot } = input;
+  const { who = 'verified', listed, recent, couldVote, mode, rules, closesAt, setAt, setBy, ballot } = input;
   if (ballot.ballot.length === 0) return { ok: false, why: 'emptyBallot' };
   if (rules.close === 'fixed') {
     if (!closesAt) return { ok: false, why: 'noClose' };
@@ -276,8 +281,9 @@ export function makeVotePlan(input: MakeVotePlanInput): { ok: true; plan: VotePl
     if (!members) throw new Error('Not a valid vote plan');
     return { ok: true, plan: members };
   }
-  if (!votePlanOf(plan)) throw new Error('Not a valid vote plan');
-  return { ok: true, plan };
+  const verified = votePlanOf({ ...plan, ...(couldVote !== undefined ? { couldVote } : {}) });
+  if (!verified) throw new Error('Not a valid vote plan');
+  return { ok: true, plan: verified };
 }
 
 /**

@@ -33,7 +33,7 @@ import {
   votePlanFor,
   type VotePlanRead,
 } from '../../../services/pathway/plan';
-import { voteNow } from '../../../services/pathway/voteClock';
+import { onVoteClock, voteNow } from '../../../services/pathway/voteClock';
 import { useContractSync } from '../../collaboration/flows/shared/useContractSync';
 import { useIssueSnapshot, type LiveIssueSnapshot } from '../../../hooks/useIssueSnapshot';
 import { useIssueMoverDetail } from '../../../hooks/useIssueMovers';
@@ -186,8 +186,13 @@ function usePathwayFormat(short: boolean): PathwayFormat {
 function useNow(): string {
   const [now, setNow] = useState(() => new Date(voteNow()).toISOString());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date(voteNow()).toISOString()), TICK_MS);
-    return () => clearInterval(id);
+    const look = () => setNow(new Date(voteNow()).toISOString());
+    const id = setInterval(look, TICK_MS);
+    const stop = onVoteClock(look);
+    return () => {
+      clearInterval(id);
+      stop();
+    };
   }, []);
   return now;
 }

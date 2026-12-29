@@ -53,6 +53,10 @@ const sw: Dictionary = {
   'council.v.setUpAgain': 'Mwandishi bado anaweza kuiandaa, kwa muda mpya wa kufunga.',
   'council.v.publishAfterCount': 'Kura zikishahesabiwa, matokeo yanaweza kuchapishwa. Ni {mover} pekee anayeweza kufanya hivyo.',
   'council.v.setUpHere': 'Maliza kuandaa kura ya siri, kwenye kadi iliyo hapa chini.',
+  'council.v.verifiedAtStart': 'Ni wanachama waliothibitishwa pekee walioweza kupiga kura: {v} kura ilipoanza.',
+  'council.v.reachWhoAtStart': 'Nani aliweza kupiga kura: wanachama waliothibitishwa wa {community}, {v} kura ilipoanza.',
+  'council.v.whoVotedStart.one': '{b}Mtu {n}{e} alipiga kura. Wanachama waliothibitishwa kura ilipoanza: {v}.',
+  'council.v.whoVotedStart.other': '{b}Watu {n}{e} walipiga kura. Wanachama waliothibitishwa kura ilipoanza: {v}.',
 };
 
 export default sw;

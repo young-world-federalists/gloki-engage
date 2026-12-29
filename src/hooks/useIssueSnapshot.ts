@@ -42,7 +42,7 @@ import { takeIssueRoles, useIssueMoverDetail } from './useIssueMovers';
 import type { IssueDetails, IssueSnapshot, Step } from '../types/pathway';
 import { closeIsDue, closeWait } from '../services/pathway/closeWatch';
 import { resultDueAt, resultIsOut, shownStage } from '../services/pathway/plan';
-import { voteNow } from '../services/pathway/voteClock';
+import { onVoteClock, voteNow } from '../services/pathway/voteClock';
 import { setInitiativeStage } from '../store/slices/communitiesSlice';
 
 /** The snapshot, plus a read on demand ("Try again", "Check again", after your own write in demo). */
@@ -126,6 +126,10 @@ interface Entry extends Where {
 }
 
 const entries = new Map<string, Entry>();
+// The clock was put right after a read: whether a vote is over is asked again.
+onVoteClock(() => {
+  for (const entry of entries.values()) void read(entry);
+});
 
 function set(entry: Entry, next: Partial<Values>): void {
   entry.values = { ...entry.values, ...next };
@@ -327,6 +331,12 @@ async function readOnce(entry: Entry): Promise<void> {
         next.shownStage = stage;
         next.stageChange = null;
       }
+      // Back from the Result: the ledger never goes back, so the vote was not over after all (this device's
+      // clock was put right, or a later closing time arrived late). The Vote shows again at once.
+      if (was.shownStage === 'mandate' && stage === 'vote') {
+        next.shownStage = stage;
+        next.stageChange = null;
+      }
     }
     entry.stageKnown = true;
   }
@@ -461,6 +471,7 @@ export function useIssueSnapshot(issueId: string, { page = false }: IssueSnapsho
     let timer: number | undefined;
     let left = false;
     const wait = (tried: boolean) => {
+      window.clearTimeout(timer);
       const ms = closeWait([due], voteNow(), tried);
       if (ms !== null && !left) timer = window.setTimeout(() => void look(), ms);
     };
@@ -470,8 +481,10 @@ export function useIssueSnapshot(issueId: string, { page = false }: IssueSnapsho
       wait(now);
     };
     wait(false);
+    const stopClock = onVoteClock(() => wait(false));
     return () => {
       left = true;
+      stopClock();
       window.clearTimeout(timer);
     };
   }, [due, refresh]);
@@ -479,11 +492,12 @@ export function useIssueSnapshot(issueId: string, { page = false }: IssueSnapsho
   // The lists keep their own copy of the step: the issue's page tells them what it read of a vote and
   // of its end, so a card does not stay at "Vote" behind a page that shows the Result.
   const dispatch = useAppDispatch();
-  const { liveStage, loadState } = view;
+  const { liveStage, loadState, propertiesKnown } = view;
   useEffect(() => {
     if (!page || !issueId || loadState !== 'ready' || (liveStage !== 'vote' && liveStage !== 'mandate')) return;
-    dispatch(setInitiativeStage({ initiativeId: issueId, stage: liveStage, closesAt: due }));
-  }, [page, issueId, loadState, liveStage, due, dispatch]);
+    // Properties that were not read say nothing about the closing time: the one the lists have stands.
+    dispatch(setInitiativeStage({ initiativeId: issueId, stage: liveStage, ...(propertiesKnown ? { closesAt: due } : {}) }));
+  }, [page, issueId, loadState, liveStage, propertiesKnown, due, dispatch]);
 
   return useMemo(
     () => ({ ...view, roles, stream: demo ? 'open' : shownStream(status) }),

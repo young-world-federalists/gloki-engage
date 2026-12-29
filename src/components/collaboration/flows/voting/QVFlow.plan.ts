@@ -17,7 +17,7 @@ import { readBallotSources } from '../../../../services/contracts/issuePlan';
 import { checkPlan } from '../../../../services/pathway/ballotRule';
 import { VOTE_PLAN_PROPERTY, closingTime, lastChange, plannedMode, votePlanFor } from '../../../../services/pathway/plan';
 import { isShortIssue } from '../../../../services/pathway/shortPath';
-import { voteClockReady, voteNow } from '../../../../services/pathway/voteClock';
+import { onVoteClock, voteNow } from '../../../../services/pathway/voteClock';
 import type { VoteChange, VotePlan } from '../../../../types/pathway';
 
 export interface VotePlanView {
@@ -129,11 +129,7 @@ export function usePast(iso: string | null): boolean {
   const at = iso ? Date.parse(iso) : Number.NaN;
   const [now, setNow] = useState(voteNow);
   // The clock may be put right after the first look: look again then.
-  useEffect(() => {
-    let gone = false;
-    void voteClockReady().then(() => { if (!gone) setNow(voteNow()); });
-    return () => { gone = true; };
-  }, []);
+  useEffect(() => onVoteClock(() => setNow(voteNow())), []);
   useEffect(() => {
     if (!Number.isFinite(at) || now >= at) return undefined;
     const left = at - voteNow();
