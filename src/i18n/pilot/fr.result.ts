@@ -183,6 +183,10 @@ const fr: Dictionary = {
   'pilot.result.published.unlisted.title': "La page ne dit pas que ce site vous connaît",
   'pilot.result.published.unlisted.body': "Votre serveur n’est pas sur la liste de ce site. La page demande donc de prendre le résultat comme votre affirmation et ne propose pas de document. Les personnes qui gèrent ce site peuvent ajouter cette ligne à la liste :",
   'pilot.result.otherBallot': "Le résultat publié désigne un autre vote que celui auquel cet appareil a participé, son lien n’est donc pas affiché ici. Le décompte sur cette page est celui de votre vote. Prévenez la personne qui organise et les autres membres.",
+  'pilot.result.check.byHandOne': "1 bulletin ne pouvait être ouvert que par la personne qui l’a envoyé : cette vérification ne peut donc pas voir ce qu’il contient. Les totaux correspondent à tous les autres.",
+  'pilot.result.check.byHand': "{n} bulletins ne pouvaient être ouverts que par les personnes qui les ont envoyés : cette vérification ne peut donc pas voir ce qu’ils contiennent. Les totaux correspondent à tous les autres.",
+  'pilot.result.pdf.checkedProofs': "Le navigateur qui a créé ce document a vérifié à nouveau les bulletins.",
+  'pilot.result.check.proofs': "Votre navigateur a vérifié les {n} bulletins fournis ici : chacun a une preuve valable par rapport à la liste des votants, et aucun ne compte deux fois.",
 };
 
 export default fr;

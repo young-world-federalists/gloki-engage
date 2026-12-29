@@ -257,7 +257,7 @@ const Checked: React.FC<{ data: PublicResultData; textsHold: boolean }> = ({ dat
       <p className={styles.status}>
         <CircleCheck size={18} aria-hidden className={styles.statusIcon} />
         <span>
-          {checkedText(t, recount.ballots ?? 0)}
+          {checkedText(t, recount.ballots ?? 0, recount.byHand)}
           {textsHold && <> {t('pilot.result.check.texts', 'Each text is the one on the ballot.')}</>}
         </span>
       </p>

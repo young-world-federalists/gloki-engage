@@ -6,7 +6,7 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { labelFor, defaultSettings } from '../rules.ts';
-import type { RoundRef, SendOutcome, TwoBallotChoices, TwoBallotState } from '../types.ts';
+import type { BallotLink, RecountVerdict, RoundRef, SendOutcome, TwoBallotChoices, TwoBallotState } from '../types.ts';
 import { setClockOffset } from '../../pathway/voteClock.ts';
 import { loadStubbed, memoryStorage } from './stubbed.testSupport.ts';
 
@@ -14,7 +14,7 @@ const START = Date.parse('2027-05-25T10:00:00Z');
 const CLOSE = START + 72 * 3600_000;
 const ORGANIZER = `0x${'b'.repeat(40)}`;
 const labels = [labelFor({ id: 1, title: 'One', body: 'Text' }), labelFor({ id: 2, title: 'Two', body: 'Text' })];
-const link = { v: 1, contract: `0x${'1'.repeat(64)}`, server: 'https://node.test', agent: ORGANIZER, deciding: 1, comparison: 2 };
+const link: BallotLink = { v: 1, contract: `0x${'1'.repeat(64)}`, server: 'https://node.test', agent: ORGANIZER, deciding: 1, comparison: 2 };
 const ref: RoundRef = { server: link.server, agent: ORGANIZER, community: 'community', round: 'round' };
 
 let now = START;
@@ -22,6 +22,8 @@ let me = '';
 let asked: string[] = [];
 let roll: bigint[] = [];
 let strangers = 0;
+/** What the recount of each poll finds (services/ballot/tally.ts). */
+let found: Record<number, { agrees: boolean; ballots: number; byHand?: number }> = {};
 /** How handing in each poll's ballot ends. */
 let handIn: Record<number, string> = {};
 let makingFails: Error | null = null;
@@ -40,6 +42,8 @@ const poll = (id: number) => ({
 });
 
 interface Module {
+  recount: (ref: RoundRef) => Promise<RecountVerdict>;
+  publicRecount: (link: BallotLink) => Promise<RecountVerdict>;
   readTwoBallots: (ref: RoundRef) => Promise<TwoBallotState>;
   checkBoxes: (ref: RoundRef) => Promise<string>;
   sendBallots: (ref: RoundRef, choices: TwoBallotChoices, onProgress: () => void) => Promise<SendOutcome>;
@@ -79,7 +83,7 @@ const vote = await loadStubbed<Module>('./twoBallots.ts', import.meta.url, {
       kept.set(`${me}/${state.link.poll}`, { choices, code: 'sealed', page: 'https://one.test', sentAt: how === 'sent' ? now / 1000 : 0, by: 0, recorded: false, used: false });
       return how;
     },
-    countHere: nothing, countPoll: nothing, recountPoll: nothing, setUpTwoPolls: nothing,
+    countHere: nothing, countPoll: nothing, recountPoll: async (state: { link: Link }) => found[state.link.poll], setUpTwoPolls: nothing,
   },
 });
 
@@ -177,4 +181,16 @@ test('a voter list that names a voter twice, or a stranger, is said to be the re
   roll = [1n, 2n, 3n];
   strangers = 0;
   assert.equal((await vote.readTwoBallots(ref)).status, 'open');
+});
+
+test('ballots only their voters could open are counted out of both polls, for members and for the public page', async () => {
+  now = CLOSE + 120_000;
+  for (const [approval, quadratic, byHand] of [[undefined, undefined, undefined], [undefined, 1, 1], [1, 2, 3]]) {
+    found = { 1: { agrees: true, ballots: 5, byHand: approval }, 2: { agrees: true, ballots: 4, byHand: quadratic } };
+    for (const verdict of [await vote.recount(ref), await vote.publicRecount(link)]) {
+      assert.deepEqual([verdict.state, verdict.ballots, verdict.byHand], ['matches', 9, byHand]);
+    }
+  }
+  found = { 1: { agrees: true, ballots: 5 }, 2: { agrees: false, ballots: 4, byHand: 1 } };
+  assert.equal((await vote.recount(ref)).state, 'differs');
 });

@@ -478,6 +478,12 @@ export interface RecountVerdict {
   at?: number;
   /** Ballots this device checked. */
   ballots?: number;
+  /**
+   * How many of them only their voter could open, by hand, and did: this device
+   * cannot see what they say, only that the totals leave room for them. Beside
+   * `matches` a screen must say so. Left out when none.
+   */
+  byHand?: number;
   /** For a log, when it differs or is unavailable. */
   detail?: string;
 }

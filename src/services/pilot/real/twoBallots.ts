@@ -563,10 +563,12 @@ async function recountPair(pair: Pair): Promise<RecountVerdict> {
   try {
     const found = await Promise.all(polls(pair).map((p) => recountPoll(p.state)));
     const differs = polls(pair).filter((_, i) => !found[i].agrees).map((p) => p.poll.kind);
+    const byHand = found.reduce((sum, r) => sum + (r.byHand ?? 0), 0);
     return {
       state: differs.length === 0 ? 'matches' : 'differs',
       at: Date.now(),
       ballots: found.reduce((sum, r) => sum + r.ballots, 0),
+      ...(byHand > 0 ? { byHand } : {}),
       ...(differs.length > 0 ? { detail: `the count differs for: ${differs.join(', ')}` } : {}),
     };
   } catch (err) {

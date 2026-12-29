@@ -1,7 +1,7 @@
 import type { TFunction } from '../../../i18n';
 import type { PublicResult } from '../../../services/pilot';
 import {
-  aboutTexts, bothSupportText, cannotTellText, countriesText, creditLines, decidedText, limitTexts, orderText, otherWinnerText, recordDate,
+  aboutTexts, byHandText, bothSupportText, cannotTellText, countriesText, creditLines, decidedText, limitTexts, orderText, otherWinnerText, recordDate,
   tieText, turnoutText, whoWroteText,
 } from './facts';
 
@@ -179,7 +179,12 @@ export async function resolutionPdf({ record, result, recount }: PublicResult, {
 
   heading(t('pilot.result.fact.about', 'What this is'));
   for (const line of aboutTexts(t, record, credit)) write(line, { after: 2 });
-  write(sentences(t('pilot.result.pdf.checked', 'The browser that made this document counted the ballots again and got these totals.'), cannotTellText(t)), { after: 2 });
+  write(sentences(
+    recount.byHand
+      ? `${t('pilot.result.pdf.checkedProofs', 'The browser that made this document checked the ballots again.')} ${byHandText(t, recount.byHand)}`
+      : t('pilot.result.pdf.checked', 'The browser that made this document counted the ballots again and got these totals.'),
+    cannotTellText(t),
+  ), { after: 2 });
   write(limitTexts(t, true).join(' '));
 
   // The sentence and the address it announces are never on two pages.
