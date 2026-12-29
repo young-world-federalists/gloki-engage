@@ -27,6 +27,23 @@ const STEPS: readonly unknown[] = ['start', 'first', 'second', 'review'];
 const KINDS: readonly unknown[] = ['approval', 'quadratic'];
 const REASONS: readonly unknown[] = ['network', 'box', 'refused', 'closed', 'closed-here', 'unknown'];
 
+/** What the keys of a person's visits to a round begin with, in this tab's storage. */
+const visitsOf = (demo: boolean, me: string | null | undefined, round: string): string => `gloki.pilot.vote.${demo ? 'demo' : 'real'}.${me ?? ''}.${round}.`;
+
+/** The key of a visit. It belongs to one person and one ballot: another one starts afresh. */
+export const visitKey = (demo: boolean, me: string | null | undefined, round: string, labels: readonly string[]): string =>
+  visitsOf(demo, me, round) + labels.join(',');
+
+/** Whether the ballot boxes said, at this tab's last Send in the round, that voting has closed. Asks nobody. */
+export function boxesSaidClosed(demo: boolean, me: string | null | undefined, round: string): boolean {
+  try {
+    return Object.keys(sessionStorage)
+      .some((key) => key.startsWith(visitsOf(demo, me, round)) && readVisit(key, []).failed.some((f) => f.reason === 'closed'));
+  } catch {
+    return false;
+  }
+}
+
 /** The visit kept under `key`; anything that does not fit this ballot is left out. */
 export function readVisit(key: string, draftIds: readonly number[]): Visit {
   try {

@@ -25,7 +25,7 @@ import SendingStep from './SendingStep';
 import StartStep from './StartStep';
 import StepFrame from './StepFrame';
 import { useClosing } from './useClosing';
-import { NEW_VISIT, keepVisit, otherKind, readVisit, type Failure, type Step, type Visit } from './visit';
+import { NEW_VISIT, keepVisit, otherKind, readVisit, visitKey, type Failure, type Step, type Visit } from './visit';
 import { ballotName } from './words';
 import styles from './vote.module.scss';
 
@@ -55,8 +55,7 @@ const BallotVisit: React.FC = () => {
   if (!ballots || ballots.status === 'none') return <Waiting onAgain={reloadBallots} />;
   const { approval, quadratic } = ballots;
   if (ballots.status === 'unusable' || !approval || !quadratic) return <Unusable cause={ballots.cause} onAgain={reloadBallots} />;
-  // A visit belongs to one person and one ballot: another one starts afresh.
-  const key = `gloki.pilot.vote.${demo ? 'demo' : 'real'}.${me ?? ''}.${ref.round}.${approval.labels.join(',')}`;
+  const key = visitKey(demo, me, ref.round, approval.labels);
   return <OpenVisit key={key} storeKey={key} ballots={ballots} approval={approval} quadratic={quadratic} />;
 };
 
