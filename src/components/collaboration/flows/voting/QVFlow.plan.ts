@@ -35,6 +35,8 @@ export interface VotePlanView {
    * reader to the issue's node (`get_my_allocation` is not asked).
    */
   secretSaid: boolean;
+  /** The issue names its secret ballot: an author has set the vote up. */
+  linked: boolean;
   /** The issue follows the short pathway (its `timetable`): the ballot says "Who does what", as its solution cards do. */
   short: boolean;
   /** When the vote closes now (`closingTime`), or null. */
@@ -54,7 +56,8 @@ export function useVotePlan(issueId: string | undefined): VotePlanView {
   const snap = useIssueSnapshot(issueId ?? '');
   const { loadState, properties, propertiesKnown, liveStage, refresh } = snap;
   const short = isShortIssue(properties);
-  const view = useMemo((): Omit<VotePlanView, 'short'> => {
+  const linked = hasLink(properties[SECRET_BALLOT_PROPERTY]);
+  const view = useMemo((): Omit<VotePlanView, 'short' | 'linked'> => {
     const retry = () => void refresh();
     if (!issueId) return { state: 'none', plan: null, secretSaid: false, closesAt: null, lastChange: null, key: '', retry };
     if (loadState === 'loading') return { state: 'loading', plan: null, secretSaid: false, closesAt: null, lastChange: null, key: '', retry };
@@ -66,7 +69,6 @@ export function useVotePlan(issueId: string | undefined): VotePlanView {
     }
     const read = votePlanFor(properties, liveStage);
     const raw = properties[VOTE_PLAN_PROPERTY];
-    const linked = hasLink(properties[SECRET_BALLOT_PROPERTY]);
     if (read.kind === 'plan') {
       const { plan } = read;
       return {
@@ -84,8 +86,8 @@ export function useVotePlan(issueId: string | undefined): VotePlanView {
       return { state: 'unreadable', plan: null, secretSaid: linked || plannedMode(raw) !== 'open', closesAt: null, lastChange: null, key: '', retry };
     }
     return { state: 'none', plan: null, secretSaid: linked, closesAt: null, lastChange: null, key: '', retry };
-  }, [issueId, loadState, properties, propertiesKnown, liveStage, refresh]);
-  return useMemo(() => ({ ...view, short }), [view, short]);
+  }, [issueId, loadState, properties, propertiesKnown, liveStage, refresh, linked]);
+  return useMemo(() => ({ ...view, short, linked }), [view, short, linked]);
 }
 
 /**

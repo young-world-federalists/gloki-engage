@@ -3175,3 +3175,5 @@ New strings, French and Swahili:
 | `council.v.listCounting` | Voting has closed. The result shows once the ballots are counted. | Le vote est terminé. Le résultat s'affiche une fois les bulletins comptés. | Upigaji kura umefungwa. Matokeo yanaonekana kura zikishahesabiwa. |
 | `council.v.listCountingLine` | The result shows once the ballots are counted. | Le résultat s'affiche une fois les bulletins comptés. | Matokeo yanaonekana kura zikishahesabiwa. |
 | `council.v.heartsUnsent` | Voting closed before you sent your hearts, so they are not in this result. | Le vote s'est terminé avant que vous n'envoyiez vos cœurs : ils ne sont pas dans ce résultat. | Upigaji kura ulifungwa kabla hujatuma mioyo yako, kwa hivyo haimo kwenye matokeo haya. |
+| `council.v.listClosed` | Voting has closed. Open it to see if the result is out. | Le vote est terminé. Ouvrez ce sujet pour voir si le résultat est disponible. | Upigaji kura umefungwa. Fungua suala hili uone kama matokeo yametoka. |
+| `council.v.listClosedLine` | Open it to see if the result is out. | Ouvrez ce sujet pour voir si le résultat est disponible. | Fungua suala hili uone kama matokeo yametoka. |

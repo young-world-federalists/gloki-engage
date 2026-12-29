@@ -22,6 +22,7 @@ import { registerInitiativeHost } from '../../services/contracts/glokiEngageInit
 import { readDigitalAgentProfile } from '../../components/identity/agent/digitalAgentContract';
 import { isDemoDataMode } from '../../services/dataMode';
 import { countDueBy, resultDueAt } from '../../services/pathway/plan';
+import { countsSeen } from '../../services/countSeen';
 import { timetableOf, type Timetable } from '../../services/pathway/shortPath';
 import { safePhoto } from '../../utils/safePhoto';
 import type { RootState } from '../index';
@@ -67,7 +68,8 @@ const initialState: CommunitiesState = {
   initiativeShort: {},
   initiativeTimetables: {},
   initiativeCloses: {},
-  initiativeCountBy: {},
+  // Counts seen out on this device before the page was loaded.
+  initiativeCountBy: Object.fromEntries(countsSeen().map((id) => [id, ''])),
   initiativeTallies: {},
   communityTasks: {},
   communityNominates: {},

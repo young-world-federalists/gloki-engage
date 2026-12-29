@@ -96,6 +96,15 @@ test('a list turns a closed vote to its Result, and a read that fails at the clo
     await new Promise((done) => setTimeout(done, 350));
     await read();
     assert.equal(countBy(), '');
+    // After a reload the note this device kept says the same, whatever the lists read again (N2).
+    const { noteCountSeen } = await server.ssrLoadModule('/src/services/countSeen.ts');
+    noteCountSeen(ISSUE);
+    server.moduleGraph.invalidateAll();
+    const again = await server.ssrLoadModule('/src/store/slices/communitiesSlice.ts');
+    const loaded = again.default(undefined, { type: 'loaded' });
+    assert.equal(loaded.initiativeCountBy[ISSUE], '');
+    const reread = again.default(loaded, again.setInitiativeStage({ initiativeId: ISSUE, stage: 'mandate', countBy: CLOSES_AT }));
+    assert.equal(reread.initiativeCountBy[ISSUE], '');
   } finally {
     console.error = failures;
     await server.close();

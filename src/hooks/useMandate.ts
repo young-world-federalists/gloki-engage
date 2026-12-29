@@ -7,6 +7,7 @@ import { isDemoDataMode } from '../services/dataMode';
 import { SECRET_BALLOT_PROPERTY } from '../services/contracts/secretBallot';
 import { mandateRecord, needsVoterList, signsOf, tookPartOf, type MandateRecord, type RecordSolution, type RecordWords, type TookPart } from '../services/pathway/mandateRecord';
 import { countState, keptCount } from '../services/pathway/secretCount';
+import { noteCountSeen } from '../services/countSeen';
 import { withoutPledges, type IssueComment } from '../services/pathway/pledges';
 import { solutionAnswer, solutionCount, type SolutionCount } from '../services/pathway/solutionFields';
 import { pathwayFormat, shortFormat } from '../services/pathway/progressMessages';
@@ -346,10 +347,13 @@ export function useMandate(
   else if (!record) state = listState === 'unread' ? 'noList' : 'loading';
   else state = 'ready';
 
-  // The lists read no count: this page has, so they need not say any more that it may still run.
+  // The lists read no count: this page has, so they need not say any more that it may still run,
+  // now or after a reload.
   const countOut = src?.stage === 'mandate' && src.secretCount?.count === 'out';
   useEffect(() => {
-    if (initiativeId && countOut) dispatch(setInitiativeCounted(initiativeId));
+    if (!initiativeId || !countOut) return;
+    dispatch(setInitiativeCounted(initiativeId));
+    noteCountSeen(initiativeId);
   }, [initiativeId, countOut, dispatch]);
 
   const voteTied = record?.outcome === 'tied';

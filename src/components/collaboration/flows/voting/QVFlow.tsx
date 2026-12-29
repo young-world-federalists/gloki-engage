@@ -21,7 +21,7 @@ import CauseLine from '../../../initiative/CauseLine';
 import ImpactAssessmentCard from '../../../initiative/ImpactAssessmentCard';
 import styles from './QVFlow.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
-import { canCastSecretVote, sendWaitsFor, useRecount, useSecretVote } from '../../../../hooks/useSecretVote';
+import { canCastSecretVote, sendWaitsFor, setUpStanding, useRecount, useSecretVote, type AwaitedVote } from '../../../../hooks/useSecretVote';
 import { castSecretVote, myChoices, type VoteStep } from '../../../../services/contracts/secretBallot';
 import { noteOfError, noteOfOutcome, noteStands, type CastNote } from './castNote';
 import SecretVoteNotice from './SecretVoteNotice';
@@ -34,7 +34,6 @@ import { usePersonNames } from '../../../../hooks/usePersonNames';
 import { useVoters } from '../../../../hooks/useVoters';
 import { pageStatus } from '../../../../services/liveSync';
 import { ballotsOf, tallyOnBallot, votersAmong } from '../../../../services/pathway/ballotRule';
-import { hasClosed } from '../../../../services/pathway/plan';
 import { BOX, VOTERS, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
 import { plainSigns, solutionCount } from '../../../../services/pathway/solutionFields';
 import type { Msg } from '../../../../types/pathway';
@@ -97,14 +96,15 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   const real = !isDemoDataMode();
   // Who can end an open vote, for the line under the ballot: "you" to the movers themselves.
   const movers = useIssueMoverDetail(parentContractId ?? '');
-  // An issue can vote by secret ballot instead (services/secretVote.ts). The
-  // readers below then answer from that ballot, and this screen swaps its
-  // cast step, its privacy line and its results for the secret vote's.
-  const secret = useSecretVote(parentContractId, communityId);
-  const sv = secret.status === 'on' ? secret.view : null;
   // How the vote was set up when it started (`vote_plan`, PLAN.md 5.5.3). An issue that reached
   // Vote without one (the TEST vote) votes exactly as before: `planned` stays false.
   const votePlan = useVotePlan(parentContractId);
+  // An issue can vote by secret ballot instead (services/secretVote.ts). The
+  // readers below then answer from that ballot, and this screen swaps its
+  // cast step, its privacy line and its results for the secret vote's.
+  const awaited: AwaitedVote = { awaited: votePlan.linked ? 'linked' : votePlan.secretSaid ? 'planned' : null, closesAt: votePlan.closesAt };
+  const secret = useSecretVote(parentContractId, communityId, awaited);
+  const sv = secret.status === 'on' ? secret.view : null;
   const plan = votePlan.plan;
   const planned = votePlan.state === 'plan' && !!plan;
   // Who can vote (hooks/useVoters.ts). In an open members vote only the ballots of the people on its
@@ -517,6 +517,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   const personName = usePersonNames(change ? [change.by] : [], communityId);
   // A vote planned as secret whose ballot is not linked yet: no open ballot is offered meanwhile.
   const settingUp = planned && plan?.mode === 'secret' && secret.status === 'off';
+  const standing = setUpStanding(awaited, secret.noLinkAt);
   // A plan this app cannot read (or an issue it could not read): no open ballot, never a guess.
   const unreadable = (votePlan.state === 'unreadable' || votePlan.state === 'error') && !sv;
   // On a planned secret vote, a member the list left out follows the result instead of a ballot.
@@ -741,10 +742,12 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
         {organizer}
         {settingUp ? (
           <Banner tone="info">
-            {plan && hasClosed(plan)
+            {standing === 'never'
               // Its planned close has passed and no ballot was ever set up: nobody can vote until an author sets a new time.
               ? `${t('council.v.neverSetUp', 'The secret vote was never set up, so no vote was held.')} ${t('council.v.setUpAgain', 'An author can still set it up, with a new closing time.')}`
-              : t('pathway.vote.settingUp', 'The secret vote is being set up. You can vote once it opens.')}
+              : standing === 'reading'
+                ? t('common.loading', 'Loading…')
+                : t('pathway.vote.settingUp', 'The secret vote is being set up. You can vote once it opens.')}
           </Banner>
         ) : (
           <Banner tone="warning">

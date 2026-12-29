@@ -73,7 +73,7 @@ const KeepsPage: React.FC = () => {
         // (`turnOn` and `accept` in services/messages/engine.ts); neither takes partners.
         ...when(messages, t('people.keeps.where', 'A message request is kept on the node of the person it is for. A conversation is kept on the node of the person who accepted it.')),
         // `STORAGE_KEY` in i18n/index.ts; services/drafts.ts (this tab's storage); services/lastSeen.ts and
-        // services/homeSeen.ts (what an issue page and home last showed, per person); services/pledgeDue.ts (the day
+        // services/homeSeen.ts (what an issue page and home last showed, per person); services/countSeen.ts (whose count was seen out); services/pledgeDue.ts (the day
         // your next pledge update is due, per person); `keyName` in
         // services/contracts/secretBallot.ts. The receipts there (`gloki.ballot.receipts`) hold the choices.
         // All are the browser's own storage for this site.

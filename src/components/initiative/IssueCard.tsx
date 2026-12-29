@@ -133,7 +133,8 @@ const IssueCard: React.FC<IssueCardProps> = ({
   const steps = cardSteps(stage, stepKnown ? short : null);
   const stageName = stageLabel(stage, short === true, t);
   // A closed secret vote whose ballots may still be being opened is not called a result yet.
-  const counting = useCountPending(issueId) && stage === 'mandate' && stepKnown;
+  const pending = useCountPending(issueId);
+  const counting = stage === 'mandate' && stepKnown ? pending : null;
   const stepLine = counting
     ? t('council.v.countingTitle', 'Voting has closed')
     : steps.number === null
@@ -152,7 +153,10 @@ const IssueCard: React.FC<IssueCardProps> = ({
   // open vote. A caller's `nowLine` takes its place. Not at the Mandate, where it has nothing to say.
   const afterVote = facts.afterVote ? msgText(t, tn, facts.afterVote) : null;
   const ownLine = nowLine === undefined && seen && stepKnown && stage !== 'mandate';
-  const last = nowLine ?? (counting ? t('council.v.listCountingLine', 'The result shows once the ballots are counted.') : afterVote);
+  const countLine = counting === 'counting'
+    ? t('council.v.listCountingLine', 'The result shows once the ballots are counted.')
+    : counting && t('council.v.listClosedLine', 'Open it to see if the result is out.');
+  const last = nowLine ?? countLine ?? afterVote;
 
   const body = (
     <>
