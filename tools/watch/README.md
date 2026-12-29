@@ -18,8 +18,11 @@ did not carry the live vote. This catches both.
   node has **moved ahead of its ibc client** is named before a restart stops
   it ("will stop at its next restart") or, gently, while it still works
   ("behind"); and its **updater** (`tools/ballot-box/release`) is named when it
-  rolled a release back, refused one, or has been held back by votes for two
-  weeks. `/health` says which release a box runs.
+  rolled a release back, has been held back by votes for two weeks, has failed
+  or refused a release for three hours, or has not run for a day. `/health`
+  says which release a box runs.
+- Each box, too: one that could not put ballots on the ledger, let ballots go,
+  or set aside a file of its own that it could not read.
 - Two boxes of a **pair** (each names the other as `partner`): trouble if one
   carries no ballot contract while the other carries some. That is how the
   watcher sees, from outside, a box that missed a vote's set-up before the
