@@ -11,7 +11,7 @@ import frNotices from '../../i18n/council/fr-j.ts';
 import { loadStubbed } from '../pilot/real/stubbed.testSupport.ts';
 
 type Notice = { title: string; body: string; tag: string; path: string; lang: string };
-type Page = { url: string; focus(): Promise<void>; postMessage(message: unknown, ports?: MessagePort[]): void; navigate(url: string): Promise<unknown> };
+type Page = { url: string; visibilityState: string; focus(): Promise<void>; postMessage(message: unknown, ports?: MessagePort[]): void; navigate(url: string): Promise<unknown> };
 type Store = { get(name: string, key: string): Promise<unknown> };
 
 const handlers = new Map<string, (event: unknown) => void>();
@@ -28,7 +28,9 @@ const self = {
   navigator: { language: 'fr-FR' },
 } as Record<string, unknown>;
 vm.runInNewContext(readFileSync(new URL('../../../public/push-sw.js', import.meta.url), 'utf8'), {
-  self, MessageChannel, crypto, TextEncoder, TextDecoder, atob, URL, Intl, setTimeout, clearTimeout,
+  self, MessageChannel, crypto, TextEncoder, TextDecoder, atob, URL, Intl, clearTimeout,
+  // The worker's waits, fifty times faster.
+  setTimeout: (run: () => void, ms: number) => setTimeout(run, ms / 50),
 });
 const { noticeFor } = self.glokiPush as { noticeFor(data: unknown, store: Store, now: number, lang: string): Promise<Notice> };
 
@@ -156,13 +158,14 @@ test('the app opens only an issue’s page or home for the worker', async () => 
 const SITE = 'https://site.test/app/';
 const PATH = `/initiative/${encodeURIComponent(NODE)}/${AGENT}/community/${ISSUE}`;
 
-/** Taps a notice with one page open that does `on` with the message; returns what happened. */
-async function tap(on: ((message: unknown, ports: MessagePort[]) => void) | null, navigate: Page['navigate'] = async () => ({})) {
+/** Taps a notice with one page open, in the background unless `seen`, that does `on` with the message; returns what happened. */
+async function tap(on: ((message: unknown, ports: MessagePort[]) => void) | null, navigate: Page['navigate'] = async () => ({}), seen = false) {
   opened.length = 0;
   const went: string[] = [];
   const got: unknown[] = [];
   pages = on ? [{
     url: `${SITE}identity/communities`,
+    visibilityState: seen ? 'visible' : 'hidden',
     focus: async () => {},
     postMessage: (message, ports = []) => (got.push({ ...(message as object) }), on(message, ports)),
     navigate: async (url) => (went.push(url), navigate(url)),
@@ -175,11 +178,25 @@ async function tap(on: ((message: unknown, ports: MessagePort[]) => void) | null
 
 test('a page that answers is only told the address, never reloaded', async () => {
   const out = await tap((_message, [port]) => port.postMessage(true));
-  assert.deepEqual(out.got, [{ type: 'gloki-push-open', path: PATH }]);
+  const [{ until, ...message }] = out.got as { until: number }[];
+  assert.deepEqual(message, { type: 'gloki-push-open', path: PATH });
+  assert.ok(until > Date.now());
   assert.deepEqual([out.went, out.opened], [[], []]);
 });
 
-test('a page where nobody listens is sent to the address; one that cannot be sent gets a new window', async () => {
+test('a page the person was looking at is never sent anywhere when it does not answer: the address opens beside it', async () => {
+  const busy = await tap(() => {}, undefined, true);
+  assert.deepEqual([busy.went, busy.opened], [[], [SITE + PATH.slice(1)]]);
+  const answers = await tap((_message, [port]) => port.postMessage(true), undefined, true);
+  assert.deepEqual([answers.went, answers.opened], [[], []]);
+});
+
+test('a page in the background has three seconds to wake and answer', async () => {
+  const slow = await tap((_message, [port]) => { setTimeout(() => port.postMessage(true), 1500 / 50); });
+  assert.deepEqual([slow.went, slow.opened], [[], []]);
+});
+
+test('a page in the background where nobody listens is sent to the address; one that cannot be sent gets a new window', async () => {
   const silent = await tap(() => {});
   assert.deepEqual([silent.went, silent.opened], [[SITE + PATH.slice(1)], []]);
   const stuck = await tap(() => {}, async () => { throw new TypeError('not controlled'); });
@@ -200,6 +217,9 @@ test('the app answers the worker’s port and goes there; an older worker that s
   assert.deepEqual([went, answers], [[PATH], [true]]);
   heard(event({ ports: [] }));
   assert.deepEqual([went, answers], [[PATH, PATH], [true]]);
+  // Read too late: the worker has opened the address in another way, and this page keeps what was typed.
+  heard(event({ data: { type: 'gloki-push-open', path: PATH, until: Date.now() - 1 } }));
+  assert.deepEqual([went.length, answers.length], [2, 1]);
   heard(event({ data: { type: 'gloki-push-open', path: 'https://evil.test/' } }));
   heard(event({ source: { scriptURL: 'https://evil.test/push-sw.js' } }));
   assert.deepEqual([went.length, answers.length], [2, 1]);

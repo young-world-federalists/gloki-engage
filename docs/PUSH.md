@@ -51,9 +51,17 @@ opt-in says what that costs). A machine of its own would be better, for this rea
   apart can be tied together. That gives more to compare with the moment a ballot arrives.
 - It opens no ballot, and matching a ballot to an address still takes both boxes, except in the last
   ten minutes of a vote (`services/ballot/README.md`). It matters most in a small community and then.
-- What the app does about it: nothing is sent or asked because someone voted, and a registration is
-  not renewed while an issue is on the screen (`readingAnIssue` in `device.ts`), unless it would soon
-  end. Turning on from the ask card is not offered at the Vote step.
+- What the app does about it: nothing is sent or asked because someone voted. A registration is not
+  made or renewed by itself while an issue or a pilot round is on the screen, nor for a while after
+  (`nearAnIssue` in `device.ts`): a random time between 10 and 40 minutes, counted from leaving the
+  last such page, and from the start again if another is opened meanwhile. Then a renewal that was
+  held up is done if the device's push address has changed, a community is not registered yet, or the
+  renewal had begun; one that is only a week old waits for another visit. This is the same whether or
+  not there is a vote or the person voted. If the app is closed first, the next opening on another
+  page does it 5 to 40 seconds after opening, as any renewal: a page reloaded just after an issue
+  counts as an opening. Two exceptions: with 14 days or less left a registration is renewed on
+  any page, and a person who taps Turn on is registered then. The ask card is not offered at the
+  Vote step.
 - What the setup does (`tools/push-relay/shared-machine.conf`): a relay that is broken into cannot
   reach the node, the box or drand on that machine, nor take its memory. It hides nothing from
   whoever runs the machine.
@@ -88,8 +96,10 @@ who a held message is from, so in that case the organizer's own device is told t
 
 A reminder that reaches a phone late, on the closing day itself, says "Voting closes today".
 
-A tap on a notice hands the address to an open Gloki page, which answers. If none answers within a second (the
-sign-in page, or one still loading) the worker sends that window to the address itself.
+A tap on a notice hands the address to an open Gloki page, which answers. Some do not: the sign-in page, one still
+loading or too busy, one from an earlier build. A page that was on the screen at the tap has one second; then the
+address opens in a window of its own and the page stays as it is, since it may hold text the person typed. A page in
+the background has three seconds to wake; then the worker sends that window to the address itself.
 
 ## Adding a message
 
