@@ -1,5 +1,6 @@
 // What a secret vote's page says after a try to vote, in every state, and its
 // counted sentences and times in the three languages.   npm run test:council
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadStubbed } from '../../../../services/pilot/real/stubbed.testSupport.ts';
@@ -47,12 +48,18 @@ test('boxes that say voting has closed: said as that, until the page has the vot
 
 test('a count of one reads as one, in French and Swahili (S2-1)', () => {
   const dicts: [Locale, Dictionary][] = [['fr', { ...fr, ...frVote }], ['sw', { ...sw, ...swVote }]];
-  const keys = ['mechanisms.secret.strangersTitle', 'mechanisms.secret.spoiled', 'mechanisms.secret.resultsBody', 'mechanisms.secret.countingBody', 'pathway.vote.thinShort'];
+  const keys = ['mechanisms.secret.strangersTitle', 'mechanisms.secret.spoiled', 'mechanisms.secret.resultsBody', 'mechanisms.secret.countingBody', 'mechanisms.secret.waitingForBoxes', 'pathway.vote.thinShort'];
   for (const [locale, dict] of dicts) for (const key of keys) {
     const say = (n: number) => translatePlural(dict, locale, key, n, { one: 'ENGLISH', other: 'ENGLISH' }, { done: 'N', counted: 'N', n: 'N' });
     assert.ok(!say(1).includes('ENGLISH') && !say(2).includes('ENGLISH'), `${locale} ${key}`);
     assert.notEqual(say(1), say(2), `${locale} ${key}`);
   }
+});
+
+test('two ballot boxes are not spoken of as one (W3)', () => {
+  const source = readFileSync(new URL('./QVFlow.tsx', import.meta.url), 'utf8');
+  assert.match(source, /tn\('mechanisms\.secret\.waitingForBoxes'/);
+  for (const dict of [fr, sw]) assert.equal(dict['mechanisms.secret.waitingForBoxes'], undefined);
 });
 
 test('nothing says any more that sending again skips the sealing (H4-7, H9-3, S2-4)', () => {

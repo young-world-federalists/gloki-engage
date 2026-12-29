@@ -531,7 +531,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   const canCast = !sv || (canCastSecretVote(sv) && secret.boxesReady);
   const sendWait = sv ? sendWaitsFor(secret) : null;
   // A secret ballot goes sealed between two boxes or waits (Eston, 26 December 2026): the boxes it waits for, by name.
-  const waitingForBoxes = sv && showBallot ? secret.waitingFor.map((url) => { try { return new URL(url).hostname; } catch { return url; } }) : [];
+  const waitingForBoxes = sv && showBallot ? secret.waitingFor.map((url) => { try { return new URL(url).host; } catch { return url; } }) : [];
   const refreshAll = async () => { await Promise.all([secret.refresh(), fetchData()]); };
   // After the planned set-up or its change to an open vote: the issue's plan is read again too (demo has no events).
   const afterSetUp = async () => { await refreshAll(); votePlan.retry(); };
@@ -792,7 +792,10 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       )}
       {waitingForBoxes.length > 0 && !secret.gettingReady && (
         <Banner tone="warning">
-          {t('mechanisms.secret.waitingForBoxes', 'This secret vote is waiting for a ballot box: {boxes} has not taken it on yet. A secret ballot only goes in sealed between two boxes, so you can vote once it does. This page checks again every minute.', { boxes: waitingForBoxes.join(', ') })}
+          {tn('mechanisms.secret.waitingForBoxes', waitingForBoxes.length, {
+            one: 'This secret vote is waiting for a ballot box: {boxes} has not taken it on yet. A secret ballot only goes in sealed between two boxes, so you can vote once it does. This page checks again every minute.',
+            other: 'This secret vote is waiting for its ballot boxes: {boxes} have not taken it on yet. A secret ballot only goes in sealed between two boxes, so you can vote once they do. This page checks again every minute.',
+          }, { boxes: fmt.list(waitingForBoxes) })}
         </Banner>
       )}
       {missed.length > 0 && (
