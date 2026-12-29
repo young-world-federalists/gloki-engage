@@ -22,6 +22,7 @@
 import type { StageLogEntry, StagePlanV1, Step, VoteChange, VotePlan, VotePlanV1, VotePlanV2, VoteRules } from '../../types/pathway';
 import type { BallotResult } from './ballotRule.ts';
 import { VOTE_MIN_HOURS } from './decisions.ts';
+import { voteNow } from './voteClock.ts';
 
 export const VOTE_PLAN_PROPERTY = 'vote_plan';
 export const STAGE_PLAN_PROPERTY = 'stage_plan';
@@ -185,9 +186,9 @@ function planCounts(plan: VotePlan, properties: Properties, now: number): boolea
 /**
  * The vote plan that counts for an issue: none unless the issue is in Vote or Mandate, and none
  * when it is an open plan gone stale (`planCounts`; a secret or a members plan never goes stale). An issue in Vote with no plan votes as before
- * (`legacyBallot`, today's tally, no closing time). `now` in ms (the clock by default).
+ * (`legacyBallot`, today's tally, no closing time). `now` in ms (the corrected clock by default, voteClock.ts).
  */
-export function votePlanFor(properties: Properties, stage: Step | null | undefined, now: number = Date.now()): VotePlanRead {
+export function votePlanFor(properties: Properties, stage: Step | null | undefined, now: number = voteNow()): VotePlanRead {
   if (!stage || !PLANNED_VOTE_STEPS.includes(stage)) return NONE;
   const read = parseVotePlan(properties?.[VOTE_PLAN_PROPERTY]);
   return read.kind === 'plan' && !planCounts(read.plan, properties, now) ? NONE : read;
@@ -208,7 +209,7 @@ export function plannedMode(raw: unknown): 'open' | 'secret' | null {
  * ballot while a secret vote is set up: read leniently (a value this app cannot read in full
  * but that names "secret" counts). A secret plan never goes stale (`planCounts`).
  */
-export function plannedSecret(properties: Properties, now: number = Date.now()): boolean {
+export function plannedSecret(properties: Properties, now: number = voteNow()): boolean {
   const raw = properties?.[VOTE_PLAN_PROPERTY];
   if (plannedMode(raw) !== 'secret') return false;
   const read = parseVotePlan(raw);
@@ -328,7 +329,7 @@ export function lastChange(plan: VotePlan): VoteChange | null {
 }
 
 /** Whether a planned vote's closing time has passed. False when no time was set. */
-export function hasClosed(plan: VotePlan, now: number): boolean {
+export function hasClosed(plan: VotePlan, now: number = voteNow()): boolean {
   const close = closingTime(plan);
   return close !== null && now >= ms(close);
 }
@@ -341,7 +342,7 @@ export function hasClosed(plan: VotePlan, now: number): boolean {
  * a signed step that always asks for a passkey); every reader of the app shows "mandate" instead.
  * A vote with no closing time, or one only planned to close then, still ends when a mover ends it.
  */
-export function resultIsOut(properties: Properties, stage: Step | null | undefined, now: number = Date.now()): boolean {
+export function resultIsOut(properties: Properties, stage: Step | null | undefined, now: number = voteNow()): boolean {
   if (stage !== 'vote') return false;
   const read = votePlanFor(properties, stage, now);
   if (read.kind !== 'plan') return false;
@@ -350,12 +351,12 @@ export function resultIsOut(properties: Properties, stage: Step | null | undefin
 }
 
 /** The step an issue shows: its ledger stage, or its Result once the vote's kept closing time has passed. */
-export function shownStage<S extends string | null | undefined>(stage: S, properties: Properties, now: number = Date.now()): S | 'mandate' {
+export function shownStage<S extends string | null | undefined>(stage: S, properties: Properties, now: number = voteNow()): S | 'mandate' {
   return stage === 'vote' && resultIsOut(properties, 'vote', now) ? 'mandate' : stage;
 }
 
 /** When a vote's result will show by itself (its kept closing time), or null when it will not. */
-export function resultDueAt(properties: Properties, stage: Step | null | undefined, now: number = Date.now()): string | null {
+export function resultDueAt(properties: Properties, stage: Step | null | undefined, now: number = voteNow()): string | null {
   if (stage !== 'vote') return null;
   const read = votePlanFor(properties, stage, now);
   if (read.kind !== 'plan') return null;

@@ -8,6 +8,7 @@ import { healViewportOnIos } from './services/iosViewport'
 import { I18nProvider } from './i18n/I18nProvider'
 import { installPrintTheme } from './hooks/useTheme'
 import { watchForUpdate } from './services/appUpdate'
+import { keepVoteClock } from './services/pathway/voteClock'
 import UpdateNotice from './components/shared/UpdateNotice'
 import { expandShortLinkInPlace } from './utils/shortLink'
 import { invitePath } from './utils/inviteMessage'
@@ -20,6 +21,8 @@ healViewportOnIos()
 expandShortLinkInPlace(invitePath)
 // A publish while a page is open: reload once, or ask (services/appUpdate.ts).
 watchForUpdate()
+// Whether a vote is over is judged by the site's clock, not only this device's (services/pathway/voteClock.ts).
+keepVoteClock(import.meta.env.BASE_URL)
 // Android and computers: keep the browser's "add to home screen" offer for the welcome steps (services/installPrompt.ts).
 watchInstallPrompt()
 
