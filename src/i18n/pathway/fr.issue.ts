@@ -7,7 +7,7 @@ const fr: Dictionary = {
   'pathway.issue.stepsLabel': "Étapes de ce sujet",
   'pathway.issue.stepOf': "Étape {n} sur 5",
   'pathway.issue.stepDoneName': "{label}, terminée",
-  'pathway.issue.line.problem': "Les membres l'appuient s'ils partagent le problème. Il peut passer à l'étape suivante quand au moins la moitié des membres l'ont appuyé.",
+  'pathway.issue.line.problem': "Les membres le soutiennent s'ils partagent le problème. Il peut passer à l'étape suivante quand au moins la moitié des membres l'ont soutenu.",
   'pathway.issue.line.discussion': "Les membres nomment ce qui cause le problème et disent s'ils sont d'accord ou non avec chaque cause.",
   'pathway.issue.line.proposals': "Les membres ajoutent des solutions et soutiennent celles qu'ils veulent.",
   'pathway.issue.line.vote': "Les membres vérifiés donnent des cœurs aux solutions qu'ils veulent.",
@@ -16,8 +16,8 @@ const fr: Dictionary = {
   'pathway.issue.done': "Terminé.",
   'pathway.issue.now': "En cours.",
   'pathway.issue.next': "Ensuite.",
-  'pathway.issue.doneSeconded.one': "Terminé. Appuyé par {n} membre.",
-  'pathway.issue.doneSeconded.other': "Terminé. Appuyé par {n} membres.",
+  'pathway.issue.doneSeconded.one': "Terminé. Soutenu par {n} membre.",
+  'pathway.issue.doneSeconded.other': "Terminé. Soutenu par {n} membres.",
   'pathway.issue.doneCauses.one': "Terminé. {n} cause nommée.",
   'pathway.issue.doneCauses.other': "Terminé. {n} causes nommées.",
   'pathway.issue.doneSolutions.one': "Terminé. {n} solution ajoutée.",
@@ -44,9 +44,9 @@ const fr: Dictionary = {
   'pathway.issue.aboutStepValue': "{n} sur 5, {stage}",
   'pathway.issue.share': "Partager ce sujet",
   'pathway.issue.linkNotCopied': "Le lien n'a pas été copié. Copiez-le depuis la barre d'adresse.",
-  'pathway.issue.secondedHeading': "Qui l'a appuyé",
+  'pathway.issue.secondedHeading': "Qui l'a soutenu",
   'pathway.issue.ballotHeading': "Le bulletin",
-  'pathway.issue.started': "Votre sujet est publié. Les membres peuvent maintenant l'appuyer.",
+  'pathway.issue.started': "Votre sujet est publié. Les membres peuvent maintenant le soutenir.",
 };
 
 export default fr;

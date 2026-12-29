@@ -7,7 +7,7 @@ const sw: Dictionary = {
   'pathway.solutions.reviewedOnBallot': "Baadhi ya masuluhisho yana tathmini, kwa hiyo hayo tu ndiyo yanaingia kwenye karatasi ya kura: {k} kati ya {n}.",
   'pathway.solutions.ruleBackerShort': "Suluhisho huingia kwenye kura likiungwa mkono na angalau mwanachama mmoja zaidi ya mwandishi wake.",
   'pathway.solutions.count.one': "Suluhisho {n}",
-  'pathway.solutions.count.other': "Suluhisho {n}",
+  'pathway.solutions.count.other': "Masuluhisho {n}",
   'pathway.solutions.willBeOnBallot.one': "Litakalokuwa kwenye kura: {n}",
   'pathway.solutions.willBeOnBallot.other': "Yatakayokuwa kwenye kura: {n}",
   'pathway.solutions.wereOnBallot.one': "Lililokuwa kwenye kura: {n}",

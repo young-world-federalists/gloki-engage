@@ -3,7 +3,7 @@
 import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
-  'pathway.problem.rule': "Il peut passer à l'étape suivante quand au moins la moitié des membres l'ont appuyé, y compris la personne qui l'a lancé.",
+  'pathway.problem.rule': "Il peut passer à l'étape suivante quand au moins la moitié des membres l'ont soutenu, y compris la personne qui l'a lancé.",
   'pathway.problem.undo': "Touchez de nouveau pour annuler.",
   'pathway.problem.counter.one': "{n} caractère sur {max}",
   'pathway.problem.counter.other': "{n} caractères sur {max}",
@@ -13,7 +13,7 @@ const fr: Dictionary = {
   'pathway.problem.countriesLabel': "Pays concernés (facultatif)",
   'pathway.problem.countriesHint': "Laissez vide si tous les pays sont concernés.",
   'pathway.problem.stepsTitle': "Ce qui se passe à chaque étape",
-  'pathway.problem.howProblem': "Les membres l'appuient s'ils partagent ce problème. Il peut passer à l'étape suivante quand au moins la moitié des membres l'ont appuyé.",
+  'pathway.problem.howProblem': "Les membres le soutiennent s'ils partagent ce problème. Il peut passer à l'étape suivante quand au moins la moitié des membres l'ont soutenu.",
   'pathway.problem.howCauses': "Les membres nomment ce qui cause le problème et disent s'ils sont d'accord ou pas avec chaque cause.",
   'pathway.problem.howSolutions': "Les membres ajoutent des solutions et soutiennent celles qu'ils veulent.",
   'pathway.problem.howVoteVerified': "Les membres vérifiés donnent des cœurs aux solutions qu'ils veulent.",
@@ -45,15 +45,15 @@ const fr: Dictionary = {
   'pathway.problem.closed': "Cette étape est terminée. Vous pouvez encore la lire.",
   'pathway.problem.sending': "Envoi de votre réponse. Gardez cette page ouverte.",
   'pathway.problem.unsent': "Votre réponse n'est pas enregistrée : la page s'est fermée pendant l'envoi. Veuillez répondre de nouveau.",
-  'pathway.problem.secondedBy': "Appuyé par {names}.",
-  'pathway.problem.secondedByMore.one': "Appuyé par {names} et {n} autre personne.",
-  'pathway.problem.secondedByMore.other': "Appuyé par {names} et {n} autres personnes.",
-  'pathway.problem.secondedByCount.one': "Appuyé par {n} membre.",
-  'pathway.problem.secondedByCount.other': "Appuyé par {n} membres.",
-  'pathway.problem.ruleCount.one': "{up} membre sur {m} l'a appuyé. Il en faut {needed} : la moitié des membres.",
-  'pathway.problem.ruleCount.other': "{up} membres sur {m} l'ont appuyé. Il en faut {needed} : la moitié des membres.",
-  'pathway.problem.ruleMet.one': "{up} membre sur {m} l'a appuyé. Assez de membres partagent ce problème.",
-  'pathway.problem.ruleMet.other': "{up} membres sur {m} l'ont appuyé. Assez de membres partagent ce problème.",
+  'pathway.problem.secondedBy': "Soutenu par {names}.",
+  'pathway.problem.secondedByMore.one': "Soutenu par {names} et {n} autre personne.",
+  'pathway.problem.secondedByMore.other': "Soutenu par {names} et {n} autres personnes.",
+  'pathway.problem.secondedByCount.one': "Soutenu par {n} membre.",
+  'pathway.problem.secondedByCount.other': "Soutenu par {n} membres.",
+  'pathway.problem.ruleCount.one': "{up} membre sur {m} l'a soutenu. Il en faut {needed} : la moitié des membres.",
+  'pathway.problem.ruleCount.other': "{up} membres sur {m} l'ont soutenu. Il en faut {needed} : la moitié des membres.",
+  'pathway.problem.ruleMet.one': "{up} membre sur {m} l'a soutenu. Assez de membres partagent ce problème.",
+  'pathway.problem.ruleMet.other': "{up} membres sur {m} l'ont soutenu. Assez de membres partagent ce problème.",
   'pathway.problem.suggest': "Envoyer une suggestion à l'auteur",
 };
 
