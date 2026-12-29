@@ -504,7 +504,8 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
         seconds,
         needed: short ? shortSecondsNeeded(counted) : Math.max(Math.ceil(active * 0.5), 1),
         causes: shown?.causes ? shown.causes.causes : null,
-        solutions: solutions ? solutions.solutions.length : null,
+        // A solution merged into another is not one of its own any more: the board counts the same way.
+        solutions: solutions ? solutions.solutions.filter((s) => !s.mergedInto).length : null,
         onBallot,
         // An open vote: only the ballots of the people who may vote (null until they are known).
         voters: secret ? (facts.voters ?? null) : allocations ? votersAmong(allocations, canVoteIds) : null,
