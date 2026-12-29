@@ -1228,7 +1228,7 @@ const fr: Dictionary = {
   'mechanisms.secret.stepSending': 'Dépôt dans les urnes…',
   'mechanisms.secret.tooFew': 'Un vote secret nécessite au moins {n} membres qui peuvent voter et ont un bulletin.',
   'mechanisms.secret.unreachable': 'Ce sujet a un vote secret. Il est injoignable pour le moment. Réessayez dans une minute.',
-  'mechanisms.secret.unsafeBody': 'Il désigne des urnes ou des heures de clôture que cette application n’accepte pas : elle ne préparera donc pas de bulletin. Prévenez la personne qui organise le vote.',
+  'mechanisms.secret.unsafeBody': 'Il a des urnes, des heures de clôture ou une liste électorale que cette application n’accepte pas : elle ne préparera donc pas de bulletin. Prévenez la personne qui organise le vote.',
   'mechanisms.secret.unsafeTitle': 'Ce vote n’est pas fiable depuis cette application',
   'mechanisms.secret.unusable': 'Ce sujet a un vote secret que cette application ne peut pas ouvrir. Vous ne pouvez pas voter ici.',
   'mechanisms.secret.usedBody': 'Un bulletin a déjà été déposé avec lui depuis un autre appareil. C’est lui qui compte. Celui préparé ici ne peut pas compter.',

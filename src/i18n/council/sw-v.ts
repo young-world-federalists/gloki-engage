@@ -3,6 +3,14 @@
 import type { Dictionary } from '../types';
 
 const sw: Dictionary = {
+  'council.v.countNone': "Kifaa hiki hakikuweza kufungua kura yoyote kati ya zilizobaki.",
+  'council.v.countNoKey': "Ufunguo unaofungua kura hutoka kwa masanduku ya kura, na kifaa hiki hakikuweza kuupata. Jaribu tena baadaye.",
+  'council.v.recountRunning': "Kifaa hiki kinahesabu kura tena…",
+  'council.v.recountFailed': "Kifaa hiki hakikuweza kuhesabu kura tena, kwa hivyo hakiwezi kuthibitisha matokeo haya.",
+  'council.v.recountLeft.one': "Kura {n} ambayo kifaa hiki kinaweza kuifungua haikufunguliwa kwa wakati. Haimo kwenye matokeo haya. Jumla zinalingana na kura zilizofunguliwa.",
+  'council.v.recountLeft.other': "Kura {n} ambazo kifaa hiki kinaweza kuzifungua hazikufunguliwa kwa wakati. Hazimo kwenye matokeo haya. Jumla zinalingana na kura zilizofunguliwa.",
+  'council.v.recountByHand.one': "Imehesabiwa upya kwenye kifaa hiki. Kura {n} ingeweza kufunguliwa tu na mtu aliyeipiga, kwa hivyo kifaa hiki hakiwezi kuona inasema nini. Jumla zinalingana na nyingine zote.",
+  'council.v.recountByHand.other': "Imehesabiwa upya kwenye kifaa hiki. Kura {n} zingeweza kufunguliwa tu na watu waliozipiga, kwa hivyo kifaa hiki hakiwezi kuona zinasema nini. Jumla zinalingana na nyingine zote.",
   'council.v.reachWhoMembers.one': "Nani aliweza kupiga kura: mtu {v} aliyekuwa mwanachama wa {community} kura ilipoanza.",
   'council.v.reachWhoMembers.other': "Nani aliweza kupiga kura: watu {v} waliokuwa wanachama wa {community} kura ilipoanza. Mwanachama alimruhusu kila mmoja wao kuingia.",
   'council.v.reachWhoPapers': "Nani aliweza kupiga kura: {v} kati ya watu {m} waliokuwa wanachama wa {community} kura ilipoanza, wale waliokuwa na karatasi ya kura. Mwanachama alimruhusu kila mmoja wao kuingia.",

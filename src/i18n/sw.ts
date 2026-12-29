@@ -1227,7 +1227,7 @@ const sw: Dictionary = {
   'mechanisms.secret.stepSending': 'Inaiwasilisha kwenye masanduku ya kura…',
   'mechanisms.secret.tooFew': 'Kura ya siri inahitaji angalau wanachama {n} wanaoweza kupiga kura na wenye karatasi ya kura.',
   'mechanisms.secret.unreachable': 'Suala hili lina kura ya siri. Haipatikani kwa sasa. Jaribu tena baada ya dakika moja.',
-  'mechanisms.secret.unsafeBody': 'Inataja masanduku ya kura au nyakati za kufunga ambazo programu hii haizikubali, kwa hivyo programu haitaandaa kura. Mjulishe mwandaaji.',
+  'mechanisms.secret.unsafeBody': 'Ina masanduku ya kura, nyakati za kufunga au orodha ya wapiga kura ambayo programu hii haiikubali, kwa hivyo programu haitaandaa kura. Mjulishe mwandaaji.',
   'mechanisms.secret.unsafeTitle': 'Kura hii haiwezi kuaminiwa kutoka hapa',
   'mechanisms.secret.unusable': 'Suala hili lina kura ya siri ambayo programu hii haiwezi kuifungua. Huwezi kupiga kura hapa.',
   'mechanisms.secret.usedBody': 'Kura iliwasilishwa kwa karatasi hii kutoka kifaa kingine. Kura hiyo ndiyo inayohesabiwa. Iliyoandaliwa hapa haiwezi kuhesabiwa.',

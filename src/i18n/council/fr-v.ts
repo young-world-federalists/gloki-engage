@@ -3,6 +3,14 @@
 import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
+  'council.v.countNone': "Cet appareil n'a pu ouvrir aucun des bulletins restants.",
+  'council.v.countNoKey': "La clé qui ouvre les bulletins vient des urnes, et cet appareil n'a pas pu l'obtenir. Réessayez plus tard.",
+  'council.v.recountRunning': "Cet appareil recompte les bulletins…",
+  'council.v.recountFailed': "Cet appareil n'a pas pu recompter les bulletins : il ne peut donc pas confirmer ce résultat.",
+  'council.v.recountLeft.one': "{n} bulletin que cet appareil peut ouvrir n'a pas été ouvert à temps. Il n'est pas dans ce résultat. Les totaux correspondent aux bulletins qui ont été ouverts.",
+  'council.v.recountLeft.other': "{n} bulletins que cet appareil peut ouvrir n'ont pas été ouverts à temps. Ils ne sont pas dans ce résultat. Les totaux correspondent aux bulletins qui ont été ouverts.",
+  'council.v.recountByHand.one': "Recompté sur cet appareil. {n} bulletin ne pouvait être ouvert que par la personne qui l'a envoyé : cet appareil ne peut donc pas voir ce qu'il contient. Les totaux correspondent à tous les autres.",
+  'council.v.recountByHand.other': "Recompté sur cet appareil. {n} bulletins ne pouvaient être ouverts que par les personnes qui les ont envoyés : cet appareil ne peut donc pas voir ce qu'ils contiennent. Les totaux correspondent à tous les autres.",
   'council.v.reachWhoMembers.one': "Qui pouvait voter : la {v} personne qui était membre de {community} quand le vote a commencé.",
   'council.v.reachWhoMembers.other': "Qui pouvait voter : les {v} personnes qui étaient membres de {community} quand le vote a commencé. Un membre a fait entrer chacune d'elles.",
   'council.v.reachWhoPapers': "Qui pouvait voter : {v} des {m} personnes qui étaient membres de {community} quand le vote a commencé, celles qui avaient un bulletin de vote. Un membre a fait entrer chacune d'elles.",
