@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import AppHeader from '../../AppHeader';
 import { Banner, Button } from '../../shared';
 import { useT } from '../../../i18n';
+import { useAppSelector } from '../../../store/hooks';
 import { createRound, paths, rules, saveRoundSettings, type RoundRef } from '../../../services/pilot';
 import { errorCode, Field, Section } from '../shared';
 import { focusFirstProblem } from './focusProblem';
@@ -18,21 +19,24 @@ const CONTEXT_LIMIT = 1000;
 /** A round that was created and whose rules were not saved: kept, so that nobody creates it twice. */
 interface Unfinished { ref: RoundRef; title: string; brief: string }
 
-const unfinishedKey = (community: string) => `gloki.pilot.unfinishedRound.${community}`;
+/** Kept per person: the next one to sign in on this browser never sees another's text. */
+const unfinishedKey = (me: string, community: string) => `gloki.pilot.unfinishedRound.${me}.${community}`;
 
-function storedUnfinished(community: string): Unfinished | null {
+function storedUnfinished(me: string, community: string): Unfinished | null {
   try {
-    const found = JSON.parse(localStorage.getItem(unfinishedKey(community)) ?? 'null') as Partial<Unfinished> | null;
+    // Until 29 December 2026 it was kept without saying whose it was, so nobody gets it.
+    localStorage.removeItem(`gloki.pilot.unfinishedRound.${community}`);
+    const found = JSON.parse(localStorage.getItem(unfinishedKey(me, community)) ?? 'null') as Partial<Unfinished> | null;
     return found?.ref?.round && found.ref.community === community ? { ref: found.ref, title: found.title ?? '', brief: found.brief ?? '' } : null;
   } catch {
     return null;
   }
 }
 
-function storeUnfinished(community: string, value: Unfinished | null): void {
+function storeUnfinished(me: string, community: string, value: Unfinished | null): void {
   try {
-    if (value) localStorage.setItem(unfinishedKey(community), JSON.stringify(value));
-    else localStorage.removeItem(unfinishedKey(community));
+    if (value) localStorage.setItem(unfinishedKey(me, community), JSON.stringify(value));
+    else localStorage.removeItem(unfinishedKey(me, community));
   } catch {
     // A browser that keeps nothing: this visit still knows it.
   }
@@ -41,15 +45,16 @@ function storeUnfinished(community: string, value: Unfinished | null): void {
 /** The organizer's form for a new round (route `/create-round/:communityId`, outside the round layout; real layer only). */
 const CreateRoundPage: React.FC = () => {
   const { communityId = '' } = useParams<{ communityId: string }>();
-  return <CreateRoundForm key={communityId} community={communityId} />;
+  const me = useAppSelector((s) => s.user.publicKey) ?? '';
+  return <CreateRoundForm key={`${me} ${communityId}`} me={me} community={communityId} />;
 };
 
-const CreateRoundForm: React.FC<{ community: string }> = ({ community }) => {
+const CreateRoundForm: React.FC<{ me: string; community: string }> = ({ me, community }) => {
   const t = useT();
   const navigate = useNavigate();
   const formRef = useRef<HTMLFormElement>(null);
   usePageTitle(t('pilot.organize.create.title', 'Start a round'));
-  const [unfinished, setUnfinished] = useState(() => storedUnfinished(community));
+  const [unfinished, setUnfinished] = useState(() => storedUnfinished(me, community));
   // Someone who comes back to it sees it at the top, someone who just pressed the button beside the button.
   const [returning] = useState(!!unfinished);
   const [title, setTitle] = useState(unfinished?.title ?? '');
@@ -87,14 +92,14 @@ const CreateRoundForm: React.FC<{ community: string }> = ({ community }) => {
       let ref = unfinished?.ref;
       if (ref) await saveRoundSettings(ref, settings);
       else ref = await createRound({ community, title: title.trim(), brief: brief.trim(), settings });
-      storeUnfinished(community, null);
+      storeUnfinished(me, community, null);
       navigate(paths.roundPath(ref, 'organize'), { replace: true });
     } catch (err) {
       console.error('[Pilot] could not create the round', err);
       const created = errorCode(err) === 'round-unfinished' ? (err as { ref?: RoundRef }).ref : undefined;
       if (created) {
         const kept = { ref: created, title: title.trim(), brief: brief.trim() };
-        storeUnfinished(community, kept);
+        storeUnfinished(me, community, kept);
         setUnfinished(kept);
       } else setError(organizerErrorText(t, err));
       setSaving(false);
