@@ -274,7 +274,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
   if (!poll.safe) {
     return (
       <Banner tone="error" title={t('mechanisms.secret.unsafeTitle', 'This vote cannot be trusted from here')}>
-        {t('mechanisms.secret.unsafeBody', 'It names ballot boxes or closing times this app does not accept, so the app will not make a ballot for it. Tell the organiser.')}
+        {t('mechanisms.secret.unsafeBody', 'It names ballot boxes, closing times or a voter list this app does not accept, so the app will not make a ballot for it. Tell the organiser.')}
       </Banner>
     );
   }
