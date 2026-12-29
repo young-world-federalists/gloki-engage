@@ -44,6 +44,7 @@ interface CommunitiesState {
   communityProperties: Record<string, ContractResult>;
   communityMembers: Record<string, string[]>; // contractId -> array of member public keys
   communityActiveMembers: Record<string, number>; // contractId -> active member count (last N days)
+  communityActiveMembersRead: Record<string, boolean>; // contractId -> that count was read, not taken from the member list
   initiativeStages: Record<string, string>; // initiativeContractId -> stage ('problem' | 'discussion' | 'proposals' | 'vote' | 'mandate' | '_unknown')
   initiativeShort: Record<string, boolean>; // initiativeContractId -> it carries a timetable (three steps, not five); absent until its properties were read
   initiativeTimetables: Record<string, Timetable>; // initiativeContractId -> a short issue's dates, as last read with its stage
@@ -64,6 +65,7 @@ const initialState: CommunitiesState = {
   communityProperties: {},
   communityMembers: {},
   communityActiveMembers: {},
+  communityActiveMembersRead: {},
   initiativeStages: {},
   initiativeShort: {},
   initiativeTimetables: {},
@@ -267,8 +269,8 @@ export const fetchCommunityActiveMembers = createAsyncThunk(
   async (args: { serverUrl: string; publicKey: string; contractId: string; days?: number }) => {
     const days = args.days ?? 30;
     // On old communities without get_active_members this throws; the rejection is
-    // intentionally unhandled in the slice so state keeps the seed from
-    // fetchCommunityMembers.fulfilled (raw member count).
+    // intentionally unhandled in the slice so state keeps the count
+    // fetchCommunityMembers.fulfilled takes from the member list.
     const active = await getActiveMembers(args.serverUrl, args.publicKey, args.contractId, days);
     return { contractId: args.contractId, count: active.length };
   },
@@ -441,9 +443,10 @@ const communitiesSlice = createSlice({
         state.membersLoading[action.payload.contractId] = false;
         // Store the array of member public keys for this community
         state.communityMembers[action.payload.contractId] = action.payload.members;
-        // Seed activeMemberCount to raw count if not yet set — gives UI a sensible
-        // default before fetchCommunityActiveMembers resolves.
-        if (state.communityActiveMembers[action.payload.contractId] === undefined) {
+        // Without an active count of its own (real communities have none), the count is the
+        // list's length and follows it each time the list is read: the thresholds of the
+        // Problem step count today's members, not the first list of the session.
+        if (!state.communityActiveMembersRead[action.payload.contractId]) {
           state.communityActiveMembers[action.payload.contractId] = action.payload.members.length;
         }
         // Store the tasks dictionary for this community
@@ -482,6 +485,7 @@ const communitiesSlice = createSlice({
     builder
       .addCase(fetchCommunityActiveMembers.fulfilled, (state, action) => {
         state.communityActiveMembers[action.payload.contractId] = action.payload.count;
+        state.communityActiveMembersRead[action.payload.contractId] = true;
       });
 
     // Fetch initiative stage

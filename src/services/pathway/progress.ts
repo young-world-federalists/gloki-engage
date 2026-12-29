@@ -254,7 +254,9 @@ function authorTools(input: ProgressInput, coAuthors: 'A' | 'B' | 'C'): AuthorTo
   if (stage === 'problem') tools.push('editProblem');
   // At the Mandate too (council e4, 26 Dec 2026; Eston has not been asked yet, one line to take back): whoever is added can post news on the
   // result, so it does not stop when its starter moves on. The contract has always allowed it (`add_co_author`).
-  if (input.person === 'author' && coAuthorsOn(coAuthors)) tools.push('addMover');
+  // The starter adds, whether or not they may vote: from the Vote on an unverified starter reads as 'unverified'
+  // (or 'notOnList', or an organisation). A co-author can read so too: `usableTools` leaves the tool to the starter.
+  if (input.isMover && input.person !== 'member' && coAuthorsOn(coAuthors)) tools.push('addMover');
   tools.push('tellMembers');
   return tools;
 }
