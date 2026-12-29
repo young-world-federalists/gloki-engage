@@ -84,3 +84,16 @@ test('approved with another account: the window is not opened again by itself, a
   await assert.rejects(joinRound(ref), /^Error: pilot\/other-account:/);
   assert.equal(asked, 1);
 });
+
+test('an answer that got lost while joining: nothing is sent again by itself, and the error says that nobody knows', async () => {
+  const lost = () => { throw coded('no answer from the node', 'no-answer'); };
+  held = true;
+  answer = lost;
+  await assert.rejects(joinRound(ref), /^Error: pilot\/no-answer:/);
+  assert.equal(joins.length, 1);
+  answer = () => {};
+  let asked = 0;
+  takePaper = async () => { asked++; lost(); };
+  await assert.rejects(joinRound(ref), /^Error: pilot\/no-answer:/);
+  assert.equal(asked, 1);
+});
