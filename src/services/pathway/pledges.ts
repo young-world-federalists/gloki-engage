@@ -295,7 +295,9 @@ function pledgeOf(comment: IssueComment, replies: readonly IssueComment[], isMov
       const update = readUpdate(reply.text);
       if (!update || !(mine || (update.logged && isMover(reply.author)))) continue;
       updates.push({ ...update, id: reply.id, day, at: reply.at, by: reply.author, logged: !mine });
-      pause = null;
+      // Only the pledger ends their pause: an update logged for them while it lasts leaves it. From its day
+      // on it is over, and a logged update counts as it always does.
+      if (mine || (pause !== null && day >= pause)) pause = null;
       continue;
     }
     const change = mine ? readChange(reply.text) : null;
