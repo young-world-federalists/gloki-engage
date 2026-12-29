@@ -147,6 +147,13 @@ const fr: Dictionary = {
   'pilot.vote.start.why': "Pourquoi deux bulletins, et où vont-ils ?",
   'pilot.vote.receipt.kept': "Vos choix sont conservés dans ce navigateur. Toute personne qui l’utilise sur cet appareil peut les ouvrir ici.",
   'pilot.vote.noPaper.neither': "Si aucun de ces cas n’est le vôtre, prévenez la personne qui organise. Vous ne figurez peut-être pas sur la liste des votants.",
+  'pilot.vote.late.both': "Le vote s’est terminé avant l’arrivée de vos deux bulletins.",
+  'pilot.vote.late.one': "Le vote s’est terminé avant l’arrivée de ce bulletin : {ballot}.",
+  'pilot.vote.late.bothBody': "Les urnes n’acceptent plus de bulletins pour ce vote. D’après cet appareil, aucun des deux n’est compté. Les renvoyer n’y changerait rien.",
+  'pilot.vote.late.oneBody': "Les urnes n’acceptent plus de bulletins pour ce vote. D’après cet appareil, ce bulletin n’est pas compté. Le renvoyer n’y changerait rien.",
+  'pilot.vote.late.deciding': "C’est le bulletin qui décide.",
+  'pilot.vote.late.comparison': "Il sert seulement à comparer. Votre bulletin qui décide est arrivé.",
+  'pilot.vote.receipt.tooLate': "Le vote s’est terminé avant qu’un bulletin ait pu être renvoyé. Une urne l’avait reçu plus tôt : il peut donc encore être compté. Cette page le dira quand elle aura lu le vote terminé.",
 };
 
 export default fr;

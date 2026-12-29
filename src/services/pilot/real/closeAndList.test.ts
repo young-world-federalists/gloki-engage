@@ -1,0 +1,126 @@
+// What the round's vote says when a ballot meets the close, when the voter
+// list repeats a voter, and when a recount cannot open every ballot. The module
+// (twoBallots.ts) is the app's own; the network and the ballot code are replaced.
+//   npm run test:pilot
+import { beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { labelFor, defaultSettings } from '../rules.ts';
+import type { RoundRef, SendOutcome, TwoBallotChoices, TwoBallotState } from '../types.ts';
+import { loadStubbed, memoryStorage } from './stubbed.testSupport.ts';
+
+const START = Date.parse('2027-05-25T10:00:00Z');
+const CLOSE = START + 72 * 3600_000;
+const ORGANIZER = `0x${'b'.repeat(40)}`;
+const labels = [labelFor({ id: 1, title: 'One', body: 'Text' }), labelFor({ id: 2, title: 'Two', body: 'Text' })];
+const link = { v: 1, contract: `0x${'1'.repeat(64)}`, server: 'https://node.test', agent: ORGANIZER, deciding: 1, comparison: 2 };
+const ref: RoundRef = { server: link.server, agent: ORGANIZER, community: 'community', round: 'round' };
+
+let now = START;
+let me = '';
+let asked: string[] = [];
+let roll: bigint[] = [];
+/** How handing in each poll's ballot ends. */
+let handIn: Record<number, string> = {};
+let makingFails: Error | null = null;
+let casts = 0;
+const kept = new Map<string, { choices: number[]; code: string; page: string; sentAt: number; by: number; recorded: boolean; used: boolean }>();
+
+Date.now = () => now;
+globalThis.localStorage = memoryStorage();
+const nothing = () => { throw new Error('not part of this test'); };
+const failure = { name: 'refused' };
+
+interface Link { contract: string; poll: number }
+const poll = (id: number) => ({
+  id, kind: id === 1 ? 'approval' : 'quadratic', labels, credits: 100, minRoll: 3, closesAt: CLOSE / 1000, opensAt: CLOSE / 1000 + 60,
+  openingEndsAt: CLOSE / 1000 + 90_000, cast: 0, counted: 0, spoiled: 0, totals: [0, 0], safe: new Set(roll).size === roll.length, poll: { scope: BigInt(id) },
+});
+
+interface Module {
+  readTwoBallots: (ref: RoundRef) => Promise<TwoBallotState>;
+  checkBoxes: (ref: RoundRef) => Promise<string>;
+  sendBallots: (ref: RoundRef, choices: TwoBallotChoices, onProgress: () => void) => Promise<SendOutcome>;
+}
+const vote = await loadStubbed<Module>('./twoBallots.ts', import.meta.url, {
+  '/api': {
+    contractRead: async () => {
+      asked.push('properties');
+      return { pilot_ballot: JSON.stringify(link), pilot_round: JSON.stringify(defaultSettings(new Date(START - 1).toISOString(), new Date(CLOSE).toISOString())) };
+    },
+    contractWrite: nothing,
+  },
+  '/ibc': { currentAgent: () => me },
+  '/glokiEngageCommunity': { NO_BALLOT_PAPERS: 'none', getCommunityMembers: async () => [], listsIssue: async () => true },
+  '/glokiEngageInitiative': { registerInitiativeHost: () => {} },
+  './round': { coded: (work: () => unknown) => work(), pilotError: (code: string, why: string) => new Error(`pilot/${code}: ${why}`), signedIn: () => me },
+  '/secretBallot': {
+    BOXES_DIFFER: failure.name, BOXES_UNCHECKED: failure.name, SCOPE_REPEATED: failure.name, MIN_VOTERS: 3, SECRET_BALLOT_PROPERTY: 'secret_ballot',
+    secretVoteAvailable: () => true, sealedHandinAvailable: async () => true,
+    readSecretBallot: async (from: Link) => {
+      asked.push(`poll ${from.poll}`);
+      return { link: from, subject: 'round', commitments: roll, poll: poll(from.poll), ballots: [], readAt: now / 1000 };
+    },
+    // As the app's own: a roll that repeats a voter has no root, so no digest (services/ballot/roll.ts).
+    ownReading: async (state: { link: Link; commitments: bigint[] }) => {
+      if (new Set(state.commitments).size !== state.commitments.length) throw Object.assign(new Error('a voter is on the roll more than once'), { code: 'malformed' });
+      return { digest: `digest ${state.link.poll}`, scope: BigInt(state.link.poll) };
+    },
+    checkWithEveryBox: async (states: unknown[]) => states.map(() => 'agree'),
+    readPapers: async () => ({ papers: [] }), crowdOf: () => ({ peers: 3, strangers: 0, absent: 0 }), enrolmentOf: async () => 'here',
+    myBallot: (state: { link: Link }, agent: string) => kept.get(`${agent}/${state.link.poll}`) ?? null,
+    myBallotCommitment: () => '0x1',
+    castSecretVote: async (state: { link: Link }, _community: string, choices: number[], _step: unknown, send: boolean) => {
+      casts += 1;
+      if (!send && makingFails) throw makingFails;
+      const how = send ? handIn[state.link.poll] : 'kept';
+      kept.set(`${me}/${state.link.poll}`, { choices, code: 'sealed', page: 'https://one.test', sentAt: how === 'sent' ? now / 1000 : 0, by: 0, recorded: false, used: false });
+      return how;
+    },
+    countHere: nothing, countPoll: nothing, recountPoll: nothing, setUpTwoPolls: nothing,
+  },
+});
+
+const choices: TwoBallotChoices = { approval: [1], quadratic: { 2: 3 } };
+const send = () => vote.sendBallots(ref, choices, () => {});
+
+let member = 0;
+beforeEach(async () => {
+  member += 1;
+  me = `0x${String(member).padStart(40, '0')}`;
+  now = START;
+  roll = [1n, 2n, 3n];
+  handIn = { 1: 'sent', 2: 'sent' };
+  makingFails = null;
+  await vote.readTwoBallots(ref);
+  await vote.checkBoxes(ref);
+  asked = [];
+  casts = 0;
+});
+
+test('a ballot that met the close is named, with no code to hand in, beside the one that arrived', async () => {
+  handIn = { 1: 'sent', 2: 'closed' };
+  const outcome = await send();
+  assert.deepEqual(outcome.sent, ['approval']);
+  assert.deepEqual(outcome.failed, [{ kind: 'quadratic', reason: 'closed' }]);
+  assert.deepEqual(asked, [], 'the close asks the organizer’s node nothing');
+});
+
+test('when one ballot met the close, the other that did not arrive cannot go again either', async () => {
+  handIn = { 1: 'failed', 2: 'closed' };
+  const outcome = await send();
+  assert.deepEqual(outcome.failed, [{ kind: 'approval', reason: 'closed' }, { kind: 'quadratic', reason: 'closed' }]);
+});
+
+test('voting that closed before a ballot was made, or by this device’s clock, says closed and not refused', async () => {
+  makingFails = Object.assign(new Error('this poll is closed'), { code: 'poll-closed' });
+  assert.deepEqual((await send()).failed.map((f) => f.reason), ['closed', 'closed']);
+  now = CLOSE;
+  casts = 0;
+  assert.deepEqual((await send()).failed.map((f) => f.reason), ['closed', 'closed']);
+  assert.equal(casts, 0);
+});
+
+test('a box that is away, or a paper used elsewhere, is not the close', async () => {
+  handIn = { 1: 'failed', 2: 'used' };
+  assert.deepEqual((await send()).failed, [{ kind: 'approval', reason: 'box', pasteCode: 'sealed' }, { kind: 'quadratic', reason: 'refused' }]);
+});

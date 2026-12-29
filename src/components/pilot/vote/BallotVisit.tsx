@@ -15,6 +15,7 @@ import { LoadState, useLoad, whenText } from '../shared';
 import ApprovalBallot from './ApprovalBallot';
 import BallotBadge from './BallotBadge';
 import BoxInfo from './BoxInfo';
+import ClosedStep from './ClosedStep';
 import FailedStep from './FailedStep';
 import Notice from './Notice';
 import QuadraticBallot from './QuadraticBallot';
@@ -200,14 +201,19 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
     const kept = made[kind];
     return kept !== undefined && words(kept) !== words(visit[kind]);
   };
+  /** The boxes said at the last Send that voting has closed: nothing goes again, whatever this page's clock says. */
+  const tooLate = visit.failed.some((f) => f.reason === 'closed');
   const missing = ([decides, compares] as BallotKind[])
     .filter((kind) => !sent(kind) && (made[kind] !== undefined || visit.failed.some((f) => f.kind === kind)))
-    .map((kind) => ({
-      kind,
-      made: made[kind] !== undefined,
-      reason: visit.failed.find((f) => f.kind === kind)?.reason,
-      madeBefore: visit.failed.some((f) => f.kind === kind && f.reason === 'refused') && madeOther(kind),
-    }));
+    .map((kind) => {
+      const reason = visit.failed.find((f) => f.kind === kind)?.reason;
+      return {
+        kind,
+        made: made[kind] !== undefined,
+        reason: reason === 'closed' ? undefined : reason,
+        madeBefore: reason === 'refused' && madeOther(kind),
+      };
+    });
   const isMissing = (kind: BallotKind) => missing.some((m) => m.kind === kind);
   /** The ballots still to be filled in. */
   const needed = ([decides, compares] as BallotKind[]).filter((kind) => !sent(kind) && !isMissing(kind));
@@ -288,8 +294,9 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
         closesAt={closesAt}
         closed={!open}
         before={sentBefore}
-        onAdd={open && needed.length === 1 && sent(decides) ? () => go('first', { adding: true }) : undefined}
-        onAgain={open && check !== 'differ' ? (kinds) => void send(kinds) : undefined}
+        onAdd={open && !tooLate && needed.length === 1 && sent(decides) ? () => go('first', { adding: true }) : undefined}
+        tooLate={tooLate}
+        onAgain={open && !tooLate && check !== 'differ' ? (kinds) => void send(kinds) : undefined}
         stillAway={visit.failed.some((f) => receipts.some((r) => r.kind === f.kind && r.onLedger === false))}
       />
     </StepFrame>
@@ -307,6 +314,15 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
         <p>{t('pilot.vote.closed.body', 'Voting ended {when}. This device has no ballot of yours in the box.', { when: whenText(closesAt, locale) })}</p>
         {begun && <p>{t('pilot.vote.closed.begun', 'What you had chosen here did not arrive in time, as far as this device knows, so it is not counted.')}</p>}
       </Notice>
+    );
+  }
+
+  if (tooLate) {
+    if (missing.length === 0) return receipt;
+    return (
+      <StepFrame key="late" arrive={moved} title={t('pilot.vote.closed.title', 'Voting has closed')}>
+        <ClosedStep roundRef={ref} missing={missing.map((m) => m.kind)} arrived={receipts} decides={decides} />
+      </StepFrame>
     );
   }
 

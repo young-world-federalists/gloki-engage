@@ -358,7 +358,8 @@ const REFUSALS = new Set([BOXES_DIFFER, BOXES_UNCHECKED, SCOPE_REPEATED]);
 function reasonOf(err: unknown): Failure['reason'] {
   const code = (err as { code?: unknown } | null)?.code;
   if (err instanceof Error && REFUSALS.has(err.name)) return 'refused';
-  if (code === 'poll-closed' || code === 'roll-too-small' || code === 'invalid-choices' || code === 'unsafe-timelock' || code === 'not-on-roll') return 'refused';
+  if (code === 'poll-closed') return 'closed';
+  if (code === 'roll-too-small' || code === 'invalid-choices' || code === 'unsafe-timelock' || code === 'not-on-roll') return 'refused';
   return /failed to fetch|networkerror|load failed/i.test(messageOf(err)) ? 'network' : 'unknown';
 }
 
@@ -456,7 +457,7 @@ async function send(ref: RoundRef, vote: Vote, agent: string, choices: TwoBallot
   const valid = todo.every((kind) => choiceProblem(kind, choices, vote.draftIds, byKind(vote, kind).poll.credits) === null);
   const refused = !open || !valid || !vote.onRoll || !!crowdProblem(vote) || answers.includes('differ');
   // Without the boxes' answer nothing is made either, but that is no refusal: they are away, and it can be tried again.
-  for (const kind of refused ? todo : unasked) failed.push({ kind, reason: refused ? 'refused' : 'box', ...(open ? code(kind) : {}) });
+  for (const kind of refused ? todo : unasked) failed.push(open ? { kind, reason: refused ? 'refused' : 'box', ...code(kind) } : { kind, reason: 'closed' });
   todo = refused ? [] : todo.filter((kind) => !unasked.includes(kind));
   if (todo.length === 0) return outcome();
   // Every ballot is made and kept first, then all are handed in. castSecretVote claims the poll's scope before it
@@ -483,12 +484,17 @@ async function send(ref: RoundRef, vote: Vote, agent: string, choices: TwoBallot
     try {
       const how = await castSecretVote(byKind(vote, kind).state, ref.community, asked(kind), undefined, true, { sealedOnly: true });
       if (how === 'sent') continue;
-      const refused = how === 'used' || seconds() >= vote.deciding.poll.closesAt;
-      failed.push({ kind, reason: refused ? 'refused' : navigator.onLine === false ? 'network' : 'box', ...(refused ? {} : code(kind)) });
+      if (how === 'used') failed.push({ kind, reason: 'refused' });
+      else if (how === 'closed' || seconds() >= vote.deciding.poll.closesAt) failed.push({ kind, reason: 'closed' });
+      else failed.push({ kind, reason: navigator.onLine === false ? 'network' : 'box', ...code(kind) });
     } catch (err) {
       console.error(`Failed to hand in the ${kind} ballot:`, err);
       failed.push({ kind, reason: reasonOf(err), ...code(kind) });
     }
+  }
+  // Both polls close at the same time: once one ballot met the close, the other cannot go again either.
+  if (failed.some((f) => f.reason === 'closed')) {
+    failed.forEach((f, i) => { if (f.reason !== 'refused') failed[i] = { kind: f.kind, reason: 'closed' }; });
   }
   if (failed.length === 0) progress('done', 1);
   return outcome();

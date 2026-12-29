@@ -147,6 +147,13 @@ const sw: Dictionary = {
   'pilot.vote.start.why': "Kwa nini kura mbili, na zinaenda wapi?",
   'pilot.vote.receipt.kept': "Chaguo zako zimehifadhiwa kwenye kivinjari hiki. Mtu yeyote anayekitumia kwenye kifaa hiki anaweza kuzifungua hapa.",
   'pilot.vote.noPaper.neither': "Kama hakuna kati ya hayo linalokuhusu, mwambie mwandaaji. Huenda haupo kwenye orodha ya wapiga kura.",
+  'pilot.vote.late.both': "Upigaji kura ulifungwa kabla kura zako mbili hazijafika.",
+  'pilot.vote.late.one': "Upigaji kura ulifungwa kabla kura hii haijafika: {ballot}.",
+  'pilot.vote.late.bothBody': "Masanduku ya kura hayapokei tena kura za upigaji kura huu. Kwa kadiri kifaa hiki kinavyojua, hakuna hata moja kati ya hizo mbili inayohesabiwa. Kuzituma tena hakutabadilisha hilo.",
+  'pilot.vote.late.oneBody': "Masanduku ya kura hayapokei tena kura za upigaji kura huu. Kwa kadiri kifaa hiki kinavyojua, kura hii haihesabiwi. Kuituma tena hakutabadilisha hilo.",
+  'pilot.vote.late.deciding': "Hii ndiyo kura inayoamua.",
+  'pilot.vote.late.comparison': "Hii ni ya kulinganisha tu. Kura yako inayoamua imefika.",
+  'pilot.vote.receipt.tooLate': "Upigaji kura ulifungwa kabla kura moja haijaweza kutumwa tena. Sanduku la kura liliipokea mapema, kwa hiyo bado inaweza kuhesabiwa. Ukurasa huu utasema baada ya kusoma upigaji kura uliofungwa.",
 };
 
 export default sw;

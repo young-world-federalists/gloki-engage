@@ -385,12 +385,20 @@ export interface SendOptions {
   decidingOnly?: boolean;
 }
 
+/**
+ * Why a ballot did not go in. `closed`: voting closed before it did, by the
+ * boxes' word or this device's clock. It never goes again, so nothing may
+ * offer that. As far as this device knows it is not counted; only the ledger
+ * can say, because a box may have taken it at an earlier try.
+ */
+export type SendFailure = 'network' | 'box' | 'refused' | 'closed' | 'unknown';
+
 /** How sending ended. Choices stay on the device either way. */
 export interface SendOutcome {
   /** The ballots that reached a box. */
   sent: BallotKind[];
   /** The ballots that did not, with why and a code to paste into a box's page. */
-  failed: { kind: BallotKind; reason: 'network' | 'box' | 'refused' | 'unknown'; pasteCode?: string }[];
+  failed: { kind: BallotKind; reason: SendFailure; pasteCode?: string }[];
   /** Receipts for what was sent. */
   receipts: BallotReceipt[];
 }

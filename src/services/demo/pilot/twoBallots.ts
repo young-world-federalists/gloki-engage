@@ -15,16 +15,17 @@ import {
  * page of the app, before pressing Send:
  *   localStorage.setItem('gloki.pilot.demo.failOnce', '1')           both ballots fail to arrive
  *   localStorage.setItem('gloki.pilot.demo.failOnce', 'comparison')  only the comparison ballot fails
+ *   localStorage.setItem('gloki.pilot.demo.failOnce', 'closed')      the comparison ballot meets the close of voting
  * It works once: the send that fails takes it away, and trying again succeeds.
  */
 export const FAIL_ONCE_KEY = 'gloki.pilot.demo.failOnce';
 
-function takeFailure(): 'none' | 'both' | 'comparison' {
+function takeFailure(): 'none' | 'both' | 'comparison' | 'closed' {
   try {
     const value = localStorage.getItem(FAIL_ONCE_KEY);
     if (!value) return 'none';
     localStorage.removeItem(FAIL_ONCE_KEY);
-    return value === 'comparison' ? 'comparison' : 'both';
+    return value === 'comparison' || value === 'closed' ? value : 'both';
   } catch {
     return 'none';
   }
@@ -203,7 +204,7 @@ async function send(choices: TwoBallotChoices, onProgress: (progress: SendProgre
     const refused = !isOpen(before) || !todo.every((kind) => isValid(before, kind, choices));
     // Nothing is made without the boxes' answer, which the page asks for when it shows the vote; what is made already goes.
     const held = todo.filter((kind) => refused || (!made[kind] && checked !== 'agree'));
-    for (const kind of held) failed.push({ kind, reason: refused ? 'refused' : 'box' });
+    for (const kind of held) failed.push({ kind, reason: !isOpen(before) ? 'closed' : refused ? 'refused' : 'box' });
     todo = todo.filter((kind) => !held.includes(kind));
     if (todo.length === 0) return outcome();
 
@@ -224,11 +225,13 @@ async function send(choices: TwoBallotChoices, onProgress: (progress: SendProgre
     // Read again: the presenter may have moved the round on while this ran.
     update((s, now) => {
       for (const kind of todo) {
-        if (!isOpen(s) || s.mine[kind] || !isValid(s, kind, choices)) {
+        if (!isOpen(s)) {
+          failed.push({ kind, reason: 'closed' });
+        } else if (s.mine[kind] || !isValid(s, kind, choices)) {
           failed.push({ kind, reason: 'refused' });
-        } else if (failure === 'both' || (failure === 'comparison' && kind === comparison)) {
+        } else if (failure === 'both' || ((failure === 'comparison' || failure === 'closed') && kind === comparison)) {
           const code = made[kind]?.code ?? sampleCode(kind);
-          failed.push({ kind, reason: 'network', pasteCode: code });
+          failed.push(failure === 'closed' ? { kind, reason: 'closed' } : { kind, reason: 'network', pasteCode: code });
           if (kind === 'approval') made.approval = { choice: approvalOf(choices, s.ballot ?? []), code };
           else made.quadratic = { choice: quadraticOf(choices, s.ballot ?? []), code };
         } else {
