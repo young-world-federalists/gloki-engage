@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { Home, LayoutList, Users } from 'lucide-react';
 import { useT } from '../../i18n';
 import { toPageTop } from '../../utils/pageTop';
+import { heldPlace } from './pagePlaces';
 import { issuesPath } from './issuesStage';
 import styles from './StageFooter.module.scss';
 
@@ -60,7 +61,8 @@ function useTuckOnScroll(pathname: string): boolean {
       const y = scroller.scrollTop;
       const end = scroller.scrollHeight - scroller.clientHeight;
       const moved = y - lastY;
-      if (y <= ALWAYS_NEAR_TOP || y >= end - SCROLL_STEP) {
+      // Back puts a page where it was left: the person did not scroll, so the bar stays.
+      if (heldPlace() !== null || y <= ALWAYS_NEAR_TOP || y >= end - SCROLL_STEP) {
         setTucked(false);
         lastY = y;
       } else if (Math.abs(moved) >= SCROLL_STEP) {

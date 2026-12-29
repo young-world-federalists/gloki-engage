@@ -192,7 +192,6 @@ const sw: Dictionary = {
   'stagefeed.empty.body': 'Masuala ya jumuiya zako huonekana hapa yanapofika hatua hii.',
   'stagefeed.untitled': 'Suala bila jina',
   'stagefeed.problem.info': 'Tatizo huhesabiwa kuwa la pamoja angalau nusu ya jumuiya ikikubali.',
-  'stagefeed.proposals.info': 'Pendekeza masuluhisho na uunge mkono unayoyapenda. Waandishi wa suala huamua kura ianze lini.',
   'stagefeed.vote.info': 'Yape mioyo masuluhisho unayoyaunga mkono.',
   'stagefeed.mandate.info': 'Matokeo ya kura katika jumuiya.',
 
@@ -590,7 +589,6 @@ const sw: Dictionary = {
   'createCommunity.feature.governance.desc': 'Tatizo, masuluhisho, kura, agizo.',
   'createCommunity.feature.currency.name': 'Mifuko ya jumuiya (demo tu)',
   'createCommunity.feature.currency.desc': 'Wanachama hugawana pointi kwa malengo ya pamoja. Unaweza kujaribu kwenye demo.',
-  'createCommunity.feature.collab.name': 'Kazi za pamoja (demo tu)',
   'createCommunity.feature.collab.desc': 'Jadilianeni, gawaneni majukumu na mfanye kazi pamoja. Unaweza kujaribu kwenye demo.',
   'createCommunity.feature.trust.name': 'Watu halisi',
   'createCommunity.feature.trust.desc': 'Watu waliothibitishwa wanaomjua mtu humdhamini kuwa ni mtu halisi. Lengo ni wadhamini wanne kwa kila mtu.',

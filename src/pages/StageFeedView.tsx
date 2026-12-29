@@ -12,6 +12,7 @@ import { stepOf } from '../components/initiative/IssueCard.facts';
 import { useOldIssueLinks, type IssueLinkTarget } from '../components/initiative/IssueCard.links';
 import { useFeedReturn } from '../components/initiative/IssueCard.scroll';
 import { useT } from '../i18n';
+import { focusMain } from '../utils/focusMain';
 import { getHintSeen, markHintSeen } from '../components/onboarding/welcomeHints';
 import styles from './StageFeedView.module.scss';
 import cs from './Container.module.scss';
@@ -138,7 +139,7 @@ const StageFeedView: React.FC = () => {
           <Banner
             tone="info"
             title={t('howGloki.pointer.title', 'How Gloki works')}
-            onDismiss={() => { markHintSeen('stageFeedIntro'); setShowStageIntro(false); }}
+            onDismiss={() => { markHintSeen('stageFeedIntro'); setShowStageIntro(false); requestAnimationFrame(focusMain); }}
             dismissLabel={t('common.dismiss', 'Dismiss')}
           >
             {t(

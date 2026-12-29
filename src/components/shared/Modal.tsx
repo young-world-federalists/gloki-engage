@@ -185,7 +185,7 @@ const Modal: React.FC<ModalProps> = ({
     const body = bodyRef.current;
     if (!isOpen || !body) return;
     const measure = () => {
-      const hasControl = Array.from(body.querySelectorAll<HTMLElement>('*')).some((el) => el.tabIndex >= 0 && el.offsetParent !== null);
+      const hasControl = Array.from(body.querySelectorAll<HTMLElement>('*')).some((el) => el.tabIndex >= 0 && !el.matches(':disabled') && el.offsetParent !== null);
       setBodyIsStop(document.activeElement === body || (!hasControl && body.scrollHeight > body.clientHeight + 1));
     };
     measure();
