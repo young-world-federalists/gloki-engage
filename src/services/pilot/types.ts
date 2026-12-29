@@ -335,10 +335,11 @@ export interface TwoBallotState {
   reason?: string;
   /**
    * `voter-list`: the voter list, as the organizer's server gives it, cannot be
-   * trusted (it repeats a voter, or holds a paper that no member has). Screens
-   * say so, and never show a number from that list.
+   * trusted, because it names a voter twice. `voter-unknown`: it holds a paper
+   * of nobody this device knows, which may only mean that its copy of the
+   * community is behind. Screens say which, and never show a number from that list.
    */
-  cause?: 'voter-list';
+  cause?: 'voter-list' | 'voter-unknown';
   /** The link, when there is one. */
   link: BallotLink | null;
   /** People on the roll. */

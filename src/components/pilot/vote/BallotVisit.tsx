@@ -54,7 +54,7 @@ const BallotVisit: React.FC = () => {
   }
   if (!ballots || ballots.status === 'none') return <Waiting onAgain={reloadBallots} />;
   const { approval, quadratic } = ballots;
-  if (ballots.status === 'unusable' || !approval || !quadratic) return <Unusable badList={ballots.cause === 'voter-list'} onAgain={reloadBallots} />;
+  if (ballots.status === 'unusable' || !approval || !quadratic) return <Unusable cause={ballots.cause} onAgain={reloadBallots} />;
   // A visit belongs to one person and one ballot: another one starts afresh.
   const key = `gloki.pilot.vote.${demo ? 'demo' : 'real'}.${me ?? ''}.${ref.round}.${approval.labels.join(',')}`;
   return <OpenVisit key={key} storeKey={key} ballots={ballots} approval={approval} quadratic={quadratic} />;
@@ -88,14 +88,16 @@ const Busy: React.FC<{ words: string }> = ({ words }) => (
   </div>
 );
 
-const Unusable: React.FC<{ badList?: boolean; onAgain: () => Promise<void> | void }> = ({ badList, onAgain }) => {
+const Unusable: React.FC<{ cause?: TwoBallotState['cause']; onAgain: () => Promise<void> | void }> = ({ cause, onAgain }) => {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   return (
     <Notice
       icon={<TriangleAlert size={48} />}
-      title={badList
+      title={cause === 'voter-list'
         ? t('pilot.vote.badList.title', 'The voter list of this round cannot be trusted')
+        : cause === 'voter-unknown'
+        ? t('pilot.vote.unknownVoter.title', 'This device cannot check the voter list yet')
         : t('pilot.vote.unusable.title', 'This vote cannot be used on this device right now')}
       actions={
         <Button variant="secondary" loading={busy} onClick={() => { setBusy(true); void Promise.resolve(onAgain()).finally(() => setBusy(false)); }}>
@@ -103,10 +105,15 @@ const Unusable: React.FC<{ badList?: boolean; onAgain: () => Promise<void> | voi
         </Button>
       }
     >
-      {badList ? (
+      {cause === 'voter-list' ? (
         <>
-          <p>{t('pilot.vote.badList.body', 'The list this device was given holds the same voter twice, or one that belongs to no member. So this device makes no ballot.')}</p>
+          <p>{t('pilot.vote.badList.body', 'The list this device was given holds the same voter twice. So this device makes no ballot.')}</p>
           <p>{t('pilot.vote.badList.next', 'Please tell the organizer that you see this page, and do not vote for now.')}</p>
+        </>
+      ) : cause === 'voter-unknown' ? (
+        <>
+          <p>{t('pilot.vote.unknownVoter.body', 'The list holds a voter this device does not know. Its copy of the community may be behind.')}</p>
+          <p>{t('pilot.vote.unknownVoter.next', 'Check again in a few minutes. If this stays, tell the organizer, and do not vote until it is gone.')}</p>
         </>
       ) : (
         <>

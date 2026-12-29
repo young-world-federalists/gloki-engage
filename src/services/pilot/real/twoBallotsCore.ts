@@ -150,14 +150,22 @@ export function pairProblem(deciding: PollFacts, comparison: PollFacts, expected
   return null;
 }
 
+/** Whether a roll holds two papers of one member. That is certain: both are in this device's own copy, and an honest set-up takes one per member. */
+export function namesTwice(roll: readonly bigint[], papers: readonly { agent: string; commitment: bigint }[]): boolean {
+  const owner = new Map(papers.map((p) => [p.commitment, p.agent.toLowerCase()]));
+  const known = [...new Set(roll)].flatMap((c) => owner.get(c) ?? []);
+  return new Set(known).size !== known.length;
+}
+
 /**
- * Why a roll is not the community's own list of voters, or null. A paper on it
- * that no member holds, or a second one of the same member, is a vote that
- * nobody should have. Members left out are no reason: people who join after
- * voting opened are never on it.
+ * Why a roll does not match the community's ballot papers as this device has
+ * them, or null. A paper that no member it knows holds may be a vote nobody
+ * should have, or that of someone who joined just before voting opened and is
+ * missing from a copy that lags behind. Members left out are no reason: people
+ * who join after voting opened are never on it.
  */
 export const rollProblem = ({ strangers }: { strangers: number }): string | null =>
-  strangers > 0 ? `the voter list holds ${strangers} ballot ${strangers === 1 ? 'paper' : 'papers'} that should not be there: no member holds them, or their member is on it twice` : null;
+  strangers > 0 ? `the voter list holds ${strangers} ballot ${strangers === 1 ? 'paper' : 'papers'} that this device knows no member for` : null;
 
 type Count = Pick<PollFacts, 'closesAt' | 'opensAt' | 'openingEndsAt' | 'cast' | 'counted' | 'spoiled'>;
 

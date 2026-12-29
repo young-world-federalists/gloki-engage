@@ -22,6 +22,7 @@ let me = '';
 let asked: string[] = [];
 let roll: bigint[] = [];
 let strangers = 0;
+let papers: { agent: string; commitment: bigint }[] = [];
 /** What the recount of each poll finds (services/ballot/tally.ts). */
 let found: Record<number, { agrees: boolean; ballots: number; byHand?: number }> = {};
 /** How handing in each poll's ballot ends. */
@@ -73,7 +74,7 @@ const vote = await loadStubbed<Module>('./twoBallots.ts', import.meta.url, {
       return { digest: `digest ${state.link.poll}`, scope: BigInt(state.link.poll) };
     },
     checkWithEveryBox: async (states: unknown[]) => states.map(() => 'agree'),
-    readPapers: async () => ({ papers: [] }), crowdOf: () => ({ peers: 3, strangers, absent: 0 }), enrolmentOf: async () => 'here',
+    readPapers: async () => ({ papers }), crowdOf: () => ({ peers: 3, strangers, absent: 0 }), enrolmentOf: async () => 'here',
     myBallot: (state: { link: Link }, agent: string) => kept.get(`${agent}/${state.link.poll}`) ?? null,
     myBallotCommitment: () => '0x1',
     castSecretVote: async (state: { link: Link }, _community: string, choices: number[], _step: unknown, send: boolean) => {
@@ -98,6 +99,7 @@ beforeEach(async () => {
   setClockOffset(0);
   roll = [1n, 2n, 3n];
   strangers = 0;
+  papers = [];
   handIn = { 1: 'sent', 2: 'sent' };
   makingFails = null;
   await vote.readTwoBallots(ref);
@@ -168,11 +170,18 @@ test('a clock put right just after Send neither ends the quiet early nor stretch
   }
 });
 
-test('a voter list that names a voter twice, or a stranger, is said to be the reason, with no number of it, and no ballot is made', async () => {
-  for (const spoil of [() => { roll = [1n, 2n, 3n, 3n]; }, () => { roll = [1n, 2n, 3n]; strangers = 1; }]) {
+test('a voter list that names a voter twice is told apart from one with a voter this device does not know; neither gives a number or a ballot', async () => {
+  const twoPapers = [{ agent: '0xA', commitment: 1n }, { agent: '0xa', commitment: 2n }];
+  const cases: [string, () => void][] = [
+    ['voter-list', () => { roll = [1n, 2n, 3n, 3n]; }],
+    ['voter-list', () => { roll = [1n, 2n, 3n]; strangers = 1; papers = twoPapers; }],
+    // Someone who joined just before voting opened, on a device whose copy is behind.
+    ['voter-unknown', () => { papers = []; }],
+  ];
+  for (const [cause, spoil] of cases) {
     spoil();
     const state = await vote.readTwoBallots(ref);
-    assert.deepEqual([state.status, state.cause, state.rollSize, state.voters], ['unusable', 'voter-list', 0, undefined]);
+    assert.deepEqual([state.status, state.cause, state.rollSize, state.voters], ['unusable', cause, 0, undefined]);
     // The good reading this page had before is not voted on either.
     const outcome = await send();
     assert.deepEqual([outcome.sent, outcome.failed.map((f) => f.reason), casts], [[], ['refused', 'refused'], 0]);

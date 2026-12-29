@@ -34,7 +34,7 @@ import type {
   TwoBallotChoices, TwoBallotSetup, TwoBallotState,
 } from '../types';
 import {
-  QUIET_SECONDS, SHORTEST_VOTE, VOTER_TWICE, choiceProblem, choicesFrom, closingProblem, draftIdsOf, isCounted, keepsReading, linkVerdict, mergeChecks, numbersFor, onLedger,
+  QUIET_SECONDS, SHORTEST_VOTE, VOTER_TWICE, choiceProblem, choicesFrom, closingProblem, draftIdsOf, isCounted, keepsReading, linkVerdict, mergeChecks, namesTwice, numbersFor, onLedger,
   otherKind, pairProblem, parseLink, parseNoted, receiptCodeOf, rollProblem, roundResult, sameChoices, sameLink, sendPlan, statusOf, type Expected,
   type NotedPolls, type PollCount, type PollFacts,
 } from './twoBallotsCore';
@@ -213,11 +213,11 @@ async function look(ref: RoundRef): Promise<Look> {
   if (!(await listsIssue(ref.community, ref.round))) return without('unusable', link, 'the community does not list this round');
   const pair = await readPair(link, { decides: settings.decides, credits: settings.credits, round: ref.round });
   // What this page read before no longer counts either, but for a ballot that is on its way: Send needs its quiet.
-  const badList = (reason: string): Look => {
+  const badList = (reason: string, cause: TwoBallotState['cause']): Look => {
     if (quietLeft(key) <= 0) votes.delete(key);
-    return without('unusable', link, reason, 'voter-list');
+    return without('unusable', link, reason, cause);
   };
-  if (typeof pair === 'string') return pair === VOTER_TWICE ? badList(pair) : without('unusable', link, pair);
+  if (typeof pair === 'string') return pair === VOTER_TWICE ? badList(pair, 'voter-list') : without('unusable', link, pair);
 
   // From the member's own copy of the community. Everyone with a ballot paper may vote in a round, verified or not.
   let vote: Vote;
@@ -229,8 +229,10 @@ async function look(ref: RoundRef): Promise<Look> {
     let { papers, crowd } = await readCrowd(false);
     // The papers may have been read before the last one was registered: asked again before the list is called wrong.
     if (rollProblem(crowd)) ({ papers, crowd } = await readCrowd(true));
-    const stuffed = rollProblem(crowd);
-    if (stuffed) return badList(stuffed);
+    if (namesTwice(pair.deciding.state.commitments, papers.papers)) return badList(VOTER_TWICE, 'voter-list');
+    // Not proof of a bad list: this device's copy of the community may be behind the organizer's.
+    const unknown = rollProblem(crowd);
+    if (unknown) return badList(unknown, 'voter-unknown');
     vote = {
       ...pair,
       decides: settings.decides,

@@ -155,8 +155,11 @@ const fr: Dictionary = {
   'pilot.vote.late.comparison': "Il sert seulement à comparer. Votre bulletin qui décide est arrivé.",
   'pilot.vote.receipt.tooLate': "Le vote s’est terminé avant qu’un bulletin ait pu être renvoyé. Une urne l’avait reçu plus tôt : il peut donc encore être compté. Cette page le dira quand elle aura lu le vote terminé.",
   'pilot.vote.badList.title': "On ne peut pas se fier à la liste des votants de ce tour",
-  'pilot.vote.badList.body': "La liste que cet appareil a reçue contient deux fois la même personne, ou une entrée qui n’est celle d’aucun membre. Cet appareil ne prépare donc pas de bulletin.",
+  'pilot.vote.badList.body': "La liste que cet appareil a reçue contient deux fois la même personne. Cet appareil ne prépare donc pas de bulletin.",
   'pilot.vote.badList.next': "Dites à la personne qui organise que vous voyez cette page, et ne votez pas pour le moment.",
+  'pilot.vote.unknownVoter.title': "Cet appareil ne peut pas encore vérifier la liste des votants",
+  'pilot.vote.unknownVoter.body': "La liste contient une personne que cet appareil ne connaît pas. Sa copie de la communauté n’est peut-être pas à jour.",
+  'pilot.vote.unknownVoter.next': "Vérifiez à nouveau dans quelques minutes. Si ce message reste, prévenez la personne qui organise, et ne votez pas tant qu’il est affiché.",
 };
 
 export default fr;
