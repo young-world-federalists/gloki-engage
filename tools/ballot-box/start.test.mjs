@@ -20,7 +20,7 @@ test('a node that moved ahead but still serves the client: behind, says to updat
 test('a node that no longer serves the client: refused, says to update the box', () => {
   const said = clientFits({ apiVersion: API_VERSION + 1, minApiVersion: API_VERSION + 1 });
   assert.match(said, /^refused: /);
-  assert.match(said, /update\.sh/);
+  assert.match(said, /release\/README\.md/);
 });
 
 test('a node older than the client: refused, says to upgrade the node or go back', () => {
