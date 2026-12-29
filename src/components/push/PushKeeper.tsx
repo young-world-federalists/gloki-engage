@@ -1,6 +1,6 @@
 // Mounted once inside the router in a build that has notifications (App.tsx). Draws nothing.
-import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from 'react-redux';
 import { useI18n } from '../../i18n';
 import { useAppSelector } from '../../store/hooks';
@@ -12,6 +12,7 @@ const failed = (err: unknown) => console.warn('[Push]', err);
 
 const PushKeeper: React.FC = () => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const demo = useDemoMode();
   const { t, locale } = useI18n();
   const store = useStore<RootState>();
@@ -22,14 +23,31 @@ const PushKeeper: React.FC = () => {
 
   // Renews this device's registrations, once for each person and list of communities.
   const renewed = useRef('');
+  const [putOff, setPutOff] = useState(false);
   useEffect(() => {
     if (demo || !publicKey) return;
     const ids = communityIdsFrom(store.getState());
     const key = `${publicKey} ${[...ids].sort().join(' ')}`;
     if (ids.length === 0 || renewed.current === key) return;
     renewed.current = key;
-    import('../../services/push/device').then((device) => device.renewOnOpen(ids)).catch(failed);
+    import('../../services/push/device').then((device) => device.renewOnOpen(ids)).then(setPutOff).catch(failed);
   }, [demo, publicKey, contracts, store]);
+
+  // A renewal that an issue on the screen held up is asked for again once the person has left it.
+  useEffect(() => {
+    if (demo || !publicKey || !putOff) return undefined;
+    let gone = false;
+    import('../../services/push/device')
+      .then((device) => {
+        if (gone || device.isIssuePage(pathname)) return;
+        setPutOff(false);
+        return device.renewOnOpen(communityIdsFrom(store.getState())).then(setPutOff);
+      })
+      .catch(failed);
+    return () => {
+      gone = true;
+    };
+  }, [demo, publicKey, putOff, pathname, store]);
 
   // The worker has no translations: it shows the words left for it, in the app's language.
   useEffect(() => {
