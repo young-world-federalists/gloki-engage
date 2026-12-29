@@ -259,6 +259,8 @@ Written 22 December 2026. Screens and the consent draft must not promise more th
 - The recount in the browser proves the count of the ballots the organizer's server serves, against the list
   of voters that server serves. It cannot tell who was on the list, that each person holds one paper, or that
   every ballot sent is there.
+- The two files a ballot is made with (5 MB) are fetched from the website's host at the moment someone makes
+  their ballots, so that host can see the address and the time of someone about to vote, though not the vote.
 
 **The organizer's word**
 
