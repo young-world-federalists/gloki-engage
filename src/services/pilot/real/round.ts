@@ -364,6 +364,16 @@ function storedSettings(settings: RoundSettings): string {
   return JSON.stringify(read);
 }
 
+/** Whether a new round's rules are on its issue after all: looked for a few times, as a write can land a little later. */
+async function rulesStand(ref: RoundRef): Promise<boolean> {
+  for (let i = 0; i < 4; i++) {
+    if (i > 0) await pause(1000 * i);
+    const state = await roundIssue(ref).then(readIssue).catch(() => null);
+    if (state && parseSettings(state.properties[ROUND_PROPERTY])) return true;
+  }
+  return false;
+}
+
 /**
  * Creates the issue and makes it a round. When the issue was created and its
  * rules could not be written, the error (`pilot/round-unfinished`) carries the
@@ -391,6 +401,8 @@ export function createRound(input: NewRound): Promise<RoundRef> {
     try {
       await (await roundIssue(ref)).write({ name: 'set_property', values: { key: ROUND_PROPERTY, value } });
     } catch (err) {
+      // Only the answer got lost: the rules may stand, and "not saved" would be wrong.
+      if (thrownCode(err) === 'no-answer' && (await rulesStand(ref))) return ref;
       throw Object.assign(pilotError('round-unfinished', 'the round was created, but its rules could not be saved', err), { ref });
     }
     return ref;
