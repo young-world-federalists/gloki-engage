@@ -85,13 +85,13 @@ test('a box that carries no vote while its partner carries some is named', async
 });
 
 test('a box that could not start is named with its reason, not as a bare 503', async () => {
-  const { problems } = await look(box, async () => answer(503, { ok: false, start: 'failed', reason: 'its node refuses its ibc client: the node speaks API version 4; the box\'s client speaks API 3. Update the box (tools/ballot-box/update.sh)' }));
+  const { problems } = await look(box, async () => answer(503, { ok: false, start: 'failed', reason: 'its node refuses its ibc client: the node speaks API version 4; the box\'s client speaks API 3. Update the box (tools/ballot-box/release/README.md)' }));
   assert.deepEqual(problems.map((p) => p.code), ['start']);
   assert.match(problems[0].text, /^cannot start: its node refuses its ibc client/);
 });
 
 test('a running box whose node no longer serves its client is told before it restarts', async () => {
-  const { problems } = await look(box, async () => answer(503, { ...healthy, ok: false, client: 'refused: the node speaks API 4; this box\'s ibc client speaks API 3. Update the box (tools/ballot-box/update.sh)' }));
+  const { problems } = await look(box, async () => answer(503, { ...healthy, ok: false, client: 'refused: the node speaks API 4; this box\'s ibc client speaks API 3. Update the box (tools/ballot-box/release/README.md)' }));
   assert.deepEqual(problems.map((p) => p.code), ['client-refused']);
   assert.match(problems[0].text, /^will stop at its next restart: the node speaks API 4/);
 });
@@ -119,4 +119,30 @@ test('an update that was rolled back or refused reaches the keeper; one that wai
   for (const status of ['waiting', 'waiting for partner', 'waiting for votes', 'current', 'paused']) {
     assert.deepEqual((await look(box, async () => answer(200, { ...healthy, update: { status } }))).problems, [], status);
   }
+});
+
+test('an updater that keeps failing, or has stopped, reaches the keeper; one bad hour does not', async () => {
+  const at = Math.floor(Date.now() / 1000);
+  const problems = async (update, more = {}) => (await look(box, async () => answer(200, { ...healthy, ...more, update }))).problems;
+  for (const status of ['error', 'refused']) {
+    assert.deepEqual(await problems({ status, next: '1.0.1', message: 'why', since: at - 3600, at }), [], status);
+    const lasting = await problems({ status, next: '1.0.1', message: 'why', since: at - 4 * 3600, at });
+    assert.equal(lasting.length, 1);
+    assert.match(lasting[0].text, /why$/);
+    // One that cannot say since when is told at once.
+    assert.equal((await problems({ status, at })).length, 1);
+  }
+  const silent = await problems({ status: 'waiting', next: '1.0.1', at: at - 200 * 86400 });
+  assert.deepEqual(silent.map((p) => p.code), ['update-silent']);
+  assert.match(silent[0].text, /has stopped/);
+  assert.deepEqual(await problems({ status: 'waiting', at: at - 3 * 3600 }), []);
+  // A server that was off for two days: its updater runs within the hour.
+  assert.deepEqual(await problems({ status: 'current', at: at - 2 * 86400 }, { started_at: at - 600 }), []);
+});
+
+test('ballots that do not reach the ledger, and files set aside, are named', async () => {
+  const seen = await look(box, async () => answer(503, { ...healthy, ok: false, ledger: 'failing', dropped: 1, set_aside: ['pool.json.damaged'] }));
+  assert.deepEqual(seen.problems.map((p) => p.code), ['ledger', 'dropped', 'set-aside']);
+  assert.match(seen.problems[1].text, /let go of 1 ballot that/);
+  assert.deepEqual((await look(box, async () => answer(200, { ...healthy, ledger: 'ok', dropped: 0, set_aside: [] }))).problems, []);
 });
