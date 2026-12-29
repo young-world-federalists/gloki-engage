@@ -88,6 +88,28 @@ test('a published round becomes an export the dataset is built from', async () =
   assert.match(buildDataset(data, []).files['proposals.csv'], /Peace,not_recorded,2,1,4,2,/);
 });
 
+test('a long list of ballots is read in pages a node can answer, each ballot once', async () => {
+  // The three real ballots over and over: what is tested is the reading, so the recount is not.
+  const { ballots } = node.polls[1];
+  for (const [count, firsts] of [[3, [1]], [50, [1, 51]], [120, [1, 51, 101]]]) {
+    const asked = [];
+    const read = async (host, contract, method, values, options) => {
+      if (method !== 'get_ballots' || values.poll_id !== 1) return node.read(host, contract, method, values, options);
+      asked.push(values.first);
+      // About 140 is where a node of ibc 0.3.0 gives up; half of that leaves room.
+      if (values.limit > 70) throw new Error('out of gas');
+      return Array.from({ length: count }, (_, i) => ballots[i % ballots.length]).slice(values.first - 1, values.first - 1 + values.limit);
+    };
+    let recounted;
+    const recount = async (poll, list) => { if (poll.id === 1) recounted = list.map((b) => b.number); return { agrees: true }; };
+    const round = await readPublishedRound(read, REF, { ...using, recount });
+    assert.equal(round.polls.approval.cast, count);
+    assert.equal(round.polls.approval.choices.length, count);
+    assert.deepEqual(recounted, Array.from({ length: count }, (_, i) => i + 1));
+    assert.deepEqual(asked, firsts);
+  }
+});
+
 test('a count this machine cannot confirm is refused', async () => {
   const totals = node.polls[1].record.totals;
   node.polls[1].record.totals = ['3', '2'];

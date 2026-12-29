@@ -13,7 +13,8 @@ import { draftIdsOf, pairProblem, parseLink } from '../../src/services/pilot/rea
 import * as B from '../../src/services/ballot/index.ts';
 
 const NO_PASS = `0x${'00'.repeat(32)}`;
-const PAGE = 200;
+/** Ballots per read: an unsigned read runs out of gas somewhere above a hundred of them (about 140 on ibc 0.3.0). */
+const PAGE = 50;
 
 /** The record a public address names: the whole link or its path, read as the result page reads it, or the three parts. */
 export function recordAddress(parts) {
