@@ -3,7 +3,7 @@
 // Mandate keeps (PLAN.md 5.5.2: counts only; a secret vote's from the poll).
 import type { TFunction } from '../../../i18n';
 import { SECRET_VOTE_NOT_COUNTED } from '../../../services/contracts/secretBallot';
-import { errorKind, errorText } from '../../../services/errorText';
+import { errorCode, errorKind, errorText } from '../../../services/errorText';
 import { canParticipate } from '../../../services/trustModel';
 import { everyoneVoted, voteClosedNow } from '../../../services/pathway/moveEffects';
 import { ballotsOf, type Allocations } from '../../../services/pathway/ballotRule';
@@ -34,6 +34,10 @@ export function moveFailure(err: unknown, t: TFunction): MoveFailure {
     unsure: true,
   };
 }
+
+/** The contract itself said no, so this press moved nothing. (The demo layer answers in its words alone.) */
+export const wasRefused = (err: unknown): boolean =>
+  errorCode(err) === 'refused' || (err instanceof Error && /only advance one step at a time/i.test(err.message));
 
 const STEPS: readonly Step[] = ['problem', 'discussion', 'proposals', 'vote', 'mandate'];
 /** Whether `a` comes after `b`. */

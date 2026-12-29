@@ -7,7 +7,7 @@
 // the warning colour), `does`, the date or closing fields (not on the last
 // move), `MOVING.noReturn` in the warning colour, then the button and "Cancel".
 // With a `refusal` the button is disabled and the refusal is the reason.
-import type { MoveEffects, MoveId, Msg, ProgressInput, Step } from '../../types/pathway';
+import type { MoveEffects, MoveId, Msg, ProgressInput, StageLogEntry, Step } from '../../types/pathway';
 import { openedTimetable } from './shortPath.ts';
 import { MOVING, SHORT, englishFormat, type PathwayFormat } from './progressMessages.ts';
 
@@ -113,6 +113,17 @@ export function nextMove(input: ProgressInput): MoveId | null {
 function voteMove(move: MoveId, input: ProgressInput): MoveId {
   if (move !== 'endVote' && move !== 'publish') return move;
   return input.vote.mode === 'secret' || voteClosedNow(input) ? 'publish' : 'endVote';
+}
+
+/**
+ * After a press that did not end well while the issue did move on: whose move that was. A refused press
+ * moved nothing, so it was someone else's. After a lost answer the move's record tells; without one
+ * ('unrecorded') it is taken for the person's own.
+ */
+export function whoseMove(answer: 'refused' | 'lost', record: Pick<StageLogEntry, 'by'> | null, me: string): 'mine' | 'other' | 'unrecorded' {
+  if (answer === 'refused') return 'other';
+  if (!record) return 'unrecorded';
+  return record.by.toLowerCase() === me.toLowerCase() ? 'mine' : 'other';
 }
 
 /** How many solutions go on the ballot, when that is known. */
