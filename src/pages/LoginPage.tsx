@@ -21,6 +21,7 @@ import { CONTACT_EMAIL } from '../components/identity/projectLinks';
 import { INVITE_PARAM, inviteLink, parseInvite } from '../utils/inviteMessage';
 import { currentPlace, onPhone, passkeyKeeper, signedInHereBefore, staysInBrowser } from '../utils/homeScreen';
 import { openedLinkKind } from '../utils/openedLink';
+import { cleanNodeAddress, readNodeHistory } from '../utils/nodeAddress';
 import styles from './LoginPage.module.scss';
 
 // Loaded after the page: it reads the pilot's facade, which the sign-in page must not wait for.
@@ -56,20 +57,13 @@ const DEFAULT_SERVER_URL = APPLICATION_SERVER_URL;
 
 /** The host of a node address as people read it ("ouri.gloki.contact"); the text as typed when it is not an address yet. */
 function hostOf(url: string): string {
-  try {
-    return new URL(url).host || url;
-  } catch {
-    return url;
-  }
+  const node = cleanNodeAddress(url);
+  return node ? new URL(node).host : url;
 }
 
 /** True when `url` is the node this build suggests. Only for that node does the page say who runs it. */
 function isDefaultNode(url: string): boolean {
-  try {
-    return new URL(url).origin === new URL(DEFAULT_SERVER_URL).origin;
-  } catch {
-    return false;
-  }
+  return cleanNodeAddress(url) === cleanNodeAddress(DEFAULT_SERVER_URL);
 }
 
 /** Why a sign-in did not work, in the few kinds the page can explain. */
@@ -132,16 +126,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const pasteHere = place.kind === 'installed' && invite === null && !(pilot?.invited ?? false);
   const [serverUrl, setServerUrl] = useState(pilot?.node ?? DEFAULT_SERVER_URL);
   const [serverUrlHistory, setServerUrlHistory] = useState<string[]>(() => {
-    const history = localStorage.getItem('serverUrlHistory');
-    let historyArray: string[] = [];
-
-    if (history) {
-      try {
-        historyArray = JSON.parse(history);
-      } catch {
-        historyArray = [];
-      }
-    }
+    const historyArray = readNodeHistory(localStorage.getItem('serverUrlHistory'));
 
     return historyArray.includes(DEFAULT_SERVER_URL)
       ? [DEFAULT_SERVER_URL, ...historyArray.filter(url => url !== DEFAULT_SERVER_URL)]
@@ -212,15 +197,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   }, []);
 
   const validateServerUrl = (value: string): string | null => {
-    if (value.length === 0) return null;
-    try {
-      const url = new URL(value);
-      if (url.protocol !== 'http:' && url.protocol !== 'https:')
-        return t('login.server.errorProtocol', 'The address must start with https:// or http://.');
-      return null;
-    } catch {
-      return pilot?.nodeAddressInvalid ?? t('login.server.errorInvalid', 'Enter a full address, like https://your-node.org.');
-    }
+    if (value.length === 0 || cleanNodeAddress(value) !== null) return null;
+    if (value.includes('://') && !/^\s*https?:/i.test(value))
+      return t('login.server.errorProtocol', 'The address must start with https:// or http://.');
+    return pilot?.nodeAddressInvalid ?? t('login.server.errorInvalid', 'Enter a full address, like https://your-node.org.');
   };
 
   const isValid = serverUrl.length > 0 && validateServerUrl(serverUrl) === null;
@@ -228,11 +208,11 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   // Prepare the app's key for the chosen node before the click, so the click
   // opens the node's page at once (browsers allow a popup only right after a click).
   const prepareNode = (url: string) => {
-    if (validateServerUrl(url) === null && url) openNode(url).catch(() => {});
+    const node = cleanNodeAddress(url);
+    if (node) openNode(node).catch(() => {});
   };
   useEffect(() => {
     prepareNode(DEFAULT_SERVER_URL);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleServerUrlSelect = (url: string) => {
@@ -250,7 +230,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     try {
       setProblem(null);
       setProblemAtTop(false);
-      const url = serverUrl || DEFAULT_SERVER_URL;
+      const url = cleanNodeAddress(serverUrl || DEFAULT_SERVER_URL) ?? serverUrl;
       // Save the org record only AFTER login resolves. Writing it first meant a
       // reload or closed tab mid-init left `gloki.organization` with no `user`,
       // and the next PERSON to sign in inherited an organization session.
@@ -265,7 +245,8 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     }
   };
 
-  const signIn = async () => {
+  /** `node` is the clean address (cleanNodeAddress): it is kept in the session, member lists, issues and invitations. */
+  const signIn = async (node: string) => {
     try {
       setProblem(null);
       setProblemAtTop(false);
@@ -276,18 +257,19 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
       notifyOrganizationChanged();
 
       // Save server URL to history
-      const newHistory = [serverUrl, ...serverUrlHistory.filter(url => url !== serverUrl)].slice(0, 10);
+      const newHistory = [node, ...serverUrlHistory.filter(url => url !== node)].slice(0, 10);
       setServerUrlHistory(newHistory);
       localStorage.setItem('serverUrlHistory', JSON.stringify(newHistory));
 
-      await login(serverUrl);
+      await login(node);
     } catch (error) {
       setProblem(signInProblem(error));
     }
   };
 
   const handleLogin = async () => {
-    if (isValid) await signIn();
+    const node = cleanNodeAddress(serverUrl);
+    if (node) await signIn(node);
   };
 
   const problemWords: Record<SignInProblemKind, [string, string]> = {
