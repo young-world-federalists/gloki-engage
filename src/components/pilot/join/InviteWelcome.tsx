@@ -19,8 +19,9 @@ const isPast = (iso: string, now: number) => iso !== '' && Date.parse(iso) <= no
  * Everything here comes from the link, so it is the inviter's word: nothing
  * has been read from the network. Only the tap on the button goes on.
  * `personal`: the link has a key, so nobody has to let this person in.
+ * `link`: the invite with that key, to copy and nothing else (services/pilot/invite.ts).
  */
-const InviteWelcome: React.FC<{ invite: Invite; personal: boolean; member?: boolean; onContinue: () => void }> = ({ invite, personal, member, onContinue }) => {
+const InviteWelcome: React.FC<{ invite: Invite; link: string; personal: boolean; member?: boolean; onContinue: () => void }> = ({ invite, link, personal, member, onContinue }) => {
   const { t, locale } = useI18n();
   const [now] = useState(() => Date.now());
   const inApp = inAppBrowser(navigator.userAgent, window.matchMedia('(display-mode: standalone)').matches) !== null;
@@ -61,7 +62,7 @@ const InviteWelcome: React.FC<{ invite: Invite; personal: boolean; member?: bool
           <p className={styles.notice}>
             {t('pilot.join.inApp.body', 'You are inside a chat app’s own browser, where signing in with a passkey often fails. Copy the link, then paste it in Chrome or Safari.')}
           </p>
-          <CopyButton text={window.location.href}>{t('pilot.join.inApp.copy', 'Copy link')}</CopyButton>
+          <CopyButton text={link}>{t('pilot.join.inApp.copy', 'Copy link')}</CopyButton>
         </Banner>
       )}
 
@@ -137,7 +138,7 @@ const InviteWelcome: React.FC<{ invite: Invite; personal: boolean; member?: bool
       )}
 
       {!ended && homeFirst && (
-        <HomeScreenFirst place={place} link={window.location.href} onStay={() => setHomeFirst(false)} />
+        <HomeScreenFirst place={place} link={link} onStay={() => setHomeFirst(false)} />
       )}
       {!ended && <AddToHomeScreen place={place} />}
 
