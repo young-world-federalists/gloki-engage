@@ -836,6 +836,48 @@ export async function publicRead(
   }
 }
 
+// ─── Sending ────────────────────────────────────────────────────────────────
+//
+// The client sends once the event stream is open, however long that takes, and
+// hears the outcome on it. So a request first waits a little for the stream,
+// and is given up unsent when that is too long; once sent, no answer means that
+// nobody knows whether it went through. It is never sent again by itself.
+
+/** How long a request waits for the stream before it is given up, unsent. */
+const SEND_WAIT_MS = 15_000;
+/** How long a sent request waits for its outcome: longer than the client's own minute, which starts once the node took it. */
+const ANSWER_WAIT_MS = 150_000;
+
+/** `work`, or `late()` as its failure after `ms`. */
+async function within<T>(work: Promise<T>, ms: number, late: () => Error): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([work, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(late()), ms); })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Waits for the event stream, before anything is sent. */
+async function streamOpen(a: IbcApp): Promise<void> {
+  stillActing(a);
+  if (a.streamStatus === 'open') return;
+  await within(a.ibc!.connect(), SEND_WAIT_MS, () => coded('The node could not be reached in time; nothing was sent', 'unreachable'));
+  stillActing(a);
+}
+
+/** The outcome of a request that was sent. An answer that never came gets a code of its own: it may have gone through. */
+async function answered<T>(sent: Promise<T>): Promise<T> {
+  const lost = (cause?: unknown) => coded('no answer from the node', 'no-answer', cause);
+  try {
+    return await within(sent, ANSWER_WAIT_MS, lost);
+  } catch (err) {
+    // The connection broke, the answer was not the node's, or its event never came.
+    if (err instanceof TypeError || err instanceof SyntaxError || /^no result for request/.test(err instanceof Error ? err.message : '')) throw lost(err);
+    throw err;
+  }
+}
+
 /**
  * A transaction, signed silently by the user's node if they allowed it, or
  * approved on their node's page. Resolves with the function's result. When
@@ -860,10 +902,14 @@ export async function write(
   // after the node's page, it may come later (see unsettled).
   const before = writesSeen(contract);
   let counted = false;
+  const silently = async () => {
+    await streamOpen(a);
+    return answered(a.ibc!.writeSilently(contract, method, values, { at }));
+  };
   try {
     if (!ask) {
       try {
-        const reply = await a.ibc!.writeSilently(contract, method, values, { at });
+        const reply = await silently();
         counted = true;
         return reply;
       } catch (err) {
@@ -872,7 +918,7 @@ export async function write(
       }
       if (await renewTrust(a, method)) {
         try {
-          const reply = await a.ibc!.writeSilently(contract, method, values, { at });
+          const reply = await silently();
           counted = true;
           return reply;
         } catch (err) {
@@ -911,8 +957,12 @@ export async function deploy({
   try {
     const a = connected();
     const request = { source, contract: contractName, name, constructor: args };
+    const silently = async () => {
+      await streamOpen(a);
+      return answered(a.ibc!.deploySilently({ ...request, ...(isPublic ? { public: true } : {}) }));
+    };
     try {
-      return await a.ibc!.deploySilently({ ...request, ...(isPublic ? { public: true } : {}) });
+      return await silently();
     } catch (err) {
       if (!needsApproval(err)) throw err;
       // `quiet`: never open the node's page, for a deploy with no click behind it.
@@ -920,7 +970,7 @@ export async function deploy({
     }
     if (await renewTrust(a)) {
       try {
-        return await a.ibc!.deploySilently({ ...request, ...(isPublic ? { public: true } : {}) });
+        return await silently();
       } catch (err) {
         if (!needsApproval(err)) throw err;
       }
@@ -944,7 +994,10 @@ async function sendJoin(
   guest: boolean,
   quiet = false,
 ): Promise<string | null> {
-  const silently = () => a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest });
+  const silently = async () => {
+    await streamOpen(a);
+    return a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest });
+  };
   try {
     return await silently();
   } catch (err) {
@@ -1027,6 +1080,7 @@ export async function leave(contract: string, { quiet = false }: { quiet?: boole
   try {
     let looking: ReturnType<typeof setInterval> | undefined;
     try {
+      await streamOpen(a);
       const gone = new Promise<void>((resolve) => {
         looking = setInterval(() => {
           void a.ibc!.contracts().then((list) => { if (!list.some((c) => c.id === contract)) resolve(); }, () => {});
@@ -1034,7 +1088,7 @@ export async function leave(contract: string, { quiet = false }: { quiet?: boole
       });
       const told = a.ibc!.leaveSilently(contract);
       told.catch(() => undefined); // answered by the list first: its own wait then ends unheard
-      await Promise.race([told, gone]);
+      await answered(Promise.race([told, gone]));
       return;
     } catch (err) {
       if (!needsApproval(err)) throw err;
