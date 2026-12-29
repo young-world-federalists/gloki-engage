@@ -781,7 +781,7 @@ stages are now the segmented switch at the top of the Issues page, one address e
 bar slides down out of view while the page scrolls down and comes back on any scroll up, at the top
 and at the end of the page, on a new page, and while it holds the keyboard focus (a tapped tab does not
 hold it); with reduced motion it moves without sliding. The rail never moves. The tab of the page a
-person is on goes to its top. A new page opens at its top (`ScrollReset`); Back and Forward do not reset it.
+person is on goes to its top. A new page opens at its top (`ScrollReset`); Back and Forward put a page back where it was left (`pagePlaces.ts`).
 Do not add a fourth tab without a product decision:
 the account, verification and every community's own pages stay in the menu.
 

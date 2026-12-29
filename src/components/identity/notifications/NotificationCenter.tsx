@@ -19,6 +19,7 @@ import {
   buildNotificationsScope,
   type AppNotification,
 } from '../../../store/slices/notificationsSlice';
+import { focusMain } from '../../../utils/focusMain';
 import { formatTimeAgo } from '../../../utils/formatTimeAgo';
 import styles from './NotificationCenter.module.scss';
 
@@ -251,6 +252,8 @@ const NotificationCenter: React.FC = () => {
   const readAll = () => {
     dispatch(markAllRead());
     setLiveStatus(t('notifications.status.allRead', 'All notifications marked as read.'));
+    // The button goes away with the last unread one.
+    requestAnimationFrame(focusMain);
   };
 
   return (

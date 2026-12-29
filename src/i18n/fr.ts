@@ -193,7 +193,6 @@ const fr: Dictionary = {
   'stagefeed.empty.body': 'Les sujets de vos communautés s’affichent ici quand ils arrivent à cette étape.',
   'stagefeed.untitled': 'Sujet sans titre',
   'stagefeed.problem.info': 'Un problème est reconnu comme partagé quand au moins la moitié de la communauté est d’accord.',
-  'stagefeed.proposals.info': 'Proposez des solutions et soutenez celles de votre choix. Les auteurs du sujet décident quand le vote commence.',
   'stagefeed.vote.info': 'Donnez des cœurs aux solutions que vous soutenez.',
   'stagefeed.mandate.info': 'Les résultats des votes dans les communautés.',
 
@@ -585,7 +584,6 @@ const fr: Dictionary = {
   'createCommunity.feature.governance.desc': 'Problème, solutions, vote, mandat.',
   'createCommunity.feature.currency.name': 'Fonds communautaires (démo seulement)',
   'createCommunity.feature.currency.desc': 'Les membres répartissent des points entre des objectifs communs. Vous pouvez l’essayer dans la démo.',
-  'createCommunity.feature.collab.name': 'Espaces de travail partagés (démo seulement)',
   'createCommunity.feature.collab.desc': 'Discutez, répartissez les rôles et travaillez ensemble. Vous pouvez l’essayer dans la démo.',
   'createCommunity.feature.trust.name': 'De vraies personnes',
   'createCommunity.feature.trust.desc': 'Des personnes vérifiées qui connaissent une personne se portent garantes qu’elle est réelle. Le but est quatre garants par personne.',
