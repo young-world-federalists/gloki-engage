@@ -1,5 +1,8 @@
 @use '../../styles/variables' as *;
 
+// The app bar's height: 44px controls, padding above and below, its 1px rule.
+$header-height: calc(#{$touch-target-min} + 2 * #{$spacing-sm} + 1px);
+
 .stack {
   display: flex;
   flex-direction: column;
@@ -220,6 +223,25 @@
   border: 0;
   text-decoration: underline;
   cursor: pointer;
+}
+
+.away {
+  // Stays under the app bar while the messages scroll by, over the bubbles.
+  position: sticky;
+  top: $header-height;
+  z-index: 10;
+  padding: $spacing-sm 0;
+  background: $ground;
+
+  // In a very short window it would cover the newest message: there it scrolls away.
+  @media (max-height: 30em) {
+    position: static;
+  }
+}
+
+// A control reached with the keyboard stops below the notice, never behind it.
+.away ~ .lines button {
+  scroll-margin-top: 9rem;
 }
 
 .lines {

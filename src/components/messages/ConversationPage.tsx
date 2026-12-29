@@ -284,6 +284,17 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
         </button>
       </div>
 
+      {/* At the top, never between the last message and the box to answer it in. */}
+      {held && (
+        <div className={styles.away}>
+          <Banner tone="warning">
+            <p className={styles.body}>{t('people.messages.stuck', 'Messages cannot be read right now. Nothing is lost.')}</p>
+            <div className={styles.actions} ref={focusMainOnLeave}>
+              <Button variant="secondary" onClick={() => reload()}>{t('people.messages.tryNow', 'Try now')}</Button>
+            </div>
+          </Banner>
+        </div>
+      )}
       {view.hasEarlier && (
         <Button variant="ghost" onClick={() => { atEnd.current = false; void loadEarlier(); }}>
           {t('people.messages.earlier', 'Show earlier messages')}
@@ -293,14 +304,6 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
         <EmptyState compact title={t('people.messages.noLines', 'No messages yet')} />
       )}
       <ul className={styles.lines}>{lines.map(line)}</ul>
-      {held && (
-        <Banner tone="warning">
-          <p className={styles.body}>{t('people.messages.stuck', 'Messages cannot be read right now. Nothing is lost.')}</p>
-          <div className={styles.actions} ref={focusMainOnLeave}>
-            <Button variant="secondary" onClick={() => reload()}>{t('people.messages.tryNow', 'Try now')}</Button>
-          </div>
-        </Banner>
-      )}
       <p className={styles.hidden} role="status">{announce}</p>
       {foot}
       <div ref={end} className={styles.end} />
