@@ -455,13 +455,16 @@ function noteAsk(key: string, waiting: boolean): void {
   }
 }
 
+/** Approved as someone else in the node's window: asking again by itself would only open that window again. */
+const otherAccount = (err: unknown): boolean => thrownCode(err) === 'other-account';
+
 /** A node that has just joined is still replaying the community's history: its first answers can be refusals. */
 async function onceReplayed<T>(ask: () => Promise<T>): Promise<T> {
   for (let i = 0; ; i++) {
     try {
       return await ask();
     } catch (err) {
-      if (i === 9 || /approval/i.test(messageOf(err))) throw err;
+      if (i === 9 || otherAccount(err) || /approval/i.test(messageOf(err))) throw err;
       await pause(400);
     }
   }
@@ -566,6 +569,7 @@ export function joinRound(ref: RoundRef, key = ''): Promise<void> {
       try {
         await enroll();
       } catch (err) {
+        if (otherAccount(err)) throw err;
         const message = messageOf(err);
         if (await holds(ref.community)) {
           // Joined; the enrolment came before the node was ready for it.
@@ -584,6 +588,7 @@ export function joinRound(ref: RoundRef, key = ''): Promise<void> {
     try {
       await onceReplayed(() => ensureBallotPaper(ref.community));
     } catch (err) {
+      if (otherAccount(err)) throw err;
       throw pilotError('no-paper', 'you have joined, but your ballot paper could not be registered; try again', err);
     }
   });

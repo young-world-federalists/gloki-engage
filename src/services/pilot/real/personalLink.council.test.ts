@@ -3,6 +3,7 @@
 //   npm run test:pilot
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { coded } from '../../errorText.ts';
 import { loadStubbed, memoryStorage } from './stubbed.testSupport.ts';
 import type { RoundRef } from '../types.ts';
 
@@ -17,6 +18,8 @@ let made: unknown[][] = [];
 /** What the community says to a join. */
 let answer: () => void = () => {};
 let held = false;
+/** Set by a test: taking the ballot paper, in a build with ballot boxes. */
+let takePaper: (() => Promise<void>) | null = null;
 globalThis.localStorage = memoryStorage();
 
 const { joinRound, makePersonalInvite } = await loadStubbed<{
@@ -37,13 +40,13 @@ const { joinRound, makePersonalInvite } = await loadStubbed<{
     makeInvitation: (...args: unknown[]) => { made.push(args); return Promise.resolve(KEY); },
   },
   '/glokiEngageInitiative': { createInitiativeOnChain: nothing, registerInitiativeHost: nothing },
-  '/secretBallot': { ensureBallotPaper: nothing, paperPlace: nothing, readPapers: nothing, secretVoteAvailable: () => false, takeBallotPaper: nothing },
+  '/secretBallot': { ensureBallotPaper: () => takePaper!(), paperPlace: nothing, readPapers: nothing, secretVoteAvailable: () => takePaper !== null, takeBallotPaper: nothing },
   '/openSecretVotes': { secretVoteOpenIn: nothing },
   '/digitalAgentContract': { findDigitalAgentContract: () => ({ id: '0xprofile' }), readDigitalAgentProfile: nothing },
   '/joinRequest': { agentInRequest: nothing },
 });
 
-beforeEach(() => { joins = []; made = []; held = false; answer = () => {}; localStorage.clear(); });
+beforeEach(() => { joins = []; made = []; held = false; takePaper = null; answer = () => {}; localStorage.clear(); });
 
 test('a key reaches the join, and no key reaches it as none', async () => {
   await joinRound(ref, KEY);
@@ -67,4 +70,17 @@ test('making a link asks the community at once, in the same turn as the tap', ()
   void makePersonalInvite(ref);
   assert.equal(made.length, 1, 'or the browser blocks the passkey window');
   assert.equal(made[0][0], ref.community);
+});
+
+test('approved with another account: the window is not opened again by itself, and the error says so', async () => {
+  const other = () => { throw coded('approved with another account', 'other-account'); };
+  held = true;
+  answer = other;
+  await assert.rejects(joinRound(ref), /^Error: pilot\/other-account:/);
+  assert.equal(joins.length, 1);
+  answer = () => {};
+  let asked = 0;
+  takePaper = async () => { asked++; other(); };
+  await assert.rejects(joinRound(ref), /^Error: pilot\/other-account:/);
+  assert.equal(asked, 1);
 });
