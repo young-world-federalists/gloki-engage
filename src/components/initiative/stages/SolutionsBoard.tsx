@@ -575,8 +575,9 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
     } catch (err) {
       awaitingMine.current = null;
       const lost = writeOutcome(err) === 'maybeWritten';
-      now.lost = lost ? err : null;
+      // A certain "no" speaks of this press alone: an earlier one may still have been saved.
       if (!lost) throw err;
+      now.lost = err;
       reportError('SolutionsBoard', err);
       const settled = await settleWrite(err, look);
       if (settled.state !== 'saved') return failureText(settled, err, t);
