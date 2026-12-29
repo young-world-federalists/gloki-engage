@@ -147,6 +147,7 @@ const IdentityTrust: React.FC<IdentityTrustProps> = ({ communityId, onShareInvit
         <IdentityCardDialog
           isOpen={showIdentityCard}
           onClose={() => setShowIdentityCard(false)}
+          communityId={communityId}
           communityName={communityName}
         />
         <QRScannerDialog
