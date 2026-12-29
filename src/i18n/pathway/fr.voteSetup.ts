@@ -42,6 +42,12 @@ const fr: Dictionary = {
   'pathway.voteSetup.nowOpen': "Ce vote est devenu un vote ouvert entre-temps : il n'a donc pas été rendu secret.",
   'pathway.voteSetup.changed': "Les solutions soumises au vote ont changé pendant la mise en place. Vérifiez-les, puis réessayez.",
   'pathway.voteSetup.closeTooNear': "L'heure de clôture est devenue trop proche pendant la mise en place du vote. Choisissez une heure plus tardive et réessayez.",
+  'pathway.voteSetup.makeOpen': "En faire un vote ouvert",
+  'pathway.voteSetup.makeOpenTitle': "En faire un vote ouvert ?",
+  'pathway.voteSetup.makeOpenBody': "Il ne sera pas secret : toute personne qui peut lire ce sujet verra qui a donné des cœurs à quoi. Les membres pourront voter tout de suite, et ce choix ne peut pas être annulé.",
+  'pathway.voteSetup.makeOpenCloses': "Le vote se termine {date}, l'heure choisie ci-dessus.",
+  'pathway.voteSetup.makeOpenTime': "Un vote ouvert dure au moins 24 heures. Choisissez d'abord une heure de clôture plus tardive ci-dessus.",
+  'pathway.voteSetup.makeOpenYes': "Oui, en faire un vote ouvert",
 };
 
 export default fr;

@@ -42,6 +42,12 @@ const sw: Dictionary = {
   'pathway.voteSetup.nowOpen': "Kura hii ilifanywa kuwa kura ya wazi wakati huo huo, kwa hiyo haikufanywa ya siri.",
   'pathway.voteSetup.changed': "Masuluhisho yaliyo kwenye kura yalibadilika wakati kura ikiandaliwa. Yaangalie, kisha ujaribu tena.",
   'pathway.voteSetup.closeTooNear': "Muda wa kufunga ulikaribia mno wakati kura ikiandaliwa. Chagua muda wa baadaye zaidi ujaribu tena.",
+  'pathway.voteSetup.makeOpen': "Ifanye kura ya wazi",
+  'pathway.voteSetup.makeOpenTitle': "Ungependa kuifanya kura ya wazi?",
+  'pathway.voteSetup.makeOpenBody': "Haitakuwa ya siri: kila anayeweza kusoma suala hili ataona nani alitoa mioyo kwa nini. Wanachama wataweza kupiga kura mara moja, na uamuzi huu hauwezi kubatilishwa.",
+  'pathway.voteSetup.makeOpenCloses': "Kura itafungwa {date}, muda uliochaguliwa hapo juu.",
+  'pathway.voteSetup.makeOpenTime': "Kura ya wazi hudumu angalau saa 24. Kwanza chagua muda wa kufunga wa baadaye zaidi hapo juu.",
+  'pathway.voteSetup.makeOpenYes': "Ndiyo, ifanye kura ya wazi",
 };
 
 export default sw;

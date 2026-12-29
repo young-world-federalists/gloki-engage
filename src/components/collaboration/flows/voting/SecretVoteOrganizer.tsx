@@ -7,13 +7,15 @@ import { getInitiativeRoles, isAuthorOrCoAuthor } from '../../../../services/ini
 import { startSecretVote } from '../../../../services/secretVote';
 import { MIN_VOTERS, papersFor, readPapers, type SetupStep } from '../../../../services/contracts/secretBallot';
 import { NO_BALLOT_PAPERS } from '../../../../services/contracts/glokiEngageCommunity';
-import { PlanRefused, saveOpenVote, saveSecretClose } from '../../../../services/contracts/issuePlan';
-import { MAX_SECRET_SOLUTIONS, MIN_OPEN_SECONDS, SetUpStopped, closeFits, madeBallot } from '../../../../services/contracts/ballotSetup';
+import { PlanRefused, makeVoteOpen, saveOpenVote, saveSecretClose } from '../../../../services/contracts/issuePlan';
+import { MAX_SECRET_SOLUTIONS, MIN_OPEN_SECONDS, SetUpStopped, closeFits, keepMadeBallot, madeBallot } from '../../../../services/contracts/ballotSetup';
 import { heldElsewhere, runSetUp, setUpRun, watchSetUpRuns, withVoteLock } from '../../../../services/setupRuns';
+import { VOTE_MIN_HOURS } from '../../../../services/pathway/decisions';
 import { farCloseDays } from '../../../../services/pathway/farClose';
 import { closingTime } from '../../../../services/pathway/plan';
 import { VOTERS, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
 import type { VotePlan } from '../../../../types/pathway';
+import MakeOpenVote from './MakeOpenVote';
 import FarCloseCheck from '../../../initiative/FarCloseCheck';
 import { setupStoppedText } from './setupStoppedText';
 import styles from './SecretVote.module.scss';
@@ -244,6 +246,19 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
     if (!why || (why instanceof SetUpStopped && ['alreadySetUp', 'nowOpen', 'changed', 'votedFirst'].includes(why.why))) await onChanged();
   };
 
+  // The way out of a secret vote that cannot be set up: an author may hold it in the open instead.
+  const makeOpen = async () => {
+    if (!closesIso) return;
+    try {
+      await withVoteLock(initiativeId, () => makeVoteOpen(serverUrl, publicKey, initiativeId, closesIso));
+    } catch (err) {
+      // Set up, or made open, by someone else in the meantime: the page shows what the vote is now.
+      if (!(err instanceof PlanRefused)) throw err;
+    }
+    keepMadeBallot(initiativeId, null);
+    await onChanged();
+  };
+
   if (!open) {
     return (
       <Banner tone="info" title={t('pathway.voteSetup.offerTitle', 'This vote is not secret: everyone can see who gave hearts to what')}>
@@ -380,6 +395,14 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
       <Button fullWidth loading={step !== null} disabled={!valid || busy} onClick={() => void setUp()}>
         {made ? t('pathway.voteSetup.goOn', 'Go on with the set-up') : t('mechanisms.secret.setup', 'Set up the secret vote')}
       </Button>
+      {plan && !busy && (
+        <MakeOpenVote
+          date={closesText}
+          fits={closeFits(closesAt, now, VOTE_MIN_HOURS * 3600)}
+          sure={farDays === null || farFor === closesAt}
+          onConfirm={makeOpen}
+        />
+      )}
       {!plan && (
         <Button variant="ghost" size="sm" onClick={() => setOpen(false)} disabled={busy}>
           {t('common.cancel', 'Cancel')}

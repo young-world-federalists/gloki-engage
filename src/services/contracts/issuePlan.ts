@@ -168,6 +168,20 @@ export async function saveCloseChange(serverUrl: string, publicKey: string, issu
   return next.plan;
 }
 
+/**
+ * An author's choice, while no secret ballot is linked: the vote planned as secret is held as an
+ * open one that closes at `closesAt`. One write, so no reader ever sees it open with the old time.
+ * `ballotAt` puts the plan on record (an open plan that is not would stop counting after a day);
+ * the ballot is as it was, so it is the time the plan was made.
+ */
+export async function makeVoteOpen(serverUrl: string, publicKey: string, issueId: string, closesAt: string): Promise<VotePlan> {
+  const next = withSecretClose(await storedPlan(serverUrl, publicKey, issueId), closesAt);
+  if (!next.ok) throw new PlanRefused(next.why);
+  const plan: VotePlan = { ...asOpenVote(next.plan), ballotAt: next.plan.ballotAt ?? next.plan.setAt };
+  await setProperty(serverUrl, publicKey, issueId, VOTE_PLAN_PROPERTY, votePlanValue(plan));
+  return plan;
+}
+
 /** Makes a secret plan open: the secret set-up failed because someone voted openly first. */
 export async function saveOpenVote(serverUrl: string, publicKey: string, issueId: string): Promise<VotePlan> {
   const plan = asOpenVote(await storedPlan(serverUrl, publicKey, issueId));

@@ -113,7 +113,7 @@ const { startSecretVote } = await loadStubbed<{ startSecretVote: (s: string, k: 
 }, { VITE_BALLOT_NETWORK: JSON.stringify({ chain: {}, boxes: [{ url: ONE, key: 'k' }, { url: TWO, key: 'k' }] }) });
 const plans = await import('./contracts/issuePlan.ts');
 const { SetUpStopped, everyBoxAgrees, closeFits, madeBallot } = await import('./contracts/ballotSetup.ts');
-const { votePlanValue, parseVotePlan, shownStage } = await import('./pathway/plan.ts');
+const { votePlanValue, parseVotePlan, shownStage, votePlanFor } = await import('./pathway/plan.ts');
 const { withVoteLock, runSetUp, setUpRun } = await import('./setupRuns.ts');
 
 const planOf = (over: Partial<VotePlan> = {}): VotePlan => ({
@@ -278,6 +278,23 @@ test('once a secret ballot is linked, no plan write goes through', async () => {
   await assert.rejects(plans.saveSecretClose(NODE, ME, 'issue', inHours(24)), refused);
   await assert.rejects(plans.saveBallotOnce(NODE, ME, 'issue', { ballot: ['1'], leftOff: [] }, inHours(0)), refused);
   assert.deepEqual(calls, []);
+});
+
+test('a vote planned as secret can be made open while no ballot is linked, with its new close in one write (H4-6)', async () => {
+  set('vote_plan', votePlanValue(planOf({ closesAt: inHours(-5), setAt: inHours(-60) })));
+  const closesAt = inHours(48);
+  await plans.makeVoteOpen(NODE, ME, 'issue', closesAt);
+  assert.deepEqual(calls, ['set vote_plan']);
+  assert.equal(stored().mode, 'open');
+  assert.equal(stored().closesAt, closesAt);
+  // It counts as the issue's plan, though its start was never recorded and is over a day old.
+  assert.equal(votePlanFor(props, 'vote').kind, 'plan');
+  assert.equal(shownStage('vote', props), 'vote');
+  // Once a ballot is linked it stays secret.
+  set('vote_plan', votePlanValue(planOf()));
+  set('secret_ballot', LINK);
+  await assert.rejects(plans.makeVoteOpen(NODE, ME, 'issue', closesAt), { why: 'alreadySetUp' });
+  assert.equal(stored().mode, 'secret');
 });
 
 // ─── Two people start the vote (H7-1) ───────────────────────────────────────
