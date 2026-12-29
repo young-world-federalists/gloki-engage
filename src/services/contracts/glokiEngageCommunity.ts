@@ -364,6 +364,11 @@ export async function getMemberTimes(contractId: string): Promise<{ agent: strin
   return (members ?? []).map((m) => ({ agent: m.agent, at: Number(m.at) * 1000 }));
 }
 
+/** Whether `agent` is on the member list of a community the user holds. Fails when the community does not say. */
+export async function isMember(contractId: string, agent: string): Promise<boolean> {
+  return (await read(contractId, 'is_member', { agent })) === true;
+}
+
 /**
  * Joins a community through a member's node (unless already holding it), then
  * enrolls in its member list. `key`: the invitation's own, which lets its
@@ -387,7 +392,17 @@ export async function joinCommunity({
   /** Never open the node's page: for a try again with no click behind it. Throws when the join needs the person. */
   quiet?: boolean;
 }): Promise<void> {
-  const mine = (await myContracts()).find((c) => c.id === contractId);
+  const held = async (again: boolean) => (await myContracts(again)).find((c) => c.id === contractId);
+  let mine = await held(false);
+  if (!key && mine?.role === 'guest') {
+    // Left a guest by an invitation's join that was cut short. A guest holds no copy and cannot join
+    // again: out first. Asked anew before leaving, so that someone who is in by now never leaves.
+    mine = await held(true);
+    if (mine?.role === 'guest') {
+      await leave(contractId, { quiet });
+      mine = undefined;
+    }
+  }
   if (key && mine?.role !== 'partner') await comeInWith(key, contractId, host, quiet);
   if (!mine || (key && mine.role !== 'partner')) await join(contractId, host, edition === 2 ? COMMUNITY : COMMUNITY_BEFORE, { quiet });
   for (let tries = 0; ; tries++) {

@@ -280,17 +280,35 @@ export const SHORT_PATHS = { issue: '/i', result: '/r', invite: '/j', vouch: '/v
 
 const FALLBACK: Record<string, string> = { '/i': '/', '/r': '/', '/j': '/identity/join', '/v': '/identity/verification/request' };
 
+/** Where an invitation whose code cannot be read leads: the join page, which says the link is not complete. */
+const CUT_INVITE = '/identity/join?invite=cut';
+
+/** The code in a short link's fragment, without what a chat app or a tracker left after it (".", ")", "&fbclid=…"). */
+const codeOf = (hash: string): string => /^#?([\w-]*)/.exec(hash)?.[1] ?? '';
+
 /**
  * The long in-app address a short link stands for. `path` is the address after the site's base,
- * `hash` its fragment with the "#". Null when `path` is no short link; a short link whose code
- * cannot be read leads to its page without one (the join page then offers to paste an invitation).
+ * `hash` its fragment with the "#". Null when `path` is no short link; a short link without a
+ * code, or whose code cannot be read, leads to its page without one (cutShortLink tells the two apart).
  * `invitePath` makes an invitation's in-app address (utils/inviteMessage.ts), passed in to keep
  * this file free of the app.
  */
 export function expandShortPath(path: string, hash: string, invitePath: (invite: InviteRef) => string): string | null {
   const at = path.replace(/\/$/, '');
   if (!(at in FALLBACK)) return null;
-  const code = hash.replace(/^#/, '');
+  const cut = at === SHORT_PATHS.invite && /[^#]/.test(hash);
+  return longPath(at, codeOf(hash), invitePath) ?? (cut ? CUT_INVITE : FALLBACK[at]);
+}
+
+/** The kind of a short link that has a code which cannot be read (cut off on the way, or changed); null for any other address. */
+export function cutShortLink(path: string, hash: string): keyof typeof SHORT_PATHS | null {
+  const at = path.replace(/\/$/, '');
+  const kind = (Object.keys(SHORT_PATHS) as (keyof typeof SHORT_PATHS)[]).find((k) => SHORT_PATHS[k] === at);
+  if (!kind || !/[^#]/.test(hash)) return null;
+  return longPath(at, codeOf(hash), () => at) === null ? kind : null;
+}
+
+function longPath(at: string, code: string, invitePath: (invite: InviteRef) => string): string | null {
   const hex = (id: string) => encodeURIComponent(id);
   if (at === SHORT_PATHS.issue) {
     const ref = decodeIssue(code);
@@ -305,12 +323,12 @@ export function expandShortPath(path: string, hash: string, invitePath: (invite:
     const agent = decodeAgent(code);
     if (agent) return `/identity/verification/request?ask=${agent}`;
   }
-  return FALLBACK[at];
+  return null;
 }
 
-/** The code in a pasted short link of one kind (`/j`, `/v`), or null. */
+/** The code in a pasted short link of one kind (`/j`, `/v`), or null. A query an app put before the "#" (`?fbclid=…`) is passed over. */
 export function shortCodeIn(text: string, kind: '/j' | '/v'): string | null {
-  return new RegExp(`${kind}#([\\w-]{20,${CODE_LIMIT}})(?![\\w-])`).exec(text)?.[1] ?? null;
+  return new RegExp(`${kind}/?(?:\\?[^#\\s]*)?#([\\w-]{20,${CODE_LIMIT}})(?![\\w-])`).exec(text)?.[1] ?? null;
 }
 
 // ─── In the browser ────────────────────────────────────────────────────────
@@ -329,13 +347,15 @@ export function shortLink(kind: keyof typeof SHORT_PATHS, code: string | null): 
  * In the browser, before the app renders: when the page's address is a short link, put the long
  * address it stands for in its place (history.replaceState, so Back does not return to it and no
  * page is fetched). Everything after that sees the address the app has always had: the sign-in page
- * keeps it, the join page reads its invitation and key as before.
+ * keeps it, the join page reads its invitation and key as before. Returns the link's kind when its
+ * code could not be read, so the page can say so (components/shared/CutLinkNotice.tsx).
  */
-export function expandShortLinkInPlace(invitePath: (invite: InviteRef) => string): void {
+export function expandShortLinkInPlace(invitePath: (invite: InviteRef) => string): keyof typeof SHORT_PATHS | null {
   const root = import.meta.env.BASE_URL.replace(/\/$/, '');
   const { pathname, hash } = window.location;
-  if (!pathname.startsWith(`${root}/`)) return;
+  if (!pathname.startsWith(`${root}/`)) return null;
   const long = expandShortPath(pathname.slice(root.length), hash, invitePath);
-  if (long === null) return;
+  if (long === null) return null;
   window.history.replaceState(null, '', `${root}${long}`);
+  return cutShortLink(pathname.slice(root.length), hash);
 }

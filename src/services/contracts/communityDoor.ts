@@ -65,12 +65,14 @@ export async function ensureMyDoor({ quiet = false }: { quiet?: boolean } = {}):
 /**
  * Knocks at the inviter's door: tells them this person wants to join
  * `community`. Joins the door as a guest first, through the inviter's node.
+ * `quiet`: never opens the node's page (a knock with no click behind it), and throws instead.
  */
 export async function knock(
   { door: doorId, host, community }: { door: string; host: ContractHost; community: string },
   me: { node: string; profile: string; name: string },
+  { quiet = false }: { quiet?: boolean } = {},
 ): Promise<void> {
-  await write(doorId, 'knock', { community, node: me.node, profile: me.profile, name: me.name.slice(0, 60) }, { guest: { host, ...DOOR } });
+  await write(doorId, 'knock', { community, node: me.node, profile: me.profile, name: me.name.slice(0, 60) }, { guest: { host, ...DOOR }, quiet });
 }
 
 /** Every knock at the person's own door, newest first; none without a door. */
