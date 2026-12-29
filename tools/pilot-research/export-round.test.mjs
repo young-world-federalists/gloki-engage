@@ -125,6 +125,15 @@ test('the address is read from the page’s link or its three parts', () => {
   assert.throws(() => recordAddress([NODE, AGENT, 'demo-pilot-record']), /not the address/);
 });
 
+test('a link that a mail or chat tool decoded, folded or encoded again is read too, as the page reads it', () => {
+  const path = `${encodeURIComponent(NODE)}/${AGENT}/${RECORD}`;
+  for (const rest of [`${NODE}/${AGENT}/${RECORD}`, `${NODE.replace('//', '/')}/${AGENT}/${RECORD}`, path.replace(/%/g, '%25'), `${NODE}/${AGENT}/${RECORD}/?x=1#top`]) {
+    assert.deepEqual(recordAddress([`https://app.example/result/${rest}`]), REF, rest);
+  }
+  assert.throws(() => recordAddress([`https://app.example/result/${NODE}/${AGENT}`]), /not the address/);
+  assert.throws(() => recordAddress([`https://app.example/result/%E0%A4%A/${AGENT}/${RECORD}`]), /not the address/);
+});
+
 test('the ballot network setting gives the chain and the boxes', () => {
   const { chain } = net;
   const made = networkOf(JSON.stringify({ chain: { public_key: chain.public_key, period: chain.period, genesis_time: chain.genesis_time, group_hash: chain.group_hash ?? chain.groupHash, beacon_id: chain.beacon_id ?? chain.metadata?.beaconID }, boxes: [{ url: 'https://box.example/' }] }));
