@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readMandateSources, type MandateSources } from '../services/contracts/mandateReads';
-import { keepRead, readMandateNews } from '../services/contracts/mandateNews';
+import { readMandateNews } from '../services/contracts/mandateNews';
+import { keepRead, underLater } from '../services/pathway/resultNews';
 import { readIssueDetails } from './useIssueDetails';
 import { useContractSync } from '../components/collaboration/flows/shared/useContractSync';
 import { isDemoDataMode } from '../services/dataMode';
 import { SECRET_BALLOT_PROPERTY } from '../services/contracts/secretBallot';
 import { mandateRecord, needsVoterList, signsOf, tookPartOf, type MandateRecord, type RecordSolution, type RecordWords, type TookPart } from '../services/pathway/mandateRecord';
+import { readOrder } from '../services/pathway/readOrder';
 import { withoutPledges, type IssueComment } from '../services/pathway/pledges';
 import { solutionAnswer, solutionCount, type SolutionCount } from '../services/pathway/solutionFields';
 import { pathwayFormat, shortFormat } from '../services/pathway/progressMessages';
@@ -153,6 +155,8 @@ export function useMandate(
   const [details, setDetails] = useState<{ id: string; value: IssueDetails | null } | null>(null);
   const [failure, setFailure] = useState<{ id: string; error: unknown } | null>(null);
   const [reads, setReads] = useState(0);
+  // The full read and the catch-up share it: the older of the two must not take a new pledge or aim off the page.
+  const [order] = useState(readOrder);
   const readAgain = useCallback(() => setReads((n) => n + 1), []);
 
   // The community's name, for the record's first lines.
@@ -165,6 +169,7 @@ export function useMandate(
   useEffect(() => {
     if (!initiativeId || !serverUrl || !publicKey) return;
     let cancelled = false;
+    const turn = order.start();
     (async () => {
       try {
         const [value, d] = await Promise.all([
@@ -172,9 +177,10 @@ export function useMandate(
           readIssueDetails(serverUrl, publicKey, initiativeId).catch(() => null),
         ]);
         if (cancelled) return;
+        const over = order.lands(turn) ? keepRead : underLater;
         // A part that could not be read this time keeps what was read before: a sheet open on a pledge
         // must not go away, with the words in it, because the comments failed once.
-        setSources((was) => ({ id: initiativeId, value: keepRead(was?.id === initiativeId ? was.value : null, value) }));
+        setSources((was) => ({ id: initiativeId, value: over(was?.id === initiativeId ? was.value : null, value) }));
         setDetails((was) => ({ id: initiativeId, value: d ?? (was?.id === initiativeId ? was.value : null) }));
         setFailure(null);
       } catch (err) {
@@ -184,7 +190,7 @@ export function useMandate(
       }
     })();
     return () => { cancelled = true; };
-  }, [initiativeId, serverUrl, publicKey, refreshToken, reads]);
+  }, [initiativeId, serverUrl, publicKey, refreshToken, reads, order]);
 
   // Real issues tell when they are written to (the vote ending, targets set). Demo issues do not.
   const toldAt = useRef(0);
@@ -226,8 +232,10 @@ export function useMandate(
     if (!initiativeId || !serverUrl || !publicKey || !src) return;
     // An event calls this too, in the same moment as the full read above: that one has it all.
     if (Date.now() - toldAt.current < 500) return;
+    const turn = order.start();
     try {
       const news = await readMandateNews(serverUrl, publicKey, initiativeId);
+      if (!order.lands(turn)) return;
       if (news.stage !== null && news.stage !== src.stage) {
         readAgain();
         return;
