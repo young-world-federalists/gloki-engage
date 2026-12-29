@@ -69,6 +69,8 @@ const sw: Dictionary = {
   'pilot.join.signin.serverAddress': "Anwani ya seva yako",
   'pilot.join.signin.serverInvalid': "Weka anwani kamili, kama https://seva-yako.org.",
   'pilot.join.signin.serverReads': "Anayeendesha seva yako anaweza kusoma unachohifadhi humo. Bado hakijasimbwa kwa njia fiche.",
+  'pilot.join.signin.waitingPhone': "Idhinisha kwenye ukurasa wa seva yako kwa ufunguo wako wa kuingia. Ukurasa unajifunga wenyewe na kukurudisha hapa. Inaweza kuchukua hadi nusu dakika kabla ya kuweza kuidhinisha.",
+  'pilot.join.signin.prompt': "Seva yako itafunguka na kuomba ufunguo wako wa kuingia (passkey). Gloki haifanyi hivi kamwe bila wewe.",
   'pilot.join.signin.closed': "Hujaingia. Unaweza kujaribu tena. Kama dirisha lilionyesha hitilafu, huenda seva haifanyi kazi. Jaribu tena baada ya dakika chache.",
   'pilot.join.signin.unreachable': "Hatuwezi kuifikia seva",
   'pilot.join.signin.refused': "Seva haikukuingiza",

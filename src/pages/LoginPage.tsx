@@ -16,13 +16,14 @@ import SignedOutTop from '../components/identity/SignedOutTop';
 import { openNode } from '../services/ibc';
 import { isUnreachable } from '../services/errorText';
 import { readStoredUser } from '../services/storedUser';
-import { pilotSignIn } from '../components/pilot/join/signIn';
+import { openedRoundInvite, pilotSignIn } from '../components/pilot/join/signIn';
 import InviteOnlyNote from '../components/pilot/join/InviteOnlyNote';
 import { APPLICATION_SERVER_URL } from '../services/applicationServer';
 import { CONTACT_EMAIL } from '../components/identity/projectLinks';
 import { INVITE_PARAM, inviteLink, parseInvite } from '../utils/inviteMessage';
 import { currentPlace, onPhone, passkeyKeeper, signedInHereBefore, staysInBrowser } from '../utils/homeScreen';
 import { openedLinkKind } from '../utils/openedLink';
+import { cleanNodeAddress, readNodeHistory } from '../utils/nodeAddress';
 import styles from './LoginPage.module.scss';
 
 // Loaded after the page: it reads the pilot's facade, which the sign-in page must not wait for.
@@ -58,20 +59,13 @@ const DEFAULT_SERVER_URL = APPLICATION_SERVER_URL;
 
 /** The host of a node address as people read it ("ouri.gloki.contact"); the text as typed when it is not an address yet. */
 function hostOf(url: string): string {
-  try {
-    return new URL(url).host || url;
-  } catch {
-    return url;
-  }
+  const node = cleanNodeAddress(url);
+  return node ? new URL(node).host : url;
 }
 
 /** True when `url` is the node this build suggests. Only for that node does the page say who runs it. */
 function isDefaultNode(url: string): boolean {
-  try {
-    return new URL(url).origin === new URL(DEFAULT_SERVER_URL).origin;
-  } catch {
-    return false;
-  }
+  return cleanNodeAddress(url) === cleanNodeAddress(DEFAULT_SERVER_URL);
 }
 
 /** Why a sign-in did not work, in the few kinds the page can explain. */
@@ -133,26 +127,22 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   // Pilot only: the words of this page, and the node the waiting invite names.
   const pilot = isPilot ? pilotSignIn(t) : null;
   const [invite] = useState(openedInvite);
+  // The full app opens a round's invitation too (staging): its page has shown the icon and the copy step already.
+  const [roundInvite] = useState(() => openedRoundInvite(window.location.pathname, window.location.search));
   // Where this page runs, for the home screen and passkey words (utils/homeScreen.ts).
   const [place] = useState(currentPlace);
   const phone = onPhone(place, navigator.userAgent);
   const keeper = passkeyKeeper(place, navigator.userAgent);
   // On an iPhone, the icon first: only while this browser has had no account, and until the person chooses to stay.
-  const [homeFirst, setHomeFirst] = useState(() => place.kind === 'iphone' && !staysInBrowser() && !signedInHereBefore());
+  const [homeFirst, setHomeFirst] = useState(() => place.kind === 'iphone' && !roundInvite && !staysInBrowser() && !signedInHereBefore());
+  // The node's window keeps the last person's account after they sign out of Gloki (ibc-go approve.mjs),
+  // and only the node's own page can sign them out there.
+  const [usedBefore] = useState(signedInHereBefore);
   // In the icon, signed out, nothing opened yet: the invitation comes in by paste.
-  const pasteHere = place.kind === 'installed' && invite === null && !(pilot?.invited ?? false);
+  const pasteHere = place.kind === 'installed' && invite === null && !roundInvite && !(pilot?.invited ?? false);
   const [serverUrl, setServerUrl] = useState(() => pilot?.node ?? readStoredUser()?.serverUrl ?? DEFAULT_SERVER_URL);
   const [serverUrlHistory, setServerUrlHistory] = useState<string[]>(() => {
-    const history = storedText('serverUrlHistory');
-    let historyArray: string[] = [];
-
-    if (history) {
-      try {
-        historyArray = JSON.parse(history);
-      } catch {
-        historyArray = [];
-      }
-    }
+    const historyArray = readNodeHistory(storedText('serverUrlHistory'));
 
     return historyArray.includes(DEFAULT_SERVER_URL)
       ? [DEFAULT_SERVER_URL, ...historyArray.filter(url => url !== DEFAULT_SERVER_URL)]
@@ -227,15 +217,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   }, []);
 
   const validateServerUrl = (value: string): string | null => {
-    if (value.length === 0) return null;
-    try {
-      const url = new URL(value);
-      if (url.protocol !== 'http:' && url.protocol !== 'https:')
-        return t('login.server.errorProtocol', 'The address must start with https:// or http://.');
-      return null;
-    } catch {
-      return pilot?.nodeAddressInvalid ?? t('login.server.errorInvalid', 'Enter a full address, like https://your-node.org.');
-    }
+    if (value.length === 0 || cleanNodeAddress(value) !== null) return null;
+    if (value.includes('://') && !/^\s*https?:/i.test(value))
+      return t('login.server.errorProtocol', 'The address must start with https:// or http://.');
+    return pilot?.nodeAddressInvalid ?? t('login.server.errorInvalid', 'Enter a full address, like https://your-node.org.');
   };
 
   const isValid = serverUrl.length > 0 && validateServerUrl(serverUrl) === null;
@@ -243,7 +228,8 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   // Prepare the app's key for the chosen node before the click, so the click
   // opens the node's page at once (browsers allow a popup only right after a click).
   const prepareNode = (url: string) => {
-    if (validateServerUrl(url) === null && url) openNode(url).catch(() => {});
+    const node = cleanNodeAddress(url);
+    if (node) openNode(node).catch(() => {});
   };
   useEffect(() => {
     // A session kept while its node was away is on that node: preparing another one would destroy it.
@@ -266,7 +252,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     try {
       setProblem(null);
       setProblemAtTop(false);
-      const url = serverUrl || DEFAULT_SERVER_URL;
+      const url = cleanNodeAddress(serverUrl || DEFAULT_SERVER_URL) ?? serverUrl;
       // Save the org record only AFTER login resolves. Writing it first meant a
       // reload or closed tab mid-init left `gloki.organization` with no `user`,
       // and the next PERSON to sign in inherited an organization session.
@@ -281,7 +267,8 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     }
   };
 
-  const signIn = async () => {
+  /** `node` is the clean address (cleanNodeAddress): it is kept in the session, member lists, issues and invitations. */
+  const signIn = async (node: string) => {
     try {
       setProblem(null);
       setProblemAtTop(false);
@@ -292,10 +279,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
       notifyOrganizationChanged();
 
       // Save server URL to history
-      const newHistory = [serverUrl, ...serverUrlHistory.filter(url => url !== serverUrl)].slice(0, 10);
+      const newHistory = [node, ...serverUrlHistory.filter(url => url !== node)].slice(0, 10);
       setServerUrlHistory(newHistory);
 
-      await login(serverUrl);
+      await login(node);
       // Kept only after the sign-in: it also says an account was used here (signedInHereBefore).
       localStorage.setItem('serverUrlHistory', JSON.stringify(newHistory));
     } catch (error) {
@@ -304,7 +291,8 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   };
 
   const handleLogin = async () => {
-    if (isValid) await signIn();
+    const node = cleanNodeAddress(serverUrl);
+    if (node) await signIn(node);
   };
 
   const problemWords: Record<SignInProblemKind, [string, string]> = {
@@ -409,6 +397,14 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
           {t('beta.node.know.lost', 'If you lose your passkey, there is no way back into this account yet.')}
         </p>
       )}
+      {frontDoor && usedBefore && (
+        <p className={styles.know}>
+          {t('council.c.door.otherPerson', 'Did someone else use Gloki on this device before you? Your node’s window may still show their account. Open your node’s own page, press “Sign out” there, then come back here.')}{' '}
+          <a href={cleanNodeAddress(nodeUrl) ?? DEFAULT_SERVER_URL} target="_blank" rel="noopener noreferrer">
+            {t('council.c.door.openNode', 'Open {host}', { host: hostOf(nodeUrl) })}
+          </a>
+        </p>
+      )}
     </section>
   );
 
@@ -504,7 +500,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
       <p className={styles.waitingTitle}>{t('beta.node.waiting.title', 'Finish in the other window')}</p>
       <p className={styles.waitingBody}>
         {phone
-          ? t('council.i.waiting.phone', 'Approve on your node’s page with your passkey. It closes by itself and brings you back here. It can take up to half a minute before you can approve.')
+          ? pilot?.waitingPhone ?? t('council.i.waiting.phone', 'Approve on your node’s page with your passkey. It closes by itself and brings you back here. It can take up to half a minute before you can approve.')
           : t('beta.node.waiting.body', 'Gloki opened a second window. Approve there with your passkey, then come back here. If you do not see it, look behind this window. It can take up to half a minute before you can approve.')}
       </p>
     </div>

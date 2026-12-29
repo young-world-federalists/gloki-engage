@@ -1,6 +1,11 @@
 import type { TFunction } from '../../../i18n';
 // The sign-in page is in every build, so it takes this one small module of the pilot and not the whole facade.
-import { parseInvite, pendingInvite } from '../../../services/pilot/invite';
+import { INVITE_PARAM, parseInvite, pendingInvite } from '../../../services/pilot/invite';
+
+/** Whether the address is a round's invitation (`/invite?i=…`), whose own page came before the sign-in page and showed the home screen steps. */
+export function openedRoundInvite(pathname: string, search: string): boolean {
+  return /\/invite\/?$/.test(pathname) && parseInvite(new URLSearchParams(search).get(INVITE_PARAM)) !== null;
+}
 
 /** The pilot build's words on the sign-in page (src/pages/LoginPage.tsx), and the node of the invite that brought the person here. */
 export function pilotSignIn(t: TFunction) {
@@ -23,6 +28,7 @@ export function pilotSignIn(t: TFunction) {
     unreachableTitle: t('pilot.join.signin.unreachable', 'We cannot reach the server'),
     refusedTitle: t('pilot.join.signin.refused', 'The server did not sign you in'),
     refusedBody: t('pilot.join.signin.refusedBody', 'Try again. If you chose a different server, check its address.'),
+    waitingPhone: t('pilot.join.signin.waitingPhone', 'Approve on your server’s page with your passkey. It closes by itself and brings you back here. It can take up to half a minute before you can approve.'),
     go: t('pilot.join.signin.go', 'Continue'),
     node: invite?.server,
     /** An invite is waiting: the page needs no note for people who came without one. */

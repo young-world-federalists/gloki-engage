@@ -9,6 +9,8 @@ const fr: Dictionary = {
   'council.c.door.lead': 'Gloki est ouvert, dans une version préliminaire. On rejoint une communauté sur invitation d’un membre : ouvrez le lien que vous avez reçu.',
   'council.c.door.makeAccount': 'Créer mon compte',
   'council.c.door.haveAccount': 'J’ai déjà un compte',
+  'council.c.door.otherPerson': 'Quelqu’un d’autre a utilisé Gloki sur cet appareil avant vous ? La fenêtre de votre nœud peut encore afficher son compte. Ouvrez la page de votre nœud, appuyez sur « Sign out » (se déconnecter), puis revenez ici.',
+  'council.c.door.openNode': 'Ouvrir {host}',
   'council.c.door.openedIssue': 'Vous avez ouvert un lien vers un sujet. Connectez-vous pour le voir.',
   'council.c.door.openedCommunity': 'Vous avez ouvert un lien vers une communauté. Connectez-vous pour la voir.',
   'council.c.door.openedResult': 'Vous avez ouvert un lien vers un résultat. Connectez-vous pour le voir.',
