@@ -4,11 +4,14 @@
 //
 // A phone's calendar is often shared, or synced to an employer's account. So
 // the entry of a members-only community (or of one whose kind is not known)
-// names neither the issue nor the community, and links to the app's front page.
+// names neither the issue nor the community, and links to the app's front page;
+// its hidden UID is a one-way hash of the issue's id.
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 import type { TFunction } from '../i18n';
 
 export interface CloseEntry {
-  /** A stable id for the issue (its contract id). */
+  /** A stable id for the issue: its contract id, or a one-way hash of it (closeEntryFor). */
   issueId: string;
   /** ISO time the vote closes, with its zone. */
   closesAt: string;
@@ -112,12 +115,15 @@ export interface ClosingVote {
   membersOnly: boolean | null;
 }
 
+/** Always the same for an issue, so a second tap replaces the entry; the issue's id cannot be read back from it. */
+const hiddenId = (issueId: string): string => bytesToHex(sha256(utf8.encode(`gloki calendar ${issueId}`))).slice(0, 32);
+
 /** What the entry for a vote may say: the title and the issue's link only when its community is known to be open. */
 export function closeEntryFor(vote: ClosingVote, t: TFunction): CloseEntry {
   const { issueId, closesAt } = vote;
   if (vote.membersOnly !== false) {
     return {
-      issueId,
+      issueId: hiddenId(issueId),
       closesAt,
       link: vote.appLink,
       words: {

@@ -95,12 +95,19 @@ test('only a community known to be open puts the title and the issue link in the
   const open = closeIcs(closeEntryFor(vote, t));
   assert.equal(line(open, 'SUMMARY'), 'SUMMARY:Voting closes: Clean water');
   assert.equal(line(open, 'URL'), `URL:${vote.issueLink}`);
+  assert.equal(line(open, 'UID'), 'UID:close.ab12@gloki');
   for (const membersOnly of [true, null]) {
     const ics = closeIcs(closeEntryFor({ ...vote, membersOnly }, t));
     assert.equal(line(ics, 'SUMMARY'), 'SUMMARY:Gloki: voting closes');
     assert.equal(line(ics, 'URL'), `URL:${vote.appLink}`);
     assert.ok(!lines(ics).join('').includes('Clean water'));
     assert.ok(!lines(ics).join('').includes('/initiative/'));
+    // Nor the issue's id, in its hidden UID; still one UID per issue, so a second tap replaces the entry.
+    assert.ok(!ics.includes('ab12'));
+    assert.match(line(ics, 'UID') ?? '', /^UID:close\.[0-9a-f]{32}@gloki$/);
+    const moved = closeIcs(closeEntryFor({ ...vote, membersOnly, title: 'x', closesAt: '2027-02-01T10:00:00Z' }, t));
+    assert.equal(line(moved, 'UID'), line(ics, 'UID'));
+    assert.notEqual(line(closeIcs(closeEntryFor({ ...vote, membersOnly, issueId: 'cd34' }, t)), 'UID'), line(ics, 'UID'));
   }
 });
 

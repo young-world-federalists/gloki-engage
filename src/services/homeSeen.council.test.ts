@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SeenStorage } from './lastSeen.ts';
-import { homeNews, notesSince, readHomeSeen, writeHomeSeen, type HomeSeen } from './homeSeen.ts';
+import { homeBaseline, homeNews, nothingNeedsReader, notesSince, readHomeSeen, writeHomeSeen, type HomeSeen } from './homeSeen.ts';
 
 function memory(): SeenStorage & { items: Map<string, string> } {
   const items = new Map<string, string>();
@@ -66,4 +66,53 @@ test('notes since the last visit are news, except the reader\'s own and those al
   ]);
   assert.deepEqual(notesSince(BEFORE, 'b', notes, '0xme', { stage: 'mandate', at: '2027-01-06T12:00:00.000Z' }), []);
   assert.deepEqual(notesSince(null, 'b', notes, '0xme', null), []);
+});
+
+test('an issue the last visit did not list is new only when it was made since', () => {
+  const at = Date.parse(BEFORE.at);
+  const listed = (createdAt?: number) => homeNews(BEFORE, [{ issueId: 'd', stage: 'vote', createdAt }], none);
+  assert.deepEqual(listed(at - 86_400_000), []);
+  assert.deepEqual(listed(at + 1000), [{ kind: 'new', issueId: 'd' }]);
+  // No date: as before.
+  for (const none of [undefined, 0]) assert.equal(listed(none).length, 1);
+});
+
+test('a reload keeps the visit home compares with; half an hour later the newer one takes over', () => {
+  const store = memory();
+  const at = Date.parse('2027-01-08T09:00:00.000Z');
+  const minutes = (n: number) => at + n * 60_000;
+  const visit = (now: number, stage: 'vote' | 'mandate') => {
+    const before = homeBaseline(readHomeSeen('real.0xa', store), now);
+    writeHomeSeen('real.0xa', { at: new Date(now).toISOString(), stages: { b: stage }, ...(before ? { before } : {}) }, store);
+    return before;
+  };
+  // A first visit has nothing to compare with; its reload has that visit.
+  assert.equal(visit(minutes(0), 'vote'), null);
+  assert.deepEqual(visit(minutes(5), 'vote'), { at: new Date(minutes(0)).toISOString(), stages: { b: 'vote' } });
+  const first = { at: new Date(minutes(5)).toISOString(), stages: { b: 'vote' } };
+  assert.deepEqual(visit(minutes(600), 'mandate'), first);
+  assert.deepEqual(visit(minutes(601), 'mandate'), first);
+  assert.deepEqual(visit(minutes(630), 'mandate'), first);
+  assert.deepEqual(visit(minutes(660), 'mandate'), { at: new Date(minutes(630)).toISOString(), stages: { b: 'mandate' } });
+});
+
+test('a record from before the earlier visit was kept, or with a broken one, still reads', () => {
+  const store = memory();
+  for (const before of [undefined, null, 'x', { at: 'soon', stages: {} }]) {
+    store.setItem('gloki.homeSeen.real.0xa', JSON.stringify({ ...BEFORE, before }));
+    assert.deepEqual(readHomeSeen('real.0xa', store), BEFORE);
+  }
+});
+
+test('home says nothing needs the reader only when it knows that', () => {
+  const quiet = { complete: true, waiting: 0, active: [{ read: true, secret: false }] };
+  assert.equal(nothingNeedsReader(quiet), true);
+  assert.equal(nothingNeedsReader({ ...quiet, active: [] }), true);
+  assert.equal(nothingNeedsReader({ ...quiet, waiting: 1 }), false);
+  assert.equal(nothingNeedsReader({ ...quiet, complete: false }), false);
+  assert.equal(nothingNeedsReader({ ...quiet, active: [{ read: false, secret: false }] }), false);
+});
+
+test('while a secret vote is on, home never says that nothing needs the reader', () => {
+  assert.equal(nothingNeedsReader({ complete: true, waiting: 0, active: [{ read: true, secret: false }, { read: true, secret: true }] }), false);
 });

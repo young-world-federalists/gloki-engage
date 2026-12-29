@@ -29,6 +29,8 @@ export interface NowNext {
   move: boolean;
   /** An open vote's closing time (ISO), while it is ahead; a secret vote's too. */
   closesAt: string | null;
+  /** The issue is at Vote and the vote is secret, set up or not: the same for every reader, voted or not. */
+  secret: boolean;
 }
 
 /** The line for this reader, or null (nothing to say, not read yet, or the Mandate). */
@@ -53,8 +55,10 @@ function useLineOf(state: ReturnType<typeof useProgressInput>): NowNext | null {
   const { input, format } = state;
   // The same shared reading useProgressInput uses: no request of its own.
   const { properties } = useIssueSnapshot(issueId);
-  const line = (text: string, turn = false, closesAt: string | null = null): NowNext => ({ text, turn, move: false, closesAt });
-  const moveLine = (text: string): NowNext => ({ text, turn: true, move: true, closesAt: null });
+  // From the issue's own record, never from this device's receipts.
+  const secret = input?.stage === 'vote' && input.vote.mode === 'secret';
+  const line = (text: string, turn = false, closesAt: string | null = null): NowNext => ({ text, turn, move: false, closesAt, secret });
+  const moveLine = (text: string): NowNext => ({ text, turn: true, move: true, closesAt: null, secret });
   // A pilot round is an issue on the network, and nothing of the pathway applies to it.
   if (state.status === 'ready' && properties.pilot_round) {
     return line(t('council.f.issue.isRound', 'This is a round. It runs on its own page.'));
@@ -87,10 +91,12 @@ function useLineOf(state: ReturnType<typeof useProgressInput>): NowNext | null {
   if (view.action === 'addCause') return line(t('pathway.nowNext.turnCause', 'Your turn: add a cause, or agree with one.'), true);
   if (view.action === 'addSolution') return line(t('pathway.nowNext.turnSolution', 'Your turn: add a solution, or back one.'), true);
   if (view.action === 'toBallot') {
-    // The day the vote closes, while it is ahead. A secret vote planned but not set up yet takes no ballots: no date.
+    // A secret vote planned but not set up yet takes no ballots: nobody's turn, and no date.
+    if (secret && input.vote.listMade === false) return line(t('council.h.home.secretNotOpen', 'Secret vote. It is not open yet.'));
+    // The day the vote closes, while it is ahead.
     // In a secret vote the card never knows that this reader voted, so its words are true, and its requests the same, either way.
-    const { closesAt, close, mode, listMade } = input.vote;
-    if (closesAt && !isPast(closesAt, input.now) && !(mode === 'secret' && listMade === false)) {
+    const { closesAt, close, mode } = input.vote;
+    if (closesAt && !isPast(closesAt, input.now)) {
       const date = format.time(closesAt);
       if (mode === 'secret') return line(t('council.e.secretOpenUntil', 'Secret vote, open until {date}.', { date }), false, closesAt);
       if (close === 'fixed') return line(t('council.e.turnVoteBefore', 'Your turn: vote before {date}.', { date }), true, closesAt);
@@ -103,5 +109,5 @@ function useLineOf(state: ReturnType<typeof useProgressInput>): NowNext | null {
   const ahead = input.stage === 'vote' && closesAt && !isPast(closesAt, input.now) && !(input.vote.mode === 'secret' && input.vote.listMade === false) ? closesAt : null;
   const nextLine: Msg | undefined = row?.disabledReason ?? view.status.find((m) => !COUNT_KEYS.has(m.key));
   if (nextLine) return line(openWithCapital(msgText(t, tn, nextLine), input.short), false, ahead);
-  return ahead ? line('', false, ahead) : null;
+  return ahead || secret ? line('', false, ahead) : null;
 }
