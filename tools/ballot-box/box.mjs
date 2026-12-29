@@ -75,6 +75,7 @@ const NODE_CHECK_MS = 5 * 60_000; // how often a box looks at its node's API ver
 const START_RETRY_MS = 60_000; // how long a box that could not start says why before it tries again
 const JOIN_MS = 120_000; // how long a join may take
 const READ_MS = 60_000; // how long the box waits for its node to answer a read (the node gives a silent host 30 s)
+const HEALTH_MS = 10_000; // and to say, for /health, that it is there (the watcher waits 20 s for all of /health)
 const WRITE_MS = 90_000; // and for the outcome of a write
 const OVER_LOOK_MS = 5 * 60_000; // how often a box looks at a vote that is over, in case another poll was opened on it
 const PASS_SKEW_S = 120; // how far apart two boxes' clocks may be for one to know the other's requests
@@ -1416,7 +1417,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     // What this box found when it last looked at each partner; not part of `ok`, which is about this box alone.
     if (peerSeen.size > 0) out.peers = Object.fromEntries(peerSeen);
     try {
-      await ibc.exists();
+      // A node that takes the question and never answers must not keep /health from saying so.
+      await withTimeout(ibc.exists(), HEALTH_MS, 'the node');
     } catch {
       out.node = 'unreachable';
     }
