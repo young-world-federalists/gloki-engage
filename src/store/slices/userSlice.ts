@@ -2,6 +2,7 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import { getContracts } from '../../services/api';
 import type { IContract } from '../../services/interfaces';
+import { isUnreachable } from '../../services/errorText';
 import type { RootState } from '../index';
 import {
   findDigitalAgentContract,
@@ -18,14 +19,13 @@ interface UserState {
   serverUrl: string | null;
   
   // User data
-  // The gloki-engage Digital Agent's own profile — read fresh from its real
-  // contract on every login (see fetchContracts). null contract id or
-  // profile means the agent hasn't onboarded (deployed one) yet; nothing
-  // about this is cached in localStorage.
+  // The gloki-engage Digital Agent's own profile, read fresh from its real
+  // contract on every login (see fetchContracts); nothing about it is cached in
+  // localStorage. Once checked, a null profile means that the node answered and
+  // the agent has not onboarded yet. A read that failed never looks like that.
   digitalAgentProfile: DigitalAgentProfileFields | null;
   digitalAgentContractId: string | null;
-  // False until fetchContracts has heard back from the server (found or not
-  // found) at least once for the CURRENT identity. App.tsx's RootRoute
+  // False until the server has said (found or not found) at least once for the CURRENT identity. App.tsx's RootRoute
   // shows a spinner while this is false, rather than guessing — onboarding
   // vs. skip is a server-driven decision, never shown before it's known.
   digitalAgentProfileChecked: boolean;
@@ -72,50 +72,48 @@ export const fetchContracts = createAsyncThunk(
   'user/fetchContracts',
   async (_, { dispatch, getState, rejectWithValue }) => {
     const { publicKey, serverUrl } = (getState() as RootState).user;
-    
+
     if (!publicKey || !serverUrl) {
       return rejectWithValue('Missing publicKey or serverUrl');
     }
-    
-          try {
-        const contracts = await getContracts({ publicKey });
+    // An answer that comes after the person changed is not about the one here now.
+    const stillThem = () => (getState() as RootState).user.publicKey === publicKey;
 
-        // Store contracts in Redux state first
-        await dispatch(userSlice.actions.setContracts(contracts || []));
+    try {
+      const contracts = (await getContracts({ publicKey })) || [];
+      if (!stillThem()) return rejectWithValue('Signed out meanwhile');
 
-        // Check the real server, every login, for this agent's own
-        // gloki-engage Digital Agent profile contract — no local cache or
-        // "already onboarded" flag short-circuits this. App.tsx's
-        // RootRoute reads state.user.digitalAgentProfile directly to decide
-        // whether to show onboarding or skip to the home page, so this is
-        // the single source of truth for that decision, sourced fresh from
-        // the server on both the fresh-login and stored-credentials paths
-        // (both dispatch through here via initializeUser).
-        const profileContract = findDigitalAgentContract(contracts || []);
-        if (profileContract) {
-          try {
-            const profile = await readDigitalAgentProfile({
-              serverUrl,
-              publicKey,
-              contractId: profileContract.id,
-            });
-            dispatch(setDigitalAgentProfile({ profile, contractId: profile ? profileContract.id : null }));
-          } catch (error) {
-            console.error('[fetchContracts] Failed to read digital agent profile contract:', error);
-            dispatch(setDigitalAgentProfile({ profile: null, contractId: null }));
-          }
-        } else {
-          dispatch(setDigitalAgentProfile({ profile: null, contractId: null }));
-        }
+      // Store contracts in Redux state first
+      dispatch(userSlice.actions.setContracts(contracts));
 
-        return contracts || [];
+      // Check the real server, every login, for this agent's own profile
+      // contract. RootRoute, the join page and the pilot's invite page send a
+      // person with no profile to the welcome steps, which make a new one. So
+      // "has none" is said only when the list arrived and holds no profile
+      // contract. "Could not read it" is something else: what was known stays,
+      // and on the first load the whole load fails, as when the list does.
+      const profileContract = findDigitalAgentContract(contracts);
+      if (!profileContract) {
+        dispatch(setDigitalAgentProfile({ profile: null, contractId: null }));
+        return contracts;
+      }
+      const which = { serverUrl, publicKey, contractId: profileContract.id };
+      try {
+        // Their own copy, or else the public one, for a node that would have to ask them first.
+        const profile = await readDigitalAgentProfile(which)
+          .catch(() => readDigitalAgentProfile({ ...which, publicly: true }));
+        if (stillThem()) dispatch(setDigitalAgentProfile({ profile, contractId: profileContract.id }));
+      } catch (error) {
+        console.error('[fetchContracts] Failed to read digital agent profile contract:', error);
+        if (!stillThem()) return rejectWithValue('Signed out meanwhile');
+        const known = (getState() as RootState).user;
+        // The session is good, so it is kept (contexts/AuthContext.tsx): a reload tries again.
+        if (!known.digitalAgentProfileChecked) return rejectWithValue(`unreachable: could not read the profile: ${String(error)}`);
+        dispatch(setDigitalAgentProfile({ profile: known.digitalAgentProfile, contractId: profileContract.id }));
+      }
+      return contracts;
     } catch (error) {
-      // Even on failure (e.g. getContracts itself couldn't reach the
-      // server), mark the check as done with "no profile found" rather
-      // than leaving digitalAgentProfileChecked false forever — otherwise
-      // RootRoute would spin indefinitely instead of falling back to onboarding.
-      dispatch(setDigitalAgentProfile({ profile: null, contractId: null }));
-      return rejectWithValue(String(error));
+      return rejectWithValue(isUnreachable(error) ? `unreachable: ${String(error)}` : String(error));
     }
   }
 );
