@@ -36,11 +36,14 @@ import { resolveInitiativeStageContract } from '../services/contracts/initiative
 import { holdsContract, onStreamStatus, type StreamStatus } from '../services/ibc';
 import { POLL_MS } from '../services/liveSync';
 import { refireContract, watchContract } from '../components/collaboration/flows/shared/useContractSync';
-import { useAppSelector } from '../store/hooks';
+import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { getInitiativeRoles } from '../services/initiativeRoles';
 import { takeIssueRoles, useIssueMoverDetail } from './useIssueMovers';
 import type { IssueDetails, IssueSnapshot, Step } from '../types/pathway';
-import { resultDueAt, resultIsOut, shownStage } from '../services/pathway/plan';
+import { closeIsDue, closeWait } from '../services/pathway/closeWatch';
+import { countDueBy, resultDueAt, resultIsOut, shownStage } from '../services/pathway/plan';
+import { onVoteClock, voteNow } from '../services/pathway/voteClock';
+import { setInitiativeStage } from '../store/slices/communitiesSlice';
 
 /** The snapshot, plus a read on demand ("Try again", "Check again", after your own write in demo). */
 export interface LiveIssueSnapshot extends IssueSnapshot {
@@ -123,6 +126,10 @@ interface Entry extends Where {
 }
 
 const entries = new Map<string, Entry>();
+// The clock was put right after a read: whether a vote is over is asked again.
+onVoteClock(() => {
+  for (const entry of entries.values()) void read(entry);
+});
 
 function set(entry: Entry, next: Partial<Values>): void {
   entry.values = { ...entry.values, ...next };
@@ -320,7 +327,13 @@ async function readOnce(entry: Entry): Promise<void> {
       // A vote that closed at its kept time: nobody moved it, and nothing a reader was doing can still be
       // sent, so the page turns to the Result at once rather than hold the ballot with a notice. The box
       // says it through the page's status region (NowNextBox).
-      if (was.liveStage === 'vote' && was.shownStage === 'vote' && stage === 'mandate' && known && resultIsOut(known, 'vote', now)) {
+      if (was.liveStage === 'vote' && was.shownStage === 'vote' && stage === 'mandate' && known && resultIsOut(known, 'vote')) {
+        next.shownStage = stage;
+        next.stageChange = null;
+      }
+      // Back from the Result: the ledger never goes back, so the vote was not over after all (this device's
+      // clock was put right, or a later closing time arrived late). The Vote shows again at once.
+      if (was.shownStage === 'mandate' && stage === 'vote') {
         next.shownStage = stage;
         next.stageChange = null;
       }
@@ -449,17 +462,43 @@ export function useIssueSnapshot(issueId: string, { page = false }: IssueSnapsho
 
   // A vote whose result shows by itself at its closing time: read again just after it, so a page
   // left open turns to the Result with nobody publishing it (pathway/plan.ts `resultIsOut`). No
-  // event comes at that moment, as nothing is written. The same read for every reader.
+  // event comes at that moment, as nothing is written. A read that fails is made again each minute
+  // until the page has turned: `due` is null from then on. The same reads for every reader.
   const due = resultDueAt(view.properties, view.liveStage);
   const { refresh } = view;
   useEffect(() => {
     if (!due) return undefined;
-    const wait = Date.parse(due) - Date.now() + 1500;
-    // Past already (the read before the close), or too far for one timer: a later read does it.
-    if (!Number.isFinite(wait) || wait < 0 || wait > 2 ** 31 - 1) return undefined;
-    const timer = window.setTimeout(() => void refresh(), wait);
-    return () => window.clearTimeout(timer);
+    let timer: number | undefined;
+    let left = false;
+    const wait = (tried: boolean) => {
+      window.clearTimeout(timer);
+      const ms = closeWait([due], voteNow(), tried);
+      if (ms !== null && !left) timer = window.setTimeout(() => void look(), ms);
+    };
+    const look = async () => {
+      const now = closeIsDue(due, voteNow());
+      if (now) await refresh().catch(() => {});
+      wait(now);
+    };
+    wait(false);
+    const stopClock = onVoteClock(() => wait(false));
+    return () => {
+      left = true;
+      stopClock();
+      window.clearTimeout(timer);
+    };
   }, [due, refresh]);
+
+  // The lists keep their own copy of the step: the issue's page tells them what it read of a vote and
+  // of its end, so a card does not stay at "Vote" behind a page that shows the Result.
+  const dispatch = useAppDispatch();
+  const { liveStage, loadState, properties, propertiesKnown } = view;
+  const countBy = propertiesKnown ? countDueBy(properties, liveStage) : null;
+  useEffect(() => {
+    if (!page || !issueId || loadState !== 'ready' || (liveStage !== 'vote' && liveStage !== 'mandate')) return;
+    // Properties that were not read say nothing about the closing time: the one the lists have stands.
+    dispatch(setInitiativeStage({ initiativeId: issueId, stage: liveStage, ...(propertiesKnown ? { closesAt: due, countBy } : {}) }));
+  }, [page, issueId, loadState, liveStage, propertiesKnown, due, countBy, dispatch]);
 
   return useMemo(
     () => ({ ...view, roles, stream: demo ? 'open' : shownStream(status) }),

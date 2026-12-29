@@ -14,6 +14,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { API_VERSION } from '@ouripoupko/ibc';
 import { agent, ok, refused, eq, finish, NODE } from './lib.mjs';
 import { ARTIFACTS, CONTRACT, ballotSource } from '../ballot-box/source.mjs';
 import * as box from '../ballot-box/box.mjs';
@@ -67,6 +68,18 @@ for (const v of voters) {
   await done;
 }
 
+// /health is open to anyone. Its names are a closed list on purpose: a new field is added here only
+// after looking at whether it tells anything about a voter or a ballot.
+const HEALTH_ALWAYS = ['agent', 'beacon', 'chain', 'client', 'client_api', 'count', 'node', 'ok', 'serving', 'started_at', 'version'];
+// `ledger` ("ok" or "failing"), `dropped` (a count of ballots let go) and `set_aside` (file names) are about the box itself.
+const HEALTH_SOMETIMES = ['dropped', 'ledger', 'pair', 'peers', 'set_aside', 'update'];
+/** Names /health should not have, and anything of a voter's found in what it says. */
+const saysNothingOfVoters = (health, theirs) => {
+  const text = JSON.stringify(health).toLowerCase();
+  return [...Object.keys(health).filter((k) => !HEALTH_ALWAYS.includes(k) && !HEALTH_SOMETIMES.includes(k)), ...theirs.filter((v) => text.includes(String(v).toLowerCase()))];
+};
+const secrets = () => voters.map((v) => v.agent);
+
 console.log('-- two boxes, each with its own agent, next to its own drand daemon');
 const dirs = [join(tmp, 'eston'), join(tmp, 'ouri')];
 const made = [];
@@ -90,7 +103,11 @@ await ok('both boxes report they are healthy, and say nothing secret', async () 
   for (const [i, url] of urls.entries()) {
     const h = await (await fetch(`${url}/health`)).json();
     eq([h.ok, h.node, h.beacon, h.count, h.serving, h.agent], [true, 'ok', 'ok', 'ok', 1, made[i]]);
-    eq(Object.keys(h).sort(), ['agent', 'beacon', 'chain', 'count', 'node', 'ok', 'serving']);
+    eq(saysNothingOfVoters(h, secrets()), []);
+    eq(Object.keys(h).filter((k) => HEALTH_ALWAYS.includes(k)).sort(), HEALTH_ALWAYS);
+    eq(h.ledger ?? 'ok', 'ok');
+    eq([h.version, h.client_api, h.client, h.chain], [box.BOX_VERSION, API_VERSION, 'ok', running[i].chain.hash]);
+    eq(Number.isInteger(h.started_at) && h.started_at <= now() && h.started_at > now() - 3600, true, 'started_at is when the box started');
   }
 });
 const chain = await ok('a box describes its chain as drand does, and the hash is the one the values make', async () => {
@@ -345,6 +362,10 @@ await ok('a third ballot comes; nothing moves between collections', async () => 
   await work();
   for (const dir of dirs2) eq((await fileOf(dir, 'held.json')).length, 3);
   eq(await cast2(), 0);
+});
+await ok('while they hold ballots, /health tells nothing of whose they are', async () => {
+  const theirs = [...secrets(), ...codes2, ...envelopes.flat().flatMap((e) => [e.sealed, e.ticket.nullifier])];
+  for (const url of at) eq(saysNothingOfVoters(await (await fetch(`${url}/health`)).json(), theirs), []);
 });
 await until(B.collectionFor(closes2, now(), HANDIN) + HANDIN.grace + 1);
 await ok('at the next collection there are three: each box passes them on, and they go in together with the one handed in straight', async () => {

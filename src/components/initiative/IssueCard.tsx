@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Star } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { useDemoLink } from '../../hooks/useDemoMode';
+import { useCountPending } from '../../hooks/useCountPending';
 import { useVoters } from '../../hooks/useVoters';
 import { isAmong } from '../../services/pathway/voters';
 import { useNowNextLine } from './nowNext/useNowNextLine';
@@ -131,7 +132,12 @@ const IssueCard: React.FC<IssueCardProps> = ({
   // Not known yet, or not readable (null): no bars and no number, so no card shows five steps and then three.
   const steps = cardSteps(stage, stepKnown ? short : null);
   const stageName = stageLabel(stage, short === true, t);
-  const stepLine = steps.number === null
+  // A closed secret vote whose ballots may still be being opened is not called a result yet.
+  const pending = useCountPending(issueId);
+  const counting = stage === 'mandate' && stepKnown ? pending : null;
+  const stepLine = counting
+    ? t('council.v.countingTitle', 'Voting has closed')
+    : steps.number === null
     ? stageName
     : short
     ? t('council.p.step.card', '{stage} · step {n} of 3', { stage: stageName, n: steps.number })
@@ -147,7 +153,10 @@ const IssueCard: React.FC<IssueCardProps> = ({
   // open vote. A caller's `nowLine` takes its place. Not at the Mandate, where it has nothing to say.
   const afterVote = facts.afterVote ? msgText(t, tn, facts.afterVote) : null;
   const ownLine = nowLine === undefined && seen && stepKnown && stage !== 'mandate';
-  const last = nowLine ?? afterVote;
+  const countLine = counting === 'counting'
+    ? t('council.v.listCountingLine', 'The result shows once the ballots are counted.')
+    : counting && t('council.v.listClosedLine', 'Open it to see if the result is out.');
+  const last = nowLine ?? countLine ?? afterVote;
 
   const body = (
     <>

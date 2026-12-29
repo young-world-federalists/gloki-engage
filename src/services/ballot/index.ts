@@ -45,7 +45,7 @@ export {
   type Poll,
   type PollKind,
 } from './ballot.ts';
-export { countOpenings, openBallots, openingArguments, recount, type CastBallot, type Opening, type Recount } from './tally.ts';
+export { countAll, countOpenings, openBallots, openingArguments, recount, type CastBallot, type Opening, type Recount, type ReportedCount } from './tally.ts';
 export { castBallotsOf, castValues, keyValues, openValues, pollOf, type PollRecord } from './contractValues.ts';
 export { boxDigests, fetchRoundSignature, passBallot, submitBallotCode, type BoxAnswer } from './network.ts';
 export {

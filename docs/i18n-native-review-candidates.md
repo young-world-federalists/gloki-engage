@@ -104,7 +104,7 @@ Decide each once, then apply it in every area.
 | Swahili "agizo" for mandate, beside "not binding" | "agizo" next to "Si la lazima" (`mandate.notBinding`) and "Halilazimishi" (`box.mandateStatus`) | "Agizo" reads as "order", which sounds binding. Must be settled before the spring. Also pick one of the two ways of saying "not binding" |
 | French "appuyer" | used for seconding a problem only; "Soutenir" for backing solutions and mandates; "Touchez" for taps (`problem.undo`) | Keep "appuyer" for seconding, so it is never read as "press" |
 | French "bulletin" | "bulletin de vote" / "bulletin" for both the ballot paper (the list of choices, or what a member takes before a secret vote) and a sent ballot | Is it clear which is meant? Any change to secret vote wording goes to Ouri too |
-| Swahili "suluhisho" agreement and plural | "masuluhisho" in most places, but "Suluhisho" as a plural in `solutions.count.other`, `box.solutionsCount`, `box.voteYou`, `nowNext.sinceSolutions`, `nowNext.turnVote`, `vote.statusOpen.other` and others | One plural form, with matching agreement (li- and ya-). Also `solutions.signsLabel` has "imefanikiwa" where `solutions.howWeKnow` has "limefanikiwa" |
+| Swahili "suluhisho" agreement and plural | "masuluhisho" (ya-) in the voting and backing strings since 2026-12-29 (list at the end of this file). General texts that list "matatizo, suluhisho na maoni" still have "suluhisho" for several | One plural form, with matching agreement (li- and ya-). Also `solutions.signsLabel` has "imefanikiwa" where `solutions.howWeKnow` has "limefanikiwa" |
 | Hearts, points, the five step names | "cœurs, points" and "mioyo, pointi"; Problème, Causes, Solutions, Vote, Mandat and Tatizo, Sababu, Suluhisho, Kura, Agizo | The same word for the same thing on every screen |
 | Buttons that move an issue on (`moving.*`) | "Passer aux causes", "Lancer le vote", "Clore le vote et publier", "Publier le résultat"; "Hamia Sababu", "Anzisha kura", "Funga kura na uchapishe", "Chapisha matokeo" | Natural as buttons, and each clearly a different act. They must fit one full-width button at 360px |
 
@@ -2069,7 +2069,6 @@ Meaning questions first:
 | `mechanisms.secret.enrolFailed` | Your ballot paper could not be issued. Try again. | Votre bulletin n’a pas pu être délivré. Réessayez. | Karatasi yako ya kura haikuweza kutolewa. Jaribu tena. |
 | `mechanisms.secret.enrolTitle` | This vote is secret | Ce vote est secret | Kura hii ni ya siri |
 | `mechanisms.secret.heldBody` | It goes into the box together with other ballots, so that the time it arrives says nothing about you. That will be by {date} at the latest, and this page will show it. | Il entre dans l’urne en même temps que d’autres bulletins, pour que son heure d’arrivée ne dise rien de vous. Ce sera fait au plus tard le {date}, et cette page l’indiquera. | Inaingia sandukuni pamoja na kura nyingine, ili muda wa kufika kwake usifichue chochote kukuhusu. Hilo litafanyika kufikia {date}, na ukurasa huu utaonyesha. |
-| `mechanisms.secret.againDirect` | Sending again gives your ballot to each ballot box directly. A box can then see where you connect from together with the ballot. | Le renvoi remet votre bulletin directement à chaque urne. Une urne peut alors voir d’où vous vous connectez en même temps que le bulletin. | Kutuma tena kunapeleka kura yako moja kwa moja kwa kila sanduku la kura. Sanduku linaweza hapo kuona unakounganishia pamoja na kura yenyewe. |
 | `mechanisms.secret.heldTitle` | The ballot boxes are holding your ballot | Les urnes gardent votre bulletin | Masanduku ya kura yanashikilia kura yako |
 | `mechanisms.secret.inBoxBody` | Nobody can read it before the vote closes, and nothing on it says it is yours. Results appear after {date}. | Personne ne peut le lire avant la clôture, et rien n’indique qu’il est le vôtre. Les résultats paraîtront après le {date}. | Hakuna anayeweza kuisoma kabla upigaji kura haujafungwa, na hakuna kinachoonyesha kuwa ni yako. Matokeo yataonekana baada ya {date}. |
 | `mechanisms.secret.inBoxTitle` | Your ballot is in the box | Votre bulletin est dans l’urne | Kura yako imo sandukuni |
@@ -3157,3 +3156,26 @@ Written or changed by a language model; no native speaker has read them. The str
 `pilot.reflect.scale.somewhatDisagree` / `somewhatAgree` (proposed "Sikubali kwa kiasi fulani" / "Nakubali kwa kiasi
 fulani"), `pilot.reflect.effort.1` / `.9` (proposed "Juhudi ndogo sana sana" / "Juhudi kubwa sana sana") and
 `pilot.reflect.consent.link.pseudonymous` (English word left in the sentence).
+
+## Voting strings: the plural of "suluhisho" (2026-12-29)
+
+Drafts, for a Swahili reader. Where the English says "solutions" the string now has "masuluhisho" with ya- agreement:
+`pathway.box.voteYou`, `.solutionsThenClosed`; `pathway.vote.statusOpen.other`, `.secretStatusOpen.other`;
+`pathway.nowNext.ballotUnread`, `.readingBallot`, `.turnVote`; `pathway.moving.effectSolutionsUntilVote`,
+`.effectVoteCloses`; `council.p.move.opens`; `stagefeed.proposals.info`, `stagefeed.vote.info`;
+`howGloki.proposals.desc`; `initiative.stages.vote.desc`; `mechanisms.approval.noResults`, `.progressBacked`;
+`mechanisms.qv.guide`, `.explainer.cost`.
+
+- `stagefeed.vote.info` and `mechanisms.qv.guide`: "Yape mioyo masuluhisho unayoyaunga mkono" (was "Zipe mioyo suluhisho
+  unazounga mkono"). Is it natural, or is "Toa mioyo kwa masuluhisho" better, as in `pathway.box.voteYou`?
+- `pathway.box.notOnList`: "Hauko kwenye orodha" is unchanged. Is "Haupo kwenye orodha" better?
+
+New strings, French and Swahili:
+
+| Key | English | French | Swahili |
+|---|---|---|---|
+| `council.v.listCounting` | Voting has closed. The result shows once the ballots are counted. | Le vote est terminé. Le résultat s'affiche une fois les bulletins comptés. | Upigaji kura umefungwa. Matokeo yanaonekana kura zikishahesabiwa. |
+| `council.v.listCountingLine` | The result shows once the ballots are counted. | Le résultat s'affiche une fois les bulletins comptés. | Matokeo yanaonekana kura zikishahesabiwa. |
+| `council.v.heartsUnsent` | Voting closed before you sent your hearts, so they are not in this result. | Le vote s'est terminé avant que vous n'envoyiez vos cœurs : ils ne sont pas dans ce résultat. | Upigaji kura ulifungwa kabla hujatuma mioyo yako, kwa hivyo haimo kwenye matokeo haya. |
+| `council.v.listClosed` | Voting has closed. Open it to see if the result is out. | Le vote est terminé. Ouvrez ce sujet pour voir si le résultat est disponible. | Upigaji kura umefungwa. Fungua suala hili uone kama matokeo yametoka. |
+| `council.v.listClosedLine` | Open it to see if the result is out. | Ouvrez ce sujet pour voir si le résultat est disponible. | Fungua suala hili uone kama matokeo yametoka. |

@@ -4,6 +4,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { pageFor } from './tools/site-pages.mjs';
+import { beaconChainOf } from './src/services/ballot/beacon.ts';
+import { isHandinKey, trimBoxUrl } from './src/services/ballot/handin.ts';
+import { assertOwnKeys, readNetworkSetting } from './src/services/ballot/setting.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -148,6 +151,9 @@ export default defineConfig(({ mode }) => {
   if (missing.length > 0) {
     throw new Error(`Missing ${missing.join(', ')}: set ${missing.length > 1 ? 'them' : 'it'} in .env (or .env.local / the environment).`);
   }
+
+  // The ballot boxes, read as the app will read them: a setting it must refuse (one box named twice) stops here.
+  if (env.VITE_BALLOT_NETWORK?.trim()) assertOwnKeys(readNetworkSetting(env.VITE_BALLOT_NETWORK, { beaconChainOf, isHandinKey, trimBoxUrl }));
 
   // The path the site is served under. This repository's own GitHub Pages site lives under
   // /gloki-engage/. A site on a domain of its own (the pilot, docs/PILOT_HOSTING.md) sets VITE_BASE_PATH=/.

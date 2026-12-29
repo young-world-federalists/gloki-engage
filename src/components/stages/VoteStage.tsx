@@ -14,14 +14,16 @@ interface VoteStageProps {
   onSecretFacts?: (facts: BoxFacts | null) => void;
   /** Demo pages only: after the reader's open ballot went in. */
   onDemoWrote?: () => void;
+  /** Whether the reader's open ballot holds hearts that were not sent (QVFlow). */
+  onUnsentHearts?: (unsent: boolean) => void;
 }
 
 /**
  * Stage 4 — Vote. Owned by Lane E (`src/components/stages/VoteStage.*`).
  * Renders the quadratic-voting credit-allocation flow (shared by feed + dashboard).
  */
-const VoteStage: React.FC<VoteStageProps> = ({ initiativeId, communityMemberCount, communityId, onSecretFacts, onDemoWrote }) => (
-  <ErrorBoundary fallbackMessage="Voting encountered an error.">
+const VoteStage: React.FC<VoteStageProps> = ({ initiativeId, communityMemberCount, communityId, onSecretFacts, onDemoWrote, onUnsentHearts }) => (
+  <ErrorBoundary>
     <QVFlow
       instanceId={`${initiativeId}_vote`}
       collaborationId={initiativeId}
@@ -32,6 +34,7 @@ const VoteStage: React.FC<VoteStageProps> = ({ initiativeId, communityMemberCoun
       communityId={communityId}
       onSecretFacts={onSecretFacts}
       onDemoWrote={onDemoWrote}
+      onUnsentHearts={onUnsentHearts}
     />
   </ErrorBoundary>
 );

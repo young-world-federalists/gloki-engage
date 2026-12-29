@@ -2,6 +2,7 @@
 // membership in. Rebuilt on the device from the contract's list, as the same
 // lean incremental Merkle tree (Poseidon) the contract keeps.
 import { Group } from '@semaphore-protocol/group';
+import { repeats } from './crowd.ts';
 import { BallotError } from './errors.ts';
 
 /** Depth of the circuit; the contract's TREE_DEPTH. */
@@ -12,6 +13,8 @@ export type Roll = Group;
 /** The roll from the commitments in the order the contract lists them. */
 export function rollOf(commitments: readonly bigint[]): Roll {
   if (commitments.length > 2 ** TREE_DEPTH) throw new BallotError('invalid-argument', 'the roll is larger than the circuit allows');
+  // The contract refuses a key twice, so a list with one twice is not the contract's: it would make a voter look like several.
+  if (repeats(commitments)) throw new BallotError('malformed', 'a voter is on the roll more than once');
   return new Group([...commitments]);
 }
 

@@ -118,16 +118,31 @@ vote goes by the paper they had.
   box made up.
 - **The member's own node:** that they took a ballot paper for the community, once. Nothing per
   vote: the ballot never passes through it.
+- **The website's host:** the network address and the time of a device that fetches the two proof
+  files (5 MB), which happens when it makes a ballot (under Known limits).
 
 ## Run it
 
 ```sh
 npm ci
 npm run test:ballot                  # 57 tests, no node needed (fetches 5 MB of Semaphore files once)
-node tools/ibc-check/ballot.mjs      # the contract on a local node: 68 checks, recount included
+node tools/ibc-check/ballot.mjs      # the contract on a local node: 72 checks, recount included
 node tools/ibc-check/community.mjs   # the community's ballot papers among its checks: 27
-node tools/ibc-check/ballot-box.mjs  # two whole votes through two pairs of boxes: 58 checks
+node tools/ibc-check/ballot-box.mjs  # two whole votes through two pairs of boxes: 60 checks
 ```
+
+Two build settings are read by the app:
+
+- `VITE_BALLOT_NETWORK` is one line of JSON: `chain`, `boxes` (shape in
+  `tools/ballot-box/README.md`, section 3) and, optionally, `sources`, a list of the addresses a
+  round's signature is fetched from when a device counts. Without `sources` the boxes are the
+  sources.
+- `VITE_BALLOT_CHECK` says in plain words who checked the ballot code and when. It is shown on the
+  pilot's pages only; empty, they say the software has not yet been checked by an outside party.
+  Leave it empty until a check has happened. `tools/pilot-site/publish.yml` and
+  `tools/main-site/publish.yml` pass it on (the main site has no pilot pages);
+  `.github/workflows/deploy.yml` does not, so staging's pilot pages always say the software is
+  unchecked.
 
 `tools/ballot-box/README.md` is the stewards' guide (drand ceremony, box, reverse proxy). The app's
 side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` and the
@@ -257,7 +272,8 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
   of a pair.
 - A ballot goes sealed between the two boxes or waits, in every secret vote (Eston, 26 December
   2026; before that only the pilot did). No ballot is made until both boxes confirm the vote; the
-  page names a box that has not and asks again each minute. When a box does not take its part, the
+  page names a box that has not and asks again each minute (every five seconds, for a minute at
+  most, while every missing box says it carries the vote and is only still reading it). When a box does not take its part, the
   send has failed and the ballot stays on the device, sealed, for "Send it again". A build with
   fewer than two boxes that have hand-in keys still hands ballots straight to every box.
 - Ballots can be opened for 24 hours after the close. A result is shown once every ballot is
@@ -268,7 +284,10 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
 
 - A voter with a changed app can seal text that does not match their commitment. Only they can open
   that ballot, so they can decide after the close whether it counts, and the result waits up to 24
-  hours for it. Closing this needs a larger circuit.
+  hours for it. The same voter can commit to one choice and seal another, and open the committed
+  one by hand. The contract counts it, and a device recounting can then only check that the totals
+  leave room for that ballot (certain for one approval or quadratic ballot when it says no, not
+  proof for two or more quadratic ones when it says yes). Closing this needs a larger circuit.
 - A voter can prove how they voted, so this does not stop vote buying or coercion.
 - The ballot is a public contract, also for an issue of a members-only community: whoever has its
   address (the members, and the ballot boxes they send it to) can read the roll as keys and the
@@ -312,6 +331,16 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
 - Every open page asks the organizer's node for the whole vote every 15 seconds, and the answer
   grows with the number of members. A node limits unsigned reads per address: about fifty people
   behind one address (a workshop on one Wi-Fi) come near it. The app waits and asks again.
+- A vote's one read (`get_vote`, what every voter's page asks for) grows with the roll and the
+  ballots, and a node gives an unsigned read limited gas. On a local ibc-go 0.3.0 node it passed
+  with 3,120 voters and 250 ballots and failed with 4,120 and 250. So above roughly 4,000 voters
+  (fewer with many ballots) nobody can open the vote. The roll holds 65,536, but that is not the
+  size of vote the pages can show. Nothing in the app refuses such a set-up.
+- The two files a proof is made with (`semaphore-16.wasm` and `.zkey`, 5 MB together) come from the
+  website's host at the moment someone makes a secret ballot, not before. That host can therefore
+  see the address and the time of someone about to vote, though not the vote. A browser that still
+  has the files may not ask again (not measured). Fetching them for everyone who opens a vote
+  would cost 5 MB of data also to people who only look.
 - Sealed hand-in assumes boxes that run this code and stewards who do not pool their records. The
   two stewards of a pair together see address and ballot, as one box did before; a box running
   changed code can let one ballot through alone; someone watching a member's own connection sees
@@ -329,9 +358,9 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
   waiting. They cannot make devices give up the sealed way, and they cannot read a ballot.
 - With two boxes a sealed ballot needs both of them to be up at some time between its hand-in and
   the close. If one stays down, the ballots the other holds for it do not reach the ledger. The
-  member's page says so once the promised time has passed, says that sending again gives the
-  ballot to each box directly, and sends it that way if the member chooses. A member who does not
-  come back loses that vote. A box's `/health` shows `"pair":"waiting"` meanwhile. With
+  member's page says so once the promised time has passed and offers to send it again, which
+  hands in the same sealed ballot: with two keyed boxes no ballot goes to a box unsealed. A member
+  who does not come back loses that vote. A box's `/health` shows `"pair":"waiting"` meanwhile. With
   three boxes or more each ballot has a way that avoids any one box: the code already sends
   through every box with a key, sealed to the next. We ran it with two only.
 - A box that answers with another digest stops members from voting, and it can do so for chosen
@@ -346,6 +375,13 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
 - A box reads the organizer's node on its own rounds. A node that answers slowly slows the box's
   rounds with it, for every vote that box serves. Not fixed for the pilot (one organizer's node
   per vote, few votes).
+- Every box must agree to carry a secret vote before its poll opens. A box whose keeper has not
+  allowed the author as an organizer stops the set-up.
+- A poll that was opened and then never linked to the issue cannot be withdrawn. The boxes that
+  carry it watch it until its time is over.
+- The signature that opens ballots comes from the boxes (from the addresses in `sources`, where the
+  build names others). So "Count the ballots" on a member's phone needs one of those addresses to
+  answer.
 - If the drand daemons lose their shares, the round never comes and no ballot can be opened.
 - Soundness rests on BN254 and Semaphore's trusted setup. Neither is post-quantum.
 

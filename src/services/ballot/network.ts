@@ -52,15 +52,19 @@ export const passBallot = (carrierUrl: string, passed: PassedBallot, fetcher: Fe
 
 /**
  * Each box's digest of a vote as it read it (handin.ts, voteDigest), or null
- * for a box that did not say: away, or not ready for that vote yet.
+ * for a box that did not say: away, or not ready for that vote yet. A box
+ * that answered "not ready yet" (429) is also named to `onNotReady`.
  */
-export function boxDigests(boxUrls: readonly string[], contract: string, pollId: number, fetcher: Fetch = fetch): Promise<(string | null)[]> {
+export function boxDigests(
+  boxUrls: readonly string[], contract: string, pollId: number, fetcher: Fetch = fetch, onNotReady?: (url: string) => void,
+): Promise<(string | null)[]> {
   return Promise.all(
     boxUrls.map(async (url) => {
       try {
         const { digest } = await getJson<{ digest?: unknown }>(new URL(`vote/${contract}/${pollId}`, withSlash(url)), fetcher);
         return typeof digest === 'string' && /^0x[0-9a-f]{64}$/.test(digest) ? digest : null;
-      } catch {
+      } catch (err) {
+        if (err instanceof BallotError && err.cause === 429) onNotReady?.(url);
         return null;
       }
     }),
@@ -105,7 +109,7 @@ async function getJson<T>(url: URL, fetcher: Fetch): Promise<T> {
   } catch (err) {
     throw new BallotError('network', `${url.origin} did not answer`, { cause: err });
   }
-  if (!res.ok) throw new BallotError(res.status === 425 || res.status === 404 ? 'too-early' : 'network', `${url.origin} answered ${res.status}`);
+  if (!res.ok) throw new BallotError(res.status === 425 || res.status === 404 ? 'too-early' : 'network', `${url.origin} answered ${res.status}`, { cause: res.status });
   return (await res.json()) as T;
 }
 

@@ -17,6 +17,7 @@ import { readBallotSources } from '../../../../services/contracts/issuePlan';
 import { checkPlan } from '../../../../services/pathway/ballotRule';
 import { VOTE_PLAN_PROPERTY, closingTime, lastChange, plannedMode, votePlanFor } from '../../../../services/pathway/plan';
 import { isShortIssue } from '../../../../services/pathway/shortPath';
+import { onVoteClock, voteNow } from '../../../../services/pathway/voteClock';
 import type { VoteChange, VotePlan } from '../../../../types/pathway';
 
 export interface VotePlanView {
@@ -34,6 +35,8 @@ export interface VotePlanView {
    * reader to the issue's node (`get_my_allocation` is not asked).
    */
   secretSaid: boolean;
+  /** The issue names its secret ballot: an author has set the vote up. */
+  linked: boolean;
   /** The issue follows the short pathway (its `timetable`): the ballot says "Who does what", as its solution cards do. */
   short: boolean;
   /** When the vote closes now (`closingTime`), or null. */
@@ -53,7 +56,8 @@ export function useVotePlan(issueId: string | undefined): VotePlanView {
   const snap = useIssueSnapshot(issueId ?? '');
   const { loadState, properties, propertiesKnown, liveStage, refresh } = snap;
   const short = isShortIssue(properties);
-  const view = useMemo((): Omit<VotePlanView, 'short'> => {
+  const linked = hasLink(properties[SECRET_BALLOT_PROPERTY]);
+  const view = useMemo((): Omit<VotePlanView, 'short' | 'linked'> => {
     const retry = () => void refresh();
     if (!issueId) return { state: 'none', plan: null, secretSaid: false, closesAt: null, lastChange: null, key: '', retry };
     if (loadState === 'loading') return { state: 'loading', plan: null, secretSaid: false, closesAt: null, lastChange: null, key: '', retry };
@@ -65,7 +69,6 @@ export function useVotePlan(issueId: string | undefined): VotePlanView {
     }
     const read = votePlanFor(properties, liveStage);
     const raw = properties[VOTE_PLAN_PROPERTY];
-    const linked = hasLink(properties[SECRET_BALLOT_PROPERTY]);
     if (read.kind === 'plan') {
       const { plan } = read;
       return {
@@ -83,8 +86,8 @@ export function useVotePlan(issueId: string | undefined): VotePlanView {
       return { state: 'unreadable', plan: null, secretSaid: linked || plannedMode(raw) !== 'open', closesAt: null, lastChange: null, key: '', retry };
     }
     return { state: 'none', plan: null, secretSaid: linked, closesAt: null, lastChange: null, key: '', retry };
-  }, [issueId, loadState, properties, propertiesKnown, liveStage, refresh]);
-  return useMemo(() => ({ ...view, short }), [view, short]);
+  }, [issueId, loadState, properties, propertiesKnown, liveStage, refresh, linked]);
+  return useMemo(() => ({ ...view, short, linked }), [view, short, linked]);
 }
 
 /**
@@ -123,14 +126,16 @@ export function usePlanCheck(plan: VotePlan | null, planKey: string, solutionsCo
 
 const MAX_DELAY_MS = 2 ** 31 - 1;
 
-/** Whether `iso` has passed. Turns true by a timer at that moment, not only at the next read. */
+/** Whether `iso` has passed, by the vote's clock (voteClock.ts). Turns true by a timer at that moment, not only at the next read. */
 export function usePast(iso: string | null): boolean {
   const at = iso ? Date.parse(iso) : Number.NaN;
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(voteNow);
+  // The clock may be put right after the first look: look again then.
+  useEffect(() => onVoteClock(() => setNow(voteNow())), []);
   useEffect(() => {
     if (!Number.isFinite(at) || now >= at) return undefined;
-    const left = at - Date.now();
-    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, Math.min(left + 50, MAX_DELAY_MS)));
+    const left = at - voteNow();
+    const timer = setTimeout(() => setNow(voteNow()), Math.max(0, Math.min(left + 50, MAX_DELAY_MS)));
     return () => clearTimeout(timer);
   }, [at, now]);
   return Number.isFinite(at) && now >= at;

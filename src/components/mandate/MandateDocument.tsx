@@ -77,8 +77,12 @@ function buildSpec({ mandate, count, oldTarget, properties }: UseMandateResult, 
     vote: {
       outcome: record.outcome,
       voters: record.voters,
+      // A secret vote: the ballots the result rests on; null for an open vote.
+      ballots_counted: record.counted,
       // Null when the app that ended the vote did not record it: never today's count in its place.
       could_vote: record.eligible,
+      // An open vote of verified members that ended by itself: how many could vote when it started.
+      could_vote_at_start: record.couldVoteAtStart,
       // 'verified': verified members; 'members': every member on the list when the vote started.
       who_could_vote: record.who,
       ...(record.who === 'members' ? {
@@ -89,7 +93,7 @@ function buildSpec({ mandate, count, oldTarget, properties }: UseMandateResult, 
       not_verified_ballots: record.nonVerifiedBallots,
       off_ballot_ballots: record.offBallotBallots,
       secret: record.secret,
-      ended: record.ending?.ended ?? null,
+      ended: record.ending?.ended ?? (record.byItself ? 'atClose' : null),
       closes_at: record.closesAt,
       options: record.options.map((o) => ({ text: o.text, hearts: o.hearts, people: o.people })),
       // As recorded by the app of the person who moved the issue on.

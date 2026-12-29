@@ -46,7 +46,7 @@ const sw: Dictionary = {
   'council.p.move.needOnly.other': "Suluhisho zinaweza kufunguliwa watu {k} zaidi wakikubali.",
   'council.p.move.dateOnly': "Unaweza kufungua suluhisho kuanzia {date}.",
   'council.p.move.voteFrom': "Unaweza kuanzisha kura kuanzia {date}.",
-  'council.p.move.opens': "Wanachama wanaweza kuongeza suluhisho na kuyaunga mkono. Sababu zinabaki wazi hadi kura ianze.",
+  'council.p.move.opens': "Wanachama wanaweza kuongeza masuluhisho na kuyaunga mkono. Sababu zinabaki wazi hadi kura ianze.",
   'council.p.move.opensClosed': "Baada ya hapo hakuna atakayeweza kusema ni muhimu, na maandishi ya tatizo hayawezi kubadilishwa tena.",
   'council.p.move.voteThen': "Utaweza kuanzisha kura kuanzia {date}.",
   'council.p.move.twoPasskeys': "Hili linafanyika kwa sehemu mbili, kwa hiyo kifaa chako kitaomba ufunguo wako wa kuingia (passkey) mara mbili.",
