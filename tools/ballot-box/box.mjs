@@ -1208,6 +1208,9 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
    */
   async function collect() {
     const byHost = Map.groupBy(new Set(pool.ballots.map((b) => b.key)), (key) => hostOf(key.split('/')[0]));
+    // Handed in, and only the file could not be written (a full disk): written now, and then all is well again.
+    const written = [...handinFailures.keys()].filter((key) => !pool.ballots.some((b) => b.key === key));
+    if (written.length > 0) await savePool().then(() => written.forEach((key) => handinFailures.delete(key)), () => {});
     await Promise.all([
       once('pass on', () => forward().then(() => { state.saving = ''; }, (err) => { state.saving = String(err?.message ?? err); })),
       ...[...byHost].map(([host, keys]) => once(`hand in ${host}`, async () => {
@@ -1268,7 +1271,12 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
       if (!had || had.polls >= total) return;
       delete ends[contract];
     }
-    await saveEnds();
+    await saveEnds().catch((err) => {
+      // Not on disk, where `busy` reads it: noted again on the next round.
+      if (had) ends[contract] = had;
+      else delete ends[contract];
+      throw err;
+    });
   }
 
   async function lookAtVote(contract, failed) {
