@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { readMandateSources, type MandateSources } from '../services/contracts/mandateReads';
 import { readIssueDetails } from './useIssueDetails';
 import { useContractSync } from '../components/collaboration/flows/shared/useContractSync';
+import { votedAmong } from '../components/collaboration/flows/voting/openBallot';
 import { isDemoDataMode } from '../services/dataMode';
 import { SECRET_BALLOT_PROPERTY } from '../services/contracts/secretBallot';
 import { mandateRecord, needsVoterList, signsOf, tookPartOf, type MandateRecord, type RecordSolution, type RecordWords, type TookPart } from '../services/pathway/mandateRecord';
@@ -93,6 +94,8 @@ export interface UseMandateResult {
   tiedWith: string[];
   /** What the failed read threw, when `state` is 'error' (for `errorText`, never for the screen). */
   error: unknown;
+  /** Whether the reader's ballot is among those of an open vote; null when not read, and always for a secret vote. */
+  readerVoted: boolean | null;
   /** Reads again (after the reader's own write on a demo page, or "Try again"). */
   refresh: () => void;
 }
@@ -371,6 +374,7 @@ export function useMandate(
     communityName,
     voteTied,
     tiedWith,
+    readerVoted: votedAmong(src?.allocations ?? null, publicKey ?? undefined, !!src?.secretCount || secret),
     error: failed,
     refresh,
   };

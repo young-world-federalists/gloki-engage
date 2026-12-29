@@ -59,6 +59,7 @@ const fr: Dictionary = {
   'council.v.whoVotedStart.other': '{b}{n} personnes{e} ont voté. Membres vérifiés au début du vote : {v}.',
   'council.v.listCounting': "Le vote est terminé. Le résultat s'affiche une fois les bulletins comptés.",
   'council.v.listCountingLine': "Le résultat s'affiche une fois les bulletins comptés.",
+  'council.v.heartsUnsent': "Le vote s'est terminé avant que vous n'envoyiez vos cœurs : ils ne sont pas dans ce résultat.",
 };
 
 export default fr;

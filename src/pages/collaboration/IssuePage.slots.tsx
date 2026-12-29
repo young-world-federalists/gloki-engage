@@ -167,6 +167,8 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
   const [secretFacts, setSecretFacts] = useState<BoxFacts | null>(null);
   const [record, setRecord] = useState<MandateRecord | null>(null);
   const [counting, setCounting] = useState(false);
+  // Hearts the reader left on an open ballot: kept while this page is open, for the Result it turns to.
+  const [unsentHearts, setUnsentHearts] = useState(false);
   const [answer, setAnswer] = useState<ResultAnswer | null>(null);
   const [known, setKnown] = useState<KnownCounts>(NO_COUNTS);
   const learn = useCallback((next: Partial<KnownCounts>) => {
@@ -480,6 +482,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
             communityName={communityName || pageName}
             onSecretFacts={setSecretFacts}
             onDemoWrote={demoWrote}
+            onUnsentHearts={setUnsentHearts}
           />
           {voteCloses && (
             <AddToCalendar issueId={issueId} closesAt={voteCloses} title={snapshot.details?.title ?? ''} link={issueLink} membersOnly={membersOnly} />
@@ -489,7 +492,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
       );
       break;
     default:
-      stageSlot = <MandateSection issueId={issueId} communityId={communityId} onRecord={setRecord} onCounting={setCounting} onAnswer={setAnswer} />;
+      stageSlot = <MandateSection issueId={issueId} communityId={communityId} onRecord={setRecord} onCounting={setCounting} onAnswer={setAnswer} unsentHearts={unsentHearts} />;
   }
 
   // The earlier steps, each a row that opens its list in place (read only once its step closed).
