@@ -3,8 +3,9 @@ import { Banner, Button, useToast } from '../../shared';
 import { addDraft, listDrafts, reviseDraft, rules, type Draft, type DraftText } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { useI18n } from '../../../i18n';
-import { Field, Section, errorCode, errorText, whenText } from '../shared';
+import { Field, Section, errorCode, errorText, isUnsure, whenText } from '../shared';
 import { removesCosignatures } from './carry';
+import { lookAgain } from './lookAgain';
 import { forgetKept, readKept, useKeptName, useKeptText, useMe, type KeptText } from './writing';
 import styles from './write.module.scss';
 
@@ -26,11 +27,13 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
   const { ref: address, round: { settings } } = useRound();
   const me = useMe();
   const name = useKeptName(draft ? `draft-${draft.rootId}` : 'new');
+  // A new draft that the round has already, word for word: its answer got lost, and the text stayed here.
+  const twin = (words: DraftText) => (draft ? undefined : rules.currentDrafts(drafts).find((d) => rules.sameAgent(d.author, me) && sameText(d, words)));
   const start = { title: draft?.title ?? '', body: draft?.body ?? '', base: draft?.id ?? 0 };
   // Whether this page opened with text from an earlier visit.
   const [restored, setRestored] = useState(() => {
     const kept = readKept(name);
-    return !!kept && !sameText(kept, start);
+    return !!kept && !sameText(kept, start) && !twin(kept);
   });
   // The text put away by "Start with an empty page", so that one tap never loses it.
   const [putAway, setPutAway] = useState<KeptText | null>(null);
@@ -40,6 +43,7 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
   const [failed, setFailed] = useState<unknown>();
   const titleId = useId();
   const bodyId = useId();
+  const lost = useRef(false);
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
@@ -57,9 +61,7 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
   else if (tried && unchanged) bodyError = t('pilot.write.form.unchanged', 'You have not changed anything yet.');
 
   /** After an answer that got lost: the draft may be saved all the same, and saving again would make a second one. */
-  const savedAnyway = async (error: unknown): Promise<number | null> => {
-    const code = errorCode(error);
-    if (code && code !== 'failed' && code !== 'unreachable') return null;
+  const savedAnyway = async (): Promise<number | null> => {
     const known = new Set(drafts.map((d) => d.id));
     const now = await listDrafts(address).catch(() => []);
     return now.find((d) => !known.has(d.id) && rules.sameAgent(d.author, me) && sameText(d, text))?.id ?? null;
@@ -75,10 +77,17 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
     setFailed(undefined);
     let id: number | null;
     try {
-      id = draft ? await reviseDraft(address, draft.id, text) : await addDraft(address, text);
+      // The same text once more after a lost answer: it may have arrived since.
+      id = twin(text)?.id ?? (lost.current ? await savedAnyway() : null);
+      id ??= draft ? await reviseDraft(address, draft.id, text) : await addDraft(address, text);
     } catch (error) {
       console.error('[Pilot] could not save a draft', error);
-      id = await savedAnyway(error);
+      id = null;
+      const code = errorCode(error);
+      if (!code || ['failed', 'unreachable', 'no-answer'].includes(code)) {
+        lost.current = true;
+        await lookAgain(async () => (id = await savedAnyway()) !== null);
+      }
       if (id === null) {
         setFailed(error);
         setSaving(false);
@@ -174,7 +183,7 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
           </Banner>
         )}
         {failed !== undefined && (
-          <Banner tone="error" title={t('pilot.write.form.failed', 'Your draft was not saved')}>
+          <Banner tone="error" title={isUnsure(failed) ? undefined : t('pilot.write.form.failed', 'Your draft was not saved')}>
             {errorText(t, failed)} {t('pilot.write.keptHere', 'Your text is still here.')}
           </Banner>
         )}
