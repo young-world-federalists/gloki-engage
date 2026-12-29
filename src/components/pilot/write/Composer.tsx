@@ -5,6 +5,7 @@ import { addComment, listComments, rules } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { useT } from '../../../i18n';
 import { Field, errorCode, errorText } from '../shared';
+import { lookAgain } from './lookAgain';
 import { useKeptName, useKeptText, useMe } from './writing';
 import styles from './write.module.scss';
 
@@ -57,16 +58,17 @@ const Composer: React.FC<ComposerProps> = ({ label, hint, parentId = 0, about = 
     // The same text once more after a lost answer: it may have arrived since, or could not be looked for then.
     const earlier = lost.current?.body === body ? lost.current : null;
     if (earlier && await postedAnyway(earlier)) return;
-    const reading = earlier ? null : listComments(address).then((all) => new Set(all.map((c) => c.id)), () => null);
+    // Read before the comment is sent: a slower answer could hold the new comment already.
+    const before = earlier?.before ?? await listComments(address).then((all) => new Set(all.map((c) => c.id)), () => null);
     try {
       await addComment(address, { text: body, parentId, about });
     } catch (error) {
       const code = errorCode(error);
       if (code && code !== 'failed' && code !== 'unreachable') throw error;
-      const before = earlier?.before ?? await reading;
       if (!before) throw error;
-      lost.current = { body, before };
-      if (!(await postedAnyway(lost.current))) throw error;
+      const missing = { body, before };
+      lost.current = missing;
+      if (!(await lookAgain(() => postedAnyway(missing)))) throw error;
     }
   };
 
