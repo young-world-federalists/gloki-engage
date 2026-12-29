@@ -27,7 +27,8 @@
 //
 // A confirmation is for the move it named when it opened: it closes once someone else moved the
 // issue on. Of two movers who press together the contract accepts one: the other is told so, and
-// writes no record and no date.
+// writes no record and no date. After a lost answer nobody knows yet: the confirmation is kept
+// (`lostMove`, also over "Check again" and "Cancel"), and asks to check once the move shows.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../../i18n';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
@@ -58,7 +59,7 @@ import StartVoteSheet, { type VoteStarted } from './StartVoteSheet';
 import ShareMessageButton, { ShareSheet } from './ShareMessageButton';
 import { useShareMessage } from './share';
 import { heartsOf, leadersOf, moveIssue, readCauses, readOpenVote, shortWords } from './reads';
-import { clearOwnMove, countedBallots, isLater, logEntry, markOwnMove, moveFailure, wasRefused, type MoveFailure } from './moving';
+import { clearOwnMove, countedBallots, isLater, logEntry, markOwnMove, moveFailure, moveUnsure, wasRefused, type MoveFailure } from './moving';
 import type { BoxFacts, NowNextState } from './useProgressInput';
 import styles from './nowNext.module.scss';
 import { inTap } from '../../../services/ibc';
@@ -204,6 +205,8 @@ export default function MoveOnPanel({
   const [retrying, setRetrying] = useState(false);
   const [planPick, setPlanPick] = useState<DatePick>({ kind: 'none' });
   const [planNow] = useState(() => Date.now());
+  /** The confirmation whose answer was lost, until it is known whose move the issue made. */
+  const [lostMove, setLostMove] = useState<Confirm | null>(null);
 
   const moveButton = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -239,19 +242,26 @@ export default function MoveOnPanel({
   const chips = useMemo(() => planChips(planNow, t), [planNow, t]);
 
   // Someone else moved the issue on while a confirmation was open: it never becomes the next move's. After a
-  // lost answer it stays for "Check again": the move may be this person's own.
+  // lost answer it stays (or comes back, if it was cancelled) for "Check again": the move may be this person's own.
   const live = state.snapshot.liveStage;
-  if (confirm && !moving && !failure?.unsure && isLater(live, confirm.from)) {
-    setConfirm(null);
-    setFailure(null);
-    if (!failure && !closedByItself(live)) setOtherMoved({ to: live, from: confirm.from });
+  const waiting = confirm ?? lostMove;
+  if (waiting && !moving && !checking && !failure?.unsure && isLater(live, waiting.from)) {
+    if (lostMove && !closedByItself(live)) {
+      setConfirm(waiting);
+      setFailure(moveUnsure(t));
+    } else {
+      setConfirm(null);
+      setLostMove(null);
+      setFailure(null);
+      if (!failure && !closedByItself(live)) setOtherMoved({ to: live, from: waiting.from });
+    }
   }
 
   if (!row || !input) return null;
   const move = row.move;
   // A short issue's confirmation is for the stage it opened at: once the issue is past it (someone else
   // moved it), the row below says what is left. Not while this page's own moves are on their way.
-  const asking = confirm && short && !moving && confirm.from !== contractStage ? null : confirm;
+  const asking = confirm && short && !moving && !lostMove && confirm.from !== contractStage ? null : confirm;
   const opening = asking?.move === 'openSolutions' || asking?.move === 'finishSolutions' ? asking.move : null;
   // An open vote's button follows its closing time ("End the vote" or "Publish"): one move of the contract.
   const shownMove = asking && !(asking.from === 'vote' && move) ? asking.move : move;
@@ -264,6 +274,8 @@ export default function MoveOnPanel({
   /** Reads the stage and counts again, then opens the confirmation (or the start sheet). */
   const openMove = async () => {
     if (!move || !serverUrl || !publicKey || checking) return;
+    // An answer lost at this step still counts: that move may only be on its way.
+    const lost = lostMove?.from === contractStage ? lostMove : null;
     setDone(null);
     setFailure(null);
     setOtherMoved(null);
@@ -271,6 +283,12 @@ export default function MoveOnPanel({
     try {
       const [plans] = await Promise.all([readIssuePlans(serverUrl, publicKey, state.issueId), state.reread()]);
       if (isLater(plans.stage, contractStage)) {
+        if (lost && !closedByItself(plans.stage as Step)) {
+          setConfirm(lost);
+          setFailure(moveUnsure(t));
+          focusNext.current = 'title';
+          return;
+        }
         noteOther(plans.stage as Step, contractStage);
         state.snapshot.show();
         return;
@@ -315,10 +333,14 @@ export default function MoveOnPanel({
       }
       const target = nextStep(stage);
       setPlanPick(target === 'discussion' || target === 'proposals' ? { kind: 'chip', id: defaultPlanChip(target) } : { kind: 'none' });
+      const next: Confirm = { move, facts: moveFacts, allocations, from: contractStage, openedAt };
       // The stage was just read.
-      lostAt.current = null;
-      answer.current = null;
-      setConfirm({ move, facts: moveFacts, allocations, from: contractStage, openedAt });
+      if (!lost) {
+        lostAt.current = null;
+        answer.current = null;
+      }
+      setLostMove(lost && next);
+      setConfirm(next);
       focusNext.current = 'title';
     } catch (err) {
       console.error('[NowNext] check before a move failed:', err);
@@ -345,6 +367,7 @@ export default function MoveOnPanel({
     clearOwnMove(state.issueId);
     lostAt.current = null;
     answer.current = null;
+    setLostMove(null);
     setFailure(null);
     setConfirm(null);
     noteOther(to, from);
@@ -356,7 +379,10 @@ export default function MoveOnPanel({
   /** Keeps how a try ended. Once an answer was lost, a later refusal may only mean that the lost one went through. */
   const noteAnswer = (err: unknown) => {
     if (wasRefused(err)) answer.current ??= 'refused';
-    else if (moveFailure(err, t).unsure) answer.current = 'lost';
+    else if (moveFailure(err, t).unsure) {
+      answer.current = 'lost';
+      setLostMove(confirm);
+    }
   };
 
   /**
@@ -370,6 +396,12 @@ export default function MoveOnPanel({
   };
 
   const cancel = () => {
+    // The issue has moved and the person leaves the question open: it does not come back.
+    if (confirm && isLater(live, confirm.from)) {
+      lostAt.current = null;
+      answer.current = null;
+      setLostMove(null);
+    }
     setConfirm(null);
     setFailure(null);
     focusNext.current = 'button';
@@ -382,6 +414,8 @@ export default function MoveOnPanel({
    */
   const afterMove = async (to: Step, allocations: Allocations | null, skipLog: boolean, release: () => void) => {
     if (!serverUrl || !publicKey) return;
+    answer.current = null;
+    setLostMove(null);
     dispatch(setInitiativeStage({ initiativeId: state.issueId, stage: to }));
     const entry = logEntry(to, publicKey, new Date().toISOString(), input, state, allocations, facts);
     let entryLeft: StageLogEntry | null = null;
@@ -424,7 +458,6 @@ export default function MoveOnPanel({
       await leaveToOther(at, asked.from, release);
       return;
     }
-    answer.current = null;
     setFailure(null);
     await afterMove(to, asked.allocations, whose === 'mine', release);
   };
@@ -476,6 +509,9 @@ export default function MoveOnPanel({
   const afterOpening = async (at: 'discussion' | 'proposals', how: { skipLog: boolean; leavesProblem: boolean; openedAt: string | null; made?: Step }, release: () => void) => {
     if (!serverUrl || !publicKey) return;
     const now = Date.now();
+    lostAt.current = null;
+    answer.current = null;
+    setLostMove(null);
     dispatch(setInitiativeStage({ initiativeId: state.issueId, stage: at }));
     let entryLeft: StageLogEntry | null = null;
     if (!how.skipLog) {
@@ -562,7 +598,6 @@ export default function MoveOnPanel({
       clearOwnMove(state.issueId, failed);
       if (outcome.at === 'discussion' && from === 'problem') {
         // Not an error: solutions work already, and the rest can be done at any time.
-        lostAt.current = null;
         await afterOpening('discussion', { skipLog: false, leavesProblem: true, openedAt: null }, release);
         return;
       }
@@ -601,8 +636,6 @@ export default function MoveOnPanel({
         const opened = logEntryFor(plans.log, 'discussion');
         // Someone else finished what this person opened: the record gets the opening, never the finish.
         const made = whose === 'other' ? 'discussion' : at;
-        lostAt.current = null;
-        answer.current = null;
         if (soFar === 'half') clearOwnMove(state.issueId, 'proposals');
         setFailure(null);
         await afterOpening(at, {
@@ -621,7 +654,7 @@ export default function MoveOnPanel({
     }
     setFailure(soFar === 'same'
       ? { text: msgText(t, tn, SHORT.notMoved()), unsure: false }
-      : { text: t('pathway.nowNext.moveUnsure', 'We could not confirm that the issue moved on. Check before you try again.'), unsure: true });
+      : moveUnsure(t));
     return soFar === 'same';
   };
 
