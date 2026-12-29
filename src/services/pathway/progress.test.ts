@@ -699,3 +699,15 @@ test('dates name their time zone, in the reader\'s language', () => {
   assert.equal(FMT.time('not a date'), 'not a date');
   assert.equal(pathwayFormat('en', undefined, 'Europe/Paris').time(SOON), 'Fri 8 Jan, 16:00 CET');
 });
+
+test('a starter who may not vote can still add someone, at the Vote and at the Mandate (moves-5)', () => {
+  for (const stage of ['vote', 'mandate'] as const) {
+    for (const person of ['author', 'unverified', 'notOnList', 'organisation'] as const) {
+      const v = box({ stage, person, isMover: true, vote: { mode: 'open', closed: stage === 'mandate' } });
+      assert.ok(v.authorRow!.more.includes('addMover'), `${stage} ${person}`);
+    }
+    // Not a co-author who may vote, and nobody who does not move the issue.
+    assert.ok(!box({ stage, person: 'member', isMover: true }).authorRow!.more.includes('addMover'));
+    assert.equal(box({ stage, person: 'unverified' }).authorRow, null);
+  }
+});
