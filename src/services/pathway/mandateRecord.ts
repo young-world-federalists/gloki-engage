@@ -126,6 +126,12 @@ export interface MandateRecord {
   spoiled: number | null;
   /** v: who could vote, as recorded when the vote ended (a secret vote's roll); null when not recorded. */
   eligible: number | null;
+  /**
+   * An open vote of verified members whose end nobody recorded (its result shows by itself): how many could
+   * vote when it started, from its plan. Members verified since could vote too, so it is never `eligible`,
+   * and never "{n} of {v}". Null for any other vote, or when not recorded.
+   */
+  couldVoteAtStart: number | null;
   /** Ballots from accounts that were not verified members when the vote ended; null when not recorded. */
   nonVerifiedBallots: number | null;
   /** Ballots that gave hearts off the ballot; null when the vote has no such rule or it is not known. */
@@ -234,6 +240,7 @@ export function mandateRecord(input: MandateRecordInput): MandateRecord {
   }
 
   const ending = logEntryFor(input.log, 'mandate');
+  const who = input.who !== undefined ? input.who : whoOf(input.plan);
   const kept = !!plan && (plan.mode === 'secret' || plan.rules.close === 'fixed') && closingTime(plan) !== null;
   return {
     outcome,
@@ -247,7 +254,8 @@ export function mandateRecord(input: MandateRecordInput): MandateRecord {
     // An open members vote's plan holds how many could vote: it needs no record of the end.
     // A secret vote's roll is on its ballot, so a result that showed by itself still knows it.
     eligible: ending?.eligible ?? (input.secret ? (input.roll ?? null) : members ? members.listed : null),
-    who: input.who !== undefined ? input.who : whoOf(input.plan),
+    couldVoteAtStart: who === 'verified' && !input.secret && ending?.eligible === undefined && plan?.v === 1 ? (plan.couldVote ?? null) : null,
+    who,
     listed: members?.listed ?? null,
     recent: members?.recent ?? null,
     nonVerifiedBallots: ending?.nonVerifiedBallots ?? null,
@@ -299,7 +307,9 @@ export function votedLines(rec: MandateRecord, w: RecordWords): Msg[] {
         one: '{n} person voted in {community}.',
         other: '{n} people voted in {community}.',
       }, { n, community }),
-      ELIGIBLE_UNRECORDED(),
+      rec.couldVoteAtStart !== null
+        ? msg('council.v.verifiedAtStart', 'Only verified members could vote: {v} when the vote started.', { v: rec.couldVoteAtStart })
+        : ELIGIBLE_UNRECORDED(),
     ];
   }
   const v = rec.eligible;
@@ -333,6 +343,9 @@ function whoCouldVote(rec: MandateRecord, community: string): Msg {
         one: 'Who could vote: the {v} person who was a member of {community} when the vote started.',
         other: 'Who could vote: the {v} people who were members of {community} when the vote started. A member let each of them in.',
       }, { v, community });
+  }
+  if (rec.couldVoteAtStart !== null) {
+    return msg('council.v.reachWhoAtStart', 'Who could vote: verified members of {community}, {v} when the vote started.', { v: rec.couldVoteAtStart, community });
   }
   return msg('council.a.reachWhoUnknown', 'Who could vote: not recorded.');
 }
@@ -384,7 +397,7 @@ function recentLines(rec: MandateRecord): Msg[] {
  * says what verified means.
  */
 function verifiedLines(rec: MandateRecord, verified: number | null | undefined): Msg[] {
-  if (rec.who === 'verified' && rec.eligible !== null) {
+  if (rec.who === 'verified' && (rec.eligible !== null || rec.couldVoteAtStart !== null)) {
     return [msg('council.v.verifiedMeans', 'Verified means that people who know them vouched that they are real.')];
   }
   const m = rec.listed;
@@ -548,6 +561,12 @@ function causesLine({ causes: c, causePeople: n }: TookPart): Msg {
 function votedShort(rec: MandateRecord): Msg {
   const n = rec.voters;
   const v = rec.eligible;
+  if (rec.couldVoteAtStart !== null) {
+    return msgN('council.v.whoVotedStart', n, {
+      one: '{b}{n} person{e} voted. Verified members when the vote started: {v}.',
+      other: '{b}{n} people{e} voted. Verified members when the vote started: {v}.',
+    }, { ...PLAIN, n, v: rec.couldVoteAtStart });
+  }
   if (v === null) {
     return msgN('council.r.who.votedUnrecorded', n, {
       one: '{b}{n} person{e} voted. How many could was not recorded.',

@@ -327,6 +327,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
       const made = makeVotePlan({
         mode, rules, closesAt, setAt: new Date(startsAt).toISOString(), setBy: publicKey, ballot: first.ballot,
         ...(membersVote ? { who: 'members' as const, listed: first.members.length, ...(first.recent !== null ? { recent: first.recent } : {}) } : {}),
+        ...(!membersVote && state.canVoteIds ? { couldVote: state.canVoteIds.length } : {}),
       });
       if (!made.ok) {
         setRefused(refusalText(made.why));

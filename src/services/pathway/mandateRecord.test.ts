@@ -185,6 +185,29 @@ test('a planned open vote: the ballot\'s hearts only, the recorded counts, dates
   assert.equal(quoteText(t, rec, WORDS, false), 'To quote this result: Kibera Water, “Our well is dirty”, most hearts: “Clean the well”, 9 January 2027, open vote, 3 of 9 voted, not audited, not binding. https://gloki.example/mandate/c/i');
 });
 
+test('an open vote of verified members that closed by itself says how many could vote when it started', () => {
+  const alone = LOG.slice(0, 3);
+  const allocations = { a: { '1': 16 }, b: { '1': 1 } };
+  const rec = mandateRecord(input({ plan: asRead(planned({ couldVote: 3 })), log: alone, allocations, byItself: true }));
+  assert.deepEqual([rec.eligible, rec.couldVoteAtStart], [null, 3]);
+  assert.deepEqual(votedLines(rec, WORDS).map((m) => say(m)), [
+    '2 people voted in Kibera Water.',
+    'Only verified members could vote: 3 when the vote started.',
+  ]);
+  assert.deepEqual(reachLines(rec, WORDS).map((m) => say(m)).slice(0, 3), [
+    'Who could vote: verified members of Kibera Water, 3 when the vote started.',
+    'Verified means that people who know them vouched that they are real.',
+    'Who voted: 2.',
+  ]);
+  // A plan from before says what it did; a count recorded at the end, a secret vote's roll and a demo community's own rule stand.
+  assert.equal(say(reachLines(mandateRecord(input({ plan: asRead(planned()), log: alone })), WORDS)[0]), 'Who could vote: not recorded.');
+  const ended = mandateRecord(input({ plan: asRead(planned({ couldVote: 3 })), log: LOG }));
+  assert.deepEqual([ended.eligible, ended.couldVoteAtStart], [9, null]);
+  const secret = mandateRecord(input({ plan: asRead(planned({ couldVote: 3, mode: 'secret' })), log: alone, secret: true, roll: 2 }));
+  assert.deepEqual([secret.eligible, secret.couldVoteAtStart], [2, null]);
+  assert.equal(mandateRecord(input({ plan: asRead(planned({ couldVote: 3 })), log: alone, who: null })).couldVoteAtStart, null);
+});
+
 test('a fixed close that was moved later: every change, from and to, by its mover', () => {
   let plan = planned();
   const once = extendClose(plan, { at: iso(24), by: BEN, closesAt: iso(144) });
@@ -487,6 +510,7 @@ test('every record sentence reads in French and Swahili, with its numbers', () =
   const recs = [
     mandateRecord(input()),
     mandateRecord(input({ plan: asRead(planned()), log: LOG, allocations: { a: { '1': 16 }, b: { '3': 4 } } })),
+    mandateRecord(input({ plan: asRead(planned({ couldVote: 3 })), log: LOG.slice(0, 3), byItself: true })),
     mandateRecord(input({ results: { '1': 4, '2': 4 } })),
     mandateRecord(input({ results: {}, allocations: {} })),
     mandateRecord(input({ log: [{ ...LOG[3], eligible: undefined }] })),

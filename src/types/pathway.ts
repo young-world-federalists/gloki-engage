@@ -138,6 +138,11 @@ export interface VotePlanV1 {
   setBy: string;
   ballot: string[];
   leftOff: { id: string; why: 'merged' | 'noBacker' }[];
+  /**
+   * A vote of verified members: how many could vote when it started. A record for its result, never a rule:
+   * who may vote is asked of `voters.ts`. Left out by apps from before 29 Dec 2026, and when it was not known.
+   */
+  couldVote?: number;
   ballotAt?: string;
   changes: VoteChange[];
 }
@@ -146,7 +151,7 @@ export interface VotePlanV1 {
  * The plan of a members vote (`v: 2`): every member on the community's list when it started may
  * vote. An app from before it cannot read it, so it offers no ballot and rewrites nothing.
  */
-export interface VotePlanV2 extends Omit<VotePlanV1, 'v'> {
+export interface VotePlanV2 extends Omit<VotePlanV1, 'v' | 'couldVote'> {
   v: 2;
   who: 'members';
   /** How many members the community had when the vote started: the first `listed` of its list may vote. */
