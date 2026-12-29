@@ -20,6 +20,21 @@ test('empty and long notes are refused; a note of the longest length is not', ()
   assert.equal(newFollowUp('é'.repeat(FOLLOW_UP_MAX), ME, AT).ok, true);
 });
 
+test('a note with emoji reads back whole; one over the limit is cut between characters', () => {
+  for (const text of [`${'🌍'.repeat(10)}${'a'.repeat(260)} in March.`, '🌍'.repeat(FOLLOW_UP_MAX), 'é'.repeat(FOLLOW_UP_MAX)]) {
+    const made = newFollowUp(text, ME, AT);
+    assert.ok(made.ok);
+    assert.equal(followUpsOf({ [made.key]: made.value })[0].text, text);
+  }
+  const long = JSON.stringify({ v: 1, text: '🌍'.repeat(FOLLOW_UP_MAX + 5), at: AT.toISOString(), by: ME });
+  assert.equal(followUpsOf({ followup_x: long })[0].text, '🌍'.repeat(FOLLOW_UP_MAX));
+});
+
+test('the same words sent again with the time of the first try are the same note', () => {
+  const [first, again] = [newFollowUp('Sent', ME, AT), newFollowUp('Sent ', ME, new Date(AT.getTime()))];
+  assert.deepEqual(first, again);
+});
+
 test('notes come newest first; taken back, foreign and broken values are left out', () => {
   const a = newFollowUp('First', ME, new Date(Date.UTC(2027, 0, 20)));
   const b = newFollowUp('Second', ME, new Date(Date.UTC(2027, 1, 1)));

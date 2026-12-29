@@ -241,6 +241,26 @@ test('a pause: before, on and after its day, and an update while it lasts', () =
   assert.equal(one([p, pause, change(p, '2027-02-01', { kind: 'date', to: '2029-01-01' })], '2027-02-11').state, 'open');
 });
 
+test('an update logged for the pledger leaves their pause; from its day on it counts as ever', () => {
+  const p = pledge({ every: '1m' });
+  const pause = change(p, '2027-01-20', { kind: 'pause', to: '2027-05-01' });
+  const log = (day: string, over: object = {}) => update(p, day, { logged: true, ...over }, AMINA);
+  const during = one([p, pause, log('2027-02-01')], '2027-03-02');
+  assert.deepEqual([during.state, during.pausedUntil, during.nextDue, during.quiet, during.updates.length], ['paused', '2027-05-01', '2027-05-01', null, 1]);
+  assert.equal(one([p, pause, log('2027-02-01', { status: 'done' })], '2027-03-02').state, 'paused');
+  const over = one([p, pause, log('2027-02-01')], '2027-05-02');
+  assert.deepEqual([over.state, over.quiet], ['open', { kind: 'since', day: '2027-02-01' }]);
+  // Logged once the pause is over: the clock starts again from it.
+  for (const day of ['2027-05-01', '2027-05-10']) {
+    const later = one([p, pause, log(day)], '2027-05-20');
+    assert.deepEqual([later.state, later.nextDue, later.quiet], ['open', day.replace('-05-', '-06-'), null]);
+  }
+  // The pledger's own update still ends it, and nobody else's does or shows.
+  assert.equal(one([p, pause, log('2027-02-01'), update(p, '2027-02-02')], '2027-02-03').state, 'open');
+  const forged = one([p, pause, update(p, '2027-02-01', { logged: true }, SOMEONE), change(p, '2027-02-01', { kind: 'end' }, SOMEONE)], '2027-02-03');
+  assert.deepEqual([forged.state, forged.updates], ['paused', []]);
+});
+
 test('moving the date restarts the clock and keeps the old date', () => {
   const p = pledge({ every: '1m' });
   const got = one([p, change(p, '2027-02-05', { kind: 'date', to: '2028-09-30', why: 'The grant is late' }), change(p, '2027-02-06', { kind: 'date', to: '2028-09-30' }),

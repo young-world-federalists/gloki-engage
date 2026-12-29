@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readMandateSources, type MandateSources } from '../services/contracts/mandateReads';
+import { keepRead, readMandateNews } from '../services/contracts/mandateNews';
 import { readIssueDetails } from './useIssueDetails';
 import { useContractSync } from '../components/collaboration/flows/shared/useContractSync';
 import { isDemoDataMode } from '../services/dataMode';
@@ -14,7 +15,7 @@ import { useCommunityTrust } from './useCommunityTrust';
 import { useMemberList } from './useVoters';
 import { usePersonNames } from './usePersonNames';
 import { useI18n } from '../i18n';
-import { parseStageLog, votePlanFor, STAGE_LOG_PROPERTY } from '../services/pathway/plan';
+import { parseStageLog, resultDueAt, votePlanFor, STAGE_LOG_PROPERTY } from '../services/pathway/plan';
 import {
   fetchCommunityProperties,
   fetchGlokiEngageCommunityDetails,
@@ -171,8 +172,10 @@ export function useMandate(
           readIssueDetails(serverUrl, publicKey, initiativeId).catch(() => null),
         ]);
         if (cancelled) return;
-        setSources({ id: initiativeId, value });
-        setDetails({ id: initiativeId, value: d });
+        // A part that could not be read this time keeps what was read before: a sheet open on a pledge
+        // must not go away, with the words in it, because the comments failed once.
+        setSources((was) => ({ id: initiativeId, value: keepRead(was?.id === initiativeId ? was.value : null, value) }));
+        setDetails((was) => ({ id: initiativeId, value: d ?? (was?.id === initiativeId ? was.value : null) }));
         setFailure(null);
       } catch (err) {
         reportError('useMandate', err);
@@ -184,7 +187,11 @@ export function useMandate(
   }, [initiativeId, serverUrl, publicKey, refreshToken, reads]);
 
   // Real issues tell when they are written to (the vote ending, targets set). Demo issues do not.
-  useContractSync(demo ? null : initiativeId, readAgain);
+  const toldAt = useRef(0);
+  useContractSync(demo ? null : initiativeId, () => {
+    toldAt.current = Date.now();
+    readAgain();
+  });
 
   // The count of a secret vote is written to its ballot, not to the issue: read again until it is out.
   const counting = !!sources && sources.id === initiativeId && sources.value.stage === 'mandate' && sources.value.secretCount?.count === 'counting';
@@ -197,6 +204,43 @@ export function useMandate(
   const src = sources && sources.id === initiativeId ? sources.value : null;
   const own = details && details.id === initiativeId ? details.value : null;
   const failed = failure && failure.id === initiativeId ? failure.error : null;
+
+  // A vote whose result shows by itself at its closing time: read again just after it, as the issue
+  // page does (useIssueSnapshot). Nothing is written at that moment, so no event comes. The same read
+  // for every reader, whatever they did.
+  const due = resultDueAt(src?.properties ?? NO_PROPERTIES, src?.stage);
+  useEffect(() => {
+    if (!due) return undefined;
+    // Already past: the page was read before the close and its answer came after it.
+    const wait = Math.max(Date.parse(due) - Date.now() + 1500, 0);
+    // Too far for one timer: a later read does it.
+    if (!Number.isFinite(wait) || wait > 2 ** 31 - 1) return undefined;
+    const timer = window.setTimeout(readAgain, wait);
+    return () => window.clearTimeout(timer);
+  }, [due, readAgain]);
+
+  // Events may have been lost (the phone slept, the stream came back, a reader whose node gets none):
+  // only what can still change under a result is read, never a ballot, on every issue alike. All of it is
+  // read only when the issue has moved to another step meanwhile, as its lost event would have done.
+  const catchUp = async () => {
+    if (!initiativeId || !serverUrl || !publicKey || !src) return;
+    // An event calls this too, in the same moment as the full read above: that one has it all.
+    if (Date.now() - toldAt.current < 500) return;
+    try {
+      const news = await readMandateNews(serverUrl, publicKey, initiativeId);
+      if (news.stage !== null && news.stage !== src.stage) {
+        readAgain();
+        return;
+      }
+      setSources((was) => (was?.id === initiativeId
+        ? { id: was.id, value: { ...was.value, properties: news.properties, comments: news.comments ?? was.value.comments } }
+        : was));
+    } catch (err) {
+      // What was read stays on the page.
+      reportError('useMandate', err);
+    }
+  };
+  useContractSync(demo ? null : initiativeId, () => void catchUp(), { catchUp: true });
 
   const plan = useMemo(() => {
     const stage: Step | null = src?.stage ?? null;

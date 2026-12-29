@@ -70,7 +70,8 @@ export function useMandateBacking(issueId: string | null): UseMandateBackingResu
     })();
     return () => { cancelled = true; };
   }, [issueId, serverUrl, publicKey, reads]);
-  useContractSync(isDemoDataMode() ? null : issueId, bump);
+  // Caught up after lost events too: this count is no ballot, and everyone reads it alike.
+  useContractSync(isDemoDataMode() ? null : issueId, bump, { catchUp: true });
 
   const write = useCallback(async (act: 'back' | 'stop') => {
     if (!issueId || !serverUrl || !publicKey) return;

@@ -9,14 +9,17 @@ import React, { useId, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { useAppSelector } from '../../store/hooks';
 import { useIssueSnapshot } from '../../hooks/useIssueSnapshot';
+import { useDraft } from '../../hooks/useDraft';
 import { useIssueMoverDetail } from '../../hooks/useIssueMovers';
 import { usePersonNames } from '../../hooks/usePersonNames';
 import { pathwayFormat } from '../../services/pathway/progressMessages';
 import { FOLLOW_UP_MAX, followUpText, followUpsOf } from '../../services/pathway/followUps';
-import { FollowUpRefused, postFollowUp, takeBackFollowUp } from '../../services/contracts/issueNews';
+import { FollowUpRefused, findFollowUp, postFollowUp, takeBackFollowUp } from '../../services/contracts/issueNews';
 import { errorText } from '../../services/errorText';
+import { failureText, settleWrite, writeOutcome } from '../../services/lostAnswer';
 import { pageStatus } from '../../services/liveSync';
 import { Button } from '../shared';
+import DiscardDraftDialog from '../shared/DiscardDraftDialog';
 import { ShareSheet } from '../initiative/nowNext/ShareMessageButton';
 import { useIssueLink, useMembersOnly } from '../initiative/nowNext/shareBasics';
 import styles from './FollowUps.module.scss';
@@ -30,6 +33,10 @@ interface FollowUpsProps {
 
 /** The section's id: home's news links here. */
 export const FOLLOW_UPS_ID = 'what-happened-next';
+
+/** `at`: when these words were first sent, if they may be on the page already: sent again they are the same note. */
+interface NewsDraft { text: string; at: number | null }
+const NO_NEWS: NewsDraft = { text: '', at: null };
 
 const FollowUps: React.FC<FollowUpsProps> = ({ issueId, communityId, level = 3 }) => {
   const { t, locale } = useI18n();
@@ -45,8 +52,10 @@ const FollowUps: React.FC<FollowUpsProps> = ({ issueId, communityId, level = 3 }
   // Unknown counts as members-only: the message then says neither the title nor the news.
   const membersOnly = useMembersOnly(communityId) !== false;
 
-  const [writing, setWriting] = useState(false);
-  const [text, setText] = useState('');
+  const draft = useDraft<NewsDraft>(issueId, 'followup', NO_NEWS);
+  const { text } = draft.value;
+  // News kept from before (a reload, a link followed) shows again where it was being written.
+  const [writing, setWriting] = useState(draft.hasText);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [posted, setPosted] = useState<string | null>(null);
@@ -67,20 +76,34 @@ const FollowUps: React.FC<FollowUpsProps> = ({ issueId, communityId, level = 3 }
     if (!serverUrl || !publicKey || busy) return;
     setBusy('post');
     setError(null);
+    const at = new Date(draft.value.at ?? Date.now());
+    // Kept before it is sent, so that a reload meanwhile does not make the same words a second note.
+    draft.setValue({ text, at: at.getTime() });
     try {
-      const shown = followUpText(text);
-      await postFollowUp(serverUrl, publicKey, issueId, text);
+      try {
+        await postFollowUp(serverUrl, publicKey, issueId, text, at);
+      } catch (err) {
+        if (err instanceof FollowUpRefused) {
+          setError(err.why === 'long'
+            ? t('council.h.tooLong', 'Make it shorter: at most {max} characters.', { max: FOLLOW_UP_MAX })
+            : t('council.h.empty', 'Write the news first.'));
+          return;
+        }
+        // The answer may be lost and the note posted: look for it before saying anything.
+        const settled = await settleWrite(err, () => findFollowUp(serverUrl, publicKey, issueId, text, at));
+        if (settled.state !== 'saved') {
+          if (writeOutcome(err) === 'notWritten') draft.setValue({ text, at: null });
+          else void snapshot.refresh();
+          const detail = failureText(settled, err, t);
+          setError(settled.state === 'unknown' ? detail : t('council.h.notPosted', 'The news was not posted. {detail}', { detail }));
+          return;
+        }
+      }
       await snapshot.refresh();
-      setPosted(shown);
-      setText('');
+      setPosted(followUpText(text));
+      draft.clear();
       setWriting(false);
       pageStatus.say(t('council.h.posted', 'Posted.'));
-    } catch (err) {
-      setError(err instanceof FollowUpRefused
-        ? err.why === 'long'
-          ? t('council.h.tooLong', 'Make it shorter: at most {max} characters.', { max: FOLLOW_UP_MAX })
-          : t('council.h.empty', 'Write the news first.')
-        : t('council.h.notPosted', 'The news was not posted. {detail}', { detail: errorText(err, t) }));
     } finally {
       setBusy(null);
     }
@@ -177,7 +200,7 @@ const FollowUps: React.FC<FollowUpsProps> = ({ issueId, communityId, level = 3 }
             aria-describedby={countId}
             aria-invalid={tooLong || undefined}
             disabled={busy === 'post'}
-            onChange={(e) => { setText(e.target.value); setError(null); }}
+            onChange={(e) => { draft.setValue({ text: e.target.value, at: null }); setError(null); }}
           />
           <p id={countId} className={tooLong ? styles.warning : styles.counter}>
             {t('council.h.count', '{n} of {max} characters', { n: length, max: FOLLOW_UP_MAX })}
@@ -189,10 +212,11 @@ const FollowUps: React.FC<FollowUpsProps> = ({ issueId, communityId, level = 3 }
             <Button type="button" variant="primary" loading={busy === 'post'} disabled={length === 0 || tooLong} onClick={() => void post()}>
               {t('council.h.postNow', 'Post')}
             </Button>
-            <Button type="button" variant="secondary" disabled={busy === 'post'} onClick={() => { setWriting(false); setError(null); }}>
+            <Button type="button" variant="secondary" disabled={busy === 'post'} onClick={() => draft.requestClose(() => { setWriting(false); setError(null); })}>
               {t('common.cancel', 'Cancel')}
             </Button>
           </div>
+          <DiscardDraftDialog {...draft.discardDialog} />
         </div>
       )}
 

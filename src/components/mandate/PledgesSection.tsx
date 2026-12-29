@@ -44,6 +44,8 @@ const PledgesSection: React.FC<PledgesSectionProps> = ({ issueId, data, pledges:
   const wholeId = `${useId()}-whole`;
   const section = useRef<HTMLElement>(null);
   const [sheet, setSheet] = useState<{ kind: 'update' | 'change'; id: string } | null>(null);
+  // Pledges the reader opened a sheet on in this visit: they stay in view when an update ends their quiet.
+  const [touched, setTouched] = useState<readonly string[]>([]);
   const { pledges, outside, ready, failed, now, nameOf } = held;
   const isMine = (author: string) => !!me && author.toLowerCase() === me.toLowerCase();
 
@@ -65,6 +67,10 @@ const PledgesSection: React.FC<PledgesSectionProps> = ({ issueId, data, pledges:
   const whole = onePerWriterFirst(ordered.filter((p) => steps[p.part] === undefined), me);
   const open = sheet && [...pledges, ...outside].find((p) => p.id === sheet.id);
   const closeSheet = () => setSheet(null);
+  const openSheet = (kind: 'update' | 'change', id: string) => {
+    setSheet({ kind, id });
+    setTouched((was) => (was.includes(id) ? was : [...was, id]));
+  };
 
   const card = (p: Pledge, level: 3 | 4, isMover: boolean) => (
     <PledgeCard
@@ -77,12 +83,12 @@ const PledgesSection: React.FC<PledgesSectionProps> = ({ issueId, data, pledges:
       mine={isMine(p.author)}
       isMover={isMover}
       now={now}
-      onUpdate={() => setSheet({ kind: 'update', id: p.id })}
-      onChange={() => setSheet({ kind: 'change', id: p.id })}
+      onUpdate={() => openSheet('update', p.id)}
+      onChange={() => openSheet('change', p.id)}
     />
   );
   // Whoever follows up on quiet pledges has them in view; for every other reader they stay where they are.
-  const inReach = (p: Pledge) => isMine(p.author) || (held.isMover && p.quiet !== null);
+  const inReach = (p: Pledge) => isMine(p.author) || (held.isMover && p.quiet !== null) || touched.includes(p.id);
   const group = (list: Pledge[], labelledBy?: string, level: 3 | 4 = 3) => (
     <PledgeGroup pledges={list} labelledBy={labelledBy} inReach={inReach} card={(p) => card(p, level, held.isMover)} />
   );

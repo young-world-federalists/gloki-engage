@@ -36,7 +36,8 @@ function noteOf(key: string, value: unknown): FollowUp | null {
     const v = JSON.parse(value) as Record<string, unknown>;
     if (!v || typeof v !== 'object' || v.v !== 1) return null;
     if (typeof v.text !== 'string' || !isTime(v.at) || typeof v.by !== 'string') return null;
-    const text = v.text.trim().slice(0, FOLLOW_UP_MAX);
+    // Counted as the form counts, in whole characters: an emoji is one, and is never cut in half.
+    const text = [...v.text.trim()].slice(0, FOLLOW_UP_MAX).join('');
     return text ? { key, text, at: v.at, by: v.by } : null;
   } catch {
     return null;
