@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { X } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import {
@@ -39,11 +39,16 @@ const CountryMultiSelect: React.FC<CountryMultiSelectProps> = ({
   disabled = false,
 }) => {
   const { t, locale } = useI18n();
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const add = (code: string) => {
     if (code && !value.includes(code)) onChange([...value, code]);
   };
-  const remove = (code: string) => onChange(value.filter((c) => c !== code));
+  const remove = (code: string) => {
+    // The pressed chip goes away: focus moves to the select, not to the top of the page.
+    rootRef.current?.querySelector<HTMLElement>('[aria-haspopup="listbox"]')?.focus();
+    onChange(value.filter((c) => c !== code));
+  };
 
   const label = (code: string) =>
     code === 'OTHER' ? t('country.other', 'Other') : getCountryName(code, locale);
@@ -55,7 +60,7 @@ const CountryMultiSelect: React.FC<CountryMultiSelectProps> = ({
     .map((c) => ({ value: c.code, label: label(c.code), icon: c.flag }));
 
   return (
-    <div className={styles.root} role="group" aria-label={ariaLabel}>
+    <div ref={rootRef} className={styles.root} role="group" aria-label={ariaLabel}>
       {value.length > 0 && (
         <ul className={styles.chips}>
           {value.map((code) => (

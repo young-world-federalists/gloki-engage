@@ -69,6 +69,6 @@
   &::after {
     content: '';
     position: absolute;
-    inset: -6px 0;
+    inset: -7px 0; // measured from inside the 1px border: 30 + 14 = 44
   }
 }
