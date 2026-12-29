@@ -5,7 +5,7 @@ import { useT } from '../../i18n';
 import { communityAccess, communityEdition, letIn, myOpenInvitations, takeBackInvitation } from '../../services/contracts/glokiEngageCommunity';
 import { agentInRequest, knockInParams, nameInParams, requestInParams } from '../../utils/joinRequest';
 import styles from './LetIn.module.scss';
-import { errorText, reportError } from '../../services/errorText';
+import { failureText, reportError } from '../../services/errorText';
 import { useRequesterSummaries, useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { vouch } from '../../services/verificationRegistry';
 import { refreshKnocks } from '../../hooks/useDoorKnocks';
@@ -128,7 +128,7 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
       });
     } catch (err) {
       reportError('LetIn', err);
-      setOutcome({ tone: 'error', text: t('members.letIn.failed', "They were not let in. {error}", { error: errorText(err, t) }) });
+      setOutcome({ tone: 'error', text: failureText(err, t, (error) => t('members.letIn.failed', "They were not let in. {error}", { error })) });
     } finally {
       setBusy(false);
     }
@@ -147,7 +147,7 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
       });
     } catch (err) {
       reportError('LetIn.takeBack', err);
-      setTakenBack({ tone: 'error', text: t('members.invites.failed', 'Not every invitation was taken back. {error}', { error: errorText(err, t) }) });
+      setTakenBack({ tone: 'error', text: failureText(err, t, (error) => t('members.invites.failed', 'Not every invitation was taken back. {error}', { error })) });
     } finally {
       // What is left, whichever way it went: one may have been used meanwhile.
       setOpen(await myOpenInvitations(communityId).catch(() => open));
@@ -165,7 +165,7 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
       setVouchOutcome({ tone: 'success', text: t('members.letIn.vouched', 'You vouched for them. They will see it on their Get verified page.') });
     } catch (err) {
       reportError('LetIn.vouch', err);
-      setVouchOutcome({ tone: 'error', text: t('members.letIn.vouchFailed', 'Your vouch was not recorded. {error}', { error: errorText(err, t) }) });
+      setVouchOutcome({ tone: 'error', text: failureText(err, t, (error) => t('members.letIn.vouchFailed', 'Your vouch was not recorded. {error}', { error })) });
     } finally {
       setVouching(false);
     }

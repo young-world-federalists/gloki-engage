@@ -15,7 +15,7 @@ import { Banner, Button } from '../shared';
 import { joinRequestLink } from '../../utils/joinRequest';
 import { secretVoteOffered } from '../../services/secretVote';
 import { ensureBallotPaper } from '../../services/contracts/secretBallot';
-import { errorKind, errorText, reportError } from '../../services/errorText';
+import { errorKind, failureText, reportError } from '../../services/errorText';
 import {
   INVITE_PARAM,
   forgetInvite,
@@ -107,17 +107,9 @@ const JoinCommunity: React.FC = () => {
     navigate('/welcome', { replace: true });
   }, [linked, digitalAgentProfileChecked, digitalAgentProfile, navigate]);
 
-  // `whole`: the message is already the full sentence to show, with no "Couldn't join" before it.
-  const failJoin = (message: string, whole = false) => {
+  const failJoin = (message: string) => {
     setIsJoining(false);
-    if (whole) {
-      showAlert(message, { title: t('common.errorTitle', 'Something went wrong') });
-      return;
-    }
-    showAlert(
-      t('join.failed', "Couldn't join this community: {error}", { error: message }),
-      { title: t('common.errorTitle', 'Something went wrong') },
-    );
+    showAlert(message, { title: t('common.errorTitle', 'Something went wrong') });
   };
 
   // Joined: nothing is left to ask, and the invitation has done its work.
@@ -205,14 +197,14 @@ const JoinCommunity: React.FC = () => {
       if (!/refused/i.test(message)) {
         reportError('JoinCommunity', error);
         // Said once: either "could not be reached", or "Couldn't join" with one plain reason.
-        if (errorKind(error) === 'network') failJoin(t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.'), true);
-        else failJoin(errorText(error, t));
+        if (errorKind(error) === 'network') failJoin(t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.'));
+        else failJoin(failureText(error, t, (reason) => t('join.failed', "Couldn't join this community: {error}", { error: reason })));
       } else if (open === null) {
-        failJoin(t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.'), true);
+        failJoin(t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.'));
       } else if (open) {
         // An open community refuses only a join made for another version of it. This invitation has ended.
         forgetInviteTo(contract);
-        failJoin(t('join.olderVersion', 'This community was created with an earlier version of the app, and can no longer take new members. Ask its founder to create it again.'), true);
+        failJoin(t('join.olderVersion', 'This community was created with an earlier version of the app, and can no longer take new members. Ask its founder to create it again.'));
       } else {
         // A members-only community lets in only people a member has named.
         setIsJoining(false);

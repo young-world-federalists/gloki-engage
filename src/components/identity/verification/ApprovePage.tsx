@@ -10,7 +10,7 @@ import { useRequesterSummaries, useVerificationRegistry } from '../../../hooks/u
 import { respondToRequest, type VouchRequest } from '../../../services/verification';
 import { resetCandidate } from '../../../services/verificationRegistry';
 import { inTap } from '../../../services/ibc';
-import { errorText, reportError } from '../../../services/errorText';
+import { failureText, reportError } from '../../../services/errorText';
 import { nameOrNull, shortId } from './personName';
 import pages from './VerificationPages.module.scss';
 import styles from './ApprovePage.module.scss';
@@ -38,7 +38,7 @@ const ApprovePage: React.FC = () => {
   // All three hold a request id, so a list that is read again cannot replay them on another card.
   const [answering, setAnswering] = useState<{ id: string; approve: boolean } | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
-  const [failed, setFailed] = useState<{ id: string; error: string } | null>(null);
+  const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
   const [freeing, setFreeing] = useState(false);
   const [freeFailed, setFreeFailed] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
@@ -72,7 +72,7 @@ const ApprovePage: React.FC = () => {
       await respondToRequest(ctx, request.id, approve);
     } catch (err) {
       reportError('ApprovePage.respond', err);
-      setFailed({ id: request.id, error: errorText(err, t) });
+      setFailed({ id: request.id, text: failureText(err, t, (error) => t('verification.approve.failed', 'Your answer was not saved. {error}', { error })) });
       setAnswering(null);
       return;
     }
@@ -105,7 +105,7 @@ const ApprovePage: React.FC = () => {
       toast.show({ tone: 'success', message: t('council.b.held.freed', 'The place is free. Someone else can ask now.') });
     } catch (err) {
       reportError('ApprovePage.freePlace', err);
-      setFreeFailed(errorText(err, t));
+      setFreeFailed(failureText(err, t, (error) => t('council.b.held.failed', 'The place was not freed. {error}', { error })));
     } finally {
       await refetch().catch(() => undefined);
       setFreeing(false);
@@ -161,7 +161,7 @@ const ApprovePage: React.FC = () => {
                 {t('council.b.held.note', 'If you free the place, their requests and any vouches they have are removed. They can ask again.')}
               </p>
               {freeFailed && (
-                <Banner tone="error">{t('council.b.held.failed', 'The place was not freed. {error}', { error: freeFailed })}</Banner>
+                <Banner tone="error">{freeFailed}</Banner>
               )}
               <div className={styles.actions}>
                 <Button size="md" variant="secondary" loading={freeing} disabled={!!answering} onClick={() => void inTap(freePlace)}>
@@ -231,7 +231,7 @@ const ApprovePage: React.FC = () => {
                 )}
                 {failed?.id === request.id && (
                   <Banner tone="error">
-                    {t('verification.approve.failed', 'Your answer was not saved. {error}', { error: failed.error })}
+                    {failed.text}
                   </Banner>
                 )}
                 <div className={styles.actions}>

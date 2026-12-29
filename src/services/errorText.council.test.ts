@@ -1,7 +1,7 @@
 // What an error says to the person, and which errors mean "the node was not reached" (npm run test:council).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coded, errorKind, errorText, isUnreachable } from './errorText.ts';
+import { coded, errorKind, errorText, failureText, isUnreachable } from './errorText.ts';
 
 const english = (_key: string, words?: string) => words ?? '';
 
@@ -20,4 +20,10 @@ test('an answer that was lost never says that nothing went through', () => {
   const lost = coded('no answer from the node', 'no-answer', new TypeError('Failed to fetch'));
   assert.equal(errorKind(lost), 'noAnswer');
   assert.match(errorText(lost, english), /We do not know if it went through/);
+});
+
+test('what did not happen is said only where that is known', () => {
+  const said = (err: unknown) => failureText(err, english, (error) => `Your request was not sent. ${error}`);
+  for (const code of ['no-answer', 'closed'] as const) assert.equal(said(coded('x', code)), errorText(coded('x', code), english));
+  for (const code of ['dismissed', 'unreachable', 'refused', 'blocked'] as const) assert.match(said(coded('x', code)), /^Your request was not sent\. ./);
 });

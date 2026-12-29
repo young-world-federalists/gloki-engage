@@ -104,6 +104,16 @@ export function errorText(err: unknown, t: TFunction): string {
   }
 }
 
+/**
+ * `errorText` after a sentence that says what did not happen (`notDone`, given that text to end with).
+ * Where nobody knows whether it went through, that sentence could be false and would contradict the
+ * next one: then the plain sentence stands alone.
+ */
+export function failureText(err: unknown, t: TFunction, notDone: (error: string) => string): string {
+  const error = errorText(err, t);
+  return ['noAnswer', 'windowClosed'].includes(errorKind(err)) ? error : notDone(error);
+}
+
 /** For the console only. Nothing on screen. */
 export function reportError(tag: string, err: unknown): void {
   console.error(`[${tag}]`, err);

@@ -36,7 +36,7 @@ import CommunityHome from '../components/community/CommunityHome';
 import UnfinishedCommunity from '../components/community/UnfinishedCommunity';
 import { inviteMessage } from '../utils/inviteMessage';
 import { INVITATION_DAYS, withdrawInvitation } from '../services/contracts/glokiEngageCommunity';
-import { errorKind, errorText, reportError } from '../services/errorText';
+import { errorKind, failureText, reportError } from '../services/errorText';
 
 // ─── Collab page wrapper ────────────────────
 const CollabPage: React.FC<{ communityId: string }> = ({ communityId }) => {
@@ -327,7 +327,7 @@ const CommunityView: React.FC = () => {
         // Closing the node's window is a choice, not a failure.
         if (['declined', 'windowClosed'].includes(errorKind(err))) return;
         reportError('CommunityView.invite', err);
-        showAlert(t('community.inviteFailed', 'The invitation was not made. {error}', { error: errorText(err, t) }));
+        showAlert(failureText(err, t, (error) => t('community.inviteFailed', 'The invitation was not made. {error}', { error })));
         return;
       }
       if (extras.key || extras.edition === 1) {
