@@ -17,10 +17,12 @@ import { ensureBallotPaper } from '../../services/contracts/secretBallot';
 import { errorKind, errorText, reportError } from '../../services/errorText';
 import {
   INVITE_PARAM,
+  forgetInvite,
   forgetInviteTo,
   hasAskedToJoin,
   hasKnocked,
   inviteFromText,
+  inviteToShow,
   noteAskedToJoin,
   noteKnocked,
   parseInvite,
@@ -59,10 +61,11 @@ const JoinCommunity: React.FC = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const linkCode = params.get(INVITE_PARAM) ?? '';
-  // The invitation the page was opened with, or the one the person opened before they had a profile.
-  const [linked] = useState<Invite | null>(() => parseInvite(linkCode, window.location.hash) ?? pendingInvite());
-  const brokenLink = !!linkCode && !parseInvite(linkCode);
+  const linkCode = params.get(INVITE_PARAM);
+  // The invitation the page was opened with; only when the address names none, the one the person
+  // opened before they had a profile.
+  const [linked, setLinked] = useState<Invite | null>(() => inviteToShow(linkCode, window.location.hash, pendingInvite));
+  const brokenLink = linkCode !== null && !parseInvite(linkCode);
   const [scannedData, setScannedData] = useState<string>('');
   const [parsedInvite, setParsedInvite] = useState<Invite | null>(linked);
   const [isJoining, setIsJoining] = useState(false);
@@ -86,6 +89,11 @@ const JoinCommunity: React.FC = () => {
       mounted.current = false;
     };
   }, []);
+
+  // A link opened now takes the place of an invitation kept from before.
+  useEffect(() => {
+    if (linkCode !== null && linked && pendingInvite()) rememberInvite(linked);
+  }, [linkCode, linked]);
 
   // A newcomer gives their name first: the member list shows members by it. The welcome steps
   // bring them back here with the invitation.
@@ -166,6 +174,13 @@ const JoinCommunity: React.FC = () => {
     if (!parsedInvite || !serverUrl || !publicKey) return;
     const { server, agent, contract } = parsedInvite;
     if (!server || !agent || !contract) return;
+    // A pasted or scanned invitation too: the name first, or the member list shows none for good.
+    if (!digitalAgentProfile) {
+      if (!digitalAgentProfileChecked) return;
+      rememberInvite(parsedInvite);
+      navigate('/welcome');
+      return;
+    }
     setIsJoining(true);
     setAskIn(null);
     // Their node lists the community before the join is finished: this press finishes it.
@@ -195,7 +210,8 @@ const JoinCommunity: React.FC = () => {
       } else if (open === null) {
         failJoin(t('join.unreachable', 'The community could not be reached to finish joining. Try again in a moment.'), true);
       } else if (open) {
-        // An open community refuses only a join made for another version of it.
+        // An open community refuses only a join made for another version of it. This invitation has ended.
+        forgetInviteTo(contract);
         failJoin(t('join.olderVersion', 'This community was created with an earlier version of the app, and can no longer take new members. Ask its founder to create it again.'), true);
       } else {
         // A members-only community lets in only people a member has named.
@@ -360,6 +376,25 @@ const JoinCommunity: React.FC = () => {
     };
   }, [holdsLinked, linked, navigate, publicKey, settle, startWaiting]);
 
+  // The person does not want this invitation (now): the page offers to paste or scan another one.
+  // Opening its link again brings it back, with the wait where it was.
+  const putAside = () => {
+    stopWaiting();
+    forgetInvite();
+    setLinked(null);
+    setParsedInvite(null);
+    setAskIn(null);
+    setMissedCheck(false);
+    setScannedData('');
+    setDecodedData('');
+    navigate('/identity/join', { replace: true });
+  };
+  const anotherButton = (
+    <Button variant="ghost" disabled={isJoining || isResetting} onClick={putAside}>
+      {t('join.useAnother', 'Use another invitation')}
+    </Button>
+  );
+
   // When user manually enters data, treat it as decoded JSON with only the three fields
   const handleManualInput = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = event.target.value;
@@ -414,6 +449,7 @@ const JoinCommunity: React.FC = () => {
               >
                 {joinLabel}
               </Button>
+              {anotherButton}
             </div>
           </section>
         </div>
@@ -510,6 +546,7 @@ const JoinCommunity: React.FC = () => {
             <Button variant="ghost" loading={isJoining || isResetting} onClick={handleJoinCommunity}>
               {t('join.wait.now', 'I have been let in, join now')}
             </Button>
+            {anotherButton}
           </section>
         </div>
         {alertElement}
@@ -538,7 +575,6 @@ const JoinCommunity: React.FC = () => {
               id="qrData"
               value={decodedData}
               onChange={handleManualInput}
-              placeholder={'{\n  "server": "https://...",\n  "agent": "abc123...",\n  "contract": "def456..."\n}'}
               className={`input-field ${styles.scrollXNoWrap}`}
               rows={6}
             />
@@ -575,6 +611,7 @@ const JoinCommunity: React.FC = () => {
             leftIcon={<CheckCircle size={16} />}
             loading={isJoining || isResetting}
             disabled={
+              !digitalAgentProfileChecked ||
               !parsedInvite ||
               !parsedInvite?.server ||
               !parsedInvite?.agent ||

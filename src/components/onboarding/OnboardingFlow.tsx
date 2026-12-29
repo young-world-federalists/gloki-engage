@@ -174,7 +174,15 @@ const OnboardingFlow: React.FC = () => {
                 : t('onboarding.alreadyDone.lead', 'Your profile is ready. Go to your communities, or do the welcome guide again.')}
             </p>
             <div className={styles.doneActions}>
-              <Button fullWidth onClick={() => navigate(exploreTo)}>
+              {/* The page was loaded again after the profile was saved: the way back to the invitation, as on the last step. */}
+              {invite && !isPilot && (
+                <Button fullWidth onClick={() => navigate(invitePath(invite))}>
+                  {invite.name
+                    ? t('onboarding.ready.joinNamed', 'Continue to {name}', { name: invite.name })
+                    : t('onboarding.ready.join', 'Continue to the community')}
+                </Button>
+              )}
+              <Button variant={invite && !isPilot ? 'secondary' : 'primary'} fullWidth onClick={() => navigate(exploreTo)}>
                 {isBeta ? t('beta.forum.open', 'Open the forum') : t('onboarding.cta.explore', 'Explore Gloki')}
               </Button>
               {/* The beta only: elsewhere being verified is never the next step (council plan, 25 Dec 2026). */}
