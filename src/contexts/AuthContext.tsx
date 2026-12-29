@@ -10,6 +10,9 @@ import { eventStreamService } from '../services/eventStream';
 import { endSession, resume, signIn, signOut } from '../services/ibc';
 import { isUnreachable } from '../services/errorText';
 import { parseStoredUser, readStoredUser } from '../services/storedUser';
+import { forgetInvite } from '../utils/inviteMessage';
+// The one small module, not the pilot's whole facade: this file is in every build's first load.
+import { forgetInvite as forgetRoundInvite } from '../services/pilot/invite';
 import { clearOrganization } from '../services/organizationActor';
 import { notifyOrganizationChanged } from '../hooks/useOrganization';
 import { clearAllDrafts } from '../services/drafts';
@@ -168,6 +171,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     store('user', null);
     store(SIGNED_OUT_KEY, String(Date.now()));
     store(SIGNED_OUT_KEY, null);
+    // An invitation not finished yet can hold a key that lets one person in: not for the next person.
+    forgetInvite();
+    forgetRoundInvite();
     // The person a newcomer came to ask is kept for the tab: not for the next person.
     clearPendingAsk();
     // The door they joined through is spent. Left behind, it would open "Create
