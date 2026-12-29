@@ -35,6 +35,7 @@ import { isDemoDataMode } from './dataMode';
 import { coded, errorCode } from './errorText';
 import { CLIENT_FIRST_DELAY_MS, reconnectPacer, visibilityCatchUp } from './liveSync';
 import { readGates } from './readGate';
+import { withTimeLimit } from '../utils/timeLimit';
 
 /** Where a contract lives: a node, and the agent there whose copy is read. */
 export interface ContractHost {
@@ -56,6 +57,10 @@ export interface ContractSource {
 
 /** The name the node's page shows the user, next to the app's site. */
 const APP_NAME = 'Gloki';
+
+/** How long a session's first questions to the node may take: one that hangs must end in words, not in a spinner. */
+const NODE_ANSWERS_WITHIN_MS = 20_000;
+const LIST_ANSWERS_WITHIN_MS = 30_000;
 
 let app: IbcApp | null = null;
 let held: Map<string, ContractSummary> | null = null;
@@ -455,7 +460,7 @@ export async function openNode(node: string): Promise<void> {
   app?.ibc?.close();
   held = null;
   forgetSharedReads();
-  app = await IbcApp.open(origin, { name: APP_NAME });
+  app = await withTimeLimit(IbcApp.open(origin, { name: APP_NAME }), NODE_ANSWERS_WITHIN_MS);
 }
 
 /**
@@ -526,7 +531,7 @@ export async function myContracts(refresh = false): Promise<ContractSummary[]> {
 async function holdings(refresh = false): Promise<Map<string, ContractSummary>> {
   if (held && !refresh) return held;
   if (!heldLoading) {
-    heldLoading = connected().ibc!.contracts()
+    heldLoading = withTimeLimit(connected().ibc!.contracts(), LIST_ANSWERS_WITHIN_MS)
       .then((list) => {
         held = new Map(list.map((c) => [c.id, c]));
         return held;
