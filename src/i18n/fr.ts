@@ -1023,12 +1023,12 @@ const fr: Dictionary = {
 
   // ── Voting mechanisms ──────────────────────────────────────────────────
   'mechanisms.problem.heading': 'Est-ce un problème partagé ?',
-  'mechanisms.problem.second': 'J’appuie',
+  'mechanisms.problem.second': 'Je soutiens',
   'mechanisms.problem.notForMe': 'Pas pour moi',
-  'mechanisms.problem.youSeconded': 'Vous avez appuyé ceci',
+  'mechanisms.problem.youSeconded': 'Vous avez soutenu ceci',
   'mechanisms.problem.youDeclined': 'Vous avez indiqué « pas pour moi »',
   'mechanisms.problem.tapToUndo': 'Appuyez de nouveau pour annuler.',
-  'mechanisms.problem.secondedCount': '{n} appuis',
+  'mechanisms.problem.secondedCount': '{n} soutiens',
   'mechanisms.problem.moreNeeded': 'encore {n}',
   'mechanisms.problem.thresholdMet': 'Assez de personnes sont d’accord',
   'mechanisms.problem.evidence': 'Preuves',
