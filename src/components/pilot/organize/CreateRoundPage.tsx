@@ -102,8 +102,10 @@ const CreateRoundForm: React.FC<{ me: string; community: string }> = ({ me, comm
         storeUnfinished(me, community, kept);
         setUnfinished(kept);
       } else {
-        setError(isUnsure(err)
-          // Its rules come last, so no round stands yet; loading the page again would lose the text and show nothing.
+        // Loading the page again would lose what was typed and show nothing. Without `unfinished` no round stands
+        // yet, because its rules come last; with it only the rules were sent, and they are the same sent twice.
+        if (isUnsure(err) && unfinished) setError(t('pilot.organize.create.rulesNoAnswer', 'We did not get an answer, so we do not know if the rules are saved. Press “Save the rules” once more. Doing it twice changes nothing.'));
+        else setError(isUnsure(err)
           ? t('pilot.organize.create.noAnswer', 'We did not get an answer, so the round is not finished. What you typed is still here. Press “Create the round” once more. An unfinished copy may stay behind in the community. It is not a round, and nobody can vote in it.')
           : organizerErrorText(t, err));
       }

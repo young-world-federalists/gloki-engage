@@ -17,6 +17,7 @@ const fr: Dictionary = {
   'pilot.organize.create.unfinished': "Personne ne peut l’ouvrir avant cela. Vérifiez les dates et les règles sur cette page, puis enregistrez-les. Cela ne crée pas un deuxième tour.",
   'pilot.organize.create.noAnswer': "Nous n’avons pas reçu de réponse, le tour n’est donc pas terminé. Ce que vous avez écrit est toujours ici. Appuyez encore une fois sur « Créer le tour ». Une copie inachevée peut rester dans la communauté. Ce n’est pas un tour, et personne ne peut y voter.",
   'pilot.organize.fixAbove': "Quelque chose est à revoir plus haut. C’est indiqué en rouge.",
+  'pilot.organize.create.rulesNoAnswer': "Nous n’avons pas reçu de réponse, nous ne savons donc pas si les règles sont enregistrées. Appuyez encore une fois sur «\u00a0Enregistrer les règles\u00a0». Le faire deux fois ne change rien.",
   'pilot.organize.create.saveRules': "Enregistrer les règles",
   'pilot.organize.create.submit': "Créer le tour",
   'pilot.organize.create.saving': "Cela prend plusieurs secondes. Votre serveur peut vous demander de confirmer. Gardez cette page ouverte.",
