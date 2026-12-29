@@ -256,23 +256,27 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
 /**
  * A finished secret vote counted again on this device (services/contracts/
  * secretBallot.ts, recountPoll): `agrees`, `differs`, or null while it runs,
- * before the result is out, or when it could not be done (the result then
- * stands as the ledger shows it, without this device's word for it).
+ * before the result is out, or when this device cannot say either (the result
+ * then stands as the ledger shows it, without this device's word for it).
  */
 export function useRecount(view: SecretVoteView | null): 'agrees' | 'differs' | null {
-  const [found, setFound] = useState<{ key: string; agrees: boolean } | null>(null);
+  const [found, setFound] = useState<{ key: string; verdict: 'agrees' | 'differs' | null } | null>(null);
   const state = view?.phase === 'results' ? view.state : null;
-  const key = state?.poll ? `${state.link.contract}/${state.link.poll}/${state.poll.counted}/${state.poll.spoiled}` : '';
+  // Everything the page shows of the count: other totals are counted again.
+  const key = state?.poll
+    ? [state.link.contract, state.link.poll, state.poll.counted, state.poll.spoiled, state.poll.totals.join(), state.commitments.join()].join('/')
+    : '';
   useEffect(() => {
     if (!state || !key) return undefined;
     let cancelled = false;
     recountPoll(state).then(
-      (r) => { if (!cancelled) setFound({ key, agrees: r.agrees }); },
+      // Ballots only their voter could open, or that nobody opened in time: neither "every ballot checks out" nor "a different result".
+      (r) => { if (!cancelled) setFound({ key, verdict: r.agrees ? (r.byHand ? null : 'agrees') : r.left ? null : 'differs' }); },
       (err: unknown) => console.error('Failed to count the vote again:', err),
     );
     return () => { cancelled = true; };
     // A new reading of the same result asks nothing new.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return found && found.key === key ? (found.agrees ? 'agrees' : 'differs') : null;
+  return found && found.key === key ? found.verdict : null;
 }
