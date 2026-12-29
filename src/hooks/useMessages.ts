@@ -36,7 +36,9 @@ export function useMessages(): Loaded & { loading: boolean; reload: () => void }
     };
     void read()
       .then((next) => {
-        if (mine === turn.current) setLoaded(next);
+        if (mine !== turn.current) return;
+        // Their own node did not answer: a list already shown stays, as after any failed read.
+        setLoaded((before) => (next.status === 'unreachable' && before.status === 'on' ? { ...before, failed: true } : next));
       })
       // What was shown before stays, with the failure said.
       .catch(() => {

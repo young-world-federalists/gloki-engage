@@ -8,14 +8,28 @@ import { useFailure } from '../../hooks/useFailure';
 import { accept, decline } from '../../services/messages';
 import type { MessageRequest } from '../../services/messages/types';
 import { formatDateTime } from '../../utils/formatDateTime';
-import ReportSheet from './ReportSheet';
+import { focusMainOnLeave } from '../../utils/focusMain';
+import type { ReportLine } from './ReportSheet';
 import { useBlocking } from './useBlocking';
 import { usePeerName } from './usePeerName';
 import { conversationPath } from './paths';
 import styles from './Messages.module.scss';
 
+export interface Reported {
+  peer: string;
+  name: string;
+  lines: ReportLine[];
+}
+
+interface RequestCardProps {
+  request: MessageRequest;
+  onDone: () => void;
+  /** Opens the report. The page holds the sheet: "Also block" takes this card away while it is open. */
+  onReport: (reported: Reported) => void;
+}
+
 /** Someone's first message: nothing is answered until the reader chooses. */
-const RequestCard: React.FC<{ request: MessageRequest; onDone: () => void }> = ({ request, onDone }) => {
+const RequestCard: React.FC<RequestCardProps> = ({ request, onDone, onReport }) => {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const fail = useFailure();
@@ -24,7 +38,6 @@ const RequestCard: React.FC<{ request: MessageRequest; onDone: () => void }> = (
   const { showConfirm, alertElement: confirmElement } = useAlert();
   const [busy, setBusy] = useState<'accept' | 'delete' | null>(null);
   const [badKey, setBadKey] = useState(false);
-  const [reporting, setReporting] = useState(false);
   const { from } = request;
   const name = nameOf(from);
 
@@ -44,8 +57,8 @@ const RequestCard: React.FC<{ request: MessageRequest; onDone: () => void }> = (
 
   const onDelete = async () => {
     const yes = await showConfirm(
-      t('people.messages.deleteConfirm', 'Delete this request? {name} is not told.', { name }),
-      { confirmLabel: t('people.messages.delete', 'Delete'), destructive: true },
+      t('people.messages.deleteBody', '{name} is not told.', { name }),
+      { title: t('people.messages.deleteTitle', 'Delete this request?'), confirmLabel: t('people.messages.delete', 'Delete'), destructive: true },
     );
     if (!yes) return;
     setBusy('delete');
@@ -60,7 +73,7 @@ const RequestCard: React.FC<{ request: MessageRequest; onDone: () => void }> = (
   };
 
   return (
-    <div className={styles.request}>
+    <div className={styles.request} ref={focusMainOnLeave}>
       <PersonName id={from} name={name} className={styles.person} />
       {request.community && (
         <p className={styles.note}>{t('people.messages.bothIn', 'You and {name} are both in {community}.', { name, community: request.community })}</p>
@@ -92,18 +105,14 @@ const RequestCard: React.FC<{ request: MessageRequest; onDone: () => void }> = (
           {t('people.messages.block', 'Block')}
         </Button>
         {!request.reopened && (
-          <Button variant="ghost" onClick={() => setReporting(true)}>{t('people.messages.report', 'Report')}</Button>
+          <Button
+            variant="ghost"
+            onClick={() => onReport({ peer: from, name, lines: [{ id: request.thread, mine: false, text: request.text, at: request.at }] })}
+          >
+            {t('people.messages.report', 'Report')}
+          </Button>
         )}
       </div>
-      {reporting && (
-        <ReportSheet
-          peer={from}
-          name={name}
-          lines={[{ id: request.thread, mine: false, text: request.text, at: request.at }]}
-          onClose={() => setReporting(false)}
-          onBlocked={onDone}
-        />
-      )}
       {alertElement}
       {confirmElement}
     </div>

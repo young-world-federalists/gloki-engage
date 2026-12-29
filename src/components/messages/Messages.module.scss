@@ -305,6 +305,12 @@
   overflow-wrap: anywhere;
 }
 
+// A failure in a full screen sheet, on its own line over the buttons.
+.failure {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .over {
   color: $error-text;
 }
