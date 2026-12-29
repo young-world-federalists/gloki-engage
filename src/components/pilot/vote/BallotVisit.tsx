@@ -319,8 +319,8 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
         title={t('pilot.vote.noPaper.title', 'This device has no ballot for this round')}
         actions={<Button onClick={() => navigate(paths.roundPath(ref))}>{t('pilot.vote.toHome', 'Back to the round')}</Button>}
       >
-        <p>{t('pilot.vote.noPaper.other', 'If you joined on another device or in another browser, your ballot paper is there. Vote from the device and browser you joined with.')}</p>
         {fromIcon(t) && <p>{fromIcon(t)}</p>}
+        <p>{t('pilot.vote.noPaper.other', 'If you joined on another device or in another browser, your ballot paper is there. Vote from the device and browser you joined with.')}</p>
         <p>{t('pilot.vote.noPaper.late', 'If you joined after voting opened, you cannot vote in this round. The list of voters was fixed when voting opened. You can still follow the round and see the result.')}</p>
         <p>{t('pilot.vote.noPaper.neither', 'If neither is true, tell the organizer. You may be missing from the list of voters.')}</p>
       </Notice>
