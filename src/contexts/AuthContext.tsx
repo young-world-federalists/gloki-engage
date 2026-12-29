@@ -10,7 +10,7 @@ import { hydratePreferences } from '../store/slices/preferencesSlice';
 import { eventStreamService } from '../services/eventStream';
 import { endSession, resume, signIn, signOut } from '../services/ibc';
 import { isUnreachable } from '../services/errorText';
-import { parseStoredUser, readStoredUser } from '../services/storedUser';
+import { KEY_FORGOTTEN_KEY, parseStoredUser, readStoredUser } from '../services/storedUser';
 import { forgetInvite } from '../utils/inviteMessage';
 // The one small module, not the pilot's whole facade: this file is in every build's first load.
 import { forgetInvite as forgetRoundInvite } from '../services/pilot/invite';
@@ -215,6 +215,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       ])
       : Promise.resolve();
     void forgotten.then(signOut).finally(() => {
+      store(KEY_FORGOTTEN_KEY, String(Date.now()));
+      store(KEY_FORGOTTEN_KEY, null);
       clearAllDrafts(); // again: a form closing may have kept its words
       window.location.reload();
     });

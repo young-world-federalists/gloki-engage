@@ -13,9 +13,9 @@ import { getBetaDoor } from '../components/onboarding/betaDoor';
 import { accountKindLabel } from '../components/onboarding/accountKinds';
 import ProvenanceLine from '../components/identity/ProvenanceLine';
 import SignedOutTop from '../components/identity/SignedOutTop';
-import { openNode } from '../services/ibc';
+import { endSession, openNode } from '../services/ibc';
 import { isUnreachable } from '../services/errorText';
-import { readStoredUser } from '../services/storedUser';
+import { KEY_FORGOTTEN_KEY, readStoredUser } from '../services/storedUser';
 import { openedRoundInvite, pilotSignIn } from '../components/pilot/join/signIn';
 import InviteOnlyNote from '../components/pilot/join/InviteOnlyNote';
 import { APPLICATION_SERVER_URL } from '../services/applicationServer';
@@ -236,6 +236,17 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     prepareNode(serverUrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Another tab's sign-out deleted the key this page prepared: prepare a new one, which the browser keeps.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== KEY_FORGOTTEN_KEY || e.newValue === null || isSigningIn) return;
+      endSession();
+      prepareNode(serverUrl);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [serverUrl, isSigningIn]);
 
   const handleServerUrlSelect = (url: string) => {
     setServerUrl(url);
