@@ -12,3 +12,6 @@ Start three local nodes on ports 2611, 2612 and 2613 (`tools/ibc-check/README.md
 - `node tools/messages-check/devices.mjs`: a new phone, a stolen code, the copy, and faults between storing and sending.
 
 Run them one after the other: they share the nodes.
+
+`memory.mjs` needs no node: the same service over the four contracts written again in memory, with nodes that can be
+away. `src/services/messages/engine.test.ts` uses it (`npm run test:messages`). Keep it in step with `sol/`.

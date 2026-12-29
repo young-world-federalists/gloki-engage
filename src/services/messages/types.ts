@@ -69,6 +69,11 @@ export interface ConversationView {
   hasEarlier: boolean;
   /** This browser could not take new messages in. They are not lost: it tries again. */
   stuck: boolean;
+  /**
+   * The server that keeps the conversation, or the reader's own, did not answer:
+   * the lines are what this browser keeps, and what waits. `stuck` is true then too.
+   */
+  hostAway?: boolean;
 }
 
 export interface DeviceNotice {

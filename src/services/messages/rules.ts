@@ -42,7 +42,11 @@ export interface Notes {
   blocked: Block[];
   /** Threads of requests (or paused conversations) the person deleted. */
   declined: string[];
-  /** Threads set aside when the person started again without their code. */
+  /**
+   * Threads set aside when the person started again without their code. Where a
+   * thread could not be read then, the conversation's contract id stands in its
+   * place, and the thread is added once it can be.
+   */
   paused: string[];
   /** Paused threads taken up again: kept apart, so that a merge cannot set them aside twice. */
   resumed: string[];
@@ -121,6 +125,9 @@ export const withUnblock = (notes: Notes, peer: string, peerCount: number): Note
 
 export const withDeclined = (notes: Notes, thread: string): Notes =>
   mergeNotes(notes, { ...emptyNotes(), declined: [thread.toLowerCase()] });
+
+export const withPaused = (notes: Notes, thread: string): Notes =>
+  mergeNotes(notes, { ...emptyNotes(), paused: [thread.toLowerCase()] });
 
 export const withResumed = (notes: Notes, thread: string): Notes =>
   mergeNotes(notes, { ...emptyNotes(), resumed: [thread.toLowerCase()] });
@@ -299,6 +306,30 @@ export function unreadCount(notes: Notes, peer: string, read: number, peerCount:
 export type StoredLine =
   | { sender: 'me' | 'them'; seq: number; at: number; text: string }
   | { sender: 'me' | 'them'; seq: number; at: number; failed: 'cannot-open' | 'newer-app' | 'not-yet' | 'elsewhere' };
+
+export type Kept = StoredLine & { mine: boolean };
+
+/**
+ * What a browser keeps of a conversation, in one list, for when the contract's
+ * own order cannot be read. By the senders' clocks (seconds), but never one
+ * side's messages out of their own order, and none later than now.
+ */
+export function keptLines(
+  mine: readonly { seq: number; sentAt: number; text?: string }[],
+  theirs: readonly { seq: number; sentAt: number; text?: string }[],
+  now: number,
+): Kept[] {
+  const inOrder = (rows: typeof mine) => [...rows].sort((a, b) => a.seq - b.seq);
+  const [me, them] = [inOrder(mine), inOrder(theirs)];
+  const out: Kept[] = [];
+  while (me.length || them.length) {
+    const own = !them.length || (!!me.length && me[0].sentAt <= them[0].sentAt);
+    const row = (own ? me : them).shift()!;
+    const base = { mine: own, sender: own ? 'me' : 'them', seq: row.seq, at: Math.min(row.sentAt * 1000, now) } as const;
+    out.push(row.text === undefined ? { ...base, failed: 'cannot-open' } : { ...base, text: row.text });
+  }
+  return out;
+}
 
 /**
  * A conversation's lines: what the contract holds (arrival order, the peer's

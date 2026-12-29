@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildLines, canWriteTo, emptyNotes, isBlocked, isHidden, isPaused, judgeRequest, keyChanged, keysForEpoch, lastShown,
+  buildLines, canWriteTo, emptyNotes, isBlocked, isHidden, isPaused, judgeRequest, keptLines, keyChanged, keysForEpoch, lastShown,
   mayWriteAgain, mergeNotes, messageAt, parseNotes, pickConversation, replacedPin, sharedCommunity, threadTaken,
-  unreadCount, withBlock, withDeclined, withResumed, withUnblock, type Intake, type WriteFacts,
+  unreadCount, withBlock, wasSetAside, withDeclined, withPaused, withResumed, withUnblock, type Intake, type WriteFacts,
 } from './rules.ts';
 import { cardIdFrom, cardMarker, visibleLanguages, withMarkers } from '../people/marker.ts';
 
@@ -210,4 +210,28 @@ test('a hidden message does not move the list', () => {
   assert.equal(lastShown(notes, H, stored)?.at, 20);
   assert.equal(lastShown(emptyNotes(), H, stored)?.at, 30);
   assert.equal(lastShown(notes, H, [stored[2]]), null);
+});
+
+test('what is kept, in one list: by the clocks, but each side in its own order, and none later than now', () => {
+  const row = (seq: number, sentAt: number, text?: string) => ({ seq, sentAt, text });
+  const says = (mine: ReturnType<typeof row>[], theirs: ReturnType<typeof row>[]) =>
+    keptLines(mine, theirs, 60_000).map((l) => [l.sender, l.seq, l.at, 'text' in l ? l.text : l.failed]);
+  assert.deepEqual(says([], []), []);
+  assert.deepEqual(says([row(2, 30, 'c'), row(1, 10, 'a')], [row(1, 20, 'b'), row(2, 40)]), [
+    ['me', 1, 10_000, 'a'], ['them', 1, 20_000, 'b'], ['me', 2, 30_000, 'c'], ['them', 2, 40_000, 'cannot-open'],
+  ]);
+  // Their clock went back, then far ahead.
+  assert.deepEqual(says([row(1, 25, 'mine')], [row(1, 20, 'x'), row(2, 5, 'y'), row(3, 9999, 'z')]), [
+    ['them', 1, 20_000, 'x'], ['them', 2, 5_000, 'y'], ['me', 1, 25_000, 'mine'], ['them', 3, 60_000, 'z'],
+  ]);
+});
+
+test('a conversation set aside by its contract id, then by its thread, is opened again by its thread alone', () => {
+  const thread = '0xAB';
+  let notes = withPaused(withPaused(emptyNotes(), '0xC0'), thread);
+  assert.deepEqual([wasSetAside(notes, '0xc0'), isPaused(notes, thread)], [true, true]);
+  notes = withResumed(notes, thread);
+  assert.equal(isPaused(notes, thread), false);
+  // A look that notes it again does not close it.
+  assert.equal(isPaused(withPaused(notes, thread), thread), false);
 });

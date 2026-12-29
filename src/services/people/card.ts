@@ -51,19 +51,32 @@ function cardFrom(id: string, owner: string, answer: unknown): PersonCardView | 
   };
 }
 
-/** A person's node and profile, from what was read before or from the reader's own community copies. */
+/**
+ * A person's node and profile, from what was read before or from the reader's
+ * own community copies. Null: they are in none of them. Throws with the code
+ * `unreachable` when one could not be read and the others do not name them.
+ */
 export async function findPointer(agent: string): Promise<Pointer | null> {
   const known = pointerOf(agent);
   if (known) return known;
-  for (const c of await myContracts()) {
+  let failure: unknown;
+  const mine = await myContracts().catch((err) => {
+    throw errorCode(err) ? err : coded('Your node did not answer', 'unreachable', err);
+  });
+  for (const c of mine) {
     if (c.role !== 'partner' || !isGlokiEngageCommunityContract({ contract: c.contract ?? '' })) continue;
     // One community that cannot be read says nothing about the others.
-    for (const m of await getCommunityMembers(c.id).catch(() => [])) {
+    const members = await getCommunityMembers(c.id).catch((err: unknown) => {
+      failure = err ?? true;
+      return [];
+    });
+    for (const m of members) {
       rememberPerson(m.agent, { node: m.address, profile: m.profile ?? '' });
     }
     const found = pointerOf(agent);
     if (found) return found;
   }
+  if (failure) throw coded('A community could not be read', 'unreachable', failure);
   return null;
 }
 
@@ -145,6 +158,7 @@ export async function savePage(about: string, links: string[]): Promise<void> {
   const profile = await findOwnProfileId();
   if (!profile) throw coded('Set up your profile first', 'not-found');
   const id = await ensureCard({ quiet: false });
-  await write(id, 'set_page', { text: about, urls: links });
+  // The link first: to a card with nothing on it, it shows nothing. So whichever step fails, the page is as it was.
   await setProfileMarker(profile, id);
+  await write(id, 'set_page', { text: about, urls: links });
 }
