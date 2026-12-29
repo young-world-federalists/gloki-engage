@@ -34,7 +34,7 @@ export const POLL_MS = 60_000;
  */
 export const ANSWER_SHARED_MS = 2000;
 /** A read started this short a time ago is the opening page's own first read, not a list's. */
-export const OPENING_OWN_MS = 200;
+const OPENING_OWN_MS = 200;
 
 /**
  * An issue page opens on a copy of the issue that a list may have read long
