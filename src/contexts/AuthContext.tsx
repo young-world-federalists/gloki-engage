@@ -9,7 +9,7 @@ import { buildNotificationsScope, hydrateNotifications } from '../store/slices/n
 import { eventStreamService } from '../services/eventStream';
 import { endSession, resume, signIn, signOut } from '../services/ibc';
 import { isUnreachable } from '../services/errorText';
-import { readStoredUser } from '../services/storedUser';
+import { parseStoredUser, readStoredUser } from '../services/storedUser';
 import { clearOrganization } from '../services/organizationActor';
 import { notifyOrganizationChanged } from '../hooks/useOrganization';
 import { clearAllDrafts } from '../services/drafts';
@@ -29,6 +29,9 @@ function store(key: string, value: string | null): void {
     /* the browser keeps nothing: a reload asks to sign in again */
   }
 }
+
+/** Tells this browser's other tabs that the person signed out here. Written and removed at once: only the event matters. */
+const SIGNED_OUT_KEY = 'gloki.signedOut';
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -106,6 +109,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       .finally(() => setIsLoading(false));
   }, [dispatch, storedUser]);
 
+  // Another tab signed out, or signed in as someone else: this one must not go
+  // on reading and posting as the person before. A fresh page starts as the
+  // browser now stands. A session another tab could not resume says nothing
+  // about this one, so an entry that is only gone is left alone.
+  const here = user.publicKey ?? (isLoading ? storedUser?.publicKey : null);
+  useEffect(() => {
+    if (!here) return undefined;
+    const me = here.toLowerCase();
+    const onStorage = (e: StorageEvent) => {
+      const now = e.key === 'user' ? parseStoredUser(e.newValue) : null;
+      const signedOut = e.key === SIGNED_OUT_KEY && e.newValue !== null;
+      if (!signedOut && (!now || now.publicKey.toLowerCase() === me)) return;
+      endSession();
+      clearPendingAsk();
+      clearAllDrafts();
+      window.location.reload();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [here]);
+
   // From a click: the user signs in on their node's page (a popup), which
   // creates their identity there if they are new.
   const login = async (serverUrl: string) => {
@@ -142,6 +166,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const logout = () => {
     store('user', null);
+    store(SIGNED_OUT_KEY, String(Date.now()));
+    store(SIGNED_OUT_KEY, null);
     // The person a newcomer came to ask is kept for the tab: not for the next person.
     clearPendingAsk();
     // The door they joined through is spent. Left behind, it would open "Create
