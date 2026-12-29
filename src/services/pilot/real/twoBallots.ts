@@ -123,6 +123,8 @@ interface Vote extends Pair {
   peers: number;
   /** Members with a ballot paper, none of whose papers is on the roll. */
   absent: number;
+  /** Everyone with a paper on the roll. */
+  voters: string[];
 }
 
 type Look = { vote: Vote } | { state: TwoBallotState };
@@ -215,6 +217,7 @@ async function look(ref: RoundRef): Promise<Look> {
       onRoll: (await enrolmentOf(pair.deciding.state, papers, agent)) === 'here',
       peers: crowd.peers,
       absent: crowd.absent,
+      voters: papers.papers.filter((p) => pair.deciding.state.commitments.includes(p.commitment)).map((p) => p.agent),
     };
   } catch (err) {
     if (err instanceof Error && err.name === NO_BALLOT_PAPERS) return without('unusable', link, 'this community has no ballot papers');
@@ -300,6 +303,7 @@ export function readTwoBallots(ref: RoundRef): Promise<TwoBallotState> {
       rollSize: vote.deciding.state.commitments.length,
       onRoll: vote.onRoll,
       absent: vote.absent,
+      voters: vote.voters,
       approval: stateOf(byKind(vote, 'approval')),
       quadratic: stateOf(byKind(vote, 'quadratic')),
     };

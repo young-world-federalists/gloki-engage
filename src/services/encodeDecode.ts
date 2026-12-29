@@ -120,7 +120,7 @@ export function encodeCommunityInvitation(server: string, agent: string, contrac
 /**
  * Decodes community invitation data from QR code
  * @param qrData - Encoded string from QR code
- * @returns Decoded object with server, agent, and contract fields
+ * @returns Decoded object with server, agent, and contract fields; null for a text that is no such code
  */
 export function decodeCommunityInvitation(qrData: string): { server: string; agent: string; contract: string } | null {
   try {
@@ -130,6 +130,8 @@ export function decodeCommunityInvitation(qrData: string): { server: string; age
     const server = uint8ArrayToString(data.slice(indexes[0], indexes[1]), "ascii");
     const agent = uint8ArrayToString(data.slice(indexes[1], indexes[2]), "ascii");
     const contract = `0x${uint8ArrayToHex(data.slice(indexes[2], indexes[3]))}`;
+    // Any text at all comes apart into three pieces: only these three make a code.
+    if (!/^https?:\/\/[^\s/]+\/?$/.test(server) || !/^0x[0-9a-fA-F]{40}$/.test(agent) || !/^0x[0-9a-f]{64}$/.test(contract)) return null;
     return { server, agent, contract };
   } catch (error) {
     console.error('Error decoding QR code:', error);

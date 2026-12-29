@@ -5,7 +5,7 @@ import type { Dictionary } from '../types';
 
 const fr: Dictionary = {
   'council.i.title': "D'abord, mettez Gloki sur votre écran d'accueil",
-  'council.i.why': "Sur un iPhone, Gloki sur l'écran d'accueil garde sa propre connexion et son propre bulletin, séparés de {browser}. Commencez dans l'icône, puis ouvrez Gloki uniquement depuis elle.",
+  'council.i.why': "Sur un iPhone ou un iPad, Gloki sur l'écran d'accueil garde sa propre connexion et son propre bulletin, séparés de {browser}. Commencez dans l'icône, puis ouvrez Gloki uniquement depuis elle.",
   'council.i.thisBrowser': "ce navigateur",
   'council.i.copy': "Copiez votre invitation.",
   'council.i.copyButton': "Copier l'invitation",
@@ -16,6 +16,10 @@ const fr: Dictionary = {
   'council.i.add.other': "Dans le menu Partager de ce navigateur, touchez « Sur l'écran d'accueil ».",
   'council.i.open.invite': "Ouvrez Gloki depuis la nouvelle icône et touchez Coller l'invitation.",
   'council.i.open.signIn': "Ouvrez Gloki depuis la nouvelle icône et connectez-vous là.",
+  'council.i.link.copy': "Copiez le lien que vous avez ouvert.",
+  'council.i.link.copied': "Copié.",
+  'council.i.link.refused': "Votre navigateur ne nous a pas laissés le copier. Sélectionnez le lien et copiez-le vous-même.",
+  'council.i.link.open': "Ouvrez Gloki depuis la nouvelle icône et touchez Coller l'invitation. Cela ouvre aussi ce lien.",
   'council.i.stay': "Rester dans {browser}",
   'council.i.paste.title': "Vous avez une invitation ?",
   'council.i.paste.body': "Copiez le lien de l'invitation depuis votre message, ou depuis Safari, puis touchez Coller l'invitation.",

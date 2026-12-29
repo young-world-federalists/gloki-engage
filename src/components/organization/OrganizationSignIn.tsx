@@ -57,6 +57,7 @@ const OrganizationSignIn: React.FC<OrganizationSignInProps> = ({ isOpen, onClose
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
+      closeOnBackdrop={false}
       title={t('org.signIn.title', 'Sign in as an organisation')}
       closeLabel={t('common.close', 'Close')}
       footer={

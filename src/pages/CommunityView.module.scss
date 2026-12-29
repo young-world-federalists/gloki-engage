@@ -129,6 +129,10 @@
     background: $dark-surface;
   }
 
+  .byHand {
+    border-color: $dark-border;
+  }
+
   .optionsPanel {
     background: $dark-bg;
 
@@ -148,4 +152,16 @@
     padding-top: $spacing-md; // tighten vertical only; horizontal gutter stays $content-gutter (law)
     padding-bottom: $footer-clearance; // keep StageFooter clearance at mobile widths
   }
+}
+
+// An invitation the browser refused to copy: one tap selects all of it.
+.byHand {
+  margin-top: $spacing-sm;
+  padding: $spacing-sm;
+  border: 1px solid $gray-200;
+  border-radius: $radius-sm;
+  font-size: $text-sm;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  user-select: all;
 }

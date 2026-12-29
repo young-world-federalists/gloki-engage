@@ -90,7 +90,7 @@ export function usePledgeForm<T extends object>(o: PledgeFormOptions<T>): Pledge
         // "That did not go through" would deny the sentence it follows, and a second pledge be sent on its word;
         // "Look before you send it again" would say that sentence twice; "try again" would go against it.
         const kind = errorKind(err);
-        const silent = err instanceof NotSent || kind === 'generic' || kind === 'unsure' || (kind === 'network' && writeOutcome(err) === 'maybeWritten');
+        const silent = err instanceof NotSent || kind === 'generic' || kind === 'unsure' || kind === 'noAnswer' || (kind === 'network' && writeOutcome(err) === 'maybeWritten');
         setFailure(o.failed(silent ? '' : errorText(err, t)).trim());
       }
     } finally {

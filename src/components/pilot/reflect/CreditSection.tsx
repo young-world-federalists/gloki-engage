@@ -13,8 +13,8 @@ import PublishedAs from './PublishedAs';
 import RadioRows from './RadioRows';
 import styles from './reflect.module.scss';
 
-/** "How do you want to be named?" Open from the close of voting until the organizer publishes, for everyone alike; after that, how they are named. */
-const CreditSection: React.FC = () => {
+/** "How do you want to be named?" Open from the close of voting until the organizer publishes, for everyone alike; after that, how they are named. `coAuthor`: whether to call this person one. */
+const CreditSection: React.FC<{ coAuthor: boolean }> = ({ coAuthor }) => {
   const { t } = useI18n();
   const toast = useToast();
   const { ref, round, phase, reload } = useRound();
@@ -45,7 +45,9 @@ const CreditSection: React.FC = () => {
     return (
       <Section title={title}>
         <p className={styles.text}>
-          {t('pilot.reflect.credit.later', 'You are a co-author of what this round decides. You can choose here once voting has closed, until the result is published.')}
+          {coAuthor
+            ? t('pilot.reflect.credit.later', 'You are a co-author of what this round decides. You can choose here once voting has closed, until the result is published.')
+            : t('pilot.reflect.credit.laterPlain', 'You can choose here once voting has closed, until the result is published.')}
         </p>
       </Section>
     );
@@ -87,7 +89,9 @@ const CreditSection: React.FC = () => {
           return (
             <div ref={block} className={styles.stack}>
               <p className={styles.text}>
-                {t('pilot.reflect.credit.intro', 'You are a co-author. The public result page and the resolution document name you the way you choose here, and no other way.')}
+                {coAuthor
+                  ? t('pilot.reflect.credit.intro', 'You are a co-author. The public result page and the resolution document name you the way you choose here, and no other way.')
+                  : t('pilot.reflect.credit.introPlain', 'The public result page and the resolution document name you the way you choose here, and no other way.')}
               </p>
               <RadioRows
                 legend={title}

@@ -5,7 +5,7 @@ import type { Dictionary } from '../types';
 
 const sw: Dictionary = {
   'council.i.title': "Kwanza, weka Gloki kwenye skrini ya mwanzo",
-  'council.i.why': "Kwenye iPhone, Gloki iliyo kwenye skrini ya mwanzo ina uingiaji wake na karatasi yake ya kura, tofauti na {browser}. Anza kwenye aikoni, na kuanzia hapo fungua Gloki kutoka kwake tu.",
+  'council.i.why': "Kwenye iPhone au iPad, Gloki iliyo kwenye skrini ya mwanzo ina uingiaji wake na karatasi yake ya kura, tofauti na {browser}. Anza kwenye aikoni, na kuanzia hapo fungua Gloki kutoka kwake tu.",
   'council.i.thisBrowser': "kivinjari hiki",
   'council.i.copy': "Nakili mwaliko wako.",
   'council.i.copyButton': "Nakili mwaliko",
@@ -16,6 +16,10 @@ const sw: Dictionary = {
   'council.i.add.other': "Kwenye menyu ya \"Share\" ya kivinjari hiki, gusa \"Add to Home Screen\".",
   'council.i.open.invite': "Fungua Gloki kutoka kwenye aikoni mpya na ugusa Bandika mwaliko.",
   'council.i.open.signIn': "Fungua Gloki kutoka kwenye aikoni mpya na uingie humo.",
+  'council.i.link.copy': "Nakili kiungo ulichofungua.",
+  'council.i.link.copied': "Kimenakiliwa.",
+  'council.i.link.refused': "Kivinjari chako hakikuturuhusu kukinakili. Chagua kiungo na ukinakili mwenyewe.",
+  'council.i.link.open': "Fungua Gloki kutoka kwenye aikoni mpya na ugusa Bandika mwaliko. Kitufe hicho kinafungua kiungo hiki pia.",
   'council.i.stay': "Baki kwenye {browser}",
   'council.i.paste.title': "Una mwaliko?",
   'council.i.paste.body': "Nakili kiungo cha mwaliko kutoka kwenye ujumbe wako, au kutoka Safari, kisha gusa Bandika mwaliko.",

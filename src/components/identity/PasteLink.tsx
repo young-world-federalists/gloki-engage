@@ -2,14 +2,19 @@ import React, { useId, useState } from 'react';
 import { ClipboardPaste } from 'lucide-react';
 import { Button } from '../shared';
 import { useT } from '../../i18n';
+import { isPilot } from '../../appMode';
 import { siteLinkIn } from '../../utils/homeScreen';
+import { pastedInvitePath } from '../../utils/inviteMessage';
 import styles from './HomeScreen.module.scss';
 
 /**
  * In the home screen icon, signed out, with no invitation open: the icon starts at the beginning
  * of the site, so the invitation the person copied in Safari (HomeScreenFirst.tsx) comes in by
- * paste. Only a link to this very site is opened (siteLinkIn), by loading it in place: a short
- * link's code and an invitation's key stand after the "#", which goes to no server.
+ * paste. Only this very site is ever loaded: a link to it (siteLinkIn) in place, where a short
+ * link's code and an invitation's key stand after the "#", which goes to no server. An invitation
+ * with any other address in front (the staging or the main site, one network) is read out of the
+ * text and opened here. That address is not checked, and never contacted: which node an invitation
+ * names is the sender's word in every link, and the app keeps no list of Gloki's sites.
  *
  * Reading the clipboard needs the person's tap, and an iPhone then shows its own "Paste" button.
  * When the browser refuses, a field takes the link instead.
@@ -23,7 +28,8 @@ const PasteLink: React.FC = () => {
   const [problem, setProblem] = useState<'notGloki' | 'empty' | null>(null);
 
   const open = (pasted: string) => {
-    const path = siteLinkIn(pasted, window.location.origin, import.meta.env.BASE_URL);
+    const path = siteLinkIn(pasted, window.location.origin, import.meta.env.BASE_URL)
+      ?? (isPilot ? null : pastedInvitePath(pasted, import.meta.env.BASE_URL));
     if (!path) {
       setProblem(pasted.trim() ? 'notGloki' : 'empty');
       setField(true);
@@ -60,6 +66,8 @@ const PasteLink: React.FC = () => {
       {field && (
         <form
           className={styles.row}
+          // A whole message is fine here (siteLinkIn finds the link in it); the browser would ask for a bare address.
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
             open(text);

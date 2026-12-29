@@ -114,7 +114,7 @@ const WaitingList: React.FC<WaitingListProps> = ({ communityId }) => {
             {t('council.b.waiting.warning', 'Each person can read everything here. Nobody can be removed. Names are what people typed.')}
           </p>
           <Button variant="primary" loading={busy} disabled={chosen.size === 0} aria-describedby="waitingWarning" onClick={() => void inTap(handleLetIn)}>
-            {tn('council.b.waiting.cta', chosen.size, { one: 'Let in the {n} I ticked', other: 'Let in the {n} I ticked' })}
+            {tn('council.b.waiting.cta', chosen.size, { zero: 'Let in the ones I ticked', one: 'Let in the {n} I ticked', other: 'Let in the {n} I ticked' })}
           </Button>
         </>
       )}

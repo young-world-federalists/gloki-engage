@@ -70,10 +70,12 @@ const Visit: React.FC<{ code: string; invite: Invite; signedIn: boolean }> = ({ 
     );
   }
   if (!signedIn || !tapped) {
+    // To copy: this address, and the key also when the address has lost it (coming back from "See the invite").
+    const here = window.location.href.split('#')[0];
     const member = signedIn && contracts.some((c) => rules.sameAgent(c.id, invite.community));
     return (
       <PublicFrame>
-        <InviteWelcome invite={invite} personal={key !== ''} member={member} onContinue={go} />
+        <InviteWelcome invite={invite} link={key ? invites.withInviteKey(here, key) : here} personal={key !== ''} member={member} onContinue={go} />
       </PublicFrame>
     );
   }

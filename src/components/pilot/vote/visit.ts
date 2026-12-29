@@ -2,8 +2,9 @@ import type { BallotKind, SendOutcome } from '../../../services/pilot';
 
 // What a person has chosen so far, kept in this tab so that a reload does not
 // lose it, and nowhere else: whoever borrows the phone later must not find it.
-// Cleared once their ballots have been sent. A ballot that is made is kept on
-// the device by the services (`unsentChoices`), and any tab can send it again.
+// Cleared once both ballots have been sent; one left out of a Send keeps its
+// choices. A ballot that is made is kept on the device by the services
+// (`unsentChoices`), and any tab can send it again.
 
 export type Step = 'start' | 'first' | 'second' | 'review';
 export type Failure = SendOutcome['failed'][number];

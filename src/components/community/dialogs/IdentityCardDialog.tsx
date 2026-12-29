@@ -14,31 +14,29 @@ import { errorText } from '../../../services/errorText';
 interface IdentityCardDialogProps {
   isOpen: boolean;
   onClose: () => void;
+  communityId: string;
   communityName: string;
 }
 
 const IdentityCardDialog: React.FC<IdentityCardDialogProps> = ({
   isOpen,
   onClose,
+  communityId,
   communityName
 }) => {
-  const { contracts, publicKey, serverUrl } = useAppSelector(state => state.user);
+  const { publicKey, serverUrl } = useAppSelector(state => state.user);
   const { profiles } = useAppSelector(state => state.communities);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const t = useT();
   const { showAlert, alertElement } = useAlert();
 
-  // Get community contract info
-  const communityContract = contracts.find((c) => c.name === communityName);
   // The joiner joins through the card's owner: their node and agent.
   const server = serverUrl || '';
   const agent = publicKey || '';
-  const contract = communityContract?.id || '';
-
   // Get user profile
   const userProfile = profiles[publicKey || ''] || {};
 
-  const qrData = encodeCommunityInvitation(server, agent, contract);
+  const qrData = encodeCommunityInvitation(server, agent, communityId);
 
   // The credential's name + fallbacks are kept in canonical English to stay coherent
   // with the English IdentityCardSVG credential (see that file's header note).

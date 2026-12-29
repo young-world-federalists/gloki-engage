@@ -9,7 +9,10 @@ interface CommunityCardProps {
   name: string;
   description?: string;
   mission?: string;
-  memberCount: number;
+  /** null while the member list is not read. */
+  memberCount: number | null;
+  /** The member list is on its way. */
+  membersLoading?: boolean;
   participation: { code: string; participants: number }[];
   isDemo?: boolean;
   /** Who can read the community, when the page could learn it. Left out, no line shows. */
@@ -19,7 +22,7 @@ interface CommunityCardProps {
 }
 
 const CommunityCard: React.FC<CommunityCardProps> = ({
-  name, description, mission, memberCount, participation,
+  name, description, mission, memberCount, membersLoading, participation,
   isDemo, access, onStartInitiative, onOpenMenu,
 }) => {
   const t = useT();
@@ -32,13 +35,17 @@ const CommunityCard: React.FC<CommunityCardProps> = ({
 
       {/* The members, counted as people (one figure each, up to 100), then the same count in words. */}
       <div className={styles.people}>
-        <PeopleCount total={memberCount} solid={memberCount} size={10} />
+        {memberCount !== null && <PeopleCount total={memberCount} solid={memberCount} size={10} />}
         <p className={styles.meta}>
-          <span className={styles.metaItem}>
-            {memberCount === 1
-              ? t('community.members.one', '1 member')
-              : t('community.members.many', '{n} members', { n: memberCount })}
-          </span>
+          {memberCount !== null ? (
+            <span className={styles.metaItem}>
+              {memberCount === 1
+                ? t('community.members.one', '1 member')
+                : t('community.members.many', '{n} members', { n: memberCount })}
+            </span>
+          ) : membersLoading && (
+            <span className={styles.metaItem} role="status">{t('common.loading', 'Loading…')}</span>
+          )}
           {participation.length > 0 && (
             <span className={styles.metaItem}>
               {participation.length === 1

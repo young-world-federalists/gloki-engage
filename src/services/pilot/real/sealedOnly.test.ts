@@ -9,6 +9,8 @@ import { loadStubbed, memoryStorage } from './stubbed.testSupport.ts';
 
 const ME = `0x${'a'.repeat(40)}`;
 const BOXES = ['https://one.test', 'https://two.test'];
+/** Each box has a key of its own, as in a real network. */
+const KEYS = ['key one', 'key two'];
 const LINK = { contract: `0x${'1'.repeat(64)}`, server: 'https://node.test', agent: `0x${'b'.repeat(40)}`, poll: 1 };
 
 type Answer = { ok: boolean; status?: number; message: string; by?: number };
@@ -21,7 +23,7 @@ globalThis.localStorage = memoryStorage();
 globalThis.fetch = (async () => new Response('{}')) as typeof fetch;
 
 type Cast = (state: unknown, community: string, choices: number[], onStep?: undefined, send?: boolean, options?: { sealedOnly?: boolean }) => Promise<string>;
-const withKeys = JSON.stringify({ chain: {}, boxes: BOXES.map((url) => ({ url, key: 'key' })) });
+const withKeys = JSON.stringify({ chain: {}, boxes: BOXES.map((url, i) => ({ url, key: KEYS[i] })) });
 const { castSecretVote } = await loadStubbed<{ castSecretVote: Cast }>('../../contracts/secretBallot.ts', import.meta.url, {
   '/ibc': { currentAgent: () => ME, deploy: nothing, publicRead: nothing, write: nothing },
   '/contractSources': { SECRET_BALLOT: {} },
