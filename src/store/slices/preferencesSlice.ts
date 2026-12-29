@@ -8,6 +8,8 @@ interface PreferencesState {
 }
 
 // Before 29 Dec 2026 one entry served everyone on this browser. It goes to the first person who signs in.
+// On a shared device that may be someone else than the one who made it. Chosen on purpose: moving it only for
+// a kept session would lose the stars of everyone who is signed out at the update. It happens once.
 const SHARED_KEY = 'communityPreferences';
 const keyFor = (agent: string) => `${SHARED_KEY}:${agent.toLowerCase()}`;
 
