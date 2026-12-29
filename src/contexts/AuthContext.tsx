@@ -7,7 +7,9 @@ import { buildFlowContractsScope, hydrateContracts } from '../components/collabo
 import { setDigitalAgentScope } from '../components/identity/agent/digitalAgentStore';
 import { buildNotificationsScope, hydrateNotifications } from '../store/slices/notificationsSlice';
 import { eventStreamService } from '../services/eventStream';
-import { resume, signIn, signOut } from '../services/ibc';
+import { endSession, resume, signIn, signOut } from '../services/ibc';
+import { isUnreachable } from '../services/errorText';
+import { readStoredUser } from '../services/storedUser';
 import { clearOrganization } from '../services/organizationActor';
 import { notifyOrganizationChanged } from '../hooks/useOrganization';
 import { clearAllDrafts } from '../services/drafts';
@@ -18,15 +20,13 @@ import { pushOffered } from '../services/push/config';
 import { AuthContext, type AuthContextType } from './useAuth';
 import { getStoredLocale, translate } from '../i18n';
 
-/** The signed-in identity saved by `login`, or null (a broken entry is dropped). */
-function readStoredUser(): { publicKey: string; serverUrl: string } | null {
-  const stored = localStorage.getItem('user');
-  if (!stored) return null;
+/** Writes an entry of the browser's storage (null removes it). Storage that is blocked keeps nothing, and that is not a failure. */
+function store(key: string, value: string | null): void {
   try {
-    return JSON.parse(stored);
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
   } catch {
-    localStorage.removeItem('user');
-    return null;
+    /* the browser keeps nothing: a reload asks to sign in again */
   }
 }
 
@@ -95,10 +95,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         // A node that does not answer is not a session that ended: the stored
         // session stays, so a reload resumes it once the node is back. Any other
         // failure drops it. (The same test as the sign-in page's "unreachable".)
-        const unreachable = err instanceof TypeError || /failed to fetch|networkerror|load failed|timed? ?out/i.test(message);
-        if (!unreachable) localStorage.removeItem('user');
-        localStorage.setItem('loginError', message);
-        localStorage.removeItem('loginErrorFrom');
+        if (!isUnreachable(err)) store('user', null);
+        store('loginError', message);
+        store('loginErrorFrom', null);
+        endSession();
         // They have an account: the sign-in page must not offer to create one.
         setBetaDoor(null);
         dispatch(setCurrentUser(null));
@@ -121,15 +121,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setIsLoading(true);
       dispatch(setCurrentUser({ publicKey, serverUrl }));
       await dispatch(initializeUser()).unwrap();
-      localStorage.setItem('user', JSON.stringify({ publicKey, serverUrl }));
+      store('user', JSON.stringify({ publicKey, serverUrl }));
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       // After the node answered, the signed-out page has left the screen and
       // mounts again now: leave it the reason, the way a failed resume does.
       if (signedIn) {
-        localStorage.setItem('loginError', error.message);
+        endSession();
+        store('loginError', error.message);
         // Not a session that ended: the page must not say "sign in again".
-        localStorage.setItem('loginErrorFrom', 'login');
+        store('loginErrorFrom', 'login');
       }
       dispatch(setCurrentUser(null));
       throw error;
@@ -140,7 +141,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem('user');
+    store('user', null);
     // The person a newcomer came to ask is kept for the tab: not for the next person.
     clearPendingAsk();
     // The door they joined through is spent. Left behind, it would open "Create

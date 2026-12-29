@@ -32,7 +32,7 @@ import {
 import { TRUSTED_SOURCES } from './contractSources';
 import { getStoredLocale, translate } from '../i18n';
 import { isDemoDataMode } from './dataMode';
-import { coded, errorCode } from './errorText';
+import { coded, errorCode, isUnreachable } from './errorText';
 import { CLIENT_FIRST_DELAY_MS, reconnectPacer, visibilityCatchUp } from './liveSync';
 import { readGates } from './readGate';
 
@@ -58,6 +58,14 @@ export interface ContractSource {
 const APP_NAME = 'Gloki';
 
 let app: IbcApp | null = null;
+/**
+ * The agent this page is signed in as, from the moment signIn or resume names
+ * it; null otherwise. `app` alone does not say it: it may be prepared for the
+ * agent this browser last acted for while someone else signs in.
+ */
+let sessionAgent: string | null = null;
+/** Counts signIn, resume and endSession, so that a slow resume never starts a session that is no longer wanted. */
+let sessionTurn = 0;
 let held: Map<string, ContractSummary> | null = null;
 let heldLoading: Promise<Map<string, ContractSummary>> | null = null;
 
@@ -90,7 +98,7 @@ function contractError(err: unknown): Error {
   const out = new Error(message.replace(/^execution reverted: /, ''), { cause: err }) as Error & { code?: string };
   const code = errorCode(err)
     ?? (/^execution reverted/.test(message) ? 'refused'
-      : err instanceof TypeError || /Failed to fetch|NetworkError|Load failed|timed out/i.test(message) ? 'unreachable'
+      : isUnreachable(err) ? 'unreachable'
         : undefined);
   if (code) out.code = code;
   return out;
@@ -155,9 +163,20 @@ function approval<T>(open: () => Promise<T>, purpose?: ApprovalPurpose): Promise
   });
 }
 
+/** The app, only while its connection acts for the agent this page is signed in as: no call goes out as anyone else. */
+function acting(): IbcApp | null {
+  return app?.ibc && sameAgent(app.ibc.agent, sessionAgent) ? app : null;
+}
+
 function connected(): IbcApp {
-  if (!app?.ibc || !app.agent) throw coded('Not signed in to a node', 'signed-out');
-  return app;
+  const a = acting();
+  if (!a) throw coded('Not signed in to a node', 'signed-out');
+  return a;
+}
+
+/** Stops a call that waited (for the stream, or for the person) while its session ended: it is not sent. */
+function stillActing(a: IbcApp): void {
+  if (acting() !== a) throw coded('Not signed in to a node', 'signed-out');
 }
 
 const appKeyOf = (a: IbcApp): string => toHex(a.ibc!.appKey!.publicKey);
@@ -209,13 +228,29 @@ function trustRenewalDue(a: IbcApp): boolean {
   }
 }
 
-function trustRequest(): Parameters<IbcApp['trust']>[0] {
-  return TRUSTED_SOURCES.map(({ source, contractName, isPublic, exclude }) => ({
+function trustRequest(sources: readonly ContractSource[]): Parameters<IbcApp['trust']>[0] {
+  return sources.map(({ source, contractName, isPublic, exclude }) => ({
     source,
     contract: contractName,
     ...(isPublic ? { public: true } : {}),
     ...(exclude ? { exclude } : {}),
   }));
+}
+
+/**
+ * Asks the signed-in person to trust the app with these sources. Not through
+ * the client's own `trust`: that would make this browser act for whichever
+ * passkey was picked on the node's page.
+ */
+async function askTrust(a: IbcApp, sources: readonly ContractSource[], purpose?: ApprovalPurpose): Promise<void> {
+  const request = { type: 'trust', sources: trustRequest(sources), appKey: appKeyOf(a), appName: APP_NAME, ...pageHints(a) };
+  sameApprover(a, await approval(() => approve(a.node, request as Parameters<typeof approve>[1]), purpose));
+}
+
+/** The answer of the node's page, if the person approved there as the agent this page is signed in as. */
+function sameApprover(a: IbcApp, result: ApprovalResult): ApprovalResult {
+  if (result.agent && !sameAgent(result.agent, a.ibc!.agent)) throw coded('approved with another account', 'other-account');
+  return result;
 }
 
 /**
@@ -235,12 +270,13 @@ async function renewTrust(a: IbcApp, method?: string): Promise<boolean> {
   trustAskedThisPage = true;
   renewing = (async () => {
     try {
-      await approval(() => a.trust(trustRequest()), 'renewTrust');
+      await askTrust(a, TRUSTED_SOURCES, 'renewTrust');
     } catch (err) {
       if (errorCode(err) === 'dismissed') {
         trustAskedThisPage = false;
         throw err;
       }
+      if (errorCode(err) === 'other-account') throw err;
       return false;
     }
     markTrustCurrent(a);
@@ -290,8 +326,8 @@ let openedInTap: Window | null = null;
  * the page if nothing used it.
  */
 export function openNodeInTap(): () => void {
-  const a = app;
-  if (!openApprovalWindow || !clickTask || !a?.ibc || !a.agent || isDemoDataMode()) return () => {};
+  const a = acting();
+  if (!openApprovalWindow || !clickTask || !a || isDemoDataMode()) return () => {};
   openedInTap?.close();
   const { theme } = pageHints(a);
   const popup = openApprovalWindow(a.node, theme ? { theme } : {});
@@ -333,12 +369,14 @@ function sayFor(request: ApprovalRequest): string | undefined {
 }
 
 /** Opens the node's approval page for `request`: in the page opened in the tap, or from a click (see Approvals). */
-function askNode(a: IbcApp, request: ApprovalRequest, purpose?: ApprovalPurpose): Promise<ApprovalResult> {
+async function askNode(a: IbcApp, request: ApprovalRequest, purpose?: ApprovalPurpose): Promise<ApprovalResult> {
+  stillActing(a);
   const say = sayFor(request);
   const sent = { ...request, appKey: appKeyOf(a), appName: APP_NAME, ...pageHints(a), ...(say ? { say } : {}) };
   const popup = takeOpenedPage();
-  if (popup) return (approve as unknown as ApproveWith)(a.node, sent, { popup });
-  return approval(() => approve(a.node, sent as Parameters<typeof approve>[1]), purpose);
+  return sameApprover(a, popup
+    ? await (approve as unknown as ApproveWith)(a.node, sent, { popup })
+    : await approval(() => approve(a.node, sent as Parameters<typeof approve>[1]), purpose));
 }
 
 // How many writes to each contract the stream has told of. A read that others
@@ -442,6 +480,22 @@ function watchStreamStatus(a: IbcApp): void {
 
 // ─── Session ────────────────────────────────────────────────────────────────
 
+/** Closes the connection and forgets what was read through it. This browser keeps the app's key and agent. */
+function closeApp(): void {
+  detach?.();
+  detach = null;
+  app?.ibc?.close();
+  app = null;
+  held = null;
+  heldLoading = null;
+  forgetSharedReads();
+}
+
+// The node being opened. A later choice of node takes its place; the same node
+// is not opened twice at once, unless the first try has waited a while.
+const REOPEN_AFTER_MS = 10_000;
+let opening: { origin: string; since: number; done: Promise<void> } | null = null;
+
 /**
  * Prepares the app's key for a node (made the first time, kept by the
  * browser). Call it before the sign-in click, so the click opens the node's
@@ -449,13 +503,28 @@ function watchStreamStatus(a: IbcApp): void {
  */
 export async function openNode(node: string): Promise<void> {
   const origin = new URL(node).origin;
-  if (app?.node === origin) return;
-  detach?.();
-  detach = null;
-  app?.ibc?.close();
-  held = null;
-  forgetSharedReads();
-  app = await IbcApp.open(origin, { name: APP_NAME });
+  if (opening ? opening.origin === origin && Date.now() - opening.since < REOPEN_AFTER_MS : app?.node === origin) {
+    return opening?.done;
+  }
+  closeApp();
+  const mine = { origin, since: Date.now(), done: Promise.resolve() };
+  opening = mine;
+  mine.done = IbcApp.open(origin, { name: APP_NAME })
+    .then((opened) => {
+      if (opening === mine) app = opened;
+      else opened.ibc?.close();
+    })
+    .finally(() => {
+      if (opening === mine) opening = null;
+    });
+  return mine.done;
+}
+
+/** The app for `node`, prepared. Throws when another node was chosen meanwhile. */
+async function openedApp(node: string): Promise<IbcApp> {
+  await openNode(node);
+  if (app?.node !== new URL(node).origin) throw new Error('another node was chosen');
+  return app;
 }
 
 /**
@@ -465,51 +534,66 @@ export async function openNode(node: string): Promise<void> {
  * for each action on them.
  */
 export async function signIn(node: string): Promise<string> {
-  await openNode(node);
-  const a = app!;
-  await trustSources(TRUSTED_SOURCES);
-  if (!a.agent) throw coded('Your node did not sign you in', 'signed-out');
+  sessionTurn += 1;
+  sessionAgent = null;
+  let a = await openedApp(node);
+  await approval(() => a.trust(trustRequest(TRUSTED_SOURCES))).catch((err) => {
+    throw contractError(err);
+  });
+  const agent = a.agent;
+  if (!agent) throw coded('Your node did not sign you in', 'signed-out');
+  if (!sameAgent(a.ibc?.agent, agent)) {
+    // This browser still acted for someone else (a session that was dropped, not
+    // signed out), and the client keeps that connection: open one for this person.
+    closeApp();
+    a = await openedApp(node);
+    if (!sameAgent(a.ibc?.agent, agent)) throw coded('Your node did not sign you in', 'signed-out');
+  }
+  sessionAgent = agent;
   markTrustCurrent(a);
   attachStream(a);
-  return checksum(a.agent);
+  return checksum(agent);
 }
 
 /** From a click: the user trusts the app with these sources too, in one approval on their node. */
 export async function trustSources(sources: readonly ContractSource[]): Promise<void> {
-  const a = app!;
-  await approval(() =>
-    a.trust(sources.map(({ source, contractName, isPublic, exclude }) => ({
-      source,
-      contract: contractName,
-      ...(isPublic ? { public: true } : {}),
-      ...(exclude ? { exclude } : {}),
-    }))),
-  ).catch((err) => {
+  await askTrust(connected(), sources).catch((err) => {
     throw contractError(err);
   });
 }
 
 /** Restores a session without asking: true if this browser's app still acts for `agent` on `node`. */
 export async function resume(node: string, agent: string): Promise<boolean> {
-  await openNode(node);
-  if (!app?.ibc || !sameAgent(app.agent, agent)) return false;
-  attachStream(app);
+  sessionTurn += 1;
+  const turn = sessionTurn;
+  const a = await openedApp(node);
+  if (turn !== sessionTurn || !sameAgent(a.agent, agent) || !sameAgent(a.ibc?.agent, agent)) return false;
+  sessionAgent = agent;
+  attachStream(a);
   return true;
+}
+
+/**
+ * Ends this page's session, for one whose account could not be loaded: nothing
+ * goes out for that person any more. The browser keeps the app's key and
+ * agent, so a reload can resume.
+ */
+export function endSession(): void {
+  sessionTurn += 1;
+  sessionAgent = null;
+  opening = null;
+  closeApp();
 }
 
 /** The signed-in agent's id, or null. */
 export function currentAgent(): string | null {
-  return app?.agent ? checksum(app.agent) : null;
+  const a = acting();
+  return a ? checksum(a.ibc!.agent) : null;
 }
 
 /** Forgets the session in this browser: the app's key and the agent it acted for. */
 export async function signOut(): Promise<void> {
-  detach?.();
-  detach = null;
-  app?.ibc?.close();
-  app = null;
-  held = null;
-  forgetSharedReads();
+  endSession();
   await new Promise<void>((resolve) => {
     const req = indexedDB.deleteDatabase('ibc-app');
     req.onsuccess = req.onerror = req.onblocked = () => resolve();
@@ -526,14 +610,17 @@ export async function myContracts(refresh = false): Promise<ContractSummary[]> {
 async function holdings(refresh = false): Promise<Map<string, ContractSummary>> {
   if (held && !refresh) return held;
   if (!heldLoading) {
-    heldLoading = connected().ibc!.contracts()
+    // A list asked for before the session changed is not kept for the next one.
+    const loading: Promise<Map<string, ContractSummary>> = connected().ibc!.contracts()
       .then((list) => {
-        held = new Map(list.map((c) => [c.id, c]));
-        return held;
+        const found = new Map(list.map((c) => [c.id, c]));
+        if (heldLoading === loading) held = found;
+        return found;
       })
       .finally(() => {
-        heldLoading = null;
+        if (heldLoading === loading) heldLoading = null;
       });
+    heldLoading = loading;
   }
   return heldLoading;
 }
@@ -548,7 +635,7 @@ async function holds(contract: string): Promise<boolean> {
  * node cannot be asked. Never joins anything.
  */
 export async function holdsContract(contract: string): Promise<boolean> {
-  if (!app?.ibc || !app.agent) return false;
+  if (!acting()) return false;
   return holds(contract);
 }
 
@@ -982,10 +1069,10 @@ export function onStreamStatus(listener: (status: StreamStatus) => void): () => 
  * node refuses it. Its state is told through onStreamStatus.
  */
 export function reconnectStream(): Promise<void> {
-  const a = app;
-  if (!a?.ibc || !a.agent) return Promise.reject(coded('Not signed in to a node', 'signed-out'));
+  const a = acting();
+  if (!a) return Promise.reject(coded('Not signed in to a node', 'signed-out'));
   watchStreamStatus(a);
-  return a.ibc.connect().catch((err: unknown) => {
+  return a.ibc!.connect().catch((err: unknown) => {
     throw contractError(err);
   });
 }
