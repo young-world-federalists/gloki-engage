@@ -10,6 +10,7 @@ const sw: Dictionary = {
   'pilot.shared.step.result': "Matokeo",
   'pilot.shared.roundMissing.title': "Raundi hii haiwezi kufunguliwa",
   'pilot.shared.roundMissing.body': "Huenda kiungo si sahihi, huenda raundi ni ya jumuiya ambayo hujajiunga nayo, au huenda seva yake haipo mtandaoni.",
+  'pilot.shared.outOfDate': "Ukurasa huu haukuweza kusasishwa kwa sasa. Huenda unachokiona kimepitwa na wakati.",
   'pilot.shared.tryAgain': "Jaribu tena",
   'pilot.shared.home': "Nenda mwanzo",
   'pilot.shared.loadingRound': "Inafungua raundi…",

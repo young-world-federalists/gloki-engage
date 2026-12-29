@@ -69,7 +69,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
     return () => { mounted.current = false; };
   }, []);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (saved?: Partial<Round>) => {
     if (!ref) return;
     try {
       const next = await readRound(ref);
@@ -78,7 +78,9 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
       setFailed(false);
     } catch (error) {
       console.error('[Pilot] could not read the round', error);
-      if (mounted.current) setFailed(true);
+      if (!mounted.current) return;
+      if (saved) setRound((last) => last && { ...last, ...saved });
+      setFailed(true);
     }
   }, [ref]);
 
@@ -181,6 +183,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
 
   // A read that fails later takes nothing away: a page that is open may hold a
   // comment being typed or a ballot being sent, and the round is read again soon.
+  // One line above the page says so meanwhile.
   if (!ref || (failed && !round)) {
     return (
       <>
@@ -235,6 +238,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
           <RoundSteps roundRef={ref} phase={phase} />
         </div>
         {demo && <DemoPhaseSwitch />}
+        {failed && <OutOfDate onAgain={() => reload()} />}
         <Routes>
           <Route index element={<RoundHome />} />
           <Route path="write" element={<DraftsList />} />
@@ -249,6 +253,27 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
         </Routes>
       </main>
     </RoundContext.Provider>
+  );
+};
+
+/** A later read failed: the page stays as it is and says that it may be out of date. The next good read takes the line away. */
+const OutOfDate: React.FC<{ onAgain: () => Promise<void> }> = ({ onAgain }) => {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const again = async () => {
+    setBusy(true);
+    await onAgain();
+    setBusy(false);
+    // The pressed button goes with its line: focus it held stays on the page. Focus anywhere else is left alone.
+    window.requestAnimationFrame(() => {
+      if (document.activeElement === document.body) document.getElementById('main')?.focus({ preventScroll: true });
+    });
+  };
+  return (
+    <div className={styles.outOfDate}>
+      <p role="status">{t('pilot.shared.outOfDate', 'This page could not be updated just now. What you see may be out of date.')}</p>
+      <Button variant="ghost" loading={busy} onClick={() => void again()}>{t('pilot.shared.tryAgain', 'Try again')}</Button>
+    </div>
   );
 };
 

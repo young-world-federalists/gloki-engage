@@ -17,8 +17,11 @@ export interface RoundContextValue {
   phase: RoundPhase;
   /** Whether the signed-in person is the organizer. */
   isOrganizer: boolean;
-  /** Reads the round again (after a write that changes it). */
-  reload: () => Promise<void>;
+  /**
+   * Reads the round again (after a write that changes it). `saved`: what that
+   * write changed, which the page shows if the read fails.
+   */
+  reload: (saved?: Partial<Round>) => Promise<void>;
   /** Reads the two polls again. */
   reloadBallots: () => Promise<void>;
 }

@@ -73,7 +73,8 @@ const EditForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     setSaving(true);
     try {
       await saveRoundSettings(ref, settings);
-      await reload();
+      // If the read fails, the page and the next edit still go by what was saved, not by the old dates.
+      await reload({ settings });
       toast.show({ message: t('pilot.organize.settings.saved', 'Saved. Everyone sees the new dates and rules.'), tone: 'success' });
       onClose();
     } catch (err) {
