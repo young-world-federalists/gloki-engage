@@ -374,6 +374,10 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
 - A box reads the organizer's node on its own rounds. A node that answers slowly slows the box's
   rounds with it, for every vote that box serves. Not fixed for the pilot (one organizer's node
   per vote, few votes).
+- Every box must agree to carry a secret vote before its poll opens. A box whose keeper has not
+  allowed the author as an organizer stops the set-up.
+- A poll that was opened and then never linked to the issue cannot be withdrawn. The boxes that
+  carry it watch it until its time is over.
 - The signature that opens ballots comes from the boxes (from the addresses in `sources`, where the
   build names others). So "Count the ballots" on a member's phone needs one of those addresses to
   answer.
