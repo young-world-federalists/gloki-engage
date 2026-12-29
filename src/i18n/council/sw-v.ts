@@ -50,6 +50,8 @@ const sw: Dictionary = {
   'council.v.homeClosed': 'Upigaji kura kuhusu “{title}” umefungwa.',
   'council.v.listCounting': "Upigaji kura umefungwa. Matokeo yanaonekana kura zikishahesabiwa.",
   'council.v.listCountingLine': "Matokeo yanaonekana kura zikishahesabiwa.",
+  'council.v.listClosed': 'Upigaji kura umefungwa. Fungua suala hili uone kama matokeo yametoka.',
+  'council.v.listClosedLine': 'Fungua suala hili uone kama matokeo yametoka.',
   'council.v.heartsUnsent': "Upigaji kura ulifungwa kabla hujatuma mioyo yako, kwa hivyo haimo kwenye matokeo haya.",
   'council.v.setUpWaits': 'Kura ya siri ilichaguliwa, na mwandishi bado hajamaliza kuiandaa. Hakuna anayeweza kupiga kura kabla ya hapo.',
   'council.v.neverSetUp': 'Kura ya siri haikuandaliwa kamwe, kwa hivyo hakuna kura iliyopigwa.',

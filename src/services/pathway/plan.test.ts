@@ -23,6 +23,7 @@ import {
   resultDueAt,
   resultIsOut,
   countDueBy,
+  countingUntil,
   shownStage,
   stageLogValue,
   stagePlanFor,
@@ -306,6 +307,8 @@ test('a list knows until when a closed secret vote may still be being counted, a
   const open = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue(made()) };
   const justAfter = Date.parse(iso(120)) + 60_000;
   assert.equal(countDueBy(secret, 'mandate', justAfter), iso(145));
+  // "Being counted" is for the first ten minutes after the close.
+  assert.equal(countingUntil(iso(145)), new Date(Date.parse(iso(120)) + 10 * 60_000).toISOString());
   assert.equal(countDueBy(secret, 'vote', justAfter), null);
   assert.equal(countDueBy(secret, 'mandate', Date.parse(iso(145))), null);
   assert.equal(countDueBy(open, 'mandate', justAfter), null);

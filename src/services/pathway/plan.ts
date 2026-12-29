@@ -384,6 +384,12 @@ export function resultDueAt(properties: Properties, stage: Step | null | undefin
 
 /** The longest the ballots of a closed secret vote can still be opened (24 hours from the poll's round, which comes just after the close). */
 const COUNT_ENDS_MS = 25 * HOUR;
+/**
+ * How long after the close a list says the ballots are being counted. They can be opened from the poll's round,
+ * a minute after the close (SEAL_MARGIN_SECONDS), and a box looks for polls to count every 15 seconds
+ * (tools/ballot-box/box.mjs TICK_MS), so a count is normally out within two or three minutes. A slow node is allowed for.
+ */
+const COUNTING_MS = 10 * 60_000;
 
 /**
  * Until when the ballots of a secret vote that shows its Result may still be being opened, or null. The
@@ -398,6 +404,9 @@ export function countDueBy(properties: Properties, shown: Step | null | undefine
   const by = close === null ? null : ms(close) + COUNT_ENDS_MS;
   return by !== null && now < by ? new Date(by).toISOString() : null;
 }
+
+/** Until when a list says that the ballots are being counted, from `countDueBy`'s time. After it the count is probably out, and the list cannot know. */
+export const countingUntil = (countBy: string): string => new Date(ms(countBy) - COUNT_ENDS_MS + COUNTING_MS).toISOString();
 
 export type ExtendRefusal = 'notFixed' | 'secret' | 'noClose' | 'closed' | 'notLater';
 

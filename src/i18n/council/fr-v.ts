@@ -50,6 +50,8 @@ const fr: Dictionary = {
   'council.v.homeClosed': 'Le vote sur « {title} » est terminé.',
   'council.v.listCounting': "Le vote est terminé. Le résultat s'affiche une fois les bulletins comptés.",
   'council.v.listCountingLine': "Le résultat s'affiche une fois les bulletins comptés.",
+  'council.v.listClosed': "Le vote est terminé. Ouvrez ce sujet pour voir si le résultat est disponible.",
+  'council.v.listClosedLine': 'Ouvrez ce sujet pour voir si le résultat est disponible.',
   'council.v.heartsUnsent': "Le vote s'est terminé avant que vous n'envoyiez vos cœurs : ils ne sont pas dans ce résultat.",
   'council.v.setUpWaits': "Un vote secret a été choisi, et un auteur n'a pas encore fini de le préparer. Personne ne peut voter avant.",
   'council.v.neverSetUp': "Le vote secret n'a jamais été préparé, donc aucun vote n'a eu lieu.",
