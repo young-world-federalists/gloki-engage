@@ -10,7 +10,7 @@ import { agreement } from '../ballot/handin.ts';
 const ME = `0x${'a'.repeat(40)}`;
 const COMMUNITY = `0x${'c'.repeat(64)}`;
 const [ONE, TWO] = ['https://one.test', 'https://two.test'];
-type Answer = { ok: boolean; status: number; message: string };
+type Answer = { ok: boolean; status?: number; message: string };
 const TOOK: Answer = { ok: true, status: 200, message: 'held' };
 const BUSY: Answer = { ok: false, status: 429, message: 'this box is busy; try again in a minute' };
 
@@ -22,6 +22,7 @@ let says: (box: string, turn: number) => Answer = () => TOOK;
 let made = 0;
 let whileMaking = async () => {};
 let registered = 0;
+let setting = () => ({ hash: 'chain' });
 const no = async () => { throw new Error('not part of this test'); };
 
 const M = await loadStubbed<typeof import('./secretBallot')>('./secretBallot.ts', import.meta.url, {
@@ -35,7 +36,7 @@ const M = await loadStubbed<typeof import('./secretBallot')>('./secretBallot.ts'
       return { ballot: { commitment: `ballot-${choices.join('')}` }, receipt: { choices, salt: new Uint8Array(1) } };
     },
     encodeBallotCode: (_: string, b: { commitment: string }) => b.commitment, encodePassCode: (p: { sealed: string }) => p.sealed, toHex: (x: unknown) => x,
-    rollOf: () => ({ root: 1n }), voterIdentityFromKey: () => ({}), beaconChainOf: () => ({ hash: 'chain' }), isHandinKey: () => true, trimBoxUrl: (u: string) => u,
+    rollOf: () => ({ root: 1n }), voterIdentityFromKey: () => ({}), beaconChainOf: () => setting(), isHandinKey: () => true, trimBoxUrl: (u: string) => u,
     pollScope: (subject: string) => BigInt(subject), ticketScope: () => 8n, voteDigest: () => 'D', agreement, boxDigests: async (boxes: string[]) => boxes.map(() => 'D'),
     sealForBox: (_c: string, _p: number, to: string, _k: string, text: string) => ({ to, sealed: text }), ticketsFor: async (texts: unknown) => texts, proveMembership: no,
     passBallot: async (box: string, p: { sealed: string }) => { handed.push({ box, text: p.sealed }); return says(box, handed.filter((h) => h.box === box).length); },
@@ -70,6 +71,15 @@ beforeEach(() => {
   whileMaking = async () => {};
 });
 
+// First: the setting is read once, and kept when it could be.
+test('a ballot library that did not load once does not hold Send back for good', async () => {
+  const good = setting;
+  setting = () => { throw new Error('Failed to fetch dynamically imported module'); };
+  await assert.rejects(openVote(), /unknown/);
+  setting = good;
+  await openVote();
+});
+
 test('two Sends at once make one ballot, and the page shows the one the boxes hold (H3-5, H4-4)', async () => {
   const state = await openVote();
   whileMaking = flush;
@@ -91,6 +101,16 @@ test('a Send that meets one that only makes the ballot hands that ballot in', as
     M.castSecretVote(state, COMMUNITY, [3, 0], undefined, false), M.castSecretVote(state, COMMUNITY, [3, 0]),
   ]);
   assert.deepEqual([outcomes, made, handed.length], [['kept', 'sent'], 1, 2]);
+});
+
+test('a Send that broke off holds nobody back: the next one makes the ballot', async () => {
+  const state = await openVote();
+  whileMaking = async () => { throw new Error('out of memory'); };
+  const both = await Promise.allSettled([M.castSecretVote(state, COMMUNITY, [3, 0]), M.castSecretVote(state, COMMUNITY, [3, 0])]);
+  assert.deepEqual(both.map((b) => b.status), ['rejected', 'rejected']);
+  whileMaking = async () => {};
+  assert.equal(await M.castSecretVote(state, COMMUNITY, [0, 3]), 'sent');
+  assert.deepEqual(M.myChoices(state.link, ME), [0, 3]);
 });
 
 /** What another tab leaves behind for a vote. */
@@ -150,6 +170,26 @@ test('a box that is busy gets the same text again; one that stays busy means not
   says = () => TOOK;
   assert.equal(await settle(M.castSecretVote(stuck, COMMUNITY, [3, 0])), 'sent');
   assert.deepEqual([...new Set([...texts, ...handed.map((h) => h.text)])], ['ballot-30']);
+});
+
+test('voting has closed only when every box that answers says so', async () => {
+  const CLOSED: Answer = { ok: false, status: 409, message: 'The poll is closed' };
+  const AWAY: Answer = { ok: false, message: 'no answer' };
+  const outcome = async (one: Answer, two: Answer) => {
+    const state = await openVote();
+    says = (box) => (box === ONE ? one : two);
+    const how = await M.castSecretVote(state, COMMUNITY, [3, 0]);
+    return [how, M.myBallot(state, ME)?.sentAt === 0];
+  };
+  assert.deepEqual(await outcome(CLOSED, CLOSED), ['closed', true]);
+  assert.deepEqual(await outcome(CLOSED, AWAY), ['closed', true]);
+  assert.deepEqual(await outcome(AWAY, CLOSED), ['closed', true]);
+  // Neither answered, or one refused for a reason of its own: it can go again.
+  assert.deepEqual(await outcome(AWAY, AWAY), ['failed', true]);
+  assert.deepEqual(await outcome(CLOSED, { ok: false, status: 400, message: 'Unknown roll' }), ['failed', true]);
+  // The paper was used elsewhere, and one box took it: as before.
+  assert.deepEqual(await outcome(CLOSED, { ok: false, status: 409, message: 'This voter has already voted' }), ['used', true]);
+  assert.deepEqual(await outcome(CLOSED, TOOK), ['sent', false]);
 });
 
 test('the eleventh ballot paper is refused by name, before the passkey is asked (H4-8)', async () => {

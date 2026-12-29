@@ -59,7 +59,11 @@ function ballotNetwork(): Promise<BallotNetwork> {
     if (!secretVoteAvailable()) throw new Error('This app was built without ballot boxes');
     return readNetworkSetting(NETWORK_SETTING, await lib());
   })();
-  return network;
+  const asked = network;
+  // The library may not have loaded (a lost connection): asked again next time. Kept, that failure would
+  // call every vote unsafe and hold Send back for as long as the page is open.
+  asked.catch(() => { if (network === asked) network = null; });
+  return asked;
 }
 
 /**
@@ -188,7 +192,7 @@ export interface SecretBallotState {
   poll: SecretPoll | null;
   /** The commitment of every ballot on the ledger for that poll. */
   ballots: string[];
-  /** When the reading was asked for, in seconds by this device's clock. */
+  /** When the reading was asked for, in seconds by the corrected clock (voteClock.ts), as a receipt's `sentAt` is. */
   readAt: number;
 }
 
@@ -219,7 +223,7 @@ export function readSecretBallot(link: BallotLink, fresh = false): Promise<Secre
   if (!fresh && cached && Date.now() - cached.at < SHARE_MS) return cached.value;
   const value = (async (): Promise<SecretBallotState> => {
     const { pollOf, opensAt, assertSafeToSeal } = await lib();
-    const readAt = Date.now() / 1000;
+    const readAt = voteNow() / 1000;
     // One read holds it all: the node limits public reads per network address, and members may share one.
     const vote = (await (publicRead(hostOf(link), link.contract, 'get_vote', { poll_id: link.poll }) as Promise<VoteRecord>).catch((err: unknown) => {
       // A link to a poll the ballot does not hold is a link this app cannot use, not a failed reading.
@@ -796,10 +800,17 @@ export async function checkWithEveryBox(states: readonly SecretBallotState[]): P
 /**
  * How handing a ballot in went: `sent` (a box said it took it), `kept`
  * (made and kept, not sent, as asked), `failed` (it is kept, and has to go
- * again: a box did not take its part, or no box took it)
+ * again: a box did not take its part, or no box took it), `closed` (every box
+ * that answered says voting has closed: it does not go again)
  * or `used` (the ballot paper had already been used from another device).
  */
-export type CastOutcome = 'sent' | 'kept' | 'failed' | 'used';
+export type CastOutcome = 'sent' | 'kept' | 'failed' | 'used' | 'closed';
+
+/** Whether every box that answered says the poll is closed. A box that gave no answer has no say; one that is busy or refuses for another reason has. */
+function saidClosed(answers: readonly BoxAnswer[]): boolean {
+  const answered = answers.filter((a) => a.ok || !!a.status);
+  return answered.length > 0 && answered.every((a) => !a.ok && a.status === 409 && /poll is closed/i.test(a.message));
+}
 
 export interface CastOptions {
   /**
@@ -991,6 +1002,7 @@ async function castNow(
   } else {
     answers = await submitBallotCode(boxes, code!);
   }
+  if (saidClosed(answers)) return 'closed';
   // A box that is away, or refuses its part, leaves the others holding what they cannot finish alone:
   // then the ballot goes to every box unsealed as well. Not when a box is only busy (429): anyone can
   // make a box busy, and must not be able to make devices give up the sealed way by that. A ballot that
@@ -1004,7 +1016,7 @@ async function castNow(
   }
   const now = receipts(agent)[receiptKey(link)];
   if (answers.some((a) => a.ok)) {
-    const sentAt = Math.floor(Date.now() / 1000);
+    const sentAt = Math.floor(voteNow() / 1000);
     // The boxes hand ballots in together: each says by when. To the full minute above, as the page
     // shows minutes, and never later than the close.
     const latest = Math.max(0, ...answers.filter((a) => a.ok).map((a) => a.by ?? 0));
@@ -1016,7 +1028,7 @@ async function castNow(
     saveReceipt(agent, link, { ...now, used: true });
     return 'used';
   }
-  return 'failed';
+  return saidClosed(answers) ? 'closed' : 'failed';
 }
 
 const storedReceipt = (receipt: BallotReceipt, commitment: string, code: string): StoredReceipt => ({
@@ -1188,8 +1200,8 @@ export function papersFor(papers: CommunityPapers, voters: readonly string[]): C
 
 /** The ballot an unfinished set-up left, when it still fits: this organizer's own, with the voter list one made now would have. */
 async function madeBefore(setup: SecretVoteSetup, server: string, agent: string, roll: readonly bigint[]): Promise<MadeBallot | null> {
-  const made = madeBallot(setup.initiativeId);
-  if (!made || made.server !== server || !sameAgent(made.agent, agent)) return null;
+  const made = madeBallot(setup.initiativeId, agent);
+  if (!made || made.server !== server) return null;
   try {
     const host = { server, agent };
     const [subject, held] = (await Promise.all([
@@ -1251,7 +1263,7 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
       const batch = roll.slice(i, i + ROLL_BATCH);
       await write(contract, 'add_voters', { key_xs: batch.map((p) => p.x.toString()), key_ys: batch.map((p) => p.y.toString()) });
     }
-    keepMadeBallot(setup.initiativeId, { ...host, closesAt: null });
+    keepMadeBallot(setup.initiativeId, agent, { ...host, closesAt: null });
   }
 
   setup.onStep?.('boxes');
@@ -1264,7 +1276,7 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
   }
 
   setup.onStep?.('opening');
-  if (!closeFits(setup.closesAt, Date.now(), MIN_LEFT_SECONDS)) throw new SetUpStopped('tooSoon', 'Too little time is left to vote');
+  if (!closeFits(setup.closesAt, voteNow(), MIN_LEFT_SECONDS)) throw new SetUpStopped('tooSoon', 'Too little time is left to vote');
   const round = firstRoundFrom(chain, setup.closesAt + SEAL_MARGIN_SECONDS);
   const timelock = JSON.stringify({ chain, round, sources, boxes });
   const poll = (before && (await openedBefore(before, setup, timelock))) ?? Number(await write(contract, 'open_poll', {
@@ -1277,7 +1289,7 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
     timelock,
   }));
   if (!Number.isSafeInteger(poll) || poll < 1) throw new Error('The node did not say which poll it opened');
-  keepMadeBallot(setup.initiativeId, { ...host, closesAt: setup.closesAt });
+  keepMadeBallot(setup.initiativeId, agent, { ...host, closesAt: setup.closesAt });
   return { ...host, poll };
 }
 

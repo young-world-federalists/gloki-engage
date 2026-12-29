@@ -83,10 +83,11 @@ export async function everyBoxAgrees(
 }
 
 // ─── What an unfinished set-up left ─────────────────────────────────────────
-// The ballot contract is kept by issue from the moment its voter list is
-// written until the issue is linked to it, so a set-up that was cut off goes on
-// with it instead of leaving it behind. Only its address is kept: what is in it
-// is read from the contract again.
+// The ballot contract is kept from the moment its voter list is written until
+// the issue is linked to it, so a set-up that was cut off goes on with it
+// instead of leaving it behind. Only its address is kept: what is in it is read
+// from the contract again. Kept by issue and by organizer: two authors may
+// use one browser, and neither may see or go on with the other's set-up.
 
 export interface MadeBallot {
   contract: string;
@@ -96,22 +97,48 @@ export interface MadeBallot {
   closesAt: number | null;
 }
 
-const madeName = (initiativeId: string): string => `gloki.secretSetup.made.${initiativeId}`;
+const madeName = (initiativeId: string, agent: string): string => `${oldMadeName(initiativeId)}.${agent.toLowerCase()}`;
+/** Where records were kept by issue alone. They name their organizer, so each still goes to its own, and to no one else. */
+const oldMadeName = (initiativeId: string): string => `gloki.secretSetup.made.${initiativeId}`;
 
-export function madeBallot(initiativeId: string): MadeBallot | null {
+function readMade(name: string, agent: string): MadeBallot | null {
   try {
-    const v = JSON.parse(localStorage.getItem(madeName(initiativeId)) ?? 'null') as Partial<MadeBallot> | null;
+    const v = JSON.parse(localStorage.getItem(name) ?? 'null') as Partial<MadeBallot> | null;
     const fits = !!v && typeof v.contract === 'string' && typeof v.server === 'string' && typeof v.agent === 'string' &&
       (v.closesAt === null || typeof v.closesAt === 'number');
-    return fits ? (v as MadeBallot) : null;
+    return fits && v.agent!.toLowerCase() === agent.toLowerCase() ? (v as MadeBallot) : null;
   } catch {
     return null;
   }
 }
 
-export function keepMadeBallot(initiativeId: string, made: MadeBallot | null): void {
+/** The ballot this organizer's own unfinished set-up left. */
+export const madeBallot = (initiativeId: string, agent: string): MadeBallot | null =>
+  readMade(madeName(initiativeId, agent), agent) ?? readMade(oldMadeName(initiativeId), agent);
+
+export function keepMadeBallot(initiativeId: string, agent: string, made: MadeBallot | null): void {
   try {
-    if (made) localStorage.setItem(madeName(initiativeId), JSON.stringify(made));
-    else localStorage.removeItem(madeName(initiativeId));
+    if (made) localStorage.setItem(madeName(initiativeId, agent), JSON.stringify(made));
+    else localStorage.removeItem(madeName(initiativeId, agent));
+    if (readMade(oldMadeName(initiativeId), agent)) localStorage.removeItem(oldMadeName(initiativeId));
   } catch { /* storage off: a set-up that is cut off starts again */ }
+}
+
+// A set-up under way in this browser: set when it starts, taken away when it ends either way. One still
+// there when the card opens again was cut off (the page closed or reloaded, the phone dropped it).
+const startedName = (initiativeId: string, agent: string): string => `${oldStartedName(initiativeId)}.${agent.toLowerCase()}`;
+/** An earlier app kept a bare time here, with no name. Nobody can say whose it was, so it is never read, and goes at the next set-up. */
+const oldStartedName = (initiativeId: string): string => `gloki.secretSetup.${initiativeId}`;
+
+export function noteStarted(initiativeId: string, agent: string, on: boolean): void {
+  try {
+    if (on) localStorage.setItem(startedName(initiativeId, agent), String(Date.now()));
+    else localStorage.removeItem(startedName(initiativeId, agent));
+    localStorage.removeItem(oldStartedName(initiativeId));
+  } catch { /* storage off: the note is only a help */ }
+}
+
+/** Whether this organizer's last set-up here was cut off. */
+export function wasCutOff(initiativeId: string, agent: string): boolean {
+  try { return localStorage.getItem(startedName(initiativeId, agent)) !== null; } catch { return false; }
 }

@@ -18,6 +18,8 @@ test('a check counts for a page only when it is of the totals on it', () => {
   assert.equal(showsTotals([{ id: '2', hearts: 3 }, { id: '1', hearts: 6 }], totals), true);
   assert.equal(showsTotals([{ id: '1', hearts: 3 }, { id: '2', hearts: 6 }], totals), false);
   assert.equal(showsTotals([{ id: '9', hearts: 1 }], totals), false);
+  // The choice with the most hearts left out: the page would name another winner.
+  assert.equal(showsTotals([{ id: '2', hearts: 3 }, { id: '3', hearts: 0 }], totals), false);
 });
 
 test('only a count that differs is called different', () => {
@@ -32,6 +34,8 @@ test('the result counts a secret vote again on this device, and lets a member co
   assert.match(source, /recountPoll\(/);
   assert.match(source, /mechanisms\.secret\.recountDiffers/);
   assert.match(source, /countPoll\(/);
+  // A counted sentence has only its forms in the dictionaries: asked for as a plain one, it comes out in English.
+  assert.doesNotMatch(source, /[^a-z]t\('mechanisms\.secret\.(countingBody|resultsBody|spoiled|strangersTitle)'/);
   // The reader's own ballot plays no part in it: the reads are the same for every reader.
   assert.doesNotMatch(source, /myBallot|myChoices|receipts/);
 });

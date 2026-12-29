@@ -36,6 +36,15 @@ test('no "send it again" once the vote has closed, or the ballot is on the recor
   assert.equal(N.noteStands('closed', 'closed', false), true);
 });
 
+test('boxes that say voting has closed: said as that, until the page has the vote as closed itself', () => {
+  assert.equal(N.noteOfOutcome('closed', [3, 0], [3, 0], false), 'tooLate');
+  assert.equal(N.noteOfOutcome('closed', [3, 0], [0, 0], true), 'tooLate');
+  assert.equal(N.noteStands('tooLate', 'open', false), true);
+  assert.equal(N.noteStands('tooLate', 'open', true), false);
+  assert.equal(N.noteStands('tooLate', 'closed', false), false);
+  for (const dict of [fr, sw]) assert.ok(dict['mechanisms.secret.castClosed']);
+});
+
 test('a count of one reads as one, in French and Swahili (S2-1)', () => {
   const dicts: [Locale, Dictionary][] = [['fr', { ...fr, ...frVote }], ['sw', { ...sw, ...swVote }]];
   const keys = ['mechanisms.secret.strangersTitle', 'mechanisms.secret.spoiled', 'mechanisms.secret.resultsBody', 'mechanisms.secret.countingBody', 'pathway.vote.thinShort'];

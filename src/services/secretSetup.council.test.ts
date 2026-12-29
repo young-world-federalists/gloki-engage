@@ -112,7 +112,7 @@ const { startSecretVote } = await loadStubbed<{ startSecretVote: (s: string, k: 
   },
 }, { VITE_BALLOT_NETWORK: JSON.stringify({ chain: {}, boxes: [{ url: ONE, key: 'k' }, { url: TWO, key: 'k' }] }) });
 const plans = await import('./contracts/issuePlan.ts');
-const { SetUpStopped, everyBoxAgrees, closeFits, madeBallot } = await import('./contracts/ballotSetup.ts');
+const { SetUpStopped, everyBoxAgrees, closeFits, madeBallot, keepMadeBallot, noteStarted, wasCutOff } = await import('./contracts/ballotSetup.ts');
 const { votePlanValue, parseVotePlan, shownStage, votePlanFor } = await import('./pathway/plan.ts');
 const { withVoteLock, runSetUp, setUpRun } = await import('./setupRuns.ts');
 
@@ -144,7 +144,7 @@ test('every box agrees before the poll is opened, and the link comes last', asyn
   const link = await setUp(plan.closesAt!);
   assert.deepEqual(calls, ['deploy', 'serve one.test', 'serve two.test', 'add_voters', 'open_poll', 'set secret_ballot']);
   assert.equal(JSON.parse(props.secret_ballot).contract, link.contract);
-  assert.equal(madeBallot('issue'), null);
+  assert.equal(madeBallot('issue', ME), null);
 });
 
 test('a box that refuses stops the set-up: nothing is linked, no poll is opened, and the box is named', async () => {
@@ -180,7 +180,7 @@ test('a set-up cut off after the poll opened is finished, not made again', async
   set('vote_plan', votePlanValue(plan));
   linkWrite = 'fails';
   await assert.rejects(setUp(plan.closesAt!), /Failed to fetch/);
-  const kept = madeBallot('issue');
+  const kept = madeBallot('issue', ME);
   assert.equal(kept?.closesAt, secs(plan.closesAt!));
   linkWrite = 'ok';
   const link = await setUp(plan.closesAt!);
@@ -190,12 +190,48 @@ test('a set-up cut off after the poll opened is finished, not made again', async
   assert.equal(count('open_poll'), 1);
 });
 
+test('an unfinished set-up is its organizer\'s own: another person in this browser neither sees nor goes on with it', async () => {
+  const plan = planOf();
+  set('vote_plan', votePlanValue(plan));
+  linkWrite = 'fails';
+  await assert.rejects(setUp(plan.closesAt!));
+  noteStarted('issue', ME, true);
+  assert.ok(madeBallot('issue', ME));
+  assert.equal(madeBallot('issue', OTHER), null);
+  assert.equal(wasCutOff('issue', OTHER), false);
+  keepMadeBallot('issue', OTHER, null);
+  noteStarted('issue', OTHER, false);
+  assert.ok(madeBallot('issue', ME.toUpperCase().replace('0X', '0x')) && wasCutOff('issue', ME));
+});
+
+test('records kept by issue alone: a ballot goes to the organizer it names, a bare time to nobody', async () => {
+  const plan = planOf();
+  set('vote_plan', votePlanValue(plan));
+  linkWrite = 'fails';
+  await assert.rejects(setUp(plan.closesAt!));
+  const old = 'gloki.secretSetup.made.issue';
+  localStorage.setItem(old, JSON.stringify(madeBallot('issue', ME)));
+  localStorage.removeItem(`${old}.${ME}`);
+  localStorage.setItem('gloki.secretSetup.issue', '1766000000000');
+  assert.equal(madeBallot('issue', OTHER), null);
+  assert.equal(wasCutOff('issue', ME), false);
+  // Another person's end of a set-up leaves it; its own organizer goes on with it, and it is gone then.
+  keepMadeBallot('issue', OTHER, null);
+  linkWrite = 'ok';
+  await setUp(plan.closesAt!);
+  assert.equal(count('deploy'), 1);
+  assert.equal(localStorage.getItem(old), null);
+  noteStarted('issue', ME, true);
+  assert.equal(localStorage.getItem('gloki.secretSetup.issue'), null);
+  assert.equal(wasCutOff('issue', ME), true);
+});
+
 test('what was made is not used again when the voter list has changed', async () => {
   const plan = planOf();
   set('vote_plan', votePlanValue(plan));
   linkWrite = 'fails';
   await assert.rejects(setUp(plan.closesAt!));
-  ballots[madeBallot('issue')!.contract].roll.reverse();
+  ballots[madeBallot('issue', ME)!.contract].roll.reverse();
   linkWrite = 'ok';
   await setUp(plan.closesAt!);
   assert.equal(count('deploy'), 2);

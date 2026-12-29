@@ -1170,6 +1170,7 @@ const fr: Dictionary = {
   'mechanisms.secret.castDiffer': 'Quelque chose ne va pas dans ce vote : il ne se présente pas ici comme aux urnes, ou il n’a pas été préparé comme le bulletin prépare les votes. Aucun bulletin n’a été préparé. Quelqu’un essaie peut-être de repérer des votants. Prévenez la personne qui organise le vote et les gardiens des urnes.',
   'mechanisms.secret.castUnchecked': 'Les deux urnes doivent confirmer ce vote avant qu’un bulletin soit préparé, et l’une ne l’a pas encore fait. Aucun bulletin n’a été préparé. Réessayez dans quelques minutes.',
   'mechanisms.secret.castUnsent': 'Une urne n’a pas pris sa part de votre bulletin. Le bulletin reste sur cet appareil, scellé. Renvoyez-le : il ne compte qu’une fois.',
+  'mechanisms.secret.castClosed': 'Le vote est clos : les urnes ne prennent plus de bulletins pour ce vote.',
   'mechanisms.secret.castEarlier': 'Ce navigateur avait déjà préparé votre bulletin pour ce vote : aucun second bulletin n’a été préparé. Les cœurs que vous venez de placer n’y figurent pas.',
   'mechanisms.secret.sendWaitsBoxes': 'L’envoi attend que les urnes aient confirmé ce vote.',
   'mechanisms.secret.sendWaitsVoters': 'L’envoi attend que cette page ait lu qui peut voter.',

@@ -8,11 +8,12 @@ import { startSecretVote } from '../../../../services/secretVote';
 import { MIN_VOTERS, papersFor, readPapers, type SetupStep } from '../../../../services/contracts/secretBallot';
 import { NO_BALLOT_PAPERS } from '../../../../services/contracts/glokiEngageCommunity';
 import { PlanRefused, makeVoteOpen, saveOpenVote, saveSecretClose } from '../../../../services/contracts/issuePlan';
-import { MAX_SECRET_SOLUTIONS, MIN_OPEN_SECONDS, SetUpStopped, closeFits, keepMadeBallot, madeBallot } from '../../../../services/contracts/ballotSetup';
+import { MAX_SECRET_SOLUTIONS, MIN_OPEN_SECONDS, SetUpStopped, closeFits, keepMadeBallot, madeBallot, noteStarted, wasCutOff } from '../../../../services/contracts/ballotSetup';
 import { heldElsewhere, runSetUp, setUpRun, watchSetUpRuns, withVoteLock } from '../../../../services/setupRuns';
 import { VOTE_MIN_HOURS } from '../../../../services/pathway/decisions';
 import { farCloseDays } from '../../../../services/pathway/farClose';
 import { closingTime } from '../../../../services/pathway/plan';
+import { voteNow } from '../../../../services/pathway/voteClock';
 import { VOTERS, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
 import type { VotePlan } from '../../../../types/pathway';
 import MakeOpenVote from './MakeOpenVote';
@@ -43,18 +44,6 @@ const DAY_MS = 24 * 3600 * 1000;
 /** The set-up's steps, in the order they happen (secretBallot.ts, secretVote.ts). */
 const SETUP_STEPS: SetupStep[] = ['creating', 'admitting', 'boxes', 'opening', 'linking'];
 
-// A set-up under way on this device, by issue: set when it starts, taken away when it ends either way. One
-// still there when the card opens again was cut off (the page closed or reloaded, the phone dropped it).
-const startedName = (initiativeId: string) => `gloki.secretSetup.${initiativeId}`;
-const noteStarted = (initiativeId: string, on: boolean): void => {
-  try {
-    if (on) localStorage.setItem(startedName(initiativeId), String(Date.now()));
-    else localStorage.removeItem(startedName(initiativeId));
-  } catch { /* storage off: the note is only a help */ }
-};
-const wasCutOff = (initiativeId: string): boolean => {
-  try { return localStorage.getItem(startedName(initiativeId)) !== null; } catch { return false; }
-};
 /** How often the card looks whether another tab is at work, and moves its clock on. */
 const LOOK_MS = 5000;
 
@@ -80,13 +69,13 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
   // A vote planned as secret needs its set-up: the card is open from the start.
   const [open, setOpen] = useState(!!plan);
   // Moves on while the card is open: "at least 10 minutes" counts from now, not from when it appeared.
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(voteNow);
   // A planned vote starts from its plan's closing time, if that still leaves time to vote. Until the
   // ballot is set up the author may choose another: nobody can vote before, and the plan is rewritten.
   const [closes, setCloses] = useState(() => {
     const planned = plan ? closingTime(plan) : null;
-    const at = planned ? Date.parse(planned) : (madeBallot(initiativeId)?.closesAt ?? Number.NaN) * 1000;
-    return localInput(new Date(Number.isFinite(at) && at > Date.now() + MIN_OPEN_SECONDS * 1000 ? at : Date.now() + 7 * DAY_MS));
+    const at = planned ? Date.parse(planned) : (madeBallot(initiativeId, publicKey ?? '')?.closesAt ?? Number.NaN) * 1000;
+    return localInput(new Date(Number.isFinite(at) && at > voteNow() + MIN_OPEN_SECONDS * 1000 ? at : voteNow() + 7 * DAY_MS));
   });
   // The set-up runs on when this card leaves the screen, and its steps are here again when the card is.
   const { step, error } = useSyncExternalStore(watchSetUpRuns, () => setUpRun(initiativeId));
@@ -98,7 +87,7 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
     const look = () => void heldElsewhere(initiativeId).then((is) => {
       if (cancelled) return;
       setElsewhere(is);
-      setNow(Date.now());
+      setNow(voteNow());
     });
     look();
     const timer = window.setInterval(look, LOOK_MS);
@@ -209,8 +198,8 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
   const valid = settled && timeFits && enough && labels.length > 0 && !tooMany && (farDays === null || farFor === closesAt);
   const busy = step !== null || elsewhere === true;
   // What a set-up that was cut off, or stopped at a ballot box, had already made.
-  const made = step === null && madeBallot(initiativeId) !== null;
-  const cutOff = !busy && elsewhere !== null && !error && wasCutOff(initiativeId);
+  const made = step === null && madeBallot(initiativeId, publicKey) !== null;
+  const cutOff = !busy && elsewhere !== null && !error && wasCutOff(initiativeId, publicKey);
   const without = withPaper === null ? 0 : voters.length - withPaper;
 
   const stepText: Record<SetupStep, string> = {
@@ -223,10 +212,11 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
 
   const setUp = async () => {
     // The card may have stood open for hours.
-    setNow(Date.now());
-    if (!closeFits(closesAt, Date.now())) return;
-    noteStarted(initiativeId, true);
+    setNow(voteNow());
+    if (!closeFits(closesAt, voteNow())) return;
     await runSetUp(initiativeId, async (onStep) => {
+      // Only once this is the one set-up at work: another tab's note is not this one's to change.
+      noteStarted(initiativeId, publicKey, true);
       // A new closing time goes on the plan first, so the issue and its ballot say the same time.
       if (plan && !keepsPlan) {
         try {
@@ -239,8 +229,8 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
       }
       await startSecretVote(serverUrl, publicKey, { initiativeId, communityId, voters, labels, credits, closesAt, onStep });
     });
-    noteStarted(initiativeId, false);
     const { error: why } = setUpRun(initiativeId);
+    if (!(why instanceof SetUpStopped && why.why === 'running')) noteStarted(initiativeId, publicKey, false);
     if (why) console.error('Failed to set up the secret vote:', why);
     // Done, or overtaken by someone else: either way the page reads the issue again.
     if (!why || (why instanceof SetUpStopped && ['alreadySetUp', 'nowOpen', 'changed', 'votedFirst'].includes(why.why))) await onChanged();
@@ -255,7 +245,7 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
       // Set up, or made open, by someone else in the meantime: the page shows what the vote is now.
       if (!(err instanceof PlanRefused)) throw err;
     }
-    keepMadeBallot(initiativeId, null);
+    keepMadeBallot(initiativeId, publicKey, null);
     await onChanged();
   };
 

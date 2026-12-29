@@ -43,7 +43,7 @@ interface Reading {
   link: BallotLink;
   state: SecretBallotState;
   poll: SecretPoll;
-  /** This device's own digest of the vote: two readings of one vote have the same one. */
+  /** This device's own digest of the vote: two readings of one vote have the same one. Empty for a vote that is not safe to vote in. */
   digest: string;
   phase: SecretVotePhase;
   /** The community the issue belongs to, and its members' ballot papers as last read. */
@@ -54,7 +54,7 @@ interface Reading {
   paper: PaperPlace;
   /** The ballot this device made for the poll, if any. */
   mine: MyBallot | null;
-  /** When this was read, in seconds. */
+  /** When this was read, in seconds by the corrected clock (voteClock.ts). */
   readAt: number;
 }
 
@@ -200,7 +200,8 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
       const papers = poll ? await readPapers(communityId) : null;
       const enrolment = papers ? await enrolmentOf(state, papers, publicKey) : null;
       const paper = papers ? await paperPlace(papers, publicKey) : null;
-      const own = poll ? await ownReading(state) : null;
+      // A vote this app does not trust has no reading of its own to hold against the boxes: a roll that names a voter twice has no digest.
+      const own = poll?.safe ? await ownReading(state) : null;
       // A slower, earlier reading must not replace a later one.
       if (overtaken()) return;
       if (!poll || !papers || !enrolment || !paper) {
@@ -213,7 +214,7 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
         // The note is a help for later visits: storage that is full or refused does not hide the vote.
         console.warn('Could not note the ballot of this issue:', err);
       }
-      land({ issue: initiativeId, link, state, poll, digest: own?.digest ?? '', phase: phaseOf(poll), papers, enrolment, paper, mine: myBallot(state, publicKey), readAt: Date.now() / 1000 }, 'on');
+      land({ issue: initiativeId, link, state, poll, digest: own?.digest ?? '', phase: phaseOf(poll), papers, enrolment, paper, mine: myBallot(state, publicKey), readAt: voteNow() / 1000 }, 'on');
     } catch (err) {
       console.error('Failed to read the secret vote:', err);
       // A community from before ballot papers has no secret vote to show, however often it is asked.

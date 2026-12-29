@@ -66,7 +66,7 @@ const stubs = {
   '/ballot/index': {
     makeBallot: async ({ choices }: { choices: bigint[] }) => { note('device', 'made'); return { ballot: { commitment: `ballot-${choices.join('')}` }, receipt: { choices, salt: new Uint8Array(1) } }; },
     encodeBallotCode: (_: string, b: { commitment: string }) => b.commitment, encodePassCode: (p: { sealed: string }) => p.sealed, toHex: (x: unknown) => x,
-    rollOf: () => ({ root: 1n }), voterIdentityFromKey: () => ({}), beaconChainOf: () => ({ hash: 'chain' }), isHandinKey: () => true, trimBoxUrl: (u: string) => u,
+    rollOf: (roll: bigint[]) => { if (new Set(roll).size !== roll.length) throw new Error('a voter is on the roll more than once'); return { root: 1n }; }, voterIdentityFromKey: () => ({}), beaconChainOf: () => ({ hash: 'chain' }), isHandinKey: () => true, trimBoxUrl: (u: string) => u,
     pollOf: (id: number) => ({ id, kind: 'quadratic', labels: ['1', '2'], credits: 100, min_roll: 3, closes_at: T0 + 86_400, opening_ends_at: T0 + 180_000, scope: 7n, timelock: {} }),
     opensAt: () => T0 + 90_000, assertSafeToSeal: () => {}, pollScope: () => 7n, ticketScope: () => 8n, voteDigest: () => world.digest, agreement,
     sealForBox: (_c: string, _p: number, to: string, _k: string, sealed: string) => ({ to, sealed }), ticketsFor: async (texts: unknown) => texts, proveMembership: no,
@@ -162,6 +162,25 @@ test('the close is judged by the corrected clock, not the phone\'s own (H8-8)', 
   setClockOffset(2 * 86_400_000);
   const page = await open({});
   assert.notEqual(page.value.view?.phase, 'open');
+  page.unmount();
+  // This one runs two days ahead: by its own clock the time for counting is over, and the page would stop reading.
+  setClockOffset(-2 * 86_400_000);
+  mock.timers.setTime(Date.now() + 2 * 86_400_000);
+  const ahead = await open({});
+  assert.equal(ahead.value.view?.phase, 'open');
+  assert.ok(Math.abs(ahead.value.view!.readAt - T0) < 86_400);
+  assert.ok(Math.abs(ahead.value.view!.state.readAt - T0) < 86_400);
+  ahead.unmount();
+});
+
+test('a voter list that names someone twice is shown as a vote not to trust, not as one that cannot be reached (H2-3)', async () => {
+  const roll = record.commitments;
+  record.commitments = [roll[0], roll[1], roll[2], roll[2]];
+  const page = await open({});
+  record.commitments = roll;
+  assert.equal(page.value.status, 'on');
+  assert.equal(page.value.view?.poll.safe, false);
+  assert.equal(sendOn(page.value), false);
   page.unmount();
 });
 
