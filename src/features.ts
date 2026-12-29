@@ -71,6 +71,12 @@ const COMMUNITY_SECTIONS: Record<string, Feature> = {
   settings: 'communitySettings',
 };
 
+/**
+ * The community sections that exist as demo pages alone so far (DemoOnlyPage in CommunityView), by the last
+ * part of their address. A real community's menus leave them out: they would open "This part is planned".
+ */
+export const DEMO_ONLY_SECTIONS: ReadonlySet<string> = new Set(['write-together', 'collab', 'chat', 'currency', 'settings']);
+
 /** Whether this build shows a community section (`collab`, `chat`, …). Sections the list does not name are always shown. */
 export function hasCommunitySection(section: string): boolean {
   const feature = COMMUNITY_SECTIONS[section];
