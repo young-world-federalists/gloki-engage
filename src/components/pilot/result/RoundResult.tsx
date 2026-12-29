@@ -158,6 +158,7 @@ const Before: React.FC = () => {
   const deciding = round.settings.decides === 'approval' ? ballots?.approval : ballots?.quadratic;
   const opensAt = deciding?.closesAt ?? Date.parse(round.settings.voteCloses);
   const voted = !!deciding?.myReceipt;
+  // What the public record held when this page last read it. Whether this reader's own ballot is among them is not said.
   const cast = deciding?.cast ?? null;
 
   return (
@@ -169,11 +170,11 @@ const Before: React.FC = () => {
       {phase === 'voting' && cast !== null && (
         <p className={styles.line}>
           {cast === 1
-            ? t('pilot.result.before.castOne', '1 deciding ballot is in the box. No name is attached to it.')
-            : t('pilot.result.before.cast', '{n} deciding ballots are in the box. No name is attached to a ballot.', { n: cast })}
+            ? t('pilot.result.before.castOne', '1 deciding ballot is on the public record so far. Ballots arrive there in groups, so this number can be behind. No name is attached to a ballot.')
+            : t('pilot.result.before.cast', '{n} deciding ballots are on the public record so far. Ballots arrive there in groups, so this number can be behind. No name is attached to a ballot.', { n: cast })}
         </p>
       )}
-      {voted && <p className={styles.line}>{t('pilot.result.before.voted', 'Yours is with them. There is nothing more to do until the result opens.')}</p>}
+      {voted && <p className={styles.line}>{t('pilot.result.before.voted', 'You have voted. There is nothing more to do until the result opens.')}</p>}
       <p className={styles.note}>{ballotCheckText(t)}</p>
       <div className={styles.actions}>
         {phase === 'writing' && (
