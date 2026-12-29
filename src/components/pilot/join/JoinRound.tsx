@@ -2,7 +2,7 @@ import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from 'rea
 import { useNavigate } from 'react-router-dom';
 import { CalendarPlus, MessageCircle } from 'lucide-react';
 import { Banner, Button, useToast } from '../../shared';
-import { FlagStrip, LoadState, errorCode, errorText, useLoad, whenText } from '../shared';
+import { FlagStrip, LoadState, errorCode, errorText, isUnsure, useLoad, whenText } from '../shared';
 import { downloadCalendar } from '../shared/calendarFile';
 import { useI18n, useT } from '../../../i18n';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
@@ -79,6 +79,7 @@ const JoinRound: React.FC<{ invite: Invite; inviteKey: string }> = ({ invite, in
     return () => { current = false; };
   }, [ref, key, dispatch, attempt]);
 
+  // Joining first looks at what is done already, so it is also the way to check.
   const again = () => {
     // With the next attempt, so that a refused key does not start a join of its own.
     if (step.name === 'waiting') setKeyClosed(true);
@@ -95,12 +96,13 @@ const JoinRound: React.FC<{ invite: Invite; inviteKey: string }> = ({ invite, in
   if (step.name === 'arrived') return <Arrival roundRef={ref} />;
   if (step.name === 'waiting') return <Waiting roundRef={ref} link={step.link} closed={step.closed} inviter={invite.inviterName} onLetIn={again} />;
   if (step.name === 'failed') {
+    const unsure = isUnsure(step.error);
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>{t('pilot.join.failed.title', 'You are not in yet')}</h1>
+        <h1 className={styles.title}>{unsure ? t('pilot.join.unsure.title', 'We do not know yet if you are in') : t('pilot.join.failed.title', 'You are not in yet')}</h1>
         <Banner tone="error">{errorText(t, step.error)}</Banner>
         <div className={styles.go}>
-          <Button fullWidth size="lg" onClick={again}>{t('pilot.shared.tryAgain', 'Try again')}</Button>
+          <Button fullWidth size="lg" onClick={again}>{unsure ? t('pilot.join.unsure.check', 'Check again') : t('pilot.shared.tryAgain', 'Try again')}</Button>
           <Button fullWidth variant="ghost" onClick={leave}>{t('pilot.join.leave', 'Leave this invite')}</Button>
         </div>
       </div>

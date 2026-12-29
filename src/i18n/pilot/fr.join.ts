@@ -25,6 +25,8 @@ const fr: Dictionary = {
   'pilot.join.goAnyway': "Rejoindre ici quand même",
   'pilot.join.go': "Rejoindre le tour",
   'pilot.join.failed.title': "Vous n’êtes pas encore dans le tour",
+  'pilot.join.unsure.title': "Nous ne savons pas encore si vous êtes dans le tour",
+  'pilot.join.unsure.check': "Vérifier à nouveau",
   'pilot.join.leave': "Quitter cette invitation",
   'pilot.join.joining.title': "Votre entrée est en cours",
   'pilot.join.joining.slow': "C’est toujours en cours. Cela peut prendre une minute, merci de garder cette page ouverte.",

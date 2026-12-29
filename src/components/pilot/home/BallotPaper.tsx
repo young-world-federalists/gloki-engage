@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Ticket } from 'lucide-react';
 import { Banner, Button, useToast } from '../../shared';
-import { PaperInfo, errorText, type Loaded } from '../shared';
+import { PaperInfo, errorText, isUnsure, type Loaded } from '../shared';
 import { fromIcon } from '../join/fromIcon';
 import { useT } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
@@ -59,6 +59,8 @@ const BallotPaper: React.FC<{ paper: Loaded<PaperPlace | null> }> = ({ paper }) 
     } catch (problem) {
       console.error('[Pilot] could not take a ballot paper', problem);
       setError(problem);
+      // It may have been registered all the same: the page looks, and says so if it was.
+      if (isUnsure(problem)) { reload(); window.setTimeout(reload, LATE_MS); }
     } finally {
       setTaking(false);
     }
@@ -84,7 +86,7 @@ const BallotPaper: React.FC<{ paper: Loaded<PaperPlace | null> }> = ({ paper }) 
       {elsewhere && <p className={styles.bannerWords}>{t('pilot.home.paper.elsewhere.other', 'If you choose this device, the other one can no longer vote in this round.')}</p>}
       {error !== undefined && <p className={styles.bannerWords} role="alert">{errorText(t, error)}</p>}
       <Button variant="secondary" loading={taking} onClick={() => void take()}>
-        {error !== undefined || asked
+        {(error !== undefined && !isUnsure(error)) || asked
           ? t('pilot.shared.tryAgain', 'Try again')
           : elsewhere ? t('pilot.home.paper.elsewhere.take', 'Vote from this device instead') : t('pilot.home.paper.take', 'Take my ballot paper')}
       </Button>

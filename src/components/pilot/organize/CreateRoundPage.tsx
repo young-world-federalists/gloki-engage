@@ -5,7 +5,7 @@ import { Banner, Button } from '../../shared';
 import { useT } from '../../../i18n';
 import { useAppSelector } from '../../../store/hooks';
 import { createRound, paths, rules, saveRoundSettings, type RoundRef } from '../../../services/pilot';
-import { errorCode, Field, Section } from '../shared';
+import { errorCode, Field, isUnsure, Section } from '../shared';
 import { focusFirstProblem } from './focusProblem';
 import SettingsFields from './SettingsFields';
 import { emptyForm, formProblems, hasProblems, settingsFrom } from './settingsForm';
@@ -101,7 +101,12 @@ const CreateRoundForm: React.FC<{ me: string; community: string }> = ({ me, comm
         const kept = { ref: created, title: title.trim(), brief: brief.trim() };
         storeUnfinished(me, community, kept);
         setUnfinished(kept);
-      } else setError(organizerErrorText(t, err));
+      } else {
+        setError(isUnsure(err)
+          // Its rules come last, so no round stands yet; loading the page again would lose the text and show nothing.
+          ? t('pilot.organize.create.noAnswer', 'We did not get an answer, so the round is not finished. What you typed is still here. Press “Create the round” once more. An unfinished copy may stay behind in the community. It is not a round, and nobody can vote in it.')
+          : organizerErrorText(t, err));
+      }
       setSaving(false);
     }
   };

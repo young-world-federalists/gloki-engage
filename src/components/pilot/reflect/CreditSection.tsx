@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Banner, Button, useToast } from '../../shared';
-import { errorCode, LoadState, Section, errorText, useLoad } from '../shared';
+import { errorCode, LoadState, Section, errorText, isUnsure, useLoad } from '../shared';
 import { useI18n } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { listCredits, listMembers, rules, setCredit, type CreditChoice } from '../../../services/pilot';
@@ -73,6 +73,8 @@ const CreditSection: React.FC<{ coAuthor: boolean }> = ({ coAuthor }) => {
     } catch (e) {
       console.error('[Pilot] could not save the credit choice', e);
       setError(e);
+      // It may be saved all the same: the page looks.
+      if (isUnsure(e)) state.reload();
       // Published in the meantime: read the round again so the page says so.
       if (errorCode(e) === 'already-published') void reload();
     } finally {
@@ -86,6 +88,8 @@ const CreditSection: React.FC<{ coAuthor: boolean }> = ({ coAuthor }) => {
         {(data) => {
           const saved = savedNow ?? data?.choice ?? null;
           const value = picked ?? saved;
+          // An answer that got lost, and the choice does not show as saved.
+          const unsure = isUnsure(error) && value !== saved;
           return (
             <div ref={block} className={styles.stack}>
               <p className={styles.text}>
@@ -98,10 +102,10 @@ const CreditSection: React.FC<{ coAuthor: boolean }> = ({ coAuthor }) => {
                 hideLegend
                 options={choices.map((choice) => ({ value: choice, label: labels[choice], detail: <CreditEntry credit={creditFor(data?.members ?? [], agent, choice)} /> }))}
                 value={value}
-                onChange={setPicked}
+                onChange={(choice) => { setPicked(choice); setError(null); }}
                 disabled={saving}
               />
-              {error !== null && <Banner tone="error">{errorText(t, error)}</Banner>}
+              {error !== null && (unsure || !isUnsure(error)) && <Banner tone="error">{errorText(t, error)}</Banner>}
               {value !== null && value !== saved && (
                 <div className={styles.actions}>
                   <Button loading={saving} onClick={() => void save(value)}>{t('pilot.reflect.credit.save', 'Save my choice')}</Button>
@@ -115,7 +119,7 @@ const CreditSection: React.FC<{ coAuthor: boolean }> = ({ coAuthor }) => {
               </p>
               <NameStays />
               <p className={styles.text} role="status">
-                {saved
+                {unsure ? null : saved
                   ? t('pilot.reflect.credit.current', 'Your saved choice: {choice}. You can change it until the organizer publishes the result.', { choice: labels[saved] })
                   : t('pilot.reflect.credit.unset', 'You have not chosen yet. Choose before the organizer publishes the result. Without a choice, you are not listed.')}
               </p>

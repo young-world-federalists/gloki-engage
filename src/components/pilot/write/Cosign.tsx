@@ -5,7 +5,7 @@ import { cosign, paths, rules, withdrawCosign, type Draft } from '../../../servi
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { useDemoLink } from '../../../hooks/useDemoMode';
 import { useI18n, useT } from '../../../i18n';
-import { CopyBox, Section, errorText, whenText } from '../shared';
+import { CopyBox, Section, errorText, isUnsure, whenText } from '../shared';
 import { removesCosignatures } from './carry';
 import Signer from './Signer';
 import Standing from './Standing';
@@ -95,7 +95,7 @@ const Sign: React.FC<{ draft: Draft; me: string; onChanged: () => void }> = ({ d
         </p>
       )}
       {failed !== undefined && (
-        <Banner tone="error" title={t('pilot.write.cosignFailed', 'That did not work')}>{errorText(t, failed)}</Banner>
+        <Banner tone="error" title={isUnsure(failed) ? undefined : t('pilot.write.cosignFailed', 'That did not work')}>{errorText(t, failed)}</Banner>
       )}
       <Button ref={button} variant={signed ? 'secondary' : 'primary'} size="lg" fullWidth loading={busy} onClick={() => void act()}>
         {busy
