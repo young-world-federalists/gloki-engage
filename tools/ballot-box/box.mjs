@@ -131,6 +131,14 @@ async function loadAgentKey(dir) {
 }
 
 async function connect(dir) {
+/** box.json as the box uses it. One without its lists (a slip in an editor) is refused in words, not met half-way through a round. */
+async function readSettings(dir) {
+  const settings = await readJson(join(dir, 'box.json'));
+  for (const list of ['organizers', 'contracts']) if (!Array.isArray(settings?.[list])) throw new Error(`box.json has no list "${list}"`);
+  if (!Array.isArray(settings.peers ?? [])) throw new Error('"peers" in box.json is not a list');
+  return settings;
+}
+
   const settings = await readJson(join(dir, 'box.json')).catch(atStage('settings'));
   const key = await loadAgentKey(dir).catch(atStage('settings'));
   const ibc = await Ibc.connect(settings.node, { agent: addressOf(key.publicKey), root: p256Signer(key) }).catch(atStage('node'));
@@ -591,7 +599,7 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   if (settings.organizers.includes('*')) console.warn('this box serves anyone\'s ballots ("*"): for trying it out only');
   // The steward may run `allow` or `join` while the box serves: the lists are read again before each use.
   async function refresh() {
-    const onDisk = await readJson(join(dir, 'box.json'));
+    const onDisk = await readSettings(dir);
     settings.organizers = onDisk.organizers;
     settings.contracts = onDisk.contracts;
     settings.peers = onDisk.peers ?? [];
@@ -744,7 +752,7 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
       }
       settings.contracts = (await addContract(dir, { id: contract, host: trimSlash(server), agent })).contracts;
       // Its poll and roll are read now, at the organizer's request, and not when the first ballot comes.
-      setTimeout(() => void tick(), 0);
+      setTimeout(round, 0);
       return { status: 200, ok: true, message: 'serving' };
     });
     joining = turn.catch(() => {});
@@ -1343,11 +1351,13 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     clearTimeout(reported);
     report();
   }
-  const ticker = tickMs > 0 ? setInterval(() => void tick(), tickMs) : null;
+  // Whatever goes wrong on a round, it must not end the program: other votes go on.
+  const round = () => void tick().catch((err) => console.error(`a round failed: ${quiet(err)}`));
+  const ticker = tickMs > 0 ? setInterval(round, tickMs) : null;
   ticker?.unref();
   // A box that starts again knows no poll until it has looked: it looks at once, not when the first ballot comes.
   if (tickMs > 0) {
-    setTimeout(() => void tick(), 0);
+    setTimeout(round, 0);
     void learnPartners();
   }
 
@@ -1646,7 +1656,7 @@ export async function check(dir, { fetcher = fetch } = {}) {
  * throws, unless another vote is known to be running. It writes nothing.
  */
 export async function busy(dir) {
-  const settings = await readJson(join(dir, 'box.json'));
+  const settings = await readSettings(dir);
   const ends = await readEnds(dir);
   const t = now();
   const out = [];
