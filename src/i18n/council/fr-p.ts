@@ -120,6 +120,8 @@ const fr: Dictionary = {
   'council.p.create.retry': "Enregistrer les dates",
   'council.p.create.without': "Continuer sans dates",
   'council.p.create.leftProblem': "Le sujet a avancé, on ne peut donc plus ajouter de dates.",
+  'council.p.create.postedBefore': "Votre sujet a déjà été publié lors d'un essai précédent, avec le texte que vous aviez alors. Ouvrez-le pour le modifier. Pour publier ce qui est écrit ici comme un autre sujet, appuyez de nouveau sur « Lancer un sujet ».",
+  'council.p.create.openPosted': "Ouvrir votre sujet",
   'council.p.create.startedShort': "Votre sujet est publié. Les membres peuvent maintenant dire s'il compte pour eux.",
   'council.p.create.what': "Un sujet commence par un problème que vous nommez. Les membres disent s'il compte pour eux, nomment des causes, proposent des solutions et votent. Le résultat montre ce que veulent le plus de votants et qui fera quoi.",
   'council.p.box.matterAlone': "Vous êtes le seul membre ici, donc personne d'autre n'a besoin de se dire d'accord.",

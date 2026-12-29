@@ -13,13 +13,16 @@
 // asks the community for (issuePass: only for an issue the community lists).
 // There a member also enters once, with the pass, before their first act.
 // Issues deployed before reads took a pass are remembered and read without.
-import { NO_PASS, addInitiative, communityAccess, expectIssue, issuePass } from './glokiEngageCommunity';
+import { NO_PASS, addInitiative, communityAccess, expectIssue, getInitiativeRefs, issuePass } from './glokiEngageCommunity';
 import { registerHostedContract } from '../contractHosts';
 import { isDemoContract } from '../demo/demoRegistry';
 import { currentAgent, deploy, read, write, writesSeen, type ContractHost, type ContractSource } from '../ibc';
 import { unchangedBy } from './issueWrites';
 import { afterIssueWrite } from '../push/onWrite';
 import { INITIATIVE } from '../contractSources';
+import { errorCode } from '../errorText';
+import { settleWrite, writeOutcome, type Settled } from '../lostAnswer';
+import { forgetStarted, keepStarted, readStarted, sameDetails, type StartKey, type StartedIssue } from './startedIssue';
 import type { IMethod } from '../interfaces';
 import { plannedSecret, shownStage } from '../pathway/plan';
 import {
@@ -560,38 +563,158 @@ export function registerDiscussionHost(
 const MEMBERS_ONLY_ISSUE_NAME = 'Issue';
 
 /**
+ * The issue is not known to be posted. `settled` says whether it certainly is not (`notSaved`) or
+ * nobody knows (`unknown`). Trying again is safe either way: it goes on with the same contract.
+ */
+export class IssueNotStarted extends Error {
+  readonly settled: Exclude<Settled<unknown>, { state: 'saved' }>;
+  constructor(settled: Exclude<Settled<unknown>, { state: 'saved' }>, cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.name = 'IssueNotStarted';
+    this.settled = settled;
+  }
+}
+
+/**
+ * An earlier try did post the issue, with the words it had then, and the text has changed since.
+ * Nothing was sent: members may have answered those words, and the new text may be another issue's.
+ */
+export class IssueStartedBefore extends Error {
+  readonly issueId: string;
+  constructor(issueId: string) {
+    super('An earlier try posted this issue with other words');
+    this.name = 'IssueStartedBefore';
+    this.issueId = issueId;
+  }
+}
+
+const SET_UP_TRIES = 3;
+const SET_UP_PAUSE_MS = 1500;
+
+/** A members-only issue's words and pass. Tried again after a lost answer, as a community's are. */
+async function setUpIssue(contractId: string, pass: string, details: InitiativeDetails): Promise<void> {
+  for (let tries = 1; ; tries++) {
+    try {
+      await write(contractId, 'set_up', { reader_pass: pass, ...details });
+      return;
+    } catch (err) {
+      // An answer that was lost: an earlier try did get through.
+      if (/already set up/i.test(errorText(err))) return;
+      // A "no" (the person's or the node's) is an answer: only a lost one is worth another try.
+      if (tries === SET_UP_TRIES || writeOutcome(err) === 'notWritten') throw err;
+      await new Promise((resolve) => setTimeout(resolve, SET_UP_PAUSE_MS));
+    }
+  }
+}
+
+/**
  * Deploys a fresh initiative on the creator's own node (silently under their
  * trust, and made public), then records a reference to it on the
  * community. The creator becomes its author.
+ *
+ * Each step's lost answer is settled by itself. What is not finished is kept
+ * (startedIssue.ts), so calling again for the same `form` goes on with the
+ * contract that is there and never makes a second issue while the first may be
+ * listed. Throws IssueNotStarted or IssueStartedBefore.
  */
 export async function createInitiativeOnChain({
   serverUrl,
   publicKey,
   communityId,
   details,
+  form = 'issue',
 }: {
   serverUrl: string;
   publicKey: string;
   communityId: string;
   details: InitiativeDetails;
+  form?: string;
 }): Promise<string> {
   // A community that does not answer gets no issue: created open by mistake,
   // a members-only community's issue would be readable by anyone.
   const { membersOnly, pass } = await communityAccess(communityId);
-  // A node sends an issue's deploy (its name and what it was created with) to
-  // every guest, and an issue cannot choose its guests. So a members-only
-  // issue is deployed with no title and no text, and gets its text and the
-  // community's pass in its first transaction, which guests are not sent.
-  const contractId = membersOnly
-    ? await deploy({
-      ...INITIATIVE,
-      name: MEMBERS_ONLY_ISSUE_NAME,
-      args: { description: '', explanation: '', links: [], countries: [], members_only: true },
-    })
-    : await deploy({ ...INITIATIVE, name: details.description, args: { ...details, members_only: false } });
-  if (membersOnly) await write(contractId, 'set_up', { reader_pass: pass, ...details });
-  expectIssue(communityId, contractId, { server: serverUrl, agent: publicKey });
-  registerInitiativeHost(contractId, serverUrl, publicKey, communityId);
-  await addInitiative(communityId, serverUrl, contractId);
+  const key: StartKey = { person: publicKey, communityId, form };
+  const lookFor = (contractId: string) => async (): Promise<boolean> =>
+    (await getInitiativeRefs(communityId)).some(
+      (r) => r.contract.toLowerCase() === contractId.toLowerCase() && r.agent.toLowerCase() === publicKey.toLowerCase(),
+    );
+  /** The issue is where its readers' calls reach it, and its pass reaches it before the community lists it. */
+  const known = (contractId: string) => {
+    expectIssue(communityId, contractId, { server: serverUrl, agent: publicKey });
+    registerInitiativeHost(contractId, serverUrl, publicKey, communityId);
+  };
+
+  let started = readStarted(key);
+  if (started?.maybeListed) {
+    // An earlier press may have posted it: look, once, before anything is sent.
+    const lost = new Error('no result for request: an earlier try');
+    const earlier = await settleWrite(lost, lookFor(started.contractId), { pausesMs: [] });
+    if (earlier.state === 'unknown') throw new IssueNotStarted(earlier, lost);
+    if (earlier.state === 'saved') {
+      known(started.contractId);
+      forgetStarted(key);
+      if (!sameDetails(started.details, details)) throw new IssueStartedBefore(started.contractId);
+      return started.contractId;
+    }
+  } else if (started && !sameDetails(started.details, details)) {
+    // Never listed, so nobody can come across it: the new words get a contract of their own.
+    started = null;
+  }
+
+  if (!started) {
+    // A node sends an issue's deploy (its name and what it was created with) to
+    // every guest, and an issue cannot choose its guests. So a members-only
+    // issue is deployed with no title and no text, and gets its text and the
+    // community's pass in its first transaction, which guests are not sent.
+    let contractId: string;
+    try {
+      contractId = membersOnly
+        ? await deploy({
+          ...INITIATIVE,
+          name: MEMBERS_ONLY_ISSUE_NAME,
+          args: { description: '', explanation: '', links: [], countries: [], members_only: true },
+        })
+        : await deploy({ ...INITIATIVE, name: details.description, args: { ...details, members_only: false } });
+    } catch (err) {
+      // Whatever became of the contract, the community was never asked to list it: nothing is posted.
+      throw new IssueNotStarted({ state: 'notSaved' }, err);
+    }
+    started = { contractId, details, maybeListed: false };
+    keepStarted(key, started);
+  }
+  const { contractId } = started;
+  const keep = (change: Partial<StartedIssue>) => {
+    started = { ...started!, ...change };
+    keepStarted(key, started);
+  };
+
+  try {
+    // Also on a contract an earlier press set up: it answers "already set up".
+    if (membersOnly && !started.maybeListed) await setUpIssue(contractId, pass, details);
+    if (!sameDetails(started.details, details)) {
+      // Asked to be listed and not on the list, and the text has changed since: the same contract gets
+      // the new words, because a slow node may list it yet and a second issue could not be removed.
+      keep({ details: null });
+      await write(contractId, 'set_details', { ...details });
+      keep({ details });
+    }
+  } catch (err) {
+    // A contract that is not there, or takes no words, would refuse every later press too.
+    if (!started.maybeListed && ['refused', 'not-found'].includes(errorCode(err) ?? '')) forgetStarted(key);
+    throw new IssueNotStarted({ state: 'notSaved' }, err);
+  }
+  known(contractId);
+
+  const before = started.maybeListed;
+  // Noted before it is sent: the page may be closed while the answer is awaited.
+  keep({ maybeListed: true });
+  try {
+    await addInitiative(communityId, serverUrl, contractId);
+  } catch (err) {
+    if (!before && writeOutcome(err) === 'notWritten') keep({ maybeListed: false });
+    const settled = await settleWrite(err, lookFor(contractId));
+    if (settled.state !== 'saved') throw new IssueNotStarted(settled, err);
+  }
+  forgetStarted(key);
   return contractId;
 }
