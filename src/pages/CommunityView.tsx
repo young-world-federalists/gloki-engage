@@ -33,6 +33,7 @@ const CreateInitiativePage = lazy(() => import('./CreateInitiativePage'));
 const CommunitySettings = lazy(() => import('../components/community/CommunitySettings'));
 const WriteTogetherPage = lazy(() => import('../components/community/writeTogether/WriteTogetherPage'));
 import CommunityHome from '../components/community/CommunityHome';
+import { DEMO_ONLY_MENU_KEYS } from '../components/community/demoOnlySections';
 import { inviteMessage } from '../utils/inviteMessage';
 import { INVITATION_DAYS, withdrawInvitation } from '../services/contracts/glokiEngageCommunity';
 import { errorKind, errorText, reportError } from '../services/errorText';
@@ -122,8 +123,6 @@ function Section({ name, children }: { name: string; children: React.ReactElemen
   const { communityId } = useParams();
   return hasCommunitySection(name) ? children : <Navigate to={`/community/${communityId}`} replace />;
 }
-
-const DEMO_ONLY_MENU_KEYS = new Set(['write-together', 'collab', 'chat', 'currency', 'settings']);
 
 // Community sub-pages that exist only on the real network (RealOnlyPage).
 const REAL_ONLY_SUB_PAGES = new Set(['identity']);

@@ -15,6 +15,8 @@ import { createRoundPath } from '../../services/pilot/paths';
 import { MenuSettings, SlideOutMenu, type SlideOutMenuItem } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { useDoorKnocks } from '../../hooks/useDoorKnocks';
+import { useDemoMode } from '../../hooks/useDemoMode';
+import { DEMO_ONLY_MENU_KEYS } from '../community/demoOnlySections';
 import { letInPath } from '../../utils/joinRequest';
 import { mostWaiting } from '../../utils/waitingList';
 import { useAlert } from '../shared/useAlert';
@@ -51,6 +53,7 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   const t = useT();
   const tn = useTn();
   const navigate = useNavigate();
+  const demo = useDemoMode();
   const location = useLocation();
   const hiddenCount = useAppSelector((s) => s.preferences.hidden.length);
   // Requests waiting for the user's vouch, from the shared verification
@@ -110,7 +113,7 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
         { key: 'c-members', icon: Users, label: t('community.menu.members', 'Members'), onClick: close(() => navigate(`/community/${communityId}/members`)), current: at(`/community/${communityId}/members`) },
         { key: 'c-identity', icon: Shield, label: t('community.menu.identity', 'Who is verified'), onClick: close(() => navigate(`/community/${communityId}/identity`)), current: at(`/community/${communityId}/identity`) },
         { key: 'c-settings', icon: Settings, label: t('community.menu.settings', 'Settings'), onClick: close(() => navigate(`/community/${communityId}/settings`)), current: at(`/community/${communityId}/settings`) },
-      ].filter((item) => hasCommunitySection(item.key.replace(/^c-/, '')))
+      ].filter(({ key }) => (demo || !DEMO_ONLY_MENU_KEYS.has(key.slice(2))) && hasCommunitySection(key.slice(2)))
     : [];
 
   // The newest few, each to be let in alone. When more wait, a last row opens the list where several

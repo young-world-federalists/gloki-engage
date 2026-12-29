@@ -639,7 +639,7 @@ wordmark (rendered once, at the centre of the bar: Eston, 26 Dec 2026), the noti
 and the account menu. The bar is three cells, back (or nothing), brand, bell and menu; the two
 outer cells share what is left equally, so the brand stays at the centre with or without a back
 button. Below 308px it falls back to a row from the left. Props:
-`showBack`/`onBack` (icon back button; `onBack` defaults to `navigate(-1)`),
+`showBack`/`onBack` (icon back button; `onBack` defaults to `useBack()`: one step back, or home when the page was opened from a link),
 `title` (the page's single `<h1>` — **omit** on top-level pages and standalone
 artifact pages like the published mandate, where an in-content heading is the `<h1>`),
 `caption` (a short line under the title, in the Meta or Note role, that can carry a link, e.g. to
@@ -779,8 +779,10 @@ shown last in that browser tab) and Communities (`/identity/communities`). Until
 the four stages, so Home was reachable only by the logo and Communities only by the menu; the four
 stages are now the segmented switch at the top of the Issues page, one address each. On a phone the
 bar slides down out of view while the page scrolls down and comes back on any scroll up, at the top
-and at the end of the page, on a new page, and while it holds the keyboard focus; with reduced motion
-it moves without sliding. The rail never moves. Do not add a fourth tab without a product decision:
+and at the end of the page, on a new page, and while it holds the keyboard focus (a tapped tab does not
+hold it); with reduced motion it moves without sliding. The rail never moves. The tab of the page a
+person is on goes to its top. A new page opens at its top (`ScrollReset`); Back and Forward do not reset it.
+Do not add a fourth tab without a product decision:
 the account, verification and every community's own pages stay in the menu.
 
 To widen one page, set `--page-col` on an element that wraps both `<AppHeader>` and `<main>`:

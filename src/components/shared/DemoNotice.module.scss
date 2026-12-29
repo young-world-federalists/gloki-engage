@@ -48,6 +48,7 @@
   .link {
     white-space: normal; // large text on a small phone: the link wraps, it is not cut
     flex-shrink: 1;
+    min-width: 5rem; // two lines ("Quitter / la démo"), not one word on each of three
     max-width: 40%;
   }
 

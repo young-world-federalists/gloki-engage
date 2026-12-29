@@ -12,6 +12,13 @@
   gap: $spacing-sm;
 }
 
+// On a narrow phone each theme is as wide as its word needs ("Otomatiki" touched its edge in equal thirds).
+@media (max-width: 399px) {
+  .row [role='radiogroup'] [role='radio'] {
+    flex: 1 1 auto;
+  }
+}
+
 .caption {
   font-size: $text-sm;
   @include control-label;
