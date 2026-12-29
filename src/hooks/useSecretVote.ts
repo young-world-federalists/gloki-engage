@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLoadWhenReady } from './useLoadWhenReady';
-import { useVoters } from './useVoters';
+import { useVoters, type Voters } from './useVoters';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { fetchCommunityMembers } from '../store/slices/communitiesSlice';
 import { isDemoDataMode } from '../services/dataMode';
@@ -13,6 +13,7 @@ import {
   paperPlace,
   issuePoll,
   myBallot,
+  ownReading,
   readPapers,
   boxesNotReady,
   checkWithBoxes,
@@ -30,6 +31,7 @@ import {
   type SecretPoll,
 } from '../services/contracts/secretBallot';
 import type { Crowd } from '../services/ballot/crowd';
+import { voteNow } from '../services/pathway/voteClock';
 
 /** `open`: ballots are taken. `closed`: no more ballots, the result not out yet. `results`: the result is out. */
 type SecretVotePhase = 'open' | 'closed' | 'results';
@@ -41,6 +43,8 @@ interface Reading {
   link: BallotLink;
   state: SecretBallotState;
   poll: SecretPoll;
+  /** This device's own digest of the vote: two readings of one vote have the same one. */
+  digest: string;
   phase: SecretVotePhase;
   /** The community the issue belongs to, and its members' ballot papers as last read. */
   papers: CommunityPapers;
@@ -71,6 +75,21 @@ export const canCastSecretVote = (view: SecretVoteView): boolean =>
   view.phase === 'open' && !view.mine && view.enrolment === 'here' && view.poll.safe &&
   !!view.crowd && view.crowd.peers >= view.peersNeeded;
 
+/**
+ * Why a member who could otherwise make a ballot cannot send one yet, when
+ * nothing else on the page says it: who may vote is still being read
+ * (`voters`) or could not be read (`voters-unknown`), or the boxes have not
+ * answered yet (`checking`) or some do not carry the vote (`boxes`, named in
+ * `waitingFor`). Null when Send may be on, or another note says why it is off.
+ */
+export type SendWait = 'voters' | 'voters-unknown' | 'checking' | 'boxes';
+export function sendWaitsFor({ view, voters, boxesReady, waitingFor }: Pick<SecretVote, 'view' | 'voters' | 'boxesReady' | 'waitingFor'>): SendWait | null {
+  if (!view || view.phase !== 'open' || view.mine || view.enrolment !== 'here' || !view.poll.safe) return null;
+  if (!view.crowd) return voters.status === 'unknown' ? 'voters-unknown' : 'voters';
+  if (boxesReady) return null;
+  return waitingFor.length > 0 ? 'boxes' : 'checking';
+}
+
 export interface SecretVote {
   /**
    * `off`: the issue votes in the open. `loading`: not known yet. `on`: it
@@ -86,11 +105,15 @@ export interface SecretVote {
   refresh: () => Promise<void>;
   /**
    * Looks again at what this device itself holds (its ballot, its ballot
-   * key), without asking any node. Used right after a ballot is handed in: a
-   * request to the ballot's node at that moment would stand next to the
-   * ballot's arrival there.
+   * key), without asking any node, the member's own included. Used right
+   * after a ballot is handed in: a request at that moment is one no other
+   * member's page makes, and the member's node can be the ballot's node too.
    */
   reread: () => Promise<void>;
+  /** After this device took a ballot key or a new paper: reads the community's papers again, from the member's own copy. Never after a ballot. */
+  rereadPapers: () => Promise<void>;
+  /** Whether every ballot box has said how it reads the open vote: until then no ballot is made, whatever `waitingFor` names. */
+  boxesReady: boolean;
   /**
    * The ballot boxes the open vote waits for: those that did not yet say how
    * they read it. A secret ballot goes sealed between two boxes or waits, so
@@ -98,14 +121,18 @@ export interface SecretVote {
    * addresses; empty when every box answered or the vote is not open.
    */
   waitingFor: string[];
+  /** Whether the people who may vote are known (`view.crowd` is counted against them), and how to read them again. */
+  voters: Pick<Voters, 'status' | 'retry'>;
 }
 
+const NONE: string[] = [];
 const REFRESH_MS = 15_000;
 /** How often an open vote that waits for a box asks the boxes again: on a timer, the same for every member. */
 const BOXES_AGAIN_MS = 60_000;
 
-const phaseOf = (poll: SecretPoll): SecretVotePhase =>
-  Date.now() / 1000 < poll.closesAt ? 'open' : resultsAreOut(poll) ? 'results' : 'closed';
+// By the corrected clock (voteClock.ts): a phone with a wrong date neither hides an open vote nor offers a closed one.
+const phaseOf = (poll: SecretPoll, now = voteNow() / 1000): SecretVotePhase =>
+  now < poll.closesAt ? 'open' : resultsAreOut(poll, now) ? 'results' : 'closed';
 
 /**
  * An issue's secret vote, as the Vote stage shows it to the signed-in member.
@@ -129,6 +156,9 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
   const [shown, setShown] = useState<{ issue: string; status: SecretVote['status']; reading: Reading | null } | null>(null);
   const latest = useRef<Reading | null>(null);
   const turn = useRef(0);
+  // The latest reading that landed. One that a later one overtook is dropped; one that is merely slow is
+  // not, or a phone that needs longer than REFRESH_MS for a reading would never show the vote.
+  const landed = useRef(0);
   const current = shown && shown.issue === initiativeId ? shown : null;
   const status: SecretVote['status'] = current?.status ?? 'loading';
   const reading = current?.reading ?? null;
@@ -141,22 +171,28 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
   const refresh = useCallback(async () => {
     if (!active || !serverUrl || !publicKey || !initiativeId) return;
     const mine = ++turn.current;
+    const overtaken = () => mine <= landed.current;
+    const land = (next: Reading | null, nextStatus: SecretVote['status']) => {
+      if (overtaken()) return;
+      landed.current = mine;
+      show(initiativeId, next, nextStatus);
+    };
     try {
       // An issue's link to its ballot does not change once this device has seen it: it is read once, not at every look.
       const known = latest.current?.issue === initiativeId ? latest.current.link : null;
       const link = known ?? (await secretVoteLinkOf(serverUrl, publicKey, initiativeId));
       if (typeof link === 'string') {
-        if (mine === turn.current) show(initiativeId, null, link === 'open' ? 'off' : 'unusable');
+        land(null, link === 'open' ? 'off' : 'unusable');
         return;
       }
       // A vote's roll is checked against its community's ballot papers: without the community there is no vote to show.
       if (!communityId) {
-        if (mine === turn.current) show(initiativeId, null, 'unusable');
+        land(null, 'unusable');
         return;
       }
       // The papers must be those of the issue's own community, not of whichever community a link names.
       if (!(await listsIssue(communityId, initiativeId))) {
-        if (mine === turn.current) show(initiativeId, null, 'unusable');
+        land(null, 'unusable');
         return;
       }
       const state = await readSecretBallot(link, true);
@@ -164,36 +200,43 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
       const papers = poll ? await readPapers(communityId) : null;
       const enrolment = papers ? await enrolmentOf(state, papers, publicKey) : null;
       const paper = papers ? await paperPlace(papers, publicKey) : null;
+      const own = poll ? await ownReading(state) : null;
       // A slower, earlier reading must not replace a later one.
-      if (mine !== turn.current) return;
+      if (overtaken()) return;
       if (!poll || !papers || !enrolment || !paper) {
-        show(initiativeId, null, 'unusable');
+        land(null, 'unusable');
         return;
       }
-      rememberIssueBallot(initiativeId, link);
-      show(initiativeId, { issue: initiativeId, link, state, poll, phase: phaseOf(poll), papers, enrolment, paper, mine: myBallot(state, publicKey), readAt: Date.now() / 1000 }, 'on');
+      try {
+        rememberIssueBallot(initiativeId, link);
+      } catch (err) {
+        // The note is a help for later visits: storage that is full or refused does not hide the vote.
+        console.warn('Could not note the ballot of this issue:', err);
+      }
+      land({ issue: initiativeId, link, state, poll, digest: own?.digest ?? '', phase: phaseOf(poll), papers, enrolment, paper, mine: myBallot(state, publicKey), readAt: Date.now() / 1000 }, 'on');
     } catch (err) {
       console.error('Failed to read the secret vote:', err);
       // A community from before ballot papers has no secret vote to show, however often it is asked.
       if (err instanceof Error && err.name === NO_BALLOT_PAPERS) {
-        if (mine === turn.current) show(initiativeId, null, 'unusable');
+        land(null, 'unusable');
         return;
       }
       // A reading that fails once the vote is on screen keeps what is shown.
-      if (mine === turn.current) setShown((s) => (s && s.issue === initiativeId && s.status === 'on' ? s : { issue: initiativeId, status: 'error', reading: null }));
+      if (!overtaken()) setShown((s) => (s && s.issue === initiativeId && s.status === 'on' ? s : { issue: initiativeId, status: 'error', reading: null }));
     }
   }, [active, serverUrl, publicKey, initiativeId, communityId, show]);
 
-  const reread = useCallback(async () => {
+  const lookAgain = useCallback(async (fresh: boolean) => {
     const last = latest.current;
     if (!last || !publicKey) return;
-    // The papers are the member's own copy of their community: reading them again asks the ballot's node nothing.
-    const papers = await readPapers(last.papers.communityId, true).catch(() => last.papers);
+    const papers = fresh ? await readPapers(last.papers.communityId, true).catch(() => last.papers) : last.papers;
     const enrolment = await enrolmentOf(last.state, papers, publicKey);
     const paper = await paperPlace(papers, publicKey);
     if (latest.current !== last) return;
     show(last.issue, { ...last, phase: phaseOf(last.poll), papers, enrolment, paper, mine: myBallot(last.state, publicKey) }, 'on');
   }, [publicKey, show]);
+  const reread = useCallback(() => lookAgain(false), [lookAgain]);
+  const rereadPapers = useCallback(() => lookAgain(true), [lookAgain]);
 
   // Nothing left to wait for: the issue votes in the open (its own events
   // say when that changes), the result is out and every ballot is counted, or
@@ -206,27 +249,34 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
 
   // Every page that shows an open vote asks the boxes how they read it, once, whether or not its member
   // votes: the question then says nothing about who is about to vote, and a ballot uses the answer.
-  const openState = reading?.phase === 'open' ? reading.state : null;
-  const [waiting, setWaiting] = useState<{ state: SecretBallotState; boxes: string[] } | null>(null);
+  // Asked for once per vote as this device reads it (its digest), not per reading: a new reading of the
+  // same vote neither asks again nor forgets what the boxes said.
+  const toAsk = offered && reading?.phase === 'open' && reading.digest ? reading.digest : '';
+  const [said, setSaid] = useState<{ digest: string; ready: boolean; boxes: string[] } | null>(null);
   useEffect(() => {
-    if (!(openState && offered)) return undefined;
+    if (!toAsk) return undefined;
     let stopped = false;
     let again: number | undefined;
     // While a box has not said how it reads the vote, asked again each minute: the answer then comes
     // from a timer that runs alike for every member who has the page open, never from what they do.
     const ask = async () => {
-      const answer = await checkWithBoxes(openState);
+      const open = latest.current;
+      if (open?.digest !== toAsk) return;
+      const answer = await checkWithBoxes(open.state);
       if (stopped) return;
-      setWaiting({ state: openState, boxes: answer === 'unknown' ? boxesNotReady(openState.link) : [] });
-      if (answer === 'unknown') again = window.setTimeout(() => void ask(), BOXES_AGAIN_MS);
+      const ready = answer !== 'unknown';
+      setSaid({ digest: toAsk, ready, boxes: ready ? [] : boxesNotReady(open.link) });
+      if (!ready) again = window.setTimeout(() => void ask(), BOXES_AGAIN_MS);
     };
     void ask();
     return () => {
       stopped = true;
       window.clearTimeout(again);
     };
-  }, [openState, offered]);
-  const waitingFor = waiting && waiting.state === openState ? waiting.boxes : [];
+  }, [toAsk]);
+  const answer = said && toAsk && said.digest === toAsk ? said : null;
+  const boxesReady = answer?.ready ?? false;
+  const waitingFor = answer?.boxes ?? NONE;
 
   // The crowd is counted against the community's own member list.
   const voting = active && status === 'on';
@@ -241,7 +291,7 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
   }, [voting, communityId, serverUrl, publicKey, members, dispatch]);
 
   // The people who may vote, by the vote's own rule (hooks/useVoters.ts). Asked once the ballot was read, as before.
-  const { ids: voters } = useVoters(initiativeId, communityId, { want: active && reading ? 'people' : 'rule' });
+  const { ids: voters, status: votersStatus, retry: retryVoters } = useVoters(initiativeId, communityId, { want: active && reading ? 'people' : 'rule' });
 
   const view = useMemo((): SecretVoteView | null => {
     if (!active || !reading) return null;
@@ -250,7 +300,7 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
     return { ...reading, crowd, peersNeeded: Math.max(reading.poll.minRoll, MIN_VOTERS) };
   }, [active, reading, voters]);
 
-  return { status: active ? status : 'off', offered, view, refresh, reread, waitingFor };
+  return { status: active ? status : 'off', offered, view, refresh, reread, rereadPapers, boxesReady, waitingFor, voters: { status: votersStatus, retry: retryVoters } };
 }
 
 /**
