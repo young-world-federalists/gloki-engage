@@ -100,6 +100,9 @@ try again, at most three times on a box that worked before. A reboot in the
 middle is no harm: the next run finishes the switch or goes back. Older
 releases stay on disk for that.
 
+Only one of them works at a time: an updater run that finds another run, or
+`install.sh`, at work does nothing, and `install.sh` stops and says so.
+
 Each box shows what its updater last did in `/health` (`update`), and which
 release it runs (`version`). The watcher (`tools/watch`) emails the keeper on
 a roll-back, a release refused or an updater failing for three hours, an

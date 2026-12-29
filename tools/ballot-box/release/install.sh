@@ -87,6 +87,13 @@ esac
 command -v npm >/dev/null || die "npm is needed (it comes with Node.js)"
 command -v ssh-keygen >/dev/null || die "ssh-keygen is needed to check release signatures (apt install openssh-client)"
 command -v runuser >/dev/null || die "runuser is needed (util-linux)"
+command -v flock >/dev/null || die "flock is needed (util-linux)"
+
+# ── Not beside a running updater, or another install ──
+# The lock goes when this script ends, however it ends (updater.mjs takes the same one).
+install -d -m 0700 /var/lib/gloki-box-updater
+exec 9>>/var/lib/gloki-box-updater/lock
+flock -n 9 || die "the updater, or another install, is at work on this box right now. Nothing was changed. Run this again in a few minutes"
 
 # ── An existing box: keep its user, folder and port ──
 UNIT=/etc/systemd/system/ballot-box.service
@@ -173,7 +180,6 @@ if ! id "$BOX_USER" >/dev/null 2>&1; then
 fi
 install -d -m 0700 -o "$BOX_USER" -g "$BOX_USER" "$DIR"
 install -d -m 0755 /opt/gloki-ballot-box /opt/gloki-ballot-box/releases /etc/gloki-box
-install -d -m 0700 /var/lib/gloki-box-updater
 
 # ── This release, beside what runs now ──
 HOME_DIR=/opt/gloki-ballot-box
@@ -191,7 +197,9 @@ box_says() { (cd "$READY" && runuser -u "$BOX_USER" -- "$NODE_BIN" "$READY/tools
 
 # ── May the box be stopped now, and would this release start? ──
 if [ -f "$DIR/box.json" ]; then
-  say "asking whether a vote is running, and whether this release would start:"
+  say "asking whether this release would start here, and whether a vote is running:"
+  box_says check "$DIR" || die "this release would not start here (see above). The box was not touched"
+  # Last, so that as little time as possible lies between the answer and the restart.
   BUSY=0
   box_says busy "$DIR" || BUSY=$?
   if [ "$BUSY" -ne 0 ] && [ "$EVEN_DURING_A_VOTE" -eq 0 ]; then
@@ -200,7 +208,6 @@ if [ -f "$DIR/box.json" ]; then
     fi
     die "could not tell whether a vote is running (see above). The box was not touched. If you know that none is, run this again with --even-during-a-vote"
   fi
-  box_says check "$DIR" || die "this release would not start here (see above). The box was not touched"
 fi
 
 # ── The switch, with a way back ──
