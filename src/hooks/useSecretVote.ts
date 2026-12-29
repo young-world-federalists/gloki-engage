@@ -91,6 +91,18 @@ export function sendWaitsFor({ view, voters, boxesReady, waitingFor }: Pick<Secr
   return waitingFor.length > 0 ? 'boxes' : 'checking';
 }
 
+/**
+ * What a page may say of a vote planned as secret for which it has found no ballot: `waiting` before the planned
+ * close; after it `never`, that nobody set it up, but only from a look made since that close, or a page that was
+ * open or asleep since before the set-up would say it of a vote that was held; `reading` until there is such a look.
+ */
+export function setUpStanding({ awaited, closesAt }: AwaitedVote, noLinkAt: number | null, now = voteNow()): 'waiting' | 'reading' | 'never' {
+  if (awaited === 'linked') return 'reading';
+  const close = closesAt ? Date.parse(closesAt) : Number.NaN;
+  if (!(now >= close)) return 'waiting';
+  return noLinkAt !== null && noLinkAt >= close ? 'never' : 'reading';
+}
+
 export interface SecretVote {
   /**
    * `off`: the issue votes in the open. `loading`: not known yet. `on`: it
@@ -102,6 +114,11 @@ export interface SecretVote {
   /** Whether a secret vote could be set up here: the build knows ballot boxes and the page shows real data. */
   offered: boolean;
   view: SecretVoteView | null;
+  /**
+   * When the last look that found no link to a ballot began, in ms by the corrected clock (voteClock.ts), while
+   * `status` is `off`. A vote planned as secret was never set up only if a look made after its close says so.
+   */
+  noLinkAt: number | null;
   /** Reads everything again from the ballot's node. */
   refresh: () => Promise<void>;
   /**
@@ -128,8 +145,21 @@ export interface SecretVote {
   voters: Pick<Voters, 'status' | 'retry'>;
 }
 
+/** What the page knows of a vote that is, or is about to be, secret, from its own reading of the issue. */
+export interface AwaitedVote {
+  /** `planned`: an author has still to set it up. `linked`: the issue names its ballot. Null for any other vote. */
+  awaited?: 'planned' | 'linked' | null;
+  /** When the vote is planned to close (ISO). */
+  closesAt?: string | null;
+}
+
 const NONE: string[] = [];
 const REFRESH_MS = 15_000;
+/**
+ * How often a page looks for the ballot of a vote that is still being set up. A node sends no events of an
+ * issue it does not hold, so the page looks by itself: on a timer, the same for every member, before any ballot can exist.
+ */
+const LINK_AGAIN_MS = 30_000;
 /** How often an open vote that waits for a box asks the boxes again: on a timer, the same for every member. */
 const BOXES_AGAIN_MS = 60_000;
 /**
@@ -151,7 +181,7 @@ const phaseOf = (poll: SecretPoll, now = voteNow() / 1000): SecretVotePhase =>
  * whatever the member does (README, "What the organizer's node sees"). The
  * community's ballot papers come from the member's own copy of the community.
  */
-export function useSecretVote(initiativeId: string | undefined, communityId?: string): SecretVote {
+export function useSecretVote(initiativeId: string | undefined, communityId?: string, { awaited = null, closesAt = null }: AwaitedVote = {}): SecretVote {
   const dispatch = useAppDispatch();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
@@ -162,7 +192,7 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
   const active = !isDemoDataMode() && !!serverUrl && !!publicKey && !!initiativeId;
   // What was last read, and for which issue. When the page moves to another
   // issue, the earlier issue's vote is not shown, or voted in, while the new one loads.
-  const [shown, setShown] = useState<{ issue: string; status: SecretVote['status']; reading: Reading | null } | null>(null);
+  const [shown, setShown] = useState<{ issue: string; status: SecretVote['status']; reading: Reading | null; noLinkAt?: number } | null>(null);
   const latest = useRef<Reading | null>(null);
   const turn = useRef(0);
   // The latest reading that landed. One that a later one overtook is dropped; one that is merely slow is
@@ -172,19 +202,21 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
   const status: SecretVote['status'] = current?.status ?? 'loading';
   const reading = current?.reading ?? null;
 
-  const show = useCallback((issue: string, next: Reading | null, nextStatus: SecretVote['status']) => {
+  const show = useCallback((issue: string, next: Reading | null, nextStatus: SecretVote['status'], noLinkAt?: number) => {
     latest.current = next;
-    setShown({ issue, status: nextStatus, reading: next });
+    setShown({ issue, status: nextStatus, reading: next, noLinkAt });
   }, []);
 
-  const refresh = useCallback(async () => {
+  // `stay`: a look that fails leaves "being set up" on screen, unless it is told that this no longer holds.
+  const look = useCallback(async (stay?: (noLinkAt: number) => boolean) => {
     if (!active || !serverUrl || !publicKey || !initiativeId) return;
     const mine = ++turn.current;
+    const began = voteNow();
     const overtaken = () => mine <= landed.current;
     const land = (next: Reading | null, nextStatus: SecretVote['status']) => {
       if (overtaken()) return;
       landed.current = mine;
-      show(initiativeId, next, nextStatus);
+      show(initiativeId, next, nextStatus, nextStatus === 'off' ? began : undefined);
     };
     try {
       // An issue's link to its ballot does not change once this device has seen it: it is read once, not at every look.
@@ -232,9 +264,13 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
         return;
       }
       // A reading that fails once the vote is on screen keeps what is shown.
-      if (!overtaken()) setShown((s) => (s && s.issue === initiativeId && s.status === 'on' ? s : { issue: initiativeId, status: 'error', reading: null }));
+      if (!overtaken()) {
+        setShown((s) => (s && s.issue === initiativeId && (s.status === 'on' || (s.status === 'off' && !!stay?.(s.noLinkAt ?? 0)))
+          ? s : { issue: initiativeId, status: 'error', reading: null }));
+      }
     }
   }, [active, serverUrl, publicKey, initiativeId, communityId, show]);
+  const refresh = useCallback(() => look(), [look]);
 
   const lookAgain = useCallback(async (fresh: boolean) => {
     const last = latest.current;
@@ -248,14 +284,33 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
   const reread = useCallback(() => lookAgain(false), [lookAgain]);
   const rereadPapers = useCallback(() => lookAgain(true), [lookAgain]);
 
-  // Nothing left to wait for: the issue votes in the open (its own events
-  // say when that changes), the result is out and every ballot is counted, or
+  // Nothing left to wait for: the issue votes in the open (its own events,
+  // or the look below, say when that changes), the result is out and every ballot is counted, or
   // the time for counting is over.
   const idle = !active || status === 'off' || status === 'unusable' || (!!reading && (
     (reading.phase === 'results' && reading.poll.counted + reading.poll.spoiled >= reading.poll.cast) || wentUncounted(reading.poll, reading.readAt)
   ));
   const tick = useCallback(() => (idle ? undefined : refresh()), [idle, refresh]);
   useLoadWhenReady(tick, active, REFRESH_MS);
+
+  // A vote that is still being set up: looked for on a timer while the page is visible, at once when the page's
+  // own reading of the issue names the ballot, and once just after the planned close, whose words depend on it.
+  const lookFor = active && status === 'off' ? awaited : null;
+  useEffect(() => {
+    if (!lookFor) return undefined;
+    const close = closesAt ? Date.parse(closesAt) : Number.NaN;
+    const again = () => void look((noLinkAt) => setUpStanding({ awaited: lookFor, closesAt }, noLinkAt) !== 'reading');
+    if (lookFor === 'linked') again();
+    const timer = window.setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') again();
+    }, LINK_AGAIN_MS);
+    const left = close - voteNow();
+    const atClose = left > 0 && left < 2 ** 31 - 1000 ? window.setTimeout(again, left + 50) : undefined;
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(atClose);
+    };
+  }, [lookFor, closesAt, look]);
 
   // Every page that shows an open vote asks the boxes how they read it, once, whether or not its member
   // votes: the question then says nothing about who is about to vote, and a ballot uses the answer.
@@ -314,7 +369,7 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
     return { ...reading, crowd, peersNeeded: Math.max(reading.poll.minRoll, MIN_VOTERS) };
   }, [active, reading, voters]);
 
-  return { status: active ? status : 'off', offered, view, refresh, reread, rereadPapers, boxesReady, waitingFor, gettingReady, voters: { status: votersStatus, retry: retryVoters } };
+  return { status: active ? status : 'off', offered, view, noLinkAt: (status === 'off' && current?.noLinkAt) || null, refresh, reread, rereadPapers, boxesReady, waitingFor, gettingReady, voters: { status: votersStatus, retry: retryVoters } };
 }
 
 /**

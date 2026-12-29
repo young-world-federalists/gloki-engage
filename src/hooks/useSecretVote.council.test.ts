@@ -10,7 +10,7 @@ import { commitmentOfKey, newVoterSecret, voterIdentityFor } from '../services/b
 import { agreement } from '../services/ballot/handin.ts';
 import { mount } from './hookRunner.testSupport.ts';
 import { setClockOffset } from '../services/pathway/voteClock.ts';
-import type { SecretVote } from './useSecretVote';
+import type { AwaitedVote, SecretVote } from './useSecretVote';
 
 const runner = new URL('./hookRunner.testSupport.ts', import.meta.url).href;
 registerHooks({ resolve: (s, c, next) => (s === 'react' ? { url: runner, shortCircuit: true } : next(s, c)) });
@@ -44,6 +44,9 @@ let log: { s: number; to: 'node' | 'box' | 'device'; what: string }[] = [];
 const note = (to: 'node' | 'box' | 'device', what: string) => { log.push({ s: at(), to, what }); };
 /** `readsAt`: when, in seconds from T0, the boxes will have read the vote; until then they say "not ready". `twoCarries`: whether box two takes the vote on. */
 let world = { twoIsUp: true, twoCarries: true, boxTakes: 0, readTakes: 0, readsAt: 0, digest: 'D' };
+/** When, in seconds from T0, an author's set-up points the issue at its ballot; and whether the issue can be read. */
+let linkedAt = 0;
+let linkFails = false;
 const record = {
   subject: ISSUE, commitments: papers.map((p) => String(commitmentOfKey(p.x, p.y))), ballots: [],
   poll: { question: '', cast: '0', counted: '0', spoiled: '0', totals: [] },
@@ -57,7 +60,7 @@ const stubs = {
   '/store/hooks': { useAppDispatch: () => () => {}, useAppSelector: (f: (s: unknown) => unknown) => f(user) },
   '/communitiesSlice': { fetchCommunityMembers: () => {} },
   '/dataMode': { isDemoDataMode: () => false },
-  '/services/secretVote': { secretVoteLinkOf: async () => LINK, secretVoteOffered: () => true },
+  '/services/secretVote': { secretVoteLinkOf: async () => { note('node', 'link'); if (linkFails) throw new Error('no answer'); return at() >= linkedAt ? LINK : 'open'; }, secretVoteOffered: () => true },
   '/ibc': { currentAgent: () => ME, deploy: no, write: no, publicRead: async (_h: unknown, _c: string, method: string) => { note('node', method); await wait(world.readTakes); return record; } },
   '/contractSources': { SECRET_BALLOT: {} },
   '/glokiEngageCommunity': {
@@ -208,6 +211,84 @@ test('a reading that takes longer than the time between two readings still shows
     assert.equal(page.value.status, 'on', `${readTakes} s a reading`);
     page.unmount();
   }
+});
+
+/** A page opened on a vote planned as secret, before an author sets it up; `tell` is what the page's own reading of the issue says. */
+const openAwaiting = async (setUpIn: number, closesIn: number) => {
+  await open({}).then((p) => p.unmount());
+  linkedAt = at() + setUpIn;
+  const from = at();
+  const tell: AwaitedVote = { awaited: 'planned', closesAt: new Date(Date.now() + closesIn * 1000).toISOString() };
+  log = [];
+  const page = mount(() => H.useSecretVote(ISSUE, COMMUNITY, tell));
+  await flush();
+  const says = () => (page.value.status === 'off' ? H.setUpStanding(tell, page.value.noLinkAt) : page.value.status);
+  return { page, says, since: () => at() - from, looks: () => log.filter((l) => l.what === 'link').length };
+};
+
+test('a page open since before the set-up gets the ballot by itself (N1)', async (t) => {
+  t.after(() => { linkedAt = 0; });
+  const { page, says, since, looks } = await openAwaiting(40, 80_000);
+  assert.equal(says(), 'waiting');
+  let on = -1;
+  await pass(90, () => { if (on < 0 && page.value.status === 'on') on = since(); });
+  assert.ok(on >= 40 && on <= 70, `the ballot came after ${on} s`);
+  assert.ok(looks() <= 4, `looked ${looks()} times`);
+  assert.ok(sendOn(page.value));
+  page.unmount();
+  // An open vote is not looked at again on a timer.
+  linkedAt = Infinity;
+  const plain = mount(() => H.useSecretVote(ISSUE, COMMUNITY));
+  await flush();
+  log = [];
+  await pass(200);
+  assert.equal(plain.value.status, 'off');
+  assert.deepEqual(log, []);
+  plain.unmount();
+});
+
+test('"never set up" is said only after a look made since the close, and never of a vote that was set up (N1)', async (t) => {
+  t.after(() => { linkedAt = 0; linkFails = false; });
+  // Set up while the page slept (its looks did not run): at the close it finds the ballot, and says nothing false on the way.
+  const seen = new Set<string>();
+  const globals = globalThis as unknown as { document?: { visibilityState: string } };
+  globals.document = { visibilityState: 'hidden' };
+  t.after(() => { delete globals.document; });
+  const slept = await openAwaiting(40, 100);
+  await pass(99, () => seen.add(slept.says()));
+  assert.deepEqual([...seen], ['waiting']);
+  mock.timers.setTime(Date.now() + 3000);
+  seen.add(slept.says());
+  await pass(5, () => seen.add(slept.says()));
+  assert.equal(slept.says(), 'on');
+  assert.ok(seen.has('reading') && !seen.has('never'), [...seen].join());
+  slept.page.unmount();
+  delete globals.document;
+
+  // Never set up: said just after the close, and it stays through a look that fails.
+  const never = await openAwaiting(Infinity, 100);
+  await pass(99);
+  assert.equal(never.says(), 'waiting');
+  await pass(3);
+  assert.equal(never.says(), 'never');
+  linkFails = true;
+  await pass(60);
+  assert.equal(never.says(), 'never');
+  never.page.unmount();
+  linkFails = false;
+
+  // The issue cannot be read at the close: that is said, not a guess, and it mends by itself.
+  const unread = await openAwaiting(40, 50);
+  await pass(35);
+  linkFails = true;
+  await pass(14);
+  assert.equal(unread.says(), 'waiting');
+  await pass(3);
+  assert.equal(unread.says(), 'error');
+  linkFails = false;
+  await pass(16);
+  assert.equal(unread.says(), 'on');
+  unread.page.unmount();
 });
 
 test('the close is judged by the corrected clock, not the phone\'s own (H8-8)', async (t) => {
