@@ -280,6 +280,8 @@ async function renewTrust(a: IbcApp, method?: string): Promise<boolean> {
       return false;
     }
     markTrustCurrent(a);
+    trustRenewals += 1;
+    refusalsForgiven = readRefusals;
     return true;
   })().finally(() => {
     renewing = null;
@@ -657,22 +659,60 @@ export async function read(
   throw coded('no such contract', 'not-found');
 }
 
+// Reads that need the node's page ask one after another. Once the person says
+// no (closes the dialog or the window, or refuses), the reads already waiting
+// fail with it, and later ones ask again only when a click started them:
+// otherwise every read of a page would bring the dialog straight back.
+let readRefusals = 0;
+/** The refusals from before the person last trusted the app's sources: these no longer count. */
+let refusalsForgiven = 0;
+/** How often the person trusted the app's changed sources on this page. */
+let trustRenewals = 0;
+let readAsking: Promise<unknown> = Promise.resolve();
+
+function askForRead<T>(pressed: boolean, refusalsBefore: number, ask: () => Promise<T>): Promise<T> {
+  const mine = readAsking.then(async () => {
+    if (readRefusals !== refusalsBefore || (readRefusals !== refusalsForgiven && !pressed)) {
+      throw coded('the approval window was closed', 'dismissed');
+    }
+    try {
+      return await ask();
+    } catch (err) {
+      readRefusals += 1;
+      throw err;
+    }
+  });
+  readAsking = mine.catch(() => undefined);
+  return mine;
+}
+
 /** A read of the user's copy: silent if they allowed it, otherwise approved on their node's page. */
 async function ownRead(contract: string, method: string, values: Record<string, unknown>, { at }: CallOptions): Promise<unknown> {
   const a = connected();
+  const pressed = clickTask;
+  const refusals = readRefusals;
+  const renewals = trustRenewals;
   try {
     return await a.ibc!.read(contract, method, values, { at });
   } catch (err) {
     if (!needsApproval(err)) throw err;
   }
-  if (await renewTrust(a)) {
+  const renewed = await askForRead(pressed, refusals, async () => {
+    if (trustRenewals !== renewals) return true; // for the read before this one
+    const due = !!renewing || trustRenewalDue(a);
+    const trusted = await renewTrust(a);
+    if (due && !trusted) throw coded('the approval window was closed', 'dismissed');
+    return trusted;
+  });
+  if (renewed) {
+    stillActing(a);
     try {
       return await a.ibc!.read(contract, method, values, { at });
     } catch (err) {
       if (!needsApproval(err)) throw err;
     }
   }
-  const { value } = await askNode(a, { type: 'read', contract, method, values, ...(at ? { at } : {}) });
+  const { value } = await askForRead(pressed, refusals, () => askNode(a, { type: 'read', contract, method, values, ...(at ? { at } : {}) }));
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 1 && 'error' in value) {
     throw new Error(String(value.error));
   }
