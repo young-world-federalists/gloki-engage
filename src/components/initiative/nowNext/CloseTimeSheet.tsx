@@ -7,6 +7,7 @@ import { useAppSelector } from '../../../store/hooks';
 import { PlanRefused, saveCloseChange } from '../../../services/contracts/issuePlan';
 import { errorKind, errorText } from '../../../services/errorText';
 import { closingTime } from '../../../services/pathway/plan';
+import { voteNow } from '../../../services/pathway/voteClock';
 import { BOX, msgText } from '../../../services/pathway/progressMessages';
 import { Button, Modal } from '../../shared';
 import FarCloseCheck from '../FarCloseCheck';
@@ -52,7 +53,7 @@ function Body({ onClose, state }: Omit<CloseTimeSheetProps, 'open'>) {
     setSaving(true);
     setError(null);
     try {
-      await saveCloseChange(serverUrl, publicKey, state.issueId, { at: new Date().toISOString(), by: publicKey, closesAt: moment });
+      await saveCloseChange(serverUrl, publicKey, state.issueId, { at: new Date(voteNow()).toISOString(), by: publicKey, closesAt: moment });
       await state.snapshot.refresh();
       onClose();
     } catch (err) {
