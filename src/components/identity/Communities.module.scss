@@ -123,8 +123,9 @@
 
       .cardMeta {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: $spacing-md;
+        gap: $spacing-xs $spacing-md;
         font-size: $text-xs;
         color: $gray-500;
 
