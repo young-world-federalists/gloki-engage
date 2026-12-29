@@ -23,7 +23,7 @@ interface VoteStageProps {
  * Renders the quadratic-voting credit-allocation flow (shared by feed + dashboard).
  */
 const VoteStage: React.FC<VoteStageProps> = ({ initiativeId, communityMemberCount, communityId, onSecretFacts, onDemoWrote, onUnsentHearts }) => (
-  <ErrorBoundary fallbackMessage="Voting encountered an error.">
+  <ErrorBoundary>
     <QVFlow
       instanceId={`${initiativeId}_vote`}
       collaborationId={initiativeId}
