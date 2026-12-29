@@ -43,11 +43,12 @@ test('a vote that ends by hand is not asked for; one whose dates are not held, o
   assert.deepEqual(asks({ id: 'a', createdAt: OLD, stage: 'vote', short: true }, NOW), [NOW]);
 });
 
-test('a new issue without dates is read again twice, then left', () => {
-  const [a, b] = NEW_ISSUE_GAPS_MS;
+test('a new issue without dates is read again three times, then left', () => {
+  const [a, b, c] = NEW_ISSUE_GAPS_MS;
+  const times = [NOW + a, NOW + a + b, NOW + a + b + c];
   const made: ListedStep = { id: 'n', createdAt: NOW - 3000, stage: 'problem', short: false };
-  assert.deepEqual(asks(made, NOW), [NOW + a, NOW + a + b]);
-  assert.deepEqual(asks({ ...made, stage: '_unknown', short: undefined }, NOW), [NOW + a, NOW + a + b]);
+  assert.deepEqual(asks(made, NOW), times);
+  assert.deepEqual(asks({ ...made, stage: '_unknown', short: undefined }, NOW), times);
   // Two screens that share `tries` ask once between them.
   const tries: Tries = new Map();
   asks(made, NOW, tries);
@@ -60,5 +61,6 @@ test('nothing for an issue with its dates, a round, an older issue, or one not r
   assert.deepEqual(asks({ ...made, round: true }, NOW), []);
   assert.deepEqual(asks({ ...made, createdAt: OLD }, NOW), []);
   assert.deepEqual(asks({ ...made, createdAt: 0 }, NOW), []);
+  assert.deepEqual(asks({ ...made, createdAt: undefined }, NOW), []);
   assert.deepEqual(asks({ ...made, stage: undefined, short: undefined }, NOW), []);
 });

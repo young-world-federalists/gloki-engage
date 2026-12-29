@@ -180,7 +180,6 @@ const fr: Dictionary = {
   'home.subtitle': 'Ce sur quoi les membres de vos communautés travaillent en ce moment, des problèmes aux résultats.',
   'home.loading': 'Chargement de l’activité de vos communautés…',
   'home.empty.title': 'Rien ici pour l’instant',
-  'home.empty.body': 'Rejoignez ou créez une communauté. Ses problèmes, solutions et votes s’afficheront ici.',
   'home.starred': 'Communauté favorite',
   'home.seeAll': 'Tout voir',
   'home.problems': 'Problèmes',

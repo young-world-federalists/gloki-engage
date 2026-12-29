@@ -42,6 +42,7 @@ const STAGE_SUBTITLES: Record<string, { key: string; fallback: string }> = {
 /** The four stages the Issues page shows, in the pathway's order (Causes list under Problem). */
 const BROWSE_STAGES = ['problem', 'proposals', 'vote', 'mandate'] as const;
 type BrowseStage = (typeof BROWSE_STAGES)[number];
+const isBrowseStage = (id: string): id is BrowseStage => (BROWSE_STAGES as readonly string[]).includes(id);
 
 const StageFeedView: React.FC = () => {
   const { stageId } = useParams<{ stageId: string }>();
@@ -55,7 +56,7 @@ const StageFeedView: React.FC = () => {
 
   // Cross-community aggregation + per-initiative stage resolution lives in one
   // shared hook (also powers the cross-community Home).
-  const { initiatives, isLoading, hasError, retry } = useAllInitiatives();
+  const { initiatives, isLoading, hasError, notLoaded, isRetrying, retry } = useAllInitiatives();
 
   // Filter initiatives to the current stage (excludes unresolved / _unknown).
   // Discussion-stage initiatives surface in the Problem feed (Eston,
@@ -92,25 +93,25 @@ const StageFeedView: React.FC = () => {
   useOldIssueLinks(linkTarget, !isLoading);
   // A spinner only on the first load: once cards show, a later read (a new
   // issue whose stage is not read yet) leaves them in place.
-  const showLoading = isLoading && stageInitiatives.length === 0;
+  const showLoading = isRetrying || (isLoading && stageInitiatives.length === 0);
   // Back from an issue lands on its card, where it was on the screen.
   useFeedReturn(!showLoading);
 
   // No sample fallback here — once loading is done, a stage with no real
   // initiatives just shows the empty state below, never mockup content.
-  const isEmpty = stageInitiatives.length === 0 && !isLoading;
+  const isEmpty = stageInitiatives.length === 0 && !isLoading && !isRetrying;
 
   const StageIcon = config.icon;
 
   // The main bar's Issues tab comes back to the stage shown last.
   useEffect(() => {
-    rememberIssuesStage(stage);
+    if (isBrowseStage(stage)) rememberIssuesStage(stage);
   }, [stage]);
 
   // Discussion is no longer a browse stage (Unit 5) — it lives only as a
   // per-post thread reached via "Discuss this". Any old /stage/discussion link
-  // lands on the Problem feed. Placed after all hooks to keep their order stable.
-  if (stageId === 'discussion') {
+  // lands on the Problem feed, and so does an address that names no stage. Placed after all hooks to keep their order stable.
+  if (!isBrowseStage(stage)) {
     return <Navigate to="/stage/problem" replace />;
   }
 
@@ -155,10 +156,12 @@ const StageFeedView: React.FC = () => {
           </div>
         )}
 
-        {hasError && !isLoading && (
+        {hasError && !isLoading && !isRetrying && (
           <ErrorState
             compact
-            title={t('feed.loadFailed', 'Some communities did not load.')}
+            title={notLoaded === 'issues'
+              ? t('council.h.home.issuesNotLoaded', 'Some issues did not load.')
+              : t('feed.loadFailed', 'Some communities did not load.')}
             onRetry={retry}
           />
         )}

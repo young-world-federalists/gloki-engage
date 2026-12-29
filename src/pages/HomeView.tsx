@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, Lightbulb, Vote, ScrollText, ArrowRight } from 'lucide-react';
 import { useAppSelector } from '../store/hooks';
@@ -10,6 +10,7 @@ import MessagesLine from '../components/home/MessagesLine';
 import ForYou, { type ForYouIssue } from '../components/home/ForYou';
 import IssueCard from '../components/initiative/IssueCard';
 import { stepOf } from '../components/initiative/IssueCard.facts';
+import { byClose } from '../services/issueReads';
 import { useFeedReturn } from '../components/initiative/IssueCard.scroll';
 import type { Step } from '../types/pathway';
 import { useT } from '../i18n';
@@ -33,6 +34,8 @@ interface HomeCard {
   hostServer?: string;
   hostAgent?: string;
   createdAt?: number;
+  /** When its open vote closes, if a time is set. */
+  closesAt: string | null;
   /** The reader's own short issue, which may wait for them to move it on. */
   waitsForYou: boolean;
 }
@@ -68,7 +71,7 @@ const HomeView: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
   const { starred } = useAppSelector((s) => s.preferences);
-  const { initiatives, isLoading, hasError, retry } = useAllInitiatives();
+  const { initiatives, isLoading, hasError, notLoaded, isRetrying, isComplete, retry } = useAllInitiatives();
   // Back from an issue: the page where its card was.
   useFeedReturn(!isLoading);
 
@@ -77,10 +80,12 @@ const HomeView: React.FC = () => {
     [starred],
   );
 
+  const [openedAt] = useState(() => Date.now());
+
   // Group real initiatives by their resolved stage (unresolved ones excluded),
   // then float initiatives from starred communities to the top of each section, and above them the
   // reader's own short issues that may wait for them: home reads the lines of the first few only, so
-  // an older one would otherwise wait unseen.
+  // an older one would otherwise wait unseen. Open votes come in the order they close.
   // `initiatives` is already newest-first and Array.sort is stable, so within
   // both the starred and non-starred groups the newest-first order is preserved.
   // (Hidden communities never reach us — useAllInitiatives filters them out.)
@@ -104,28 +109,33 @@ const HomeView: React.FC = () => {
         hostServer: i.hostServer,
         hostAgent: i.hostAgent,
         createdAt: i.createdAt,
+        closesAt: i.closesAt,
         waitsForYou: i.waitsForYou,
       });
     }
     for (const stage of Object.keys(map)) {
       map[stage].sort(
-        (a, b) => Number(b.waitsForYou) - Number(a.waitsForYou) || Number(isStarred(b.communityId)) - Number(isStarred(a.communityId)),
+        (a, b) => Number(b.waitsForYou) - Number(a.waitsForYou)
+          || (stage === 'vote' ? byClose(a.closesAt, b.closesAt, openedAt) : 0)
+          || Number(isStarred(b.communityId)) - Number(isStarred(a.communityId)),
       );
     }
     return map;
-  }, [initiatives, isStarred, t]);
+  }, [initiatives, isStarred, openedAt, t]);
 
   // Empty-section handling: sections with nothing real in them just don't
   // render (the per-section `cards.length === 0` guard below) — no mockup
   // backfill. When there's NO real initiative anywhere, the whole page shows
   // one genuine empty state instead.
   const hasReal = Object.keys(realByStage).length > 0;
-  const isEmpty = !isLoading && !hasReal;
+  // Nothing to show yet, but an answer is on its way: never "Nothing here yet" meanwhile.
+  const isWaiting = isLoading || (!hasReal && (isRetrying || initiatives.some((i) => i.stage === undefined)));
+  const isEmpty = !isWaiting && !hasReal;
 
   const source = realByStage;
   const mandates = (source.mandate || []).slice(0, 4);
 
-  // "For you" reads the lines of the issues home shows as cards, and of every open vote (they have dates).
+  // "For you" reads the lines of the issues home shows as cards, and of the six open votes that close first (they have dates).
   const forYouIssues: ForYouIssue[] = useMemo(
     () => Object.values(realByStage).flat()
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
@@ -177,20 +187,23 @@ const HomeView: React.FC = () => {
       />
 
       <main id="main" tabIndex={-1} className={styles.home}>
-        {hasError && !isLoading && (
+        {hasError && !isWaiting && !isRetrying && (
           <ErrorState
             compact
             className={styles.fullRow}
-            title={t('feed.loadFailed', 'Some communities did not load.')}
+            title={notLoaded === 'issues'
+              ? t('council.h.home.issuesNotLoaded', 'Some issues did not load.')
+              : t('feed.loadFailed', 'Some communities did not load.')}
             onRetry={retry}
           />
         )}
-        {isLoading ? (
+        {(isWaiting || isRetrying) && (
           <div className={styles.feedLoading}>
             <div className="loading-spinner-small" />
             <p>{t('home.loading', 'Loading what your communities are working on…')}</p>
           </div>
-        ) : isEmpty && hasError ? null : isEmpty ? (
+        )}
+        {isWaiting || (isEmpty && hasError) ? null : isEmpty ? (
           // Someone with no issue yet can still have been written to.
           <>
             <MessagesLine className={styles.fullRow} />
@@ -198,7 +211,7 @@ const HomeView: React.FC = () => {
           </>
         ) : (
           <>
-            <ForYou issues={forYouIssues} probe={probe} complete={!hasError && initiatives.every((i) => !!stepOf(i.stage))} />
+            <ForYou issues={forYouIssues} probe={probe} complete={isComplete} />
             {SECTIONS.map((section) => {
               const cards = (source[section.stage] || []).slice(0, section.limit);
               if (cards.length === 0) return null;

@@ -5,7 +5,7 @@
 // next ones under "Coming up"). Then the calm line when nothing needs them.
 //
 // Requests: the "Your turn" lines are the cards' own (useNowNext), asked for the
-// issues home shows as cards and every open vote, so home asks what it would
+// issues home shows as cards and the six open votes that close first, so home asks what it would
 // ask anyway, only sooner. News on results reads the overview of the six newest
 // results. "What changed" compares the lists home has already read with what
 // this browser kept of the last visit (services/homeSeen.ts). In a secret vote
@@ -56,7 +56,7 @@ export interface ForYouIssue {
 interface ForYouProps {
   /** Every issue home lists, newest first, with its step. */
   issues: ForYouIssue[];
-  /** The issues whose line is read: the ones home shows as cards, and every open vote. */
+  /** The issues whose line is read: the ones home shows as cards, and the six open votes that close first. */
   probe: string[];
   /** Every community's list and every issue's step arrived. Without it home never says that nothing needs the reader. */
   complete?: boolean;

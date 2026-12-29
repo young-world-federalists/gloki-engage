@@ -179,7 +179,6 @@ const sw: Dictionary = {
   'home.subtitle': 'Yale ambayo watu wa jumuiya zako wanayashughulikia sasa, kuanzia matatizo hadi matokeo.',
   'home.loading': 'Inapakia shughuli za jumuiya zako…',
   'home.empty.title': 'Bado hakuna kitu hapa',
-  'home.empty.body': 'Jiunge na jumuiya au anzisha moja. Matatizo, masuluhisho na kura zake zitaonekana hapa.',
   'home.starred': 'Jumuiya pendwa',
   'home.seeAll': 'Tazama zaidi',
   'home.problems': 'Matatizo',
