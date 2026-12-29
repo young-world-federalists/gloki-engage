@@ -4,6 +4,7 @@ import ErrorBoundary from '../../shared/ErrorBoundary';
 import ProblemVoteFlow, { type ProblemAnswer } from '../../collaboration/flows/voting/ProblemVoteFlow';
 import StageGate from '../../community/StageGate';
 import { Button } from '../../shared';
+import { useAppSelector } from '../../../store/hooks';
 import { useDemoLink } from '../../../hooks/useDemoMode';
 import { useIssueMoverDetail } from '../../../hooks/useIssueMovers';
 import { isDemoDataMode } from '../../../services/dataMode';
@@ -54,6 +55,7 @@ const ProblemEngage: React.FC<ProblemEngageProps> = ({
   const { initiativeHostServer = '', initiativeHostAgent = '' } = useParams();
   // The issue's shared roles read: who the suggestion goes to.
   const author = useIssueMoverDetail(initiativeId).roles?.author;
+  const me = useAppSelector((s) => s.user.publicKey);
   const suggest = () => {
     const base = `/initiative/${encodeURIComponent(initiativeHostServer)}/${encodeURIComponent(initiativeHostAgent)}/${communityId}/${initiativeId}`;
     navigate(demoLink(`${base}/suggest`), { state: { authorKey: author } });
@@ -80,7 +82,8 @@ const ProblemEngage: React.FC<ProblemEngageProps> = ({
   return (
     <div className={styles.engage}>
       {closed ? flow : <StageGate communityId={communityId} stage="problem">{flow}</StageGate>}
-      {!closed && isDemoDataMode() && (
+      {/* Not to oneself, so not before the author is known. */}
+      {!closed && isDemoDataMode() && author && author.toLowerCase() !== me?.toLowerCase() && (
         <Button size="sm" variant="secondary" className={styles.suggest} onClick={suggest}>
           {t('pathway.problem.suggest', 'Send the author a suggestion')}
         </Button>
