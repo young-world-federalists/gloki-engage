@@ -11,3 +11,15 @@ test('an answer or a refusal in time passes through', async () => {
 test('no answer ends in an error the sign-in page reads as a node out of reach', async () => {
   await assert.rejects(withTimeLimit(new Promise(() => {}), 10), /timed out/);
 });
+
+test('an answer after the limit goes to `late` alone', async () => {
+  const late: number[] = [];
+  const slow = new Promise<number>((resolve) => setTimeout(() => resolve(7), 30));
+  await assert.rejects(withTimeLimit(slow, 5, (value) => late.push(value)), /timed out/);
+  assert.equal(late.length, 0);
+  await slow;
+  await Promise.resolve();
+  assert.deepEqual(late, [7]);
+  await withTimeLimit(Promise.resolve(8), 50, (value) => late.push(value));
+  assert.deepEqual(late, [7]);
+});

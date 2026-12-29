@@ -516,7 +516,8 @@ export async function openNode(node: string): Promise<void> {
   closeApp();
   const mine = { origin, since: Date.now(), done: Promise.resolve() };
   opening = mine;
-  mine.done = withTimeLimit(IbcApp.open(origin, { name: APP_NAME }), NODE_ANSWERS_WITHIN_MS)
+  // One that opens after the limit is not used: its connection is closed.
+  mine.done = withTimeLimit(IbcApp.open(origin, { name: APP_NAME }), NODE_ANSWERS_WITHIN_MS, (late) => late.ibc?.close())
     .then((opened) => {
       if (opening === mine) app = opened;
       else opened.ibc?.close();
