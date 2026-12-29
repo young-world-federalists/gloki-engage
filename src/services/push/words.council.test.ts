@@ -13,8 +13,11 @@ test('every message has its words, and no neutral form names a community or an i
     for (const neutral of [said.title, said.body, said.bodyNoTime ?? '']) assert.doesNotMatch(neutral, /\{(community|title)\}/);
   }
   assert.doesNotMatch((words[3] as NoticeWords).bodyNoTime!, /\{time\}/);
+  const soon = words[4] as NoticeWords;
+  assert.equal(soon.todayTitle, 'Voting closes today');
+  assert.match(soon.todayNamedTitle!, /^\{community\}: /);
   assert.equal(words.fallback.body, 'Something may be waiting for you.');
-  assert.equal(new Set(keys).size, 23);
+  assert.equal(new Set(keys).size, 25);
   assert.ok(keys.every((key) => key.startsWith('council.j.notice.')));
   assert.doesNotMatch(JSON.stringify(words), /result|decided|mandate/i);
 });

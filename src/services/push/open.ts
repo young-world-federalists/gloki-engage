@@ -20,7 +20,11 @@ export function listenForOpen(navigate: (path: string) => void): () => void {
     if (!script || new URL(script).origin !== window.location.origin) return;
     if (event.origin && event.origin !== window.location.origin) return;
     const path = openedPath(event.data);
-    if (path) navigate(path);
+    if (!path) return;
+    // Tells the worker that a page is here and shows it; without an answer it opens the address itself.
+    // A worker from an earlier build sends no port.
+    event.ports?.[0]?.postMessage(true);
+    navigate(path);
   };
   navigator.serviceWorker.addEventListener('message', onMessage);
   navigator.serviceWorker.startMessages();

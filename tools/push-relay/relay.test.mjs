@@ -172,12 +172,36 @@ test('a sealed message reaches every device, signed with the relay\'s key, and o
     assert.equal(request.headers['content-encoding'], 'aes128gcm');
     assert.equal(request.headers.ttl, '60');
     assert.equal(request.headers.urgency, 'normal');
-    assert.equal(request.headers.topic, collapse);
+    // Fits the header, and is neither what the sender gave nor what another device's service sees.
+    assert.match(request.headers.topic, /^[A-Za-z0-9_-]{32}$/);
+    assert.notEqual(request.headers.topic, collapse);
     const [, head, claims, signature, key] = request.headers.authorization.match(/^vapid t=([^.]+)\.([^.]+)\.([^,]+), k=(.+)$/);
     assert.equal(key, info.vapid);
     assert.equal(JSON.parse(Buffer.from(claims, 'base64url')).aud, run.service.origin);
     assert.ok(verify('sha256', Buffer.from(`${head}.${claims}`), { key: vapid, dsaEncoding: 'ieee-p1363' }, Buffer.from(signature, 'base64url')));
   }
+});
+
+test('a device has topics of its own: the same for a replacement, telling nothing across devices or mailboxes', async (t) => {
+  const run = await setup(t);
+  const [a, b] = [await run.keys('a'), await run.keys('b')];
+  const [one, two] = [run.device(), run.device()];
+  for (const device of [one, two]) await run.api.register(a, device);
+  await run.api.register(b, one);
+  const send = async (keys, scope) => {
+    await run.api.send(keys, { collapse: await collapseFor(keys, scope) });
+    await run.after();
+  };
+  await send(a, 'new');
+  await send(a, 'new');
+  await send(a, 'open|1');
+  await send(b, 'new');
+  const topics = (device) => run.service.of(device).map((r) => r.headers.topic);
+  const [first, again, other, elsewhere] = topics(one);
+  assert.equal(first, again);
+  assert.equal(new Set([first, other, elsewhere]).size, 3);
+  assert.equal(topics(two)[0], topics(two)[1]);
+  assert.ok(topics(two).every((topic) => !topics(one).includes(topic)));
 });
 
 test('the sender\'s own registration is left out', async (t) => {
@@ -259,6 +283,18 @@ test('a scheduled message waits, is replaced by the same slot and can be cancell
   await run.after(600);
   assert.equal(run.service.got.length, 1);
   assert.deepEqual(await unseal(keys, device.open(run.service.got[0].body).s), second);
+});
+
+test('a replacement for a time the relay does not take still removes the message it replaces', async (t) => {
+  const run = await setup(t);
+  const keys = await run.keys();
+  await run.api.register(keys, run.device());
+  for (const at of [run.now() + 40 * DAY, run.now() - 120]) {
+    await run.api.send(keys, { slot: 'closed', at: run.now() + 1000 });
+    await run.api.send(keys, { slot: 'closed', at });
+  }
+  await run.after(1001);
+  assert.equal(run.service.got.length, 0);
 });
 
 test('scheduling for now does not get round the daily limit', async (t) => {

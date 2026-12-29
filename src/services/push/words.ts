@@ -13,6 +13,9 @@ export interface NoticeWords {
   namedBody: string;
   /** For a vote with no closing time. */
   bodyNoTime?: string;
+  /** For a reminder that arrives on the closing day itself. A worker from an earlier build does not know these. */
+  todayTitle?: string;
+  todayNamedTitle?: string;
 }
 
 export interface PushWords {
@@ -46,6 +49,8 @@ export function buildWords(t: Translate): PushWords {
       body: t('council.j.notice.4.body', 'If you have not voted yet, you can until {time}.'),
       namedTitle: t('council.j.notice.4.named.title', '{community}: voting closes tomorrow'),
       namedBody: t('council.j.notice.4.named.body', 'If you have not voted yet, you can until {time}.'),
+      todayTitle: t('council.j.notice.4.today.title', 'Voting closes today'),
+      todayNamedTitle: t('council.j.notice.4.today.named.title', '{community}: voting closes today'),
     },
     5: {
       title: t('council.j.notice.5.title', 'Voting has closed'),

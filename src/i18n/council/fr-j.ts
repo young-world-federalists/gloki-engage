@@ -59,6 +59,8 @@ const fr: Dictionary = {
   'council.j.notice.4.body': "Si vous n'avez pas encore voté, vous pouvez le faire jusqu'à {time}.",
   'council.j.notice.4.named.title': "{community} : le vote se termine demain",
   'council.j.notice.4.named.body': "Si vous n'avez pas encore voté, vous pouvez le faire jusqu'à {time}.",
+  'council.j.notice.4.today.title': "Le vote se termine aujourd'hui",
+  'council.j.notice.4.today.named.title': "{community} : le vote se termine aujourd'hui",
   'council.j.notice.5.title': "Le vote est terminé",
   'council.j.notice.5.body': "Ouvrez Gloki pour voir la suite.",
   'council.j.notice.5.named.title': "{community} : le vote est terminé",

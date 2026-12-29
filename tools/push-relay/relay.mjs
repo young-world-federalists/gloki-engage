@@ -123,7 +123,7 @@ const bad = () => fail(400, 'not a request this relay understands');
 
 const isMailbox = (value) => bytesOf(value, 32) !== null;
 const isReg = (value) => bytesOf(value, 16) !== null;
-// Slot and collapse ids: at most 32 base64url characters, the most a Topic header takes.
+// Slot and collapse ids: at most 32 base64url characters.
 const isId = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(value);
 
 const clamp = (value, least, most, otherwise) => {
@@ -240,8 +240,9 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
 
   function schedule(mailbox, slot, at, message, from) {
     if (!isId(slot) || !Number.isSafeInteger(at)) throw bad();
-    // Too old or too far ahead: nothing happens, and the sender is not told.
-    if (at < seconds() - 60 || at > seconds() + limits.horizonDays * DAY_S) return;
+    // Too old or too far ahead: not kept, and the sender is not told. The one it was to replace goes
+    // too: its time is wrong now.
+    if (at < seconds() - 60 || at > seconds() + limits.horizonDays * DAY_S) return cancel({ mailbox, slot });
     const slots = store.box(mailbox)?.slots;
     if (!slots?.has(slot) && ((slots?.size ?? 0) >= limits.slotsPerMailbox || total('slots') >= limits.maxSlots || !mayAdd(from, 'slot', limits.newSlotsPerAddress))) return;
     store.box(mailbox, true).slots.set(slot, { ...message, at });

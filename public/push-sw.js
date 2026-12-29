@@ -12,6 +12,8 @@ const DB = 'gloki-push';
 const STORES = ['kv', 'boxes', 'issues'];
 const STALE_S = 48 * 60 * 60;
 const WAIT_MS = 3000;
+// How long an open page has to say that it shows the address of a tapped notice.
+const ANSWER_MS = 1000;
 const PLAIN_BYTES = 480;
 const SEALED_BYTES = 12 + PLAIN_BYTES + 16;
 // Said only when the app left no words here.
@@ -80,6 +82,8 @@ function timeText(seconds, lang) {
   }
 }
 
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+
 const fill = (text, values) => text.replace(/\{(community|title|time)\}/g, (all, name) => values[name] || '');
 
 /**
@@ -114,8 +118,14 @@ async function noticeFor(data, store, now, defaultLang) {
     let body = community ? said.namedBody : said.body;
     if (lacks(body)) body = said.body;
     if (lacks(body)) body = said.bodyNoTime || fallback(words, lang).body;
+    let title = community ? said.namedTitle : said.title;
+    // A phone that was off gets the reminder late: "tomorrow" may be today by now. Words left by an
+    // earlier build have no "today".
+    if (msg.c === 4 && msg.e !== undefined && sameDay(msg.e * 1000, now)) {
+      title = (community ? said.todayNamedTitle : said.todayTitle) || title;
+    }
     return {
-      title: fill(community ? said.namedTitle : said.title, values),
+      title: fill(title, values),
       body: fill(body, values),
       lang,
       tag: msg.n,
@@ -183,6 +193,21 @@ async function show(data) {
   }
 }
 
+/** Gives an open page the address. True once it answers that it shows it (src/services/push/open.ts). */
+function askPage(page, path) {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    const finish = (shown) => {
+      clearTimeout(timer);
+      port1.close();
+      resolve(shown);
+    };
+    const timer = setTimeout(() => finish(false), ANSWER_MS);
+    port1.onmessage = () => finish(true);
+    page.postMessage({ type: 'gloki-push-open', path }, [port2]);
+  });
+}
+
 async function openPage(path) {
   const { scope } = self.registration;
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -190,10 +215,12 @@ async function openPage(path) {
   if (open) {
     try {
       await open.focus();
-      open.postMessage({ type: 'gloki-push-open', path });
-      return;
+      if (await askPage(open, path)) return;
+      // Nobody listens there: the sign-in page, a page still loading, or one from an earlier build,
+      // which went to the address without a word. The window itself goes there; sign-in keeps the address.
+      if (await open.navigate(scope + path.slice(1))) return;
     } catch {
-      // A window that cannot be focused: a new one.
+      // A window that cannot be focused or sent anywhere: a new one.
     }
   }
   await self.clients.openWindow(scope + path.slice(1));
