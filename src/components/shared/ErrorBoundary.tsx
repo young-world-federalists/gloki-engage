@@ -2,7 +2,7 @@ import React from 'react';
 import styles from './ErrorBoundary.module.scss';
 import { translate, getStoredLocale } from '../../i18n';
 import type { Locale } from '../../i18n';
-import { reloadNow, updateState } from '../../services/appUpdate';
+import { onUpdateState, reloadNow, updateState } from '../../services/appUpdate';
 
 interface ErrorBoundaryProps {
   fallbackMessage?: string;
@@ -30,6 +30,15 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
     console.error('[ErrorBoundary] Component error:', error, info.componentStack);
   }
 
+  // The site is asked before it is known why a part did not load (services/appUpdate.ts): draw the answer when it comes.
+  private stopListening?: () => void;
+  componentDidMount() {
+    this.stopListening = onUpdateState(() => this.state.hasError && this.forceUpdate());
+  }
+  componentWillUnmount() {
+    this.stopListening?.();
+  }
+
   handleRetry = () => {
     this.setState({ hasError: false, error: null });
   };
@@ -39,9 +48,11 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
       const locale = this.props.locale ?? getStoredLocale();
       // The site was published again while this page was open (services/appUpdate.ts):
       // the part that failed is a file that no longer exists, so "Try again" cannot
-      // work. Either the page is reloading by itself, or the person is asked to.
+      // work. Either the page is reloading by itself, or the person is asked to. The same
+      // when the connection dropped: React keeps a failed part as failed until a reload.
       const update = updateState();
-      if (update === 'reloading') {
+      const needsReload = update === 'stale' || update === 'offline';
+      if (update === 'reloading' || update === 'checking') {
         return (
           <div className="loading-container">
             <div className="loading-spinner"></div>
@@ -54,11 +65,11 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
           <div className={styles.errorContent}>
             <h3 className={styles.errorTitle}>{translate(locale, 'common.errorTitle', 'Something went wrong')}</h3>
             <p className={styles.errorMessage}>
-              {(update !== 'stale' && this.props.fallbackMessage) ||
+              {(!needsReload && this.props.fallbackMessage) ||
                 translate(locale, 'errorBoundary.message', 'This part of the page did not load. What you sent before is not affected.')}
             </p>
-            {update === 'stale' ? (
-              <button className={styles.retryButton} onClick={reloadNow}>
+            {needsReload ? (
+              <button className={styles.retryButton} onClick={() => void reloadNow()}>
                 {translate(locale, 'update.reload', 'Reload the page')}
               </button>
             ) : (

@@ -1293,6 +1293,9 @@ const fr: Dictionary = {
   'update.title': 'Gloki a été mis à jour pendant que cette page était ouverte',
   'update.body': 'Des parties de cette page ne se chargent plus. Copiez le texte que vous n’avez pas encore envoyé, puis rechargez la page. Ce que vous avez envoyé avant n’est pas touché.',
   'update.reload': 'Recharger la page',
+  'update.offline.title': 'La connexion a été coupée : une partie de cette page ne s’est pas chargée',
+  'update.offline.body': 'Copiez le texte que vous n’avez pas encore envoyé. Une fois de nouveau en ligne, rechargez la page. Ce que vous avez envoyé avant n’est pas touché.',
+  'update.offline.still': 'Toujours pas de connexion. Réessayez dans un instant.',
 
   // ── Transnational presence motifs ──────────────────────────────────────
   'presence.participantsFrom': '{people} participants de {countries} pays',

@@ -300,7 +300,8 @@ docs/DEMO_MODE.md).
   and a small script in `index.html` for the first load): a publish replaces every hashed file, so an open
   page asks for files that are gone. The page reloads once by itself, never when the person has typed text
   that is not sent, and never twice within five minutes; otherwise it shows a notice with a Reload button.
-  Keep both rules. It does not make publishing during a round safe: still never publish during one.
+  Keep both rules. The site is asked first (29 Dec 2026): while it does not answer, the page is never reloaded,
+  not even by the button, and the notice speaks of the connection, not of an update. It does not make publishing during a round safe: still never publish during one.
 - **Production build runs `tsc -b`** — fix all TS errors before pushing
 - Contracts are immutable after deploy — new methods only reach contracts deployed afterwards
 - The real contracts live in `src/assets/contracts/` (`gloki_engage_*`, `digital_agent_contract.py`,
