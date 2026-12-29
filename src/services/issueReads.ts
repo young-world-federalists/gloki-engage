@@ -8,6 +8,7 @@
 // An answer that comes later is still taken.
 import type { Step } from '../types/pathway';
 import { closingTime, resultDueAt, shownStage, votePlanFor } from './pathway/plan.ts';
+import { voteNow } from './pathway/voteClock.ts';
 
 /** How long a list waits for one issue. */
 const PATIENCE_MS = 10_000;
@@ -71,7 +72,7 @@ export interface VoteClose {
 export function stageAndClose(
   stage: string,
   properties: Readonly<Record<string, string>>,
-  now: number = Date.now(),
+  now: number = voteNow(),
 ): { stage: string; close: VoteClose | null } {
   const shown = shownStage(stage, properties, now);
   if (shown !== 'vote') return { stage: shown, close: null };

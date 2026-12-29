@@ -66,7 +66,7 @@ const { createInitiativeOnChain, IssueNotStarted, IssueStartedBefore } = await l
     },
     '/contractSources': { INITIATIVE: {}, COMMUNITY: {}, COMMUNITY_BEFORE: {}, COMMUNITY_DOOR: {} },
     '/secretBallot': {
-      SECRET_BALLOT_PROPERTY: 'secret_ballot', SECRET_VOTE_NOT_COUNTED: '', issueBallotLink: nothing, issuePoll: nothing, myChoices: nothing,
+      SECRET_BALLOT_PROPERTY: 'secret_ballot', SECRET_VOTE_NOT_COUNTED: '', issueBallotLink: nothing, issuePoll: nothing, myBallot: nothing, myChoices: nothing,
       rememberIssueBallot: nothing, readSecretBallot: nothing, resultsAreOut: nothing, secretVoteAvailable: nothing, wentUncounted: nothing,
     },
     '/push/onWrite': { afterIssueWrite: () => {} },

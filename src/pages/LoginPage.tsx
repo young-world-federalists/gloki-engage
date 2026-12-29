@@ -14,7 +14,7 @@ import { accountKindLabel } from '../components/onboarding/accountKinds';
 import ProvenanceLine from '../components/identity/ProvenanceLine';
 import SignedOutTop from '../components/identity/SignedOutTop';
 import { endSession, openNode } from '../services/ibc';
-import { isUnreachable } from '../services/errorText';
+import { isUnreachable, isWrongTime } from '../services/errorText';
 import { KEY_FORGOTTEN_KEY, readStoredUser } from '../services/storedUser';
 import { openedRoundInvite, pilotSignIn } from '../components/pilot/join/signIn';
 import InviteOnlyNote from '../components/pilot/join/InviteOnlyNote';
@@ -70,7 +70,7 @@ function isDefaultNode(url: string): boolean {
 }
 
 /** Why a sign-in did not work, in the few kinds the page can explain. */
-type SignInProblemKind = 'closed' | 'blocked' | 'unreachable' | 'refused' | 'declined' | 'again' | 'generic';
+type SignInProblemKind = 'closed' | 'blocked' | 'unreachable' | 'refused' | 'declined' | 'clock' | 'again' | 'generic';
 interface SignInProblem {
   kind: SignInProblemKind;
   /** The raw message, shown only under "Technical details". */
@@ -89,6 +89,7 @@ function signInProblem(error: unknown): SignInProblem {
   if (text.includes('approval window was blocked') || text.includes('blocked the approval window')) return { kind: 'blocked' };
   if (text.includes('did not approve') || text.includes('user denied')) return { kind: 'declined' };
   if (text.includes('did not sign you in')) return { kind: 'refused' };
+  if (isWrongTime(error)) return { kind: 'clock', detail };
   if (isUnreachable(error)) {
     return { kind: 'unreachable', detail };
   }
@@ -312,7 +313,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const problemWords: Record<SignInProblemKind, [string, string]> = {
     closed: [
       t('signin.error.closed.title', 'You closed the window before finishing'),
-      pilot?.closedBody ?? t('signin.error.closed.body', 'You are not signed in. You can try again. If the window showed an error, the node may be down. Try again in a few minutes.'),
+      pilot?.closedBody ?? t('signin.error.closed.body', 'You are not signed in. You can try again. If the window showed an error, check the date and time on this device. If they are right, the node may be down: try again in a few minutes.'),
     ],
     blocked: [
       t('signin.error.blocked.title', 'Your browser blocked the second window'),
@@ -329,6 +330,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     declined: [
       t('signin.error.declined.title', 'You did not approve in the other window'),
       t('signin.error.declined.body', 'You are not signed in. You can try again.'),
+    ],
+    clock: [
+      t('signin.error.clock.title', 'Check the date and time on this device'),
+      t('signin.error.clock.body', 'They seem to be wrong, so Gloki could not load your account. Set them to automatic in the settings of your device, then reload this page. If they are right, write to {email}.', { email: CONTACT_EMAIL }),
     ],
     again: [
       t('signin.error.again.title', 'Please sign in again'),

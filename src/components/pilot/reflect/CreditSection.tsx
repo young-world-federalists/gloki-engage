@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Banner, Button, useToast } from '../../shared';
-import { errorCode, LoadState, Section, errorText, useLoad } from '../shared';
+import { errorCode, LoadState, Section, errorText, isUnsure, useLoad } from '../shared';
 import { useI18n } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { listCredits, listMembers, rules, setCredit, type CreditChoice } from '../../../services/pilot';
@@ -36,6 +36,9 @@ const CreditSection: React.FC<{ coAuthor: boolean }> = ({ coAuthor }) => {
   const [savedNow, setSavedNow] = useState<CreditChoice | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  // A save that may have arrived without an answer: from then on nobody knows which choice stands, also not
+  // from a read, since it can still arrive after that. Only a save that is answered settles it (the newest counts).
+  const [unconfirmed, setUnconfirmed] = useState(false);
 
   if (round.record) {
     return <Section title={t('pilot.reflect.published.title', 'How you are named')}><PublishedAs record={round.record} /></Section>;
@@ -67,12 +70,18 @@ const CreditSection: React.FC<{ coAuthor: boolean }> = ({ coAuthor }) => {
     try {
       await setCredit(ref, choice);
       setSavedNow(choice);
+      setUnconfirmed(false);
       // The button goes away once the choice is saved.
       focusHeading(block.current);
       toast.show({ message: t('pilot.reflect.credit.done', 'Your choice is saved'), tone: 'success' });
     } catch (e) {
       console.error('[Pilot] could not save the credit choice', e);
       setError(e);
+      // Also when the approval window was closed, or for a reason nobody named: it may have been sent before that.
+      if (['no-answer', 'approval-closed', 'failed'].includes(errorCode(e) ?? 'failed')) {
+        setSavedNow(null);
+        setUnconfirmed(true);
+      }
       // Published in the meantime: read the round again so the page says so.
       if (errorCode(e) === 'already-published') void reload();
     } finally {
@@ -86,6 +95,8 @@ const CreditSection: React.FC<{ coAuthor: boolean }> = ({ coAuthor }) => {
         {(data) => {
           const saved = savedNow ?? data?.choice ?? null;
           const value = picked ?? saved;
+          // Another error says its own sentence first; this one stays until a save is answered.
+          const unsure = unconfirmed && !saving && (error === null || isUnsure(error));
           return (
             <div ref={block} className={styles.stack}>
               <p className={styles.text}>
@@ -98,11 +109,16 @@ const CreditSection: React.FC<{ coAuthor: boolean }> = ({ coAuthor }) => {
                 hideLegend
                 options={choices.map((choice) => ({ value: choice, label: labels[choice], detail: <CreditEntry credit={creditFor(data?.members ?? [], agent, choice)} /> }))}
                 value={value}
-                onChange={setPicked}
+                onChange={(choice) => { setPicked(choice); setError(null); }}
                 disabled={saving}
               />
-              {error !== null && <Banner tone="error">{errorText(t, error)}</Banner>}
-              {value !== null && value !== saved && (
+              {unsure && (
+                <Banner tone="error">
+                  {t('pilot.reflect.credit.noAnswer', 'We did not get an answer, so we do not know which choice is saved. Choose how you want to be named, then press “Save my choice” once more. Doing it twice changes nothing.')}
+                </Banner>
+              )}
+              {error !== null && !isUnsure(error) && <Banner tone="error">{errorText(t, error)}</Banner>}
+              {value !== null && (unconfirmed || value !== saved) && (
                 <div className={styles.actions}>
                   <Button loading={saving} onClick={() => void save(value)}>{t('pilot.reflect.credit.save', 'Save my choice')}</Button>
                 </div>
@@ -115,7 +131,7 @@ const CreditSection: React.FC<{ coAuthor: boolean }> = ({ coAuthor }) => {
               </p>
               <NameStays />
               <p className={styles.text} role="status">
-                {saved
+                {unconfirmed ? null : saved
                   ? t('pilot.reflect.credit.current', 'Your saved choice: {choice}. You can change it until the organizer publishes the result.', { choice: labels[saved] })
                   : t('pilot.reflect.credit.unset', 'You have not chosen yet. Choose before the organizer publishes the result. Without a choice, you are not listed.')}
               </p>

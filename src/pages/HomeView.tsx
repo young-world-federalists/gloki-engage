@@ -8,9 +8,11 @@ import { ErrorState } from '../components/shared';
 import EmptyHome from '../components/home/EmptyHome';
 import MessagesLine from '../components/home/MessagesLine';
 import ForYou, { type ForYouIssue } from '../components/home/ForYou';
+import CountPending from '../components/initiative/CountPending';
 import IssueCard from '../components/initiative/IssueCard';
 import { stepOf } from '../components/initiative/IssueCard.facts';
 import { byClose } from '../services/issueReads';
+import { voteNow } from '../services/pathway/voteClock';
 import { useFeedReturn } from '../components/initiative/IssueCard.scroll';
 import type { Step } from '../types/pathway';
 import { useT } from '../i18n';
@@ -80,7 +82,7 @@ const HomeView: React.FC = () => {
     [starred],
   );
 
-  const [openedAt] = useState(() => Date.now());
+  const [openedAt] = useState(voteNow);
 
   // Group real initiatives by their resolved stage (unresolved ones excluded),
   // then float initiatives from starred communities to the top of each section, and above them the
@@ -255,6 +257,7 @@ const HomeView: React.FC = () => {
                     >
                       <span className={styles.mandateCommunity}>{m.communityName}</span>
                       <span className={styles.mandateTitle}>{m.title}</span>
+                      <CountPending issueId={m.id} className={styles.mandateCommunity} />
                     </button>
                   ))}
                 </div>

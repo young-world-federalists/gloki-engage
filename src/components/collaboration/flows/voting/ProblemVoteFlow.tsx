@@ -132,6 +132,10 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
   const votes = before?.votes ?? heldVotes;
   const myVote = before ? before.mine : heldVote;
   const [reads] = useState(readOrder);
+  // How many reads the page has shown: after a failed answer, one that came meanwhile stands.
+  const shown = useRef(0);
+  // The last read failed: before a first good one, that is said, never "0 members have seconded it".
+  const [unread, setUnread] = useState(false);
   // The buttons stay pressable while an answer is on its way (they keep focus);
   // this stops a second press from sending another.
   const votingNow = useRef(false);
@@ -148,24 +152,29 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
           return null;
         }),
       ]);
+      let mine: unknown;
+      if (votesRes && typeof votesRes === 'object') {
+        mine = Object.entries(votesRes).find(([voter]) => same(voter, publicKey))?.[1];
+      } else {
+        mine = await api.getMyVote(serverUrl, publicKey, contractId);
+      }
+      // A slow read never undoes a newer one.
       if (!reads.lands(turn)) return;
+      shown.current++;
       const resolvedTally = tallyRes || { up: 0, down: 0, total: 0 };
       setTally(resolvedTally);
       // Published for the readers of this issue's tally elsewhere (the move
       // bar, the cards), so they change on an answer, not only on a reload.
       dispatch(setInitiativeTally({ initiativeId: parentContractId || contractId, tally: resolvedTally }));
-      let mine: unknown;
       if (votesRes && typeof votesRes === 'object') {
         setVotes(votesRes);
         setVotesKnown(true);
-        mine = Object.entries(votesRes).find(([voter]) => same(voter, publicKey))?.[1];
-      } else {
-        mine = await api.getMyVote(serverUrl, publicKey, contractId);
       }
       setMyVote(mine === 'up' ? 'up' : mine === 'down' ? 'down' : null);
       setAnswerKnown(true);
     } catch (err) {
       reportError('ProblemVoteFlow', err);
+      setUnread(true);
     }
   }, [serverUrl, publicKey, contractId, parentContractId, dispatch, reads]);
 
@@ -219,6 +228,7 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
     const prevTally = { ...tally };
     const prevVotes = votes;
     const prevVote = myVote;
+    const shownBefore = shown.current;
     const others = Object.fromEntries(Object.entries(votes).filter(([voter]) => !same(voter, publicKey)));
     if (myVote === direction) {
       setTally({
@@ -249,9 +259,13 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
       if (isDemoDataMode()) await fetchData();
       onWrote?.();
     } catch (err) {
-      setTally(prevTally);
-      setVotes(prevVotes);
-      setMyVote(prevVote);
+      // It may have gone in all the same: then its event has brought it, or a later read for every reader will.
+      // Nothing is read here: no request may follow from someone's answer.
+      if (shown.current === shownBefore) {
+        setTally(prevTally);
+        setVotes(prevVotes);
+        setMyVote(prevVote);
+      }
       fail('ProblemVoteFlow', err, 'mechanisms.problem.voteFailed', 'We could not confirm your answer. {detail}');
     } finally {
       setSendingNow(contractId, false);
@@ -350,6 +364,13 @@ const ProblemVoteFlow: React.FC<ProblemVoteFlowProps> = ({
     <div className={styles.loading}>
       <div className={styles.spinner} />
       <p>{statusMessage || t('mechanisms.problem.settingUp', 'Setting up voting…')}</p>
+    </div>
+  );
+
+  if (unread && !answerKnown) return (
+    <div className={styles.loading}>
+      <p role="status">{t('pathway.vote.readFailed', 'We could not read this just now. Check your connection and try again.')}</p>
+      <button type="button" onClick={() => void fetchData()} className={styles.retryBtn}>{t('common.retry', 'Try again')}</button>
     </div>
   );
 

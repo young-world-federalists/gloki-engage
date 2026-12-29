@@ -32,11 +32,12 @@ import {
 import { TRUSTED_SOURCES } from './contractSources';
 import { getStoredLocale, translate } from '../i18n';
 import { isDemoDataMode } from './dataMode';
-import { coded, errorCode, isUnreachable } from './errorText';
+import { coded, errorCode, isUnreachable, isWrongTime } from './errorText';
 import { CLIENT_FIRST_DELAY_MS, reconnectPacer, visibilityCatchUp } from './liveSync';
 import { readGates } from './readGate';
 import { withTimeLimit } from '../utils/timeLimit';
 import { writeEnded, writeStarted } from './appUpdate';
+import { approveInTime, checkTimeLeft } from './approvalDeadline';
 
 /** Where a contract lives: a node, and the agent there whose copy is read. */
 export interface ContractHost {
@@ -106,10 +107,30 @@ function contractError(err: unknown): Error {
   const out = new Error(message.replace(/^execution reverted: /, ''), { cause: err }) as Error & { code?: string };
   const code = errorCode(err)
     ?? (/^execution reverted/.test(message) ? 'refused'
+      : isWrongTime(err) ? 'clock'
       : isUnreachable(err) ? 'unreachable'
         : undefined);
   if (code) out.code = code;
   return out;
+}
+
+/** The node takes a signed request within a minute of its signing: one turned away after about that long was late on its way. */
+const LATE_AFTER_MS = 55_000;
+
+/**
+ * A signed request. When the node turns it away for its time (nothing was done), a request that was long
+ * on its way reads as a node that could not be reached; one answered sooner means that this device's
+ * clock is wrong ('clock').
+ */
+async function signedNow<T>(sent: Promise<T>): Promise<T> {
+  const since = Date.now();
+  try {
+    return await sent;
+  } catch (err) {
+    if (!isWrongTime(err)) throw err;
+    if (Date.now() - since >= LATE_AFTER_MS) throw coded('The request reached the node too late: timed out', 'unreachable', err);
+    throw coded(err instanceof Error ? err.message : String(err), 'clock', err);
+  }
 }
 
 // ─── Approvals ──────────────────────────────────────────────────────────────
@@ -379,14 +400,14 @@ function sayFor(request: ApprovalRequest): string | undefined {
 }
 
 /** Opens the node's approval page for `request`: in the page opened in the tap, or from a click (see Approvals). */
-async function askNode(a: IbcApp, request: ApprovalRequest, purpose?: ApprovalPurpose): Promise<ApprovalResult> {
+async function askNode(a: IbcApp, request: ApprovalRequest, purpose?: ApprovalPurpose, timeLeft?: () => number): Promise<ApprovalResult> {
   stillActing(a);
   const say = sayFor(request);
   const sent = { ...request, appKey: appKeyOf(a), appName: APP_NAME, ...pageHints(a), ...(say ? { say } : {}) };
   const popup = takeOpenedPage();
   return sameApprover(a, popup
-    ? await (approve as unknown as ApproveWith)(a.node, sent, { popup })
-    : await approval(() => approve(a.node, sent as Parameters<typeof approve>[1]), purpose));
+    ? await approveInTime(() => (approve as unknown as ApproveWith)(a.node, sent, { popup }), timeLeft, popup)
+    : await approval(() => approveInTime(() => approve(a.node, sent as Parameters<typeof approve>[1]), timeLeft), purpose));
 }
 
 // How many writes to each contract the stream has told of. A read that others
@@ -650,7 +671,7 @@ async function holdings(refresh = false): Promise<Map<string, ContractSummary>> 
   if (held && !refresh) return held;
   if (!heldLoading) {
     // A list asked for before the session changed is not kept for the next one.
-    const loading: Promise<Map<string, ContractSummary>> = withTimeLimit(connected().ibc!.contracts(), LIST_ANSWERS_WITHIN_MS)
+    const loading: Promise<Map<string, ContractSummary>> = withTimeLimit(signedNow(connected().ibc!.contracts()), LIST_ANSWERS_WITHIN_MS)
       .then((list) => {
         const found = new Map(list.map((c) => [c.id, c]));
         if (heldLoading === loading) held = found;
@@ -733,7 +754,7 @@ type OwnReadOptions = CallOptions & { limitMs?: number };
 /** A read of the user's copy: silent if they allowed it, otherwise approved on their node's page. */
 async function ownRead(contract: string, method: string, values: Record<string, unknown>, { at, limitMs = READ_ANSWERS_WITHIN_MS }: OwnReadOptions): Promise<unknown> {
   const a = connected();
-  const silently = () => withTimeLimit(a.ibc!.read(contract, method, values, { at }), limitMs);
+  const silently = () => withTimeLimit(signedNow(a.ibc!.read(contract, method, values, { at })), limitMs);
   const pressed = clickTask;
   const refusals = readRefusals;
   const renewals = trustRenewals;
@@ -915,7 +936,7 @@ async function streamOpen(a: IbcApp): Promise<void> {
 async function answered<T>(sent: Promise<T>): Promise<T> {
   const lost = (cause?: unknown) => coded('no answer from the node', 'no-answer', cause);
   try {
-    return await within(sent, ANSWER_WAIT_MS, lost);
+    return await within(signedNow(sent), ANSWER_WAIT_MS, lost);
   } catch (err) {
     // The connection broke, the answer was not the node's, or its event never came.
     if (err instanceof TypeError || err instanceof SyntaxError || /^no result for request/.test(err instanceof Error ? err.message : '')) throw lost(err);
@@ -932,17 +953,20 @@ export async function write(
   contract: string,
   method: string,
   values: Record<string, unknown> = {},
-  { at, guest, purpose, ask = false, quiet = false }: CallOptions & {
+  { at, guest, purpose, ask = false, quiet = false, timeLeft }: CallOptions & {
     guest?: { host: ContractHost } & ContractSource;
     purpose?: ApprovalPurpose;
     /** The node is known to ask about this function: open its page at once, inside the click that called this. */
     ask?: boolean;
     /** Never open the node's page: throw instead, for a write with no click behind it. */
     quiet?: boolean;
+    /** The ms left in which this may be sent (approvalDeadline.ts). */
+    timeLeft?: () => number;
   } = {},
 ): Promise<unknown> {
   const a = connected();
   if (guest && !(await holds(contract))) await join(contract, guest.host, guest, { guest: true, quiet });
+  checkTimeLeft(timeLeft);
   // A silent write resolves once its event came, so it is counted (writesSeen);
   // after the node's page, it may come later (see unsettled).
   const before = writesSeen(contract);
@@ -972,7 +996,7 @@ export async function write(
         }
       }
     }
-    const { reply, error } = await askNode(a, { type: 'call', contract, method, values, ...(at ? { at } : {}) }, purpose);
+    const { reply, error } = await askNode(a, { type: 'call', contract, method, values, ...(at ? { at } : {}) }, purpose, timeLeft);
     if (typeof error === 'string' && error) throw new Error(error);
     return reply;
   } catch (err) {
@@ -1047,7 +1071,7 @@ async function sendJoin(
     await streamOpen(a);
     // A node that takes the request and says nothing. A second join does no harm, so this is no "we do not know".
     return within(
-      a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest }),
+      signedNow(a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest })),
       quiet ? QUIET_JOIN_WAIT_MS : JOIN_WAIT_MS,
       () => coded('The join did not complete in time', 'unreachable'),
     );

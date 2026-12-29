@@ -238,14 +238,14 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe, complete = false }) => {
         return t('council.h.home.new', 'New in {community}: “{title}”', { community: issue.communityName, title: issue.title });
       default:
         return item.to === 'mandate'
-          ? t('council.h.home.result', '“{title}” has a result.', { title: issue.title })
+          ? t('council.v.homeClosed', 'Voting on “{title}” has closed.', { title: issue.title })
           : t('council.h.home.moved', '“{title}” moved to {stage}.', { title: issue.title, stage: (issue.short ? formatShort : format).stage(item.to) });
     }
   };
   const newsPath = (item: HomeNews, issue: ForYouIssue): string =>
     item.kind === 'note' ? demoLink(`/mandate/${issue.communityId}/${issue.id}#${FOLLOW_UPS_ID}`) : pathOf(issue);
 
-  // One line per issue: its newest news first (a note before "has a result").
+  // One line per issue: its newest news first (a note before "has closed").
   const shownNews = news.filter((n, i) => byId.has(n.issueId) && news.findIndex((m) => m.issueId === n.issueId) === i);
   const yours = turns.length + overdue.length + owed.length;
   const calm = nothingNeedsReader({

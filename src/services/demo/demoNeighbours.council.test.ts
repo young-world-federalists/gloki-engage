@@ -15,7 +15,7 @@ const router = await loadStubbed<{
   '/demoContracts/community': {
     communityRead: () => Object.fromEntries([...PEOPLE, '0xme'].map((id) => [id, {}])), communityWrite: () => null,
   },
-  '/demoBallot': { fillDemoBallot: () => {} },
+  '/demoBallot': { fillDemoBallot: () => {}, refuseLateBallot: () => {} },
 });
 const { registerDemoContract } = await import('./demoRegistry.ts');
 const { initInitiative } = await import('./demoContracts/initiative.ts');

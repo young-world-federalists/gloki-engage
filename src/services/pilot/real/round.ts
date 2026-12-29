@@ -16,6 +16,7 @@
 // person can move to a demo page while one of these is still under way.
 import { store } from '../../../store';
 import { currentAgent, join, myContracts, read, type ContractHost } from '../../ibc';
+import { errorCode as thrownCode } from '../../errorText';
 import { COMMUNITY } from '../../contractSources';
 import { hostedContract, type HostedContract } from '../../contractHosts';
 import {
@@ -57,6 +58,13 @@ export function pilotError(code: string, words: string, cause?: unknown): Error 
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
+/** The codes `services/ibc.ts` puts on what it throws that say more than any message, as the pilot's own. */
+const BY_CODE = new Map<string | undefined, string>([
+  ['no-answer', 'no answer came, so nobody knows whether it went through'],
+  ['other-account', 'it was approved with another account'],
+  ['unreachable', 'the server could not be reached'],
+]);
+
 /** What the node, the contracts and the approval page say, as codes. The first match counts. */
 const KNOWN: [RegExp, string, string][] = [
   // Closed, or answered with "Not now" on the node's page.
@@ -78,6 +86,9 @@ export async function coded<T>(work: () => Promise<T>): Promise<T> {
   } catch (err) {
     const message = messageOf(err);
     if (message.startsWith('pilot/')) throw err;
+    const code = thrownCode(err);
+    const words = BY_CODE.get(code);
+    if (code && words) throw pilotError(code, words, err);
     const known = KNOWN.find(([pattern]) => pattern.test(message));
     throw known ? pilotError(known[1], known[2], err) : pilotError('failed', message, err);
   }
@@ -353,6 +364,16 @@ function storedSettings(settings: RoundSettings): string {
   return JSON.stringify(read);
 }
 
+/** Whether a new round's rules are on its issue after all: looked for a few times, as a write can land a little later. */
+async function rulesStand(ref: RoundRef): Promise<boolean> {
+  for (let i = 0; i < 4; i++) {
+    if (i > 0) await pause(1000 * i);
+    const state = await roundIssue(ref).then(readIssue).catch(() => null);
+    if (state && parseSettings(state.properties[ROUND_PROPERTY])) return true;
+  }
+  return false;
+}
+
 /**
  * Creates the issue and makes it a round. When the issue was created and its
  * rules could not be written, the error (`pilot/round-unfinished`) carries the
@@ -380,6 +401,8 @@ export function createRound(input: NewRound): Promise<RoundRef> {
     try {
       await (await roundIssue(ref)).write({ name: 'set_property', values: { key: ROUND_PROPERTY, value } });
     } catch (err) {
+      // Only the answer got lost: the rules may stand, and "not saved" would be wrong.
+      if (thrownCode(err) === 'no-answer' && (await rulesStand(ref))) return ref;
       throw Object.assign(pilotError('round-unfinished', 'the round was created, but its rules could not be saved', err), { ref });
     }
     return ref;
@@ -432,13 +455,19 @@ function noteAsk(key: string, waiting: boolean): void {
   }
 }
 
+/**
+ * Never asked again by itself, and told as it is: approved as someone else in the node's window (it would only
+ * open again), or sent without an answer (it may have gone through, and each wait takes minutes).
+ */
+const endsHere = (err: unknown): boolean => ['other-account', 'no-answer'].includes(thrownCode(err) ?? '');
+
 /** A node that has just joined is still replaying the community's history: its first answers can be refusals. */
 async function onceReplayed<T>(ask: () => Promise<T>): Promise<T> {
   for (let i = 0; ; i++) {
     try {
       return await ask();
     } catch (err) {
-      if (i === 9 || /approval/i.test(messageOf(err))) throw err;
+      if (i === 9 || endsHere(err) || /approval/i.test(messageOf(err))) throw err;
       await pause(400);
     }
   }
@@ -543,6 +572,7 @@ export function joinRound(ref: RoundRef, key = ''): Promise<void> {
       try {
         await enroll();
       } catch (err) {
+        if (endsHere(err)) throw err;
         const message = messageOf(err);
         if (await holds(ref.community)) {
           // Joined; the enrolment came before the node was ready for it.
@@ -561,6 +591,7 @@ export function joinRound(ref: RoundRef, key = ''): Promise<void> {
     try {
       await onceReplayed(() => ensureBallotPaper(ref.community));
     } catch (err) {
+      if (endsHere(err)) throw err;
       throw pilotError('no-paper', 'you have joined, but your ballot paper could not be registered; try again', err);
     }
   });

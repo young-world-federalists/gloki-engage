@@ -14,6 +14,7 @@ const AUTHOR = `0x${'d'.repeat(40)}`;
 const KIND = 'GlokiEngageCommunity.sol:GlokiEngageCommunity';
 
 let away: string[] = [];
+let votes: { close: string; closesAt: string } | null = null;
 let listFails = false;
 const unreachable = () => coded('Failed to fetch', 'unreachable');
 const read = async (contract: string, method: string): Promise<unknown> => {
@@ -23,6 +24,11 @@ const read = async (contract: string, method: string): Promise<unknown> => {
     return [NEAR, FAR].map((contract_id) => ({ node: 'https://author.test', agent: AUTHOR, contract_id }));
   }
   if (away.includes(contract)) throw unreachable();
+  const plan = votes && JSON.stringify({
+    v: 1, mode: 'open', rules: { needsBacker: true, close: votes.close, resultsAfterVoting: true }, closesAt: votes.closesAt,
+    setAt: new Date().toISOString(), setBy: AUTHOR, ballot: ['1', '2'], leftOff: [], changes: [],
+  });
+  if (plan) return { details: { description: 'Title', createdAt: 1 }, stage: 'vote', roles: { author: AUTHOR, coAuthors: [] }, up: 0, down: 0, properties: [{ key: 'vote_plan', value: plan }] };
   return { details: { description: 'Title', createdAt: 1 }, stage: 'problem', roles: { author: AUTHOR, coAuthors: [] }, up: 0, down: 0, properties: [] };
 };
 const never = () => { throw new Error('not expected here'); };
@@ -36,7 +42,7 @@ const slice = await loadStubbed<typeof import('./communitiesSlice.ts')>('./commu
   '/pointers': { rememberPerson: never },
   '/digitalAgentContract': { readDigitalAgentProfile: never, findDigitalAgentContract: never },
   '/secretBallot': {
-    SECRET_BALLOT_PROPERTY: 's', SECRET_VOTE_NOT_COUNTED: 'x', issueBallotLink: () => 'open', issuePoll: never, myChoices: never,
+    SECRET_BALLOT_PROPERTY: 's', SECRET_VOTE_NOT_COUNTED: 'x', issueBallotLink: () => 'open', issuePoll: never, myBallot: never, myChoices: never,
     rememberIssueBallot: never, readSecretBallot: never, resultsAreOut: never, secretVoteAvailable: () => false, wentUncounted: never,
   },
   '/mockApi': {
@@ -73,4 +79,21 @@ test('an issue that does not answer is counted, until it answers', async () => {
 test('an issue already shown keeps its card when it does not answer, and is not counted', async () => {
   away = [FAR];
   assert.deepEqual(await load(), { ids: [NEAR, FAR], away: 0, loading: false });
+});
+
+test('lists sort by any closing time, and watch only one at which the result shows by itself', async () => {
+  const closesAt = new Date(Date.now() + 86_400_000).toISOString();
+  const held = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 320));
+    await store.dispatch(slice.fetchInitiativeStage({ serverUrl: 'https://n', publicKey: AUTHOR, initiativeId: NEAR }) as never);
+    const s = store.getState().communities;
+    return [s.initiativeStages[NEAR], s.initiativeCloses[NEAR], s.initiativeVoteEnds[NEAR]];
+  };
+  votes = { close: 'fixed', closesAt };
+  assert.deepEqual(await held(), ['vote', closesAt, closesAt]);
+  // Only planned: read each minute after it, it would be read for ever.
+  votes = { close: 'advisory', closesAt };
+  assert.deepEqual(await held(), ['vote', undefined, closesAt]);
+  votes = null;
+  assert.deepEqual(await held(), ['problem', undefined, undefined]);
 });

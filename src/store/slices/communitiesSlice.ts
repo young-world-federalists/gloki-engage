@@ -23,6 +23,8 @@ import { registerListedInitiatives } from '../../services/contracts/glokiEngageI
 import { findDigitalAgentContract, readDigitalAgentProfile } from '../../components/identity/agent/digitalAgentContract';
 import { isDemoDataMode } from '../../services/dataMode';
 import { errorKind } from '../../services/errorText';
+import { countDueBy } from '../../services/pathway/plan';
+import { countsSeen } from '../../services/countSeen';
 import { timetableOf, type Timetable } from '../../services/pathway/shortPath';
 import { oneAtATime, orLater, stageAndClose } from '../../services/issueReads';
 import { safePhoto } from '../../utils/safePhoto';
@@ -50,9 +52,10 @@ interface CommunitiesState {
   initiativeStageAsk: Record<string, number>; // initiativeContractId -> which read its stage is from (a later read has a higher number)
   initiativeShort: Record<string, boolean>; // initiativeContractId -> it carries a timetable (three steps, not five); absent until its properties were read
   initiativeTimetables: Record<string, Timetable>; // initiativeContractId -> a short issue's dates, as last read with its stage
-  initiativeResultDue: Record<string, string | null>; // initiativeContractId -> when its vote's result shows by itself, null when it will not; absent while not read at this stage
   initiativeRounds: Record<string, boolean>; // initiativeContractId -> it is a pilot round, which has no steps; absent until its properties were read
-  initiativeCloses: Record<string, string | null>; // initiativeContractId -> an open vote's closing time, as last read with its stage (it may be only planned: initiativeResultDue says whether the result shows by itself then)
+  initiativeCloses: Record<string, string>; // initiativeContractId -> when the vote it is at closes and its result shows by itself; absent when it has no such time
+  initiativeVoteEnds: Record<string, string>; // initiativeContractId -> the closing time of the vote it is at, a planned one too, which lists sort by; absent when it has none
+  initiativeCountBy: Record<string, string>; // initiativeContractId -> until when a closed secret vote may still be being counted; '' once a page of the issue has read its count
   initiativeTallies: Record<string, { up: number; down: number; total: number }>; // initiativeContractId -> problem-vote tally
   communityTasks: Record<string, Record<string, boolean>>; // contractId -> agentId -> approval status
   communityNominates: Record<string, string[]>; // contractId -> array of candidate public keys
@@ -74,9 +77,11 @@ const initialState: CommunitiesState = {
   initiativeStageAsk: {},
   initiativeShort: {},
   initiativeTimetables: {},
-  initiativeResultDue: {},
   initiativeRounds: {},
   initiativeCloses: {},
+  initiativeVoteEnds: {},
+  // Counts seen out on this device before the page was loaded.
+  initiativeCountBy: Object.fromEntries(countsSeen().map((id) => [id, ''])),
   initiativeTallies: {},
   communityTasks: {},
   communityNominates: {},
@@ -272,9 +277,10 @@ interface StageRead {
   short?: boolean;
   timetable?: Timetable | null;
   round?: boolean;
-  /** Both only with a stage that was read. */
+  /** Left out when a read that half failed cannot tell. */
   closesAt?: string | null;
-  resultDue?: string | null;
+  voteEnds?: string | null;
+  countBy?: string | null;
 }
 
 async function readStage(args: { serverUrl: string; publicKey: string; initiativeId: string }): Promise<Omit<StageRead, 'ask'>> {
@@ -292,7 +298,8 @@ async function readStage(args: { serverUrl: string; publicKey: string; initiativ
   const timetable = known ? timetableOf(held as Record<string, unknown>) : null;
   const at = stageRead.status === 'fulfilled' && typeof stageRead.value === 'string' ? stageRead.value : '_unknown';
   // Properties that did not arrive say nothing about a timetable: left out, never "five steps".
-  if (!known) return { initiativeId: args.initiativeId, stage: at };
+  // The closing time then stays as it was, to be asked again, unless the issue is not at a vote.
+  if (!known) return { initiativeId: args.initiativeId, stage: at, ...(at === 'vote' || at === '_unknown' ? {} : { closesAt: null, voteEnds: null }) };
   const { stage, close } = stageAndClose(at, held as Record<string, string>);
   return {
     initiativeId: args.initiativeId,
@@ -300,7 +307,8 @@ async function readStage(args: { serverUrl: string; publicKey: string; initiativ
     short: timetable !== null,
     timetable,
     round: !!(held as Record<string, unknown>).pilot_round,
-    ...(stage !== '_unknown' ? { closesAt: close?.at ?? null, resultDue: close?.shows ? close.at : null } : {}),
+    ...(stage !== '_unknown' ? { closesAt: close?.shows ? close.at : null, voteEnds: close?.at ?? null } : {}),
+    ...(stage === 'mandate' ? { countBy: countDueBy(held as Record<string, string>, 'mandate') } : {}),
   };
 }
 
@@ -435,8 +443,23 @@ export const fetchCommunityMembers = createAsyncThunk(
   }
 );
 
+/** Until when the count may run, as last read; never over what a page has found: that the count is out. */
+function keepCountBy(state: CommunitiesState, initiativeId: string, countBy: string | null | undefined): void {
+  if (countBy === undefined || state.initiativeCountBy[initiativeId] === '') return;
+  if (countBy) state.initiativeCountBy[initiativeId] = countBy;
+  else delete state.initiativeCountBy[initiativeId];
+}
+
+/** The two closing times, as read: null takes one away, undefined leaves it as it was, to be asked again. */
+function keepCloses(state: CommunitiesState, initiativeId: string, closesAt: string | null | undefined, voteEnds: string | null | undefined): void {
+  if (closesAt) state.initiativeCloses[initiativeId] = closesAt;
+  else if (closesAt === null) delete state.initiativeCloses[initiativeId];
+  if (voteEnds) state.initiativeVoteEnds[initiativeId] = voteEnds;
+  else if (voteEnds === null) delete state.initiativeVoteEnds[initiativeId];
+}
+
 /** Keeps what one read of an issue's stage brought. */
-function takeStage(state: CommunitiesState, { initiativeId, ask, stage, short, timetable, round, closesAt, resultDue }: StageRead): void {
+function takeStage(state: CommunitiesState, { initiativeId, ask, stage, short, timetable, round, closesAt, voteEnds, countBy }: StageRead): void {
   // An answer to an earlier question than the one held. A failed read holds nothing back.
   if (ask < (state.initiativeStageAsk[initiativeId] ?? 0)) return;
   if (stage !== '_unknown') state.initiativeStageAsk[initiativeId] = ask;
@@ -447,8 +470,8 @@ function takeStage(state: CommunitiesState, { initiativeId, ask, stage, short, t
   const known = state.initiativeStages[initiativeId];
   // A read that failed says nothing about the stage: keep the one already known.
   if (stage === '_unknown' && known && known !== '_unknown') return;
-  if (closesAt !== undefined) state.initiativeCloses[initiativeId] = closesAt;
-  if (resultDue !== undefined) state.initiativeResultDue[initiativeId] = resultDue;
+  keepCloses(state, initiativeId, closesAt, voteEnds);
+  keepCountBy(state, initiativeId, countBy);
   state.initiativeStages[initiativeId] = stage;
 }
 
@@ -460,11 +483,13 @@ const communitiesSlice = createSlice({
     // Communities mandate counts refresh without a round-trip. Does not fix
     // cross-tab staleness (other tabs still see cached data until their next
     // fetchInitiativeStage).
-    setInitiativeStage: (state, action: PayloadAction<{ initiativeId: string; stage: string }>) => {
-      state.initiativeStages[action.payload.initiativeId] = action.payload.stage;
-      // The closing time held was read at another stage: the lists read it again (useListRereads).
-      delete state.initiativeResultDue[action.payload.initiativeId];
-      delete state.initiativeCloses[action.payload.initiativeId];
+    // `closesAt` and `voteEnds` come from the issue's page, which has read the vote's plan (useCloseWatch).
+    setInitiativeStage: (state, action: PayloadAction<{ initiativeId: string; stage: string; closesAt?: string | null; voteEnds?: string | null; countBy?: string | null }>) => {
+      const { initiativeId, stage, closesAt, voteEnds, countBy } = action.payload;
+      state.initiativeStages[initiativeId] = stage;
+      if (stage === 'vote') keepCloses(state, initiativeId, closesAt, voteEnds);
+      else keepCloses(state, initiativeId, null, null);
+      keepCountBy(state, initiativeId, countBy);
     },
     // An issue's title and text as just saved by its author, for the lists that hold a copy of them.
     setInitiativeText: (state, action: PayloadAction<{ initiativeId: string; title: string; description: string }>) => {
@@ -473,6 +498,10 @@ const communitiesSlice = createSlice({
         const item = list.find((c) => c.id === initiativeId);
         if (item) Object.assign(item, { title, description });
       }
+    },
+    // A page of the issue has read the count of its closed secret vote: the lists need not say it may still run.
+    setInitiativeCounted: (state, action: PayloadAction<string>) => {
+      state.initiativeCountBy[action.payload] = '';
     },
     // Local-only tally update — ProblemVoteFlow calls this with whatever it
     // just fetched/computed (on mount and after every vote) so every OTHER
@@ -589,6 +618,6 @@ const communitiesSlice = createSlice({
   },
 });
 
-export const { setInitiativeStage, setInitiativeText, setInitiativeTally } = communitiesSlice.actions;
+export const { setInitiativeStage, setInitiativeText, setInitiativeCounted, setInitiativeTally } = communitiesSlice.actions;
 const { lateCollaboration, lateInitiativeStage } = communitiesSlice.actions;
 export default communitiesSlice.reducer;

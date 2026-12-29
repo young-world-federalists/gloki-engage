@@ -14,6 +14,8 @@ interface BallotPaperElsewhereProps {
   place: PaperPlace;
   /** Whether this stands in a vote that goes by the paper in the other browser. */
   inVote?: boolean;
+  /** That vote's voter list, as the ballot holds it: the key asked for is the one of a paper on it. */
+  roll?: readonly bigint[];
   /** Called after this device took a key or a new paper. */
   onChanged: () => Promise<void> | void;
 }
@@ -24,26 +26,27 @@ interface BallotPaperElsewhereProps {
  * while a secret vote of the community is open: its voter list is fixed, and a
  * replaced paper leaves the others fewer to stand among (secretVoteOpenIn).
  */
-const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, place, inVote = false, onChanged }) => {
+const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, place, inVote = false, roll, onChanged }) => {
   const t = useT();
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const [keyText, setKeyText] = useState('');
-  const [keyRefused, setKeyRefused] = useState<'' | 'not-a-key' | 'wrong'>('');
+  const [keyRefused, setKeyRefused] = useState<'' | 'not-a-key' | 'wrong' | 'other'>('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<false | 'failed' | 'no-more' | 'vote-open'>(false);
 
   const takeKey = async () => {
     if (!publicKey) return;
     // A key is only of use here, and only kept, when it is the one behind a ballot paper of this member's in this community.
-    const taken = await importBallotKey(papers, publicKey, keyText).catch((err: unknown) => {
+    const taken = await importBallotKey(papers, publicKey, keyText, roll).catch((err: unknown) => {
       console.error('Failed to take the ballot key:', err);
       return 'not-a-key' as const;
     });
-    if (taken !== 'ok') {
+    if (taken === 'not-a-key' || taken === 'wrong') {
       setKeyRefused(taken);
       return;
     }
-    setKeyRefused('');
+    // Kept, and of no use for this: said, or the box empties and nothing seems to have happened.
+    setKeyRefused(taken === 'other' ? 'other' : '');
     setKeyText('');
     await onChanged();
   };
@@ -131,6 +134,7 @@ const BallotPaperElsewhere: React.FC<BallotPaperElsewhereProps> = ({ papers, pla
           />
           {keyRefused === 'not-a-key' && <p className={styles.refused}>{t('mechanisms.secret.keyRefused', 'That is not a ballot key.')}</p>}
           {keyRefused === 'wrong' && <p className={styles.refused}>{t('mechanisms.secret.keyWrong', 'That key does not belong to your ballot paper in this community.')}</p>}
+          {keyRefused === 'other' && <p className={styles.refused}>{t('mechanisms.secret.keyOther', 'That key is yours, but it goes with another of your ballot papers, not the one needed here. Look for the key in your other browsers.')}</p>}
           <Button variant="secondary" size="sm" disabled={!keyText.trim()} onClick={() => void takeKey()}>
             {t('mechanisms.secret.keyUse', 'Use this key')}
           </Button>

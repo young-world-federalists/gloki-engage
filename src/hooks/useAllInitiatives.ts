@@ -12,6 +12,7 @@ import { useContractSyncMany } from '../components/collaboration/flows/shared/us
 import { communitiesForMode, isDemoDataMode } from '../services/dataMode';
 import { useSnapshotsInList } from './useIssueSnapshot';
 import { displayNameFor } from '../utils/displayName';
+import { useCloseWatch } from './useCloseWatch';
 import { useI18n } from '../i18n';
 import { pathStage, waitsForMovers } from '../services/pathway/shortPath';
 import { stepOf } from '../components/initiative/IssueCard.facts';
@@ -180,15 +181,15 @@ export function useAllInitiatives(): UseAllInitiativesResult {
   }, { catchUp: true });
   useSnapshotsInList();
 
-  // And when a step changes without an event: a vote's kept closing time, a new issue's dates.
+  // No write lands on an issue when its vote closes: that moment is watched for.
+  useCloseWatch(initiativeIds);
+
+  // Nor when a new issue's dates come in, for a reader whose node does not hold it: read again soon after.
   const reduxRounds = useAppSelector((s) => s.communities.initiativeRounds);
-  const reduxDue = useAppSelector((s) => s.communities.initiativeResultDue);
-  const closes = useAppSelector((s) => s.communities.initiativeCloses);
+  const voteEnds = useAppSelector((s) => s.communities.initiativeVoteEnds);
   useListRereads(useMemo(
-    () => baseInitiatives.map(({ id, createdAt }) => ({
-      id, createdAt, stage: reduxStages[id], short: reduxShort[id], round: reduxRounds[id], resultDue: reduxDue[id],
-    })),
-    [baseInitiatives, reduxStages, reduxShort, reduxRounds, reduxDue],
+    () => baseInitiatives.map(({ id, createdAt }) => ({ id, createdAt, stage: reduxStages[id], short: reduxShort[id], round: reduxRounds[id] })),
+    [baseInitiatives, reduxStages, reduxShort, reduxRounds],
   ));
 
   const [openedAt] = useState(() => Date.now());
@@ -203,11 +204,11 @@ export function useAllInitiatives(): UseAllInitiativesResult {
         ...i,
         stage: step ? pathStage(step, short === true) : reduxStages[i.id],
         short,
-        closesAt: step === 'vote' ? closes[i.id] ?? null : null,
+        closesAt: step === 'vote' ? voteEnds[i.id] ?? null : null,
         waitsForYou: mine && !!step && !!dates && waitsForMovers(dates, step, openedAt),
       };
     });
-  }, [baseInitiatives, reduxStages, reduxShort, timetables, closes, publicKey, openedAt]);
+  }, [baseInitiatives, reduxStages, reduxShort, timetables, voteEnds, publicKey, openedAt]);
 
   // "Loading" must stay true until every community's collaborations AND
   // every initiative's stage have actually been fetched at least once —

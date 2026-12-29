@@ -6,7 +6,7 @@ import {
 } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner, Button, useToast } from '../../shared';
-import { CheckRow, Countdown, LoadState, Person, Section, useLoad, type Loaded } from '../shared';
+import { CheckRow, Countdown, LoadState, Person, Section, isUnsure, useLoad, type Loaded } from '../shared';
 import { toStartOfPage } from '../shared/startOfPage';
 import { methodName, organizerErrorText } from './words';
 import { usePassed } from './usePassed';
@@ -48,7 +48,7 @@ const Confirm: React.FC<ConfirmProps> = ({ drafts, members, early, onChanged, on
   const { ref, round, reload, reloadBallots } = useRound();
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ message: string; next: string } | null>(null);
+  const [error, setError] = useState<{ message: string; next: string | null } | null>(null);
   const closesAt = Date.parse(round.settings.voteCloses);
   const list = rules.ballotList(drafts, round.settings);
   const voters = votersIn(members).length;
@@ -114,7 +114,8 @@ const Confirm: React.FC<ConfirmProps> = ({ drafts, members, early, onChanged, on
       if (after?.ballot) { await finish(); return; }
       setError({
         message: organizerErrorText(t, err),
-        next: after
+        // After a lost answer it may still come: only looking again says so, and the message does.
+        next: isUnsure(err) && after ? null : after
           ? t('pilot.organize.open.notOpened', 'Voting has not opened. You can try again.')
           : t('pilot.organize.open.unsure', 'We could not check whether voting opened. Load this page again before you try once more.'),
       });

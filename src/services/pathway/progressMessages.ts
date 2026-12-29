@@ -82,16 +82,26 @@ function zoneName(date: Date, intlLocale: string, timeZone: string | undefined):
 
 /**
  * Names, dates and quotes in `locale` ('en', 'fr', 'sw'). Dates are in
- * `timeZone` (default: this device's), and a time always names its zone. Pure:
- * it reads no clock. Make one per locale and keep it (it holds its formatters).
+ * `timeZone` (default: this device's), and a time always names its zone. A date
+ * says its year when that is not the current one (`now`, by default the
+ * device's clock): a close a year too late must not look like next week. Make one per locale and keep it (it holds its formatters).
  */
 export function pathwayFormat(
   locale: string,
   stageName: (step: Step) => string = (s) => ENGLISH_STAGES[s],
   timeZone?: string,
+  now: () => number = Date.now,
 ): PathwayFormat {
   const intlLocale = locale === 'en' ? 'en-GB' : locale;
   const dayFormat = new Intl.DateTimeFormat(intlLocale, { weekday: 'short', day: 'numeric', month: 'short', timeZone });
+  const farDayFormat = new Intl.DateTimeFormat(intlLocale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone });
+  const yearFormat = new Intl.DateTimeFormat('en-GB', { year: 'numeric', timeZone });
+  // English puts a comma after the weekday only when there is a year: left out, so both read alike.
+  const dayText = (d: Date): string => {
+    if (yearFormat.format(d) === yearFormat.format(now())) return dayFormat.format(d);
+    const text = farDayFormat.format(d);
+    return locale === 'en' ? text.replace(',', '') : text;
+  };
   const clockFormat = new Intl.DateTimeFormat(intlLocale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone });
   const listFormat = typeof Intl.ListFormat === 'function' ? new Intl.ListFormat(intlLocale, { type: 'conjunction' }) : null;
   // A zone's name can change with the date (summer time): one per moment read.
@@ -104,7 +114,7 @@ export function pathwayFormat(
     stage: stageName,
     day: (iso) => {
       const d = dateOf(iso);
-      return d ? dayFormat.format(d) : iso;
+      return d ? dayText(d) : iso;
     },
     time: (iso) => {
       const d = dateOf(iso);
@@ -114,7 +124,7 @@ export function pathwayFormat(
         zone = zoneName(d, intlLocale, timeZone);
         zones.set(d.getTime(), zone);
       }
-      return `${dayFormat.format(d)}, ${clockFormat.format(d)} ${zone}`;
+      return `${dayText(d)}, ${clockFormat.format(d)} ${zone}`;
     },
     quote: (text) => (locale === 'fr' ? `«\u00a0${text}\u00a0»` : `“${text}”`),
     list: (items) => (listFormat ? listFormat.format(items) : items.join(', ')),
@@ -269,6 +279,15 @@ export const BOX = {
     msg('council.v.voteFixedPast', 'Voting closed {date}. The result shows here by itself.', { date }),
   voteAfterCount: () =>
     msg('council.v.voteAfterCount', 'Once the ballots are counted, the result shows here by itself.'),
+  /** A secret vote with no plan this app can read (from before plans). */
+  votePublishAfterCount: (mover: string) =>
+    msg('council.v.publishAfterCount', 'Once the ballots are counted, the result can be published. Only {mover} can do it.', { mover }),
+  // A vote planned as secret whose set-up no author has finished: nobody can vote, before its closing time or after.
+  voteSetUpWaits: () =>
+    msg('council.v.setUpWaits', 'A secret vote was chosen, and an author has not finished setting it up. Nobody can vote before that.'),
+  voteNeverSetUp: () => msg('council.v.neverSetUp', 'The secret vote was never set up, so no vote was held.'),
+  voteSetUpAgain: () => msg('council.v.setUpAgain', 'An author can still set it up, with a new closing time.'),
+  voteSetUpHere: () => msg('council.v.setUpHere', 'Finish setting up the secret vote, on the card below.'),
   closeMoved: (date: string, name: string) =>
     msg('pathway.box.closeMoved', 'Closing time moved to {date} by {name}.', { date, name }),
 

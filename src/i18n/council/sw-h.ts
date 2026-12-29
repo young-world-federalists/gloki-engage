@@ -33,7 +33,6 @@ const sw: Dictionary = {
   'council.h.home.since': "Tangu {date}",
   'council.h.home.note': "Habari kuhusu “{title}”: {news}",
   'council.h.home.new': "Mpya katika {community}: “{title}”",
-  'council.h.home.result': "“{title}” lina matokeo.",
   'council.h.home.moved': "“{title}” limehamia hatua ya {stage}.",
   'council.h.home.more.one': "Na jingine {n} kwenye ukurasa wa Masuala.",
   'council.h.home.more.other': "Na mengine {n} kwenye ukurasa wa Masuala.",

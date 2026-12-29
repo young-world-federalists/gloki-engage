@@ -135,6 +135,7 @@ const sw: Dictionary = {
   'pilot.reflect.credit.unset': "Bado hujachagua. Chagua kabla mwandaaji hajachapisha matokeo. Usipochagua, hutawekwa kwenye orodha.",
   'pilot.reflect.credit.done': "Chaguo lako limehifadhiwa",
   'pilot.reflect.credit.save': "Hifadhi chaguo langu",
+  'pilot.reflect.credit.noAnswer': "Hatukupata jibu, kwa hiyo hatujui ni chaguo lipi limehifadhiwa. Chagua jinsi ungependa kutajwa, kisha bonyeza “Hifadhi chaguo langu” mara nyingine. Kufanya hivyo mara mbili hakubadilishi chochote.",
   'pilot.reflect.choice.title': "Wasaidie watafiti kujifunza kutokana na raundi hii (si lazima)",
   'pilot.reflect.choice.compactBody': "Kupiga kura hakutegemei jambo hili kamwe.",
   'pilot.reflect.choice.open': "Soma zaidi na uchague",

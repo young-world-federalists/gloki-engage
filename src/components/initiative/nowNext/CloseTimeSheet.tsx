@@ -7,8 +7,11 @@ import { useAppSelector } from '../../../store/hooks';
 import { PlanRefused, saveCloseChange } from '../../../services/contracts/issuePlan';
 import { errorKind, errorText } from '../../../services/errorText';
 import { closingTime } from '../../../services/pathway/plan';
+import { voteNow } from '../../../services/pathway/voteClock';
 import { BOX, msgText } from '../../../services/pathway/progressMessages';
 import { Button, Modal } from '../../shared';
+import FarCloseCheck from '../FarCloseCheck';
+import { farCloseDays } from '../../../services/pathway/farClose';
 import DateChips from './DateChips';
 import { localText, pickedMoment, type DateChip, type DatePick } from './dates';
 import type { NowNextState } from './useProgressInput';
@@ -40,12 +43,17 @@ function Body({ onClose, state }: Omit<CloseTimeSheetProps, 'open'>) {
   const moment = pickedMoment(pick, chips, true);
   const notLater = typeof moment === 'string' && !(Date.parse(moment) > currentMs);
 
+  // Months away may be a slip, and the time can never move back.
+  const [openedAt] = useState(() => Date.now());
+  const farDays = typeof moment === 'string' && !notLater ? farCloseDays(moment, openedAt) : null;
+  const [farFor, setFarFor] = useState<string | null>(null);
+
   const save = async () => {
     if (!serverUrl || !publicKey || saving || typeof moment !== 'string') return;
     setSaving(true);
     setError(null);
     try {
-      await saveCloseChange(serverUrl, publicKey, state.issueId, { at: new Date().toISOString(), by: publicKey, closesAt: moment });
+      await saveCloseChange(serverUrl, publicKey, state.issueId, { at: new Date(voteNow()).toISOString(), by: publicKey, closesAt: moment });
       await state.snapshot.refresh();
       onClose();
     } catch (err) {
@@ -67,7 +75,7 @@ function Body({ onClose, state }: Omit<CloseTimeSheetProps, 'open'>) {
   const title = t('pathway.nowNext.changeClose', 'Change the closing time');
   const footer = (
     <div className={styles.buttons}>
-      <Button type="button" variant="primary" size="lg" loading={saving} disabled={!current || typeof moment !== 'string' || notLater} onClick={() => void save()}>
+      <Button type="button" variant="primary" size="lg" loading={saving} disabled={!current || typeof moment !== 'string' || notLater || (farDays !== null && farFor !== moment)} onClick={() => void save()}>
         {t('pathway.nowNext.saveClose', 'Save the new time')}
       </Button>
     </div>
@@ -92,6 +100,9 @@ function Body({ onClose, state }: Omit<CloseTimeSheetProps, 'open'>) {
           error={error ?? (notLater ? t('pathway.nowNext.closeNotLater', 'Pick a time after the current closing time.') : null)}
           disabled={saving}
         />
+        {farDays !== null && typeof moment === 'string' && (
+          <FarCloseCheck days={farDays} date={format.time(moment)} checked={farFor === moment} onChange={(on) => setFarFor(on ? moment : null)} disabled={saving} />
+        )}
       </div>
     </Modal>
   );

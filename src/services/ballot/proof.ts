@@ -65,14 +65,50 @@ export interface VerifyInput extends MembershipProof {
   scope: bigint;
 }
 
-/** Checks a proof off the chain, against the circuit's published verification key (JSON). */
-export async function verifyMembership(verificationKey: unknown, input: VerifyInput): Promise<boolean> {
+const held = globalThis as { curve_bn128?: { terminate(): Promise<void> } | null };
+let starting: Promise<unknown> | null = null;
+
+/** snarkjs builds its curve, with worker threads, at the first check and keeps it. Checks asked for together would each build one: the others wait for the first. */
+async function verifyOn(verificationKey: unknown, signals: string[], proof: Groth16Proof): Promise<boolean> {
+  while (starting && !held.curve_bn128) await starting;
+  const checking = groth16.verify(verificationKey, signals, proof);
+  if (!held.curve_bn128) {
+    const first: Promise<unknown> = checking.catch(() => undefined).then(() => { if (starting === first) starting = null; });
+    starting = first;
+  }
+  return checking;
+}
+
+/**
+ * Checks a proof off the chain, against the circuit's published verification
+ * key (JSON). Fails when the check itself could not be made (a device short
+ * of memory, say): that is no word on the proof.
+ */
+export async function checkMembership(verificationKey: unknown, input: VerifyInput): Promise<boolean> {
   if (input.points.length !== 8 || input.nullifier >= SNARK_FIELD || input.root >= SNARK_FIELD) return false;
   const signals = [input.root, input.nullifier, signal(input.message), signal(input.scope)].map(String);
   try {
-    return await groth16.verify(verificationKey, signals, unpack(input.points));
-  } catch {
+    return await verifyOn(verificationKey, signals, unpack(input.points));
+  } catch (err) {
+    if (await onCurve(input.points)) throw err;
     return false; // points that are not on the curve are no proof
+  }
+}
+
+/** As checkMembership, where a check that could not be made counts as none. */
+export const verifyMembership = (verificationKey: unknown, input: VerifyInput): Promise<boolean> =>
+  checkMembership(verificationKey, input).catch(() => false);
+
+async function onCurve(points: readonly bigint[]): Promise<boolean> {
+  const { bn254 } = await import('@noble/curves/bn254.js');
+  const [ax, ay, bx1, bx0, by1, by0, cx, cy] = points;
+  try {
+    bn254.G1.Point.fromAffine({ x: ax, y: ay }).assertValidity();
+    bn254.G2.Point.fromAffine({ x: { c0: bx0, c1: bx1 }, y: { c0: by0, c1: by1 } }).assertValidity();
+    bn254.G1.Point.fromAffine({ x: cx, y: cy }).assertValidity();
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -96,7 +132,6 @@ function unpack(points: readonly bigint[]): Groth16Proof {
  * A browser tab never needs this; a Node script or test does, or it won't exit.
  */
 export async function shutdownProver(): Promise<void> {
-  const held = globalThis as { curve_bn128?: { terminate(): Promise<void> } | null };
   await held.curve_bn128?.terminate();
   held.curve_bn128 = null;
 }

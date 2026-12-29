@@ -76,6 +76,8 @@ const fr: Dictionary = {
   'pilot.shared.error.no-profile': "Indiquez d’abord votre nom et votre pays, puis réessayez.",
   'pilot.shared.error.older-version': "Cette communauté a été créée avec une version antérieure de l’application et ne peut pas accueillir de nouveaux membres. Prévenez la personne qui organise.",
   'pilot.shared.error.unreachable': "Le serveur de la communauté ne répond pas. Vérifiez votre connexion et réessayez dans quelques minutes.",
+  'pilot.shared.error.no-answer': "Nous n’avons pas reçu de réponse, nous ne savons donc pas si l’action a abouti. Rechargez la page et regardez ce qu’il en est avant de réessayer.",
+  'pilot.shared.error.other-account': "Vous avez confirmé avec un autre compte que celui que vous utilisez ici, rien n’a donc été fait pour ce compte. La fenêtre de confirmation affiche encore l’autre compte. Ouvrez la page de votre serveur, appuyez sur « Sign out » (se déconnecter), puis revenez ici et réessayez.",
   'pilot.shared.error.no-paper': "Vous avez rejoint la communauté, mais vous ne pouvez pas encore voter, car votre bulletin de vote n’a pas été enregistré. Réessayez.",
   'pilot.shared.error.no-ballot': "Le vote de ce tour ne peut pas être lu. Réessayez plus tard ou demandez à la personne qui organise.",
   'pilot.shared.error.not-counted': "Les bulletins de vote ne sont pas encore comptés. Ils peuvent être ouverts quelques minutes après la fin du vote. Revenez à ce moment-là.",

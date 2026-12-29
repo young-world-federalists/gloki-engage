@@ -51,7 +51,7 @@ const slice = await loadStubbed<typeof import('./communitiesSlice')>('./communit
   },
   '/push/onWrite': { afterIssueWrite: nothing },
   '/secretBallot': {
-    SECRET_BALLOT_PROPERTY: 'secret_ballot', SECRET_VOTE_NOT_COUNTED: '', issueBallotLink: nothing, issuePoll: nothing, myChoices: nothing,
+    SECRET_BALLOT_PROPERTY: 'secret_ballot', SECRET_VOTE_NOT_COUNTED: '', issueBallotLink: nothing, issuePoll: nothing, myBallot: nothing, myChoices: nothing,
     rememberIssueBallot: nothing, readSecretBallot: nothing, resultsAreOut: nothing, secretVoteAvailable: () => false, wentUncounted: nothing,
   },
   '/digitalAgentContract': { readDigitalAgentProfile: nothing, findDigitalAgentContract: nothing },

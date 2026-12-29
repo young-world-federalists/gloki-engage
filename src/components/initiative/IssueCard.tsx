@@ -4,6 +4,7 @@ import { ArrowRight, Star } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { useDemoLink } from '../../hooks/useDemoMode';
 import { useListRereads } from '../../hooks/useListRereads';
+import { useCountPending } from '../../hooks/useCountPending';
 import { useVoters } from '../../hooks/useVoters';
 import { useAppSelector } from '../../store/hooks';
 import type { ListedStep } from '../../services/pathway/listRereads';
@@ -23,17 +24,16 @@ import styles from './IssueCard.module.scss';
 const NEAR = '300px 0px';
 
 /**
- * The issue's step as the lists hold it, read again when it changes without an event (a vote's closing
- * time, a new issue's dates). Whether it is a pilot round, which has no steps.
+ * A new issue's step is read again until its dates are in (useListRereads; a vote's close is the list's own
+ * to watch, useCloseWatch). Whether it is a pilot round, which has no steps.
  */
 function useListedStep(id: string, createdAt: number | undefined, listed: boolean): { round: boolean } {
   const stage = useAppSelector((s) => s.communities.initiativeStages[id]);
   const short = useAppSelector((s) => s.communities.initiativeShort[id]);
   const round = useAppSelector((s) => s.communities.initiativeRounds[id]);
-  const resultDue = useAppSelector((s) => s.communities.initiativeResultDue[id]);
   useListRereads(useMemo(
-    (): ListedStep[] => (listed ? [{ id, createdAt, stage, short, round, resultDue }] : []),
-    [listed, id, createdAt, stage, short, round, resultDue],
+    (): ListedStep[] => (listed ? [{ id, createdAt, stage, short, round }] : []),
+    [listed, id, createdAt, stage, short, round],
   ));
   return { round: listed && round === true };
 }
@@ -152,7 +152,12 @@ const IssueCard: React.FC<IssueCardProps> = ({
   // A pilot round stays at the first stage for good and has no steps: it is named, without a number or a count.
   const steps = cardSteps(stage, stepKnown && !round ? short : null);
   const stageName = round ? t('council.f.issue.round', 'Round') : stageLabel(stage, short === true, t);
-  const stepLine = steps.number === null
+  // A closed secret vote whose ballots may still be being opened is not called a result yet.
+  const pending = useCountPending(issueId);
+  const counting = stage === 'mandate' && stepKnown ? pending : null;
+  const stepLine = counting
+    ? t('council.v.countingTitle', 'Voting has closed')
+    : steps.number === null
     ? stageName
     : short
     ? t('council.p.step.card', '{stage} · step {n} of 3', { stage: stageName, n: steps.number })
@@ -168,7 +173,10 @@ const IssueCard: React.FC<IssueCardProps> = ({
   // open vote. A caller's `nowLine` takes its place. Not at the Mandate, where it has nothing to say.
   const afterVote = facts.afterVote ? msgText(t, tn, facts.afterVote) : null;
   const ownLine = nowLine === undefined && seen && stepKnown && stage !== 'mandate';
-  const last = nowLine ?? afterVote;
+  const countLine = counting === 'counting'
+    ? t('council.v.listCountingLine', 'The result shows once the ballots are counted.')
+    : counting && t('council.v.listClosedLine', 'Open it to see if the result is out.');
+  const last = nowLine ?? countLine ?? afterVote;
 
   const body = (
     <>

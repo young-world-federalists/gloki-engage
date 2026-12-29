@@ -46,7 +46,7 @@ const { issueAccess } = await loadStubbed<typeof import('./IssuePage.access.ts')
   '/contractSources': { COMMUNITY: {}, COMMUNITY_BEFORE: {}, INITIATIVE: {} },
   '/onWrite': { afterIssueWrite: never },
   '/secretBallot': {
-    SECRET_BALLOT_PROPERTY: 's', SECRET_VOTE_NOT_COUNTED: 'x', issueBallotLink: never, issuePoll: never, myChoices: never,
+    SECRET_BALLOT_PROPERTY: 's', SECRET_VOTE_NOT_COUNTED: 'x', issueBallotLink: never, issuePoll: never, myBallot: never, myChoices: never,
     rememberIssueBallot: never, readSecretBallot: never, resultsAreOut: never, secretVoteAvailable: () => false, wentUncounted: never,
   },
   '/mockApi': {

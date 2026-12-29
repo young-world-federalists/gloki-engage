@@ -54,7 +54,8 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   vote secret on the Vote stage (`services/contracts/secretBallot.ts`, `hooks/useSecretVote.ts`,
   `flows/voting/SecretVote*.tsx`). Real layer only, and only in a build that names ballot boxes
   (`VITE_BALLOT_NETWORK`). Not audited. `npm run test:ballot`; on a node,
-  `tools/ibc-check/ballot.mjs` and `ballot-box.mjs`. Privacy rule for this code: no request to the
+  `tools/ibc-check/ballot.mjs` and `ballot-box.mjs`
+  (`node tools/ibc-check/all.mjs` runs every contract check and reports each). Privacy rule for this code: no request to the
   organizer's node may carry anything that tells one member's reading from another's. With two boxes
   that have hand-in keys a ballot goes sealed to one box through the other, and the boxes put ballots
   on the ledger in groups (`services/ballot/handin.ts` holds the rules for device and box alike).
@@ -81,6 +82,24 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   hours after it came out, one box of a pair at a time, never while a vote runs, and rolls back by itself.
   Never let a release change who signs or how many, and keep the box's own `release/package.json` apart
   from the app's.
+  (29 Dec 2026) A secret vote's poll is opened, and its link stored, only when every ballot box has agreed to
+  carry it (where two or more seal ballots between them). The app never links a poll whose close differs from
+  the plan's, and never writes the vote plan of an issue that is at the Vote without reading the issue again
+  first (`saveVotePlan`, `storedPlan` in `services/contracts/issuePlan.ts`; `startSecretVote`). One set-up at
+  a time per issue and browser (`services/setupRuns.ts`). `castSecretVote` uses the answer the page already
+  has and sends the boxes the ballot alone; the page's `reread()` after a ballot asks no node, the member's
+  own included (`src/hooks/useSecretVote.council.test.ts`). One Send at a time per person and poll, over all
+  tabs; "sent" means every sealing box took its part. The recount shows under the result
+  (`components/mandate/SecretCount.tsx`), with "Count the ballots" while the count is not out; its reads are
+  the same for every reader. It says "differs" only when the totals cannot be what the ballots hold: a ballot
+  only its voter could open (`byHand`) and ballots nobody opened in time (`left`) have words of their own.
+  Public reads of ballots stay at 50 a page (the node's gas limit). `VITE_BALLOT_NETWORK` may not name one
+  box twice. A box handles each organizer's node in a lane of its own, and hands in apart from reading and
+  counting: never put the two back in one loop. `busy` and `check` write nothing to `box.json` or anything
+  else a running box owns; only `serve` writes `ends.json`. `box.mjs busy` answers 0 (quiet), 3 (a vote
+  runs), anything else (cannot tell); only 0 lets an update or `install.sh` go on. A release's 48 hours run
+  from when the box first saw its signed manifest. Never loosen a rule by a setting that is not a number:
+  `configTrouble` refuses it. Put the signers in `allowed_signers` before tagging a release.
 - **Members-only communities** (2026-12-13; `docs/FOR_OURI_seam.md` has the contract changes and the
   limits): a community is created "Members only" or "Anyone", for good. A members-only community is
   not public and joins only people a member has let in (`let_in`); its issues take the community's
@@ -159,6 +178,16 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   issue property `vote_plan`; **an issue without `vote_plan` keeps today's ballot**. Code:
   `services/pathway/` (rules and words), `services/contracts/issuePlan.ts`, `components/initiative/`,
   `hooks/useIssueSnapshot.ts`, `i18n/pathway/`. See `ARCHITECTURE.md` and `docs/FOR_OURI_seam.md`.
+  (29 Dec 2026) **Is this vote over** has one answer: `resultIsOut` / `resultDueAt` / `hasClosed` in
+  `services/pathway/plan.ts`, on the clock `voteNow()` (`voteClock.ts`: the device's, corrected with the date
+  of the app's own site). Never compare a closing time with `Date.now()`. A secret plan with no linked ballot
+  is never over: no vote was held, and an author can still set it up. A ballot that could not be read is
+  `'unread'`, never "nobody voted" (`secretCount.ts`); a counted result comes from one reading. Lists watch
+  the close with `hooks/useCloseWatch.ts`, the same reads for every reader. An open ballot is never sent
+  after a kept close: the adapter's `allocate` checks it by `voteNow()` and passes `timeLeft` to `ibc.ts`,
+  which closes the node's page when the time runs out (`services/approvalDeadline.ts`). A ballot carries no
+  time, so a late one cannot be told afterwards. An open vote reads again after its ballot; a secret vote
+  never does.
 - **Result page: pledges, aim, review** (26 Dec 2026): a pledge, its updates and its changes are comments of the
   issue with categories of their own; every cause count and list skips them (`getComments`, `withoutPledges`). The
   reducer in `services/pathway/pledges.ts` says whose reply counts, because the contract takes any. No request per

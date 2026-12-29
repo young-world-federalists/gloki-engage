@@ -12,7 +12,7 @@ export { default as Section } from './Section';
 export { useLoad } from './useLoad';
 export type { Loaded } from './useLoad';
 export { default as LoadState } from './LoadState';
-export { errorCode, errorText } from './errorText';
+export { errorCode, errorText, isUnsure } from './errorText';
 export { ballotCheckText } from './ballotCheck';
 export { boxText } from './boxText';
 export { default as WhatIs } from './WhatIs';

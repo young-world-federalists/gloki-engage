@@ -4,14 +4,19 @@ import { readMandateNews } from '../services/contracts/mandateNews';
 import { keepRead, underLater } from '../services/pathway/resultNews';
 import { readIssueDetails } from './useIssueDetails';
 import { useContractSync } from '../components/collaboration/flows/shared/useContractSync';
+import { votedAmong } from '../components/collaboration/flows/voting/openBallot';
 import { isDemoDataMode } from '../services/dataMode';
 import { SECRET_BALLOT_PROPERTY } from '../services/contracts/secretBallot';
 import { mandateRecord, needsVoterList, signsOf, tookPartOf, type MandateRecord, type RecordSolution, type RecordWords, type TookPart } from '../services/pathway/mandateRecord';
+import { closeIsDue, closeWait } from '../services/pathway/closeWatch';
 import { readOrder } from '../services/pathway/readOrder';
+import { countState } from '../services/pathway/secretCount';
+import { noteCountSeen } from '../services/countSeen';
 import { withoutPledges, type IssueComment } from '../services/pathway/pledges';
 import { solutionAnswer, solutionCount, type SolutionCount } from '../services/pathway/solutionFields';
 import { pathwayFormat, shortFormat } from '../services/pathway/progressMessages';
 import { isShortIssue } from '../services/pathway/shortPath';
+import { onVoteClock, voteNow } from '../services/pathway/voteClock';
 import { votersOf } from '../services/pathway/voters';
 import { useCommunityTrust } from './useCommunityTrust';
 import { useMemberList } from './useVoters';
@@ -21,6 +26,7 @@ import { parseStageLog, resultDueAt, votePlanFor, STAGE_LOG_PROPERTY } from '../
 import {
   fetchCommunityProperties,
   fetchGlokiEngageCommunityDetails,
+  setInitiativeCounted,
 } from '../store/slices/communitiesSlice';
 import { useAppSelector, useAppDispatch } from '../store/hooks';
 import { reportError } from '../services/errorText';
@@ -37,11 +43,13 @@ import { encodeResult, shortLink, siteBase } from '../utils/shortLink';
  * Where the mandate stands: 'loading' (first read), 'noResult' (the vote has not ended),
  * 'counting' (a secret vote has closed and its ballots are still being opened), 'uncounted' (the
  * ballot boxes opened none of its ballots in time: there is no result, never "nobody voted"),
+ * 'unread' (its ballot did not answer just now: it is asked again by itself), 'unusable' (this app
+ * cannot use the ballot the issue points to),
  * 'ready' (the issue is in Mandate: `record` says how the vote ended), 'error' (the read failed),
  * 'noList' (a members vote whose voter list this device could not read: no record, no winner).
  * 'sample' is no longer produced: a demo page reads its own issue like a real one.
  */
-export type MandateState = 'sample' | 'loading' | 'noResult' | 'counting' | 'uncounted' | 'ready' | 'error' | 'noList';
+export type MandateState = 'sample' | 'loading' | 'noResult' | 'counting' | 'uncounted' | 'unread' | 'unusable' | 'ready' | 'error' | 'noList';
 
 const VOTE = 'vote' as const;
 
@@ -52,6 +60,10 @@ const NO_PROPERTIES: Record<string, string> = {};
 const NOT_READ: TookPart = { agreed: null, members: null, needed: null, notMembers: 0, causes: null, causePeople: null };
 
 export interface UseMandateResult {
+  /** The issue voted by secret ballot, and that vote has closed. */
+  secretClosed: boolean;
+  /** This device made its reader's secret ballot, and it never reached the vote. Known to this device only. */
+  missedBallot: boolean;
   /** The mandate's words, in the shape the document and its data view use. */
   mandate: PublishedMandate;
   state: MandateState;
@@ -87,6 +99,8 @@ export interface UseMandateResult {
   tiedWith: string[];
   /** What the failed read threw, when `state` is 'error' (for `errorText`, never for the screen). */
   error: unknown;
+  /** Whether the reader's ballot is among those of an open vote; null when not read, and always for a secret vote. */
+  readerVoted: boolean | null;
   /** Reads again (after the reader's own write on a demo page, or "Try again"). */
   refresh: () => void;
 }
@@ -179,7 +193,7 @@ export function useMandate(
         if (cancelled) return;
         const over = order.lands(turn) ? keepRead : underLater;
         // A part that could not be read this time keeps what was read before: a sheet open on a pledge
-        // must not go away, with the words in it, because the comments failed once.
+        // must not go away, with the words in it, because the comments failed once. A ballot that did not answer takes nothing away either.
         setSources((was) => ({ id: initiativeId, value: over(was?.id === initiativeId ? was.value : null, value) }));
         setDetails((was) => ({ id: initiativeId, value: d ?? (was?.id === initiativeId ? was.value : null) }));
         setFailure(null);
@@ -192,6 +206,9 @@ export function useMandate(
     return () => { cancelled = true; };
   }, [initiativeId, serverUrl, publicKey, refreshToken, reads, order]);
 
+  // The clock was put right after a read: whether the vote is over is asked again.
+  useEffect(() => onVoteClock(readAgain), [readAgain]);
+
   // Real issues tell when they are written to (the vote ending, targets set). Demo issues do not.
   const toldAt = useRef(0);
   useContractSync(demo ? null : initiativeId, () => {
@@ -200,29 +217,44 @@ export function useMandate(
   });
 
   // The count of a secret vote is written to its ballot, not to the issue: read again until it is out.
-  const counting = !!sources && sources.id === initiativeId && sources.value.stage === 'mandate' && sources.value.secretCount?.count === 'counting';
+  // A read that failed is tried again on the same timer, the same for every reader.
+  const current = sources && sources.id === initiativeId ? sources.value : null;
+  const waits = current
+    ? current.stage === 'mandate' && ['counting', 'unread'].includes(countState(current.secretCount) ?? '')
+    : !!failure && failure.id === initiativeId;
   useEffect(() => {
-    if (!counting) return undefined;
+    if (!waits) return undefined;
     const timer = window.setInterval(readAgain, 20_000);
     return () => window.clearInterval(timer);
-  }, [counting, readAgain]);
+  }, [waits, readAgain]);
 
   const src = sources && sources.id === initiativeId ? sources.value : null;
   const own = details && details.id === initiativeId ? details.value : null;
   const failed = failure && failure.id === initiativeId ? failure.error : null;
 
   // A vote whose result shows by itself at its closing time: read again just after it, as the issue
-  // page does (useIssueSnapshot). Nothing is written at that moment, so no event comes. The same read
-  // for every reader, whatever they did.
+  // page does (useIssueSnapshot), and each minute while that read fails. Nothing is written at that moment,
+  // so no event comes. The same read for every reader, whatever they did.
   const due = resultDueAt(src?.properties ?? NO_PROPERTIES, src?.stage);
   useEffect(() => {
     if (!due) return undefined;
-    // Already past: the page was read before the close and its answer came after it.
-    const wait = Math.max(Date.parse(due) - Date.now() + 1500, 0);
-    // Too far for one timer: a later read does it.
-    if (!Number.isFinite(wait) || wait > 2 ** 31 - 1) return undefined;
-    const timer = window.setTimeout(readAgain, wait);
-    return () => window.clearTimeout(timer);
+    let timer: number | undefined;
+    const wait = (tried: boolean) => {
+      window.clearTimeout(timer);
+      const ms = closeWait([due], voteNow(), tried);
+      if (ms !== null) timer = window.setTimeout(look, ms);
+    };
+    const look = () => {
+      const now = closeIsDue(due, voteNow());
+      if (now) readAgain();
+      wait(now);
+    };
+    wait(false);
+    const stopClock = onVoteClock(() => wait(false));
+    return () => {
+      stopClock();
+      window.clearTimeout(timer);
+    };
   }, [due, readAgain]);
 
   // Events may have been lost (the phone slept, the stream came back, a reader whose node gets none):
@@ -283,7 +315,8 @@ export function useMandate(
   const log = useMemo(() => parseStageLog(src?.properties[STAGE_LOG_PROPERTY]), [src]);
 
   const record = useMemo<MandateRecord | null>(() => {
-    if (!src || !plan || (wantsList && !voters)) return null;
+    // A count that is not out, or was not read, is no record: never "nobody voted".
+    if (!src || !plan || countState(src.secretCount) || (wantsList && !voters)) return null;
     return mandateRecord({
       plan,
       log,
@@ -295,6 +328,9 @@ export function useMandate(
       allocations: src.allocations,
       credits: src.credits,
       roll: src.secretCount?.roll ?? null,
+      counted: src.secretCount?.counted ?? null,
+      spoiled: src.secretCount?.spoiled ?? null,
+      byItself: src.byItself,
     });
   }, [src, plan, log, wantsList, voters, secret, demoOpen]);
 
@@ -354,21 +390,32 @@ export function useMandate(
     };
   }, [initiativeId, own, src, record, winner, winnerCause]);
 
+  const standing = countState(src?.secretCount ?? null);
   let state: MandateState;
   if (failed && !src) state = 'error';
   else if (!src) state = 'loading';
   // The vote is still open (or has not started): leading is not winning.
   else if (src.stage !== 'mandate') state = 'noResult';
-  // A secret vote whose result shows by itself: the boxes are still opening the ballots.
-  else if (src.secretCount?.count === 'counting') state = 'counting';
-  else if (src.secretCount?.count === 'failed' && src.secretCount.roll !== null) state = 'uncounted';
+  // A secret vote with no result to show: still being counted, never counted, or not read.
+  else if (standing) state = standing;
   else if (!record) state = listState === 'unread' ? 'noList' : 'loading';
   else state = 'ready';
+
+  // The lists read no count: this page has, so they need not say any more that it may still run,
+  // now or after a reload.
+  const countOut = src?.stage === 'mandate' && src.secretCount?.count === 'out';
+  useEffect(() => {
+    if (!initiativeId || !countOut) return;
+    dispatch(setInitiativeCounted(initiativeId));
+    noteCountSeen(initiativeId);
+  }, [initiativeId, countOut, dispatch]);
 
   const voteTied = record?.outcome === 'tied';
   const tiedWith = useMemo(() => (record?.outcome === 'tied' ? record.tied.map((s) => s.text).filter(Boolean) : []), [record]);
 
   return {
+    secretClosed: secret && src?.stage === 'mandate',
+    missedBallot: src?.secretCount?.missed === true,
     mandate,
     state,
     record,
@@ -385,6 +432,7 @@ export function useMandate(
     communityName,
     voteTied,
     tiedWith,
+    readerVoted: votedAmong(src?.allocations ?? null, publicKey ?? undefined, !!src?.secretCount || secret),
     error: failed,
     refresh,
   };

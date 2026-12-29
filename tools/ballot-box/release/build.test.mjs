@@ -43,6 +43,7 @@ test('a release holds the box, the updater, what they import and read, and not t
     'package.json', 'package-lock.json', 'LICENSE',
     'tools/ballot-box/box.mjs', 'tools/ballot-box/source.mjs', 'tools/ballot-box/VERSION',
     'tools/ballot-box/release/updater.mjs', 'tools/ballot-box/release/tar.mjs', 'tools/ballot-box/release/install.sh',
+    'tools/ballot-box/release/allowed_signers',
     'tools/ballot-box/release/systemd/ballot-box.service',
     'src/services/ballot/index.ts', 'src/services/ballot/semaphore-16.json', 'src/services/crypto/hpke.ts',
     'src/assets/contracts/sol/ballot/SecretBallot.sol',

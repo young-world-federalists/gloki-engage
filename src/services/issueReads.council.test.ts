@@ -37,9 +37,12 @@ test('a vote past its kept closing time reads as a Result; before it, its time i
   const before = Date.parse(iso(119));
   const after = Date.parse(iso(121));
   for (const mode of ['open', 'secret'] as const) {
-    assert.deepEqual(stageAndClose('vote', vote({ mode }), before), { stage: 'vote', close: { at: iso(120), shows: true } });
-    assert.deepEqual(stageAndClose('vote', vote({ mode }), after), { stage: 'mandate', close: null });
+    const set = mode === 'secret' ? { ...vote({ mode }), secret_ballot: '{}' } : vote({ mode });
+    assert.deepEqual(stageAndClose('vote', set, before), { stage: 'vote', close: { at: iso(120), shows: true } });
+    assert.deepEqual(stageAndClose('vote', set, after), { stage: 'mandate', close: null });
   }
+  // Planned as secret and never set up: no vote was held, so it is not over.
+  assert.deepEqual(stageAndClose('vote', vote({ mode: 'secret' }), after), { stage: 'vote', close: { at: iso(120), shows: false } });
   // Only planned to close then: nothing shows by itself, but the date still sorts it.
   assert.deepEqual(stageAndClose('vote', vote({ rules: voteRules('C') }), before), { stage: 'vote', close: { at: iso(120), shows: false } });
   assert.deepEqual(stageAndClose('vote', {}, before), { stage: 'vote', close: null });

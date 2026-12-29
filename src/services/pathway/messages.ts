@@ -78,6 +78,8 @@ export type ShareInput =
     /** Who could vote; null when not recorded. */
     of: number | null;
     secret: boolean;
+    /** A secret vote counted in part: how many of its ballots were; left out or null otherwise. */
+    counted?: { n: number; of: number } | null;
   });
 
 const TITLE_MAX = 120;
@@ -271,12 +273,15 @@ function issue(input: Extract<ShareInput, { kind: 'issue' }>, { t }: Translator)
 function result(input: Extract<ShareInput, { kind: 'result' }>, { t, tn }: Translator): string {
   const community = input.community || t('council.d.result.aCommunity', 'A community');
   // More ballots than people who could vote (an old open vote counts everyone's): "7 of 5" says nothing.
-  const turnout = input.of !== null && input.voted <= input.of
+  const voted = input.of !== null && input.voted <= input.of
     ? tn('council.d.result.turnout', input.voted, {
       one: '{n} of {v} who could vote voted.',
       other: '{n} of {v} who could vote voted.',
     }, { v: input.of })
     : tn('council.d.result.people', input.voted, { one: '{n} person voted.', other: '{n} people voted.' });
+  const turnout = input.counted
+    ? `${voted} ${t('council.v.shareCounted', 'Ballots counted: {counted} of {cast}.', { counted: input.counted.n, cast: input.counted.of })}`
+    : voted;
   const plainNote = t('council.d.result.note', 'Not audited, not binding.');
   let parts: string[];
   if (input.membersOnly) {

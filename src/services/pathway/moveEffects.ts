@@ -102,7 +102,9 @@ export function nextMove(input: ProgressInput): MoveId | null {
       // A secret vote ends at its closing time and its result shows by itself once counted
       // (plan.ts `resultIsOut`): nobody publishes it. An open vote with a fixed time does the same;
       // until then its button ends it early, once everyone has voted.
-      if (input.vote.mode === 'secret') return null;
+      // Except a secret vote with no plan this app can read: only the ballot holds its time, so nothing turns
+      // the page, and a mover publishes it once it is counted (`moveRefusal` waits for that).
+      if (input.vote.mode === 'secret' && input.vote.close !== 'none') return null;
       return voteClosedNow(input) ? 'publish' : 'endVote';
     default:
       return null;

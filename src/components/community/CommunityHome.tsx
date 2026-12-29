@@ -17,6 +17,7 @@ import { createRoundPath } from '../../services/pilot/paths';
 import { Banner, Button, EmptyState, ErrorState } from '../shared';
 import { useMemberList } from '../../hooks/useVoters';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
+import { useCloseWatch } from '../../hooks/useCloseWatch';
 import type { Step } from '../../types/pathway';
 import CommunityCard from './CommunityCard';
 import BallotPaperNotice from './BallotPaperNotice';
@@ -159,6 +160,9 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
       dispatch(fetchInitiativeStage({ serverUrl, publicKey, initiativeId: changedId }));
     }
   });
+
+  // No write lands on an issue when its vote closes: that moment is watched for.
+  useCloseWatch(initiativeIds);
 
   // Who can read this community, for the line under its name. Real layer only (the demo layer
   // has no such answer); a community that does not answer shows no line.

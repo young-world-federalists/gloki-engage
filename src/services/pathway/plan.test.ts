@@ -22,6 +22,8 @@ import {
   plannedUntil,
   resultDueAt,
   resultIsOut,
+  countDueBy,
+  countingUntil,
   shownStage,
   stageLogValue,
   stagePlanFor,
@@ -87,6 +89,22 @@ test('a plan holds nothing about members: other fields are dropped when read and
   const written = JSON.parse(votePlanValue({ ...plan, roll: [BEN] } as VotePlanV1));
   assert.equal('roll' in written, false);
   assert.throws(() => votePlanValue({ ...plan, ballot: 'all' } as unknown as VotePlanV1));
+});
+
+test('a vote of verified members says how many could vote when it started, through every later write', () => {
+  const plan = made({ couldVote: 3 });
+  assert.equal(plan.couldVote, 3);
+  assert.deepEqual(parseVotePlan(votePlanValue(plan)), { kind: 'plan', plan });
+  const later = extendClose(plan, { at: iso(2), by: AMINA, closesAt: iso(200) });
+  assert.ok(later.ok && later.plan.v === 1);
+  assert.equal(JSON.parse(votePlanValue(later.plan)).couldVote, 3);
+  // Not known: left out. A damaged count costs the count, never the vote. A members vote has its own.
+  assert.equal('couldVote' in made(), false);
+  const damaged = parseVotePlan(JSON.stringify({ ...plan, couldVote: 'three' }));
+  assert.deepEqual(damaged, { kind: 'plan', plan: made() });
+  const members = makeVotePlan({ mode: 'open', rules: voteRules('A'), closesAt: iso(120), setAt: T0, setBy: AMINA, ballot: BALLOT, who: 'members', listed: 5, couldVote: 3 });
+  assert.ok(members.ok);
+  assert.equal('couldVote' in members.plan, false);
 });
 
 // An hour after the plans below were written.
@@ -283,10 +301,25 @@ test('a secret plan\'s closing time can be chosen again before its ballot is set
 
 // ─── A result that shows by itself (27 Dec 2026) ─────────────────────────
 
+test('a list knows until when a closed secret vote may still be being counted, and says it of no other vote', () => {
+  const secret = { [VOTE_PLAN_PROPERTY]: votePlanValue(made({ mode: 'secret' })), secret_ballot: '{"contract":"0x"}' };
+  const log = { [STAGE_LOG_PROPERTY]: stageLogValue([{ stage: 'vote', at: T0, by: AMINA }]) };
+  const open = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue(made()) };
+  const justAfter = Date.parse(iso(120)) + 60_000;
+  assert.equal(countDueBy(secret, 'mandate', justAfter), iso(145));
+  // "Being counted" is for the first ten minutes after the close.
+  assert.equal(countingUntil(iso(145)), new Date(Date.parse(iso(120)) + 10 * 60_000).toISOString());
+  assert.equal(countDueBy(secret, 'vote', justAfter), null);
+  assert.equal(countDueBy(secret, 'mandate', Date.parse(iso(145))), null);
+  assert.equal(countDueBy(open, 'mandate', justAfter), null);
+  assert.equal(countDueBy({}, 'mandate', justAfter), null);
+});
+
 test('a vote that closes at a kept time shows its Result once that time has passed, with nobody publishing it', () => {
   const log = { [STAGE_LOG_PROPERTY]: stageLogValue([{ stage: 'vote', at: T0, by: AMINA }]) };
   const fixed = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue(made()) };
-  const secret = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue(made({ mode: 'secret' })) };
+  const unset: Record<string, string> = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue(made({ mode: 'secret' })) };
+  const secret = { ...unset, secret_ballot: '{"contract":"0x"}' };
   const advisory = { ...log, [VOTE_PLAN_PROPERTY]: votePlanValue(made({ rules: voteRules('C') })) };
   const before = Date.parse(iso(119));
   const after = Date.parse(iso(120));
@@ -299,8 +332,9 @@ test('a vote that closes at a kept time shows its Result once that time has pass
     // Any other step shows as it is.
     for (const step of ['problem', 'discussion', 'proposals', 'mandate'] as const) assert.equal(shownStage(step, props, after), step);
   }
-  // A planned close, no plan, or a plan this app cannot read: a mover still ends the vote.
-  for (const props of [advisory, {}, { [VOTE_PLAN_PROPERTY]: '{not json' }] as Record<string, string>[]) {
+  // A planned close, no plan, or a plan this app cannot read: a mover still ends the vote. A secret vote whose
+  // set-up was never finished has no result either: its authors still have it on the Vote step.
+  for (const props of [advisory, unset, { ...unset, secret_ballot: ' ' }, {}, { [VOTE_PLAN_PROPERTY]: '{not json' }] as Record<string, string>[]) {
     assert.equal(resultIsOut(props, 'vote', after + 1e9), false);
     assert.equal(resultDueAt(props, 'vote', after), null);
     assert.equal(shownStage('vote', props, after + 1e9), 'vote');

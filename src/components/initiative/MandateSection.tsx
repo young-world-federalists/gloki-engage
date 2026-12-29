@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import AgreeWithResult from '../mandate/AgreeWithResult';
 import ResultReach from '../mandate/ResultReach';
+import SecretCount from '../mandate/SecretCount';
+import { MissedBallot, NotRead, UnsentHearts } from '../mandate/SecretStanding';
+import { unsentAtClose } from '../collaboration/flows/voting/openBallot';
 import FollowUps from '../mandate/FollowUps';
 import Button from '../shared/Button';
 import { useI18n } from '../../i18n';
@@ -27,6 +30,10 @@ interface MandateSectionProps {
   communityId: string;
   /** Told how the vote ended each time it is read (the issue page's box and steps say it too). */
   onRecord?: (record: MandateRecord | null) => void;
+  /** Told whether a secret vote's ballots are still being opened. */
+  onCounting?: (counting: boolean) => void;
+  /** Hearts were left on the reader's open ballot, on this page, when voting closed. */
+  unsentHearts?: boolean;
   /** Told what the reader did with the result, from what this section reads anyway. */
   onAnswer?: (answer: ResultAnswer) => void;
 }
@@ -49,13 +56,17 @@ export const MANDATE_BACKING_ID = 'mandate-backing';
  *
  * The winning solution carries `data-pathway="first-item"` (tools/ui-check/pathway-layout.mjs).
  */
-const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, onRecord, onAnswer }) => {
+const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, onRecord, onCounting, onAnswer, unsentHearts = false }) => {
   const { t, tn } = useI18n();
   const data = useMandate(issueId, communityId);
   const shownRecord = data.state === 'ready' ? data.record : null;
   useEffect(() => {
     onRecord?.(shownRecord);
   }, [onRecord, shownRecord]);
+  const counting = data.state === 'counting';
+  useEffect(() => {
+    onCounting?.(counting);
+  }, [onCounting, counting]);
   const words = useMandateWords(data, issueId, communityId);
   const { isMover } = useIssueMoverDetail(issueId);
   const pledges = usePledges(issueId, communityId, data);
@@ -72,8 +83,8 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
   const say = (m: Parameters<typeof msgText>[2]) => msgText(t, tn, m);
 
   let body: React.ReactNode;
-  if (state === 'error') {
-    body = <p className={styles.note}>{t('pathway.mandate.sectionFailed', 'The result did not load. Reload the page to try again.')}</p>;
+  if (state === 'error' || state === 'unread' || state === 'unusable') {
+    body = <NotRead state={state} onRetry={data.refresh} />;
   } else if (state === 'noResult') {
     body = <p className={styles.note}>{t('mandate.real.noResult', 'This issue has no result yet. It shows here after the vote.')}</p>;
   } else if (state === 'counting') {
@@ -160,6 +171,10 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
         <Link className={styles.link} to={`/mandate/${communityId}/${issueId}`}>
           {won ? t('council.r.result.read', 'Read the result, pledges and updates') : t('council.a.readRecord', 'Read how the vote went')}
         </Link>
+        {/* The same foot line as on the result's own page (MandateDocument). */}
+        <p className={styles.note}>
+          {t('council.a.earlyNote', 'Gloki is the app. The Global Democracy Initiative is the volunteer team that makes it, a project of Young World Federalists. This is an early version. The software has not been audited.')}
+        </p>
       </>
     );
   }
@@ -167,7 +182,10 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
   return (
     <section id="mandate" className={styles.section} aria-labelledby="mandate-heading">
       <h2 id="mandate-heading" tabIndex={-1} className={styles.heading}>{t('council.a.resultHeading', 'The result')}</h2>
+      {unsentAtClose(unsentHearts, data.readerVoted) && <UnsentHearts />}
       {body}
+      {data.missedBallot && <MissedBallot />}
+      {data.secretClosed && <SecretCount issueId={issueId} communityId={communityId} state={state} record={shownRecord} refresh={data.refresh} />}
     </section>
   );
 };
