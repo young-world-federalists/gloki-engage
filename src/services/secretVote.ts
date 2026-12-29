@@ -63,12 +63,12 @@ export async function startSecretVote(serverUrl: string, publicKey: string, setu
   const details = membersOnly ? null : ((await read('get_details')) as { description?: string } | null);
   const title = membersOnly ? MEMBERS_ONLY_TITLE : (details?.description ?? '').slice(0, TITLE_LENGTH) || setup.initiativeId;
   const now = () => read('get_properties') as Promise<Record<string, string> | null>;
-  if ((await now())?.[SECRET_BALLOT_PROPERTY]) throw alreadySetUp(setup.initiativeId);
+  if ((await now())?.[SECRET_BALLOT_PROPERTY]) throw alreadySetUp(setup.initiativeId, publicKey);
   const link = await setUpSecretVote({ ...setup, title }, serverUrl);
   setup.onStep?.('linking');
   // Setting up took a while, and another author, or another tab, may have been at work: the issue is read again.
   const properties = await now();
-  if (properties?.[SECRET_BALLOT_PROPERTY]) throw alreadySetUp(setup.initiativeId);
+  if (properties?.[SECRET_BALLOT_PROPERTY]) throw alreadySetUp(setup.initiativeId, publicKey);
   const plan = parseVotePlan(properties?.[VOTE_PLAN_PROPERTY]);
   if (plan.kind === 'unreadable') throw new Error('The issue\'s vote plan could not be read');
   if (plan.kind === 'plan') {
@@ -92,16 +92,16 @@ export async function startSecretVote(serverUrl: string, publicKey: string, setu
   } catch (err) {
     // The answer may be what was lost, not the write: the issue says which ballot it has.
     const value = await now().then((p) => p?.[SECRET_BALLOT_PROPERTY], () => undefined);
-    if (value && value !== JSON.stringify(link)) throw alreadySetUp(setup.initiativeId);
+    if (value && value !== JSON.stringify(link)) throw alreadySetUp(setup.initiativeId, publicKey);
     if (!value) throw err;
   }
-  keepMadeBallot(setup.initiativeId, null);
+  keepMadeBallot(setup.initiativeId, publicKey, null);
   rememberIssueBallot(setup.initiativeId, link);
   return link;
 }
 
-/** The issue has its secret ballot: what a set-up of this device made besides it is of no use. */
-function alreadySetUp(initiativeId: string): SetUpStopped {
-  keepMadeBallot(initiativeId, null);
+/** The issue has its secret ballot: what this organizer's set-up made besides it is of no use. */
+function alreadySetUp(initiativeId: string, agent: string): SetUpStopped {
+  keepMadeBallot(initiativeId, agent, null);
   return new SetUpStopped('alreadySetUp', 'This issue already has its secret ballot');
 }

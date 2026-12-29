@@ -1196,8 +1196,8 @@ export function papersFor(papers: CommunityPapers, voters: readonly string[]): C
 
 /** The ballot an unfinished set-up left, when it still fits: this organizer's own, with the voter list one made now would have. */
 async function madeBefore(setup: SecretVoteSetup, server: string, agent: string, roll: readonly bigint[]): Promise<MadeBallot | null> {
-  const made = madeBallot(setup.initiativeId);
-  if (!made || made.server !== server || !sameAgent(made.agent, agent)) return null;
+  const made = madeBallot(setup.initiativeId, agent);
+  if (!made || made.server !== server) return null;
   try {
     const host = { server, agent };
     const [subject, held] = (await Promise.all([
@@ -1259,7 +1259,7 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
       const batch = roll.slice(i, i + ROLL_BATCH);
       await write(contract, 'add_voters', { key_xs: batch.map((p) => p.x.toString()), key_ys: batch.map((p) => p.y.toString()) });
     }
-    keepMadeBallot(setup.initiativeId, { ...host, closesAt: null });
+    keepMadeBallot(setup.initiativeId, agent, { ...host, closesAt: null });
   }
 
   setup.onStep?.('boxes');
@@ -1285,7 +1285,7 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
     timelock,
   }));
   if (!Number.isSafeInteger(poll) || poll < 1) throw new Error('The node did not say which poll it opened');
-  keepMadeBallot(setup.initiativeId, { ...host, closesAt: setup.closesAt });
+  keepMadeBallot(setup.initiativeId, agent, { ...host, closesAt: setup.closesAt });
   return { ...host, poll };
 }
 
