@@ -24,7 +24,9 @@ import {
   readPapers, readSecretBallot, recountPoll, sealedHandinAvailable, secretVoteAvailable, setUpTwoPolls,
   type MyBallot, type SecretBallotState, type SecretPoll,
 } from '../../contracts/secretBallot';
+import { repeats } from '../../ballot/crowd';
 import type { IMethod } from '../../interfaces';
+import { voteClockReady, voteNow } from '../../pathway/voteClock';
 import { labelFor, parseSettings, sameAgent } from '../rules';
 import { coded, pilotError, signedIn } from './round';
 import type {
@@ -32,7 +34,7 @@ import type {
   TwoBallotChoices, TwoBallotSetup, TwoBallotState,
 } from '../types';
 import {
-  QUIET_SECONDS, SHORTEST_VOTE, choiceProblem, choicesFrom, closingProblem, draftIdsOf, isCounted, keepsReading, linkVerdict, mergeChecks, numbersFor, onLedger,
+  QUIET_SECONDS, SHORTEST_VOTE, VOTER_TWICE, choiceProblem, choicesFrom, closingProblem, draftIdsOf, isCounted, keepsReading, linkVerdict, mergeChecks, namesTwice, numbersFor, onLedger,
   otherKind, pairProblem, parseLink, parseNoted, receiptCodeOf, rollProblem, roundResult, sameChoices, sameLink, sendPlan, statusOf, type Expected,
   type NotedPolls, type PollCount, type PollFacts,
 } from './twoBallotsCore';
@@ -44,7 +46,10 @@ const BALLOT_TITLE = 'Vote';
 /** The contract's MAX_OPTIONS. */
 const MOST_DRAFTS = 64;
 
-const seconds = (): number => Date.now() / 1000;
+/** Now, by the vote's clock (services/pathway/voteClock.ts): for everything the ledger or the boxes judge too. */
+const seconds = (): number => voteNow() / 1000;
+/** Now, by the device alone: for how long ago something happened on this page. */
+const ownSeconds = (): number => Date.now() / 1000;
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 // ─── Errors ─────────────────────────────────────────────────────────────────
@@ -112,7 +117,8 @@ interface Pair {
   deciding: PollReading;
   comparison: PollReading;
   draftIds: number[];
-  readAt: number;
+  /** When it was asked for, by the device's own clock: how old it is stays right when the vote's clock is corrected. */
+  askedAt: number;
 }
 
 /** A round's vote as this page last read it, for the signed-in member. */
@@ -130,8 +136,13 @@ interface Vote extends Pair {
 type Look = { vote: Vote } | { state: TwoBallotState };
 
 const votes = new Map<string, Vote>();
-/** Until when, in seconds, a round is not read again: Send was pressed on this page. */
+/**
+ * Until when, in seconds of the device's own clock, a round is not read again:
+ * Send was pressed on this page. The vote's clock can be put right meanwhile,
+ * which must neither end the quiet early nor stretch it.
+ */
 const quiet = new Map<string, number>();
+const quietLeft = (key: string): number => (quiet.get(key) ?? 0) - ownSeconds();
 /** The boxes' last answer, by the digest of the vote it was about. */
 const checks = new Map<string, BoxCheck>();
 
@@ -140,14 +151,15 @@ const checkOf = (p: PollReading): BoxCheck => checks.get(p.digest) ?? 'unknown';
 const polls = (pair: Pair): PollReading[] => [pair.deciding, pair.comparison];
 const byKind = (pair: Pair, kind: BallotKind): PollReading => (pair.deciding.poll.kind === kind ? pair.deciding : pair.comparison);
 
-const without = (status: 'none' | 'unusable', link: BallotLink | null = null, reason?: string): Look => ({
-  state: { status, ...(reason ? { reason } : {}), link, rollSize: 0, onRoll: null, approval: null, quadratic: null },
+const without = (status: 'none' | 'unusable', link: BallotLink | null = null, reason?: string, cause?: TwoBallotState['cause']): Look => ({
+  state: { status, ...(reason ? { reason } : {}), ...(cause ? { cause } : {}), link, rollSize: 0, onRoll: null, approval: null, quadratic: null },
 });
 
 async function readPoll(link: BallotLink, poll: number): Promise<PollReading | null> {
   const state = await readSecretBallot({ contract: link.contract, server: link.server, agent: link.agent, poll }, true);
-  const own = await ownReading(state);
   const p = state.poll;
+  // A roll that repeats a voter has no root, so this device has no reading of its own to hold against the boxes: pairProblem refuses it.
+  const own = repeats(state.commitments) ? { digest: '', scope: p?.poll.scope ?? 0n } : await ownReading(state);
   if (!p || !own) return null;
   return {
     state, poll: p, digest: own.digest,
@@ -161,12 +173,13 @@ async function readPoll(link: BallotLink, poll: number): Promise<PollReading | n
 
 /** Both polls of a link, each read once and held against what the round says. A string says why they are not its vote. */
 async function readPair(link: BallotLink, expected: Expected): Promise<Pair | string> {
+  const askedAt = ownSeconds();
   const [deciding, comparison] = await Promise.all([readPoll(link, link.deciding), readPoll(link, link.comparison)]);
   if (!deciding || !comparison) return 'the ballot does not hold two polls this app can read';
   const problem = pairProblem(deciding.facts, comparison.facts, expected);
   const draftIds = draftIdsOf(deciding.poll.labels);
   if (problem || !draftIds) return problem ?? 'the polls\' labels are not drafts';
-  return { link, deciding, comparison, draftIds, readAt: Math.min(deciding.state.readAt, comparison.state.readAt) };
+  return { link, deciding, comparison, draftIds, askedAt };
 }
 
 async function properties(ref: RoundRef, agent: string): Promise<Record<string, string>> {
@@ -181,9 +194,11 @@ async function properties(ref: RoundRef, agent: string): Promise<Record<string, 
 async function look(ref: RoundRef): Promise<Look> {
   const agent = signedIn();
   const key = pageKey(ref.round, agent);
+  // Asks nothing: it waits, three seconds at most, for what the page asked its own site when it opened.
+  await voteClockReady();
   const last = votes.get(key);
   const now = seconds();
-  if (last && keepsReading(last.deciding.facts, last.comparison.facts, last.readAt, quiet.get(key) ?? 0, now)) return { vote: last };
+  if (last && keepsReading(last.deciding.facts, last.comparison.facts, now - (ownSeconds() - last.askedAt), now + quietLeft(key), now)) return { vote: last };
 
   const props = await properties(ref, agent);
   const verdict = linkVerdict(props[BALLOT_PROPERTY], firstLink(ref.round), secretVoteAvailable());
@@ -197,7 +212,12 @@ async function look(ref: RoundRef): Promise<Look> {
   // The papers must be those of the round's own community, not of whichever community an address names.
   if (!(await listsIssue(ref.community, ref.round))) return without('unusable', link, 'the community does not list this round');
   const pair = await readPair(link, { decides: settings.decides, credits: settings.credits, round: ref.round });
-  if (typeof pair === 'string') return without('unusable', link, pair);
+  // What this page read before no longer counts either, but for a ballot that is on its way: Send needs its quiet.
+  const badList = (reason: string, cause: TwoBallotState['cause']): Look => {
+    if (quietLeft(key) <= 0) votes.delete(key);
+    return without('unusable', link, reason, cause);
+  };
+  if (typeof pair === 'string') return pair === VOTER_TWICE ? badList(pair, 'voter-list') : without('unusable', link, pair);
 
   // From the member's own copy of the community. Everyone with a ballot paper may vote in a round, verified or not.
   let vote: Vote;
@@ -209,8 +229,10 @@ async function look(ref: RoundRef): Promise<Look> {
     let { papers, crowd } = await readCrowd(false);
     // The papers may have been read before the last one was registered: asked again before the list is called wrong.
     if (rollProblem(crowd)) ({ papers, crowd } = await readCrowd(true));
-    const stuffed = rollProblem(crowd);
-    if (stuffed) return without('unusable', link, stuffed);
+    if (namesTwice(pair.deciding.state.commitments, papers.papers)) return badList(VOTER_TWICE, 'voter-list');
+    // Not proof of a bad list: this device's copy of the community may be behind the organizer's.
+    const unknown = rollProblem(crowd);
+    if (unknown) return badList(unknown, 'voter-unknown');
     vote = {
       ...pair,
       decides: settings.decides,
@@ -225,7 +247,7 @@ async function look(ref: RoundRef): Promise<Look> {
   }
   rememberLink(ref.round, link, vote);
   // A ballot may have been handed in while this was being read: the page keeps what it voted on.
-  if (seconds() < (quiet.get(key) ?? 0) && votes.has(key)) return { vote: votes.get(key)! };
+  if (quietLeft(key) > 0 && votes.has(key)) return { vote: votes.get(key)! };
   votes.set(key, vote);
   return { vote };
 }
@@ -358,7 +380,9 @@ const REFUSALS = new Set([BOXES_DIFFER, BOXES_UNCHECKED, SCOPE_REPEATED]);
 function reasonOf(err: unknown): Failure['reason'] {
   const code = (err as { code?: unknown } | null)?.code;
   if (err instanceof Error && REFUSALS.has(err.name)) return 'refused';
-  if (code === 'poll-closed' || code === 'roll-too-small' || code === 'invalid-choices' || code === 'unsafe-timelock' || code === 'not-on-roll') return 'refused';
+  // The proof code's own word, by the clock: no box was asked.
+  if (code === 'poll-closed') return 'closed-here';
+  if (code === 'roll-too-small' || code === 'invalid-choices' || code === 'unsafe-timelock' || code === 'not-on-roll') return 'refused';
   return /failed to fetch|networkerror|load failed/i.test(messageOf(err)) ? 'network' : 'unknown';
 }
 
@@ -387,7 +411,7 @@ async function quietly<T>(key: string, run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } finally {
-    quiet.set(key, seconds() + QUIET_SECONDS);
+    quiet.set(key, ownSeconds() + QUIET_SECONDS);
   }
 }
 
@@ -433,6 +457,7 @@ async function send(ref: RoundRef, vote: Vote, agent: string, choices: TwoBallot
   };
 
   progress('checking', 0);
+  await voteClockReady();
   const asked = (kind: BallotKind) => numbersFor(kind, choices, vote.draftIds);
   const planOf = (kind: BallotKind) => {
     const p = byKind(vote, kind);
@@ -456,7 +481,7 @@ async function send(ref: RoundRef, vote: Vote, agent: string, choices: TwoBallot
   const valid = todo.every((kind) => choiceProblem(kind, choices, vote.draftIds, byKind(vote, kind).poll.credits) === null);
   const refused = !open || !valid || !vote.onRoll || !!crowdProblem(vote) || answers.includes('differ');
   // Without the boxes' answer nothing is made either, but that is no refusal: they are away, and it can be tried again.
-  for (const kind of refused ? todo : unasked) failed.push({ kind, reason: refused ? 'refused' : 'box', ...(open ? code(kind) : {}) });
+  for (const kind of refused ? todo : unasked) failed.push(open ? { kind, reason: refused ? 'refused' : 'box', ...code(kind) } : { kind, reason: 'closed-here' });
   todo = refused ? [] : todo.filter((kind) => !unasked.includes(kind));
   if (todo.length === 0) return outcome();
   // Every ballot is made and kept first, then all are handed in. castSecretVote claims the poll's scope before it
@@ -483,12 +508,19 @@ async function send(ref: RoundRef, vote: Vote, agent: string, choices: TwoBallot
     try {
       const how = await castSecretVote(byKind(vote, kind).state, ref.community, asked(kind), undefined, true, { sealedOnly: true });
       if (how === 'sent') continue;
-      const refused = how === 'used' || seconds() >= vote.deciding.poll.closesAt;
-      failed.push({ kind, reason: refused ? 'refused' : navigator.onLine === false ? 'network' : 'box', ...(refused ? {} : code(kind)) });
+      if (how === 'used') failed.push({ kind, reason: 'refused' });
+      else if (how === 'closed') failed.push({ kind, reason: 'closed' });
+      else if (seconds() >= vote.deciding.poll.closesAt) failed.push({ kind, reason: 'closed-here' });
+      else failed.push({ kind, reason: navigator.onLine === false ? 'network' : 'box', ...code(kind) });
     } catch (err) {
       console.error(`Failed to hand in the ${kind} ballot:`, err);
       failed.push({ kind, reason: reasonOf(err), ...code(kind) });
     }
+  }
+  // Both polls close at the same time: once one ballot met the close, the other cannot go again either.
+  const closed = (['closed', 'closed-here'] as const).find((reason) => failed.some((f) => f.reason === reason));
+  if (closed) {
+    failed.forEach((f, i) => { if (f.reason !== 'refused') failed[i] = { kind: f.kind, reason: closed }; });
   }
   if (failed.length === 0) progress('done', 1);
   return outcome();
@@ -536,10 +568,12 @@ async function recountPair(pair: Pair): Promise<RecountVerdict> {
   try {
     const found = await Promise.all(polls(pair).map((p) => recountPoll(p.state)));
     const differs = polls(pair).filter((_, i) => !found[i].agrees).map((p) => p.poll.kind);
+    const byHand = found.reduce((sum, r) => sum + (r.byHand ?? 0), 0);
     return {
       state: differs.length === 0 ? 'matches' : 'differs',
       at: Date.now(),
       ballots: found.reduce((sum, r) => sum + r.ballots, 0),
+      ...(byHand > 0 ? { byHand } : {}),
       ...(differs.length > 0 ? { detail: `the count differs for: ${differs.join(', ')}` } : {}),
     };
   } catch (err) {
@@ -574,8 +608,9 @@ export function setUpTwoBallots(ref: RoundRef, setup: TwoBallotSetup): Promise<B
     const draftIds = draftIdsOf(labels);
     if (!draftIds) throw pilotError('failed', 'a draft is listed twice, or has no number');
     if (labels.length > MOST_DRAFTS) throw pilotError('ballot-too-long', `a ballot holds at most ${MOST_DRAFTS} drafts`);
+    await voteClockReady();
     // Both polls close when the round says, and are open long enough for ballots to go on the ledger together. A dev build may try short votes.
-    const problem = closingProblem(setup.closesAt, Date.parse(settings.voteCloses), Date.now(), import.meta.env.DEV ? 0 : SHORTEST_VOTE);
+    const problem = closingProblem(setup.closesAt, Date.parse(settings.voteCloses), voteNow(), import.meta.env.DEV ? 0 : SHORTEST_VOTE);
     if (problem) throw pilotError(problem, `voting cannot close at ${setup.closesAt} (the round says ${settings.voteCloses})`);
     const members = await getCommunityMembers(ref.community);
     const contract = await setUpTwoPolls({

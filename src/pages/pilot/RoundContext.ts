@@ -13,6 +13,8 @@ export interface RoundContextValue {
    * layout never polls it on a timer (the ballot's reading rules, CLAUDE.md).
    */
   ballots: TwoBallotState | null;
+  /** What to say when the last read of the polls failed because this device's date or time is wrong; null otherwise. */
+  wrongClock: string | null;
   /** The phase, refined with the polls' state when it is known. */
   phase: RoundPhase;
   /** Whether the signed-in person is the organizer. */

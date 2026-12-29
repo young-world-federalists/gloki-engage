@@ -380,3 +380,16 @@ test('the public record names people as they asked, and no ids', async () => {
   const shown = new Set(r.places.filter((p) => p.kind === 'country').map((p) => p.code));
   for (const c of r.credits) if (!c.name && c.country) assert.ok(shown.has(c.country));
 });
+
+test('a ballot still on its way when voting closes is said to have met the close, never to be sent again', async () => {
+  setDemoPhase('voting');
+  await twoBallots.checkBoxes(R);
+  const { settings } = await round.readRound(R);
+  const [first] = ballotList(await round.listDrafts(R), settings);
+  let closed = false;
+  const sent = await twoBallots.sendBallots(R, { approval: [first.id], quadratic: {} }, ({ step }) => {
+    if (step === 'sending' && !closed) { closed = true; setDemoPhase('counting'); }
+  });
+  assert.ok(closed);
+  assert.deepEqual([sent.sent, sent.failed], [[], [{ kind: 'approval', reason: 'closed' }, { kind: 'quadratic', reason: 'closed' }]]);
+});

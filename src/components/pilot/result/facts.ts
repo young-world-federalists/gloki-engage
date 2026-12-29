@@ -134,9 +134,16 @@ export const aboutTexts = (t: TFunction, record: PublicRecord, credit: string): 
   t('pilot.result.about.limits', 'It shows what these members chose, and speaks for nobody else.'),
 ].filter(Boolean);
 
+/** Said when some ballots could be opened by their voters alone (`RecountVerdict.byHand`): the check does not see into them. */
+export const byHandText = (t: TFunction, n: number): string =>
+  n === 1
+    ? t('pilot.result.check.byHandOne', '1 ballot could only be opened by the person who cast it, so this check cannot see what it says. The totals fit all the others.')
+    : t('pilot.result.check.byHand', '{n} ballots could only be opened by the people who cast them, so this check cannot see what they say. The totals fit all the others.', { n });
+
 /** What a count that matched has checked, no more than it did. Not "just now": a finished check is kept, so it may be an earlier one. */
-export const checkedText = (t: TFunction, ballots: number): string =>
-  t('pilot.result.check.ballots', 'Your browser checked the {n} ballots served here: each has a valid proof against the voters’ list, none counts twice, and they add up to the totals shown.', { n: ballots });
+export const checkedText = (t: TFunction, ballots: number, byHand = 0): string => byHand > 0
+  ? `${t('pilot.result.check.proofs', 'Your browser checked the {n} ballots served here: each has a valid proof against the voters’ list, and none counts twice.', { n: ballots })} ${byHandText(t, byHand)}`
+  : t('pilot.result.check.ballots', 'Your browser checked the {n} ballots served here: each has a valid proof against the voters’ list, none counts twice, and they add up to the totals shown.', { n: ballots });
 
 /** What a count made in this browser cannot tell. Always shown beside the count. */
 export const cannotTellText = (t: TFunction): string =>

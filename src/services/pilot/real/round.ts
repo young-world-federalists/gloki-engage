@@ -28,6 +28,7 @@ import {
   ensureBallotPaper, paperPlace as placeOfPaper, readPapers, secretVoteAvailable, takeBallotPaper,
 } from '../../contracts/secretBallot';
 import { secretVoteOpenIn } from '../../openSecretVotes';
+import { voteClockReady, voteNow } from '../../pathway/voteClock';
 import { findDigitalAgentContract, readDigitalAgentProfile } from '../../../components/identity/agent/digitalAgentContract';
 import { agentInRequest } from '../../../utils/joinRequest';
 import { withoutPledges } from '../../pathway/pledges';
@@ -63,6 +64,7 @@ const BY_CODE = new Map<string | undefined, string>([
   ['no-answer', 'no answer came, so nobody knows whether it went through'],
   ['other-account', 'it was approved with another account'],
   ['unreachable', 'the server could not be reached'],
+  ['clock', 'the date or time of this device is wrong, so the server turned it away'],
 ]);
 
 /** What the node, the contracts and the approval page say, as codes. The first match counts. */
@@ -153,6 +155,8 @@ async function readIssue(issue: HostedContract): Promise<IssueState> {
   const [details, properties, roles] = (await Promise.all([
     issue.read({ name: 'get_details' }), issue.read({ name: 'get_properties' }), issue.read({ name: 'get_roles' }),
   ])) as [Record<string, unknown>, Record<string, string>, Record<string, unknown>];
+  // What is read here decides whether writing or voting is over (`phaseFrom`, `openForWriting`).
+  await voteClockReady();
   return {
     title: String(details.description ?? ''),
     brief: String(details.explanation ?? ''),
@@ -202,14 +206,14 @@ function recordRefOf(v: Record<string, unknown> | null): RecordRef | null {
 function phaseFrom(state: IssueState, settings: RoundSettings): RoundPhase {
   if (recordRefOf(parsed(state.properties[RECORD_PROPERTY]))) return 'result';
   if (!state.properties[BALLOT_PROPERTY]) return 'writing';
-  return Date.now() < Date.parse(settings.voteCloses) ? 'voting' : 'counting';
+  return voteNow() < Date.parse(settings.voteCloses) ? 'voting' : 'counting';
 }
 
 /** The round's rules, while writing is open: drafts, revisions, co-signatures given and taken back, and comments. */
 async function openForWriting(issue: HostedContract): Promise<RoundSettings> {
   const state = await readIssue(issue);
   const settings = settingsOf(state);
-  if (phaseFrom(state, settings) !== 'writing' || Date.now() >= Date.parse(settings.joinBy)) {
+  if (phaseFrom(state, settings) !== 'writing' || voteNow() >= Date.parse(settings.joinBy)) {
     throw pilotError('writing-closed', 'writing has closed');
   }
   return settings;
@@ -305,6 +309,7 @@ interface Look {
   unread: unknown[];
 }
 
+const wrongClock = (err: unknown): boolean => thrownCode(err) === 'clock';
 const isGone = (err: unknown): boolean => /no such contract/i.test(messageOf(err));
 
 /** One read per issue the community lists; an issue whose node does not answer is left out and noted. */
@@ -332,6 +337,9 @@ async function roundsOf(community: string): Promise<Look> {
 function roundsIn(looks: Look[]): RoundSummary[] {
   const rounds = looks.flatMap((l) => l.rounds);
   const unread = looks.flatMap((l) => l.unread);
+  // Turned away for this device's clock: the server did answer, and `coded` says what is wrong.
+  const clock = unread.find(wrongClock);
+  if (rounds.length === 0 && clock) throw clock;
   if (rounds.length === 0 && unread.length > 0) throw pilotError('unreachable', 'the rounds could not be read', unread[0]);
   return rounds;
 }
@@ -457,9 +465,10 @@ function noteAsk(key: string, waiting: boolean): void {
 
 /**
  * Never asked again by itself, and told as it is: approved as someone else in the node's window (it would only
- * open again), or sent without an answer (it may have gone through, and each wait takes minutes).
+ * open again), sent without an answer (it may have gone through, and each wait takes minutes), or turned away for
+ * this device's clock.
  */
-const endsHere = (err: unknown): boolean => ['other-account', 'no-answer'].includes(thrownCode(err) ?? '');
+const endsHere = (err: unknown): boolean => ['other-account', 'no-answer', 'clock'].includes(thrownCode(err) ?? '');
 
 /** A node that has just joined is still replaying the community's history: its first answers can be refusals. */
 async function onceReplayed<T>(ask: () => Promise<T>): Promise<T> {
@@ -484,7 +493,8 @@ export function membership(ref: RoundRef): Promise<Membership> {
       triedAt.set(key, Date.now());
       try {
         await join(ref.community, hostOf(ref), COMMUNITY, { quiet: true });
-      } catch {
+      } catch (err) {
+        if (wrongClock(err)) throw err;
         return 'stranger'; // still refused, or the node did not answer: asked again next time
       }
       justJoined = true;

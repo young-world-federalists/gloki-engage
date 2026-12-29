@@ -25,13 +25,15 @@ interface ReceiptStepProps {
   onAdd?: () => void;
   /** Sends these ballots again: offered while voting is open, for ballots that should have been on the ledger by now. */
   onAgain?: (kinds: BallotKind[]) => void;
+  /** The boxes said that voting has closed, before this page read it so: nothing can be sent any more. */
+  tooLate?: boolean;
   /** Sending again was just tried and did not reach both boxes. */
   stillAway?: boolean;
   /** The last Send met ballots this device had sent before. */
   before?: boolean;
 }
 
-const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, drafts, credits, closesAt, closed, onAdd, onAgain, stillAway, before }) => {
+const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, drafts, credits, closesAt, closed, onAdd, onAgain, tooLate, stillAway, before }) => {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const [shown, setShown] = useState(false);
@@ -77,14 +79,16 @@ const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, dra
       {!closed && overdue.length > 0 && (
         <Banner tone="warning">
           <p className={styles.reason}>
-            {stillAway
+            {tooLate
+              ? t('pilot.vote.receipt.tooLate', 'Voting closed before a ballot could be sent again. A ballot box took it earlier, so it may still be counted. This page will say so once it has read the closed vote.')
+              : stillAway
               ? t('pilot.vote.receipt.stillAway', 'Sending again did not reach both ballot boxes. Wait a minute, then try once more. It cannot count twice.')
               : t('pilot.vote.receipt.late', 'A ballot should have reached the public record by now and has not. Send it again before voting closes. It cannot count twice.')}
           </p>
           {onAgain && <Button variant="secondary" onClick={() => onAgain(overdue.map((r) => r.kind))}>{t('pilot.vote.failed.again', 'Send again')}</Button>}
         </Banner>
       )}
-      {!closed && <PasteCodes roundRef={roundRef} kinds={overdue.map((r) => r.kind)} />}
+      {!closed && !tooLate && <PasteCodes roundRef={roundRef} kinds={overdue.map((r) => r.kind)} />}
 
       <Card className={styles.receipts}>
         <ul className={styles.codes}>

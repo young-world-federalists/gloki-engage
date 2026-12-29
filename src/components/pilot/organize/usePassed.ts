@@ -1,16 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { voteNow } from '../../../services/pathway/voteClock';
+import { useVoteTime } from '../shared/voteTime';
 
 /** A longer wait than this overflows a browser's timer; the page is not left open for so long. */
 const LONGEST = 2 ** 31 - 1;
 
-/** Whether a moment (milliseconds) has come; the page shows again when it does. */
+/** Whether a moment (milliseconds) has come, by the vote's clock; the page shows again when it does. */
 export function usePassed(at: number): boolean {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, look] = useVoteTime();
   const passed = now >= at;
   useEffect(() => {
     if (passed || Number.isNaN(at)) return;
-    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(Math.max(at - Date.now(), 0) + 50, LONGEST));
+    const timer = window.setTimeout(look, Math.min(Math.max(at - voteNow(), 0) + 50, LONGEST));
     return () => window.clearTimeout(timer);
-  }, [at, passed]);
+  }, [at, passed, now, look]);
   return passed;
 }

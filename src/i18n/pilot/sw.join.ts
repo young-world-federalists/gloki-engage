@@ -74,7 +74,7 @@ const sw: Dictionary = {
   'pilot.join.signin.serverReads': "Anayeendesha seva yako anaweza kusoma unachohifadhi humo. Bado hakijasimbwa kwa njia fiche.",
   'pilot.join.signin.waitingPhone': "Idhinisha kwenye ukurasa wa seva yako kwa ufunguo wako wa kuingia. Ukurasa unajifunga wenyewe na kukurudisha hapa. Inaweza kuchukua hadi nusu dakika kabla ya kuweza kuidhinisha.",
   'pilot.join.signin.prompt': "Seva yako itafunguka na kuomba ufunguo wako wa kuingia (passkey). Gloki haifanyi hivi kamwe bila wewe.",
-  'pilot.join.signin.closed': "Hujaingia. Unaweza kujaribu tena. Kama dirisha lilionyesha hitilafu, huenda seva haifanyi kazi. Jaribu tena baada ya dakika chache.",
+  'pilot.join.signin.closed': "Hujaingia. Unaweza kujaribu tena. Kama dirisha lilionyesha hitilafu, angalia tarehe na saa ya kifaa hiki. Kama ziko sahihi, huenda seva haifanyi kazi: jaribu tena baada ya dakika chache.",
   'pilot.join.signin.unreachable': "Hatuwezi kuifikia seva",
   'pilot.join.signin.refused': "Seva haikukuingiza",
   'pilot.join.signin.refusedBody': "Jaribu tena. Kama ulichagua seva nyingine, hakiki anwani yake.",

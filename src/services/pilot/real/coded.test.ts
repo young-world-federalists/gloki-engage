@@ -37,6 +37,7 @@ const FROM_IBC = [
   ['no-answer', 'no answer from the node'],
   ['other-account', 'approved with another account'],
   ['unreachable', 'The node could not be reached in time; nothing was sent'],
+  ['clock', 'query expired, or its time is wrong: check the clock'],
 ] as const;
 
 for (const [code, message] of FROM_IBC) {
@@ -63,6 +64,9 @@ test('each of them has a sentence of its own; after a lost answer it says to loo
   assert.equal(new Set(texts).size, texts.length);
   assert.match(said('no-answer'), /do not know if it went through\. Load the page again and look before/);
   assert.match(said('other-account'), /different account.*nothing was done for this account/);
+  assert.match(said('clock'), /date or time on this device.*automatic/);
+  assert.doesNotMatch(said('clock'), /connection/);
+  assert.equal(isUnsure('pilot/clock: x'), false);
   assert.equal(isUnsure('pilot/no-answer: x'), true);
   assert.equal(isUnsure('pilot/unreachable: x'), false);
 });

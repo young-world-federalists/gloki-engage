@@ -147,6 +147,20 @@ const fr: Dictionary = {
   'pilot.vote.start.why': "Pourquoi deux bulletins, et où vont-ils ?",
   'pilot.vote.receipt.kept': "Vos choix sont conservés dans ce navigateur. Toute personne qui l’utilise sur cet appareil peut les ouvrir ici.",
   'pilot.vote.noPaper.neither': "Si aucun de ces cas n’est le vôtre, prévenez la personne qui organise. Vous ne figurez peut-être pas sur la liste des votants.",
+  'pilot.vote.late.both': "Le vote s’est terminé avant l’arrivée de vos deux bulletins.",
+  'pilot.vote.late.one': "Le vote s’est terminé avant l’arrivée de ce bulletin : {ballot}.",
+  'pilot.vote.late.bothBody': "Les urnes n’acceptent plus de bulletins pour ce vote. D’après cet appareil, aucun des deux n’est compté. Les renvoyer n’y changerait rien.",
+  'pilot.vote.late.oneBody': "Les urnes n’acceptent plus de bulletins pour ce vote. D’après cet appareil, ce bulletin n’est pas compté. Le renvoyer n’y changerait rien.",
+  'pilot.vote.late.deciding': "C’est le bulletin qui décide.",
+  'pilot.vote.late.comparison': "Il sert seulement à comparer. Votre bulletin qui décide est arrivé.",
+  'pilot.vote.receipt.tooLate': "Le vote s’est terminé avant qu’un bulletin ait pu être renvoyé. Une urne l’avait reçu plus tôt : il peut donc encore être compté. Cette page le dira quand elle aura lu le vote terminé.",
+  'pilot.vote.badList.title': "On ne peut pas se fier à la liste des votants de ce tour",
+  'pilot.vote.badList.body': "La liste que cet appareil a reçue contient deux fois la même personne. Cet appareil ne prépare donc pas de bulletin.",
+  'pilot.vote.badList.next': "Dites à la personne qui organise que vous voyez cette page, et ne votez pas pour le moment.",
+  'pilot.vote.unknownVoter.title': "Cet appareil ne peut pas encore vérifier la liste des votants",
+  'pilot.vote.unknownVoter.body': "La liste contient une personne que cet appareil ne connaît pas. Sa copie de la communauté n’est peut-être pas à jour.",
+  'pilot.vote.unknownVoter.next': "Vérifiez à nouveau dans quelques minutes. Si ce message reste, prévenez la personne qui organise, et ne votez pas tant qu’il est affiché.",
+  'pilot.vote.late.refused': "Celui-ci n’a pas été accepté depuis cet appareil : {ballot}. Si vous avez voté sur un autre appareil, ce bulletin-là peut encore être compté.",
 };
 
 export default fr;

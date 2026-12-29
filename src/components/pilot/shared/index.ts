@@ -7,6 +7,7 @@ export { default as Person } from './Person';
 export { default as FlagStrip } from './FlagStrip';
 export { default as Countdown } from './Countdown';
 export { whenText } from './when';
+export { useVoteTime } from './voteTime';
 export { default as CopyBox } from './CopyBox';
 export { default as Section } from './Section';
 export { useLoad } from './useLoad';

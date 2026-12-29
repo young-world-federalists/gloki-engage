@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ChartNoAxesColumn, PenLine, Smartphone, Vote } from 'lucide-react';
 import { Banner, Button } from '../../shared';
-import { PaperInfo, WhatIs, whenText } from '../shared';
+import { PaperInfo, WhatIs, useVoteTime, whenText } from '../shared';
 import { useI18n } from '../../../i18n';
 import { inAppBrowser, type Invite } from '../../../services/pilot';
 import { creditLine, standingOf } from '../result/site';
@@ -23,7 +23,7 @@ const isPast = (iso: string, now: number) => iso !== '' && Date.parse(iso) <= no
  */
 const InviteWelcome: React.FC<{ invite: Invite; link: string; personal: boolean; member?: boolean; onContinue: () => void }> = ({ invite, link, personal, member, onContinue }) => {
   const { t, locale } = useI18n();
-  const [now] = useState(() => Date.now());
+  const [now] = useVoteTime();
   const inApp = inAppBrowser(navigator.userAgent, window.matchMedia('(display-mode: standalone)').matches) !== null;
   // Gloki on the home screen (26 Dec 2026): on an iPhone the icon keeps its own ballot paper, so it
   // comes before joining; on Android it shares the browser's, so it is only offered.

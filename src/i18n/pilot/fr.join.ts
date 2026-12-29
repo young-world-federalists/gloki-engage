@@ -74,7 +74,7 @@ const fr: Dictionary = {
   'pilot.join.signin.serverReads': "La personne qui gère votre serveur peut lire ce que vous y enregistrez. Ce n’est pas encore chiffré.",
   'pilot.join.signin.waitingPhone': "Approuvez sur la page de votre serveur avec votre clé d’accès. Elle se ferme d’elle-même et vous ramène ici. Il peut falloir jusqu’à une demi-minute avant de pouvoir approuver.",
   'pilot.join.signin.prompt': "Votre serveur va s’ouvrir et demander votre clé d’accès (passkey). Gloki ne le fait jamais sans vous.",
-  'pilot.join.signin.closed': "La connexion n’a pas été faite. Vous pouvez réessayer. Si la fenêtre affichait une erreur, le serveur est peut-être en panne. Réessayez dans quelques minutes.",
+  'pilot.join.signin.closed': "La connexion n’a pas été faite. Vous pouvez réessayer. Si la fenêtre affichait une erreur, vérifiez la date et l’heure de cet appareil. Si elles sont justes, le serveur est peut-être en panne : réessayez dans quelques minutes.",
   'pilot.join.signin.unreachable': "Nous n’arrivons pas à joindre le serveur",
   'pilot.join.signin.refused': "Le serveur n’a pas ouvert votre session",
   'pilot.join.signin.refusedBody': "Réessayez. Si vous avez choisi un autre serveur, vérifiez son adresse.",
