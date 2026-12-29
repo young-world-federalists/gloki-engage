@@ -33,6 +33,7 @@ import {
   votePlanFor,
   type VotePlanRead,
 } from '../../../services/pathway/plan';
+import { voteNow } from '../../../services/pathway/voteClock';
 import { useContractSync } from '../../collaboration/flows/shared/useContractSync';
 import { useIssueSnapshot, type LiveIssueSnapshot } from '../../../hooks/useIssueSnapshot';
 import { useIssueMoverDetail } from '../../../hooks/useIssueMovers';
