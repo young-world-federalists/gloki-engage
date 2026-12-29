@@ -33,6 +33,12 @@ It **can see**:
   left out as their own;
 - the times of scheduled messages, which include when votes close.
 
+The push services see less: that a device got something from this relay, and when.
+Each message carries a `Topic`, so that a later one takes the place of an earlier
+one. The relay makes it for each device with a secret of that device, so push
+services cannot tell from it which devices share a mailbox. They can still
+compare times: the devices of one mailbox get a message at about the same moment.
+
 The program writes none of the network addresses or send times down, but whoever
 runs the machine could change the program so that it does.
 
@@ -57,7 +63,7 @@ runs"). If yours does too, follow "Next to a node or a ballot box" below.
 A registration lasts 60 days unless renewed. One mailbox holds 400 devices and
 sends 12 messages a day, and 12 scheduled ones. One device gets 8 notices a day over all its mailboxes,
 2 of them kept for scheduled ones. A mailbox holds 40 scheduled messages, at most
-35 days ahead. One network address may make 60 requests a minute,
+35 days ahead; one for later is not kept, and removes the one it was to replace. One network address may make 60 requests a minute,
 and add 200 registrations and 100 scheduled messages a day. Over all
 mailboxes there is room for 50000 registrations and 20000 scheduled messages.
 The daily counts (of addresses, only a scrambled form) are kept in memory and start again when the relay restarts.

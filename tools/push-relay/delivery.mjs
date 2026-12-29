@@ -123,7 +123,10 @@ export function makeDelivery({ store, limits, authorize, clock }) {
       const payload = JSON.stringify({ m: mailbox, s: sealed });
       for (const [reg, device] of shuffled(box.regs)) {
         if (reg === except || device.exp * 1000 <= clock() || queue.length >= limits.maxQueue) continue;
-        if (take(device.endpoint, scheduled)) queue.push({ mailbox, reg, endpoint: device.endpoint, payload, ttl, topic: collapse });
+        // A topic of the device's own, made with a key its push service never gets. The same one for every
+        // device would show the push services which devices share a mailbox.
+        const topic = keyedHash(device.auth, collapse).slice(0, 32);
+        if (take(device.endpoint, scheduled)) queue.push({ mailbox, reg, endpoint: device.endpoint, payload, ttl, topic });
       }
       pump();
     },
