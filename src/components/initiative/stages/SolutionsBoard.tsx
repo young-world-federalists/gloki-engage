@@ -372,14 +372,20 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
   // ─── The list ───────────────────────────────────────────────────────────────
   const proposalList = useMemo(
     () => Object.values(proposals).sort((a, b) => timeOf(a.timestamp) - timeOf(b.timestamp)),
+  // Two reads can overlap on a slow line: an answer older than the one shown is left out.
+  const readsAsked = useRef(0);
+  const readShown = useRef(0);
     [proposals],
   );
+    const asked = ++readsAsked.current;
   const backersOf = useMemo(() => {
     const out: Record<string, string[]> = {};
     for (const [backer, backed] of Object.entries(backings)) {
       for (const [id, yes] of Object.entries(backed ?? {})) if (yes === true) (out[id] ??= []).push(backer);
     }
     return out;
+      if (asked < readShown.current) return;
+      readShown.current = asked;
   }, [backings]);
   const iBack = (id: string): boolean => !!publicKey && (backersOf[id] ?? []).some((k) => same(k, publicKey));
   const isMine = useCallback((p: Proposal) => !!publicKey && same(p.author, publicKey), [publicKey]);
@@ -544,11 +550,11 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
     if (!serverUrl || !publicKey || !contractId || !canAct) return;
     setTogglingId(proposalId);
     // At once on screen; put back if the write fails.
-    const was = backings;
     const backed = iBack(proposalId);
-    setBackings((b) => {
+    const readBefore = readShown.current;
+    const show = (yes: boolean) => setBackings((b) => {
       const mineKey = Object.keys(b).find((k) => same(k, publicKey)) ?? publicKey;
-      return { ...b, [mineKey]: { ...(b[mineKey] ?? {}), [proposalId]: !backed } };
+      return { ...b, [mineKey]: { ...(b[mineKey] ?? {}), [proposalId]: yes } };
     });
     try {
       if (backed) await api.withdrawApproval(serverUrl, publicKey, contractId, proposalId);
@@ -556,7 +562,8 @@ const SolutionsBoard: React.FC<SolutionsBoardProps> = ({
       if (isDemoDataMode()) await fetchData();
       onWrote?.();
     } catch (err) {
-      setBackings(was);
+      // This one alone: other backings may have arrived meanwhile. A read since then has it right already.
+      if (readShown.current === readBefore) show(backed);
       fail('SolutionsBoard', err, 'mechanisms.approval.failed', 'We could not confirm that this was saved. {detail}');
     } finally {
       setTogglingId(null);
