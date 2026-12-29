@@ -4,7 +4,7 @@ import CollaborationFullView from '../../components/collaboration/CollaborationF
 import SuggestionDmView from '../../components/collaboration/SuggestionDmView';
 import { useAppSelector } from '../../store/hooks';
 import { getInitiative } from '../../services/contracts/initiative';
-import { registerInitiativeHost } from '../../services/contracts/glokiEngageInitiative';
+import { registerInitiativeHost, releaseInitiativeHost } from '../../services/contracts/glokiEngageInitiative';
 import { useT } from '../../i18n';
 import { isDemoDataMode } from '../../services/dataMode';
 import type { InitiativeData } from '../../types/initiative';
@@ -115,13 +115,18 @@ const IssueRoute: React.FC<{
     if (demo || !publicKey) return undefined;
     let cancelled = false;
     void issueAccess(publicKey, communityId, issueId, linkHost(linkServer, linkAgent)).then((access) => {
-      if (cancelled) return;
+      if (cancelled) {
+        // Finding the issue also sent its calls to this community's node.
+        releaseInitiativeHost(issueId, communityId);
+        return;
+      }
       // A kept answer: another community's page may have sent the issue's calls to its own node since.
       if (access.kind === 'open') registerInitiativeHost(issueId, access.host.server, access.host.agent, communityId);
       setAnswer({ key, access });
     });
     return () => {
       cancelled = true;
+      releaseInitiativeHost(issueId, communityId);
     };
   }, [demo, publicKey, communityId, issueId, linkServer, linkAgent, key]);
 

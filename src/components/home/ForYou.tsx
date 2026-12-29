@@ -26,7 +26,7 @@ import MessagesLine from './MessagesLine';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import { isDemoDataMode } from '../../services/dataMode';
 import { deviceStorage, readLastSeen, seenScope } from '../../services/lastSeen';
-import { homeBaseline, homeNews, nothingNeedsReader, notesSince, readHomeSeen, writeHomeSeen, type HomeNews, type HomeSeen } from '../../services/homeSeen';
+import { homeBaseline, homeNews, linesNow, nothingNeedsReader, notesSince, readHomeSeen, writeHomeSeen, type HomeNews, type HomeSeen } from '../../services/homeSeen';
 import { readPledgeDues, type PledgeDue } from '../../services/pledgeDue';
 import { readResultTodos, resultTodoLine } from '../../services/resultTodo';
 import { dayOf, dayWords } from '../../services/pathway/pledges';
@@ -251,7 +251,7 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe, complete = false }) => {
   const calm = nothingNeedsReader({
     complete,
     waiting: yours + unread,
-    active: active.map((i) => ({ read: !!lines[i.id]?.read, secret: !!lines[i.id]?.line?.secret })),
+    active: linesNow(active.map((i) => i.id), probe, lines),
   });
   const cut = (n: number) => Math.max(n - MAX_TURNS, 0);
   const moreYours = cut(turns.length) + cut(overdue.length) + cut(owed.length);

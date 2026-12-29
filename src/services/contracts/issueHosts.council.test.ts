@@ -9,9 +9,9 @@ globalThis.localStorage = memoryStorage();
 const ISSUE = '0x155e';
 const HARBOUR = '0xAA';
 const VALLEY = '0xBB';
-const lists: Record<string, { address: string; agent: string; contract: string }[]> = {
-  [HARBOUR]: [{ address: 'https://sam.test', agent: '0xSam', contract: ISSUE }],
-  [VALLEY]: [{ address: 'https://eve.test', agent: '0xEve', contract: ISSUE }],
+const lists: Record<string, { address: string; agent: string; contract: string; at?: number }[]> = {
+  [HARBOUR]: [{ address: 'https://sam.test', agent: '0xSam', contract: ISSUE, at: 100 }],
+  [VALLEY]: [{ address: 'https://eve.test', agent: '0xEve', contract: ISSUE, at: 200 }],
 };
 let reader = '0xme';
 const asked: string[] = [];
@@ -21,6 +21,7 @@ const nothing = () => {};
 interface Hosts {
   registerInitiativeHost(issue: string, address: string, agent: string, community?: string): void;
   registerListedInitiatives(community: string, refs: (typeof lists)[string]): void;
+  releaseInitiativeHost(issue: string, community: string): void;
   isHostedFrom(community: string, issue: string): boolean;
   hostFromCommunity(community: string, issue: string): boolean;
 }
@@ -29,7 +30,7 @@ const hosts = await loadStubbed<Hosts>('./glokiEngageInitiative.ts', import.meta
     NO_PASS: 'none', addInitiative: nothing, communityAccess: nothing, expectIssue: nothing, getInitiativeRefs: nothing,
     issuePass: async (community: string) => `pass of ${community}`,
     listedHost: (community: string, issue: string) => {
-      const ref = lists[community]?.find((r) => r.contract === issue);
+      const ref = Object.entries(lists).find(([id]) => id.toLowerCase() === community.toLowerCase())?.[1].find((r) => r.contract === issue);
       return ref ? { server: ref.address, agent: ref.agent } : null;
     },
   },
@@ -93,4 +94,23 @@ test('a community moves its own listing, and another reader starts afresh', asyn
   reader = '0xother';
   readList(VALLEY);
   assert.equal(await goesTo(), EVE);
+});
+
+test('with no page on it, the community that listed the issue first says where it is, whichever list is read first', async () => {
+  reader = '0xthird';
+  readList(VALLEY);
+  readList(HARBOUR);
+  readList(VALLEY);
+  assert.match(await goesTo(), /^https:\/\/sam\.test /);
+});
+
+test('a page of the later listing holds the issue only while it is open', async () => {
+  openIn(VALLEY);
+  readList(HARBOUR);
+  readList(VALLEY);
+  readList(HARBOUR);
+  hosts.releaseInitiativeHost(ISSUE, HARBOUR);
+  assert.equal(await goesTo(), EVE);
+  hosts.releaseInitiativeHost(ISSUE, VALLEY);
+  assert.match(await goesTo(), /^https:\/\/sam\.test /);
 });

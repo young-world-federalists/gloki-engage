@@ -136,6 +136,31 @@ export function notesSince(
 }
 
 /**
+ * Whether the two secret ballots of a pilot round may still be open, from its settings alone (the issue
+ * property `pilot_round`): until its closing time, and for settings that cannot be read. The same for every member.
+ */
+export function roundMayBeOpen(settings: string, now: number): boolean {
+  try {
+    const closes = Date.parse(String((JSON.parse(settings) as { voteCloses?: unknown }).voteCloses));
+    return !(closes <= now);
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * What home knows of the lines of the issues that are not at their result. A line read earlier of an issue
+ * home no longer reads (`probed`) counts as not read: the issue may have moved to a secret vote since.
+ */
+export function linesNow(
+  active: readonly string[],
+  probed: readonly string[],
+  lines: Readonly<Record<string, { read: boolean; line: { secret: boolean } | null }>>,
+): { read: boolean; secret: boolean }[] {
+  return active.map((id) => ({ read: probed.includes(id) && !!lines[id]?.read, secret: !!lines[id]?.line?.secret }));
+}
+
+/**
  * Whether home may say "Nothing needs you now.": every list arrived (`complete`), nothing waits for the
  * reader, every issue not at its result was read, and no secret vote is on. Home cannot know whether the
  * reader voted in a secret vote, and must not: the line is withheld from everyone alike.

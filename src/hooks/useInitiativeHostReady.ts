@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { fetchCollaborations } from '../store/slices/communitiesSlice';
-import { hostFromCommunity, isHostedFrom } from '../services/contracts/glokiEngageInitiative';
+import { hostFromCommunity, isHostedFrom, releaseInitiativeHost } from '../services/contracts/glokiEngageInitiative';
 import { isDemoDataMode } from '../services/dataMode';
 
 /**
@@ -34,6 +34,13 @@ export function useInitiativeHostReady(communityId: string | undefined, initiati
       cancelled = true;
     };
   }, [known, communityId, initiativeId, page, serverUrl, publicKey, dispatch]);
+
+  // While the page is open no other community's list moves the issue; afterwards the lists go by the first listing.
+  useEffect(() => {
+    if (!communityId || !initiativeId || isDemoDataMode()) return undefined;
+    hostFromCommunity(communityId, initiativeId);
+    return () => releaseInitiativeHost(initiativeId, communityId);
+  }, [communityId, initiativeId]);
 
   return { ready: known || !!settled, listError: known ? undefined : settled?.listError };
 }

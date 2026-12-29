@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byClose, orLater, stageAndClose } from './issueReads.ts';
+import { byClose, oneAtATime, orLater, stageAndClose } from './issueReads.ts';
 import { voteRules } from './pathway/decisions.ts';
 import { STAGE_LOG_PROPERTY, VOTE_PLAN_PROPERTY, stageLogValue, votePlanValue } from './pathway/plan.ts';
 import type { VotePlanV1 } from '../types/pathway';
@@ -50,4 +50,32 @@ test('the vote that closes next is first; no date, or one that has passed, comes
   const list = [null, iso(48), iso(1), iso(12), undefined, iso(24)];
   assert.deepEqual([...list].sort((a, b) => byClose(a, b, Date.parse(iso(2)))).slice(0, 3), [iso(12), iso(24), iso(48)]);
   assert.equal(byClose(null, undefined, 0), 0);
+});
+
+test('one read at a time per list: a burst makes one more read, begun after the first ended', async () => {
+  const reads = oneAtATime<string>();
+  const ends: ((answer: string | Error) => void)[] = [];
+  const read = () => new Promise<string>((yes, no) => ends.push((a) => (a instanceof Error ? no(a) : yes(a))));
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const first = reads('a', read);
+  const burst = [reads('a', read), reads('a', read), reads('a', read)];
+  const other = reads('b', read);
+  assert.equal(ends.length, 2);
+  ends[0]('old');
+  ends[1]('b');
+  assert.equal(await first, 'old');
+  assert.equal(await other, 'b');
+  await tick();
+  assert.equal(ends.length, 3);
+  // Asked while that one is out: one more again. A failed read stops nobody.
+  const later = reads('a', read);
+  ends[2](new Error('down'));
+  for (const b of burst) await assert.rejects(b, /down/);
+  await tick();
+  assert.equal(ends.length, 4);
+  ends[3]('new');
+  assert.equal(await later, 'new');
+  await tick();
+  void reads('a', read);
+  assert.equal(ends.length, 5);
 });

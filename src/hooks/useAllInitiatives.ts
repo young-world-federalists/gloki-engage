@@ -15,6 +15,7 @@ import { displayNameFor } from '../utils/displayName';
 import { useI18n } from '../i18n';
 import { pathStage, waitsForMovers } from '../services/pathway/shortPath';
 import { stepOf } from '../components/initiative/IssueCard.facts';
+import { oncePerIssue } from '../services/contracts/issueListing';
 import type { Collaboration } from '../services/contracts/community';
 
 // Who has seen every list load once (person and data layer): their feeds never spin again.
@@ -140,7 +141,8 @@ export function useAllInitiatives(): UseAllInitiativesResult {
         }
       }
     }
-    return result.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    // One that two of the reader's communities list shows once, under the first that listed it.
+    return oncePerIssue(result).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   }, [communityContracts, communityCollaborations, communityProperties, profiles, locale]);
 
   // Resolve each initiative's pipeline stage into the SAME Redux slot
@@ -239,10 +241,11 @@ export function useAllInitiatives(): UseAllInitiativesResult {
     [communityContracts, communityCollaborations, collaborationsLoading],
   );
   // Issues a list named that did not load (their starter's node is off, or slow), and issues whose step did not.
-  const partIds = useMemo(
-    () => communityContracts.filter((c) => (collaborationsMissing[c.id]?.length ?? 0) > 0).map((c) => c.id),
-    [communityContracts, collaborationsMissing],
-  );
+  // One that loaded through another community that lists it is there.
+  const partIds = useMemo(() => {
+    const here = new Set(baseInitiatives.map((i) => i.id.toLowerCase()));
+    return communityContracts.filter((c) => collaborationsMissing[c.id]?.some((id) => !here.has(id.toLowerCase()))).map((c) => c.id);
+  }, [communityContracts, collaborationsMissing, baseInitiatives]);
   const stageless = useMemo(
     () => baseInitiatives.filter((i) => reduxStages[i.id] === '_unknown').map((i) => i.id),
     [baseInitiatives, reduxStages],

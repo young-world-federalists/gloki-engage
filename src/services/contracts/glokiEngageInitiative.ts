@@ -20,6 +20,7 @@ import { currentAgent, deploy, read, write, writesSeen, type ContractHost, type 
 import { unchangedBy } from './issueWrites';
 import { afterIssueWrite } from '../push/onWrite';
 import { INITIATIVE } from '../contractSources';
+import { isFirstHome, type IssueHomes } from './issueListing';
 import { errorCode } from '../errorText';
 import { settleWrite, writeOutcome, type Settled } from '../lostAnswer';
 import { forgetStarted, keepStarted, readStarted, sameDetails, type StartKey, type StartedIssue } from './startedIssue';
@@ -530,9 +531,28 @@ function ballot(b: Row | undefined): Record<string, number> {
 
 // One adapter per issue, node, agent and community: it keeps what it learned
 // (the issue's parts, its pass), and pages register an issue on every render.
-const registered = new Map<string, { as: string; communityId: string; listed: boolean; reader: string | null }>();
+// `page`: a page or an act went by it, not only a list read in the background.
+const registered = new Map<string, { as: string; communityId: string; listed: boolean; reader: string | null; page: boolean }>();
 
 const lower = (text: string | undefined): string => (text ?? '').toLowerCase();
+
+// Which of the reader's communities listed each issue first, of the lists read so far.
+let firstHomes: { reader: string | null; homes: IssueHomes } = { reader: null, homes: new Map() };
+function homesOfReader(): IssueHomes {
+  if (firstHomes.reader !== currentAgent()) firstHomes = { reader: currentAgent(), homes: new Map() };
+  return firstHomes.homes;
+}
+
+function registerHost(contractId: string, address: string, agent: string, communityId: string | undefined, page: boolean): void {
+  if (isDemoContract(contractId) || !/^https?:\/\//.test(address) || !agent) return;
+  const as = [address, agent, communityId ?? ''].join(' ');
+  const host = communityId ? listedHost(communityId, contractId) : null;
+  const listed = !!host && host.server === address && lower(host.agent) === lower(agent);
+  const known = registered.get(contractId)?.as === as;
+  registered.set(contractId, { as, communityId: lower(communityId), listed, reader: currentAgent(), page });
+  if (known) return;
+  registerHostedContract(contractId, initiativeAdapter(contractId, { server: address, agent }, INITIATIVE, () => ({}), communityId));
+}
 
 /**
  * Records where an initiative lives, so the flows' calls reach it, and which
@@ -541,27 +561,33 @@ const lower = (text: string | undefined): string => (text ?? '').toLowerCase();
  * issue in this community: it replaces what another community said.
  */
 export function registerInitiativeHost(contractId: string, address: string, agent: string, communityId?: string): void {
-  if (isDemoContract(contractId) || !/^https?:\/\//.test(address) || !agent) return;
-  const as = [address, agent, communityId ?? ''].join(' ');
-  const host = communityId ? listedHost(communityId, contractId) : null;
-  const listed = !!host && host.server === address && lower(host.agent) === lower(agent);
-  const known = registered.get(contractId)?.as === as;
-  registered.set(contractId, { as, communityId: lower(communityId), listed, reader: currentAgent() });
-  if (known) return;
-  registerHostedContract(contractId, initiativeAdapter(contractId, { server: address, agent }, INITIATIVE, () => ({}), communityId));
+  registerHost(contractId, address, agent, communityId, true);
 }
 
 /**
  * The same for every issue of a community's list, as lists read them in the background. Two communities
- * can list one issue at different nodes: the listing a page went by, or the first one read, stays, so
- * another community's list never moves an issue under an open page.
+ * can list one issue at different nodes: the listing a page went by stays, so another community's list
+ * never moves an issue under an open page. With no page on it, the community that listed it first says
+ * where it is kept, whichever list is read first: a later listing may name a node that does not hold it.
  */
-export function registerListedInitiatives(communityId: string, refs: { address: string; agent: string; contract: string }[]): void {
+export function registerListedInitiatives(communityId: string, refs: { address: string; agent: string; contract: string; at?: number }[]): void {
   for (const ref of refs) {
+    const first = isFirstHome(homesOfReader(), lower(communityId), ref);
     const there = registered.get(ref.contract);
-    if (there?.listed && there.communityId !== lower(communityId) && there.reader === currentAgent()) continue;
-    registerInitiativeHost(ref.contract, ref.address, ref.agent, communityId);
+    const own = there?.communityId === lower(communityId);
+    if (there?.listed && !own && there.reader === currentAgent() && (there.page || !first)) continue;
+    registerHost(ref.contract, ref.address, ref.agent, communityId, own && !!there?.page);
   }
+}
+
+/** The page that went by this community's listing is gone: the lists read the issue where it was listed first again. */
+export function releaseInitiativeHost(contractId: string, communityId: string): void {
+  const there = registered.get(contractId);
+  if (!there?.page || there.communityId !== lower(communityId)) return;
+  there.page = false;
+  const home = homesOfReader().get(lower(contractId))?.community;
+  const host = home && home !== there.communityId ? listedHost(home, contractId) : null;
+  if (host) registerHost(contractId, host.server, host.agent, home, false);
 }
 
 /** Whether calls to the issue go where this community, and no other, says it is kept. */
