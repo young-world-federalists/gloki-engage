@@ -3,6 +3,7 @@ import { Button } from '../shared';
 import { useT } from '../../i18n';
 import { useFailure } from '../../hooks/useFailure';
 import { openWithCode, type TurningOn } from '../../services/messages';
+import { focusMainOnLeave } from '../../utils/focusMain';
 import { useStartAgain } from './useStartAgain';
 import styles from './Messages.module.scss';
 
@@ -37,7 +38,7 @@ const CodeEntry: React.FC<CodeEntryProps> = ({ onOpened, onCode }) => {
   };
 
   return (
-    <form className={styles.section} onSubmit={open}>
+    <form className={styles.section} onSubmit={open} ref={focusMainOnLeave}>
       <label className={styles.body} htmlFor={id}>
         {t('people.messages.enterCode', 'Enter your code to use messages here. Another phone or browser that has them then stops getting new ones.')}
       </label>

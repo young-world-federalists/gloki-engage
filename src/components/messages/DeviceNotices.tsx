@@ -7,6 +7,7 @@ import {
 } from '../../services/messages';
 import { useStartAgain } from './useStartAgain';
 import { formatDateTime } from '../../utils/formatDateTime';
+import { focusMainOnLeave } from '../../utils/focusMain';
 import styles from './Messages.module.scss';
 
 function useDeviceNotice(): DeviceNotice | null {
@@ -40,7 +41,7 @@ export const ElsewhereNotice: React.FC<{ onCode: (pending: TurningOn) => void; o
   };
 
   return (
-    <div className={styles.section}>
+    <div className={styles.section} ref={focusMainOnLeave}>
       <h2>{t('people.messages.elsewhereTitle', 'Your messages are open on another device')}</h2>
       <p className={styles.body}>
         {notice?.elsewhereSince
@@ -72,7 +73,7 @@ const DeviceNotices: React.FC<{ onCode: (pending: TurningOn) => void }> = ({ onC
           <p className={styles.body}>
             {t('people.messages.usedElsewhere', 'Another device used your messages for a time. If that was not you, start again with a new code.')}
           </p>
-          <div className={styles.actions}>
+          <div className={styles.actions} ref={focusMainOnLeave}>
             <Button variant="secondary" loading={again.busy} onClick={() => void again.ask()}>{t('people.messages.again', 'Start again')}</Button>
             <Button variant="ghost" onClick={() => void dismissNotices()}>{t('people.messages.wasMe', 'It was me')}</Button>
           </div>
@@ -85,7 +86,7 @@ const DeviceNotices: React.FC<{ onCode: (pending: TurningOn) => void }> = ({ onC
             {date && restored.whole && t('people.messages.restored', 'Your messages up to {date} are back from your copy.', { date })}
             {date && !restored.whole && t('people.messages.restoredPart', 'Your messages up to {date} are back. The rest of your copy could not be read.', { date })}
           </p>
-          <div className={styles.actions}>
+          <div className={styles.actions} ref={focusMainOnLeave}>
             <Button variant="ghost" onClick={() => void dismissNotices()}>{t('people.messages.ok', 'OK')}</Button>
           </div>
         </Banner>

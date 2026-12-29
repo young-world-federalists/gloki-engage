@@ -8,7 +8,12 @@ import { useFailure } from '../../hooks/useFailure';
 import { canWriteTo, keepWriting, listRequests, onChange, retry, sendRequest, sentRequest, status } from '../../services/messages';
 import { MAX_REQUEST_CHARS, type CanWrite, type MessagesStatus } from '../../services/messages/types';
 import { formatDateTime } from '../../utils/formatDateTime';
-import { COUNT_FROM } from './Composer';
+import { focusMain, focusMainOnLeave } from '../../utils/focusMain';
+import { coded, errorText } from '../../services/errorText';
+import { findPointer } from '../../services/people/card';
+import CharCount from './CharCount';
+import { afterSent, keepUnsent } from './unsentText';
+import { useSheetFailure } from './useSheetFailure';
 import { useBlocking } from './useBlocking';
 import { conversationPath, MESSAGES_PATH } from './paths';
 import styles from './Messages.module.scss';
@@ -22,7 +27,7 @@ const KeyWarning: React.FC<{ name: string; onKeep: () => Promise<void> }> = ({ n
       <p className={styles.body}>
         {t('people.messages.keyWarning', '{name}\u2019s key changed. This happens when someone lost their phone and their code. It can also mean someone is trying to read your messages. If you are not sure, ask {name} another way.', { name })}
       </p>
-      <div className={styles.actions}>
+      <div className={styles.actions} ref={focusMainOnLeave}>
         <Button
           variant="secondary"
           loading={busy}
@@ -38,23 +43,30 @@ const KeyWarning: React.FC<{ name: string; onKeep: () => Promise<void> }> = ({ n
 /** The first message, written on a full screen with the person's name above the box. */
 const RequestSheet: React.FC<{ peer: string; name: string; onClose: () => void; onSent: () => void }> = ({ peer, name, onClose, onSent }) => {
   const t = useT();
-  const fail = useFailure();
+  const { failure, fail, clear } = useSheetFailure();
   const me = useAppSelector((s) => s.user.publicKey) ?? '';
   // Per reader: the next person to sign in on this tab does not see it.
-  const draft = useDraft<string>(`dm.${me}`, peer, '');
+  const form = `dm.${me}`;
+  const draft = useDraft<string>(form, peer, '');
   const [sending, setSending] = useState(false);
   const [badKey, setBadKey] = useState(false);
   const id = useId();
   const length = [...draft.value].length;
   const over = length > MAX_REQUEST_CHARS;
 
+  // Once it is sent, the button that opened this can be gone.
+  useEffect(() => focusMain, []);
+
   const submit = async () => {
-    const text = draft.value.trim();
+    const written = draft.value;
+    const text = written.trim();
     if (!text || over) return;
+    clear();
     setSending(true);
     try {
       await sendRequest(peer, text);
-      draft.clear();
+      keepUnsent(form, peer, written);
+      draft.setValue((now) => afterSent(now, written));
       onSent();
     } catch (err) {
       if ((err as { code?: string }).code === 'bad-key') setBadKey(true);
@@ -64,6 +76,7 @@ const RequestSheet: React.FC<{ peer: string; name: string; onClose: () => void; 
   };
 
   const accept = async () => {
+    clear();
     try {
       await keepWriting(peer);
       setBadKey(false);
@@ -80,9 +93,12 @@ const RequestSheet: React.FC<{ peer: string; name: string; onClose: () => void; 
       title={t('people.messages.writeTo', 'Write to {name}', { name })}
       closeLabel={t('common.close', 'Close')}
       footer={
-        <Button disabled={!draft.value.trim() || over} loading={sending} onClick={submit}>
-          {t('people.messages.send', 'Send')}
-        </Button>
+        <>
+          {failure && <Banner tone="error" className={styles.failure}>{failure}</Banner>}
+          <Button disabled={!draft.value.trim() || over} loading={sending} onClick={submit}>
+            {t('people.messages.send', 'Send')}
+          </Button>
+        </>
       }
     >
       <div className={styles.stack}>
@@ -95,13 +111,12 @@ const RequestSheet: React.FC<{ peer: string; name: string; onClose: () => void; 
           rows={6}
           value={draft.value}
           onChange={(e) => draft.setValue(e.target.value)}
+          // One message only: nothing more is written while it goes.
+          readOnly={sending}
           aria-invalid={over || undefined}
+          aria-describedby={`${id}-count`}
         />
-        {length > MAX_REQUEST_CHARS - COUNT_FROM && (
-          <span className={`${styles.meta} ${over ? styles.over : ''}`} role="status">
-            {t('people.messages.count', '{n} of {max} characters', { n: length, max: MAX_REQUEST_CHARS })}
-          </span>
-        )}
+        <CharCount id={`${id}-count`} length={length} max={MAX_REQUEST_CHARS} />
         {badKey && (
           <KeyWarning name={name} onKeep={accept} />
         )}
@@ -122,6 +137,8 @@ interface Looked {
 
 async function lookAt(peer: string): Promise<Looked> {
   const [can, mine] = await Promise.all([canWriteTo(peer), status()]);
+  // No community of the reader's could say where they are: it is not their server that failed.
+  if (can === 'unreachable' && !(await findPointer(peer))) throw coded('Their node is not known', 'unreachable');
   const request = can === 'waiting' ? await sentRequest(peer) : null;
   const reopened = can === 'they-asked'
     && (await listRequests()).some((r) => r.reopened && r.from.toLowerCase() === peer.toLowerCase());
@@ -133,12 +150,17 @@ const WriteToPerson: React.FC<{ peer: string; name: string }> = ({ peer, name })
   const { t, locale } = useI18n();
   const fail = useFailure();
   const { askUnblock, alertElement } = useBlocking();
-  const [state, setState] = useState<Looked | 'failed' | null>(null);
+  const [state, setState] = useState<Looked | null>(null);
+  // Why the last look failed, or null. What was seen before stays, and so does the sheet over it.
+  const [failed, setFailed] = useState<{ err: unknown } | null>(null);
   const [writing, setWriting] = useState(false);
   const [trying, setTrying] = useState(false);
 
   const load = useCallback(
-    () => lookAt(peer).then(setState, () => setState('failed')),
+    () => lookAt(peer).then(
+      (looked) => { setState(looked); setFailed(null); },
+      (err: unknown) => setFailed({ err }),
+    ),
     [peer],
   );
 
@@ -148,8 +170,9 @@ const WriteToPerson: React.FC<{ peer: string; name: string }> = ({ peer, name })
   }, [load]);
 
   const unreachable = t('people.messages.unreachable', '{name}\u2019s server can\u2019t be reached.', { name });
-  if (state === 'failed') return <ErrorState compact message={unreachable} onRetry={() => void load()} />;
-  if (!state || state.peer !== peer) return <LoadingState />;
+  // Which server gave no answer is not known here, and it can be the reader's own.
+  const failure = failed && <ErrorState compact message={errorText(failed.err, t)} onRetry={() => void load()} />;
+  if (!state || state.peer !== peer) return failure || <LoadingState />;
 
   const { can, mine, request, reopened } = state;
   const say = (words: string) => <p className={styles.note} role="status">{words}</p>;
@@ -187,7 +210,7 @@ const WriteToPerson: React.FC<{ peer: string; name: string }> = ({ peer, name })
       <>
         {say(t('people.messages.youBlocked', 'You blocked {name}.', { name }))}
         <div className={styles.actions}>
-          <Button variant="secondary" onClick={() => void askUnblock(peer, name).then((done) => { if (done) void load(); })}>
+          <Button variant="secondary" ref={focusMainOnLeave} onClick={() => void askUnblock(peer, name).then((done) => { if (done) void load(); })}>
             {t('people.messages.unblock', 'Unblock')}
           </Button>
         </div>
@@ -206,7 +229,7 @@ const WriteToPerson: React.FC<{ peer: string; name: string }> = ({ peer, name })
         {request && !request.delivered && say(t('people.messages.requestNotSent', 'Not sent yet. It stays on this phone and goes when Gloki is open and {name}\u2019s server is back.', { name }))}
         {request?.delivered && say(t('people.messages.sentOn', 'Sent on {date}. You can write more if {name} accepts.', { name, date: formatDateTime(request.at, locale) }))}
         {request && (!request.delivered || request.canWriteAgain) && (
-          <div className={styles.actions}>
+          <div className={styles.actions} ref={focusMainOnLeave}>
             {!request.delivered && (
               <Button variant="secondary" loading={trying} onClick={() => void tryNow()}>{t('people.messages.tryNow', 'Try now')}</Button>
             )}
@@ -219,7 +242,7 @@ const WriteToPerson: React.FC<{ peer: string; name: string }> = ({ peer, name })
     );
   } else {
     content = (
-      <div className={styles.actions}>
+      <div className={styles.actions} ref={focusMainOnLeave}>
         <Button onClick={() => setWriting(true)}>{t('people.messages.writeTo', 'Write to {name}', { name })}</Button>
       </div>
     );
@@ -228,6 +251,7 @@ const WriteToPerson: React.FC<{ peer: string; name: string }> = ({ peer, name })
   return (
     <div className={styles.section}>
       {content}
+      {can !== 'unreachable' && failure}
       {writing && (
         <RequestSheet
           peer={peer}

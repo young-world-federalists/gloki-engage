@@ -3,6 +3,7 @@ import { Button } from '../shared';
 import { useT } from '../../i18n';
 import { useFailure } from '../../hooks/useFailure';
 import type { TurningOn } from '../../services/messages';
+import { focusMainOnLeave } from '../../utils/focusMain';
 import styles from './Messages.module.scss';
 
 /** The code in groups a person can copy down by hand. */
@@ -22,7 +23,7 @@ export const CodeBlock: React.FC<{ code: string }> = ({ code }) => {
       await navigator.clipboard.writeText(code);
       setCopied(true);
     } catch (err) {
-      fail('CodeBlock', err, 'people.messages.copyFailed', 'It was not copied. Select the text and copy it yourself. {detail}');
+      fail('CodeBlock', err, 'people.messages.codeNotCopied', 'It was not copied. Select the text and copy it yourself. {detail}');
     }
   };
   return (
@@ -87,7 +88,7 @@ const SaveCode: React.FC<{ pending: TurningOn; onDone: () => void }> = ({ pendin
   };
 
   return (
-    <div className={styles.section}>
+    <div className={styles.section} ref={focusMainOnLeave}>
       <h2 tabIndex={-1} ref={heading}>
         {t('people.messages.saveTitle', 'Save this code')}
       </h2>

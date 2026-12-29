@@ -13,6 +13,7 @@ import { pointerOf, rememberPerson } from '../../services/people/pointers';
 import { myCard, readCard } from '../../services/people/card';
 import { readDigitalAgentProfile } from './agent/digitalAgentContract';
 import { displayNameFor } from '../../utils/displayName';
+import { errorKind } from '../../services/errorText';
 import { Button, EmptyState, ErrorState, LoadingState } from '../shared';
 import PersonView from './PersonView';
 import styles from './PersonPage.module.scss';
@@ -29,7 +30,8 @@ interface Shown {
   links: string[];
 }
 
-type Page = { kind: 'loading' | 'unknown' | 'unreachable' } | { kind: 'ready'; person: Shown };
+/** `offline`: the reader's own side gave no answer. `unreachable`: the person's server. */
+type Page = { kind: 'loading' | 'unknown' | 'offline' | 'unreachable' } | { kind: 'ready'; person: Shown };
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
@@ -52,27 +54,31 @@ const Person: React.FC<{ agent: string }> = ({ agent }) => {
     let cancelled = false;
 
     // After a reload forgot it, the member lists of the reader's communities say
-    // where a person's profile is. The page names none of them.
-    const findPointer = async (): Promise<void> => {
+    // where a person's profile is. The page names none of them. True when one of
+    // them gave no answer: then not finding the person says nothing.
+    const findPointer = async (): Promise<boolean> => {
+      let unanswered = false;
       await Promise.all(communityIds.split(' ').filter(Boolean).map(async (id) => {
         try {
           const them = (await getCommunityMembers(id)).find((m) => same(m.agent, agent));
           if (them?.address && them.profile) rememberPerson(them.agent, { node: them.address, profile: them.profile });
-        } catch {
-          // A community that does not answer names nobody.
+        } catch (err) {
+          if (['network', 'generic'].includes(errorKind(err))) unanswered = true;
         }
       }));
+      return unanswered;
     };
 
     const load = async (): Promise<void> => {
       const mine = () => (serverUrl && myProfile ? { node: serverUrl, profile: myProfile } : null);
       let pointer = own ? mine() : pointerOf(agent);
+      let unanswered = false;
       if (!pointer && !own) {
-        await findPointer();
+        unanswered = await findPointer();
         pointer = pointerOf(agent);
       }
       if (!pointer) {
-        if (!cancelled) setPage({ kind: 'unknown' });
+        if (!cancelled) setPage({ kind: unanswered ? 'offline' : 'unknown' });
         return;
       }
       try {
@@ -93,7 +99,7 @@ const Person: React.FC<{ agent: string }> = ({ agent }) => {
         });
       } catch (err) {
         console.error('[PersonPage] The page did not load:', err);
-        if (!cancelled) setPage({ kind: 'unreachable' });
+        if (!cancelled) setPage({ kind: own ? 'offline' : 'unreachable' });
       }
     };
 
@@ -114,7 +120,8 @@ const Person: React.FC<{ agent: string }> = ({ agent }) => {
   if (page.kind !== 'ready') {
     return (
       <ErrorState
-        title={t('people.person.unreachable', 'Their server does not answer.')}
+        title={page.kind === 'unreachable' ? t('people.person.unreachable', 'Their server does not answer.') : undefined}
+        message={page.kind === 'offline' ? t('error.network', 'Check your connection and try again.') : undefined}
         onRetry={() => { setPage({ kind: 'loading' }); setAttempt((n) => n + 1); }}
       />
     );

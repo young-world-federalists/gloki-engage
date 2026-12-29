@@ -10,8 +10,9 @@ import { useMessages } from '../../hooks/useMessages';
 import { dropWaiting, keepWriting, markRead, retry, safetyCode, setCompared } from '../../services/messages';
 import type { ConversationLine, SafetyCode } from '../../services/messages/types';
 import { formatDateTime } from '../../utils/formatDateTime';
+import { focusMainOnLeave } from '../../utils/focusMain';
 import Composer from './Composer';
-import RequestCard from './RequestCard';
+import RequestCard, { type Reported } from './RequestCard';
 import ReportSheet, { type ReportLine } from './ReportSheet';
 import WriteToPerson from './WriteToPerson';
 import { useBlocking } from './useBlocking';
@@ -79,9 +80,14 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
   const { status, requests, reload: reloadMessages } = useMessages();
   const { askBlock, askUnblock, alertElement } = useBlocking();
   const [menu, setMenu] = useState(false);
-  const [reporting, setReporting] = useState(false);
+  const [reported, setReported] = useState<Reported | null>(null);
   const [busy, setBusy] = useState(false);
   const [announce, setAnnounce] = useState('');
+  // Emptied in between, so that the same words are said a second time too.
+  const say = useCallback((words: string) => {
+    setAnnounce('');
+    setTimeout(() => setAnnounce(words), 100);
+  }, []);
 
   // Follow new lines only while the reader is at the end, never while they read earlier ones.
   const end = useRef<HTMLDivElement>(null);
@@ -98,20 +104,32 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
   const lines = view?.lines ?? [];
   const last = lines.length ? lines[lines.length - 1].id : '';
   const lastTheirs = [...lines].reverse().find((l) => 'mine' in l && !l.mine)?.id ?? '';
+  // New messages cannot be read now, or the last look failed: what was read before stays, and that is said.
+  const held = !!view && (view.stuck || failed);
   useEffect(() => {
     if (last && atEnd.current) end.current?.scrollIntoView({ block: 'end' });
-  }, [last]);
+  }, [last, held]);
+
+  // Set by Send, until a look says how it went.
+  const justSent = useRef(false);
+  const lastMine = [...lines].reverse().find((l) => l.kind === 'message' && l.mine);
+  const lastMineDelivery = lastMine?.kind === 'message' ? lastMine.delivery : null;
+  useEffect(() => {
+    if (!view || !justSent.current || !lastMineDelivery || lastMineDelivery === 'sending') return;
+    justSent.current = false;
+    say(lastMineDelivery === 'sent' ? t('people.messages.messageSent', 'Message sent.') : t('people.messages.notSentYet', 'Not sent yet.'));
+  }, [view, lastMineDelivery, say, t]);
 
   const seen = useRef<string | null>(null);
   useEffect(() => {
     if (!view) return;
     // Not for what was already there when the page opened.
     if (seen.current !== null && lastTheirs && lastTheirs !== seen.current) {
-      setAnnounce(t('people.messages.newFrom', 'New message from {name}', { name }));
+      say(t('people.messages.newFrom', 'New message from {name}', { name }));
     }
     seen.current = lastTheirs;
     if (view.thread) markRead(peer).catch(() => undefined);
-  }, [view, lastTheirs, peer, name, t]);
+  }, [view, lastTheirs, peer, name, say, t]);
 
   if (status === 'elsewhere' || status === 'needs-code') {
     return (
@@ -125,7 +143,7 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
       </div>
     );
   }
-  if (failed) return <ErrorState message={t('people.messages.conversationFailed', 'This conversation did not load.')} onRetry={() => reload()} />;
+  if (!view && failed) return <ErrorState message={t('people.messages.conversationFailed', 'This conversation did not load.')} onRetry={() => reload()} />;
   if (!view) return loading ? <LoadingState /> : <ErrorState onRetry={() => reload()} />;
 
   const { canWrite } = view;
@@ -137,6 +155,7 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
   };
 
   const act = async (action: () => Promise<void>, key: string, words: string) => {
+    if (busy) return;
     setBusy(true);
     try {
       await action();
@@ -148,6 +167,9 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
     }
   };
 
+  // Else a waiting message waits for something else, said under the messages: a changed key,
+  // messages turned off, a block. Trying again could do nothing.
+  const serverAway = canWrite === 'yes' || canWrite === 'unreachable';
   const line = (l: ConversationLine) => {
     if (l.kind === 'key-changed') {
       return (
@@ -187,18 +209,17 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
         {l.kind === 'message' && l.delivery === 'waiting' && (
           <>
             <p className={styles.note}>
-              {/* After a key change it waits for the answer to the warning, not for a server. */}
-              {canWrite === 'key-changed'
-                ? t('people.messages.notSentYet', 'Not sent yet.')
-                : t('people.messages.notSent', 'Not sent yet. The server can\u2019t be reached. The message stays on this phone and goes when Gloki is open and the server is back.')}
+              {serverAway
+                ? t('people.messages.notSent', 'Not sent yet. The server can\u2019t be reached. The message stays on this phone and goes when Gloki is open and the server is back.')
+                : t('people.messages.notSentYet', 'Not sent yet.')}
             </p>
-            <div className={styles.actions}>
-              {canWrite !== 'key-changed' && (
-                <Button variant="secondary" disabled={busy} onClick={() => void act(() => retry(peer), 'people.messages.retryFailed', 'It was not sent. {detail}')}>
+            <div className={styles.actions} ref={focusMainOnLeave}>
+              {serverAway && (
+                <Button variant="secondary" aria-disabled={busy || undefined} onClick={() => void act(() => retry(peer), 'people.messages.retryFailed', 'It was not sent. {detail}')}>
                   {t('people.messages.tryNow', 'Try now')}
                 </Button>
               )}
-              <Button variant="ghost" disabled={busy} onClick={() => void act(() => dropWaiting(peer, l.id), 'people.messages.dropFailed', 'It was not deleted. {detail}')}>
+              <Button variant="ghost" aria-disabled={busy || undefined} onClick={() => void act(() => dropWaiting(peer, l.id), 'people.messages.dropFailed', 'It was not deleted. {detail}')}>
                 {t('people.messages.delete', 'Delete')}
               </Button>
             </div>
@@ -211,15 +232,15 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
   // What stands where the box to write in would be.
   let foot: React.ReactNode;
   if (canWrite === 'yes' || (canWrite === 'unreachable' && view.thread)) {
-    foot = <Composer peer={peer} name={name} onSent={() => { atEnd.current = true; reload(); }} />;
+    foot = <Composer peer={peer} name={name} onSent={() => { atEnd.current = true; justSent.current = true; reload(); }} />;
   } else if (canWrite === 'key-changed') {
     foot = (
       <Banner tone="warning">
         <p className={styles.body}>
           {t('people.messages.keyWarning', '{name}\u2019s key changed. This happens when someone lost their phone and their code. It can also mean someone is trying to read your messages. If you are not sure, ask {name} another way.', { name })}
         </p>
-        <div className={styles.actions}>
-          <Button disabled={busy} onClick={() => void act(() => keepWriting(peer), 'people.messages.keepFailed', 'That did not work. {detail}')}>
+        <div className={styles.actions} ref={focusMainOnLeave}>
+          <Button aria-disabled={busy || undefined} onClick={() => void act(() => keepWriting(peer), 'people.messages.keepFailed', 'That did not work. {detail}')}>
             {t('people.messages.keepWriting', 'Keep writing')}
           </Button>
           <Button variant="secondary" onClick={() => navigate(MESSAGES_PATH)}>{t('people.messages.notNow', 'Not now')}</Button>
@@ -232,7 +253,7 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
     foot = (
       <div className={styles.section}>
         <p className={styles.note}>{t('people.messages.youBlocked', 'You blocked {name}.', { name })}</p>
-        <div className={styles.actions}>
+        <div className={styles.actions} ref={focusMainOnLeave}>
           <Button variant="secondary" onClick={() => void askUnblock(peer, name).then((done) => { if (done) refresh(); })}>
             {t('people.messages.unblock', 'Unblock')}
           </Button>
@@ -240,7 +261,7 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
       </div>
     );
   } else if (canWrite === 'they-asked' && request) {
-    foot = <RequestCard request={request} onDone={refresh} />;
+    foot = <RequestCard request={request} onDone={refresh} onReport={setReported} />;
   } else {
     foot = <WriteToPerson peer={peer} name={name} />;
   }
@@ -272,10 +293,10 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
         <EmptyState compact title={t('people.messages.noLines', 'No messages yet')} />
       )}
       <ul className={styles.lines}>{lines.map(line)}</ul>
-      {view.stuck && (
+      {held && (
         <Banner tone="warning">
           <p className={styles.body}>{t('people.messages.stuck', 'Messages cannot be read right now. Nothing is lost.')}</p>
-          <div className={styles.actions}>
+          <div className={styles.actions} ref={focusMainOnLeave}>
             <Button variant="secondary" onClick={() => reload()}>{t('people.messages.tryNow', 'Try now')}</Button>
           </div>
         </Banner>
@@ -297,14 +318,12 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
               {t('people.messages.block', 'Block')}
             </Button>
           )}
-          <Button variant="secondary" fullWidth disabled={reportable.length === 0} onClick={() => { setMenu(false); setReporting(true); }}>
+          <Button variant="secondary" fullWidth disabled={reportable.length === 0} onClick={() => { setMenu(false); setReported({ peer, name, lines: reportable }); }}>
             {t('people.messages.report', 'Report')}
           </Button>
         </div>
       </Modal>
-      {reporting && (
-        <ReportSheet peer={peer} name={name} lines={reportable} onClose={() => setReporting(false)} onBlocked={refresh} />
-      )}
+      {reported && <ReportSheet {...reported} onClose={() => setReported(null)} onBlocked={refresh} />}
       {alertElement}
     </div>
   );
