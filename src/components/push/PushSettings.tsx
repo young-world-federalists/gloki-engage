@@ -52,6 +52,29 @@ const PushSettings: React.FC = () => {
     };
   }, []);
 
+  // Back from the device's settings: notifications may be allowed or blocked now.
+  useEffect(() => {
+    if (!device || busy) return undefined;
+    let gone = false;
+    const look = () => {
+      if (document.visibilityState !== 'visible') return;
+      Promise.all([device.pushState(), device.getShowNames()])
+        .then(([now, names]) => {
+          if (gone) return;
+          setState(now);
+          setShowNames(names);
+        })
+        .catch(() => {});
+    };
+    document.addEventListener('visibilitychange', look);
+    window.addEventListener('focus', look);
+    return () => {
+      gone = true;
+      document.removeEventListener('visibilitychange', look);
+      window.removeEventListener('focus', look);
+    };
+  }, [device, busy]);
+
   useEffect(() => {
     if (loadingContracts) return undefined;
     let gone = false;

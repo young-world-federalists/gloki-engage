@@ -26,6 +26,10 @@ const TURN_ON_WITHIN_MS = 20_000;
 
 /** Counted up when the device is wiped, so that work still running writes nothing afterwards. */
 let generation = 0;
+/** The generation of the latest set-up. While the two are equal, the browser's subscription is in use. */
+let setUpIn = -1;
+/** The person's communities as the app last named them: a renewal goes by these, not by the list it was asked with. */
+let latest: string[] = [];
 
 /** Why this page cannot have a switch at all, or null. Asks nothing and waits for nothing. */
 function unavailable(): 'absent' | 'needsHomeScreen' | 'unsupported' | null {
@@ -72,6 +76,18 @@ async function subscribe(): Promise<PushSubscription> {
   }
 }
 
+/**
+ * The subscription for work that began in generation `mine`, or null when the device was wiped
+ * while the browser was making it: it is given back then, or notices would come with the switch off.
+ */
+async function subscribeIn(mine: number): Promise<PushSubscription | null> {
+  const subscription = await subscribe();
+  if (mine === generation) return subscription;
+  // Turned on again meanwhile: the browser gives both the same one.
+  if (setUpIn !== generation) await subscription.unsubscribe().catch(() => {});
+  return null;
+}
+
 /** Registers one box at the relay. `full` is that mailbox's own trouble; anything else is thrown. */
 async function register(box: Box, subscription: PushSubscription): Promise<'ok' | 'full'> {
   const keys = subscription.toJSON().keys ?? {};
@@ -97,12 +113,12 @@ async function unregister(box: Box): Promise<void> {
   await relay('DELETE', '/v1/reg', { mailbox: box.mailbox, reg: box.reg, secret: box.secret }).catch(() => {});
 }
 
-/** A new box for a community, or null when it is open to anyone (remembered: a community's kind never changes). */
-async function newBox(communityId: string): Promise<Box | null> {
+/** A new box for a community, or null when it is open to anyone (added to `open`: a community's kind never changes). */
+async function newBox(communityId: string, open: string[], mine: number): Promise<Box | null> {
   const { membersOnly, pass } = await communityAccess(communityId);
   if (!membersOnly) {
-    const open = (await get<string[]>('kv', 'open')) ?? [];
-    await put('kv', [...new Set([...open, communityId])], 'open');
+    if (!open.includes(communityId)) open.push(communityId);
+    if (mine === generation) await put('kv', [...open], 'open');
     return null;
   }
   const { mailbox, sealKey } = await deriveKeys(pass, communityId);
@@ -115,16 +131,17 @@ const keepCurrentWords = (): Promise<void> => {
 };
 
 /**
- * Unsubscribes, forgets what the device holds, then tells the relay. `all`
- * forgets the person's choices too, not only the switch.
+ * Unsubscribes, forgets what the device holds and tells the relay. `everything`
+ * forgets the person's choices too, not only the switch. Forgetting waits for
+ * neither the browser nor the relay: a sign-out gives up after a few seconds.
  */
 async function wipe(everything: boolean): Promise<void> {
   generation += 1;
   const boxes = await all<Box>('boxes').catch(() => [] as Box[]);
-  await currentSubscription().then((s) => s?.unsubscribe()).catch(() => {});
-  await Promise.all([clear('boxes'), clear('issues'), ...['on', 'agent', 'endpoint', 'stale', 'open'].map((key) => remove('kv', key))]);
-  if (everything) await Promise.all([clear('kv')]);
-  await Promise.all(boxes.map(unregister));
+  const told = [currentSubscription().then((s) => s?.unsubscribe()).catch(() => {}), ...boxes.map(unregister)];
+  const choices = everything ? [clear('kv')] : ['on', 'agent', 'endpoint', 'stale', 'open'].map((key) => remove('kv', key));
+  await Promise.all([clear('boxes'), clear('issues'), ...choices]);
+  await Promise.all(told);
 }
 
 export async function pushState(): Promise<PushState> {
@@ -149,6 +166,7 @@ export async function turnOn(communityIds: string[]): Promise<PushState> {
   if (permission !== 'granted') return permission === 'denied' ? 'blocked' : 'off';
   const me = currentAgent();
   if (!me) return 'off';
+  if (communityIds.length > 0) latest = [...communityIds];
   let timer: ReturnType<typeof setTimeout> | undefined;
   const tooLong = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -160,35 +178,47 @@ export async function turnOn(communityIds: string[]): Promise<PushState> {
 }
 
 async function setUp(communityIds: string[], me: string): Promise<PushState> {
+  let mine = generation;
   if (!(await relay('GET', '/v1/info').then((r) => r.ok, () => false))) throw new Error('relay-unreachable');
-  if (!sameAgent(await get('kv', 'agent'), me)) await wipe(true);
-  const mine = generation;
-  const subscription = await subscribe();
+  if (mine === generation && !sameAgent(await get('kv', 'agent'), me)) {
+    const wiped = wipe(true);
+    mine = generation;
+    await wiped;
+  }
+  if (mine !== generation) return 'off';
+  setUpIn = mine;
+  const subscription = await subscribeIn(mine);
+  if (!subscription) return 'off';
   const held = await all<Box>('boxes');
-  let registered = 0;
-  try {
-    for (const communityId of communityIds) {
-      // A community whose node does not answer now is registered at a later open.
-      const box = held.find((b) => b.communityId === communityId) ?? (await newBox(communityId).catch(() => null));
-      if (!box) continue;
-      const answer = await register(box, subscription);
-      if (mine !== generation) return 'off';
-      if (answer !== 'ok') continue;
-      await put('boxes', box);
-      registered += 1;
+  const open = (await get<string[]>('kv', 'open')) ?? [];
+  const setUpOne = async (communityId: string): Promise<boolean> => {
+    // A community whose node does not answer now is registered at a later open.
+    const box = held.find((b) => b.communityId === communityId) ?? (await newBox(communityId, open, mine).catch(() => null));
+    if (!box || mine !== generation) return false;
+    const answer = await register(box, subscription);
+    if (mine !== generation) {
+      await unregister(box);
+      return false;
     }
+    if (answer !== 'ok') return false;
+    await put('boxes', box);
+    return true;
+  };
+  try {
+    // Together: one after another, a slow line and many communities would always run out of time.
+    const registered = await Promise.all(communityIds.map(setUpOne));
+    if (mine !== generation) return 'off';
     // "On" that hears of nothing would be a lie.
-    if (registered === 0) throw new Error('nothing-registered');
+    if (!registered.includes(true)) throw new Error('nothing-registered');
   } catch (err) {
-    await wipe(false);
+    // Wiped already: what is here now may belong to a later attempt.
+    if (mine === generation) await wipe(false);
     throw err;
   }
   await keepCurrentWords().catch((err) => console.warn('[Push] the notices’ words were not kept:', err));
   if (mine !== generation) return 'off';
-  await put('kv', me, 'agent');
-  await put('kv', subscription.endpoint, 'endpoint');
-  await remove('kv', 'stale');
-  await put('kv', true, 'on');
+  // Asked for in one go, so that a wipe comes after all of them or before.
+  await Promise.all([put('kv', me, 'agent'), put('kv', subscription.endpoint, 'endpoint'), remove('kv', 'stale'), put('kv', true, 'on')]);
   return 'on';
 }
 
@@ -197,41 +227,59 @@ export async function turnOff(): Promise<void> {
   await wipe(false);
 }
 
+/** Whether an address is an issue's page, or a pilot round's: a round is an issue too, voted on there. */
+export const isIssuePage = (pathname: string): boolean => /\/(initiative|round)\//.test(pathname);
+
 /**
  * True while a renewal should wait for another visit: the person is reading an issue, where they may
  * be about to vote. The relay can share a machine with a ballot box, and its request must not stand
  * beside a ballot. The same whether or not there is a vote, or the person has voted.
  */
 function readingAnIssue(held: Box[]): boolean {
-  if (!/\/initiative\//.test(window.location.pathname)) return false;
+  if (!isIssuePage(window.location.pathname)) return false;
   return held.every((box) => box.exp - Date.now() / 1000 > RENEW_ANYWHERE_S);
 }
 
-async function renew(communityIds: string[]): Promise<void> {
-  // Not at the moment of opening: the requests would mark when this person opened the app.
-  await new Promise((resolve) => setTimeout(resolve, 5000 + Math.random() * 35000));
+/** True when it stopped for an issue on the screen and notices are missing until it is done. */
+async function renew(): Promise<boolean> {
+  const mine = generation;
   const me = currentAgent();
-  if (unavailable() || !me || (await get<boolean>('kv', 'on')) !== true) return;
+  if (unavailable() || !me || (await get<boolean>('kv', 'on')) !== true) return false;
   if (!sameAgent(await get('kv', 'agent'), me) || Notification.permission !== 'granted') {
     await wipe(true);
-    return;
+    return false;
   }
-  const mine = generation;
   await keepCurrentWords();
-  const held = await all<Box>('boxes');
-  if (readingAnIssue(held)) return;
-  const subscription = await subscribe();
-  const changed = (await get('kv', 'endpoint')) !== subscription.endpoint || (await get('kv', 'stale')) === true;
   const open = (await get<string[]>('kv', 'open')) ?? [];
+  const endpoint = await get('kv', 'endpoint');
+  const stale = (await get('kv', 'stale')) === true;
+  const held = await all<Box>('boxes');
+  // Read after the boxes, so that a box made by turning on is never taken for a community the person left.
+  const communityIds = latest;
+  if (readingAnIssue(held)) {
+    // A registration that is only a week old can wait for another visit. A dead address, or a
+    // community that is not registered, cannot. The relay is asked nothing here.
+    if (stale || (await currentSubscription())?.endpoint !== endpoint) return true;
+    return communityIds.some((id) => !open.includes(id) && !held.some((b) => b.communityId === id));
+  }
+  const subscription = await subscribeIn(mine);
+  if (!subscription) return false;
+  const changed = endpoint !== subscription.endpoint || stale;
   let done = true;
   for (const communityId of communityIds) {
     const known = held.find((b) => b.communityId === communityId);
     if (known ? !changed && Date.now() - known.at < RENEW_AFTER_MS : open.includes(communityId)) continue;
     try {
-      const box = known ?? (await newBox(communityId));
+      const box = known ?? (await newBox(communityId, open, mine));
+      if (mine !== generation) return false;
       if (!box) continue;
+      // An issue opened since the look above.
+      if (readingAnIssue(held)) return true;
       const answer = await register(box, subscription);
-      if (mine !== generation) return;
+      if (mine !== generation) {
+        await unregister(box);
+        return false;
+      }
       if (answer === 'ok') await put('boxes', box);
     } catch (err) {
       console.warn('[Push] a registration was not renewed:', err);
@@ -240,25 +288,44 @@ async function renew(communityIds: string[]): Promise<void> {
   }
   // A community the person has left stops sending here. An empty list may only mean "not loaded yet".
   if (communityIds.length > 0) {
-    for (const box of held.filter((b) => !communityIds.includes(b.communityId))) {
-      if (mine !== generation) return;
+    for (const box of held.filter((b) => !latest.includes(b.communityId))) {
+      if (mine !== generation) return false;
+      if (readingAnIssue(held)) return true;
       await remove('boxes', box.mailbox);
       await unregister(box);
     }
   }
   if (done && mine === generation) {
-    await put('kv', subscription.endpoint, 'endpoint');
-    await remove('kv', 'stale');
+    await Promise.all([put('kv', subscription.endpoint, 'endpoint'), remove('kv', 'stale')]);
+  }
+  return false;
+}
+
+async function renewLatest(): Promise<boolean> {
+  for (;;) {
+    // Not at the moment of opening: the requests would mark when this person opened the app.
+    await new Promise((resolve) => setTimeout(resolve, 5000 + Math.random() * 35000));
+    const ids = latest;
+    const waiting = await renew();
+    // A community joined while it ran: once more, with the new list.
+    if (ids === latest) return waiting;
   }
 }
 
-let renewing: Promise<void> | null = null;
+let renewing: Promise<boolean> | null = null;
 
-/** When the app is opened: renews what is due, a little later. Never rejects. */
-export function renewOnOpen(communityIds: string[]): Promise<void> {
-  if (!pushOffered() || isDemoDataMode()) return Promise.resolve();
-  renewing ??= renew([...communityIds])
-    .catch((err) => console.warn('[Push] renewing failed:', err))
+/**
+ * When the app is opened, or the person's communities change: renews what is due, a little later.
+ * Never rejects. True when it should be asked again once no issue is on the screen.
+ */
+export function renewOnOpen(communityIds: string[]): Promise<boolean> {
+  if (!pushOffered() || isDemoDataMode()) return Promise.resolve(false);
+  latest = [...communityIds];
+  renewing ??= renewLatest()
+    .catch((err) => {
+      console.warn('[Push] renewing failed:', err);
+      return false;
+    })
     .finally(() => {
       renewing = null;
     });
@@ -283,12 +350,13 @@ export async function setShowNames(on: boolean): Promise<void> {
 
 /** Names the worker may show, kept on this device only. Nothing is kept while notifications are off. */
 export async function rememberNames(names: { communities?: Record<string, string>; issues?: Record<string, string> }): Promise<void> {
+  const mine = generation;
   if (!pushOffered() || (await get<boolean>('kv', 'on')) !== true) return;
   for (const box of await all<Box>('boxes')) {
     const name = names.communities?.[box.communityId];
-    if (name && name !== box.name) await put('boxes', { ...box, name });
+    if (name && name !== box.name && mine === generation) await put('boxes', { ...box, name });
   }
   for (const [id, title] of Object.entries(names.issues ?? {})) {
-    if (title) await put('issues', title, id.toLowerCase());
+    if (title && mine === generation) await put('issues', title, id.toLowerCase());
   }
 }
