@@ -10,7 +10,7 @@ const fr: Dictionary = {
   'council.b.steward.openMenu': "Ouvrir le menu. Une personne occupe la place de vérification depuis plus d'un jour.",
   'council.b.held.body': "Vous avez répondu « Pas maintenant », mais {name} occupe toujours l'unique place de vérification. Tant qu'elle n'est pas libre, personne d'autre ne peut être vérifié.",
   'council.b.held.bodyNoName': "Vous avez répondu « Pas maintenant », mais cette personne occupe toujours l'unique place de vérification. Tant qu'elle n'est pas libre, personne d'autre ne peut être vérifié.",
-  'council.b.held.note': "Si vous libérez la place, les demandes de cette personne et les confirmations de garants qu'elle a reçues sont supprimées. Elle pourra demander de nouveau.",
+  'council.b.held.note': "Si vous libérez la place, les demandes de cette personne et les garanties qu'elle a reçues sont supprimées. Elle pourra demander de nouveau.",
   'council.b.held.free': "Libérer la place",
   'council.b.held.freed': "La place est libre. Quelqu'un d'autre peut maintenant demander.",
   'council.b.held.failed': "La place n'a pas été libérée. {error}",

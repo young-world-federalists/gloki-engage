@@ -212,7 +212,8 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
 - **Home screen and passkeys** (26 Dec 2026, `utils/homeScreen.ts`): on an iPhone or iPad the home screen icon
   keeps storage of its own, apart from Safari or Chrome (sign-in, waiting invitation, ballot papers). So the sign-in page
   and the pilot's invite page suggest the icon before this browser has had an account (`HomeScreenFirst.tsx`), the
-  invitation goes along by copy and paste (`PasteLink.tsx` in the icon opens only links to this site), and "Stay in
+  invitation goes along by copy and paste (`PasteLink.tsx` in the icon only ever loads this site: a link to it, or an
+  invitation read out of a link with any host, which is never contacted), and "Stay in
   Safari" puts it away for good. Never make it a gate. On Android the icon shares the browser's storage: offered at the
   end of the welcome steps (`AddToHomeScreen.tsx`, `services/installPrompt.ts`). The manifest says `standalone` and has
   square 192 and 512 pixel icons; an icon already saved on an iPhone keeps its old picture until removed, and removing it

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Badge, Button, PersonFigure, EmptyState, useToast } from '../../shared';
 import { useT } from '../../../i18n';
 import { requestVouch, type MemberSummary, type VerificationCtx, type VerificationState } from '../../../services/verification';
-import { errorText, reportError } from '../../../services/errorText';
+import { failureText, reportError } from '../../../services/errorText';
 import MemberList from './MemberList';
 import { useProfileState } from './useProfileState';
 import pages from './VerificationPages.module.scss';
@@ -41,7 +41,7 @@ const AskedPeople: React.FC<AskedPeopleProps> = ({ ctx, state, members, loading,
     } catch (err) {
       reportError('AskedPeople', err);
       // Plain words, never the node's own error text.
-      toast.show({ tone: 'error', message: t('verification.ask.failed', 'Your request was not sent. {error}', { error: errorText(err, t) }) });
+      toast.show({ tone: 'error', message: failureText(err, t, (error) => t('verification.ask.failed', 'Your request was not sent. {error}', { error })) });
     } finally {
       // Offline, the re-read fails too: the row must not stay on "Requested".
       await refetch().catch(() => undefined);

@@ -4,7 +4,7 @@ import { useT } from '../../../i18n';
 import { useVerification, useVerifiedMembers } from '../../../hooks/useVerification';
 import { useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
 import { requestVouch, type MemberSummary } from '../../../services/verification';
-import { errorText, reportError } from '../../../services/errorText';
+import { failureText, reportError } from '../../../services/errorText';
 import MemberList from './MemberList';
 import HowToGetVouched, { VouchingNotes } from './HowToGetVouched';
 import NeedProfileCard from './NeedProfileCard';
@@ -73,7 +73,7 @@ const SequentialVerification: React.FC = () => {
     } catch (err) {
       reportError('SequentialVerification', err);
       // Plain words, never the node's own error text.
-      toast.show({ tone: 'error', message: t('verification.ask.failed', 'Your request was not sent. {error}', { error: errorText(err, t) }) });
+      toast.show({ tone: 'error', message: failureText(err, t, (error) => t('verification.ask.failed', 'Your request was not sent. {error}', { error })) });
       await refetch().catch(() => undefined);
     } finally {
       setInFlight((prev) => {

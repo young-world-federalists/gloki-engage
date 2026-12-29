@@ -183,8 +183,9 @@ export function inviteFromText(text: string): Invite | null {
 
 /**
  * A pasted invitation as an address on this very site (`base`: `import.meta.env.BASE_URL`), or null.
- * The staging and the main site use one network, so a link made on the other one is good here: it is
- * read, never opened, and its key goes after the "#" of this site's own address.
+ * The staging and the main site use one network, so a link made on the other one is good here. The
+ * address in front is not looked at, whatever its host: the link is read, never opened, and its key
+ * goes after the "#" of this site's own address.
  */
 export function pastedInvitePath(text: string, base: string): string | null {
   const invite = inviteFromText(text);

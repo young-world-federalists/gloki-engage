@@ -101,7 +101,7 @@ test('a cut, padded or changed code opens the page and says so, never a wrong on
   const code = encodeInviteRef(INVITE)!;
   for (const bad of [code.slice(0, -5), `${code}AA`, `A${code.slice(1)}`, '', '!!!', 'x'.repeat(5000)]) {
     const out = expandShortPath('/j', `#${bad}`, invitePath);
-    assert.ok(out === (bad ? '/identity/join?invite=cut' : '/identity/join') || out === invitePath(decodeInviteRef(bad)!), `${bad.slice(0, 20)} gave ${out}`);
+    assert.ok(out === '/identity/join?invite=cut' || out === invitePath(decodeInviteRef(bad)!), `${bad.slice(0, 20)} gave ${out}`);
   }
   assert.equal(expandShortPath('/i', '#AAAA', invitePath), '/');
   assert.equal(expandShortPath('/v', '', invitePath), '/identity/verification/request');
@@ -109,7 +109,7 @@ test('a cut, padded or changed code opens the page and says so, never a wrong on
   assert.equal(expandShortPath('/', '', invitePath), null);
 });
 
-test('a short link that was cut off is told apart from one without a code', () => {
+test('a short link that was cut off, down to nothing after its "#" too, is called not complete', () => {
   const codes = {
     '/i': encodeIssue({ server: NODE1, agent: AGENT, community: COMMUNITY, issue: ISSUE })!,
     '/r': encodeResult({ community: COMMUNITY, issue: ISSUE })!,
@@ -121,8 +121,8 @@ test('a short link that was cut off is told apart from one without a code', () =
     assert.equal(cutShortLink(at, `#${codes[at]}`), null);
     assert.equal(cutShortLink(at, `#${codes[at].slice(0, -5)}`), kinds[at]);
     assert.equal(cutShortLink(at, '#!!'), kinds[at]);
-    assert.equal(cutShortLink(at, ''), null);
-    assert.equal(cutShortLink(at, '#'), null);
+    assert.equal(cutShortLink(at, ''), kinds[at]);
+    assert.equal(cutShortLink(`${at}/`, '#'), kinds[at]);
     // What a chat app or a tracker leaves at the end changes nothing.
     for (const tail of ['.', ')', '*', '…', '%E2%80%A6', '%20', '&fbclid=IwAR0-x_1']) {
       assert.equal(cutShortLink(at, `#${codes[at]}${tail}`), null, `${at} ${tail}`);
@@ -133,6 +133,7 @@ test('a short link that was cut off is told apart from one without a code', () =
   // The address a cut invitation leads to is one the join page and the sign-in page call incomplete.
   const cut = new URL(`${SITE}${expandShortPath('/j', `#${codes['/j'].slice(0, -5)}`, invitePath)}`);
   assert.equal(isCutInvite(cut.pathname, cut.search), true);
+  assert.equal(expandShortPath('/j', '', invitePath), `${cut.pathname}${cut.search}`);
 });
 
 test('the invitation in the address wins over a kept one, also when it is damaged', () => {

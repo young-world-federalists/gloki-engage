@@ -4,7 +4,7 @@ import { Button, useToast } from '../../shared';
 import { useT } from '../../../i18n';
 import { requestVouch, type VerificationCtx } from '../../../services/verification';
 import { agentToAsk, askInParams } from '../../../utils/vouchRequest';
-import { errorText, reportError } from '../../../services/errorText';
+import { failureText, reportError } from '../../../services/errorText';
 import { clearPendingAsk, pendingAsk } from './pendingAsk';
 import pages from './VerificationPages.module.scss';
 
@@ -51,7 +51,7 @@ const AskByLink: React.FC<AskByLinkProps> = ({ ctx, asked, onAsked }) => {
       // The contract's own words when the id is of a person who is not verified.
       const message = /Only verified people can vouch/.test(reason)
         ? t('verification.ask.notVerified', 'This person is not verified, so they cannot vouch for you.')
-        : t('verification.ask.failed', 'Your request was not sent. {error}', { error: errorText(err, t) });
+        : failureText(err, t, (error) => t('verification.ask.failed', 'Your request was not sent. {error}', { error }));
       reportError('AskByLink', err);
       toast.show({ tone: 'error', message });
     } finally {

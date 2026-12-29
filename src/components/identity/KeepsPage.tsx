@@ -80,9 +80,11 @@ const KeepsPage: React.FC = () => {
         t('council.c.keeps.browser', "In this browser: your language, drafts you have not sent, what you last saw (so Gloki can show what changed), when your next pledge update is due, your ballot paper for secret votes, and what you chose in them. Anyone who can use this browser can find it. Clearing the browser's data removes them."),
         // Starred and hidden: store/slices/preferencesSlice.ts, a list for each person, which signing out leaves.
         // Node addresses: `serverUrlHistory` in pages/LoginPage.tsx, written after a sign-in and never removed.
+        // Asked to join: `gloki.askedToJoin` and `gloki.knockedToJoin` (person, community, the inviter's door) in
+        // utils/inviteMessage.ts, taken off the list by `noteAskedToJoin` when the join is through; signing out leaves them.
         // The invitation, its key included: `rememberInvite` in utils/inviteMessage.ts; `forgetInvite` runs when the
         // person joins and in `logout` (contexts/AuthContext.tsx).
-        t('council.c.keeps.browserMore', 'This browser also keeps the communities you starred or hid, the addresses of the nodes you signed in on, and an invitation you opened and have not used yet. Signing out removes the invitation, not the rest.'),
+        t('council.c.keeps.browserMore', 'This browser also keeps the communities you starred, hid or asked to join, the addresses of the nodes you signed in on, and an invitation you opened and have not used yet. Signing out removes the invitation, not the rest.'),
         // `register` and `wipe` in services/push/device.ts; the 60 days are tools/push-relay's.
         ...(push ? [t('council.j.keeps.stored', "If you turn notifications on: a notification server keeps this device's notification address and which of your communities it listens for, until you turn them off or for 60 days. This browser then also keeps the names of your communities and their issues, for the notices.")] : []),
         // services/messages/store.ts (IndexedDB `gloki-messages`); signing out leaves it, `forgetHere`

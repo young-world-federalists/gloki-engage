@@ -121,13 +121,14 @@ async function setUp(id: string, rest: SetUp, quiet = false): Promise<void> {
 /**
  * Whether this is a community the signed-in person founded whose set-up never got through: their
  * node names them as its deployer, and their own copy refuses them all the same. A member whose copy
- * is still catching up is not its deployer. False when the node cannot say.
+ * is still catching up is not its deployer, and a community from before (edition 1) was never set
+ * up apart from its deploy. False when the node cannot say.
  */
 export async function lacksSetUp(id: string): Promise<boolean> {
   try {
     const me = currentAgent();
     const it = (await myContracts()).find((c) => c.id === id);
-    if (!me || !it || it.role !== 'partner' || !it.pid || !sameText(it.pid, me)) return false;
+    if (!me || !it || it.role !== 'partner' || !it.pid || !sameText(it.pid, me) || editionOf(it) !== 2) return false;
     return await read(id, 'get_access').then(() => false, (err) => errorKind(err) === 'refused');
   } catch {
     return false;
@@ -137,6 +138,8 @@ export async function lacksSetUp(id: string): Promise<boolean> {
 const finishedWithoutWords = new Set<string>();
 /** Whether this page finished a set-up without the description its founder may have written: it was not kept. */
 export const lostItsDescription = (id: string): boolean => finishedWithoutWords.has(id);
+/** The founder has read that, and put the notice away. */
+export const noticedLostDescription = (id: string): void => void finishedWithoutWords.delete(id);
 
 /** Sets up a community whose set-up was cut short. From a click, the founder's node may ask them; `quiet`, never. */
 export async function finishSetUp(id: string, mine: Omit<SetUp, 'description'>, { quiet = false }: { quiet?: boolean } = {}): Promise<void> {
@@ -275,6 +278,10 @@ export type CommunityEdition = 1 | 2;
 export async function communityEdition(contractId: string): Promise<CommunityEdition> {
   const it = (await myContracts()).find((c) => c.id === contractId);
   if (!it) throw coded('no such contract', 'not-found');
+  return editionOf(it);
+}
+
+function editionOf(it: Awaited<ReturnType<typeof myContracts>>[number]): CommunityEdition {
   const abi = (it.abis?.[it.contract ?? ''] ?? []) as { name?: string }[];
   return abi.some((f) => f.name === 'accept_invitation') ? 2 : 1;
 }
@@ -326,7 +333,7 @@ async function comeInWith(key: string, contractId: string, host: ContractHost, q
   }
   let closed: unknown = null;
   try {
-    await write(contractId, 'accept_invitation', { ticket: ticketOf(key), ...signInvitation(key, me) });
+    await write(contractId, 'accept_invitation', { ticket: ticketOf(key), ...signInvitation(key, me) }, { quiet });
   } catch (err) {
     if (!/this invitation/i.test(err instanceof Error ? err.message : '')) throw err;
     closed = err;
@@ -389,7 +396,7 @@ export async function joinCommunity({
   profile: string;
   edition: CommunityEdition;
   key?: string;
-  /** Never open the node's page: for a try again with no click behind it. Throws when the join needs the person. */
+  /** Never open the node's page, at any step: for a try with no click behind it. Throws when the join needs the person (`needsTrust`). */
   quiet?: boolean;
 }): Promise<void> {
   const held = async (again: boolean) => (await myContracts(again)).find((c) => c.id === contractId);
@@ -407,7 +414,7 @@ export async function joinCommunity({
   if (!mine || (key && mine.role !== 'partner')) await join(contractId, host, edition === 2 ? COMMUNITY : COMMUNITY_BEFORE, { quiet });
   for (let tries = 0; ; tries++) {
     try {
-      await write(contractId, 'enroll', { node: serverUrl, profile });
+      await write(contractId, 'enroll', { node: serverUrl, profile }, { quiet });
       return;
     } catch (err) {
       // A node that has just joined may not have caught up with the let-in yet.

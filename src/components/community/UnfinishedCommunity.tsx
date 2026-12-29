@@ -4,7 +4,7 @@ import { Banner, Button } from '../shared';
 import { useT } from '../../i18n';
 import { useAppSelector } from '../../store/hooks';
 import { finishSetUp, lacksSetUp } from '../../services/contracts/glokiEngageCommunity';
-import { errorKind, errorText, reportError } from '../../services/errorText';
+import { errorKind, failureText, reportError } from '../../services/errorText';
 import styles from '../../pages/CommunityView.module.scss';
 
 /**
@@ -57,7 +57,7 @@ const UnfinishedCommunity: React.FC<{
         <div className={styles.pageNote}>
           <p>{t('community.unfinished.body', 'Creating it was cut short, so nobody can open it, not even you. Only you can finish it.')}</p>
           {error != null && (
-            <Banner tone="error">{t('community.unfinished.failed', 'It is still not ready. {error}', { error: errorText(error, t) })}</Banner>
+            <Banner tone="error">{failureText(error, t, (error) => t('community.unfinished.failed', 'It is still not ready. {error}', { error }))}</Banner>
           )}
           <Button variant="primary" loading={busy} onClick={() => void finish()}>
             {t('community.unfinished.finish', 'Finish creating it')}

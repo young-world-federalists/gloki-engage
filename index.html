@@ -97,18 +97,23 @@
          page once, after a moment; a second failure within five minutes says what
          happened instead, so the page never reloads in a loop. Nothing was typed
          yet at this point, so nothing is lost. Before any of that the missing file is
-         asked for once more: with no answer at all the connection is gone, a reload would
-         end on the browser's own error page, and the line says so instead. Once the app is on the page,
+         asked for once more. With no answer at all the connection is gone, a reload would
+         end on the browser's own error page, and the line says so instead. An answer that is an
+         error of the site's (503) is no publish either: no reload, only a line. "Not found" is what a publish
+         leaves behind. Once the app is on the page,
          src/services/appUpdate.ts takes over (same storage key, `RELOADED_KEY` there). -->
     <script>
       (function () {
         var KEY = 'gloki.reloadedForUpdate', done = false;
-        function say(offline) {
+        function say(what) {
           var p = document.getElementById('boot'), l = document.documentElement.lang;
           if (!p) return;
-          if (offline) p.textContent = l === 'fr' ? 'Pas de connexion. Rechargez cette page quand vous serez de nouveau en ligne.'
+          if (what === 'offline') p.textContent = l === 'fr' ? 'Pas de connexion. Rechargez cette page quand vous serez de nouveau en ligne.'
             : l === 'sw' ? 'Hakuna mtandao. Pakia ukurasa huu upya ukirudi mtandaoni.'
             : 'No connection. Reload this page when you are back online.';
+          else if (what === 'part') p.textContent = l === 'fr' ? 'Une partie de Gloki ne s’est pas chargée. Rechargez cette page dans une minute.'
+            : l === 'sw' ? 'Sehemu ya Gloki haikupakia. Pakia ukurasa huu upya baada ya dakika moja.'
+            : 'Part of Gloki did not load. Reload this page in a minute.';
           else p.textContent = l === 'fr' ? 'Gloki vient d’être mis à jour. Rechargez cette page dans une minute.'
             : l === 'sw' ? 'Gloki imesasishwa sasa hivi. Pakia ukurasa huu upya baada ya dakika moja.'
             : 'Gloki was just updated. Reload this page in a minute.';
@@ -126,7 +131,7 @@
             function none() {
               if (answered) return;
               answered = true;
-              say(true);
+              say('offline');
               // Back online: ask again. A page that may reload does so then, still once.
               window.addEventListener('online', ask, { once: true });
             }
@@ -134,8 +139,10 @@
             fetch(url, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
               if (answered) return;
               answered = true;
-              if (recent) return say(r.ok); // the file is there: it was the connection, not an update
-              try { sessionStorage.setItem(KEY, String(Date.now())); } catch (x) { return say(r.ok); }
+              if (!r.ok && r.status !== 404 && r.status !== 410) return say('part'); // the site is in trouble: a reload could end on its error page
+              var line = r.ok ? 'part' : 'updated'; // the file is there: it was the connection, not an update
+              if (recent) return say(line);
+              try { sessionStorage.setItem(KEY, String(Date.now())); } catch (x) { return say(line); }
               location.reload();
             }, none);
           }
