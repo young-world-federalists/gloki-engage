@@ -278,10 +278,8 @@ export function decodeInviteRef(code: string): InviteRef | null {
 /** The one-letter paths, after the site's base. */
 export const SHORT_PATHS = { issue: '/i', result: '/r', invite: '/j', vouch: '/v' } as const;
 
-const FALLBACK: Record<string, string> = { '/i': '/', '/r': '/', '/j': '/identity/join', '/v': '/identity/verification/request' };
-
-/** Where an invitation whose code cannot be read leads: the join page, which says the link is not complete. */
-const CUT_INVITE = '/identity/join?invite=cut';
+/** Where a link whose code is missing or cannot be read leads. An invitation's: the join page, which then says that the link is not complete. */
+const FALLBACK: Record<string, string> = { '/i': '/', '/r': '/', '/j': '/identity/join?invite=cut', '/v': '/identity/verification/request' };
 
 /** The code in a short link's fragment, without what a chat app or a tracker left after it (".", ")", "&fbclid=…"). */
 const codeOf = (hash: string): string => /^#?([\w-]*)/.exec(hash)?.[1] ?? '';
@@ -289,22 +287,21 @@ const codeOf = (hash: string): string => /^#?([\w-]*)/.exec(hash)?.[1] ?? '';
 /**
  * The long in-app address a short link stands for. `path` is the address after the site's base,
  * `hash` its fragment with the "#". Null when `path` is no short link; a short link without a
- * code, or whose code cannot be read, leads to its page without one (cutShortLink tells the two apart).
+ * code, or whose code cannot be read, leads to its page without one, which says so (cutShortLink).
  * `invitePath` makes an invitation's in-app address (utils/inviteMessage.ts), passed in to keep
  * this file free of the app.
  */
 export function expandShortPath(path: string, hash: string, invitePath: (invite: InviteRef) => string): string | null {
   const at = path.replace(/\/$/, '');
   if (!(at in FALLBACK)) return null;
-  const cut = at === SHORT_PATHS.invite && /[^#]/.test(hash);
-  return longPath(at, codeOf(hash), invitePath) ?? (cut ? CUT_INVITE : FALLBACK[at]);
+  return longPath(at, codeOf(hash), invitePath) ?? FALLBACK[at];
 }
 
-/** The kind of a short link that has a code which cannot be read (cut off on the way, or changed); null for any other address. */
+/** The kind of a short link whose code is missing or cannot be read (cut off on the way, or changed); null for any other address. */
 export function cutShortLink(path: string, hash: string): keyof typeof SHORT_PATHS | null {
   const at = path.replace(/\/$/, '');
   const kind = (Object.keys(SHORT_PATHS) as (keyof typeof SHORT_PATHS)[]).find((k) => SHORT_PATHS[k] === at);
-  if (!kind || !/[^#]/.test(hash)) return null;
+  if (!kind) return null;
   return longPath(at, codeOf(hash), () => at) === null ? kind : null;
 }
 
