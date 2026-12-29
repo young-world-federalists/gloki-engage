@@ -2,6 +2,7 @@
 // meanwhile: a box refuses, the page is cut off, another tab or author is faster.
 // The app's own code, with the node, the boxes and the proof library replaced.
 //   node --test src/services/secretSetup.council.test.ts
+import { readFileSync } from 'node:fs';
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadStubbed, memoryStorage } from './pilot/real/stubbed.testSupport.ts';
@@ -114,7 +115,7 @@ const { startSecretVote } = await loadStubbed<{ startSecretVote: (s: string, k: 
 const plans = await import('./contracts/issuePlan.ts');
 const { SetUpStopped, everyBoxAgrees, closeFits, madeBallot, keepMadeBallot, noteStarted, wasCutOff } = await import('./contracts/ballotSetup.ts');
 const { votePlanValue, parseVotePlan, shownStage, votePlanFor } = await import('./pathway/plan.ts');
-const { withVoteLock, runSetUp, setUpRun } = await import('./setupRuns.ts');
+const { withVoteLock, runSetUp, setUpCard, setUpRun } = await import('./setupRuns.ts');
 
 const planOf = (over: Partial<VotePlan> = {}): VotePlan => ({
   v: 1, mode: 'secret', rules: { needsBacker: true, close: 'fixed', resultsAfterVoting: true },
@@ -369,6 +370,25 @@ test('"Check again" takes a start for this person\'s own only when it is', async
 
 // ─── One at a time ──────────────────────────────────────────────────────────
 
+test('a set-up that went through never looks unfinished, and offers no button (W1)', async () => {
+  noteStarted('done-issue', ME, true);
+  assert.equal(await runSetUp('done-issue', async () => {}), true);
+  // The moment the card is drawn again: the note of the start is still there, and the issue is not read again yet.
+  assert.equal(setUpCard(setUpRun('done-issue'), false, wasCutOff('done-issue', ME)), 'done');
+  noteStarted('done-issue', ME, false);
+  assert.equal(setUpCard(setUpRun('done-issue'), false, false), 'done');
+  const idle = { step: null, error: null };
+  assert.equal(setUpCard(idle, false, true), 'cutOff');
+  assert.equal(setUpCard(idle, null, true), 'ready');
+  assert.equal(setUpCard({ ...idle, error: new Error() }, false, true), 'ready');
+  assert.equal(setUpCard(idle, true, true), 'busy');
+  assert.equal(setUpCard({ step: 'linking', error: null }, false, true), 'busy');
+  // The card has its buttons only below the place where `done` leaves.
+  const card = readFileSync(new URL('../components/collaboration/flows/voting/SecretVoteOrganizer.tsx', import.meta.url), 'utf8');
+  const leaves = card.indexOf("if (card === 'done')");
+  assert.ok(leaves > 0 && leaves < card.indexOf('void setUp()') && leaves < card.indexOf('<MakeOpenVote'));
+});
+
 test('a second set-up of the same vote is refused while one runs, and the run is kept for a card that comes back', async () => {
   let end: () => void = () => {};
   const first = runSetUp('issue', (onStep) => { onStep('boxes'); return new Promise<void>((r) => { end = r; }); });
@@ -378,7 +398,7 @@ test('a second set-up of the same vote is refused while one runs, and the run is
   assert.equal(await withVoteLock('another', async () => 1), 1);
   end();
   assert.equal(await first, true);
-  assert.deepEqual(setUpRun('issue'), { step: null, error: null });
+  assert.deepEqual(setUpRun('issue'), { step: null, error: null, done: true });
   // How it failed is kept too.
   assert.equal(await runSetUp('issue', async () => { throw new SetUpStopped('boxSilent', 'x', [TWO]); }), false);
   assert.ok(setUpRun('issue').error instanceof SetUpStopped);

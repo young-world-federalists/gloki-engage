@@ -9,7 +9,7 @@ import { MIN_VOTERS, papersFor, readPapers, type SetupStep } from '../../../../s
 import { NO_BALLOT_PAPERS } from '../../../../services/contracts/glokiEngageCommunity';
 import { PlanRefused, makeVoteOpen, saveOpenVote, saveSecretClose } from '../../../../services/contracts/issuePlan';
 import { MAX_SECRET_SOLUTIONS, MIN_OPEN_SECONDS, SetUpStopped, closeFits, keepMadeBallot, madeBallot, noteStarted, wasCutOff } from '../../../../services/contracts/ballotSetup';
-import { heldElsewhere, runSetUp, setUpRun, watchSetUpRuns, withVoteLock } from '../../../../services/setupRuns';
+import { heldElsewhere, runSetUp, setUpCard, setUpRun, watchSetUpRuns, withVoteLock } from '../../../../services/setupRuns';
 import { VOTE_MIN_HOURS } from '../../../../services/pathway/decisions';
 import { farCloseDays } from '../../../../services/pathway/farClose';
 import { closingTime } from '../../../../services/pathway/plan';
@@ -78,7 +78,8 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
     return localInput(new Date(Number.isFinite(at) && at > voteNow() + MIN_OPEN_SECONDS * 1000 ? at : voteNow() + 7 * DAY_MS));
   });
   // The set-up runs on when this card leaves the screen, and its steps are here again when the card is.
-  const { step, error } = useSyncExternalStore(watchSetUpRuns, () => setUpRun(initiativeId));
+  const run = useSyncExternalStore(watchSetUpRuns, () => setUpRun(initiativeId));
+  const { step, error } = run;
   // Another tab at work on this vote; null until looked.
   const [elsewhere, setElsewhere] = useState<boolean | null>(null);
   const [farFor, setFarFor] = useState<number | null>(null);
@@ -182,6 +183,16 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
 
   if (!plan && !canSetUp) return null;
 
+  const card = setUpCard(run, elsewhere, wasCutOff(initiativeId, publicKey));
+  // Set up, and the page is still showing the issue as it read it before: nothing here may start it again.
+  if (card === 'done') {
+    return (
+      <Banner tone="success" title={t('council.v.setUpDone', 'The secret vote is set up')}>
+        {t('council.v.setUpDoneBody', 'This page is reading it now. If the ballot does not show in a minute, reload the page.')}
+      </Banner>
+    );
+  }
+
   // The time in the field. When it is still the plan's own (to the minute), the plan's exact second.
   const plannedClose = plan ? closingTime(plan) : null;
   const plannedSeconds = plannedClose ? Math.floor(Date.parse(plannedClose) / 1000) : Number.NaN;
@@ -196,10 +207,10 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
   const farDays = farCloseDays(closesIso, now);
   const tooMany = labels.length > MAX_SECRET_SOLUTIONS;
   const valid = settled && timeFits && enough && labels.length > 0 && !tooMany && (farDays === null || farFor === closesAt);
-  const busy = step !== null || elsewhere === true;
+  const busy = card === 'busy';
   // What a set-up that was cut off, or stopped at a ballot box, had already made.
   const made = step === null && madeBallot(initiativeId, publicKey) !== null;
-  const cutOff = !busy && elsewhere !== null && !error && wasCutOff(initiativeId, publicKey);
+  const cutOff = card === 'cutOff';
   const without = withPaper === null ? 0 : voters.length - withPaper;
 
   const stepText: Record<SetupStep, string> = {
