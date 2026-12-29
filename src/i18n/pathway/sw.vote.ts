@@ -26,6 +26,7 @@ const sw: Dictionary = {
   'pathway.vote.planMismatch': "Karatasi hii ya kura inaacha nje suluhisho lililotimiza kanuni.",
   'pathway.vote.closedUnsent': "Mioyo yako haikutumwa kabla kura kufungwa.",
   'pathway.vote.closedApproving': "Kura ilifungwa ulipokuwa ukiidhinisha kura yako. Hatujui kama iliingia. Pakia upya ukurasa ili kuangalia.",
+  'pathway.vote.unread': "Hatukuweza kusoma kura hii kwa sasa, kwa hiyo hakuna karatasi ya kura inayoonyeshwa. Angalia muunganisho wako kisha ujaribu tena.",
   'pathway.vote.unknownChoice': "Programu hii haikuweza kupakia suluhisho hili. Bado liko kwenye karatasi ya kura.",
   // A secret vote's wording (W2-1): "sealed until voting closes", no "cast" (Ouri reads).
   'pathway.vote.inBoxBody': "Hakuna jina linaloambatanishwa nayo, na inabaki imefungwa hadi upigaji kura uishe. Matokeo yataonekana baada ya {date}.",
