@@ -159,6 +159,8 @@ const OnboardingFlow: React.FC = () => {
   const [invite] = useState(() => pendingInvite());
   // The person whose vouch link was opened before there was a profile: the last step takes them back to that request too.
   const ask = pendingAsk();
+  // As on the last step, an invitation goes first.
+  const backToAsk = !!ask && !invite && !isPilot;
   // The shared verification snapshot (the menu reads the same one). Unknown counts as "do not offer".
   const registry = useVerificationRegistry();
   const notVerifiedYet = !!registry.status && !!publicKey && !registry.isVerified(publicKey);
@@ -188,11 +190,17 @@ const OnboardingFlow: React.FC = () => {
                     : t('onboarding.ready.join', 'Continue to the community')}
                 </Button>
               )}
-              <Button variant={invite && !isPilot ? 'secondary' : 'primary'} fullWidth onClick={() => navigate(exploreTo)}>
+              {/* The same for the person whose vouch link brought them here. */}
+              {backToAsk && (
+                <Button fullWidth onClick={() => navigate(`/identity/verification/request?ask=${ask}`)}>
+                  {t('beta.ready.ask', 'Ask someone who knows you')}
+                </Button>
+              )}
+              <Button variant={(invite || backToAsk) && !isPilot ? 'secondary' : 'primary'} fullWidth onClick={() => navigate(exploreTo)}>
                 {isBeta ? t('beta.forum.open', 'Open the forum') : t('onboarding.cta.explore', 'Explore Gloki')}
               </Button>
               {/* The beta only: elsewhere being verified is never the next step (council plan, 25 Dec 2026). */}
-              {isBeta && notVerifiedYet && (
+              {isBeta && notVerifiedYet && !backToAsk && (
                 <Button variant="secondary" fullWidth onClick={() => navigate('/identity/verification')}>
                   {t('gate.getVerified', 'Get verified')}
                 </Button>

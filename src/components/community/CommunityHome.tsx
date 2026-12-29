@@ -15,6 +15,7 @@ import { useI18n } from '../../i18n';
 import { isPilot } from '../../appMode';
 import { createRoundPath } from '../../services/pilot/paths';
 import { Banner, Button, EmptyState, ErrorState } from '../shared';
+import { useMemberList } from '../../hooks/useVoters';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import type { Step } from '../../types/pathway';
 import CommunityCard from './CommunityCard';
@@ -64,7 +65,6 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
     communityCollaborations,
     collaborationsLoading,
     issuesAway,
-    communityMembers,
     communityProperties,
     profiles,
     initiativeStages,
@@ -189,7 +189,9 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   // A sample community's mission and countries belong to the demo layer only: a real
   // community that happens to carry a sample's name borrows nothing from it.
   const fixture = demoLayer ? DEMO_COMMUNITIES.find((c) => c.name === props.name) : undefined;
-  const members = Array.isArray(communityMembers[communityId]) ? communityMembers[communityId] : NO_MEMBERS;
+  // null until the list was read: that is not a community without members.
+  const { members: listed, state: listState, reload: readMembersAgain } = useMemberList(communityId);
+  const members = listed ?? NO_MEMBERS;
   const memberCount = members.length;
   const isMember = !!publicKey && members.some((m) => m.toLowerCase() === publicKey.toLowerCase());
 
@@ -254,13 +256,20 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
         name={props.name || t('community.fallbackName', 'Community')}
         description={props.description}
         mission={fixture?.mission}
-        memberCount={memberCount}
+        memberCount={listed ? memberCount : null}
+        membersLoading={listState === 'loading'}
         participation={participation}
         isDemo={isDemo}
         access={access?.id === communityId ? access.value : undefined}
         onStartInitiative={() => navigate(isPilot ? createRoundPath(communityId) : `/community/${communityId}/create-initiative`)}
         onOpenMenu={onOpenMenu}
       />
+      {!listed && listState === 'unread' && (
+        <ErrorState
+          message={t('members.loadFailed', 'The member list did not load. Check your connection and try again.')}
+          onRetry={() => void readMembersAgain()}
+        />
+      )}
 
       {/* The pilot build has rounds, and no pathway for a feed of issues. */}
       {isPilot ? <Suspense fallback={null}><CommunityRounds communityId={communityId} /></Suspense> : <div className={styles.feed}>

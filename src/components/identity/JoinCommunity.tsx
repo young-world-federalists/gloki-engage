@@ -155,11 +155,7 @@ const JoinCommunity: React.FC = () => {
     if (codes && codes.length > 0 && codes[0].rawValue) {
       const result = codes[0].rawValue;
       setShowScanner(false);
-      // An invitation link in the QR code, or the older packed code.
-      const decoded = inviteFromText(result) ?? (() => {
-        const old = decodeCommunityInvitation(result);
-        return old ? { ...old, name: '', by: '', door: '', edition: 1 as const, key: '' } : null;
-      })();
+      const decoded = inviteFromText(result);
       setParsedInvite(decoded);
       setDecodedData(decoded ? JSON.stringify({ server: decoded.server, agent: decoded.agent, contract: decoded.contract }, null, 2) : '');
       setScannedData(result);
@@ -399,9 +395,13 @@ const JoinCommunity: React.FC = () => {
   const handleManualInput = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = event.target.value;
     setDecodedData(value);
+    setScannedData('');
     // The whole message a member sent is accepted: the code is read out of the words around it.
     setParsedInvite(inviteFromText(value));
   };
+
+  // A member card's code names a member and lets no one in. (Invitation codes from before 22 Dec 2026 were packed the same way.)
+  const scannedCard = !!scannedData && !parsedInvite && !!decodeCommunityInvitation(scannedData);
 
   // The message the person sends back to be let in: their name and the link.
   const myName = digitalAgentProfile?.displayName?.trim() ?? '';
@@ -624,7 +624,11 @@ const JoinCommunity: React.FC = () => {
         </div>
 
         {/* Scanned or pasted text with no invitation in it says so (paste is the main way in). */}
-        {(scannedData || decodedData.trim().length >= 12) && !parsedInvite && (
+        {scannedCard ? (
+          <Banner tone="error" title={t('join.memberCardTitle', 'This is a member card, not an invitation')}>
+            {t('join.memberCardBody', 'A member card only names a member. To join, ask a member to send you an invitation.')}
+          </Banner>
+        ) : (scannedData || decodedData.trim().length >= 12) && !parsedInvite && (
           <Banner tone="error" title={t('join.invalidTitle', 'This is not a Gloki community code')}>
             {t('join.invalidBody', "Ask the member to send the invitation again.")}
           </Banner>

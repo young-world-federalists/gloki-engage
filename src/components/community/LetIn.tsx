@@ -139,7 +139,12 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
     setTakenBack(null);
     try {
       for (const ticket of open) await takeBackInvitation(communityId, ticket);
-      setTakenBack({ tone: 'success', text: t('members.invites.takenBack', 'Taken back. Those links no longer let anyone in.') });
+      setTakenBack({
+        tone: 'success',
+        text: open.length === 1
+          ? t('members.invites.takenBackOne', 'Taken back. That link no longer lets anyone in.')
+          : t('members.invites.takenBack', 'Taken back. Those links no longer let anyone in.'),
+      });
     } catch (err) {
       reportError('LetIn.takeBack', err);
       setTakenBack({ tone: 'error', text: t('members.invites.failed', 'Not every invitation was taken back. {error}', { error: errorText(err, t) }) });

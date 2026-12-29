@@ -24,7 +24,7 @@ const fr: Dictionary = {
   'council.j.shares.off': "Désactiver les notifications supprime cet enregistrement. Il est aussi supprimé après 60 jours sans ouvrir Gloki.",
   'council.j.openOnly': "Pas encore pour les communautés ouvertes.",
   'council.j.noCommunity': "Vous n'êtes pas encore dans une communauté réservée aux membres.",
-  'council.j.homeScreen': "Sur un iPhone, les notifications ne marchent que depuis l'icône Gloki de votre écran d'accueil. Ajoutez l'icône, ouvrez Gloki depuis elle et connectez-vous là.",
+  'council.j.homeScreen': "Sur un iPhone ou un iPad, les notifications ne marchent que depuis l'icône Gloki de votre écran d'accueil. Ajoutez l'icône, ouvrez Gloki depuis elle et connectez-vous là.",
   'council.j.homeScreen.ballot': "L'icône garde sa propre connexion et son propre bulletin. Un bulletin pris dans ce navigateur reste ici : si un vote secret est ouvert pour vous, votez d'abord ici.",
   'council.j.blocked': "Les notifications de Gloki sont bloquées dans les réglages de cet appareil.",
   'council.j.unsupported': "Ce navigateur ne peut pas afficher les notifications de Gloki.",
