@@ -153,6 +153,8 @@ const OnboardingFlow: React.FC = () => {
   const exploreTo = isPilot ? pilotNext() : isBeta ? '/forum' : saveState === 'failed' ? '/stage/problem' : '/';
   // An invitation the person opened before they had a profile: the last step takes them back to it.
   const [invite] = useState(() => pendingInvite());
+  // The person whose vouch link was opened before there was a profile: the last step takes them back to that request too.
+  const ask = pendingAsk();
   // The shared verification snapshot (the menu reads the same one). Unknown counts as "do not offer".
   const registry = useVerificationRegistry();
   const notVerifiedYet = !!registry.status && !!publicKey && !registry.isVerified(publicKey);
@@ -263,12 +265,9 @@ const OnboardingFlow: React.FC = () => {
               onViewAgent={() => navigate('/identity/profile')}
               onJoin={invite ? () => navigate(invitePath(invite)) : undefined}
               joinName={invite?.name || undefined}
-              onVerify={isBeta
-                ? () => {
-                    // Back to the request the person came for, if a vouch link brought them here.
-                    const ask = pendingAsk();
-                    navigate(ask ? `/identity/verification/request?ask=${ask}` : '/identity/verification');
-                  }
+              // Outside the beta only for someone a vouch link brought here: nobody else is sent to be verified.
+              onVerify={isBeta || ask
+                ? () => navigate(ask ? `/identity/verification/request?ask=${ask}` : '/identity/verification')
                 : undefined}
             />
           )}
