@@ -179,7 +179,9 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
   const isOrganizer = !!round && rules.sameAgent(round.organizer, me);
   usePageTitle(round ? `${pageName(t, path, isOrganizer)} · ${round.title}` : null);
 
-  if (!ref || failed) {
+  // A read that fails later takes nothing away: a page that is open may hold a
+  // comment being typed or a ballot being sent, and the round is read again soon.
+  if (!ref || (failed && !round)) {
     return (
       <>
         <RoundHeader />
