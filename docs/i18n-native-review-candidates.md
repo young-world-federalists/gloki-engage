@@ -104,7 +104,7 @@ Decide each once, then apply it in every area.
 | Swahili "agizo" for mandate, beside "not binding" | "agizo" next to "Si la lazima" (`mandate.notBinding`) and "Halilazimishi" (`box.mandateStatus`) | "Agizo" reads as "order", which sounds binding. Must be settled before the spring. Also pick one of the two ways of saying "not binding" |
 | French "appuyer" | used for seconding a problem only; "Soutenir" for backing solutions and mandates; "Touchez" for taps (`problem.undo`) | Keep "appuyer" for seconding, so it is never read as "press" |
 | French "bulletin" | "bulletin de vote" / "bulletin" for both the ballot paper (the list of choices, or what a member takes before a secret vote) and a sent ballot | Is it clear which is meant? Any change to secret vote wording goes to Ouri too |
-| Swahili "suluhisho" agreement and plural | "masuluhisho" in most places, but "Suluhisho" as a plural in `solutions.count.other`, `box.solutionsCount`, `box.voteYou`, `nowNext.sinceSolutions`, `nowNext.turnVote`, `vote.statusOpen.other` and others | One plural form, with matching agreement (li- and ya-). Also `solutions.signsLabel` has "imefanikiwa" where `solutions.howWeKnow` has "limefanikiwa" |
+| Swahili "suluhisho" agreement and plural | "masuluhisho" (ya-) in the voting and backing strings since 2026-12-29 (list at the end of this file). General texts that list "matatizo, suluhisho na maoni" still have "suluhisho" for several | One plural form, with matching agreement (li- and ya-). Also `solutions.signsLabel` has "imefanikiwa" where `solutions.howWeKnow` has "limefanikiwa" |
 | Hearts, points, the five step names | "cœurs, points" and "mioyo, pointi"; Problème, Causes, Solutions, Vote, Mandat and Tatizo, Sababu, Suluhisho, Kura, Agizo | The same word for the same thing on every screen |
 | Buttons that move an issue on (`moving.*`) | "Passer aux causes", "Lancer le vote", "Clore le vote et publier", "Publier le résultat"; "Hamia Sababu", "Anzisha kura", "Funga kura na uchapishe", "Chapisha matokeo" | Natural as buttons, and each clearly a different act. They must fit one full-width button at 360px |
 
@@ -3154,3 +3154,24 @@ Written or changed by a language model; no native speaker has read them. The str
 `pilot.reflect.scale.somewhatDisagree` / `somewhatAgree` (proposed "Sikubali kwa kiasi fulani" / "Nakubali kwa kiasi
 fulani"), `pilot.reflect.effort.1` / `.9` (proposed "Juhudi ndogo sana sana" / "Juhudi kubwa sana sana") and
 `pilot.reflect.consent.link.pseudonymous` (English word left in the sentence).
+
+## Voting strings: the plural of "suluhisho" (2026-12-29)
+
+Drafts, for a Swahili reader. Where the English says "solutions" the string now has "masuluhisho" with ya- agreement:
+`pathway.box.voteYou`, `.solutionsThenClosed`; `pathway.vote.statusOpen.other`, `.secretStatusOpen.other`;
+`pathway.nowNext.ballotUnread`, `.readingBallot`, `.turnVote`; `pathway.moving.effectSolutionsUntilVote`,
+`.effectVoteCloses`; `council.p.move.opens`; `stagefeed.proposals.info`, `stagefeed.vote.info`;
+`howGloki.proposals.desc`; `initiative.stages.vote.desc`; `mechanisms.approval.noResults`, `.progressBacked`;
+`mechanisms.qv.guide`, `.explainer.cost`.
+
+- `stagefeed.vote.info` and `mechanisms.qv.guide`: "Yape mioyo masuluhisho unayoyaunga mkono" (was "Zipe mioyo suluhisho
+  unazounga mkono"). Is it natural, or is "Toa mioyo kwa masuluhisho" better, as in `pathway.box.voteYou`?
+- `pathway.box.notOnList`: "Hauko kwenye orodha" is unchanged. Is "Haupo kwenye orodha" better?
+
+New strings, French and Swahili:
+
+| Key | English | French | Swahili |
+|---|---|---|---|
+| `council.v.listCounting` | Voting has closed. The result shows once the ballots are counted. | Le vote est terminé. Le résultat s'affiche une fois les bulletins comptés. | Upigaji kura umefungwa. Matokeo yanaonekana kura zikishahesabiwa. |
+| `council.v.listCountingLine` | The result shows once the ballots are counted. | Le résultat s'affiche une fois les bulletins comptés. | Matokeo yanaonekana kura zikishahesabiwa. |
+| `council.v.heartsUnsent` | Voting closed before you sent your hearts, so they are not in this result. | Le vote s'est terminé avant que vous n'envoyiez vos cœurs : ils ne sont pas dans ce résultat. | Upigaji kura ulifungwa kabla hujatuma mioyo yako, kwa hivyo haimo kwenye matokeo haya. |

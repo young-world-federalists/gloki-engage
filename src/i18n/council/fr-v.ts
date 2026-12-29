@@ -48,6 +48,9 @@ const fr: Dictionary = {
   'council.v.quoteCounted': '{counted} bulletins comptés sur {cast}',
   'council.v.shareCounted': 'Bulletins comptés : {counted} sur {cast}.',
   'council.v.homeClosed': 'Le vote sur « {title} » est terminé.',
+  'council.v.listCounting': "Le vote est terminé. Le résultat s'affiche une fois les bulletins comptés.",
+  'council.v.listCountingLine': "Le résultat s'affiche une fois les bulletins comptés.",
+  'council.v.heartsUnsent': "Le vote s'est terminé avant que vous n'envoyiez vos cœurs : ils ne sont pas dans ce résultat.",
   'council.v.setUpWaits': "Un vote secret a été choisi, et un auteur n'a pas encore fini de le préparer. Personne ne peut voter avant.",
   'council.v.neverSetUp': "Le vote secret n'a jamais été préparé, donc aucun vote n'a eu lieu.",
   'council.v.setUpAgain': 'Un auteur peut encore le préparer, avec une nouvelle heure de fin.',
@@ -57,9 +60,6 @@ const fr: Dictionary = {
   'council.v.reachWhoAtStart': 'Qui pouvait voter : les membres vérifiés de {community}, {v} au début du vote.',
   'council.v.whoVotedStart.one': '{b}{n} personne{e} a voté. Membres vérifiés au début du vote : {v}.',
   'council.v.whoVotedStart.other': '{b}{n} personnes{e} ont voté. Membres vérifiés au début du vote : {v}.',
-  'council.v.listCounting': "Le vote est terminé. Le résultat s'affiche une fois les bulletins comptés.",
-  'council.v.listCountingLine': "Le résultat s'affiche une fois les bulletins comptés.",
-  'council.v.heartsUnsent': "Le vote s'est terminé avant que vous n'envoyiez vos cœurs : ils ne sont pas dans ce résultat.",
 };
 
 export default fr;

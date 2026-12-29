@@ -48,6 +48,9 @@ const sw: Dictionary = {
   'council.v.quoteCounted': 'kura {counted} kati ya {cast} zimehesabiwa',
   'council.v.shareCounted': 'Kura zilizohesabiwa: {counted} kati ya {cast}.',
   'council.v.homeClosed': 'Upigaji kura kuhusu “{title}” umefungwa.',
+  'council.v.listCounting': "Upigaji kura umefungwa. Matokeo yanaonekana kura zikishahesabiwa.",
+  'council.v.listCountingLine': "Matokeo yanaonekana kura zikishahesabiwa.",
+  'council.v.heartsUnsent': "Upigaji kura ulifungwa kabla hujatuma mioyo yako, kwa hivyo haimo kwenye matokeo haya.",
   'council.v.setUpWaits': 'Kura ya siri ilichaguliwa, na mwandishi bado hajamaliza kuiandaa. Hakuna anayeweza kupiga kura kabla ya hapo.',
   'council.v.neverSetUp': 'Kura ya siri haikuandaliwa kamwe, kwa hivyo hakuna kura iliyopigwa.',
   'council.v.setUpAgain': 'Mwandishi bado anaweza kuiandaa, kwa muda mpya wa kufunga.',
@@ -57,9 +60,6 @@ const sw: Dictionary = {
   'council.v.reachWhoAtStart': 'Nani aliweza kupiga kura: wanachama waliothibitishwa wa {community}, {v} kura ilipoanza.',
   'council.v.whoVotedStart.one': '{b}Mtu {n}{e} alipiga kura. Wanachama waliothibitishwa kura ilipoanza: {v}.',
   'council.v.whoVotedStart.other': '{b}Watu {n}{e} walipiga kura. Wanachama waliothibitishwa kura ilipoanza: {v}.',
-  'council.v.listCounting': "Upigaji kura umefungwa. Matokeo yanaonekana kura zikishahesabiwa.",
-  'council.v.listCountingLine': "Matokeo yanaonekana kura zikishahesabiwa.",
-  'council.v.heartsUnsent': "Upigaji kura ulifungwa kabla hujatuma mioyo yako, kwa hivyo haimo kwenye matokeo haya.",
 };
 
 export default sw;
