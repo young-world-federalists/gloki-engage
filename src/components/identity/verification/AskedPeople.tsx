@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { Badge, Button, PersonFigure, EmptyState, useToast } from '../../shared';
 import { useT } from '../../../i18n';
 import { requestVouch, type MemberSummary, type VerificationCtx, type VerificationState } from '../../../services/verification';
+import { errorText, reportError } from '../../../services/errorText';
 import MemberList from './MemberList';
+import { useProfileState } from './useProfileState';
 import pages from './VerificationPages.module.scss';
 
 interface AskedPeopleProps {
@@ -23,6 +25,8 @@ interface AskedPeopleProps {
 const AskedPeople: React.FC<AskedPeopleProps> = ({ ctx, state, members, loading, refetch, hideWhenEmpty }) => {
   const t = useT();
   const toast = useToast();
+  // The request carries the person's profile: no asking again before it is known.
+  const checking = useProfileState() === 'checking';
   const [inFlight, setInFlight] = useState<Set<string>>(() => new Set());
 
   const vouchedBy = new Set((state?.approvals ?? []).map((a) => a.approver));
@@ -34,9 +38,10 @@ const AskedPeople: React.FC<AskedPeopleProps> = ({ ctx, state, members, loading,
     try {
       await requestVouch(ctx, member.publicKey);
       toast.show({ tone: 'success', message: t('verification.request.sentToast', 'Request sent to {name}', { name: member.name || t('verification.approve.noName', 'Someone without a name yet') }) });
-    } catch {
+    } catch (err) {
+      reportError('AskedPeople', err);
       // Plain words, never the node's own error text.
-      toast.show({ tone: 'error', message: t('verification.ask.failed', 'Your request was not sent. Check your connection and try again.') });
+      toast.show({ tone: 'error', message: t('verification.ask.failed', 'Your request was not sent. {error}', { error: errorText(err, t) }) });
     } finally {
       // Offline, the re-read fails too: the row must not stay on "Requested".
       await refetch().catch(() => undefined);
@@ -75,7 +80,7 @@ const AskedPeople: React.FC<AskedPeopleProps> = ({ ctx, state, members, loading,
       </h2>
       <MemberList
         members={members}
-        loading={loading}
+        loading={loading || checking}
         action={actionFor}
         showPresence={false}
         empty={

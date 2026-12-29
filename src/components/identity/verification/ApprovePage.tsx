@@ -8,6 +8,9 @@ import { formatTimeAgo } from '../../../utils/formatTimeAgo';
 import { useVerification } from '../../../hooks/useVerification';
 import { useRequesterSummaries, useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
 import { respondToRequest, type VouchRequest } from '../../../services/verification';
+import { resetCandidate } from '../../../services/verificationRegistry';
+import { inTap } from '../../../services/ibc';
+import { errorText, reportError } from '../../../services/errorText';
 import { nameOrNull, shortId } from './personName';
 import pages from './VerificationPages.module.scss';
 import styles from './ApprovePage.module.scss';
@@ -21,6 +24,9 @@ const LOAD_PATIENCE_MS = 12_000;
  * does the card slide out and the page say so. If the write fails the card
  * stays and says the answer was not saved. Requests only reach verified
  * people, so an unverified user sees the explanatory empty state.
+ * A person this member said "Not now" to can still hold the one verification
+ * place (fewer than four verified): the page says so, and the steward, who
+ * alone can, may free it here.
  */
 const ApprovePage: React.FC = () => {
   const t = useT();
@@ -33,10 +39,16 @@ const ApprovePage: React.FC = () => {
   const [answering, setAnswering] = useState<{ id: string; approve: boolean } | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [freeing, setFreeing] = useState(false);
+  const [freeFailed, setFreeFailed] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
   const [waitedLong, setWaitedLong] = useState(false);
   const verified = trust === 'verified';
   const pending = state?.pending ?? [];
+  const candidate = registry.phase === 'sequential' ? (registry.status?.candidate ?? '') : '';
+  const declinedHolder = !!candidate && (registry.status?.requests ?? []).some(
+    (r) => r.requester === candidate && r.approver === registry.me?.publicKey && r.status === 'declined',
+  );
 
   // The list should answer within a few seconds. After twelve, say so and offer a retry.
   const loaded = state !== null;
@@ -84,6 +96,22 @@ const ApprovePage: React.FC = () => {
     setAnswering(null);
   };
 
+  const holderName = nameOrNull(byKey.get(candidate), candidate);
+  const freePlace = async () => {
+    setFreeing(true);
+    setFreeFailed('');
+    try {
+      await resetCandidate();
+      toast.show({ tone: 'success', message: t('council.b.held.freed', 'The place is free. Someone else can ask now.') });
+    } catch (err) {
+      reportError('ApprovePage.freePlace', err);
+      setFreeFailed(errorText(err, t));
+    } finally {
+      await refetch().catch(() => undefined);
+      setFreeing(false);
+    }
+  };
+
   const copyId = (key: string) => {
     // Where the browser will not copy, nothing is claimed.
     void navigator.clipboard?.writeText(key).then(
@@ -120,6 +148,34 @@ const ApprovePage: React.FC = () => {
           {t('verification.noMoney', 'Vouching only says: I know this person and they are real. There is no money and no debt.')}
         </p>
       </div>
+      {declinedHolder && (
+        <Card className={styles.card}>
+          <p className={styles.ask}>
+            {holderName
+              ? t('council.b.held.body', 'You said "Not now", but {name} still holds the one verification place. Until it is free, nobody else can be verified.', { name: holderName })
+              : t('council.b.held.bodyNoName', 'You said "Not now", but that person still holds the one verification place. Until it is free, nobody else can be verified.')}
+          </p>
+          {registry.isSteward ? (
+            <>
+              <p className={pages.intro}>
+                {t('council.b.held.note', 'If you free the place, their requests and any vouches they have are removed. They can ask again.')}
+              </p>
+              {freeFailed && (
+                <Banner tone="error">{t('council.b.held.failed', 'The place was not freed. {error}', { error: freeFailed })}</Banner>
+              )}
+              <div className={styles.actions}>
+                <Button size="md" variant="secondary" loading={freeing} disabled={!!answering} onClick={() => void inTap(freePlace)}>
+                  {t('council.b.held.free', 'Free the place')}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <p className={pages.intro}>
+              {t('council.b.held.notSteward', 'Only the first person who was verified can free it. If you know them, tell them.')}
+            </p>
+          )}
+        </Card>
+      )}
       {pending.length === 0 ? (
         <EmptyState
           icon={<PersonFigure state="notYet" size={28} />}
