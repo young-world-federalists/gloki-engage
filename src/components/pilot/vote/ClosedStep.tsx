@@ -10,6 +10,8 @@ interface ClosedStepProps {
   roundRef: RoundRef;
   /** The ballots that voting closed on. */
   missing: BallotKind[];
+  /** The ballots that were refused before that, because the paper was used on another device for example: these may be counted. */
+  refused: BallotKind[];
   /** The ballots that did arrive. */
   arrived: BallotReceipt[];
   decides: BallotKind;
@@ -20,30 +22,37 @@ interface ClosedStepProps {
  * has not read the vote as closed yet. Nothing here sends again, and nothing is
  * read: once the closing time has come, the page reads the vote like everyone's.
  */
-const ClosedStep: React.FC<ClosedStepProps> = ({ roundRef, missing, arrived, decides }) => {
+const ClosedStep: React.FC<ClosedStepProps> = ({ roundRef, missing, refused, arrived, decides }) => {
   const t = useT();
   const navigate = useNavigate();
   return (
     <>
-      <Banner
-        tone="warning"
-        title={missing.length === 2
-          ? t('pilot.vote.late.both', 'Voting closed before your two ballots arrived.')
-          : t('pilot.vote.late.one', 'Voting closed before this ballot arrived: {ballot}.', { ballot: ballotName(t, missing[0]) })}
-      >
-        <p className={styles.reason}>
-          {missing.length === 2
-            ? t('pilot.vote.late.bothBody', 'The ballot boxes take no more ballots for this vote. As far as this device knows, neither ballot is counted. Sending them again would not change that.')
-            : t('pilot.vote.late.oneBody', 'The ballot boxes take no more ballots for this vote. As far as this device knows, this ballot is not counted. Sending it again would not change that.')}
-        </p>
-        {missing.length === 1 && arrived.length > 0 && (
+      {missing.length > 0 && (
+        <Banner
+          tone="warning"
+          title={missing.length === 2
+            ? t('pilot.vote.late.both', 'Voting closed before your two ballots arrived.')
+            : t('pilot.vote.late.one', 'Voting closed before this ballot arrived: {ballot}.', { ballot: ballotName(t, missing[0]) })}
+        >
           <p className={styles.reason}>
-            {missing[0] === decides
-              ? t('pilot.vote.late.deciding', 'It is the ballot that decides.')
-              : t('pilot.vote.late.comparison', 'It is only for comparison. Your ballot that decides arrived.')}
+            {missing.length === 2
+              ? t('pilot.vote.late.bothBody', 'The ballot boxes take no more ballots for this vote. As far as this device knows, neither ballot is counted. Sending them again would not change that.')
+              : t('pilot.vote.late.oneBody', 'The ballot boxes take no more ballots for this vote. As far as this device knows, this ballot is not counted. Sending it again would not change that.')}
           </p>
-        )}
-      </Banner>
+          {missing.length === 1 && arrived.length > 0 && (
+            <p className={styles.reason}>
+              {missing[0] === decides
+                ? t('pilot.vote.late.deciding', 'It is the ballot that decides.')
+                : t('pilot.vote.late.comparison', 'It is only for comparison. Your ballot that decides arrived.')}
+            </p>
+          )}
+        </Banner>
+      )}
+      {refused.map((kind) => (
+        <Banner key={kind} tone="warning">
+          {t('pilot.vote.late.refused', 'The vote did not take this one from this device: {ballot}. If you voted on another device, that ballot may still be counted.', { ballot: ballotName(t, kind) })}
+        </Banner>
+      ))}
       {arrived.map(({ kind, receiptCode }) => (
         <Banner key={kind} tone="success">
           {t('pilot.vote.failed.arrived', 'This one arrived: {ballot}, receipt code {code}. You do not have to send it again.', { ballot: ballotName(t, kind), code: receiptCode })}

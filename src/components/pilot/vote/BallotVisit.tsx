@@ -341,7 +341,13 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
     if (missing.length === 0) return receipt;
     return (
       <StepFrame key="late" arrive={moved} title={t('pilot.vote.closed.title', 'Voting has closed')}>
-        <ClosedStep roundRef={ref} missing={missing.map((m) => m.kind)} arrived={receipts} decides={decides} />
+        <ClosedStep
+          roundRef={ref}
+          missing={missing.filter((m) => m.reason !== 'refused').map((m) => m.kind)}
+          refused={missing.filter((m) => m.reason === 'refused').map((m) => m.kind)}
+          arrived={receipts}
+          decides={decides}
+        />
       </StepFrame>
     );
   }

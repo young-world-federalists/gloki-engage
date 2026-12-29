@@ -160,6 +160,7 @@ const sw: Dictionary = {
   'pilot.vote.unknownVoter.title': "Kifaa hiki bado hakiwezi kukagua orodha ya wapiga kura",
   'pilot.vote.unknownVoter.body': "Orodha ina mpiga kura ambaye kifaa hiki hakimjui. Huenda nakala yake ya jumuiya bado haijasasishwa.",
   'pilot.vote.unknownVoter.next': "Kagua tena baada ya dakika chache. Ujumbe huu ukiendelea kuonekana, mwambie mwandaaji, na usipige kura hadi uondoke.",
+  'pilot.vote.late.refused': "Hii haikukubaliwa kutoka kifaa hiki: {ballot}. Kama ulipiga kura kwa kifaa kingine, kura hiyo bado inaweza kuhesabiwa.",
 };
 
 export default sw;

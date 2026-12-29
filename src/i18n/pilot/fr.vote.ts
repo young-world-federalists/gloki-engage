@@ -160,6 +160,7 @@ const fr: Dictionary = {
   'pilot.vote.unknownVoter.title': "Cet appareil ne peut pas encore vérifier la liste des votants",
   'pilot.vote.unknownVoter.body': "La liste contient une personne que cet appareil ne connaît pas. Sa copie de la communauté n’est peut-être pas à jour.",
   'pilot.vote.unknownVoter.next': "Vérifiez à nouveau dans quelques minutes. Si ce message reste, prévenez la personne qui organise, et ne votez pas tant qu’il est affiché.",
+  'pilot.vote.late.refused': "Celui-ci n’a pas été accepté depuis cet appareil : {ballot}. Si vous avez voté sur un autre appareil, ce bulletin-là peut encore être compté.",
 };
 
 export default fr;
