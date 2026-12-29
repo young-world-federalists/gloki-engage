@@ -5,6 +5,8 @@
 .label { margin: $spacing-xs 0 0; font-size: $text-sm; @include control-label; color: $text; }
 .hint { margin: 0 0 $spacing-xs; font-size: $text-xs; color: $text-soft; }
 
+.error { @include type-note; margin: 0; color: $error-text; }
+
 .row { display: flex; align-items: flex-start; gap: $spacing-xs; }
 
 .inputs { flex: 1; display: flex; flex-direction: column; gap: 4px; }

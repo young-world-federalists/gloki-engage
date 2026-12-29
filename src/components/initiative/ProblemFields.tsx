@@ -8,10 +8,10 @@ import {
   TEXT_LIMIT,
   TITLE_COUNTER_FROM,
   TITLE_LIMIT,
-  webAddress,
   type ProblemCheck,
   type ProblemFormValue,
 } from '../../services/pathway/problemForm';
+import { SOURCE_URL_MAX, sourceProblem } from '../../utils/sources';
 import styles from './ProblemFields.module.scss';
 
 interface ProblemFieldsProps {
@@ -128,7 +128,7 @@ const ProblemFields: React.FC<ProblemFieldsProps> = ({ value, onChange, check, a
         </p>
         {sources.map((url, i) => {
           // Named from the first press on, and gone as soon as the box holds a web address.
-          const bad = !!check && !!url.trim() && webAddress(url) === null;
+          const bad = check ? sourceProblem(url) : null;
           return (
             <div key={i} className={styles.sourceRow}>
               <div className={styles.sourceBox}>
@@ -140,18 +140,19 @@ const ProblemFields: React.FC<ProblemFieldsProps> = ({ value, onChange, check, a
                   autoCorrect="off"
                   spellCheck={false}
                   value={url}
-                  maxLength={500}
                   onChange={(e) => setSource(i, e.target.value)}
                   placeholder="https://…"
                   className={styles.input}
                   disabled={disabled}
                   aria-label={t('pathway.problem.linkN', 'Link {n}', { n: i + 1 })}
-                  aria-invalid={bad || undefined}
+                  aria-invalid={!!bad || undefined}
                   aria-describedby={bad ? `${id}-source-${i}-error` : `${id}-sources-hint`}
                 />
                 {bad && (
                   <p id={`${id}-source-${i}-error`} className={styles.error}>
-                    {t('pathway.problem.badLink', 'This does not look like a web address.')}
+                    {bad === 'tooLong'
+                      ? t('sources.tooLong', 'This link is too long. It can have up to {max} characters.', { max: SOURCE_URL_MAX })
+                      : t('pathway.problem.badLink', 'This does not look like a web address.')}
                   </p>
                 )}
               </div>

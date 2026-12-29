@@ -1087,6 +1087,8 @@ const sw: Dictionary = {
   'sources.urlLabel': 'Kiungo cha chanzo',
   'sources.labelPlaceholder': 'Lebo (hiari)',
   'sources.labelFieldLabel': 'Lebo ya chanzo (hiari)',
+  'sources.tooLong': 'Kiungo hiki ni kirefu mno. Kinaweza kuwa na herufi {max} tu.',
+  'sources.noLink': 'Ongeza kiungo cha lebo hii, au futa lebo.',
   'sources.remove': 'Ondoa chanzo',
   'sources.add': 'Ongeza chanzo kingine',
   'mechanisms.approval.authorMetricsPrompt': 'Viashiria unavyopendekeza (hiari)',

@@ -37,6 +37,23 @@ interface ModalProps {
 const openModals: symbol[] = [];
 const isTopModal = (id: symbol): boolean => openModals[openModals.length - 1] === id;
 
+// The page behind stays still while any modal is open. One lock for all of them:
+// the first one opened takes it, the last one closed gives it back, in any
+// order, or the page (`body` is what scrolls) could stay still for good.
+let scrollLocks = 0;
+let overflowBefore = '';
+function lockScroll(): () => void {
+  if (scrollLocks === 0) {
+    overflowBefore = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+  scrollLocks += 1;
+  return () => {
+    scrollLocks -= 1;
+    if (scrollLocks === 0) document.body.style.overflow = overflowBefore;
+  };
+}
+
 /**
  * Centered modal dialog: backdrop blur, Esc to close, body-scroll lock,
  * focus-on-open + Tab trap + focus-restore (same pattern as SlideOutMenu),
@@ -73,6 +90,9 @@ const Modal: React.FC<ModalProps> = ({
       if (at >= 0) openModals.splice(at, 1);
     };
   }, [isOpen]);
+
+  // Only opening and closing touch the lock, never a new `onClose`.
+  useEffect(() => (isOpen ? lockScroll() : undefined), [isOpen]);
 
   // Move focus into the dialog on open; restore it to the trigger on close.
   useEffect(() => {
@@ -119,12 +139,7 @@ const Modal: React.FC<ModalProps> = ({
       }
     };
     document.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
-    };
+    return () => document.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
   // A phone's keyboard covers the page without resizing it (100dvh included), so
