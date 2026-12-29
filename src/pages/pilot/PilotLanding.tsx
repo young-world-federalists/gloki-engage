@@ -5,11 +5,13 @@ import { Banner, Button, Card, EmptyState } from '../../components/shared';
 import RoundHeader from '../../components/pilot/shared/RoundHeader';
 import { errorText, Section, useLoad } from '../../components/pilot/shared';
 import InviteOnlyNote from '../../components/pilot/join/InviteOnlyNote';
+import PasteLink from '../../components/identity/PasteLink';
 import { isPilot } from '../../appMode';
 import { useDemoMode } from '../../hooks/useDemoMode';
 import { useT } from '../../i18n';
 import { invite as invites, listRounds, paths, rules } from '../../services/pilot';
 import { communitiesForMode } from '../../services/dataMode';
+import { currentPlace } from '../../utils/homeScreen';
 import { fetchGlokiEngageCommunityDetails } from '../../store/slices/communitiesSlice';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import styles from './RoundPage.module.scss';
@@ -29,6 +31,8 @@ const PilotLanding: React.FC = () => {
   const rounds = useLoad(() => listRounds(''), [demo]);
   const [code, setCode] = useState(() => invites.pendingInvite());
   const pending = invites.parseInvite(code);
+  // The home screen icon: on an iPhone a tapped link opens the browser instead, so an invite comes in by paste.
+  const [installed] = useState(() => currentPlace().kind === 'installed');
   const all = rounds.data;
 
   if (!all && rounds.error === undefined) {
@@ -77,6 +81,7 @@ const PilotLanding: React.FC = () => {
           message={t('pilot.shared.rounds.none.body', 'Open the invite link you were sent. It brings you to your round.')}
         />
       )}
+      {isPilot && !demo && installed && all?.length === 0 && !invited && <PasteLink />}
       {/* The pilot's own site: a person who signed in with no invite learns where they are. Not on the sample page. */}
       {isPilot && !demo && all?.length === 0 && !invited && <InviteOnlyNote />}
       {!!all?.length && (
