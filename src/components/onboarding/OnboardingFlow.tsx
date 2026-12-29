@@ -91,6 +91,10 @@ const OnboardingFlow: React.FC = () => {
   const [saveState, setSaveState] = useState<'saving' | 'saved' | 'failed'>('saved');
   // What was sent last: shown in the recap while the save runs, and sent again on a retry.
   const [sentFields, setSentFields] = useState<DigitalAgentProfileFields | null>(null);
+  // Until the node has the profile, the steps show what was sent, also when the person goes back.
+  const shownAgent = saveState !== 'saved' && sentFields
+    ? { createdAt: 0, vouchedBy: [], ...agent, ...sentFields }
+    : agent;
   // One save at a time: a second deploy while the first is on its way would
   // make a second profile contract. The latest fields wait their turn.
   const saving = useRef(false);
@@ -231,7 +235,7 @@ const OnboardingFlow: React.FC = () => {
           {currentKey === 'agent' && (
             <AgentStep
               headingRef={headingRef}
-              agent={agent}
+              agent={shownAgent}
               onBack={index > 0 ? () => go(index - 1) : undefined}
               // Pilot: the profile must be on the node before the person joins (a
               // join made earlier enrolls an empty name), so this one step waits
@@ -255,8 +259,7 @@ const OnboardingFlow: React.FC = () => {
           {currentKey === 'ready' && (
             <ReadyStep
               headingRef={headingRef}
-              // Until the node has the profile, the recap shows what was sent.
-              agent={saveState !== 'saved' && sentFields && agent ? { ...agent, ...sentFields } : agent}
+              agent={shownAgent}
               saveState={saveState}
               onRetry={() => sentFields && submitProfile(sentFields)}
               consented={readyConsented}
