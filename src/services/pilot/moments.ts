@@ -74,6 +74,18 @@ export function nextMoment(round: Pick<Round, 'settings'>, now: number): Moment 
   return momentsOf(round).find((m) => Date.parse(m.at) + (m.minutes ?? MOMENT_MINUTES) * 60_000 > now) ?? null;
 }
 
+/** The dates that lead up to the vote. */
+const BEFORE_VOTING: readonly string[] = ['clinic', 'joinBy', 'voteOpens'];
+
+/**
+ * A round's moments or messages without the ones that lead up to the vote,
+ * once it has its ballot. The organizer may open voting before the dates in
+ * the settings, which are then fixed: writing is over, whatever they say.
+ */
+export function stillToCome<T extends { key: string }>(round: Pick<Round, 'ballot'>, list: readonly T[]): T[] {
+  return list.filter((m) => !round.ballot || !BEFORE_VOTING.includes(m.key));
+}
+
 // ─── Words ──────────────────────────────────────────────────────────────────
 
 /** Every phrase this file writes. `{tokens}` are filled in; keep them in a translation. */

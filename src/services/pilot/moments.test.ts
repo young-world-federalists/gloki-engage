@@ -2,7 +2,7 @@
 //   npm run test:pilot
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENGLISH, FRENCH, PHRASES, SWAHILI, httpsLink, icsFor, momentTitle, momentsOf, nextMoment, parseIsoTime, reminderKit, resultMessage } from './moments.ts';
+import { ENGLISH, FRENCH, PHRASES, SWAHILI, httpsLink, icsFor, momentTitle, momentsOf, nextMoment, parseIsoTime, reminderKit, resultMessage, stillToCome, wholeKit } from './moments.ts';
 import { defaultSettings } from './rules.ts';
 import type { Moment, Round } from './types.ts';
 
@@ -61,6 +61,17 @@ test('moments come in time order, and a running one is still the next', () => {
   assert.equal(nextMoment(round, start + 60 * 60_000 - 1)?.key, 'kickoff');
   assert.equal(nextMoment(round, start + 60 * 60_000)?.key, 'clinic');
   assert.equal(nextMoment(round, Date.parse('2028-01-01T00:00:00Z')), null);
+});
+
+test('once the round has its ballot, what leads up to the vote is no longer announced', () => {
+  const ballot = { v: 1 as const, server: 's', agent: 'a', contract: ID, deciding: 1, comparison: 2 };
+  const keys = (list: { key: string }[]) => list.map((m) => m.key);
+  assert.deepEqual(stillToCome({ ballot: null }, momentsOf(round)), momentsOf(round));
+  assert.deepEqual(stillToCome({ ballot: null }, wholeKit(round, link)), wholeKit(round, link));
+  assert.deepEqual(keys(stillToCome({ ballot }, momentsOf(round))), ['kickoff', 'reveal']);
+  assert.deepEqual(keys(stillToCome({ ballot }, wholeKit(round, link))), ['kickoff', 'votingOpen', 'lastDay', 'reveal', 'chooseName']);
+  // An organizer's own moment stays.
+  assert.deepEqual(keys(stillToCome({ ballot }, [{ key: 'Evening call' }])), ['Evening call']);
 });
 
 test('a calendar file has one event, in UTC, with an alarm half an hour before', () => {
