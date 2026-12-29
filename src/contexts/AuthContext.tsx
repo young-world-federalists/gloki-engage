@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useState, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { initializeUser, setCurrentUser, clearUser, fetchContracts } from '../store/slices/userSlice';
@@ -10,7 +10,7 @@ import { hydratePreferences } from '../store/slices/preferencesSlice';
 import { eventStreamService } from '../services/eventStream';
 import { endSession, resume, signIn, signOut } from '../services/ibc';
 import { isUnreachable } from '../services/errorText';
-import { KEY_FORGOTTEN_KEY, parseStoredUser, readStoredUser } from '../services/storedUser';
+import { KEY_FORGOTTEN_KEY, parseStoredUser, readStoredUser, type StoredUser } from '../services/storedUser';
 import { forgetInvite } from '../utils/inviteMessage';
 // The one small module, not the pilot's whole facade: this file is in every build's first load.
 import { forgetInvite as forgetRoundInvite } from '../services/pilot/invite';
@@ -86,12 +86,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
   }, [dispatch]);
 
-  // Restore the stored session once, on app load: silently, if this
-  // browser's app still acts for the stored agent on the stored node. If not,
-  // fall back to the login page, which shows why (its `loginError`).
-  useEffect(() => {
-    if (!storedUser || initializationRef.current) return;
-    initializationRef.current = true;
+  // The stored session could not be resumed because the node gave no answer (ResumeFailed.tsx).
+  const [resumeFailed, setResumeFailed] = useState(false);
+
+  // Restores the stored session: silently, if this browser's app still acts for
+  // the stored agent on the stored node. If not, falls back to the login page, which
+  // shows why (its `loginError`); while the node gives no answer, to a page that tries again.
+  const resumeSession = useCallback((storedUser: StoredUser) => {
+    setResumeFailed(false);
+    setIsLoading(true);
     resume(storedUser.serverUrl, storedUser.publicKey)
       .then(async (ok) => {
         if (!ok) throw new Error(translate(getStoredLocale(), 'login.error.signInAgain', 'Please sign in again.'));
@@ -105,12 +108,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const replaced = kept !== null && kept.publicKey.toLowerCase() !== storedUser.publicKey.toLowerCase();
         const message = err instanceof Error ? err.message : String(err);
         // A node that does not answer is not a session that ended: the stored
-        // session stays, so a reload resumes it once the node is back. Any other
+        // session stays, and can be tried again once the node is back. Any other
         // failure drops it. (The same test as the sign-in page's "unreachable".)
         if (!isUnreachable(err) && !replaced) store('user', null);
-        // Only the text is left for the sign-in page: it says so where the words alone would not.
-        if (!replaced) {
-          store('loginError', isUnreachable(err) && !isUnreachable(message) ? `unreachable: ${message}` : message);
+        if (isUnreachable(err) && !replaced) {
+          console.error('[AuthContext] The stored session was not resumed:', err);
+          setResumeFailed(true);
+        } else if (!replaced) {
+          store('loginError', message);
           store('loginErrorFrom', null);
         }
         endSession();
@@ -119,13 +124,34 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         dispatch(setCurrentUser(null));
       })
       .finally(() => setIsLoading(false));
-  }, [dispatch, storedUser]);
+  }, [dispatch]);
+
+  // Once, on app load.
+  useEffect(() => {
+    if (!storedUser || initializationRef.current) return;
+    initializationRef.current = true;
+    resumeSession(storedUser);
+  }, [resumeSession, storedUser]);
+
+  const retryResume = useCallback(() => {
+    const kept = readStoredUser();
+    if (kept) resumeSession(kept);
+    else setResumeFailed(false);
+  }, [resumeSession]);
+  const leaveResume = useCallback(() => setResumeFailed(false), []);
+
+  // The browser is online again: once more by itself.
+  useEffect(() => {
+    if (!resumeFailed) return undefined;
+    window.addEventListener('online', retryResume, { once: true });
+    return () => window.removeEventListener('online', retryResume);
+  }, [resumeFailed, retryResume]);
 
   // Another tab signed out, or signed in as someone else: this one must not go
   // on reading and posting as the person before. A fresh page starts as the
   // browser now stands. A session another tab could not resume says nothing
   // about this one, so an entry that is only gone is left alone.
-  const here = user.publicKey ?? (isLoading ? storedUser?.publicKey : null);
+  const here = user.publicKey ?? (isLoading || resumeFailed ? storedUser?.publicKey : null);
   useEffect(() => {
     if (!here) return undefined;
     const me = here.toLowerCase();
@@ -226,6 +252,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     isAuthenticated,
     isLoading,
     isSigningIn,
+    resumeFailed,
+    retryResume,
+    leaveResume,
     login,
     logout,
   };

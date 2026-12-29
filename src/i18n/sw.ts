@@ -267,6 +267,7 @@ const sw: Dictionary = {
   'login.node.hint': 'Watu wengi hawahitaji kubadilisha hii.',
   'login.connect': 'Ingia',
   'login.error.signInAgain': 'Tafadhali ingia tena.',
+  'login.other': 'Ingia kwa njia nyingine',
 
   // ── Onboarding (welcome journey) ───────────────────────────────────────
   'onboarding.menuEntry': 'Mwongozo wa kukaribisha',

@@ -6,6 +6,12 @@ export interface AuthContextType {
   isLoading: boolean;
   /** A click sign-in is waiting for the node's window. The signed-out page stays on screen. */
   isSigningIn: boolean;
+  /** A stored session could not be resumed because the node gave no answer: it is kept, and can be tried again. */
+  resumeFailed: boolean;
+  /** Tries the stored session again. */
+  retryResume: () => void;
+  /** Goes to the sign-in page instead. The stored session stays until someone signs in. */
+  leaveResume: () => void;
   /** From a click: signs in on the user's node (a popup there). */
   login: (serverUrl: string) => Promise<void>;
   logout: () => void;

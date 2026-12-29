@@ -128,7 +128,7 @@
               if (src[1] !== own.getAttribute('src')) return end('newer');
               return fetch(url, { method: 'HEAD', cache: 'no-store', credentials: 'omit' }).then(function (f) {
                 end(f.status === 404 || f.status === 410 ? 'gone' : 'same');
-              });
+              }, function () { end('same'); }); // the site answers, only this file does not arrive
             });
           }).catch(function () { end('none'); });
         }

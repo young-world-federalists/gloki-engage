@@ -9,8 +9,8 @@ const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[
 
 const OPEN = '/assets/index.js';
 const pageOf = (src: string) => `<script type="module" crossorigin src="${src}"></script>`;
-/** What the site answers: its first page, and the status of the missing file; or null for no answer. */
-type Site = { status?: number; page?: string; file?: number } | null;
+/** What the site answers: its first page, and the status of the missing file (null: it is dropped again); or null for no answer. */
+type Site = { status?: number; page?: string; file?: number | null } | null;
 const NEWER: Site = { page: pageOf('/assets/index-2.js') };
 const SAME: Site = { page: pageOf(OPEN), file: 200 };
 
@@ -24,6 +24,7 @@ async function fails(site: Site, { reloadedAt, later, press }: { reloadedAt?: nu
   let kept: string | null = reloadedAt === undefined ? null : String(reloadedAt);
   const fetch = async (_: string, init: { method?: string }) => {
     if (site === null) throw new TypeError('Failed to fetch');
+    if (init.method === 'HEAD' && site.file === null) throw new TypeError('Failed to fetch');
     const status = (init.method === 'HEAD' ? site.file : site.status) ?? 200;
     return { ok: status < 400, status, text: async () => site?.page ?? '' };
   };
@@ -61,6 +62,7 @@ test('a publish: the page reloads once, and then says why', async () => {
 
 test('the site still names this version: no reload, and an update is named only when the file is gone', async () => {
   assert.deepEqual(await fails(SAME), { reloads: 0, says: PART, spent: false });
+  assert.deepEqual(await fails({ ...SAME, file: null }), { reloads: 0, says: PART, spent: false });
   const gone = await fails({ ...SAME, file: 404 });
   assert.equal(gone.reloads, 0);
   assert.match(gone.says, /was just updated/);

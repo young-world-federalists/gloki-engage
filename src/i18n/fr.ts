@@ -268,6 +268,7 @@ const fr: Dictionary = {
   'login.node.hint': 'La plupart des gens n’ont jamais besoin de le changer.',
   'login.connect': 'Se connecter',
   'login.error.signInAgain': 'Veuillez vous reconnecter.',
+  'login.other': 'Se connecter autrement',
 
   // ── Onboarding (welcome journey) ───────────────────────────────────────
   'onboarding.menuEntry': 'Guide de bienvenue',

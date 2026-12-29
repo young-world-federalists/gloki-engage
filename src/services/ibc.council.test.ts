@@ -1,0 +1,245 @@
+// How long the app waits for a node, and what it says when no answer comes
+// (ibc.ts, "Sending" and the limits at its top). The module is the app's own; the client
+// package is stood in for, with the one rule of its own that matters here: a
+// write waits for the event stream first, for as long as that takes.
+//   npm run test:council
+import { afterEach, beforeEach, mock, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { loadStubbed, memoryStorage } from './pilot/real/stubbed.testSupport.ts';
+import { errorKind, isUnreachable } from './errorText.ts';
+
+const ME = `0x${'a'.repeat(40)}`;
+const NODE = 'https://node.test';
+const C = '0xcontract';
+const never = () => new Promise<never>(() => {});
+
+/** What the node does with each request; and what reached it. */
+const does = {
+  open: async (): Promise<void> => {},
+  list: async (): Promise<unknown> => [{ id: C }],
+  read: async (): Promise<unknown> => 'read',
+  submit: async (): Promise<unknown> => 'done',
+  approve: async (): Promise<unknown> => ({ reply: 'approved' }),
+};
+const normal = { ...does };
+let sent: string[] = [];
+let lists = 0;
+/** Writes on their way, as appUpdate.ts counts them. */
+let writing = 0;
+
+class FakeIbc {
+  agent = ME;
+  status = 'open';
+  appKey = { publicKey: '0x01' };
+  reconnectDelayMs = 0;
+  waiting: (() => void)[] = [];
+  connect(): Promise<void> {
+    return this.status === 'open' ? Promise.resolve() : new Promise((go) => { this.waiting.push(go); });
+  }
+  /** The connection comes back: whatever the client kept goes out now. */
+  comeBack(): void {
+    this.status = 'open';
+    for (const go of this.waiting.splice(0)) go();
+  }
+  async submit(what: string): Promise<unknown> {
+    await this.connect();
+    sent.push(what);
+    return does.submit();
+  }
+  writeSilently = (_c: string, method: string) => this.submit(method);
+  deploySilently = () => this.submit('deploy');
+  joinSilently = () => this.submit('join');
+  leaveSilently = () => this.submit('leave');
+  setPublicSilently = never;
+  read = () => does.read();
+  contracts = () => { lists += 1; return does.list(); };
+  close(): void { this.status = 'closed'; }
+}
+let ibc = new FakeIbc();
+
+class FakeApp {
+  agent = ME;
+  ibc: FakeIbc;
+  node: string;
+  constructor(node: string) { this.node = node; ibc = new FakeIbc(); this.ibc = ibc; }
+  static async open(node: string): Promise<FakeApp> { await does.open(); return new FakeApp(node); }
+  get streamStatus() { return this.ibc.status; }
+  onEvent = () => () => {};
+  onStatus = () => () => {};
+}
+
+Object.assign(globalThis, {
+  localStorage: memoryStorage(),
+  indexedDB: { deleteDatabase: () => { const req: { onsuccess?: () => void } = {}; queueMicrotask(() => req.onsuccess?.()); return req; } },
+  fakeClient: {
+    Ibc: { publicRead: never }, IbcApp: FakeApp, approve: () => does.approve(), checksum: (a: string) => a,
+    needsApproval: (err: Error) => /needs your approval/.test(err?.message ?? ''), sourceHashOf: () => '0xhash', toHex: String,
+  },
+});
+Object.defineProperty(globalThis, 'navigator', { value: { onLine: true } });
+registerHooks({
+  resolve: (specifier, context, next) => (specifier === '@ouripoupko/ibc' ? { url: 'fake:client', shortCircuit: true } : next(specifier, context)),
+  load: (url, context, next) => (url === 'fake:client'
+    ? { format: 'module', shortCircuit: true, source: `const c = globalThis.fakeClient;\n${['Ibc', 'IbcApp', 'approve', 'checksum', 'needsApproval', 'sourceHashOf', 'toHex'].map((n) => `export const ${n} = c.${n};`).join('\n')}` }
+    : next(url, context)),
+});
+const app = await loadStubbed<typeof import('./ibc.ts')>('./ibc.ts', import.meta.url, {
+  '/contractSources': { TRUSTED_SOURCES: [] },
+  '/i18n': { getStoredLocale: () => 'en', translate: () => '' },
+  '/dataMode': { isDemoDataMode: () => false },
+  '/appUpdate': { writeStarted: () => void (writing += 1), writeEnded: () => void (writing -= 1) },
+});
+
+/** How it ended, or 'waiting'. */
+function watch(work: Promise<unknown>): { now: () => string } {
+  let state = 'waiting';
+  work.then((v) => { state = `ok ${String(v)}`; }, (err) => { state = `${err.code} ${errorKind(err)}`; });
+  return { now: () => state };
+}
+/** Moves the clock, and lets everything that waited go on. */
+async function pass(ms: number): Promise<void> {
+  mock.timers.tick(ms);
+  for (let i = 0; i < 60; i++) await Promise.resolve();
+}
+const source = { source: {}, contractName: 'X' };
+
+beforeEach(async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
+  Object.assign(does, normal);
+  await app.signOut();
+  assert.equal(await app.resume(NODE, ME), true);
+  sent = [];
+  lists = 0;
+  writing = 0;
+});
+afterEach(() => {
+  mock.timers.reset();
+  assert.equal(writing, 0, 'every write that started has ended');
+});
+
+test('a node that takes the first request and says nothing: the start of the app fails as unreachable', async () => {
+  await app.signOut();
+  does.open = never;
+  const start = app.resume(NODE, ME);
+  const how = watch(start);
+  await pass(19_000);
+  assert.equal(how.now(), 'waiting');
+  await pass(1_000);
+  await assert.rejects(start, isUnreachable); // the test AuthContext and the sign-in page make
+  assert.equal(app.currentAgent(), null);
+});
+
+test('one lost list answer does not hold up what is asked after it', async () => {
+  does.list = never;
+  const first = watch(app.read(C, 'get_details'));
+  await pass(30_000);
+  assert.equal(first.now(), 'unreachable network');
+  does.list = normal.list;
+  assert.equal(await app.read(C, 'get_details'), 'read');
+  assert.equal(lists, 2);
+});
+
+test('a list asked of one node is never given to the session on another', async () => {
+  let answer: (list: unknown) => void = () => {};
+  does.list = () => new Promise((go) => { answer = go; });
+  void app.myContracts().catch(() => undefined);
+  await pass(0);
+  does.list = async () => [{ id: 'on-the-second' }];
+  await app.resume('https://second.test', ME);
+  assert.deepEqual((await app.myContracts()).map((c) => c.id), ['on-the-second']);
+  answer([{ id: 'on-the-first' }]);
+  await pass(0);
+  assert.deepEqual((await app.myContracts()).map((c) => c.id), ['on-the-second']);
+});
+
+test('a read with no answer ends as unreachable', async () => {
+  does.read = never;
+  const how = watch(app.read(C, 'get_details'));
+  await pass(0);
+  await pass(60_000);
+  assert.equal(how.now(), 'unreachable network');
+});
+
+test('with the stream down a write, deploy, join or leave fails, and is never sent when it comes back', async () => {
+  ibc.status = 'reconnecting';
+  const all = [
+    watch(app.write(C, 'add_comment')), watch(app.deploy({ ...source, name: 'n', args: {} })),
+    watch(app.join('0xother', { server: NODE, agent: ME }, source)), watch(app.leave(C)),
+  ];
+  await pass(14_000);
+  assert.deepEqual(all.map((h) => h.now()), Array(4).fill('waiting'));
+  await pass(1_000);
+  assert.deepEqual(all.map((h) => h.now()), Array(4).fill('unreachable network'));
+  ibc.comeBack();
+  await pass(600_000);
+  assert.deepEqual(sent, []);
+});
+
+test('a stream that is back in time takes the write along, once', async () => {
+  ibc.status = 'reconnecting';
+  const how = watch(app.write(C, 'add_comment'));
+  await pass(10_000);
+  ibc.comeBack();
+  await pass(0);
+  assert.equal(how.now(), 'ok done');
+  assert.deepEqual(sent, ['add_comment']);
+});
+
+test('a write the node took without an answer reaching us says that nobody knows, not that it failed', async () => {
+  for (const lost of [new Error('no result for request r1'), new TypeError('Failed to fetch'), new TypeError('The network connection was lost.'), new SyntaxError('Unexpected token <')]) {
+    does.submit = () => Promise.reject(lost);
+    const how = [watch(app.write(C, 'add_comment')), watch(app.deploy({ ...source, name: 'n', args: {} }))];
+    await pass(0);
+    assert.deepEqual(how.map((h) => h.now()), ['no-answer noAnswer', 'no-answer noAnswer'], lost.message);
+  }
+});
+
+test('a write whose request hangs ends with no answer, after the node would refuse the request as too old', async () => {
+  does.submit = never;
+  const how = watch(app.write(C, 'add_comment'));
+  await pass(0);
+  await pass(149_000);
+  assert.equal(how.now(), 'waiting');
+  assert.equal(writing, 1);
+  await pass(1_000);
+  assert.equal(how.now(), 'no-answer noAnswer');
+});
+
+test('refused by the contract: said as before', async () => {
+  does.submit = () => Promise.reject(new Error('execution reverted: not now'));
+  const no = watch(app.write(C, 'add_comment'));
+  await pass(0);
+  assert.equal(no.now(), 'refused refused');
+});
+
+test('no clock runs while the person approves on their node', async () => {
+  const asked: ((v: unknown) => void)[] = []; // the trust in the app's sources first, then this call
+  does.submit = () => Promise.reject(new Error('calling vouch needs your approval'));
+  does.approve = () => new Promise((go) => { asked.push(go); });
+  const how = watch(app.write(C, 'vouch'));
+  await pass(0);
+  await pass(3_600_000);
+  assert.equal(how.now(), 'waiting');
+  assert.equal(writing, 1);
+  asked[0]({ reply: 'approved' });
+  await pass(0);
+  await pass(3_600_000);
+  assert.equal(how.now(), 'waiting');
+  asked[1]({ reply: 'approved' });
+  await pass(0);
+  assert.equal(how.now(), 'ok approved');
+});
+
+test('a join whose request hangs ends as unreachable, sooner when nobody clicked for it', async () => {
+  does.submit = never;
+  const host = { server: NODE, agent: ME };
+  const clicked = watch(app.join('0xother', host, source));
+  const quiet = watch(app.join('0xother', host, source, { guest: true, quiet: true }));
+  await pass(0);
+  assert.equal(writing, 2);
+  await pass(20_000);
+  assert.deepEqual([clicked.now(), quiet.now()], ['waiting', 'unreachable network']);
+  await pass(100_000);
+  assert.equal(clicked.now(), 'unreachable network');
+});

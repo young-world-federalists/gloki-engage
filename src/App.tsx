@@ -9,6 +9,7 @@ import ApprovalPrompt from './components/shared/ApprovalPrompt';
 import { OfflineBanner } from './components/shared/connectivity';
 import ScrollReset from './components/shared/ScrollReset';
 import NotFound from './pages/NotFound';
+import ResumeFailed from './components/identity/ResumeFailed';
 import { TwoStatePage, RealOnlyPage, StageFooter, ToastProvider } from './components/shared';
 import StagingNotice from './components/shared/StagingNotice';
 import { setDemoDataMode } from './services/dataMode';
@@ -158,15 +159,21 @@ function PilotGate({ children }: { children: React.ReactElement }) {
   return isPilot ? <Navigate to="/" replace /> : <BetaGate>{children}</BetaGate>;
 }
 
+// The sign-in page; or, while a stored session waits for a node that gave no
+// answer, the page that says so and tries it again.
+function SignInPage() {
+  return useAuth().resumeFailed ? <ResumeFailed /> : <LoginPage />;
+}
+
 // Signed out, the sample round opens in demo mode, as an invented member and
 // without the network. The flag decides: without it the same address is the
 // sign-in page, whatever id it holds.
 function SampleOrSignIn({ children }: { children: React.ReactElement }) {
-  return useDemoMode() ? <PilotDemoVisitor>{children}</PilotDemoVisitor> : <LoginPage />;
+  return useDemoMode() ? <PilotDemoVisitor>{children}</PilotDemoVisitor> : <SignInPage />;
 }
 
 function AppContent() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, resumeFailed } = useAuth();
   const { t, locale } = useI18n();
   // The main site has no demo layer, so it has nothing to hydrate.
   const [hydratingDemo, setHydratingDemo] = useState(() => has('sampleData'));
@@ -195,7 +202,7 @@ function AppContent() {
     if (isBeta) {
       return (
         <Suspense fallback={loading}>
-          <BetaDoorsPage />
+          {resumeFailed ? <ResumeFailed /> : <BetaDoorsPage />}
         </Suspense>
       );
     }
@@ -227,7 +234,7 @@ function AppContent() {
                 )}
                 <Route path="/identity/keeps" element={<SignedOutInfo page="keeps" />} />
                 <Route path="/identity/about" element={<SignedOutInfo page="about" />} />
-                <Route path="*" element={<LoginPage />} />
+                <Route path="*" element={<SignInPage />} />
               </Routes>
             </Suspense>
           </ToastProvider>

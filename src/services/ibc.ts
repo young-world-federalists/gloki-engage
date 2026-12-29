@@ -36,6 +36,7 @@ import { coded, errorCode, isUnreachable } from './errorText';
 import { CLIENT_FIRST_DELAY_MS, reconnectPacer, visibilityCatchUp } from './liveSync';
 import { readGates } from './readGate';
 import { withTimeLimit } from '../utils/timeLimit';
+import { writeEnded, writeStarted } from './appUpdate';
 
 /** Where a contract lives: a node, and the agent there whose copy is read. */
 export interface ContractHost {
@@ -61,6 +62,8 @@ const APP_NAME = 'Gloki';
 /** How long a session's first questions to the node may take: one that hangs must end in words, not in a spinner. */
 const NODE_ANSWERS_WITHIN_MS = 20_000;
 const LIST_ANSWERS_WITHIN_MS = 30_000;
+/** The same for a read of the person's own copy, unless the caller sets less: as long as a public read may take (readGate.ts). */
+const READ_ANSWERS_WITHIN_MS = 60_000;
 
 let app: IbcApp | null = null;
 /**
@@ -685,7 +688,7 @@ export async function read(
   { at, host, unchangedBy, limitMs }: CallOptions & {
     host?: ContractHost;
     unchangedBy?: ReadonlySet<string>;
-    /** How long the user's own node may take for its silent answer; the person's own time on its page is not counted. */
+    /** How long the user's own node may take for its silent answer (READ_ANSWERS_WITHIN_MS if not set); the person's own time on its page is not counted. */
     limitMs?: number;
   } = {},
 ): Promise<unknown> {
@@ -728,12 +731,9 @@ function askForRead<T>(pressed: boolean, refusalsBefore: number, ask: () => Prom
 type OwnReadOptions = CallOptions & { limitMs?: number };
 
 /** A read of the user's copy: silent if they allowed it, otherwise approved on their node's page. */
-async function ownRead(contract: string, method: string, values: Record<string, unknown>, { at, limitMs }: OwnReadOptions): Promise<unknown> {
+async function ownRead(contract: string, method: string, values: Record<string, unknown>, { at, limitMs = READ_ANSWERS_WITHIN_MS }: OwnReadOptions): Promise<unknown> {
   const a = connected();
-  const silently = () => {
-    const answer = a.ibc!.read(contract, method, values, { at });
-    return limitMs ? withTimeLimit(answer, limitMs) : answer;
-  };
+  const silently = () => withTimeLimit(a.ibc!.read(contract, method, values, { at }), limitMs);
   const pressed = clickTask;
   const refusals = readRefusals;
   const renewals = trustRenewals;
@@ -951,6 +951,7 @@ export async function write(
     await streamOpen(a);
     return answered(a.ibc!.writeSilently(contract, method, values, { at }));
   };
+  writeStarted(); // until it ends, a new version of the site does not reload the page by itself (appUpdate.ts)
   try {
     if (!ask) {
       try {
@@ -977,6 +978,7 @@ export async function write(
   } catch (err) {
     throw contractError(err);
   } finally {
+    writeEnded();
     forgetSharedReads(contract);
     if (!counted && writesSeen(contract) === before) {
       unsettledWrites.set(contract, { writes: before, breaks: streamBreaks, until: Date.now() + SETTLE_MS });
@@ -999,6 +1001,7 @@ export async function deploy({
   exclude,
   quiet = false,
 }: ContractSource & { name: string; args: Record<string, unknown>; quiet?: boolean }): Promise<string> {
+  writeStarted();
   try {
     const a = connected();
     const request = { source, contract: contractName, name, constructor: args };
@@ -1026,6 +1029,7 @@ export async function deploy({
   } catch (err) {
     throw contractError(err);
   } finally {
+    writeEnded();
     held = null;
   }
 }
@@ -1041,7 +1045,12 @@ async function sendJoin(
 ): Promise<string | null> {
   const silently = async () => {
     await streamOpen(a);
-    return a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest });
+    // A node that takes the request and says nothing. A second join does no harm, so this is no "we do not know".
+    return within(
+      a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest }),
+      quiet ? QUIET_JOIN_WAIT_MS : JOIN_WAIT_MS,
+      () => coded('The join did not complete in time', 'unreachable'),
+    );
   };
   try {
     return await silently();
@@ -1068,6 +1077,7 @@ const JOIN_LOOK_MS = 2500;
 const LATE_LOOK_MS = 10_000;
 // A join nobody clicked for holds up the reads behind it, so it gives up sooner.
 const QUIET_JOIN_WAIT_MS = 20_000;
+const JOIN_WAIT_MS = 120_000;
 
 /**
  * Joins a contract through a member's node, as a partner or as a guest:
@@ -1097,12 +1107,13 @@ export async function join(
     if (waiting && event.request === waiting.id) waiting.resolve(event);
     else outcomes.set(event.request, event);
   });
+  writeStarted();
   try {
     const id = await sendJoin(a, contract, host, { source, contractName, exclude }, guest, quiet);
     if (id === null) return; // the user's node holds it already
     const outcome = outcomes.get(id) ?? (await new Promise<IbcEvent | null>((resolve, reject) => {
       const done = (event: IbcEvent | null) => { clearTimeout(timer); clearInterval(looking); resolve(event); };
-      const timer = setTimeout(() => { clearInterval(looking); void lateLook().then(done, reject); }, quiet ? QUIET_JOIN_WAIT_MS : 120_000);
+      const timer = setTimeout(() => { clearInterval(looking); void lateLook().then(done, reject); }, quiet ? QUIET_JOIN_WAIT_MS : JOIN_WAIT_MS);
       // The outcome's event can be missed: a page that reloads while its
       // node is joining asks again, and the answer then names the first
       // request. A guest holds the contract only once the host let them in,
@@ -1115,6 +1126,7 @@ export async function join(
     }));
     if (outcome && outcome.reply !== true) throw coded(outcome.reason || 'The join was refused', 'refused');
   } finally {
+    writeEnded();
     off();
     held = null;
   }
@@ -1131,6 +1143,7 @@ const LEAVE_LOOK_MS = 700;
  */
 export async function leave(contract: string, { quiet = false }: { quiet?: boolean } = {}): Promise<void> {
   const a = connected();
+  writeStarted();
   try {
     let looking: ReturnType<typeof setInterval> | undefined;
     try {
@@ -1154,6 +1167,7 @@ export async function leave(contract: string, { quiet = false }: { quiet?: boole
   } catch (err) {
     throw contractError(err);
   } finally {
+    writeEnded();
     held = null;
   }
 }
@@ -1181,7 +1195,7 @@ export async function holdsOrJoinsQuietly(contract: string, host: ContractHost, 
  */
 export async function closeToVisitorsQuietly(contract: string): Promise<boolean> {
   try {
-    return (await connected().ibc!.setPublicSilently(contract, false)) === false;
+    return (await withTimeLimit(connected().ibc!.setPublicSilently(contract, false), NODE_ANSWERS_WITHIN_MS)) === false;
   } catch {
     return false;
   }
@@ -1220,7 +1234,8 @@ export function reconnectStream(): Promise<void> {
   const a = acting();
   if (!a) return Promise.reject(coded('Not signed in to a node', 'signed-out'));
   watchStreamStatus(a);
-  return a.ibc!.connect().catch((err: unknown) => {
+  // Given up, the client goes on trying by itself; the person is told and can press again.
+  return within(a.ibc!.connect(), SEND_WAIT_MS, () => coded('The event stream did not open in time', 'unreachable')).catch((err: unknown) => {
     throw contractError(err);
   });
 }

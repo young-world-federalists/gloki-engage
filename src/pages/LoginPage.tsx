@@ -169,9 +169,9 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
   const frontDoor = !isBeta && !isPilot;
   // Which of the door's two buttons comes first: an invited person is most likely
   // new. Without an invitation nobody can join from here, and a page that opened with
-  // a problem had a session on this device: those people have an account, and must not
+  // a problem, or while a session is still kept (ResumeFailed.tsx), had a session on this device: those people have an account, and must not
   // be led to make a second.
-  const [newFirst] = useState(invite !== null && problem === null);
+  const [newFirst] = useState(() => invite !== null && problem === null && readStoredUser() === null);
   // The button that was pressed; until then, the first one. Both start the same sign-in: the node's own window offers making and
   // using a passkey, and takes no word from here about which. The choice
   // decides only which "What happens next" shows.
