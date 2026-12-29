@@ -9,6 +9,7 @@ const sw: Dictionary = {
   'pilot.result.method.approvalLong': "kura ya idhini",
   'pilot.result.method.quadraticLong': "kura ya quadratic",
   'pilot.result.approval': "idhini 1",
+  'pilot.result.approvalsNone': "idhini 0",
   'pilot.result.approvals': "idhini {n}",
   'pilot.result.vote': "kura 1",
   'pilot.result.votes': "kura {n}",

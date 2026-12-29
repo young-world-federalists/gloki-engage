@@ -9,6 +9,7 @@ const fr: Dictionary = {
   'pilot.result.method.approvalLong': "vote par approbation",
   'pilot.result.method.quadraticLong': "vote quadratique",
   'pilot.result.approval': "1 approbation",
+  'pilot.result.approvalsNone': "0 approbation",
   'pilot.result.approvals': "{n} approbations",
   'pilot.result.vote': "1 voix",
   'pilot.result.votes': "{n} voix",

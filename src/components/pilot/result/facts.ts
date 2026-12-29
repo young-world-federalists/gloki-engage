@@ -29,6 +29,7 @@ const methodInSentence = (t: TFunction, kind: BallotKind): string =>
   kind === 'approval' ? t('pilot.result.method.approvalLong', 'approval voting') : t('pilot.result.method.quadraticLong', 'quadratic voting');
 
 export function totalText(t: TFunction, kind: BallotKind, n: number): string {
+  if (kind === 'approval' && n === 0) return t('pilot.result.approvalsNone', '0 approvals');
   if (kind === 'approval') return n === 1 ? t('pilot.result.approval', '1 approval') : t('pilot.result.approvals', '{n} approvals', { n });
   return n === 1 ? t('pilot.result.vote', '1 vote') : t('pilot.result.votes', '{n} votes', { n });
 }
