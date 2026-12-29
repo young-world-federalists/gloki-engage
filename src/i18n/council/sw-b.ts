@@ -9,7 +9,7 @@ const sw: Dictionary = {
   'council.b.steward.reset': "Kufuta kunaachia nafasi na kuondoa maombi ya mtu huyu. Anaweza kuomba tena.",
   'council.b.steward.openMenu': "Fungua menyu. Mtu mmoja ameshikilia nafasi ya uthibitisho kwa zaidi ya siku moja.",
   'council.b.vouch.meaning': "Mdhamini tu mtu unayemjua: umekutana naye, au umefanya kazi naye kwa muda. Simu moja ya video na mtu usiyemjua haitoshi. Huwezi kuondoa udhamini ukishautoa.",
-  'council.b.membersOnlyNote': "Wanachama pekee ndio wanaoweza kusoma jumuiya hii: matatizo, suluhisho na maoni yake, na orodha hii. Watu wanaoendesha seva za wanachama wanaweza kuisoma pia.",
+  'council.b.membersOnlyNote': "Wanachama pekee ndio wanaoweza kusoma jumuiya hii: matatizo, masuluhisho na maoni yake, na orodha hii. Watu wanaoendesha seva za wanachama wanaweza kuisoma pia.",
   'council.b.members.count.one': "Mwanachama {n}.",
   'council.b.members.count.other': "Wanachama {n}.",
   'council.b.menu.more.one': "Mtu {n} zaidi anasubiri",

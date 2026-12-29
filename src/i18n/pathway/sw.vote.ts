@@ -5,9 +5,9 @@ import type { Dictionary } from '../types';
 const sw: Dictionary = {
   'pathway.vote.offBallotNoReview': "Hayako kwenye kura hii kwa sababu hayana tathmini: {n}.",
   'pathway.vote.statusOpen.one': "Kura iko wazi · suluhisho {n}",
-  'pathway.vote.statusOpen.other': "Kura iko wazi · suluhisho {n}",
+  'pathway.vote.statusOpen.other': "Kura iko wazi · masuluhisho {n}",
   'pathway.vote.secretStatusOpen.one': "Kura ya siri iko wazi · suluhisho {n}",
-  'pathway.vote.secretStatusOpen.other': "Kura ya siri iko wazi · suluhisho {n}",
+  'pathway.vote.secretStatusOpen.other': "Kura ya siri iko wazi · masuluhisho {n}",
   'pathway.vote.youGaveHearts': "Masuluhisho uliyoyapa mioyo: {n} kati ya {total}.",
   'pathway.vote.send': "Tuma kura yangu",
   'pathway.vote.noClose': "Kura inaweza kufungwa na {mover} pekee. Hakuna muda wa kufunga uliowekwa.",

@@ -27,7 +27,7 @@ const sw: Dictionary = {
   'council.v.closedHere': 'Upigaji kura umefungwa. Matokeo yanaonekana hapa.',
   'council.v.countingTitle': 'Upigaji kura umefungwa',
   'council.v.counting': "Masanduku ya kura yanafungua kura. Matokeo yataonekana hapa yenyewe, hakuna anayehitaji kuyachapisha.",
-  'council.v.createByHand': "Wewe au mwandishi mwenza mnafungua suluhisho na kuanzisha kura. Kura ikifungwa, matokeo yanaonekana yenyewe.",
+  'council.v.createByHand': "Wewe au mwandishi mwenza mnafungua masuluhisho na kuanzisha kura. Kura ikifungwa, matokeo yanaonekana yenyewe.",
   'council.v.uncounted': 'Masanduku ya kura hayakufungua kura kwa wakati, kwa hivyo kura hii haina matokeo.',
 };
 
