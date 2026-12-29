@@ -14,7 +14,7 @@ On a Debian or Ubuntu server with systemd, an ibc node, Node.js 22.18 or later,
 and (once the stewards have made their joint key) a drand daemon:
 
 ```sh
-V=1.0.0   # the newest release: https://github.com/young-world-federalists/gloki-engage/releases
+V=1.0.1   # the newest release: https://github.com/young-world-federalists/gloki-engage/releases
 curl -LO https://github.com/young-world-federalists/gloki-engage/releases/download/box-v$V/ballot-box-$V.tar
 tar -xf ballot-box-$V.tar
 sudo ballot-box-$V/tools/ballot-box/release/install.sh \

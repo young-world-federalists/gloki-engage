@@ -272,7 +272,8 @@ side is `src/services/contracts/secretBallot.ts`, `src/hooks/useSecretVote.ts` a
   of a pair.
 - A ballot goes sealed between the two boxes or waits, in every secret vote (Eston, 26 December
   2026; before that only the pilot did). No ballot is made until both boxes confirm the vote; the
-  page names a box that has not and asks again each minute. When a box does not take its part, the
+  page names a box that has not and asks again each minute (every five seconds, for a minute at
+  most, while every missing box says it carries the vote and is only still reading it). When a box does not take its part, the
   send has failed and the ballot stays on the device, sealed, for "Send it again". A build with
   fewer than two boxes that have hand-in keys still hands ballots straight to every box.
 - Ballots can be opened for 24 hours after the close. A result is shown once every ballot is

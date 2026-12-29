@@ -15,6 +15,7 @@ import {
   myBallot,
   ownReading,
   readPapers,
+  boxesGettingReady,
   boxesNotReady,
   checkWithBoxes,
   readSecretBallot,
@@ -121,6 +122,8 @@ export interface SecretVote {
    * addresses; empty when every box answered or the vote is not open.
    */
   waitingFor: string[];
+  /** Whether those boxes all carry the vote and are only still reading it: a matter of seconds, and the page asks again soon. */
+  gettingReady: boolean;
   /** Whether the people who may vote are known (`view.crowd` is counted against them), and how to read them again. */
   voters: Pick<Voters, 'status' | 'retry'>;
 }
@@ -129,6 +132,12 @@ const NONE: string[] = [];
 const REFRESH_MS = 15_000;
 /** How often an open vote that waits for a box asks the boxes again: on a timer, the same for every member. */
 const BOXES_AGAIN_MS = 60_000;
+/**
+ * And while the boxes only have to read a vote that has just opened (their next round, 15 s at most):
+ * sooner, for the first QUICK_ASKS times. After that the vote waits like any other, once a minute.
+ */
+const BOXES_SOON_MS = 5_000;
+const QUICK_ASKS = 12;
 
 // By the corrected clock (voteClock.ts): a phone with a wrong date neither hides an open vote nor offers a closed one.
 const phaseOf = (poll: SecretPoll, now = voteNow() / 1000): SecretVotePhase =>
@@ -253,21 +262,24 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
   // Asked for once per vote as this device reads it (its digest), not per reading: a new reading of the
   // same vote neither asks again nor forgets what the boxes said.
   const toAsk = offered && reading?.phase === 'open' && reading.digest ? reading.digest : '';
-  const [said, setSaid] = useState<{ digest: string; ready: boolean; boxes: string[] } | null>(null);
+  const [said, setSaid] = useState<{ digest: string; ready: boolean; boxes: string[]; soon: boolean } | null>(null);
   useEffect(() => {
     if (!toAsk) return undefined;
     let stopped = false;
     let again: number | undefined;
-    // While a box has not said how it reads the vote, asked again each minute: the answer then comes
-    // from a timer that runs alike for every member who has the page open, never from what they do.
+    let quick = 0;
+    // While a box has not said how it reads the vote, asked again each minute, or sooner while the boxes
+    // are only getting ready: the answer then comes from a timer that runs alike for every member who
+    // has the page open, never from what they do.
     const ask = async () => {
       const open = latest.current;
       if (open?.digest !== toAsk) return;
       const answer = await checkWithBoxes(open.state);
       if (stopped) return;
       const ready = answer !== 'unknown';
-      setSaid({ digest: toAsk, ready, boxes: ready ? [] : boxesNotReady(open.link) });
-      if (!ready) again = window.setTimeout(() => void ask(), BOXES_AGAIN_MS);
+      const soon = !ready && boxesGettingReady(open.link) && quick++ < QUICK_ASKS;
+      setSaid({ digest: toAsk, ready, boxes: ready ? [] : boxesNotReady(open.link), soon });
+      if (!ready) again = window.setTimeout(() => void ask(), soon ? BOXES_SOON_MS : BOXES_AGAIN_MS);
     };
     void ask();
     return () => {
@@ -278,6 +290,7 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
   const answer = said && toAsk && said.digest === toAsk ? said : null;
   const boxesReady = answer?.ready ?? false;
   const waitingFor = answer?.boxes ?? NONE;
+  const gettingReady = answer?.soon ?? false;
 
   // The crowd is counted against the community's own member list.
   const voting = active && status === 'on';
@@ -301,7 +314,7 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
     return { ...reading, crowd, peersNeeded: Math.max(reading.poll.minRoll, MIN_VOTERS) };
   }, [active, reading, voters]);
 
-  return { status: active ? status : 'off', offered, view, refresh, reread, rereadPapers, boxesReady, waitingFor, voters: { status: votersStatus, retry: retryVoters } };
+  return { status: active ? status : 'off', offered, view, refresh, reread, rereadPapers, boxesReady, waitingFor, gettingReady, voters: { status: votersStatus, retry: retryVoters } };
 }
 
 /**

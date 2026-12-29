@@ -45,6 +45,20 @@ export async function heldElsewhere(issueId: string): Promise<boolean> {
 export interface SetUpRun {
   step: SetupStep | null;
   error: unknown;
+  /** The last one went through: the issue has its secret ballot, whatever an earlier reading of it says. */
+  done?: boolean;
+}
+
+/**
+ * What the issue's set-up card shows: `done` from a set-up that went through until the page has read the
+ * issue again (no button may start another), `busy` while one runs here or in another tab (`elsewhere`,
+ * null until looked), `cutOff` when the last one on this device never ended (`leftOver`).
+ */
+export type SetUpCard = 'done' | 'busy' | 'cutOff' | 'ready';
+export function setUpCard({ step, error, done }: SetUpRun, elsewhere: boolean | null, leftOver: boolean): SetUpCard {
+  if (done) return 'done';
+  if (step !== null || elsewhere) return 'busy';
+  return leftOver && elsewhere !== null && !error ? 'cutOff' : 'ready';
 }
 
 const IDLE: SetUpRun = { step: null, error: null };
@@ -68,7 +82,7 @@ export async function runSetUp(issueId: string, work: (onStep: (step: SetupStep)
   put(issueId, { step: 'creating', error: null });
   try {
     await withVoteLock(issueId, () => work((step) => put(issueId, { step, error: null })));
-    put(issueId, IDLE);
+    put(issueId, { ...IDLE, done: true });
     return true;
   } catch (error) {
     put(issueId, { step: null, error });

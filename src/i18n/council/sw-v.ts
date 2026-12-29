@@ -57,6 +57,9 @@ const sw: Dictionary = {
   'council.v.reachWhoAtStart': 'Nani aliweza kupiga kura: wanachama waliothibitishwa wa {community}, {v} kura ilipoanza.',
   'council.v.whoVotedStart.one': '{b}Mtu {n}{e} alipiga kura. Wanachama waliothibitishwa kura ilipoanza: {v}.',
   'council.v.whoVotedStart.other': '{b}Watu {n}{e} walipiga kura. Wanachama waliothibitishwa kura ilipoanza: {v}.',
+  'council.v.boxesGettingReady': "Masanduku ya kura yanajiandaa kwa kura hii. Kwa kawaida huchukua sekunde chache. Ukurasa huu hukagua wenyewe, na utaweza kutuma kura yako pindi yatakapokuwa tayari.",
+  'council.v.setUpDone': "Kura ya siri imeandaliwa",
+  'council.v.setUpDoneBody': "Ukurasa huu unaisoma sasa. Karatasi ya kura isipoonekana ndani ya dakika moja, pakia ukurasa upya.",
 };
 
 export default sw;

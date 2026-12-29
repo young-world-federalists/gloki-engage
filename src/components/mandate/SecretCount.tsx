@@ -7,7 +7,7 @@ import { countPoll, issuePoll, readSecretBallot, recountPoll, resultsAreOut, typ
 import type { Recount } from '../../services/ballot/tally';
 import { voteNow } from '../../services/pathway/voteClock';
 import type { MandateRecord } from '../../services/pathway/mandateRecord';
-import { formatDateTime } from '../../utils/formatDateTime';
+import { pathwayFormat } from '../../services/pathway/progressMessages';
 import type { MandateState } from '../../hooks/useMandate';
 import { countOffer, showsTotals, verdictOf } from './secretCountFacts';
 import styles from './SecretCount.module.scss';
@@ -96,7 +96,7 @@ const CountTheBallots: React.FC<{ issueId: string; refresh: () => void }> = ({ i
           ? tn('mechanisms.secret.countingBody', done, {
             one: '{done} of {cast} ballots is counted. The others could not be opened yet. If that stays so, the result stands from {date}.',
             other: '{done} of {cast} ballots are counted. The others could not be opened yet. If that stays so, the result stands from {date}.',
-          }, { done, cast: poll.cast, date: formatDateTime(poll.openingEndsAt * 1000, locale) })
+          }, { done, cast: poll.cast, date: pathwayFormat(locale).time(new Date(poll.openingEndsAt * 1000).toISOString()) })
           : t('mechanisms.secret.closedLate', 'The ballot boxes have not counted yet. Any member can start the count.')}
       </p>
       {canCount && (

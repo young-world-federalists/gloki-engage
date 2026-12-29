@@ -36,6 +36,11 @@ test('the result counts a secret vote again on this device, and lets a member co
   assert.match(source, /countPoll\(/);
   // A counted sentence has only its forms in the dictionaries: asked for as a plain one, it comes out in English.
   assert.doesNotMatch(source, /[^a-z]t\('mechanisms\.secret\.(countingBody|resultsBody|spoiled|strangersTitle)'/);
+  // Every time on the page names its zone, as the rest of the vote's times do (S2-2).
+  assert.match(source, /pathwayFormat\(locale\)\.time\(/);
+  const rule = readFileSync(new URL('../community/VoteRuleNote.tsx', import.meta.url), 'utf8');
+  assert.match(rule, /pathwayFormat\(locale\)\.time\(MEMBERS_VOTE_FROM\)/);
+  for (const text of [source, rule]) assert.doesNotMatch(text, /formatDateTime|toLocale/);
   // The reader's own ballot plays no part in it: the reads are the same for every reader.
   assert.doesNotMatch(source, /myBallot|myChoices|receipts/);
 });
