@@ -163,6 +163,14 @@ test('the close is judged by the corrected clock, not the phone\'s own (H8-8)', 
   const page = await open({});
   assert.notEqual(page.value.view?.phase, 'open');
   page.unmount();
+  // This one runs two days ahead: by its own clock the time for counting is over, and the page would stop reading.
+  setClockOffset(-2 * 86_400_000);
+  mock.timers.setTime(Date.now() + 2 * 86_400_000);
+  const ahead = await open({});
+  assert.equal(ahead.value.view?.phase, 'open');
+  assert.ok(Math.abs(ahead.value.view!.readAt - T0) < 86_400);
+  assert.ok(Math.abs(ahead.value.view!.state.readAt - T0) < 86_400);
+  ahead.unmount();
 });
 
 test('browser storage that refuses a write does not hide the vote (H4-14)', async () => {

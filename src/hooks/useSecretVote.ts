@@ -54,7 +54,7 @@ interface Reading {
   paper: PaperPlace;
   /** The ballot this device made for the poll, if any. */
   mine: MyBallot | null;
-  /** When this was read, in seconds. */
+  /** When this was read, in seconds by the corrected clock (voteClock.ts). */
   readAt: number;
 }
 
@@ -213,7 +213,7 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
         // The note is a help for later visits: storage that is full or refused does not hide the vote.
         console.warn('Could not note the ballot of this issue:', err);
       }
-      land({ issue: initiativeId, link, state, poll, digest: own?.digest ?? '', phase: phaseOf(poll), papers, enrolment, paper, mine: myBallot(state, publicKey), readAt: Date.now() / 1000 }, 'on');
+      land({ issue: initiativeId, link, state, poll, digest: own?.digest ?? '', phase: phaseOf(poll), papers, enrolment, paper, mine: myBallot(state, publicKey), readAt: voteNow() / 1000 }, 'on');
     } catch (err) {
       console.error('Failed to read the secret vote:', err);
       // A community from before ballot papers has no secret vote to show, however often it is asked.

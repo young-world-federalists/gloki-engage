@@ -188,7 +188,7 @@ export interface SecretBallotState {
   poll: SecretPoll | null;
   /** The commitment of every ballot on the ledger for that poll. */
   ballots: string[];
-  /** When the reading was asked for, in seconds by this device's clock. */
+  /** When the reading was asked for, in seconds by the corrected clock (voteClock.ts), as a receipt's `sentAt` is. */
   readAt: number;
 }
 
@@ -219,7 +219,7 @@ export function readSecretBallot(link: BallotLink, fresh = false): Promise<Secre
   if (!fresh && cached && Date.now() - cached.at < SHARE_MS) return cached.value;
   const value = (async (): Promise<SecretBallotState> => {
     const { pollOf, opensAt, assertSafeToSeal } = await lib();
-    const readAt = Date.now() / 1000;
+    const readAt = voteNow() / 1000;
     // One read holds it all: the node limits public reads per network address, and members may share one.
     const vote = (await (publicRead(hostOf(link), link.contract, 'get_vote', { poll_id: link.poll }) as Promise<VoteRecord>).catch((err: unknown) => {
       // A link to a poll the ballot does not hold is a link this app cannot use, not a failed reading.
@@ -1004,7 +1004,7 @@ async function castNow(
   }
   const now = receipts(agent)[receiptKey(link)];
   if (answers.some((a) => a.ok)) {
-    const sentAt = Math.floor(Date.now() / 1000);
+    const sentAt = Math.floor(voteNow() / 1000);
     // The boxes hand ballots in together: each says by when. To the full minute above, as the page
     // shows minutes, and never later than the close.
     const latest = Math.max(0, ...answers.filter((a) => a.ok).map((a) => a.by ?? 0));
@@ -1264,7 +1264,7 @@ export async function setUpSecretVote(setup: SecretVoteSetup, serverUrl: string)
   }
 
   setup.onStep?.('opening');
-  if (!closeFits(setup.closesAt, Date.now(), MIN_LEFT_SECONDS)) throw new SetUpStopped('tooSoon', 'Too little time is left to vote');
+  if (!closeFits(setup.closesAt, voteNow(), MIN_LEFT_SECONDS)) throw new SetUpStopped('tooSoon', 'Too little time is left to vote');
   const round = firstRoundFrom(chain, setup.closesAt + SEAL_MARGIN_SECONDS);
   const timelock = JSON.stringify({ chain, round, sources, boxes });
   const poll = (before && (await openedBefore(before, setup, timelock))) ?? Number(await write(contract, 'open_poll', {

@@ -30,6 +30,7 @@ import { MAX_SECRET_SOLUTIONS, SetUpStopped } from '../../../services/contracts/
 import { secretVoteOffered } from '../../../services/secretVote';
 import { withVoteLock } from '../../../services/setupRuns';
 import { farCloseDays } from '../../../services/pathway/farClose';
+import { voteNow } from '../../../services/pathway/voteClock';
 import { pageStatus } from '../../../services/liveSync';
 import { isDemoDataMode } from '../../../services/dataMode';
 import { voteRules, VOTE_DEFAULT_DAYS, VOTE_MIN_HOURS } from '../../../services/pathway/decisions';
@@ -90,7 +91,7 @@ interface Fresh {
 /** How many of `members` joined in the last 7 days; null when their join times could not be read. */
 async function recentJoiners(communityId: string, members: string[]): Promise<number | null> {
   try {
-    return recentAmong(members, await getMemberTimes(communityId), Date.now());
+    return recentAmong(members, await getMemberTimes(communityId), voteNow());
   } catch (err) {
     console.error('[NowNext] join times not read:', err);
     return null;
@@ -128,7 +129,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
   const offered = secretVoteOffered();
   const demo = isDemoDataMode();
 
-  const [openedAt] = useState(() => Date.now());
+  const [openedAt] = useState(voteNow);
   // A short issue: when a vote started at `closeFrom` closes. Moved along at the press of the button.
   const [closeFrom, setCloseFrom] = useState(openedAt);
   const soonest = short ? voteCloseFor(short, closeFrom) : null;
@@ -243,14 +244,14 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
       try {
         const second = await freshBallot(() => Promise.resolve(first.members), serverUrl, publicKey, issueId, false);
         if (!sameBallot(first.ballot, second.ballot)) {
-          plan = await saveBallotOnce(serverUrl, publicKey, issueId, second.ballot, new Date().toISOString());
+          plan = await saveBallotOnce(serverUrl, publicKey, issueId, second.ballot, new Date(voteNow()).toISOString());
         }
       } catch (err) {
         // Every app checks the left-off solutions again (checkPlan) and flags one that met the rule.
         console.error('[NowNext] ballot check after the move failed:', err);
       }
       try {
-        await appendStageLog(serverUrl, publicKey, issueId, { stage: 'vote', at: new Date().toISOString(), by: publicKey });
+        await appendStageLog(serverUrl, publicKey, issueId, { stage: 'vote', at: new Date(voteNow()).toISOString(), by: publicKey });
       } catch (err) {
         console.error('[NowNext] stage log append failed:', err);
         logSaved = false;
@@ -311,7 +312,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
         setFresh({ ...first, labels: fresh?.labels ?? {} });
         return;
       }
-      const startsAt = Date.now();
+      const startsAt = voteNow();
       let closesAt = typeof moment === 'string' ? moment : null;
       if (short) {
         // The time as it is now, not as it was when the sheet opened: what was chosen may have become too soon.

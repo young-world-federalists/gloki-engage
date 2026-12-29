@@ -13,6 +13,7 @@ import { heldElsewhere, runSetUp, setUpRun, watchSetUpRuns, withVoteLock } from 
 import { VOTE_MIN_HOURS } from '../../../../services/pathway/decisions';
 import { farCloseDays } from '../../../../services/pathway/farClose';
 import { closingTime } from '../../../../services/pathway/plan';
+import { voteNow } from '../../../../services/pathway/voteClock';
 import { VOTERS, msgText, pathwayFormat } from '../../../../services/pathway/progressMessages';
 import type { VotePlan } from '../../../../types/pathway';
 import MakeOpenVote from './MakeOpenVote';
@@ -80,13 +81,13 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
   // A vote planned as secret needs its set-up: the card is open from the start.
   const [open, setOpen] = useState(!!plan);
   // Moves on while the card is open: "at least 10 minutes" counts from now, not from when it appeared.
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(voteNow);
   // A planned vote starts from its plan's closing time, if that still leaves time to vote. Until the
   // ballot is set up the author may choose another: nobody can vote before, and the plan is rewritten.
   const [closes, setCloses] = useState(() => {
     const planned = plan ? closingTime(plan) : null;
     const at = planned ? Date.parse(planned) : (madeBallot(initiativeId)?.closesAt ?? Number.NaN) * 1000;
-    return localInput(new Date(Number.isFinite(at) && at > Date.now() + MIN_OPEN_SECONDS * 1000 ? at : Date.now() + 7 * DAY_MS));
+    return localInput(new Date(Number.isFinite(at) && at > voteNow() + MIN_OPEN_SECONDS * 1000 ? at : voteNow() + 7 * DAY_MS));
   });
   // The set-up runs on when this card leaves the screen, and its steps are here again when the card is.
   const { step, error } = useSyncExternalStore(watchSetUpRuns, () => setUpRun(initiativeId));
@@ -98,7 +99,7 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
     const look = () => void heldElsewhere(initiativeId).then((is) => {
       if (cancelled) return;
       setElsewhere(is);
-      setNow(Date.now());
+      setNow(voteNow());
     });
     look();
     const timer = window.setInterval(look, LOOK_MS);
@@ -223,8 +224,8 @@ const SecretVoteOrganizer: React.FC<SecretVoteOrganizerProps> = ({ initiativeId,
 
   const setUp = async () => {
     // The card may have stood open for hours.
-    setNow(Date.now());
-    if (!closeFits(closesAt, Date.now())) return;
+    setNow(voteNow());
+    if (!closeFits(closesAt, voteNow())) return;
     noteStarted(initiativeId, true);
     await runSetUp(initiativeId, async (onStep) => {
       // A new closing time goes on the plan first, so the issue and its ballot say the same time.
