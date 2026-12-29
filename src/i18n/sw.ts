@@ -647,6 +647,8 @@ const sw: Dictionary = {
   'join.credentialsLabel': 'Maandishi ya mwaliko',
   'join.invalidTitle': 'Huu si msimbo wa jumuiya ya Gloki',
   'join.invalidBody': 'Mwombe mwanachama atume mwaliko tena.',
+  'join.memberCardTitle': 'Hii ni kadi ya uanachama, si mwaliko',
+  'join.memberCardBody': 'Kadi ya uanachama inamtaja mwanachama tu. Ili kujiunga, mwombe mwanachama akutumie mwaliko.',
   'join.askIn.copy': 'Nakili kiungo',
   'join.askIn.copied': 'Imenakiliwa',
   'community.inviteLinkMessage': 'Jiunge na {name} kwenye Gloki. Fungua kiungo hiki na ubonyeze Jiunge: {link}',

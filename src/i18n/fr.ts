@@ -648,6 +648,8 @@ const fr: Dictionary = {
   'join.credentialsLabel': 'Texte de l’invitation',
   'join.invalidTitle': 'Ce n’est pas un code de communauté Gloki',
   'join.invalidBody': 'Demandez au membre de renvoyer l’invitation.',
+  'join.memberCardTitle': 'C’est une carte de membre, pas une invitation',
+  'join.memberCardBody': 'Une carte de membre ne fait que nommer un membre. Pour rejoindre, demandez à un membre de vous envoyer une invitation.',
   'join.askIn.copy': 'Copier le lien',
   'join.askIn.copied': 'Copié',
   'community.inviteLinkMessage': 'Rejoignez {name} sur Gloki. Ouvrez ce lien et appuyez sur Rejoindre : {link}',
