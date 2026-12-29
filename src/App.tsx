@@ -4,6 +4,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { AuthProvider } from './contexts/AuthContext';
 import { useAuth } from './contexts/useAuth';
 import ErrorBoundary from './components/shared/ErrorBoundary';
+import { orNothing } from './services/appUpdate';
 import ApprovalPrompt from './components/shared/ApprovalPrompt';
 import { OfflineBanner } from './components/shared/connectivity';
 import ScrollReset from './components/shared/ScrollReset';
@@ -61,7 +62,7 @@ const getBasename = () => {
 };
 
 // Push notifications' quiet keeper: loaded only in a build that has a notification server.
-const PushKeeper = lazy(() => import('./components/push/PushKeeper'));
+const PushKeeper = lazy(() => import('./components/push/PushKeeper').catch(orNothing));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 // About and "What Gloki keeps" for a visitor who is not signed in.
 const SignedOutInfo = lazy(() => import('./components/identity/SignedOutInfo'));

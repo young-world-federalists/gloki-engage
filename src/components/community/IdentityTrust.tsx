@@ -7,6 +7,7 @@ import { useCommunityTrust } from '../../hooks/useCommunityTrust';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { VERIFIED_THRESHOLD } from '../../services/trust';
 import { useT } from '../../i18n';
+import ErrorBoundary from '../shared/ErrorBoundary';
 import styles from './IdentityTrust.module.scss';
 
 const IdentityCardDialog = lazy(() => import('./dialogs/IdentityCardDialog'));
@@ -119,25 +120,29 @@ const IdentityTrust: React.FC<IdentityTrustProps> = ({ communityId, onShareInvit
         </div>
         {showShare && (
           <div className={styles.shareEmbed}>
-            <Suspense fallback={<p>{t('common.loading', 'Loading…')}</p>}>
-              <Share communityId={communityId} onCopy={onShareInvite} />
-            </Suspense>
+            <ErrorBoundary part>
+              <Suspense fallback={<p>{t('common.loading', 'Loading…')}</p>}>
+                <Share communityId={communityId} onCopy={onShareInvite} />
+              </Suspense>
+            </ErrorBoundary>
           </div>
         )}
       </div>
 
-      <Suspense fallback={null}>
-        <IdentityCardDialog
-          isOpen={showIdentityCard}
-          onClose={() => setShowIdentityCard(false)}
-          communityName={communityName}
-        />
-        <QRScannerDialog
-          isOpen={showQRScanner}
-          onClose={() => setShowQRScanner(false)}
-          communityId={communityId}
-        />
-      </Suspense>
+      <ErrorBoundary part>
+        <Suspense fallback={null}>
+          <IdentityCardDialog
+            isOpen={showIdentityCard}
+            onClose={() => setShowIdentityCard(false)}
+            communityName={communityName}
+          />
+          <QRScannerDialog
+            isOpen={showQRScanner}
+            onClose={() => setShowQRScanner(false)}
+            communityId={communityId}
+          />
+        </Suspense>
+      </ErrorBoundary>
     </div>
   );
 };

@@ -21,15 +21,16 @@ import { CONTACT_EMAIL } from '../components/identity/projectLinks';
 import { INVITE_PARAM, inviteLink, parseInvite } from '../utils/inviteMessage';
 import { currentPlace, onPhone, passkeyKeeper, signedInHereBefore, staysInBrowser } from '../utils/homeScreen';
 import { openedLinkKind } from '../utils/openedLink';
+import { orNothing } from '../services/appUpdate';
 import styles from './LoginPage.module.scss';
 
 // Loaded after the page: it reads the pilot's facade, which the sign-in page must not wait for.
-const InAppHint = lazy(() => import('../components/identity/InAppHint'));
+const InAppHint = lazy(() => import('../components/identity/InAppHint').catch(orNothing));
 // Gloki on the home screen (26 Dec 2026): on an iPhone before an account exists here, and the
 // paste field in the icon. And whether this phone can make a passkey.
-const HomeScreenFirst = lazy(() => import('../components/identity/HomeScreenFirst'));
-const PasteLink = lazy(() => import('../components/identity/PasteLink'));
-const PasskeyCheck = lazy(() => import('../components/identity/PasskeyCheck'));
+const HomeScreenFirst = lazy(() => import('../components/identity/HomeScreenFirst').catch(orNothing));
+const PasteLink = lazy(() => import('../components/identity/PasteLink').catch(orNothing));
+const PasskeyCheck = lazy(() => import('../components/identity/PasskeyCheck').catch(orNothing));
 
 /** The invitation in the address as a link to send on, its key included; null when there is none. */
 function invitationToCopy(): string | null {

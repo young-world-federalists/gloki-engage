@@ -92,21 +92,68 @@
     </script>
     <!-- A publish replaces every file of the app. A page opened in that minute, or
          from a copy of this file the browser kept, asks for files that are gone or
-         not there yet, and would stay on "loading" for good. While the line above
-         is still on the page, a file of this site that fails to load reloads the
-         page once, after a moment; a second failure within five minutes says what
-         happened instead, so the page never reloads in a loop. Nothing was typed
-         yet at this point, so nothing is lost. Once the app is on the page,
-         src/services/appUpdate.ts takes over (same storage key, `RELOADED_KEY` there). -->
+         not there yet, and would stay on "loading" for good. A bad connection does the
+         same. So when a file of this site fails to load, this asks the site, after a
+         moment, for its own index.html. If the site answers with a newer version, the
+         page reloads once; a second time within five minutes it says what happened
+         instead, so the page never reloads in a loop. If the site does not answer, or
+         has this same version, it never reloads by itself (the browser would show its
+         own error page): it says so, with a button. Once the app is on the page,
+         src/services/appUpdate.ts takes over: the same rules and the same storage key
+         (`RELOADED_KEY` there). Change the two together. -->
     <script>
       (function () {
-        var KEY = 'gloki.reloadedForUpdate', done = false;
-        function say() {
+        var KEY = 'gloki.reloadedForUpdate', done = false, typed = false;
+        var own = document.querySelector('script[type="module"][src]');
+        document.addEventListener('input', function () { typed = true; }, true);
+        // Calls back with 'newer', 'same' or 'none' (no answer), as compareVersions in appUpdate.ts.
+        function ask(then) {
+          var over = false;
+          function end(answer) { if (!over) { over = true; then(answer); } }
+          if (navigator.onLine === false || !window.fetch) return end('none');
+          setTimeout(function () { end('none'); }, 10000);
+          fetch('%BASE_URL%', { cache: 'no-store', credentials: 'omit' })
+            .then(function (r) { return r.ok ? r.text() : ''; })
+            .then(function (html) {
+              var tag = (html.match(/<script\b[^>]*>/gi) || []).filter(function (t) { return /\btype=["']?module\b/i.test(t); })[0];
+              var src = tag && /\bsrc=["']([^"']+)["']/i.exec(tag);
+              own = own || document.querySelector('script[type="module"][src]');
+              end(!src || !own ? 'none' : src[1] === own.getAttribute('src') ? 'same' : 'newer');
+            })
+            .catch(function () { end('none'); });
+        }
+        function say(updated, again) {
           var p = document.getElementById('boot'), l = document.documentElement.lang;
           if (!p) return;
-          p.textContent = l === 'fr' ? 'Gloki vient d’être mis à jour. Rechargez cette page dans une minute.'
-            : l === 'sw' ? 'Gloki imesasishwa sasa hivi. Pakia ukurasa huu upya baada ya dakika moja.'
-            : 'Gloki was just updated. Reload this page in a minute.';
+          p.setAttribute('role', 'status');
+          p.textContent = updated
+            ? (l === 'fr' ? 'Gloki vient d’être mis à jour. Rechargez cette page dans une minute.'
+              : l === 'sw' ? 'Gloki imesasishwa sasa hivi. Pakia ukurasa huu upya baada ya dakika moja.'
+              : 'Gloki was just updated. Reload this page in a minute.')
+            : again
+              ? (l === 'fr' ? 'Il n’y a toujours pas de connexion. Réessayez dans un instant.'
+                : l === 'sw' ? 'Bado hakuna mtandao. Jaribu tena baada ya muda mfupi.'
+                : 'There is still no connection. Try again in a moment.')
+              : (l === 'fr' ? 'Gloki ne s’est pas chargé. Vérifiez votre connexion, puis rechargez la page.'
+                : l === 'sw' ? 'Gloki haikupakia. Angalia mtandao wako, kisha pakia ukurasa upya.'
+                : 'Gloki did not load. Check your connection, then reload the page.');
+          if (document.getElementById('boot-reload')) return;
+          var b = document.createElement('button');
+          b.id = 'boot-reload';
+          b.type = 'button';
+          b.textContent = l === 'fr' ? 'Recharger la page' : l === 'sw' ? 'Pakia ukurasa upya' : 'Reload the page';
+          b.style.cssText = 'font:600 17px/1.5 system-ui,sans-serif;min-height:44px;padding:8px 20px;margin:0 24px';
+          b.onclick = function () {
+            if (b.disabled) return;
+            b.disabled = true;
+            ask(function (answer) {
+              b.disabled = false;
+              if (answer === 'none') return say(false, true);
+              try { sessionStorage.setItem(KEY, String(Date.now())); } catch (x) { /* the person asked: reload all the same */ }
+              location.reload();
+            });
+          };
+          p.parentNode.appendChild(b);
         }
         window.addEventListener('error', function (e) {
           var el = e.target;
@@ -114,12 +161,22 @@
           var url = el.tagName === 'SCRIPT' ? el.src : el.tagName === 'LINK' && el.rel === 'stylesheet' ? el.href : '';
           if (!url || url.indexOf(location.origin + '/') !== 0) return;
           done = true;
-          try {
-            var last = Number(sessionStorage.getItem(KEY)) || 0;
-            if (Date.now() - last < 300000) return say();
-            sessionStorage.setItem(KEY, String(Date.now()));
-          } catch (x) { return say(); } // storage blocked: a loop could not be stopped
-          setTimeout(function () { location.reload(); }, 3000);
+          setTimeout(function () {
+            ask(function (answer) {
+              if (answer !== 'newer') {
+                // A stylesheet can simply be asked for again.
+                if (el.tagName === 'LINK') el.parentNode.appendChild(el.cloneNode());
+                return say(false);
+              }
+              if (typed) return; // the app came up without this file and is in use
+              try {
+                var last = Number(sessionStorage.getItem(KEY)) || 0;
+                if (Date.now() - last < 300000) return say(true);
+                sessionStorage.setItem(KEY, String(Date.now()));
+              } catch (x) { return say(true); } // storage blocked: a loop could not be stopped
+              location.reload();
+            });
+          }, 3000);
         }, true);
       })();
     </script>

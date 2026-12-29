@@ -26,7 +26,15 @@
   max-width: 400px;
 }
 
+.errorActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: $spacing-sm;
+}
+
 .retryButton {
+  min-height: 44px;
   padding: $spacing-sm $spacing-xl;
   background: $action;
   color: $on-action;
@@ -40,6 +48,23 @@
   &:hover {
     background: $action-hover;
   }
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+  }
+}
+
+.backButton {
+  min-height: 44px;
+  padding: $spacing-sm $spacing-xl;
+  background: transparent;
+  color: $text;
+  border: 1px solid $control-border;
+  border-radius: $radius-md;
+  font-size: $text-sm;
+  @include control-label;
+  cursor: pointer;
 
   &:focus-visible {
     outline: $focus-ring-width solid $focus-ring;
