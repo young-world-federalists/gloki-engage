@@ -393,12 +393,14 @@ export interface SendOptions {
 }
 
 /**
- * Why a ballot did not go in. `closed`: voting closed before it did, by the
- * boxes' word or this device's clock. It never goes again, so nothing may
- * offer that. As far as this device knows it is not counted; only the ledger
- * can say, because a box may have taken it at an earlier try.
+ * Why a ballot did not go in. `closed`: the boxes said that voting had closed
+ * before it did. It never goes again, so nothing may offer that. As far as this
+ * device knows it is not counted; only the ledger can say, because a box may
+ * have taken it at an earlier try. `closed-here`: only this device's clock said
+ * so. It holds no longer than the page reads the vote as closed: once the clock
+ * is put right and the vote is open, the ballot can go.
  */
-export type SendFailure = 'network' | 'box' | 'refused' | 'closed' | 'unknown';
+export type SendFailure = 'network' | 'box' | 'refused' | 'closed' | 'closed-here' | 'unknown';
 
 /** How sending ended. Choices stay on the device either way. */
 export interface SendOutcome {

@@ -25,7 +25,7 @@ export const NEW_VISIT: Visit = { step: 'start', approval: [], quadratic: {}, re
 
 const STEPS: readonly unknown[] = ['start', 'first', 'second', 'review'];
 const KINDS: readonly unknown[] = ['approval', 'quadratic'];
-const REASONS: readonly unknown[] = ['network', 'box', 'refused', 'closed', 'unknown'];
+const REASONS: readonly unknown[] = ['network', 'box', 'refused', 'closed', 'closed-here', 'unknown'];
 
 /** The visit kept under `key`; anything that does not fit this ballot is left out. */
 export function readVisit(key: string, draftIds: readonly number[]): Visit {

@@ -27,6 +27,8 @@ let papers: { agent: string; commitment: bigint }[] = [];
 let found: Record<number, { agrees: boolean; ballots: number; byHand?: number }> = {};
 /** How handing in each poll's ballot ends. */
 let handIn: Record<number, string> = {};
+/** What happens while a ballot is handed in. */
+let onHandIn = () => {};
 let makingFails: Error | null = null;
 let casts = 0;
 const kept = new Map<string, { choices: number[]; code: string; page: string; sentAt: number; by: number; recorded: boolean; used: boolean }>();
@@ -46,6 +48,7 @@ interface Module {
   recount: (ref: RoundRef) => Promise<RecountVerdict>;
   publicRecount: (link: BallotLink) => Promise<RecountVerdict>;
   readTwoBallots: (ref: RoundRef) => Promise<TwoBallotState>;
+  unsentChoices: (ref: RoundRef) => Partial<TwoBallotChoices>;
   checkBoxes: (ref: RoundRef) => Promise<string>;
   sendBallots: (ref: RoundRef, choices: TwoBallotChoices, onProgress: () => void) => Promise<SendOutcome>;
 }
@@ -80,6 +83,7 @@ const vote = await loadStubbed<Module>('./twoBallots.ts', import.meta.url, {
     castSecretVote: async (state: { link: Link }, _community: string, choices: number[], _step: unknown, send: boolean) => {
       casts += 1;
       if (!send && makingFails) throw makingFails;
+      if (send) onHandIn();
       const how = send ? handIn[state.link.poll] : 'kept';
       kept.set(`${me}/${state.link.poll}`, { choices, code: 'sealed', page: 'https://one.test', sentAt: how === 'sent' ? now / 1000 : 0, by: 0, recorded: false, used: false });
       return how;
@@ -101,6 +105,7 @@ beforeEach(async () => {
   strangers = 0;
   papers = [];
   handIn = { 1: 'sent', 2: 'sent' };
+  onHandIn = () => {};
   makingFails = null;
   await vote.readTwoBallots(ref);
   await vote.checkBoxes(ref);
@@ -122,13 +127,36 @@ test('when one ballot met the close, the other that did not arrive cannot go aga
   assert.deepEqual(outcome.failed, [{ kind: 'approval', reason: 'closed' }, { kind: 'quadratic', reason: 'closed' }]);
 });
 
-test('voting that closed before a ballot was made, or by this device’s clock, says closed and not refused', async () => {
+test('voting that closed by this device’s clock alone is told apart from what the boxes said', async () => {
   makingFails = Object.assign(new Error('this poll is closed'), { code: 'poll-closed' });
-  assert.deepEqual((await send()).failed.map((f) => f.reason), ['closed', 'closed']);
+  assert.deepEqual((await send()).failed.map((f) => f.reason), ['closed-here', 'closed-here']);
   now = CLOSE;
   casts = 0;
-  assert.deepEqual((await send()).failed.map((f) => f.reason), ['closed', 'closed']);
+  assert.deepEqual((await send()).failed.map((f) => f.reason), ['closed-here', 'closed-here']);
   assert.equal(casts, 0);
+});
+
+test('a phone ten minutes fast crosses its own close at Send: once its clock is right the kept ballots go, and no Send asks the organizer’s node', async () => {
+  handIn = { 1: 'failed', 2: 'failed' };
+  now = CLOSE - 1000;
+  onHandIn = () => { now = CLOSE + 1000; };
+  assert.deepEqual((await send()).failed, [{ kind: 'approval', reason: 'closed-here' }, { kind: 'quadratic', reason: 'closed-here' }]);
+  assert.deepEqual(asked, []);
+  assert.notEqual((await vote.readTwoBallots(ref)).status, 'open');
+  setClockOffset(-10 * 60_000);
+  onHandIn = () => {};
+  assert.equal((await vote.readTwoBallots(ref)).status, 'open');
+  assert.deepEqual(vote.unsentChoices(ref), choices);
+  handIn = { 1: 'sent', 2: 'sent' };
+  asked = [];
+  assert.deepEqual((await send()).failed, []);
+  assert.deepEqual(asked, []);
+});
+
+test('the boxes’ word stands over this device’s clock when both say closed', async () => {
+  handIn = { 1: 'failed', 2: 'closed' };
+  onHandIn = () => { now = CLOSE; };
+  assert.deepEqual((await send()).failed.map((f) => f.reason), ['closed', 'closed']);
 });
 
 test('a box that is away, or a paper used elsewhere, is not the close', async () => {
@@ -150,7 +178,7 @@ test('a phone four days ahead neither calls the vote closed nor refuses a ballot
 
 test('a phone four days behind makes no ballot after the close, once its clock is corrected', async () => {
   setClockOffset(4 * DAY);
-  assert.deepEqual((await send()).failed.map((f) => f.reason), ['closed', 'closed']);
+  assert.deepEqual((await send()).failed.map((f) => f.reason), ['closed-here', 'closed-here']);
   assert.equal(casts, 0);
 });
 

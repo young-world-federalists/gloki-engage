@@ -10,7 +10,7 @@ import type { Failure } from './visit';
 import styles from './vote.module.scss';
 
 /** Every reason after which sending again can work. What met the close of voting has a screen of its own (ClosedStep). */
-type Reason = Exclude<Failure['reason'], 'closed'>;
+type Reason = Exclude<Failure['reason'], 'closed' | 'closed-here'>;
 
 interface FailedStepProps {
   roundRef: RoundRef;

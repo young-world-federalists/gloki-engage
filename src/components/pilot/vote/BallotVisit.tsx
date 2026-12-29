@@ -219,16 +219,18 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
     const kept = made[kind];
     return kept !== undefined && words(kept) !== words(visit[kind]);
   };
+  // What only this device's clock called closed counts for nothing once the vote is read as open: the clock was put right.
+  const failures = open ? visit.failed.filter((f) => f.reason !== 'closed-here') : visit.failed;
   /** The boxes said at the last Send that voting has closed: nothing goes again, whatever this page's clock says. */
-  const tooLate = visit.failed.some((f) => f.reason === 'closed');
+  const tooLate = failures.some((f) => f.reason === 'closed');
   const missing = ([decides, compares] as BallotKind[])
-    .filter((kind) => !sent(kind) && (made[kind] !== undefined || visit.failed.some((f) => f.kind === kind)))
+    .filter((kind) => !sent(kind) && (made[kind] !== undefined || failures.some((f) => f.kind === kind)))
     .map((kind) => {
-      const reason = visit.failed.find((f) => f.kind === kind)?.reason;
+      const reason = failures.find((f) => f.kind === kind)?.reason;
       return {
         kind,
         made: made[kind] !== undefined,
-        reason: reason === 'closed' ? undefined : reason,
+        reason: reason === 'closed' || reason === 'closed-here' ? undefined : reason,
         madeBefore: reason === 'refused' && madeOther(kind),
       };
     });
@@ -315,7 +317,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
         onAdd={open && !tooLate && needed.length === 1 && sent(decides) ? () => go('first', { adding: true }) : undefined}
         tooLate={tooLate}
         onAgain={open && !tooLate && check !== 'differ' ? (kinds) => void send(kinds) : undefined}
-        stillAway={visit.failed.some((f) => receipts.some((r) => r.kind === f.kind && r.onLedger === false))}
+        stillAway={failures.some((f) => receipts.some((r) => r.kind === f.kind && r.onLedger === false))}
       />
     </StepFrame>
   );
