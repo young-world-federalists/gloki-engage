@@ -6,7 +6,7 @@ import { errorText, reportError } from '../../services/errorText';
 import { checkSources, type SourceLink } from '../../utils/sources';
 import { TOP_CAUSES_ALIGN, type CauseRank } from '../../utils/causes';
 import {
-  COUNT_MAX, NOW_MAX, OTHER_CHOICE, OTHER_REASON_MAX, shortSolutionFields, shortSolutionGaps, type ShortGap,
+  COUNT_MAX, NOW_MAX, OTHER_CHOICE, OTHER_REASON_MAX, shortSolutionFields, shortSolutionGaps, signMetrics, type ShortGap,
 } from '../../services/pathway/solutionFields';
 import type { Draft } from '../../hooks/useDraft';
 import styles from './AddSolutionForm.module.scss';
@@ -178,7 +178,7 @@ const AddSolutionForm: React.FC<AddSolutionFormProps> = ({ isOpen, onClose, draf
       await onSubmit(short ? { ...shortSolutionFields(shortInput), sources: links.sources } : {
         text: value.text.trim(),
         commitments: steps.map((s) => s.trim()).filter(Boolean),
-        metrics: signs.map((s) => s.trim()).filter(Boolean),
+        metrics: signMetrics(signs),
         sources: links.sources,
         causeId: hasCauses ? causeId : '',
       });
