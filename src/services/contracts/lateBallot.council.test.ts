@@ -32,7 +32,7 @@ const { registerInitiativeHost } = await loadStubbed<{ registerInitiativeHost: (
   '/push/onWrite': { afterIssueWrite: () => {} },
   '/contractSources': { INITIATIVE: {} },
   '/secretBallot': {
-    SECRET_BALLOT_PROPERTY: 'secret_ballot', SECRET_VOTE_NOT_COUNTED: 'x', issueBallotLink: () => 'open', issuePoll: nothing, myChoices: nothing,
+    SECRET_BALLOT_PROPERTY: 'secret_ballot', SECRET_VOTE_NOT_COUNTED: 'x', issueBallotLink: () => 'open', issuePoll: nothing, myBallot: nothing, myChoices: nothing,
     rememberIssueBallot: nothing, readSecretBallot: nothing, resultsAreOut: nothing, secretVoteAvailable: () => false, wentUncounted: nothing,
   },
 });
