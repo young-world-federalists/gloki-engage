@@ -1212,7 +1212,7 @@ const fr: Dictionary = {
   'mechanisms.secret.sentTitle': 'Une urne a pris votre bulletin',
   'mechanisms.secret.setup': 'Mettre en place le vote secret',
   'mechanisms.secret.setupBody': 'Les membres votent avec un bulletin qui ne nomme personne, quand ils le souhaitent jusqu’à l’heure de clôture. La liste électorale est établie maintenant, à partir des membres qui peuvent voter et ont un bulletin, et personne ne peut y être ajouté ensuite. Les totaux restent scellés jusqu’à l’heure de clôture, puis chacun peut vérifier le décompte. L’heure de clôture et les solutions soumises au vote ne peuvent plus être modifiées ensuite.',
-  'mechanisms.secret.setupFailed': 'Le vote secret n’a pas pu être mis en place. Rien n’a changé pour ce sujet. Réessayez.',
+  'mechanisms.secret.setupFailed': 'Le vote secret n’a pas pu être mis en place pour l’instant. Réessayez.',
   'mechanisms.secret.setupSummary': '{voters} membres peuvent voter sur {solutions} solutions.',
   'mechanisms.secret.setupTitle': 'Mettre en place un vote secret',
   'mechanisms.secret.spoiled': '{n} n’ont pas pu être ouverts et ne comptent pas.',
