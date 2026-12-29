@@ -27,6 +27,8 @@ const fr: Dictionary = {
   'council.h.shareOpen': "Du nouveau sur « {title} » : {news} {link}",
   'council.h.home.heading': "Pour vous",
   'council.h.home.calm': "Rien ne vous attend pour l'instant.",
+  'council.h.home.noIssues': "Quand un membre de votre communauté lance un sujet, il s'affiche ici.",
+  'council.h.home.issuesNotLoaded': "Certains sujets ne se sont pas chargés.",
   'council.h.home.sinceLast': "Depuis votre dernière visite",
   'council.h.home.since': "Depuis le {date}",
   'council.h.home.note': "Du nouveau sur « {title} » : {news}",

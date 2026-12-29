@@ -22,6 +22,7 @@ import { registerInitiativeHost } from '../../services/contracts/glokiEngageInit
 import { readDigitalAgentProfile } from '../../components/identity/agent/digitalAgentContract';
 import { isDemoDataMode } from '../../services/dataMode';
 import { timetableOf, type Timetable } from '../../services/pathway/shortPath';
+import { lookForDatesIn, orLater, stageAndClose, type VoteClose } from '../../services/issueReads';
 import { safePhoto } from '../../utils/safePhoto';
 import type { RootState } from '../index';
 import { rememberPerson } from '../../services/people/pointers';
@@ -45,10 +46,12 @@ interface CommunitiesState {
   initiativeStages: Record<string, string>; // initiativeContractId -> stage ('problem' | 'discussion' | 'proposals' | 'vote' | 'mandate' | '_unknown')
   initiativeShort: Record<string, boolean>; // initiativeContractId -> it carries a timetable (three steps, not five); absent until its properties were read
   initiativeTimetables: Record<string, Timetable>; // initiativeContractId -> a short issue's dates, as last read with its stage
+  initiativeCloses: Record<string, VoteClose | null>; // initiativeContractId -> an open vote's closing time, as last read with its stage
   initiativeTallies: Record<string, { up: number; down: number; total: number }>; // initiativeContractId -> problem-vote tally
   communityTasks: Record<string, Record<string, boolean>>; // contractId -> agentId -> approval status
   communityNominates: Record<string, string[]>; // contractId -> array of candidate public keys
   communityCollaborations: Record<string, Collaboration[]>; // contractId -> collaborations list (real gloki-engage communities populate this too — see fetchCollaborations)
+  collaborationsMissing: Record<string, string[]>; // contractId -> issues the community lists that did not load, and are not in its collaborations
   profiles: Record<string, IProfile>; // memberPublicKey -> IProfile (across all communities)
   loading: boolean;
   membersLoading: Record<string, boolean>; // contractId -> loading status for members
@@ -63,10 +66,12 @@ const initialState: CommunitiesState = {
   initiativeStages: {},
   initiativeShort: {},
   initiativeTimetables: {},
+  initiativeCloses: {},
   initiativeTallies: {},
   communityTasks: {},
   communityNominates: {},
   communityCollaborations: {},
+  collaborationsMissing: {},
   profiles: {},
   loading: false,
   membersLoading: {},
@@ -140,101 +145,160 @@ export const fetchMemberProfile = createAsyncThunk(
 // and everything downstream of it need no changes at all.
 // An issue the community lists but that does not answer this time keeps the
 // entry `previous` holds for it: a re-read (any community write triggers one)
-// must not take a card away from under someone typing in it.
+// must not take a card away from under someone typing in it. One with no such
+// entry is named in `missing`, so the page can say so; one whose node is only slow
+// (services/issueReads.ts) is handed to `late` when it answers.
 async function fetchGlokiEngageCollaborations(
   contractId: string,
   previous: () => Collaboration[] | undefined,
-): Promise<Collaboration[]> {
+  late: (issue: Collaboration) => void,
+): Promise<{ collaborations: Collaboration[]; missing: string[] }> {
   const refs = await getInitiativeRefs(contractId);
   // An initiative lives on its creator's node: reads go to the creator's
   // public copy, and a member's first write joins it as a guest.
   refs.forEach((ref) => registerInitiativeHost(ref.contract, ref.address, ref.agent, contractId));
 
+  const readIssue = async (ref: (typeof refs)[number]): Promise<Collaboration | null> => {
+    const [details, roles] = await Promise.all([
+      contractRead({
+        serverUrl: ref.address,
+        publicKey: ref.agent,
+        contractId: ref.contract,
+        method: { name: 'get_details', values: {} } as IMethod,
+      }),
+      contractRead({
+        serverUrl: ref.address,
+        publicKey: ref.agent,
+        contractId: ref.contract,
+        method: { name: 'get_roles', values: {} } as IMethod,
+      }),
+    ]);
+    if (!details) return null;
+    // "title"/"description" here are the Collaboration/ActivityCard
+    // field names — they map onto the contract's own description
+    // (short label) / explanation (long body), matching the field
+    // mapping already established in CreateInitiativePage.tsx.
+    return {
+      id: ref.contract,
+      type: 'initiative',
+      title: details.description ?? '',
+      description: details.explanation ?? '',
+      author: (roles && roles.author) || details.author || '',
+      coAuthors: Array.isArray(roles?.coAuthors) ? roles.coAuthors.filter((id: unknown): id is string => typeof id === 'string') : [],
+      createdAt: parseGlokiTimestamp(details.createdAt),
+      hostServer: ref.address,
+      hostAgent: ref.agent,
+    };
+  };
+
   const items = await Promise.all(
     refs.map(async (ref): Promise<Collaboration | null> => {
-      const kept = () => previous()?.find((c) => c.id === ref.contract) ?? null;
-      try {
-        const [details, roles] = await Promise.all([
-          contractRead({
-            serverUrl: ref.address,
-            publicKey: ref.agent,
-            contractId: ref.contract,
-            method: { name: 'get_details', values: {} } as IMethod,
-          }),
-          contractRead({
-            serverUrl: ref.address,
-            publicKey: ref.agent,
-            contractId: ref.contract,
-            method: { name: 'get_roles', values: {} } as IMethod,
-          }),
-        ]);
-        if (!details) return kept();
-        // "title"/"description" here are the Collaboration/ActivityCard
-        // field names — they map onto the contract's own description
-        // (short label) / explanation (long body), matching the field
-        // mapping already established in CreateInitiativePage.tsx.
-        return {
-          id: ref.contract,
-          type: 'initiative',
-          title: details.description ?? '',
-          description: details.explanation ?? '',
-          author: (roles && roles.author) || details.author || '',
-          coAuthors: Array.isArray(roles?.coAuthors) ? roles.coAuthors.filter((id: unknown): id is string => typeof id === 'string') : [],
-          createdAt: parseGlokiTimestamp(details.createdAt),
-          hostServer: ref.address,
-          hostAgent: ref.agent,
-        };
-      } catch {
-        return kept();
-      }
+      const answer = await orLater(readIssue(ref), (issue) => {
+        if (issue) late(issue);
+      }).catch(() => null);
+      return answer?.value ?? previous()?.find((c) => c.id === ref.contract) ?? null;
     }),
   );
 
-  return items.filter((item): item is Collaboration => item !== null);
+  return {
+    collaborations: items.filter((item): item is Collaboration => item !== null),
+    missing: refs.filter((_, i) => items[i] === null).map((ref) => ref.contract),
+  };
 }
 
 export const fetchCollaborations = createAsyncThunk(
   'communities/fetchCollaborations',
-  async (args: { serverUrl: string; publicKey: string; contractId: string }, { getState }) => {
+  async (args: { serverUrl: string; publicKey: string; contractId: string }, { getState, dispatch }) => {
     const { serverUrl, publicKey, contractId } = args;
     const community = (getState() as RootState).user.contracts.find((c: IContract) => c.id === contractId);
 
     let collaborations: Collaboration[];
+    let missing: string[] = [];
     if (community && isGlokiEngageCommunityContract(community)) {
-      collaborations = await fetchGlokiEngageCollaborations(
+      ({ collaborations, missing } = await fetchGlokiEngageCollaborations(
         contractId,
         () => (getState() as RootState).communities.communityCollaborations[contractId],
-      );
+        (issue) => dispatch(lateCollaboration({ contractId, issue })),
+      ));
     } else {
       const result = await getCollaborations(serverUrl, publicKey, contractId);
       collaborations = Array.isArray(result) ? result : [];
     }
 
-    return { contractId, collaborations };
+    return { contractId, collaborations, missing };
   },
 );
 
+interface StageRead {
+  initiativeId: string;
+  stage: string;
+  short?: boolean;
+  timetable?: Timetable | null;
+  close?: VoteClose | null;
+}
+
+async function readStage(args: { serverUrl: string; publicKey: string; initiativeId: string }): Promise<StageRead> {
+  const ask = (name: string) =>
+    contractRead({
+      serverUrl: args.serverUrl,
+      publicKey: args.publicKey,
+      contractId: args.initiativeId,
+      method: { name, values: {} } as IMethod,
+    });
+  // Asked in one moment: on a real issue the two are one overview read. Either may fail alone.
+  const [stageRead, properties] = await Promise.allSettled([ask('get_stage'), ask('get_properties')]);
+  const held: unknown = properties.status === 'fulfilled' ? properties.value : null;
+  const known = !!held && typeof held === 'object' && !Array.isArray(held);
+  const timetable = known ? timetableOf(held as Record<string, unknown>) : null;
+  const stage = stageRead.status === 'fulfilled' && typeof stageRead.value === 'string' ? stageRead.value : '_unknown';
+  return {
+    initiativeId: args.initiativeId,
+    stage,
+    // Properties that did not arrive say nothing about a timetable: left out, never "five steps".
+    ...(known ? { short: timetable !== null, timetable, ...stageAndClose(stage, held as Record<string, string>) } : {}),
+  };
+}
+
+// Which read of an issue's stage was asked last: a slow answer never undoes a newer one.
+const lastStageAsk = new Map<string, number>();
+// New issues looked at again for their dates: how often, and whether a look is waiting.
+const datesLooks = new Map<string, { tries: number; waiting: boolean }>();
+
 export const fetchInitiativeStage = createAsyncThunk(
   'communities/fetchInitiativeStage',
-  async (args: { serverUrl: string; publicKey: string; initiativeId: string }): Promise<{ initiativeId: string; stage: string; short?: boolean; timetable?: Timetable | null }> => {
-    const ask = (name: string) =>
-      contractRead({
-        serverUrl: args.serverUrl,
-        publicKey: args.publicKey,
-        contractId: args.initiativeId,
-        method: { name, values: {} } as IMethod,
-      });
-    // Asked in one moment: on a real issue the two are one overview read. Either may fail alone.
-    const [stage, properties] = await Promise.allSettled([ask('get_stage'), ask('get_properties')]);
-    const held: unknown = properties.status === 'fulfilled' ? properties.value : null;
-    const known = !!held && typeof held === 'object' && !Array.isArray(held);
-    const timetable = known ? timetableOf(held as Record<string, unknown>) : null;
-    return {
-      initiativeId: args.initiativeId,
-      stage: stage.status === 'fulfilled' && typeof stage.value === 'string' ? stage.value : '_unknown',
-      // Properties that did not arrive say nothing about a timetable: left out, never "five steps".
-      ...(known ? { short: timetable !== null, timetable } : {}),
+  async (args: { serverUrl: string; publicKey: string; initiativeId: string }, { dispatch, getState }): Promise<StageRead> => {
+    const { initiativeId } = args;
+    const demo = isDemoDataMode();
+    const mine = (lastStageAsk.get(initiativeId) ?? 0) + 1;
+    lastStageAsk.set(initiativeId, mine);
+
+    // A new issue is listed a moment before its starter's app writes its dates, and only a node that
+    // holds the issue is told of that write: other readers would keep "step 1 of 5" for an issue of
+    // three steps. So a new issue without dates is read again, a few times, the same for every reader.
+    const lookForDates = (read: StageRead) => {
+      if (demo || read.stage !== 'problem' || read.short !== false) return;
+      const look = datesLooks.get(initiativeId) ?? { tries: 0, waiting: false };
+      if (look.waiting) return;
+      const lists = Object.values((getState() as RootState).communities.communityCollaborations);
+      const createdAt = lists.flat().find((c) => c.id === initiativeId)?.createdAt;
+      const wait = lookForDatesIn(createdAt, look.tries, Date.now());
+      if (wait === null) return;
+      datesLooks.set(initiativeId, { tries: look.tries + 1, waiting: true });
+      setTimeout(() => {
+        datesLooks.set(initiativeId, { tries: look.tries + 1, waiting: false });
+        // Left for a demo page, or signed in as someone else since: not this read's any more.
+        if (!isDemoDataMode() && (getState() as RootState).user.publicKey === args.publicKey) void dispatch(fetchInitiativeStage(args));
+      }, wait);
     };
+
+    const answer = await orLater(readStage(args), (read) => {
+      if (lastStageAsk.get(initiativeId) !== mine) return;
+      dispatch(lateInitiativeStage(read));
+      lookForDates(read);
+    });
+    if (!answer) return { initiativeId, stage: '_unknown' };
+    lookForDates(answer.value);
+    return answer.value;
   },
 );
 
@@ -354,6 +418,18 @@ export const fetchCommunityMembers = createAsyncThunk(
   }
 );
 
+/** Keeps what one read of an issue's stage brought. */
+function takeStage(state: CommunitiesState, { initiativeId, stage, short, timetable, close }: StageRead): void {
+  // With the stage, in one step: no list shows five steps and then three.
+  if (short !== undefined) state.initiativeShort[initiativeId] = short;
+  if (timetable) state.initiativeTimetables[initiativeId] = timetable;
+  const known = state.initiativeStages[initiativeId];
+  // A read that failed says nothing about the stage: keep the one already known.
+  if (stage === '_unknown' && known && known !== '_unknown') return;
+  if (close !== undefined) state.initiativeCloses[initiativeId] = close;
+  state.initiativeStages[initiativeId] = stage;
+}
+
 const communitiesSlice = createSlice({
   name: 'communities',
   initialState,
@@ -376,6 +452,15 @@ const communitiesSlice = createSlice({
     ) => {
       state.initiativeTallies[action.payload.initiativeId] = action.payload.tally;
     },
+    // An issue whose node answered after its list had gone on without it.
+    lateCollaboration: (state, action: PayloadAction<{ contractId: string; issue: Collaboration }>) => {
+      const { contractId, issue } = action.payload;
+      const missing = state.collaborationsMissing[contractId];
+      if (!missing?.includes(issue.id)) return;
+      state.collaborationsMissing[contractId] = missing.filter((id) => id !== issue.id);
+      state.communityCollaborations[contractId]?.push(issue);
+    },
+    lateInitiativeStage: (state, action: PayloadAction<StageRead>) => takeStage(state, action.payload),
   },
   extraReducers: (builder) => {
     // Fetch community properties
@@ -437,6 +522,7 @@ const communitiesSlice = createSlice({
         state.collaborationsLoading[action.payload.contractId] = false;
         state.communityCollaborations[action.payload.contractId] =
           action.payload.collaborations;
+        state.collaborationsMissing[action.payload.contractId] = action.payload.missing;
       })
       .addCase(fetchCollaborations.rejected, (state, action) => {
         if (action.meta.arg) {
@@ -453,14 +539,7 @@ const communitiesSlice = createSlice({
     // Fetch initiative stage
     builder
       .addCase(fetchInitiativeStage.fulfilled, (state, action) => {
-        const { initiativeId, stage, short, timetable } = action.payload;
-        // With the stage, in one step: no list shows five steps and then three.
-        if (short !== undefined) state.initiativeShort[initiativeId] = short;
-        if (timetable) state.initiativeTimetables[initiativeId] = timetable;
-        const known = state.initiativeStages[initiativeId];
-        // A read that failed says nothing about the stage: keep the one already known.
-        if (stage === '_unknown' && known && known !== '_unknown') return;
-        state.initiativeStages[initiativeId] = stage;
+        takeStage(state, action.payload);
       });
 
     // Fetch individual member profile
@@ -476,4 +555,5 @@ const communitiesSlice = createSlice({
 });
 
 export const { setInitiativeStage, setInitiativeTally } = communitiesSlice.actions;
+const { lateCollaboration, lateInitiativeStage } = communitiesSlice.actions;
 export default communitiesSlice.reducer;

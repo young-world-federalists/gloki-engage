@@ -11,8 +11,7 @@ import styles from './EmptyHome.module.scss';
 /**
  * The home page of a person with nothing to show. Without a community it says
  * how one gets into one, and offers the two ways. Someone who is in a community
- * (a hidden one too) that has no issue yet keeps the older words: "No community
- * yet" would not be true for them.
+ * (a hidden one too) that has no issue yet is told that, and never to join one.
  */
 const EmptyHome: React.FC<{ className?: string }> = ({ className }) => {
   const t = useT();
@@ -26,7 +25,7 @@ const EmptyHome: React.FC<{ className?: string }> = ({ className }) => {
         className={className}
         icon={icon}
         title={t('home.empty.title', 'Nothing here yet')}
-        message={t('home.empty.body', 'Join or create a community. Its problems, solutions and votes will show here.')}
+        message={t('council.h.home.noIssues', 'When a member of your community starts an issue, it shows here.')}
       />
     );
   }

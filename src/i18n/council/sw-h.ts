@@ -27,6 +27,8 @@ const sw: Dictionary = {
   'council.h.shareOpen': "Habari kuhusu \"{title}\": {news} {link}",
   'council.h.home.heading': "Kwa ajili yako",
   'council.h.home.calm': "Hakuna kinachokusubiri sasa.",
+  'council.h.home.noIssues': "Mwanachama wa jumuiya yako akianzisha suala, litaonekana hapa.",
+  'council.h.home.issuesNotLoaded': "Baadhi ya masuala hayakupakia.",
   'council.h.home.sinceLast': "Tangu ulipotembelea mara ya mwisho",
   'council.h.home.since': "Tangu {date}",
   'council.h.home.note': "Habari kuhusu \"{title}\": {news}",

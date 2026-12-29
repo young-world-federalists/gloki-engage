@@ -123,6 +123,8 @@ interface Entry extends Where {
 }
 
 const entries = new Map<string, Entry>();
+/** Lists of issues on screen (home, Issues): their cards' snapshots catch up too, and turn to a new step at once. */
+let lists = 0;
 
 function set(entry: Entry, next: Partial<Values>): void {
   entry.values = { ...entry.values, ...next };
@@ -189,8 +191,8 @@ function entryFor(where: Where): Entry {
   };
   entries.set(where.key, entry);
   // The issue's own events, and the catch-ups while an issue page shows it (this is not a
-  // secret ballot's read). A feed card does not catch up on its own.
-  entry.stopWatch = watchContract(entry.issueId, () => void read(entry), { catchUp: () => entry.pages > 0 });
+  // secret ballot's read), or a list that asks for it (useSnapshotsInList). A feed card does not catch up on its own.
+  entry.stopWatch = watchContract(entry.issueId, () => void read(entry), { catchUp: () => entry.pages > 0 || lists > 0 });
   void read(entry);
   return entry;
 }
@@ -316,7 +318,10 @@ async function readOnce(entry: Entry): Promise<void> {
       next.stageChange = null;
     } else if (stage !== was.liveStage) {
       next.liveStage = stage;
-      next.stageChange = stage === was.shownStage ? null : { from: was.shownStage, to: stage, at: new Date(now).toISOString() };
+      // In a list there is no "Show {stage}" to press: the card's line follows its step.
+      const inList = lists > 0 && entry.pages === 0;
+      if (inList) next.shownStage = stage;
+      next.stageChange = inList || stage === was.shownStage ? null : { from: was.shownStage, to: stage, at: new Date(now).toISOString() };
       // A vote that closed at its kept time: nobody moved it, and nothing a reader was doing can still be
       // sent, so the page turns to the Result at once rather than hold the ballot with a notice. The box
       // says it through the page's status region (NowNextBox).
@@ -381,6 +386,19 @@ function claimPage(where: Where): () => void {
     schedulePoll();
     letGo(entry);
   };
+}
+
+/**
+ * For a page that lists issues: while it is on screen, the snapshots its cards read are read again when
+ * events may have been lost, without the issue page's 60 s re-read. Overview reads only, never a ballot.
+ */
+export function useSnapshotsInList(): void {
+  useEffect(() => {
+    lists++;
+    return () => {
+      lists--;
+    };
+  }, []);
 }
 
 // ─── The event stream's state ───────────────────────────────────────────────
