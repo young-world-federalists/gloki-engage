@@ -388,8 +388,8 @@ const CreateInitiativePage: React.FC = () => {
           </InfoDisclosure>
         </div>
 
-        {fromIssue && (
-          <p className={styles.fromLine}>{t('pathway.problem.fromNoWinner', 'Started from an issue whose vote had no winner.')}</p>
+        {fromIssue?.title && (
+          <p className={styles.fromLine}>{t('pathway.problem.fromEarlier', 'Started from an earlier issue: {title}', { title: fromIssue.title })}</p>
         )}
 
         <ProblemFields

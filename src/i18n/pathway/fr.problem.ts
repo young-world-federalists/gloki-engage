@@ -22,7 +22,7 @@ const fr: Dictionary = {
   'pathway.problem.howMover': "C'est vous qui le ferez passer d'une étape à l'autre. Il ne peut pas revenir à l'étape d'avant.",
   'pathway.problem.membersOnly': "Seuls les membres peuvent lancer un sujet ici. Rejoignez d'abord la communauté.",
   'pathway.problem.memberCheckFailed': "Nous n'avons pas pu vérifier que vous êtes membre de cette communauté. Rien n'a été envoyé. Réessayez.",
-  'pathway.problem.fromNoWinner': "Lancé à partir d'un sujet dont le vote n'a pas eu de gagnant.",
+  'pathway.problem.fromEarlier': "Lancé à partir d'un sujet précédent : {title}",
   'pathway.problem.editTitle': "Modifier le problème",
   'pathway.problem.editRule': "Vous pouvez le modifier jusqu'à ce que quelqu'un d'autre y réponde.",
   'pathway.problem.saveEdit': "Enregistrer les modifications",

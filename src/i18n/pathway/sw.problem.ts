@@ -22,7 +22,7 @@ const sw: Dictionary = {
   'pathway.problem.howMover': "Wewe ndiye utakayelisogeza kutoka hatua moja hadi nyingine. Haliwezi kurudi hatua iliyopita.",
   'pathway.problem.membersOnly': "Wanachama tu ndio wanaoweza kuanzisha suala hapa. Jiunge na jumuiya kwanza.",
   'pathway.problem.memberCheckFailed': "Hatukuweza kuhakikisha kwamba wewe ni mwanachama wa jumuiya hii. Hakuna kilichotumwa. Jaribu tena.",
-  'pathway.problem.fromNoWinner': "Limeanzishwa kutoka kwa suala ambalo kura yake haikuwa na mshindi.",
+  'pathway.problem.fromEarlier': "Limeanzishwa kutoka kwa suala la awali: {title}",
   'pathway.problem.editTitle': "Badilisha tatizo",
   'pathway.problem.editRule': "Unaweza kulibadilisha hadi mtu mwingine atakapolijibu.",
   'pathway.problem.saveEdit': "Hifadhi mabadiliko",
