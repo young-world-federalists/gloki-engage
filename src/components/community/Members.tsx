@@ -276,7 +276,7 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
           </>
         )}
 
-        {currentUserInList && <LetIn communityId={communityId} members={allMembers} />}
+        {currentUserInList && <LetIn key={`letin-${communityId}`} communityId={communityId} members={allMembers} />}
 
         {canJoin && (
           <div className={styles.joinSection}>
