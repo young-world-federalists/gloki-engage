@@ -99,14 +99,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         await dispatch(initializeUser()).unwrap();
       })
       .catch((err) => {
+        // Meanwhile another tab signed someone else in: that session is theirs, not
+        // this tab's to end, and this page is about to reload as them.
+        const kept = readStoredUser();
+        const replaced = kept !== null && kept.publicKey.toLowerCase() !== storedUser.publicKey.toLowerCase();
         const message = err instanceof Error ? err.message : String(err);
         // A node that does not answer is not a session that ended: the stored
         // session stays, so a reload resumes it once the node is back. Any other
         // failure drops it. (The same test as the sign-in page's "unreachable".)
-        if (!isUnreachable(err)) store('user', null);
+        if (!isUnreachable(err) && !replaced) store('user', null);
         // Only the text is left for the sign-in page: it says so where the words alone would not.
-        store('loginError', isUnreachable(err) && !isUnreachable(message) ? `unreachable: ${message}` : message);
-        store('loginErrorFrom', null);
+        if (!replaced) {
+          store('loginError', isUnreachable(err) && !isUnreachable(message) ? `unreachable: ${message}` : message);
+          store('loginErrorFrom', null);
+        }
         endSession();
         // They have an account: the sign-in page must not offer to create one.
         setBetaDoor(null);
