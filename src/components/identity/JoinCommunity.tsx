@@ -8,6 +8,7 @@ import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { fetchContracts } from '../../store/slices/userSlice';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { answersVisitors, isMember, joinCommunity } from '../../services/contracts/glokiEngageCommunity';
+import { needsTrust } from '../../services/ibc';
 import { useT } from '../../i18n';
 import { useAlert } from '../shared/useAlert';
 import { Banner, Button } from '../shared';
@@ -78,6 +79,9 @@ const JoinCommunity: React.FC = () => {
   // `spent`: the invitation was to let them in by itself, and no longer does.
   const [askIn, setAskIn] = useState<{ link: string; copied: boolean; knocked: boolean; spent: boolean } | null>(null);
   const [missedCheck, setMissedCheck] = useState(false);
+  // The person's node has to ask them about a step: the page cannot finish by itself, so it stops
+  // trying and offers a button. Only a press may open the node's page.
+  const [needsPress, setNeedsPress] = useState(false);
   // The door (with its community) where a knock got through while this page was open.
   const [heardAt, setHeardAt] = useState('');
   // False once the person has left the page: what is still on its way then finishes without a page,
@@ -233,6 +237,7 @@ const JoinCommunity: React.FC = () => {
           setIsJoining(false);
         }
         setAskIn({ link, copied: false, knocked, spent: !!parsedInvite.key });
+        setNeedsPress(false);
         startWaiting();
       }
     }
@@ -317,8 +322,14 @@ const JoinCommunity: React.FC = () => {
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
+        if (loop.current !== state) return;
+        if (needsTrust(err)) {
+          stopWaiting();
+          setNeedsPress(true);
+          return;
+        }
         // Still refused is the expected answer; anything else is said once, quietly.
-        if (loop.current === state) setMissedCheck(!/refused/i.test(message));
+        setMissedCheck(!/refused/i.test(message));
       } finally {
         state.trying = false;
       }
@@ -349,9 +360,11 @@ const JoinCommunity: React.FC = () => {
   // The person's node holds the community. That is only half of joining: one who asked to join here,
   // or whose join was cut short after the node's part, still has to enroll, and the community opens
   // with its "you are in" note. A member is simply taken there. When the community does not say
-  // which it is, the page enrolls: for a member that changes nothing.
+  // which it is, the page enrolls: for a member that changes nothing. Not before there is a profile
+  // (the effect above asks for one): the member list would show no name.
+  const hasProfile = !!digitalAgentProfile;
   useEffect(() => {
-    if (!holdsLinked || !linked || !publicKey || finishing.current) return;
+    if (!holdsLinked || !linked || !publicKey || !hasProfile || finishing.current) return;
     if (hasAskedToJoin(publicKey, linked.contract)) {
       startWaiting(true);
       return;
@@ -370,7 +383,7 @@ const JoinCommunity: React.FC = () => {
     return () => {
       current = false;
     };
-  }, [holdsLinked, linked, navigate, publicKey, settle, startWaiting]);
+  }, [hasProfile, holdsLinked, linked, navigate, publicKey, settle, startWaiting]);
 
   // The person does not want this invitation (now): the page offers to paste or scan another one.
   // Opening its link again brings it back, with the wait where it was.
@@ -381,6 +394,7 @@ const JoinCommunity: React.FC = () => {
     setParsedInvite(null);
     setAskIn(null);
     setMissedCheck(false);
+    setNeedsPress(false);
     setScannedData('');
     setDecodedData('');
     navigate('/identity/join', { replace: true });
@@ -416,7 +430,9 @@ const JoinCommunity: React.FC = () => {
     ? t('join.joining', 'Joining. This can take a minute.')
     : isResetting
       ? t('join.resetting', 'Resetting…')
-      : communityName
+      : needsPress
+        ? t('join.finish.cta', 'Finish joining')
+        : communityName
         ? t('join.ctaNamed', 'Join {name}', { name: communityName })
         : t('join.cta', 'Join community');
 
@@ -434,7 +450,9 @@ const JoinCommunity: React.FC = () => {
                   : t('join.link.title', 'You are invited to a community')}
             </h2>
             <p className={styles.introLine}>
-              {linked.key
+              {needsPress
+                ? t('join.finish.lead', 'You are almost in. Your node has to ask you about the last step.')
+                : linked.key
                 ? t('join.link.leadKey', 'Press Join and you are in. This invitation is for you: it lets in one person.')
                 : t('join.link.lead', 'Press Join. If the community is for members only, the person who invited you lets you in, and this page finishes by itself.')}
             </p>
@@ -507,13 +525,15 @@ const JoinCommunity: React.FC = () => {
               </p>
             )}
             <p className={styles.introLine}>
-              {waiting.knocked
+              {waiting.knocked && needsPress
+                ? t('join.finish.waitKnocked', 'You do not need to send anything. Your node has to ask you before you can join, so this page cannot finish by itself. Once you are let in, press Finish joining.')
+                : waiting.knocked
                 ? t('join.knocked.body', 'You do not need to send anything. Once you are let in, this page joins by itself. You can also close it and open the invitation again later.')
                 : parsedInvite?.by
                   ? t('join.wait.send', 'Send this message to {by}. When they open the link, they can let you in with one press.', { by: parsedInvite.by })
                   : t('join.wait.sendUnnamed', 'Send this message to the member who invited you. When they open the link, they can let you in with one press.')}
             </p>
-            {waiting.knocked && (
+            {waiting.knocked && !needsPress && (
               <div className={styles.progress} role="status">
                 <span className="loading-spinner-small" aria-hidden />
                 <span>
@@ -533,7 +553,12 @@ const JoinCommunity: React.FC = () => {
                 {sendBlock}
               </details>
             ) : sendBlock}
-            {!waiting.knocked && (
+            {!waiting.knocked && needsPress && (
+              <p className={styles.introLine}>
+                {t('join.finish.wait', 'Your node has to ask you before you can join, so this page cannot finish by itself. Once you are let in, press Finish joining.')}
+              </p>
+            )}
+            {!waiting.knocked && !needsPress && (
               <div className={styles.progress} role="status">
                 <span className="loading-spinner-small" aria-hidden />
                 <span>
@@ -543,8 +568,8 @@ const JoinCommunity: React.FC = () => {
                 </span>
               </div>
             )}
-            <Button variant="ghost" loading={isJoining || isResetting} onClick={handleJoinCommunity}>
-              {t('join.wait.now', 'I have been let in, join now')}
+            <Button variant={needsPress ? 'primary' : 'ghost'} loading={isJoining || isResetting} onClick={handleJoinCommunity}>
+              {needsPress ? t('join.finish.cta', 'Finish joining') : t('join.wait.now', 'I have been let in, join now')}
             </Button>
             {anotherButton}
           </section>

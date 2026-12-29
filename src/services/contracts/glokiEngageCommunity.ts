@@ -326,7 +326,7 @@ async function comeInWith(key: string, contractId: string, host: ContractHost, q
   }
   let closed: unknown = null;
   try {
-    await write(contractId, 'accept_invitation', { ticket: ticketOf(key), ...signInvitation(key, me) });
+    await write(contractId, 'accept_invitation', { ticket: ticketOf(key), ...signInvitation(key, me) }, { quiet });
   } catch (err) {
     if (!/this invitation/i.test(err instanceof Error ? err.message : '')) throw err;
     closed = err;
@@ -389,7 +389,7 @@ export async function joinCommunity({
   profile: string;
   edition: CommunityEdition;
   key?: string;
-  /** Never open the node's page: for a try again with no click behind it. Throws when the join needs the person. */
+  /** Never open the node's page, at any step: for a try with no click behind it. Throws when the join needs the person (`needsTrust`). */
   quiet?: boolean;
 }): Promise<void> {
   const held = async (again: boolean) => (await myContracts(again)).find((c) => c.id === contractId);
@@ -407,7 +407,7 @@ export async function joinCommunity({
   if (!mine || (key && mine.role !== 'partner')) await join(contractId, host, edition === 2 ? COMMUNITY : COMMUNITY_BEFORE, { quiet });
   for (let tries = 0; ; tries++) {
     try {
-      await write(contractId, 'enroll', { node: serverUrl, profile });
+      await write(contractId, 'enroll', { node: serverUrl, profile }, { quiet });
       return;
     } catch (err) {
       // A node that has just joined may not have caught up with the let-in yet.
