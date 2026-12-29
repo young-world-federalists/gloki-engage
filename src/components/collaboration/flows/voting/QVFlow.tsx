@@ -12,7 +12,6 @@ import { useI18n, useT } from '../../../../i18n';
 import { Banner, Button, FactList, PeopleCount, ProgressBar, UserIdentity, WaitSteps } from '../../../shared';
 import { useToast } from '../../../shared/useToast';
 import { displayNameFor } from '../../../../utils/displayName';
-import { formatDateTime } from '../../../../utils/formatDateTime';
 import { REGIONS, regionOf, regionColorVar, type RegionId } from '../../../../utils/regions';
 import { resolveInitiativeStageContract } from '../../../../services/contracts/initiative';
 import { getComments, getCommentVotes } from '../discussion/discussionApi';
@@ -22,8 +21,9 @@ import CauseLine from '../../../initiative/CauseLine';
 import ImpactAssessmentCard from '../../../initiative/ImpactAssessmentCard';
 import styles from './QVFlow.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
-import { canCastSecretVote, useRecount, useSecretVote } from '../../../../hooks/useSecretVote';
-import { BOXES_DIFFER, BOXES_UNCHECKED, SCOPE_REPEATED, castSecretVote, type VoteStep } from '../../../../services/contracts/secretBallot';
+import { canCastSecretVote, sendWaitsFor, useRecount, useSecretVote } from '../../../../hooks/useSecretVote';
+import { castSecretVote, myChoices, type VoteStep } from '../../../../services/contracts/secretBallot';
+import { noteOfError, noteOfOutcome, noteStands, type CastNote } from './castNote';
 import SecretVoteNotice from './SecretVoteNotice';
 import SecretVoteOrganizer from './SecretVoteOrganizer';
 import { errorText, reportError } from '../../../../services/errorText';
@@ -116,7 +116,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     && secret.status !== 'on' && secret.status !== 'unusable' && secret.status !== 'error';
   const [castStep, setCastStep] = useState<VoteStep | null>(null);
   // Why the last try to make or send a secret ballot came to nothing.
-  const [castFailed, setCastFailed] = useState<false | 'failed' | 'unsent' | 'repeated' | 'differ' | 'unchecked'>(false);
+  const [castFailed, setCastFailed] = useState<CastNote | false>(false);
   const [openCastError, setOpenCastError] = useState<string | null>(null);
   // The open ballot was refused because the vote had just been made secret: nothing was sent.
   const [madeSecret, setMadeSecret] = useState(false);
@@ -395,15 +395,14 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     try {
       const choices = sv.poll.labels.map((id) => draft[id] || 0);
       const outcome = await castSecretVote(sv.state, sv.papers.communityId, choices, setCastStep, send);
-      if (outcome === 'failed') setCastFailed('unsent');
-      // Only what this device holds is looked at again: the ballot's node is not asked anything now (useSecretVote, `reread`).
-      await secret.reread();
+      // This browser already had a ballot for this vote (another tab, or this page left while it was being made): that one stands.
+      setCastFailed(noteOfOutcome(outcome, myChoices(sv.state.link, publicKey ?? ''), choices, !!sv.mine));
     } catch (err) {
       console.error('Failed to cast the secret ballot:', err);
-      const name = err instanceof Error ? err.name : '';
-      const known = { [SCOPE_REPEATED]: 'repeated', [BOXES_DIFFER]: 'differ', [BOXES_UNCHECKED]: 'unchecked' } as const;
-      setCastFailed(known[name as keyof typeof known] ?? (sv.mine ? 'unsent' : 'failed'));
+      setCastFailed(noteOfError(err, !!sv.mine));
     } finally {
+      // However it ended, only what this device holds is looked at again: no node is asked anything now (useSecretVote, `reread`).
+      await secret.reread().catch((err: unknown) => console.error('Failed to look at the ballot again:', err));
       setSubmitting(false);
       setCastStep(null);
     }
@@ -469,11 +468,12 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     ? t('pathway.solutions.hasReview', 'has a review')
     : t('mechanisms.qv.expertReviewed', 'has an expert review');
 
-  const secretDate = (seconds: number): string => formatDateTime(seconds * 1000, locale);
   const recounted = useRecount(sv);
 
   // ── How the vote was set up, as this screen says it (5.5.1, Vote rows) ──
   const fmt = useMemo(() => pathwayFormat(locale), [locale]);
+  // As the issue's box writes them, on the same page: with the day and the time zone.
+  const secretDate = (seconds: number): string => fmt.time(new Date(seconds * 1000).toISOString());
   const line = (m: Msg): string => msgText(t, tn, m);
   // A fixed closing time of an open vote: the ballot goes at that moment, by a timer.
   const fixedClose = useBar && plan?.rules.close === 'fixed' && !!votePlan.closesAt;
@@ -500,7 +500,8 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     : sv ? sv.phase === 'open' && !sv.mine && !leftOut : !hasVoted && !closedNow;
   // Without a members vote's list there is nothing to count: no totals and no winner.
   const showResults = ofMembers ? voterIds !== null : !sv || sv.phase === 'results';
-  const canCast = !sv || (canCastSecretVote(sv) && secret.waitingFor.length === 0);
+  const canCast = !sv || (canCastSecretVote(sv) && secret.boxesReady);
+  const sendWait = sv ? sendWaitsFor(secret) : null;
   // A secret ballot goes sealed between two boxes or waits (Eston, 26 December 2026): the boxes it waits for, by name.
   const waitingForBoxes = sv && showBallot ? secret.waitingFor.map((url) => { try { return new URL(url).hostname; } catch { return url; } }) : [];
   const refreshAll = async () => { await Promise.all([secret.refresh(), fetchData()]); };
@@ -740,7 +741,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     <div className={styles.container}>
       {organizer}
       {sv && !leftOut && !mineInBox && (
-        <SecretVoteNotice view={sv} onChanged={refreshAll} onLocalChange={secret.reread} onSendAgain={() => handleSecretCast(true)} sending={submitting} />
+        <SecretVoteNotice view={sv} onChanged={refreshAll} onLocalChange={secret.rereadPapers} onSendAgain={() => handleSecretCast(true)} sending={submitting} />
       )}
       {/* Sending a kept ballot again, from the notice: the ballot form is not on screen, so the steps show here. */}
       {sv && !showBallot && castWait}
@@ -753,14 +754,16 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       {missed.length > 0 && (
         <Banner tone="warning">{t('pathway.vote.planMismatch', 'This ballot leaves out a solution that met the rule.')}</Banner>
       )}
-      {sv && castFailed && (
-        <Banner tone="error">
+      {sv && castFailed && noteStands(castFailed, sv.phase, !!mine?.recorded) && (
+        <Banner tone={castFailed === 'closed' || castFailed === 'earlier' ? 'warning' : 'error'}>
           {{
             repeated: t('mechanisms.secret.castRepeated', 'This vote carries the same mark as an earlier vote you took part in, which must never happen: a ballot made here could be matched with your earlier one. This app will not make it. Tell the organiser.'),
             differ: t('mechanisms.secret.castDiffer', 'Something about this vote does not add up: it does not look the same here as to the ballot boxes, or it was not set up the way the ballot sets votes up. No ballot was made. Someone may be trying to pick out voters. Tell the organiser and the box stewards.'),
             unchecked: t('mechanisms.secret.castUnchecked', 'Both ballot boxes have to confirm this vote before a ballot is made, and one has not yet. No ballot was made. Try again in a few minutes.'),
-            unsent: t('mechanisms.secret.castUnsent', 'Your ballot was not sent: a ballot box did not take its part. It is kept on this device, sealed, and goes again when you try again.'),
+            unsent: t('mechanisms.secret.castUnsent', 'A ballot box did not take its part of your ballot. The ballot is kept on this device, sealed. Send it again: it counts only once.'),
             failed: t('mechanisms.secret.castFailed', 'Your ballot could not be made. Check your connection and try again.'),
+            closed: t('pathway.vote.closedUnsent', 'Your hearts were not sent before voting closed.'),
+            earlier: t('mechanisms.secret.castEarlier', 'This browser had already made your ballot for this vote, so no second one was made. The hearts you placed just now are not in it.'),
           }[castFailed]}
         </Banner>
       )}
@@ -905,6 +908,14 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
             />
             {sv && sv.enrolment === 'elsewhere' && !sv.mine && (
               <p>{t('mechanisms.secret.sendNeedsPaper', 'Sending waits for your ballot paper: see the note at the top of this vote.')}</p>
+            )}
+            {sendWait === 'checking' && <p>{t('mechanisms.secret.sendWaitsBoxes', 'Sending waits until the ballot boxes have confirmed this vote.')}</p>}
+            {sendWait === 'voters' && <p>{t('mechanisms.secret.sendWaitsVoters', 'Sending waits while this page reads who may vote.')}</p>}
+            {sendWait === 'voters-unknown' && (
+              <>
+                <p>{t('mechanisms.secret.sendNoVoters', 'Sending waits: this page could not read who may vote, so it cannot check the voter list.')}</p>
+                <Button variant="secondary" size="sm" onClick={() => void secret.voters.retry()}>{t('common.retry', 'Try again')}</Button>
+              </>
             )}
             {spent === 0 && <p>{t('mechanisms.qv.castNote.none', 'Give at least one heart to vote.')}</p>}
           </div>

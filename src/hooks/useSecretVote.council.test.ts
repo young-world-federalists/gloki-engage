@@ -1,0 +1,186 @@
+// What an open secret vote's page asks, and when, and when Send may be on: the
+// app's own useSecretVote.ts and secretBallot.ts, with the node, the boxes and
+// the proof replaced and written down, on a clock the test moves.
+//   npm run test:council
+import { mock, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { loadStubbed, memoryStorage } from '../services/pilot/real/stubbed.testSupport.ts';
+import { commitmentOfKey, newVoterSecret, voterIdentityFor } from '../services/ballot/identity.ts';
+import { agreement } from '../services/ballot/handin.ts';
+import { mount } from './hookRunner.testSupport.ts';
+import type { SecretVote } from './useSecretVote';
+
+const runner = new URL('./hookRunner.testSupport.ts', import.meta.url).href;
+registerHooks({ resolve: (s, c, next) => (s === 'react' ? { url: runner, shortCircuit: true } : next(s, c)) });
+globalThis.localStorage = memoryStorage();
+(globalThis as unknown as { window: unknown }).window = globalThis;
+
+const ME = `0x${'a'.repeat(40)}`;
+const COMMUNITY = `0x${'c'.repeat(64)}`;
+const ISSUE = `0x${'d'.repeat(64)}`;
+const [ONE, TWO] = ['https://one.test', 'https://two.test'];
+const LINK = { contract: `0x${'2'.repeat(64)}`, server: 'https://organizer.test', agent: ME, poll: 1 };
+mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 });
+const T0 = Date.now() / 1000;
+const at = () => Date.now() / 1000 - T0;
+const flush = async () => {
+  for (let i = 0; i < 300; i++) await Promise.resolve();
+  await new Promise((r) => setImmediate(r));
+};
+const pass = async (seconds: number, each?: () => void) => {
+  for (let i = 0; i < seconds; i++) { mock.timers.tick(1000); await flush(); each?.(); }
+};
+const wait = (seconds: number) => (seconds ? new Promise<void>((r) => setTimeout(r, seconds * 1000)) : Promise.resolve());
+
+const secret = newVoterSecret();
+const papers = [ME, `0x${'1'.repeat(40)}`, `0x${'2'.repeat(40)}`].map((agent, i) => {
+  const [x, y] = voterIdentityFor(i ? newVoterSecret() : secret, COMMUNITY, 0).publicKey;
+  return { agent, x, y };
+});
+const members = papers.map((p) => p.agent);
+let log: { s: number; to: 'node' | 'box' | 'device'; what: string }[] = [];
+const note = (to: 'node' | 'box' | 'device', what: string) => { log.push({ s: at(), to, what }); };
+let world = { twoIsUp: true, boxTakes: 0, readTakes: 0, digest: 'D' };
+const record = {
+  subject: ISSUE, commitments: papers.map((p) => String(commitmentOfKey(p.x, p.y))), ballots: [],
+  poll: { question: '', cast: '0', counted: '0', spoiled: '0', totals: [] },
+};
+const user = { user: { serverUrl: 'https://mine.test', publicKey: ME }, communities: { communityMembers: { [COMMUNITY]: members } } };
+globalThis.fetch = (async (u: URL) => { note('box', `serve ${new URL(u).host}`); return new Response('{}'); }) as unknown as typeof fetch;
+const no = async () => { throw new Error('not part of this test'); };
+
+const stubs = {
+  '/useVoters': { useVoters: () => ({ ids: members, status: 'ready', retry: no }) },
+  '/store/hooks': { useAppDispatch: () => () => {}, useAppSelector: (f: (s: unknown) => unknown) => f(user) },
+  '/communitiesSlice': { fetchCommunityMembers: () => {} },
+  '/dataMode': { isDemoDataMode: () => false },
+  '/services/secretVote': { secretVoteLinkOf: async () => LINK, secretVoteOffered: () => true },
+  '/ibc': { currentAgent: () => ME, deploy: no, write: no, publicRead: async (_h: unknown, _c: string, method: string) => { note('node', method); await wait(world.readTakes); return record; } },
+  '/contractSources': { SECRET_BALLOT: {} },
+  '/glokiEngageCommunity': {
+    NO_BALLOT_PAPERS: 'NoBallotPapers', listsIssue: async () => true, registerBallotPaper: no,
+    getBallotPapers: async () => { note('node', 'get_ballot_papers'); return papers; },
+  },
+  '/ballot/index': {
+    makeBallot: async ({ choices }: { choices: bigint[] }) => { note('device', 'made'); return { ballot: { commitment: `ballot-${choices.join('')}` }, receipt: { choices, salt: new Uint8Array(1) } }; },
+    encodeBallotCode: (_: string, b: { commitment: string }) => b.commitment, encodePassCode: (p: { sealed: string }) => p.sealed, toHex: (x: unknown) => x,
+    rollOf: () => ({ root: 1n }), voterIdentityFromKey: () => ({}), beaconChainOf: () => ({ hash: 'chain' }), isHandinKey: () => true, trimBoxUrl: (u: string) => u,
+    pollOf: (id: number) => ({ id, kind: 'quadratic', labels: ['1', '2'], credits: 100, min_roll: 3, closes_at: T0 + 86_400, opening_ends_at: T0 + 180_000, scope: 7n, timelock: {} }),
+    opensAt: () => T0 + 90_000, assertSafeToSeal: () => {}, pollScope: () => 7n, ticketScope: () => 8n, voteDigest: () => world.digest, agreement,
+    sealForBox: (_c: string, _p: number, to: string, _k: string, sealed: string) => ({ to, sealed }), ticketsFor: async (texts: unknown) => texts, proveMembership: no,
+    boxDigests: async (boxes: string[]) => { boxes.forEach((u) => note('box', `digest ${new URL(u).host}`)); await wait(world.boxTakes); return boxes.map((u) => (u === TWO && !world.twoIsUp ? null : world.digest)); },
+    passBallot: async (u: string) => { note('box', `ballot ${new URL(u).host}`); return { ok: true, status: 200, message: 'held', by: T0 + at() }; },
+    submitBallotCode: no,
+  },
+};
+const env = { VITE_BALLOT_NETWORK: JSON.stringify({ chain: {}, boxes: [{ url: ONE, key: 'k' }, { url: TWO, key: 'k' }] }) };
+const H = await loadStubbed<typeof import('./useSecretVote')>('./useSecretVote.ts', import.meta.url, stubs, env);
+const B = await import('../services/contracts/secretBallot.ts');
+
+const open = async (over: Partial<typeof world>) => {
+  // A digest of its own: what the boxes said of one vote is remembered for the page's life.
+  world = { twoIsUp: true, boxTakes: 0, readTakes: 0, digest: `D${Math.random()}`, ...over };
+  localStorage.clear();
+  localStorage.setItem(`gloki.ballot.key.${ME}`, Buffer.from(secret).toString('hex'));
+  log = [];
+  const page = mount(() => H.useSecretVote(ISSUE, COMMUNITY));
+  await flush();
+  return page;
+};
+const sendOn = (v: SecretVote) => !!v.view && H.canCastSecretVote(v.view) && v.boxesReady;
+/** As QVFlow does it on a press of Send. */
+const press = async (v: SecretVote) => {
+  const outcome = await B.castSecretVote(v.view!.state, COMMUNITY, [3, 1]).catch((err: Error) => err.name);
+  await v.reread();
+  return outcome;
+};
+
+test('a member who votes asks the nodes exactly what one who does not vote asks (H4-3, H9-1)', async () => {
+  const asked = async (votes: boolean) => {
+    const page = await open({});
+    await pass(20);
+    const from = at();
+    log = [];
+    if (votes) assert.equal(await press(page.value), 'sent');
+    await pass(40);
+    if (votes) assert.deepEqual(page.value.view?.mine?.choices, [3, 1]);
+    page.unmount();
+    return { nodes: log.filter((l) => l.to === 'node').map((l) => `${l.s - from} ${l.what}`), boxes: log.filter((l) => l.to === 'box').map((l) => l.what) };
+  };
+  const [quiet, voter] = [await asked(false), await asked(true)];
+  assert.ok(quiet.nodes.length >= 4);
+  assert.deepEqual(voter.nodes, quiet.nodes);
+  // And the boxes get the ballot and nothing else (H9-4).
+  assert.deepEqual(quiet.boxes, []);
+  assert.deepEqual(voter.boxes, ['ballot one.test', 'ballot two.test']);
+});
+
+test('while a box is away Send stays off, the note stays up, and the boxes are asked once a minute (H4-2, H9-2)', async () => {
+  for (const boxTakes of [0, 5, 45]) {
+    const page = await open({ twoIsUp: false, boxTakes, readTakes: 1 });
+    let on = 0;
+    let named = 0;
+    await pass(300, () => { on += Number(sendOn(page.value)); named += Number(page.value.waitingFor.length > 0); });
+    assert.equal(on, 0, `${boxTakes} s a question: Send was on`);
+    assert.ok(named >= 300 - boxTakes - 5, `${boxTakes} s a question: the box was named for ${named} of 300 s`);
+    const questions = log.filter((l) => l.what === 'digest two.test').length;
+    assert.ok(questions >= 3 && questions <= 6, `asked ${questions} times in 5 minutes`);
+    page.unmount();
+  }
+});
+
+test('a press asks the boxes nothing, whatever they said; once both have answered it goes (H4-2, H9-2)', async () => {
+  const page = await open({ twoIsUp: false });
+  await pass(5);
+  log = [];
+  assert.equal(await press(page.value), B.BOXES_UNCHECKED);
+  assert.deepEqual(log, []);
+  world.twoIsUp = true;
+  await pass(70);
+  assert.ok(sendOn(page.value));
+  assert.deepEqual(page.value.waitingFor, []);
+  log = [];
+  assert.equal(await press(page.value), 'sent');
+  assert.deepEqual(log.map((l) => l.what), ['made', 'ballot one.test', 'ballot two.test']);
+  page.unmount();
+});
+
+test('a reading that takes longer than the time between two readings still shows the vote (H4-9, S3-5)', async () => {
+  for (const readTakes of [0, 14, 16, 40]) {
+    const page = await open({ readTakes });
+    await pass(readTakes + 2);
+    assert.equal(page.value.status, 'on', `${readTakes} s a reading`);
+    page.unmount();
+  }
+});
+
+test('browser storage that refuses a write does not hide the vote (H4-14)', async () => {
+  const storage = memoryStorage();
+  const page = await (async () => {
+    world = { ...world, twoIsUp: true, boxTakes: 0, readTakes: 0 };
+    globalThis.localStorage = Object.assign(Object.create(storage) as Storage, {
+      getItem: (k: string) => storage.getItem(k),
+      setItem: () => { throw new DOMException('full', 'QuotaExceededError'); },
+    });
+    return mount(() => H.useSecretVote(ISSUE, COMMUNITY));
+  })();
+  await pass(3);
+  assert.equal(page.value.status, 'on');
+  page.unmount();
+  globalThis.localStorage = storage;
+});
+
+test('Send that is off for a reason nothing else names says which (H4-13)', () => {
+  const retry = no as unknown as () => Promise<void>;
+  type Asked = Parameters<typeof H.sendWaitsFor>[0];
+  const view = { phase: 'open', mine: null, enrolment: 'here', poll: { safe: true }, crowd: { peers: 3 } } as unknown as NonNullable<Asked['view']>;
+  const ask = (over: Partial<Asked>) => H.sendWaitsFor({ view, voters: { status: 'ready', retry }, boxesReady: true, waitingFor: [], ...over });
+  assert.equal(ask({}), null);
+  assert.equal(ask({ boxesReady: false }), 'checking');
+  assert.equal(ask({ boxesReady: false, waitingFor: [TWO] }), 'boxes');
+  assert.equal(ask({ view: { ...view, crowd: null } }), 'voters');
+  assert.equal(ask({ view: { ...view, crowd: null }, voters: { status: 'unknown', retry } }), 'voters-unknown');
+  // The notice at the top says why.
+  assert.equal(ask({ view: { ...view, crowd: null, enrolment: 'elsewhere' } }), null);
+});
