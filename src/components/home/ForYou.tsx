@@ -26,7 +26,7 @@ import MessagesLine from './MessagesLine';
 import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import { isDemoDataMode } from '../../services/dataMode';
 import { deviceStorage, readLastSeen, seenScope } from '../../services/lastSeen';
-import { homeNews, notesSince, readHomeSeen, writeHomeSeen, type HomeNews, type HomeSeen } from '../../services/homeSeen';
+import { homeBaseline, homeNews, nothingNeedsReader, notesSince, readHomeSeen, writeHomeSeen, type HomeNews, type HomeSeen } from '../../services/homeSeen';
 import { readPledgeDues, type PledgeDue } from '../../services/pledgeDue';
 import { readResultTodos, resultTodoLine } from '../../services/resultTodo';
 import { dayOf, dayWords } from '../../services/pathway/pledges';
@@ -49,6 +49,8 @@ export interface ForYouIssue {
   communityName: string;
   hostServer?: string;
   hostAgent?: string;
+  /** When it was raised (ms), when known. */
+  createdAt?: number;
 }
 
 interface ForYouProps {
@@ -56,26 +58,19 @@ interface ForYouProps {
   issues: ForYouIssue[];
   /** The issues whose line is read: the ones home shows as cards, and every open vote. */
   probe: string[];
+  /** Every community's list and every issue's step arrived. Without it home never says that nothing needs the reader. */
+  complete?: boolean;
 }
 
 /** The six newest results: their news is read. */
 const NOTES_FROM = 6;
 const MAX_TURNS = 4;
 const MAX_NEWS = 5;
-const MAX_COMING = 3;
 const MAX_DUE = 2;
 const SHORT = 140;
 
-// What this browser kept of the last visit, read once per person and page life: going back to home
-// within a visit shows the same news (the record is already rewritten for the next visit).
-const baselines = new Map<string, HomeSeen | null>();
-
-/** The last visit's record of this person, as it was when this page first showed home. */
-function baselineOf(scope: string): HomeSeen | null {
-  if (!scope) return null;
-  if (!baselines.has(scope)) baselines.set(scope, readHomeSeen(scope, deviceStorage()));
-  return baselines.get(scope) ?? null;
-}
+/** The visit home compares with now: a reload or a return within half an hour shows the same news. */
+const baselineOf = (scope: string): HomeSeen | null => homeBaseline(readHomeSeen(scope, deviceStorage()), Date.now());
 
 /** The last visit was today, on this phone's clock: a date would say nothing. */
 const sameDay = (iso: string): boolean => new Date(iso).toDateString() === new Date().toDateString();
@@ -85,15 +80,21 @@ const short = (text: string): string => {
   return chars.length > SHORT ? `${chars.slice(0, SHORT - 1).join('')}…` : chars.join('');
 };
 
+/** One issue's line as last read. `read`: the issue arrived (`settled` counts a failed read too). */
+interface LineRead { read: boolean; line: NowNext | null }
+
 /** Reads one issue's line and hands it up. Renders nothing. */
-const TurnProbe: React.FC<{ issue: ForYouIssue; onRead: (id: string, settled: boolean, line: NowNext | null) => void }> = ({ issue, onRead }) => {
+const TurnProbe: React.FC<{ issue: ForYouIssue; onRead: (id: string, read: boolean, line: NowNext | null) => void }> = ({ issue, onRead }) => {
   const { settled, line } = useNowNextRead(issue.id, issue.communityId);
-  const key = line ? `${line.turn} ${line.move} ${line.closesAt} ${line.text}` : '';
+  // The same shared reading the line uses: no request of its own.
+  const { loadState, propertiesKnown } = useIssueSnapshot(issue.id);
+  const read = settled && loadState === 'ready' && propertiesKnown;
+  const key = line ? `${line.turn} ${line.move} ${line.secret} ${line.closesAt} ${line.text}` : '';
   useEffect(() => {
-    onRead(issue.id, settled, line);
+    onRead(issue.id, read, line);
     // `key` stands for `line`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [issue.id, settled, key, onRead]);
+  }, [issue.id, read, key, onRead]);
   return null;
 };
 
@@ -110,7 +111,7 @@ const NotesProbe: React.FC<{ issueId: string; onNotes: (id: string, notes: Follo
   return null;
 };
 
-const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
+const ForYou: React.FC<ForYouProps> = ({ issues, probe, complete = false }) => {
   const { t, tn, locale } = useI18n();
   const demoLink = useDemoLink();
   const publicKey = useAppSelector((s) => s.user.publicKey) ?? '';
@@ -121,19 +122,29 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
   const formatShort = useMemo(() => shortFormat(format, t), [format, t]);
 
   // The last visit, then this one kept for the next.
-  const [base] = useState(() => ({ scope, seen: baselineOf(scope) }));
-  const before = base.scope === scope ? base.seen : baselineOf(scope);
+  const [base, setBase] = useState(() => ({ scope, seen: baselineOf(scope) }));
+  if (base.scope !== scope) setBase({ scope, seen: baselineOf(scope) });
+  const before = base.seen;
+  // An installed app stays loaded for days: each time it comes back to the screen, the last visit is looked up again.
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState === 'visible') setBase({ scope, seen: baselineOf(scope) });
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [scope]);
   const stagesKey = issues.map((i) => `${i.id}:${i.stage}`).join(' ');
   useEffect(() => {
-    if (!scope || !stagesKey) return;
+    // In the background nobody sees what changes: it stays news for when they are back.
+    if (!scope || !stagesKey || base.scope !== scope || document.visibilityState === 'hidden') return;
     // Issues of a community whose list did not load this time keep their last step, so they are not "new" next time.
-    const stages: Record<string, Step> = { ...(baselineOf(scope)?.stages ?? {}) };
+    const stages: Record<string, Step> = { ...(readHomeSeen(scope, deviceStorage())?.stages ?? {}) };
     for (const pair of stagesKey.split(' ')) {
       const [id, stage] = pair.split(':');
       stages[id] = stage as Step;
     }
-    writeHomeSeen(scope, { at: new Date().toISOString(), stages }, deviceStorage());
-  }, [scope, stagesKey]);
+    writeHomeSeen(scope, { at: new Date().toISOString(), stages, ...(base.seen ? { before: base.seen } : {}) }, deviceStorage());
+  }, [scope, stagesKey, base]);
 
   const byId = new Map(issues.map((i) => [i.id, i]));
   // The reader's pledge updates on issues home lists (the title comes from there), soonest first.
@@ -158,9 +169,9 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
   const opened = (id: string) => readLastSeen(id, deviceStorage(), scope);
 
   // Lines read so far.
-  const [lines, setLines] = useState<Record<string, { settled: boolean; line: NowNext | null }>>({});
-  const onRead = useCallback((id: string, settled: boolean, line: NowNext | null) => {
-    setLines((was) => ({ ...was, [id]: { settled, line } }));
+  const [lines, setLines] = useState<Record<string, LineRead>>({});
+  const onRead = useCallback((id: string, read: boolean, line: NowNext | null) => {
+    setLines((was) => ({ ...was, [id]: { read, line } }));
   }, []);
   const [notes, setNotes] = useState<Record<string, FollowUp[]>>({});
   const onNotes = useCallback((id: string, list: FollowUp[]) => {
@@ -178,12 +189,11 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
     .map((i) => ({ issue: i, closesAt: lines[i.id]?.line?.closesAt ?? null }))
     .filter((c): c is { issue: ForYouIssue; closesAt: string } => !!c.closesAt)
     .sort((a, b) => Date.parse(a.closesAt) - Date.parse(b.closesAt));
-  // Whether every issue that could need the reader was read: only then can home say nothing does.
+  // The issues that could need the reader.
   const active = issues.filter((i) => i.stage !== 'mandate');
-  const allRead = active.every((i) => lines[i.id]?.settled);
 
   const news: HomeNews[] = (() => {
-    const listed = homeNews(before, issues.map((i) => ({ issueId: i.id, stage: i.stage })), opened);
+    const listed = homeNews(before, issues.map((i) => ({ issueId: i.id, stage: i.stage, createdAt: i.createdAt })), opened);
     const posted = results.flatMap((r) => notesSince(before, r.id, notes[r.id] ?? [], publicKey, opened(r.id)));
     // Notes first: they are what people come back for. Then the lists' order.
     return [...posted.sort((a, b) => (a.kind === 'note' && b.kind === 'note' ? Date.parse(b.at) - Date.parse(a.at) : 0)), ...listed];
@@ -238,7 +248,13 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
   // One line per issue: its newest news first (a note before "has a result").
   const shownNews = news.filter((n, i) => byId.has(n.issueId) && news.findIndex((m) => m.issueId === n.issueId) === i);
   const yours = turns.length + overdue.length + owed.length;
-  const calm = yours === 0 && unread === 0 && allRead;
+  const calm = nothingNeedsReader({
+    complete,
+    waiting: yours + unread,
+    active: active.map((i) => ({ read: !!lines[i.id]?.read, secret: !!lines[i.id]?.line?.secret })),
+  });
+  const cut = (n: number) => Math.max(n - MAX_TURNS, 0);
+  const moreYours = cut(turns.length) + cut(overdue.length) + cut(owed.length);
   const nothing = yours === 0 && unread === 0 && shownNews.length === 0 && coming.length === 0 && dueNext.length === 0 && !calm;
 
   return (
@@ -286,6 +302,11 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
                   </li>
                 ))}
               </ul>
+              {moreYours > 0 && (
+                <p className={styles.more}>
+                  {tn('council.h.home.moreTurns', moreYours, { one: 'And 1 more is waiting for you.', other: 'And {n} more are waiting for you.' }, { n: moreYours })}
+                </p>
+              )}
             </div>
           )}
 
@@ -311,7 +332,7 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
               </ul>
               {shownNews.length > MAX_NEWS && (
                 <p className={styles.more}>
-                  {t('council.h.home.more', 'And {n} more. They are in the lists below.', { n: shownNews.length - MAX_NEWS })}
+                  {tn('council.h.home.more', shownNews.length - MAX_NEWS, { one: 'And 1 more on the Issues page.', other: 'And {n} more on the Issues page.' }, { n: shownNews.length - MAX_NEWS })}
                 </p>
               )}
             </div>
@@ -321,7 +342,7 @@ const ForYou: React.FC<ForYouProps> = ({ issues, probe }) => {
             <div className={styles.group}>
               <h3 className={styles.groupHeading}>{t('council.h.home.coming', 'Coming up')}</h3>
               <ul className={styles.rows} role="list">
-                {coming.slice(0, MAX_COMING).map(({ issue, closesAt }) => (
+                {coming.map(({ issue, closesAt }) => (
                   <li key={issue.id}>
                     <Link to={pathOf(issue)} className={styles.row}>
                       <span className={styles.rowText}>

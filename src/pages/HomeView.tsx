@@ -138,6 +138,7 @@ const HomeView: React.FC = () => {
         communityName: c.communityName,
         hostServer: c.hostServer,
         hostAgent: c.hostAgent,
+        createdAt: c.createdAt,
       })),
     [realByStage],
   );
@@ -197,7 +198,7 @@ const HomeView: React.FC = () => {
           </>
         ) : (
           <>
-            <ForYou issues={forYouIssues} probe={probe} />
+            <ForYou issues={forYouIssues} probe={probe} complete={!hasError && initiatives.every((i) => !!stepOf(i.stage))} />
             {SECTIONS.map((section) => {
               const cards = (source[section.stage] || []).slice(0, section.limit);
               if (cards.length === 0) return null;
