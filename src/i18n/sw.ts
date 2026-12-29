@@ -1926,6 +1926,7 @@ const sw: Dictionary = {
   'share.title': 'Alika watu',
   'share.lead': 'Onyesha msimbo huu wa QR au tuma mwaliko.',
   'share.qrTitle': 'Msimbo wa QR wa jumuiya hii',
+  'share.qrMissing': 'Msimbo wa QR haukuweza kutengenezwa.',
   'share.qrHint': 'Changanua msimbo huu wa QR ili kujiunga na jumuiya',
   'share.copy': 'Nakili mwaliko',
   'share.download': 'Pakua msimbo wa QR',

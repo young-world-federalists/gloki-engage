@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import styles from './Share.module.scss';
 import { useAppSelector } from '../../store/hooks';
 import { useT } from '../../i18n';
+import { ErrorState } from '../shared';
 
 import { inviteLink } from '../../utils/inviteMessage';
 import { useInvitation } from '../../hooks/useInvitation';
@@ -31,7 +32,7 @@ const Share: React.FC<ShareProps> = ({ communityId, onCopy }) => {
 
   // The link as a picture anyone may see holds no key: a person who scans it at a members-only
   // community is let in by a member. The copied invitation is made for one person (onCopy).
-  const { shown } = useInvitation(communityId, !!publicKey);
+  const { shown, picture, lookAgain } = useInvitation(communityId, !!publicKey);
   const link = inviteLink({ server, agent, contract, name, by, ...shown });
 
   const handleDownloadQR = () => {
@@ -150,32 +151,45 @@ const Share: React.FC<ShareProps> = ({ communityId, onCopy }) => {
       </div>
 
       <div className={styles.content}>
-        <div className={styles.qrSection} ref={qrSectionRef}>
-          <h3>{t('share.qrTitle', 'QR code for this community')}</h3>
-          <div className={styles.qrCodeContainer}>
-            <QRCodeSVG
-              value={link}
-              size={320}
-              level="M"
-              // The quiet zone a scanner needs (4 modules), drawn by the code itself,
-              // so it is also in the picture that is downloaded.
-              marginSize={4}
-              className={styles.qrCode}
-            />
-          </div>
-          <p className={styles.qrDescription}>
-            {t('share.qrHint', 'Scan this QR code to join the community')}
-          </p>
-        </div>
+        {picture === 'ready' ? (
+          <>
+            <div className={styles.qrSection} ref={qrSectionRef}>
+              <h3>{t('share.qrTitle', 'QR code for this community')}</h3>
+              <div className={styles.qrCodeContainer}>
+                <QRCodeSVG
+                  value={link}
+                  size={320}
+                  level="M"
+                  // The quiet zone a scanner needs (4 modules), drawn by the code itself,
+                  // so it is also in the picture that is downloaded.
+                  marginSize={4}
+                  className={styles.qrCode}
+                />
+              </div>
+              <p className={styles.qrDescription}>
+                {t('share.qrHint', 'Scan this QR code to join the community')}
+              </p>
+            </div>
 
-        <div className={styles.communityInfoSection}>
-          <h3>{t('join.credentialsLabel', 'Invitation text')}</h3>
-          <div className={styles.communityDetails}>
-            <pre className={styles.scrollXNoWrap}>
-              {link}
-            </pre>
+            <div className={styles.communityInfoSection}>
+              <h3>{t('join.credentialsLabel', 'Invitation text')}</h3>
+              <div className={styles.communityDetails}>
+                <pre className={styles.scrollXNoWrap}>
+                  {link}
+                </pre>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className={styles.qrSection}>
+            <h3>{t('share.qrTitle', 'QR code for this community')}</h3>
+            {picture === 'looking' ? (
+              <p role="status">{t('common.loading', 'Loading…')}</p>
+            ) : (
+              <ErrorState compact title={t('share.qrMissing', 'The QR code could not be made.')} onRetry={() => void lookAgain()} />
+            )}
           </div>
-        </div>
+        )}
 
         <div className={styles.actionsSection}>
           <div className={styles.actionButtons}>
@@ -183,10 +197,12 @@ const Share: React.FC<ShareProps> = ({ communityId, onCopy }) => {
               <Copy size={20} />
               {t('share.copy', 'Copy the invitation')}
             </button>
-            <button onClick={handleDownloadQR} className={styles.actionButton}>
-              <Download size={20} />
-              {t('share.download', 'Download the QR code')}
-            </button>
+            {picture === 'ready' && (
+              <button onClick={handleDownloadQR} className={styles.actionButton}>
+                <Download size={20} />
+                {t('share.download', 'Download the QR code')}
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -1928,6 +1928,7 @@ const fr: Dictionary = {
   'share.title': 'Inviter des personnes',
   'share.lead': 'Montrez ce QR code ou envoyez l’invitation.',
   'share.qrTitle': 'QR code de cette communauté',
+  'share.qrMissing': 'Le QR code n’a pas pu être créé.',
   'share.qrHint': 'Scannez ce QR code pour rejoindre la communauté',
   'share.copy': 'Copier l’invitation',
   'share.download': 'Télécharger le QR code',
