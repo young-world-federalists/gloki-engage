@@ -145,6 +145,15 @@ export async function issuePass(communityId: string, contract: string, host: Con
   return listed(await listedIssues(communityId, true)) ? pass : NO_PASS;
 }
 
+// Each community's list as last read, for whoever cannot wait for a read.
+const lastRefs = new Map<string, IssueRef[]>();
+
+/** Where the community's list, as this browser last read it, says the issue is kept; null when it is not on it. */
+export function listedHost(communityId: string, contract: string): ContractHost | null {
+  const ref = lastRefs.get(communityId.toLowerCase())?.find((r) => sameText(r.contract, contract));
+  return ref ? { server: ref.address, agent: ref.agent } : null;
+}
+
 const LISTED_FRESH_MS = 5000;
 const listedByCommunity = new Map<string, { at: number; refs: Promise<IssueRef[]> }>();
 
@@ -405,6 +414,7 @@ export async function getInitiativeRefs(contractId: string): Promise<IssueRef[]>
   const list = (await read(contractId, 'get_initiatives')) as { node: string; agent: string; contract_id: string }[];
   const refs = firstListings((list ?? []).map((r) => ({ address: r.node, agent: r.agent, contract: r.contract_id })));
   listedByCommunity.set(contractId, { at: Date.now(), refs: Promise.resolve(refs) });
+  lastRefs.set(contractId.toLowerCase(), refs);
   return refs;
 }
 
