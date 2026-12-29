@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SHORT_STEPS, datesAhead, makeTimetable, datesDueFrom, meetingTimetable, moveDate, openedTimetable, othersSeconding, parseTimetable,
+  SHORT_STEPS, datesAhead, makeTimetable, datesDueFrom, datesStillLost, meetingTimetable, moveDate, openedTimetable, othersSeconding, parseTimetable,
   pathStage, shortSecondsNeeded, shortStepNumber, timetableValue, voteCloseFor, voteLengthMs, type Timetable,
 } from './shortPath.ts';
 import type { Step } from '../../types/pathway.ts';
@@ -104,6 +104,48 @@ test('dates that were not moved after a late opening are found from the record',
   for (const none of [null, undefined, '', 'soon']) assert.equal(datesDueFrom(t, none, later), later);
   assert.equal(datesDueFrom(t, iso(later + 30 * DAY), later), later);
   assert.equal(datesDueFrom(MEETINGS, null, ms(MEETINGS.agreeBy) + 9 * DAY), null);
+});
+
+test('before the vote starts: dates lost after a late opening are put right only while solutions still gain days', () => {
+  const t = makeTimetable('two', T0);
+  const opened = ms(t.solutionsUntil) + DAY;
+  assert.equal(datesStillLost(t, iso(opened), opened + HOUR), opened);
+  // Saved already, nothing on record, opened on time, meetings: nothing to do.
+  assert.equal(datesStillLost(openedTimetable(t, opened), iso(opened), opened + HOUR), null);
+  for (const none of [null, undefined, '']) assert.equal(datesStillLost(t, none, opened + HOUR), null);
+  assert.equal(datesStillLost(t, t.agreeBy, ms(t.solutionsUntil) + HOUR), null);
+  assert.equal(datesStillLost(MEETINGS, iso(opened), opened + HOUR), null);
+  // Solutions had their seven days since: the vote can start.
+  assert.equal(datesStillLost(t, iso(opened), opened + 8 * DAY), null);
+});
+
+test('moving a date by whole days keeps the time of day of the dates after it, over a clock change', () => {
+  const zone = process.env.TZ;
+  process.env.TZ = 'Europe/Berlin'; // The clock goes forward on 28 March 2027, back on 31 October.
+  try {
+    const local = (month: number, day: number, hour: number, minute = 0, second = 0) => new Date(2027, month - 1, day, hour, minute, second).toISOString();
+    const meetings: Timetable = { v: 1, kind: 'meetings', agreeBy: local(3, 22, 19), solutionsUntil: local(4, 5, 19), voteUntil: local(4, 12, 19) };
+    const moved = moveDate(meetings, 'agreeBy', local(3, 29, 19))!;
+    assert.deepEqual([moved.agreeBy, moved.solutionsUntil, moved.voteUntil], [local(3, 29, 19), local(4, 12, 19), local(4, 19, 19)]);
+    // The later date alone crosses the change.
+    const vote = moveDate({ ...meetings, solutionsUntil: local(3, 23, 19), voteUntil: local(3, 27, 18) }, 'solutionsUntil', local(3, 25, 19))!;
+    assert.equal(vote.voteUntil, local(3, 29, 18));
+    const autumn = moveDate({ ...meetings, solutionsUntil: local(10, 29, 19), voteUntil: local(10, 30, 19) }, 'solutionsUntil', local(11, 2, 19))!;
+    assert.equal(autumn.voteUntil, local(11, 3, 19));
+    // The field has no seconds: a date with some still moves by whole days.
+    const seconds = moveDate({ ...meetings, agreeBy: local(3, 22, 19, 0, 42) }, 'agreeBy', local(3, 29, 19))!;
+    assert.equal(new Date(seconds.solutionsUntil).getHours(), 18);
+    assert.ok(Math.abs(ms(seconds.solutionsUntil) - ms(local(4, 12, 19))) < 60_000);
+    // Not whole days: by exactly as long.
+    const hours = moveDate(meetings, 'agreeBy', local(3, 29, 21))!;
+    assert.equal(ms(hours.solutionsUntil) - ms(meetings.solutionsUntil), ms(hours.agreeBy) - ms(meetings.agreeBy));
+    // Still in order when a time of day does not exist on the new day (02:30 becomes 03:30).
+    const gap = moveDate({ ...meetings, agreeBy: local(3, 20, 1), solutionsUntil: local(3, 21, 2, 30), voteUntil: local(3, 21, 3) }, 'agreeBy', local(3, 27, 1))!;
+    assert.ok(parseTimetable(timetableValue(gap)));
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
 });
 
 test('dates around meetings never move by themselves', () => {

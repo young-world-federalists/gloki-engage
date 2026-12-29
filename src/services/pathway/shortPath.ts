@@ -31,6 +31,7 @@ export interface Timetable {
 
 type Properties = Readonly<Record<string, unknown>> | null | undefined;
 
+const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Days per part for the two fixed kinds: agree and causes, solutions, vote. */
 export const TIMETABLE_DAYS: Readonly<Record<Exclude<TimetableKind, 'meetings'>, readonly [number, number, number]>> = {
@@ -90,15 +91,29 @@ export function voteLengthMs(t: Timetable): number {
 export function moveDate(t: Timetable, which: 'agreeBy' | 'solutionsUntil' | 'voteUntil', to: string): Timetable | null {
   if (!isTime(to) || Date.parse(to) < Date.parse(t[which])) return null;
   const next = { ...t, [which]: new Date(Date.parse(to)).toISOString() };
-  // Later dates are pushed along by the same amount, so no part gets shorter.
-  const by = Date.parse(next[which]) - Date.parse(t[which]);
-  if (which === 'agreeBy') {
-    next.solutionsUntil = new Date(Date.parse(t.solutionsUntil) + by).toISOString();
-    next.voteUntil = new Date(Date.parse(t.voteUntil) + by).toISOString();
-  } else if (which === 'solutionsUntil') {
-    next.voteUntil = new Date(Date.parse(t.voteUntil) + by).toISOString();
-  }
+  // Later dates are pushed along by the same amount, and stay in order.
+  const along = pushBy(Date.parse(t[which]), Date.parse(next[which]));
+  const push = (iso: string, after: string) => new Date(Math.max(along(Date.parse(iso)), Date.parse(after))).toISOString();
+  if (which === 'agreeBy') next.solutionsUntil = push(t.solutionsUntil, next.agreeBy);
+  if (which !== 'voteUntil') next.voteUntil = push(t.voteUntil, next.solutionsUntil);
   return next;
+}
+
+/**
+ * Moves a time (ms) as far as `from` moved to `to`. A move of whole days on this device's clock keeps
+ * each time of day, also over a clock change: a meeting at 19:00 stays at 19:00.
+ */
+function pushBy(from: number, to: number): (at: number) => number {
+  const offset = (at: number) => new Date(at).getTimezoneOffset() * MINUTE_MS;
+  const by = to - from;
+  const onClock = by - (offset(to) - offset(from));
+  const days = Math.round(onClock / DAY_MS);
+  // A date field holds no seconds: a stored 19:00:42 moved to 19:00 is still whole days.
+  if (days < 1 || Math.abs(onClock - days * DAY_MS) >= MINUTE_MS) return (at) => at + by;
+  return (at) => {
+    const moved = new Date(at);
+    return moved.setMilliseconds(moved.getMilliseconds() + onClock);
+  };
 }
 
 /** The three steps a short issue shows, and its result. */
@@ -230,6 +245,16 @@ export function datesDueFrom(t: Timetable, loggedAt: string | null | undefined, 
   // A record from the future (a wrong clock) never gives solutions more than their time.
   const from = Number.isNaN(logged) ? now : Math.min(logged, now);
   return openedTimetable(t, from) === t ? null : from;
+}
+
+/**
+ * Before a vote starts: the time (ms) its solutions opened, when they opened late and the dates that
+ * move along were never saved (the page was closed in between), so solutions still have days to come.
+ * Null when the dates stand, when no opening is on record, or when those days have passed anyway.
+ */
+export function datesStillLost(t: Timetable, loggedAt: string | null | undefined, now: number): number | null {
+  const from = loggedAt ? datesDueFrom(t, loggedAt, now) : null;
+  return from !== null && Date.parse(openedTimetable(t, from).solutionsUntil) > now ? from : null;
 }
 
 /**
