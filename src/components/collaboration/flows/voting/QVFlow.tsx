@@ -26,7 +26,7 @@ import { canCastSecretVote, useRecount, useSecretVote } from '../../../../hooks/
 import { BOXES_DIFFER, BOXES_UNCHECKED, SCOPE_REPEATED, castSecretVote, type VoteStep } from '../../../../services/contracts/secretBallot';
 import SecretVoteNotice from './SecretVoteNotice';
 import SecretVoteOrganizer from './SecretVoteOrganizer';
-import { errorText, reportError } from '../../../../services/errorText';
+import { errorCode, errorText, reportError } from '../../../../services/errorText';
 import { secretDisclosureLines } from '../../../../utils/secretDisclosure';
 import { SECRET_BALLOT_REQUIRED } from '../../../../services/contracts/glokiEngageInitiative';
 import { useIssueMoverDetail } from '../../../../hooks/useIssueMovers';
@@ -373,6 +373,11 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
         setCapRow(null);
         setMadeSecret(true);
         void secret.refresh();
+      } else if (errorCode(err) === 'too-late') {
+        // Voting closed before anything was sent (the issue's adapter holds it back).
+        toast.show({ tone: 'error', message: t('mechanisms.qv.endedBefore', 'The vote ended before yours arrived, so it was not counted.') });
+      } else if (errorCode(err) === 'time-ran-out') {
+        toast.show({ tone: 'error', message: t('pathway.vote.closedApproving', 'Voting closed while you were approving your vote. We do not know if it went in. Reload the page to check.') });
       } else {
         // The hearts stay as set and the button stays enabled: pressing it again is the retry.
         // The vote was ended meanwhile. This card is about to give way to the
