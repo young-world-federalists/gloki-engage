@@ -1,4 +1,5 @@
-// What the round's vote says when a ballot meets the close, when the voter
+// What the round's vote says when a ballot meets the close, on a device whose
+// clock is wrong, when the voter
 // list repeats a voter, and when a recount cannot open every ballot. The module
 // (twoBallots.ts) is the app's own; the network and the ballot code are replaced.
 //   npm run test:pilot
@@ -6,6 +7,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { labelFor, defaultSettings } from '../rules.ts';
 import type { RoundRef, SendOutcome, TwoBallotChoices, TwoBallotState } from '../types.ts';
+import { setClockOffset } from '../../pathway/voteClock.ts';
 import { loadStubbed, memoryStorage } from './stubbed.testSupport.ts';
 
 const START = Date.parse('2027-05-25T10:00:00Z');
@@ -88,6 +90,7 @@ beforeEach(async () => {
   member += 1;
   me = `0x${String(member).padStart(40, '0')}`;
   now = START;
+  setClockOffset(0);
   roll = [1n, 2n, 3n];
   handIn = { 1: 'sent', 2: 'sent' };
   makingFails = null;
@@ -123,4 +126,38 @@ test('voting that closed before a ballot was made, or by this device’s clock, 
 test('a box that is away, or a paper used elsewhere, is not the close', async () => {
   handIn = { 1: 'failed', 2: 'used' };
   assert.deepEqual((await send()).failed, [{ kind: 'approval', reason: 'box', pasteCode: 'sealed' }, { kind: 'quadratic', reason: 'refused' }]);
+});
+
+const DAY = 24 * 3600_000;
+
+test('a phone four days ahead neither calls the vote closed nor refuses a ballot, once its clock is corrected', async () => {
+  now = START + 4 * DAY;
+  assert.notEqual((await vote.readTwoBallots(ref)).status, 'open');
+  setClockOffset(-4 * DAY);
+  asked = [];
+  assert.equal((await vote.readTwoBallots(ref)).status, 'open');
+  assert.equal(asked.length, 3, 'the reading it took for the last one is not kept');
+  assert.deepEqual((await send()).failed, []);
+});
+
+test('a phone four days behind makes no ballot after the close, once its clock is corrected', async () => {
+  setClockOffset(4 * DAY);
+  assert.deepEqual((await send()).failed.map((f) => f.reason), ['closed', 'closed']);
+  assert.equal(casts, 0);
+});
+
+test('a clock put right just after Send neither ends the quiet early nor stretches it', async () => {
+  for (const offset of [DAY, -DAY]) {
+    now = START;
+    setClockOffset(0);
+    await send();
+    asked = [];
+    setClockOffset(offset);
+    now = START + 119_000;
+    await vote.readTwoBallots(ref);
+    assert.deepEqual(asked, [], `after ${offset}`);
+    now = START + 121_000;
+    await vote.readTwoBallots(ref);
+    assert.deepEqual(asked, ['properties', 'poll 1', 'poll 2'], `after ${offset}`);
+  }
 });

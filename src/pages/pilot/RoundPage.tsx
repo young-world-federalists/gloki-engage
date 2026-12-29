@@ -5,11 +5,13 @@ import { Button, EmptyState } from '../../components/shared';
 import RoundHeader from '../../components/pilot/shared/RoundHeader';
 import RoundSteps from '../../components/pilot/shared/RoundSteps';
 import { toStartOfPage } from '../../components/pilot/shared/startOfPage';
+import { useVoteTime } from '../../components/pilot/shared/voteTime';
 import { usePageTitle } from '../../components/pilot/shared/usePageTitle';
 import DemoPhaseSwitch from '../../components/pilot/demo/DemoPhaseSwitch';
 import { useDemoMode } from '../../hooks/useDemoMode';
 import { useT, type TFunction } from '../../i18n';
 import { useAppSelector } from '../../store/hooks';
+import { voteNow } from '../../services/pathway/voteClock';
 import { paths, readRound, readTwoBallots, rules, type Round, type RoundRef, type TwoBallotState } from '../../services/pilot';
 import { RoundContext, type RoundContextValue } from './RoundContext';
 import styles from './RoundPage.module.scss';
@@ -61,7 +63,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
   const [round, setRound] = useState<Round | null>(null);
   const [ballots, setBallots] = useState<TwoBallotState | null>(null);
   const [failed, setFailed] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, look] = useVoteTime();
   // An answer that comes after the page was left is dropped.
   const mounted = useRef(true);
   useEffect(() => {
@@ -104,7 +106,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
           if (!current) return;
           setRound(next);
           setFailed(false);
-          setNow(Date.now());
+          look();
         })
         .catch((error) => {
           console.error('[Pilot] could not read the round', error);
@@ -120,7 +122,7 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', again);
     };
-  }, [ref]);
+  }, [ref, look]);
 
   // The polls are read once the round has a ballot, and after that only when a screen asks.
   const hasBallot = !!round?.ballot;
@@ -136,12 +138,13 @@ const RoundLayout: React.FC<{ roundRef: RoundRef | null }> = ({ roundRef: ref })
   // The clock moves the page from voting to counting without a reload.
   const closesAt = Math.max(ballots?.approval?.closesAt ?? 0, ballots?.quadratic?.closesAt ?? 0);
   useEffect(() => {
-    if (!closesAt) return;
-    const wait = closesAt - Date.now();
-    if (wait <= 0 || wait > 2 ** 31 - 1) return;
-    const timer = window.setTimeout(() => setNow(Date.now()), wait + 500);
+    if (!closesAt || now >= closesAt) return;
+    const wait = Math.max(closesAt - voteNow(), 0);
+    if (wait > 2 ** 31 - 1) return;
+    const timer = window.setTimeout(look, wait + 500);
     return () => window.clearTimeout(timer);
-  }, [closesAt]);
+    // `now`: a clock that was put right needs another timer.
+  }, [closesAt, now, look]);
 
   // Between the close and the result nobody has anything to press, so the page
   // asks by itself. The same question at the same pace for every member, and

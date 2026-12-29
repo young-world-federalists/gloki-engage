@@ -7,6 +7,7 @@
 // round and every countdown and "2 days ago" stays right. The signed-in person
 // is kept as VIEWER and swapped for their id on the way out; the signed-in
 // identity itself is only read here, never written.
+import { voteNow } from '../../pathway/voteClock.ts';
 import { ballotList, defaultSettings, labelFor, linkRevisions, methodResult, resultOf, sameAgent } from '../../pilot/rules.ts';
 import type {
   BallotKind, BallotLink, CreditChoice, Draft, MethodResult, RecordRef, RoundRef, RoundResult, RoundSettings, Signer,
@@ -196,7 +197,7 @@ function save(s: DemoState): void {
 }
 
 /** The stored round, seeded on first use, moved on by the clock where that is due. */
-export function load(now = Date.now()): DemoState {
+export function load(now = voteNow()): DemoState {
   const stored = parse(readRaw());
   const s = stored ?? seed(now);
   let changed = !stored;
@@ -213,7 +214,7 @@ export function load(now = Date.now()): DemoState {
 
 /** Reads, changes and stores the round in one go; what `change` throws leaves it as it was. */
 export function update<T>(change: (s: DemoState, now: number) => T): T {
-  const now = Date.now();
+  const now = voteNow();
   const s = load(now);
   const answer = change(s, now);
   save(s);
@@ -225,7 +226,7 @@ export function update<T>(change: (s: DemoState, now: number) => T): T {
  * with the result link) gets the finished sample round, and nothing is stored,
  * so a later demo in this browser still starts in the writing week.
  */
-export function loadPublic(now = Date.now()): DemoState {
+export function loadPublic(now = voteNow()): DemoState {
   if (parse(readRaw())) return load(now);
   const s = seed(now);
   enter(s, 'published', now);
@@ -298,7 +299,7 @@ export function jumpToPhase(phase: DemoPhase, drawOrder: () => unknown): void {
 
 /** Starts the sample round again from its first content, in the writing week. */
 export function resetDemoRound(): void {
-  save(seed(Date.now()));
+  save(seed(voteNow()));
 }
 
 /** Opens the vote on a given list (the organizer's page), from now until `closesAt`. */
@@ -383,7 +384,7 @@ export const isCounted = (s: DemoState): boolean => s.phase === 'result' || s.ph
 
 /** Whether a ballot of the viewer's has reached the ledger: a little after it was sent, and always once voting closed. */
 export const landed = (s: DemoState, ballot: ViewerBallot<unknown>): boolean =>
-  !isOpen(s) || Date.now() >= s.start + ballot.at + LEDGER_MS;
+  !isOpen(s) || voteNow() >= s.start + ballot.at + LEDGER_MS;
 
 const onLedger = <T>(s: DemoState, ballot: ViewerBallot<T> | null): T | null => (ballot && landed(s, ballot) ? ballot.choice : null);
 

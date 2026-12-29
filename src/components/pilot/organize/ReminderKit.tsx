@@ -6,7 +6,7 @@ import { moments, paths, type Moment } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Button, SegmentedControl } from '../../shared';
 import { publicLink } from '../result/publicLink';
-import { CopyBox, Section, whenText } from '../shared';
+import { CopyBox, Section, useVoteTime, whenText } from '../shared';
 import { downloadCalendar } from '../shared/calendarFile';
 import Fold from './Fold';
 import styles from './organize.module.scss';
@@ -23,7 +23,7 @@ const ReminderKit: React.FC = () => {
   const { ref, round } = useRound();
   const demo = useDemoMode();
   const [language, setLanguage] = useState<Locale>(locale);
-  const [openedAt] = useState(() => Date.now());
+  const [openedAt] = useVoteTime();
 
   const phrases = moments.PHRASES[language];
   const path = paths.roundPath(ref);

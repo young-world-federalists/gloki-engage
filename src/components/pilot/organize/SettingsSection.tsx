@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n';
 import { moments, rules, saveRoundSettings } from '../../../services/pilot';
+import { voteNow } from '../../../services/pathway/voteClock';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner, Button, useToast } from '../../shared';
 import { Section, whenText } from '../shared';
@@ -47,7 +48,7 @@ const EditForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   // The button that opened the form has gone, so focus goes on to the form.
   useEffect(() => { formRef.current?.focus(); }, []);
   const [form, setForm] = useState(() => formFrom(round.settings));
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(voteNow);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +57,7 @@ const EditForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving) return;
-    const at = Date.now();
+    const at = voteNow();
     setNow(at);
     setTried(true);
     setError(null);

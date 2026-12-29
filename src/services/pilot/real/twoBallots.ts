@@ -25,6 +25,7 @@ import {
   type MyBallot, type SecretBallotState, type SecretPoll,
 } from '../../contracts/secretBallot';
 import type { IMethod } from '../../interfaces';
+import { voteClockReady, voteNow } from '../../pathway/voteClock';
 import { labelFor, parseSettings, sameAgent } from '../rules';
 import { coded, pilotError, signedIn } from './round';
 import type {
@@ -44,7 +45,10 @@ const BALLOT_TITLE = 'Vote';
 /** The contract's MAX_OPTIONS. */
 const MOST_DRAFTS = 64;
 
-const seconds = (): number => Date.now() / 1000;
+/** Now, by the vote's clock (services/pathway/voteClock.ts): for everything the ledger or the boxes judge too. */
+const seconds = (): number => voteNow() / 1000;
+/** Now, by the device alone: for how long ago something happened on this page. */
+const ownSeconds = (): number => Date.now() / 1000;
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 // ─── Errors ─────────────────────────────────────────────────────────────────
@@ -112,7 +116,8 @@ interface Pair {
   deciding: PollReading;
   comparison: PollReading;
   draftIds: number[];
-  readAt: number;
+  /** When it was asked for, by the device's own clock: how old it is stays right when the vote's clock is corrected. */
+  askedAt: number;
 }
 
 /** A round's vote as this page last read it, for the signed-in member. */
@@ -130,8 +135,13 @@ interface Vote extends Pair {
 type Look = { vote: Vote } | { state: TwoBallotState };
 
 const votes = new Map<string, Vote>();
-/** Until when, in seconds, a round is not read again: Send was pressed on this page. */
+/**
+ * Until when, in seconds of the device's own clock, a round is not read again:
+ * Send was pressed on this page. The vote's clock can be put right meanwhile,
+ * which must neither end the quiet early nor stretch it.
+ */
 const quiet = new Map<string, number>();
+const quietLeft = (key: string): number => (quiet.get(key) ?? 0) - ownSeconds();
 /** The boxes' last answer, by the digest of the vote it was about. */
 const checks = new Map<string, BoxCheck>();
 
@@ -161,12 +171,13 @@ async function readPoll(link: BallotLink, poll: number): Promise<PollReading | n
 
 /** Both polls of a link, each read once and held against what the round says. A string says why they are not its vote. */
 async function readPair(link: BallotLink, expected: Expected): Promise<Pair | string> {
+  const askedAt = ownSeconds();
   const [deciding, comparison] = await Promise.all([readPoll(link, link.deciding), readPoll(link, link.comparison)]);
   if (!deciding || !comparison) return 'the ballot does not hold two polls this app can read';
   const problem = pairProblem(deciding.facts, comparison.facts, expected);
   const draftIds = draftIdsOf(deciding.poll.labels);
   if (problem || !draftIds) return problem ?? 'the polls\' labels are not drafts';
-  return { link, deciding, comparison, draftIds, readAt: Math.min(deciding.state.readAt, comparison.state.readAt) };
+  return { link, deciding, comparison, draftIds, askedAt };
 }
 
 async function properties(ref: RoundRef, agent: string): Promise<Record<string, string>> {
@@ -181,9 +192,11 @@ async function properties(ref: RoundRef, agent: string): Promise<Record<string, 
 async function look(ref: RoundRef): Promise<Look> {
   const agent = signedIn();
   const key = pageKey(ref.round, agent);
+  // Asks nothing: it waits, three seconds at most, for what the page asked its own site when it opened.
+  await voteClockReady();
   const last = votes.get(key);
   const now = seconds();
-  if (last && keepsReading(last.deciding.facts, last.comparison.facts, last.readAt, quiet.get(key) ?? 0, now)) return { vote: last };
+  if (last && keepsReading(last.deciding.facts, last.comparison.facts, now - (ownSeconds() - last.askedAt), now + quietLeft(key), now)) return { vote: last };
 
   const props = await properties(ref, agent);
   const verdict = linkVerdict(props[BALLOT_PROPERTY], firstLink(ref.round), secretVoteAvailable());
@@ -225,7 +238,7 @@ async function look(ref: RoundRef): Promise<Look> {
   }
   rememberLink(ref.round, link, vote);
   // A ballot may have been handed in while this was being read: the page keeps what it voted on.
-  if (seconds() < (quiet.get(key) ?? 0) && votes.has(key)) return { vote: votes.get(key)! };
+  if (quietLeft(key) > 0 && votes.has(key)) return { vote: votes.get(key)! };
   votes.set(key, vote);
   return { vote };
 }
@@ -388,7 +401,7 @@ async function quietly<T>(key: string, run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } finally {
-    quiet.set(key, seconds() + QUIET_SECONDS);
+    quiet.set(key, ownSeconds() + QUIET_SECONDS);
   }
 }
 
@@ -434,6 +447,7 @@ async function send(ref: RoundRef, vote: Vote, agent: string, choices: TwoBallot
   };
 
   progress('checking', 0);
+  await voteClockReady();
   const asked = (kind: BallotKind) => numbersFor(kind, choices, vote.draftIds);
   const planOf = (kind: BallotKind) => {
     const p = byKind(vote, kind);
@@ -580,8 +594,9 @@ export function setUpTwoBallots(ref: RoundRef, setup: TwoBallotSetup): Promise<B
     const draftIds = draftIdsOf(labels);
     if (!draftIds) throw pilotError('failed', 'a draft is listed twice, or has no number');
     if (labels.length > MOST_DRAFTS) throw pilotError('ballot-too-long', `a ballot holds at most ${MOST_DRAFTS} drafts`);
+    await voteClockReady();
     // Both polls close when the round says, and are open long enough for ballots to go on the ledger together. A dev build may try short votes.
-    const problem = closingProblem(setup.closesAt, Date.parse(settings.voteCloses), Date.now(), import.meta.env.DEV ? 0 : SHORTEST_VOTE);
+    const problem = closingProblem(setup.closesAt, Date.parse(settings.voteCloses), voteNow(), import.meta.env.DEV ? 0 : SHORTEST_VOTE);
     if (problem) throw pilotError(problem, `voting cannot close at ${setup.closesAt} (the round says ${settings.voteCloses})`);
     const members = await getCommunityMembers(ref.community);
     const contract = await setUpTwoPolls({

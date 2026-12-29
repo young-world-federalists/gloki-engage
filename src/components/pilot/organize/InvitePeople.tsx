@@ -3,6 +3,7 @@ import { useDemoMode, withDemo } from '../../../hooks/useDemoMode';
 import { useI18n } from '../../../i18n';
 import { useAppSelector } from '../../../store/hooks';
 import { PERSONAL_INVITE_DAYS, invite, makePersonalInvite, paths, rules, type Member } from '../../../services/pilot';
+import { voteNow } from '../../../services/pathway/voteClock';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner, Button } from '../../shared';
 import { CopyBox, LoadState, Section, errorText, isUnsure, whenText, type Loaded } from '../shared';
@@ -90,7 +91,7 @@ const OnePerson: React.FC<{ link: string; by: string }> = ({ link, by }) => {
     try {
       const key = await makePersonalInvite(ref);
       // It works for some days, and nobody joins after the round's own end of joining.
-      const until = Math.min(Date.now() + PERSONAL_INVITE_DAYS * 86_400_000, Date.parse(round.settings.joinBy));
+      const until = Math.min(voteNow() + PERSONAL_INVITE_DAYS * 86_400_000, Date.parse(round.settings.joinBy));
       setLinks((before) => [{ key, until }, ...before]);
       setMaking({ state: 'made' });
     } catch (error) {

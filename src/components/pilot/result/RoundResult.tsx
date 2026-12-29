@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Banner, Button } from '../../shared';
-import { useCountdown } from '../../../hooks/useCountdown';
 import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useI18n } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
@@ -11,6 +10,7 @@ import {
 } from '../../../services/pilot';
 import { useAppSelector } from '../../../store/hooks';
 import { noteSeenResult } from '../home/lastVisit';
+import { usePassed } from '../organize/usePassed';
 import PublishedAs from '../reflect/PublishedAs';
 import { ballotCheckText, CopyBox, Countdown, LoadState, Person, Section, errorText, useLoad, whenText } from '../shared';
 import Compare from './Compare';
@@ -198,8 +198,7 @@ const Counting: React.FC<{ onOpened: () => void }> = ({ onOpened }) => {
   const { t } = useI18n();
   const { ref, round, ballots, reloadBallots } = useRound();
   const closesAt = ballots?.approval?.closesAt ?? Date.parse(round.settings.voteCloses);
-  const [seconds] = useState(() => (closesAt + PATIENCE_MS - Date.now()) / 1000);
-  const { done: late } = useCountdown(seconds);
+  const late = usePassed(closesAt + PATIENCE_MS);
   const [busy, setBusy] = useState<'open' | 'look' | null>(null);
   const [problem, setProblem] = useState<unknown>(null);
 

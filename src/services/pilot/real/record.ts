@@ -14,6 +14,7 @@
 import { deploy, publicRead, read, write } from '../../ibc';
 import { INITIATIVE } from '../../contractSources';
 import { NO_PASS } from '../../contracts/glokiEngageCommunity';
+import { voteNow } from '../../pathway/voteClock';
 import { REGIONS } from '../../../utils/regions';
 import { checkLabel, draftIdOfLabel, joinDraftText, placeCounts, publishedCredits, sameAgent, splitDraftText } from '../rules';
 import type {
@@ -38,10 +39,10 @@ export function publishRecord(ref: RoundRef): Promise<RecordRef> {
     if (round.record) return round.record;
     if (!round.ballot) throw pilotError('no-ballot', 'the round has no ballot this app can read');
     const closedAt = Date.parse(round.settings.voteCloses);
-    if (Date.now() < closedAt) throw pilotError('not-counted', 'voting is still open');
+    if (voteNow() < closedAt) throw pilotError('not-counted', 'voting is still open');
     const { ballot, settings: { decides } } = round;
     const { deciding } = await publicCount(ballot, decides);
-    if (deciding.counted + deciding.spoiled < deciding.cast && Date.now() < closedAt + OPENING_ENDS_MS) {
+    if (deciding.counted + deciding.spoiled < deciding.cast && voteNow() < closedAt + OPENING_ENDS_MS) {
       throw pilotError('not-counted', 'the ballots are not all counted yet');
     }
 
@@ -72,7 +73,7 @@ export function publishRecord(ref: RoundRef): Promise<RecordRef> {
     }
     const value = {
       v: 1, title: round.title, brief: round.brief, communityName: round.communityName, ballot, decides, closedAt,
-      publishedAt: Date.now(), texts, places: placeCounts(people.map((p) => p.country)),
+      publishedAt: Math.round(voteNow()), texts, places: placeCounts(people.map((p) => p.country)),
       ...publishedCredits(people.map((p) => ({
         name: p.name, country: p.country, choice: choices.get(p.agent.toLowerCase()),
         wrote: frozen.some((d) => sameAgent(d.author, p.agent)),

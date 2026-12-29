@@ -1,6 +1,7 @@
 // The round's two polls in the demo layer (W3): no boxes, no proofs, no
 // network; the same states and the same waits in miniature. Implements
 // `TwoBallotsApi`.
+import { voteNow } from '../../pathway/voteClock.ts';
 import { quadraticProblem } from '../../pilot/rules.ts';
 import type { BallotKind, BallotLink, BallotReceipt, BoxCheck, PasteCode, PollState, PublicRecord, RecountVerdict, RoundRef, RoundResult, SendOptions, SendOutcome, SendProgress, TwoBallotChoices, TwoBallotSetup, TwoBallotState } from '../../pilot/types.ts';
 import { PEOPLE } from './people.ts';
@@ -65,7 +66,7 @@ function receiptOf(s: DemoState, kind: BallotKind): BallotReceipt | null {
   const poll = kindsOf(s).indexOf(kind) + 1;
   // With the boxes first, so not known to be on the ledger, as on the real layer.
   const base = (ballot: ViewerBallot<unknown>) =>
-    ({ kind, poll, sentAt: Math.min(s.start + ballot.at, Date.now()), receiptCode: ballot.code, onLedger: landed(s, ballot) || null });
+    ({ kind, poll, sentAt: Math.min(s.start + ballot.at, voteNow()), receiptCode: ballot.code, onLedger: landed(s, ballot) || null });
   if (kind === 'approval') return s.mine.approval && { ...base(s.mine.approval), approval: s.mine.approval.choice };
   return s.mine.quadratic && { ...base(s.mine.quadratic), quadratic: s.mine.quadratic.choice };
 }

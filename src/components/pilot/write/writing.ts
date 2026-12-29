@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { voteNow } from '../../../services/pathway/voteClock';
 import { rules, type Draft, type DraftText, type RoundComment } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { useAppSelector } from '../../../store/hooks';
-import { useLoad, type Loaded } from '../shared';
+import { useLoad, useVoteTime, type Loaded } from '../shared';
 
 // What the writing screens share: whether writing is open, reads that follow
 // the round, text kept on this device while it is typed, comment threads.
@@ -16,13 +17,13 @@ const LONGEST_TIMEOUT = 2 ** 31 - 1;
 export function useWritingOpen(): boolean {
   const { round, phase } = useRound();
   const closes = Date.parse(round.settings.joinBy);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, look] = useVoteTime();
   useEffect(() => {
-    const left = closes - Date.now();
+    const left = closes - voteNow();
     if (left <= 0) return;
-    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(left + 50, LONGEST_TIMEOUT));
+    const timer = window.setTimeout(look, Math.min(left + 50, LONGEST_TIMEOUT));
     return () => window.clearTimeout(timer);
-  }, [closes, now]);
+  }, [closes, now, look]);
   return phase === 'writing' && !round.ballot && now < closes;
 }
 

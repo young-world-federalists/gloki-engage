@@ -2,6 +2,7 @@
 // storage, no network. Implements `RoundApi` (src/services/pilot/types.ts).
 // Writes keep the real layer's rules and refuse with its codes
 // (`pilot/<code>: …`, real/round.ts), after a short wait as on a network.
+import { voteNow } from '../../pathway/voteClock.ts';
 import { cleanDraftText, creditProblem, draftProblem, mayAddDraft, parseSettings } from '../../pilot/rules.ts';
 import type { Credit, CreditChoice, Draft, DraftText, Member, Membership, NewComment, NewRound, Round, RoundComment, RoundRef, RoundSettings, RoundSummary } from '../../pilot/types.ts';
 import { COMMUNITY_NAME } from './content.ts';
@@ -129,7 +130,7 @@ export async function listMembers(ref: RoundRef): Promise<Member[]> {
 
 export async function listDrafts(ref: RoundRef): Promise<Draft[]> {
   assertRound(ref);
-  const now = Date.now();
+  const now = voteNow();
   return draftsForScreens(load(now), now);
 }
 
@@ -207,7 +208,7 @@ export async function withdrawCosign(ref: RoundRef, draftId: number): Promise<vo
 /** What has been said by now. A viewer's own comment always shows, also after a jump back in time. */
 export async function listComments(ref: RoundRef): Promise<RoundComment[]> {
   assertRound(ref);
-  const now = Date.now();
+  const now = voteNow();
   const s = load(now);
   return s.comments
     .filter((c) => c.author === VIEWER || s.start + c.at <= now)

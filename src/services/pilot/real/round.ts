@@ -28,6 +28,7 @@ import {
   ensureBallotPaper, paperPlace as placeOfPaper, readPapers, secretVoteAvailable, takeBallotPaper,
 } from '../../contracts/secretBallot';
 import { secretVoteOpenIn } from '../../openSecretVotes';
+import { voteClockReady, voteNow } from '../../pathway/voteClock';
 import { findDigitalAgentContract, readDigitalAgentProfile } from '../../../components/identity/agent/digitalAgentContract';
 import { agentInRequest } from '../../../utils/joinRequest';
 import { withoutPledges } from '../../pathway/pledges';
@@ -153,6 +154,8 @@ async function readIssue(issue: HostedContract): Promise<IssueState> {
   const [details, properties, roles] = (await Promise.all([
     issue.read({ name: 'get_details' }), issue.read({ name: 'get_properties' }), issue.read({ name: 'get_roles' }),
   ])) as [Record<string, unknown>, Record<string, string>, Record<string, unknown>];
+  // What is read here decides whether writing or voting is over (`phaseFrom`, `openForWriting`).
+  await voteClockReady();
   return {
     title: String(details.description ?? ''),
     brief: String(details.explanation ?? ''),
@@ -202,14 +205,14 @@ function recordRefOf(v: Record<string, unknown> | null): RecordRef | null {
 function phaseFrom(state: IssueState, settings: RoundSettings): RoundPhase {
   if (recordRefOf(parsed(state.properties[RECORD_PROPERTY]))) return 'result';
   if (!state.properties[BALLOT_PROPERTY]) return 'writing';
-  return Date.now() < Date.parse(settings.voteCloses) ? 'voting' : 'counting';
+  return voteNow() < Date.parse(settings.voteCloses) ? 'voting' : 'counting';
 }
 
 /** The round's rules, while writing is open: drafts, revisions, co-signatures given and taken back, and comments. */
 async function openForWriting(issue: HostedContract): Promise<RoundSettings> {
   const state = await readIssue(issue);
   const settings = settingsOf(state);
-  if (phaseFrom(state, settings) !== 'writing' || Date.now() >= Date.parse(settings.joinBy)) {
+  if (phaseFrom(state, settings) !== 'writing' || voteNow() >= Date.parse(settings.joinBy)) {
     throw pilotError('writing-closed', 'writing has closed');
   }
   return settings;

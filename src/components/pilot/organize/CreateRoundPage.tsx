@@ -5,6 +5,7 @@ import { Banner, Button } from '../../shared';
 import { useT } from '../../../i18n';
 import { useAppSelector } from '../../../store/hooks';
 import { createRound, paths, rules, saveRoundSettings, type RoundRef } from '../../../services/pilot';
+import { voteNow } from '../../../services/pathway/voteClock';
 import { errorCode, Field, isUnsure, Section } from '../shared';
 import { focusFirstProblem } from './focusProblem';
 import SettingsFields from './SettingsFields';
@@ -61,7 +62,7 @@ const CreateRoundForm: React.FC<{ me: string; community: string }> = ({ me, comm
   const [brief, setBrief] = useState(unfinished?.brief ?? '');
   const [form, setForm] = useState(emptyForm);
   const [tried, setTried] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(voteNow);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,7 +72,7 @@ const CreateRoundForm: React.FC<{ me: string; community: string }> = ({ me, comm
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving) return;
-    const at = Date.now();
+    const at = voteNow();
     setNow(at);
     setTried(true);
     setError(null);

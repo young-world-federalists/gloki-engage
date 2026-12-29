@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { onVoteClock, voteNow } from '../../../services/pathway/voteClock';
 
 const MINUTE = 60_000;
 /** When the person is told that time runs out. */
@@ -14,13 +15,14 @@ export type Closing = 'far' | 'soon' | 'alone';
 const closingAt = (closesAt: number, now: number): Closing =>
   closesAt - now <= ALONE_MS ? 'alone' : closesAt - now <= SOON_MS ? 'soon' : 'far';
 
-/** How near the close is, by this device's clock. Changes by itself as time passes. */
+/** How near the close is, by the vote's clock (services/pathway/voteClock.ts). Changes by itself as time passes. */
 export function useClosing(closesAt: number): Closing {
-  const [closing, setClosing] = useState<Closing>(() => closingAt(closesAt, Date.now()));
+  const [closing, setClosing] = useState<Closing>(() => closingAt(closesAt, voteNow()));
   useEffect(() => {
-    let timer: number;
+    let timer: number | undefined;
     const look = () => {
-      const now = Date.now();
+      window.clearTimeout(timer);
+      const now = voteNow();
       const at = closingAt(closesAt, now);
       setClosing(at);
       if (at === 'alone') return;
@@ -29,7 +31,11 @@ export function useClosing(closesAt: number): Closing {
       timer = window.setTimeout(look, Math.min(wait + 50, 2 ** 31 - 1));
     };
     look();
-    return () => window.clearTimeout(timer);
+    const stop = onVoteClock(look);
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+    };
   }, [closesAt]);
   return closing;
 }
