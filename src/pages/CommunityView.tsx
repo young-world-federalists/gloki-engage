@@ -33,6 +33,7 @@ const CreateInitiativePage = lazy(() => import('./CreateInitiativePage'));
 const CommunitySettings = lazy(() => import('../components/community/CommunitySettings'));
 const WriteTogetherPage = lazy(() => import('../components/community/writeTogether/WriteTogetherPage'));
 import CommunityHome from '../components/community/CommunityHome';
+import UnfinishedCommunity from '../components/community/UnfinishedCommunity';
 import { inviteMessage } from '../utils/inviteMessage';
 import { INVITATION_DAYS, withdrawInvitation } from '../services/contracts/glokiEngageCommunity';
 import { errorKind, errorText, reportError } from '../services/errorText';
@@ -254,22 +255,21 @@ const CommunityView: React.FC = () => {
   // Loading / not-found stay inside the page model: the AppHeader banner and
   // the `main#main` skip-link target render on EVERY branch (S16 audit: the
   // bare error card left the page with no banner, no main and no h1).
-  if (fetching) {
-    return (
-      <div className={styles.page}>
-        <AppHeader />
-        <main id="main" tabIndex={-1}>
-          <div className={styles.loadingState}>
-            <div className={styles.spinner} />
-            <p>{t('community.loading', 'Loading community…')}</p>
-          </div>
-        </main>
-      </div>
-    );
-  }
+  const loadingPage = (
+    <div className={styles.page}>
+      <AppHeader />
+      <main id="main" tabIndex={-1}>
+        <div className={styles.loadingState}>
+          <div className={styles.spinner} />
+          <p>{t('community.loading', 'Loading community…')}</p>
+        </div>
+      </main>
+    </div>
+  );
+  if (fetching) return loadingPage;
 
   if (!contract || !props || !props.name) {
-    return (
+    const notFoundPage = (
       <div className={styles.page}>
         <AppHeader title={t('community.notFound.title', 'We could not open this community')} />
         <main id="main" tabIndex={-1} className={styles.body}>
@@ -281,6 +281,16 @@ const CommunityView: React.FC = () => {
           </div>
         </main>
       </div>
+    );
+    if (!contract || isDemo) return notFoundPage;
+    return (
+      <UnfinishedCommunity
+        key={communityId}
+        communityId={communityId}
+        onFinished={() => setPropsTry((n) => n + 1)}
+        loading={loadingPage}
+        otherwise={notFoundPage}
+      />
     );
   }
 

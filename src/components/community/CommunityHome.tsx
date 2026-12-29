@@ -7,7 +7,7 @@ import { useContractSyncMany } from '../collaboration/flows/shared/useContractSy
 import { DEMO_COMMUNITIES } from '../../services/demo/fixtures/community';
 import { displayNameFor } from '../../utils/displayName';
 import { isDemoDataMode } from '../../services/dataMode';
-import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
+import { communityAccess, lostItsDescription } from '../../services/contracts/glokiEngageCommunity';
 import { sinceMembersVote } from '../../services/pathway/voters';
 import { pathStage } from '../../services/pathway/shortPath';
 import { MEMBERS_VOTE_FROM } from '../../services/pathway/decisions';
@@ -81,6 +81,8 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   const [showCommunityCreated, setShowCommunityCreated] = useState(
     () => !!(location.state as { created?: boolean } | null)?.created,
   );
+  // And when its set-up, once cut short, was finished just now, without what the founder wrote.
+  const [setUpLate, setSetUpLate] = useState(() => lostItsDescription(communityId));
   // And after joining (JoinCommunity), with what voting needs when the person is not verified yet.
   // Kept for the page's life, not in the history entry: the page can mount again while the
   // community loads after a join, and the entry's state is cleared on the first mount.
@@ -291,6 +293,15 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
             dismissLabel={t('common.dismiss', 'Dismiss')}
           >
             {t('community.created', 'Your community is ready. You are its first member.')}
+          </Banner>
+        )}
+        {setUpLate && (
+          <Banner
+            tone="info"
+            onDismiss={() => setSetUpLate(false)}
+            dismissLabel={t('common.dismiss', 'Dismiss')}
+          >
+            {t('community.unfinished.done', 'Creating this community was cut short. It is finished now. If you wrote a description, it was not kept.')}
           </Banner>
         )}
         {showCreated && (

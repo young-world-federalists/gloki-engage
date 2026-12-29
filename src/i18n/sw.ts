@@ -564,6 +564,11 @@ const sw: Dictionary = {
   'community.notFound.title': 'Hatukuweza kufungua jumuiya hii',
   'community.notFound.body': 'Huenda bado inapakia, au kiungo si sahihi. Pakia ukurasa upya, au rudi uifungue kutoka kwenye orodha yako.',
   'community.notFound.back': 'Nenda kwenye jumuiya zako',
+  'community.unfinished.title': 'Jumuiya hii bado haiko tayari',
+  'community.unfinished.body': 'Uundaji wake ulikatizwa, kwa hiyo hakuna anayeweza kuifungua, hata wewe. Ni wewe tu unayeweza kuukamilisha.',
+  'community.unfinished.finish': 'Kamilisha kuiunda',
+  'community.unfinished.failed': 'Bado haiko tayari. {error}',
+  'community.unfinished.done': 'Uundaji wa jumuiya hii ulikuwa umekatizwa. Sasa umekamilika. Kama uliandika maelezo, hayakuhifadhiwa.',
 
   // ── Create community page ──────────────────────────────────────────────
   'createCommunity.title': 'Anzisha jumuiya',

@@ -565,6 +565,11 @@ const fr: Dictionary = {
   'community.notFound.title': 'Impossible d’ouvrir cette communauté',
   'community.notFound.body': 'Elle est peut-être encore en chargement, ou le lien est erroné. Rechargez la page, ou revenez à votre liste pour l’ouvrir.',
   'community.notFound.back': 'Aller à vos communautés',
+  'community.unfinished.title': 'Cette communauté n’est pas encore prête',
+  'community.unfinished.body': 'Sa création a été interrompue : personne ne peut l’ouvrir, pas même vous. Vous seul·e pouvez la terminer.',
+  'community.unfinished.finish': 'Terminer sa création',
+  'community.unfinished.failed': 'Elle n’est toujours pas prête. {error}',
+  'community.unfinished.done': 'La création de cette communauté avait été interrompue. Elle est maintenant terminée. Si vous aviez écrit une description, elle n’a pas été gardée.',
 
   // ── Create community page ──────────────────────────────────────────────
   'createCommunity.title': 'Créer une communauté',
