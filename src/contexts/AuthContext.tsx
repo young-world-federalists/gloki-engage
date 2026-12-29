@@ -6,6 +6,7 @@ import type { AppDispatch, RootState } from '../store';
 import { buildFlowContractsScope, hydrateContracts } from '../components/collaboration/flows/shared/flowContractsSlice';
 import { setDigitalAgentScope } from '../components/identity/agent/digitalAgentStore';
 import { buildNotificationsScope, hydrateNotifications } from '../store/slices/notificationsSlice';
+import { hydratePreferences } from '../store/slices/preferencesSlice';
 import { eventStreamService } from '../services/eventStream';
 import { endSession, resume, signIn, signOut } from '../services/ibc';
 import { isUnreachable } from '../services/errorText';
@@ -68,6 +69,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // on the same browser (these keys used to be global).
     setDigitalAgentScope(flowScopeKey);
     dispatch(hydrateNotifications({ scopeKey: notificationsScopeKey }));
+    dispatch(hydratePreferences({ agent: user.publicKey }));
     if (!user.publicKey || !user.serverUrl) return undefined;
     return startNotificationRuntime({ serverUrl: user.serverUrl, publicKey: user.publicKey });
   }, [dispatch, user.publicKey, user.serverUrl]);
