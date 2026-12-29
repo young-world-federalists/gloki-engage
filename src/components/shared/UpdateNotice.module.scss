@@ -1,0 +1,16 @@
+@use '../../styles/variables' as *;
+
+// Stays in sight however far down the page the person is: they may be writing at its
+// end. Above the header (100) and toasts (200), below an open dialog (1000), whose own
+// buttons it would cover. Its parent must be #root, or it would scroll away with it.
+.notice {
+  position: sticky;
+  top: 0;
+  z-index: 300;
+  // The notice box is see-through in places; the page must not show behind it.
+  background: $surface;
+
+  @media print {
+    display: none;
+  }
+}

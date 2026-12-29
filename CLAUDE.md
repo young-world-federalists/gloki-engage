@@ -300,7 +300,10 @@ docs/DEMO_MODE.md).
   and a small script in `index.html` for the first load): a publish replaces every hashed file, so an open
   page asks for files that are gone. The page reloads once by itself, never when the person has typed text
   that is not sent, and never twice within five minutes; otherwise it shows a notice with a Reload button.
-  Keep both rules. It does not make publishing during a round safe: still never publish during one.
+  A failed part is not proof of a publish (29 Dec 2026): the app asks the site for its index.html first and
+  reloads by itself only if that names a newer build and the page on the screen is what did not load. With no
+  answer it says so, with a button, and never reloads. A small part the page works without ends in
+  `.catch(orNothing)`; a dialog's part stands in `<ErrorBoundary part>`. Keep these rules, in both places. It does not make publishing during a round safe: still never publish during one.
 - **Production build runs `tsc -b`** — fix all TS errors before pushing
 - Contracts are immutable after deploy — new methods only reach contracts deployed afterwards
 - The real contracts live in `src/assets/contracts/` (`gloki_engage_*`, `digital_agent_contract.py`,
