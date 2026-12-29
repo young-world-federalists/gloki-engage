@@ -27,6 +27,7 @@ import type { BallotReceipt, BoxAnswer, PassedBallot, Poll, PollRecord, Recount,
 import { crowd, repeats, rollFrom, type Crowd } from '../ballot/crowd.ts';
 import { readNetworkSetting, type BallotNetwork } from '../ballot/setting.ts';
 import { settleWithGrace } from '../ballot/settle.ts';
+import { voteNow } from '../pathway/voteClock.ts';
 
 const lib = () => import('../ballot/index.ts');
 
@@ -274,14 +275,14 @@ export const issuePoll = (state: SecretBallotState, initiativeId: string): Secre
  * is counted or the time for opening ballots is over. Until then the ledger
  * holds a count in progress, which the app does not show as the outcome.
  */
-export const resultsAreOut = (poll: SecretPoll, now = Date.now() / 1000): boolean =>
+export const resultsAreOut = (poll: SecretPoll, now = voteNow() / 1000): boolean =>
   now >= poll.opensAt && (poll.counted + poll.spoiled >= poll.cast || (now >= poll.openingEndsAt && poll.counted + poll.spoiled > 0));
 
 /** The name of the error a stage change gets while the issue's secret vote is still open or being counted. */
 export const SECRET_VOTE_NOT_COUNTED = 'SecretVoteNotCounted';
 
 /** Whether a poll ended without a result: ballots were cast, and none was opened in the time for it. */
-export const wentUncounted = (poll: SecretPoll, now = Date.now() / 1000): boolean =>
+export const wentUncounted = (poll: SecretPoll, now = voteNow() / 1000): boolean =>
   now >= poll.openingEndsAt && poll.cast > 0 && poll.counted + poll.spoiled === 0;
 
 // ─── This device's ballot paper ─────────────────────────────────────────────
