@@ -112,7 +112,8 @@ export interface ProgressView {
   remind: boolean;
   verifyLine: Msg[] | null;
   authorRow: {
-    sentence: Msg;
+    /** Null at an open vote with a kept closing time: nobody has to move it on. */
+    sentence: Msg | null;
     move: MoveId | null;
     disabledReason: Msg | null;
     more: AuthorTool[];

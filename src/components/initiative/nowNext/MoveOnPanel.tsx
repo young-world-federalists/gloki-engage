@@ -768,7 +768,7 @@ export default function MoveOnPanel({
   const tellHere = stage === 'mandate' && !!tell.message && !moved;
   const moreTools = tellHere || (moved && stage === 'mandate') ? tools.filter((tool) => tool !== 'tellMembers') : tools;
   const whyId = `${state.issueId}-move-why`;
-  const sentence = addedYou && stage !== 'mandate' ? addedYou : msgText(t, tn, row.sentence);
+  const sentence = addedYou && stage !== 'mandate' ? addedYou : row.sentence && msgText(t, tn, row.sentence);
 
   return (
     <div className={styles.authorRow}>
