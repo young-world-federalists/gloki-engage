@@ -1904,6 +1904,8 @@ const fr: Dictionary = {
   'error.declined': 'Vous n’avez pas approuvé dans la fenêtre de votre nœud. Rien n’a donc été envoyé.',
   'error.refused': 'Le réseau n’a pas accepté cette action. Rechargez la page pour voir où elle en est.',
   'error.generic': 'Cela n’a pas fonctionné. Réessayez.',
+  'error.unsure': 'Nous n’avons pas reçu de réponse. Vérifiez avant de renvoyer.',
+  'error.unconfirmed': 'Nous n’avons pas pu confirmer l’enregistrement. Vérifiez avant de renvoyer.',
   'mechanisms.qv.castFailed': 'Nous n’avons pas pu confirmer votre vote. Vos cœurs sont toujours là. {detail}',
   'mechanisms.qv.endedBefore': 'Le vote s’est terminé avant l’arrivée du vôtre. Il n’a pas été compté.',
   'mechanisms.problem.voteFailed': 'Nous n’avons pas pu confirmer votre réponse. {detail}',

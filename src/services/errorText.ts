@@ -10,7 +10,7 @@
 // put on what they throw, and falls back to the wording of older throws.
 import type { TFunction } from '../i18n';
 
-export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'generic';
+export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'unsure' | 'generic';
 
 /** The codes thrown errors carry (`coded` below). */
 export type ErrorCode = 'blocked' | 'closed' | 'dismissed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'forum-not-open';
@@ -49,6 +49,12 @@ export function errorKind(err: unknown): ErrorKind {
   if (/already voted/i.test(message)) return 'alreadyVoted';
   const code = errorCode(err);
   if (code && BY_CODE[code]) return BY_CODE[code];
+  // The request was sent and the node took it, but its outcome never came (60 s, @ouripoupko/ibc `submit`):
+  // it may well be saved, so it must not read as "did not go through" (services/lostAnswer.ts).
+  if (/^no result for request/i.test(message)) return 'unsure';
+  // The person's node passes a call on to the node that holds the contract. When that one is down the
+  // answer ends in "connection refused": nobody refused anything, the node is away.
+  if (/no host answered|\bdial tcp\b|connection refused/i.test(message)) return 'network';
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'network';
   if (err instanceof TypeError && /fetch|network|load failed/i.test(message)) return 'network';
   if (/timed out|in time|unreachable|Failed to fetch|NetworkError|Load failed/i.test(message)) return 'network';
@@ -81,6 +87,8 @@ export function errorText(err: unknown, t: TFunction): string {
       return t('error.declined', 'You did not approve this in the window from your node, so it was not sent.');
     case 'refused':
       return t('error.refused', 'The network did not accept this. Reload the page to see where it stands.');
+    case 'unsure':
+      return t('error.unsure', 'We did not get an answer. Look before you send it again.');
     default:
       return t('error.generic', 'That did not go through. Try again.');
   }

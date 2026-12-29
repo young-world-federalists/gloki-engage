@@ -1902,6 +1902,8 @@ const sw: Dictionary = {
   'error.declined': 'Hukukubali kwenye dirisha la nodi yako, kwa hiyo haikutumwa.',
   'error.refused': 'Mtandao haukukubali hili. Pakia ukurasa upya uone hali ilivyo.',
   'error.generic': 'Hilo halikufanikiwa. Jaribu tena.',
+  'error.unsure': 'Hatukupata jibu. Angalia kabla ya kutuma tena.',
+  'error.unconfirmed': 'Hatukuweza kuthibitisha kwamba hili limehifadhiwa. Angalia kabla ya kutuma tena.',
   'mechanisms.qv.castFailed': 'Hatukuweza kuthibitisha kura yako. Mioyo yako bado ipo hapa. {detail}',
   'mechanisms.qv.endedBefore': 'Kura ilimalizika kabla ya kura yako kufika, kwa hiyo haikuhesabiwa.',
   'mechanisms.problem.voteFailed': 'Hatukuweza kuthibitisha jibu lako. {detail}',
