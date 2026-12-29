@@ -7,6 +7,7 @@ import { requestVouch, type MemberSummary } from '../../../services/verification
 import MemberList from './MemberList';
 import HowToGetVouched, { VouchingNotes } from './HowToGetVouched';
 import NeedProfileCard from './NeedProfileCard';
+import ProfileFirst from './ProfileFirst';
 import { useProfileState } from './useProfileState';
 import pages from './VerificationPages.module.scss';
 import styles from './VerificationHub.module.scss';
@@ -29,7 +30,8 @@ const SequentialVerification: React.FC = () => {
   const { members, loading } = useVerifiedMembers();
   const [inFlight, setInFlight] = useState<Set<string>>(() => new Set());
   // The people asked see a name: a person with no profile makes one before asking.
-  const noProfile = useProfileState() === 'none';
+  const profile = useProfileState();
+  const noProfile = profile === 'none';
 
   const me = registry.me?.publicKey ?? '';
   const candidate = registry.status?.candidate ?? '';
@@ -128,11 +130,11 @@ const SequentialVerification: React.FC = () => {
           </div>
         </div>
         {complete && (
-          <div>
+          <ProfileFirst>
             <Button onClick={() => void registry.complete()}>
               {t('verification.sequential.complete', 'Complete verification')}
             </Button>
-          </div>
+          </ProfileFirst>
         )}
       </Card>
 
@@ -140,7 +142,7 @@ const SequentialVerification: React.FC = () => {
       {!seesAll && <HowToGetVouched ctx={ctx} asked={[...vouchedBy, ...sentTo.keys()]} onAsked={refetch} />}
 
       {/* Until one verified person has vouched, the list holds only the people asked: nothing to show while it is empty. */}
-      {seesAll && noProfile && <NeedProfileCard />}
+      {seesAll && noProfile && !complete && <NeedProfileCard />}
 
       {!(seesAll && noProfile) && (seesAll || loading || members.length > 0) && (
         <section aria-labelledby="verification-sequential-title">
@@ -149,7 +151,7 @@ const SequentialVerification: React.FC = () => {
           </h2>
           <MemberList
             members={members}
-            loading={loading}
+            loading={loading || profile === 'checking'}
             action={actionFor}
             showPresence={false}
             empty={

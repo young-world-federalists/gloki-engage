@@ -1798,6 +1798,8 @@ const sw: Dictionary = {
   'verification.needProfile.title': 'Kwanza, waambie wewe ni nani',
   'verification.needProfile.body': 'Mtu unayemwomba anahitaji kuona jina lako. Inachukua dakika moja.',
   'verification.needProfile.cta': 'Unda wasifu wangu',
+  'verification.needProfile.checking': 'Tunatafuta wasifu wako…',
+  'verification.needProfile.first': 'Unda wasifu wako kwanza. Watu waliothibitishwa huona humo jina lako na nchi yako, na hauwezi kuongezwa kwenye orodha baadaye.',
   'verification.approve.ask': 'Dhamini tu mtu unayemjua. Unasema: namjua mtu huyu, na hajifanyi mtu mwingine. Huwezi kuondoa udhamini ukishautoa.',
   'verification.approve.failed': 'Jibu lako halikuhifadhiwa. Angalia mtandao wako kisha ujaribu tena.',
   'verification.approve.copyId': 'Nakili kitambulisho kamili cha mtu huyu',

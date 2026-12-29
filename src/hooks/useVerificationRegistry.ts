@@ -138,7 +138,8 @@ function subscribe(listener: () => void): () => void {
  */
 async function registerIfEligible(status: RegistryStatus): Promise<boolean> {
   const me = identity;
-  if (!me || registering || finishPutOff || !canRegister(status, me.publicKey)) return false;
+  // Without the profile's id (still loading, or none yet) the list would name nobody, for good.
+  if (!me || !me.profile || registering || finishPutOff || !canRegister(status, me.publicKey)) return false;
   registering = true;
   try {
     await register(me, vouchersFor(status, me.publicKey));

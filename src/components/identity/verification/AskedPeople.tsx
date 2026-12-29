@@ -3,6 +3,7 @@ import { Badge, Button, PersonFigure, EmptyState, useToast } from '../../shared'
 import { useT } from '../../../i18n';
 import { requestVouch, type MemberSummary, type VerificationCtx, type VerificationState } from '../../../services/verification';
 import MemberList from './MemberList';
+import { useProfileState } from './useProfileState';
 import pages from './VerificationPages.module.scss';
 
 interface AskedPeopleProps {
@@ -23,6 +24,8 @@ interface AskedPeopleProps {
 const AskedPeople: React.FC<AskedPeopleProps> = ({ ctx, state, members, loading, refetch, hideWhenEmpty }) => {
   const t = useT();
   const toast = useToast();
+  // The request carries the person's profile: no asking again before it is known.
+  const checking = useProfileState() === 'checking';
   const [inFlight, setInFlight] = useState<Set<string>>(() => new Set());
 
   const vouchedBy = new Set((state?.approvals ?? []).map((a) => a.approver));
@@ -75,7 +78,7 @@ const AskedPeople: React.FC<AskedPeopleProps> = ({ ctx, state, members, loading,
       </h2>
       <MemberList
         members={members}
-        loading={loading}
+        loading={loading || checking}
         action={actionFor}
         showPresence={false}
         empty={

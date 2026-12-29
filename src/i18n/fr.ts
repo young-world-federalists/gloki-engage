@@ -1800,6 +1800,8 @@ const fr: Dictionary = {
   'verification.needProfile.title': 'D’abord, dites-leur qui vous êtes',
   'verification.needProfile.body': 'La personne à qui vous demandez doit voir votre nom. Cela prend une minute.',
   'verification.needProfile.cta': 'Créer mon profil',
+  'verification.needProfile.checking': 'Recherche de votre profil…',
+  'verification.needProfile.first': 'Créez d’abord votre profil. Les personnes vérifiées y voient votre nom et votre pays, et il ne peut pas être ajouté à la liste plus tard.',
   'verification.approve.ask': 'Ne vous portez garant que de personnes que vous connaissez. Vous dites : je connais cette personne, et elle est bien qui elle dit être. Vous ne pourrez pas revenir sur ce choix.',
   'verification.approve.failed': 'Votre réponse n’a pas été enregistrée. Vérifiez votre connexion et réessayez.',
   'verification.approve.copyId': 'Copier l’identifiant complet de cette personne',
