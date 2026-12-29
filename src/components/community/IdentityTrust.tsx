@@ -7,6 +7,7 @@ import { useCommunityTrust } from '../../hooks/useCommunityTrust';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { VERIFIED_THRESHOLD } from '../../services/trust';
 import { useT } from '../../i18n';
+import { isPilot } from '../../appMode';
 import styles from './IdentityTrust.module.scss';
 
 const IdentityCardDialog = lazy(() => import('./dialogs/IdentityCardDialog'));
@@ -108,14 +109,14 @@ const IdentityTrust: React.FC<IdentityTrustProps> = ({ communityId, onShareInvit
           >
             {t('identityTrust.scanMember', 'Scan a member card')}
           </Button>
-          <Button
+          {!isPilot && <Button
             variant="secondary"
             size="md"
             leftIcon={<Share2 size={18} />}
             onClick={() => setShowShare((v) => !v)}
           >
             {t('common.share', 'Share')}
-          </Button>
+          </Button>}
         </div>
         {showShare && (
           <div className={styles.shareEmbed}>

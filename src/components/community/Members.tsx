@@ -261,7 +261,7 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
           <VoteRuleNote communityId={communityId} className={styles.memberCount} />
         </div>
 
-        {currentUserInList && onShareInvite && (
+        {!isPilot && currentUserInList && onShareInvite && (
           <div className={styles.inviteRow}>
             <Button variant="primary" leftIcon={<Share2 size={16} aria-hidden />} onClick={onShareInvite}>
               {t('members.shareInvite', 'Share an invitation')}
