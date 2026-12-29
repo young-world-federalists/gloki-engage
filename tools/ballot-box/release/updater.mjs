@@ -376,7 +376,7 @@ export async function runOnce(config, m = machine(), { dryRun = false } = {}) {
     return await lookOnce(config, m, state, installed, report, dryRun);
   } catch (err) {
     console.error(err);
-    return report({ status: 'error', version: await installedVersion(config, m), message: `the updater failed (its log says more): ${String(err?.message ?? err).slice(0, 200)}` });
+    return report({ status: 'error', version: await installedVersion(config, m), message: 'the updater failed; its log says why (journalctl -u gloki-box-update)' });
   }
 }
 

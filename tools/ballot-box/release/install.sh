@@ -12,17 +12,26 @@
 #   --drand <url>         the drand daemon's HTTP address (default http://127.0.0.1:8081)
 #   --partner <url>       the other box of the pair (https://…): updates go one box at a time
 #   --first               this box installs a release first; its partner follows a day later
-#   --signers <file>      who may sign releases (ssh allowed_signers; default: the one in this release)
-#   --needed <n>          how many of them must sign a release (default 2)
+#   --signers <file>      who may sign releases (ssh allowed_signers; default: the list already on this
+#                         server, and on a first install the one in this release)
+#   --needed <n>          how many of them must sign a release (default 2, and no fewer)
+#   --one-signature-is-enough   with --needed 1: this keeper accepts that one person can change the box
 #   --user <name>         the box's system user (default ballot-box)
 #   --dir <path>          the box's folder (default /var/lib/ballot-box)
 #   --port <n>            the box's local port (default 8090)
 #   --no-updates          install without the updater (a keeper who wants to update by hand)
 #   --leave-node-service  do not add the restart drop-in to ibc.service
+#   --even-during-a-vote  restart a box although a vote it carries is running, or it cannot tell
 #
 # An existing box (systemd unit ballot-box.service) is taken over: its user,
 # folder and port are read from that unit, which is kept as a backup. Its
-# folder (keys, settings, ballots in transit) is never touched.
+# folder (keys, settings, ballots in transit) is never touched. Before the box
+# is stopped, this release is asked whether a vote is running (then it stops
+# here) and whether it would start. If the new box does not come up, what ran
+# before is put back, and this script ends with an error.
+#
+# Run again, it keeps the server's signers and updater settings, and changes
+# only those named on the command line.
 #
 # What it does not do: the drand key ceremony with the other stewards, and the
 # web front's TLS. tools/ballot-box/README.md has both. It says what is left at
@@ -35,15 +44,20 @@ die() { printf 'install: %s\n' "$*" >&2; exit 1; }
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 VERSION="$(tr -d '[:space:]' < "$HERE/tools/ballot-box/VERSION")"
 NODE_URL="" DRAND="http://127.0.0.1:8081" PARTNER="" FIRST=0 SIGNERS="$HERE/tools/ballot-box/release/allowed_signers"
-NEEDED=2 BOX_USER="ballot-box" DIR="/var/lib/ballot-box" PORT=8090 UPDATES=1 NODE_SERVICE=1
+NEEDED="" ONE_IS_ENOUGH=0 EVEN_DURING_A_VOTE=0 SIGNERS_GIVEN=0 BOX_USER="ballot-box" DIR="/var/lib/ballot-box" PORT=8090 UPDATES=1 NODE_SERVICE=1
 while [ $# -gt 0 ]; do
+  case "$1" in
+    --node|--drand|--partner|--signers|--needed|--user|--dir|--port) [ -n "${2:-}" ] || die "$1 needs a value" ;;
+  esac
   case "$1" in
     --node) NODE_URL="$2"; shift 2 ;;
     --drand) DRAND="$2"; shift 2 ;;
     --partner) PARTNER="${2%/}"; shift 2 ;;
     --first) FIRST=1; shift ;;
-    --signers) SIGNERS="$2"; shift 2 ;;
+    --signers) SIGNERS="$2"; SIGNERS_GIVEN=1; shift 2 ;;
     --needed) NEEDED="$2"; shift 2 ;;
+    --one-signature-is-enough) ONE_IS_ENOUGH=1; shift ;;
+    --even-during-a-vote) EVEN_DURING_A_VOTE=1; shift ;;
     --user) BOX_USER="$2"; shift 2 ;;
     --dir) DIR="$2"; shift 2 ;;
     --port) PORT="$2"; shift 2 ;;
@@ -55,6 +69,11 @@ done
 
 [ "$(id -u)" -eq 0 ] || die "run it as root (sudo)"
 command -v systemctl >/dev/null || die "systemd is needed"
+command -v curl >/dev/null || die "curl is needed (apt install curl)"
+[[ "$PORT" =~ ^[1-9][0-9]{0,4}$ ]] || die "--port must be a number"
+[ -z "$NEEDED" ] || [[ "$NEEDED" =~ ^[1-9][0-9]{0,2}$ ]] || die "--needed must be a whole number of 2 or more, not \"$NEEDED\""
+[ "$NEEDED" != 1 ] || [ "$ONE_IS_ENOUGH" -eq 1 ] || die "with --needed 1, one person alone can change what this box runs. If that is what you want, add --one-signature-is-enough"
+[ -z "$PARTNER" ] || [[ "$PARTNER" =~ ^https?://[^[:space:]/]+ ]] || die "--partner must be the other box's address (https://…)"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "no release version in $HERE/tools/ballot-box/VERSION"
 
 # ── What the server needs ──
@@ -62,29 +81,90 @@ NODE_BIN="$(command -v node || true)"
 [ -n "$NODE_BIN" ] || die "Node.js 22.18 or later is needed (https://nodejs.org, or the NodeSource packages for Debian/Ubuntu)"
 "$NODE_BIN" -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22||(a===22&&b>=18)?0:1)' \
   || die "Node.js $("$NODE_BIN" --version) is too old: the box needs 22.18 or later"
+case "$NODE_BIN $(readlink -f "$NODE_BIN")" in
+  */home/*|*/root/*) die "Node.js is in a home folder ($(readlink -f "$NODE_BIN")): the box runs without access to those. Install it for the whole system (https://nodejs.org, or the NodeSource packages)" ;;
+esac
 command -v npm >/dev/null || die "npm is needed (it comes with Node.js)"
 command -v ssh-keygen >/dev/null || die "ssh-keygen is needed to check release signatures (apt install openssh-client)"
 command -v runuser >/dev/null || die "runuser is needed (util-linux)"
 
 # ── An existing box: keep its user, folder and port ──
 UNIT=/etc/systemd/system/ballot-box.service
+HAD_UNIT=0
 if [ -f "$UNIT" ]; then
+  HAD_UNIT=1
   OLD_USER="$(sed -n 's/^User=//p' "$UNIT" | head -1)"
   OLD_EXEC="$(sed -n 's/^ExecStart=//p' "$UNIT" | head -1)"
-  if [[ "$OLD_EXEC" =~ box\.mjs[[:space:]]+serve[[:space:]]+([^[:space:]]+)([[:space:]]+([0-9]+))? ]]; then
-    DIR="${BASH_REMATCH[1]}"
-    [ -n "${BASH_REMATCH[3]:-}" ] && PORT="${BASH_REMATCH[3]}"
-  fi
-  [ -n "$OLD_USER" ] && BOX_USER="$OLD_USER"
-  cp "$UNIT" "$UNIT.before-$VERSION.$(date +%Y%m%d%H%M%S)"
-  say "taking over the existing box: user $BOX_USER, folder $DIR, port $PORT (old unit kept as a backup)"
+  [[ "$OLD_EXEC" =~ box\.mjs[[:space:]]+serve[[:space:]]+([^[:space:]]+)([[:space:]]+([0-9]+))? ]] \
+    || die "cannot read the box's folder and port from $UNIT (ExecStart: $OLD_EXEC). Make that line \"… box.mjs serve <folder> <port>\", then run this again. Nothing was changed"
+  DIR="${BASH_REMATCH[1]}"
+  PORT="${BASH_REMATCH[3]:-2700}" # box.mjs listens on 2700 when the unit names no port
+  [[ "$DIR" = /* ]] || die "the unit names the box's folder as \"$DIR\": write its full path in $UNIT, then run this again. Nothing was changed"
+  [ -n "$OLD_USER" ] || die "the box has run as root so far ($UNIT has no User= line), and its keys belong to root. When no vote is running: stop it, make a user (useradd --system --home-dir $DIR --shell /usr/sbin/nologin ballot-box), give it the folder (chown -R ballot-box: $DIR), add \"User=ballot-box\" to the unit, start it (systemctl daemon-reload && systemctl start ballot-box), then run this again. Nothing was changed"
+  BOX_USER="$OLD_USER"
+  OLD_HOST="$(sed -n 's/^Environment=.*BOX_HOST=\([^" ]*\).*/\1/p' "$UNIT" | head -1)"
+  case "$OLD_HOST" in ''|127.0.0.1|localhost) ;; *) die "the box listens on $OLD_HOST (BOX_HOST in $UNIT); this installer's box listens on 127.0.0.1. Point your web front there first and take the line out. Nothing was changed" ;; esac
+  say "taking over the existing box: user $BOX_USER, folder $DIR, port $PORT"
 fi
+case "$DIR/" in
+  /home/*|/root/*|/run/user/*) die "the box's folder $DIR is in a home folder, which the installed box cannot see. Move it (for example to /var/lib/ballot-box). Nothing was changed" ;;
+esac
 
-# ── Signers ──
-[ -f "$SIGNERS" ] || die "no signers file at $SIGNERS (--signers <file>)"
-LISTED="$(grep -cE '^[A-Za-z0-9._@-]+[[:space:]]' "$SIGNERS" || true)"
-if [ "$UPDATES" -eq 1 ] && [ "$LISTED" -lt "$NEEDED" ]; then
-  die "$SIGNERS lists $LISTED signer(s); $NEEDED are needed to sign a release. Add the signers' keys, or install with --no-updates"
+# ── Who signs, and how many ──
+SETTINGS=/etc/gloki-box/updates.json
+KEPT_SIGNERS=/etc/gloki-box/allowed_signers
+[ "$SIGNERS_GIVEN" -eq 1 ] || [ ! -f "$KEPT_SIGNERS" ] || SIGNERS="$KEPT_SIGNERS"
+if [ "$SIGNERS_GIVEN" -eq 1 ] || [ "$UPDATES" -eq 1 ]; then
+  [ -f "$SIGNERS" ] || die "no signers file at $SIGNERS (--signers <file>)"
+fi
+NEW_SETTINGS=""
+if [ "$UPDATES" -eq 1 ]; then
+  # The settings as they will stand: what is on the server, changed by what the command line names. Held to the
+  # updater's own rules now, before anything is touched.
+  NEW_SETTINGS="$("$NODE_BIN" -e '
+    const fs = require("node:fs");
+    const [file, signers, boxJson, partnerArg, first, neededArg, one, dir, user, port] = process.argv.slice(1);
+    const stop = (why) => { console.error(`install: ${why}`); process.exit(1); };
+    let s = null;
+    if (fs.existsSync(file)) {
+      try { s = JSON.parse(fs.readFileSync(file, "utf8")); } catch { stop(`${file} is not valid JSON: repair or delete it`); }
+      if (!s || typeof s !== "object") stop(`${file} holds no settings: repair or delete it`);
+    }
+    let partner = partnerArg;
+    if (!s) {
+      if (!partner) {
+        // The box may know its partner already.
+        try { partner = String(JSON.parse(fs.readFileSync(boxJson, "utf8")).peers?.[0] ?? "").replace(/\/+$/, ""); } catch { /* a new box */ }
+        if (partner) console.error(`the box passes ballots on to ${partner}: updates go one box at a time with that partner`);
+      }
+      s = {
+        releases: "https://api.github.com/repos/young-world-federalists/gloki-engage/releases?per_page=30",
+        signers: "/etc/gloki-box/allowed_signers", needed: 2,
+        wait_hours: 48, partner, after_partner_hours: partner ? 24 : 0, partner_wait_days: 7, vote_wait_days: 14,
+        box_dir: dir, box_user: user, health: `http://127.0.0.1:${port}/health`,
+      };
+    } else if (partner) {
+      if (!s.partner) s.after_partner_hours = 24;
+      s.partner = partner;
+    }
+    if (first === "1") s.after_partner_hours = 0;
+    if (neededArg) s.needed = Number(neededArg);
+    if (one === "1" && s.needed === 1) s.allow_one_signature = true;
+    if (s.needed !== 1) delete s.allow_one_signature;
+    if (!Number.isSafeInteger(s.needed) || s.needed < (s.allow_one_signature === true ? 1 : 2)) stop(`"needed" in ${file} is ${JSON.stringify(s.needed)}: say how many signatures a release needs with --needed <2 or more>`);
+    const keys = new Map();
+    for (const line of fs.readFileSync(signers, "utf8").split("\n")) {
+      if (!line.trim() || line.trim().startsWith("#")) continue;
+      const name = line.trim().split(/\s+/)[0];
+      const key = /(?:^|\s)(?:sk-)?(?:ssh|ecdsa)-\S+\s+(AAAA[A-Za-z0-9+\/=]+)/.exec(line)?.[1];
+      if (!key) stop(`${signers}: no SSH public key on the line of ${name}`);
+      if (!/^[A-Za-z0-9._@-]{1,64}$/.test(name)) stop(`${signers}: "${name}" is not one name (letters, digits and . _ @ - only)`);
+      if (keys.has(key)) stop(`${signers}: ${keys.get(key)} and ${name} have the same key; one key is one signer`);
+      keys.set(key, name);
+    }
+    if (keys.size < s.needed) stop(`${signers} lists ${keys.size} signer(s); ${s.needed} are needed to sign a release. Add the signers\u0027 keys, or install with --no-updates`);
+    process.stdout.write(JSON.stringify(s, null, 2));
+  ' "$SETTINGS" "$SIGNERS" "$DIR/box.json" "$PARTNER" "$FIRST" "$NEEDED" "$ONE_IS_ENOUGH" "$DIR" "$BOX_USER" "$PORT")" || exit 1
 fi
 
 # ── User and folders ──
@@ -95,58 +175,96 @@ install -d -m 0700 -o "$BOX_USER" -g "$BOX_USER" "$DIR"
 install -d -m 0755 /opt/gloki-ballot-box /opt/gloki-ballot-box/releases /etc/gloki-box
 install -d -m 0700 /var/lib/gloki-box-updater
 
-# ── This release ──
-TARGET="/opt/gloki-ballot-box/releases/$VERSION"
+# ── This release, beside what runs now ──
+HOME_DIR=/opt/gloki-ballot-box
+TARGET="$HOME_DIR/releases/$VERSION"
+READY="$TARGET"
 if [ "$HERE" != "$TARGET" ]; then
-  rm -rf "$TARGET.part"
-  mkdir -p "$TARGET.part"
-  (cd "$HERE" && tar --exclude=./node_modules -cf - .) | (cd "$TARGET.part" && tar -xf - --no-same-owner)
-  (cd "$TARGET.part" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
-  rm -rf "$TARGET"
-  mv "$TARGET.part" "$TARGET"
+  READY="$TARGET.part"
+  rm -rf "$READY"
+  mkdir -p "$READY"
+  (cd "$HERE" && tar --exclude=./node_modules -cf - .) | (cd "$READY" && tar -xf - --no-same-owner)
+  (cd "$READY" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
 fi
-chmod -R a+rX "$TARGET"
-ln -sfn "$TARGET" /opt/gloki-ballot-box/current.new
-mv -T /opt/gloki-ballot-box/current.new /opt/gloki-ballot-box/current
-say "installed release $VERSION in $TARGET"
+chmod -R a+rX "$READY"
+box_says() { (cd "$READY" && runuser -u "$BOX_USER" -- "$NODE_BIN" "$READY/tools/ballot-box/box.mjs" "$@"); }
 
-# ── Settings for the updater ──
-install -m 0644 "$SIGNERS" /etc/gloki-box/allowed_signers
-AFTER=24
-[ "$FIRST" -eq 1 ] && AFTER=0
-if [ ! -f /etc/gloki-box/updates.json ]; then
-  "$NODE_BIN" -e '
-    const [partner, after, needed, dir, user, port] = process.argv.slice(1);
-    process.stdout.write(JSON.stringify({
-      releases: "https://api.github.com/repos/young-world-federalists/gloki-engage/releases?per_page=30",
-      signers: "/etc/gloki-box/allowed_signers", needed: Number(needed),
-      wait_hours: 48, partner, after_partner_hours: partner ? Number(after) : 0, partner_wait_days: 7, vote_wait_days: 14,
-      box_dir: dir, box_user: user, health: `http://127.0.0.1:${port}/health`,
-    }, null, 2) + "\n");' "$PARTNER" "$AFTER" "$NEEDED" "$DIR" "$BOX_USER" "$PORT" > /etc/gloki-box/updates.json
-  say "wrote /etc/gloki-box/updates.json"
-else
-  say "kept /etc/gloki-box/updates.json as it is"
+# ── May the box be stopped now, and would this release start? ──
+if [ -f "$DIR/box.json" ]; then
+  say "asking whether a vote is running, and whether this release would start:"
+  BUSY=0
+  box_says busy "$DIR" || BUSY=$?
+  if [ "$BUSY" -ne 0 ] && [ "$EVEN_DURING_A_VOTE" -eq 0 ]; then
+    if [ "$BUSY" -eq 3 ]; then
+      die "a vote is running on this box, and installing restarts it. The box was not touched. Run this again when the vote is counted (or with --even-during-a-vote: people who vote in that minute may see an error)"
+    fi
+    die "could not tell whether a vote is running (see above). The box was not touched. If you know that none is, run this again with --even-during-a-vote"
+  fi
+  box_says check "$DIR" || die "this release would not start here (see above). The box was not touched"
 fi
 
-# ── systemd ──
+# ── The switch, with a way back ──
+health() { curl -sS --max-time 5 "http://127.0.0.1:$PORT/health" 2>/dev/null || true; }
+fine() { curl -fsS --max-time 5 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; }
+# Up: this version answers for itself (not the stand-in of a box that could not start).
+up() { health | "$NODE_BIN" -e '
+  let t = ""; process.stdin.on("data", (d) => { t += d; }).on("end", () => {
+    let h = null; try { h = JSON.parse(t); } catch { /* not the box */ }
+    process.exit(h?.version === process.argv[1] && h.start !== "failed" ? 0 : 1);
+  });' "$VERSION"; }
+
+WAS_FINE=0 WAS_ACTIVE=0 WAS_ENABLED=0
+fine && WAS_FINE=1
+systemctl is-active --quiet ballot-box.service && WAS_ACTIVE=1
+systemctl is-enabled --quiet ballot-box.service 2>/dev/null && WAS_ENABLED=1
+OLD_CURRENT="$(readlink "$HOME_DIR/current" || true)"
+UNIT_BACKUP="$UNIT.before-$VERSION.$(date +%Y%m%d%H%M%S)"
+[ "$HAD_UNIT" -eq 0 ] || cp -p "$UNIT" "$UNIT_BACKUP"
+
+SWITCHING=0
+put_back() {
+  local code=$?
+  [ "$SWITCHING" -eq 1 ] || exit "$code"
+  trap '' HUP INT TERM PIPE
+  set +e
+  SWITCHING=0
+  if [ -d "$TARGET.before" ]; then rm -rf "$TARGET"; mv "$TARGET.before" "$TARGET"; fi
+  if [ -n "$OLD_CURRENT" ]; then ln -sfn "$OLD_CURRENT" "$HOME_DIR/current.new" && mv -T "$HOME_DIR/current.new" "$HOME_DIR/current"; else rm -f "$HOME_DIR/current"; fi
+  if [ "$HAD_UNIT" -eq 1 ]; then cp -p "$UNIT_BACKUP" "$UNIT"; else rm -f "$UNIT"; fi
+  systemctl daemon-reload
+  [ "$WAS_ENABLED" -eq 1 ] || systemctl disable ballot-box.service >/dev/null 2>&1
+  if [ "$WAS_ACTIVE" -eq 1 ]; then systemctl restart ballot-box.service; else systemctl stop ballot-box.service >/dev/null 2>&1; fi
+  if [ "$WAS_FINE" -eq 1 ]; then
+    for _ in $(seq 1 24); do fine && break; sleep 5; done
+    if fine; then say "install: what ran before was put back, and answers ok again" >&2; else say "install: what ran before was put back, but it does not answer ok yet: look at journalctl -u ballot-box" >&2; fi
+  else
+    say "install: what was there before was put back" >&2
+  fi
+  exit 1
+}
+trap put_back EXIT
+trap 'exit 1' HUP INT TERM PIPE
+
+rm -rf "$TARGET.before"
+SWITCHING=1
+if [ "$READY" != "$TARGET" ]; then
+  [ ! -d "$TARGET" ] || mv "$TARGET" "$TARGET.before"
+  mv "$READY" "$TARGET"
+fi
+ln -sfn "$TARGET" "$HOME_DIR/current.new"
+mv -T "$HOME_DIR/current.new" "$HOME_DIR/current"
 fill() { sed -e "s#@NODE@#$NODE_BIN#g" -e "s#@USER@#$BOX_USER#g" -e "s#@DIR@#$DIR#g" -e "s#@PORT@#$PORT#g" "$1"; }
 SD="$TARGET/tools/ballot-box/release/systemd"
 fill "$SD/ballot-box.service" > "$UNIT"
-fill "$SD/gloki-box-update.service" > /etc/systemd/system/gloki-box-update.service
-install -m 0644 "$SD/gloki-box-update.timer" /etc/systemd/system/gloki-box-update.timer
-for svc in drand caddy nginx ibc; do
-  [ "$svc" = ibc ] && [ "$NODE_SERVICE" -eq 0 ] && continue
-  if systemctl cat "$svc.service" >/dev/null 2>&1; then
-    install -d "/etc/systemd/system/$svc.service.d"
-    install -m 0644 "$SD/restart-always.conf" "/etc/systemd/system/$svc.service.d/restart-always.conf"
-    say "$svc: restarts after any failure, and never gives up"
-  fi
-done
+chmod 0644 "$UNIT"
 systemctl daemon-reload
+say "installed release $VERSION in $TARGET"
 
 # ── The box itself ──
 LEFT=()
+NEW_BOX=0
 if [ ! -f "$DIR/box.json" ]; then
+  NEW_BOX=1
   if [ -z "$NODE_URL" ]; then
     LEFT+=("make the box: sudo -u $BOX_USER $NODE_BIN /opt/gloki-ballot-box/current/tools/ballot-box/box.mjs init $DIR <your node's public https address> $DRAND")
   elif curl -fsS --max-time 5 "$DRAND/chains" >/dev/null 2>&1; then
@@ -154,25 +272,78 @@ if [ ! -f "$DIR/box.json" ]; then
   else
     LEFT+=("the drand daemon does not answer at $DRAND yet: do the key ceremony with the other stewards (tools/ballot-box/README.md, section 1), then: sudo -u $BOX_USER $NODE_BIN /opt/gloki-ballot-box/current/tools/ballot-box/box.mjs init $DIR $NODE_URL $DRAND")
   fi
+  [ -f "$DIR/box.json" ] || LEFT+=("then start it: systemctl enable --now ballot-box")
 fi
 if [ -f "$DIR/box.json" ]; then
   systemctl enable ballot-box.service >/dev/null
   systemctl restart ballot-box.service
   for _ in $(seq 1 24); do
-    if curl -fsS --max-time 5 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then break; fi
+    if up && fine; then break; fi
     sleep 5
   done
-  curl -sS --max-time 5 "http://127.0.0.1:$PORT/health" || true
+  health
   say ""
-  runuser -u "$BOX_USER" -- "$NODE_BIN" /opt/gloki-ballot-box/current/tools/ballot-box/box.mjs check "$DIR" || LEFT+=("box.mjs check found trouble: see above")
+  if ! up; then
+    [ "$NEW_BOX" -eq 1 ] || die "the new box does not come up: going back"
+    LEFT+=("the box does not answer yet: journalctl -u ballot-box -n 50 says why")
+  elif ! fine; then
+    [ "$WAS_FINE" -eq 0 ] || die "the box answered ok before, and with this release it does not: going back"
+    LEFT+=("the box runs but says it is not ok: see its /health above")
+  fi
+  SWITCHING=0
+  box_says() { runuser -u "$BOX_USER" -- "$NODE_BIN" "$TARGET/tools/ballot-box/box.mjs" "$@"; }
+  box_says check "$DIR" || LEFT+=("box.mjs check found trouble: see above")
   grep -q '"organizers": \[\]' "$DIR/box.json" && LEFT+=("say whose votes the box carries: box.mjs allow $DIR <organizer agent> <their node>")
   grep -q '"peers": \[\]' "$DIR/box.json" && [ -n "$PARTNER" ] && LEFT+=("tell the box its partner: box.mjs peer $DIR $PARTNER")
 fi
+SWITCHING=0
+trap - EXIT HUP INT TERM PIPE
+rm -rf "$TARGET.before"
+
+# ── Settings for the updater ──
+if [ "$SIGNERS" = "$KEPT_SIGNERS" ]; then
+  say "kept $KEPT_SIGNERS as it is"
+elif [ "$SIGNERS_GIVEN" -eq 1 ] || [ "$UPDATES" -eq 1 ]; then
+  install -m 0644 "$SIGNERS" "$KEPT_SIGNERS"
+fi
+if [ -n "$NEW_SETTINGS" ]; then
+  printf '%s\n' "$NEW_SETTINGS" > "$SETTINGS.new"
+  chmod 0644 "$SETTINGS.new"
+  mv "$SETTINGS.new" "$SETTINGS"
+fi
+
+# ── systemd: the updater, and what the box needs around it ──
+fill "$SD/gloki-box-update.service" > /etc/systemd/system/gloki-box-update.service
+install -m 0644 "$SD/gloki-box-update.timer" /etc/systemd/system/gloki-box-update.timer
+for svc in drand caddy nginx ibc; do
+  [ "$svc" = ibc ] && [ "$NODE_SERVICE" -eq 0 ] && continue
+  if systemctl cat "$svc.service" >/dev/null 2>&1; then
+    if [ "$(systemctl show -p Type --value "$svc.service" 2>/dev/null || true)" = oneshot ]; then
+      # systemd refuses to start a one-shot unit with Restart=always.
+      LEFT+=("$svc runs as a one-shot unit, which systemd cannot keep restarting: make sure that what it starts comes back by itself")
+      continue
+    fi
+    install -d "/etc/systemd/system/$svc.service.d"
+    install -m 0644 "$SD/restart-always.conf" "/etc/systemd/system/$svc.service.d/restart-always.conf"
+    say "$svc: restarts after any failure, and never gives up"
+  fi
+done
+systemctl daemon-reload
+
 if [ "$UPDATES" -eq 1 ]; then
   systemctl enable --now gloki-box-update.timer >/dev/null
-  say "updates: on (signed by $NEEDED of the signers in /etc/gloki-box/allowed_signers, 48 hours after release, never during a vote; pause: touch /etc/gloki-box/PAUSE)"
+  in_force() { "$NODE_BIN" -p 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]] ?? ""' "$SETTINGS" "$1"; }
+  say "updates: on (signed by $(in_force needed) of the signers in $KEPT_SIGNERS, $(in_force wait_hours) hours after release, never during a vote; pause: touch /etc/gloki-box/PAUSE)"
+  if [ -z "$(in_force partner)" ]; then
+    say "partner: none. If this box is one of a pair, run this again with --partner <the other box>, or both may update at once"
+  elif [ "$(in_force after_partner_hours)" = 0 ]; then
+    say "partner: $(in_force partner), which follows a day after this box"
+  else
+    say "partner: $(in_force partner) goes first, this box $(in_force after_partner_hours) hours later. The other box must be the one installed with --first"
+  fi
 else
   systemctl disable --now gloki-box-update.timer >/dev/null 2>&1 || true
+  rm -f "$DIR/update.json" # what an updater said before: it would look like one that has stopped
   say "updates: off (installed with --no-updates)"
 fi
 
