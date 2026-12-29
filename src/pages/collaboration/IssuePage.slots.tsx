@@ -55,7 +55,7 @@ import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import type { CommunityTrust } from '../../hooks/useCommunityTrust';
 import type { LiveIssueSnapshot } from '../../hooks/useIssueSnapshot';
 import { isDemoDataMode } from '../../services/dataMode';
-import { hasText, readDraft } from '../../services/drafts';
+import { draftForms, hasText, readDraft } from '../../services/drafts';
 import type { Timetable } from '../../services/pathway/shortPath';
 import type { MandateRecord } from '../../services/pathway/mandateRecord';
 import type { ShareClose } from '../../services/pathway/messages';
@@ -251,12 +251,13 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
     if (ready && openComposer) composerOpened();
   }, [ready, openComposer, composerOpened]);
 
-  // A short issue's causes move from the Problem step to a closed row when solutions open. Someone who
-  // was writing one finds it: the row opens (the text itself is kept in the tab, CausesSection).
+  // Once solutions open, the causes are a closed row. Someone who was writing a cause or a reply
+  // finds it: the row opens (the text itself is kept in the tab, CausesSection).
   const [causesAt, setCausesAt] = useState<Step | null>(null);
-  if (ready && short && causesAt !== stage) {
+  if (ready && causesAt !== stage) {
     setCausesAt(stage);
-    if (stage === 'proposals' && hasText(readDraft(issueId, 'cause'))) setCausesOpen(true);
+    const keepsWords = hasText(readDraft(issueId, 'cause')) || draftForms(issueId, 'reply.').length > 0;
+    if ((stage === 'proposals' || stage === 'vote') && keepsWords) setCausesOpen(true);
   }
 
   // A member the step's rule keeps out (it asks for verified people): "Get verified" in place of the
