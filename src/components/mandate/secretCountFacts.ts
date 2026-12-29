@@ -14,10 +14,16 @@ export function countOffer(poll: Counted, now: number): { done: number; canCount
   return { done, canCount: done < poll.cast && now >= poll.opensAt + COUNT_GRACE_SECONDS && now < poll.openingEndsAt };
 }
 
-/** Whether the hearts a page shows are the poll's totals: a check of other totals would say nothing about the page. */
+/**
+ * Whether the hearts a page shows are the poll's totals, all of them: a check of other totals would say nothing
+ * about the page. A choice that got hearts and is not on the page counts too: a page that leaves out the choice
+ * with the most (the issue's authors can rewrite its `vote_plan`) names another winner.
+ */
 export function showsTotals(options: readonly { id: string; hearts: number }[], poll: Pick<SecretPoll, 'labels' | 'totals'>): boolean {
   const totals = new Map(poll.labels.map((id, i) => [id, poll.totals[i]]));
-  return options.every(({ id, hearts }) => (totals.get(id) ?? 0) === hearts);
+  const onPage = new Set(options.map(({ id }) => id));
+  return options.every(({ id, hearts }) => (totals.get(id) ?? 0) === hearts)
+    && poll.labels.every((id, i) => onPage.has(id) || !(poll.totals[i] > 0));
 }
 
 /**
