@@ -6,6 +6,7 @@ import {
   PLEDGE_MAX,
   WHOLE_RESULT,
   newPledge,
+  pledgeForms,
   type PledgeEvery,
   type PledgeField,
   type PledgeForm,
@@ -70,7 +71,7 @@ const PledgeFormBody: React.FC<Omit<PledgeSheetProps, 'open'>> = ({ onClose, iss
 
   const form = usePledgeForm<PledgeForm>({
     issueId,
-    form: 'pledge',
+    form: pledgeForms.pledge,
     empty: { part: null, text: '', scope: '', cond: '', by: '', every: '1m', show: null },
     typed: (v) => [v.text, v.scope, v.cond, v.by].some((s) => s.trim() !== ''),
     // As the sheet shows them: a kept draft may name a step or a name there no longer is.

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useI18n } from '../../i18n';
 import { usePledgeForm } from '../../hooks/usePledgeForm';
-import { PLEDGE_MAX, dayWords, newChange, type ChangeKind, type Pledge, type PledgeField } from '../../services/pathway/pledges';
+import { PLEDGE_MAX, dayWords, newChange, pledgeForms, type ChangeKind, type Pledge, type PledgeField } from '../../services/pathway/pledges';
 import { Choices, Field, PledgeFormSheet, WhoSees } from './PledgeFields';
 import { FIELD_DAY_MAX, dayAfter } from './pledgeDays';
 import styles from './pledges.module.scss';
@@ -27,7 +27,7 @@ const ChangePledgeSheet: React.FC<ChangePledgeSheetProps> = ({ onClose, issueId,
   const { t, locale } = useI18n();
   const form = usePledgeForm<ChangeDraft>({
     issueId,
-    form: `pledgeChange.${pledge.id}`,
+    form: pledgeForms.change(pledge.id),
     empty: EMPTY,
     typed: (v) => [v.date, v.until, v.why].some((s) => s.trim() !== ''),
     check: (v, today) => newChange({ kind: v.kind, to: v.kind === 'date' ? v.date : v.until, why: v.kind === 'end' ? v.why : '' }, pledge, today),

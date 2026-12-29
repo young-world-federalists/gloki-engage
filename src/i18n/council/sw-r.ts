@@ -158,6 +158,7 @@ const sw: Dictionary = {
   'council.r.form.errLong': 'Ifupishe: isizidi herufi {max}.',
   'council.r.form.errBy': 'Chagua siku baada ya leo.',
   'council.r.form.failed': 'Hatukuweza kuthibitisha kwamba ahadi imetumwa. Ulichoandika bado kipo hapa. Angalia orodha kabla ya kujaribu tena. {detail}',
+  'council.r.form.notSent': 'Haikutumwa. Ulichojaza bado kipo hapa. {detail}',
   'council.r.form.sent': 'Ahadi yako ipo kwenye ukurasa.',
   'council.r.form.canChange': 'Unaweza kubadilisha tarehe, kuisimamisha ahadi kwa muda au kuikomesha. Ahadi iliyokomeshwa inabaki kwenye ukurasa, ikionyeshwa kuwa imekomeshwa.',
   'council.r.updateForm.title': 'Toa taarifa',

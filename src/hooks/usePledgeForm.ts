@@ -5,7 +5,10 @@ import { useId, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import { errorKind, errorText, reportError } from '../services/errorText';
 import { pageStatus } from '../services/liveSync';
-import { dayOf, type Checked, type FieldWhy, type PledgeField } from '../services/pathway/pledges';
+import { clearDraft } from '../services/drafts';
+import { failureText, writeOutcome } from '../services/lostAnswer';
+import { NotSent } from '../services/sendOnce';
+import { dayOf, pledgeForms, type Checked, type FieldWhy, type PledgeField } from '../services/pathway/pledges';
 import type { DiscardDraftDialogProps } from '../components/shared/DiscardDraftDialog';
 import { useDraft } from './useDraft';
 
@@ -80,14 +83,24 @@ export function usePledgeForm<T extends object>(o: PledgeFormOptions<T>): Pledge
       o.onClose();
     } catch (err) {
       reportError('usePledgeForm', err);
-      // "That did not go through" would deny the sentence it follows, and a second pledge be sent on its word;
-      // "Look before you send it again" would say that sentence twice.
-      setFailure(o.failed(['generic', 'unsure'].includes(errorKind(err)) ? '' : errorText(err, t)).trim());
+      if (err instanceof NotSent && err.settled.state === 'notSaved') {
+        // It was looked for, or certainly never sent: "we could not confirm" would be less than is known.
+        setFailure(t('council.r.form.notSent', 'It was not sent. What you filled in is still here. {detail}', { detail: failureText(err.settled, err.cause, t) }));
+      } else {
+        // "That did not go through" would deny the sentence it follows, and a second pledge be sent on its word;
+        // "Look before you send it again" would say that sentence twice; "try again" would go against it.
+        const kind = errorKind(err);
+        const silent = err instanceof NotSent || kind === 'generic' || kind === 'unsure' || (kind === 'network' && writeOutcome(err) === 'maybeWritten');
+        setFailure(o.failed(silent ? '' : errorText(err, t)).trim());
+      }
     } finally {
       busy.current = false;
       setSending(false);
     }
   };
+
+  // Words that are given up are not looked for any more.
+  const forget = () => clearDraft(o.issueId, pledgeForms.sent(o.form));
 
   const close = () => {
     if (busy.current) return;
@@ -99,6 +112,7 @@ export function usePledgeForm<T extends object>(o: PledgeFormOptions<T>): Pledge
       draft.requestClose(o.onClose);
     } else {
       draft.clear();
+      forget();
       o.onClose();
     }
   };
@@ -115,7 +129,13 @@ export function usePledgeForm<T extends object>(o: PledgeFormOptions<T>): Pledge
     failure,
     submit: () => void submit(),
     close,
-    discardDialog: draft.discardDialog,
+    discardDialog: {
+      ...draft.discardDialog,
+      onDiscard: () => {
+        forget();
+        draft.discardDialog.onDiscard();
+      },
+    },
     idOf,
   };
 }

@@ -161,6 +161,16 @@ export function issueCommentsOf(raw: unknown): IssueComment[] | null {
   return Object.values(raw).map(commentOf).filter((c): c is IssueComment => c !== null);
 }
 
+/** The ids of the comments of `by` that say exactly this, in the same place: an answer that was lost is looked for with them. */
+export function idsSaying(
+  comments: readonly IssueComment[],
+  said: { by: string; category: PledgeCategory; parentId: string | null; value: string },
+): string[] {
+  return comments
+    .filter((c) => !c.deleted && c.category === said.category && c.parentId === said.parentId && c.text === said.value && same(c.author, said.by))
+    .map((c) => c.id);
+}
+
 // ─── What a pledge says now ─────────────────────────────────────────────────
 
 export interface PledgeUpdate {
@@ -434,6 +444,14 @@ export function myNextDue(pledges: readonly Pledge[], me: string): string | null
     .filter((day): day is string => day !== null);
   return due.length ? due.sort()[0] : null;
 }
+
+/** The names the three forms keep their words under in the tab, and `sent`: what one of them sent and may be there. */
+export const pledgeForms = {
+  pledge: 'pledge',
+  update: (pledgeId: string) => `pledgeUpdate.${pledgeId}`,
+  change: (pledgeId: string) => `pledgeChange.${pledgeId}`,
+  sent: (form: string) => `${form}.sent`,
+};
 
 // ─── What the forms write ───────────────────────────────────────────────────
 
