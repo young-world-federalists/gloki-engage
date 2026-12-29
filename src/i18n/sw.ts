@@ -710,6 +710,7 @@ const sw: Dictionary = {
   'members.invites.many': "Mialiko {n} uliyotengeneza haijatumika. Yeyote aliye na mojawapo ya viungo hivyo bado anaweza kujiunga.",
   'members.invites.takeBackOne': "Urudishe",
   'members.invites.takeBackMany': "Irudishe",
+  'members.invites.takenBackOne': "Umerudishwa. Kiungo hicho hakimruhusu tena mtu yeyote kuingia.",
   'members.invites.takenBack': "Imerudishwa. Viungo hivyo havimruhusu tena mtu yeyote kuingia.",
   'members.invites.failed': "Si mialiko yote iliyorudishwa. {error}",
   'join.knocked.title': '{by} ameombwa akuruhusu kuingia',
