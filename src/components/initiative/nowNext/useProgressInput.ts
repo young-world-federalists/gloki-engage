@@ -336,6 +336,26 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   // Whether the reader is a member is known: from the page when it says, else from the list.
   const membershipKnown = pageMember !== undefined ? pageMember !== null || membersFailed : membersKnown;
 
+  // The member list follows the community while the page is open: read again when the page opens on a
+  // list read before, on the community's own events (someone joined) and when events may have been
+  // lost. So someone who joined meanwhile counts, whatever they then do. It is the reader's own copy of
+  // the community, read the same for every member and never because anyone seconded, backed or voted;
+  // and not at all beside a secret ballot, which keeps its own rhythm.
+  const followMembers = !light && !outsider && ready && !propertiesUnread && !secret && askKey !== '';
+  const rereadMembers = useCallback(() => {
+    if (serverUrl && publicKey) void dispatch(fetchCommunityMembers({ serverUrl, publicKey, contractId: communityId }));
+  }, [dispatch, serverUrl, publicKey, communityId]);
+  const openedOn = useRef('');
+  const openKey = followMembers ? `${issueId} ${communityId} ${publicKey}` : '';
+  const listStored = Array.isArray(membersRaw);
+  useEffect(() => {
+    if (!openKey || openedOn.current === openKey) return;
+    openedOn.current = openKey;
+    // No list yet, or one on its way: the read above, or another screen's, brings today's.
+    if (listStored && !membersLoading) rereadMembers();
+  }, [openKey, listStored, membersLoading, rereadMembers]);
+  useContractSync(followMembers && !demo ? communityId : null, rereadMembers, { catchUp: true });
+
   // Who may vote. Everyone's trust is asked from Solutions on only, and never for a card's line.
   const wantTrust = !light && (stage === 'proposals' || atVote);
   // The box asks for the rule from the first step on (the page asks for it too: no read is added). Asked
