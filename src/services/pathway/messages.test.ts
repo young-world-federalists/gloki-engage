@@ -7,6 +7,8 @@ import fr from '../../i18n/fr.ts';
 import sw from '../../i18n/sw.ts';
 import frShare from '../../i18n/pathway/fr.share.ts';
 import swShare from '../../i18n/pathway/sw.share.ts';
+import frP from '../../i18n/council/fr-p.ts';
+import swP from '../../i18n/council/sw-p.ts';
 import type { Step } from '../../types/pathway';
 
 function translator(locale: Locale, dict: Dictionary): Translator {
@@ -18,8 +20,8 @@ function translator(locale: Locale, dict: Dictionary): Translator {
 const EN = translator('en', {});
 const LANGS: [Locale, Translator][] = [
   ['en', EN],
-  ['fr', translator('fr', { ...fr, ...frShare })],
-  ['sw', translator('sw', { ...sw, ...swShare })],
+  ['fr', translator('fr', { ...fr, ...frShare, ...frP })],
+  ['sw', translator('sw', { ...sw, ...swShare, ...swP })],
 ];
 
 const TITLE = 'Water points break down every dry season.';
@@ -52,7 +54,7 @@ function everyInput(membersOnly: boolean): ShareInput[] {
     }
   }
   all.push({ ...base, membersOnly, kind: 'askBackers' });
-  for (const missing of [1, 2, 5]) all.push({ ...base, membersOnly, kind: 'askSeconders', missing });
+  for (const missing of [1, 2, 5]) all.push({ ...base, membersOnly, kind: 'askSeconders', missing }, { ...base, membersOnly, short: true, kind: 'askSeconders', missing });
   return all;
 }
 
@@ -87,6 +89,11 @@ test('the English messages read as the plan words them', () => {
     `“Water points break down every dry season” in Kibera Youth needs 3 more members to second it before it can move on. Do you share this problem? ${LINK}`);
   assert.equal(say({ ...base, membersOnly: true, kind: 'askSeconders', missing: 2 }),
     `An issue in Kibera Youth needs 2 more members to second it before it can move on. Do you share this problem? ${LINK}`);
+  // A short issue's button reads "This matters to me": its message never says "second it" (causes-7).
+  assert.equal(say({ ...open, short: true, kind: 'askSeconders', missing: 1 }),
+    `“Water points break down every dry season” in Kibera Youth needs 1 more member to say it matters before solutions can open. Does it matter to you? ${LINK}`);
+  assert.equal(say({ ...base, membersOnly: true, short: true, kind: 'askSeconders', missing: 2 }),
+    `An issue in Kibera Youth needs 2 more members to say it matters before solutions can open. Does it matter to you? ${LINK}`);
   assert.deepEqual(shareNotes(false, EN), ['Gloki sends no messages itself.']);
   // A short date ending in an abbreviation's dot does not get a second stop.
   assert.equal(shareMessage({ ...open, kind: 'remindPeople', stage: 'vote', close: { kind: 'advisory', date: 'ven. 9 janv.' } }, LANGS[1][1]),
