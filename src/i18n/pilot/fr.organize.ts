@@ -177,7 +177,7 @@ const fr: Dictionary = {
   'pilot.organize.voting.closesAt': "L’heure exacte : le {when}. Elle ne peut pas être déplacée.",
   'pilot.organize.voting.sameHours': "Demandez aux membres de voter dans les mêmes heures. Des bulletins qui arrivent ensemble sont plus difficiles à relier à une personne, même pour celles qui gèrent les urnes.",
   'pilot.organize.voting.in': "Bulletins de vote reçus jusqu’ici",
-  'pilot.organize.voting.late': "Les bulletins de vote arrivent par groupes, ce nombre peut donc être en retard. Aucun nom n’est attaché à un bulletin. Avant la fin du vote, aucune des deux urnes ne peut en ouvrir un seule. Seules les deux personnes qui gardent les urnes, en agissant ensemble, le pourraient.",
+  'pilot.organize.voting.late': "Les bulletins de vote peuvent arriver plus tard, par groupes : ce nombre peut donc être en retard. Aucun nom n’est attaché à un bulletin. Avant la fin du vote, aucune des deux urnes ne peut en ouvrir un seule. Seules les deux personnes qui gardent les urnes, en agissant ensemble, le pourraient.",
   'pilot.organize.voting.few': "Avec moins de cinq bulletins de vote, on peut deviner les choix des autres. Rappelez aux membres de voter.",
   'pilot.organize.voting.fewResearch': "Parlez à l’équipe de recherche avant la fin du vote si le nombre reste aussi bas.",
   'pilot.organize.voting.boxTitle': "Si une urne ne répond pas",

@@ -89,12 +89,12 @@ const InviteWelcome: React.FC<{ invite: Invite; link: string; personal: boolean;
       </header>
 
       {ended && (
-        <Banner tone="warning" title={t('pilot.join.ended.title', 'This link says voting has closed')}>
+        <Banner tone="warning" title={t('pilot.join.ended.title', 'The voting date in this link has passed')}>
           {t('pilot.join.ended.body', 'When the link was made, voting was to close {when}. The organizer may have moved the date since. Go on and join, or ask the person who invited you. If voting is over, they can send you the link to the result.', { when: whenText(invite.voteCloses, locale) })}
         </Banner>
       )}
       {late && (
-        <Banner tone="warning" title={t('pilot.join.late.title', 'This link says the time to join has passed')}>
+        <Banner tone="warning" title={t('pilot.join.late.title', 'The joining date in this link has passed')}>
           {t('pilot.join.late.body', 'When the link was made, joining was to end {when}. The organizer may have moved the date since. Go on and join, or ask the person who invited you. Once voting has opened, people who join cannot vote.', { when: whenText(invite.joinBy, locale) })}
         </Banner>
       )}

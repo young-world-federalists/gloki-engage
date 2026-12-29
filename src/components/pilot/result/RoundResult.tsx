@@ -172,8 +172,8 @@ const Before: React.FC = () => {
       {phase === 'voting' && cast !== null && (
         <p className={styles.line}>
           {cast === 1
-            ? t('pilot.result.before.castOne', '1 deciding ballot is on the public record so far. Ballots arrive there in groups, so this number can be behind. No name is attached to a ballot.')
-            : t('pilot.result.before.cast', '{n} deciding ballots are on the public record so far. Ballots arrive there in groups, so this number can be behind. No name is attached to a ballot.', { n: cast })}
+            ? t('pilot.result.before.castOne', '1 deciding ballot is on the public record so far. Ballots can reach it later, in groups, so this number can be behind. No name is attached to a ballot.')
+            : t('pilot.result.before.cast', '{n} deciding ballots are on the public record so far. Ballots can reach it later, in groups, so this number can be behind. No name is attached to a ballot.', { n: cast })}
         </p>
       )}
       {voted && <p className={styles.line}>{t('pilot.result.before.voted', 'You have voted. There is nothing more to do until the result opens.')}</p>}
