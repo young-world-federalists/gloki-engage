@@ -333,6 +333,12 @@ export interface TwoBallotState {
   status: 'none' | 'open' | 'closed' | 'counted' | 'unusable';
   /** Why it is unusable, in plain words for a log (screens have their own text). */
   reason?: string;
+  /**
+   * `voter-list`: the voter list, as the organizer's server gives it, cannot be
+   * trusted (it repeats a voter, or holds a paper that no member has). Screens
+   * say so, and never show a number from that list.
+   */
+  cause?: 'voter-list';
   /** The link, when there is one. */
   link: BallotLink | null;
   /** People on the roll. */

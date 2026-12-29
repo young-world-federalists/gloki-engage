@@ -154,6 +154,9 @@ const fr: Dictionary = {
   'pilot.vote.late.deciding': "C’est le bulletin qui décide.",
   'pilot.vote.late.comparison': "Il sert seulement à comparer. Votre bulletin qui décide est arrivé.",
   'pilot.vote.receipt.tooLate': "Le vote s’est terminé avant qu’un bulletin ait pu être renvoyé. Une urne l’avait reçu plus tôt : il peut donc encore être compté. Cette page le dira quand elle aura lu le vote terminé.",
+  'pilot.vote.badList.title': "On ne peut pas se fier à la liste des votants de ce tour",
+  'pilot.vote.badList.body': "La liste que cet appareil a reçue contient deux fois la même personne, ou une entrée qui n’est celle d’aucun membre. Cet appareil ne prépare donc pas de bulletin.",
+  'pilot.vote.badList.next': "Dites à la personne qui organise que vous voyez cette page, et ne votez pas pour le moment.",
 };
 
 export default fr;

@@ -4,6 +4,7 @@
 // storage, no clock but the one passed in. Tested in twoBallotsCore.test.ts;
 // used by twoBallots.ts.
 import { sha256 } from '@noble/hashes/sha2.js';
+import { repeats } from '../../ballot/crowd.ts';
 import { draftIdOfLabel, methodResult, quadraticProblem, resultOf } from '../rules.ts';
 import type { BallotKind, BallotLink, BoxCheck, RoundResult, TwoBallotChoices, TwoBallotState } from '../types.ts';
 
@@ -120,8 +121,15 @@ export interface Expected {
   round?: string;
 }
 
+/**
+ * The reason when a poll's roll lists a voter twice. The ballot contract never
+ * does, so such a list was made up on the way: it would make one voter look like several.
+ */
+export const VOTER_TWICE = 'the voter list names a voter more than once';
+
 /** Why two polls are not this round's vote, or null. */
 export function pairProblem(deciding: PollFacts, comparison: PollFacts, expected: Expected): string | null {
+  if (repeats(deciding.roll) || repeats(comparison.roll)) return VOTER_TWICE;
   if (deciding.poll !== 1 || comparison.poll !== 2) return 'the polls are not numbered 1 and 2';
   if (deciding.kind !== expected.decides) return 'the deciding poll does not use the round\'s method';
   if (comparison.kind !== otherKind(expected.decides)) return 'the comparison poll does not use the other method';

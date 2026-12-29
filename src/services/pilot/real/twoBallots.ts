@@ -24,6 +24,7 @@ import {
   readPapers, readSecretBallot, recountPoll, sealedHandinAvailable, secretVoteAvailable, setUpTwoPolls,
   type MyBallot, type SecretBallotState, type SecretPoll,
 } from '../../contracts/secretBallot';
+import { repeats } from '../../ballot/crowd';
 import type { IMethod } from '../../interfaces';
 import { voteClockReady, voteNow } from '../../pathway/voteClock';
 import { labelFor, parseSettings, sameAgent } from '../rules';
@@ -33,7 +34,7 @@ import type {
   TwoBallotChoices, TwoBallotSetup, TwoBallotState,
 } from '../types';
 import {
-  QUIET_SECONDS, SHORTEST_VOTE, choiceProblem, choicesFrom, closingProblem, draftIdsOf, isCounted, keepsReading, linkVerdict, mergeChecks, numbersFor, onLedger,
+  QUIET_SECONDS, SHORTEST_VOTE, VOTER_TWICE, choiceProblem, choicesFrom, closingProblem, draftIdsOf, isCounted, keepsReading, linkVerdict, mergeChecks, numbersFor, onLedger,
   otherKind, pairProblem, parseLink, parseNoted, receiptCodeOf, rollProblem, roundResult, sameChoices, sameLink, sendPlan, statusOf, type Expected,
   type NotedPolls, type PollCount, type PollFacts,
 } from './twoBallotsCore';
@@ -150,14 +151,15 @@ const checkOf = (p: PollReading): BoxCheck => checks.get(p.digest) ?? 'unknown';
 const polls = (pair: Pair): PollReading[] => [pair.deciding, pair.comparison];
 const byKind = (pair: Pair, kind: BallotKind): PollReading => (pair.deciding.poll.kind === kind ? pair.deciding : pair.comparison);
 
-const without = (status: 'none' | 'unusable', link: BallotLink | null = null, reason?: string): Look => ({
-  state: { status, ...(reason ? { reason } : {}), link, rollSize: 0, onRoll: null, approval: null, quadratic: null },
+const without = (status: 'none' | 'unusable', link: BallotLink | null = null, reason?: string, cause?: TwoBallotState['cause']): Look => ({
+  state: { status, ...(reason ? { reason } : {}), ...(cause ? { cause } : {}), link, rollSize: 0, onRoll: null, approval: null, quadratic: null },
 });
 
 async function readPoll(link: BallotLink, poll: number): Promise<PollReading | null> {
   const state = await readSecretBallot({ contract: link.contract, server: link.server, agent: link.agent, poll }, true);
-  const own = await ownReading(state);
   const p = state.poll;
+  // A roll that repeats a voter has no root, so this device has no reading of its own to hold against the boxes: pairProblem refuses it.
+  const own = repeats(state.commitments) ? { digest: '', scope: p?.poll.scope ?? 0n } : await ownReading(state);
   if (!p || !own) return null;
   return {
     state, poll: p, digest: own.digest,
@@ -210,7 +212,12 @@ async function look(ref: RoundRef): Promise<Look> {
   // The papers must be those of the round's own community, not of whichever community an address names.
   if (!(await listsIssue(ref.community, ref.round))) return without('unusable', link, 'the community does not list this round');
   const pair = await readPair(link, { decides: settings.decides, credits: settings.credits, round: ref.round });
-  if (typeof pair === 'string') return without('unusable', link, pair);
+  // What this page read before no longer counts either, but for a ballot that is on its way: Send needs its quiet.
+  const badList = (reason: string): Look => {
+    if (quietLeft(key) <= 0) votes.delete(key);
+    return without('unusable', link, reason, 'voter-list');
+  };
+  if (typeof pair === 'string') return pair === VOTER_TWICE ? badList(pair) : without('unusable', link, pair);
 
   // From the member's own copy of the community. Everyone with a ballot paper may vote in a round, verified or not.
   let vote: Vote;
@@ -223,7 +230,7 @@ async function look(ref: RoundRef): Promise<Look> {
     // The papers may have been read before the last one was registered: asked again before the list is called wrong.
     if (rollProblem(crowd)) ({ papers, crowd } = await readCrowd(true));
     const stuffed = rollProblem(crowd);
-    if (stuffed) return without('unusable', link, stuffed);
+    if (stuffed) return badList(stuffed);
     vote = {
       ...pair,
       decides: settings.decides,

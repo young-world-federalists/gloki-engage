@@ -154,6 +154,9 @@ const sw: Dictionary = {
   'pilot.vote.late.deciding': "Hii ndiyo kura inayoamua.",
   'pilot.vote.late.comparison': "Hii ni ya kulinganisha tu. Kura yako inayoamua imefika.",
   'pilot.vote.receipt.tooLate': "Upigaji kura ulifungwa kabla kura moja haijaweza kutumwa tena. Sanduku la kura liliipokea mapema, kwa hiyo bado inaweza kuhesabiwa. Ukurasa huu utasema baada ya kusoma upigaji kura uliofungwa.",
+  'pilot.vote.badList.title': "Orodha ya wapiga kura ya raundi hii haiwezi kuaminika",
+  'pilot.vote.badList.body': "Orodha ambayo kifaa hiki kilipewa ina mpiga kura yuleyule mara mbili, au mpiga kura asiye mwanachama yeyote. Kwa hiyo kifaa hiki hakitayarishi kura.",
+  'pilot.vote.badList.next': "Tafadhali mwambie mwandaaji kwamba unaona ukurasa huu, na usipige kura kwa sasa.",
 };
 
 export default sw;

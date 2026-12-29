@@ -21,6 +21,7 @@ let now = START;
 let me = '';
 let asked: string[] = [];
 let roll: bigint[] = [];
+let strangers = 0;
 /** How handing in each poll's ballot ends. */
 let handIn: Record<number, string> = {};
 let makingFails: Error | null = null;
@@ -68,7 +69,7 @@ const vote = await loadStubbed<Module>('./twoBallots.ts', import.meta.url, {
       return { digest: `digest ${state.link.poll}`, scope: BigInt(state.link.poll) };
     },
     checkWithEveryBox: async (states: unknown[]) => states.map(() => 'agree'),
-    readPapers: async () => ({ papers: [] }), crowdOf: () => ({ peers: 3, strangers: 0, absent: 0 }), enrolmentOf: async () => 'here',
+    readPapers: async () => ({ papers: [] }), crowdOf: () => ({ peers: 3, strangers, absent: 0 }), enrolmentOf: async () => 'here',
     myBallot: (state: { link: Link }, agent: string) => kept.get(`${agent}/${state.link.poll}`) ?? null,
     myBallotCommitment: () => '0x1',
     castSecretVote: async (state: { link: Link }, _community: string, choices: number[], _step: unknown, send: boolean) => {
@@ -92,6 +93,7 @@ beforeEach(async () => {
   now = START;
   setClockOffset(0);
   roll = [1n, 2n, 3n];
+  strangers = 0;
   handIn = { 1: 'sent', 2: 'sent' };
   makingFails = null;
   await vote.readTwoBallots(ref);
@@ -160,4 +162,19 @@ test('a clock put right just after Send neither ends the quiet early nor stretch
     await vote.readTwoBallots(ref);
     assert.deepEqual(asked, ['properties', 'poll 1', 'poll 2'], `after ${offset}`);
   }
+});
+
+test('a voter list that names a voter twice, or a stranger, is said to be the reason, with no number of it, and no ballot is made', async () => {
+  for (const spoil of [() => { roll = [1n, 2n, 3n, 3n]; }, () => { roll = [1n, 2n, 3n]; strangers = 1; }]) {
+    spoil();
+    const state = await vote.readTwoBallots(ref);
+    assert.deepEqual([state.status, state.cause, state.rollSize, state.voters], ['unusable', 'voter-list', 0, undefined]);
+    // The good reading this page had before is not voted on either.
+    const outcome = await send();
+    assert.deepEqual([outcome.sent, outcome.failed.map((f) => f.reason), casts], [[], ['refused', 'refused'], 0]);
+    assert.equal(await vote.checkBoxes(ref), 'unknown');
+  }
+  roll = [1n, 2n, 3n];
+  strangers = 0;
+  assert.equal((await vote.readTwoBallots(ref)).status, 'open');
 });
