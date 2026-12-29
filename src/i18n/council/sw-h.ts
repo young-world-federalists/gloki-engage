@@ -29,13 +29,13 @@ const sw: Dictionary = {
   'council.h.home.calm': "Hakuna kinachokusubiri sasa.",
   'council.h.home.sinceLast': "Tangu ulipotembelea mara ya mwisho",
   'council.h.home.since': "Tangu {date}",
-  'council.h.home.note': "Habari kuhusu \"{title}\": {news}",
-  'council.h.home.new': "Mpya katika {community}: \"{title}\"",
-  'council.h.home.result': "\"{title}\" lina matokeo.",
-  'council.h.home.moved': "\"{title}\" limehamia hatua ya {stage}.",
+  'council.h.home.note': "Habari kuhusu “{title}”: {news}",
+  'council.h.home.new': "Mpya katika {community}: “{title}”",
+  'council.h.home.result': "“{title}” lina matokeo.",
+  'council.h.home.moved': "“{title}” limehamia hatua ya {stage}.",
   'council.h.home.more': "Na mengine {n}. Yamo kwenye orodha zilizo hapa chini.",
   'council.h.home.coming': "Yanayokuja",
-  'council.h.home.closes': "Kura inafungwa {date}: \"{title}\"",
+  'council.h.home.closes': "Kura inafungwa {date}: “{title}”",
   'council.h.home.addAll': "Weka tarehe hizi kwenye kalenda yangu",
 };
 

@@ -3155,3 +3155,92 @@ Written or changed by a language model; no native speaker has read them. The str
 `pilot.reflect.scale.somewhatDisagree` / `somewhatAgree` (proposed "Sikubali kwa kiasi fulani" / "Nakubali kwa kiasi
 fulani"), `pilot.reflect.effort.1` / `.9` (proposed "Juhudi ndogo sana sana" / "Juhudi kubwa sana sana") and
 `pilot.reflect.consent.link.pseudonymous` (English word left in the sentence).
+
+## Swahili pass on home, menus, notices, push and messages (2026-12-29)
+
+A language model read the Swahili of these pages against the English and corrected it; a second model applied the
+corrections. Neither is a native speaker. Rows marked here need a Kenyan or Tanzanian reader to choose the final word.
+`{var}` tokens stay as they are.
+
+### Changed, please confirm
+
+| Key | English | Swahili before | Swahili now |
+| --- | --- | --- | --- |
+| `council.j.tradeoff` | One small trade-off: this makes secret votes very slightly less private. The notices come from the same computer as one of the ballot boxes, run by Young World Federalists. They could compare when your device connects with when ballots arrive. You already trust them to run that box honestly, and this adds a little to it. | Kuna gharama ndogo: hii inapunguza kidogo sana usiri wa kura za siri. Arifa zinatoka kwenye kompyuta ileile yenye mojawapo ya masanduku ya kura, inayoendeshwa na Young World Federalists. Wangeweza kulinganisha wakati kifaa chako kinapounganisha na wakati kura zinapofika. Tayari unawaamini kuendesha sanduku hilo kwa uaminifu, na hii inaongeza kidogo tu. | Kuna jambo moja dogo la kujua: hii inapunguza kidogo sana usiri wa kura za siri. Arifa zinatoka kwenye kompyuta ileile yenye mojawapo ya masanduku ya kura, inayoendeshwa na Young World Federalists. Wangeweza kulinganisha wakati kifaa chako kinapounganisha na wakati kura zinapofika. Tayari unawaamini kuendesha sanduku hilo kwa uaminifu, na hii inaongeza kidogo tu. |
+| `council.j.ask.tradeoff` | One small trade-off: it makes secret votes very slightly less private, because the notices come from the same computer as one of the ballot boxes. | Kuna gharama ndogo: hii inapunguza kidogo sana usiri wa kura za siri, kwa sababu arifa zinatoka kwenye kompyuta ileile yenye mojawapo ya masanduku ya kura. | Kuna jambo moja dogo la kujua: hii inapunguza kidogo sana usiri wa kura za siri, kwa sababu arifa zinatoka kwenye kompyuta ileile yenye mojawapo ya masanduku ya kura. |
+| `community.menu.collab` | Shared workspaces | Nafasi za kazi | Kazi za pamoja |
+| `createCommunity.feature.collab.name` | (not used in the code today) | Nafasi za kazi za pamoja (demo tu) | Kazi za pamoja (demo tu) |
+| `collab.create.title` | Start a workspace | Anzisha nafasi ya kazi | Anzisha kazi ya pamoja |
+| `collab.defaultTitle` | Workspace | Nafasi ya kazi | Kazi ya pamoja |
+| `collab.backToCollabs` | Back to workspaces | Rudi kwenye nafasi za kazi | Rudi kwenye kazi za pamoja |
+| `collab.loading` | Loading workspace… | Inapakia nafasi ya kazi… | Inapakia kazi ya pamoja… |
+| `collab.listTitle` | Shared workspaces | Nafasi za kazi | Kazi za pamoja |
+| `collab.empty` | No workspaces yet. | Bado hakuna nafasi za kazi. | Bado hakuna kazi za pamoja. |
+| `collab.start` | Start a workspace | Anzisha nafasi ya kazi | Anzisha kazi ya pamoja |
+| `council.j.told.open` | Voting opens | Kupiga kura kumefunguliwa | Upigaji kura unafunguliwa |
+| `council.j.told.soon` | Voting closes tomorrow | Kupiga kura kunafungwa kesho | Upigaji kura unafungwa kesho |
+| `council.j.told.closed` | Voting has closed | Kupiga kura kumefungwa | Upigaji kura umefungwa |
+| `council.j.notice.3.title` | Voting has opened | Kupiga kura kumefunguliwa | Upigaji kura umefunguliwa |
+| `council.j.notice.3.body` | It closes {time}. | Kunafungwa {time}. | Unafungwa {time}. |
+| `council.j.notice.3.named.title` | {community}: voting has opened | {community}: kupiga kura kumefunguliwa | {community}: upigaji kura umefunguliwa |
+| `council.j.notice.4.title` | Voting closes tomorrow | Kupiga kura kunafungwa kesho | Upigaji kura unafungwa kesho |
+| `council.j.notice.4.named.title` | {community}: voting closes tomorrow | {community}: kupiga kura kunafungwa kesho | {community}: upigaji kura unafungwa kesho |
+| `council.j.notice.5.title` | Voting has closed | Kupiga kura kumefungwa | Upigaji kura umefungwa |
+| `council.j.notice.5.named.title` | {community}: voting has closed | {community}: kupiga kura kumefungwa | {community}: upigaji kura umefungwa |
+| `people.messages.more` | Block or report {name} | Zuia au ripoti {name} | Mzuie au umripoti {name} |
+| `people.messages.reportTitle` | Report {name} | Ripoti {name} | Mripoti {name} |
+| `council.j.noCommunity` | You are not in a members-only community yet. | Bado hauko katika jumuiya ya wanachama pekee. | Wewe bado si mwanachama wa jumuiya yoyote ya wanachama pekee. |
+| `council.j.homeScreen.ballot` | The icon keeps its own sign-in and ballot paper. A ballot paper taken in this browser stays here: if you have a secret vote open, vote here first. | Aikoni ina uingiaji wake na karatasi yake ya kura. Karatasi ya kura iliyochukuliwa kwenye kivinjari hiki inabaki hapa: ikiwa una kura ya siri iliyo wazi, piga kura hapa kwanza. | Gloki ya kwenye aikoni inahitaji uingie upya, na ina karatasi yake ya kura. Karatasi ya kura iliyochukuliwa kwenye kivinjari hiki inabaki hapa: ikiwa una kura ya siri iliyo wazi, piga kura hapa kwanza. |
+| `council.i.why` | On an iPhone, Gloki on the home screen keeps its own sign-in and ballot paper, apart from {browser}. Start in the icon, and from then on open Gloki only from it. | Kwenye iPhone, Gloki iliyo kwenye skrini ya mwanzo ina uingiaji wake na karatasi yake ya kura, tofauti na {browser}. Anza kwenye aikoni, na kuanzia hapo fungua Gloki kutoka kwake tu. | Kwenye iPhone, Gloki iliyo kwenye skrini ya mwanzo inahitaji uingie humo, na ina karatasi yake ya kura, tofauti na {browser}. Anza kwenye aikoni, na kuanzia hapo fungua Gloki kutoka kwake tu. |
+
+What to check: is "jambo moja dogo la kujua" (one small thing to know) a fair way to open the line about the
+trade-off, now that "gharama ndogo" (a small charge) is gone? Is "kazi za pamoja" clear for shared workspaces, and not
+read as job vacancies ("nafasi za kazi")? Is "upigaji kura unafungwa" right on a lock screen? Are "mzuie" and
+"umripoti" natural on a button?
+
+### Proposed, not changed
+
+| Key | English | Swahili now | Proposed | Why |
+| --- | --- | --- | --- | --- |
+| `council.p.line.open` | Your turn: open solutions. | Zamu yako: fungua suluhisho. | Zamu yako: fungua hatua ya masuluhisho. | Reads as "open the solution", one tap. It means letting members start adding solutions. |
+| `council.p.line.finish` | Your turn: finish opening solutions. | Zamu yako: kamilisha kufungua suluhisho. | Zamu yako: kamilisha kufungua hatua ya masuluhisho. | The same. |
+| `menu.themeLight` | Light | Nuru | Angavu | "Nuru" is the noun "radiance". Must fit a third of a phone's width. Does "Angavu" go with "mandhari"? |
+| `menu.themeDark` | Dark | Giza | Meusi | "Giza" is the noun "darkness". "Mandhari" can take ma- agreement ("meusi") or n- agreement ("nyeusi"): which one? |
+| `pathway.box.notOnList` | You are not on this vote's voter list. It was fixed when the secret vote was set up. You can follow the result. | Hauko kwenye orodha ya wapiga kura ya kura hii. Iliwekwa kura ya siri ilipoandaliwa. Unaweza kufuatilia matokeo. | begin with "Haupo kwenye orodha" or "Jina lako halipo kwenye orodha" | "Hauko" is a spoken form. Voting pages. |
+| `pathway.box.notOnListUnverified` | You are not on this vote's voter list. It was fixed when the secret vote was set up. You can follow the result. Getting verified now lets you vote next time. | Hauko kwenye orodha ya wapiga kura ya kura hii. Iliwekwa kura ya siri ilipoandaliwa. Unaweza kufuatilia matokeo. Ukithibitishwa sasa, utaweza kupiga kura wakati ujao. | the same | The same. |
+
+### Changed for plain grammar or meaning
+
+Less urgent, but no native reader has seen these either:
+`council.e.cal.descriptionOpen`, `council.e.cal.descriptionClosed`, `people.messages.notSent`, `people.messages.requestNotSent`, `pathway.nowNext.turnVote`, `pathway.nowNext.sinceSolutions`, `home.proposals`, `stagefeed.vote.info`, `howGloki.proposals.desc`, `stagefeed.proposals.info`, `home.empty.body`, `home.seeAll`, `council.j.keeps.readers`, `people.keeps.unchecked`, `people.keeps.takes`, `people.keeps.where`, `people.keeps.browser`, `people.keeps.blocks`, `council.c.keeps.browser`, `nav.openMenuVouch`, `notifications.bellUnread`, `people.messages.sentOn`, `people.messages.copied`, `people.messages.compareHow`, `people.person.ownEmpty`, `people.profile.aboutLong`, `council.j.ask.how`, `howGloki.pointer.body`, `error.signedOut`, `demoMode.showReal`, `council.j.noPushService`, `error.network`, `council.h.home.note`, `council.h.home.new`, `council.h.home.result`, `council.h.home.moved`, `council.h.home.closes`, `council.r.home.due`, `council.r.home.overdue`, `council.r.home.todo`.
+
+### One term per idea
+
+What the app said on 29 December 2026 and the one term to keep. The numbers count the Swahili strings with the term, all
+files together, before this pass.
+
+| Idea | Found | Recommended |
+|---|---|---|
+| issue | suala / masuala 165 | keep |
+| solution | suluhisho; plural masuluhisho 27, plural "suluhisho zi-/za" about 17 | suluhisho / masuluhisho (li-/ya-) only |
+| cause | sababu 120 (chanzo is used for source) | keep |
+| vote, voting | kura; upigaji kura 111, "kupiga kura ku-" 13 | kura (a vote), upigaji kura (voting opens, closes) |
+| secret vote | kura ya siri | keep |
+| ballot paper | karatasi ya kura | keep |
+| community | jumuiya 237, jamii 0 | keep |
+| member | mwanachama / wanachama 359 | keep |
+| back, second | kuunga mkono 140 | keep |
+| result | matokeo | keep |
+| mandate | agizo / maagizo 49 | product decision: the short pathway says Matokeo, the older one Agizo |
+| notice | arifa 68; taarifa is used for updates | keep the split |
+| message, request | ujumbe 114; ombi / maombi 41 | keep |
+| block, report | kuzuia, kuondolea zuio; kuripoti | keep, with the person as object: mzuie, mripoti |
+| vouch, verify | kudhamini 105; kuthibitisha 222 | never thibitisha for vouch |
+| sign in, sign out | kuingia; kutoka | keep; "kutoka kwenye akaunti" in sentences |
+| passkey | ufunguo wa kuingia (passkey) | keep |
+| home screen | skrini ya mwanzo 5 | keep |
+| tap | gusa 10, bonyeza 13 | bonyeza for buttons; gusa in the iPhone and Android steps |
+| connection | muunganisho wako, mtandao wako 9 | mtandao wako (`error.network` changed in this pass) |
+| number | namba 8, nambari 3 | namba |
+| so | kwa hiyo 84, kwa hivyo 6 | kwa hiyo |
+| server | nodi 46, seva 60 | as in English: nodi for node, seva for server |
