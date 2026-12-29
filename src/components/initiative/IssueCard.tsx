@@ -1,9 +1,12 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Star } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { useDemoLink } from '../../hooks/useDemoMode';
+import { useListRereads } from '../../hooks/useListRereads';
 import { useVoters } from '../../hooks/useVoters';
+import { useAppSelector } from '../../store/hooks';
+import type { ListedStep } from '../../services/pathway/listRereads';
 import { isAmong } from '../../services/pathway/voters';
 import { useNowNextLine } from './nowNext/useNowNextLine';
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
@@ -18,6 +21,22 @@ import styles from './IssueCard.module.scss';
 
 // Cards start their reads this far before they scroll into view.
 const NEAR = '300px 0px';
+
+/**
+ * The issue's step as the lists hold it, read again when it changes without an event (a vote's closing
+ * time, a new issue's dates). Whether it is a pilot round, which has no steps.
+ */
+function useListedStep(id: string, createdAt: number | undefined, listed: boolean): { round: boolean } {
+  const stage = useAppSelector((s) => s.communities.initiativeStages[id]);
+  const short = useAppSelector((s) => s.communities.initiativeShort[id]);
+  const round = useAppSelector((s) => s.communities.initiativeRounds[id]);
+  const resultDue = useAppSelector((s) => s.communities.initiativeResultDue[id]);
+  useListRereads(useMemo(
+    (): ListedStep[] => (listed ? [{ id, createdAt, stage, short, round, resultDue }] : []),
+    [listed, id, createdAt, stage, short, round, resultDue],
+  ));
+  return { round: listed && round === true };
+}
 
 /** True once the element has come near the screen; it stays true. */
 function useSeen(ref: React.RefObject<Element | null>, watch: boolean): boolean {
@@ -114,7 +133,8 @@ const IssueCard: React.FC<IssueCardProps> = ({
   const demoLink = useDemoLink();
   const ref = useRef<HTMLElement | null>(null);
   const seen = useSeen(ref, !sample && stepKnown);
-  const facts = useIssueCardFacts(issueId, stepKnown && !sample ? stage : null, seen && !sample);
+  const { round } = useListedStep(issueId, createdAt, !sample);
+  const facts = useIssueCardFacts(issueId, stepKnown && !sample ? stage : null, seen && !sample, short === true);
   // "7 of 12 voted": who may vote (hooks/useVoters.ts), from the community's members and rules (no read of its own
   // beyond the community's rules and members' trust, shared by every card of the community).
   const atVote = stage === 'vote' && stepKnown && seen && !sample && canVote == null;
@@ -129,8 +149,9 @@ const IssueCard: React.FC<IssueCardProps> = ({
 
   const shownTitle = title || t('community.untitled', 'Untitled issue');
   // Not known yet, or not readable (null): no bars and no number, so no card shows five steps and then three.
-  const steps = cardSteps(stage, stepKnown ? short : null);
-  const stageName = stageLabel(stage, short === true, t);
+  // A pilot round stays at the first stage for good and has no steps: it is named, without a number or a count.
+  const steps = cardSteps(stage, stepKnown && !round ? short : null);
+  const stageName = round ? t('council.f.issue.round', 'Round') : stageLabel(stage, short === true, t);
   const stepLine = steps.number === null
     ? stageName
     : short
@@ -139,7 +160,7 @@ const IssueCard: React.FC<IssueCardProps> = ({
   const parts = [
     communityName ?? '',
     meta,
-    countText(tn, stage, atVote ? voted : facts.count, canVote ?? voters.ids?.length ?? null, short === true),
+    round ? '' : countText(tn, stage, atVote ? voted : facts.count, canVote ?? voters.ids?.length ?? null, short === true),
     createdAt ? formatTimeAgo(t, createdAt) : '',
   ].filter(Boolean);
   const Heading = headingLevel === 2 ? 'h2' : 'h3';

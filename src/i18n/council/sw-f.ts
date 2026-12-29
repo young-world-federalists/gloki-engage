@@ -40,6 +40,7 @@ const sw: Dictionary = {
   'council.f.invite.oneMore': "Tengeneza kiungo cha mtu mwingine",
   'council.f.invite.oneBusy': "Tunatengeneza kiungo. Seva yako inaomba ufunguo wako wa kuingia (passkey).",
   'council.f.invite.oneDone': "Kiungo kiko tayari. Kinaonyeshwa hapa tu, kwa hiyo kinakili kabla ya kuondoka kwenye ukurasa huu.",
+  'council.f.issue.round': "Raundi",
   'council.f.issue.isRound': "Hii ni raundi. Ina ukurasa wake yenyewe.",
   'council.f.issue.openRound': "Fungua raundi",
 };

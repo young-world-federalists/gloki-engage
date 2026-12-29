@@ -15,6 +15,7 @@ import { COMMUNITY, COMMUNITY_BEFORE } from '../contractSources';
 import { coded } from '../errorText';
 import { newInvitationKey, signInvitation, ticketOf } from '../../utils/invitationKey';
 import { cleanAgents } from '../../utils/waitingList';
+import { firstListings, type IssueListing as IssueRef } from './issueListing';
 import type { IContract, IPartner } from '../interfaces';
 
 // How a node lists a contract of this source (its root contract, "path:Name").
@@ -144,7 +145,6 @@ export async function issuePass(communityId: string, contract: string, host: Con
   return listed(await listedIssues(communityId, true)) ? pass : NO_PASS;
 }
 
-type IssueRef = { address: string; agent: string; contract: string };
 const LISTED_FRESH_MS = 5000;
 const listedByCommunity = new Map<string, { at: number; refs: Promise<IssueRef[]> }>();
 
@@ -397,10 +397,13 @@ export async function registerBallotPaper(communityId: string, key: { key_x: str
   }
 }
 
-/** The community's references to its initiatives. */
-export async function getInitiativeRefs(contractId: string): Promise<{ address: string; agent: string; contract: string }[]> {
+/**
+ * The community's references to its initiatives, one per issue: its first listing. Every reader of the
+ * list goes through here, `issuePass` too, so a later listing of an issue by anyone changes nothing.
+ */
+export async function getInitiativeRefs(contractId: string): Promise<IssueRef[]> {
   const list = (await read(contractId, 'get_initiatives')) as { node: string; agent: string; contract_id: string }[];
-  const refs = (list ?? []).map((r) => ({ address: r.node, agent: r.agent, contract: r.contract_id }));
+  const refs = firstListings((list ?? []).map((r) => ({ address: r.node, agent: r.agent, contract: r.contract_id })));
   listedByCommunity.set(contractId, { at: Date.now(), refs: Promise.resolve(refs) });
   return refs;
 }

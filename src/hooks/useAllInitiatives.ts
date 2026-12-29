@@ -7,6 +7,7 @@ import {
   fetchCommunityActiveMembers,
   fetchInitiativeStage,
 } from '../store/slices/communitiesSlice';
+import { useListRereads } from './useListRereads';
 import { useContractSyncMany } from '../components/collaboration/flows/shared/useContractSync';
 import { communitiesForMode, isDemoDataMode } from '../services/dataMode';
 import { displayNameFor } from '../utils/displayName';
@@ -160,6 +161,16 @@ export function useAllInitiatives(): UseAllInitiativesResult {
       dispatch(fetchInitiativeStage({ serverUrl, publicKey, initiativeId: changedId }));
     }
   });
+
+  // And when a step changes without an event: a vote's kept closing time, a new issue's dates.
+  const reduxRounds = useAppSelector((s) => s.communities.initiativeRounds);
+  const reduxDue = useAppSelector((s) => s.communities.initiativeResultDue);
+  useListRereads(useMemo(
+    () => baseInitiatives.map(({ id, createdAt }) => ({
+      id, createdAt, stage: reduxStages[id], short: reduxShort[id], round: reduxRounds[id], resultDue: reduxDue[id],
+    })),
+    [baseInitiatives, reduxStages, reduxShort, reduxRounds, reduxDue],
+  ));
 
   const [openedAt] = useState(() => Date.now());
   const initiatives = useMemo(() => {
