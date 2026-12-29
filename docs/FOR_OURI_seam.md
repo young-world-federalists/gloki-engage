@@ -17,6 +17,22 @@ words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
 
+## 2026-12-29: after the voting bug hunt, no contract or node change
+
+`get_config` of an issue with a secret vote (app adapter) also returns `count` (`'unread'` when the ballot
+did not answer, `'unusable'` when asking again would not help), `roll`, `cast`, `counted`, `spoiled`,
+`results` and `missed` (this device's own ballot, from its own storage), all from one reading. For an open
+vote it returns `by_itself`. `get_stage` answers `mandate` once a kept closing time has passed, though the
+ledger still says `vote`.
+
+**Wishes for a future contract or client version. They ask nothing of you now.**
+
+- An open ballot with a time: `Ballot` with a timestamp, or `allocate` refusing after the kept close.
+- In the client, `approve` with a deadline, or giving back its window.
+- A contract that refuses to change `vote_plan` once the issue is at the Vote, and `secret_ballot` once it
+  is set.
+- The gas limit of an unsigned `get_vote`: with 250 ballots it ran out at 4,120 voters (3,120 passed).
+
 ## 2026-12-27: a result shows by itself, no contract or node change
 
 Eston: after a secret vote closed and was counted he still had to press "Publish the result". Now an
@@ -389,7 +405,10 @@ approval window. Not audited.
   contract id (`identityKeyFor` in `services/ballot/identity.ts`); each replacement has its own
   key. What a member can copy to another device is that one community's key.
 - Set-up (`setUpSecretVote`): reads the papers from the author's own copy of the community, takes
-  the current paper of each member who may vote, writes them forty at a time, opens the poll.
+  the current paper of each member who may vote, writes them forty at a time, waits until every ballot
+  box has agreed to carry the ballot (where two or more seal ballots between them), then opens the poll.
+  A contract that refused to change `vote_plan` once the issue is at the Vote, and `secret_ballot` once
+  it is set, would close the last second in which two authors can still cross.
 - Before a ballot is made, the device holds the roll against the community's papers, read from
   the member's own copy (`crowd` in `services/ballot/crowd.ts`): fellow voters are members who may
   vote whose current paper is on the roll; fewer than three, no ballot; entries it cannot place,
