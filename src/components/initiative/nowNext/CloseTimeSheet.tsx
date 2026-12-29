@@ -74,7 +74,7 @@ function Body({ onClose, state }: Omit<CloseTimeSheetProps, 'open'>) {
   );
 
   return (
-    <Modal isOpen onClose={onClose} title={title} size="sm" footer={footer} closeLabel={t('common.close', 'Close')}>
+    <Modal isOpen onClose={onClose} closeOnBackdrop={false} title={title} size="sm" footer={footer} closeLabel={t('common.close', 'Close')}>
       <div className={styles.sheet}>
         {current && <p className={styles.sheetNoteInk}>{msgText(t, tn, BOX.voteCloses(format.time(current)))}</p>}
         <DateChips
