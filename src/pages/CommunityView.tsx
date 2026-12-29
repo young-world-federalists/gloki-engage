@@ -346,16 +346,33 @@ const CommunityView: React.FC = () => {
         }
       }
     }
-    try {
-      await navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName, ...extras }, INVITATION_DAYS));
-      showAlert(
-        t('community.joinLinkCopiedBody', 'Paste it in WhatsApp or an email to the person you want to invite. They open the link and press Join.'),
-        { title: t('community.joinCopiedTitle', 'Invitation copied') },
+    const message = inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName, ...extras }, INVITATION_DAYS);
+    // Not copied: this same invitation is shown to copy by hand, and tried again from there. It is
+    // kept nowhere but in this dialog, and pressing "Share" afterwards makes a new one.
+    for (;;) {
+      try {
+        await navigator.clipboard.writeText(message);
+        break;
+      } catch (err) {
+        console.error('[CommunityView] the invitation was not copied:', err instanceof Error ? err.name : 'unknown');
+      }
+      const again = await showConfirm(
+        <>
+          <p>{t('community.copyByHand', 'Select the text below and copy it yourself, or try again.')}</p>
+          <p className={styles.byHand} dir="auto">{message}</p>
+        </>,
+        {
+          title: t('community.copyFailedTitle', 'The invitation was not copied'),
+          confirmLabel: t('common.retry', 'Try again'),
+          cancelLabel: t('common.close', 'Close'),
+        },
       );
-    } catch (err) {
-      console.error('[CommunityView] Failed to copy join details:', err);
-      showAlert(t('community.copyFailed', 'The invitation was not copied. Try again.'));
+      if (!again) return;
     }
+    showAlert(
+      t('community.joinLinkCopiedBody', 'Paste it in WhatsApp or an email to the person you want to invite. They open the link and press Join.'),
+      { title: t('community.joinCopiedTitle', 'Invitation copied') },
+    );
   };
 
   const handleResetDemo = async () => {

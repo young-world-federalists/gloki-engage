@@ -9,7 +9,9 @@ import { errorText, reportError } from '../../services/errorText';
 import { useRequesterSummaries, useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { vouch } from '../../services/verificationRegistry';
 import { refreshKnocks } from '../../hooks/useDoorKnocks';
+import { useContractSync } from '../collaboration/flows/shared/useContractSync';
 import { inTap } from '../../services/ibc';
+import { isPilot } from '../../appMode';
 
 interface LetInProps {
   communityId: string;
@@ -51,6 +53,9 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
   const [vouchOutcome, setVouchOutcome] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   // This member's own invitations that would still let someone in.
   const [open, setOpen] = useState<string[]>([]);
+  // One was made or used while this page is open: the list is read again on the community's events.
+  const [writes, setWrites] = useState(0);
+  useContractSync(communityId, () => setWrites((n) => n + 1));
   const [takingBack, setTakingBack] = useState(false);
   const [takenBack, setTakenBack] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -79,7 +84,7 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
     return () => {
       cancelled = true;
     };
-  }, [communityId]);
+  }, [communityId, writes]);
 
   const shown = membersOnly?.id === communityId && membersOnly.yes;
   // Opened from a person's request link: the box is what the member came for.
@@ -110,6 +115,8 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
     try {
       await letIn(communityId, agent);
       void refreshKnocks();
+      // They may have asked this member to vouch since the last read: one read, so it can be offered now.
+      void registry.refresh();
       setAdmitted(agent);
       setRequest('');
       if (requestInParams(params)) setParams({}, { replace: true });
@@ -164,7 +171,9 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
   return (
     <section ref={sectionRef} className={styles.letIn} aria-labelledby="letInTitle">
       <p className={styles.note}>
-        {t('council.b.membersOnlyNote', "Only members can read this community: its problems, solutions and comments, and this list. The people who run the members' servers can read it too.")}
+        {isPilot
+          ? t('pilot.shared.community.members', 'Only members can read its drafts and comments and see who its members are. A person can join once a member has let them in. The people who run the members’ servers can read it too.')
+          : t('council.b.membersOnlyNote', "Only members can read this community: its problems, solutions and comments, and this list. The people who run the members' servers can read it too.")}
       </p>
       <h2 id="letInTitle" className={styles.title}>
         {requesterName
