@@ -241,6 +241,22 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
   }
 }
 
+/**
+ * The view while the page still shows a step the issue has left ("Show {stage}" waits above it): what is
+ * true so far stays, and nothing of the old step is asked, announced or offered any more.
+ */
+export function leftStepView(view: ProgressView): ProgressView {
+  const stays = view.action === null || view.action === 'join' || view.action === 'getVerified';
+  return {
+    ...view,
+    you: stays ? view.you : null,
+    action: stays ? view.action : null,
+    status: view.facts,
+    remind: false,
+    authorRow: view.authorRow ? { ...view.authorRow, move: null, disabledReason: null } : null,
+  };
+}
+
 /** The "More for authors" sheet's entries at this step, in order. */
 function authorTools(input: ProgressInput, coAuthors: 'A' | 'B' | 'C'): AuthorTool[] {
   const tools: AuthorTool[] = [];
