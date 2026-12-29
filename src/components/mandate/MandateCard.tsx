@@ -46,6 +46,7 @@ const MandateCard: React.FC<MandateCardProps> = ({ title, record, community, mem
       voted: record.voters,
       of: record.eligible,
       secret: record.secret,
+      counted: record.counted !== null && record.counted < record.ballots ? { n: record.counted, of: record.ballots } : null,
     }, { t, tn });
     if (message && (await shareOrCopy(message)) === 'copied') {
       setCopied(true);

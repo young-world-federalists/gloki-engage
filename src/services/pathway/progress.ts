@@ -117,6 +117,9 @@ function solutionsContent({ counts, rules }: ProgressInput): Pick<StepContent, '
   };
 }
 
+/** A vote chosen to be secret whose ballot no author has set up: nobody can have voted. */
+const neverSetUp = ({ vote }: ProgressInput): boolean => vote.mode === 'secret' && vote.listMade === false;
+
 function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
   const short = shortContent(input, format);
   if (short) return short;
@@ -165,6 +168,10 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
     }
 
     case 'vote': {
+      if (neverSetUp(input)) {
+        const lines = isPast(vote.closesAt, input.now) ? [BOX.voteNeverSetUp(), BOX.voteSetUpAgain()] : [BOX.voteSetUpWaits()];
+        return { heading: BOX.voteHeading(), you: null, action: null, count: [], next: lines, moverNext: lines.slice(0, 1), ready: false };
+      }
       const secret = vote.mode === 'secret';
       const closed = voteClosedNow(input);
       const when = vote.closesAt ? format.time(vote.closesAt) : null;
@@ -191,10 +198,12 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
       const moverNext: Msg[] = [];
       if (secret) {
         if (when) moverNext.push(closed ? BOX.voteClosed(when) : BOX.voteCloses(when));
-        if (vote.counted && when) nextLines.push(BOX.voteFixedPast(when));
+        // With no plan this app can read, nothing turns the page at the close: a mover publishes the result.
+        const byItself = vote.close !== 'none';
+        if (vote.counted && when && byItself) nextLines.push(BOX.voteFixedPast(when));
         else {
           if (when) nextLines.push(closed ? BOX.voteClosed(when) : BOX.voteCloses(when));
-          nextLines.push(BOX.voteAfterCount());
+          nextLines.push(byItself ? BOX.voteAfterCount() : BOX.votePublishAfterCount(mover));
         }
       } else if (vote.close === 'fixed' && when) {
         nextLines.push(closed ? BOX.voteFixedPast(when) : BOX.voteFixed(when));
@@ -224,7 +233,7 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
 
     default: {
       // The Mandate: the last step.
-      const status = vote.outcome === 'winner' ? BOX.mandateStatus() : vote.outcome ? BOX.mandateStatusNone() : BOX.lastStep();
+      const status = vote.outcome === 'winner' ? BOX.mandateStatus() : vote.outcome ? BOX.mandateStatusNone() : vote.counting ? BOX.voteAfterCount() : BOX.lastStep();
       const base = { count: [], next: [status], moverNext: [status], ready: false };
       if (vote.outcome === 'winner' && me.agreed) {
         return { ...base, heading: BOX.mandateHeading(), you: BOX.mandateAgreed(), action: me.pledged === false ? 'pledge' : null };
@@ -255,7 +264,7 @@ function authorTools(input: ProgressInput, coAuthors: 'A' | 'B' | 'C'): AuthorTo
   // At the Mandate too (council e4, 26 Dec 2026; Eston has not been asked yet, one line to take back): whoever is added can post news on the
   // result, so it does not stop when its starter moves on. The contract has always allowed it (`add_co_author`).
   if (input.person === 'author' && coAuthorsOn(coAuthors)) tools.push('addMover');
-  tools.push('tellMembers');
+  if (stage !== 'mandate' || vote.outcome) tools.push('tellMembers');
   return tools;
 }
 
@@ -319,9 +328,10 @@ export function progress(
     ? {
         sentence:
           stage === 'mandate'
-            ? BOX.tellResult()
+            // While the ballots are being opened, or the count was not read, there is no result to tell.
+            ? vote.outcome ? BOX.tellResult() : null
             : stage === 'vote' && !move
-              ? BOX.resultByItself()
+              ? neverSetUp(input) ? BOX.voteSetUpHere() : BOX.resultByItself()
               : input.otherMovers
               ? MOVING.youAndOthersMove(input.otherMovers)
               : MOVING.youMove(),

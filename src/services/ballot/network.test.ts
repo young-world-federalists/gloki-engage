@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fetchRoundSignature, submitBallotCode } from './network.ts';
+import { boxDigests, fetchRoundSignature, submitBallotCode } from './network.ts';
 import { failsWith, NOW, testNetwork } from './testSupport.ts';
 
 type Route = (url: URL, init?: RequestInit) => Response | Promise<Response>;
@@ -22,6 +22,18 @@ test('a ballot code goes to every box, and each box\'s answer comes back', async
   ]);
   assert.deepEqual(seen.map((s) => s.url), ['https://a.example/ballot', 'https://b.example/box/ballot', 'https://down.example/ballot']);
   assert.ok(seen.every((s) => s.body === '{"code":"gloki-ballot-2.abc"}' && s.credentials === 'omit'));
+});
+
+test('a box that has not read the vote yet is told apart from one that is away', async () => {
+  const digest = `0x${'d'.repeat(64)}`;
+  const fetcher = fake((url) => {
+    if (url.host === 'down.example') throw new TypeError('fetch failed');
+    return url.host === 'a.example' ? json({ digest }) : json({ message: 'no' }, url.host === 'soon.example' ? 429 : 503);
+  });
+  const soon: string[] = [];
+  const boxes = ['https://a.example', 'https://soon.example', 'https://broken.example', 'https://down.example'];
+  assert.deepEqual(await boxDigests(boxes, '0x1', 1, fetcher, (url) => soon.push(url)), [digest, null, null, null]);
+  assert.deepEqual(soon, ['https://soon.example']);
 });
 
 test('the round comes from the first source that answers, in drand\'s own URL shape, and its signature is checked', async () => {

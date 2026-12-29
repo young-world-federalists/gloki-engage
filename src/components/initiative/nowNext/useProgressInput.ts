@@ -33,6 +33,7 @@ import {
   votePlanFor,
   type VotePlanRead,
 } from '../../../services/pathway/plan';
+import { onVoteClock, voteNow } from '../../../services/pathway/voteClock';
 import { useContractSync } from '../../collaboration/flows/shared/useContractSync';
 import { useIssueSnapshot, type LiveIssueSnapshot } from '../../../hooks/useIssueSnapshot';
 import { useIssueMoverDetail } from '../../../hooks/useIssueMovers';
@@ -91,6 +92,8 @@ export interface BoxFacts {
   onList?: boolean;
   /** Secret vote at the Mandate: how it ended. */
   outcome?: 'winner' | 'tied' | 'empty' | null;
+  /** Secret vote at the Mandate: its ballots are still being opened. */
+  counting?: boolean;
   /** At the Mandate: the reader agrees with the result, and has an open pledge (null: not read), as its section read them. */
   agreed?: boolean;
   pledged?: boolean | null;
@@ -181,12 +184,17 @@ function usePathwayFormat(short: boolean): PathwayFormat {
   return useMemo(() => (short ? shortFormat(format, t) : format), [short, format, t]);
 }
 
-/** The time now, renewed every 30 s, so a closing time that passes shows. */
+/** The time now (the corrected clock, services/pathway/voteClock.ts), renewed every 30 s, so a closing time that passes shows. */
 function useNow(): string {
-  const [now, setNow] = useState(() => new Date().toISOString());
+  const [now, setNow] = useState(() => new Date(voteNow()).toISOString());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date().toISOString()), TICK_MS);
-    return () => clearInterval(id);
+    const look = () => setNow(new Date(voteNow()).toISOString());
+    const id = setInterval(look, TICK_MS);
+    const stop = onVoteClock(look);
+    return () => {
+      clearInterval(id);
+      stop();
+    };
   }, []);
   return now;
 }
@@ -499,6 +507,7 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
         close: plan ? plan.rules.close : 'none',
         closed: stage === 'mandate' || facts.closed === true,
         counted: facts.counted === true,
+        counting: secret && facts.counting === true,
         outcome,
         lastChange: change ? { ...change, by: nameOf(change.by) } : null,
       },
@@ -518,7 +527,7 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   }, [
     status, actRule, pageMember, publicKey, members, trust.currentUserTrust, trust.currentUserVouchCount, voteRule, isOrganization, movers,
     secret, ballotLink, stage, facts.onList, facts.seconded, facts.voted, facts.voters, facts.roll, facts.closesAt, facts.resultsAt, facts.closed,
-    facts.counted, facts.outcome, facts.agreed, facts.pledged, isStarter, atVote, activeCount, plan, shown, starterFirst, registry.required,
+    facts.counted, facts.counting, facts.outcome, facts.agreed, facts.pledged, isStarter, atVote, activeCount, plan, shown, starterFirst, registry.required,
     snapshot.tally, canVoteIds, voters, membersVote, nameOf, properties, communityName, now,
     short, timetable, contractStage, moversOr, starterName, starterId,
   ]);

@@ -25,7 +25,9 @@ const GONE = '2027-01-04T15:00:00Z'; // Mon 4 Jan, 18:00 EAT
 const LATER = '2027-01-11T15:00:00Z'; // Mon 11 Jan, 18:00 EAT
 const PLAN_AHEAD = '2027-01-09T12:00:00Z'; // Sat 9 Jan
 const PLAN_GONE = '2027-01-03T12:00:00Z'; // Sun 3 Jan
-const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi');
+/** The dates here are of 2027, read in 2027: a date of the current year names no year. */
+const AT_2027 = () => Date.parse('2027-06-01T00:00:00Z');
+const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi', AT_2027);
 
 type Over = Partial<Omit<ProgressInput, 'me' | 'counts' | 'vote'>> & {
   me?: Partial<ProgressInput['me']>;
@@ -119,7 +121,7 @@ test('Problem, the author: the count, then their row with the move and why it wa
   assert.equal(status(v), 'Seconded: 1 of 6 members. Needed: 3.');
   assert.equal(v.remind, false);
   assert.ok(v.authorRow);
-  assert.equal(say(v.authorRow.sentence), 'Only you can move this issue to the next step.');
+  assert.equal(say(v.authorRow.sentence!), 'Only you can move this issue to the next step.');
   assert.equal(v.authorRow.move, 'toCauses');
   assert.equal(say(v.authorRow.disabledReason!), '2 more members need to second it.');
   assert.deepEqual(v.authorRow.more, ['editProblem', 'addMover', 'tellMembers']);
@@ -132,10 +134,10 @@ test('Problem, the author: the count, then their row with the move and why it wa
 
 test('the author row names the other movers; only the starter may add one, and only under Decision 2 A', () => {
   const withOthers = box({ person: 'author', isMover: true, otherMovers: 'Ben Otieno' });
-  assert.equal(say(withOthers.authorRow!.sentence), 'Only you and Ben Otieno can move this issue to the next step.');
+  assert.equal(say(withOthers.authorRow!.sentence!), 'Only you and Ben Otieno can move this issue to the next step.');
   const coAuthor = box({ person: 'member', isMover: true, otherMovers: 'Amina Wanjiru' });
   assert.deepEqual(coAuthor.authorRow!.more, ['editProblem', 'tellMembers']);
-  assert.equal(say(coAuthor.authorRow!.sentence), 'Only you and Amina Wanjiru can move this issue to the next step.');
+  assert.equal(say(coAuthor.authorRow!.sentence!), 'Only you and Amina Wanjiru can move this issue to the next step.');
   for (const letter of ['B', 'C'] as const) {
     assert.deepEqual(box({ person: 'author', isMover: true }, letter).authorRow!.more, ['editProblem', 'tellMembers']);
   }
@@ -374,6 +376,25 @@ const secretVote = (over: Over = {}): Over => ({
   vote: { mode: 'secret', close: 'fixed', closesAt: SOON, ...over.vote },
 });
 
+test('Vote, secret, never set up: nobody is asked to vote, and the authors are sent to the set-up, before the closing time and after', () => {
+  const unset = (closesAt: string, isMover = false) => box(secretVote({ isMover, vote: { listMade: false, closesAt } }));
+  for (const closesAt of [SOON, GONE]) {
+    const v = unset(closesAt);
+    assert.deepEqual([v.you, v.action, v.remind], [null, null, false]);
+    const mover = unset(closesAt, true);
+    assert.equal(mover.authorRow?.sentence?.key, 'council.v.setUpHere');
+    assert.equal(mover.authorRow?.move, null);
+  }
+  assert.deepEqual(unset(SOON).status.map((m) => m.key), ['council.v.setUpWaits']);
+  assert.deepEqual(unset(GONE).status.map((m) => m.key), ['council.v.neverSetUp', 'council.v.setUpAgain']);
+});
+
+test('Vote, secret, with no plan: its result waits for a mover, and says so', () => {
+  const v = box(secretVote({ vote: { close: 'none', closesAt: GONE, closed: true, counted: true } }));
+  assert.ok(v.status.some((m) => m.key === 'council.v.publishAfterCount'));
+  assert.ok(!v.status.some((m) => m.key === 'council.v.voteFixedPast'));
+});
+
 test('Vote, secret: the voter list, the closing time, and a result that shows by itself after the count', () => {
   const v = box(secretVote());
   assert.equal(you(v), 'Give hearts to the solutions you want. You vote once.');
@@ -400,7 +421,7 @@ test('Vote, secret, the author: nothing to publish, the result shows by itself',
   assert.equal(status(v), 'Voted: 2 of the 4 people on the voter list. Voting closes Fri 8 Jan, 18:00 EAT.');
   assert.equal(v.authorRow!.move, null);
   assert.equal(v.authorRow!.disabledReason, null);
-  assert.equal(say(v.authorRow!.sentence), 'Nothing to press: the result shows by itself when the ballots are counted.');
+  assert.equal(say(v.authorRow!.sentence!), 'Nothing to press: the result shows by itself when the ballots are counted.');
   assert.deepEqual(v.authorRow!.more, ['addMover', 'tellMembers']);
   for (const vote of [{ closesAt: GONE }, { closesAt: GONE, counted: true }]) {
     assert.equal(box(secretVote({ person: 'author', isMover: true, vote })).authorRow!.move, null);
@@ -454,7 +475,7 @@ test('Mandate, tied and empty: no mandate; the authors may start a new issue fro
     const author = box({ stage: 'mandate', person: 'author', isMover: true, vote: { outcome } });
     assert.equal(author.action, 'newIssueFrom');
     assert.equal(status(author), 'There is nothing to act on. This is the last step.');
-    assert.equal(say(author.authorRow!.sentence), 'Tell the members the result, so they know.');
+    assert.equal(say(author.authorRow!.sentence!), 'Tell the members the result, so they know.');
     assert.equal(author.authorRow!.move, null);
     assert.equal(author.authorRow!.disabledReason, null);
     // Since 26 Dec 2026 the starter may add someone at the Mandate too, who can then post news on the result.
@@ -463,6 +484,20 @@ test('Mandate, tied and empty: no mandate; the authors may start a new issue fro
   const unknown = box({ stage: 'mandate' });
   assert.equal(say(unknown.heading), 'The vote has ended.');
   assert.equal(status(unknown), 'This is the last step.');
+});
+
+test('Mandate of a secret vote still being counted: it says so, and nobody is asked to tell a result', () => {
+  const counting = { mode: 'secret', counting: true } as const;
+  const member = box({ stage: 'mandate', vote: counting });
+  assert.equal(say(member.heading), 'The vote has ended.');
+  assert.equal(status(member), 'Once the ballots are counted, the result shows here by itself.');
+  for (const vote of [counting, { mode: 'secret' }, { mode: 'open' }] as const) {
+    const author = box({ stage: 'mandate', person: 'author', isMover: true, vote });
+    assert.equal(author.authorRow!.sentence, null);
+    assert.deepEqual(author.authorRow!.more, ['addMover']);
+  }
+  const counted = box({ stage: 'mandate', person: 'author', isMover: true, vote: { mode: 'secret', outcome: 'winner' } });
+  assert.equal(say(counted.authorRow!.sentence!), 'Tell the members the result, so they know.');
 });
 
 // ---------------------------------------------------------------------------
@@ -529,7 +564,9 @@ function scenarios(person: Person, isMover: boolean): ProgressInput[] {
           add({ stage: 'vote', rules, me: { voted }, counts: { voters }, vote: { mode: 'open', close: 'fixed', closesAt: closesAt ?? SOON, lastChange: { at: NOW, by: 'Amina Wanjiru', closesAt: closesAt ?? SOON } } });
           for (const counted of [false, true]) {
             add({ stage: 'vote', rules, me: { voted }, counts: { voters }, vote: { mode: 'secret', close: 'fixed', closesAt, counted, resultsAt: closesAt ? LATER : null } });
+            add({ stage: 'vote', rules, me: { voted }, counts: { voters }, vote: { mode: 'secret', close: 'none', closesAt, counted } });
           }
+          add({ stage: 'vote', rules, vote: { mode: 'secret', listMade: false, close: 'fixed', closesAt } });
         }
       }
     }
@@ -565,9 +602,10 @@ test('the people who move it on always get their row, and never a remind button'
     const v = progress(i, FMT);
     assert.ok(v.authorRow, `${i.person} at ${i.stage}`);
     assert.equal(v.remind, false);
-    assert.ok(v.authorRow.more.includes('tellMembers'));
-    // Only the Result, and a secret vote (its result shows by itself), have no move.
-    assert.equal(v.authorRow.move === null, i.stage === 'mandate' || (i.stage === 'vote' && i.vote.mode === 'secret'));
+    // With no result known at the Mandate there is nothing to tell the members yet.
+    assert.equal(v.authorRow.more.includes('tellMembers'), i.stage !== 'mandate' || i.vote.outcome !== null);
+    // Only the Result, and a secret vote with a plan (its result shows by itself), have no move.
+    assert.equal(v.authorRow.move === null, i.stage === 'mandate' || (i.stage === 'vote' && i.vote.mode === 'secret' && i.vote.close !== 'none'));
   }
 });
 
@@ -601,7 +639,7 @@ function everyMsg(): Msg[] {
   for (const i of ALL) {
     const v = progress(i, FMT);
     out.push(v.heading, ...v.status, ...(v.you ? [v.you] : []), ...(v.verifyLine ?? []));
-    if (v.authorRow) out.push(v.authorRow.sentence, ...(v.authorRow.disabledReason ? [v.authorRow.disabledReason] : []));
+    if (v.authorRow) out.push(...(v.authorRow.sentence ? [v.authorRow.sentence] : []), ...(v.authorRow.disabledReason ? [v.authorRow.disabledReason] : []));
     if (i.isMover) {
       for (const move of MOVES) {
         for (const facts of FACTS) {
@@ -690,12 +728,12 @@ test('a Msg turns into text through t and tn, plural forms included', () => {
 test('dates name their time zone, in the reader\'s language', () => {
   assert.equal(FMT.time(SOON), 'Fri 8 Jan, 18:00 EAT');
   assert.equal(FMT.day(PLAN_AHEAD), 'Sat 9 Jan');
-  const fr = pathwayFormat('fr', (s) => (s === 'discussion' ? 'Causes' : s), 'Africa/Nairobi');
+  const fr = pathwayFormat('fr', (s) => (s === 'discussion' ? 'Causes' : s), 'Africa/Nairobi', AT_2027);
   assert.match(fr.time(SOON), /^ven\. 8 janv\., 18:00 EAT$/);
   assert.equal(fr.quote('Réparer la pompe'), '«\u00a0Réparer la pompe\u00a0»');
   assert.equal(fr.list(['A', 'B', 'C']), 'A, B et C');
   assert.equal(fr.stage('discussion'), 'Causes');
-  assert.equal(pathwayFormat('sw', undefined, 'Africa/Nairobi').list(['A', 'B']), 'A na B');
+  assert.equal(pathwayFormat('sw', undefined, 'Africa/Nairobi', AT_2027).list(['A', 'B']), 'A na B');
   assert.equal(FMT.time('not a date'), 'not a date');
-  assert.equal(pathwayFormat('en', undefined, 'Europe/Paris').time(SOON), 'Fri 8 Jan, 16:00 CET');
+  assert.equal(pathwayFormat('en', undefined, 'Europe/Paris', AT_2027).time(SOON), 'Fri 8 Jan, 16:00 CET');
 });

@@ -31,6 +31,9 @@ export function rollFrom<P extends PaperEntry>(papers: readonly P[], voters: rea
   return roll;
 }
 
+/** Whether a roll lists a commitment more than once. The ballot's contract never does: such a list was made up on the way. */
+export const repeats = (roll: readonly bigint[]): boolean => new Set(roll).size !== roll.length;
+
 export interface Crowd {
   /**
    * Members who may vote and whose current ballot paper is on the roll. A
@@ -41,7 +44,8 @@ export interface Crowd {
   /**
    * Roll entries that should not be there: papers of people who may not
    * vote, of nobody the community lists, or an earlier paper of a member
-   * whose current one is on the roll too (one person, two ballots).
+   * whose current one is on the roll too (one person, two ballots), or an
+   * entry that is on the roll already.
    */
   strangers: number;
   /** Members who may vote and have a ballot paper, none of whose papers is on the roll. */
@@ -64,7 +68,13 @@ export function crowd(roll: readonly bigint[], papers: readonly PaperEntry[], me
   const present = new Set<string>();
   let peers = 0;
   let strangers = 0;
+  const seen = new Set<bigint>();
   for (const c of roll) {
+    if (seen.has(c)) {
+      strangers += 1;
+      continue;
+    }
+    seen.add(c);
     const who = owner.get(c);
     if (who === undefined || !eligible.has(who)) {
       strangers += 1;

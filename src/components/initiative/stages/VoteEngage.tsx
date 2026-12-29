@@ -29,6 +29,8 @@ interface VoteEngageProps {
   onSecretFacts?: (facts: BoxFacts | null) => void;
   /** Demo pages only: after the reader's open ballot went in. */
   onDemoWrote?: () => void;
+  /** Whether the reader's open ballot holds hearts that were not sent (QVFlow). */
+  onUnsentHearts?: (unsent: boolean) => void;
   /**
    * The issue page's answer on membership: false shows how to join, whatever the member list
    * says (a reader whose node does not hold the community cannot read it). Left out, the list decides.
@@ -51,7 +53,7 @@ interface VoteEngageProps {
  * The preview does pure reads, so no write path leaks past the gate.
  */
 const VoteEngage: React.FC<VoteEngageProps> = ({
-  initiativeId, communityId, communityMemberCount, onSecretFacts, onDemoWrote, member, holdsCommunity = true, communityName: givenName,
+  initiativeId, communityId, communityMemberCount, onSecretFacts, onDemoWrote, onUnsentHearts, member, holdsCommunity = true, communityName: givenName,
 }) => {
   const { t, tn } = useI18n();
   const navigate = useNavigate();
@@ -97,7 +99,7 @@ const VoteEngage: React.FC<VoteEngageProps> = ({
         </Banner>
       ) : (
         <StageGate communityId={communityId} stage="vote" issueId={initiativeId} voteMode={voteMode} pathway>
-          <VoteStage initiativeId={initiativeId} communityMemberCount={communityMemberCount} communityId={communityId} onSecretFacts={onSecretFacts} onDemoWrote={onDemoWrote} />
+          <VoteStage initiativeId={initiativeId} communityMemberCount={communityMemberCount} communityId={communityId} onSecretFacts={onSecretFacts} onDemoWrote={onDemoWrote} onUnsentHearts={onUnsentHearts} />
         </StageGate>
       )}
       {!canVote && (

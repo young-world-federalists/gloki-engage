@@ -5,7 +5,7 @@ import { cosign, paths, rules, withdrawCosign, type Draft } from '../../../servi
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { useDemoLink } from '../../../hooks/useDemoMode';
 import { useI18n, useT } from '../../../i18n';
-import { CopyBox, Section, errorText, whenText } from '../shared';
+import { CopyBox, Section, errorText, isUnsure, whenText } from '../shared';
 import { removesCosignatures } from './carry';
 import Signer from './Signer';
 import Standing from './Standing';
@@ -55,10 +55,14 @@ const Sign: React.FC<{ draft: Draft; me: string; onChanged: () => void }> = ({ d
     if (worked.current && !busy && document.activeElement === document.body) button.current?.focus({ preventScroll: true });
     worked.current = busy;
   }, [busy]);
-  const [failed, setFailed] = useState<unknown>();
+  /** `wanted`: whether the reader would have signed, had it worked. */
+  const [failed, setFailed] = useState<{ error: unknown; wanted: boolean }>();
   // What was just done, until the drafts are read again (a new object then).
   const [done, setDone] = useState<{ on: Draft; signed: boolean } | null>(null);
   const signed = done?.on === draft ? done.signed : cosignedBy(draft, me);
+
+  // After a lost answer the drafts are read again: once they show what was asked for, it went through.
+  const settled = !!failed && isUnsure(failed.error) && signed === failed.wanted;
 
   const act = async () => {
     setBusy(true);
@@ -73,7 +77,7 @@ const Sign: React.FC<{ draft: Draft; me: string; onChanged: () => void }> = ({ d
       onChanged();
     } catch (error) {
       console.error('[Pilot] could not change a co-signature', error);
-      setFailed(error);
+      setFailed({ error, wanted: !signed });
       // Also as a toast: if the draft was revised meanwhile, this block goes away when the drafts are read again.
       toast.show({ message: errorText(t, error), tone: 'error', durationMs: 8000 });
       onChanged();
@@ -94,8 +98,8 @@ const Sign: React.FC<{ draft: Draft; me: string; onChanged: () => void }> = ({ d
           {t('pilot.write.cosignNote', 'Co-signing says that this draft deserves a place on the ballot. Every member can see your name and country beside it.')}
         </p>
       )}
-      {failed !== undefined && (
-        <Banner tone="error" title={t('pilot.write.cosignFailed', 'That did not work')}>{errorText(t, failed)}</Banner>
+      {failed && !settled && (
+        <Banner tone="error" title={isUnsure(failed.error) ? undefined : t('pilot.write.cosignFailed', 'That did not work')}>{errorText(t, failed.error)}</Banner>
       )}
       <Button ref={button} variant={signed ? 'secondary' : 'primary'} size="lg" fullWidth loading={busy} onClick={() => void act()}>
         {busy

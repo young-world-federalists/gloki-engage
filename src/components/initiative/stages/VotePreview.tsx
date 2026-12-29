@@ -7,7 +7,7 @@ import { getComments, getCommentVotes } from '../../collaboration/flows/discussi
 import { rankCauses, type CauseRank } from '../../../utils/causes';
 import { useAppSelector } from '../../../store/hooks';
 import { useT } from '../../../i18n';
-import { FactList, UserIdentity } from '../../shared';
+import { Button, FactList, UserIdentity } from '../../shared';
 import { displayNameFor } from '../../../utils/displayName';
 import CauseLine from '../CauseLine';
 import ImpactAssessmentCard from '../ImpactAssessmentCard';
@@ -61,6 +61,8 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const profiles = useAppSelector((s) => s.communities.profiles);
 
+  // The first read failed: said as that, never as nothing to show.
+  const [unread, setUnread] = useState(false);
   const [qv, setQv] = useState<Record<string, QvProposal>>({});
   const [approval, setApproval] = useState<Record<string, ApprovalProposal>>({});
   const [results, setResults] = useState<Record<string, number>>({});
@@ -108,6 +110,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
         ofMembers ? getAllocations(serverUrl, publicKey, voteRef.contractId) : Promise.resolve(null),
       ]);
       setAllocations((ballots as Allocations | null) ?? null);
+      setUnread(false);
       setQv((p as Record<string, QvProposal>) || {});
       setResults((r as Record<string, number>) || {});
       if (ap) setApproval(ap as Record<string, ApprovalProposal>);
@@ -116,7 +119,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
         setCauses(rankCauses(comments, votes));
       }
       setAssessments((ia as ImpactAssessment[]) || []);
-    } catch (err) { console.error('VotePreview fetch failed:', err); }
+    } catch (err) { console.error('VotePreview fetch failed:', err); setUnread(true); }
   }, [serverUrl, publicKey, initiativeId, readSecretLink, ofMembers]);
 
   useLoadWhenReady(fetchData);
@@ -164,6 +167,14 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
     return (
       <div className={styles.preview}>
         <p className={styles.previewHead}>{t('pathway.vote.planUnreadable', 'We could not read how this vote was set up, so no ballot is shown. Try again, or reload the page.')}</p>
+      </div>
+    );
+  }
+  if (unread && list.length === 0) {
+    return (
+      <div className={styles.preview}>
+        <p className={styles.previewHead}>{t('pathway.vote.readFailed', 'We could not read this just now. Check your connection and try again.')}</p>
+        <div><Button variant="secondary" size="sm" onClick={() => void fetchData()}>{t('common.retry', 'Try again')}</Button></div>
       </div>
     );
   }

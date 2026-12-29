@@ -1,7 +1,7 @@
 // SecretBallot.sol on a real node: a roll the organizer writes and the first poll closes, three
 // polls, ballots handed in by an agent that is not a voter, the count, and everything the
-// contract must refuse.
-import { agent, ok, refused, eq, finish } from './lib.mjs';
+// contract must refuse. Then a vote of 150 ballots, read back page by page as the app reads it.
+import { Ibc, agent, ok, refused, eq, finish } from './lib.mjs';
 import { ARTIFACTS, CONTRACT, ballotSource } from '../ballot-box/source.mjs';
 import * as B from '../../src/services/ballot/index.ts';
 import { newTestBeacon } from '../../src/services/ballot/testBeacon.ts';
@@ -46,6 +46,7 @@ await refused('a key outside the field', 'Not an identity key', () => org.write(
 await refused('two commitments passed off as a key', 'Not an identity key', () => org.write(id, 'add_voters', { key_xs: [B.commitmentOf(identities[0]).toString()], key_ys: [B.commitmentOf(identities[1]).toString()] }));
 await ok('the organizer writes three voters, and the contract\'s Merkle root matches the device\'s', async () => eq(await org.write(id, 'add_voters', keysOf(identities.slice(0, 3))), B.rollOf(identities.slice(0, 3).map(B.commitmentOf)).root.toString()));
 await refused('a key that is on the roll already', 'already on the roll', () => org.write(id, 'add_voters', keysOf([identities[3], identities[0]])));
+await refused('a roll with the same voter twice in one write', 'already on the roll', () => org.write(id, 'add_voters', keysOf([identities[3], identities[3]])));
 const roll3 = B.rollOf((await box.read(id, 'get_roll_commitments')).map(BigInt));
 await ok('the roll reads back as commitments, and names nobody', async () => { eq(roll3.members.map(String), identities.slice(0, 3).map((i) => B.commitmentOf(i).toString())); const r = await box.read(id, 'get_roll'); eq(r.root, roll3.root.toString()); eq(await box.read(id, 'subject'), '0x' + 'ab'.repeat(32)); return { size: r.size, depth: r.depth }; });
 
@@ -182,6 +183,47 @@ await ok('forty keys go on the roll in one write, then five more, and the root m
   eq((await org.read(big, 'get_roll_commitments')).length, 45);
 });
 await refused('the key of the secret everyone knows (the point 0, 1) goes on no roll', 'Not an identity key', () => org.write(big, 'add_voters', { key_xs: ['0'], key_ys: ['1'] }));
+
+console.log('-- a vote of 150 ballots, read back by a reader who signs nothing (a few minutes: 150 proofs)');
+// The node gives an unsigned read a tenth of the gas of a signed one, so a page that is too long fails.
+// The page size is the app's own (ledgerBallots), and five options make a ballot of a usual size.
+const PAGE = Number(readFileSync(new URL('../../src/services/contracts/secretBallot.ts', import.meta.url), 'utf8').match(/^const PAGE_SIZE = (\d+);/m)?.[1]);
+const crowd = await org.deploy({ name: CONTRACT, ...compiled, constructor: { title_: 'Full ballot', subject_: '0x' + 'ef'.repeat(32) }, source });
+await org.setPublic(crowd, true); // as the app deploys a ballot
+await guestJoin(box, org, crowd);
+const unsigned = (method, values) => Ibc.publicRead(org.url, org.agent, crowd, method, values);
+const voters = Array.from({ length: 150 }, () => B.voterIdentityFor(B.newVoterSecret(), GROUP));
+for (let i = 0; i < voters.length; i += 40) await org.write(crowd, 'add_voters', keysOf(voters.slice(i, i + 40)));
+const crowdRoll = B.rollOf(voters.map(B.commitmentOf));
+const crowdCloses = now() + 3600;
+const crowdId = Number(await org.write(crowd, 'open_poll', { question: 'Which proposals?', kind: 'approval', labels: ['1', '2', '3', '4', '5'], credits: 0, min_roll: 3, times: [crowdCloses, crowdCloses + 7200], timelock: JSON.stringify({ ...timelock, round: B.firstRoundFrom(chain, crowdCloses + MARGIN) }) }));
+const crowdPoll = B.pollOf(crowdId, await org.read(crowd, 'get_poll', { poll_id: crowdId }));
+const commitments = [];
+await ok('150 ballots go in', async () => {
+  for (const identity of voters) {
+    const made = await makeWith(identity, crowdRoll, crowdPoll, [1, 0, 1, 0, 1]);
+    await box.write(crowd, 'cast', B.castValues(made.ballot));
+    commitments.push(B.toHex(made.ballot.commitment));
+  }
+  return commitments.length;
+});
+await ok(`every ballot comes back in order, in pages of ${PAGE} (the app's page size)`, async () => {
+  if (!PAGE) throw new Error('PAGE_SIZE not found in secretBallot.ts');
+  eq(commitments.length, 150, 'ballots that went in');
+  const all = [];
+  for (let first = 1; ; first += PAGE) {
+    const page = await unsigned('get_ballots', { poll_id: crowdId, first, limit: PAGE });
+    all.push(...B.castBallotsOf(page, first));
+    if (page.length < PAGE) break;
+  }
+  eq(all.map((b) => b.number), commitments.map((_, i) => i + 1));
+  eq(all.map((b) => B.toHex(b.commitment)), commitments);
+  return { ballots: all.length };
+});
+await ok('and the whole vote comes back in the one unsigned read a voter\'s page makes', async () => {
+  const v = await unsigned('get_vote', { poll_id: crowdId });
+  eq([v.commitments.length, v.ballots.length], [150, 150]);
+});
 
 await B.shutdownProver();
 finish(org, outsider, helper, box);

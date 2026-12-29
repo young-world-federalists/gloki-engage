@@ -10,7 +10,7 @@ import { getCountryName } from '../../../utils/countries';
 import { Banner, Button, useToast } from '../../shared';
 import { publicLink } from '../result/publicLink';
 import { publisherLine, standingOf } from '../result/site';
-import { CheckRow, CopyBox, LoadState, Person, Section, useLoad, type Loaded } from '../shared';
+import { CheckRow, CopyBox, LoadState, Person, Section, isUnsure, useLoad, type Loaded } from '../shared';
 import { previewCredits } from './credits';
 import Fold from './Fold';
 import { usePassed } from './usePassed';
@@ -68,7 +68,7 @@ const Preview: React.FC<{ frozen: Draft[]; missing: boolean; members: Member[]; 
   const { ref, round, reload } = useRound();
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ message: string; next: string } | null>(null);
+  const [error, setError] = useState<{ message: string; next: string | null } | null>(null);
   const waitUntil = Date.parse(round.settings.voteCloses) + CHOOSING_MS;
   const waited = usePassed(waitUntil);
   const { credits, declined, pending } = previewCredits(members, choices, frozen);
@@ -89,7 +89,8 @@ const Preview: React.FC<{ frozen: Draft[]; missing: boolean; members: Member[]; 
       else {
         setError({
           message: organizerErrorText(t, err),
-          next: after
+          // After a lost answer it may still come: only looking again says so, and the message does.
+          next: isUnsure(err) && after ? null : after
             ? t('pilot.organize.publish.notDone', 'The result is not public yet. You can try again.')
             : t('pilot.organize.publish.unsure', 'We could not check whether it was published. Load this page again before you try once more.'),
         });

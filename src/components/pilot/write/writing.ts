@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { rules, type Draft, type RoundComment } from '../../../services/pilot';
+import { rules, type Draft, type DraftText, type RoundComment } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { useAppSelector } from '../../../store/hooks';
 import { useLoad, type Loaded } from '../shared';
@@ -100,6 +100,13 @@ export function useKeptText(name: string, start: KeptText) {
 }
 
 // ─── Drafts ─────────────────────────────────────────────────────────────────
+
+export const sameText = (a: DraftText, b: DraftText): boolean => rules.joinDraftText(a) === rules.joinDraftText(b);
+
+/** A draft of this person's that the round has already, word for word: its answer got lost, and the text stayed on this device. */
+export const savedTwin = (drafts: Draft[], me: string, words: DraftText): Draft | undefined => (
+  rules.currentDrafts(drafts).find((d) => rules.sameAgent(d.author, me) && sameText(d, words))
+);
 
 /**
  * The draft of each chain that counts: the newest, or once there is a ballot

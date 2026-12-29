@@ -2,7 +2,7 @@
 // and what to know first (moveEffects), when voting closes, who can see the
 // votes, then the move. The order of writes is 5.5.3's:
 //   1. the ballot from ruleBallot with the rules in force, members read fresh;
-//   2. `vote_plan` (silent);
+//   2. `vote_plan` (silent), unless the issue is at the Vote by now;
 //   3. `set_stage('vote')` (the mover's passkey);
 //   4. the ballot again: if backings changed in between, rewrite it once;
 //   5. append `stage_log` (a failure never undoes the move; the panel says so).
@@ -25,8 +25,12 @@ import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { fetchCommunityMembers, setInitiativeStage } from '../../../store/slices/communitiesSlice';
 import { holdContract } from '../../collaboration/flows/shared/useContractSync';
 import { getMemberTimes } from '../../../services/contracts/glokiEngageCommunity';
-import { appendStageLog, readIssuePlans, saveBallotOnce, saveVotePlan } from '../../../services/contracts/issuePlan';
+import { PlanRefused, appendStageLog, readIssuePlans, saveBallotOnce, saveVotePlan, settleStart } from '../../../services/contracts/issuePlan';
+import { MAX_SECRET_SOLUTIONS, SetUpStopped } from '../../../services/contracts/ballotSetup';
 import { secretVoteOffered } from '../../../services/secretVote';
+import { withVoteLock } from '../../../services/setupRuns';
+import { farCloseDays } from '../../../services/pathway/farClose';
+import { voteNow } from '../../../services/pathway/voteClock';
 import { pageStatus } from '../../../services/liveSync';
 import { isDemoDataMode } from '../../../services/dataMode';
 import { voteRules, VOTE_DEFAULT_DAYS, VOTE_MIN_HOURS } from '../../../services/pathway/decisions';
@@ -38,10 +42,11 @@ import { recentAmong } from '../../../services/pathway/voters';
 import { BOX, MOVING, VOTERS, msgText } from '../../../services/pathway/progressMessages';
 import type { StartVoteSheetProps, VotePlan } from '../../../types/pathway';
 import { Button, Modal } from '../../shared';
+import FarCloseCheck from '../FarCloseCheck';
 import DateChips from './DateChips';
 import { inDaysAtHour, pickedMoment, type DateChip, type DatePick } from './dates';
 import { moveIssue, readSolutions, readSolutionTexts, shortWords } from './reads';
-import { clearOwnMove, markOwnMove, moveFailure, type MoveFailure } from './moving';
+import { clearOwnMove, isLater, markOwnMove, moveFailure, type MoveFailure } from './moving';
 import type { NowNextState } from './useProgressInput';
 import styles from './nowNext.module.scss';
 import { inTap } from '../../../services/ibc';
@@ -86,7 +91,7 @@ interface Fresh {
 /** How many of `members` joined in the last 7 days; null when their join times could not be read. */
 async function recentJoiners(communityId: string, members: string[]): Promise<number | null> {
   try {
-    return recentAmong(members, await getMemberTimes(communityId), Date.now());
+    return recentAmong(members, await getMemberTimes(communityId), voteNow());
   } catch (err) {
     console.error('[NowNext] join times not read:', err);
     return null;
@@ -124,7 +129,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
   const offered = secretVoteOffered();
   const demo = isDemoDataMode();
 
-  const [openedAt] = useState(() => Date.now());
+  const [openedAt] = useState(voteNow);
   // A short issue: when a vote started at `closeFrom` closes. Moved along at the press of the button.
   const [closeFrom, setCloseFrom] = useState(openedAt);
   const soonest = short ? voteCloseFor(short, closeFrom) : null;
@@ -189,6 +194,13 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
   const closeMissing = (fixed || !!short) && typeof moment !== 'string';
   const secretWaits = mode === 'secret' && secretReady === false;
   const label = msgText(t, tn, MOVING.label('startVote'));
+  // A ballot this long can be voted on openly only.
+  const tooManyForSecret = mode === 'secret' && (fresh?.ballot.ballot.length ?? 0) > MAX_SECRET_SOLUTIONS;
+  const tooManyText = t('pathway.voteSetup.tooMany', 'A secret vote can have at most {n} solutions, and this one would have {m}.', { n: MAX_SECRET_SOLUTIONS, m: fresh?.ballot.ballot.length ?? 0 });
+  // A closing time months away may be a slip, and it can only move later: it is asked about first.
+  const farDays = typeof moment === 'string' && !tooSoon ? farCloseDays(moment, openedAt) : null;
+  const [farFor, setFarFor] = useState<string | null>(null);
+  const farUnsure = farDays !== null && farFor !== moment;
 
   const tooSoonText = (soonestNow: string): string =>
     t('council.p.vote.tooSoon', 'Pick a time no earlier than {date}.', { date: format.time(soonestNow) });
@@ -207,8 +219,10 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
   };
 
   // The plan written for this try, to tell our own move from another mover's after an unsure answer.
-  const pending = useRef<{ first: Fresh; plan: VotePlan } | null>(null);
-  const [otherMoved, setOtherMoved] = useState(false);
+  const pending = useRef<{ first: Fresh; plan: VotePlan; before: string | null } | null>(null);
+  const [otherSaid, setOtherSaid] = useState(false);
+  // Also when the page hears of it while this sheet is open, unless it is this try's own move that it hears of.
+  const otherMoved = otherSaid || (!busy && !failure && isLater(state.snapshot.liveStage, 'proposals'));
 
   /**
    * Steps 4 and 5, once the issue is at the Vote by this mover's hand. `held` lets go of the
@@ -222,16 +236,22 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
     let logSaved = true;
     try {
       try {
+        // Someone who started at the same moment may have written their plan over this one.
+        await settleStart(serverUrl, publicKey, issueId, made, null, true);
+      } catch (err) {
+        console.error('[NowNext] plan check after the move failed:', err);
+      }
+      try {
         const second = await freshBallot(() => Promise.resolve(first.members), serverUrl, publicKey, issueId, false);
         if (!sameBallot(first.ballot, second.ballot)) {
-          plan = await saveBallotOnce(serverUrl, publicKey, issueId, second.ballot, new Date().toISOString());
+          plan = await saveBallotOnce(serverUrl, publicKey, issueId, second.ballot, new Date(voteNow()).toISOString());
         }
       } catch (err) {
         // Every app checks the left-off solutions again (checkPlan) and flags one that met the rule.
         console.error('[NowNext] ballot check after the move failed:', err);
       }
       try {
-        await appendStageLog(serverUrl, publicKey, issueId, { stage: 'vote', at: new Date().toISOString(), by: publicKey });
+        await appendStageLog(serverUrl, publicKey, issueId, { stage: 'vote', at: new Date(voteNow()).toISOString(), by: publicKey });
       } catch (err) {
         console.error('[NowNext] stage log append failed:', err);
         logSaved = false;
@@ -246,11 +266,34 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
     onDone();
   };
 
+  /** The issue is at a later step by someone else's hand: nothing more to do here. */
+  const sayOtherMoved = async (stage: Parameters<typeof format.stage>[0]) => {
+    clearOwnMove(issueId);
+    pending.current = null;
+    setFailure(null);
+    setOtherSaid(true);
+    await state.snapshot.refresh();
+    pageStatus.say(t('pathway.nowNext.otherMoved', 'Someone else already moved it to {stage}.', { stage: format.stage(stage) }));
+  };
+
   const start = async () => {
     if (!serverUrl || !publicKey || !input || !whoKnown || busy) return;
     setBusy(true);
     setFailure(null);
     setRefused(null);
+    try {
+      // One tab of this browser at a time: a second one would write its plan over the first one's.
+      await withVoteLock(issueId, startNow);
+    } catch (err) {
+      if (!(err instanceof SetUpStopped)) throw err;
+      setRefused(t('pathway.voteSetup.startingElsewhere', 'This vote is being started in another tab of this browser. Finish it there, or close that tab and try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startNow = async () => {
+    if (!serverUrl || !publicKey) return;
     // From the plan to the log, the issue's reads wait on this page: it reads once, after them.
     let release: (() => void) | null = null;
     try {
@@ -265,7 +308,11 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
         setFailure({ text: why.unsure ? t('pathway.nowNext.ballotUnread', 'We could not read the solutions just now. Nothing was changed. Try again.') : why.text, unsure: false });
         return;
       }
-      const startsAt = Date.now();
+      if (mode === 'secret' && first.ballot.ballot.length > MAX_SECRET_SOLUTIONS) {
+        setFresh({ ...first, labels: fresh?.labels ?? {} });
+        return;
+      }
+      const startsAt = voteNow();
       let closesAt = typeof moment === 'string' ? moment : null;
       if (short) {
         // The time as it is now, not as it was when the sheet opened: what was chosen may have become too soon.
@@ -281,6 +328,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
       const made = makeVotePlan({
         mode, rules, closesAt, setAt: new Date(startsAt).toISOString(), setBy: publicKey, ballot: first.ballot,
         ...(membersVote ? { who: 'members' as const, listed: first.members.length, ...(first.recent !== null ? { recent: first.recent } : {}) } : {}),
+        ...(!membersVote && state.canVoteIds ? { couldVote: state.canVoteIds.length } : {}),
       });
       if (!made.ok) {
         setRefused(refusalText(made.why));
@@ -288,62 +336,74 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
       }
       // 2. The plan, silently; a plan left by a failed move is rewritten on the next try.
       release = holdContract(issueId);
+      let before: string | null;
       try {
-        await saveVotePlan(serverUrl, publicKey, issueId, made.plan);
+        before = await saveVotePlan(serverUrl, publicKey, issueId, made.plan);
       } catch (err) {
+        if (err instanceof PlanRefused && err.why !== 'unreadable') {
+          // At the Vote already: by an earlier try of this sheet whose answer was lost, or by someone else.
+          release();
+          release = null;
+          await whoseStart();
+          return;
+        }
         const why = moveFailure(err, t);
         setFailure({ text: why.unsure ? t('pathway.nowNext.planUnsaved', 'The vote could not be set up just now. Nothing was moved. Try again.') : why.text, unsure: false });
         return;
       }
-      pending.current = { first, plan: made.plan };
+      pending.current = { first, plan: made.plan, before };
       // 3. The move (passkey).
       try {
         markOwnMove(issueId, 'vote');
         await moveIssue(serverUrl, publicKey, issueId, 'vote');
       } catch (err) {
         clearOwnMove(issueId);
-        setFailure(moveFailure(err, t));
+        // Someone else's start may be what stopped this one: their plan is put back then.
+        const whose = await settleStart(serverUrl, publicKey, issueId, made.plan, before, false).catch(() => 'none' as const);
+        if (whose === 'other') await sayOtherMoved('vote');
+        else setFailure(moveFailure(err, t));
         return;
       }
       // 4 and 5.
       await finish(first, made.plan, release);
     } finally {
       release?.();
-      setBusy(false);
     }
   };
 
   // "Check again" after an unsure answer: at the Vote with this try's plan, the start went through.
-  const checkAgain = async () => {
-    if (!serverUrl || !publicKey || busy) return;
-    setBusy(true);
+  const whoseStart = async () => {
+    if (!serverUrl || !publicKey) return;
     try {
-      const now = await readIssuePlans(serverUrl, publicKey, issueId);
       const mine = pending.current;
-      if (now.stage === 'vote' && mine && now.vote.kind === 'plan' && now.vote.plan.setAt === mine.plan.setAt && now.vote.plan.setBy === mine.plan.setBy) {
+      if (mine && (await settleStart(serverUrl, publicKey, issueId, mine.plan, mine.before, false)) === 'mine') {
         setFailure(null);
-        await finish(mine.first, now.vote.plan);
+        await finish(mine.first, mine.plan);
         return;
       }
+      const now = await readIssuePlans(serverUrl, publicKey, issueId);
       if (now.stage && now.stage !== 'proposals') {
-        clearOwnMove(issueId);
-        setFailure(null);
-        setOtherMoved(true);
-        await state.snapshot.refresh();
-        pageStatus.say(t('pathway.nowNext.otherMoved', 'Someone else already moved it to {stage}.', { stage: format.stage(now.stage) }));
+        await sayOtherMoved(now.stage);
         return;
       }
       setFailure(null);
       setReadTurn((n) => n + 1);
     } catch (err) {
       setFailure(moveFailure(err, t));
+    }
+  };
+  const checkAgain = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await whoseStart();
     } finally {
       setBusy(false);
     }
   };
 
   const refusal = effects?.refusal ? msgText(t, tn, effects.refusal) : null;
-  const ready = !otherMoved && whoKnown && !!effects && !refusal && !closeMissing && !tooSoon && !secretWaits;
+  const ready = !otherMoved && whoKnown && !!effects && !refusal && !closeMissing && !tooSoon && !secretWaits && !tooManyForSecret && !farUnsure;
   const preview = typeof moment === 'string' && !tooSoon
     ? msgText(t, tn, fixed ? BOX.voteCloses(format.time(moment)) : BOX.votePlannedClose(format.time(moment)))
     : null;
@@ -415,6 +475,9 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
           error={tooSoon ? (soonest !== null ? tooSoonText(soonest) : fixed ? t('pathway.nowNext.closeTooSoon', 'Pick a time at least 24 hours from now.') : t('pathway.nowNext.closeInPast', 'Pick a time after now.')) : null}
           disabled={busy}
         />
+        {farDays !== null && typeof moment === 'string' && (
+          <FarCloseCheck days={farDays} date={format.time(moment)} checked={farFor === moment} onChange={(on) => setFarFor(on ? moment : null)} disabled={busy} />
+        )}
         <fieldset className={styles.section} disabled={busy}>
           <legend className={styles.sectionHeading}>{t('pathway.nowNext.whoSees', 'Who can see the votes')}</legend>
           <label className={styles.option}>
@@ -430,6 +493,7 @@ function Body({ issueId, communityId, onDone, onClose, onStarted, secretChoice, 
             </span>
           </label>
           {!offered && <p className={styles.sheetNote}>{secretWhyNot}</p>}
+          {tooManyForSecret && <p className={styles.errorNote} role="alert">{tooManyText}</p>}
           {mode === 'secret' && secretChoice}
         </fieldset>
         <p className={styles.warningNote}>{msgText(t, tn, MOVING.noReturn())}</p>

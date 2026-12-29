@@ -36,6 +36,7 @@ import { coded, errorCode, isUnreachable, isWrongTime } from './errorText';
 import { CLIENT_FIRST_DELAY_MS, reconnectPacer, visibilityCatchUp } from './liveSync';
 import { readGates } from './readGate';
 import { withTimeLimit } from '../utils/timeLimit';
+import { approveInTime, checkTimeLeft } from './approvalDeadline';
 
 /** Where a contract lives: a node, and the agent there whose copy is read. */
 export interface ContractHost {
@@ -396,14 +397,14 @@ function sayFor(request: ApprovalRequest): string | undefined {
 }
 
 /** Opens the node's approval page for `request`: in the page opened in the tap, or from a click (see Approvals). */
-async function askNode(a: IbcApp, request: ApprovalRequest, purpose?: ApprovalPurpose): Promise<ApprovalResult> {
+async function askNode(a: IbcApp, request: ApprovalRequest, purpose?: ApprovalPurpose, timeLeft?: () => number): Promise<ApprovalResult> {
   stillActing(a);
   const say = sayFor(request);
   const sent = { ...request, appKey: appKeyOf(a), appName: APP_NAME, ...pageHints(a), ...(say ? { say } : {}) };
   const popup = takeOpenedPage();
   return sameApprover(a, popup
-    ? await (approve as unknown as ApproveWith)(a.node, sent, { popup })
-    : await approval(() => approve(a.node, sent as Parameters<typeof approve>[1]), purpose));
+    ? await approveInTime(() => (approve as unknown as ApproveWith)(a.node, sent, { popup }), timeLeft, popup)
+    : await approval(() => approveInTime(() => approve(a.node, sent as Parameters<typeof approve>[1]), timeLeft), purpose));
 }
 
 // How many writes to each contract the stream has told of. A read that others
@@ -952,17 +953,20 @@ export async function write(
   contract: string,
   method: string,
   values: Record<string, unknown> = {},
-  { at, guest, purpose, ask = false, quiet = false }: CallOptions & {
+  { at, guest, purpose, ask = false, quiet = false, timeLeft }: CallOptions & {
     guest?: { host: ContractHost } & ContractSource;
     purpose?: ApprovalPurpose;
     /** The node is known to ask about this function: open its page at once, inside the click that called this. */
     ask?: boolean;
     /** Never open the node's page: throw instead, for a write with no click behind it. */
     quiet?: boolean;
+    /** The ms left in which this may be sent (approvalDeadline.ts). */
+    timeLeft?: () => number;
   } = {},
 ): Promise<unknown> {
   const a = connected();
   if (guest && !(await holds(contract))) await join(contract, guest.host, guest, { guest: true, quiet });
+  checkTimeLeft(timeLeft);
   // A silent write resolves once its event came, so it is counted (writesSeen);
   // after the node's page, it may come later (see unsettled).
   const before = writesSeen(contract);
@@ -991,7 +995,7 @@ export async function write(
         }
       }
     }
-    const { reply, error } = await askNode(a, { type: 'call', contract, method, values, ...(at ? { at } : {}) }, purpose);
+    const { reply, error } = await askNode(a, { type: 'call', contract, method, values, ...(at ? { at } : {}) }, purpose, timeLeft);
     if (typeof error === 'string' && error) throw new Error(error);
     return reply;
   } catch (err) {

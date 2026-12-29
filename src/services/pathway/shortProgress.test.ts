@@ -20,7 +20,9 @@ const T: Timetable = {
 const BEFORE = '2027-01-05T09:00:00.000Z';
 const AFTER = '2027-01-08T16:00:00.000Z';
 const LATE = '2027-01-15T16:00:00.000Z';
-const FMT = shortFormat(pathwayFormat('en', undefined, 'Africa/Nairobi'), (_key, en) => en ?? '');
+/** The dates here are of 2027, read in 2027: a date of the current year names no year. */
+const AT_2027 = () => Date.parse('2027-06-01T00:00:00Z');
+const FMT = shortFormat(pathwayFormat('en', undefined, 'Africa/Nairobi', AT_2027), (_key, en) => en ?? '');
 const AGREE = 'Fri 8 Jan, 18:00 EAT';
 const VOTE = 'Fri 15 Jan, 18:00 EAT';
 
@@ -133,8 +135,8 @@ test('Problem, the starter and a co-author: their count, and why the button wait
       assert.equal(v.remind, false);
       assert.equal(v.action, 'second');
     }
-    assert.equal(say(own.authorRow!.sentence), 'Only you can move this issue to the next step.');
-    assert.equal(say(co.authorRow!.sentence), 'Only you and Amina Wanjiru can move this issue to the next step.');
+    assert.equal(say(own.authorRow!.sentence!), 'Only you can move this issue to the next step.');
+    assert.equal(say(co.authorRow!.sentence!), 'Only you and Amina Wanjiru can move this issue to the next step.');
     assert.deepEqual(own.authorRow!.more, ['moveDate', 'editProblem', 'addMover', 'tellMembers']);
     assert.deepEqual(co.authorRow!.more, ['moveDate', 'editProblem', 'tellMembers']);
   }
@@ -336,7 +338,7 @@ test('Start the vote waits for its date, then does what it does on any issue', (
 test('step names and "or" in the reader\'s language', () => {
   const steps = ['problem', 'discussion', 'proposals', 'vote', 'mandate'] as const;
   assert.deepEqual(steps.map((s) => FMT.stage(s)), ['Problem', 'Solutions', 'Solutions', 'Vote', 'Result']);
-  const plain = pathwayFormat('en', undefined, 'Africa/Nairobi');
+  const plain = pathwayFormat('en', undefined, 'Africa/Nairobi', AT_2027);
   assert.equal(FMT.time(T.agreeBy), plain.time(T.agreeBy));
   assert.equal(FMT.quote('x'), plain.quote('x'));
   assert.equal(eitherOf(['Amina'], 'en'), 'Amina');
@@ -394,5 +396,5 @@ test('planned dates: a day each, with the time where two fall on one day in the 
   const oneDay = ['2027-01-08T07:00:00.000Z', '2027-01-08T15:00:00.000Z', '2027-01-09T15:00:00.000Z'];
   assert.deepEqual(plannedDays(oneDay, FMT), ['Fri 8 Jan, 10:00 EAT', AGREE, 'Sat 9 Jan']);
   // The same moments on two days somewhere else.
-  assert.deepEqual(plannedDays(oneDay.slice(0, 2), pathwayFormat('en', undefined, 'Pacific/Auckland')), ['Fri 8 Jan', 'Sat 9 Jan']);
+  assert.deepEqual(plannedDays(oneDay.slice(0, 2), pathwayFormat('en', undefined, 'Pacific/Auckland', AT_2027)), ['Fri 8 Jan', 'Sat 9 Jan']);
 });

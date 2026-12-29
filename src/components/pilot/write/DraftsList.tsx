@@ -9,7 +9,7 @@ import { Countdown, FlagStrip, LoadState, Section, whenText } from '../shared';
 import Closed from './Closed';
 import Signer from './Signer';
 import Standing from './Standing';
-import { cosignedEarlier, readKept, standingDrafts, useKeptName, useRoundList, useWritingOpen, useMe } from './writing';
+import { cosignedEarlier, readKept, savedTwin, standingDrafts, useKeptName, useRoundList, useWritingOpen, useMe } from './writing';
 import styles from './write.module.scss';
 
 const NAMES_SHOWN = 3;
@@ -92,7 +92,7 @@ const Add: React.FC<{ drafts: Draft[] }> = ({ drafts }) => {
   }
   return (
     <Button size="lg" fullWidth leftIcon={<PenLine size={18} />} onClick={() => navigate(paths.roundPath(address, 'draft/new'))}>
-      {kept ? t('pilot.write.list.continue', 'Continue your draft') : t('pilot.write.list.add', 'Write a draft')}
+      {kept && !savedTwin(drafts, me, kept) ? t('pilot.write.list.continue', 'Continue your draft') : t('pilot.write.list.add', 'Write a draft')}
     </Button>
   );
 };

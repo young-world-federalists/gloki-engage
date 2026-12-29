@@ -4,7 +4,7 @@ import { Banner, Button, Card } from '../../shared';
 import { useT } from '../../../i18n';
 import { letIn, rules, type Member } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
-import { errorText, Field, Section } from '../shared';
+import { errorText, Field, isUnsure, Section } from '../shared';
 import Fold from './Fold';
 import styles from './organize.module.scss';
 
@@ -21,7 +21,7 @@ function agentIn(text: string): string {
   }
 }
 
-type Outcome = { state: 'idle' | 'busy' | 'done' } | { state: 'failed'; message: string };
+type Outcome = { state: 'idle' | 'busy' | 'done' } | { state: 'failed'; message: string; unsure: boolean };
 
 /** One request to come in, with what became of it. */
 function useLetIn() {
@@ -36,7 +36,10 @@ function useLetIn() {
       setOutcome({ state: 'done' });
     } catch (error) {
       console.error('[Pilot] could not let a person in', error);
-      setOutcome({ state: 'failed', message: errorText(t, error) });
+      setOutcome({ state: 'failed', message: isUnsure(error)
+        // Letting in is the same done twice, and no page shows who was let in and has not come yet.
+        ? t('pilot.organize.letIn.noAnswer', 'We did not get an answer, so we do not know if they can come in. Press “Let them in” once more. Doing it twice changes nothing.')
+        : errorText(t, error), unsure: isUnsure(error) });
     }
   };
   return { outcome, run, reset: () => setOutcome({ state: 'idle' }) };
@@ -92,7 +95,7 @@ const Request: React.FC<{ agent: string; members: Member[] | undefined }> = ({ a
       </Fold>
       {outcome.state !== 'done' && (
         <Button fullWidth loading={outcome.state === 'busy'} onClick={() => void run(agent)}>
-          {outcome.state === 'failed' ? t('pilot.organize.letIn.again', 'Try again') : t('pilot.organize.letIn.yes', 'Let them in')}
+          {outcome.state === 'failed' && !outcome.unsure ? t('pilot.organize.letIn.again', 'Try again') : t('pilot.organize.letIn.yes', 'Let them in')}
         </Button>
       )}
       <div ref={outcomeBlock} tabIndex={-1} className={styles.target}><OutcomeLine outcome={outcome} /></div>

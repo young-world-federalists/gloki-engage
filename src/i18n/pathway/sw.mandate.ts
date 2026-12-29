@@ -56,7 +56,6 @@ const sw: Dictionary = {
   'pathway.mandate.backersByCountry': "Watu wanaoliunga mkono, kwa nchi",
   'pathway.mandate.allResults': "Matokeo yote",
   'pathway.mandate.read': "Soma agizo",
-  'pathway.mandate.sectionFailed': "Matokeo hayakupakia. Pakia ukurasa upya ili ujaribu tena.",
 };
 
 export default sw;

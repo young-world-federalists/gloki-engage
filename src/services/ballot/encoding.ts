@@ -100,3 +100,7 @@ export function fromBase64Url(text: string): Uint8Array {
   const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(binary, (c) => c.charCodeAt(0));
 }
+
+/** One short name for a reading: two that differ in anything have another one. Big whole numbers are read as text. */
+export const digestOf = (value: unknown): string =>
+  toHex(keccak(utf8(JSON.stringify(value, (_, v: unknown) => (typeof v === 'bigint' ? v.toString() : v)))));

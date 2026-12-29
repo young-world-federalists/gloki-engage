@@ -8,7 +8,7 @@ import type { VoteBarProps } from '../../types/pathway';
 import styles from './VoteBar.module.scss';
 
 /**
- * The send row of an open ballot (PLAN.md W1-E, O1 2.7): "Points: {used} of {pool}" over
+ * The send row of an open ballot (PLAN.md W1-E, O1 2.7): "{left} of {pool} points left" (as the ballot's header counts them) over
  * "Not secret. You cannot change it after.", and "Send my vote".
  *
  * - On a phone it is the one sticky bar of a pathway screen: `position: sticky; bottom: 0`
@@ -93,7 +93,7 @@ const VoteBar: React.FC<VoteBarProps & VoteBarExtraProps> = ({ used, pool, canSe
   const target = useSyncExternalStore(subscribeSlot, shownSlot, () => null);
   const [typing, setTyping] = useState(fieldHasFocus);
   const barRef = useRef<HTMLDivElement>(null);
-  const points = t('pathway.vote.barPoints', 'Points: {used} of {pool}', { used, pool });
+  const points = t('mechanisms.qv.pointsLeft', '{left} of {pool} points left', { left: pool - used, pool });
 
   // No submit in a bar while a keyboard is up: hidden while any field on the page has focus.
   useEffect(() => {
