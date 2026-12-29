@@ -10,7 +10,7 @@ import type { Step } from '../types/pathway';
 import { closingTime, resultDueAt, shownStage, votePlanFor } from './pathway/plan.ts';
 
 /** How long a list waits for one issue. */
-export const PATIENCE_MS = 10_000;
+const PATIENCE_MS = 10_000;
 
 /** `work`'s answer if it comes within `ms`; else null, and `late` gets the answer when it comes. A failure in time is thrown, a later one dropped. */
 export function orLater<T>(work: Promise<T>, late: (value: T) => void, ms: number = PATIENCE_MS): Promise<{ value: T } | null> {
@@ -32,6 +32,32 @@ export function orLater<T>(work: Promise<T>, late: (value: T) => void, ms: numbe
       },
     );
   });
+}
+
+/**
+ * Reads one thing at a time per key. Asked while a read is out, it reads once more after that one
+ * ends, and everyone who asks meanwhile gets that second answer: what they ask about may have
+ * changed since the first read began. So answers come in the order they were asked for, and a
+ * burst of events makes two reads at most.
+ */
+export function oneAtATime<T>(): (key: string, read: () => Promise<T>) => Promise<T> {
+  const lines = new Map<string, { now: Promise<T>; next: Promise<T> | null }>();
+  return (key, read) => {
+    const start = (work: Promise<T>): Promise<T> => {
+      const line = { now: work, next: null };
+      lines.set(key, line);
+      const done = () => {
+        if (lines.get(key) === line && !line.next) lines.delete(key);
+      };
+      work.then(done, done);
+      return work;
+    };
+    const line = lines.get(key);
+    if (!line) return start(read());
+    const again = () => start(read());
+    line.next ??= line.now.then(again, again);
+    return line.next;
+  };
 }
 
 /** An open vote's closing time, as its plan says: the same for every reader. */

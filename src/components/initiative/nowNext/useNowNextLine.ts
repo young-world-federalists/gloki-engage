@@ -7,6 +7,7 @@ import { useI18n } from '../../../i18n';
 import { progress } from '../../../services/pathway/progress';
 import { isPast, nextShown, secondsMissing } from '../../../services/pathway/moveEffects';
 import { msgText } from '../../../services/pathway/progressMessages';
+import { roundMayBeOpen } from '../../../services/homeSeen';
 import type { Msg } from '../../../types/pathway';
 import { useIssueSnapshot } from '../../../hooks/useIssueSnapshot';
 import { openWithCapital } from './moving';
@@ -29,7 +30,7 @@ export interface NowNext {
   move: boolean;
   /** An open vote's closing time (ISO), while it is ahead; a secret vote's too. */
   closesAt: string | null;
-  /** The issue is at Vote and the vote is secret, set up or not: the same for every reader, voted or not. */
+  /** The issue is at Vote and the vote is secret, set up or not, or it is a pilot round before its close: the same for every reader, voted or not. */
   secret: boolean;
 }
 
@@ -61,7 +62,8 @@ function useLineOf(state: ReturnType<typeof useProgressInput>): NowNext | null {
   const moveLine = (text: string): NowNext => ({ text, turn: true, move: true, closesAt: null, secret });
   // A pilot round is an issue on the network, and nothing of the pathway applies to it.
   if (state.status === 'ready' && properties.pilot_round) {
-    return line(t('council.f.issue.isRound', 'This is a round. It runs on its own page.'));
+    // Its two secret ballots may be open, for all this card knows.
+    return { ...line(t('council.f.issue.isRound', 'This is a round. It runs on its own page.')), secret: roundMayBeOpen(properties.pilot_round, Date.parse(input?.now ?? '')) };
   }
   if (state.status !== 'ready' || !input || input.stage === 'mandate') return null;
   const view = progress(input, format);

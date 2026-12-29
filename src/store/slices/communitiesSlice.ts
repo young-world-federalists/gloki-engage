@@ -22,7 +22,8 @@ import { registerInitiativeHost } from '../../services/contracts/glokiEngageInit
 import { readDigitalAgentProfile } from '../../components/identity/agent/digitalAgentContract';
 import { isDemoDataMode } from '../../services/dataMode';
 import { timetableOf, type Timetable } from '../../services/pathway/shortPath';
-import { orLater, stageAndClose } from '../../services/issueReads';
+import { oneAtATime, orLater, stageAndClose } from '../../services/issueReads';
+import { isFirstHome, type IssueHomes } from '../../services/contracts/issueListing';
 import { safePhoto } from '../../utils/safePhoto';
 import type { RootState } from '../index';
 import { rememberPerson } from '../../services/people/pointers';
@@ -45,6 +46,7 @@ interface CommunitiesState {
   communityActiveMembers: Record<string, number>; // contractId -> active member count (last N days)
   communityActiveMembersRead: Record<string, boolean>; // contractId -> that count was read, not taken from the member list
   initiativeStages: Record<string, string>; // initiativeContractId -> stage ('problem' | 'discussion' | 'proposals' | 'vote' | 'mandate' | '_unknown')
+  initiativeStageAsk: Record<string, number>; // initiativeContractId -> which read its stage is from (a later read has a higher number)
   initiativeShort: Record<string, boolean>; // initiativeContractId -> it carries a timetable (three steps, not five); absent until its properties were read
   initiativeTimetables: Record<string, Timetable>; // initiativeContractId -> a short issue's dates, as last read with its stage
   initiativeResultDue: Record<string, string | null>; // initiativeContractId -> when its vote's result shows by itself, null when it will not; absent while not read at this stage
@@ -68,6 +70,7 @@ const initialState: CommunitiesState = {
   communityActiveMembers: {},
   communityActiveMembersRead: {},
   initiativeStages: {},
+  initiativeStageAsk: {},
   initiativeShort: {},
   initiativeTimetables: {},
   initiativeResultDue: {},
@@ -143,6 +146,9 @@ export const fetchMemberProfile = createAsyncThunk(
   }
 );
 
+// Per reader: which of their communities listed an issue first.
+const homesOf = new Map<string, IssueHomes>();
+
 // For a real gloki-engage community, reads its own list of initiative refs
 // ({address, agent, contract}) and each ref's details+roles — an initiative
 // may live on a different member's server than the community itself, so
@@ -156,13 +162,19 @@ export const fetchMemberProfile = createAsyncThunk(
 // (services/issueReads.ts) is handed to `late` when it answers.
 async function fetchGlokiEngageCollaborations(
   contractId: string,
+  reader: string,
   previous: () => Collaboration[] | undefined,
   late: (issue: Collaboration) => void,
 ): Promise<{ collaborations: Collaboration[]; missing: string[] }> {
   const refs = await getInitiativeRefs(contractId);
   // An initiative lives on its creator's node: reads go to the creator's
-  // public copy, and a member's first write joins it as a guest.
-  refs.forEach((ref) => registerInitiativeHost(ref.contract, ref.address, ref.agent, contractId));
+  // public copy, and a member's first write joins it as a guest. An issue that
+  // another of the reader's communities listed before keeps the host that one names.
+  const homes = homesOf.get(reader) ?? new Map();
+  homesOf.set(reader, homes);
+  refs.forEach((ref) => {
+    if (isFirstHome(homes, contractId, ref)) registerInitiativeHost(ref.contract, ref.address, ref.agent, contractId);
+  });
 
   const readIssue = async (ref: (typeof refs)[number]): Promise<Collaboration | null> => {
     const [details, roles] = await Promise.all([
@@ -194,6 +206,7 @@ async function fetchGlokiEngageCollaborations(
       createdAt: parseGlokiTimestamp(details.createdAt),
       hostServer: ref.address,
       hostAgent: ref.agent,
+      listedAt: ref.at,
     };
   };
 
@@ -228,9 +241,12 @@ async function withOwnWords(serverUrl: string, publicKey: string, items: Collabo
   }));
 }
 
+// A burst of a community's events, or several pages, ask for one list: never two reads of it at once.
+const listReads = oneAtATime<{ contractId: string; collaborations: Collaboration[]; missing: string[] }>();
+
 export const fetchCollaborations = createAsyncThunk(
   'communities/fetchCollaborations',
-  async (args: { serverUrl: string; publicKey: string; contractId: string }, { getState, dispatch }) => {
+  async (args: { serverUrl: string; publicKey: string; contractId: string }, { getState, dispatch }) => listReads(`${args.serverUrl} ${args.publicKey} ${args.contractId}`, async () => {
     const { serverUrl, publicKey, contractId } = args;
     const community = (getState() as RootState).user.contracts.find((c: IContract) => c.id === contractId);
 
@@ -239,6 +255,7 @@ export const fetchCollaborations = createAsyncThunk(
     if (community && isGlokiEngageCommunityContract(community)) {
       ({ collaborations, missing } = await fetchGlokiEngageCollaborations(
         contractId,
+        publicKey,
         () => (getState() as RootState).communities.communityCollaborations[contractId],
         (issue) => dispatch(lateCollaboration({ contractId, issue })),
       ));
@@ -248,11 +265,13 @@ export const fetchCollaborations = createAsyncThunk(
     }
 
     return { contractId, collaborations, missing };
-  },
+  }),
 );
 
 interface StageRead {
   initiativeId: string;
+  /** Which read this is, in the order they were asked. */
+  ask: number;
   stage: string;
   short?: boolean;
   timetable?: Timetable | null;
@@ -262,7 +281,7 @@ interface StageRead {
   resultDue?: string | null;
 }
 
-async function readStage(args: { serverUrl: string; publicKey: string; initiativeId: string }): Promise<StageRead> {
+async function readStage(args: { serverUrl: string; publicKey: string; initiativeId: string }): Promise<Omit<StageRead, 'ask'>> {
   const ask = (name: string) =>
     contractRead({
       serverUrl: args.serverUrl,
@@ -289,21 +308,18 @@ async function readStage(args: { serverUrl: string; publicKey: string; initiativ
   };
 }
 
-// Which read of an issue's stage was asked last: a slow answer never undoes a newer one.
-const lastStageAsk = new Map<string, number>();
+// Numbers the reads of issues' stages: a slow answer never undoes a newer one (takeStage).
+let stageAsks = 0;
 
 export const fetchInitiativeStage = createAsyncThunk(
   'communities/fetchInitiativeStage',
   async (args: { serverUrl: string; publicKey: string; initiativeId: string }, { dispatch }): Promise<StageRead> => {
     const { initiativeId } = args;
-    const mine = (lastStageAsk.get(initiativeId) ?? 0) + 1;
-    lastStageAsk.set(initiativeId, mine);
-
+    const ask = ++stageAsks;
     const answer = await orLater(readStage(args), (read) => {
-      if (lastStageAsk.get(initiativeId) !== mine) return;
-      dispatch(lateInitiativeStage(read));
+      dispatch(lateInitiativeStage({ ...read, ask }));
     });
-    return answer?.value ?? { initiativeId, stage: '_unknown' };
+    return { ...(answer?.value ?? { initiativeId, stage: '_unknown' }), ask };
   },
 );
 
@@ -424,7 +440,10 @@ export const fetchCommunityMembers = createAsyncThunk(
 );
 
 /** Keeps what one read of an issue's stage brought. */
-function takeStage(state: CommunitiesState, { initiativeId, stage, short, timetable, round, closesAt, resultDue }: StageRead): void {
+function takeStage(state: CommunitiesState, { initiativeId, ask, stage, short, timetable, round, closesAt, resultDue }: StageRead): void {
+  // An answer to an earlier question than the one held. A failed read holds nothing back.
+  if (ask < (state.initiativeStageAsk[initiativeId] ?? 0)) return;
+  if (stage !== '_unknown') state.initiativeStageAsk[initiativeId] = ask;
   // With the stage, in one step: no list shows five steps and then three.
   if (short !== undefined) state.initiativeShort[initiativeId] = short;
   if (timetable) state.initiativeTimetables[initiativeId] = timetable;

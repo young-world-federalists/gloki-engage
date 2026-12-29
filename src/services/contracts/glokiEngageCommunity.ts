@@ -402,8 +402,8 @@ export async function registerBallotPaper(communityId: string, key: { key_x: str
  * list goes through here, `issuePass` too, so a later listing of an issue by anyone changes nothing.
  */
 export async function getInitiativeRefs(contractId: string): Promise<IssueRef[]> {
-  const list = (await read(contractId, 'get_initiatives')) as { node: string; agent: string; contract_id: string }[];
-  const refs = firstListings((list ?? []).map((r) => ({ address: r.node, agent: r.agent, contract: r.contract_id })));
+  const list = (await read(contractId, 'get_initiatives')) as { node: string; agent: string; contract_id: string; at: number | string }[];
+  const refs = firstListings((list ?? []).map((r) => ({ address: r.node, agent: r.agent, contract: r.contract_id, at: Number(r.at) || 0 })));
   listedByCommunity.set(contractId, { at: Date.now(), refs: Promise.resolve(refs) });
   return refs;
 }

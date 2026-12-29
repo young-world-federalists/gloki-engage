@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SeenStorage } from './lastSeen.ts';
-import { homeBaseline, homeNews, nothingNeedsReader, notesSince, readHomeSeen, writeHomeSeen, type HomeSeen } from './homeSeen.ts';
+import { homeBaseline, homeNews, linesNow, nothingNeedsReader, notesSince, readHomeSeen, roundMayBeOpen, writeHomeSeen, type HomeSeen } from './homeSeen.ts';
 
 function memory(): SeenStorage & { items: Map<string, string> } {
   const items = new Map<string, string>();
@@ -115,4 +115,24 @@ test('home says nothing needs the reader only when it knows that', () => {
 
 test('while a secret vote is on, home never says that nothing needs the reader', () => {
   assert.equal(nothingNeedsReader({ complete: true, waiting: 0, active: [{ read: true, secret: false }, { read: true, secret: true }] }), false);
+});
+
+test('a pilot round before its close counts as an open secret vote, for every member alike', () => {
+  const settings = JSON.stringify({ v: 1, voteCloses: '2027-01-20T18:00:00+01:00' });
+  const close = Date.parse('2027-01-20T17:00:00Z');
+  assert.equal(roundMayBeOpen(settings, close - 1), true);
+  assert.equal(roundMayBeOpen(settings, close), false);
+  // Settings or a clock that cannot be read: it may be open.
+  for (const broken of ['', 'null', '{not json', '{"v":1}', '{"voteCloses":"soon"}']) assert.equal(roundMayBeOpen(broken, close + 1), true, broken);
+  assert.equal(roundMayBeOpen(settings, NaN), true);
+});
+
+test('a line kept from before home stopped reading its issue does not count as read', () => {
+  const lines = { a: { read: true, line: { secret: false } }, b: { read: true, line: { secret: true } }, c: { read: true, line: null } };
+  assert.deepEqual(linesNow(['a', 'b', 'c', 'd'], ['a', 'b', 'd'], lines), [
+    { read: true, secret: false }, { read: true, secret: true }, { read: false, secret: false }, { read: false, secret: false },
+  ]);
+  // Read at Problem, now a seventh open vote: home does not say that nothing needs the reader.
+  assert.equal(nothingNeedsReader({ complete: true, waiting: 0, active: linesNow(['a'], [], lines) }), false);
+  assert.equal(nothingNeedsReader({ complete: true, waiting: 0, active: linesNow(['a'], ['a'], lines) }), true);
 });

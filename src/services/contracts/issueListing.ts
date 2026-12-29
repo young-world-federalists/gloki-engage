@@ -6,6 +6,8 @@ export interface IssueListing {
   address: string;
   agent: string;
   contract: string;
+  /** When its community took the listing (seconds), as the community says. */
+  at?: number;
 }
 
 /**
@@ -22,4 +24,32 @@ export function firstListings<T extends Pick<IssueListing, 'contract'>>(listings
     seen.add(id);
     return true;
   });
+}
+
+// ─── One issue, several communities ─────────────────────────────────────────
+// The contract also takes an issue that another community lists. For someone in both it is one
+// issue, of the community that listed it first, and it is read where that community says.
+
+/** Whether `a` was listed before `b`; of two in the same second, the lower community id. */
+const before = (a: { at: number; community: string }, b: { at: number; community: string }): boolean =>
+  a.at !== b.at ? a.at < b.at : a.community < b.community;
+
+/** Per issue: the community that listed it first, of those read so far. */
+export type IssueHomes = Map<string, { at: number; community: string }>;
+
+/** Takes note of a community's listing; whether it is the issue's first, as far as known. */
+export function isFirstHome(homes: IssueHomes, community: string, { contract, at = 0 }: Pick<IssueListing, 'contract' | 'at'>): boolean {
+  const id = contract.toLowerCase();
+  const known = homes.get(id);
+  const mine = { at, community };
+  if (known && known.community !== community && before(known, mine)) return false;
+  homes.set(id, mine);
+  return true;
+}
+
+/** Each issue once, under the community that listed it first; the order is kept. */
+export function oncePerIssue<T extends { id: string; communityId: string; listedAt?: number }>(items: readonly T[]): T[] {
+  const homes: IssueHomes = new Map();
+  for (const i of items) isFirstHome(homes, i.communityId, { contract: i.id, at: i.listedAt });
+  return items.filter((i) => homes.get(i.id.toLowerCase())?.community === i.communityId);
 }
