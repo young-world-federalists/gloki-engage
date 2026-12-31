@@ -50,6 +50,7 @@ export function isWrongTime(err: unknown): boolean {
  * of it answers a restart with an empty page, which the client cannot read as
  * JSON). Also a request turned away for its time (`isWrongTime`): the session is as good as before.
  * Also true for the text of such an error, which is all the store keeps.
+ * Any TypeError or SyntaxError counts, a fault in the app's own code too: a session kept for nothing does less harm than one lost.
  */
 export function isUnreachable(err: unknown): boolean {
   if (err instanceof TypeError || err instanceof SyntaxError || errorCode(err) === 'unreachable' || isWrongTime(err)) return true;

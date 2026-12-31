@@ -20,6 +20,7 @@ import {
 import { isDemoDataMode } from "./dataMode";
 import { hostedContract } from "./contractHosts";
 import { myContracts, read, write } from "./ibc";
+import { DIGITAL_AGENT } from "./contractSources";
 
 /**
  * What a contract call returns: the method's untyped JSON. Callers know the
@@ -34,9 +35,12 @@ function delay<T>(ms: number, value: T): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), ms));
 }
 
-/** The signed-in user's contracts on their node, with the seeded demo communities merged in. */
+/**
+ * The signed-in user's contracts on their node, with the seeded demo communities merged in. Throws while their
+ * profile is still being created there: a person whose list has no profile is sent to make one (userSlice.ts).
+ */
 export async function getContracts({ publicKey }: { publicKey: string }): Promise<IContract[]> {
-  const real = (await myContracts(true)).map((c) => ({
+  const real = (await myContracts(true, DIGITAL_AGENT.contractName)).map((c) => ({
     id: c.id,
     role: c.role,
     name: c.name ?? '',

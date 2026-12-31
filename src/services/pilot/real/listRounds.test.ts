@@ -32,7 +32,7 @@ const { listRounds } = await loadStubbed<{ listRounds(community: string): Promis
     currentAgent: () => `0x${'a'.repeat(40)}`, join: nothing, read: nothing,
     myContracts: async () => Object.keys(communities).map((id) => ({ id, contract: 'community' })),
   },
-  '/contractSources': { COMMUNITY: {} },
+  '/contractSources': { DIGITAL_AGENT: {}, COMMUNITY: {} },
   '/contractHosts': {
     hostedContract: (id: string) => ({
       read: async ({ name }: { name: string }) => {
