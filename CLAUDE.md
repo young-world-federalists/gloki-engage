@@ -223,6 +223,7 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   are verified, one person at a time can be: the first vouch takes that one place, asking does not (since 31 Dec
   2026), and other people's requests wait. Only registering or the steward's reset frees it, never a decline. The
   steward sees a dot when the place has been held for a day (`services/stewardWatch.ts`); there is no automatic reset.
+  The app frees the place with `free_place`, naming the person its page showed; ask `mustWait` before offering a vouch.
 - **Letting a group in:** a group link carries the member's door and never a key; at most 20 people per
   approval, each ticked by hand, no "select all" (`components/community/WaitingList.tsx`).
 - **Links and previews** (`vite.config.ts` `PREVIEWS`, `tools/site-pages.mjs`): one general card per site, and
@@ -318,12 +319,14 @@ docs/DEMO_MODE.md).
   2026-12-31: first end every vote of verified members (`v: 1` or no plan) that a person must end by hand; run
   `tools/setup-application.mjs <node> <same key file> <founder's agent id>`; publish staging with the new
   `VITE_APPLICATION_SETTINGS_CONTRACT`; the founder presses "Get verified" there; check that `get_verification` names that
-  list and one host; then publish main and the pilot site. People who used the app before see no badges until their node
-  trusts the new source. Pilot rounds are not affected.
+  list and the founder's node; then publish main and the pilot site. People who used the app before see no badges until their node
+  trusts the new source. Pilot rounds are not affected. Later, `tools/setup-application.mjs <node> <key file> --reset`
+  puts a list away for good; to change the founder, name the new one first, then reset. `becomeFounder` never takes up a
+  list that was in use, so a new settings contract always means a new list.
   **Rule for every new or changed contract source:** every string a guest can write has a length limit, and no read or
   write walks a list that strangers can grow. True of these two contracts; **not** of `Forum.sol`,
   `GlokiEngageInitiative.sol` and `GlokiEngageCommunity.sol` as they stand. `get_status` of the list holds for about 1,000
-  verified people: page with `get_verified` before then.
+  verified people: page with `get_verified` and read `get_waiting` before then.
 - **Next deploy after 2026-12-13:** `ApplicationSettings.sol` and `Forum.sol` changed (no partner
   joins). Run `tools/setup-application.mjs` again on the live node with the same key file: it makes
   new contracts from the new source and prints a new `VITE_APPLICATION_SETTINGS_CONTRACT`. The

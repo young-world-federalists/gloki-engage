@@ -166,6 +166,12 @@ contract GlokiVerification {
         _;
     }
 
+    // The requests get_status gives the reader, alone: they can still be read
+    // when so many people are verified that get_status no longer answers.
+    function get_waiting() external view verifiedReader returns (Request[] memory) {
+        return _concerning(msg.sender);
+    }
+
     function get_verified(uint256 from) external view verifiedReader returns (Verified[] memory page) {
         page = new Verified[](_pageSize(from, verifiedKeys.length));
         for (uint256 i = 0; i < page.length; i++) page[i] = verified[verifiedKeys[from + i]];
@@ -331,13 +337,26 @@ contract GlokiVerification {
     // may ask again. Nobody else's requests change.
     function reset_candidate() external {
         require(msg.sender == steward, "Only the steward can reset the candidate");
+        _freePlace();
+    }
+
+    // The same, for the one person the steward means. The place may have gone
+    // to somebody else since the steward looked: then nothing changes.
+    function free_place(address expected) external {
+        require(msg.sender == steward, "Only the steward can reset the candidate");
+        require(candidate != address(0), "Nobody holds the place now");
+        require(candidate == expected, "Someone else holds the place now");
+        _freePlace();
+    }
+
+    // ─── Helpers ────────────────────────────────────────────────────────────
+
+    function _freePlace() private {
         address current = candidate;
         candidate = address(0);
         candidateSince = 0;
         if (current != address(0)) _dropRequester(current);
     }
-
-    // ─── Helpers ────────────────────────────────────────────────────────────
 
     function _isSequential() private view returns (bool) {
         return verifiedKeys.length < OPEN_THRESHOLD;

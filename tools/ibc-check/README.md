@@ -7,7 +7,7 @@ users would — including the calls it must refuse — and prints `ok` or `FAIL`
 | Script | Contract |
 |---|---|
 | `profile.mjs` | `DigitalAgent.sol` |
-| `verification.mjs` | `ApplicationSettings.sol` (who may start the list, the hosts) and `GlokiVerification.sol` (all three phases, and its limits with some 170 agents, which take most of its minutes) |
+| `verification.mjs` | `ApplicationSettings.sol` (who may start the list, its one host) and `GlokiVerification.sol` (all three phases, and its limits with some 170 agents, which take most of its minutes) |
 | `community.mjs` | `GlokiEngageCommunity.sol`, with its members' ballot papers |
 | `initiative.mjs` | `GlokiEngageInitiative.sol` (every stage and its guards) |
 | `forum.mjs` | `Forum.sol` |

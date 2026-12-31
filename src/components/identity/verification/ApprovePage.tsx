@@ -8,7 +8,7 @@ import { formatTimeAgo } from '../../../utils/formatTimeAgo';
 import { useVerification } from '../../../hooks/useVerification';
 import { useRequesterSummaries, useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
 import { respondToRequest, type VouchRequest } from '../../../services/verification';
-import { resetCandidate } from '../../../services/verificationRegistry';
+import { freePlace as freePlaceOf, mustWait as mustWaitFor } from '../../../services/verificationRegistry';
 import { inTap } from '../../../services/ibc';
 import { failureText, reportError } from '../../../services/errorText';
 import { nameOrNull, shortId } from './personName';
@@ -105,7 +105,7 @@ const ApprovePage: React.FC = () => {
     setFreeing(true);
     setFreeFailed('');
     try {
-      await resetCandidate();
+      await freePlaceOf(candidate);
       toast.show({ tone: 'success', message: t('council.b.held.freed', 'The place is free. Someone else can be verified now.') });
     } catch (err) {
       reportError('ApprovePage.freePlace', err);
@@ -209,7 +209,7 @@ const ApprovePage: React.FC = () => {
             const when = formatTimeAgo(t, request.at);
             const isLeaving = leaving === request.id;
             const mine = answering?.id === request.id;
-            const mustWait = !!candidate && candidate !== request.requester;
+            const mustWait = mustWaitFor(registry.status, request.requester);
             return (
               <Card as="li" key={request.id} className={clsx(styles.card, isLeaving && styles.leaving)}>
                 <MemberCard

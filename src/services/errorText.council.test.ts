@@ -65,6 +65,8 @@ test('what the verified list refuses has a sentence of its own, never "reload th
     ['Only the named founder can start verification', 'notFounder', /named can start/],
     ['Verification has not started', 'notStarted', /Nobody is verified/],
     ['Someone else is being verified right now', 'placeTaken', /Someone else is being verified/],
+    ['Someone else holds the place now', 'placeMoved', /Someone else holds the place now, so nothing was changed/],
+    ['Nobody holds the place now', 'placeFree', /already free/],
     ['Too long', 'tooLong', /longer than/],
   ];
   for (const [words, kind, sentence] of says) {

@@ -10,7 +10,7 @@
 // put on what they throw, and falls back to the wording of older throws.
 import type { TFunction } from '../i18n';
 
-export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'unsure' | 'noAnswer' | 'otherAccount' | 'clock' | 'askLimit' | 'noFounder' | 'notFounder' | 'notStarted' | 'placeTaken' | 'tooLong' | 'generic';
+export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'unsure' | 'noAnswer' | 'otherAccount' | 'clock' | 'askLimit' | 'noFounder' | 'notFounder' | 'notStarted' | 'placeTaken' | 'placeMoved' | 'placeFree' | 'tooLong' | 'generic';
 
 /** The codes thrown errors carry (`coded` below). */
 export type ErrorCode = 'blocked' | 'closed' | 'dismissed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'no-answer' | 'other-account' | 'forum-not-open' | 'too-late' | 'time-ran-out' | 'clock';
@@ -76,6 +76,8 @@ const OWN_WORDS: [RegExp, ErrorKind][] = [
   [/Only the named founder can start verification/, 'notFounder'],
   [/Verification has not started/, 'notStarted'],
   [/Someone else is being verified right now/, 'placeTaken'],
+  [/Someone else holds the place now/, 'placeMoved'],
+  [/Nobody holds the place now/, 'placeFree'],
   // Several contracts say it, of a text or an address.
   [/(^|: )Too long$/, 'tooLong'],
 ];
@@ -141,6 +143,10 @@ export function errorText(err: unknown, t: TFunction): string {
       return t('error.notStarted', 'Nobody is verified on this network yet, so nobody can vouch for you. Come back once the project team has started.');
     case 'placeTaken':
       return t('error.placeTaken', 'Someone else is being verified now. While fewer than four people are verified, only one person can be verified at a time. Try again when the place is free.');
+    case 'placeMoved':
+      return t('error.placeMoved', 'Someone else holds the place now, so nothing was changed. Look at who it is before you free it.');
+    case 'placeFree':
+      return t('error.placeFree', 'The place is already free, so there was nothing to change.');
     case 'tooLong':
       return t('error.tooLong', 'A text or an address in this is longer than the network takes, so it was not saved.');
     case 'declined':

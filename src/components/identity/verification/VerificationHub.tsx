@@ -7,7 +7,7 @@ import { isBeta, isPilot } from '../../../appMode';
 import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useVerification, useVerifiedMembers } from '../../../hooks/useVerification';
 import { useRequesterSummaries, useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
-import { resetCandidate } from '../../../services/verificationRegistry';
+import { freePlace } from '../../../services/verificationRegistry';
 import PathwayCards from './PathwayCards';
 import SequentialVerification from './SequentialVerification';
 import ApprovalHistory from './ApprovalHistory';
@@ -203,7 +203,7 @@ const VerificationHub: React.FC = () => {
               })}
             </p>
           )}
-          <Button variant="secondary" disabled={busy} onClick={() => void run(() => resetCandidate())}>
+          <Button variant="secondary" disabled={busy} onClick={() => void run(() => freePlace(candidate))}>
             {t('verification.steward.reset', 'Reset current candidate')}
           </Button>
           <p className={styles.note}>

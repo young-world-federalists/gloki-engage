@@ -1,7 +1,7 @@
 // The application settings contract (ApplicationSettings.sol) on the central
 // application account (applicationServer.ts). THE ONLY module that talks to
 // it. It is public, so anyone reads it without signing in. It answers where
-// the verification contract lives — its id and the agents that host it — and
+// the verification contract lives (its id and the agent that hosts it) and
 // where the forum is. The verification contract itself is deployed on the
 // founder's own agent (verificationRegistry.ts); the founder joins this
 // contract as a guest to publish where it is. The forum is the application
@@ -14,7 +14,7 @@ export const APPLICATION: ContractHost = { server: APPLICATION_SERVER_URL, agent
 
 export interface VerificationLocation {
   contract: string;
-  /** Agents holding the verification contract; any of them can serve it. */
+  /** Who holds the verification contract: the founder alone, as it takes no partners. */
   hosts: ContractHost[];
 }
 
@@ -40,7 +40,8 @@ export async function getFounder(): Promise<string> {
  * contract `contract`. The first registration fixes the contract id, and only
  * the named founder may make it ('Only the named founder can start
  * verification'); a different id afterwards is refused with 'Verification has
- * already started'.
+ * already started'. With the same id the founder may change their own node's
+ * address; anyone else gets 'Only the founder's node holds the list'.
  */
 export async function registerVerificationHost(server: string, contract: string): Promise<void> {
   await write(APPLICATION_SETTINGS_CONTRACT, 'register_verification', { server, contract_id: contract }, {

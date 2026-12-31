@@ -29,10 +29,15 @@ const outsider = await agent();
 await ok('no one joins the settings as a partner', async () => eq((await partnerJoin(outsider, app, settings, 'ApplicationSettings')).reply, false));
 await ok('nor the verification list', async () => eq((await partnerJoin(outsider, founder, verification, V)).reply, false));
 await refused('another id is refused', 'Verification has already started', () => rogue.write(settings, 'register_verification', { server: 'http://evil', contract_id: '0xbad' }));
-await ok('a second host adds its own entry, cannot repoint the founder', async () => {
-  await rogue.write(settings, 'register_verification', { server: 'http://evil', contract_id: verification });
-  const [, hosts] = await Ibc.publicRead(NODE, app.agent, settings, 'get_verification');
-  eq(hosts[0].server, NODE); eq(hosts.length, 2);
+const ONLY_HOST = "Only the founder's node holds the list";
+const hostsNow = async () => (await Ibc.publicRead(NODE, app.agent, settings, 'get_verification'))[1].map((h) => [h.server, h.agent]);
+await refused('with the right id a stranger adds no host', ONLY_HOST, () => register(rogue, 'http://evil'));
+await refused('nor does the application account', ONLY_HOST, () => register(app));
+await ok('the founder can change their own address; there is one host', async () => {
+  await register(founder, 'http://moved');
+  eq(await hostsNow(), [['http://moved', founder.agent]]);
+  await register(founder);
+  eq(await hostsNow(), [[NODE, founder.agent]]);
 });
 await refused('only the owner resets', 'Only the application account', () => rogue.write(settings, 'reset_verification'));
 await refused('only the owner sets the forum', 'Only the application account can set the forum', () => rogue.write(settings, 'set_forum', { contract_id: '0x1' }));
@@ -104,6 +109,8 @@ await ok('founder declines f', () => founder.write(verification, 'decline_vouch'
 await refused('declining twice', 'already settled', () => founder.write(verification, 'decline_vouch', { requester: f.agent }));
 await refused('only the steward resets', 'Only the steward', () => g.write(verification, 'reset_candidate'));
 await ok('steward resets', () => founder.write(verification, 'reset_candidate'));
+await refused('only the steward frees the place of a named person', 'Only the steward', () => b.write(verification, 'free_place', { expected: f.agent }));
+await refused('in the open phase nobody holds it', 'Nobody holds the place now', () => founder.write(verification, 'free_place', { expected: f.agent }));
 
 // What one person writes stays short, and never stops another person's read.
 const LONG_NODE = 'https://' + 'n'.repeat(192); // 200 bytes, the longest taken
@@ -131,6 +138,9 @@ await ok('twelve strangers ask at the longest taken: everyone still reads', asyn
 await refused('a stranger cannot page the list', 'Only verified people', () => others[0].read(verification, 'get_verified', { from: 0 }));
 await refused('nor read who waits on someone', 'Only verified people', () => others[0].read(verification, 'get_requests', { approver: founder.agent, from: 0 }));
 await refused('nor what someone asked', 'Only verified people', () => others[0].read(verification, 'get_asked', { requester: f.agent }));
+await refused('nor who waits on themselves', 'Only verified people', () => others[0].read(verification, 'get_waiting'));
+await refused('an unsigned read gets none of it', 'Only verified people', () => Ibc.publicRead(NODE, founder.agent, verification, 'get_waiting'));
+await ok('get_waiting answers a verified person what get_status does', async () => { eq(await founder.read(verification, 'get_waiting'), (await status()).requests); eq((await founder.read(verification, 'get_waiting')).length, 12); eq(await b.read(verification, 'get_waiting'), []); });
 await refused('nor the vouches', 'Only verified people', () => others[0].read(verification, 'get_vouches', { from: 0 }));
 await ok('a verified person pages it', async () => { eq((await b.read(verification, 'get_verified', { from: 0 })).length, 6); eq((await b.read(verification, 'get_verified', { from: 5 })).map((v) => v.key), [h.agent]); eq(await b.read(verification, 'get_verified', { from: 6 }), []); });
 await ok('declining takes a request off the founder\'s list, whichever it is', async () => {
@@ -191,6 +201,7 @@ await ok('a declined candidate keeps the place on the vouch they have; the stewa
   await ask(z, y, small);
   await ask(x, y, small);
   eq(await waitsOn(y), [z.agent, x.agent, z.agent], 'y reads who waits on them, and all the candidate asked');
+  for (const p of [founder, y]) eq(await p.read(small, 'get_waiting'), (await p.read(small, 'get_status')).requests, 'get_waiting has the candidate\'s too');
   await y.write(small, 'decline_vouch', { requester: z.agent });
   eq(await taken(), true);
   await refused('  meanwhile y cannot vouch for x', 'Someone else is being verified', () => y.write(small, 'vouch', { requester: x.agent }));
@@ -205,7 +216,21 @@ await ok('and may ask again; another verified person\'s first vouch gives the pl
   await ask(z, founder, small);
   await y.write(small, 'vouch', { requester: x.agent });
   eq((await founder.read(small, 'get_status')).candidate, x.agent);
-  await founder.write(small, 'reset_candidate');
+});
+await ok('a late tap meant for z does not free the place of x', async () => {
+  const before = await founder.read(small, 'get_status');
+  await refused('  refused', 'Someone else holds the place now', () => founder.write(small, 'free_place', { expected: z.agent }));
+  await refused('  nor for nobody', 'Someone else holds the place now', () => founder.write(small, 'free_place', { expected: NOBODY }));
+  await refused('  nor may another verified person', 'Only the steward', () => y.write(small, 'free_place', { expected: x.agent }));
+  eq(await founder.read(small, 'get_status'), before);
+});
+await ok('the steward frees the place of x by name; only their requests and vouches go', async () => {
+  await founder.write(small, 'free_place', { expected: x.agent });
+  const s = await founder.read(small, 'get_status');
+  eq([s.candidate, s.candidateSince, s.vouches], [NOBODY, '0', []]);
+  eq([await mine(x), await mine(z), await waitsOn(founder)], [[], [[founder.agent, 'pending']], [bot.agent, z.agent]]);
+  await refused('  a second tap is refused', 'Nobody holds the place now', () => founder.write(small, 'free_place', { expected: x.agent }));
+  await refused('  so is one for nobody', 'Nobody holds the place now', () => founder.write(small, 'free_place', { expected: NOBODY }));
 });
 await refused('a request nobody made cannot be taken back', 'You have not asked this person', () => z.write(small, 'withdraw_request', { approver: y.agent }));
 await ok('a person takes back a request, waiting or declined', async () => {
@@ -223,35 +248,38 @@ await ok('not one that was answered with a vouch', async () => {
   eq((await z.read(small, 'get_mine')).candidate, true);
 });
 
-// The settings: short entries, few hosts, always readable and resettable.
-await refused('a host address over 200 bytes is refused', 'Too long', () => rogue.write(settings, 'register_verification', { server: LONG_NODE + 'n', contract_id: verification }));
-await refused('so is a contract id over 100', 'Too long', () => rogue.write(settings, 'register_verification', { server: NODE, contract_id: LONG_ID + 'a' }));
-await ok('ten hosts at the longest taken: a visitor still reads them', async () => {
-  for (const p of others.slice(0, 9)) await guestJoin(p, app, settings, 'ApplicationSettings');
-  for (const p of others.slice(0, 8)) await p.write(settings, 'register_verification', { server: LONG_NODE, contract_id: verification });
-  const [id, hosts] = await Ibc.publicRead(NODE, app.agent, settings, 'get_verification');
-  eq([id, hosts.length, hosts[0].agent], [verification, 10, founder.agent]);
-});
-await refused('an eleventh is refused', 'Enough hosts', () => others[8].write(settings, 'register_verification', { server: NODE, contract_id: verification }));
-await ok('one of the ten may still change its own', () => founder.write(settings, 'register_verification', { server: NODE, contract_id: verification }));
-await ok('strangers filled the hosts; the founder is still the first, whom the app reads', async () => { const [first] = (await Ibc.publicRead(NODE, app.agent, settings, 'get_verification'))[1]; eq([first.server, first.agent], [NODE, founder.agent]); });
+// The settings: short entries, one host, always readable and resettable.
+await refused('a host address over 200 bytes is refused', 'Too long', () => register(founder, LONG_NODE + 'n'));
+await refused('so is a contract id over 100', 'Too long', () => register(rogue, NODE, LONG_ID + 'a'));
+await ok('the longest taken: a visitor still reads it', async () => { await register(founder, LONG_NODE); eq(await hostsNow(), [[LONG_NODE, founder.agent]]); await register(founder); });
 await ok('naming another founder changes nothing while a list is recorded', async () => {
-  await app.write(settings, 'set_founder', { agent: others[10].agent });
-  const [id, hosts] = await Ibc.publicRead(NODE, app.agent, settings, 'get_verification');
-  eq([id, hosts.length, hosts[0].agent], [verification, 10, founder.agent]);
+  await app.write(settings, 'set_founder', { agent: rogue.agent });
+  await refused('  the new one is no host', ONLY_HOST, () => register(rogue));
+  await refused('  nor starts another list', 'Verification has already started', () => register(rogue, NODE, small));
   await register(founder);
+  const [id] = await Ibc.publicRead(NODE, app.agent, settings, 'get_verification');
+  eq([id, await hostsNow()], [verification, [[NODE, founder.agent]]]);
   await app.write(settings, 'set_founder', { agent: founder.agent });
 });
 await ok('the owner resets', async () => { await app.write(settings, 'reset_verification'); eq(await Ibc.publicRead(NODE, app.agent, settings, 'get_verification'), ['', []]); });
 await refused('after a reset a stranger cannot be first, with the known id and their own server', ONLY_FOUNDER, () => register(rogue, 'http://evil'));
-await refused('nor a host from before', ONLY_FOUNDER, () => register(others[0], LONG_NODE));
-await ok('the founder can, and is the first host again', async () => { await register(founder); await register(rogue, 'http://evil'); eq((await Ibc.publicRead(NODE, app.agent, settings, 'get_verification'))[1].map((h) => h.agent), [founder.agent, rogue.agent]); });
+await ok('the same founder starts a new list, and is its one host', async () => {
+  await register(founder, NODE, small);
+  const [id] = await Ibc.publicRead(NODE, app.agent, settings, 'get_verification');
+  eq([id, await hostsNow()], [small, [[NODE, founder.agent]]]);
+  await refused('  the old list does not come back', 'Verification has already started', () => register(founder));
+});
 await ok('after a reset the person named last starts it', async () => {
   await app.write(settings, 'set_founder', { agent: rogue.agent });
   await app.write(settings, 'reset_verification');
   await refused('  no longer the one before', ONLY_FOUNDER, () => register(founder));
   await register(rogue);
-  eq((await Ibc.publicRead(NODE, app.agent, settings, 'get_verification'))[1].map((h) => h.agent), [rogue.agent]);
+  eq(await hostsNow(), [[NODE, rogue.agent]]);
+});
+await ok('with nobody named after a reset, nobody can', async () => {
+  await app.write(settings, 'set_founder', { agent: NOBODY });
+  await app.write(settings, 'reset_verification');
+  await refused('  refused', ONLY_FOUNDER, () => register(rogue));
 });
 
 // The limits themselves: 52 verified people, one person asking 50 of them, and

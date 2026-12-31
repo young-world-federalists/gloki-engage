@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 // Application-wide settings, deployed once by the central application account
 // and made public. It records where the verification contract lives, and which
-// agents host it: the verification contract is deployed by the first person to
+// agent hosts it: the verification contract is deployed by the first person to
 // get verified, on their own agent, who joins this contract as a guest to
 // publish where it is. And it records the forum, which the application
 // account deploys itself.
@@ -13,13 +13,13 @@ pragma solidity ^0.8.24;
 // until one is named nobody can start the list. Naming another founder changes
 // nothing while a list is recorded; it counts at the next start, after a reset.
 //
-// After that anyone may record a host, so what they write is short and the
-// hosts are few: the public read (10 million gas) and the owner's reset must
-// always fit, whoever wrote here.
+// The list takes no partners, so the founder's node is the only one that holds
+// it: theirs is the only host entry, and only they may change its address. What
+// a guest writes is short: the public read (10 million gas) and the owner's
+// reset must always fit.
 contract ApplicationSettings {
     uint256 private constant MAX_NODE = 200; // bytes: a node's address
     uint256 private constant MAX_ID = 100; // bytes: a contract id is 66
-    uint256 private constant MAX_HOSTS = 10;
 
     struct Host {
         string server;
@@ -30,7 +30,7 @@ contract ApplicationSettings {
     address private founder; // may record the list first; zero = nobody yet
     string private verification;
     uint256 private since;
-    Host[] private hosts;
+    Host[] private hosts; // none, or the founder's
     mapping(address => uint256) private hostIndex; // 1-based into hosts
     string private forum;
 
@@ -50,23 +50,21 @@ contract ApplicationSettings {
     }
 
     // The founder's call fixes the contract id; a different id later is refused.
-    // An agent records only its own host entry.
+    // Afterwards the agent who made it may change their own node's address, also
+    // when another founder has been named since: until a reset it is their list.
     function register_verification(string memory server, string memory contract_id) external {
         require(bytes(server).length > 0 && bytes(contract_id).length > 0, "server and contract are required");
         require(bytes(server).length <= MAX_NODE && bytes(contract_id).length <= MAX_ID, "Too long");
         if (bytes(verification).length == 0) {
-            require(msg.sender == founder, "Only the named founder can start verification");
+            require(founder != address(0) && msg.sender == founder, "Only the named founder can start verification");
             verification = contract_id;
             since = block.timestamp;
-        } else {
-            require(keccak256(bytes(verification)) == keccak256(bytes(contract_id)), "Verification has already started");
-        }
-        uint256 i = hostIndex[msg.sender];
-        if (i == 0) {
-            require(hosts.length < MAX_HOSTS, "Enough hosts are recorded");
             hosts.push(Host(server, msg.sender));
             hostIndex[msg.sender] = hosts.length;
         } else {
+            require(keccak256(bytes(verification)) == keccak256(bytes(contract_id)), "Verification has already started");
+            uint256 i = hostIndex[msg.sender];
+            require(i != 0, "Only the founder's node holds the list");
             hosts[i - 1].server = server;
         }
     }

@@ -28,7 +28,7 @@ const fr: Dictionary = {
   'approval.say.mark_merged_into': 'Fusionner ce sujet avec un autre',
   'approval.say.vouch': 'Me porter garant de cette personne',
   'approval.say.register': 'Faire vérifier mon compte avec les garanties reçues',
-  'approval.say.reset_candidate': 'Libérer la place de vérification',
+  'approval.say.free_place': 'Libérer la place de vérification',
   'approval.say.let_in': 'Faire entrer dans la communauté les personnes choisies',
   'approval.say.invite': 'Créer une invitation à la communauté',
   'approval.say.replace_ballot_paper': 'Prendre un nouveau bulletin',
@@ -1998,6 +1998,10 @@ const fr: Dictionary = {
   'verification.sequential.askNow': 'Vous pouvez déjà demander à quelqu’un qui vous connaît de se porter garant de vous. Cette personne pourra dire oui quand la place sera libre.',
   'verification.approve.newest': 'Cette page affiche les 100 demandes les plus récentes. Si une personne que vous connaissez n’y est pas, dites-lui d’appuyer sur « Redemander » sur sa page de vérification.',
   'verification.approve.wait': 'Quelqu’un d’autre est en cours de vérification. Vous pourrez dire oui à cette personne quand la place sera libre.',
+  'error.placeMoved': 'Quelqu’un d’autre occupe la place maintenant : rien n’a été modifié. Regardez de qui il s’agit avant de la libérer.',
+  'error.placeFree': 'La place est déjà libre : il n’y avait rien à modifier.',
+  'verification.request.takenBack': 'Votre demande est retirée.',
+  'members.letIn.vouchLater': 'Cette personne vous a aussi demandé de vous porter garant·e d’elle. Quelqu’un d’autre est en cours de vérification : vous pourrez le faire quand la place sera libre. Sa demande reste sur votre page « Se faire vérifier ».',
 };
 
 export default fr;

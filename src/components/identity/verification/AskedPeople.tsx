@@ -42,6 +42,7 @@ const AskedPeople: React.FC<AskedPeopleProps> = ({ ctx, state, members, loading,
     try {
       if (what === 'takeBack') {
         await withdrawRequest(ctx, member.publicKey);
+        toast.show({ tone: 'success', message: t('verification.request.takenBack', 'Your request is taken back.') });
         return;
       }
       await requestVouch(ctx, member.publicKey);

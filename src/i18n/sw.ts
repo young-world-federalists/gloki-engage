@@ -27,7 +27,7 @@ const sw: Dictionary = {
   'approval.say.mark_merged_into': 'Unganisha suala hili na jingine',
   'approval.say.vouch': 'Mdhamini mtu huyu',
   'approval.say.register': 'Thibitishwa kwa udhamini niliopokea',
-  'approval.say.reset_candidate': 'Achilia nafasi ya uthibitisho',
+  'approval.say.free_place': 'Achilia nafasi ya uthibitisho',
   'approval.say.let_in': 'Waruhusu watu niliowachagua kuingia kwenye jumuiya',
   'approval.say.invite': 'Tengeneza mwaliko wa kujiunga na jumuiya',
   'approval.say.replace_ballot_paper': 'Chukua karatasi mpya ya kura',
@@ -1996,6 +1996,10 @@ const sw: Dictionary = {
   'verification.sequential.askNow': 'Tayari unaweza kumwomba mtu anayekujua akudhamini. Ataweza kukubali nafasi ikiwa wazi.',
   'verification.approve.newest': 'Ukurasa huu unaonyesha maombi 100 ya karibuni zaidi. Kama mtu unayemjua hayupo hapa, mwambie abonyeze “Omba tena” kwenye ukurasa wake wa uthibitisho.',
   'verification.approve.wait': 'Mtu mwingine anathibitishwa sasa. Unaweza kumkubali mtu huyu nafasi ikiwa wazi.',
+  'error.placeMoved': 'Mtu mwingine ameshikilia nafasi sasa, kwa hiyo hakuna kilichobadilishwa. Angalia ni nani kabla ya kuiachilia.',
+  'error.placeFree': 'Nafasi tayari iko wazi, kwa hiyo hakukuwa na cha kubadilisha.',
+  'verification.request.takenBack': 'Ombi lako limeondolewa.',
+  'members.letIn.vouchLater': 'Pia amekuomba umdhamini. Mtu mwingine anathibitishwa sasa, kwa hiyo unaweza kumdhamini nafasi ikiwa wazi. Ombi lake linabaki kwenye ukurasa wako wa “Pata uthibitisho”.',
 };
 
 export default sw;

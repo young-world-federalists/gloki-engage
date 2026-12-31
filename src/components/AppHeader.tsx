@@ -14,6 +14,7 @@ import { isPilot } from '../appMode';
 import { has } from '../features';
 import { isDemoDataMode } from '../services/dataMode';
 import { HeaderReader, useVerificationRegistry } from '../hooks/useVerificationRegistry';
+import { answerableRequests } from '../services/verificationRegistry';
 import styles from './AppHeader.module.scss';
 
 // Requests to vouch arrive while a person moves around the app: the shared
@@ -92,12 +93,11 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
   const { logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   // A red dot on the menu while someone waits for this person's vouch (Eston,
-  // 22 Dec 2026: a request was "buried on the page"). Only verified people receive requests.
+  // 22 Dec 2026: a request was "buried on the page"). Only verified people receive requests. A request
+  // they cannot say yes to yet, as someone else holds the one place, brings it back once the place is free.
   const registry = useVerificationRegistry({ header: true });
   const me = registry.me?.publicKey ?? '';
-  const waitingVouches = me && registry.isVerified(me)
-    ? (registry.status?.requests ?? []).filter((r) => r.approver === me && r.status === 'pending').length
-    : 0;
+  const waitingVouches = answerableRequests(registry.status, me);
   // The same dot for the steward, once one person has held the verification place for more than a day.
   const placeHeld = registry.stewardShouldLook;
 
@@ -199,10 +199,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
               onClick={() => setMenuOpen(true)}
               aria-label={knocks
                 ? t('nav.openMenuKnock', 'Open menu. Someone you invited is waiting to be let in.')
-                : waitingVouches
-                  ? t('nav.openMenuVouch', 'Open menu. Someone is asking you to vouch for them.')
-                  : placeHeld
-                    ? t('council.b.steward.openMenu', 'Open menu. One person has held the verification place for more than a day.')
+                : placeHeld
+                  ? t('council.b.steward.openMenu', 'Open menu. One person has held the verification place for more than a day.')
+                  : waitingVouches
+                    ? t('nav.openMenuVouch', 'Open menu. Someone is asking you to vouch for them.')
                     : unread
                       ? t('people.menu.openUnread', 'Open menu. You have new messages or message requests.')
                       : t('nav.openMenu', 'Open menu')}

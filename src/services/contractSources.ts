@@ -54,7 +54,7 @@ export const VERIFICATION: ContractSource = {
   source: { 'GlokiVerification.sol': verificationSol },
   contractName: 'GlokiVerification',
   isPublic: true,
-  exclude: ['vouch', 'register', 'reset_candidate'],
+  exclude: ['vouch', 'register', 'reset_candidate', 'free_place'],
 };
 
 // `let_in` opens a members-only community to a person, so the node asks its

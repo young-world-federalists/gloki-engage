@@ -3274,7 +3274,8 @@ New strings, French and Swahili:
 
 ## The verified list: who starts it, the one place, taking a request back (2026-12-31)
 
-Drafts, French and Swahili. The last four are changed strings, the others are new.
+Drafts, French and Swahili. `verification.founder.body`, `council.b.held.freed`,
+`council.b.steward.reset` and `approval.say.free_place` are changed strings, the others are new.
 
 | Key | English | French | Swahili |
 |---|---|---|---|
@@ -3292,4 +3293,8 @@ Drafts, French and Swahili. The last four are changed strings, the others are ne
 | `verification.founder.body` | If the project team has named you as the first person on this network, you can verify yourself here. It is refused to anyone else. | Si l’équipe du projet vous a désigné comme première personne de ce réseau, vous pouvez vérifier votre compte ici. C’est refusé à toute autre personne. | Kama timu ya mradi imekutaja kuwa mtu wa kwanza kwenye mtandao huu, unaweza kujithibitisha hapa. Mtu mwingine yeyote atakataliwa. |
 | `council.b.held.freed` | The place is free. Someone else can be verified now. | La place est libre. Quelqu'un d'autre peut maintenant être vérifié. | Nafasi iko wazi. Mtu mwingine anaweza kuthibitishwa sasa. |
 | `council.b.steward.reset` | Reset frees the place and removes this person's requests and vouches. They can ask again. | Réinitialiser libère la place et supprime les demandes de cette personne et les garanties qu'elle a reçues. Elle pourra demander de nouveau. | Kufuta kunaachia nafasi na kuondoa maombi ya mtu huyu na udhamini alioupata. Anaweza kuomba tena. |
-| `approval.say.reset_candidate` | Free the verification place | Libérer la place de vérification | Achilia nafasi ya uthibitisho |
+| `approval.say.free_place` | Free the verification place | Libérer la place de vérification | Achilia nafasi ya uthibitisho |
+| `error.placeMoved` | Someone else holds the place now, so nothing was changed. Look at who it is before you free it. | Quelqu’un d’autre occupe la place maintenant : rien n’a été modifié. Regardez de qui il s’agit avant de la libérer. | Mtu mwingine ameshikilia nafasi sasa, kwa hiyo hakuna kilichobadilishwa. Angalia ni nani kabla ya kuiachilia. |
+| `error.placeFree` | The place is already free, so there was nothing to change. | La place est déjà libre : il n’y avait rien à modifier. | Nafasi tayari iko wazi, kwa hiyo hakukuwa na cha kubadilisha. |
+| `verification.request.takenBack` | Your request is taken back. | Votre demande est retirée. | Ombi lako limeondolewa. |
+| `members.letIn.vouchLater` | They also asked you to vouch for them. Someone else is being verified now, so you can vouch for them once the place is free. Their request stays on your “Get verified” page. | Cette personne vous a aussi demandé de vous porter garant·e d’elle. Quelqu’un d’autre est en cours de vérification : vous pourrez le faire quand la place sera libre. Sa demande reste sur votre page « Se faire vérifier ». | Pia amekuomba umdhamini. Mtu mwingine anathibitishwa sasa, kwa hiyo unaweza kumdhamini nafasi ikiwa wazi. Ombi lake linabaki kwenye ukurasa wako wa “Pata uthibitisho”. |
