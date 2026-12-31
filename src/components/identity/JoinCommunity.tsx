@@ -101,8 +101,13 @@ const JoinCommunity: React.FC = () => {
   // after the `#`, where the browser keeps it to itself (release test, 31 December 2026, S5-T3-1).
   const inQuery = new URLSearchParams(location.search).has(INVITE_PARAM);
   useEffect(() => {
-    if (inQuery && linked) navigate(invitePath(linked), { replace: true });
-  }, [inQuery, linked, navigate]);
+    if (!(inQuery && linked)) return;
+    // Anything else in the query (`demo=true`, say) stays where it was.
+    const rest = new URLSearchParams(location.search);
+    rest.delete(INVITE_PARAM);
+    const [path, hash] = invitePath(linked).split('#');
+    navigate(`${path}${rest.toString() ? `?${rest.toString()}` : ''}#${hash}`, { replace: true });
+  }, [inQuery, linked, navigate, location.search]);
 
   // A link opened now takes the place of an invitation kept from before.
   useEffect(() => {

@@ -466,7 +466,7 @@ test('after the close a box says how many voters it carried a sealed ballot for,
   await sleep(Math.max(0, (closes - now() + 1) * 1000));
   await box.tick();
   assert.deepEqual(await (await fetch(`${box.url}/carried/${v.id}/1`)).json(), { voters: 1 });
-  assert.equal((await fetch(`${box.url}/carried/${cid(999)}/1`)).status, 404);
+  assert.equal((await fetch(`${box.url}/carried/${cid(999)}/1`)).status, 425);
   await box.stop();
   const again = await serve(box.dir, 0, '127.0.0.1', { tickMs: 0, handin: AFTER_LAST, fetcher: async () => new Response(JSON.stringify({ apiVersion: API_VERSION, minApiVersion: API_VERSION })) });
   assert.deepEqual(await (await fetch(`http://127.0.0.1:${again.port}/carried/${v.id}/1`)).json(), { voters: 1 });

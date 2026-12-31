@@ -4,7 +4,7 @@ import { useAppSelector } from '../../../../store/hooks';
 import { useI18n, useT } from '../../../../i18n';
 import { Banner, Button, WhyFold } from '../../../shared';
 import type { SecretVoteView } from '../../../../hooks/useSecretVote';
-import { LEDGER_GRACE_SECONDS, ballotBoxPages, ballotStanding, ballotsLost, countPoll, exportBallotKey, handInCodes, wentUncounted, type HandInCode } from '../../../../services/contracts/secretBallot';
+import { LEDGER_GRACE_SECONDS, ballotBoxPages, ballotStanding, countPoll, exportBallotKey, handInCodes, wentUncounted, type HandInCode } from '../../../../services/contracts/secretBallot';
 import BallotPaperElsewhere from './BallotPaperElsewhere';
 import styles from './SecretVote.module.scss';
 import { pathwayFormat } from '../../../../services/pathway/progressMessages';
@@ -18,8 +18,10 @@ interface SecretVoteNoticeProps {
   /** Sends the kept ballot to the boxes again. */
   onSendAgain: () => Promise<void> | void;
   sending: boolean;
-  /** The ballot boxes that did not answer when the page last looked (useSecretVote, `boxesAway`). */
-  away?: readonly string[];
+  /** The ballot boxes that did not answer when the page last looked (useSecretVote, `boxesAway`); null until it has heard from them. */
+  away?: readonly string[] | null;
+  /** Once voting has closed: at least how many ballots the boxes took and could not hand in (useSecretVote, `ballotsLost`). */
+  lost?: number | null;
 }
 
 /** How long after the ballots open a member is offered to start the count: the boxes normally do it first. */
@@ -32,7 +34,8 @@ const COUNT_GRACE_SECONDS = 120;
  */
 const NO_BOXES: readonly string[] = [];
 
-const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, onLocalChange, onSendAgain, sending, away = NO_BOXES }) => {
+const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, onLocalChange, onSendAgain, sending, away: awayOrUnknown = NO_BOXES, lost = null }) => {
+  const away = awayOrUnknown ?? NO_BOXES;
   const t = useT();
   const { locale, tn } = useI18n();
   const fmt = useMemo(() => pathwayFormat(locale), [locale]);
@@ -42,8 +45,6 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
   const [copied, setCopied] = useState(false);
   const [pages, setPages] = useState<string[]>([]);
   const [codes, setCodes] = useState<HandInCode[]>([]);
-  // How many ballots the boxes took and could not hand in, once voting has closed: asked alike by every reader.
-  const [lost, setLost] = useState<number | null>(null);
   const [myKey, setMyKey] = useState('');
   const [keyCopied, setKeyCopied] = useState(false);
   const { poll, phase, enrolment, mine, papers } = view;
@@ -56,16 +57,6 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
     if (publicKey) handInCodes(view.link, publicKey).then((c) => { if (!cancelled) setCodes(c); }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [showCode, publicKey, view.link]);
-
-  const closedPoll = phase !== 'open' ? `${view.link.contract}/${view.link.poll}` : '';
-  useEffect(() => {
-    if (!closedPoll) return undefined;
-    let cancelled = false;
-    ballotsLost(view.link, poll.cast).then((n) => { if (!cancelled) setLost(n); }).catch(() => undefined);
-    return () => { cancelled = true; };
-    // Asked once per closed poll, again when the result comes out and when the ballots on the ledger change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [closedPoll, phase, poll.cast]);
 
   const when = (seconds: number): string => fmt.time(new Date(seconds * 1000).toISOString());
 
@@ -199,7 +190,9 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
       return (
         <div className={styles.stack}>
           <Banner tone="warning" title={t('mechanisms.secret.boxAwayTitle', 'Your ballot is waiting for a ballot box')}>
-            {t('mechanisms.secret.boxAwayBody', '{boxes} is not answering. Your ballot needs both boxes to reach the count. If that box is not back before {date}, your ballot will not count.', { boxes: awayNames, date: when(poll.closesAt) })}
+            {awayHere.length > 1
+              ? t('mechanisms.secret.boxAwayBodyBoth', 'The ballot boxes are not answering. Your ballot needs both boxes to reach the count. If they are not back before {date}, your ballot will not count.', { date: when(poll.closesAt) })
+              : t('mechanisms.secret.boxAwayBody', '{boxes} is not answering. Your ballot needs both boxes to reach the count. If that box is not back before {date}, your ballot will not count.', { boxes: awayNames, date: when(poll.closesAt) })}
             {alone && ` ${t('mechanisms.secret.boxAwayByHand', 'To be sure, hand it in yourself at the box that is answering.')}`}
           </Banner>
           {byHand}
@@ -235,7 +228,8 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
           {lostHere
             ? t('mechanisms.secret.lostBody', 'A ballot box took it, but it does not show among the ballots recorded for this vote. Send it again, or hand it in yourself before {date}.', { date: when(poll.closesAt) })
             : t('mechanisms.secret.notSentBody', 'It is kept on this device. Send it from here, or hand it in yourself before {date}.', { date: when(poll.closesAt) })}
-          {awayHere.length > 0 && ` ${t('mechanisms.secret.boxAwayNow', '{boxes} is not answering right now.', { boxes: awayNames })}`}
+          {awayHere.length > 1 && ` ${t('mechanisms.secret.boxAwayNowBoth', 'The ballot boxes are not answering right now.')}`}
+          {awayHere.length === 1 && ` ${t('mechanisms.secret.boxAwayNow', '{boxes} is not answering right now.', { boxes: awayNames })}`}
           <div className={styles.below}>
             <Button size="sm" onClick={() => void onSendAgain()} loading={sending}>
               {lostHere ? t('mechanisms.secret.sendAgain', 'Send it again') : t('mechanisms.secret.sendNow', 'Send it now')}
@@ -250,7 +244,7 @@ const SecretVoteNotice: React.FC<SecretVoteNoticeProps> = ({ view, onChanged, on
   // Ballots the boxes took and could not hand in before the close, as the boxes report them: said under every
   // reader's result, since the totals leave them out. Null from boxes that do not report it.
   const lostLine = lost !== null && lost > 0 && (
-    <Banner tone="warning" title={tn('mechanisms.secret.lostBallotsTitle', lost, { one: '{n} ballot did not reach the count', other: 'At least {n} ballots did not reach the count' })}>
+    <Banner tone="warning" title={tn('mechanisms.secret.lostBallotsTitle', lost, { one: 'At least {n} ballot did not reach the count', other: 'At least {n} ballots did not reach the count' })}>
       {t('mechanisms.secret.lostBallotsBody', 'The ballot boxes took them, but a ballot box was away when voting closed, so they could not be opened and counted. The totals leave them out.')}
     </Banner>
   );

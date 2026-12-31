@@ -1548,8 +1548,9 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
         const entry = carried.get(key);
         const poll = polls.get(key);
         const closes = entry?.[1] ?? poll?.closes_at;
-        if (closes === undefined) return json(404, { message: 'this box has carried nothing for that poll' });
-        if (now() < closes) return json(425, { message: 'the poll has not closed yet' });
+        // One answer until the box knows the poll has closed, whether it carried anything or not: before the
+        // close nothing here may tell a poll that has sealed ballots from one that has none.
+        if (closes === undefined || now() < closes) return json(425, { message: 'this box cannot say until it knows the poll has closed' });
         return json(200, { voters: entry?.[0] ?? 0 });
       }
       const closing = path.match(/^\/closings\/(0x[0-9a-f]{64})\/([1-9][0-9]{0,8})$/);

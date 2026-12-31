@@ -61,16 +61,18 @@ const VisitorPage: React.FC<{ communityId: string; via: ContractHost; loading: R
   const key = `${communityId} ${via.server} ${via.agent} ${attempt}`;
   const [answer, setAnswer] = useState<{ key: string; community?: OpenCommunity | null; error?: unknown } | null>(null);
 
+  // The node and agent alone: `via` is a new object on every render of the page above.
+  const { server, agent } = via;
   useEffect(() => {
     let current = true;
-    openCommunityAt(communityId, via).then(
+    openCommunityAt(communityId, { server, agent }).then(
       (community) => current && setAnswer({ key, community }),
       (error: unknown) => current && setAnswer({ key, error }),
     );
     return () => {
       current = false;
     };
-  }, [communityId, via, key]);
+  }, [communityId, server, agent, key]);
 
   const settled = answer?.key === key ? answer : null;
   if (!settled) return loading;

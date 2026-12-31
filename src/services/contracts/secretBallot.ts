@@ -647,10 +647,11 @@ export function ballotStanding(mine: MyBallot, readAt: number): BallotStanding {
  * for a box that is away reaches the count only if that box comes back in time (release test,
  * 31 December 2026: three people voted and the result read "Nobody voted").
  */
-export function ballotIsIn(mine: MyBallot | null, readAt: number, away: readonly string[] = []): boolean {
+export function ballotIsIn(mine: MyBallot | null, readAt: number, away: readonly string[] | null = []): boolean {
   if (!mine) return false;
   const standing = ballotStanding(mine, readAt);
-  return standing === 'recorded' || standing === 'used' || (standing === 'held' && away.length === 0);
+  // `away` null: the page has not yet heard from the boxes, so a ballot they hold is not called in.
+  return standing === 'recorded' || standing === 'used' || (standing === 'held' && away !== null && away.length === 0);
 }
 
 /** A ballot code for one box's own page: `opens` when that box can open it and hand it in alone, otherwise it only carries it to the other box. */
@@ -689,22 +690,26 @@ const HEALTH_TIMEOUT_MS = 10_000;
  * a box's (the web front's error page), or a box that says it could not start. A box that answers
  * and reports a fault of its own (a beacon behind, say) still takes ballots and is not counted.
  * Asked by a page that shows an open vote, on a timer, the same for every member: it says nothing
- * about who voted.
+ * about who voted. Null when it cannot be told: no box answered at all (this device's own line).
  */
-export async function boxesAway(): Promise<string[]> {
+export async function boxesAway(): Promise<string[] | null> {
   const { boxes } = await ballotNetwork();
-  const answers = await Promise.all(boxes.map(async (url) => {
+  // 'away': the box itself failed (no box answer, or one that could not start). 'silent': no answer at all,
+  // which a device that is offline or on a weak line gets from every box alike.
+  const answers = await Promise.all(boxes.map(async (url): Promise<'up' | 'away' | 'silent'> => {
     try {
       const res = await fetch(new URL('health', url.endsWith('/') ? url : `${url}/`), {
         cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
       });
-      const body = (await res.json()) as unknown;
-      return !body || typeof body !== 'object' || !('ok' in body) || (body as { start?: unknown }).start === 'failed';
+      const body = (await res.json().catch(() => null)) as unknown;
+      return !body || typeof body !== 'object' || !('ok' in body) || (body as { start?: unknown }).start === 'failed' ? 'away' : 'up';
     } catch {
-      return true;
+      return 'silent';
     }
   }));
-  return boxes.filter((_, i) => answers[i]);
+  // Nothing can be told unless at least one box answered: then the line works, and a silent box is away.
+  if (!answers.includes('up')) return answers.includes('away') ? boxes.filter((_, i) => answers[i] === 'away') : null;
+  return boxes.filter((_, i) => answers[i] !== 'up');
 }
 
 /**

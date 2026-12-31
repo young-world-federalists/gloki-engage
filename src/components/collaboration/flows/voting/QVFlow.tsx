@@ -793,7 +793,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       {organizer}
       {/* The boxes say voting has closed: the notice would still offer to send the ballot. */}
       {sv && !leftOut && !mineInBox && castNote !== 'tooLate' && (
-        <SecretVoteNotice view={sv} onChanged={refreshAll} onLocalChange={secret.rereadPapers} onSendAgain={() => handleSecretCast(true)} sending={submitting} away={secret.boxesAway} />
+        <SecretVoteNotice view={sv} onChanged={refreshAll} onLocalChange={secret.rereadPapers} onSendAgain={() => handleSecretCast(true)} sending={submitting} away={secret.boxesAway} lost={secret.ballotsLost} />
       )}
       {/* Sending a kept ballot again, from the notice: the ballot form is not on screen, so the steps show here. */}
       {sv && !showBallot && castWait}

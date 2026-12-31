@@ -47,6 +47,9 @@ let world = { twoIsUp: true, twoCarries: true, boxTakes: 0, readTakes: 0, readsA
 /** When, in seconds from T0, an author's set-up points the issue at its ballot; and whether the issue can be read. */
 let linkedAt = 0;
 let linkFails = false;
+/** Whether this device reaches no box at all (its own line is down); what each box says it carried after a close. */
+let offline = false;
+let carriedSays: Record<string, number> = {};
 const record = {
   subject: ISSUE, commitments: papers.map((p) => String(commitmentOfKey(p.x, p.y))), ballots: [],
   poll: { question: '', cast: '0', counted: '0', spoiled: '0', totals: [] },
@@ -57,8 +60,14 @@ globalThis.fetch = (async (u: URL) => {
   // The look at each box's health that every page showing an open vote makes once a minute (boxesAway).
   if (url.pathname.endsWith('/health')) {
     note('box', `health ${url.host}`);
-    if (url.host === 'two.test' && !world.twoIsUp) throw new TypeError('fetch failed');
+    if (offline || (url.host === 'two.test' && !world.twoIsUp)) throw new TypeError('fetch failed');
     return new Response('{"ok":true,"version":"1.0.3"}', { status: 200 });
+  }
+  // After the close: how many voters a box carried a sealed ballot for (ballotsLost).
+  if (url.pathname.startsWith('/carried/')) {
+    note('box', `carried ${url.host}`);
+    const n = carriedSays[url.host];
+    return n === undefined ? new Response('{}', { status: 404 }) : new Response(JSON.stringify({ voters: n }), { status: 200 });
   }
   note('box', `serve ${url.host}`);
   return new Response('{}', { status: world.twoCarries || url.host !== 'two.test' ? 200 : 403 });
@@ -234,11 +243,38 @@ test('a box that is away is named within a minute, the same for a voter and for 
   page.unmount();
 });
 
+test('a device that reaches no box at all keeps what it last knew, rather than call every box away (review, 31 December 2026)', async (t) => {
+  t.after(() => { offline = false; });
+  const page = await open({});
+  await pass(5);
+  assert.deepEqual(page.value.boxesAway, []);
+  offline = true;
+  await pass(61);
+  assert.deepEqual(page.value.boxesAway, []);
+  assert.equal(await B.boxesAway(), null);
+  offline = false;
+  world.twoIsUp = false;
+  await pass(61);
+  assert.deepEqual(page.value.boxesAway, [TWO]);
+  page.unmount();
+});
+
+test('ballots the boxes took and could not hand in: the most any box carried, less those cast (release test R2-T2-1)', async (t) => {
+  t.after(() => { carriedSays = {}; });
+  carriedSays = {};
+  assert.equal(await B.ballotsLost(LINK, 2), null, 'no box says');
+  carriedSays = { 'one.test': 3, 'two.test': 1 };
+  assert.equal(await B.ballotsLost(LINK, 1), 2);
+  assert.equal(await B.ballotsLost(LINK, 5), 0);
+});
+
 test('"You voted" only for a ballot that is in, or that every box took while none is away (release test S3-T4-1, R2-T2-1)', () => {
   const mine = { choices: [1], code: 'c', page: null, sentAt: 100, by: 200, recorded: false, used: false };
   assert.equal(B.ballotIsIn(null, 150), false);
   assert.equal(B.ballotIsIn(mine, 250), true);
   assert.equal(B.ballotIsIn(mine, 250, [TWO]), false);
+  assert.equal(B.ballotIsIn(mine, 250, null), false, 'not before the page has heard from the boxes');
+  assert.equal(B.ballotIsIn({ ...mine, recorded: true }, 250, null), true);
   assert.equal(B.ballotStanding(mine, 250 + B.LEDGER_GRACE_SECONDS), 'late');
   assert.equal(B.ballotIsIn(mine, 250 + B.LEDGER_GRACE_SECONDS), false);
   assert.equal(B.ballotIsIn({ ...mine, sentAt: 0, by: 0 }, 150), false);

@@ -19,7 +19,7 @@ installPrintTheme()
 // iPhone: the screen back to full size after a keyboard or date picker closes (services/iosViewport.ts).
 healViewportOnIos()
 // A short share link (/i#…, /j#…, /r#…, /v#…) becomes the address it stands for, on this device.
-const cutLink = expandShortLinkInPlace(invitePath) ?? (isCutInvite(window.location.pathname, window.location.search) ? 'invite' : null)
+const cutLink = expandShortLinkInPlace(invitePath) ?? (isCutInvite(window.location.pathname, window.location.search, window.location.hash) ? 'invite' : null)
 // A publish while a page is open: reload once, or ask (services/appUpdate.ts).
 watchForUpdate()
 // Whether a vote is over is judged by the site's clock, not only this device's (services/pathway/voteClock.ts).
