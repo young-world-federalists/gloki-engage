@@ -26,7 +26,7 @@ import { chmod, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { makeDelivery } from './delivery.mjs';
 import { openStore } from './store.mjs';
-import { b64u, bytesOf, checkSubscription, keyedHash, newVapidKey, vapidPublicKey, vapidSigner } from './webpush.mjs';
+import { b64u, bytesOf, checkSubscription, dropOldest, keyedHash, newVapidKey, vapidPublicKey, vapidSigner } from './webpush.mjs';
 
 const VERSION = '1';
 const DAY_S = 24 * 60 * 60;
@@ -50,8 +50,11 @@ export const LIMITS = {
   horizonDays: 35,
   slotsPerMailbox: 40,
   lateMax: 2 * 60 * 60, // a scheduled message later than this is dropped
-  maxRegs: 50_000, // over all mailboxes: anyone can make up a mailbox
-  maxSlots: 20_000,
+  // Over all mailboxes: anyone can make up a mailbox and fill it. Full, both have to fit in the
+  // memory shared-machine.conf allows while the state is written, or the relay is killed over and over.
+  maxRegs: 5_000,
+  maxSlots: 2_500,
+  maxCounts: 20_000, // of each kind of count kept in memory; past it the oldest go
   maxQueue: 20_000,
   bodyBytes: 4096,
   perIpPerMinute: 60,
@@ -153,6 +156,19 @@ async function body(req, most) {
 const isLoopback = (address) => address === '::1' || /^(::ffff:)?127\./.test(address ?? '');
 
 /**
+ * What one sender is counted by. A home or a server is handed a whole IPv6 network, so its first
+ * 56 bits count as one; an IPv4 address counts by itself.
+ */
+export function networkOf(address) {
+  const plain = address.toLowerCase().replace(/^::ffff:(?=\d+\.)/, '').replace(/%.*$/, '');
+  if (!plain.includes(':')) return plain;
+  const [head, tail] = plain.split('::').map((part) => (part ? part.split(':') : []));
+  const groups = tail ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail] : head;
+  const [a = 0, b = 0, c = 0, d = 0] = groups.map((group) => parseInt(group, 16) || 0);
+  return [a, b, c, d & 0xff00].map((group) => group.toString(16)).join(':');
+}
+
+/**
  * Who a request comes from. Behind the proxy on this machine, the last address the proxy added.
  * A socket file has no address of its own: only programs on this machine can reach it.
  */
@@ -196,6 +212,7 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
     if (own && own.secretHash !== secretHash) throw fail(403, 'that registration belongs to another device');
     // One endpoint once per mailbox.
     const older = [...box.regs].filter(([id, known]) => id !== reg && known.endpoint === device.endpoint).map(([id]) => id);
+    if (!own && older.length === 0 && total('regs') >= limits.maxRegs) sayFull();
     if (!own && older.length === 0 && (box.regs.size >= limits.perMailbox || total('regs') >= limits.maxRegs || !mayAdd(from, 'reg', limits.newRegsPerAddress))) throw fail(409, 'full');
     for (const id of older) box.regs.delete(id);
     // The end of the day, so the file does not say when somebody registered.
@@ -217,6 +234,14 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
     store.save();
   }
 
+  /** Said in the log once an hour at most, with nothing about who: whoever runs the relay should know. */
+  let saidFull = -Infinity;
+  function sayFull() {
+    if (clock() - saidFull < 60 * 60 * 1000) return;
+    saidFull = clock();
+    console.error(`the relay is full (${total('regs')} registrations, ${total('slots')} scheduled messages)`);
+  }
+
   // ── Messages ──
   const recent = (list) => (list ?? []).filter((then) => clock() - then < DAY_S * 1000);
 
@@ -235,6 +260,8 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
     if (!store.box(mailbox)) return;
     sends.set(mailbox, [...today, t]);
     if (wait > 0) quiet.set(key, t + wait * 1000);
+    dropOldest(sends, limits.maxCounts);
+    dropOldest(quiet, limits.maxCounts);
     delivery.deliver(mailbox, message, { except });
   }
 
@@ -244,6 +271,7 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
     // too: its time is wrong now.
     if (at < seconds() - 60 || at > seconds() + limits.horizonDays * DAY_S) return cancel({ mailbox, slot });
     const slots = store.box(mailbox)?.slots;
+    if (!slots?.has(slot) && total('slots') >= limits.maxSlots) sayFull();
     if (!slots?.has(slot) && ((slots?.size ?? 0) >= limits.slotsPerMailbox || total('slots') >= limits.maxSlots || !mayAdd(from, 'slot', limits.newSlotsPerAddress))) return;
     store.box(mailbox, true).slots.set(slot, { ...message, at });
     store.save();
@@ -276,6 +304,7 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
         const today = recent(reminded.get(mailbox));
         if (t - item.at >= limits.lateMax || today.length >= limits.scheduledPerDay) continue;
         reminded.set(mailbox, [...today, clock()]);
+        dropOldest(reminded, limits.maxCounts);
         delivery.deliver(mailbox, item, { scheduled: true });
       }
     }
@@ -336,7 +365,7 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
         const ok = store.writable() && !delivery.keyRefused();
         return answer(ok ? 200 : 503, { ok, version: VERSION, started });
       }
-      const from = keyedHash(addressKey, addressOf(req));
+      const from = keyedHash(addressKey, networkOf(addressOf(req)));
       if (tooMany(from)) return answer(429, { ok: false, message: 'too many requests; try again in a minute' });
       if (route === 'GET /v1/info') return answer(200, { v: 1, vapid });
       const read = () => body(req, limits.bodyBytes);

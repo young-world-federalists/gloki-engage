@@ -6,7 +6,8 @@ After=network-online.target
 [Service]
 User=push-relay
 Group=push-relay
-ExecStart=/usr/bin/node /opt/push-relay/relay.mjs serve /var/lib/push-relay
+# The two limits make Node clean up well before the machine would stop it (shared-machine.conf).
+ExecStart=/usr/bin/node --max-old-space-size=128 --max-semi-space-size=2 /opt/push-relay/relay.mjs serve /var/lib/push-relay
 Restart=always
 RestartSec=5
 UMask=0077

@@ -32,7 +32,7 @@ const fr: Dictionary = {
   'council.j.relayUnreachable': "Le serveur de notifications n'a pas répondu. Réessayez plus tard.",
   'council.j.failed': "Les notifications n'ont pas pu être activées. Réessayez.",
   'council.j.ask.title': "Soyez prévenu quand on a besoin de vous",
-  'council.j.ask.body': "Un avis quand un vote s'ouvre ou va se terminer, ou quand un sujet a besoin de monde. Rien d'autre.",
+  'council.j.ask.body': "Un avis quand un vote s'ouvre, va se terminer ou est terminé, ou quand un sujet a besoin de monde. Rien d'autre.",
   'council.j.ask.tradeoff': "Un petit compromis : cela rend les votes secrets très légèrement moins privés, car les avis partent du même ordinateur que l'une des urnes.",
   'council.j.ask.on': "Activer",
   'council.j.ask.how': "Montrez-moi comment",

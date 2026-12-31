@@ -32,7 +32,7 @@ const sw: Dictionary = {
   'council.j.relayUnreachable': "Seva ya arifa haikujibu. Jaribu tena baadaye.",
   'council.j.failed': "Arifa hazikuweza kuwashwa. Jaribu tena.",
   'council.j.ask.title': "Julishwa unapohitajika",
-  'council.j.ask.body': "Arifa wakati kura inafunguliwa au inakaribia kufungwa, au suala linapohitaji watu. Hakuna kingine.",
+  'council.j.ask.body': "Arifa wakati kura inafunguliwa, inakaribia kufungwa au imefungwa, au suala linapohitaji watu. Hakuna kingine.",
   'council.j.ask.tradeoff': "Kuna jambo moja dogo la kujua: hii inapunguza kidogo sana usiri wa kura za siri, kwa sababu arifa zinatoka kwenye kompyuta ileile yenye mojawapo ya masanduku ya kura.",
   'council.j.ask.on': "Washa",
   'council.j.ask.how': "Nionyeshe namna ya kufanya",

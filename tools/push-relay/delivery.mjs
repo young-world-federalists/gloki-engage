@@ -1,10 +1,11 @@
 // Sending: who gets a message, how many a device gets a day, and the requests
 // to the push services. Everything counted here stays in memory.
 import { randomBytes, randomInt } from 'node:crypto';
-import { encryptPush, keyedHash } from './webpush.mjs';
+import { dropOldest, encryptPush, keyedHash } from './webpush.mjs';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const OWN_KEY_REFUSALS = 3; // refusals in a row before /health says the key is refused
+const ACCEPTED_MS = 60 * 60 * 1000; // unless a push was accepted this recently
 
 function shuffled(list) {
   const out = [...list];
@@ -22,8 +23,13 @@ export function makeDelivery({ store, limits, authorize, clock }) {
   const retries = new Set();
   let active = 0;
   let refused = 0;
+  let accepted = -Infinity;
+  let saidRefused = false;
   let waiting = [];
   let stopped = false;
+
+  /** Anyone can register a device made for another key, which is refused too: not while others are accepted. */
+  const keyRefused = () => refused >= OWN_KEY_REFUSALS && clock() - accepted > ACCEPTED_MS;
 
   const recent = (list) => list.filter((entry) => clock() - entry.at < DAY_MS);
 
@@ -38,6 +44,7 @@ export function makeDelivery({ store, limits, authorize, clock }) {
     const full = list.length >= limits.perDevice || (!scheduled && list.filter((e) => !e.scheduled).length >= limits.perDevice - limits.reserved);
     if (!full) list.push({ at: clock(), scheduled });
     devices.set(id, list);
+    dropOldest(devices, limits.maxCounts);
     return !full;
   }
 
@@ -83,8 +90,10 @@ export function makeDelivery({ store, limits, authorize, clock }) {
     }
     if (status === 401 || status === 403) {
       refused += 1;
-      if (refused === OWN_KEY_REFUSALS) console.error(`the push services refuse this relay's key (${status})`);
+      if (keyRefused() && !saidRefused) console.error(`the push services refuse this relay's key (${status})`);
+      saidRefused = keyRefused();
     } else if (status !== 0) refused = 0;
+    if (status >= 200 && status < 300) accepted = clock();
     if ((status === 404 || status === 410) && current(job)) {
       store.box(job.mailbox).regs.delete(job.reg);
       store.save();
@@ -138,7 +147,7 @@ export function makeDelivery({ store, limits, authorize, clock }) {
         else devices.set(id, left);
       }
     },
-    keyRefused: () => refused >= OWN_KEY_REFUSALS,
+    keyRefused,
     /** Resolves when nothing is queued, being sent or waiting for its second try (for tests). */
     idle: () => new Promise((resolve) => {
       waiting.push(resolve);

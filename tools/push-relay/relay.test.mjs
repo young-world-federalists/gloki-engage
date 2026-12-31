@@ -9,7 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collapseFor, deriveKeys, newMessage, seal, slotFor, unseal } from '../../src/services/push/seal.ts';
-import { init, serve } from './relay.mjs';
+import { init, networkOf, serve } from './relay.mjs';
+import { dropOldest } from './webpush.mjs';
 
 const APP = 'https://app.example.org';
 const DAY = 24 * 60 * 60;
@@ -399,6 +400,17 @@ test('health says so when the push services refuse the relay\'s key', async (t) 
   await run.api.send(keys);
   await run.after();
   assert.equal((await run.api.call('GET', '/health')).body.ok, true);
+  // Accepted lately: a refusal is a stranger's device made for another key, not this relay's.
+  for (const device of devices) run.service.answer(device, { status: 403 });
+  await run.api.send(keys);
+  await run.after();
+  assert.equal((await run.api.call('GET', '/health')).body.ok, true);
+});
+
+test('counts kept in memory stop growing', () => {
+  const map = new Map([['a', 1], ['b', 2], ['c', 3]]);
+  dropOldest(map, 2);
+  assert.deepEqual([...map.keys()], ['b', 'c']);
 });
 
 test('a registration runs out after sixty days unless renewed', async (t) => {
@@ -506,6 +518,20 @@ test('on a socket file: any program here may connect, and the address is what th
     }).on('error', reject).end();
   });
   assert.deepEqual([await from('192.0.2.1'), await from('192.0.2.1'), await from('192.0.2.1'), await from('192.0.2.2')], [200, 200, 429, 200]);
+});
+
+test('one IPv6 network counts as one sender', () => {
+  const same = ['2001:db8:1:2::1', '2001:0DB8:0001:0002:ffff:1:2:3', '2001:db8:1:2:0:0:0:9'];
+  assert.deepEqual(same.map(networkOf), Array(3).fill('2001:db8:1:0'));
+  assert.equal(networkOf('2001:db8:1:ff::1'), '2001:db8:1:0');
+  assert.equal(networkOf('2001:db8:1:1ff::1'), '2001:db8:1:100');
+  assert.equal(networkOf('2001:db8::1'), '2001:db8:0:0');
+  assert.equal(networkOf('::1'), '0:0:0:0');
+  assert.equal(networkOf('2001::1:2:3:4:5'), '2001:0:0:0');
+  assert.equal(networkOf('::2:3:4:5:6:7'), '0:0:2:0');
+  assert.equal(networkOf('::zz:%'), '0:0:0:0');
+  assert.equal(networkOf('::ffff:192.0.2.7'), '192.0.2.7');
+  assert.equal(networkOf('192.0.2.7'), '192.0.2.7');
 });
 
 test('will not start without its settings', async (t) => {

@@ -65,20 +65,22 @@ sends 12 messages a day, and 12 scheduled ones. One device gets 8 notices a day 
 2 of them kept for scheduled ones. A mailbox holds 40 scheduled messages, at most
 35 days ahead; one for later is not kept, and removes the one it was to replace. One network address may make 60 requests a minute,
 and add 200 registrations and 100 scheduled messages a day. Over all
-mailboxes there is room for 50000 registrations and 20000 scheduled messages.
+mailboxes there is room for 5000 registrations and 2500 scheduled messages; the log
+says when it is full. An IPv6 network (its first 56 bits) counts as one address.
 The daily counts (of addresses, only a scrambled form) are kept in memory and start again when the relay restarts.
 
 ## Install on a small Ubuntu server
 
 You need a server, a DNS name that points at it (here
-`push.example.org`), Node 22 in `/usr/bin/node`, and Caddy.
+`push.example.org`; an A record alone, because IPv6 addresses are cheap to have many of), Node 22 or newer in `/usr/bin/node`
+(an older one there: see the override further down), and Caddy.
 
 1. Make a user and the folders, and copy this folder to the server:
 
        sudo useradd --system --home-dir /var/lib/push-relay --shell /usr/sbin/nologin push-relay
        sudo install -d -o push-relay -g push-relay -m 700 /var/lib/push-relay
-       sudo install -d /opt/push-relay
-       sudo cp *.mjs /opt/push-relay/
+       sudo install -d -m 755 /opt/push-relay
+       sudo install -m 644 relay.mjs delivery.mjs store.mjs webpush.mjs /opt/push-relay/
 
 2. Make the key and the settings. This prints the public key; note it down.
 
@@ -131,7 +133,9 @@ You need a server, a DNS name that points at it (here
 ## Next to a node or a ballot box
 
 Do this only when no secret vote is open on that machine, and keep a copy of the
-Caddyfile first. Follow the steps above with these changes:
+Caddyfile first. Bring the files in a folder of their own: never pull or change the
+checkout the ballot box runs from, or it starts other code at its next restart.
+Follow the steps above with these changes:
 
 - **In step 3**, leave `port` out and add a socket file:
 
@@ -146,16 +150,37 @@ Caddyfile first. Follow the steps above with these changes:
       printf '[Service]\nIPAddressDeny=%s\n' "$(hostname -I | xargs)" | \
         sudo tee /etc/systemd/system/gloki-push-relay.service.d/own-addresses.conf
 
+  If `/usr/bin/node` is older than 22 and a newer one stands elsewhere, such as the
+  ballot box's in `/opt`, use that one in every step, and add to `own-addresses.conf`:
+
+      ExecStart=
+      ExecStart=/opt/node-v24/bin/node --max-old-space-size=128 --max-semi-space-size=2 /opt/push-relay/relay.mjs serve /var/lib/push-relay
+
   Look at the folders named under `InaccessiblePaths` in `shared-machine.conf`
   and add any other that the node, the box or drand uses. If the machine asks a
   name server other than 127.0.0.53 (`cat /etc/resolv.conf`) and it is on a
   denied address, add it to `IPAddressAllow`.
 
-- **In step 5**, do not replace the Caddyfile: it serves the node and the box.
-  Add only the site, and the `log default` lines if the block at the top does not
-  have them. The site's line is
+`node1/` holds these steps as scripts for the machine that runs node1 and box1: install, Caddy
+(once the name points there), and a check that the walls hold.
 
-      reverse_proxy unix//run/gloki-push-relay/relay.sock
+- **In step 5**, do not replace the Caddyfile: it serves the node and the box.
+  Leave the other sites' logs as they are too. With no other `log` line in the
+  file, the site's own log is called `log0`, so this throws away the push site's
+  lines alone (`caddy adapt` shows the names):
+
+      {
+          log default {
+              exclude http.log.error.log0
+          }
+      }
+
+      push.example.org {
+          log {
+              output discard
+          }
+          reverse_proxy unix//run/gloki-push-relay/relay.sock
+      }
 
   Run `sudo caddy validate --config /etc/caddy/Caddyfile` before the reload.
   Reload, never restart: a restart drops the node's open connections.

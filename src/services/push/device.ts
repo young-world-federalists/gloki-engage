@@ -26,6 +26,7 @@ const QUIET_TO_MS = 40 * 60 * 1000;
 const FORGET_WITHIN_MS = 3000;
 /** A browser whose worker or push service never answers must not leave the switch turning. */
 const TURN_ON_WITHIN_MS = 20_000;
+const COMMUNITY_WITHIN_MS = 8000;
 
 /** Counted up when the device is wiped, so that work still running writes nothing afterwards. */
 let generation = 0;
@@ -133,6 +134,13 @@ async function newBox(communityId: string, open: string[], mine: number): Promis
   return { mailbox, sealKey, communityId, reg: random(16), secret: random(32), exp: 0, at: 0 };
 }
 
+/** One community that never answers must not hold up the others. */
+const inTime = <T>(work: Promise<T>): Promise<T> =>
+  Promise.race([
+    work,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error('the community did not answer')), COMMUNITY_WITHIN_MS)),
+  ]);
+
 const keepCurrentWords = (): Promise<void> => {
   const locale = getStoredLocale();
   return keepWords((key, fallback) => translate(locale, key, fallback), locale);
@@ -202,7 +210,7 @@ async function setUp(communityIds: string[], me: string): Promise<PushState> {
   const open = (await get<string[]>('kv', 'open')) ?? [];
   const setUpOne = async (communityId: string): Promise<boolean> => {
     // A community whose node does not answer now is registered at a later open.
-    const box = held.find((b) => b.communityId === communityId) ?? (await newBox(communityId, open, mine).catch(() => null));
+    const box = held.find((b) => b.communityId === communityId) ?? (await inTime(newBox(communityId, open, mine)).catch(() => null));
     if (!box || mine !== generation) return false;
     const answer = await register(box, subscription);
     if (mine !== generation) {
@@ -298,7 +306,7 @@ async function renew(): Promise<boolean> {
     const known = held.find((b) => b.communityId === communityId);
     if (known ? !changed && Date.now() - known.at < RENEW_AFTER_MS : open.includes(communityId)) continue;
     try {
-      const box = known ?? (await newBox(communityId, open, mine));
+      const box = known ?? (await inTime(newBox(communityId, open, mine)));
       if (mine !== generation) return false;
       if (!box) continue;
       // An issue opened since the look above.

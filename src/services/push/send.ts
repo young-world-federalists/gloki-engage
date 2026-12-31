@@ -39,6 +39,8 @@ export function relay(method: string, path: string, body?: unknown): Promise<Res
     method,
     ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
+    // Signing out reloads the page: a registration's end has to outlive it.
+    keepalive: method === 'DELETE',
   });
 }
 

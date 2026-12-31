@@ -101,6 +101,8 @@ const PushSettings: React.FC = () => {
         // Nothing is awaited before this call.
         const next = await device.turnOn(communityIdsFrom(store.getState()));
         setState(next);
+        // Turning on can start afresh, without the names.
+        setShowNames(await device.getShowNames());
         if (next === 'on') void device.rememberNames(namesFrom(store.getState())).catch(() => {});
       }
     } catch (err) {
