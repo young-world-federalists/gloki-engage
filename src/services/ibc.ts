@@ -667,14 +667,37 @@ export async function myContracts(refresh = false): Promise<ContractSummary[]> {
   return [...(await holdings(refresh)).values()];
 }
 
+/** How often, and how far apart, the list is asked for again while the node is still creating a contract in it. */
+const UNFINISHED_LOOKS = 5;
+const UNFINISHED_LOOK_MS = 400;
+
+/**
+ * The node's list, whole or not. While it creates a contract (a join, a deploy), the node can list it
+ * for a moment without its id (ibc-go execution/queries.go `summarize`: only the fields written so far).
+ * Nothing can be done with such a row, and code that reads its id throws, so the list is asked for
+ * again until every row has one. A row that stays without is left out, and the list is then not `whole`.
+ */
+async function listed(): Promise<{ list: ContractSummary[]; whole: boolean }> {
+  const a = connected();
+  for (let look = 1; ; look++) {
+    const all = await withTimeLimit(signedNow(a.ibc!.contracts()), LIST_ANSWERS_WITHIN_MS);
+    const list = all.filter((c) => typeof c.id === 'string' && c.id !== '');
+    const whole = list.length === all.length;
+    if (whole || look === UNFINISHED_LOOKS) return { list, whole };
+    await new Promise((resolve) => setTimeout(resolve, UNFINISHED_LOOK_MS));
+    stillActing(a);
+  }
+}
+
 async function holdings(refresh = false): Promise<Map<string, ContractSummary>> {
   if (held && !refresh) return held;
   if (!heldLoading) {
     // A list asked for before the session changed is not kept for the next one.
-    const loading: Promise<Map<string, ContractSummary>> = withTimeLimit(signedNow(connected().ibc!.contracts()), LIST_ANSWERS_WITHIN_MS)
-      .then((list) => {
+    const loading: Promise<Map<string, ContractSummary>> = listed()
+      .then(({ list, whole }) => {
         const found = new Map(list.map((c) => [c.id, c]));
-        if (heldLoading === loading) held = found;
+        // A list with a contract still missing is not kept: the next one who needs it asks again.
+        if (heldLoading === loading) held = whole ? found : null;
         return found;
       })
       .finally(() => {
