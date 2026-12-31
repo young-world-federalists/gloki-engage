@@ -26,7 +26,7 @@ import { chmod, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { makeDelivery } from './delivery.mjs';
 import { openStore } from './store.mjs';
-import { b64u, bytesOf, checkSubscription, keyedHash, newVapidKey, vapidPublicKey, vapidSigner } from './webpush.mjs';
+import { b64u, bytesOf, checkSubscription, dropOldest, keyedHash, newVapidKey, vapidPublicKey, vapidSigner } from './webpush.mjs';
 
 const VERSION = '1';
 const DAY_S = 24 * 60 * 60;
@@ -51,9 +51,10 @@ export const LIMITS = {
   slotsPerMailbox: 40,
   lateMax: 2 * 60 * 60, // a scheduled message later than this is dropped
   // Over all mailboxes: anyone can make up a mailbox and fill it. Full, both have to fit in the
-  // memory shared-machine.conf allows, or the relay is killed at every start.
-  maxRegs: 10_000,
-  maxSlots: 5_000,
+  // memory shared-machine.conf allows while the state is written, or the relay is killed over and over.
+  maxRegs: 5_000,
+  maxSlots: 2_500,
+  maxCounts: 20_000, // of each kind of count kept in memory; past it the oldest go
   maxQueue: 20_000,
   bodyBytes: 4096,
   perIpPerMinute: 60,
@@ -156,7 +157,7 @@ const isLoopback = (address) => address === '::1' || /^(::ffff:)?127\./.test(add
 
 /**
  * What one sender is counted by. A home or a server is handed a whole IPv6 network, so its first
- * four groups count as one; an IPv4 address counts by itself.
+ * 56 bits count as one; an IPv4 address counts by itself.
  */
 export function networkOf(address) {
   const plain = address.toLowerCase().replace(/^::ffff:(?=\d+\.)/, '').replace(/%.*$/, '');
@@ -167,7 +168,8 @@ export function networkOf(address) {
     const rest = tail ? tail.split(':').length + (tail.includes('.') ? 1 : 0) : 0;
     while (groups.length + rest < 8) groups.push('0');
   }
-  return groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, '')).join(':');
+  const [a, b, c, d] = groups.map((group) => parseInt(group, 16) || 0);
+  return [a, b, c, d & 0xff00].map((group) => group.toString(16)).join(':');
 }
 
 /**
@@ -214,6 +216,7 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
     if (own && own.secretHash !== secretHash) throw fail(403, 'that registration belongs to another device');
     // One endpoint once per mailbox.
     const older = [...box.regs].filter(([id, known]) => id !== reg && known.endpoint === device.endpoint).map(([id]) => id);
+    if (!own && older.length === 0 && total('regs') >= limits.maxRegs) sayFull();
     if (!own && older.length === 0 && (box.regs.size >= limits.perMailbox || total('regs') >= limits.maxRegs || !mayAdd(from, 'reg', limits.newRegsPerAddress))) throw fail(409, 'full');
     for (const id of older) box.regs.delete(id);
     // The end of the day, so the file does not say when somebody registered.
@@ -235,6 +238,14 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
     store.save();
   }
 
+  /** Said in the log once an hour at most, with nothing about who: whoever runs the relay should know. */
+  let saidFull = -Infinity;
+  function sayFull() {
+    if (clock() - saidFull < 60 * 60 * 1000) return;
+    saidFull = clock();
+    console.error(`the relay is full (${total('regs')} registrations, ${total('slots')} scheduled messages)`);
+  }
+
   // ── Messages ──
   const recent = (list) => (list ?? []).filter((then) => clock() - then < DAY_S * 1000);
 
@@ -253,6 +264,8 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
     if (!store.box(mailbox)) return;
     sends.set(mailbox, [...today, t]);
     if (wait > 0) quiet.set(key, t + wait * 1000);
+    dropOldest(sends, limits.maxCounts);
+    dropOldest(quiet, limits.maxCounts);
     delivery.deliver(mailbox, message, { except });
   }
 
@@ -262,6 +275,7 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
     // too: its time is wrong now.
     if (at < seconds() - 60 || at > seconds() + limits.horizonDays * DAY_S) return cancel({ mailbox, slot });
     const slots = store.box(mailbox)?.slots;
+    if (!slots?.has(slot) && total('slots') >= limits.maxSlots) sayFull();
     if (!slots?.has(slot) && ((slots?.size ?? 0) >= limits.slotsPerMailbox || total('slots') >= limits.maxSlots || !mayAdd(from, 'slot', limits.newSlotsPerAddress))) return;
     store.box(mailbox, true).slots.set(slot, { ...message, at });
     store.save();
@@ -294,6 +308,7 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
         const today = recent(reminded.get(mailbox));
         if (t - item.at >= limits.lateMax || today.length >= limits.scheduledPerDay) continue;
         reminded.set(mailbox, [...today, clock()]);
+        dropOldest(reminded, limits.maxCounts);
         delivery.deliver(mailbox, item, { scheduled: true });
       }
     }

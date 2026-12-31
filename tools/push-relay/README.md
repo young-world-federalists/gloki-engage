@@ -65,14 +65,14 @@ sends 12 messages a day, and 12 scheduled ones. One device gets 8 notices a day 
 2 of them kept for scheduled ones. A mailbox holds 40 scheduled messages, at most
 35 days ahead; one for later is not kept, and removes the one it was to replace. One network address may make 60 requests a minute,
 and add 200 registrations and 100 scheduled messages a day. Over all
-mailboxes there is room for 10000 registrations and 5000 scheduled messages. An IPv6
-network (its first 64 bits) counts as one address.
+mailboxes there is room for 5000 registrations and 2500 scheduled messages; the log
+says when it is full. An IPv6 network (its first 56 bits) counts as one address.
 The daily counts (of addresses, only a scrambled form) are kept in memory and start again when the relay restarts.
 
 ## Install on a small Ubuntu server
 
 You need a server, a DNS name that points at it (here
-`push.example.org`), Node 22 in `/usr/bin/node`, and Caddy.
+`push.example.org`; an A record alone, because IPv6 addresses are cheap to have many of), Node 22 in `/usr/bin/node`, and Caddy.
 
 1. Make a user and the folders, and copy this folder to the server:
 
@@ -153,7 +153,7 @@ Follow the steps above with these changes:
   ballot box's in `/opt`, use that one in every step, and add to `own-addresses.conf`:
 
       ExecStart=
-      ExecStart=/opt/node-v24/bin/node /opt/push-relay/relay.mjs serve /var/lib/push-relay
+      ExecStart=/opt/node-v24/bin/node --max-old-space-size=128 --max-semi-space-size=2 /opt/push-relay/relay.mjs serve /var/lib/push-relay
 
   Look at the folders named under `InaccessiblePaths` in `shared-machine.conf`
   and add any other that the node, the box or drand uses. If the machine asks a

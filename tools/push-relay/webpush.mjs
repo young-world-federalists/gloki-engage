@@ -90,6 +90,7 @@ export const vapidPublicKey = (jwk) => b64u(Buffer.concat([Buffer.from([4]), Buf
 
 const JWT_LIFE_S = 12 * 60 * 60;
 const JWT_REUSE_MS = 60 * 60 * 1000;
+const MOST_TOKENS = 100;
 
 /** Makes the Authorization header for an endpoint. One token per push service, used for an hour. */
 export function vapidSigner(jwk, subject, clock = Date.now) {
@@ -105,6 +106,8 @@ export function vapidSigner(jwk, subject, clock = Date.now) {
       const unsigned = `${part({ typ: 'JWT', alg: 'ES256' })}.${part({ aud, exp: Math.floor(at / 1000) + JWT_LIFE_S, sub: subject })}`;
       const signature = sign('sha256', Buffer.from(unsigned), { key, dsaEncoding: 'ieee-p1363' });
       known = { at, header: `vapid t=${unsigned}.${b64u(signature)}, k=${publicKey}` };
+      // Apple's push service may be named by any host under its own: one of each would add up.
+      if (cache.size >= MOST_TOKENS) cache.clear();
       cache.set(aud, known);
     }
     return known.header;
@@ -112,4 +115,12 @@ export function vapidSigner(jwk, subject, clock = Date.now) {
 }
 
 /** A keyed hash, for counting without keeping what is counted. */
+/** Keeps a map of counts from growing without end: a Map gives its oldest keys first. */
+export function dropOldest(map, most) {
+  for (const key of map.keys()) {
+    if (map.size <= most) return;
+    map.delete(key);
+  }
+}
+
 export const keyedHash = (key, value) => createHmac('sha256', key).update(value).digest('base64url');

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collapseFor, deriveKeys, newMessage, seal, slotFor, unseal } from '../../src/services/push/seal.ts';
 import { init, networkOf, serve } from './relay.mjs';
+import { dropOldest } from './webpush.mjs';
 
 const APP = 'https://app.example.org';
 const DAY = 24 * 60 * 60;
@@ -399,6 +400,17 @@ test('health says so when the push services refuse the relay\'s key', async (t) 
   await run.api.send(keys);
   await run.after();
   assert.equal((await run.api.call('GET', '/health')).body.ok, true);
+  // Accepted lately: a refusal is a stranger's device made for another key, not this relay's.
+  for (const device of devices) run.service.answer(device, { status: 403 });
+  await run.api.send(keys);
+  await run.after();
+  assert.equal((await run.api.call('GET', '/health')).body.ok, true);
+});
+
+test('counts kept in memory stop growing', () => {
+  const map = new Map([['a', 1], ['b', 2], ['c', 3]]);
+  dropOldest(map, 2);
+  assert.deepEqual([...map.keys()], ['b', 'c']);
 });
 
 test('a registration runs out after sixty days unless renewed', async (t) => {
@@ -510,8 +522,9 @@ test('on a socket file: any program here may connect, and the address is what th
 
 test('one IPv6 network counts as one sender', () => {
   const same = ['2001:db8:1:2::1', '2001:0DB8:0001:0002:ffff:1:2:3', '2001:db8:1:2:0:0:0:9'];
-  assert.deepEqual(same.map(networkOf), Array(3).fill('2001:db8:1:2'));
-  assert.equal(networkOf('2001:db8:1:3::1'), '2001:db8:1:3');
+  assert.deepEqual(same.map(networkOf), Array(3).fill('2001:db8:1:0'));
+  assert.equal(networkOf('2001:db8:1:ff::1'), '2001:db8:1:0');
+  assert.equal(networkOf('2001:db8:1:1ff::1'), '2001:db8:1:100');
   assert.equal(networkOf('2001:db8::1'), '2001:db8:0:0');
   assert.equal(networkOf('::1'), '0:0:0:0');
   assert.equal(networkOf('::ffff:192.0.2.7'), '192.0.2.7');

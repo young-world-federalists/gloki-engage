@@ -26,6 +26,7 @@ const QUIET_TO_MS = 40 * 60 * 1000;
 const FORGET_WITHIN_MS = 3000;
 /** A browser whose worker or push service never answers must not leave the switch turning. */
 const TURN_ON_WITHIN_MS = 20_000;
+const COMMUNITY_WITHIN_MS = 8000;
 
 /** Counted up when the device is wiped, so that work still running writes nothing afterwards. */
 let generation = 0;
@@ -200,9 +201,12 @@ async function setUp(communityIds: string[], me: string): Promise<PushState> {
   if (!subscription) return 'off';
   const held = await all<Box>('boxes');
   const open = (await get<string[]>('kv', 'open')) ?? [];
+  // One that never answers must not take the others down with it at the end of TURN_ON_WITHIN_MS.
+  const inTime = <T>(work: Promise<T>): Promise<T | null> =>
+    Promise.race([work, new Promise<null>((resolve) => setTimeout(() => resolve(null), COMMUNITY_WITHIN_MS))]);
   const setUpOne = async (communityId: string): Promise<boolean> => {
     // A community whose node does not answer now is registered at a later open.
-    const box = held.find((b) => b.communityId === communityId) ?? (await newBox(communityId, open, mine).catch(() => null));
+    const box = held.find((b) => b.communityId === communityId) ?? (await inTime(newBox(communityId, open, mine).catch(() => null)));
     if (!box || mine !== generation) return false;
     const answer = await register(box, subscription);
     if (mine !== generation) {

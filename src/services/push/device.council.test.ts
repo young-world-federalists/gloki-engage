@@ -68,7 +68,7 @@ const device = await loadStubbed<typeof import('./device.ts')>('./device.ts', im
     clear: async (s: string) => held[s].clear(),
   },
   '/words': { keepWords: async () => {} },
-  '/glokiEngageCommunity': { communityAccess: async (id: string) => ({ membersOnly: id !== 'open', pass: `pass-${id}` }) },
+  '/glokiEngageCommunity': { communityAccess: async (id: string) => (id === 'silent' ? new Promise(() => {}) : { membersOnly: id !== 'open', pass: `pass-${id}` }) },
   '/ibc': { currentAgent: () => me },
   '/dataMode': { isDemoDataMode: () => false },
   '/i18n/index': { getStoredLocale: () => 'en', translate: () => '' },
@@ -228,6 +228,12 @@ test('a subscription that comes after the time limit is given back', async (t) =
   assert.equal(subscribed, null);
   assert.equal(atRelay.size, 0);
   assert.equal(await device.pushState(), 'off');
+});
+
+test('a community that never answers does not keep the others from being turned on', async (t) => {
+  hurry(t, 100);
+  assert.equal(await device.turnOn(['A', 'silent']), 'on');
+  assert.deepEqual(registeredHere(), ['A']);
 });
 
 test('a late first try does not undo a second one that worked', async (t) => {
