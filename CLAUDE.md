@@ -256,7 +256,7 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   because someone seconded, backed, approved or voted.** Message codes are append only. The relay is to run on node1
   beside a ballot box (Eston's choice): three sentences in the app say so and are true only there (`docs/PUSH.md`). `npm run test:push`.
 - **Public pages and messages** (26 Dec 2026, `docs/MESSAGES.md`; not audited): behind `profiles` and `messages` in
-  `src/features.ts`, off on the main site, the beta and the pilot. Both are opt-in per person. Contracts
+  `src/features.ts`, off on the beta and the pilot. Both are opt-in per person. Contracts
   `PersonCard`, `Inbox`, `Conversation`, `Backup`; code `src/services/people/`, `src/services/messages/` (screens import only its
   `index.ts`), `src/components/messages/`, `src/i18n/people/`. Keep these rules: every guest of a contract is sent an
   event for every record, so these contracts emit nothing, return nothing from a write and never revert in a way that

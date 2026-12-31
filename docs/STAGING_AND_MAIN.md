@@ -65,6 +65,8 @@ organization can read (the same reason the pilot has its own domain, `docs/PILOT
 From `src/features.ts`: the demo layer (`?demo=true` is ignored and a demo-only address says "This part is
 not here yet"), community funds, chat, shared workspaces, write together, community settings, the
 notifications page and bell, signing in as an organisation, the pilot round pages and developer pages.
+Builds made after 31 December 2026 also have public pages and messages between two people (`docs/MESSAGES.md`).
+
 Kept: communities, joining and invitations, issues and their stages, votes (secret ones too), mandates,
 members and who is verified, getting verified, profile, the shared forum, three languages.
 
