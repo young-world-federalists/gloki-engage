@@ -74,13 +74,24 @@ export interface DeviceState {
   /** The locked copy (Backup.sol): chunks written, and the last row in them. */
   copy: { contract: string | null; index: number; cursor: number };
   restored: { until: number; whole: boolean } | null;
+  /** The copy still has to be read here: set before, cleared once it was, so a cut-off one is read again. */
+  toRestore: boolean;
+  /** The choice about the copy, until it is carried out. */
+  wantCopy: boolean | null;
+  /** The key on the card that this browser's new one is to replace, until it did. */
+  unpublished: string | null;
+  /** Conversations held when messages were turned on again here, unknown to this browser: maybe from another key. */
+  olderHeld: string[];
+  /** The names the reader's contacts were last shown with, for while their server is away. */
+  names: Record<string, string>;
   /** Rows ever added: the next one's number. */
   rows: number;
 }
 
 export const emptyState = (): DeviceState => ({
   root: null, device: null, alarm: null, pins: {}, peers: {}, threads: {}, requests: {}, asked: {}, outbox: [],
-  notesVersion: 0, notes: null, copy: { contract: null, index: 0, cursor: 0 }, restored: null, rows: 0,
+  notesVersion: 0, notes: null, copy: { contract: null, index: 0, cursor: 0 }, restored: null,
+  toRestore: false, wantCopy: null, unpublished: null, olderHeld: [], names: {}, rows: 0,
 });
 
 /** One message as it is kept here. Without `text`: it could not be opened, for good. */
@@ -115,6 +126,15 @@ export async function openState(key: CryptoKey, agent: string, sealed: Sealed): 
 
 const placeOf = (agent: string, row: Pick<Row, 'thread' | 'mine' | 'seq'>): [string, string, number, number] =>
   [agent.toLowerCase(), row.thread.toLowerCase(), row.mine ? 1 : 0, row.seq];
+
+/** The first row for each place, as in the store: a second one in the same step would undo all of it. */
+export function onePerPlace(rows: readonly Row[]): Row[] {
+  const taken = new Set<string>();
+  return rows.filter((row) => {
+    const place = placeOf('', row).join(' ');
+    return !taken.has(place) && taken.add(place);
+  });
+}
 
 async function sealRow(key: CryptoKey, agent: string, row: Row): Promise<Sealed> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -238,8 +258,9 @@ export function updateState(agent: string, fn: (s: DeviceState, add: AddRow) => 
   return locked(id, async () => {
     for (let attempt = 0; attempt < 20; attempt++) {
       const before = await load(id);
-      const added: Row[] = [];
-      fn(before.state, (row) => added.push(row));
+      const asked: Row[] = [];
+      fn(before.state, (row) => asked.push(row));
+      const added = onePerPlace(asked);
       const first = before.state.rows + 1;
       before.state.rows += added.length;
       const held = before.held ?? (await keyFor(id));

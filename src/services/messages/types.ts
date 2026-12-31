@@ -74,6 +74,8 @@ export interface ConversationView {
    * the lines are what this browser keeps, and what waits. `stuck` is true then too.
    */
   hostAway?: boolean;
+  /** Their server no longer shows something read here before: the lines are this browser's own. */
+  taken?: boolean;
 }
 
 export interface DeviceNotice {
@@ -85,6 +87,16 @@ export interface DeviceNotice {
   restored: { until: number; whole: boolean } | null;
   /** Whether an encrypted copy is kept. `stopped`: nothing is added, and what is in it can still come back. */
   copy: 'none' | 'on' | 'stopped';
+  /** The copy could not be started, stopped or read yet: it is tried again at each look. */
+  copyWaits: boolean;
+}
+
+/** A first message of the reader's own that nobody answered yet. */
+export interface SentRequest {
+  to: string;
+  at: number;
+  /** It reached the other person's server. */
+  delivered: boolean;
 }
 
 export interface SafetyCode {

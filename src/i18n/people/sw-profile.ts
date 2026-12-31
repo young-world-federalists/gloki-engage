@@ -5,14 +5,14 @@ const sw: Dictionary = {
   'people.keeps.sent': 'Ujumbe na maombi ya ujumbe unayotuma, yakiwa yamesimbwa kwa njia fiche kabla ya kutoka kwenye simu yako, pamoja na nani aliyeyatuma na lini.',
   'people.keeps.blocks': 'Orodha ya watu uliowazuia na ya wale ambao umefuta maombi yao, ikiwa imesimbwa kwa njia fiche.',
   'people.keeps.where': 'Ombi la ujumbe hutunzwa kwenye nodi ya mtu aliyeandikiwa. Mazungumzo hutunzwa kwenye nodi ya mtu aliyeyakubali.',
-  'people.keeps.browser': 'Ukiwasha ujumbe, kivinjari hiki pia kinahifadhi ujumbe uliotuma na kufungua hapa, funguo zako za ujumbe, funguo za watu unaowaandikia, na kinachosubiri kwenda. Mtu anayeshika simu yako ikiwa haijafungwa anaweza kuusoma. Kutoka kwenye akaunti hakuviondoi. Unaweza kuviondoa kwenye mipangilio ya ujumbe.',
+  'people.keeps.browser': 'Ukiwasha ujumbe, kivinjari hiki pia kinahifadhi ujumbe uliotuma na kufungua hapa, funguo zako za ujumbe, majina na funguo za watu unaowaandikia, na kinachosubiri kwenda. Mtu anayeshika simu yako ikiwa haijafungwa anaweza kuusoma. Kutoka kwenye akaunti hakuviondoi. Unaweza kuviondoa kwenye mipangilio ya ujumbe.',
   'people.keeps.operator': 'Anayeendesha nodi anaweza kusoma kilichohifadhiwa humo, isipokuwa maneno ya ujumbe na orodha yako ya waliozuiwa. Vingine bado havijasimbwa kwa njia fiche.',
   'people.keeps.traffic': 'Seva haziwezi kufungua ujumbe wako, lakini zinaona nani anamwandikia nani, lini, na takriban urefu wa ujumbe.',
   'people.keeps.takes': 'Mtu yeyote anayeweza kupata wasifu wako anaweza kuona kwamba unapokea ujumbe, na anaweza kuona mtu anapokuachia ombi, lakini hawezi kuona ni nani.',
   'people.keeps.got': 'Ujumbe unaotuma humwonyesha mtu mwingine umepokea wake hadi wapi. Hausemi kamwe kama umeusoma.',
   'people.keeps.report': 'Ukiripoti ujumbe, unatuma maneno yake yanayosomeka, kwa barua pepe, kwa wanaojitolea wa Gloki.',
   'people.keeps.profileReaders': 'Yeyote mwenye anwani ya wasifu wako anaweza kusoma jina, picha, nchi na lugha yako, bila kuingia.',
-  'people.keeps.pageReaders': 'Yeyote anayepata anwani ya ukurasa wako wa umma anaweza kuusoma, bila kuingia.',
+  'people.keeps.pageReaders': 'Ukurasa wako wa umma si wa faragha: seva yako inauonyesha kwa yeyote anayeuomba, bila kuingia.',
   'people.keeps.pageHidden': 'Unaweza kuficha ukurasa wako wa umma. Seva yako hubaki na maandishi ya zamani kwenye kumbukumbu zake, na nakala ambazo watu wamehifadhi zinabaki.',
   'people.keeps.code': 'Kwenye simu au kivinjari kipya, ujumbe wako wa zamani unarudi tu kutoka kwenye nakala uliyochagua kuweka, na kwa msimbo wako wa ujumbe tu.',
   'people.keeps.block': 'Kuzuia kunamficha mtu kwako. Hakukufichi kwake wala hakuondoi alichotuma.',
@@ -30,7 +30,7 @@ const sw: Dictionary = {
   'people.profile.open': 'Fungua ukurasa wangu wa umma',
   'people.profile.on': 'Umewashwa. Watu walio katika jumuiya zako wanaweza kufungua ukurasa wako.',
   'people.profile.off': 'Umezimwa. Watu wanaona jina, picha na nchi yako, kama ilivyo sasa.',
-  'people.profile.intro': 'Ongeza mistari michache kukuhusu na viungo visivyozidi 3. Watu walio katika jumuiya zako wanaweza kufungua ukurasa wako. Mtu mwingine yeyote anayepata anwani yake anaweza pia kuusoma, bila kuingia.',
+  'people.profile.intro': 'Ongeza mistari michache kukuhusu na viungo visivyozidi 3. Watu walio katika jumuiya zako wanaweza kufungua ukurasa wako. Si wa faragha: seva yako inauonyesha kwa yeyote anayeuomba, bila kuingia.',
   'people.profile.never': 'Havionyeshwi kamwe: jumuiya zako, kura zako, ulichoandika, waliokudhamini.',
   'people.profile.later': 'Unaweza kuuficha baadaye. Nakala ambazo watu wamehifadhi zitabaki, na seva yako mwenyewe hubaki na maandishi ya zamani kwenye kumbukumbu zake.',
   'people.profile.aboutLabel': 'Kukuhusu',
@@ -55,6 +55,7 @@ const sw: Dictionary = {
   'people.home.messages.other': 'Ujumbe mpya {n}',
   'people.keeps.opens': 'Seva inayohifadhi mazungumzo inaweza kuona unapofungua Gloki na unapofungua mazungumzo hayo.',
   'people.keeps.backup': 'Nakala ya ujumbe wako iliyosimbwa kwa njia fiche, ikiwa ulichagua kuiweka.',
+  'people.about.notYet': 'Bado hayajafanyika: isipokuwa maneno ya ujumbe, unachohifadhi hakijasimbwa kwa njia fiche, kwa hiyo anayeendesha nodi yako anaweza kukisoma. Ufunguo wa kuingia uliopotea hauwezi kurejeshwa. Programu bado haijafanyiwa ukaguzi wa usalama.',
 };
 
 export default sw;

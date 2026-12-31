@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MoreVertical } from 'lucide-react';
 import { Banner, Button, EmptyState, ErrorState, LoadingState, Modal } from '../shared';
@@ -8,9 +8,10 @@ import { useFailure } from '../../hooks/useFailure';
 import { useConversation } from '../../hooks/useConversation';
 import { useMessages } from '../../hooks/useMessages';
 import { dropWaiting, keepWriting, markRead, retry, safetyCode, setCompared } from '../../services/messages';
-import type { ConversationLine, SafetyCode } from '../../services/messages/types';
+import type { ConversationLine, ConversationView, SafetyCode } from '../../services/messages/types';
 import { formatDateTime } from '../../utils/formatDateTime';
 import { focusMainOnLeave } from '../../utils/focusMain';
+import { withoutTurns } from '../../utils/plainText';
 import Composer from './Composer';
 import RequestCard, { type Reported } from './RequestCard';
 import ReportSheet, { type ReportLine } from './ReportSheet';
@@ -21,7 +22,7 @@ import { MESSAGES_PATH } from './paths';
 import styles from './Messages.module.scss';
 
 /** The two 30 digit numbers people read to each other to know the keys are theirs. */
-const Safety: React.FC<{ peer: string; name: string }> = ({ peer, name }) => {
+const Safety: React.FC<{ peer: string; name: string; view: ConversationView }> = ({ peer, name, view }) => {
   const { t, locale } = useI18n();
   const fail = useFailure();
   const [code, setCode] = useState<SafetyCode | null>(null);
@@ -31,11 +32,13 @@ const Safety: React.FC<{ peer: string; name: string }> = ({ peer, name }) => {
     () => safetyCode(peer).then(setCode, () => setCode(null)),
     [peer],
   );
+  // Again with each new view: a key accepted since has not been compared.
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, view]);
 
-  if (!code) return null;
+  // While their key waits for the reader's word, the numbers here would be those of the old one.
+  if (!code || view.canWrite === 'key-changed') return null;
   const compare = async (on: boolean) => {
     try {
       await setCompared(peer, on);
@@ -76,7 +79,7 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
   const fail = useFailure();
   const nameOf = usePeerName([peer]);
   const name = nameOf(peer);
-  const { view, loading, failed, reload, loadEarlier } = useConversation(peer);
+  const { view, loading, failed, reload, tryAgain, loadEarlier } = useConversation(peer);
   const { status, requests, reload: reloadMessages } = useMessages();
   const { askBlock, askUnblock, alertElement } = useBlocking();
   const [menu, setMenu] = useState(false);
@@ -109,6 +112,27 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
   useEffect(() => {
     if (last && atEnd.current) end.current?.scrollIntoView({ block: 'end' });
   }, [last, held]);
+
+  // "Show earlier messages" adds lines above: the one that was first stays where the reader sees it.
+  const list = useRef<HTMLUListElement>(null);
+  const keep = useRef<{ id: string; top: number } | null>(null);
+  const first = lines.length ? lines[0].id : '';
+  const lineOf = (id: string) => [...(list.current?.children ?? [])].find((el) => (el as HTMLElement).dataset.line === id);
+  const showEarlier = () => {
+    atEnd.current = false;
+    const top = lineOf(first)?.getBoundingClientRect().top;
+    keep.current = top === undefined ? null : { id: first, top };
+    loadEarlier();
+  };
+  useLayoutEffect(() => {
+    const was = keep.current;
+    if (!was || was.id === first) return;
+    keep.current = null;
+    const line = lineOf(was.id);
+    let box: Element | null = line?.parentElement ?? null;
+    while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    if (line) (box ?? document.scrollingElement)?.scrollBy({ top: line.getBoundingClientRect().top - was.top, behavior: 'instant' });
+  }, [first]);
 
   // Set by Send, until a look says how it went.
   const justSent = useRef(false);
@@ -143,8 +167,8 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
       </div>
     );
   }
-  if (!view && failed) return <ErrorState message={t('people.messages.conversationFailed', 'This conversation did not load.')} onRetry={() => reload()} />;
-  if (!view) return loading ? <LoadingState /> : <ErrorState onRetry={() => reload()} />;
+  if (!view && failed) return <ErrorState message={t('people.messages.conversationFailed', 'This conversation did not load.')} onRetry={() => tryAgain()} />;
+  if (!view) return loading ? <LoadingState /> : <ErrorState onRetry={() => tryAgain()} />;
 
   const { canWrite } = view;
   const request = requests.find((r) => r.from.toLowerCase() === peer.toLowerCase());
@@ -173,17 +197,17 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
   const line = (l: ConversationLine) => {
     if (l.kind === 'key-changed') {
       return (
-        <li key={l.id} className={styles.event}>
+        <li key={l.id} data-line={l.id} className={styles.event}>
           {t('people.messages.keyChangedOn', '{name}\u2019s key changed on {date}.', { name, date: formatDateTime(l.at, locale) })}
         </li>
       );
     }
     if (l.kind === 'device-changed') {
-      return <li key={l.id} className={styles.event}>{t('people.messages.deviceChanged', '{name} now uses messages on another device.', { name })}</li>;
+      return <li key={l.id} data-line={l.id} className={styles.event}>{t('people.messages.deviceChanged', '{name} now uses messages on another device.', { name })}</li>;
     }
     if (l.kind === 'elsewhere') {
       return (
-        <li key={l.id} className={styles.event}>
+        <li key={l.id} data-line={l.id} className={styles.event}>
           {l.from === 'me' && t('people.messages.sentElsewhere', 'Sent from another device of yours.')}
           {l.from === 'them' && t('people.messages.forElsewhere', 'Something {name} wrote is not on this phone. Ask them to send it again.', { name })}
           {l.from === 'both' && t('people.messages.bothElsewhere', 'Some messages from here are not on this phone.')}
@@ -191,7 +215,7 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
       );
     }
     return (
-      <li key={l.id} className={`${styles.bubble} ${l.mine ? styles.mine : ''}`}>
+      <li key={l.id} data-line={l.id} className={`${styles.bubble} ${l.mine ? styles.mine : ''}`}>
         <span className={styles.hidden}>{l.mine ? t('people.messages.you', 'You') : name}</span>
         {l.kind === 'unreadable' ? (
           <p className={styles.note}>
@@ -200,7 +224,7 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
             {l.reason === 'cannot-open' && t('people.messages.cannotOpen', 'Could not be opened on this phone. Ask {name} to send it again.', { name })}
           </p>
         ) : (
-          <p className={styles.text}>{l.text}</p>
+          <p className={styles.text}>{withoutTurns(l.text)}</p>
         )}
         <span className={styles.meta}>
           {formatDateTime(l.at, locale)}
@@ -271,7 +295,7 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
       <div className={styles.head}>
         <div className={styles.headWords}>
           <PersonName id={peer} name={name} className={styles.person} />
-          <Safety peer={peer} name={name} />
+          <Safety peer={peer} name={name} view={view} />
         </div>
         <button
           type="button"
@@ -288,22 +312,26 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
       {held && (
         <div className={styles.away}>
           <Banner tone="warning">
-            <p className={styles.body}>{t('people.messages.stuck', 'Messages cannot be read right now. Nothing is lost.')}</p>
+            <p className={styles.body}>
+              {view.taken
+                ? t('people.messages.taken', 'Their server no longer shows some messages you have read. You see what this phone kept.')
+                : t('people.messages.stuck', 'Messages cannot be read right now. Nothing is lost.')}
+            </p>
             <div className={styles.actions} ref={focusMainOnLeave}>
-              <Button variant="secondary" onClick={() => reload()}>{t('people.messages.tryNow', 'Try now')}</Button>
+              <Button variant="secondary" onClick={() => tryAgain()}>{t('people.messages.tryNow', 'Try now')}</Button>
             </div>
           </Banner>
         </div>
       )}
       {view.hasEarlier && (
-        <Button variant="ghost" onClick={() => { atEnd.current = false; void loadEarlier(); }}>
+        <Button variant="ghost" onClick={showEarlier}>
           {t('people.messages.earlier', 'Show earlier messages')}
         </Button>
       )}
       {lines.length === 0 && canWrite === 'yes' && (
         <EmptyState compact title={t('people.messages.noLines', 'No messages yet')} />
       )}
-      <ul className={styles.lines}>{lines.map(line)}</ul>
+      <ul className={styles.lines} ref={list}>{lines.map(line)}</ul>
       <p className={styles.hidden} role="status">{announce}</p>
       {foot}
       <div ref={end} className={styles.end} />

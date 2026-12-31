@@ -41,9 +41,9 @@ export const ON_MAIN_SITE = {
   /** Developer pages (`/lab/…`). */
   labs: false,
   /** A person's own public page and other people's (`/identity/person/:agent`). */
-  profiles: false,
-  /** Locked messages between two people (`/identity/messages`). On staging until someone outside has checked it. */
-  messages: false,
+  profiles: true,
+  /** Encrypted messages between two people (`/identity/messages`). No one outside has checked how they are encrypted (docs/MESSAGES.md). */
+  messages: true,
 } as const;
 
 export type Feature = keyof typeof ON_MAIN_SITE;

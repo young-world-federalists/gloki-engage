@@ -1,6 +1,7 @@
 import { getStoredLocale, translate, type Locale } from '../i18n';
 import { currentAgent } from '../services/ibc';
 import type { IProfile } from '../services/interfaces';
+import { plainName } from './plainText';
 
 type Profile = Partial<IProfile> | null | undefined;
 
@@ -16,9 +17,7 @@ export interface NameOptions {
 /** The name a person chose to show: their public name or pseudonym, else first
  *  and last name, else ''. */
 export function publicNameFor(profile: Profile): string {
-  const pseudonym = profile?.displayName?.trim();
-  if (pseudonym) return pseudonym;
-  return `${profile?.firstName ?? ''} ${profile?.lastName ?? ''}`.trim();
+  return plainName(profile?.displayName ?? '') || plainName(`${profile?.firstName ?? ''} ${profile?.lastName ?? ''}`);
 }
 
 /**

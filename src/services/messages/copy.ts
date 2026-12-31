@@ -14,6 +14,9 @@ export interface CopyOwner {
   keyId: string;
 }
 
+/** Runs a write, from a click or quietly. */
+type Step = <T>(step: (quiet: boolean) => Promise<T>) => Promise<T>;
+
 interface Found {
   contract: string;
   count: number;
@@ -36,7 +39,7 @@ async function find(o: CopyOwner): Promise<Found | null> {
 }
 
 /** From a click. Goes on where it stopped, if it was on before. */
-export async function startCopy(o: CopyOwner, trusted: <T>(step: (quiet: boolean) => Promise<T>) => Promise<T>): Promise<void> {
+export async function startCopy(o: CopyOwner, trusted: Step): Promise<void> {
   const found = await find(o);
   if (found && !found.open) await trusted((quiet) => write(found.contract, 'set_open', { on: true }, { quiet }));
   const contract = found?.contract
@@ -46,9 +49,10 @@ export async function startCopy(o: CopyOwner, trusted: <T>(step: (quiet: boolean
   });
 }
 
-export async function stopCopy(o: CopyOwner): Promise<void> {
-  const { copy } = await loadState(o.me);
-  if (copy.contract) await write(copy.contract, 'set_open', { on: false });
+/** Asks the node which copy there is: another device may have started it, or an earlier stop have landed. */
+export async function stopCopy(o: CopyOwner, trusted: Step): Promise<void> {
+  const found = await find(o);
+  if (found?.open) await trusted((quiet) => write(found.contract, 'set_open', { on: false }, { quiet }));
   await updateState(o.me, (d) => {
     d.copy.contract = null;
   });
@@ -56,6 +60,8 @@ export async function stopCopy(o: CopyOwner): Promise<void> {
 
 /** One row in a chunk: thread, whether the owner wrote it, number, time, words. */
 type Line = [thread: string, mine: 0 | 1, seq: number, sentAt: number, text: string];
+
+const placeIn = (row: Pick<Row, 'thread' | 'mine' | 'seq'>): string => `${row.thread.toLowerCase()} ${row.mine ? 1 : 0} ${row.seq}`;
 
 const isLine = (v: unknown): v is Line =>
   Array.isArray(v) && typeof v[0] === 'string' && (v[1] === 0 || v[1] === 1) && Number.isInteger(v[2])
@@ -84,7 +90,15 @@ export async function saveCopy(o: CopyOwner): Promise<void> {
     let index = copy.index;
     if (lines.length) {
       // A chunk that landed without this browser hearing of it stays: the same rows twice do no harm.
-      index = Math.max(index, (await find(o))?.count ?? 0);
+      const found = await find(o);
+      // Stopped on another device, or a stop whose answer was lost: it takes nothing more.
+      if (found && !found.open) {
+        await updateState(o.me, (d) => {
+          d.copy.contract = null;
+        });
+        return;
+      }
+      index = Math.max(index, found?.count ?? 0);
       const chunk = sealChunk(fromHex(o.root), copy.contract, index, utf8(JSON.stringify(lines)));
       await write(copy.contract, 'add', { index, chunk }, { quiet: true });
       index += 1;
@@ -101,10 +115,23 @@ export async function saveCopy(o: CopyOwner): Promise<void> {
  */
 export async function restoreCopy(o: CopyOwner): Promise<void> {
   const found = await find(o);
-  if (!found) return;
-  const before = await loadState(o.me);
-  // Nothing here that is not in the copy: what comes back need not go there again.
-  const saved = before.copy.contract === found.contract ? before.copy.cursor === before.rows : before.rows === 0;
+  if (!found) {
+    await updateState(o.me, (d) => {
+      d.toRestore = false;
+    });
+    return;
+  }
+  // What this browser holds, in the order it was added.
+  const here = new Map<string, number>();
+  for (let n = 0; ;) {
+    const rows = await rowsAfter(o.me, n, 500);
+    if (!rows.length) break;
+    for (const row of rows) {
+      n = row.n;
+      if (!here.has(placeIn(row))) here.set(placeIn(row), row.text === undefined ? 0 : row.n);
+    }
+  }
+  const inCopy = new Set<string>();
   let until = 0;
   let index = 0;
   while (index < found.count) {
@@ -115,7 +142,9 @@ export async function restoreCopy(o: CopyOwner): Promise<void> {
       try {
         const lines: unknown = JSON.parse(new TextDecoder().decode(openChunk(fromHex(o.root), found.contract, index + opened, String(sealed))));
         for (const line of Array.isArray(lines) ? lines.filter(isLine) : []) {
-          rows.push({ thread: line[0], mine: line[1] === 1, seq: line[2], sentAt: line[3], text: line[4] });
+          const row = { thread: line[0], mine: line[1] === 1, seq: line[2], sentAt: line[3], text: line[4] };
+          inCopy.add(placeIn(row));
+          if (!here.has(placeIn(row))) rows.push(row);
           until = Math.max(until, Math.min(line[3] * 1000, Date.now()));
         }
       } catch {
@@ -127,9 +156,15 @@ export async function restoreCopy(o: CopyOwner): Promise<void> {
     index += opened;
     if (!opened) break;
   }
+  // The first row held here that is not in the copy (0: one without words, which never goes there).
+  const missing = [...here].filter(([place, n]) => n > 0 && !inCopy.has(place)).map(([, n]) => n);
+  const more = [...inCopy].some((place) => !here.has(place));
   await updateState(o.me, (d) => {
     // What came back is in the copy already; what this browser had before may not be.
-    d.copy = { contract: found.open ? found.contract : null, index: found.count, cursor: saved ? d.rows : 0 };
-    d.restored = { until, whole: index === found.count };
+    const cursor = missing.length ? missing.reduce((a, b) => Math.min(a, b)) - 1 : d.rows;
+    d.copy = { contract: found.open ? found.contract : null, index: found.count, cursor };
+    d.toRestore = false;
+    // Said when there is something to say: words came back, or not all of them did.
+    if (more || !here.size || index < found.count) d.restored = { until, whole: index === found.count };
   });
 }

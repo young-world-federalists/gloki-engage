@@ -89,7 +89,7 @@ const KeepsPage: React.FC = () => {
         ...(push ? [t('council.j.keeps.stored', "If you turn notifications on: a notification server keeps this device's notification address and which of your communities it listens for, until you turn them off or for 60 days. This browser then also keeps the names of your communities and their issues, for the notices.")] : []),
         // services/messages/store.ts (IndexedDB `gloki-messages`); signing out leaves it, `forgetHere`
         // (components/messages/MessagesSettings.tsx) removes it.
-        ...when(messages, t('people.keeps.browser', 'If you turn on messages, this browser also keeps the messages you sent and opened here, your message keys, the keys of the people you write to, and what is waiting to go. Someone who holds your unlocked phone can read them. Signing out does not remove them. Message settings can.')),
+        ...when(messages, t('people.keeps.browser', 'If you turn on messages, this browser also keeps the messages you sent and opened here, your message keys, the names and keys of the people you write to, and what is waiting to go. Someone who holds your unlocked phone can read them. Signing out does not remove them. Message settings can.')),
       ],
     },
     {
@@ -119,7 +119,7 @@ const KeepsPage: React.FC = () => {
         // `get_profile` in sol/DigitalAgent.sol asks for nothing, and the contract is public.
         ...when(pages, t('people.keeps.profileReaders', 'Anyone who has the address of your profile can read your name, photo, country and language, without signing in.')),
         // `get_card` in sol/PersonCard.sol; the card is deployed public (services/contractSources.ts).
-        ...when(pages, t('people.keeps.pageReaders', 'Anyone who gets the address of your public page can read it, without signing in.')),
+        ...when(pages, t('people.keeps.pageReaders', 'Your public page is not private: your server shows it to anyone who asks for it, without signing in.')),
         // `isPublic: true` for an open community, `false` for a members-only one: `createCommunityOnChain` in
         // services/contracts/glokiEngageCommunity.ts; `insiders` on every read in sol/GlokiEngageCommunity.sol.
         t('council.c.keeps.community', "An open community can be read by anyone who has its link. A members-only community by its members, and by the people who run its members' nodes."),

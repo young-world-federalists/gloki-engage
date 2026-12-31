@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../../i18n';
 import { isBeta } from '../../appMode';
+import { hasPeople } from '../../features';
 import { useAppSelector } from '../../store/hooks';
 import HowGlokiWorks from '../onboarding/HowGlokiWorks';
 import { NODE_SOURCE_URL, SITE_URL, SOURCE_URL } from './projectLinks';
@@ -57,7 +58,10 @@ const AboutPage: React.FC = () => {
                 )}
           </p>
           <p className={styles.text}>
-            {t(
+            {hasPeople('messages') ? t(
+              'people.about.notYet',
+              'Not done yet: apart from the words of messages, what you store is not encrypted, so whoever runs your node can read it. A lost passkey cannot be recovered. The software has not had a security audit.',
+            ) : t(
               'about.today.notYet',
               'Not done yet: what you store is not encrypted, so whoever runs your node can read it. A lost passkey cannot be recovered. The software has not had a security audit.',
             )}

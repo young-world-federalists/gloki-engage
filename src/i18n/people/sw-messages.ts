@@ -28,7 +28,7 @@ const sw: Dictionary = {
   'people.messages.copied': 'Umenakiliwa.',
   'people.messages.copyCode': 'Nakili msimbo',
   'people.messages.copyFailed': 'Hilo halikubadilishwa. {detail}',
-  'people.messages.codeNotCopied': 'Hayakunakiliwa. Chagua maandishi na uyanakili mwenyewe. {detail}',
+  'people.messages.codeNotCopied': 'Hayakunakiliwa. Chagua maandishi na uyanakili mwenyewe.',
   'people.messages.copyReport': 'Nakili ripoti',
   'people.messages.count': 'Herufi {n} kati ya {max}',
   'people.messages.delete': 'Futa',
@@ -102,7 +102,7 @@ const sw: Dictionary = {
   'people.messages.tryNow': 'Jaribu sasa',
   'people.messages.turnOff': 'Zima',
   'people.messages.turnOffAll': 'Zima ujumbe',
-  'people.messages.turnOffBody': 'Hakuna atakayeweza kukutumia ujumbe mpya wala maombi. Kilichokwisha tumwa kinabaki kwenye seva.',
+  'people.messages.turnOffBody': 'Hakuna atakayeweza kukutumia ujumbe mpya wala maombi. Kilichokwisha tumwa kinabaki kwenye seva. Ukiwasha ujumbe tena kwenye simu mpya, utapata msimbo mpya, na nakala yako haitaweza kufunguliwa hapo.',
   'people.messages.turnOffFailed': 'Ujumbe haukuzimwa. {detail}',
   'people.messages.turnOffTitle': 'Uzime ujumbe?',
   'people.messages.turnOn': 'Washa ujumbe',
@@ -113,6 +113,7 @@ const sw: Dictionary = {
   'people.messages.unblockBody': 'Ujumbe aliotuma wakati amezuiwa unabaki umefichwa.',
   'people.messages.unblockFailed': 'Bado amezuiwa. {detail}',
   'people.messages.unblockTitle': 'Umwondolee {name} zuio?',
+  'people.messages.sendAway': 'Ujumbe wako haukutumwa, kwa sababu seva inayohitajika haipatikani. Maandishi yako bado yapo hapa. Jaribu tena baadaye.',
   'people.messages.unreachable': 'Seva ya {name} haipatikani.',
   'people.messages.waiting': 'Umetumwa. Utaweza kuandika zaidi ikiwa {name} atakubali.',
   'people.messages.wants': '{name} anataka kukuandikia.',
@@ -162,6 +163,11 @@ const sw: Dictionary = {
   'people.messages.bothElsewhere': 'Baadhi ya ujumbe wa hapa haupo kwenye simu hii.',
   'people.messages.notYet': 'Bado haujafunguliwa.',
   'people.messages.stuck': 'Ujumbe hauwezi kusomwa kwa sasa. Hakuna kilichopotea.',
+  'people.messages.sentTitle': 'Unasubiri jibu',
+  'people.messages.codeAfter': 'Msimbo unaanza kufanya kazi ukigusa Endelea.',
+  'people.messages.copyWaits': 'Nakala yako haifikiki kwa sasa. Gloki inajaribu tena kila unapofungua ujumbe wako.',
+  'people.messages.allDevices': 'Kwenye vifaa vyako vyote',
+  'people.messages.taken': 'Seva ya mtu huyu haionyeshi tena baadhi ya ujumbe uliosoma. Unaona kile simu hii ilichohifadhi.',
 };
 
 export default sw;

@@ -28,7 +28,7 @@ const fr: Dictionary = {
   'people.messages.copied': 'Copié.',
   'people.messages.copyCode': 'Copier le code',
   'people.messages.copyFailed': 'Cela n’a pas été changé. {detail}',
-  'people.messages.codeNotCopied': 'Le texte n’a pas été copié. Sélectionnez-le et copiez-le vous-même. {detail}',
+  'people.messages.codeNotCopied': 'Le texte n’a pas été copié. Sélectionnez-le et copiez-le vous-même.',
   'people.messages.copyReport': 'Copier le signalement',
   'people.messages.count': '{n} caractères sur {max}',
   'people.messages.delete': 'Supprimer',
@@ -102,7 +102,7 @@ const fr: Dictionary = {
   'people.messages.tryNow': 'Réessayer maintenant',
   'people.messages.turnOff': 'Désactiver',
   'people.messages.turnOffAll': 'Désactiver les messages',
-  'people.messages.turnOffBody': 'Plus personne ne pourra vous envoyer de nouveaux messages ni de demandes. Ce qui a déjà été envoyé reste sur les serveurs.',
+  'people.messages.turnOffBody': 'Plus personne ne pourra vous envoyer de nouveaux messages ni de demandes. Ce qui a déjà été envoyé reste sur les serveurs. Si vous réactivez les messages sur un nouveau téléphone, vous recevez un nouveau code et votre copie ne peut pas y être ouverte.',
   'people.messages.turnOffFailed': 'Les messages n’ont pas été désactivés. {detail}',
   'people.messages.turnOffTitle': 'Désactiver les messages ?',
   'people.messages.turnOn': 'Activer les messages',
@@ -113,6 +113,7 @@ const fr: Dictionary = {
   'people.messages.unblockBody': 'Les messages envoyés pendant le blocage restent masqués.',
   'people.messages.unblockFailed': 'Cette personne est toujours bloquée. {detail}',
   'people.messages.unblockTitle': 'Débloquer {name} ?',
+  'people.messages.sendAway': 'Votre message n’a pas été envoyé, car un serveur nécessaire est injoignable. Votre texte est toujours là. Réessayez plus tard.',
   'people.messages.unreachable': 'Le serveur de {name} est injoignable.',
   'people.messages.waiting': 'Envoyé. Vous pourrez écrire davantage si {name} accepte.',
   'people.messages.wants': '{name} veut vous écrire.',
@@ -162,6 +163,11 @@ const fr: Dictionary = {
   'people.messages.bothElsewhere': 'Certains messages d’ici ne sont pas sur ce téléphone.',
   'people.messages.notYet': 'Pas encore ouvert.',
   'people.messages.stuck': 'Les messages ne peuvent pas être lus pour le moment. Rien n’est perdu.',
+  'people.messages.sentTitle': 'En attente de réponse',
+  'people.messages.codeAfter': 'Le code fonctionne une fois que vous avez appuyé sur Continuer.',
+  'people.messages.copyWaits': 'Votre copie est injoignable pour le moment. Gloki réessaie chaque fois que vous ouvrez vos messages.',
+  'people.messages.allDevices': 'Sur tous vos appareils',
+  'people.messages.taken': 'Le serveur de cette personne ne montre plus certains messages que vous avez lus. Vous voyez ce que ce téléphone a gardé.',
 };
 
 export default fr;

@@ -1,7 +1,8 @@
 // The browser's store (services/messages/store.ts) kept in memory, as the source of a module: each "browser" gets its own.
 export const FAKE_STORE = `
 export const emptyState = () => ({ root: null, device: null, alarm: null, pins: {}, peers: {}, threads: {}, requests: {}, asked: {}, outbox: [],
-  notesVersion: 0, notes: null, copy: { contract: null, index: 0, cursor: 0 }, restored: null, rows: 0 });
+  notesVersion: 0, notes: null, copy: { contract: null, index: 0, cursor: 0 }, restored: null,
+  toRestore: false, wantCopy: null, unpublished: null, olderHeld: [], names: {}, rows: 0 });
 const held = new Map();
 const texts = new Map();
 const get = (a) => structuredClone(held.get(a.toLowerCase()) ?? emptyState());
@@ -13,7 +14,13 @@ export const updateState = async (a, fn) => {
   const s = get(a); const added = [];
   fn(s, (row) => added.push(row));
   const all = rows(a);
-  for (const row of added) { const n = ++s.rows; if (!all.some((r) => r.thread === row.thread && r.mine === row.mine && r.seq === row.seq)) all.push({ ...structuredClone(row), n }); }
+  const at = (r) => [r.thread.toLowerCase(), r.mine, r.seq].join(' ');
+  for (const [i, row] of added.entries()) {
+    // One row a place, as in the browser: a number is used up only by the first of a step.
+    if (added.findIndex((r) => at(r) === at(row)) !== i) continue;
+    const n = ++s.rows;
+    if (!all.some((r) => at(r) === at(row))) all.push({ ...structuredClone(row), n });
+  }
   held.set(a.toLowerCase(), JSON.parse(JSON.stringify(s)));
   return get(a);
 };

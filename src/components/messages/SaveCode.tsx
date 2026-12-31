@@ -23,7 +23,7 @@ export const CodeBlock: React.FC<{ code: string }> = ({ code }) => {
       await navigator.clipboard.writeText(code);
       setCopied(true);
     } catch (err) {
-      fail('CodeBlock', err, 'people.messages.codeNotCopied', 'It was not copied. Select the text and copy it yourself. {detail}');
+      fail('CodeBlock', err, 'people.messages.codeNotCopied', 'It was not copied. Select the text and copy it yourself.');
     }
   };
   return (
@@ -101,6 +101,7 @@ const SaveCode: React.FC<{ pending: TurningOn; onDone: () => void }> = ({ pendin
         <span>{t('people.messages.saved', 'I saved it')}</span>
       </label>
       <CopyChoice value={copy} onChange={setCopy} />
+      <p className={styles.note}>{t('people.messages.codeAfter', 'The code works once you tap Continue.')}</p>
       <div className={styles.actions}>
         <Button fullWidth disabled={!saved || copy === null} loading={busy} onClick={onContinue}>
           {t('people.messages.continue', 'Continue')}

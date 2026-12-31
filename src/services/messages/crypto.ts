@@ -182,9 +182,9 @@ export function formatRecoveryCode(root: Uint8Array): string {
   return chars.match(/.{4}/g)!.join(' ');
 }
 
-/** Reads a typed code. Case, spaces and hyphens do not matter; O reads as 0, I and L as 1. */
+/** Reads a typed or pasted code. Case, spaces, dashes, quotation marks and invisible characters do not matter; O reads as 0, I and L as 1. */
 export function parseRecoveryCode(code: string): Uint8Array {
-  const chars = code.replace(/[\s-]/g, '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1');
+  const chars = code.replace(/[\s\p{P}\p{Cf}]/gu, '').toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1');
   const values = [...chars].map((c) => ALPHABET.indexOf(c));
   if (values.length !== DATA_CHARS + CHECK_CHARS || values.includes(-1)) throw new MessageError('bad-code');
   const data = values.slice(0, DATA_CHARS);

@@ -25,6 +25,7 @@ import { currentPlace, onPhone, passkeyKeeper, signedInHereBefore, staysInBrowse
 import { openedLinkKind } from '../utils/openedLink';
 import { orNothing } from '../services/appUpdate';
 import { cleanNodeAddress, readNodeHistory } from '../utils/nodeAddress';
+import { nodeReads } from '../utils/nodeReads';
 import styles from './LoginPage.module.scss';
 
 // Loaded after the page: it reads the pilot's facade, which the sign-in page must not wait for.
@@ -402,7 +403,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
         {t('beta.node.know.title', 'Before you start')}
       </h2>
       <p className={styles.know}>
-        {pilot?.nodeReads ?? t('beta.node.know.read', 'Whoever runs your node can read what you store on it. It is not encrypted yet.')}
+        {pilot?.nodeReads ?? nodeReads(t)}
       </p>
       {(newcomer || !isBeta) && keeper && (
         <p className={styles.know}>

@@ -5,14 +5,14 @@ const fr: Dictionary = {
   'people.keeps.sent': 'Les messages et les demandes de message que vous envoyez, chiffrés avant de quitter votre téléphone, avec qui les a envoyés et quand.',
   'people.keeps.blocks': 'Qui vous avez bloqué et de qui vous avez supprimé les demandes, sous forme chiffrée.',
   'people.keeps.where': 'Une demande de message est gardée sur le nœud de la personne à qui elle est destinée. Une conversation est gardée sur le nœud de la personne qui l’a acceptée.',
-  'people.keeps.browser': 'Si vous activez les messages, ce navigateur garde aussi les messages que vous avez envoyés et ouverts ici, vos clés de messages, les clés des personnes à qui vous écrivez et ce qui attend de partir. Une personne qui tient votre téléphone déverrouillé peut les lire. La déconnexion ne les supprime pas. Les réglages des messages le peuvent.',
+  'people.keeps.browser': 'Si vous activez les messages, ce navigateur garde aussi les messages que vous avez envoyés et ouverts ici, vos clés de messages, les noms et les clés des personnes à qui vous écrivez et ce qui attend de partir. Une personne qui tient votre téléphone déverrouillé peut les lire. La déconnexion ne les supprime pas. Les réglages des messages le peuvent.',
   'people.keeps.operator': 'La personne qui gère un nœud peut lire ce qui y est enregistré, sauf le texte des messages et votre liste de blocage. Le reste n’est pas encore chiffré.',
   'people.keeps.traffic': 'Les serveurs ne peuvent pas ouvrir vos messages, mais ils voient qui écrit à qui, quand, et à peu près la longueur d’un message.',
   'people.keeps.takes': 'Toute personne qui trouve votre profil peut voir que vous recevez des messages, et peut voir quand quelqu’un vous laisse une demande, pas qui.',
   'people.keeps.got': 'Un message que vous envoyez indique à l’autre personne jusqu’où vous avez reçu les siens. Il ne dit jamais si vous les avez lus.',
   'people.keeps.report': 'Si vous signalez des messages, vous envoyez leur texte en clair, par e-mail, aux bénévoles de Gloki.',
   'people.keeps.profileReaders': 'Toute personne qui a l’adresse de votre profil peut lire votre nom, votre photo, votre pays et votre langue, sans se connecter.',
-  'people.keeps.pageReaders': 'Toute personne qui obtient l’adresse de votre page publique peut la lire, sans se connecter.',
+  'people.keeps.pageReaders': 'Votre page publique n’est pas privée : votre serveur la montre à toute personne qui la demande, sans connexion.',
   'people.keeps.pageHidden': 'Vous pouvez masquer votre page publique. Votre serveur garde l’ancien texte dans ses registres, et les copies que des personnes ont enregistrées restent.',
   'people.keeps.code': 'Sur un nouveau téléphone ou navigateur, vos anciens messages ne reviennent qu’à partir d’une copie que vous avez choisi de garder, et seulement avec votre code de messages.',
   'people.keeps.block': 'Un blocage vous cache une personne. Il ne vous cache pas à elle et n’enlève pas ce qu’elle a envoyé.',
@@ -30,7 +30,7 @@ const fr: Dictionary = {
   'people.profile.open': 'Ouvrir ma page publique',
   'people.profile.on': 'Activée. Les personnes de vos communautés peuvent ouvrir votre page.',
   'people.profile.off': 'Désactivée. Les gens voient votre nom, votre photo et votre pays, comme aujourd’hui.',
-  'people.profile.intro': 'Ajoutez quelques lignes sur vous et jusqu’à 3 liens. Les personnes de vos communautés peuvent ouvrir votre page. Toute autre personne qui obtient son adresse peut aussi la lire, sans se connecter.',
+  'people.profile.intro': 'Ajoutez quelques lignes sur vous et jusqu’à 3 liens. Les personnes de vos communautés peuvent ouvrir votre page. Elle n’est pas privée : votre serveur la montre à toute personne qui la demande, sans connexion.',
   'people.profile.never': 'Jamais montrés : vos communautés, vos votes, ce que vous avez écrit, qui s’est porté garant de vous.',
   'people.profile.later': 'Vous pourrez la masquer plus tard. Les copies que des personnes ont enregistrées resteront, et votre propre serveur garde l’ancien texte dans ses registres.',
   'people.profile.aboutLabel': 'À propos de vous',
@@ -55,6 +55,7 @@ const fr: Dictionary = {
   'people.home.messages.other': '{n} nouveaux messages',
   'people.keeps.opens': 'Le serveur qui garde une conversation peut voir quand vous ouvrez Gloki et quand vous ouvrez cette conversation.',
   'people.keeps.backup': 'Une copie chiffrée de vos messages, si vous avez choisi d’en garder une.',
+  'people.about.notYet': 'Pas encore fait : à part les mots des messages, ce que vous enregistrez n’est pas chiffré, donc quiconque fait fonctionner votre nœud peut le lire. Une clé d’accès perdue ne peut pas être récupérée. Le logiciel n’a pas eu d’audit de sécurité.',
 };
 
 export default fr;

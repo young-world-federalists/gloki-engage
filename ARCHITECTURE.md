@@ -102,7 +102,7 @@ Earlier steps are context rows (`IssueSection` with `contextRow`), read-only: "T
 
 **Currency**: Balance display, send payment, median-voted mint/burn preferences. Explainer card at top. Single-column card layout.
 
-**Public pages and messages** (26 Dec 2026, behind `profiles` and `messages` in `features.ts`, off on the main site): `PersonPage`
+**Public pages and messages** (26 Dec 2026, behind `profiles` and `messages` in `features.ts`): `PersonPage`
 shows what a person chose to publish; `/identity/messages` holds requests, conversations and settings. Each person has a
 public `PersonCard` and an `Inbox` on their own node; a `Conversation` is deployed on the node of whoever accepts, with the
 other as its one guest. Text is encrypted on the device, by Matrix's Olm (`tools/olm-wasm`) inside a layer of ours; one

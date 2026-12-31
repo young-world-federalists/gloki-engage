@@ -50,7 +50,8 @@ function check(): void {
     .catch(() => console.info('[Messages] counts not read'))
     .finally(() => {
       reading = null;
-      if (stale && listeners.size) check();
+      // Only where one may start (above): on another page it waits for the next home or /identity page.
+      if (stale && shownOn > 0) check();
     });
 }
 

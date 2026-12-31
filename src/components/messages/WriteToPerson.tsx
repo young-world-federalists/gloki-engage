@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom';
 import { Banner, Button, ErrorState, LoadingState, Modal } from '../shared';
 import { useI18n, useT } from '../../i18n';
 import { useDraft } from '../../hooks/useDraft';
+import { isBlank } from '../../utils/plainText';
 import { useAppSelector } from '../../store/hooks';
 import { useFailure } from '../../hooks/useFailure';
 import { canWriteTo, keepWriting, listRequests, onChange, retry, sendRequest, sentRequest, status } from '../../services/messages';
 import { MAX_REQUEST_CHARS, type CanWrite, type MessagesStatus } from '../../services/messages/types';
 import { formatDateTime } from '../../utils/formatDateTime';
 import { focusMain, focusMainOnLeave } from '../../utils/focusMain';
-import { coded, errorText } from '../../services/errorText';
+import { coded, errorCode, errorText } from '../../services/errorText';
 import { findPointer } from '../../services/people/card';
 import CharCount from './CharCount';
 import { afterSent, keepUnsent } from './unsentText';
@@ -60,7 +61,7 @@ const RequestSheet: React.FC<{ peer: string; name: string; onClose: () => void; 
   const submit = async () => {
     const written = draft.value;
     const text = written.trim();
-    if (!text || over) return;
+    if (isBlank(text) || over) return;
     clear();
     setSending(true);
     try {
@@ -70,6 +71,8 @@ const RequestSheet: React.FC<{ peer: string; name: string; onClose: () => void; 
       onSent();
     } catch (err) {
       if ((err as { code?: string }).code === 'bad-key') setBadKey(true);
+      // Their server, or that of a community both are in: nothing the reader did.
+      else if (errorCode(err) === 'unreachable') fail('WriteToPerson', err, 'people.messages.sendAway', 'Your message was not sent, because a server it needs can\u2019t be reached. Your text is still here. Try again later.');
       else fail('WriteToPerson', err, 'people.messages.sendFailed', 'Your message was not sent. Your text is still here. {detail}');
       setSending(false);
     }
@@ -95,7 +98,7 @@ const RequestSheet: React.FC<{ peer: string; name: string; onClose: () => void; 
       footer={
         <>
           {failure && <Banner tone="error" className={styles.failure}>{failure}</Banner>}
-          <Button disabled={!draft.value.trim() || over} loading={sending} onClick={submit}>
+          <Button disabled={isBlank(draft.value) || over} loading={sending} onClick={submit}>
             {t('people.messages.send', 'Send')}
           </Button>
         </>

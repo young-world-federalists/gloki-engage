@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 import { FAKE_STORE } from './store.mjs';
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/, '');
-export const net = (globalThis.__gm = { contracts: new Map(), down: new Set(), people: new Map(), browsers: {}, unread: new Set(), fail: null, n: 1 });
+export const net = (globalThis.__gm = { contracts: new Map(), down: new Set(), people: new Map(), browsers: {}, unread: new Set(), fail: null, before: null, after: null, slow: null, n: 1 });
 
 const now = () => Math.floor(Date.now() / 1000);
 const refuse = (message = 'Refused') => { throw Object.assign(new Error(message), { code: 'refused' }); };
@@ -116,17 +116,19 @@ export const onEvent = (l) => { b().onEvent.push(l); return () => {}; };
 export const onStreamStatus = (l) => { b().onStatus.push(l); l('open'); return () => {}; };
 export const trustSources = async () => {};
 export const needsTrust = () => false;
-export const read = async (id, method, values = {}) => { online(); return net.call(b().me, id, method, values); };
+export const read = async (id, method, values = {}) => { online(); await net.slow?.(b().me, net.contracts.get(id).owner); return net.call(b().me, id, method, values); };
 export const join = async (id) => { online(); net.up(b().me, net.contracts.get(id).owner); net.people.get(b().me).held.set(id, 'guest'); };
 export const leave = async (id) => { net.people.get(b().me).held.delete(id); };
 export const write = async (id, method, values = {}, { guest } = {}) => {
   online();
   if (guest && !net.people.get(b().me).held.has(id)) await join(id);
+  await net.before?.(b().me, method);
   const reply = net.call(b().me, id, method, values);
   net.tell(id);
+  net.after?.(b().me, method, values);
   return reply;
 };
-export const deploy = async ({ contractName, args }) => { online(); return net.deploy(b().me, contractName, args); };
+export const deploy = async ({ contractName, args }) => { online(); const id = net.deploy(b().me, contractName, args); net.after?.(b().me, 'deploy ' + contractName, args); return id; };
 `;
 const COMMUNITY = `
 const net = globalThis.__gm;

@@ -49,6 +49,8 @@
   font-weight: $font-semibold;
   color: $text;
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere; // a name can be one long word
   text-wrap: balance;
 }
 

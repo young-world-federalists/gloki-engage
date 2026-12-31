@@ -18,8 +18,8 @@ import styles from './Messages.module.scss';
 
 const MessagesPage: React.FC = () => {
   const { t, locale } = useI18n();
-  const { status, requests, conversations, loading, failed, reload } = useMessages();
-  const nameOf = usePeerName(conversations.map((c) => c.peer));
+  const { status, requests, conversations, sent, loading, failed, reload, tryAgain } = useMessages();
+  const nameOf = usePeerName([...conversations.map((c) => c.peer), ...sent.map((s) => s.to)]);
   // Held here, above the states: the code must stay on screen whatever the status does meanwhile.
   const [pending, setPending] = useState<TurningOn | null>(null);
   // Held here too: "Also block" takes the request away, and the report still has to be sent.
@@ -29,7 +29,7 @@ const MessagesPage: React.FC = () => {
   if (pending) return <SaveCode pending={pending} onDone={() => { setPending(null); reload(); }} />;
   // A failed look again keeps what is on screen, with the failure said above it.
   if (status === 'unreachable' || (failed && status !== 'on')) {
-    return <ErrorState message={t('people.messages.loadFailed', 'Your messages did not load.')} onRetry={() => reload()} />;
+    return <ErrorState message={t('people.messages.loadFailed', 'Your messages did not load.')} onRetry={() => tryAgain()} />;
   }
   if (status === 'loading') return <LoadingState />;
   const settings = <Link className={styles.textLink} to={SETTINGS_PATH}>{t('people.messages.settings', 'Message settings')}</Link>;
@@ -45,12 +45,12 @@ const MessagesPage: React.FC = () => {
     );
   }
 
-  const none = requests.length === 0 && conversations.length === 0;
+  const none = requests.length === 0 && conversations.length === 0 && sent.length === 0;
 
   return (
     <div className={styles.stack}>
       {failed && (
-        <ErrorState compact message={t('people.messages.stuck', 'Messages cannot be read right now. Nothing is lost.')} onRetry={() => reload()} />
+        <ErrorState compact message={t('people.messages.stuck', 'Messages cannot be read right now. Nothing is lost.')} onRetry={() => tryAgain()} />
       )}
       <DeviceNotices onCode={setPending} />
       {requests.length > 0 && (
@@ -82,6 +82,23 @@ const MessagesPage: React.FC = () => {
                   {c.blocked && <span className={styles.meta}>{t('people.messages.blockedRow', 'Blocked')}</span>}
                   {/* 0: not known, their server did not answer. */}
                   {c.lastAt > 0 && <span className={styles.meta}>{formatDateTime(c.lastAt, locale)}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {sent.length > 0 && (
+        <section className={styles.section}>
+          <h2>{t('people.messages.sentTitle', 'Waiting for an answer')}</h2>
+          <ul className={styles.list}>
+            {sent.map((s) => (
+              <li key={s.to}>
+                <Link className={styles.row} to={conversationPath(s.to)}>
+                  <span className={styles.rowName}>{nameOf(s.to)}</span>
+                  <span className={styles.meta}>
+                    {s.delivered ? formatDateTime(s.at, locale) : t('people.messages.notSentYet', 'Not sent yet.')}
+                  </span>
                 </Link>
               </li>
             ))}

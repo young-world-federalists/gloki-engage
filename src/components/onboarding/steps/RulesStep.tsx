@@ -4,6 +4,7 @@ import { Button } from '../../shared';
 import { MessagesSquare, Scale, HeartHandshake, Lock } from 'lucide-react';
 import { useT } from '../../../i18n';
 import ProvenanceLine from '../../identity/ProvenanceLine';
+import { nodeReads } from '../../../utils/nodeReads';
 import styles from './steps.module.scss';
 import { ballotBoxesNamed, sealedBoxCount } from '../../../utils/secretDisclosure';
 
@@ -57,7 +58,7 @@ const RulesStep: React.FC<Props> = ({ onAgree, onBack, headingRef }) => {
 
       {/* Beside the promises, what is true of the software today. */}
       <div className={styles.know}>
-        <p>{t('beta.node.know.read', 'Whoever runs your node can read what you store on it. It is not encrypted yet.')}</p>
+        <p>{nodeReads(t)}</p>
       </div>
 
       <h2 className={styles.subheading}>{t('onboarding.consent.collectTitle', 'What we collect')}</h2>

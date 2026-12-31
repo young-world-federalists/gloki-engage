@@ -9,6 +9,7 @@ import { accept, decline } from '../../services/messages';
 import type { MessageRequest } from '../../services/messages/types';
 import { formatDateTime } from '../../utils/formatDateTime';
 import { focusMainOnLeave } from '../../utils/focusMain';
+import { withoutTurns } from '../../utils/plainText';
 import type { ReportLine } from './ReportSheet';
 import { useBlocking } from './useBlocking';
 import { usePeerName } from './usePeerName';
@@ -84,7 +85,7 @@ const RequestCard: React.FC<RequestCardProps> = ({ request, onDone, onReport }) 
       ) : (
         <>
           <p className={styles.body}>{t('people.messages.wants', '{name} wants to write to you.', { name })}</p>
-          <p className={styles.text}>{request.text}</p>
+          <p className={`${styles.text} ${styles.request}`}>{withoutTurns(request.text)}</p>
           <span className={styles.meta}>{formatDateTime(request.at, locale)}</span>
           <p className={styles.note}>{t('people.messages.notTold', '{name} is not told whether you read this.', { name })}</p>
         </>
