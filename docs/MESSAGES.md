@@ -51,9 +51,12 @@ A wants to write to B.
 5. Both write with `send(seq, envelope)`. What cannot be sent waits on the device. It is tried again at each look
    at the list, and the screens look when the connection is back (`catchUp` in `engine.ts`). Nothing tells the app that
    only the other person's server came back: the message then goes at the next look.
-6. A server gets 12 seconds to answer. One that gave no answer is left alone for two minutes, or until the person
-   taps "Try again" (`answered`, `askAgain` in `engine.ts`). Servers are asked before the lock of the store is taken,
-   so one that is silent holds up neither a screen nor what goes to others. Meanwhile the screens show what the
+6. A server gets a set time to answer: 12 seconds for a small read, more for a card, a page of messages and a write.
+   One that gave no answer is left alone for a minute, then longer each time up to 15 minutes, unless it is heard of
+   (an answer that came late, an event) or the person sends or taps "Try again" (`answered`, `hear`, `askAgain` in
+   `engine.ts`). A page that was out of sight proves nothing about a server. When the rest is over the screens look again. Servers are asked before the lock of the store is taken,
+   so one that is silent holds up neither a screen nor what goes to others; one that turns slow in between holds them up for
+   30 seconds at most a step, and a long conversation is read in parts, a part each look (`PAGES_A_LOOK`). Meanwhile the screens show what the
    browser holds (`peekConversation`, `peekConversations`).
 
 A request with no answer may be written again after 7 days (`REQUEST_AGAIN_AFTER_DAYS`), whether it was
@@ -63,12 +66,14 @@ versions old, is made again by itself, looked at once a session.
 
 If both write first, the person with the lower agent address accepts the other's request and only they
 deploy, also when they had deleted the other's earlier request. Two contracts for one thread: the lower id counts,
-but only until the other person has written in the first, so a second one can never take away what they said. The higher address puts its own request
+but only until the other person has written in the first, and a new phone keeps the one it already holds, so a second
+one does not take away what they said. The higher address puts its own request
 in the other inbox again, once a session, in case it was lost there. If two devices make the next epoch at once, the contract takes the first and the other reads again.
 
 The host reads and writes with the peer's node stopped. The peer needs the host's node up. While it is away the
-app shows the messages it keeps and those that wait (`hostAway`), in the order of the senders' clocks. A block changes nothing the other
-person can see: their app gets the same answers and the same guest as anyone's (`judgeRequest`, `takePointer`). Someone
+app shows the messages it keeps and those that wait (`hostAway`), in the order of the senders' clocks. A block is told to no one:
+their app gets the same answers and the same guest as anyone's (`judgeRequest`, `takePointer`), and nothing of theirs is
+read for the list. But what waits for them no longer goes, so someone with a modified app or server can come to suspect it. Someone
 blocked can be unblocked only while the conversation can be read: its count says what stays hidden.
 
 A community that cannot be read is not the same as no community shared: the app then says it could not find out, and
@@ -164,7 +169,12 @@ at the first look that can read it.
 - The first messages, before the other person's first answer, can be opened by someone who takes the reader's
   device while it still holds the fallback key they were made for. That is two to three weeks if the app is
   opened each week, and longer while a conversation cannot be read because its server is away.
-- A node can hold back the newest messages, and the app cannot tell.
+- A node can hold back the newest messages, and the app cannot tell. Where it no longer shows something read before, the
+  app says so and shows what the phone kept (`taken`).
+- "Another device used your messages" can rest on the word of one person written to, who may be wrong or lying. Someone
+  blocked cannot raise it.
+- Messages turned on again on a phone that still holds a key bring that key back, also one from before "Start again" on
+  another phone. The people written to are warned that the key changed.
 - Messages a device had not read when it lost its data are gone, copy or not.
 - No outside expert has checked how the layers are put together, and people also have to trust their phone, their own server and this
   website.

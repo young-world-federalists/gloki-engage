@@ -75,10 +75,10 @@ export function usePeerName(peers: readonly string[]): (agent: string) => string
     };
   }, [reader]);
   // With each render: what was read since is noted once (rememberName writes only what is new).
-  const named = wanted.split(' ').filter(Boolean).map((p) => `${p} ${publicNameFor(held(p))}`).join('\n');
+  const named = JSON.stringify(wanted.split(' ').filter(Boolean).map((p) => [p, publicNameFor(held(p))]));
   useEffect(() => {
     void (async () => {
-      for (const line of named.split('\n')) await rememberName(line.slice(0, 42), line.slice(43));
+      for (const [person, name] of JSON.parse(named) as [string, string][]) await rememberName(person, name);
     })().catch(() => undefined);
   }, [named]);
 

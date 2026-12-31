@@ -379,7 +379,7 @@ test('starting again keeps whose keys were accepted: one that changed meanwhile 
   assert.equal(await a.m.canWriteTo(ben), 'key-changed');
 });
 
-test('removed from this device while a message is on its way: nothing is written back', async () => {
+for (const after of [30, 130, 320, 450]) test(`removed from this device ${after} ms after a message set out: nothing is written back`, async () => {
   const [ada, ben] = pair();
   const [a, b] = [await browser(ada), await browser(ben)];
   await turnOn(a); await turnOn(b);
@@ -387,7 +387,7 @@ test('removed from this device while a message is on its way: nothing is written
   net.slow = (who: string) => (who === ada ? wait(60) : null);
   await a.m.send(ben, 'secret words');
   void a.m.listConversations().catch(() => undefined);
-  await wait(30);
+  await wait(after);
   await a.m.forgetHere();
   await wait(600);
   const s = await a.store.loadState(ada);
@@ -563,4 +563,123 @@ test('a first message that waits for an answer is listed; one of invisible chara
   await b.m.accept(ada);
   await a.m.listConversations();
   assert.deepEqual(await a.m.listSent(), []);
+});
+
+test('back on the first phone while the copy cannot be read: it is read at the next look', async () => {
+  const [ada, ben] = pair();
+  const [a, b] = [await browser(ada), await browser(ben)];
+  const code = await turnOn(a, true); await turnOn(b);
+  await talk(a, b);
+  await a.m.listConversations();
+  const phone = await browser(ada);
+  await phone.m.openWithCode(code);
+  await b.m.listConversations();
+  await b.m.send(ada, 'read on the other phone');
+  await wait(50);
+  await phone.m.listConversations();
+  net.fail = (who: string, m: string) => { if (who === ada && m === 'get_chunks') throw timedOut(); };
+  await a.m.openHere();
+  net.fail = null;
+  await a.m.listConversations();
+  assert.equal((await lines(a, ben)).at(-1), 'read on the other phone');
+});
+
+test('a server that answered late once is asked again as soon as it is heard of, or the person sends', async () => {
+  const [ada, ben] = pair();
+  const [a, b] = [await browser(ada), await browser(ben)];
+  await turnOn(a); await turnOn(b);
+  await talk(a, b);
+  a.m.onChange(() => void a.m.listConversations().catch(() => undefined));
+  const later = await browser(ada);
+  later.store.putBack(ada, a.store.snapshot(ada));
+  net.slow = async (who: string, owner: string) => { if (who === ada && owner === ben) { await wait(1700); throw timedOut(); } };
+  await a.m.canWriteTo(ben);
+  net.slow = null;
+  await b.m.send(ada, 'three');
+  await wait(700);
+  assert.equal((await lines(a, ben)).at(-1), 'three');
+  net.slow = async (who: string, owner: string) => { if (who === ada && owner === ben) { await wait(1700); throw timedOut(); } };
+  await a.m.canWriteTo(ben);
+  net.slow = null;
+  await a.m.send(ben, 'at once');
+  await wait(100);
+  assert.equal((await lines(b, ada)).at(-1), 'at once');
+});
+
+test('a second contract with a lower id does not take the place of the first on a new phone', async () => {
+  const [ada, ben] = pair();
+  const [a, b] = [await browser(ada), await browser(ben)];
+  const code = await turnOn(a, true); await turnOn(b);
+  const n = net.n;
+  net.n += 5000;
+  await talk(a, b);
+  await a.m.listConversations();
+  net.n = n;
+  const [first] = idsOf('Conversation', ben);
+  const { s, get_state: state } = net.contracts.get(first).api;
+  const second = net.deploy(ben, 'Conversation', { peer: ada, thread: state()[2], epoch1: s.epochs[0], first: s.messages[0].envelope });
+  assert.ok(second < first);
+  net.n += 6000;
+  raw(ben, idsOf('Inbox', ada)[0], 'introduce', address(state()[2], second));
+  const phone = await browser(ada);
+  await phone.m.openWithCode(code);
+  await phone.m.listConversations();
+  assert.deepEqual((await lines(phone, ben)).filter((l) => l !== 'elsewhere'), ['hello', 'one', 'two']);
+  // And where the older app had joined both.
+  net.people.get(ada).held = new Map([[second, 'guest'], ...net.people.get(ada).held]);
+  const third = await browser(ada);
+  await third.m.openWithCode(code);
+  assert.deepEqual((await lines(third, ben)).filter((l) => l !== 'elsewhere'), ['hello', 'one', 'two']);
+});
+
+test('a server that takes back what was read: the words stay, and it is said', async () => {
+  const [ada, ben] = pair();
+  const [a, b] = [await browser(ada), await browser(ben)];
+  await turnOn(a); await turnOn(b);
+  await talk(a, b);
+  await b.m.send(ada, 'a threat');
+  await wait(50);
+  assert.equal((await lines(a, ben)).at(-1), 'a threat');
+  const { api } = held('Conversation', ben)[0];
+  api.s.messages.pop();
+  api.s.counts[ben.toLowerCase()]--;
+  net.tell(idsOf('Conversation', ben)[0]);
+  const view = await a.m.readConversation(ben);
+  assert.deepEqual([linesOf(view).at(-1), view.taken], ['a threat', true]);
+});
+
+test('someone blocked is asked nothing for the list, and cannot raise the alarm about another device', async () => {
+  const [ada, ben] = pair();
+  const [a, b] = [await browser(ada), await browser(ben)];
+  await turnOn(a); await turnOn(b);
+  await talk(a, b);
+  await a.m.block(ben);
+  for (let i = 0; i < 60; i++) await b.m.send(ada, `hidden ${i}`);
+  await wait(300);
+  await a.m.listConversations();
+  let back = 0;
+  net.fail = (who: string, m: string, v: any) => { if (who === ada && m === 'get_messages' && v.from < 50) back++; };
+  await b.m.send(ada, 'one more');
+  await wait(50);
+  await a.m.listConversations();
+  assert.equal(back, 0);
+});
+
+test('a long conversation is read in parts, and to its end', async () => {
+  const [ada, ben] = pair();
+  const [a, b] = [await browser(ada), await browser(ben)];
+  await turnOn(a); await turnOn(b);
+  await talk(a, b);
+  const { api } = held('Conversation', ben)[0];
+  const junk = api.s.messages.at(-1).envelope;
+  for (let i = 0; i < 700; i++) api.send(ben, { seq: api.s.counts[ben.toLowerCase()] + 1, envelope: junk });
+  await b.m.send(ada, 'after all that').catch(() => undefined);
+  net.tell(idsOf('Conversation', ben)[0]);
+  let pages = 0;
+  net.fail = (who: string, m: string) => { if (who === ada && m === 'get_messages') pages++; };
+  await a.m.listConversations();
+  assert.ok(pages <= 12, `${pages} pages in one look`);
+  for (let i = 0; i < 3; i++) await a.m.listConversations();
+  const s = await a.store.loadState(ada);
+  assert.ok((Object.values(s.threads)[0] as any).next >= 700);
 });

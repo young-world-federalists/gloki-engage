@@ -89,7 +89,7 @@ const KeepsPage: React.FC = () => {
         ...(push ? [t('council.j.keeps.stored', "If you turn notifications on: a notification server keeps this device's notification address and which of your communities it listens for, until you turn them off or for 60 days. This browser then also keeps the names of your communities and their issues, for the notices.")] : []),
         // services/messages/store.ts (IndexedDB `gloki-messages`); signing out leaves it, `forgetHere`
         // (components/messages/MessagesSettings.tsx) removes it.
-        ...when(messages, t('people.keeps.browser', 'If you turn on messages, this browser also keeps the messages you sent and opened here, your message keys, the keys of the people you write to, and what is waiting to go. Someone who holds your unlocked phone can read them. Signing out does not remove them. Message settings can.')),
+        ...when(messages, t('people.keeps.browser', 'If you turn on messages, this browser also keeps the messages you sent and opened here, your message keys, the names and keys of the people you write to, and what is waiting to go. Someone who holds your unlocked phone can read them. Signing out does not remove them. Message settings can.')),
       ],
     },
     {

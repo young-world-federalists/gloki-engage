@@ -85,7 +85,7 @@ const RequestCard: React.FC<RequestCardProps> = ({ request, onDone, onReport }) 
       ) : (
         <>
           <p className={styles.body}>{t('people.messages.wants', '{name} wants to write to you.', { name })}</p>
-          <p className={styles.text}>{withoutTurns(request.text)}</p>
+          <p className={`${styles.text} ${styles.request}`}>{withoutTurns(request.text)}</p>
           <span className={styles.meta}>{formatDateTime(request.at, locale)}</span>
           <p className={styles.note}>{t('people.messages.notTold', '{name} is not told whether you read this.', { name })}</p>
         </>

@@ -14,6 +14,9 @@ export interface CopyOwner {
   keyId: string;
 }
 
+/** Runs a write, from a click or quietly. */
+type Step = <T>(step: (quiet: boolean) => Promise<T>) => Promise<T>;
+
 interface Found {
   contract: string;
   count: number;
@@ -36,7 +39,7 @@ async function find(o: CopyOwner): Promise<Found | null> {
 }
 
 /** From a click. Goes on where it stopped, if it was on before. */
-export async function startCopy(o: CopyOwner, trusted: <T>(step: (quiet: boolean) => Promise<T>) => Promise<T>): Promise<void> {
+export async function startCopy(o: CopyOwner, trusted: Step): Promise<void> {
   const found = await find(o);
   if (found && !found.open) await trusted((quiet) => write(found.contract, 'set_open', { on: true }, { quiet }));
   const contract = found?.contract
@@ -47,9 +50,9 @@ export async function startCopy(o: CopyOwner, trusted: <T>(step: (quiet: boolean
 }
 
 /** Asks the node which copy there is: another device may have started it, or an earlier stop have landed. */
-export async function stopCopy(o: CopyOwner): Promise<void> {
+export async function stopCopy(o: CopyOwner, trusted: Step): Promise<void> {
   const found = await find(o);
-  if (found?.open) await write(found.contract, 'set_open', { on: false });
+  if (found?.open) await trusted((quiet) => write(found.contract, 'set_open', { on: false }, { quiet }));
   await updateState(o.me, (d) => {
     d.copy.contract = null;
   });

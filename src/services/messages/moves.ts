@@ -2,6 +2,7 @@
 // text. Each changes the stored state it is given and nothing else, so the
 // engine runs it inside one `updateState` (store.ts): the session, the words and
 // the place reached are written together or not at all. No network here.
+import { isBlank } from '../../utils/plainText.ts';
 import { fromHex, toHex } from '../crypto/index.ts';
 import { MessageError, sameBytes, type Agent, type PersonKeys, type PublicKeys } from './crypto.ts';
 import {
@@ -125,7 +126,7 @@ export function takeRequest(
   try {
     const { sentAt, text } = openHeld(olm, d, c, letter, pub, (plain) => {
       const message = readPlain(c, 1, plain);
-      if (!message.text.trim() || length(message.text) > MAX_REQUEST_CHARS) throw new MessageError('cannot-open');
+      if (isBlank(message.text) || length(message.text) > MAX_REQUEST_CHARS) throw new MessageError('cannot-open');
       return message;
     }, now);
     return (d.asked[hash] = { from: c.peer, thread: c.thread, text, sentAt });

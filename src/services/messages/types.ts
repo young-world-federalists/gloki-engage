@@ -74,6 +74,8 @@ export interface ConversationView {
    * the lines are what this browser keeps, and what waits. `stuck` is true then too.
    */
   hostAway?: boolean;
+  /** Their server no longer shows something read here before: the lines are this browser's own. */
+  taken?: boolean;
 }
 
 export interface DeviceNotice {

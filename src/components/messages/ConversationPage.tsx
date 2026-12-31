@@ -312,7 +312,11 @@ const Conversation: React.FC<{ peer: string }> = ({ peer }) => {
       {held && (
         <div className={styles.away}>
           <Banner tone="warning">
-            <p className={styles.body}>{t('people.messages.stuck', 'Messages cannot be read right now. Nothing is lost.')}</p>
+            <p className={styles.body}>
+              {view.taken
+                ? t('people.messages.taken', 'Their server no longer shows some messages you have read. You see what this phone kept.')
+                : t('people.messages.stuck', 'Messages cannot be read right now. Nothing is lost.')}
+            </p>
             <div className={styles.actions} ref={focusMainOnLeave}>
               <Button variant="secondary" onClick={() => tryAgain()}>{t('people.messages.tryNow', 'Try now')}</Button>
             </div>

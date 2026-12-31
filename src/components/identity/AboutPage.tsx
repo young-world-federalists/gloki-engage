@@ -60,7 +60,7 @@ const AboutPage: React.FC = () => {
           <p className={styles.text}>
             {hasPeople('messages') ? t(
               'people.about.notYet',
-              'Not done yet: apart from messages, what you store is not encrypted, so whoever runs your node can read it. A lost passkey cannot be recovered. The software has not had a security audit.',
+              'Not done yet: apart from the words of messages, what you store is not encrypted, so whoever runs your node can read it. A lost passkey cannot be recovered. The software has not had a security audit.',
             ) : t(
               'about.today.notYet',
               'Not done yet: what you store is not encrypted, so whoever runs your node can read it. A lost passkey cannot be recovered. The software has not had a security audit.',

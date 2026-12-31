@@ -77,8 +77,17 @@ const sending = new Map<string, number>();
 /** Conversations this person's own node keeps, and who keeps the others. */
 const own = new Set<string>();
 const keptBy = new Map<string, string>();
-/** Servers that gave no answer at all, and when. */
-const silent = new Map<string, number>();
+/** Servers that gave no answer at all: since when, and how many times in a row. */
+const silent = new Map<string, { at: number; times: number }>();
+/** When each server was heard of last, when all were cleared, and when this page was last out of sight. */
+const heard = new Map<string, number>();
+let clearedAt = 0;
+let hiddenAt = 0;
+let wake: ReturnType<typeof setTimeout> | undefined;
+/** Goes up when events may have been lost: an answer asked for before that is not kept. */
+let era = 0;
+/** Who the reader's node says keeps each contract the reader is a guest of. */
+const hostsOf = new Map<string, string[]>();
 /** The inbox as it was read last, by its contract. */
 let inboxRead: { contract: string; serial: number; count: number; left: Left[] } | null = null;
 /** The copy could not be started or read at the last look. */
@@ -102,6 +111,10 @@ function forget(): void {
   own.clear();
   keptBy.clear();
   silent.clear();
+  heard.clear();
+  hostsOf.clear();
+  clearTimeout(wake);
+  era++;
   inboxRead = null;
   copyWaits = false;
   keysOfRoot = null;
@@ -154,10 +167,11 @@ const nameOf = (contract: string | undefined): string => (contract ?? '').split(
  */
 function catchUp(): void {
   if (!listeners.size) return;
+  era++;
   states.clear();
   lastTimes.clear();
   failedAt.clear();
-  silent.clear();
+  askAgain();
   changed();
 }
 
@@ -169,6 +183,9 @@ function watchConnection(): void {
   if (typeof document !== 'undefined') {
     const fromTab = visibilityCatchUp(undefined, document.visibilityState === 'hidden');
     document.addEventListener('visibilitychange', () => {
+      // Requests are cut off while the page is out of sight, and that says nothing about a server.
+      hiddenAt = Date.now();
+      if (document.visibilityState !== 'hidden') askAgain();
       if (fromTab(document.visibilityState !== 'hidden')) catchUp();
     });
   }
@@ -182,7 +199,11 @@ export function onChange(listener: () => void): () => void {
     watching = true;
     watchConnection();
     onEvent((event) => {
-      if (event.action !== 'contract_write' || !event.contract || !listeners.size) return;
+      if (event.action !== 'contract_write' || !event.contract) return;
+      // It came from the server that keeps the conversation.
+      const keeper = keptBy.get(event.contract);
+      if (keeper) hear(keeper);
+      if (!listeners.size) return;
       void myContracts().then((list) => {
         const c = list.find((x) => x.id === event.contract);
         if (!c) return;
@@ -258,46 +279,82 @@ const isAway = (err: unknown): boolean =>
 
 /** A read may take a minute to fail when a server is off: nobody waits that long for one person's. */
 const ANSWER_WITHIN_MS = 12_000;
+/** A card is two reads, and a page of long messages takes a slow phone a while. */
+const CARD_WITHIN_MS = 25_000;
+const PAGE_WITHIN_MS = 45_000;
+/** Joining, and writing where the other person's server keeps the contract. */
+const WRITE_WITHIN_MS = 30_000;
 /** A refusal that took longer than this is one to wait for again. */
 const SLOW_MS = 1_500;
-/** A silent server is left alone this long, unless the person asks (askAgain). */
-const SILENT_FOR_MS = 2 * 60_000;
+/** A silent server is left alone this long, then longer each time, unless it is heard of or the person asks (askAgain). */
+const SILENT_FOR_MS = 60_000;
+const SILENT_AT_MOST_MS = 15 * 60_000;
 
-/** `work` on the server of `who`, given up after a while. */
-async function answered<T>(who: string, work: () => Promise<T>): Promise<T> {
+/** An answer or an event from their server: it is there, whatever a question asked before then comes to. */
+function hear(who: string): void {
+  heard.set(low(who), Date.now());
+  silent.delete(low(who));
+}
+
+const restOf = ({ at, times }: { at: number; times: number }): number =>
+  at + Math.min(SILENT_FOR_MS * 2 ** (times - 1), SILENT_AT_MOST_MS) - Date.now();
+
+/** Their server gave no answer to a question asked at `since`. The screens look again when its rest is over. */
+function noteSilence(key: string, since: number): void {
+  if (Math.max(heard.get(key) ?? 0, clearedAt, hiddenAt) >= since || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+  const note = { at: Date.now(), times: (silent.get(key)?.times ?? 0) + 1 };
+  silent.set(key, note);
+  clearTimeout(wake);
+  wake = setTimeout(changed, Math.min(...[...silent.values()].map(restOf).filter((ms) => ms > 0)) + 50);
+  // Nothing but this waits for it, where a test runs without a page.
+  (wake as { unref?: () => void }).unref?.();
+}
+
+/** `work` on the server of `who`, given up after `within`. What comes later is still heard, and what `work` keeps is kept. */
+async function answered<T>(who: string, work: () => Promise<T>, within = ANSWER_WITHIN_MS): Promise<T> {
   const key = low(who);
   const noAnswer = () => coded('Their node did not answer', 'unreachable');
-  if (Date.now() - (silent.get(key) ?? 0) < SILENT_FOR_MS) throw noAnswer();
+  const rests = silent.get(key);
+  if (rests && restOf(rests) > 0) throw noAnswer();
+  const since = Date.now();
+  const doing = work();
+  doing.then(() => hear(who), () => undefined);
   let late: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_, reject) => {
     late = setTimeout(() => {
-      silent.set(key, Date.now());
+      // Much later than set: the phone was asleep, which says nothing about their server.
+      if (Date.now() - since < within + 3_000) noteSilence(key, since);
       reject(noAnswer());
-    }, ANSWER_WITHIN_MS);
+    }, within);
   });
-  const since = Date.now();
   try {
-    return await Promise.race([work(), limit]);
+    return await Promise.race([doing, limit]);
   } catch (err) {
     // Gave up by itself, but only after a wait.
-    if (isAway(err) && Date.now() - since > SLOW_MS) silent.set(key, Date.now());
+    if (isAway(err) && Date.now() - since > SLOW_MS && Date.now() - since < within) noteSilence(key, since);
     throw err;
   } finally {
     clearTimeout(late);
   }
 }
 
-/** Their card, from their server. */
-const cardOf = (peer: string): Promise<PersonCardView | null> => answered(peer, () => readCard(peer));
+/** Their card, from their server. Where that is, is read first: it may take the reader's own node and communities. */
+async function cardOf(peer: string): Promise<PersonCardView | null> {
+  await findPointer(peer);
+  return answered(peer, () => readCard(peer), CARD_WITHIN_MS);
+}
 
-/** A read of a conversation, wherever it is kept. */
-const readConv = (contract: string, method: string, args?: Record<string, unknown>): Promise<unknown> =>
-  own.has(contract) ? read(contract, method, args) : answered(keptBy.get(contract) ?? contract, () => read(contract, method, args));
+/** Work on a conversation, wherever it is kept. */
+const atHost = <T>(contract: string, work: () => Promise<T>, within?: number): Promise<T> =>
+  own.has(contract) ? work() : answered(keptBy.get(contract) ?? contract, work, within);
 
-/** From a click on "Try again": silent servers are asked once more. */
+/** From a click: silent servers are asked once more. */
 export function askAgain(peer?: string): void {
-  if (peer) silent.delete(low(peer));
-  else silent.clear();
+  if (peer) hear(peer);
+  else {
+    silent.clear();
+    clearedAt = Date.now();
+  }
 }
 
 // ─── Reading contracts ──────────────────────────────────────────────────────
@@ -327,17 +384,20 @@ async function convState(contract: string, fresh = false): Promise<ConvState> {
   const writes = writesSeen(contract);
   const held = states.get(contract);
   if (!fresh && held?.writes === writes) return held.value;
-  const [host, peer, thread, epoch, hostCount, peerCount, total] = tuple(await readConv(contract, 'get_state'), [
-    'hostAgent', 'peerAgent', 'thread', 'epoch', 'hostCount', 'peerCount', 'total',
-  ]);
-  const value = {
-    host: str(host), peer: str(peer), thread: low(str(thread)), epoch: num(epoch),
-    hostCount: num(hostCount), peerCount: num(peerCount),
-    // The contract takes no more than MOST a side: a host's larger word is not read for ever.
-    total: Math.min(num(total), 2 * MOST),
-  };
-  states.set(contract, { writes, value });
-  return value;
+  const asked = era;
+  return atHost(contract, async () => {
+    const [host, peer, thread, epoch, hostCount, peerCount, total] = tuple(await read(contract, 'get_state'), [
+      'hostAgent', 'peerAgent', 'thread', 'epoch', 'hostCount', 'peerCount', 'total',
+    ]);
+    const value = {
+      host: str(host), peer: str(peer), thread: low(str(thread)), epoch: num(epoch),
+      hostCount: num(hostCount), peerCount: num(peerCount),
+      // The contract takes no more than MOST a side: a host's larger word is not read for ever.
+      total: Math.min(num(total), 2 * MOST),
+    };
+    if (asked === era) states.set(contract, { writes, value });
+    return value;
+  });
 }
 
 interface Msg {
@@ -351,7 +411,7 @@ interface Msg {
 async function messages(contract: string, from: number, total: number): Promise<Msg[]> {
   const out: Msg[] = [];
   for (let at = Math.max(0, from); at < total; at += PAGE) {
-    const page = list(await readConv(contract, 'get_messages', { from: at, limit: PAGE }));
+    const page = list(await atHost(contract, () => read(contract, 'get_messages', { from: at, limit: PAGE }), PAGE_WITHIN_MS));
     out.push(...page.map((m) => ({ sender: str(m.sender), seq: num(m.seq), at: num(m.at) * 1000, envelope: str(m.envelope) })));
     if (!page.length) break;
   }
@@ -359,7 +419,7 @@ async function messages(contract: string, from: number, total: number): Promise<
 }
 
 async function epochRecord(contract: string, n: number): Promise<string> {
-  const page = await readConv(contract, 'get_epochs', { from: n - 1, limit: 1 });
+  const page = await atHost(contract, () => read(contract, 'get_epochs', { from: n - 1, limit: 1 }));
   const record = Array.isArray(page) ? str(page[0]) : '';
   // The contract keeps every epoch it counted: without one the node did not answer as it should.
   if (record.length !== 2 + 2 * EPOCH_RECORD) throw coded('Their node did not answer', 'unreachable');
@@ -415,6 +475,7 @@ async function heldConversations(): Promise<Map<string, boolean>> {
   const mine = await myContracts();
   const held = new Map(mine.filter((c) => nameOf(c.contract) === 'Conversation').map((c) => [c.id, c.role === 'partner']));
   for (const [contract, hosted] of held) if (hosted) own.add(contract);
+  for (const c of mine) if (held.get(c.id) === false && c.hosts?.length) hostsOf.set(c.id, c.hosts.map((h) => h.agent));
   return held;
 }
 
@@ -453,6 +514,12 @@ const peersOf = (s: DeviceState): string[] => [...new Map(Object.values(s.thread
 const replaces = (contract: string, before: DeviceState['threads'][string]): boolean =>
   !!before.contract && low(contract) < low(before.contract) && before.fetched === 0;
 
+/** Whether this one holds what of theirs was read before on this thread (it came back from the copy), and the one noted does not. */
+async function saidMore(k: On, st: ConvState, noted: string): Promise<boolean> {
+  const seen = Math.max(0, ...(await readRows(k.me, st.thread, false, 1, MOST)).map((r) => r.seq));
+  return st.hostCount >= seen && ((await convState(noted).catch(() => null))?.hostCount ?? seen) < seen;
+}
+
 /** Notes down conversations the node holds that this browser does not know: another device made or joined them. */
 async function discover(k: On, held: Map<string, boolean>): Promise<boolean> {
   let found = false;
@@ -465,6 +532,8 @@ async function discover(k: On, held: Map<string, boolean>): Promise<boolean> {
       const st = await convState(contract);
       if (!same(hosted ? st.host : st.peer, k.me)) continue;
       const peer = hosted ? st.peer : st.host;
+      // A server that says someone else keeps what it keeps: it would show under that person's name.
+      if (!hosted && hostsOf.has(contract) && !hostsOf.get(contract)?.some((h) => same(h, st.host))) continue;
       // Starting again could not read its thread, and noted the contract instead.
       let setAside = wasSetAside(notes, contract);
       if (!hosted && !setAside && !wasSetAside(notes, st.thread) && !(await iStarted(k, contract, st.thread, peer))) {
@@ -473,12 +542,14 @@ async function discover(k: On, held: Map<string, boolean>): Promise<boolean> {
         // Started under another key, before messages were turned on again here.
         setAside = true;
       }
+      const rival = s.threads[st.thread]?.contract;
+      const holdsMore = !hosted && !!rival && (await saidMore(k, st, rival));
       await updateState(k.me, (d) => {
         const before = d.threads[st.thread];
         if (threadTaken(d.threads, d.requests, st.thread, peer)) return;
         // Two contracts for one thread (two devices accepted): the lowest.
         // `found` only when something is written: a look that finds it again says nothing new.
-        if (before?.contract && !(hosted ? low(contract) < low(before.contract) : replaces(contract, before))) return;
+        if (before?.contract && !(hosted ? low(contract) < low(before.contract) : holdsMore || replaces(contract, before))) return;
         const theirs = hosted ? st.peerCount : st.hostCount;
         d.threads[st.thread] = { peer: checksum(peer), contract, epoch: st.epoch, ownSeq: 0, next: 0, fetched: 0, read: theirs };
         if (setAside) d.notes = JSON.stringify(withPaused(parseNotes(d.notes), st.thread));
@@ -577,7 +648,8 @@ async function communityWith(me: string, peer: string): Promise<string | null> {
 async function introduce(peer: string, inbox: string, data: string): Promise<void> {
   const pointer = await findPointer(peer);
   if (!pointer || !inbox) throw coded('Their node is not known', 'unreachable');
-  await write(inbox, 'introduce', { data }, { guest: { host: { server: pointer.node, agent: peer }, ...INBOX }, quiet: true });
+  await answered(peer, () =>
+    write(inbox, 'introduce', { data }, { guest: { host: { server: pointer.node, agent: peer }, ...INBOX }, quiet: true }), WRITE_WITHIN_MS);
 }
 
 // ─── Notes ──────────────────────────────────────────────────────────────────
@@ -742,11 +814,21 @@ async function takePointer(k: On, left: Left): Promise<boolean> {
   const node = (await findPointer(left.from).catch(() => null))?.node ?? request?.node;
   if (!node) return false;
   const held = mine.some((c) => c.id === contract);
+  // Nor on a new phone, which has not noted the first one yet (discover does).
+  if (!before) for (const [other, hosted] of await heldConversations()) {
+    if (other === contract || hosted || rejected.has(other)) continue;
+    const st = await convState(other).catch(() => null);
+    if (st && same(st.thread, thread) && same(st.host, left.from)) return false;
+  }
   keptBy.set(contract, left.from);
   // A server that does not answer is not waited for as long as joining may take.
   if (!held) await cardOf(left.from);
-  if (!held) await join(contract, { server: node, agent: left.from }, CONVERSATION, { guest: true, quiet: true });
-  const st = await convState(contract, true);
+  if (!held) await answered(left.from, () => join(contract, { server: node, agent: left.from }, CONVERSATION, { guest: true, quiet: true }), WRITE_WITHIN_MS);
+  const st = await convState(contract, true).catch(async (err: unknown) => {
+    // Joined but not seen: it is not kept unchecked, and the address is still in the inbox.
+    if (!held) await leave(contract, { quiet: true }).catch(() => undefined);
+    throw err;
+  });
   let good = same(st.host, left.from) && same(st.peer, k.me) && same(st.thread, thread);
   if (good && request && same(request.thread, thread)) {
     const [first] = await messages(contract, 0, 1);
@@ -828,14 +910,17 @@ async function acceptAsked(k: On, asked: Asked, say?: { text: string; at: number
 
 /** A peer reads the card before each send, so later than this after a switch nothing goes to another device. */
 const SWITCH_GRACE_MS = 10 * 60_000;
+/** What one conversation may take of one look: the rest comes with the next, after everyone else's. */
+const PAGES_A_LOOK = 10;
+const LOOK_WITHIN_MS = 10_000;
 
 /**
  * Takes in the other person's messages from where this browser stopped, in
  * their order. `stopped`: what comes next waits for the reader (a changed key)
- * or for a newer app. Throws when a node or this browser failed: the message
+ * or for a newer app. `more`: enough for one look, others are waiting too. Throws when a node or this browser failed: the message
  * then stays where it is and is read again.
  */
-async function readIn(k: On, conv: Conv, fresh: boolean): Promise<'end' | 'stopped'> {
+async function readIn(k: On, conv: Conv, fresh: boolean): Promise<'end' | 'stopped' | 'more'> {
   const { contract, thread, peer } = conv;
   const place = { thread, me: k.me, peer };
   const st = await convState(contract, fresh);
@@ -859,9 +944,21 @@ async function readIn(k: On, conv: Conv, fresh: boolean): Promise<'end' | 'stopp
     if (to) await updateState(k.me, (d) => moveOn(d, thread, to));
     passed = null;
   };
-  while (next < st.total) {
-    const page = await messages(contract, next, Math.min(st.total, next + PAGE));
-    if (!page.length) throw coded('Their node did not answer', 'unreachable');
+  const began = Date.now();
+  for (let pages = 0; next < st.total; pages++) {
+    if (pages >= PAGES_A_LOOK || Date.now() - began > LOOK_WITHIN_MS) {
+      await settle();
+      return 'more';
+    }
+    const page = await messages(contract, next, Math.min(st.total, next + PAGE)).catch(async (err: unknown) => {
+      // What was passed is not read again.
+      await settle();
+      throw err;
+    });
+    if (!page.length) {
+      await settle();
+      throw coded('Their node did not answer', 'unreachable');
+    }
     for (const m of page) {
       const index = next++;
       if (same(m.sender, k.me)) {
@@ -905,7 +1002,8 @@ async function readIn(k: On, conv: Conv, fresh: boolean): Promise<'end' | 'stopp
       }
       if (letter && !sameBytes(letter.tag, tagOf(k.identity))) {
         // The card shows this device, yet they were told of another.
-        if (m.at > (s.device?.since ?? 0) + SWITCH_GRACE_MS) await alarm(k.me);
+        // Not on the word of someone blocked: it would have the reader start again, which forgets the block.
+        if (m.at > (s.device?.since ?? 0) + SWITCH_GRACE_MS && !isBlocked(parseNotes(s.notes), peer)) await alarm(k.me);
         passed = { index, seq: ++seq, epoch };
         continue;
       }
@@ -941,7 +1039,10 @@ async function readAll(k: On, held: Map<string, boolean>, only?: string): Promis
     const { conv, aside } = current(k.me, s, held, peer);
     if (!conv || aside) continue;
     try {
-      await readIn(k, conv, !!only);
+      if ((await readIn(k, conv, !!only)) === 'more') {
+        whole = false;
+        changed();
+      }
       stuck.delete(conv.contract);
     } catch (err) {
       whole = false;
@@ -1126,8 +1227,9 @@ function sendWaiting(me: string): void {
   void (async () => {
     if ((await look(me)).status !== 'on') return;
     const s = await loadState(me);
-    const requests = Object.keys(s.requests).filter((peer) => !s.requests[peer].delivered || !renewed.has(low(peer)));
-    const waiting = s.outbox.map((o) => low(o.peer)).filter((peer) => Date.now() - (failedAt.get(peer) ?? 0) >= RETRY_AFTER_MS);
+    const notes = parseNotes(s.notes);
+    const requests = Object.keys(s.requests).filter((peer) => !isBlocked(notes, peer) && (!s.requests[peer].delivered || !renewed.has(low(peer))));
+    const waiting = s.outbox.map((o) => low(o.peer)).filter((peer) => !isBlocked(notes, peer) && Date.now() - (failedAt.get(peer) ?? 0) >= RETRY_AFTER_MS);
     await Promise.all([...new Set([...requests.map(low), ...waiting])].map(async (peer) => {
       if (asking.has(peer)) return;
       asking.add(peer);
@@ -1251,11 +1353,12 @@ async function deliver(k: On, conv: Conv, item: DeviceState['outbox'][number], t
       let epoch = found && found !== 'other-key' ? found.open : null;
       if (!epoch || !same(epoch.keyIds.peer, toHex(theirs.keyId))) {
         const made = await createEpoch(place, st.epoch + 1, k.mine, theirs);
-        await write(conv.contract, 'new_epoch', { n: st.epoch + 1, record: encodeEpoch(made.record) }, { quiet: true });
+        const record = encodeEpoch(made.record);
+        await atHost(conv.contract, () => write(conv.contract, 'new_epoch', { n: st.epoch + 1, record }, { quiet: true }), WRITE_WITHIN_MS);
         epoch = made.open;
       }
       const envelope = toHex(sealMessage(place, epoch, seq, wrap(k, s.device, sealed)));
-      await write(conv.contract, 'send', { seq, envelope }, { quiet: true });
+      await atHost(conv.contract, () => write(conv.contract, 'send', { seq, envelope }, { quiet: true }), WRITE_WITHIN_MS);
       return done(seq, epoch.epoch);
     } catch (err) {
       // Refused (another device or epoch was first): read again. Away: one more look, then it waits.
@@ -1354,7 +1457,7 @@ async function choose(k: On, copy: boolean, step: typeof trusted): Promise<void>
   const owner = ownerOf(k.me, k.root, k.pub);
   if (copy) await startCopy(owner, step);
   // Turned on again with the code of before, and this time without one.
-  else await stopCopy(owner);
+  else await stopCopy(owner, step);
   await updateState(k.me, (d) => {
     d.wantCopy = null;
   });
@@ -1510,7 +1613,7 @@ export async function deviceNotice(): Promise<DeviceNotice> {
   return {
     elsewhereSince: since || null, alarm: !!s.alarm, restored: s.restored,
     copy: s.copy.contract ? 'on' : s.copy.index > 0 ? 'stopped' : 'none',
-    copyWaits: (copyWaits && s.toRestore) || (s.wantCopy === true && !s.copy.contract),
+    copyWaits: (copyWaits && s.toRestore) || (s.wantCopy !== null && s.wantCopy !== !!s.copy.contract),
   };
 }
 
@@ -1693,7 +1796,8 @@ async function summaries(me: string, k: On, ask: boolean): Promise<ConversationS
     const t = s.threads[conv.thread];
     let theirs = t.fetched;
     let at: number | undefined;
-    if (ask) try {
+    // Of someone blocked nothing is asked for the list: how far back it looks would tell them.
+    if (ask && !isBlocked(notes, peer)) try {
       const st = await convState(conv.contract);
       theirs = conv.hosted ? st.peerCount : st.hostCount;
       at = await lastAt(k, conv, notes, st.total);
@@ -1855,6 +1959,7 @@ async function makeRequest(k: On, peer: string, card: PersonCardView, thread: st
  */
 export async function sendRequest(peer: string, text: string): Promise<void> {
   const me = session();
+  askAgain(peer);
   const words = text.trim();
   if (isBlank(words) || length(words) > MAX_REQUEST_CHARS) throw new MessageError('too-long');
   await exclusive(me, async () => {
@@ -1929,6 +2034,7 @@ async function theirCount(me: string, peer: string, sure = false): Promise<numbe
 
 export async function block(peer: string): Promise<void> {
   const me = session();
+  askAgain(peer);
   await exclusive(me, async () => {
     const k = await on(me);
     const count = await theirCount(me, peer);
@@ -1938,6 +2044,7 @@ export async function block(peer: string): Promise<void> {
 
 export async function unblock(peer: string): Promise<void> {
   const me = session();
+  askAgain(peer);
   await exclusive(me, async () => {
     const k = await on(me);
     // A lower count would show what they sent while blocked: without the contract's word they stay blocked.
@@ -1984,6 +2091,13 @@ export async function readConversation(peer: string, { earlier = 0 }: { earlier?
     };
     const [mine, theirs] = [await rowsOf(true), await rowsOf(false)];
     const { next } = s.threads[conv.thread];
+    // Read here before, and not shown by their server any more: what this phone holds stays on the screen.
+    const given = new Set(page.filter((m) => same(m.sender, peer)).map((m) => m.seq));
+    const since = from === 0 ? 1 : Math.min(...given);
+    if (Number.isFinite(since) && (await readRows(me, conv.thread, false, since, MOST)).some((r) => r.text !== undefined && !given.has(r.seq))) {
+      const view = await keptView(me, peer, earlier);
+      if (view) return { ...view, canWrite, hostAway: undefined, taken: true };
+    }
     // One that landed without this browser hearing of it yet shows once, as waiting.
     const going = new Set(s.outbox.filter((o) => same(o.peer, peer)).map((o) => o.sealed?.seq));
     for (const [i, m] of page.entries()) {
@@ -2067,6 +2181,7 @@ export async function markRead(peer: string): Promise<void> {
 /** Resolves once the message is kept to send; how it goes shows in the conversation. */
 export async function send(peer: string, text: string): Promise<void> {
   const me = session();
+  askAgain(peer);
   const words = text.trim();
   if (isBlank(words) || length(words) > MAX_MESSAGE_CHARS) throw new MessageError('too-long');
   // Another device reads now: the text stays in the box. A node that is away says nothing about that.

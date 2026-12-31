@@ -102,7 +102,7 @@ const fr: Dictionary = {
   'people.messages.tryNow': 'Réessayer maintenant',
   'people.messages.turnOff': 'Désactiver',
   'people.messages.turnOffAll': 'Désactiver les messages',
-  'people.messages.turnOffBody': 'Plus personne ne pourra vous envoyer de nouveaux messages ni de demandes. Ce qui a déjà été envoyé reste sur les serveurs. Si vous réactivez les messages sur un autre téléphone, vous recevez un nouveau code et votre copie ne peut pas y être ouverte.',
+  'people.messages.turnOffBody': 'Plus personne ne pourra vous envoyer de nouveaux messages ni de demandes. Ce qui a déjà été envoyé reste sur les serveurs. Si vous réactivez les messages sur un nouveau téléphone, vous recevez un nouveau code et votre copie ne peut pas y être ouverte.',
   'people.messages.turnOffFailed': 'Les messages n’ont pas été désactivés. {detail}',
   'people.messages.turnOffTitle': 'Désactiver les messages ?',
   'people.messages.turnOn': 'Activer les messages',
@@ -163,9 +163,10 @@ const fr: Dictionary = {
   'people.messages.notYet': 'Pas encore ouvert.',
   'people.messages.stuck': 'Les messages ne peuvent pas être lus pour le moment. Rien n’est perdu.',
   'people.messages.sentTitle': 'En attente de réponse',
-  'people.messages.codeAfter': 'Le code fonctionne une fois que vous avez touché Continuer.',
+  'people.messages.codeAfter': 'Le code fonctionne une fois que vous avez appuyé sur Continuer.',
   'people.messages.copyWaits': 'Votre copie est injoignable pour le moment. Gloki réessaie chaque fois que vous ouvrez vos messages.',
   'people.messages.allDevices': 'Sur tous vos appareils',
+  'people.messages.taken': 'Le serveur de cette personne ne montre plus certains messages que vous avez lus. Vous voyez ce que ce téléphone a gardé.',
 };
 
 export default fr;

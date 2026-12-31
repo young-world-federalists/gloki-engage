@@ -102,7 +102,7 @@ const sw: Dictionary = {
   'people.messages.tryNow': 'Jaribu sasa',
   'people.messages.turnOff': 'Zima',
   'people.messages.turnOffAll': 'Zima ujumbe',
-  'people.messages.turnOffBody': 'Hakuna atakayeweza kukutumia ujumbe mpya wala maombi. Kilichokwisha tumwa kinabaki kwenye seva. Ukiwasha ujumbe tena kwenye simu nyingine, utapata msimbo mpya, na nakala yako haitaweza kufunguliwa hapo.',
+  'people.messages.turnOffBody': 'Hakuna atakayeweza kukutumia ujumbe mpya wala maombi. Kilichokwisha tumwa kinabaki kwenye seva. Ukiwasha ujumbe tena kwenye simu mpya, utapata msimbo mpya, na nakala yako haitaweza kufunguliwa hapo.',
   'people.messages.turnOffFailed': 'Ujumbe haukuzimwa. {detail}',
   'people.messages.turnOffTitle': 'Uzime ujumbe?',
   'people.messages.turnOn': 'Washa ujumbe',
@@ -166,6 +166,7 @@ const sw: Dictionary = {
   'people.messages.codeAfter': 'Msimbo unaanza kufanya kazi ukigusa Endelea.',
   'people.messages.copyWaits': 'Nakala yako haifikiki kwa sasa. Gloki inajaribu tena kila unapofungua ujumbe wako.',
   'people.messages.allDevices': 'Kwenye vifaa vyako vyote',
+  'people.messages.taken': 'Seva ya mtu huyu haionyeshi tena baadhi ya ujumbe uliosoma. Unaona kile simu hii ilichohifadhi.',
 };
 
 export default sw;

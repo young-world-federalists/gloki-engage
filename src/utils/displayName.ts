@@ -1,7 +1,7 @@
 import { getStoredLocale, translate, type Locale } from '../i18n';
 import { currentAgent } from '../services/ibc';
 import type { IProfile } from '../services/interfaces';
-import { isBlank, withoutTurns } from './plainText';
+import { plainName } from './plainText';
 
 type Profile = Partial<IProfile> | null | undefined;
 
@@ -12,17 +12,6 @@ export interface NameOptions {
   locale?: Locale;
   /** The name goes inside a sentence, after its first word: "a member", "you". */
   midSentence?: boolean;
-}
-
-/** Longer than any name people go by: one of hundreds of letters would push the buttons off a screen. */
-const MOST_LETTERS = 60;
-
-/** A name as it may stand among the app's own words: it turns no text around, shows something and ends. */
-function plainName(name: string): string {
-  const plain = withoutTurns(name).trim();
-  if (isBlank(plain)) return '';
-  const letters = [...plain];
-  return letters.length > MOST_LETTERS ? `${letters.slice(0, MOST_LETTERS).join('').trim()}…` : plain;
 }
 
 /** The name a person chose to show: their public name or pseudonym, else first

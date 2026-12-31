@@ -124,6 +124,12 @@ $header-height: calc(#{$touch-target-min} + 2 * #{$spacing-sm} + 1px);
   overflow-wrap: anywhere;
 }
 
+/* A first message of hundreds of lines keeps Accept and Block on the screen. */
+.request {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
 .field {
   @include text-field;
   resize: vertical;

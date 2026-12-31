@@ -5,7 +5,7 @@ const fr: Dictionary = {
   'people.keeps.sent': 'Les messages et les demandes de message que vous envoyez, chiffrés avant de quitter votre téléphone, avec qui les a envoyés et quand.',
   'people.keeps.blocks': 'Qui vous avez bloqué et de qui vous avez supprimé les demandes, sous forme chiffrée.',
   'people.keeps.where': 'Une demande de message est gardée sur le nœud de la personne à qui elle est destinée. Une conversation est gardée sur le nœud de la personne qui l’a acceptée.',
-  'people.keeps.browser': 'Si vous activez les messages, ce navigateur garde aussi les messages que vous avez envoyés et ouverts ici, vos clés de messages, les clés des personnes à qui vous écrivez et ce qui attend de partir. Une personne qui tient votre téléphone déverrouillé peut les lire. La déconnexion ne les supprime pas. Les réglages des messages le peuvent.',
+  'people.keeps.browser': 'Si vous activez les messages, ce navigateur garde aussi les messages que vous avez envoyés et ouverts ici, vos clés de messages, les noms et les clés des personnes à qui vous écrivez et ce qui attend de partir. Une personne qui tient votre téléphone déverrouillé peut les lire. La déconnexion ne les supprime pas. Les réglages des messages le peuvent.',
   'people.keeps.operator': 'La personne qui gère un nœud peut lire ce qui y est enregistré, sauf le texte des messages et votre liste de blocage. Le reste n’est pas encore chiffré.',
   'people.keeps.traffic': 'Les serveurs ne peuvent pas ouvrir vos messages, mais ils voient qui écrit à qui, quand, et à peu près la longueur d’un message.',
   'people.keeps.takes': 'Toute personne qui trouve votre profil peut voir que vous recevez des messages, et peut voir quand quelqu’un vous laisse une demande, pas qui.',
@@ -55,7 +55,7 @@ const fr: Dictionary = {
   'people.home.messages.other': '{n} nouveaux messages',
   'people.keeps.opens': 'Le serveur qui garde une conversation peut voir quand vous ouvrez Gloki et quand vous ouvrez cette conversation.',
   'people.keeps.backup': 'Une copie chiffrée de vos messages, si vous avez choisi d’en garder une.',
-  'people.about.notYet': 'Pas encore fait : à part les messages, ce que vous enregistrez n’est pas chiffré, donc quiconque fait fonctionner votre nœud peut le lire. Une clé d’accès perdue ne peut pas être récupérée. Le logiciel n’a pas eu d’audit de sécurité.',
+  'people.about.notYet': 'Pas encore fait : à part les mots des messages, ce que vous enregistrez n’est pas chiffré, donc quiconque fait fonctionner votre nœud peut le lire. Une clé d’accès perdue ne peut pas être récupérée. Le logiciel n’a pas eu d’audit de sécurité.',
 };
 
 export default fr;
